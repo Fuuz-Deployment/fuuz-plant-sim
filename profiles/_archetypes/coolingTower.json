@@ -1,0 +1,59 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "coolingTower", "kind": "machine", "name": "Open-circuit cooling tower with circulation pump",
+  "description": "Induced-draft counterflow tower: cold-water supply = wet bulb (about ambient - 6 K) + 4-6 K approach, range 6-10 K, fan gearbox vibration 1-3 mm/s RMS, conductivity 1200-2400 uS/cm under bleed control. Use with process continuousFlow, rateUnit m3 (circulated water).",
+  "industries": ["steel-mill", "steel-processing", "plastics-molding", "food-beverage"],
+  "params": { "designApproachK": 5, "designRangeK": 8, "wetBulbOffsetK": 6, "fanFlaA": 75, "pumpBar": 3.5 },
+  "signals": [
+    {
+      "name": "FanSpeed", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": {
+        "type": "follow", "target": "running * clamp(40 + 3 * (ambient - 15) + 20 * sin((hour - 9) * 0.2618), 20, 100)", "lagSec": 60, "noise": { "sigma": 0.8 }
+      }
+    },
+    {
+      "name": "SupplyTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 50, "class": "PROCESS", "decimals": 2, "sampleMs": 5000, "deadband": 0.1,
+      "push": "5m",
+      "behavior": {
+        "type": "follow", "target": "ambient - param.wetBulbOffsetK + param.designApproachK * (1.6 - 0.6 * sig.FanSpeed / 100)", "lagSec": 300,
+        "noise": { "sigma": 0.08 }
+      }
+    },
+    {
+      "name": "ReturnTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 60, "class": "PROCESS", "decimals": 2, "sampleMs": 5000, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "sig.SupplyTemp + running * param.designRangeK", "lagSec": 120, "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "FanMotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * param.fanFlaA * (0.15 + 0.85 * (sig.FanSpeed / 100) ^ 3)", "lagSec": 5, "noise": { "sigmaPct": 0.4 } }
+    },
+    {
+      "name": "GearboxVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * (1.0 + 1.6 * sig.FanSpeed / 100)", "lagSec": 5, "noise": { "sigma": 0.07, "pink": true } }
+    },
+    {
+      "name": "PumpPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "deadband": 0.03,
+      "behavior": { "type": "follow", "target": "running * param.pumpBar", "lagSec": 3, "noise": { "sigma": 0.03 } }
+    },
+    {
+      "name": "Conductivity", "dataType": "Double", "unit": "uS/cm", "lo": 0, "hi": 5000, "class": "PROCESS", "decimals": 0, "sampleMs": 30000, "deadband": 10,
+      "behavior": { "type": "walk", "lo": 1200, "hi": 2400, "step": 15, "revert": 0.01 }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "fanGearboxBearingWear", "name": "Fan gearbox bearing wear", "category": "bearing", "mtbfHours": 12000, "onsetToPHours": { "min": 300, "max": 1200 },
+      "pfHours": { "min": 300, "max": 1000 }, "effects": [{ "signal": "GearboxVibration", "mode": "add", "shape": "exp", "magnitude": "running * 7" }],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 480, "max": 1440 }, "alarm": "vibrationTrip" }
+    },
+    {
+      "id": "fillScaling", "name": "Fill scaling / fouling (approach widens)", "category": "thermal", "mtbfHours": 20000,
+      "onsetToPHours": { "min": 500, "max": 2000 }, "pfHours": { "min": 1000, "max": 3000 },
+      "effects": [
+        { "signal": "SupplyTemp", "mode": "add", "shape": "linear", "magnitude": 4 },
+        { "signal": "FanSpeed", "mode": "add", "shape": "linear", "magnitude": 15 }
+      ],
+      "atFailure": { "state": "Slow", "reason": "COOLING_CAPACITY", "durationMin": { "min": 480, "max": 1440 } }
+    }
+  ],
+  "alarms": [{ "id": "vibrationTrip", "code": "CT_FAN_VIB_TRIP", "severity": 4, "text": "Cooling tower fan vibration switch tripped", "trips": true }]
+}

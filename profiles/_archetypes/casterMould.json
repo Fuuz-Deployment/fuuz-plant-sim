@@ -1,0 +1,47 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "casterMould", "kind": "module", "name": "Caster mould, SEN and oscillator",
+  "description": "Copper mould with stopper-rod flow control and hydraulic oscillation. Mould level within +/-3 mm (sigma about 1 mm), stopper 40-55 % open, broad-face water delta-T 6-9 K, heat flux 1.2-2.0 MW/m2, oscillator vibration 1-2.5 mm/s. SEN clogging (alumina build-up) opens the stopper and destabilises the level over a few hours; it is a process degradation, not a level-sensor fault.",
+  "industries": ["steel-mill"], "params": {},
+  "signals": [
+    {
+      "name": "MouldLevel", "description": "Mould level deviation from setpoint", "dataType": "Double", "unit": "mm", "lo": -30, "hi": 30, "class": "PROCESS",
+      "decimals": 2, "deadband": 0.3, "push": "5m", "behavior": { "type": "follow", "target": 0, "lagSec": 1, "noise": { "sigma": 1, "pink": true } }
+    },
+    {
+      "name": "StopperPosition", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * 48", "lagSec": 5, "noise": { "sigma": 0.8, "pink": true } }
+    },
+    {
+      "name": "MouldWaterDeltaT", "dataType": "Double", "unit": "K", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running * 7.5", "lagSec": 30, "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "MouldHeatFlux", "dataType": "Double", "unit": "MW/m2", "lo": 0, "hi": 4, "class": "PROCESS", "decimals": 2, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": "running * 1.5", "lagSec": 30, "noise": { "sigma": 0.03 } }
+    },
+    {
+      "name": "OscillatorVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * 1.8", "lagSec": 5, "noise": { "sigma": 0.07, "pink": true } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "senClogging", "name": "SEN / nozzle clogging", "category": "process", "mtbfHours": 60, "onsetToPHours": { "min": 2, "max": 8 },
+      "pfHours": { "min": 3, "max": 10 },
+      "effects": [
+        { "signal": "StopperPosition", "mode": "add", "shape": "exp", "magnitude": "running * 30" },
+        { "signal": "MouldLevel", "mode": "add", "shape": "noise", "magnitude": 2.5 }
+      ],
+      "quality": [{ "characteristic": "inclusionIndex", "shift": 1.5 }], "atFailure": { "reason": "SEN_CHANGE", "durationMin": { "min": 20, "max": 60 } }
+    },
+    {
+      "id": "oscillatorBearingWear", "name": "Oscillator bearing / guide wear", "category": "bearing", "mtbfHours": 6000,
+      "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "OscillatorVibration", "mode": "add", "shape": "exp", "magnitude": "running * 5" },
+        { "signal": "MouldLevel", "mode": "add", "shape": "noise", "magnitude": 0.5 }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 720 } }
+    }
+  ]
+}

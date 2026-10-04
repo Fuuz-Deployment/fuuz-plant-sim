@@ -1,0 +1,39 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "spiralMixer", "kind": "machine", "name": "Spiral dough mixer",
+  "description": "Industrial spiral mixer, 300-400 kg bowl. Slow speed about 110 rpm then fast about 220 rpm; motor 25-45 kW at fast speed; dough warms by friction about 0.7 C/min in fast mix from 19-21 C to a 25-28 C final dough temperature. A slipping bowl/spiral belt under-develops the dough (lower power, lower final temperature). Process: batch with phases Load, MixSlow, MixFast, Discharge (sp.rpm), plus a gearDrive module.",
+  "industries": ["food-beverage"], "params": { "motorKw": 45, "startC": 20, "bowlKg": 400 },
+  "signals": [
+    {
+      "name": "MixerSpeed", "dataType": "Double", "unit": "rpm", "lo": 0, "hi": 300, "class": "PROCESS", "decimals": 0, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * sp.rpm", "lagSec": 2, "noise": { "sigma": 0.5 } }
+    },
+    {
+      "name": "MotorPower", "dataType": "Double", "unit": "kW", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "running * param.motorKw * sp.rpm / 220 * 0.75", "lagSec": 3, "noise": { "sigmaPct": 1.5, "pink": true } }
+    },
+    {
+      "name": "DoughTemp", "description": "Dough temperature probe in the bowl", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 45, "class": "PROCESS",
+      "decimals": 2, "deadband": 0.1, "push": "5m",
+      "behavior": { "type": "integrate", "start": "param.startC", "rate": "running * sp.rpm / 220 * 0.012", "resetOn": "uowStart", "min": 0, "max": 45 }
+    },
+    {
+      "name": "BatchWeight", "dataType": "Double", "unit": "kg", "lo": 0, "hi": 1000, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "perCycle", "on": "phaseEnd:Load", "value": "uow.batchKg > 0 ? uow.batchKg : param.bowlKg", "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "MixEnergy", "description": "Mixing energy into the current batch (dough development)", "dataType": "Double", "unit": "kWh", "lo": 0, "hi": 1000,
+      "class": "COUNTER", "decimals": 2, "deadband": 0.05, "behavior": { "type": "counter", "rate": "sig.MotorPower / 3600", "resetOn": "uowStart" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "driveBeltSlip", "name": "Bowl / spiral drive belt slip", "category": "wear", "mtbfHours": 3000, "onsetToPHours": { "min": 48, "max": 200 },
+      "pfHours": { "min": 48, "max": 240 },
+      "effects": [
+        { "signal": "MotorPower", "mode": "mul", "shape": "exp", "magnitude": -0.18 },
+        { "signal": "MixerSpeed", "mode": "mul", "shape": "exp", "magnitude": -0.06 }
+      ],
+      "quality": [{ "characteristic": "doughTemp", "shift": -1.5 }], "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 60, "max": 180 } }
+    }
+  ]
+}

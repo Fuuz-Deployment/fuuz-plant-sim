@@ -1,0 +1,54 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "resinDryer", "kind": "machine", "name": "Desiccant resin dryer",
+  "description": "Twin-bed desiccant dryer and hopper: dew point -40 C (alarm above -20 C), drying air 80 C (PA/ABS; 120 C PC), regeneration 220-280 C with bed switching every 30-60 min, process filter dP 8-15 mbar. Wet resin causes splay in the presses, but the sim cannot couple one machine to another (see contract notes). Process: continuousFlow (kg/min).",
+  "industries": ["plastics-molding"], "params": { "dryingC": 80, "dewPointC": -40, "airflowM3h": 300 },
+  "signals": [
+    {
+      "name": "DewPoint", "dataType": "Double", "unit": "degC", "lo": -80, "hi": 20, "class": "PROCESS", "decimals": 1, "sampleMs": 10000, "deadband": 0.5,
+      "push": "5m", "behavior": { "type": "follow", "target": "param.dewPointC", "lagSec": 600, "noise": { "sigma": 0.6 } }
+    },
+    {
+      "name": "ProcessAirTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "param.dryingC", "lagSec": 300, "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "RegenTemp", "description": "Regeneration heater outlet (bed switching about every 30 min)", "dataType": "Double", "unit": "degC", "lo": 0,
+      "hi": 350, "class": "PROCESS", "decimals": 0, "sampleMs": 5000, "deadband": 2,
+      "behavior": { "type": "follow", "target": "40 + 220 * step(sin(t * 0.0017), 0)", "lagSec": 300, "noise": { "sigma": 1.5 } }
+    },
+    {
+      "name": "ProcessAirflow", "dataType": "Double", "unit": "m3/h", "lo": 0, "hi": 2000, "class": "PROCESS", "decimals": 0, "deadband": 2,
+      "behavior": { "type": "follow", "target": "running * param.airflowM3h", "lagSec": 10, "noise": { "sigmaPct": 0.6 } }
+    },
+    {
+      "name": "FilterDp", "dataType": "Double", "unit": "mbar", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * 12", "lagSec": 60, "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "HopperLevel", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 10000, "deadband": 1,
+      "behavior": { "type": "walk", "lo": 40, "hi": 90, "step": 1.5, "revert": 0.02 }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "desiccantDegradation", "name": "Desiccant degradation", "category": "process", "mtbfHours": 8000, "onsetToPHours": { "min": 300, "max": 1000 },
+      "pfHours": { "min": 500, "max": 1500 }, "effects": [{ "signal": "DewPoint", "mode": "add", "shape": "linear", "magnitude": 25 }],
+      "atFailure": { "state": "Slow", "reason": "MATERIAL_WET", "durationMin": { "min": 120, "max": 480 } }
+    },
+    {
+      "id": "regenHeaterFailure", "name": "Regeneration heater failure", "category": "electrical", "mtbfHours": 6000, "onsetToPHours": { "min": 24, "max": 120 },
+      "pfHours": { "min": 24, "max": 120 },
+      "effects": [{ "signal": "RegenTemp", "mode": "add", "shape": "exp", "magnitude": -90 }, { "signal": "DewPoint", "mode": "add", "shape": "exp", "magnitude": 30 }],
+      "atFailure": { "reason": "HEATER", "durationMin": { "min": 60, "max": 240 } }
+    },
+    {
+      "id": "processFilterClogging", "name": "Process air filter clogging", "category": "process", "mtbfHours": 2000, "onsetToPHours": { "min": 48, "max": 200 },
+      "pfHours": { "min": 100, "max": 300 },
+      "effects": [
+        { "signal": "ProcessAirflow", "mode": "mul", "shape": "exp", "magnitude": -0.35 },
+        { "signal": "FilterDp", "mode": "add", "shape": "exp", "magnitude": "running * 25" }
+      ],
+      "atFailure": { "reason": "FILTER", "durationMin": { "min": 20, "max": 60 } }
+    }
+  ]
+}

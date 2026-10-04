@@ -1,0 +1,4 @@
+# node_modules may be a symlink in a dev checkout (no trailing slash: matches the link too)
+node_modules
+test/.tmp/
+scratch/

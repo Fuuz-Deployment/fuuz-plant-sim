@@ -1,0 +1,156 @@
+/*
+ * ilp.mjs — InfluxDB line protocol for QuestDB (ILP over HTTP, POST <QDB_HTTP>/write?precision=ms).
+ *
+ *  - row builders for every table in contracts/questdb.sql that the sim writes
+ *    (signal_raw, machine_state, production_event, alarm_event, quality_measure, plc_fact,
+ *     plc_command, sim_truth);
+ *  - IlpQueue: the live writer for sim_truth / plc_command. Bounded, retries with backoff, never
+ *    throws: a QuestDB that is down costs buffered rows (oldest dropped past the bound), not the sim.
+ *  - the deadband rule the collector applies (shouldStore), used by backfill so backfilled and live
+ *    history look alike.
+ */
+
+/* tag (symbol) value: escape \ , = space newline */
+export const sym = v => String(v).replace(/[\\,= \n\r]/g, c => (c === '\n' ? '\\n' : (c === '\r' ? '\\r' : '\\' + c)));
+/* string field */
+export const str = v => '"' + String(v).replace(/[\\"\n\r]/g, c => (c === '\n' ? '\\n' : (c === '\r' ? '\\r' : '\\' + c))) + '"';
+const fnum = v => (Number.isFinite(v) ? String(v) : null);
+const tsu = ms => Math.round(ms * 1000) + 't';
+
+/* build "name,tags fields ts" from ordered tag/field lists; nulls are omitted */
+export function line(table, tags, fields, tsMs) {
+  let s = table;
+  for (const [k, v] of tags) { if (v !== null && v !== undefined) { s += ',' + k + '=' + sym(v); } }
+  let f = '';
+  for (const [k, v, type] of fields) {
+    if (v === null || v === undefined) { continue; }
+    let x;
+    switch (type) {
+      case 'd': x = fnum(Number(v)); break;
+      case 'i': x = Number.isFinite(Number(v)) ? Math.round(Number(v)) + 'i' : null; break;
+      case 'b': x = v ? 't' : 'f'; break;
+      case 't': x = Number.isFinite(v) ? tsu(v) : null; break;
+      default: x = str(v);
+    }
+    if (x === null) { continue; }
+    f += (f ? ',' : '') + k + '=' + x;
+  }
+  return s + ' ' + f + ' ' + Math.round(tsMs) + '\n';
+}
+
+const hier = (m, extra = []) => [['site', m.siteCode], ['area', m.areaCode], ['line', m.lineCode], ['workunit', m.code], ...extra];
+
+export function eventLines(m, rec, src, rtMs) {
+  const t = rec._t, d = rec.data;
+  switch (rec.kind) {
+    case 'state':
+      return line('machine_state', hier(m, [['state', d.state], ['prev_state', d.prevState], ['reason', d.reason], ['src', src]]),
+        [['uow', d.uow], ['job', d.job], ['rt', rtMs ?? t, 't']], t);
+    case 'production':
+      return line('production_event', hier(m, [['kind', d.kind], ['scrap_reason', d.scrapReason], ['src', src]]),
+        [['event_id', rec.id], ['uow', d.uow], ['job', d.job], ['seq', d.seq, 'i'], ['qty', d.qty, 'd'], ['length_m', d.lengthM, 'd'], ['weight_kg', d.weightKg, 'd'], ['good', d.good, 'b'], ['detail', d.detail], ['rt', rtMs ?? t, 't']], t);
+    case 'alarm':
+      return line('alarm_event', hier(m, [['module', d.module ?? ''], ['code', d.code], ['src', src]]),
+        [['severity', d.severity, 'i'], ['active', d.active, 'b'], ['text', d.text], ['event_id', rec.id], ['rt', rtMs ?? t, 't']], t);
+    case 'quality':
+      return line('quality_measure', hier(m, [['characteristic', d.characteristic], ['src', src]]),
+        [['value', d.value, 'd'], ['target', d.target, 'd'], ['lsl', d.lsl, 'd'], ['usl', d.usl, 'd'], ['in_spec', d.inSpec, 'b'], ['uow', d.uow], ['job', d.job], ['rt', rtMs ?? t, 't']], t);
+  }
+  return '';
+}
+export const eventTable = { state: 'machine_state', production: 'production_event', alarm: 'alarm_event', quality: 'quality_measure' };
+
+export const factLine = (m, rec, src, rtMs) => line('plc_fact', [['workunit', m.code], ['type', rec.type], ['src', src]],
+  [['seq', rec.seq, 'i'], ['fact_id', rec.id], ['payload', JSON.stringify(rec.payload)], ['rt', rtMs ?? rec._t, 't']], rec._t);
+
+export const commandLine = (m, rec, rtMs) => line('plc_command', [['workunit', m.code], ['type', rec.type || 'unknown'], ['result', rec.status]],
+  [['seq', rec.seq, 'i'], ['code', rec.code], ['payload', JSON.stringify(rec.payload ?? {})], ['message', rec.message], ['rt', rtMs ?? rec._t, 't']], rec._t);
+
+export const truthLine = (row, src) => line('sim_truth', [['site', row.site], ['area', row.area], ['line', row.line], ['workunit', row.workunit], ['module', row.module ?? ''], ['failure_mode', row.failure_mode], ['injected_by', row.injected_by], ['src', src]],
+  [['truth_id', row.truth_id], ['p_ts', row.p_ts, 't'], ['f_ts', row.f_ts, 't'], ['cleared_ts', row.cleared_ts, 't'], ['affected', row.affected]], row.ts);
+
+/* signal_raw: per-tag constant prefix, then the value part */
+export const signalPrefix = (tag, src) => 'signal_raw,' + [['site', tag.site], ['area', tag.area], ['line', tag.line], ['workunit', tag.workunit], ['module', tag.module ?? ''], ['signal', tag.signal], ['path', tag.path], ['src', src]].map(([k, v]) => k + '=' + sym(v)).join(',') + ' ';
+export function signalValue(v, q, tsMs, rtMs) {
+  let f;
+  if (typeof v === 'string') { f = 'vs=' + str(v); }
+  else if (typeof v === 'boolean') { f = 'v=' + (v ? 1 : 0); }
+  else if (Number.isFinite(v)) { f = 'v=' + v; }
+  else { return null; }
+  return f + ',q=' + q + 'i,rt=' + (rtMs ?? tsMs) * 1000 + 't ' + tsMs + '\n';
+}
+
+/*
+ * The collector's exception rule (contracts/questdb.sql: bad samples are stored, never dropped):
+ * store a sample when it is the first for the tag, when its quality differs from the last STORED
+ * quality (quality edges are always stored), or when its value moved from the last STORED value by
+ * MORE than the tag's absolute deadband (strings/booleans and deadband 0: any change).
+ */
+export function shouldStore(state, i, v, q, deadband) {
+  if (!state.has[i]) { return true; }
+  if (q !== state.q[i]) { return true; }
+  const last = state.v[i];
+  if (typeof v === 'number' && typeof last === 'number') { return deadband > 0 ? Math.abs(v - last) > deadband : v !== last; }
+  return v !== last;
+}
+export const newDeadbandState = n => ({ has: new Uint8Array(n), q: new Int32Array(n), v: new Array(n) });
+export function markStored(state, i, v, q) { state.has[i] = 1; state.q[i] = q; state.v[i] = v; }
+
+/* POST a body to /write; throws on non-204 */
+export async function postIlp(qdbHttp, body) {
+  const r = await fetch(qdbHttp.replace(/\/$/, '') + '/write?precision=ms', { method: 'POST', body, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  if (r.status !== 204) { throw new Error('ILP ' + r.status + ': ' + (await r.text()).slice(0, 500)); }
+}
+
+export async function execSql(qdbHttp, sql) {
+  const r = await fetch(qdbHttp.replace(/\/$/, '') + '/exec?query=' + encodeURIComponent(sql));
+  const j = await r.json();
+  if (j.error) { throw new Error(j.error + ' in: ' + sql.slice(0, 160)); }
+  return j;
+}
+
+/* Live writer: bounded queue, periodic flush, exponential backoff. Never throws. */
+export class IlpQueue {
+  constructor(qdbHttp, { maxLines = 20000, flushMs = 1000, log = () => {} } = {}) {
+    this.url = qdbHttp;
+    this.max = maxLines;
+    this.lines = [];
+    this.dropped = 0;
+    this.written = 0;
+    this.failures = 0;
+    this.lastError = null;
+    this.backoffMs = 0;
+    this.nextTry = 0;
+    this.log = log;
+    this.busy = false;
+    this.timer = qdbHttp ? setInterval(() => this.flush(), flushMs) : null;
+    if (this.timer && this.timer.unref) { this.timer.unref(); }
+  }
+  push(l) {
+    if (!this.url || !l) { return; }
+    this.lines.push(l);
+    if (this.lines.length > this.max) { const n = this.lines.length - this.max; this.lines.splice(0, n); this.dropped += n; }
+  }
+  async flush() {
+    if (!this.url || this.busy || !this.lines.length || Date.now() < this.nextTry) { return; }
+    this.busy = true;
+    const batch = this.lines.splice(0, 5000);
+    try {
+      await postIlp(this.url, batch.join(''));
+      this.written += batch.length;
+      this.backoffMs = 0;
+      if (this.lastError) { this.log('[ilp] QuestDB reachable again, ' + batch.length + ' buffered rows written'); }
+      this.lastError = null;
+    } catch (e) {
+      this.lines.unshift(...batch);
+      if (this.lines.length > this.max) { const n = this.lines.length - this.max; this.lines.splice(0, n); this.dropped += n; }
+      this.failures++;
+      this.backoffMs = Math.min(30000, Math.max(1000, this.backoffMs * 2));
+      this.nextTry = Date.now() + this.backoffMs;
+      if (!this.lastError) { this.log('[ilp] QuestDB write failed (' + (e.cause?.code || e.message) + '); buffering, retry in ' + this.backoffMs + ' ms'); }
+      this.lastError = e.cause?.code || e.message;
+    } finally { this.busy = false; }
+  }
+  status() { return { url: this.url || null, queued: this.lines.length, written: this.written, dropped: this.dropped, failures: this.failures, lastError: this.lastError }; }
+  close() { if (this.timer) { clearInterval(this.timer); } }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "cncControl", "kind": "module", "name": "CNC control cabinet (ControlModule)",
+  "description": "CNC/PLC cabinet: cabinet air 30-40 C with a cabinet cooler (drives derate above about 45 C), absolute-encoder backup battery 6.0 V nominal with a low alarm near 4.5 V. Fits the app ControlModule level (e.g. PLC-MILL-01).",
+  "industries": ["metal-fab", "aerospace"], "params": { "cabinetRiseC": 12, "batteryV": 6 },
+  "signals": [
+    {
+      "name": "CabinetTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 80, "class": "PROCESS", "decimals": 1, "sampleMs": 10000, "deadband": 0.3,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.cabinetRiseC", "load": "0.4 + 0.6 * running", "tauSec": 1800, "noise": { "sigma": 0.1 } }
+    },
+    {
+      "name": "EncoderBatteryV", "dataType": "Double", "unit": "V", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "sampleMs": 60000, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": "param.batteryV", "lagSec": 600, "noise": { "sigma": 0.008 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "cabinetCoolerFailure", "name": "Cabinet cooler degradation", "category": "thermal", "mtbfHours": 15000, "onsetToPHours": { "min": 48, "max": 200 },
+      "pfHours": { "min": 48, "max": 240 }, "effects": [{ "signal": "CabinetTemp", "mode": "add", "shape": "exp", "magnitude": 18 }],
+      "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 120, "max": 480 }, "alarm": "cabinetOverTemp" }
+    },
+    {
+      "id": "encoderBatteryDepletion", "name": "Absolute encoder battery depletion", "category": "electrical", "mtbfHours": 9000,
+      "onsetToPHours": { "min": 500, "max": 1500 }, "pfHours": { "min": 300, "max": 1000 },
+      "effects": [{ "signal": "EncoderBatteryV", "mode": "add", "shape": "linear", "magnitude": -1.8 }],
+      "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 120, "max": 480 } }
+    }
+  ],
+  "alarms": [{ "id": "cabinetOverTemp", "code": "CNC_CABINET_OVERTEMP", "severity": 4, "text": "Control cabinet over-temperature - drives disabled", "trips": true }]
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "cncLathe", "kind": "machine", "name": "CNC turning center",
+  "description": "Two-axis turning center with hydraulic chuck and servo turret. Hydraulic chuck 20-35 bar, turret index 0.3-0.6 s, tool-monitoring load per cycle 40-60 % of the limit, insert life in cutting minutes (reset at changeover). Process: cyclic.",
+  "industries": ["metal-fab", "aerospace"], "params": { "cycleSec": 150, "toolLoadPct": 48, "chuckBar": 28, "indexSec": 0.45, "idleKw": 3, "cutKw": 15 },
+  "signals": [
+    {
+      "name": "CycleTime", "dataType": "Double", "unit": "s", "lo": 0, "hi": 7200, "class": "PROCESS", "decimals": 1, "deadband": 1, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.cycleSec", "noise": { "sigma": 1.5 } }
+    },
+    {
+      "name": "ToolMonitorLoad", "dataType": "Double", "unit": "%", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.toolLoadPct", "noise": { "sigma": 1.5 } }
+    },
+    {
+      "name": "ToolCutMinutes", "dataType": "Double", "unit": "min", "lo": 0, "hi": 100000, "class": "COUNTER", "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "counter", "rate": "running / 60", "resetOn": "changeoverEnd" }
+    },
+    {
+      "name": "ChuckPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 60, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running * param.chuckBar + (1 - running) * param.chuckBar * 0.9", "lagSec": 3, "noise": { "sigma": 0.15 } }
+    },
+    {
+      "name": "TurretIndexTime", "dataType": "Double", "unit": "s", "lo": 0, "hi": 5, "class": "PROCESS", "decimals": 3, "deadband": 0.005,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.indexSec", "noise": { "sigma": 0.01 } }
+    },
+    {
+      "name": "MachinePower", "dataType": "Double", "unit": "kW", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": {
+        "type": "follow", "target": "param.idleKw + running * param.cutKw * (0.6 + 0.4 * step(sin(t * 0.13), -0.2))", "lagSec": 2, "noise": { "sigmaPct": 0.5 }
+      }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "insertWear", "name": "Turning insert wear", "category": "tooling", "usageDriven": { "signal": "ToolCutMinutes", "pAt": 200, "fAt": 300 },
+      "effects": [
+        { "signal": "ToolMonitorLoad", "mode": "add", "shape": "exp", "magnitude": 40 },
+        { "signal": "MachinePower", "mode": "add", "shape": "exp", "magnitude": "running * 0.2 * param.cutKw" }
+      ],
+      "quality": [{ "characteristic": "featureDeviation", "shift": 15 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 10, "max": 30 } },
+      "repair": { "resetsSignals": ["ToolCutMinutes"], "event": "toolChange" }
+    },
+    {
+      "id": "turretIndexWear", "name": "Turret clamp / Hirth coupling wear", "category": "wear", "mtbfHours": 12000,
+      "onsetToPHours": { "min": 500, "max": 1500 }, "pfHours": { "min": 300, "max": 1000 },
+      "effects": [{ "signal": "TurretIndexTime", "mode": "add", "shape": "exp", "magnitude": 0.6 }],
+      "quality": [{ "characteristic": "featureDeviation", "shift": 8 }], "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 960 } }
+    },
+    {
+      "id": "chuckCylinderLeak", "name": "Chuck cylinder / rotary union leak", "category": "hydraulic", "mtbfHours": 8000,
+      "onsetToPHours": { "min": 24, "max": 200 }, "pfHours": { "min": 24, "max": 200 },
+      "effects": [{ "signal": "ChuckPressure", "mode": "add", "shape": "exp", "magnitude": -10 }],
+      "quality": [{ "characteristic": "featureDeviation", "shift": 20 }],
+      "atFailure": { "reason": "HYDRAULIC", "durationMin": { "min": 120, "max": 360 }, "alarm": "chuckPressureLow" }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "chuckPressureLow", "code": "LATHE_CHUCK_PRESSURE_LOW", "severity": 5, "text": "Chuck clamping pressure low - spindle stopped (part ejection risk)",
+      "trips": true
+    }
+  ]
+}

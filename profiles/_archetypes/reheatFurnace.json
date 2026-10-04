@@ -1,0 +1,70 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "reheatFurnace", "kind": "machine", "name": "Walking-beam reheat furnace",
+  "description": "Gas-fired walking-beam furnace, about 210 t/h. Zones: preheat 1000-1100 C, heating 1200-1250 C, soak 1230-1270 C; natural gas about 2500 Nm3/h per zone (about 1.2 GJ/t), flue O2 1.5-2.5 %, furnace pressure +5..+15 Pa, skid-pipe water delta-T 10-13 K. Damaged skid insulation raises skid delta-T and fuel use and causes skid marks. Process: continuousFlow (t/min).",
+  "industries": ["steel-mill"], "params": { "preheatSetC": 1050, "heatingSetC": 1220, "soakSetC": 1250, "fuelNm3hPerZone": 2500 },
+  "signals": [
+    {
+      "name": "PreheatZoneTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 1400, "class": "PROCESS", "decimals": 0, "sampleMs": 5000, "deadband": 1,
+      "behavior": { "type": "follow", "target": "param.preheatSetC - (1 - running) * 30", "lagSec": 600, "noise": { "sigma": 2 } }
+    },
+    {
+      "name": "HeatingZoneTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 1400, "class": "PROCESS", "decimals": 0, "sampleMs": 5000, "deadband": 1,
+      "behavior": { "type": "follow", "target": "param.heatingSetC - (1 - running) * 20", "lagSec": 600, "noise": { "sigma": 2 } }
+    },
+    {
+      "name": "SoakZoneTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 1400, "class": "PROCESS", "decimals": 0, "sampleMs": 5000, "deadband": 1,
+      "push": "5m", "behavior": { "type": "follow", "target": "param.soakSetC", "lagSec": 600, "noise": { "sigma": 1.5 } }
+    },
+    {
+      "name": "HeatingZoneGasFlow", "dataType": "Double", "unit": "Nm3/h", "lo": 0, "hi": 8000, "class": "PROCESS", "decimals": 0, "deadband": 10, "push": "5m",
+      "behavior": { "type": "follow", "target": "param.fuelNm3hPerZone * (0.35 + 0.65 * running * speedPct)", "lagSec": 60, "noise": { "sigmaPct": 0.5 } }
+    },
+    {
+      "name": "FlueO2", "dataType": "Double", "unit": "%", "lo": 0, "hi": 21, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": 2, "lagSec": 120, "noise": { "sigma": 0.12 } }
+    },
+    {
+      "name": "FurnacePressure", "dataType": "Double", "unit": "Pa", "lo": -50, "hi": 50, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": 10, "lagSec": 10, "noise": { "sigma": 1.5 } }
+    },
+    {
+      "name": "SkidWaterDeltaT", "dataType": "Double", "unit": "K", "lo": 0, "hi": 40, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "3 + running * 9", "lagSec": 300, "noise": { "sigma": 0.1 } }
+    },
+    {
+      "name": "DischargeTemp", "description": "Slab surface pyrometer at discharge", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 1400,
+      "class": "PROCESS", "decimals": 0, "deadband": 2,
+      "behavior": { "type": "follow", "target": "param.soakSetC - 30", "lagSec": 600, "noise": { "sigma": 4 } }
+    },
+    {
+      "name": "CombustionFanVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "1.8 + 0.6 * running", "lagSec": 5, "noise": { "sigma": 0.07, "pink": true } }
+    },
+    {
+      "name": "CombustionFanBearingTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 1, "sampleMs": 5000,
+      "deadband": 0.3,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": 28, "load": "0.7 + 0.3 * running", "tauSec": 1800, "noise": { "sigma": 0.15 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "skidInsulationLoss", "name": "Skid-pipe insulation loss", "category": "structural", "mtbfHours": 4000, "onsetToPHours": { "min": 300, "max": 1000 },
+      "pfHours": { "min": 500, "max": 1500 },
+      "effects": [
+        { "signal": "SkidWaterDeltaT", "mode": "add", "shape": "linear", "magnitude": "running * 6" },
+        { "signal": "HeatingZoneGasFlow", "mode": "mul", "shape": "linear", "magnitude": 0.1 }
+      ],
+      "quality": [{ "characteristic": "skidMarkDelta", "shift": 20 }],
+      "atFailure": { "state": "Slow", "reason": "SKID_REPAIR", "durationMin": { "min": 480, "max": 1440 } }
+    },
+    {
+      "id": "combustionFanBearingWear", "name": "Combustion air fan bearing wear", "category": "bearing", "mtbfHours": 15000,
+      "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "CombustionFanVibration", "mode": "add", "shape": "exp", "magnitude": 7 },
+        { "signal": "CombustionFanBearingTemp", "mode": "add", "shape": "exp", "magnitude": 20 }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 720 } }
+    }
+  ]
+}

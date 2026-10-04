@@ -20,25 +20,31 @@ clock at a time factor above 1.
 ## Live state
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/state` | `{simTime, timeFactor, paused, machines:[MachineSummary]}` |
+| GET | `/state` | `{plant:{type,size,seed}\|null, simTime, timeFactor, paused, machines:[MachineSummary]}` |
 | GET | `/machines/:code` | `MachineSummary` + `signals:[{path,name,module,value,quality,unit,class}]` + `events` (last 50) + `facts` (last 20) + `commands` (last 20) |
 | GET | `/tree` | hierarchy with values: `{enterprise, site, nodes:[{code,level,status,children:[…],tags?:[…]}]}` |
-| GET | `/tags` | `?format=json\|csv&subscription=A\|B\|none&workunit=` → the resolver tag list (the gateway subscription setup lists) |
-| GET | `/events` | `?machine=&sinceSeq=&limit=200` → event-ring records (data-classes.md) |
-| GET | `/facts` | `?machine=&sinceSeq=&limit=200` → fact records (plc-interface.md) |
-| GET | `/commands` | `?machine=&limit=50` → `[{seq,code,type,payload,receivedAt,status,message}]` |
-| GET | `/stream` | SSE: `event: state` (a compact /state every wall second), `event: event`, `event: fact`, `event: command` |
+| GET | `/tags` | `?format=json\|csv&subscription=A\|B\|none&workunit=` → the active plant's resolver tag list (the gateway subscription setup lists) |
+| GET | `/plant-types/:id/tags` | `?size=&format=&subscription=` → the same list for a plant that has **not** been applied (so subscriptions can be prepared before a swap) |
+| GET | `/events` | `?machine=&sinceSeq=&limit=200` (max 2000) → event-ring records (data-classes.md) |
+| GET | `/facts` | `?machine=&sinceSeq=&limit=200` (max 2000) → fact records (plc-interface.md) |
+| GET | `/commands` | `?machine=&limit=50` (max 2000) → `[{workUnit,seq,code,type,payload,receivedAt,status,message}]` |
+| GET | `/stream` | SSE. `event: state` carries **exactly the `GET /state` body**, every wall second. Also `event: event`, `event: fact`, `event: command` (each record), and `event: plant` (`{type,size,seed}`), sent once a `POST /plant` swap has completed. |
+
+**CSV column order** for `/tags`: `nodeId,path,site,area,line,workunit,module,signal,dataType,unit,class,lo,hi,sampleMs,deadband,push,subscription,writable,standard`.
+
+**In-memory retention** per machine: the last 2000 events, 2000 facts and 500 commands. QuestDB is
+the long-term record. Every event, fact and command record carries `workUnit`.
 
 `MachineSummary`:
 ```json
 { "code": "RF02", "name": "Roll former 2", "path": "ENT-ACME/…/RF02", "areaCode": "AREA-ROLLFORM", "lineCode": "LINE-RF",
   "archetype": "rollFormer", "mode": "mesDriven", "state": "Running", "stateIndex": 2, "reason": null, "stateSince": "…",
-  "speed": 58.4, "speedUnit": "m/min", "phase": null,
+  "speed": 58.4, "nominalSpeed": 60, "speedUnit": "m/min", "phase": null,
   "uow": { "id": "C-2610-00042", "materialCode": "COIL-048-PM-CHAR", "remainingPct": 63 },
   "job": { "workOrderNumber": "TEST-WO-2101", "cutLineSeq": 1, "lengthM": 3.6, "quantity": 120, "done": 70 },
   "goodCount": 18342, "scrapCount": 211, "runHours": 1630.4,
   "activeFailures": [{ "truthId": "…", "id": "gearboxBearingWear", "name": "…", "moduleCode": "RF02-STANDS", "p": 0.41, "phase": "detectable" }],
-  "alarms": [{ "code": "LUBE_LOW", "severity": 4, "since": "…" }],
+  "alarms": [{ "code": "LUBE_LOW", "severity": 4, "since": "…", "text": "Lube flow low", "moduleCode": "" }],
   "sensorFaults": [{ "path": "…", "fault": "STALE", "until": "…" }],
   "factsSeq": 1187, "eventsSeq": 5531, "cmdLastSeq": 42 }
 ```

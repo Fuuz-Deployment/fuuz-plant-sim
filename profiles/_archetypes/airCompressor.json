@@ -1,0 +1,86 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "airCompressor", "kind": "machine", "name": "Rotary screw air compressor",
+  "description": "Oil-injected rotary screw compressor, 55-160 kW. Ranges: discharge 6.5-8 bar g with a load/unload band, airend discharge 75-95 C normal and a trip near 110 C, separator dP 0.2-0.4 bar new and change-out near 1 bar, motor vibration 1-2.5 mm/s RMS (ISO 10816-3 group 2 zone A/B). Use with process continuousFlow, rateUnit m3 (free air delivered).",
+  "industries": ["metal-fab", "plastics-molding", "food-beverage", "aerospace", "steel-mill", "steel-processing"],
+  "params": {
+    "ratedKw": 90, "ratedFlowM3min": 15, "setPressureBar": 7.5, "motorFlaA": 160, "airendRiseC": 55, "baseLoadPct": 62, "oilFilterDpBar": 0.45,
+    "separatorDpBar": 0.3
+  },
+  "signals": [
+    {
+      "name": "LoadPct", "description": "Compressor load (inlet valve / VSD), follows plant demand over the day", "dataType": "Double", "unit": "%", "lo": 0,
+      "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": {
+        "type": "follow", "target": "running * clamp(param.baseLoadPct + 18 * sin((hour - 9) * 0.2618), 15, 100)", "lagSec": 30,
+        "noise": { "sigma": 3, "pink": true }
+      }
+    },
+    {
+      "name": "DischargePressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 12, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * (param.setPressureBar - 0.25 + 0.25 * sin(t * 0.21))", "lagSec": 3, "noise": { "sigma": 0.03 } }
+    },
+    {
+      "name": "AirFlow", "dataType": "Double", "unit": "m3/min", "lo": 0, "hi": 40, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running * param.ratedFlowM3min * sig.LoadPct / 100", "lagSec": 10, "noise": { "sigmaPct": 0.5 } }
+    },
+    {
+      "name": "MotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * param.motorFlaA * (0.35 + 0.6 * sig.LoadPct / 100)", "lagSec": 2, "noise": { "sigmaPct": 0.3 } }
+    },
+    {
+      "name": "Power", "dataType": "Double", "unit": "kW", "lo": 0, "hi": 250, "class": "PROCESS", "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "expr", "expr": "running * param.ratedKw * (0.3 + 0.7 * sig.LoadPct / 100)", "noise": { "sigma": 0.6 } }
+    },
+    {
+      "name": "AirendTemp", "description": "Airend (element) discharge temperature", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 130,
+      "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3,
+      "behavior": {
+        "type": "thermal", "ambient": "ambient", "rise": "param.airendRiseC", "load": "running * (0.6 + 0.4 * sig.LoadPct / 100)", "tauSec": 600,
+        "noise": { "sigma": 0.25 }
+      }
+    },
+    {
+      "name": "OilFilterDp", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 3, "class": "PROCESS", "decimals": 2, "sampleMs": 5000, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": "running * param.oilFilterDpBar", "lagSec": 60, "noise": { "sigma": 0.01 } }
+    },
+    {
+      "name": "SeparatorDp", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 2, "class": "PROCESS", "decimals": 3, "sampleMs": 5000, "deadband": 0.01,
+      "behavior": { "type": "follow", "target": "running * param.separatorDpBar * (0.6 + 0.4 * sig.LoadPct / 100)", "lagSec": 60, "noise": { "sigma": 0.008 } }
+    },
+    {
+      "name": "MotorVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * (1.2 + 0.5 * sig.LoadPct / 100)", "lagSec": 5, "noise": { "sigma": 0.07, "pink": true } }
+    },
+    {
+      "name": "MotorBearingTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": 30, "load": "running * (0.5 + 0.5 * sig.LoadPct / 100)", "tauSec": 1200, "noise": { "sigma": 0.2 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "oilCoolerFouling", "name": "Oil cooler fouling (airend runs hot)", "category": "thermal", "mtbfHours": 6000,
+      "onsetToPHours": { "min": 100, "max": 400 }, "pfHours": { "min": 300, "max": 900 },
+      "effects": [{ "signal": "AirendTemp", "mode": "add", "shape": "exp", "magnitude": "running * 35" }],
+      "atFailure": { "reason": "OVERTEMP", "durationMin": { "min": 60, "max": 240 }, "alarm": "airendHighTemp" }
+    },
+    {
+      "id": "separatorLoading", "name": "Air/oil separator element loading", "category": "pneumatic", "mtbfHours": 4000,
+      "onsetToPHours": { "min": 200, "max": 800 }, "pfHours": { "min": 300, "max": 1000 },
+      "effects": [
+        { "signal": "SeparatorDp", "mode": "add", "shape": "exp", "magnitude": "running * 0.8" },
+        { "signal": "Power", "mode": "mul", "shape": "exp", "magnitude": 0.07 }
+      ],
+      "atFailure": { "reason": "FILTER", "durationMin": { "min": 60, "max": 120 } }
+    },
+    {
+      "id": "motorBearingWear", "name": "Drive motor bearing wear", "category": "bearing", "mtbfHours": 15000, "onsetToPHours": { "min": 300, "max": 1000 },
+      "pfHours": { "min": 200, "max": 700 },
+      "effects": [
+        { "signal": "MotorVibration", "mode": "add", "shape": "exp", "magnitude": "running * 7" },
+        { "signal": "MotorBearingTemp", "mode": "add", "shape": "exp", "magnitude": "running * 18" }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 720 } }
+    }
+  ],
+  "alarms": [{ "id": "airendHighTemp", "code": "COMP_AIREND_HIGH_TEMP", "severity": 4, "text": "Airend discharge temperature high - compressor tripped", "trips": true }]
+}

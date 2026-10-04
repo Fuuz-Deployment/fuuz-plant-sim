@@ -1,0 +1,14 @@
+{
+  "name": "plant-sim-netctl",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "WAN cut/restore sidecar for the store-and-forward demo. Runs in the gateway's network namespace with NET_ADMIN.",
+  "engines": { "node": ">=22" },
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test test/*.test.mjs",
+    "plan": "node src/print-plan.mjs"
+  }
+}

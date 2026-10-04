@@ -1,0 +1,66 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "imBarrel", "kind": "module", "name": "IMM barrel, heater zones and screw",
+  "description": "Four heater zones on the barrel and nozzle. Setpoints from the lot: nozzle = uow.meltTempC (200-300 C), zone 3 -5 C, zone 2 -15 C, zone 1 -30 C, held at param.standbyC with no lot. Heater outputs 25-50 % at steady state; a failing heater band saturates its output while the zone sags. Screw 60-180 rpm, back pressure 50-150 bar.",
+  "industries": ["plastics-molding"], "params": { "standbyC": 180, "screwRpm": 120, "backPressureBar": 80 },
+  "signals": [
+    {
+      "name": "Zone1Temp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "(uow.meltTempC > 0 ? uow.meltTempC : param.standbyC) - 30", "lagSec": 300, "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "Zone2Temp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "(uow.meltTempC > 0 ? uow.meltTempC : param.standbyC) - 15", "lagSec": 300, "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "Zone3Temp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "(uow.meltTempC > 0 ? uow.meltTempC : param.standbyC) - 5", "lagSec": 300, "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "NozzleTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "(uow.meltTempC > 0 ? uow.meltTempC : param.standbyC)", "lagSec": 240, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "Zone1Output", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 1,
+      "behavior": { "type": "follow", "target": "30 + 12 * running", "lagSec": 60, "noise": { "sigma": 1.2 } }
+    },
+    {
+      "name": "Zone2Output", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 1,
+      "behavior": { "type": "follow", "target": "28 + 10 * running", "lagSec": 60, "noise": { "sigma": 1.2 } }
+    },
+    {
+      "name": "Zone3Output", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 1,
+      "behavior": { "type": "follow", "target": "26 + 8 * running", "lagSec": 60, "noise": { "sigma": 1.2 } }
+    },
+    {
+      "name": "NozzleOutput", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 1,
+      "behavior": { "type": "follow", "target": "40 + 5 * running", "lagSec": 60, "noise": { "sigma": 1.5 } }
+    },
+    {
+      "name": "ScrewRpm", "dataType": "Double", "unit": "rpm", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 0, "deadband": 2,
+      "behavior": { "type": "follow", "target": "running * param.screwRpm", "lagSec": 2, "noise": { "sigmaPct": 0.5 } }
+    },
+    {
+      "name": "BackPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 300, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * param.backPressureBar", "lagSec": 2, "noise": { "sigmaPct": 0.8 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "heaterBandFailure", "name": "Zone 3 heater band failure", "category": "electrical", "mtbfHours": 6000, "onsetToPHours": { "min": 4, "max": 48 },
+      "pfHours": { "min": 4, "max": 48 },
+      "effects": [{ "signal": "Zone3Output", "mode": "add", "shape": "exp", "magnitude": 55 }, { "signal": "Zone3Temp", "mode": "add", "shape": "exp", "magnitude": -12 }],
+      "quality": [{ "characteristic": "partWeight", "shift": -0.3 }],
+      "atFailure": { "reason": "HEATER", "durationMin": { "min": 30, "max": 90 }, "alarm": "zoneDeviation" }
+    },
+    {
+      "id": "nozzleHeaterFailure", "name": "Nozzle heater / thermocouple-well degradation", "category": "electrical", "mtbfHours": 5000,
+      "onsetToPHours": { "min": 4, "max": 48 }, "pfHours": { "min": 4, "max": 24 },
+      "effects": [
+        { "signal": "NozzleOutput", "mode": "add", "shape": "exp", "magnitude": 50 },
+        { "signal": "NozzleTemp", "mode": "add", "shape": "exp", "magnitude": -15 }
+      ],
+      "atFailure": { "reason": "HEATER", "durationMin": { "min": 30, "max": 90 }, "alarm": "zoneDeviation" }
+    }
+  ],
+  "alarms": [{ "id": "zoneDeviation", "code": "IMM_ZONE_DEVIATION", "severity": 3, "text": "Barrel zone temperature out of band - cycle stopped", "trips": true }]
+}

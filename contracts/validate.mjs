@@ -22,7 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 
 /* Roots an expression may read (contracts/profile.md § Expression context). */
-export const CONTEXT_ROOTS = new Set(['speed', 'speedPct', 'running', 'state', 'load', 'ambient', 't', 'hour', 'shift', 'phase', 'uow', 'job', 'param', 'sig', 'wu', 'sp', 'cutLength']);
+export const CONTEXT_ROOTS = new Set(['speed', 'speedPct', 'running', 'state', 'load', 'ambient', 't', 'hour', 'shift', 'phase', 'uow', 'job', 'param', 'sig', 'wu', 'sp', 'cutLength', 'peer', 'product']);
 
 export function validateAll({ root = ROOT, only = null } = {}) {
   const ajv = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true });
@@ -55,6 +55,8 @@ export function validateAll({ root = ROOT, only = null } = {}) {
       if (head === 'param' && known.param && !known.param.has(sub)) { err(where, "param." + sub + ' is not a param of this instance'); }
       if (head === 'uow' && known.uow && !known.uow.has(sub)) { err(where, "uow." + sub + ' is not a unitOfWork attribute'); }
       if (head === 'sp' && known.sp && !known.sp.has(sub)) { err(where, "sp." + sub + ' is not a phase setpoint of this machine'); }
+      if (head === 'product' && known.product && !known.product.has(sub)) { err(where, 'product.' + sub + ' is not an attribute of any product in this profile'); }
+      if (head === 'peer' && known.peer && !known.peer.has(sub)) { err(where, 'peer.' + sub + ' is not <NODE_KEY with - as _>.<WorkUnit-level signal> of an included machine'); }
     }
   };
   const walkExprs = (where, obj, known) => {
@@ -62,6 +64,11 @@ export function validateAll({ root = ROOT, only = null } = {}) {
     const visit = (o, p) => {
       if (o === null || typeof o !== 'object') { return; }
       for (const [k, v] of Object.entries(o)) {
+        /* batch phase setpoints: every value is an expression, keyed by setpoint name */
+        if (k === 'setpoints' && v && typeof v === 'object') {
+          for (const [sk, sv] of Object.entries(v)) { if (typeof sv === 'string') { checkExpr(where + p + '.setpoints.' + sk, sv, known); } }
+          continue;
+        }
         if (typeof v === 'string' && ['value', 'expr', 'target', 'ambient', 'rise', 'load', 'rate', 'increment', 'start', 'magnitude', 'shift', 'nominalSpeed', 'nominalCpm', 'nominalRate', 'when', 'lsl', 'usl'].includes(k)) {
           checkExpr(where + p + '.' + k, v, known);
         } else if (typeof v === 'object') { visit(v, p + '.' + k); }
@@ -152,6 +159,10 @@ export function validateAll({ root = ROOT, only = null } = {}) {
     let resolved;
     try { resolved = resolvePlant({ profile: p, archetypes: cat.archetypes, size: p.sizes.L ? 'L' : 'M' }); }
     catch (e) { err(where, 'does not resolve: ' + e.message); continue; }
+    /* peer.<KEY>.<Signal>: node keys with '-' written as '_' (identifiers cannot hold '-'); machine-level signals + standard Status names */
+    const STD = ['State', 'StateName', 'Speed', 'GoodCount', 'ScrapCount', 'RunHours', 'CutLineSeq', 'Reason', 'Mode', 'UowId', 'JobId'];
+    const peerNames = new Set(resolved.machines.flatMap(pm => [...pm.signals.map(s => s.name), ...STD].map(s => pm.key.replace(/-/g, '_') + '.' + s)));
+    const productAttrs = new Set((p.products || []).flatMap(pr => Object.keys(pr.attributes || {})).concat(['code', 'toolingCode']));
     for (const m of resolved.machines) {
       const w = where + ' machine ' + m.key;
       const wuNames = new Set([...m.signals.map(s => s.name), 'State', 'StateName', 'Speed', 'GoodCount', 'ScrapCount', 'RunHours', 'CutLineSeq', 'Reason', 'Mode', 'UowId', 'JobId']);
@@ -159,17 +170,30 @@ export function validateAll({ root = ROOT, only = null } = {}) {
       const sigNames = new Set(m.signals.map(s => s.name));
       if (sigNames.size !== m.signals.length) { err(w, 'duplicate signal names after overrides'); }
       walkExprs(w, { signals: m.signals, process: m.process, quality: m.quality, failureModes: m.failureModes.filter(f => !f.moduleKey), alarms: m.alarms.filter(x => !x.moduleKey) },
-        { sig: sigNames, wu: wuNames, param: new Set(Object.keys(m.params)), uow: uowAttrs, sp });
+        { sig: sigNames, wu: wuNames, param: new Set(Object.keys(m.params)), uow: uowAttrs, sp, product: productAttrs, peer: peerNames });
       for (const f of m.failureModes.filter(x => !x.moduleKey)) { for (const e of f.effects) { if (!sigNames.has(e.signal)) { err(w, f.id + ': effect on unknown signal ' + e.signal); } } }
       for (const mod of m.modules) {
         const wm = w + ' module ' + mod.key;
         const names = new Set(mod.signals.map(s => s.name));
         if (names.size !== mod.signals.length) { err(wm, 'duplicate signal names after overrides'); }
         walkExprs(wm, { signals: mod.signals, failureModes: mod.failureModes, alarms: mod.alarms },
-          { sig: names, wu: wuNames, param: new Set(Object.keys(mod.params)), uow: uowAttrs, sp });
+          { sig: names, wu: wuNames, param: new Set(Object.keys(mod.params)), uow: uowAttrs, sp, product: productAttrs, peer: peerNames });
         for (const f of mod.failureModes) { for (const e of f.effects) { if (!names.has(e.signal)) { err(wm, f.id + ': effect on unknown signal ' + e.signal); } } }
       }
       if (!m.failureModes.length) { warn(w, 'no failure modes — the analytics have nothing to find here'); }
+      /* fact budget (plc-interface.md § Count batching): ≤ 30 facts per sim-minute per WorkUnit at nominal rate */
+      if (m.plc.facts) {
+        const pr = m.process;
+        const lit = v => (typeof v === 'number' ? v : null);
+        let ppm = null;
+        if (pr.type === 'continuousStrip' && lit(pr.nominalSpeed) !== null && pr.pieceLengthM) { ppm = lit(pr.nominalSpeed) / pr.pieceLengthM.min * (pr.multsPerPass ? pr.multsPerPass.max : 1); }
+        if (pr.type === 'cyclic' && lit(pr.nominalCpm) !== null) { ppm = lit(pr.nominalCpm) * (pr.partsPerCycle || 1); }
+        if (pr.type === 'continuousFlow' && lit(pr.nominalRate) !== null) { ppm = lit(pr.nominalRate); }
+        if (ppm !== null) {
+          const fpm = ppm / m.plc.countBatchPieces + Math.min(ppm, 60 / m.plc.countBatchSec);
+          if (fpm > 30) { warn(w, 'about ' + Math.round(fpm) + ' Count facts per sim-minute (budget 30): raise plc.countBatchPieces, or set plc.facts false for a utility'); }
+        }
+      }
     }
     const paths = new Set();
     for (const t of resolved.tags) { if (paths.has(t.path)) { err(where, 'duplicate tag path ' + t.path); } paths.add(t.path); }

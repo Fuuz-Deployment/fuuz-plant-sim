@@ -1,0 +1,51 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "furnaceTransformer", "kind": "module", "name": "Furnace transformer (OFWF)",
+  "description": "EAF / LF furnace transformer with oil-water cooler. Load = wu.ActivePower / ratedMVA (the machine must have an ActivePower signal in MW). Top oil 50-70 C, winding hot spot 70-95 C, online DGA hydrogen 20-60 ppm normal and above 300-500 ppm with insulation breakdown, cooler water about 1.2 m3/h per MVA.",
+  "industries": ["steel-mill"], "params": { "ratedMVA": 120, "oilRiseC": 40, "windingRiseC": 65 },
+  "signals": [
+    {
+      "name": "TopOilTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 1, "sampleMs": 10000, "deadband": 0.3,
+      "push": "5m",
+      "behavior": {
+        "type": "thermal", "ambient": "ambient", "rise": "param.oilRiseC", "load": "wu.ActivePower / param.ratedMVA", "tauSec": 5400, "noise": { "sigma": 0.1 }
+      }
+    },
+    {
+      "name": "WindingHotSpot", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 160, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "behavior": {
+        "type": "thermal", "ambient": "ambient", "rise": "param.windingRiseC", "load": "wu.ActivePower / param.ratedMVA", "tauSec": 900,
+        "noise": { "sigma": 0.3 }
+      }
+    },
+    {
+      "name": "DgaHydrogen", "description": "Online dissolved-gas monitor, hydrogen", "dataType": "Double", "unit": "ppm", "lo": 0, "hi": 5000,
+      "class": "PROCESS", "decimals": 0, "sampleMs": 60000, "deadband": 2, "push": "5m",
+      "behavior": { "type": "follow", "target": 35, "lagSec": 7200, "noise": { "sigma": 1 } }
+    },
+    {
+      "name": "CoolingWaterFlow", "dataType": "Double", "unit": "m3/h", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 1,
+      "behavior": { "type": "follow", "target": "param.ratedMVA * 1.2", "lagSec": 60, "noise": { "sigmaPct": 0.5 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "insulationDegradation", "name": "Winding insulation degradation (DGA)", "category": "electrical", "mtbfHours": 40000,
+      "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 500, "max": 2000 },
+      "effects": [
+        { "signal": "DgaHydrogen", "mode": "add", "shape": "exp", "magnitude": 600 },
+        { "signal": "WindingHotSpot", "mode": "add", "shape": "exp", "magnitude": 8 }
+      ],
+      "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 1440, "max": 4320 }, "alarm": "buchholzTrip" }
+    },
+    {
+      "id": "oilCoolerFouling", "name": "Oil-water cooler fouling", "category": "thermal", "mtbfHours": 10000, "onsetToPHours": { "min": 200, "max": 800 },
+      "pfHours": { "min": 300, "max": 1000 },
+      "effects": [
+        { "signal": "TopOilTemp", "mode": "add", "shape": "exp", "magnitude": 16 },
+        { "signal": "CoolingWaterFlow", "mode": "mul", "shape": "exp", "magnitude": -0.3 }
+      ],
+      "atFailure": { "state": "Slow", "reason": "POWER_LIMIT", "durationMin": { "min": 240, "max": 720 } }
+    }
+  ],
+  "alarms": [{ "id": "buchholzTrip", "code": "XFMR_BUCHHOLZ_TRIP", "severity": 5, "text": "Furnace transformer Buchholz / differential trip", "trips": true }]
+}

@@ -1,0 +1,122 @@
+{
+  "$schema": "../../contracts/binding.schema.json", "plantType": "aerospace", "tenant": "mesIsa95", "snapshot": "../mesIsa95.equipment.json",
+  "enterprise": { "code": "ENT-ACME", "status": "existing" },
+  "site": { "code": "SITE-AERO", "status": "proposed", "description": "Create Site SITE-AERO \"Aerospace structures plant\" under ENT-ACME" },
+  "nodes": {
+    "AREA-AERO-MACH": { "code": "AREA-AERO-MACH", "status": "proposed", "description": "Create Area AREA-AERO-MACH \"Structural machining\" under SITE-AERO" },
+    "LINE-5AX": { "code": "LINE-5AX", "status": "proposed", "description": "Create ProductionLine LINE-5AX \"5-axis machining\" under AREA-AERO-MACH" },
+    "WC-5AX-1": { "code": "WC-5AX-1", "status": "proposed", "description": "Create WorkCell WC-5AX-1 \"5-axis cell 1\" under LINE-5AX" },
+    "HMC-5AX-01": {
+      "code": "HMC-5AX-01", "status": "proposed",
+      "description": "Create WorkUnit HMC-5AX-01 \"5-axis HMC 1 (aluminium, 24k rpm)\" (CNC machining center (3- to 5-axis)) under WC-5AX-1"
+    },
+    "HMC-5AX-01-SPINDLE": {
+      "code": "HMC-5AX-01-SPINDLE", "status": "proposed",
+      "description": "Create EquipmentModule HMC-5AX-01-SPINDLE \"Motor spindle\" (Motor spindle (CNC)) under HMC-5AX-01"
+    },
+    "HMC-5AX-01-COOLANT": {
+      "code": "HMC-5AX-01-COOLANT", "status": "proposed",
+      "description": "Create EquipmentModule HMC-5AX-01-COOLANT \"High-pressure coolant\" (Machine coolant system (sump, pump, filter)) under HMC-5AX-01"
+    },
+    "HMC-5AX-01-PLC": {
+      "code": "HMC-5AX-01-PLC", "status": "proposed",
+      "description": "Create ControlModule HMC-5AX-01-PLC \"CNC control\" (CNC control cabinet (ControlModule)) under HMC-5AX-01"
+    },
+    "HMC-5AX-02": {
+      "code": "HMC-5AX-02", "status": "proposed",
+      "description": "Create WorkUnit HMC-5AX-02 \"5-axis HMC 2 (titanium, high torque)\" (CNC machining center (3- to 5-axis)) under WC-5AX-1"
+    },
+    "HMC-5AX-02-SPINDLE": {
+      "code": "HMC-5AX-02-SPINDLE", "status": "proposed",
+      "description": "Create EquipmentModule HMC-5AX-02-SPINDLE \"Motor spindle\" (Motor spindle (CNC)) under HMC-5AX-02"
+    },
+    "HMC-5AX-02-COOLANT": {
+      "code": "HMC-5AX-02-COOLANT", "status": "proposed",
+      "description": "Create EquipmentModule HMC-5AX-02-COOLANT \"High-pressure coolant\" (Machine coolant system (sump, pump, filter)) under HMC-5AX-02"
+    },
+    "HMC-5AX-02-PLC": {
+      "code": "HMC-5AX-02-PLC", "status": "proposed",
+      "description": "Create ControlModule HMC-5AX-02-PLC \"CNC control\" (CNC control cabinet (ControlModule)) under HMC-5AX-02"
+    },
+    "WC-5AX-2": { "code": "WC-5AX-2", "status": "proposed", "description": "Create WorkCell WC-5AX-2 \"5-axis cell 2\" under LINE-5AX" },
+    "HMC-5AX-03": {
+      "code": "HMC-5AX-03", "status": "proposed",
+      "description": "Create WorkUnit HMC-5AX-03 \"5-axis HMC 3 (aluminium, 24k rpm)\" (CNC machining center (3- to 5-axis)) under WC-5AX-2"
+    },
+    "HMC-5AX-03-SPINDLE": {
+      "code": "HMC-5AX-03-SPINDLE", "status": "proposed",
+      "description": "Create EquipmentModule HMC-5AX-03-SPINDLE \"Motor spindle\" (Motor spindle (CNC)) under HMC-5AX-03"
+    },
+    "HMC-5AX-03-COOLANT": {
+      "code": "HMC-5AX-03-COOLANT", "status": "proposed",
+      "description": "Create EquipmentModule HMC-5AX-03-COOLANT \"High-pressure coolant\" (Machine coolant system (sump, pump, filter)) under HMC-5AX-03"
+    },
+    "HMC-5AX-03-PLC": {
+      "code": "HMC-5AX-03-PLC", "status": "proposed",
+      "description": "Create ControlModule HMC-5AX-03-PLC \"CNC control\" (CNC control cabinet (ControlModule)) under HMC-5AX-03"
+    },
+    "HMC-5AX-04": {
+      "code": "HMC-5AX-04", "status": "proposed",
+      "description": "Create WorkUnit HMC-5AX-04 \"5-axis HMC 4 (titanium, high torque)\" (CNC machining center (3- to 5-axis)) under WC-5AX-2"
+    },
+    "HMC-5AX-04-SPINDLE": {
+      "code": "HMC-5AX-04-SPINDLE", "status": "proposed",
+      "description": "Create EquipmentModule HMC-5AX-04-SPINDLE \"Motor spindle\" (Motor spindle (CNC)) under HMC-5AX-04"
+    },
+    "HMC-5AX-04-COOLANT": {
+      "code": "HMC-5AX-04-COOLANT", "status": "proposed",
+      "description": "Create EquipmentModule HMC-5AX-04-COOLANT \"High-pressure coolant\" (Machine coolant system (sump, pump, filter)) under HMC-5AX-04"
+    },
+    "HMC-5AX-04-PLC": {
+      "code": "HMC-5AX-04-PLC", "status": "proposed",
+      "description": "Create ControlModule HMC-5AX-04-PLC \"CNC control\" (CNC control cabinet (ControlModule)) under HMC-5AX-04"
+    },
+    "AREA-COMPOSITES": { "code": "AREA-COMPOSITES", "status": "proposed", "description": "Create Area AREA-COMPOSITES \"Composites\" under SITE-AERO" },
+    "CELL-LAYUP": { "code": "CELL-LAYUP", "status": "proposed", "description": "Create ProcessCell CELL-LAYUP \"Lay-up\" under AREA-COMPOSITES" },
+    "LAYUP-CR-01": {
+      "code": "LAYUP-CR-01", "status": "proposed",
+      "description": "Create Unit LAYUP-CR-01 \"Lay-up cleanroom 1 (ISO 8)\" (Composite lay-up cleanroom (ISO 8)) under CELL-LAYUP"
+    },
+    "CELL-CURE": { "code": "CELL-CURE", "status": "proposed", "description": "Create ProcessCell CELL-CURE \"Cure\" under AREA-COMPOSITES" },
+    "AUTOCLAVE-01": {
+      "code": "AUTOCLAVE-01", "status": "proposed",
+      "description": "Create Unit AUTOCLAVE-01 \"Autoclave 1 (4.5 m x 12 m)\" (Composite cure autoclave) under CELL-CURE"
+    },
+    "AUTOCLAVE-02": {
+      "code": "AUTOCLAVE-02", "status": "proposed",
+      "description": "Create Unit AUTOCLAVE-02 \"Autoclave 2 (3 m x 8 m)\" (Composite cure autoclave) under CELL-CURE"
+    },
+    "AREA-AERO-QA": { "code": "AREA-AERO-QA", "status": "proposed", "description": "Create Area AREA-AERO-QA \"Quality and metrology\" under SITE-AERO" },
+    "LINE-AERO-QA": { "code": "LINE-AERO-QA", "status": "proposed", "description": "Create ProductionLine LINE-AERO-QA \"Metrology\" under AREA-AERO-QA" },
+    "WC-CMM": { "code": "WC-CMM", "status": "proposed", "description": "Create WorkCell WC-CMM \"CMM lab\" under LINE-AERO-QA" },
+    "CMM-01": {
+      "code": "CMM-01", "status": "proposed", "description": "Create WorkUnit CMM-01 \"Scanning CMM 1\" (Coordinate measuring machine (scanning)) under WC-CMM"
+    },
+    "CMM-02": {
+      "code": "CMM-02", "status": "proposed", "description": "Create WorkUnit CMM-02 \"Scanning CMM 2\" (Coordinate measuring machine (scanning)) under WC-CMM"
+    },
+    "AREA-AERO-UTIL": { "code": "AREA-AERO-UTIL", "status": "proposed", "description": "Create Area AREA-AERO-UTIL \"Utilities\" under SITE-AERO" },
+    "LINE-AERO-UTIL": { "code": "LINE-AERO-UTIL", "status": "proposed", "description": "Create ProductionLine LINE-AERO-UTIL \"Plant utilities\" under AREA-AERO-UTIL" },
+    "WC-AER-AIR": { "code": "WC-AER-AIR", "status": "proposed", "description": "Create WorkCell WC-AER-AIR \"Compressed air\" under LINE-AERO-UTIL" },
+    "COMP-AER-01": {
+      "code": "COMP-AER-01", "status": "proposed",
+      "description": "Create WorkUnit COMP-AER-01 \"Air compressor 1 (90 kW)\" (Rotary screw air compressor) under WC-AER-AIR"
+    },
+    "WC-AER-COOL": { "code": "WC-AER-COOL", "status": "proposed", "description": "Create WorkCell WC-AER-COOL \"Process cooling\" under LINE-AERO-UTIL" },
+    "CHILLER-AER-01": {
+      "code": "CHILLER-AER-01", "status": "proposed",
+      "description": "Create WorkUnit CHILLER-AER-01 \"Chiller (spindles, cleanroom AHU)\" (Process chiller (air-cooled screw, R-134a)) under WC-AER-COOL"
+    },
+    "WC-AER-DUST": { "code": "WC-AER-DUST", "status": "proposed", "description": "Create WorkCell WC-AER-DUST \"CFRP dust extraction\" under LINE-AERO-UTIL" },
+    "DC-AER-01": {
+      "code": "DC-AER-01", "status": "proposed",
+      "description": "Create WorkUnit DC-AER-01 \"CFRP trim dust collector\" (Pulse-jet baghouse dust / fume collector) under WC-AER-DUST"
+    },
+    "WC-AER-PWR": { "code": "WC-AER-PWR", "status": "proposed", "description": "Create WorkCell WC-AER-PWR \"Switchgear\" under LINE-AERO-UTIL" },
+    "PWR-AER-MAIN": {
+      "code": "PWR-AER-MAIN", "status": "proposed",
+      "description": "Create WorkUnit PWR-AER-MAIN \"Main incomer meter\" (Main incomer power meter) under WC-AER-PWR"
+    }
+  },
+  "notes": "Everything is proposed: SITE-AERO does not exist in mesIsa95. Area codes avoid the existing AREA-MACHINING (SITE-DETROIT). Composites use ProcessCell/Unit; machining, metrology and utilities use ProductionLine/WorkCell/WorkUnit. Utilities carry an AER infix so they never collide with other sites."
+}

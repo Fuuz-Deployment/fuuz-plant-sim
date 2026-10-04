@@ -1,0 +1,64 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "cleanroom", "kind": "machine", "name": "Composite lay-up cleanroom (ISO 8)",
+  "description": "Controlled contamination area for prepreg lay-up: 21 +/- 2 C, 50 +/- 10 %RH (lay-up stops below 35 %RH), particles >= 0.5 um 0.2-0.6 M/m3 against the ISO 8 limit of 3.52 M/m3, room +10..+15 Pa, AHU filter dP 200-450 Pa. Process: continuousFlow (plies/min); the AHU lives in this WorkUnit.",
+  "industries": ["aerospace"], "params": { "tempSetC": 21, "rhSet": 50, "supplyM3h": 18000 },
+  "signals": [
+    {
+      "name": "RoomTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 40, "class": "PROCESS", "decimals": 2, "sampleMs": 10000, "deadband": 0.2,
+      "push": "5m", "behavior": { "type": "follow", "target": "param.tempSetC", "lagSec": 600, "noise": { "sigma": 0.12 } }
+    },
+    {
+      "name": "RoomRh", "dataType": "Double", "unit": "%RH", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 10000, "deadband": 0.5,
+      "push": "5m", "behavior": { "type": "follow", "target": "param.rhSet", "lagSec": 900, "noise": { "sigma": 0.6 } }
+    },
+    {
+      "name": "Particles05", "description": "Particles >= 0.5 um", "dataType": "Double", "unit": "count/m3", "lo": 0, "hi": 10000000, "class": "PROCESS",
+      "decimals": 0, "sampleMs": 10000, "deadband": 10000, "push": "5m",
+      "behavior": { "type": "follow", "target": "120000 + running * 400000", "lagSec": 300, "noise": { "sigmaPct": 0.3, "pink": true } }
+    },
+    {
+      "name": "Particles5", "description": "Particles >= 5 um", "dataType": "Double", "unit": "count/m3", "lo": 0, "hi": 100000, "class": "PROCESS",
+      "decimals": 0, "sampleMs": 10000, "deadband": 100,
+      "behavior": { "type": "follow", "target": "800 + running * 3500", "lagSec": 300, "noise": { "sigmaPct": 0.5, "pink": true } }
+    },
+    {
+      "name": "RoomDp", "description": "Room pressure over the corridor", "dataType": "Double", "unit": "Pa", "lo": -20, "hi": 50, "class": "PROCESS",
+      "decimals": 1, "deadband": 0.3, "behavior": { "type": "follow", "target": 12, "lagSec": 120, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "FilterDp", "description": "AHU filter bank differential pressure", "dataType": "Double", "unit": "Pa", "lo": 0, "hi": 1000, "class": "PROCESS",
+      "decimals": 0, "sampleMs": 30000, "deadband": 2, "behavior": { "type": "follow", "target": 250, "lagSec": 3600, "noise": { "sigma": 2 } }
+    },
+    {
+      "name": "SupplyAirflow", "dataType": "Double", "unit": "m3/h", "lo": 0, "hi": 40000, "class": "PROCESS", "decimals": 0, "deadband": 50,
+      "behavior": { "type": "follow", "target": "param.supplyM3h", "lagSec": 300, "noise": { "sigmaPct": 0.3 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "ahuFilterLoading", "name": "AHU filter bank loading", "category": "process", "mtbfHours": 4000, "onsetToPHours": { "min": 100, "max": 400 },
+      "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "FilterDp", "mode": "add", "shape": "linear", "magnitude": 280 },
+        { "signal": "SupplyAirflow", "mode": "mul", "shape": "linear", "magnitude": -0.2 },
+        { "signal": "RoomDp", "mode": "add", "shape": "linear", "magnitude": -7 }
+      ],
+      "atFailure": { "state": "Slow", "reason": "ENV_SPEC", "durationMin": { "min": 240, "max": 720 } }
+    },
+    {
+      "id": "humidifierFailure", "name": "AHU humidifier failure", "category": "process", "mtbfHours": 3000, "onsetToPHours": { "min": 24, "max": 120 },
+      "pfHours": { "min": 24, "max": 120 }, "effects": [{ "signal": "RoomRh", "mode": "add", "shape": "exp", "magnitude": -20 }],
+      "atFailure": { "reason": "ENV_SPEC", "durationMin": { "min": 60, "max": 240 } }
+    },
+    {
+      "id": "ahuFanBeltWear", "name": "AHU fan belt wear / slip", "category": "wear", "mtbfHours": 5000, "onsetToPHours": { "min": 100, "max": 300 },
+      "pfHours": { "min": 100, "max": 400 },
+      "effects": [
+        { "signal": "SupplyAirflow", "mode": "mul", "shape": "exp", "magnitude": -0.15 },
+        { "signal": "RoomDp", "mode": "add", "shape": "exp", "magnitude": -6 },
+        { "signal": "Particles05", "mode": "mul", "shape": "exp", "magnitude": 0.6 }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 120, "max": 360 } }
+    }
+  ]
+}

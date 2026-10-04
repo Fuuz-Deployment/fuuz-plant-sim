@@ -1,0 +1,64 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "cncMachiningCenter", "kind": "machine", "name": "CNC machining center (3- to 5-axis)",
+  "description": "Vertical/horizontal/5-axis machining center. Cycle time per part from params, tool-monitoring load per cycle 40-60 % of the learned limit rising to 90-100 % as the critical tool wears, Z-axis load 15-35 %, machine power 8-40 kW, drawbar clamp force 15-25 kN new (alarm below about 12 kN). The critical tool is replaced at every changeover (ToolCutMinutes resets on changeoverEnd), so only long lots reach P or F. Process: cyclic.",
+  "industries": ["metal-fab", "aerospace"], "params": { "cycleSec": 360, "toolLoadPct": 50, "axisLoadPct": 25, "idleKw": 4, "cutKw": 18, "clampForceKn": 18 },
+  "signals": [
+    {
+      "name": "CycleTime", "dataType": "Double", "unit": "s", "lo": 0, "hi": 36000, "class": "PROCESS", "decimals": 1, "deadband": 1, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.cycleSec", "noise": { "sigma": 2 } }
+    },
+    {
+      "name": "ToolMonitorLoad", "description": "Peak load of the critical tool per cycle, % of the tool-monitor limit", "dataType": "Double", "unit": "%",
+      "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.toolLoadPct", "noise": { "sigma": 1.5 } }
+    },
+    {
+      "name": "ToolCutMinutes", "description": "Cutting minutes on the current critical tool", "dataType": "Double", "unit": "min", "lo": 0, "hi": 100000,
+      "class": "COUNTER", "decimals": 1, "deadband": 0.5, "push": "5m", "behavior": { "type": "counter", "rate": "running / 60", "resetOn": "changeoverEnd" }
+    },
+    {
+      "name": "AxisZLoad", "dataType": "Double", "unit": "%", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * param.axisLoadPct", "lagSec": 2, "noise": { "sigma": 1.5, "pink": true } }
+    },
+    {
+      "name": "MachinePower", "dataType": "Double", "unit": "kW", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": {
+        "type": "follow", "target": "param.idleKw + running * param.cutKw * (0.5 + 0.5 * step(sin(t * 0.09), -0.3))", "lagSec": 2, "noise": { "sigmaPct": 0.5 }
+      }
+    },
+    {
+      "name": "ClampForce", "description": "Spindle drawbar clamp force, measured at tool clamp", "dataType": "Double", "unit": "kN", "lo": 0, "hi": 80,
+      "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.clampForceKn", "noise": { "sigma": 0.25 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "toolWear", "name": "Critical cutting tool wear", "category": "tooling", "usageDriven": { "signal": "ToolCutMinutes", "pAt": 300, "fAt": 420 },
+      "effects": [
+        { "signal": "ToolMonitorLoad", "mode": "add", "shape": "exp", "magnitude": 45 },
+        { "signal": "MachinePower", "mode": "add", "shape": "exp", "magnitude": "running * 0.25 * param.cutKw" }
+      ],
+      "quality": [{ "characteristic": "featureDeviation", "shift": 18 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 15, "max": 40 } },
+      "repair": { "resetsSignals": ["ToolCutMinutes"], "event": "toolChange" }
+    },
+    {
+      "id": "zAxisBallScrewWear", "name": "Z-axis ball screw / support bearing wear", "category": "wear", "mtbfHours": 15000,
+      "onsetToPHours": { "min": 500, "max": 1500 }, "pfHours": { "min": 500, "max": 2000 },
+      "effects": [
+        { "signal": "AxisZLoad", "mode": "add", "shape": "exp", "magnitude": "running * 10" },
+        { "signal": "AxisZLoad", "mode": "add", "shape": "noise", "magnitude": 2 }
+      ],
+      "quality": [{ "characteristic": "featureDeviation", "shift": 12 }], "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 960, "max": 2880 } }
+    },
+    {
+      "id": "drawbarSpringFatigue", "name": "Drawbar disc-spring fatigue (clamp force loss)", "category": "wear", "mtbfHours": 6000,
+      "onsetToPHours": { "min": 500, "max": 1500 }, "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "ClampForce", "mode": "add", "shape": "exp", "magnitude": -7 },
+        { "signal": "ToolMonitorLoad", "mode": "add", "shape": "noise", "magnitude": 4 }
+      ],
+      "quality": [{ "characteristic": "featureDeviation", "shift": 10 }], "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 720 } }
+    }
+  ]
+}

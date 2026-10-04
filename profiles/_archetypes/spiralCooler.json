@@ -1,0 +1,37 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "spiralCooler", "kind": "machine", "name": "Spiral bread cooler",
+  "description": "Ambient/refrigerated spiral cooler: air 16-20 C at 65-75 %RH, product exit 28-32 C (must be below about 35 C to slice), evaporator air-side dP 100-150 Pa clean. A failed defrost lets frost build: coil dP rises, air and product warm. Process: continuousFlow (loaves/min), with a conveyor module for the spiral belt.",
+  "industries": ["food-beverage"], "params": { "airSetC": 18 },
+  "signals": [
+    {
+      "name": "AirTemp", "dataType": "Double", "unit": "degC", "lo": -10, "hi": 50, "class": "PROCESS", "decimals": 2, "sampleMs": 5000, "deadband": 0.2,
+      "behavior": { "type": "follow", "target": "param.airSetC + 2 * running", "lagSec": 300, "noise": { "sigma": 0.15 } }
+    },
+    {
+      "name": "AirRh", "dataType": "Double", "unit": "%RH", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 1,
+      "behavior": { "type": "follow", "target": 70, "lagSec": 300, "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "ProductExitTemp", "description": "IR product temperature at the cooler exit", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100,
+      "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 0.3, "push": "5m",
+      "behavior": { "type": "follow", "target": "running ? 30 : sig.AirTemp", "lagSec": 300, "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "CoilDp", "description": "Evaporator coil air-side differential pressure", "dataType": "Double", "unit": "Pa", "lo": 0, "hi": 600,
+      "class": "PROCESS", "decimals": 0, "sampleMs": 5000, "deadband": 2,
+      "behavior": { "type": "follow", "target": 120, "lagSec": 300, "noise": { "sigma": 1.5 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "defrostFailure", "name": "Evaporator defrost failure (frost build-up)", "category": "thermal", "mtbfHours": 1500,
+      "onsetToPHours": { "min": 12, "max": 48 }, "pfHours": { "min": 24, "max": 72 },
+      "effects": [
+        { "signal": "CoilDp", "mode": "add", "shape": "linear", "magnitude": 180 },
+        { "signal": "AirTemp", "mode": "add", "shape": "linear", "magnitude": 6 },
+        { "signal": "ProductExitTemp", "mode": "add", "shape": "linear", "magnitude": "running * 8" }
+      ],
+      "quality": [{ "characteristic": "exitTemp", "shift": 8 }], "atFailure": { "state": "Slow", "reason": "DEFROST", "durationMin": { "min": 30, "max": 90 } }
+    }
+  ]
+}

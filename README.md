@@ -6,7 +6,9 @@ every sample in QuestDB at the edge. It pushes a few facts to the MES in real ti
 store-and-forward, and the rest every 5 minutes.
 
 - **Plan:** [PLAN.md](PLAN.md). **Contracts:** [contracts/](contracts/). Read these before building anything.
-- **Status:** wave 0 done (contracts, hierarchy snapshot, compose skeleton). Waves 1–3 are in progress.
+- **Status:** waves 0 and 1 done (contracts v1.1, engine, collector, netctl, console shell, five
+  non-steel plant types). Wave 2 (steel processing, analytics, console tabs) is next.
+- QuestDB read/write rules that tests proved: [contracts/questdb-notes.md](contracts/questdb-notes.md).
 - **Nothing goes to Fuuz until the local build is signed off.** `tools/pull-hierarchy.mjs` is
   read-only.
 

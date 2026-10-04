@@ -86,7 +86,13 @@ The mailbox is `PLC/Facts/Seq` (UInt32, monotonic, never resets while the plant 
 | `CoilEnd` | `{lotNumber, remainingKg, lengthRunM}` | informational. It pre-fills the coil-off weight. |
 
 **Count batching**: a `Count` fact every `plc.countBatchPieces` pieces or `plc.countBatchSec`
-seconds, whichever comes first, plus a final partial batch at `cutLineDone`. The sum of
+seconds, whichever comes first, plus a final partial batch at `cutLineDone`. **Facts are for
+machines the MES tracks production on.**
+- **Utilities** (compressors, meters, HVAC, dust collectors, HPU stations) set **`plc.facts:
+  false`**. Their data is analysis, so it goes through the 5-minute stream only.
+- `continuousFlow` machines that keep facts set `countBatchPieces` to a lot-sized number.
+- Budget: **≤ 30 facts per sim-minute per WorkUnit**, so the 64-fact ring holds at least 2 s of
+  wall time at the maximum time factor of 60x with 1 s publishing. The validator warns above it. The sum of
 `pieces` over Count facts must equal `Status/GoodCount` growth. The integration test checks this.
 
 **Autonomous machines** emit the same facts (Stop/Resume/Count/CriticalAlarm) with

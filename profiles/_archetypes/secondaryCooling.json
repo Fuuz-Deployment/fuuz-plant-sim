@@ -1,0 +1,37 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "secondaryCooling", "kind": "module", "name": "Caster secondary cooling (spray zones)",
+  "description": "Air-mist spray zones below the mould: zone 1 flow 80-150 m3/h scaled with cast speed, header 6-10 bar, strand surface at the straightener 950-1000 C (pyrometer). Nozzle clogging cuts flow, raises header pressure and surface temperature, and causes corner cracks.",
+  "industries": ["steel-mill"], "params": { "zoneFlowM3h": 120 },
+  "signals": [
+    {
+      "name": "Zone1Flow", "dataType": "Double", "unit": "m3/h", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * param.zoneFlowM3h * speedPct", "lagSec": 10, "noise": { "sigmaPct": 0.6 } }
+    },
+    {
+      "name": "Zone4Flow", "dataType": "Double", "unit": "m3/h", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * param.zoneFlowM3h * 0.4 * speedPct", "lagSec": 10, "noise": { "sigmaPct": 0.6 } }
+    },
+    {
+      "name": "SprayHeaderPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * 8", "lagSec": 5, "noise": { "sigma": 0.05 } }
+    },
+    {
+      "name": "SurfaceTempExit", "description": "Strand surface pyrometer at the straightener", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 1300,
+      "class": "PROCESS", "decimals": 0, "deadband": 2,
+      "behavior": { "type": "follow", "target": "running ? 980 : 450", "lagSec": 120, "noise": { "sigma": 4 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "sprayNozzleClogging", "name": "Spray nozzle clogging", "category": "process", "mtbfHours": 2000, "onsetToPHours": { "min": 72, "max": 240 },
+      "pfHours": { "min": 72, "max": 240 },
+      "effects": [
+        { "signal": "Zone1Flow", "mode": "mul", "shape": "linear", "magnitude": -0.3 },
+        { "signal": "SprayHeaderPressure", "mode": "add", "shape": "linear", "magnitude": "running * 1.2" },
+        { "signal": "SurfaceTempExit", "mode": "add", "shape": "linear", "magnitude": "running * 45" }
+      ],
+      "quality": [{ "characteristic": "cornerCrackIndex", "shift": 1.5 }],
+      "atFailure": { "state": "Slow", "reason": "SPRAY_MAINT", "durationMin": { "min": 120, "max": 360 } }
+    }
+  ]
+}

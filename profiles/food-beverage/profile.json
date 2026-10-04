@@ -1,0 +1,1800 @@
+{
+  "$schema": "../../contracts/profile.schema.json",
+  "id": "food-beverage",
+  "name": "Food & beverage (bakery + dairy)",
+  "description": "A two-area food plant on a proposed SITE-FOODS: a pan-bread line (spiral mixer -> tunnel oven -> spiral cooler -> slicer/bagger with metal detector and checkweigher, coupled with buffers) and a dairy cell (HTST pasteuriser with flow diversion -> jug filler with checkweigher, and a CIP skid), plus glycol chiller, compressed air, flour-dust collector and power.",
+  "version": "1.0.0",
+  "card": {
+    "tagline": "Dough to loaf, raw milk to jug: HTST divert, ovens, CIP",
+    "icon": "bakery_dining",
+    "highlights": [
+      "HTST hold >= 72 C with flow diversion and regen pressure",
+      "Mixer and CIP as batch phases, filler as cyclic",
+      "Fouling, slicer blade wear, metal-detector drift"
+    ]
+  },
+  "unitOfWork": {
+    "kind": "batch",
+    "label": "Batch",
+    "idPrefix": "B-",
+    "attributes": [
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "materialCode",
+        "type": "string"
+      },
+      {
+        "name": "recipe",
+        "type": "string"
+      },
+      {
+        "name": "batchKg",
+        "type": "number",
+        "unit": "kg"
+      },
+      {
+        "name": "bakeC",
+        "type": "number",
+        "unit": "degC",
+        "description": "oven set (bakery recipes; 0 for dairy)"
+      },
+      {
+        "name": "holdC",
+        "type": "number",
+        "unit": "degC",
+        "description": "HTST hold set (dairy recipes; 0 for bakery)"
+      },
+      {
+        "name": "fillMl",
+        "type": "number",
+        "unit": "ml",
+        "description": "fill volume (dairy; 0 for bakery)"
+      },
+      {
+        "name": "packG",
+        "type": "number",
+        "unit": "g",
+        "description": "declared pack weight (bakery; 0 for dairy)"
+      }
+    ]
+  },
+  "materials": [
+    {
+      "code": "DOUGH-WHITE",
+      "name": "White pan bread dough",
+      "weight": 3,
+      "attributes": {
+        "recipe": "WHITE-LOAF",
+        "batchKg": 400,
+        "bakeC": 230,
+        "holdC": 0,
+        "fillMl": 0,
+        "packG": 680
+      }
+    },
+    {
+      "code": "DOUGH-WHEAT",
+      "name": "Whole wheat dough",
+      "weight": 2,
+      "attributes": {
+        "recipe": "WHEAT-LOAF",
+        "batchKg": 380,
+        "bakeC": 225,
+        "holdC": 0,
+        "fillMl": 0,
+        "packG": 680
+      }
+    },
+    {
+      "code": "DOUGH-BRIOCHE",
+      "name": "Brioche-style dough",
+      "weight": 1,
+      "attributes": {
+        "recipe": "BRIOCHE",
+        "batchKg": 350,
+        "bakeC": 210,
+        "holdC": 0,
+        "fillMl": 0,
+        "packG": 500
+      }
+    },
+    {
+      "code": "MILK-2PCT",
+      "name": "Standardised 2 % milk",
+      "weight": 3,
+      "attributes": {
+        "recipe": "MILK-2",
+        "batchKg": 10000,
+        "bakeC": 0,
+        "holdC": 73.5,
+        "fillMl": 1890,
+        "packG": 0
+      }
+    },
+    {
+      "code": "MILK-WHOLE",
+      "name": "Whole milk",
+      "weight": 2,
+      "attributes": {
+        "recipe": "MILK-WHOLE",
+        "batchKg": 10000,
+        "bakeC": 0,
+        "holdC": 73.5,
+        "fillMl": 1890,
+        "packG": 0
+      }
+    },
+    {
+      "code": "MILK-CHOC",
+      "name": "Chocolate milk base",
+      "weight": 1,
+      "attributes": {
+        "recipe": "MILK-CHOC",
+        "batchKg": 8000,
+        "bakeC": 0,
+        "holdC": 76,
+        "fillMl": 946,
+        "packG": 0
+      }
+    }
+  ],
+  "products": [
+    {
+      "code": "FB-WHITE-680",
+      "name": "White sandwich loaf 680 g",
+      "materialCodes": [
+        "DOUGH-WHITE"
+      ],
+      "workUnits": [
+        "MIXER-1",
+        "OVEN-1",
+        "COOLER-1",
+        "BAGGER-1",
+        "MIXER-2",
+        "OVEN-2",
+        "COOLER-2",
+        "BAGGER-2"
+      ]
+    },
+    {
+      "code": "FB-WHEAT-680",
+      "name": "Whole wheat loaf 680 g",
+      "materialCodes": [
+        "DOUGH-WHEAT"
+      ],
+      "workUnits": [
+        "MIXER-1",
+        "OVEN-1",
+        "COOLER-1",
+        "BAGGER-1",
+        "MIXER-2",
+        "OVEN-2",
+        "COOLER-2",
+        "BAGGER-2"
+      ]
+    },
+    {
+      "code": "FB-BRIOCHE-500",
+      "name": "Brioche loaf 500 g",
+      "materialCodes": [
+        "DOUGH-BRIOCHE"
+      ],
+      "workUnits": [
+        "MIXER-2",
+        "OVEN-2",
+        "COOLER-2",
+        "BAGGER-2"
+      ]
+    },
+    {
+      "code": "FB-MILK2-HG",
+      "name": "2 % milk, half gallon",
+      "materialCodes": [
+        "MILK-2PCT"
+      ],
+      "workUnits": [
+        "HTST-1",
+        "FILLER-1",
+        "HTST-2",
+        "FILLER-2"
+      ]
+    },
+    {
+      "code": "FB-WHOLE-HG",
+      "name": "Whole milk, half gallon",
+      "materialCodes": [
+        "MILK-WHOLE"
+      ],
+      "workUnits": [
+        "HTST-1",
+        "FILLER-1",
+        "HTST-2",
+        "FILLER-2"
+      ]
+    },
+    {
+      "code": "FB-CHOC-QT",
+      "name": "Chocolate milk, quart",
+      "materialCodes": [
+        "MILK-CHOC"
+      ],
+      "workUnits": [
+        "HTST-2",
+        "FILLER-2"
+      ]
+    }
+  ],
+  "shifts": {
+    "timeZone": "America/New_York",
+    "starts": [
+      "06:00",
+      "14:00",
+      "22:00"
+    ],
+    "plannedDownMinPerShift": 20,
+    "weekendsOff": false
+  },
+  "ambient": {
+    "meanC": 24,
+    "dailySwingC": 5
+  },
+  "reasons": {
+    "BREAKDOWN": "Breakdown",
+    "ELECTRICAL": "Electrical fault",
+    "HYDRAULIC": "Hydraulic fault",
+    "OVERTEMP": "Over-temperature trip",
+    "FILTER": "Filter change / blocked",
+    "TOOLING": "Change parts / blades",
+    "QUALITY": "Quality hold",
+    "JAM": "Jam",
+    "OVEN_TEMP": "Oven temperature low",
+    "DEFROST": "Defrost / icing",
+    "CIP_DUE": "CIP due (fouled)",
+    "REGEN_LEAK": "Regenerator leak",
+    "CIP_FAIL": "CIP failed / repeat",
+    "REFRIGERATION": "Refrigeration fault",
+    "POWER_QUALITY": "Power quality event",
+    "INGREDIENT_WAIT": "Waiting for ingredients",
+    "OPERATOR": "Operator stop",
+    "PAN_JAM": "Pan jam",
+    "BAG_JAM": "Bag jam",
+    "CLIP_JAM": "Clip / tie jam",
+    "DIVERT": "Flow diverted",
+    "SILO_CHANGE": "Raw silo change",
+    "CAP_JAM": "Cap jam",
+    "BOTTLE_JAM": "Container jam",
+    "CHANGEOVER": "Changeover",
+    "SETUP": "Setup",
+    "WAIT_MATERIAL": "Waiting for material",
+    "SANITATION": "Sanitation",
+    "BREAK": "Planned break",
+    "MAINTENANCE": "Planned maintenance"
+  },
+  "sizes": {
+    "S": {
+      "include": [
+        "LINE-BREAD-1",
+        "CELL-PASTEUR-1",
+        "CIP-1"
+      ],
+      "description": "Bread line 1 and the HTST / filler cell with CIP"
+    },
+    "M": {
+      "include": [
+        "LINE-BREAD-1",
+        "CELL-PASTEUR-1",
+        "CIP-1",
+        "AREA-FDS-UTIL"
+      ],
+      "description": "Bread line 1, dairy cell 1 with CIP, utilities"
+    },
+    "L": {
+      "include": "*",
+      "description": "Two bread lines, two dairy cells, utilities"
+    }
+  },
+  "tree": [
+    {
+      "key": "AREA-BAKERY",
+      "level": "Area",
+      "name": "Bakery",
+      "children": [
+        {
+          "key": "LINE-BREAD-1",
+          "level": "ProductionLine",
+          "name": "Pan bread line 1",
+          "line": {
+            "sequence": [
+              "MIXER-1",
+              "OVEN-1",
+              "COOLER-1",
+              "BAGGER-1"
+            ],
+            "buffers": [
+              {
+                "after": "MIXER-1",
+                "capacity": 2,
+                "unit": "batch"
+              },
+              {
+                "after": "COOLER-1",
+                "capacity": 400,
+                "unit": "loaf"
+              }
+            ]
+          },
+          "children": [
+            {
+              "key": "WC-BREAD1-MIX",
+              "level": "WorkCell",
+              "name": "Mixing",
+              "children": [
+                {
+                  "key": "MIXER-1",
+                  "level": "WorkUnit",
+                  "name": "Spiral mixer 1",
+                  "machine": {
+                    "archetype": "spiralMixer",
+                    "process": {
+                      "type": "batch",
+                      "phases": [
+                        {
+                          "name": "Load",
+                          "durationMin": {
+                            "min": 3,
+                            "max": 5
+                          },
+                          "producing": false
+                        },
+                        {
+                          "name": "MixSlow",
+                          "durationMin": {
+                            "min": 3,
+                            "max": 4
+                          },
+                          "producing": true,
+                          "setpoints": {
+                            "rpm": 110
+                          }
+                        },
+                        {
+                          "name": "MixFast",
+                          "durationMin": {
+                            "min": 5,
+                            "max": 7
+                          },
+                          "producing": true,
+                          "setpoints": {
+                            "rpm": 220
+                          }
+                        },
+                        {
+                          "name": "Discharge",
+                          "durationMin": {
+                            "min": 2,
+                            "max": 3
+                          },
+                          "producing": false
+                        }
+                      ],
+                      "batchQty": {
+                        "min": 380,
+                        "max": 400
+                      },
+                      "batchUnit": "kg",
+                      "turnaroundMin": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 240,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "INGREDIENT_WAIT",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.03
+                    },
+                    "quality": {
+                      "characteristics": [
+                        {
+                          "name": "doughTemp",
+                          "unit": "degC",
+                          "target": 26,
+                          "lsl": 24,
+                          "usl": 28,
+                          "sigma": 0.6,
+                          "per": "uow"
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "MIXER-1-DRIVE",
+                      "level": "EquipmentModule",
+                      "name": "Spiral drive",
+                      "module": {
+                        "archetype": "gearDrive",
+                        "params": {
+                          "motorFlaA": 75,
+                          "loadFactor": 0.6,
+                          "vibBase": 1.6,
+                          "oilRiseC": 25,
+                          "windingRiseC": 50
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-BREAD1-BAKE",
+              "level": "WorkCell",
+              "name": "Baking",
+              "children": [
+                {
+                  "key": "OVEN-1",
+                  "level": "WorkUnit",
+                  "name": "Tunnel oven 1",
+                  "machine": {
+                    "archetype": "tunnelOven",
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 32,
+                      "rateUnit": "loaf",
+                      "uowDurationMin": {
+                        "min": 60,
+                        "max": 180
+                      },
+                      "changeoverMin": {
+                        "min": 10,
+                        "max": 30
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 480,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 6
+                      },
+                      "minorStopReasons": [
+                        "PAN_JAM",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.05
+                    },
+                    "quality": {
+                      "scrapRate": 0.005,
+                      "characteristics": [
+                        {
+                          "name": "coreTemp",
+                          "unit": "degC",
+                          "target": 96,
+                          "lsl": 92,
+                          "usl": 99,
+                          "sigma": 0.8,
+                          "per": "interval",
+                          "everyMin": 20
+                        },
+                        {
+                          "name": "crustColour",
+                          "unit": "L*",
+                          "target": 55,
+                          "lsl": 50,
+                          "usl": 60,
+                          "sigma": 1.2,
+                          "per": "interval",
+                          "everyMin": 30
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-BREAD1-COOL",
+              "level": "WorkCell",
+              "name": "Cooling",
+              "children": [
+                {
+                  "key": "COOLER-1",
+                  "level": "WorkUnit",
+                  "name": "Spiral cooler 1",
+                  "machine": {
+                    "archetype": "spiralCooler",
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 32,
+                      "rateUnit": "loaf",
+                      "uowDurationMin": {
+                        "min": 60,
+                        "max": 180
+                      },
+                      "changeoverMin": {
+                        "min": 5,
+                        "max": 10
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 600,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "JAM"
+                      ],
+                      "starvedProb": 0.03
+                    },
+                    "quality": {
+                      "characteristics": [
+                        {
+                          "name": "exitTemp",
+                          "unit": "degC",
+                          "target": 30,
+                          "usl": 35,
+                          "sigma": 0.8,
+                          "per": "interval",
+                          "everyMin": 30
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "COOLER-1-SPIRAL",
+                      "level": "EquipmentModule",
+                      "name": "Spiral belt drive",
+                      "module": {
+                        "archetype": "conveyor",
+                        "params": {
+                          "beltSpeedMpm": 6,
+                          "driveFlaA": 18
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-BREAD1-PACK",
+              "level": "WorkCell",
+              "name": "Slicing and packing",
+              "children": [
+                {
+                  "key": "BAGGER-1",
+                  "level": "WorkUnit",
+                  "name": "Slicer / bagger 1",
+                  "machine": {
+                    "archetype": "slicerBagger",
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 35,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 500,
+                        "max": 2500
+                      },
+                      "stackParts": 12,
+                      "setupMin": {
+                        "min": 3,
+                        "max": 8
+                      },
+                      "changeoverMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 2
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 30,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 3
+                      },
+                      "minorStopReasons": [
+                        "BAG_JAM",
+                        "CLIP_JAM",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.004,
+                      "characteristics": [
+                        {
+                          "name": "sliceThickness",
+                          "unit": "mm",
+                          "target": 12.5,
+                          "lsl": 11.5,
+                          "usl": 13.5,
+                          "sigma": 0.3,
+                          "per": "piece",
+                          "sampleEvery": 200
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "BAGGER-1-MD",
+                      "level": "EquipmentModule",
+                      "name": "Metal detector",
+                      "module": {
+                        "archetype": "metalDetector"
+                      }
+                    },
+                    {
+                      "key": "BAGGER-1-CW",
+                      "level": "EquipmentModule",
+                      "name": "Checkweigher",
+                      "module": {
+                        "archetype": "checkweigher",
+                        "params": {
+                          "targetG": 690
+                        },
+                        "signals": [
+                          {
+                            "name": "NetWeight",
+                            "dataType": "Double",
+                            "unit": "g",
+                            "lo": 0,
+                            "hi": 5000,
+                            "class": "PROCESS",
+                            "decimals": 1,
+                            "deadband": 0.5,
+                            "behavior": {
+                              "type": "perCycle",
+                              "on": "piece",
+                              "value": "uow.packG > 0 ? uow.packG + 10 : param.targetG",
+                              "noise": {
+                                "sigma": 3
+                              }
+                            }
+                          },
+                          {
+                            "name": "MeanWeight",
+                            "description": "Rolling mean of the last 100 packs",
+                            "dataType": "Double",
+                            "unit": "g",
+                            "lo": 0,
+                            "hi": 5000,
+                            "class": "PROCESS",
+                            "decimals": 1,
+                            "deadband": 0.5,
+                            "behavior": {
+                              "type": "follow",
+                              "target": "uow.packG > 0 ? uow.packG + 10 : param.targetG",
+                              "lagSec": 120,
+                              "noise": {
+                                "sigma": 0.4
+                              }
+                            },
+                            "push": "5m"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-BREAD-2",
+          "level": "ProductionLine",
+          "name": "Pan bread line 2",
+          "line": {
+            "sequence": [
+              "MIXER-2",
+              "OVEN-2",
+              "COOLER-2",
+              "BAGGER-2"
+            ],
+            "buffers": [
+              {
+                "after": "MIXER-2",
+                "capacity": 2,
+                "unit": "batch"
+              },
+              {
+                "after": "COOLER-2",
+                "capacity": 400,
+                "unit": "loaf"
+              }
+            ]
+          },
+          "children": [
+            {
+              "key": "WC-BREAD2-MIX",
+              "level": "WorkCell",
+              "name": "Mixing",
+              "children": [
+                {
+                  "key": "MIXER-2",
+                  "level": "WorkUnit",
+                  "name": "Spiral mixer 2",
+                  "machine": {
+                    "archetype": "spiralMixer",
+                    "process": {
+                      "type": "batch",
+                      "phases": [
+                        {
+                          "name": "Load",
+                          "durationMin": {
+                            "min": 3,
+                            "max": 5
+                          },
+                          "producing": false
+                        },
+                        {
+                          "name": "MixSlow",
+                          "durationMin": {
+                            "min": 3,
+                            "max": 4
+                          },
+                          "producing": true,
+                          "setpoints": {
+                            "rpm": 110
+                          }
+                        },
+                        {
+                          "name": "MixFast",
+                          "durationMin": {
+                            "min": 5,
+                            "max": 7
+                          },
+                          "producing": true,
+                          "setpoints": {
+                            "rpm": 220
+                          }
+                        },
+                        {
+                          "name": "Discharge",
+                          "durationMin": {
+                            "min": 2,
+                            "max": 3
+                          },
+                          "producing": false
+                        }
+                      ],
+                      "batchQty": {
+                        "min": 380,
+                        "max": 400
+                      },
+                      "batchUnit": "kg",
+                      "turnaroundMin": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 240,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "INGREDIENT_WAIT",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.03
+                    },
+                    "quality": {
+                      "characteristics": [
+                        {
+                          "name": "doughTemp",
+                          "unit": "degC",
+                          "target": 26,
+                          "lsl": 24,
+                          "usl": 28,
+                          "sigma": 0.6,
+                          "per": "uow"
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "MIXER-2-DRIVE",
+                      "level": "EquipmentModule",
+                      "name": "Spiral drive",
+                      "module": {
+                        "archetype": "gearDrive",
+                        "params": {
+                          "motorFlaA": 75,
+                          "loadFactor": 0.6,
+                          "vibBase": 1.6,
+                          "oilRiseC": 25,
+                          "windingRiseC": 50
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-BREAD2-BAKE",
+              "level": "WorkCell",
+              "name": "Baking",
+              "children": [
+                {
+                  "key": "OVEN-2",
+                  "level": "WorkUnit",
+                  "name": "Tunnel oven 2",
+                  "machine": {
+                    "archetype": "tunnelOven",
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 32,
+                      "rateUnit": "loaf",
+                      "uowDurationMin": {
+                        "min": 60,
+                        "max": 180
+                      },
+                      "changeoverMin": {
+                        "min": 10,
+                        "max": 30
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 480,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 6
+                      },
+                      "minorStopReasons": [
+                        "PAN_JAM",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.05
+                    },
+                    "quality": {
+                      "scrapRate": 0.005,
+                      "characteristics": [
+                        {
+                          "name": "coreTemp",
+                          "unit": "degC",
+                          "target": 96,
+                          "lsl": 92,
+                          "usl": 99,
+                          "sigma": 0.8,
+                          "per": "interval",
+                          "everyMin": 20
+                        },
+                        {
+                          "name": "crustColour",
+                          "unit": "L*",
+                          "target": 55,
+                          "lsl": 50,
+                          "usl": 60,
+                          "sigma": 1.2,
+                          "per": "interval",
+                          "everyMin": 30
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-BREAD2-COOL",
+              "level": "WorkCell",
+              "name": "Cooling",
+              "children": [
+                {
+                  "key": "COOLER-2",
+                  "level": "WorkUnit",
+                  "name": "Spiral cooler 2",
+                  "machine": {
+                    "archetype": "spiralCooler",
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 32,
+                      "rateUnit": "loaf",
+                      "uowDurationMin": {
+                        "min": 60,
+                        "max": 180
+                      },
+                      "changeoverMin": {
+                        "min": 5,
+                        "max": 10
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 600,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "JAM"
+                      ],
+                      "starvedProb": 0.03
+                    },
+                    "quality": {
+                      "characteristics": [
+                        {
+                          "name": "exitTemp",
+                          "unit": "degC",
+                          "target": 30,
+                          "usl": 35,
+                          "sigma": 0.8,
+                          "per": "interval",
+                          "everyMin": 30
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "COOLER-2-SPIRAL",
+                      "level": "EquipmentModule",
+                      "name": "Spiral belt drive",
+                      "module": {
+                        "archetype": "conveyor",
+                        "params": {
+                          "beltSpeedMpm": 6,
+                          "driveFlaA": 18
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-BREAD2-PACK",
+              "level": "WorkCell",
+              "name": "Slicing and packing",
+              "children": [
+                {
+                  "key": "BAGGER-2",
+                  "level": "WorkUnit",
+                  "name": "Slicer / bagger 2",
+                  "machine": {
+                    "archetype": "slicerBagger",
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 35,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 500,
+                        "max": 2500
+                      },
+                      "stackParts": 12,
+                      "setupMin": {
+                        "min": 3,
+                        "max": 8
+                      },
+                      "changeoverMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 2
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 30,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 3
+                      },
+                      "minorStopReasons": [
+                        "BAG_JAM",
+                        "CLIP_JAM",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.004,
+                      "characteristics": [
+                        {
+                          "name": "sliceThickness",
+                          "unit": "mm",
+                          "target": 12.5,
+                          "lsl": 11.5,
+                          "usl": 13.5,
+                          "sigma": 0.3,
+                          "per": "piece",
+                          "sampleEvery": 200
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "BAGGER-2-MD",
+                      "level": "EquipmentModule",
+                      "name": "Metal detector",
+                      "module": {
+                        "archetype": "metalDetector"
+                      }
+                    },
+                    {
+                      "key": "BAGGER-2-CW",
+                      "level": "EquipmentModule",
+                      "name": "Checkweigher",
+                      "module": {
+                        "archetype": "checkweigher",
+                        "params": {
+                          "targetG": 690
+                        },
+                        "signals": [
+                          {
+                            "name": "NetWeight",
+                            "dataType": "Double",
+                            "unit": "g",
+                            "lo": 0,
+                            "hi": 5000,
+                            "class": "PROCESS",
+                            "decimals": 1,
+                            "deadband": 0.5,
+                            "behavior": {
+                              "type": "perCycle",
+                              "on": "piece",
+                              "value": "uow.packG > 0 ? uow.packG + 10 : param.targetG",
+                              "noise": {
+                                "sigma": 3
+                              }
+                            }
+                          },
+                          {
+                            "name": "MeanWeight",
+                            "description": "Rolling mean of the last 100 packs",
+                            "dataType": "Double",
+                            "unit": "g",
+                            "lo": 0,
+                            "hi": 5000,
+                            "class": "PROCESS",
+                            "decimals": 1,
+                            "deadband": 0.5,
+                            "behavior": {
+                              "type": "follow",
+                              "target": "uow.packG > 0 ? uow.packG + 10 : param.targetG",
+                              "lagSec": 120,
+                              "noise": {
+                                "sigma": 0.4
+                              }
+                            },
+                            "push": "5m"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-DAIRY",
+      "level": "Area",
+      "name": "Dairy",
+      "children": [
+        {
+          "key": "CELL-PASTEUR-1",
+          "level": "ProcessCell",
+          "name": "Pasteurising and filling 1",
+          "line": {
+            "sequence": [
+              "HTST-1",
+              "FILLER-1"
+            ],
+            "buffers": [
+              {
+                "after": "HTST-1",
+                "capacity": 8000,
+                "unit": "L"
+              }
+            ]
+          },
+          "children": [
+            {
+              "key": "HTST-1",
+              "level": "Unit",
+              "name": "HTST pasteuriser 1",
+              "machine": {
+                "archetype": "htstPasteurizer",
+                "process": {
+                  "type": "continuousFlow",
+                  "nominalRate": 167,
+                  "rateUnit": "L",
+                  "uowDurationMin": {
+                    "min": 60,
+                    "max": 120
+                  },
+                  "changeoverMin": {
+                    "min": 15,
+                    "max": 30
+                  }
+                },
+                "availability": {
+                  "minorStopMtbfMin": 720,
+                  "minorStopDurationMin": {
+                    "min": 2,
+                    "max": 10
+                  },
+                  "minorStopReasons": [
+                    "DIVERT",
+                    "SILO_CHANGE"
+                  ],
+                  "starvedProb": 0.03
+                },
+                "quality": {
+                  "characteristics": [
+                    {
+                      "name": "holdTempMin",
+                      "unit": "degC",
+                      "target": 73.4,
+                      "lsl": 72,
+                      "sigma": 0.15,
+                      "per": "interval",
+                      "everyMin": 15
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "HTST-1-BOOSTER",
+                  "level": "EquipmentModule",
+                  "name": "Booster pump",
+                  "module": {
+                    "archetype": "centrifugalPump",
+                    "params": {
+                      "ratedFlowM3h": 10,
+                      "ratedHeadBar": 3.5,
+                      "motorFlaA": 12,
+                      "bearingRiseC": 20
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "FILLER-1",
+              "level": "Unit",
+              "name": "Jug filler 1",
+              "machine": {
+                "archetype": "rotaryFiller",
+                "process": {
+                  "type": "cyclic",
+                  "nominalCpm": 3.5,
+                  "partsPerCycle": 24,
+                  "uowCycles": {
+                    "min": 300,
+                    "max": 1200
+                  },
+                  "stackParts": 4,
+                  "setupMin": {
+                    "min": 5,
+                    "max": 10
+                  },
+                  "changeoverMin": {
+                    "min": 15,
+                    "max": 30
+                  },
+                  "changeoverEveryUow": {
+                    "min": 1,
+                    "max": 2
+                  }
+                },
+                "availability": {
+                  "minorStopMtbfMin": 45,
+                  "minorStopDurationMin": {
+                    "min": 0.5,
+                    "max": 4
+                  },
+                  "minorStopReasons": [
+                    "CAP_JAM",
+                    "BOTTLE_JAM",
+                    "OPERATOR"
+                  ],
+                  "starvedProb": 0.05
+                },
+                "quality": {
+                  "scrapRate": 0.003,
+                  "characteristics": [
+                    {
+                      "name": "fillVolume",
+                      "unit": "ml",
+                      "target": "(uow.fillMl > 0 ? uow.fillMl : 1890) + 4",
+                      "lsl": "(uow.fillMl > 0 ? uow.fillMl : 1890)",
+                      "usl": "(uow.fillMl > 0 ? uow.fillMl : 1890) + 15",
+                      "sigma": 3,
+                      "per": "piece",
+                      "sampleEvery": 100
+                    },
+                    {
+                      "name": "capTorque",
+                      "unit": "Ncm",
+                      "target": 170,
+                      "lsl": 130,
+                      "usl": 220,
+                      "sigma": 6,
+                      "per": "piece",
+                      "sampleEvery": 100
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "FILLER-1-CW",
+                  "level": "EquipmentModule",
+                  "name": "Checkweigher",
+                  "module": {
+                    "archetype": "checkweigher",
+                    "params": {
+                      "targetG": 1985,
+                      "tareG": 70,
+                      "densityGml": 1.032
+                    },
+                    "signals": [
+                      {
+                        "name": "NetWeight",
+                        "dataType": "Double",
+                        "unit": "g",
+                        "lo": 0,
+                        "hi": 5000,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 0.5,
+                        "behavior": {
+                          "type": "perCycle",
+                          "on": "piece",
+                          "value": "param.tareG + wu.FillVolume * param.densityGml",
+                          "noise": {
+                            "sigma": 1.5
+                          }
+                        }
+                      },
+                      {
+                        "name": "MeanWeight",
+                        "description": "Rolling mean of the last 100 containers",
+                        "dataType": "Double",
+                        "unit": "g",
+                        "lo": 0,
+                        "hi": 5000,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 0.5,
+                        "behavior": {
+                          "type": "follow",
+                          "target": "param.tareG + wu.FillVolume * param.densityGml",
+                          "lagSec": 120,
+                          "noise": {
+                            "sigma": 0.4
+                          }
+                        },
+                        "push": "5m"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "CELL-PASTEUR-2",
+          "level": "ProcessCell",
+          "name": "Pasteurising and filling 2",
+          "line": {
+            "sequence": [
+              "HTST-2",
+              "FILLER-2"
+            ],
+            "buffers": [
+              {
+                "after": "HTST-2",
+                "capacity": 8000,
+                "unit": "L"
+              }
+            ]
+          },
+          "children": [
+            {
+              "key": "HTST-2",
+              "level": "Unit",
+              "name": "HTST pasteuriser 2",
+              "machine": {
+                "archetype": "htstPasteurizer",
+                "process": {
+                  "type": "continuousFlow",
+                  "nominalRate": 167,
+                  "rateUnit": "L",
+                  "uowDurationMin": {
+                    "min": 60,
+                    "max": 120
+                  },
+                  "changeoverMin": {
+                    "min": 15,
+                    "max": 30
+                  }
+                },
+                "availability": {
+                  "minorStopMtbfMin": 720,
+                  "minorStopDurationMin": {
+                    "min": 2,
+                    "max": 10
+                  },
+                  "minorStopReasons": [
+                    "DIVERT",
+                    "SILO_CHANGE"
+                  ],
+                  "starvedProb": 0.03
+                },
+                "quality": {
+                  "characteristics": [
+                    {
+                      "name": "holdTempMin",
+                      "unit": "degC",
+                      "target": 73.4,
+                      "lsl": 72,
+                      "sigma": 0.15,
+                      "per": "interval",
+                      "everyMin": 15
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "HTST-2-BOOSTER",
+                  "level": "EquipmentModule",
+                  "name": "Booster pump",
+                  "module": {
+                    "archetype": "centrifugalPump",
+                    "params": {
+                      "ratedFlowM3h": 10,
+                      "ratedHeadBar": 3.5,
+                      "motorFlaA": 12,
+                      "bearingRiseC": 20
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "FILLER-2",
+              "level": "Unit",
+              "name": "Jug filler 2",
+              "machine": {
+                "archetype": "rotaryFiller",
+                "process": {
+                  "type": "cyclic",
+                  "nominalCpm": 3.5,
+                  "partsPerCycle": 24,
+                  "uowCycles": {
+                    "min": 300,
+                    "max": 1200
+                  },
+                  "stackParts": 4,
+                  "setupMin": {
+                    "min": 5,
+                    "max": 10
+                  },
+                  "changeoverMin": {
+                    "min": 15,
+                    "max": 30
+                  },
+                  "changeoverEveryUow": {
+                    "min": 1,
+                    "max": 2
+                  }
+                },
+                "availability": {
+                  "minorStopMtbfMin": 45,
+                  "minorStopDurationMin": {
+                    "min": 0.5,
+                    "max": 4
+                  },
+                  "minorStopReasons": [
+                    "CAP_JAM",
+                    "BOTTLE_JAM",
+                    "OPERATOR"
+                  ],
+                  "starvedProb": 0.05
+                },
+                "quality": {
+                  "scrapRate": 0.003,
+                  "characteristics": [
+                    {
+                      "name": "fillVolume",
+                      "unit": "ml",
+                      "target": "(uow.fillMl > 0 ? uow.fillMl : 1890) + 4",
+                      "lsl": "(uow.fillMl > 0 ? uow.fillMl : 1890)",
+                      "usl": "(uow.fillMl > 0 ? uow.fillMl : 1890) + 15",
+                      "sigma": 3,
+                      "per": "piece",
+                      "sampleEvery": 100
+                    },
+                    {
+                      "name": "capTorque",
+                      "unit": "Ncm",
+                      "target": 170,
+                      "lsl": 130,
+                      "usl": 220,
+                      "sigma": 6,
+                      "per": "piece",
+                      "sampleEvery": 100
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "FILLER-2-CW",
+                  "level": "EquipmentModule",
+                  "name": "Checkweigher",
+                  "module": {
+                    "archetype": "checkweigher",
+                    "params": {
+                      "targetG": 1985,
+                      "tareG": 70,
+                      "densityGml": 1.032
+                    },
+                    "signals": [
+                      {
+                        "name": "NetWeight",
+                        "dataType": "Double",
+                        "unit": "g",
+                        "lo": 0,
+                        "hi": 5000,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 0.5,
+                        "behavior": {
+                          "type": "perCycle",
+                          "on": "piece",
+                          "value": "param.tareG + wu.FillVolume * param.densityGml",
+                          "noise": {
+                            "sigma": 1.5
+                          }
+                        }
+                      },
+                      {
+                        "name": "MeanWeight",
+                        "description": "Rolling mean of the last 100 containers",
+                        "dataType": "Double",
+                        "unit": "g",
+                        "lo": 0,
+                        "hi": 5000,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 0.5,
+                        "behavior": {
+                          "type": "follow",
+                          "target": "param.tareG + wu.FillVolume * param.densityGml",
+                          "lagSec": 120,
+                          "noise": {
+                            "sigma": 0.4
+                          }
+                        },
+                        "push": "5m"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "CELL-CIP",
+          "level": "ProcessCell",
+          "name": "CIP",
+          "children": [
+            {
+              "key": "CIP-1",
+              "level": "Unit",
+              "name": "CIP skid 1",
+              "machine": {
+                "archetype": "cipSkid",
+                "process": {
+                  "type": "batch",
+                  "phases": [
+                    {
+                      "name": "PreRinse",
+                      "durationMin": {
+                        "min": 5,
+                        "max": 8
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": 45,
+                        "condMs": 0.5,
+                        "flowM3h": 25
+                      }
+                    },
+                    {
+                      "name": "Caustic",
+                      "durationMin": {
+                        "min": 15,
+                        "max": 20
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": 75,
+                        "condMs": 85,
+                        "flowM3h": 25
+                      }
+                    },
+                    {
+                      "name": "IntRinse",
+                      "durationMin": {
+                        "min": 5,
+                        "max": 7
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": 40,
+                        "condMs": 0.5,
+                        "flowM3h": 25
+                      }
+                    },
+                    {
+                      "name": "Acid",
+                      "durationMin": {
+                        "min": 10,
+                        "max": 12
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": 65,
+                        "condMs": 30,
+                        "flowM3h": 25
+                      }
+                    },
+                    {
+                      "name": "FinalRinse",
+                      "durationMin": {
+                        "min": 5,
+                        "max": 7
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": 20,
+                        "condMs": 0.3,
+                        "flowM3h": 25
+                      }
+                    },
+                    {
+                      "name": "Sanitise",
+                      "durationMin": {
+                        "min": 5,
+                        "max": 5
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": 20,
+                        "condMs": 1.2,
+                        "flowM3h": 20
+                      }
+                    },
+                    {
+                      "name": "Drain",
+                      "durationMin": {
+                        "min": 2,
+                        "max": 3
+                      },
+                      "producing": false
+                    }
+                  ],
+                  "batchQty": {
+                    "min": 1,
+                    "max": 1
+                  },
+                  "batchUnit": "circuit",
+                  "turnaroundMin": {
+                    "min": 120,
+                    "max": 300
+                  }
+                },
+                "quality": {
+                  "characteristics": [
+                    {
+                      "name": "causticTempMin",
+                      "unit": "degC",
+                      "target": 75,
+                      "lsl": 72,
+                      "sigma": 0.6,
+                      "per": "uow"
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "CIP-1-PUMP",
+                  "level": "EquipmentModule",
+                  "name": "CIP supply pump",
+                  "module": {
+                    "archetype": "centrifugalPump",
+                    "params": {
+                      "ratedFlowM3h": 25,
+                      "ratedHeadBar": 3.2,
+                      "motorFlaA": 28
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-FDS-UTIL",
+      "level": "Area",
+      "name": "Utilities",
+      "children": [
+        {
+          "key": "LINE-FDS-UTIL",
+          "level": "ProductionLine",
+          "name": "Plant utilities",
+          "children": [
+            {
+              "key": "WC-FDS-REFRIG",
+              "level": "WorkCell",
+              "name": "Refrigeration",
+              "children": [
+                {
+                  "key": "CHILLER-FDS-01",
+                  "level": "WorkUnit",
+                  "name": "Glycol chiller (HTST cooling, cooler)",
+                  "machine": {
+                    "archetype": "chiller",
+                    "params": {
+                      "ratedKwR": 600,
+                      "supplySetC": 1,
+                      "compressorFlaA": 360,
+                      "baseLoadPct": 65
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 10,
+                      "rateUnit": "kWh",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-FDS-AIR",
+              "level": "WorkCell",
+              "name": "Compressed air",
+              "children": [
+                {
+                  "key": "COMP-FDS-01",
+                  "level": "WorkUnit",
+                  "name": "Air compressor 1 (75 kW)",
+                  "machine": {
+                    "archetype": "airCompressor",
+                    "params": {
+                      "ratedKw": 75,
+                      "ratedFlowM3min": 12.5,
+                      "motorFlaA": 130
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 12.5,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-FDS-DUST",
+              "level": "WorkCell",
+              "name": "Flour handling",
+              "children": [
+                {
+                  "key": "DC-FDS-01",
+                  "level": "WorkUnit",
+                  "name": "Flour silo / mixer dust collector",
+                  "machine": {
+                    "archetype": "dustCollector",
+                    "params": {
+                      "designFlowM3min": 250,
+                      "fanFlaA": 45,
+                      "cleanDpPa": 900
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 250,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-FDS-PWR",
+              "level": "WorkCell",
+              "name": "Switchgear",
+              "children": [
+                {
+                  "key": "PWR-FDS-MAIN",
+                  "level": "WorkUnit",
+                  "name": "Main incomer meter",
+                  "machine": {
+                    "archetype": "plantPowerMeter",
+                    "params": {
+                      "baseKw": 600,
+                      "productionKw": 1400,
+                      "ratedCurrentA": 3000
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 33,
+                      "rateUnit": "kWh",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "rotaryFiller", "kind": "machine", "name": "Rotary gravity filler and capper",
+  "description": "24-valve rotary filler for HDPE jugs, 80-150 containers/min (one cycle = one carousel turn, partsPerCycle = valves). Fill volume = uow.fillMl + 4 ml with sigma about 3 ml, bowl level 50-60 %, product 3-5 C, cap application torque 150-200 Ncm. Fill-valve seal wear under-fills; capper chuck wear (about 1.2-1.8 M caps) drops torque. Process: cyclic. Instances should define quality characteristics fillVolume and capTorque.",
+  "industries": ["food-beverage"], "params": { "fillMl": 1890, "capTorqueNcm": 170 },
+  "signals": [
+    {
+      "name": "FillVolume", "dataType": "Double", "unit": "ml", "lo": 0, "hi": 5000, "class": "PROCESS", "decimals": 1, "deadband": 1, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "piece", "value": "(uow.fillMl > 0 ? uow.fillMl : param.fillMl) + 4", "noise": { "sigma": 3 } }
+    },
+    {
+      "name": "BowlLevel", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": 55, "lagSec": 30, "noise": { "sigma": 1.2, "pink": true } }
+    },
+    {
+      "name": "ProductTemp", "dataType": "Double", "unit": "degC", "lo": -5, "hi": 30, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": 4, "lagSec": 600, "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "CapTorque", "dataType": "Double", "unit": "Ncm", "lo": 0, "hi": 500, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "perCycle", "on": "piece", "value": "param.capTorqueNcm", "noise": { "sigma": 4 } }
+    },
+    {
+      "name": "CapperChuckCycles", "dataType": "UInt32", "unit": "caps", "lo": 0, "hi": 1000000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "piece", "resetOn": "toolChange" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "fillValveSealWear", "name": "Fill-valve seal wear", "category": "wear", "mtbfHours": 3000, "onsetToPHours": { "min": 100, "max": 300 },
+      "pfHours": { "min": 200, "max": 600 },
+      "effects": [{ "signal": "FillVolume", "mode": "add", "shape": "exp", "magnitude": -8 }, { "signal": "FillVolume", "mode": "add", "shape": "noise", "magnitude": 2 }],
+      "quality": [{ "characteristic": "fillVolume", "shift": -8 }], "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 60, "max": 180 } }
+    },
+    {
+      "id": "capperChuckWear", "name": "Capper chuck / clutch wear", "category": "tooling",
+      "usageDriven": { "signal": "CapperChuckCycles", "pAt": 1200000, "fAt": 1800000 },
+      "effects": [{ "signal": "CapTorque", "mode": "add", "shape": "exp", "magnitude": -45 }, { "signal": "CapTorque", "mode": "add", "shape": "noise", "magnitude": 2 }],
+      "quality": [{ "characteristic": "capTorque", "shift": -40 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 30, "max": 60 } },
+      "repair": { "resetsSignals": ["CapperChuckCycles"], "event": "toolChange" }
+    }
+  ]
+}

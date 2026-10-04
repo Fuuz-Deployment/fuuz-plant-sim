@@ -1,0 +1,77 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "tunnelOven", "kind": "machine", "name": "Indirect-fired tunnel oven (4 zones)",
+  "description": "Band tunnel oven for pan bread: zone set = uow.bakeC (210-240 C) with zone 1 +10 C, zone 2 +5 C, zone 4 -15 C; burner outputs 40-65 %; band 1-3 m/min; exhaust humidity 30-50 %RH; band drive vibration about 1.5 mm/s. Burner fouling saturates zone 2 and under-bakes (core temperature below 92 C). Process: continuousFlow (loaves/min).",
+  "industries": ["food-beverage"], "params": { "bakeC": 230, "bandSpeedMpm": 1.8 },
+  "signals": [
+    {
+      "name": "Zone1Temp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 350, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "(uow.bakeC > 0 ? uow.bakeC : param.bakeC) + 10", "lagSec": 600, "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "Zone2Temp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 350, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "push": "5m", "behavior": { "type": "follow", "target": "(uow.bakeC > 0 ? uow.bakeC : param.bakeC) + 5", "lagSec": 600, "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "Zone3Temp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 350, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "(uow.bakeC > 0 ? uow.bakeC : param.bakeC)", "lagSec": 600, "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "Zone4Temp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 350, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "(uow.bakeC > 0 ? uow.bakeC : param.bakeC) - 15", "lagSec": 600, "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "Zone2BurnerOutput", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "40 + 20 * running", "lagSec": 120, "noise": { "sigma": 1.2 } }
+    },
+    {
+      "name": "Zone3BurnerOutput", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "38 + 18 * running", "lagSec": 120, "noise": { "sigma": 1.2 } }
+    },
+    {
+      "name": "BandSpeed", "dataType": "Double", "unit": "m/min", "lo": 0, "hi": 6, "class": "PROCESS", "decimals": 3, "deadband": 0.01,
+      "behavior": { "type": "follow", "target": "running * param.bandSpeedMpm * min(speedPct, 1.1)", "lagSec": 5, "noise": { "sigma": 0.004 } }
+    },
+    {
+      "name": "ExhaustHumidity", "dataType": "Double", "unit": "%RH", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "10 + 30 * running", "lagSec": 300, "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "BandDriveCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 50, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "1 + 8 * running", "lagSec": 2, "noise": { "sigmaPct": 0.6 } }
+    },
+    {
+      "name": "BandDriveVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * 1.4", "lagSec": 5, "noise": { "sigma": 0.06, "pink": true } }
+    },
+    {
+      "name": "BandTracking", "description": "Oven band edge offset", "dataType": "Double", "unit": "mm", "lo": -80, "hi": 80, "class": "PROCESS", "decimals": 1,
+      "deadband": 0.5, "behavior": { "type": "follow", "target": 0, "lagSec": 60, "noise": { "sigma": 1.2, "pink": true } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "zone2BurnerFouling", "name": "Zone 2 burner / heat-exchanger fouling", "category": "thermal", "mtbfHours": 3000,
+      "onsetToPHours": { "min": 100, "max": 400 }, "pfHours": { "min": 100, "max": 400 },
+      "effects": [
+        { "signal": "Zone2BurnerOutput", "mode": "add", "shape": "exp", "magnitude": 35 },
+        { "signal": "Zone2Temp", "mode": "add", "shape": "exp", "magnitude": -12 }
+      ],
+      "quality": [{ "characteristic": "coreTemp", "shift": -3 }, { "characteristic": "crustColour", "shift": 4 }],
+      "atFailure": { "state": "Slow", "reason": "OVEN_TEMP", "durationMin": { "min": 60, "max": 240 } }
+    },
+    {
+      "id": "bandDriveBearingWear", "name": "Band drive drum bearing wear", "category": "bearing", "mtbfHours": 10000,
+      "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 300, "max": 800 },
+      "effects": [
+        { "signal": "BandDriveVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6" },
+        { "signal": "BandDriveCurrent", "mode": "mul", "shape": "exp", "magnitude": 0.15 }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 720 } }
+    },
+    {
+      "id": "bandMistracking", "name": "Oven band mistracking", "category": "structural", "mtbfHours": 2000, "onsetToPHours": { "min": 12, "max": 72 },
+      "pfHours": { "min": 24, "max": 96 }, "effects": [{ "signal": "BandTracking", "mode": "add", "shape": "linear", "magnitude": 35 }],
+      "atFailure": { "reason": "JAM", "durationMin": { "min": 30, "max": 120 } }
+    }
+  ]
+}

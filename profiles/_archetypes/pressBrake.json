@@ -1,0 +1,57 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "pressBrake", "kind": "machine", "name": "Hydraulic CNC press brake (Y1/Y2)",
+  "description": "Synchro hydraulic press brake 100-320 t. One cycle = one part of several bends. Peak tonnage per part, Y1-Y2 parallelism within +/-0.05 mm, in-process bend angle 90 +/-0.5 deg, light-curtain stopping time 100-150 ms (a rising trend is a safety-valve problem; over the limit is a critical alarm). Process: cyclic, with a hydraulicPowerUnit module. Instances should define quality characteristic bendAngle.",
+  "industries": ["metal-fab"], "params": { "tonnage": 120, "bendsPerPart": 4, "stopMs": 120 },
+  "signals": [
+    {
+      "name": "PeakTonnage", "dataType": "Double", "unit": "t", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.tonnage", "noise": { "sigma": 1.5 } }
+    },
+    {
+      "name": "RamParallelism", "description": "Y1 - Y2 at bottom dead centre", "dataType": "Double", "unit": "mm", "lo": -2, "hi": 2, "class": "PROCESS",
+      "decimals": 3, "deadband": 0.01, "behavior": { "type": "perCycle", "on": "cycle", "value": 0, "noise": { "sigma": 0.02 } }
+    },
+    {
+      "name": "BendAngle", "dataType": "Double", "unit": "deg", "lo": 0, "hi": 180, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": 90, "noise": { "sigma": 0.15 } }
+    },
+    {
+      "name": "StoppingTime", "dataType": "Double", "unit": "ms", "lo": 0, "hi": 1000, "class": "PROCESS", "decimals": 0, "deadband": 2, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.stopMs", "noise": { "sigma": 3 } }
+    },
+    {
+      "name": "BendCount", "dataType": "UInt32", "unit": "bends", "lo": 0, "hi": 100000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.bendsPerPart", "resetOn": "toolChange" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "toolingWear", "name": "Punch / die shoulder wear and galling (stainless, abrasive jobs)", "category": "tooling",
+      "usageDriven": { "signal": "BendCount", "pAt": 80000, "fAt": 120000 },
+      "effects": [{ "signal": "BendAngle", "mode": "add", "shape": "exp", "magnitude": 0.9 }, { "signal": "PeakTonnage", "mode": "add", "shape": "exp", "magnitude": 6 }],
+      "quality": [{ "characteristic": "bendAngle", "shift": 0.9 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 30, "max": 60 } },
+      "repair": { "resetsSignals": ["BendCount"], "event": "toolChange" }
+    },
+    {
+      "id": "proportionalValveDrift", "name": "Y1/Y2 proportional valve wear (sync drift)", "category": "hydraulic", "mtbfHours": 8000,
+      "onsetToPHours": { "min": 200, "max": 800 }, "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "RamParallelism", "mode": "add", "shape": "exp", "magnitude": 0.35 },
+        { "signal": "BendAngle", "mode": "add", "shape": "noise", "magnitude": 3 }
+      ],
+      "quality": [{ "characteristic": "bendAngle", "shift": 0.5 }], "atFailure": { "reason": "HYDRAULIC", "durationMin": { "min": 120, "max": 480 } }
+    },
+    {
+      "id": "safetyValveDegradation", "name": "Safety valve block degradation (stopping time)", "category": "hydraulic", "mtbfHours": 20000,
+      "onsetToPHours": { "min": 200, "max": 1000 }, "pfHours": { "min": 200, "max": 700 },
+      "effects": [{ "signal": "StoppingTime", "mode": "add", "shape": "exp", "magnitude": 70 }],
+      "atFailure": { "reason": "SAFETY", "durationMin": { "min": 240, "max": 720 }, "alarm": "stoppingTimeExceeded" }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "stoppingTimeExceeded", "code": "BRAKE_STOP_TIME_EXCEEDED", "severity": 5, "text": "Stopping time over the light-curtain safety-distance limit",
+      "trips": true
+    }
+  ]
+}

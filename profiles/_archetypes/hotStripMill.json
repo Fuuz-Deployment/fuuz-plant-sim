@@ -1,0 +1,55 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "hotStripMill", "kind": "machine", "name": "Hot strip mill (roughing + finishing)",
+  "description": "One cycle = one slab rolled to a coil (about 20 t, 11 slabs/h). Per-slab roughing force 25-32 MN, finishing F1 force 18-25 MN, finishing temperature 860-900 C, coiling 550-650 C, exit thickness deviation +/-20 um. A unit of work is a rolling schedule between work-roll changes (60-150 slabs; schedules over about 100 slabs reach P); work-roll wear accumulates in tonnes since the last change. Process: cyclic.",
+  "industries": ["steel-mill"], "params": { "slabT": 20, "roughForceMN": 28, "finishForceMN": 22, "ftTargetC": 880, "ctTargetC": 600 },
+  "signals": [
+    {
+      "name": "RoughingForce", "dataType": "Double", "unit": "MN", "lo": 0, "hi": 60, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.roughForceMN", "noise": { "sigma": 0.6 } }
+    },
+    {
+      "name": "FinishingForce", "dataType": "Double", "unit": "MN", "lo": 0, "hi": 50, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.finishForceMN", "noise": { "sigma": 0.5 } }
+    },
+    {
+      "name": "FinishingTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 1200, "class": "PROCESS", "decimals": 0, "deadband": 1, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.ftTargetC", "noise": { "sigma": 6 } }
+    },
+    {
+      "name": "CoilingTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 900, "class": "PROCESS", "decimals": 0, "deadband": 1,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.ctTargetC", "noise": { "sigma": 8 } }
+    },
+    {
+      "name": "ExitThicknessDev", "description": "Mean exit-gauge deviation per coil", "dataType": "Double", "unit": "um", "lo": -300, "hi": 300,
+      "class": "PROCESS", "decimals": 1, "deadband": 1, "behavior": { "type": "perCycle", "on": "cycle", "value": 0, "noise": { "sigma": 8 } }
+    },
+    {
+      "name": "WorkRollTonnes", "dataType": "UInt32", "unit": "t", "lo": 0, "hi": 1000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.slabT", "resetOn": "changeoverEnd" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "workRollWear", "name": "Finishing work-roll wear (banding / spalling)", "category": "wear",
+      "usageDriven": { "signal": "WorkRollTonnes", "pAt": 2000, "fAt": 2800 },
+      "effects": [
+        { "signal": "FinishingForce", "mode": "add", "shape": "exp", "magnitude": 2.5 },
+        { "signal": "ExitThicknessDev", "mode": "add", "shape": "noise", "magnitude": 2 }
+      ],
+      "quality": [{ "characteristic": "crownUm", "shift": 15 }], "atFailure": { "reason": "ROLL_CHANGE", "durationMin": { "min": 20, "max": 40 } },
+      "repair": { "resetsSignals": ["WorkRollTonnes"], "event": "toolChange" }
+    },
+    {
+      "id": "agcServoValveWear", "name": "AGC servo-valve wear", "category": "hydraulic", "mtbfHours": 6000, "onsetToPHours": { "min": 200, "max": 800 },
+      "pfHours": { "min": 200, "max": 700 }, "effects": [{ "signal": "ExitThicknessDev", "mode": "add", "shape": "noise", "magnitude": 3 }],
+      "quality": [{ "characteristic": "thicknessDevUm", "shift": 12 }], "atFailure": { "reason": "HYDRAULIC", "durationMin": { "min": 120, "max": 360 } }
+    },
+    {
+      "id": "laminarHeaderBlockage", "name": "Laminar cooling header blockage", "category": "process", "mtbfHours": 3000,
+      "onsetToPHours": { "min": 100, "max": 400 }, "pfHours": { "min": 100, "max": 400 },
+      "effects": [{ "signal": "CoilingTemp", "mode": "add", "shape": "linear", "magnitude": 25 }],
+      "quality": [{ "characteristic": "coilingTempDev", "shift": 25 }],
+      "atFailure": { "state": "Slow", "reason": "COOLING_CAPACITY", "durationMin": { "min": 120, "max": 360 } }
+    }
+  ]
+}

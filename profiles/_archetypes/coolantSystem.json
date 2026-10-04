@@ -1,0 +1,53 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "coolantSystem", "kind": "module", "name": "Machine coolant system (sump, pump, filter)",
+  "description": "Water-miscible metalworking fluid: concentration 5-8 % (refractometer), pH 8.8-9.3, sump 20-30 C, flood pressure 3-6 bar or through-spindle 20-70 bar (param), filter dP 0.2-0.5 bar clean. Concentration and pH drift are real fluid degradation (dilution, bacteria), not sensor faults.",
+  "industries": ["metal-fab", "aerospace"], "params": { "concentrationPct": 7, "coolantPressureBar": 4, "tankRiseC": 8 },
+  "signals": [
+    {
+      "name": "Concentration", "dataType": "Double", "unit": "%", "lo": 0, "hi": 15, "class": "PROCESS", "decimals": 2, "sampleMs": 60000, "deadband": 0.05,
+      "push": "5m", "behavior": { "type": "follow", "target": "param.concentrationPct", "lagSec": 3600, "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "CoolantPh", "dataType": "Double", "unit": "pH", "lo": 0, "hi": 14, "class": "PROCESS", "decimals": 2, "sampleMs": 60000, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": 9, "lagSec": 3600, "noise": { "sigma": 0.02 } }
+    },
+    {
+      "name": "CoolantTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 60, "class": "PROCESS", "decimals": 1, "sampleMs": 10000, "deadband": 0.2,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.tankRiseC", "load": "running", "tauSec": 3600, "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "CoolantPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * param.coolantPressureBar", "lagSec": 2, "noise": { "sigmaPct": 0.5 } }
+    },
+    {
+      "name": "FilterDp", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 5, "class": "PROCESS", "decimals": 2, "sampleMs": 5000, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": "running * 0.35", "lagSec": 60, "noise": { "sigma": 0.01 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "concentrationDrift", "name": "Coolant concentration drift (over-dilution)", "category": "process", "mtbfHours": 700,
+      "onsetToPHours": { "min": 24, "max": 96 }, "pfHours": { "min": 48, "max": 168 },
+      "effects": [{ "signal": "Concentration", "mode": "add", "shape": "linear", "magnitude": -3.2 }],
+      "atFailure": { "reason": "COOLANT", "durationMin": { "min": 30, "max": 90 } }
+    },
+    {
+      "id": "bacterialDegradation", "name": "Bacterial degradation of the fluid (pH loss)", "category": "process", "mtbfHours": 3000,
+      "onsetToPHours": { "min": 100, "max": 300 }, "pfHours": { "min": 100, "max": 400 },
+      "effects": [
+        { "signal": "CoolantPh", "mode": "add", "shape": "linear", "magnitude": -1.4 },
+        { "signal": "Concentration", "mode": "add", "shape": "linear", "magnitude": -0.8 }
+      ],
+      "atFailure": { "reason": "COOLANT", "durationMin": { "min": 240, "max": 720 } }
+    },
+    {
+      "id": "coolantFilterClogging", "name": "Coolant filter clogging", "category": "process", "mtbfHours": 1500, "onsetToPHours": { "min": 24, "max": 120 },
+      "pfHours": { "min": 48, "max": 200 },
+      "effects": [
+        { "signal": "FilterDp", "mode": "add", "shape": "exp", "magnitude": "running * 1.4" },
+        { "signal": "CoolantPressure", "mode": "mul", "shape": "exp", "magnitude": -0.35 }
+      ],
+      "atFailure": { "reason": "FILTER", "durationMin": { "min": 30, "max": 90 } }
+    }
+  ]
+}

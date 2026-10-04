@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS production_event (
   site          SYMBOL, area SYMBOL, line SYMBOL,
   workunit      SYMBOL CAPACITY 4096,
   kind          SYMBOL CAPACITY 64,
-  event_id      VARCHAR,         -- deterministic: <workunit>:<kind>:<engine seq>
+  event_id      VARCHAR,         -- the event-ring id <workunit>:E<seq> (data-classes.md)
   uow           VARCHAR,
   job           VARCHAR,
   seq           INT,             -- cut-line / step sequence when applicable

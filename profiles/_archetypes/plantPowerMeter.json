@@ -1,0 +1,77 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "plantPowerMeter", "kind": "machine", "name": "Main incomer power meter",
+  "description": "Revenue-grade meter on the main incomer (switchgear). Plant load = base load + production load gated by this WorkUnit's own shift state (it cannot see other machines). PF 0.92-0.97 with correction, THD-V 1.5-4 %, current imbalance < 2 %, incomer busbar joint 30-60 C (I^2R). Use with process continuousFlow, rateUnit kWh, uowDurationMin 1440.",
+  "industries": ["metal-fab", "plastics-molding", "food-beverage", "aerospace", "steel-mill", "steel-processing"],
+  "params": { "baseKw": 400, "productionKw": 1600, "nominalVoltageV": 480, "nominalHz": 60, "ratedCurrentA": 3000, "pfNominal": 0.95, "jointRiseC": 30 },
+  "signals": [
+    {
+      "name": "ActivePower", "dataType": "Double", "unit": "kW", "lo": 0, "hi": 20000, "class": "PROCESS", "decimals": 1, "deadband": 5, "push": "5m",
+      "behavior": {
+        "type": "follow",
+        "target": "(state == 'Fault' ? 0 : param.baseKw) + param.productionKw * running * clamp(0.75 + 0.2 * sin((hour - 5) * 0.2618), 0.3, 1)", "lagSec": 60,
+        "noise": { "sigmaPct": 0.4, "pink": true }
+      }
+    },
+    {
+      "name": "PowerFactor", "dataType": "Double", "unit": "", "lo": 0, "hi": 1, "class": "PROCESS", "decimals": 3, "deadband": 0.005, "push": "5m",
+      "behavior": { "type": "follow", "target": "param.pfNominal", "lagSec": 300, "noise": { "sigma": 0.003 } }
+    },
+    {
+      "name": "ReactivePower", "dataType": "Double", "unit": "kvar", "lo": 0, "hi": 15000, "class": "PROCESS", "decimals": 1, "deadband": 5,
+      "behavior": { "type": "expr", "expr": "sig.ActivePower * sqrt(1 / max(sig.PowerFactor, 0.5) ^ 2 - 1)" }
+    },
+    {
+      "name": "VoltageLL", "dataType": "Double", "unit": "V", "lo": 0, "hi": 15000, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": {
+        "type": "follow", "target": "param.nominalVoltageV * (1.01 - 0.025 * sig.ActivePower / (param.baseKw + param.productionKw))", "lagSec": 10,
+        "noise": { "sigmaPct": 0.01 }
+      }
+    },
+    {
+      "name": "CurrentAvg", "dataType": "Double", "unit": "A", "lo": 0, "hi": 6000, "class": "PROCESS", "decimals": 1, "deadband": 2,
+      "behavior": { "type": "expr", "expr": "sig.ActivePower * 1000 / (1.732 * max(sig.VoltageLL, 100) * max(sig.PowerFactor, 0.5))", "noise": { "sigmaPct": 0.2 } }
+    },
+    {
+      "name": "CurrentImbalance", "dataType": "Double", "unit": "%", "lo": 0, "hi": 30, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": 1.2, "lagSec": 120, "noise": { "sigma": 0.12 } }
+    },
+    {
+      "name": "VoltageThd", "dataType": "Double", "unit": "%", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "1.5 + 2.0 * sig.ActivePower / (param.baseKw + param.productionKw)", "lagSec": 60, "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "Frequency", "dataType": "Double", "unit": "Hz", "lo": 45, "hi": 65, "class": "PROCESS", "decimals": 3, "deadband": 0.01,
+      "behavior": { "type": "follow", "target": "param.nominalHz", "lagSec": 5, "noise": { "sigma": 0.006 } }
+    },
+    {
+      "name": "Energy", "description": "Imported active energy", "dataType": "Double", "unit": "kWh", "lo": 0, "hi": 1000000000, "class": "COUNTER",
+      "decimals": 1, "deadband": 1, "push": "5m", "behavior": { "type": "counter", "rate": "sig.ActivePower / 3600" }
+    },
+    {
+      "name": "IncomerJointTemp", "description": "Busbar joint temperature (IR sensor), I^2R heating", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 150,
+      "class": "PROCESS", "decimals": 1, "sampleMs": 10000, "deadband": 0.3,
+      "behavior": {
+        "type": "thermal", "ambient": "ambient", "rise": "param.jointRiseC", "load": "(sig.CurrentAvg / param.ratedCurrentA) ^ 2", "tauSec": 1800,
+        "noise": { "sigma": 0.2 }
+      }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "capacitorBankDegradation", "name": "PF-correction capacitor bank degradation", "category": "electrical", "mtbfHours": 20000,
+      "onsetToPHours": { "min": 500, "max": 1500 }, "pfHours": { "min": 700, "max": 2000 },
+      "effects": [{ "signal": "PowerFactor", "mode": "add", "shape": "linear", "magnitude": -0.12 }],
+      "atFailure": { "state": "Slow", "reason": "POWER_QUALITY", "durationMin": { "min": 60, "max": 240 } }
+    },
+    {
+      "id": "incomerHotJoint", "name": "Loose / oxidised incomer busbar joint", "category": "electrical", "mtbfHours": 30000,
+      "onsetToPHours": { "min": 200, "max": 1000 }, "pfHours": { "min": 300, "max": 1500 },
+      "effects": [
+        { "signal": "IncomerJointTemp", "mode": "add", "shape": "exp", "magnitude": 45 },
+        { "signal": "CurrentImbalance", "mode": "add", "shape": "exp", "magnitude": 4 }
+      ],
+      "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 120, "max": 480 }, "alarm": "incomerTrip" }
+    }
+  ],
+  "alarms": [{ "id": "incomerTrip", "code": "PWR_INCOMER_TRIP", "severity": 5, "text": "Main incomer breaker tripped (joint overheating)", "trips": true }]
+}

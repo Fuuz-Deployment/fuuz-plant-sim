@@ -1,0 +1,30 @@
+{
+  "name": "plant-sim-console",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Operations console for plant-sim: Plant picker with hierarchy binding, Floor, and (wave 2) WorkUnit, Scenarios, Historian, Analytics, Link & buffer.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "vite",
+    "dev:mock": "node mock/dev.mjs",
+    "mock": "node mock/server.mjs",
+    "build": "vite build",
+    "preview:mock": "node mock/server.mjs --static dist",
+    "test": "vite build && node test/smoke.mjs && node test/render.mjs",
+    "test:smoke": "node test/smoke.mjs",
+    "test:render": "node test/render.mjs",
+    "screens": "node test/shoot.mjs"
+  },
+  "dependencies": {
+    "@fontsource/roboto": "^5.1.0",
+    "@fontsource/roboto-mono": "^5.1.0",
+    "echarts": "^6.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.4.0"
+  }
+}

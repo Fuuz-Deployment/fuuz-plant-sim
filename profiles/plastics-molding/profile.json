@@ -1,0 +1,2267 @@
+{
+  "$schema": "../../contracts/profile.schema.json",
+  "id": "plastics-molding",
+  "name": "Injection moulding plant",
+  "description": "Custom injection moulder on a proposed SITE-MOLDING: lines of 150-500 t presses (hydraulic and all-electric) with barrel, mould-temperature and hydraulic modules, central resin drying, process chiller, cooling tower, compressed air and power. Size S is one line of four presses plus a dryer.",
+  "version": "1.0.0",
+  "card": {
+    "tagline": "Shots, cushions and heater bands across a moulding floor",
+    "icon": "factory",
+    "highlights": [
+      "Per-shot injection pressure, cushion, recovery",
+      "Heater band failure, check ring wear, vent clogging",
+      "Resin dryer dew point, chiller refrigerant leak"
+    ]
+  },
+  "unitOfWork": {
+    "kind": "lot",
+    "label": "Moulding lot",
+    "idPrefix": "L-",
+    "attributes": [
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "materialCode",
+        "type": "string"
+      },
+      {
+        "name": "resin",
+        "type": "string"
+      },
+      {
+        "name": "meltTempC",
+        "type": "number",
+        "unit": "degC"
+      },
+      {
+        "name": "moldTempC",
+        "type": "number",
+        "unit": "degC"
+      }
+    ]
+  },
+  "materials": [
+    {
+      "code": "RES-PP-H",
+      "name": "PP homopolymer",
+      "weight": 3,
+      "attributes": {
+        "resin": "PP",
+        "meltTempC": 230,
+        "moldTempC": 40
+      }
+    },
+    {
+      "code": "RES-ABS",
+      "name": "ABS general purpose",
+      "weight": 3,
+      "attributes": {
+        "resin": "ABS",
+        "meltTempC": 240,
+        "moldTempC": 60
+      }
+    },
+    {
+      "code": "RES-PC",
+      "name": "Polycarbonate",
+      "weight": 1,
+      "attributes": {
+        "resin": "PC",
+        "meltTempC": 295,
+        "moldTempC": 90
+      }
+    },
+    {
+      "code": "RES-PA66-GF30",
+      "name": "PA66 30 % glass",
+      "weight": 2,
+      "attributes": {
+        "resin": "PA66-GF30",
+        "meltTempC": 290,
+        "moldTempC": 85
+      }
+    },
+    {
+      "code": "RES-POM",
+      "name": "Acetal copolymer",
+      "weight": 1,
+      "attributes": {
+        "resin": "POM",
+        "meltTempC": 205,
+        "moldTempC": 85
+      }
+    }
+  ],
+  "products": [
+    {
+      "code": "PM-CLIP-4C",
+      "name": "Harness clip (4-cav, 14.2 g)",
+      "materialCodes": [
+        "RES-PA66-GF30",
+        "RES-POM"
+      ],
+      "workUnits": [
+        "IMM-01",
+        "IMM-05",
+        "IMM-09",
+        "IMM-13"
+      ],
+      "toolingCode": "MLD-CLIP-4C"
+    },
+    {
+      "code": "PM-CAP-2C",
+      "name": "Closure cap (2-cav, 48.5 g)",
+      "materialCodes": [
+        "RES-PP-H"
+      ],
+      "workUnits": [
+        "IMM-02",
+        "IMM-06",
+        "IMM-10",
+        "IMM-14"
+      ],
+      "toolingCode": "MLD-CAP-2C"
+    },
+    {
+      "code": "PM-LENS-2C",
+      "name": "Instrument lens (2-cav, 96 g)",
+      "materialCodes": [
+        "RES-PC"
+      ],
+      "workUnits": [
+        "IMM-03",
+        "IMM-07",
+        "IMM-11",
+        "IMM-15"
+      ],
+      "toolingCode": "MLD-LENS-2C"
+    },
+    {
+      "code": "PM-HOUSING-1C",
+      "name": "Appliance housing (1-cav, 410 g)",
+      "materialCodes": [
+        "RES-ABS"
+      ],
+      "workUnits": [
+        "IMM-04",
+        "IMM-08",
+        "IMM-12",
+        "IMM-16"
+      ],
+      "toolingCode": "MLD-HSG-1C"
+    }
+  ],
+  "shifts": {
+    "timeZone": "America/Chicago",
+    "starts": [
+      "07:00",
+      "15:00",
+      "23:00"
+    ],
+    "plannedDownMinPerShift": 20,
+    "weekendsOff": false
+  },
+  "ambient": {
+    "meanC": 24,
+    "dailySwingC": 6
+  },
+  "reasons": {
+    "BREAKDOWN": "Breakdown",
+    "ELECTRICAL": "Electrical fault",
+    "HYDRAULIC": "Hydraulic fault",
+    "OVERTEMP": "Over-temperature trip",
+    "FILTER": "Filter change / blocked",
+    "HEATER": "Heater fault",
+    "SCREW_REPAIR": "Screw / barrel repair",
+    "MOULD_MAINT": "Mould maintenance",
+    "MATERIAL_WET": "Material not dry",
+    "REFRIGERATION": "Refrigeration fault",
+    "COOLING_CAPACITY": "Cooling capacity limit",
+    "POWER_QUALITY": "Power quality event",
+    "PART_STUCK": "Part stuck in mould",
+    "SPRUE_HANG": "Sprue hang-up",
+    "OPERATOR": "Operator stop",
+    "CHANGEOVER": "Mould change",
+    "SETUP": "Setup / purge",
+    "WAIT_MATERIAL": "Waiting for material",
+    "BREAK": "Planned break",
+    "MAINTENANCE": "Planned maintenance"
+  },
+  "sizes": {
+    "S": {
+      "include": [
+        "LINE-IMM-A",
+        "DRYER-01"
+      ],
+      "description": "One line (4 presses) and the resin dryer"
+    },
+    "M": {
+      "include": [
+        "LINE-IMM-A",
+        "LINE-IMM-B",
+        "AREA-MLD-AUX"
+      ],
+      "description": "Two lines (8 presses), drying, chiller, cooling tower, air, power"
+    },
+    "L": {
+      "include": "*",
+      "description": "Four lines (16 presses) and full auxiliaries"
+    }
+  },
+  "tree": [
+    {
+      "key": "AREA-MOLDING",
+      "level": "Area",
+      "name": "Moulding hall",
+      "children": [
+        {
+          "key": "LINE-IMM-A",
+          "level": "ProductionLine",
+          "name": "Moulding line A",
+          "children": [
+            {
+              "key": "WC-IMM-A1",
+              "level": "WorkCell",
+              "name": "Cell A1",
+              "children": [
+                {
+                  "key": "IMM-01",
+                  "level": "WorkUnit",
+                  "name": "IMM 01 (150 t hydraulic)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 150,
+                      "cycleSec": 22,
+                      "injPressureBar": 1100,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 4,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 200,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 12,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 14.2,
+                          "lsl": 13.99,
+                          "usl": 14.41,
+                          "sigma": 0.028,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 25.4,
+                          "lsl": 25.3,
+                          "usl": 25.5,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-01-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 120
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-01-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-01-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 38,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "IMM-02",
+                  "level": "WorkUnit",
+                  "name": "IMM 02 (250 t hydraulic)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 250,
+                      "cycleSec": 30,
+                      "injPressureBar": 1300,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 2,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 100,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 6,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 48.5,
+                          "lsl": 47.77,
+                          "usl": 49.23,
+                          "sigma": 0.097,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 62,
+                          "lsl": 61.9,
+                          "usl": 62.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-02-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 120
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-02-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-02-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 63,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-IMM-A2",
+              "level": "WorkCell",
+              "name": "Cell A2",
+              "children": [
+                {
+                  "key": "IMM-03",
+                  "level": "WorkUnit",
+                  "name": "IMM 03 (350 t all-electric)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 350,
+                      "cycleSec": 38,
+                      "injPressureBar": 1500,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 2,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 100,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 6,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 96,
+                          "lsl": 94.56,
+                          "usl": 97.44,
+                          "sigma": 0.192,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 120,
+                          "lsl": 119.9,
+                          "usl": 120.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-03-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 90
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-03-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "IMM-04",
+                  "level": "WorkUnit",
+                  "name": "IMM 04 (500 t hydraulic, robot)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 500,
+                      "cycleSec": 52,
+                      "injPressureBar": 1700,
+                      "cushionMm": 8,
+                      "recoveryS": 14
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 50,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 3,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 410,
+                          "lsl": 403.85,
+                          "usl": 416.15,
+                          "sigma": 0.82,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 310,
+                          "lsl": 309.9,
+                          "usl": 310.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-04-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 70
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-04-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-04-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 125,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-04-ROBOT",
+                      "level": "EquipmentModule",
+                      "name": "Take-out robot",
+                      "module": {
+                        "archetype": "robot",
+                        "params": {
+                          "payloadPct": 30,
+                          "reducerRiseC": 12
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-IMM-B",
+          "level": "ProductionLine",
+          "name": "Moulding line B",
+          "children": [
+            {
+              "key": "WC-IMM-B1",
+              "level": "WorkCell",
+              "name": "Cell B1",
+              "children": [
+                {
+                  "key": "IMM-05",
+                  "level": "WorkUnit",
+                  "name": "IMM 05 (150 t hydraulic)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 150,
+                      "cycleSec": 22,
+                      "injPressureBar": 1100,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 4,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 200,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 12,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 14.2,
+                          "lsl": 13.99,
+                          "usl": 14.41,
+                          "sigma": 0.028,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 25.4,
+                          "lsl": 25.3,
+                          "usl": 25.5,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-05-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 120
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-05-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-05-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 38,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "IMM-06",
+                  "level": "WorkUnit",
+                  "name": "IMM 06 (250 t hydraulic)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 250,
+                      "cycleSec": 30,
+                      "injPressureBar": 1300,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 2,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 100,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 6,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 48.5,
+                          "lsl": 47.77,
+                          "usl": 49.23,
+                          "sigma": 0.097,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 62,
+                          "lsl": 61.9,
+                          "usl": 62.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-06-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 120
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-06-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-06-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 63,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-IMM-B2",
+              "level": "WorkCell",
+              "name": "Cell B2",
+              "children": [
+                {
+                  "key": "IMM-07",
+                  "level": "WorkUnit",
+                  "name": "IMM 07 (350 t all-electric)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 350,
+                      "cycleSec": 38,
+                      "injPressureBar": 1500,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 2,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 100,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 6,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 96,
+                          "lsl": 94.56,
+                          "usl": 97.44,
+                          "sigma": 0.192,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 120,
+                          "lsl": 119.9,
+                          "usl": 120.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-07-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 90
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-07-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "IMM-08",
+                  "level": "WorkUnit",
+                  "name": "IMM 08 (500 t hydraulic, robot)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 500,
+                      "cycleSec": 52,
+                      "injPressureBar": 1700,
+                      "cushionMm": 8,
+                      "recoveryS": 14
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 50,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 3,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 410,
+                          "lsl": 403.85,
+                          "usl": 416.15,
+                          "sigma": 0.82,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 310,
+                          "lsl": 309.9,
+                          "usl": 310.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-08-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 70
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-08-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-08-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 125,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-08-ROBOT",
+                      "level": "EquipmentModule",
+                      "name": "Take-out robot",
+                      "module": {
+                        "archetype": "robot",
+                        "params": {
+                          "payloadPct": 30,
+                          "reducerRiseC": 12
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-IMM-C",
+          "level": "ProductionLine",
+          "name": "Moulding line C",
+          "children": [
+            {
+              "key": "WC-IMM-C1",
+              "level": "WorkCell",
+              "name": "Cell C1",
+              "children": [
+                {
+                  "key": "IMM-09",
+                  "level": "WorkUnit",
+                  "name": "IMM 09 (150 t hydraulic)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 150,
+                      "cycleSec": 22,
+                      "injPressureBar": 1100,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 4,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 200,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 12,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 14.2,
+                          "lsl": 13.99,
+                          "usl": 14.41,
+                          "sigma": 0.028,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 25.4,
+                          "lsl": 25.3,
+                          "usl": 25.5,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-09-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 120
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-09-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-09-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 38,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "IMM-10",
+                  "level": "WorkUnit",
+                  "name": "IMM 10 (250 t hydraulic)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 250,
+                      "cycleSec": 30,
+                      "injPressureBar": 1300,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 2,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 100,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 6,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 48.5,
+                          "lsl": 47.77,
+                          "usl": 49.23,
+                          "sigma": 0.097,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 62,
+                          "lsl": 61.9,
+                          "usl": 62.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-10-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 120
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-10-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-10-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 63,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-IMM-C2",
+              "level": "WorkCell",
+              "name": "Cell C2",
+              "children": [
+                {
+                  "key": "IMM-11",
+                  "level": "WorkUnit",
+                  "name": "IMM 11 (350 t all-electric)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 350,
+                      "cycleSec": 38,
+                      "injPressureBar": 1500,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 2,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 100,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 6,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 96,
+                          "lsl": 94.56,
+                          "usl": 97.44,
+                          "sigma": 0.192,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 120,
+                          "lsl": 119.9,
+                          "usl": 120.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-11-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 90
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-11-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "IMM-12",
+                  "level": "WorkUnit",
+                  "name": "IMM 12 (500 t hydraulic, robot)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 500,
+                      "cycleSec": 52,
+                      "injPressureBar": 1700,
+                      "cushionMm": 8,
+                      "recoveryS": 14
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 50,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 3,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 410,
+                          "lsl": 403.85,
+                          "usl": 416.15,
+                          "sigma": 0.82,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 310,
+                          "lsl": 309.9,
+                          "usl": 310.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-12-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 70
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-12-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-12-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 125,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-12-ROBOT",
+                      "level": "EquipmentModule",
+                      "name": "Take-out robot",
+                      "module": {
+                        "archetype": "robot",
+                        "params": {
+                          "payloadPct": 30,
+                          "reducerRiseC": 12
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-IMM-D",
+          "level": "ProductionLine",
+          "name": "Moulding line D",
+          "children": [
+            {
+              "key": "WC-IMM-D1",
+              "level": "WorkCell",
+              "name": "Cell D1",
+              "children": [
+                {
+                  "key": "IMM-13",
+                  "level": "WorkUnit",
+                  "name": "IMM 13 (150 t hydraulic)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 150,
+                      "cycleSec": 22,
+                      "injPressureBar": 1100,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 4,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 200,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 12,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 14.2,
+                          "lsl": 13.99,
+                          "usl": 14.41,
+                          "sigma": 0.028,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 25.4,
+                          "lsl": 25.3,
+                          "usl": 25.5,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-13-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 120
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-13-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-13-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 38,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "IMM-14",
+                  "level": "WorkUnit",
+                  "name": "IMM 14 (250 t hydraulic)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 250,
+                      "cycleSec": 30,
+                      "injPressureBar": 1300,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 2,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 100,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 6,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 48.5,
+                          "lsl": 47.77,
+                          "usl": 49.23,
+                          "sigma": 0.097,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 62,
+                          "lsl": 61.9,
+                          "usl": 62.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-14-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 120
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-14-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-14-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 63,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-IMM-D2",
+              "level": "WorkCell",
+              "name": "Cell D2",
+              "children": [
+                {
+                  "key": "IMM-15",
+                  "level": "WorkUnit",
+                  "name": "IMM 15 (350 t all-electric)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 350,
+                      "cycleSec": 38,
+                      "injPressureBar": 1500,
+                      "cushionMm": 6,
+                      "recoveryS": 8
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 2,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 100,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 6,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 96,
+                          "lsl": 94.56,
+                          "usl": 97.44,
+                          "sigma": 0.192,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 120,
+                          "lsl": 119.9,
+                          "usl": 120.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-15-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 90
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-15-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "IMM-16",
+                  "level": "WorkUnit",
+                  "name": "IMM 16 (500 t hydraulic, robot)",
+                  "machine": {
+                    "archetype": "injectionMoldingMachine",
+                    "params": {
+                      "clampTonnes": 500,
+                      "cycleSec": 52,
+                      "injPressureBar": 1700,
+                      "cushionMm": 8,
+                      "recoveryS": 14
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 1500,
+                        "max": 6000
+                      },
+                      "stackParts": 50,
+                      "setupMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 3
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 75,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "PART_STUCK",
+                        "SPRUE_HANG",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 3,
+                      "characteristics": [
+                        {
+                          "name": "partWeight",
+                          "unit": "g",
+                          "target": 410,
+                          "lsl": 403.85,
+                          "usl": 416.15,
+                          "sigma": 0.82,
+                          "per": "cycle",
+                          "sampleEvery": 20
+                        },
+                        {
+                          "name": "criticalDim",
+                          "unit": "mm",
+                          "target": 310,
+                          "lsl": 309.9,
+                          "usl": 310.1,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "IMM-16-BARREL",
+                      "level": "EquipmentModule",
+                      "name": "Barrel and screw",
+                      "module": {
+                        "archetype": "imBarrel",
+                        "params": {
+                          "screwRpm": 70
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-16-TCU",
+                      "level": "EquipmentModule",
+                      "name": "Mould temperature controller",
+                      "module": {
+                        "archetype": "moldTcu"
+                      }
+                    },
+                    {
+                      "key": "IMM-16-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 175,
+                          "pumpFlaA": 125,
+                          "dutyFactor": 0.65,
+                          "oilRiseC": 25
+                        }
+                      }
+                    },
+                    {
+                      "key": "IMM-16-ROBOT",
+                      "level": "EquipmentModule",
+                      "name": "Take-out robot",
+                      "module": {
+                        "archetype": "robot",
+                        "params": {
+                          "payloadPct": 30,
+                          "reducerRiseC": 12
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-MLD-AUX",
+      "level": "Area",
+      "name": "Materials and utilities",
+      "children": [
+        {
+          "key": "LINE-MLD-AUX",
+          "level": "ProductionLine",
+          "name": "Auxiliaries",
+          "children": [
+            {
+              "key": "WC-MLD-DRY",
+              "level": "WorkCell",
+              "name": "Central drying",
+              "children": [
+                {
+                  "key": "DRYER-01",
+                  "level": "WorkUnit",
+                  "name": "Desiccant dryer 1 (engineering resins)",
+                  "machine": {
+                    "archetype": "resinDryer",
+                    "params": {
+                      "dryingC": 80
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 2.5,
+                      "rateUnit": "kg",
+                      "uowDurationMin": {
+                        "min": 240,
+                        "max": 720
+                      },
+                      "changeoverMin": {
+                        "min": 30,
+                        "max": 60
+                      }
+                    }
+                  }
+                },
+                {
+                  "key": "DRYER-02",
+                  "level": "WorkUnit",
+                  "name": "Desiccant dryer 2 (PC)",
+                  "machine": {
+                    "archetype": "resinDryer",
+                    "params": {
+                      "dryingC": 120
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 2.5,
+                      "rateUnit": "kg",
+                      "uowDurationMin": {
+                        "min": 240,
+                        "max": 720
+                      },
+                      "changeoverMin": {
+                        "min": 30,
+                        "max": 60
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-MLD-COOL",
+              "level": "WorkCell",
+              "name": "Process cooling",
+              "children": [
+                {
+                  "key": "CHILLER-MLD-01",
+                  "level": "WorkUnit",
+                  "name": "Process chiller 1 (mould water)",
+                  "machine": {
+                    "archetype": "chiller",
+                    "params": {
+                      "ratedKwR": 450,
+                      "supplySetC": 12,
+                      "compressorFlaA": 280
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 7.5,
+                      "rateUnit": "kWh",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                },
+                {
+                  "key": "CT-MLD-01",
+                  "level": "WorkUnit",
+                  "name": "Cooling tower (hydraulic oil coolers)",
+                  "machine": {
+                    "archetype": "coolingTower",
+                    "params": {
+                      "fanFlaA": 40,
+                      "pumpBar": 3
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 8,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-MLD-AIR",
+              "level": "WorkCell",
+              "name": "Compressed air",
+              "children": [
+                {
+                  "key": "COMP-MLD-01",
+                  "level": "WorkUnit",
+                  "name": "Air compressor 1 (55 kW)",
+                  "machine": {
+                    "archetype": "airCompressor",
+                    "params": {
+                      "ratedKw": 55,
+                      "ratedFlowM3min": 9.5,
+                      "motorFlaA": 98
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 9.5,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-MLD-PWR",
+              "level": "WorkCell",
+              "name": "Switchgear",
+              "children": [
+                {
+                  "key": "PWR-MLD-MAIN",
+                  "level": "WorkUnit",
+                  "name": "Main incomer meter",
+                  "machine": {
+                    "archetype": "plantPowerMeter",
+                    "params": {
+                      "baseKw": 300,
+                      "productionKw": 2200,
+                      "ratedCurrentA": 4000
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 40,
+                      "rateUnit": "kWh",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

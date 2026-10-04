@@ -1,0 +1,44 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "torqueStation", "kind": "machine", "name": "Multi-spindle nutrunner station",
+  "description": "DC electric multi-spindle nutrunner (torque-angle control). Final torque 45 Nm +/-3 (Cpk monitoring), final angle 30-60 deg after snug, rundown 2.5-3.5 s. Sockets wear with tightenings (cam-out raises angle scatter); gearbox wear lengthens rundown. Process: cyclic, one assembly per cycle. Instances should define quality characteristic jointTorque.",
+  "industries": ["metal-fab"], "params": { "targetNm": 45, "targetAngleDeg": 45, "rundownSec": 2.8, "spindles": 4 },
+  "signals": [
+    {
+      "name": "FinalTorque", "dataType": "Double", "unit": "Nm", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 2, "deadband": 0.1, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.targetNm", "noise": { "sigma": 0.6 } }
+    },
+    {
+      "name": "FinalAngle", "dataType": "Double", "unit": "deg", "lo": 0, "hi": 720, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.targetAngleDeg", "noise": { "sigma": 4 } }
+    },
+    {
+      "name": "RundownTime", "dataType": "Double", "unit": "s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.02,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.rundownSec", "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "SocketCycles", "dataType": "UInt32", "unit": "tightenings", "lo": 0, "hi": 10000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.spindles", "resetOn": "toolChange" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "socketWear", "name": "Socket / bit wear (cam-out)", "category": "tooling", "usageDriven": { "signal": "SocketCycles", "pAt": 25000, "fAt": 36000 },
+      "effects": [
+        { "signal": "FinalAngle", "mode": "add", "shape": "exp", "magnitude": 8 },
+        { "signal": "FinalAngle", "mode": "add", "shape": "noise", "magnitude": 3 },
+        { "signal": "FinalTorque", "mode": "add", "shape": "noise", "magnitude": 1.5 }
+      ],
+      "quality": [{ "characteristic": "jointTorque", "shift": -1 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 10, "max": 20 } },
+      "repair": { "resetsSignals": ["SocketCycles"], "event": "toolChange" }
+    },
+    {
+      "id": "nutrunnerGearboxWear", "name": "Nutrunner planetary gearbox wear", "category": "wear", "mtbfHours": 8000,
+      "onsetToPHours": { "min": 300, "max": 900 }, "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "RundownTime", "mode": "add", "shape": "exp", "magnitude": 0.6 },
+        { "signal": "FinalTorque", "mode": "add", "shape": "noise", "magnitude": 1.2 }
+      ],
+      "quality": [{ "characteristic": "jointTorque", "shift": -0.8 }], "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 120, "max": 360 } }
+    }
+  ]
+}

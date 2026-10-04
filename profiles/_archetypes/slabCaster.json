@@ -1,0 +1,39 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "slabCaster", "kind": "machine", "name": "Continuous slab caster (strand)",
+  "description": "Single-strand slab caster, 230 mm x 1250-1600 mm at 1.0-1.4 m/min (about 3 t/min). Tundish 1550-1560 C (superheat 25-35 K), tundish weight 30-35 t, ladle depleting over the heat, strand drive torque 35-50 %. A seizing segment roll raises the drive torque over days. Process: continuousFlow (t/min), one heat per unit of work.",
+  "industries": ["steel-mill"], "params": { "castSpeedMpm": 1.2 },
+  "signals": [
+    {
+      "name": "CastingSpeed", "dataType": "Double", "unit": "m/min", "lo": 0, "hi": 3, "class": "PROCESS", "decimals": 3, "deadband": 0.01, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * speedPct * param.castSpeedMpm", "lagSec": 20, "noise": { "sigma": 0.005 } }
+    },
+    {
+      "name": "TundishTemp", "dataType": "Double", "unit": "degC", "lo": 1400, "hi": 1700, "class": "PROCESS", "decimals": 0, "deadband": 1,
+      "behavior": { "type": "follow", "target": 1555, "lagSec": 300, "noise": { "sigma": 2, "pink": true } }
+    },
+    {
+      "name": "TundishWeight", "dataType": "Double", "unit": "t", "lo": 0, "hi": 60, "class": "PROCESS", "decimals": 1, "deadband": 0.2,
+      "behavior": { "type": "follow", "target": "running * 32", "lagSec": 60, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "LadleWeight", "dataType": "Double", "unit": "t", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "integrate", "start": "uow.tapWeightT", "rate": "-speed / 60", "resetOn": "uowStart", "min": 0, "max": 200 }
+    },
+    {
+      "name": "StrandDriveTorque", "dataType": "Double", "unit": "%", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * 42", "lagSec": 10, "noise": { "sigma": 1.5, "pink": true } }
+    },
+    {
+      "name": "CastLength", "dataType": "Double", "unit": "m", "lo": 0, "hi": 1000000000, "class": "COUNTER", "decimals": 1, "deadband": 1, "push": "5m",
+      "behavior": { "type": "counter", "rate": "running * sig.CastingSpeed / 60" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "segmentRollBearing", "name": "Segment roll bearing seizure", "category": "bearing", "mtbfHours": 3000, "onsetToPHours": { "min": 100, "max": 400 },
+      "pfHours": { "min": 100, "max": 400 }, "effects": [{ "signal": "StrandDriveTorque", "mode": "add", "shape": "exp", "magnitude": "running * 25" }],
+      "quality": [{ "characteristic": "cornerCrackIndex", "shift": 0.8 }],
+      "atFailure": { "reason": "SEGMENT_CHANGE", "durationMin": { "min": 240, "max": 600 } }
+    }
+  ]
+}

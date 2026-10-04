@@ -53,7 +53,7 @@ const line = (ms, v, q = 0) =>
   `signal_raw,site=SITE-DETROIT,area=AREA-ROLLFORM,line=LINE-RF,workunit=RF01,module=RF01-STANDS,signal=Stand1Torque,path=${P},src=live v=${v},q=${q}i,rt=${(ms + 40) * 1000}t ${ms}`;
 const batch = [];
 for (let i = 0; i < 120; i++) { batch.push(line(t0 + i * 1000, 50 + (i % 10))); }
-batch.push(line(t0 + 120000, 999, -2138374144));    /* 0x808A0000 BadNotConnected, stored not dropped */
+batch.push(line(t0 + 120000, 999, -2138374144));    /* 0x808B0000 (a Bad code), stored not dropped */
 batch.push(line(t0 + 121000, 51, 1083179008));      /* 0x40900000 Uncertain/LastUsable */
 await ilp(batch);
 await ilp(batch);                                    /* replay: must converge, not duplicate */

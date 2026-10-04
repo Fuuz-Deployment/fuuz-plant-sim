@@ -1,0 +1,27 @@
+# plant-sim collector: OPC UA (plant-sim) → questdb-driver points → ILP over HTTP → QuestDB.
+# The local stand-in for gateway subscription A (profile `local-collect`). See ../collector/README.md.
+#
+# Build context: external/plant-sim (compose: build.context ..). contracts/ is copied in because the
+# collector imports contracts/lib/{resolve,sql}.mjs and applies contracts/questdb.sql at startup.
+FROM node:22-alpine
+
+ENV NODE_ENV=production
+WORKDIR /app
+
+# dependencies first (cached unless the lockfile changes); pg is a dev dependency (tests only)
+COPY collector/package.json collector/package-lock.json ./collector/
+RUN cd collector && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+
+# the contracts the collector builds against: lib/*.mjs (pure ESM, Node built-ins only) + questdb.sql
+COPY contracts/ ./contracts/
+
+COPY collector/src ./collector/src
+COPY collector/README.md ./collector/README.md
+
+WORKDIR /app/collector
+# node-opcua writes its client certificate under $HOME/.config; the node user owns /home/node
+USER node
+EXPOSE 4852
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:4852/health >/dev/null || exit 1
+CMD ["node", "src/main.mjs"]

@@ -65,10 +65,11 @@ function mergeSpec(archetype, spec) {
     return [...m.values()];
   };
   const disabled = new Set(spec.disableSignals || []);
+  const disabledModes = new Set(spec.disableFailureModes || []);
   return {
     params: { ...(archetype.params || {}), ...(spec.params || {}) },
     signals: byName(archetype.signals || [], spec.signals, 'name').filter(s => !disabled.has(s.name)),
-    failureModes: byName(archetype.failureModes || [], spec.failureModes, 'id'),
+    failureModes: byName(archetype.failureModes || [], spec.failureModes, 'id').filter(f => !disabledModes.has(f.id)),
     alarms: byName(archetype.alarms || [], spec.alarms, 'id')
   };
 }
@@ -115,6 +116,7 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
   const nodes = [];
   const machines = [];
   const tags = [];
+  const lineSpecs = [];
 
   const pushTag = (machine, moduleRef, def, relName) => {
     const tagPath = [...(moduleRef ? moduleRef.pathParts : machine.pathParts), ...relName.split('/')].join('/');
@@ -149,6 +151,9 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
       const next = { ...ctx };
       if (n.level === 'Area') { next.areaCode = b.code; }
       if (LINE_LEVELS.has(n.level)) { next.lineCode = b.code; next.lineKey = n.key; }
+      if (n.line && (n.line.sequence || n.line.buffers)) {
+        lineSpecs.push({ key: n.key, code: b.code, path: node.path, sequence: n.line.sequence || [], buffers: n.line.buffers || [] });
+      }
 
       if (n.machine) {
         const a = arch.get(n.machine.archetype);
@@ -161,6 +166,7 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
           params: merged.params,
           process: n.machine.process,
           mode: n.machine.mode || 'autonomous',
+          followsShifts: n.machine.followsShifts !== false,
           plc: {
             facts: n.machine.plc?.facts !== false,
             commands: !!n.machine.plc?.commands || n.machine.mode === 'mesDriven',
@@ -196,6 +202,15 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
   };
   walk(profile.tree, null, {});
 
+  /* Line coupling with node keys mapped to codes. Machines not in the active size drop out of the
+     sequence; a buffer whose `after` machine dropped out is dropped with it. */
+  const codeOf = new Map(machines.map(m => [m.key, m.code]));
+  const lines = lineSpecs.map(l => ({
+    key: l.key, code: l.code, path: l.path,
+    sequence: l.sequence.filter(k => codeOf.has(k)).map(k => codeOf.get(k)),
+    buffers: l.buffers.filter(b => codeOf.has(b.after)).map(b => ({ ...b, after: codeOf.get(b.after), afterKey: b.after }))
+  })).filter(l => l.sequence.length > 1);
+
   const numeric = tags.filter(t => t.dataType !== 'String');
   const counts = {
     nodes: nodes.length,
@@ -214,7 +229,7 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
   return {
     plantType: profile.id, name: profile.name, version: profile.version, size,
     namespaceUri: NAMESPACE_URI,
-    enterprise, site, nodes, machines, tags, counts,
+    enterprise, site, nodes, machines, lines, tags, counts,
     unitOfWork: profile.unitOfWork, materials: profile.materials || [], products: profile.products || [],
     shifts: profile.shifts || {}, ambient: profile.ambient || {}, reasons: profile.reasons || {}
   };

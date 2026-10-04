@@ -1,0 +1,18 @@
+{
+  "name": "plant-sim-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "plant-sim engine: simulator, OPC UA server, control API, PLC mailboxes, backfill (agent A).",
+  "main": "src/main.mjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 \"test/*.test.mjs\"",
+    "test:unit": "node --test --test-reporter=spec \"test/unit.*.test.mjs\"",
+    "perf": "node test/perf.mjs"
+  },
+  "dependencies": {
+    "node-opcua": "2.186.15"
+  }
+}

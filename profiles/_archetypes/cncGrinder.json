@@ -1,0 +1,46 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "cncGrinder", "kind": "machine", "name": "CNC cylindrical grinder",
+  "description": "Cylindrical grinder with automatic dressing and wheel balancer. Wheel 35-45 m/s (vitrified), grind power 3-12 kW, balancer residual 0.1-0.4 um (alarm about 1.5 um). PartsSinceDress counts parts since the last full dress (done at every changeover; in-cycle touch-up dressing is part of the cycle), and wheel loading beyond about 150 parts raises power and surface roughness. Process: cyclic; instances should define the quality characteristics featureDeviation and surfaceRa.",
+  "industries": ["metal-fab", "aerospace"], "params": { "cycleSec": 90, "wheelSpeedMs": 40, "grindKw": 7, "idleKw": 2.5 },
+  "signals": [
+    {
+      "name": "CycleTime", "dataType": "Double", "unit": "s", "lo": 0, "hi": 3600, "class": "PROCESS", "decimals": 1, "deadband": 1, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.cycleSec", "noise": { "sigma": 1 } }
+    },
+    {
+      "name": "WheelSpeed", "dataType": "Double", "unit": "m/s", "lo": 0, "hi": 80, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running * param.wheelSpeedMs", "lagSec": 5, "noise": { "sigma": 0.05 } }
+    },
+    {
+      "name": "GrindPower", "description": "Peak grinding power per cycle", "dataType": "Double", "unit": "kW", "lo": 0, "hi": 40, "class": "PROCESS",
+      "decimals": 2, "deadband": 0.05, "behavior": { "type": "perCycle", "on": "cycle", "value": "param.grindKw", "noise": { "sigma": 0.15 } }
+    },
+    {
+      "name": "WheelImbalance", "dataType": "Double", "unit": "um", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": "running * 0.25", "lagSec": 30, "noise": { "sigma": 0.03, "pink": true } }
+    },
+    {
+      "name": "PartsSinceDress", "dataType": "UInt32", "unit": "parts", "lo": 0, "hi": 100000, "class": "COUNTER",
+      "behavior": { "type": "counter", "on": "cycle", "resetOn": "changeoverEnd" }
+    },
+    {
+      "name": "MachinePower", "dataType": "Double", "unit": "kW", "lo": 0, "hi": 60, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "param.idleKw + running * param.grindKw * 0.7", "lagSec": 3, "noise": { "sigmaPct": 0.5 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "wheelLoading", "name": "Wheel loading / glazing between dresses", "category": "tooling",
+      "usageDriven": { "signal": "PartsSinceDress", "pAt": 150, "fAt": 220 },
+      "effects": [{ "signal": "GrindPower", "mode": "add", "shape": "exp", "magnitude": "param.grindKw * 0.4" }],
+      "quality": [{ "characteristic": "surfaceRa", "shift": 0.35 }, { "characteristic": "featureDeviation", "shift": 6 }],
+      "atFailure": { "reason": "TOOLING", "durationMin": { "min": 5, "max": 15 } }, "repair": { "resetsSignals": ["PartsSinceDress"], "event": "toolChange" }
+    },
+    {
+      "id": "wheelImbalance", "name": "Wheel imbalance (coolant soak / uneven wear)", "category": "process", "mtbfHours": 1500,
+      "onsetToPHours": { "min": 12, "max": 72 }, "pfHours": { "min": 24, "max": 120 },
+      "effects": [{ "signal": "WheelImbalance", "mode": "add", "shape": "exp", "magnitude": "running * 1.6" }],
+      "quality": [{ "characteristic": "surfaceRa", "shift": 0.2 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 20, "max": 60 } }
+    }
+  ]
+}

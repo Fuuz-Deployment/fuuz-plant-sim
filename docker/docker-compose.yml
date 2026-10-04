@@ -51,6 +51,25 @@ services:
       QDB_PG_USER: ${QDB_USER:-admin}
       QDB_PG_PASSWORD: ${QDB_PASSWORD:-quest}
       QDB_TELEMETRY_ENABLED: "false"
+      # ILP over HTTP on :9000 is what the collector and the questdb driver (ilpPort) use; the
+      # min-HTTP health server on :9003 is what the healthcheck below reads. Both are QuestDB
+      # defaults, pinned here so an image default change cannot silently break either.
+      QDB_LINE_HTTP_ENABLED: "true"
+      QDB_HTTP_MIN_ENABLED: "true"
+      QDB_HTTP_MIN_NET_BIND_TO: "0.0.0.0:9003"
+      # The DDL (contracts/questdb.sql) asks for WAL explicitly; keep tables auto-created by a stray
+      # ILP write WAL too, so dedup-capable.
+      QDB_CAIRO_WAL_ENABLED_DEFAULT: "true"
+    ulimits:
+      nofile: { soft: 1048576, hard: 1048576 }   # QuestDB keeps a file handle per column per partition
+    healthcheck:
+      # :9003/ answers "Status: Healthy". bash + /dev/tcp, because the image is not guaranteed to
+      # ship curl or wget.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9003 && printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q Healthy <&3'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
     volumes: ["qdb-data:/var/lib/questdb"]
     restart: unless-stopped
 

@@ -14,7 +14,7 @@ They work like the fact ring: deterministic `id` = `<WorkUnit>:E<seq>`, and the 
 `id`. Subscription A has no store-and-forward, because the edge flow is local to the gateway.
 
 ```json
-{ "id": "RF02:E5531", "seq": 5531, "kind": "state", "occurredAt": "2026-10-04T14:03:11.250Z",
+{ "id": "RF02:E5531", "seq": 5531, "kind": "state", "occurredAt": "2026-10-04T14:03:11.250Z", "workUnit": "RF02",
   "data": { "state": "Fault", "prevState": "Running", "reason": "JAM", "uow": "C-2610-00042", "job": "TEST-WO-2101" } }
 ```
 

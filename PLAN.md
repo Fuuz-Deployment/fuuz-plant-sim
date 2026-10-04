@@ -104,7 +104,8 @@ external/plant-sim/
   the app, and what Phase F would seed (only with your approval).
 - **Steel processing** binds to **SITE-DETROIT / AREA-ROLLFORM**:
   - existing: `RF01`, `RF02` (roll formers) and `CTL01` (cut-to-length), with their decoilers;
-  - proposed: `LINE-SL`/`SL01` (slitter) and `LINE-BL`/`BL01` (blanking press), plus EquipmentModules
+  - existing (added to the app on 2026-10-04): `LINE-SLIT` › `WC-SL01` › `SL01` (slitter) with `SL01-DECOILER`;
+  - proposed: `LINE-BL`/`BL01` (blanking press), plus EquipmentModules
     under every line and a utilities area (`AREA-UTIL`: compressors, HPU, main power meter).
 - **Other types** bind to existing areas where they fit: metal fab/machining → `AREA-MACHINING`,
   assembly press/torque → `AREA-ASSEMBLY`, paint → `SITE-MONTERREY/AREA-PAINT`. Otherwise they
@@ -147,7 +148,7 @@ external/plant-sim/
   cycles since change), laser profile check, lube flow. Tooling `T-TRIM`/`T-CORR…` matches the app.
 - **CTL01**: decoiler, leveler (roll gap, leveling force), servo feed (length, feed error, torque), shear,
   stacker (count, height, weight).
-- **SL01 slitter** (proposed): payoff, leveler, slitter head (arbor speed/load, knife clearance, knife cut-km,
+- **SL01 slitter** (exists in the app): payoff, leveler, slitter head (arbor speed/load, knife clearance, knife cut-km,
   mults), edge-trim winders, looping pit, tension stand (kN), recoiler (tension, OD ↑, gearbox
   vibration and bearing temperature), thickness/width gauges. Multi-job master-coil slitting, in line
   with the coil module direction.
@@ -299,7 +300,7 @@ interface**, QuestDB DDL, data classes), the read-only hierarchy snapshot, and t
    its driver bundle includes `questdb`.
 2. Create devices `plantSimOpcua` (opcuaClient) and `plantSimQuestdb` (questdb). Run `status`.
 3. **In the Fuuz UI**, create Sub A (raw, publishLocalOnly) and Sub B (facts, S&F, 1 s).
-4. Seed the proposed Equipment (SL01, BL01, modules, utilities) only if you approve it. Add
+4. Seed the proposed Equipment (BL01, modules, utilities) only if you approve it. Add
    SignalType rows for our detectors. Deploy the `edgeTelemetry` module.
 5. Apply the coil-module changes (§9) and switch RF01, RF02 and CTL01 to Online.
 6. Push and bind the edge flows. Push the cloud ingest flow.

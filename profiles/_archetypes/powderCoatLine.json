@@ -1,0 +1,61 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "powderCoatLine", "kind": "machine", "name": "Powder coating line (pretreat, booth, cure oven)",
+  "description": "Overhead-conveyor powder line: alkaline wash 50-60 C, final DI rinse below 50 uS/cm, dry-off 110-130 C, corona guns 60-100 kV at 10-30 uA, cure oven 190-200 C air for a part metal temperature of 180-200 C. Process: continuousFlow (parts/min), with a conveyor module. Instances should define quality characteristics filmThickness and partMetalTemp.",
+  "industries": ["metal-fab"], "params": { "cureSetC": 200, "washSetC": 55, "dryOffSetC": 120, "gunKv": 80, "powderGmin": 180 },
+  "signals": [
+    {
+      "name": "WasherTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.2,
+      "behavior": { "type": "follow", "target": "param.washSetC - (1 - running) * 3", "lagSec": 300, "noise": { "sigma": 0.2 } }
+    },
+    {
+      "name": "RinseConductivity", "dataType": "Double", "unit": "uS/cm", "lo": 0, "hi": 1000, "class": "PROCESS", "decimals": 1, "sampleMs": 10000,
+      "deadband": 2, "behavior": { "type": "follow", "target": "5 + running * 20", "lagSec": 600, "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "DryOffOvenTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 250, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "param.dryOffSetC", "lagSec": 300, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "CureOvenTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 300, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "push": "5m", "behavior": { "type": "follow", "target": "param.cureSetC", "lagSec": 300, "noise": { "sigma": 0.5 } }
+    },
+    {
+      "name": "CureBurnerOutput", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "30 + running * 25", "lagSec": 60, "noise": { "sigma": 1 } }
+    },
+    {
+      "name": "GunVoltage", "dataType": "Double", "unit": "kV", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * param.gunKv", "lagSec": 1, "noise": { "sigma": 0.5 } }
+    },
+    {
+      "name": "GunCurrent", "dataType": "Double", "unit": "uA", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * 18", "lagSec": 2, "noise": { "sigma": 0.5 } }
+    },
+    {
+      "name": "PowderFlow", "dataType": "Double", "unit": "g/min", "lo": 0, "hi": 600, "class": "PROCESS", "decimals": 1, "deadband": 2,
+      "behavior": { "type": "follow", "target": "running * param.powderGmin", "lagSec": 5, "noise": { "sigma": 2 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "cureBurnerDegradation", "name": "Cure oven burner degradation", "category": "thermal", "mtbfHours": 6000,
+      "onsetToPHours": { "min": 100, "max": 400 }, "pfHours": { "min": 200, "max": 600 },
+      "effects": [
+        { "signal": "CureBurnerOutput", "mode": "add", "shape": "exp", "magnitude": 40 },
+        { "signal": "CureOvenTemp", "mode": "add", "shape": "exp", "magnitude": -14 }
+      ],
+      "quality": [{ "characteristic": "partMetalTemp", "shift": -12 }], "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 120, "max": 480 } }
+    },
+    {
+      "id": "pretreatContamination", "name": "Final rinse contamination (DI exhaustion / drag-in)", "category": "process", "mtbfHours": 800,
+      "onsetToPHours": { "min": 24, "max": 96 }, "pfHours": { "min": 24, "max": 96 },
+      "effects": [{ "signal": "RinseConductivity", "mode": "add", "shape": "linear", "magnitude": 120 }],
+      "atFailure": { "reason": "QUALITY", "durationMin": { "min": 60, "max": 180 } }
+    },
+    {
+      "id": "powderPumpWear", "name": "Powder pump venturi / throat wear", "category": "wear", "mtbfHours": 1500, "onsetToPHours": { "min": 48, "max": 200 },
+      "pfHours": { "min": 100, "max": 400 }, "effects": [{ "signal": "PowderFlow", "mode": "mul", "shape": "linear", "magnitude": -0.28 }],
+      "quality": [{ "characteristic": "filmThickness", "shift": -18 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 20, "max": 60 } }
+    }
+  ]
+}

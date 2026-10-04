@@ -1,0 +1,21 @@
+{
+  "name": "plant-sim-collector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local stand-in for gateway subscription A (plus the fact rings of B): OPC UA -> questdb-driver write points -> ILP over HTTP -> QuestDB.",
+  "engines": { "node": ">=22" },
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --experimental-test-isolation=none --test-reporter=spec test/*.test.mjs",
+    "test:qdb": "QDB_HTTP=${QDB_HTTP:-http://localhost:9200} QDB_PG=${QDB_PG:-postgres://admin:quest@localhost:9201/qdb} npm test",
+    "bench": "node test/bench-ilp.mjs"
+  },
+  "dependencies": {
+    "node-opcua": "^2.134.0"
+  },
+  "devDependencies": {
+    "pg": "^8.13.0"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "injectionMoldingMachine", "kind": "machine", "name": "Injection moulding machine",
+  "description": "Reciprocating-screw IMM, 150-500 t. Per-shot values: peak injection pressure 800-2000 bar (hydraulic, at the screw tip), cushion 3-10 mm, injection 0.6-2 s, screw recovery 4-12 s, clamp force about 85 % of rating. Check-ring wear drops and scatters the cushion; screw/barrel wear lengthens recovery; clogged vents raise injection pressure and cause short shots. Process: cyclic (nominalCpm = 60 / cycleSec). Instances should define quality characteristics partWeight and criticalDim.",
+  "industries": ["plastics-molding"], "params": { "clampTonnes": 250, "cycleSec": 30, "injPressureBar": 1200, "cushionMm": 6, "injTimeS": 1.2, "recoveryS": 8 },
+  "signals": [
+    {
+      "name": "CycleTime", "dataType": "Double", "unit": "s", "lo": 0, "hi": 300, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.cycleSec", "noise": { "sigma": 0.12 } }
+    },
+    {
+      "name": "InjectionPressurePeak", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 2500, "class": "PROCESS", "decimals": 0, "deadband": 5,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.injPressureBar", "noise": { "sigma": 12 } }
+    },
+    {
+      "name": "Cushion", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 50, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.cushionMm", "noise": { "sigma": 0.15 } }
+    },
+    {
+      "name": "InjectionTime", "dataType": "Double", "unit": "s", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 3, "deadband": 0.005,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.injTimeS", "noise": { "sigma": 0.01 } }
+    },
+    {
+      "name": "RecoveryTime", "description": "Screw recovery (plasticising) time", "dataType": "Double", "unit": "s", "lo": 0, "hi": 60, "class": "PROCESS",
+      "decimals": 2, "deadband": 0.02, "behavior": { "type": "perCycle", "on": "cycle", "value": "param.recoveryS", "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "ClampForce", "dataType": "Double", "unit": "t", "lo": 0, "hi": 1000, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.clampTonnes * 0.85", "noise": { "sigma": 1 } }
+    },
+    {
+      "name": "MouldShots", "description": "Shots since the mould was hung", "dataType": "UInt32", "unit": "shots", "lo": 0, "hi": 100000000, "class": "COUNTER",
+      "push": "5m", "behavior": { "type": "counter", "on": "cycle", "resetOn": "changeoverEnd" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "checkRingWear", "name": "Check ring (non-return valve) wear", "category": "wear", "mtbfHours": 4000, "onsetToPHours": { "min": 100, "max": 300 },
+      "pfHours": { "min": 200, "max": 600 },
+      "effects": [
+        { "signal": "Cushion", "mode": "add", "shape": "exp", "magnitude": -2.5 },
+        { "signal": "Cushion", "mode": "add", "shape": "noise", "magnitude": 3 },
+        { "signal": "RecoveryTime", "mode": "add", "shape": "exp", "magnitude": 0.6 }
+      ],
+      "quality": [{ "characteristic": "partWeight", "shift": -0.8 }], "atFailure": { "reason": "SCREW_REPAIR", "durationMin": { "min": 240, "max": 600 } }
+    },
+    {
+      "id": "screwBarrelWear", "name": "Screw flight / barrel wear", "category": "wear", "mtbfHours": 20000, "onsetToPHours": { "min": 500, "max": 1500 },
+      "pfHours": { "min": 1000, "max": 3000 },
+      "effects": [
+        { "signal": "RecoveryTime", "mode": "add", "shape": "linear", "magnitude": 3 },
+        { "signal": "Cushion", "mode": "add", "shape": "noise", "magnitude": 1.5 }
+      ],
+      "quality": [{ "characteristic": "partWeight", "shift": -0.4 }], "atFailure": { "reason": "SCREW_REPAIR", "durationMin": { "min": 960, "max": 2880 } }
+    },
+    {
+      "id": "mouldVentClogging", "name": "Mould vent clogging (outgassing deposits)", "category": "tooling",
+      "usageDriven": { "signal": "MouldShots", "pAt": 12000, "fAt": 18000 },
+      "effects": [{ "signal": "InjectionPressurePeak", "mode": "add", "shape": "exp", "magnitude": 140 }],
+      "quality": [{ "characteristic": "partWeight", "shift": -0.5 }], "atFailure": { "reason": "MOULD_MAINT", "durationMin": { "min": 30, "max": 120 } },
+      "repair": { "resetsSignals": ["MouldShots"] }
+    }
+  ]
+}

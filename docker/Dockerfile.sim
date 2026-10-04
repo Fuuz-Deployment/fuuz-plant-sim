@@ -1,0 +1,34 @@
+# plant-sim: the simulator engine — OPC UA server (:4850, /UA/PlantSim), control API (:4851),
+# PLC command/fact mailboxes, backfill worker. See ../sim/ and ../contracts/.
+#
+# Build context: external/plant-sim (compose: build.context ..). The engine reads plant types from
+# PLANT_ROOT = /app (profiles/, profiles/_archetypes/, hierarchy/bindings/) and resolves them with
+# contracts/lib/resolve.mjs; backfill applies contracts/questdb.sql. All three trees are copied in.
+FROM node:22-alpine
+
+ENV NODE_ENV=production \
+    PLANT_ROOT=/app \
+    STATE_FILE=/data/plant.json \
+    OPCUA_PORT=4850 \
+    CONTROL_PORT=4851
+WORKDIR /app
+
+# dependencies first (cached unless the lockfile changes). Only package files and src/ are copied:
+# never sim/node_modules (a dev checkout may hold a symlink there).
+COPY sim/package.json sim/package-lock.json ./sim/
+RUN cd sim && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+
+# contracts (resolver, expression language, DDL), the plant catalogue and the hierarchy bindings
+COPY contracts/ ./contracts/
+COPY profiles/ ./profiles/
+COPY hierarchy/ ./hierarchy/
+COPY sim/src ./sim/src
+
+# /data holds the persisted plant selection (named volume); node-opcua keeps its PKI under $HOME
+RUN mkdir -p /data && chown node:node /data
+USER node
+WORKDIR /app/sim
+EXPOSE 4850 4851
+HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:4851/health >/dev/null || exit 1
+CMD ["node", "src/main.mjs"]

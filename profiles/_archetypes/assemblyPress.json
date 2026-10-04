@@ -1,0 +1,43 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "assemblyPress", "kind": "machine", "name": "Hydraulic press-fit station",
+  "description": "Servo-hydraulic press-fit (bearing / bushing insertion) with force-position signature monitoring. Peak press force 30-60 kN, final position repeatable to +/-0.02 mm, approach 1-1.5 s. Nest pins wear with cycles; cylinder seal bypass slows the approach and lowers peak force. Process: cyclic. Instances should define quality characteristics pressForce and pressDepth.",
+  "industries": ["metal-fab"], "params": { "pressForceKn": 45, "finalPosMm": 120, "approachSec": 1.2 },
+  "signals": [
+    {
+      "name": "PeakForce", "dataType": "Double", "unit": "kN", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 2, "deadband": 0.2, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.pressForceKn", "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "FinalPosition", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 3, "deadband": 0.01,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.finalPosMm", "noise": { "sigma": 0.02 } }
+    },
+    {
+      "name": "ApproachTime", "dataType": "Double", "unit": "s", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 3, "deadband": 0.01,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.approachSec", "noise": { "sigma": 0.02 } }
+    },
+    {
+      "name": "NestCycles", "dataType": "UInt32", "unit": "cycles", "lo": 0, "hi": 10000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "cycle", "resetOn": "toolChange" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "nestWear", "name": "Press nest / pilot pin wear", "category": "tooling", "usageDriven": { "signal": "NestCycles", "pAt": 30000, "fAt": 45000 },
+      "effects": [
+        { "signal": "FinalPosition", "mode": "add", "shape": "linear", "magnitude": 0.15 },
+        { "signal": "PeakForce", "mode": "add", "shape": "noise", "magnitude": 2 }
+      ],
+      "quality": [{ "characteristic": "pressDepth", "shift": 0.12 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 30, "max": 60 } },
+      "repair": { "resetsSignals": ["NestCycles"], "event": "toolChange" }
+    },
+    {
+      "id": "cylinderSealBypass", "name": "Press cylinder seal bypass", "category": "hydraulic", "mtbfHours": 6000, "onsetToPHours": { "min": 100, "max": 400 },
+      "pfHours": { "min": 200, "max": 700 },
+      "effects": [
+        { "signal": "ApproachTime", "mode": "add", "shape": "exp", "magnitude": 0.5 },
+        { "signal": "PeakForce", "mode": "mul", "shape": "exp", "magnitude": -0.06 }
+      ],
+      "quality": [{ "characteristic": "pressForce", "shift": -3 }], "atFailure": { "reason": "HYDRAULIC", "durationMin": { "min": 120, "max": 360 } }
+    }
+  ]
+}

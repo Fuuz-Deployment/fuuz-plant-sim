@@ -1,0 +1,30 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "checkweigher", "kind": "module", "name": "Checkweigher",
+  "description": "In-motion checkweigher: one weight per piece (param.targetG; override NetWeight to follow a filler signal via wu.*), rolling mean, underweight reject rate 0.2-0.5 %. Weigh-belt wear adds vibration scatter. Cyclic machines only (latches on piece).",
+  "industries": ["food-beverage"], "params": { "targetG": 690 },
+  "signals": [
+    {
+      "name": "NetWeight", "dataType": "Double", "unit": "g", "lo": 0, "hi": 5000, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "perCycle", "on": "piece", "value": "param.targetG", "noise": { "sigma": 3 } }
+    },
+    {
+      "name": "MeanWeight", "description": "Rolling mean of the last 100 packs", "dataType": "Double", "unit": "g", "lo": 0, "hi": 5000, "class": "PROCESS",
+      "decimals": 1, "deadband": 0.5, "push": "5m", "behavior": { "type": "follow", "target": "param.targetG", "lagSec": 120, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "UnderweightRate", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 2, "sampleMs": 5000, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": 0.3, "lagSec": 600, "noise": { "sigma": 0.04 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "weighBeltWear", "name": "Weigh-belt / bearing wear (vibration scatter)", "category": "wear", "mtbfHours": 3000,
+      "onsetToPHours": { "min": 100, "max": 300 }, "pfHours": { "min": 200, "max": 500 },
+      "effects": [
+        { "signal": "NetWeight", "mode": "add", "shape": "noise", "magnitude": 2 },
+        { "signal": "UnderweightRate", "mode": "add", "shape": "exp", "magnitude": 1.5 }
+      ],
+      "atFailure": { "reason": "QUALITY", "durationMin": { "min": 30, "max": 60 } }
+    }
+  ]
+}

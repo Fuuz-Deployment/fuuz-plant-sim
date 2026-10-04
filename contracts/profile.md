@@ -48,8 +48,21 @@ field is evaluated in its machine's (or module's) context:
 | `sig.<Name>` | **previous-tick** value of a signal in the same scope (machine or module) |
 | `wu.<Name>` | previous-tick value of a WorkUnit-level signal, or a standard one (`wu.GoodCount`), from a module |
 
+| `peer.<KEY>.<Name>` | previous-tick value of a WorkUnit-level or standard signal on **another machine**. KEY is that machine's node key with `-` written as `_` (`peer.COMP_01.DischargePressure`). If the peer is not in the active size, it reads undefined, which is 0. |
+| `product.<attr>` | attributes of the current job's or unit of work's product (`code`, `toolingCode`, `products[].attributes`). Undefined when there is none. |
+
 Functions: `min max abs sqrt exp log pow sin cos floor ceil round clamp lerp step rand gauss`.
-`rand`/`gauss` are the engine's **seeded** generators. Comparisons and logic return 1/0.
+`rand()` is uniform on [0, 1); `gauss()` is standard normal N(0, 1). Both are the engine's **seeded**
+generators. Comparisons and logic return 1/0. `hour` is fractional (14.5 = 14:30).
+
+**Batch machines:**
+- `speedPct` = 1 in a phase with `producing: true` and 0 otherwise.
+- `speed` = `speedPct`; `load` = `speedPct` unless the archetype overrides it with its own signals.
+- During turnaround, `phase` is `''` and every `sp.*` is undefined (0).
+
+**Every expression is re-evaluated on each update.** That includes effect magnitudes, so
+`running * 5` and `phase == 'Melt' ? … : …` work as written. **Modules receive every event of
+their machine.**
 
 ## Behaviours (`signal.behavior.type`)
 Each signal updates every `sampleMs` of sim time. Order within a tick: process and state first,
@@ -63,7 +76,7 @@ never changes results.
 | `expr` | `expr` evaluated each update, plus noise. Booleans: non-zero → true. Strings: result as a string. |
 | `follow` | first-order lag toward `target`: `x += (target - x) * (1 - exp(-dt / lagSec))`, plus noise. `lagSec` 0 means it jumps. |
 | `thermal` | target = `ambient + rise * load`. `tauSec` time constant (heats and cools at the same τ). |
-| `counter` | `+= increment` (default 1) on each `on` event, **or** integrates `rate` per second. Resets to 0 on `resetOn`. Never decreases otherwise. An unplanned PLC counter reset is a *sensor fault*, not a behaviour. |
+| `counter` | `+= increment` (default 1) on each `on` event, **or** integrates `rate` per second. Resets to 0 on `resetOn`. Never decreases otherwise. `initial` (a number, or `{min,max}` drawn per seed) is the value at plant apply and at backfill start, so long-life usage counters (refractory heats, tooling) start part-worn. An unplanned PLC counter reset is a *sensor fault*, not a behaviour. |
 | `perCycle` | latched `value` (plus noise) at each `on` event. Holds between events. |
 | `integrate` | set to `start` on `resetOn`, then `+= rate * dt`, clamped to `min`/`max`. Coil OD at payoff is `rate` < 0; at a recoiler it is > 0. |
 | `walk` | bounded random walk, reverting to the midpoint by `revert` per step |
@@ -103,13 +116,41 @@ The engine emits these per machine. Behaviours, failure modes and counters subsc
   batches.
 - **continuousFlow**: a constant `nominalRate` with time-sliced lots (`uowDurationMin`).
 
+**Reasons**:
+- setup uses `process.setupReason` (default `SETUP`; coil lines `COIL_CHANGE`);
+- changeover uses `process.changeoverReason` (default `CHANGEOVER`);
+- batch turnaround uses `turnaroundReason` (default `SETUP`);
+- starved uses `availability.starvedReason` (default `WAIT_MATERIAL`; coil lines `WAIT_COIL`).
+
+Engine defaults, used when no profile reason applies:
+- `BREAK`: shift planned down;
+- `OPERATOR`: Pause command;
+- `STARVED` / `BLOCKED`: line coupling;
+- `MINOR_STOP`: a minor stop with no `minorStopReasons`.
+
+Profiles should list the reasons they use in `reasons`.
+
+**Buffers** (`line.buffers[].capacity`) are in `unit`, which must be one of:
+- the upstream machine's rate unit;
+- the downstream machine's rate unit;
+- a unit-of-work word (batch, heat, slab, coil, …);
+- the downstream piece.
+
+The engine converts capacity to minutes of decoupling at the named side's nominal rate
+(`sim/src/coupling.mjs`).
+
+A batch phase's `state` overrides the default, which is Running if producing and Changeover
+otherwise. **Changeovers do not fire `toolChange`**; only a repair with `event: toolChange` or a
+`SelectTooling` command does. Machines with `followsShifts: false` (utilities) get no PlannedDown.
+
 **Availability**: random minor stops (`minorStopMtbfMin`, Poisson while running) put the machine in
 Fault with one of `minorStopReasons`. `starvedProb` makes a unit-of-work handoff wait (Starved,
 reason WAIT_COIL or equivalent). Shifts add PlannedDown (`plannedDownMinPerShift`). Line coupling
 adds Starved/Blocked.
 
 **Quality**: each `characteristic` is measured per `per` (every `sampleEvery`th piece/cycle, or every
-`everyMin`). The value is `target` + gauss(`sigma`) + failure-mode quality shifts. Results go to
+`everyMin`). The value is `target` + gauss(`sigma`) + failure-mode quality shifts. Each shift
+follows its own `shape` over p, default `exp`. Results go to
 `quality_measure`. Out of spec → scrap and a production_event `scrap`. `scrapRate` adds random scrap.
 
 ## Failure modes
@@ -121,8 +162,13 @@ Each failure mode has three phases: **onset** → (`onsetToPHours`) → **P**, d
   P is at `pAt` and F at `fAt`.
 - Onsets are random with `mtbfHours` running hours, scaled by the `faultRate` tunable. Manual
   injection via the control API can start a mode at any `p`.
-- **Effects** apply `f(p)` × `magnitude` to the named signal, either `add` or `mul` (× (1 +
-  m·f)). The `f` curves:
+- **Effects** apply `f(p)` × `magnitude` to the named signal **in the same scope**, either `add`
+  or `mul` (× (1 + m·f)).
+  - `applyTo: 'value'` (default) changes the published value directly.
+  - `applyTo: 'target'` changes the *target* of a `follow`/`thermal`/`integrate` behaviour, so the
+    effect rises and decays with that signal's own lag or time constant. Use it for temperatures and
+    pressures.
+  - The `f` curves:
   - `linear`: `p`
   - `exp`: `(e^{4p} − 1)/(e^4 − 1)`, the classic P-F curve
   - `step`: 0 → 1 at P

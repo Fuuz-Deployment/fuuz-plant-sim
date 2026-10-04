@@ -1,0 +1,55 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "cipSkid", "kind": "machine", "name": "CIP skid (caustic / acid)",
+  "description": "Three-tank CIP: pre-rinse, caustic 1.5-2 % NaOH at 75 C (75-90 mS/cm), intermediate rinse, acid at 65 C (25-35 mS/cm), final rinse, sanitise. Supply 20-30 m3/h at about 3 bar for 1.5 m/s in the circuit, return 2-4 C below supply. A fouled steam heat exchanger opens the steam valve and misses the caustic temperature. Process: batch with phases PreRinse, Caustic, IntRinse, Acid, FinalRinse, Sanitise, Drain (sp.tempC, sp.condMs, sp.flowM3h), plus a centrifugalPump module.",
+  "industries": ["food-beverage"], "params": {},
+  "signals": [
+    {
+      "name": "SupplyTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 0.3, "push": "5m",
+      "behavior": { "type": "follow", "target": "running ? sp.tempC : ambient", "lagSec": 120, "noise": { "sigma": 0.25 } }
+    },
+    {
+      "name": "ReturnTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "running ? sig.SupplyTemp - 3 : ambient", "lagSec": 60, "noise": { "sigma": 0.25 } }
+    },
+    {
+      "name": "SupplyFlow", "dataType": "Double", "unit": "m3/h", "lo": 0, "hi": 60, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "running * sp.flowM3h", "lagSec": 10, "noise": { "sigmaPct": 0.8 } }
+    },
+    {
+      "name": "ReturnConductivity", "dataType": "Double", "unit": "mS/cm", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * sp.condMs", "lagSec": 60, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "SupplyPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * 3.2", "lagSec": 5, "noise": { "sigma": 0.04 } }
+    },
+    {
+      "name": "SteamValve", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * clamp((sp.tempC - 30) * 1.2, 0, 100)", "lagSec": 60, "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "CausticTankConc", "dataType": "Double", "unit": "%", "lo": 0, "hi": 5, "class": "PROCESS", "decimals": 2, "sampleMs": 60000, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": 1.8, "lagSec": 3600, "noise": { "sigma": 0.02 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "heatExchangerFouling", "name": "CIP heat-exchanger fouling", "category": "thermal", "mtbfHours": 3000, "onsetToPHours": { "min": 200, "max": 600 },
+      "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "SteamValve", "mode": "add", "shape": "exp", "magnitude": 35 },
+        { "signal": "SupplyTemp", "mode": "add", "shape": "exp", "magnitude": "phase == 'Caustic' ? -6 : 0" }
+      ],
+      "quality": [{ "characteristic": "causticTempMin", "shift": -5 }], "atFailure": { "reason": "CIP_FAIL", "durationMin": { "min": 60, "max": 180 } }
+    },
+    {
+      "id": "sprayDeviceBlockage", "name": "Spray device / return blockage", "category": "process", "mtbfHours": 2000,
+      "onsetToPHours": { "min": 24, "max": 120 }, "pfHours": { "min": 48, "max": 200 },
+      "effects": [
+        { "signal": "SupplyPressure", "mode": "add", "shape": "linear", "magnitude": "running * 1.2" },
+        { "signal": "SupplyFlow", "mode": "mul", "shape": "linear", "magnitude": -0.3 }
+      ],
+      "atFailure": { "reason": "CIP_FAIL", "durationMin": { "min": 30, "max": 90 } }
+    }
+  ]
+}

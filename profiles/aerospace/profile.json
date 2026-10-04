@@ -1,0 +1,1518 @@
+{
+  "$schema": "../../contracts/profile.schema.json",
+  "id": "aerospace",
+  "name": "Aerospace structures (5-axis machining + composites)",
+  "description": "Aerostructures plant on a proposed SITE-AERO: 5-axis machining centres for aluminium and titanium frames (spindle, high-pressure coolant and CNC control modules), an ISO 8 lay-up cleanroom, cure autoclaves with full T/P/vacuum cycles, a scanning CMM, and utilities (air, chiller, CFRP dust collection, power).",
+  "version": "1.0.0",
+  "card": {
+    "tagline": "Five-axis frames, autoclave cures and metrology",
+    "icon": "flight",
+    "highlights": [
+      "Autoclave cure cycle: ramp, dwell, vacuum, N2",
+      "Tool wear and spindle health on 5-axis Ti / Al machining",
+      "Cleanroom T/RH/particles and CMM probe health"
+    ]
+  },
+  "unitOfWork": {
+    "kind": "lot",
+    "label": "Lot",
+    "idPrefix": "AL-",
+    "attributes": [
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "materialCode",
+        "type": "string"
+      },
+      {
+        "name": "alloy",
+        "type": "string",
+        "description": "alloy or prepreg system"
+      },
+      {
+        "name": "cureC",
+        "type": "number",
+        "unit": "degC",
+        "description": "cure temperature (prepreg; 0 for metals)"
+      },
+      {
+        "name": "curePressBar",
+        "type": "number",
+        "unit": "bar",
+        "description": "cure pressure (prepreg; 0 for metals)"
+      }
+    ]
+  },
+  "materials": [
+    {
+      "code": "AL-7050-T7451",
+      "name": "Aluminium 7050-T7451 plate",
+      "weight": 3,
+      "attributes": {
+        "alloy": "7050-T7451",
+        "cureC": 0,
+        "curePressBar": 0
+      }
+    },
+    {
+      "code": "TI-6AL4V-FORG",
+      "name": "Ti-6Al-4V forging",
+      "weight": 2,
+      "attributes": {
+        "alloy": "Ti-6Al-4V",
+        "cureC": 0,
+        "curePressBar": 0
+      }
+    },
+    {
+      "code": "PP-IM7-8552",
+      "name": "IM7/8552 carbon/epoxy prepreg",
+      "weight": 2,
+      "attributes": {
+        "alloy": "IM7/8552",
+        "cureC": 180,
+        "curePressBar": 7
+      }
+    },
+    {
+      "code": "PP-T700-2510",
+      "name": "T700/2510 carbon/epoxy prepreg (270 F)",
+      "weight": 1,
+      "attributes": {
+        "alloy": "T700/2510",
+        "cureC": 132,
+        "curePressBar": 6
+      }
+    }
+  ],
+  "products": [
+    {
+      "code": "AE-FRAME-AL-21",
+      "name": "Fuselage frame, Al 7050",
+      "materialCodes": [
+        "AL-7050-T7451"
+      ],
+      "workUnits": [
+        "HMC-5AX-01",
+        "HMC-5AX-03",
+        "CMM-01",
+        "CMM-02"
+      ]
+    },
+    {
+      "code": "AE-FITTING-TI-07",
+      "name": "Wing fitting, Ti-6Al-4V",
+      "materialCodes": [
+        "TI-6AL4V-FORG"
+      ],
+      "workUnits": [
+        "HMC-5AX-02",
+        "HMC-5AX-04",
+        "CMM-01",
+        "CMM-02"
+      ]
+    },
+    {
+      "code": "AE-SKIN-CFRP-3",
+      "name": "Access-panel skin, CFRP",
+      "materialCodes": [
+        "PP-IM7-8552"
+      ],
+      "workUnits": [
+        "LAYUP-CR-01",
+        "AUTOCLAVE-01",
+        "AUTOCLAVE-02"
+      ]
+    },
+    {
+      "code": "AE-FAIRING-CFRP-5",
+      "name": "Fairing, CFRP (out-of-autoclave grade)",
+      "materialCodes": [
+        "PP-T700-2510"
+      ],
+      "workUnits": [
+        "LAYUP-CR-01",
+        "AUTOCLAVE-01",
+        "AUTOCLAVE-02"
+      ]
+    }
+  ],
+  "shifts": {
+    "timeZone": "America/Los_Angeles",
+    "starts": [
+      "06:00",
+      "14:00",
+      "22:00"
+    ],
+    "plannedDownMinPerShift": 30,
+    "weekendsOff": true
+  },
+  "ambient": {
+    "meanC": 22,
+    "dailySwingC": 6
+  },
+  "reasons": {
+    "BREAKDOWN": "Breakdown",
+    "ELECTRICAL": "Electrical fault",
+    "HYDRAULIC": "Hydraulic fault",
+    "OVERTEMP": "Over-temperature trip",
+    "FILTER": "Filter change / blocked",
+    "TOOLING": "Tool change / broken tool",
+    "COOLANT": "Coolant maintenance",
+    "VACUUM": "Vacuum system fault",
+    "DOOR_SEAL": "Door seal repair",
+    "ENV_SPEC": "Environment out of spec",
+    "AIR_SUPPLY": "Air supply fault",
+    "REFRIGERATION": "Refrigeration fault",
+    "POWER_QUALITY": "Power quality event",
+    "CHIP_JAM": "Chip jam",
+    "PROBE_FAIL": "In-process probe fail",
+    "OPERATOR": "Operator stop",
+    "MATERIAL_THAW": "Prepreg thaw wait",
+    "PROBE_CRASH": "Probe crash",
+    "BAG_LEAK": "Bag leak re-bag",
+    "TC_FAULT": "Thermocouple fault",
+    "CHANGEOVER": "Changeover",
+    "SETUP": "Setup / first-article",
+    "WAIT_MATERIAL": "Waiting for material",
+    "BREAK": "Planned break",
+    "MAINTENANCE": "Planned maintenance"
+  },
+  "sizes": {
+    "S": {
+      "include": [
+        "WC-5AX-1",
+        "LAYUP-CR-01",
+        "AUTOCLAVE-01",
+        "CMM-01"
+      ],
+      "description": "Two 5-axis centres, cleanroom, one autoclave, one CMM"
+    },
+    "M": {
+      "include": [
+        "WC-5AX-1",
+        "AREA-COMPOSITES",
+        "CMM-01",
+        "AREA-AERO-UTIL"
+      ],
+      "description": "Two 5-axis centres, composites (cleanroom, two autoclaves), CMM, utilities"
+    },
+    "L": {
+      "include": "*",
+      "description": "Four 5-axis centres, composites, two CMMs, utilities"
+    }
+  },
+  "tree": [
+    {
+      "key": "AREA-AERO-MACH",
+      "level": "Area",
+      "name": "Structural machining",
+      "children": [
+        {
+          "key": "LINE-5AX",
+          "level": "ProductionLine",
+          "name": "5-axis machining",
+          "children": [
+            {
+              "key": "WC-5AX-1",
+              "level": "WorkCell",
+              "name": "5-axis cell 1",
+              "children": [
+                {
+                  "key": "HMC-5AX-01",
+                  "level": "WorkUnit",
+                  "name": "5-axis HMC 1 (aluminium, 24k rpm)",
+                  "machine": {
+                    "archetype": "cncMachiningCenter",
+                    "params": {
+                      "cycleSec": 1500,
+                      "toolLoadPct": 48,
+                      "axisLoadPct": 22,
+                      "cutKw": 45,
+                      "idleKw": 8,
+                      "clampForceKn": 18
+                    },
+                    "signals": [
+                      {
+                        "name": "RotaryAxisTorque",
+                        "description": "B/C rotary-table drive torque",
+                        "dataType": "Double",
+                        "unit": "%",
+                        "lo": 0,
+                        "hi": 150,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 0.5,
+                        "behavior": {
+                          "type": "follow",
+                          "target": "running * 22",
+                          "lagSec": 3,
+                          "noise": {
+                            "sigma": 1.2,
+                            "pink": true
+                          }
+                        }
+                      }
+                    ],
+                    "failureModes": [
+                      {
+                        "id": "rotaryTableBearingWear",
+                        "name": "Rotary table (B/C axis) bearing wear",
+                        "category": "bearing",
+                        "mtbfHours": 12000,
+                        "onsetToPHours": {
+                          "min": 300,
+                          "max": 1000
+                        },
+                        "pfHours": {
+                          "min": 300,
+                          "max": 1000
+                        },
+                        "effects": [
+                          {
+                            "signal": "RotaryAxisTorque",
+                            "mode": "add",
+                            "shape": "exp",
+                            "magnitude": "running * 14"
+                          },
+                          {
+                            "signal": "RotaryAxisTorque",
+                            "mode": "add",
+                            "shape": "noise",
+                            "magnitude": 1.5
+                          }
+                        ],
+                        "quality": [
+                          {
+                            "characteristic": "featureDeviation",
+                            "shift": 8
+                          }
+                        ],
+                        "atFailure": {
+                          "reason": "BREAKDOWN",
+                          "durationMin": {
+                            "min": 1440,
+                            "max": 4320
+                          }
+                        }
+                      }
+                    ],
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 4,
+                        "max": 16
+                      },
+                      "setupMin": {
+                        "min": 20,
+                        "max": 45
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 180,
+                      "minorStopDurationMin": {
+                        "min": 2,
+                        "max": 10
+                      },
+                      "minorStopReasons": [
+                        "CHIP_JAM",
+                        "PROBE_FAIL",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.06
+                    },
+                    "quality": {
+                      "scrapRate": 0.002,
+                      "characteristics": [
+                        {
+                          "name": "featureDeviation",
+                          "unit": "um",
+                          "target": 0,
+                          "lsl": -12,
+                          "usl": 12,
+                          "sigma": 2.5,
+                          "per": "piece",
+                          "sampleEvery": 1
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "HMC-5AX-01-SPINDLE",
+                      "level": "EquipmentModule",
+                      "name": "Motor spindle",
+                      "module": {
+                        "archetype": "cncSpindle",
+                        "params": {
+                          "spindleRpm": 18000,
+                          "maxRpm": 24000,
+                          "cutLoadPct": 40
+                        }
+                      }
+                    },
+                    {
+                      "key": "HMC-5AX-01-COOLANT",
+                      "level": "EquipmentModule",
+                      "name": "High-pressure coolant",
+                      "module": {
+                        "archetype": "coolantSystem",
+                        "params": {
+                          "coolantPressureBar": 70,
+                          "concentrationPct": 8
+                        }
+                      }
+                    },
+                    {
+                      "key": "HMC-5AX-01-PLC",
+                      "level": "ControlModule",
+                      "name": "CNC control",
+                      "module": {
+                        "archetype": "cncControl"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "HMC-5AX-02",
+                  "level": "WorkUnit",
+                  "name": "5-axis HMC 2 (titanium, high torque)",
+                  "machine": {
+                    "archetype": "cncMachiningCenter",
+                    "params": {
+                      "cycleSec": 2400,
+                      "toolLoadPct": 58,
+                      "axisLoadPct": 32,
+                      "cutKw": 35,
+                      "idleKw": 8,
+                      "clampForceKn": 45
+                    },
+                    "signals": [
+                      {
+                        "name": "RotaryAxisTorque",
+                        "description": "B/C rotary-table drive torque",
+                        "dataType": "Double",
+                        "unit": "%",
+                        "lo": 0,
+                        "hi": 150,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 0.5,
+                        "behavior": {
+                          "type": "follow",
+                          "target": "running * 22",
+                          "lagSec": 3,
+                          "noise": {
+                            "sigma": 1.2,
+                            "pink": true
+                          }
+                        }
+                      }
+                    ],
+                    "failureModes": [
+                      {
+                        "id": "rotaryTableBearingWear",
+                        "name": "Rotary table (B/C axis) bearing wear",
+                        "category": "bearing",
+                        "mtbfHours": 12000,
+                        "onsetToPHours": {
+                          "min": 300,
+                          "max": 1000
+                        },
+                        "pfHours": {
+                          "min": 300,
+                          "max": 1000
+                        },
+                        "effects": [
+                          {
+                            "signal": "RotaryAxisTorque",
+                            "mode": "add",
+                            "shape": "exp",
+                            "magnitude": "running * 14"
+                          },
+                          {
+                            "signal": "RotaryAxisTorque",
+                            "mode": "add",
+                            "shape": "noise",
+                            "magnitude": 1.5
+                          }
+                        ],
+                        "quality": [
+                          {
+                            "characteristic": "featureDeviation",
+                            "shift": 8
+                          }
+                        ],
+                        "atFailure": {
+                          "reason": "BREAKDOWN",
+                          "durationMin": {
+                            "min": 1440,
+                            "max": 4320
+                          }
+                        }
+                      }
+                    ],
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 4,
+                        "max": 16
+                      },
+                      "setupMin": {
+                        "min": 20,
+                        "max": 45
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 180,
+                      "minorStopDurationMin": {
+                        "min": 2,
+                        "max": 10
+                      },
+                      "minorStopReasons": [
+                        "CHIP_JAM",
+                        "PROBE_FAIL",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.06
+                    },
+                    "quality": {
+                      "scrapRate": 0.002,
+                      "characteristics": [
+                        {
+                          "name": "featureDeviation",
+                          "unit": "um",
+                          "target": 0,
+                          "lsl": -12,
+                          "usl": 12,
+                          "sigma": 2.5,
+                          "per": "piece",
+                          "sampleEvery": 1
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "HMC-5AX-02-SPINDLE",
+                      "level": "EquipmentModule",
+                      "name": "Motor spindle",
+                      "module": {
+                        "archetype": "cncSpindle",
+                        "params": {
+                          "spindleRpm": 2500,
+                          "maxRpm": 8000,
+                          "cutLoadPct": 62
+                        }
+                      }
+                    },
+                    {
+                      "key": "HMC-5AX-02-COOLANT",
+                      "level": "EquipmentModule",
+                      "name": "High-pressure coolant",
+                      "module": {
+                        "archetype": "coolantSystem",
+                        "params": {
+                          "coolantPressureBar": 70,
+                          "concentrationPct": 8
+                        }
+                      }
+                    },
+                    {
+                      "key": "HMC-5AX-02-PLC",
+                      "level": "ControlModule",
+                      "name": "CNC control",
+                      "module": {
+                        "archetype": "cncControl"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-5AX-2",
+              "level": "WorkCell",
+              "name": "5-axis cell 2",
+              "children": [
+                {
+                  "key": "HMC-5AX-03",
+                  "level": "WorkUnit",
+                  "name": "5-axis HMC 3 (aluminium, 24k rpm)",
+                  "machine": {
+                    "archetype": "cncMachiningCenter",
+                    "params": {
+                      "cycleSec": 1500,
+                      "toolLoadPct": 48,
+                      "axisLoadPct": 22,
+                      "cutKw": 45,
+                      "idleKw": 8,
+                      "clampForceKn": 18
+                    },
+                    "signals": [
+                      {
+                        "name": "RotaryAxisTorque",
+                        "description": "B/C rotary-table drive torque",
+                        "dataType": "Double",
+                        "unit": "%",
+                        "lo": 0,
+                        "hi": 150,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 0.5,
+                        "behavior": {
+                          "type": "follow",
+                          "target": "running * 22",
+                          "lagSec": 3,
+                          "noise": {
+                            "sigma": 1.2,
+                            "pink": true
+                          }
+                        }
+                      }
+                    ],
+                    "failureModes": [
+                      {
+                        "id": "rotaryTableBearingWear",
+                        "name": "Rotary table (B/C axis) bearing wear",
+                        "category": "bearing",
+                        "mtbfHours": 12000,
+                        "onsetToPHours": {
+                          "min": 300,
+                          "max": 1000
+                        },
+                        "pfHours": {
+                          "min": 300,
+                          "max": 1000
+                        },
+                        "effects": [
+                          {
+                            "signal": "RotaryAxisTorque",
+                            "mode": "add",
+                            "shape": "exp",
+                            "magnitude": "running * 14"
+                          },
+                          {
+                            "signal": "RotaryAxisTorque",
+                            "mode": "add",
+                            "shape": "noise",
+                            "magnitude": 1.5
+                          }
+                        ],
+                        "quality": [
+                          {
+                            "characteristic": "featureDeviation",
+                            "shift": 8
+                          }
+                        ],
+                        "atFailure": {
+                          "reason": "BREAKDOWN",
+                          "durationMin": {
+                            "min": 1440,
+                            "max": 4320
+                          }
+                        }
+                      }
+                    ],
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 4,
+                        "max": 16
+                      },
+                      "setupMin": {
+                        "min": 20,
+                        "max": 45
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 180,
+                      "minorStopDurationMin": {
+                        "min": 2,
+                        "max": 10
+                      },
+                      "minorStopReasons": [
+                        "CHIP_JAM",
+                        "PROBE_FAIL",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.06
+                    },
+                    "quality": {
+                      "scrapRate": 0.002,
+                      "characteristics": [
+                        {
+                          "name": "featureDeviation",
+                          "unit": "um",
+                          "target": 0,
+                          "lsl": -12,
+                          "usl": 12,
+                          "sigma": 2.5,
+                          "per": "piece",
+                          "sampleEvery": 1
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "HMC-5AX-03-SPINDLE",
+                      "level": "EquipmentModule",
+                      "name": "Motor spindle",
+                      "module": {
+                        "archetype": "cncSpindle",
+                        "params": {
+                          "spindleRpm": 18000,
+                          "maxRpm": 24000,
+                          "cutLoadPct": 40
+                        }
+                      }
+                    },
+                    {
+                      "key": "HMC-5AX-03-COOLANT",
+                      "level": "EquipmentModule",
+                      "name": "High-pressure coolant",
+                      "module": {
+                        "archetype": "coolantSystem",
+                        "params": {
+                          "coolantPressureBar": 70,
+                          "concentrationPct": 8
+                        }
+                      }
+                    },
+                    {
+                      "key": "HMC-5AX-03-PLC",
+                      "level": "ControlModule",
+                      "name": "CNC control",
+                      "module": {
+                        "archetype": "cncControl"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "HMC-5AX-04",
+                  "level": "WorkUnit",
+                  "name": "5-axis HMC 4 (titanium, high torque)",
+                  "machine": {
+                    "archetype": "cncMachiningCenter",
+                    "params": {
+                      "cycleSec": 2400,
+                      "toolLoadPct": 58,
+                      "axisLoadPct": 32,
+                      "cutKw": 35,
+                      "idleKw": 8,
+                      "clampForceKn": 45
+                    },
+                    "signals": [
+                      {
+                        "name": "RotaryAxisTorque",
+                        "description": "B/C rotary-table drive torque",
+                        "dataType": "Double",
+                        "unit": "%",
+                        "lo": 0,
+                        "hi": 150,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 0.5,
+                        "behavior": {
+                          "type": "follow",
+                          "target": "running * 22",
+                          "lagSec": 3,
+                          "noise": {
+                            "sigma": 1.2,
+                            "pink": true
+                          }
+                        }
+                      }
+                    ],
+                    "failureModes": [
+                      {
+                        "id": "rotaryTableBearingWear",
+                        "name": "Rotary table (B/C axis) bearing wear",
+                        "category": "bearing",
+                        "mtbfHours": 12000,
+                        "onsetToPHours": {
+                          "min": 300,
+                          "max": 1000
+                        },
+                        "pfHours": {
+                          "min": 300,
+                          "max": 1000
+                        },
+                        "effects": [
+                          {
+                            "signal": "RotaryAxisTorque",
+                            "mode": "add",
+                            "shape": "exp",
+                            "magnitude": "running * 14"
+                          },
+                          {
+                            "signal": "RotaryAxisTorque",
+                            "mode": "add",
+                            "shape": "noise",
+                            "magnitude": 1.5
+                          }
+                        ],
+                        "quality": [
+                          {
+                            "characteristic": "featureDeviation",
+                            "shift": 8
+                          }
+                        ],
+                        "atFailure": {
+                          "reason": "BREAKDOWN",
+                          "durationMin": {
+                            "min": 1440,
+                            "max": 4320
+                          }
+                        }
+                      }
+                    ],
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 4,
+                        "max": 16
+                      },
+                      "setupMin": {
+                        "min": 20,
+                        "max": 45
+                      },
+                      "changeoverMin": {
+                        "min": 45,
+                        "max": 120
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 180,
+                      "minorStopDurationMin": {
+                        "min": 2,
+                        "max": 10
+                      },
+                      "minorStopReasons": [
+                        "CHIP_JAM",
+                        "PROBE_FAIL",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.06
+                    },
+                    "quality": {
+                      "scrapRate": 0.002,
+                      "characteristics": [
+                        {
+                          "name": "featureDeviation",
+                          "unit": "um",
+                          "target": 0,
+                          "lsl": -12,
+                          "usl": 12,
+                          "sigma": 2.5,
+                          "per": "piece",
+                          "sampleEvery": 1
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "HMC-5AX-04-SPINDLE",
+                      "level": "EquipmentModule",
+                      "name": "Motor spindle",
+                      "module": {
+                        "archetype": "cncSpindle",
+                        "params": {
+                          "spindleRpm": 2500,
+                          "maxRpm": 8000,
+                          "cutLoadPct": 62
+                        }
+                      }
+                    },
+                    {
+                      "key": "HMC-5AX-04-COOLANT",
+                      "level": "EquipmentModule",
+                      "name": "High-pressure coolant",
+                      "module": {
+                        "archetype": "coolantSystem",
+                        "params": {
+                          "coolantPressureBar": 70,
+                          "concentrationPct": 8
+                        }
+                      }
+                    },
+                    {
+                      "key": "HMC-5AX-04-PLC",
+                      "level": "ControlModule",
+                      "name": "CNC control",
+                      "module": {
+                        "archetype": "cncControl"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-COMPOSITES",
+      "level": "Area",
+      "name": "Composites",
+      "children": [
+        {
+          "key": "CELL-LAYUP",
+          "level": "ProcessCell",
+          "name": "Lay-up",
+          "children": [
+            {
+              "key": "LAYUP-CR-01",
+              "level": "Unit",
+              "name": "Lay-up cleanroom 1 (ISO 8)",
+              "machine": {
+                "archetype": "cleanroom",
+                "process": {
+                  "type": "continuousFlow",
+                  "nominalRate": 1.5,
+                  "rateUnit": "ply",
+                  "uowDurationMin": {
+                    "min": 240,
+                    "max": 600
+                  },
+                  "changeoverMin": {
+                    "min": 20,
+                    "max": 45
+                  }
+                },
+                "availability": {
+                  "minorStopMtbfMin": 600,
+                  "minorStopDurationMin": {
+                    "min": 5,
+                    "max": 20
+                  },
+                  "minorStopReasons": [
+                    "MATERIAL_THAW",
+                    "OPERATOR"
+                  ],
+                  "starvedProb": 0.05
+                }
+              }
+            }
+          ]
+        },
+        {
+          "key": "CELL-CURE",
+          "level": "ProcessCell",
+          "name": "Cure",
+          "children": [
+            {
+              "key": "AUTOCLAVE-01",
+              "level": "Unit",
+              "name": "Autoclave 1 (4.5 m x 12 m)",
+              "machine": {
+                "archetype": "autoclave",
+                "process": {
+                  "type": "batch",
+                  "phases": [
+                    {
+                      "name": "Load",
+                      "durationMin": {
+                        "min": 30,
+                        "max": 60
+                      },
+                      "producing": false,
+                      "setpoints": {
+                        "tempC": "ambient",
+                        "pressBar": 0,
+                        "vacBar": -0.5
+                      }
+                    },
+                    {
+                      "name": "LeakCheck",
+                      "durationMin": {
+                        "min": 15,
+                        "max": 20
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": "ambient",
+                        "pressBar": 0,
+                        "vacBar": -0.92
+                      }
+                    },
+                    {
+                      "name": "Pressurise",
+                      "durationMin": {
+                        "min": 10,
+                        "max": 15
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": "ambient",
+                        "pressBar": "uow.curePressBar > 0 ? uow.curePressBar : 7",
+                        "vacBar": -0.92
+                      }
+                    },
+                    {
+                      "name": "Ramp",
+                      "durationMin": {
+                        "min": 60,
+                        "max": 80
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": "uow.cureC > 0 ? uow.cureC : 180",
+                        "pressBar": "uow.curePressBar > 0 ? uow.curePressBar : 7",
+                        "vacBar": -0.92
+                      }
+                    },
+                    {
+                      "name": "Dwell",
+                      "durationMin": {
+                        "min": 120,
+                        "max": 130
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": "uow.cureC > 0 ? uow.cureC : 180",
+                        "pressBar": "uow.curePressBar > 0 ? uow.curePressBar : 7",
+                        "vacBar": -0.92
+                      }
+                    },
+                    {
+                      "name": "Cool",
+                      "durationMin": {
+                        "min": 50,
+                        "max": 70
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": 55,
+                        "pressBar": "uow.curePressBar > 0 ? uow.curePressBar : 7",
+                        "vacBar": -0.92
+                      }
+                    },
+                    {
+                      "name": "Vent",
+                      "durationMin": {
+                        "min": 10,
+                        "max": 15
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": 50,
+                        "pressBar": 0,
+                        "vacBar": 0
+                      }
+                    },
+                    {
+                      "name": "Unload",
+                      "durationMin": {
+                        "min": 30,
+                        "max": 45
+                      },
+                      "producing": false,
+                      "setpoints": {
+                        "tempC": "ambient",
+                        "pressBar": 0,
+                        "vacBar": 0
+                      }
+                    }
+                  ],
+                  "batchQty": {
+                    "min": 1,
+                    "max": 6
+                  },
+                  "batchUnit": "part",
+                  "turnaroundMin": {
+                    "min": 30,
+                    "max": 120
+                  }
+                },
+                "availability": {
+                  "minorStopMtbfMin": 1440,
+                  "minorStopDurationMin": {
+                    "min": 5,
+                    "max": 20
+                  },
+                  "minorStopReasons": [
+                    "BAG_LEAK",
+                    "TC_FAULT"
+                  ],
+                  "starvedProb": 0.1
+                },
+                "quality": {
+                  "scrapRate": 0.01,
+                  "characteristics": [
+                    {
+                      "name": "cureTempDev",
+                      "unit": "K",
+                      "target": 0,
+                      "lsl": -5,
+                      "usl": 5,
+                      "sigma": 1.2,
+                      "per": "uow"
+                    },
+                    {
+                      "name": "porosityPct",
+                      "unit": "%",
+                      "target": 0.5,
+                      "usl": 2,
+                      "sigma": 0.2,
+                      "per": "uow"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "key": "AUTOCLAVE-02",
+              "level": "Unit",
+              "name": "Autoclave 2 (3 m x 8 m)",
+              "machine": {
+                "archetype": "autoclave",
+                "process": {
+                  "type": "batch",
+                  "phases": [
+                    {
+                      "name": "Load",
+                      "durationMin": {
+                        "min": 30,
+                        "max": 60
+                      },
+                      "producing": false,
+                      "setpoints": {
+                        "tempC": "ambient",
+                        "pressBar": 0,
+                        "vacBar": -0.5
+                      }
+                    },
+                    {
+                      "name": "LeakCheck",
+                      "durationMin": {
+                        "min": 15,
+                        "max": 20
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": "ambient",
+                        "pressBar": 0,
+                        "vacBar": -0.92
+                      }
+                    },
+                    {
+                      "name": "Pressurise",
+                      "durationMin": {
+                        "min": 10,
+                        "max": 15
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": "ambient",
+                        "pressBar": "uow.curePressBar > 0 ? uow.curePressBar : 7",
+                        "vacBar": -0.92
+                      }
+                    },
+                    {
+                      "name": "Ramp",
+                      "durationMin": {
+                        "min": 60,
+                        "max": 80
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": "uow.cureC > 0 ? uow.cureC : 180",
+                        "pressBar": "uow.curePressBar > 0 ? uow.curePressBar : 7",
+                        "vacBar": -0.92
+                      }
+                    },
+                    {
+                      "name": "Dwell",
+                      "durationMin": {
+                        "min": 120,
+                        "max": 130
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": "uow.cureC > 0 ? uow.cureC : 180",
+                        "pressBar": "uow.curePressBar > 0 ? uow.curePressBar : 7",
+                        "vacBar": -0.92
+                      }
+                    },
+                    {
+                      "name": "Cool",
+                      "durationMin": {
+                        "min": 50,
+                        "max": 70
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": 55,
+                        "pressBar": "uow.curePressBar > 0 ? uow.curePressBar : 7",
+                        "vacBar": -0.92
+                      }
+                    },
+                    {
+                      "name": "Vent",
+                      "durationMin": {
+                        "min": 10,
+                        "max": 15
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "tempC": 50,
+                        "pressBar": 0,
+                        "vacBar": 0
+                      }
+                    },
+                    {
+                      "name": "Unload",
+                      "durationMin": {
+                        "min": 30,
+                        "max": 45
+                      },
+                      "producing": false,
+                      "setpoints": {
+                        "tempC": "ambient",
+                        "pressBar": 0,
+                        "vacBar": 0
+                      }
+                    }
+                  ],
+                  "batchQty": {
+                    "min": 1,
+                    "max": 6
+                  },
+                  "batchUnit": "part",
+                  "turnaroundMin": {
+                    "min": 30,
+                    "max": 120
+                  }
+                },
+                "availability": {
+                  "minorStopMtbfMin": 1440,
+                  "minorStopDurationMin": {
+                    "min": 5,
+                    "max": 20
+                  },
+                  "minorStopReasons": [
+                    "BAG_LEAK",
+                    "TC_FAULT"
+                  ],
+                  "starvedProb": 0.1
+                },
+                "quality": {
+                  "scrapRate": 0.01,
+                  "characteristics": [
+                    {
+                      "name": "cureTempDev",
+                      "unit": "K",
+                      "target": 0,
+                      "lsl": -5,
+                      "usl": 5,
+                      "sigma": 1.2,
+                      "per": "uow"
+                    },
+                    {
+                      "name": "porosityPct",
+                      "unit": "%",
+                      "target": 0.5,
+                      "usl": 2,
+                      "sigma": 0.2,
+                      "per": "uow"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-AERO-QA",
+      "level": "Area",
+      "name": "Quality and metrology",
+      "children": [
+        {
+          "key": "LINE-AERO-QA",
+          "level": "ProductionLine",
+          "name": "Metrology",
+          "children": [
+            {
+              "key": "WC-CMM",
+              "level": "WorkCell",
+              "name": "CMM lab",
+              "children": [
+                {
+                  "key": "CMM-01",
+                  "level": "WorkUnit",
+                  "name": "Scanning CMM 1",
+                  "machine": {
+                    "archetype": "cmm",
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 0.025,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 1,
+                        "max": 8
+                      },
+                      "setupMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 600,
+                      "minorStopDurationMin": {
+                        "min": 2,
+                        "max": 10
+                      },
+                      "minorStopReasons": [
+                        "PROBE_CRASH",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.15
+                    }
+                  }
+                },
+                {
+                  "key": "CMM-02",
+                  "level": "WorkUnit",
+                  "name": "Scanning CMM 2",
+                  "machine": {
+                    "archetype": "cmm",
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 0.025,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 1,
+                        "max": 8
+                      },
+                      "setupMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 600,
+                      "minorStopDurationMin": {
+                        "min": 2,
+                        "max": 10
+                      },
+                      "minorStopReasons": [
+                        "PROBE_CRASH",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.15
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-AERO-UTIL",
+      "level": "Area",
+      "name": "Utilities",
+      "children": [
+        {
+          "key": "LINE-AERO-UTIL",
+          "level": "ProductionLine",
+          "name": "Plant utilities",
+          "children": [
+            {
+              "key": "WC-AER-AIR",
+              "level": "WorkCell",
+              "name": "Compressed air",
+              "children": [
+                {
+                  "key": "COMP-AER-01",
+                  "level": "WorkUnit",
+                  "name": "Air compressor 1 (90 kW)",
+                  "machine": {
+                    "archetype": "airCompressor",
+                    "params": {
+                      "ratedKw": 90,
+                      "ratedFlowM3min": 15
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 15,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-AER-COOL",
+              "level": "WorkCell",
+              "name": "Process cooling",
+              "children": [
+                {
+                  "key": "CHILLER-AER-01",
+                  "level": "WorkUnit",
+                  "name": "Chiller (spindles, cleanroom AHU)",
+                  "machine": {
+                    "archetype": "chiller",
+                    "params": {
+                      "ratedKwR": 300,
+                      "supplySetC": 7,
+                      "compressorFlaA": 190
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 5,
+                      "rateUnit": "kWh",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-AER-DUST",
+              "level": "WorkCell",
+              "name": "CFRP dust extraction",
+              "children": [
+                {
+                  "key": "DC-AER-01",
+                  "level": "WorkUnit",
+                  "name": "CFRP trim dust collector",
+                  "machine": {
+                    "archetype": "dustCollector",
+                    "params": {
+                      "designFlowM3min": 400,
+                      "fanFlaA": 75
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 400,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-AER-PWR",
+              "level": "WorkCell",
+              "name": "Switchgear",
+              "children": [
+                {
+                  "key": "PWR-AER-MAIN",
+                  "level": "WorkUnit",
+                  "name": "Main incomer meter",
+                  "machine": {
+                    "archetype": "plantPowerMeter",
+                    "params": {
+                      "baseKw": 500,
+                      "productionKw": 1500,
+                      "ratedCurrentA": 3000
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 33,
+                      "rateUnit": "kWh",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

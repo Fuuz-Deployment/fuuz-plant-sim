@@ -1,0 +1,48 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "gearDrive", "kind": "module", "name": "Motor + gearbox drive train",
+  "description": "Main drive: induction/DC motor through a helical or pinion gearbox (mill stand, mixer, extruder). Gearbox vibration 1.5-3 mm/s RMS, gearbox oil 45-65 C, motor winding 50-90 C depending on load (class F). Reads only running and params, so it works under any process model.",
+  "industries": ["steel-mill", "steel-processing", "food-beverage", "plastics-molding"],
+  "params": { "motorFlaA": 400, "loadFactor": 0.7, "vibBase": 1.8, "oilRiseC": 30, "windingRiseC": 60 },
+  "signals": [
+    {
+      "name": "MotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 5000, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * param.motorFlaA * param.loadFactor", "lagSec": 2, "noise": { "sigmaPct": 0.6, "pink": true } }
+    },
+    {
+      "name": "GearboxVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 25, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * param.vibBase", "lagSec": 5, "noise": { "sigma": 0.08, "pink": true } }
+    },
+    {
+      "name": "GearboxOilTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3,
+      "behavior": {
+        "type": "thermal", "ambient": "ambient", "rise": "param.oilRiseC", "load": "running * (0.4 + 0.6 * param.loadFactor)", "tauSec": 2400,
+        "noise": { "sigma": 0.12 }
+      }
+    },
+    {
+      "name": "MotorWindingTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 180, "class": "PROCESS", "decimals": 1, "sampleMs": 10000,
+      "deadband": 0.5,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.windingRiseC", "load": "running * param.loadFactor", "tauSec": 3600, "noise": { "sigma": 0.2 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "gearboxBearingWear", "name": "Gearbox bearing wear", "category": "bearing", "mtbfHours": 15000, "onsetToPHours": { "min": 300, "max": 1000 },
+      "pfHours": { "min": 300, "max": 1000 },
+      "effects": [
+        { "signal": "GearboxVibration", "mode": "add", "shape": "exp", "magnitude": "running * 8" },
+        { "signal": "GearboxOilTemp", "mode": "add", "shape": "exp", "magnitude": "running * 15" }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 720, "max": 2160 } }
+    },
+    {
+      "id": "gearToothWear", "name": "Gear tooth pitting / wear", "category": "wear", "mtbfHours": 30000, "onsetToPHours": { "min": 1000, "max": 3000 },
+      "pfHours": { "min": 1000, "max": 3000 },
+      "effects": [
+        { "signal": "GearboxVibration", "mode": "add", "shape": "linear", "magnitude": "running * 3" },
+        { "signal": "GearboxVibration", "mode": "add", "shape": "noise", "magnitude": 1 }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 1440, "max": 4320 } }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "dustCollector", "kind": "machine", "name": "Pulse-jet baghouse dust / fume collector",
+  "description": "Pulse-jet baghouse with ID fan. Ranges: tube-sheet dP 750-1500 Pa in normal service and above 2000 Pa when blinded, outlet dust below 2 mg/m3 (triboelectric monitor), pulse header 5.5-6.5 bar, fan vibration 1.5-3 mm/s RMS. Use with process continuousFlow, rateUnit m3 (extracted air).",
+  "industries": ["metal-fab", "aerospace", "steel-mill", "food-beverage"],
+  "params": { "designFlowM3min": 900, "cleanDpPa": 1000, "fanFlaA": 180, "pulseIntervalS": 20 },
+  "signals": [
+    {
+      "name": "Airflow", "dataType": "Double", "unit": "m3/min", "lo": 0, "hi": 30000, "class": "PROCESS", "decimals": 1, "deadband": 5,
+      "behavior": { "type": "follow", "target": "running * param.designFlowM3min", "lagSec": 10, "noise": { "sigmaPct": 0.6 } }
+    },
+    {
+      "name": "DifferentialPressure", "description": "Tube-sheet differential pressure (clean side vs dirty side)", "dataType": "Double", "unit": "Pa", "lo": 0,
+      "hi": 4000, "class": "PROCESS", "decimals": 0, "deadband": 10, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * param.cleanDpPa * (0.94 + 0.06 * sin(t * 0.0524))", "lagSec": 20, "noise": { "sigma": 8 } }
+    },
+    {
+      "name": "FanMotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 2000, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * param.fanFlaA * (0.25 + 0.65 * sig.Airflow / param.designFlowM3min)", "lagSec": 3, "noise": { "sigmaPct": 0.4 } }
+    },
+    {
+      "name": "FanVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 25, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * 2.2", "lagSec": 5, "noise": { "sigma": 0.09, "pink": true } }
+    },
+    {
+      "name": "Emissions", "dataType": "Double", "unit": "mg/m3", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 2, "deadband": 0.1, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * 0.8", "lagSec": 30, "noise": { "sigma": 0.12, "pink": true } }
+    },
+    {
+      "name": "PulseHeaderPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * 6.0", "lagSec": 2, "noise": { "sigma": 0.05 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "bagBlinding", "name": "Filter bag blinding", "category": "process", "mtbfHours": 6000, "onsetToPHours": { "min": 200, "max": 800 },
+      "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "DifferentialPressure", "mode": "add", "shape": "exp", "magnitude": "running * 1100" },
+        { "signal": "Airflow", "mode": "mul", "shape": "exp", "magnitude": -0.3 },
+        { "signal": "FanMotorCurrent", "mode": "mul", "shape": "exp", "magnitude": -0.12 }
+      ],
+      "atFailure": { "state": "Slow", "reason": "FILTER", "durationMin": { "min": 120, "max": 480 } }
+    },
+    {
+      "id": "bagRupture", "name": "Filter bag rupture (emissions)", "category": "process", "mtbfHours": 5000, "onsetToPHours": { "min": 1, "max": 12 },
+      "pfHours": { "min": 4, "max": 48 },
+      "effects": [
+        { "signal": "Emissions", "mode": "add", "shape": "exp", "magnitude": "running * 25" },
+        { "signal": "DifferentialPressure", "mode": "add", "shape": "linear", "magnitude": "running * -120" }
+      ],
+      "atFailure": { "reason": "FILTER", "durationMin": { "min": 120, "max": 360 }, "alarm": "emissionsHigh" }
+    },
+    {
+      "id": "fanBearingWear", "name": "ID fan bearing wear", "category": "bearing", "mtbfHours": 15000, "onsetToPHours": { "min": 300, "max": 1000 },
+      "pfHours": { "min": 300, "max": 900 }, "effects": [{ "signal": "FanVibration", "mode": "add", "shape": "exp", "magnitude": "running * 8" }],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 960 } }
+    }
+  ],
+  "alarms": [{ "id": "emissionsHigh", "code": "DC_EMISSIONS_HIGH", "severity": 4, "text": "Outlet dust above permit limit - collector stopped", "trips": true }]
+}
