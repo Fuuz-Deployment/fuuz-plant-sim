@@ -1,0 +1,9 @@
+node_modules/
+dist/
+docker/.env
+# gateway pairing state, credentials and driver bundle — never commit
+docker/gateway/.gatewaydata/
+# local QuestDB runs in scratch, test outputs
+.qdb/
+*.log
+test/output/

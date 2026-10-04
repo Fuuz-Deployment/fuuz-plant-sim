@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plant-sim/binding.schema.json",
+  "title": "Hierarchy binding",
+  "description": "Maps every node of a plant profile to an Equipment code in the MES app (hierarchy/bindings/<plantTypeId>.json). 'existing' codes must be in the snapshot at the same level and under the same parent; 'proposed' codes must NOT be in the snapshot (Phase F seeds them, with approval). contracts/validate.mjs enforces both.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["plantType", "tenant", "snapshot", "enterprise", "site", "nodes"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "plantType": { "type": "string" },
+    "tenant": { "const": "mesIsa95" },
+    "snapshot": { "type": "string", "description": "path of the hierarchy snapshot relative to this file" },
+    "enterprise": { "$ref": "#/$defs/bound" },
+    "site": { "$ref": "#/$defs/bound" },
+    "nodes": {
+      "type": "object",
+      "description": "profile node key → binding",
+      "additionalProperties": { "$ref": "#/$defs/bound" }
+    },
+    "notes": { "type": "string" }
+  },
+  "$defs": {
+    "bound": {
+      "type": "object", "additionalProperties": false, "required": ["code", "status"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9_-]{0,63}$" },
+        "status": { "enum": ["existing", "proposed"] },
+        "description": { "type": "string", "description": "for proposed rows: what Phase F would create" }
+      }
+    }
+  }
+}

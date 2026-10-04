@@ -1,0 +1,268 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plant-sim/profile.schema.json",
+  "title": "Plant-type profile",
+  "description": "One plant type (profiles/<id>/profile.json): its hierarchy below the Site, the machines (archetype instances) at each WorkUnit, process models, unit of work, material/product catalogue, shifts and size presets. App equipment codes are NOT in here: hierarchy/bindings/<id>.json maps node keys to codes. Semantics: contracts/profile.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "version", "unitOfWork", "sizes", "tree"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "kebab-case; must equal the folder name" },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "card": {
+      "type": "object", "additionalProperties": false,
+      "description": "Picker card content",
+      "properties": { "tagline": { "type": "string" }, "icon": { "type": "string" }, "highlights": { "type": "array", "items": { "type": "string" } } }
+    },
+    "unitOfWork": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "label", "idPrefix"],
+      "properties": {
+        "kind": { "enum": ["coil", "heat", "slab", "batch", "lot", "part", "shot", "order"] },
+        "label": { "type": "string" },
+        "idPrefix": { "type": "string", "description": "e.g. C- → C-2610-00042 (deterministic per seed)" },
+        "attributes": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "type"],
+            "properties": { "name": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$" }, "type": { "enum": ["number", "string"] }, "unit": { "type": "string" }, "description": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "materials": {
+      "type": "array",
+      "description": "Incoming material catalogue the order generator samples (coil specs, resin grades, ingredients …). Attribute names match unitOfWork.attributes.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["code", "attributes"],
+        "properties": {
+          "code": { "type": "string" }, "name": { "type": "string" },
+          "weight": { "type": "number", "minimum": 0, "description": "relative selection weight" },
+          "attributes": { "type": "object", "additionalProperties": { "type": ["number", "string"] } }
+        }
+      }
+    },
+    "products": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["code"],
+        "properties": {
+          "code": { "type": "string" }, "name": { "type": "string" },
+          "materialCodes": { "type": "array", "items": { "type": "string" } },
+          "workUnits": { "type": "array", "items": { "type": "string" }, "description": "node keys that can make it (empty = any)" },
+          "toolingCode": { "type": "string" },
+          "attributes": { "type": "object", "additionalProperties": { "type": ["number", "string"] } }
+        }
+      }
+    },
+    "shifts": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "timeZone": { "type": "string" },
+        "starts": { "type": "array", "items": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" } },
+        "plannedDownMinPerShift": { "type": "number", "minimum": 0, "description": "breaks / meetings → PlannedDown" },
+        "weekendsOff": { "type": "boolean" }
+      }
+    },
+    "ambient": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "meanC": { "type": "number" }, "dailySwingC": { "type": "number" } }
+    },
+    "reasons": {
+      "type": "object",
+      "description": "Downtime reason codes used by this plant (code → label). Use the app's DowntimeReason codes where they exist.",
+      "additionalProperties": { "type": "string" }
+    },
+    "sizes": {
+      "type": "object", "additionalProperties": false, "required": ["S", "M"],
+      "properties": { "S": { "$ref": "#/$defs/size" }, "M": { "$ref": "#/$defs/size" }, "L": { "$ref": "#/$defs/size" } }
+    },
+    "tree": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/node" }, "description": "Top-level nodes sit directly under the bound Site (normally Areas)." }
+  },
+  "$defs": {
+    "size": {
+      "type": "object", "additionalProperties": false, "required": ["include"],
+      "properties": {
+        "description": { "type": "string" },
+        "include": {
+          "description": "'*' or node keys to include. Including a node includes its ancestors and all its descendants.",
+          "oneOf": [{ "const": "*" }, { "type": "array", "items": { "type": "string" }, "minItems": 1 }]
+        }
+      }
+    },
+    "level": {
+      "enum": ["Area", "ProcessCell", "Unit", "ProductionLine", "WorkCell", "ProductionUnit", "StorageZone", "StorageUnit", "WorkCenter", "WorkUnit", "EquipmentModule", "ControlModule"],
+      "description": "ISA-95 level; equals the app's EquipmentLevel id. Machines live at WorkUnit or Unit; modules at EquipmentModule."
+    },
+    "range": {
+      "type": "object", "additionalProperties": false, "required": ["min", "max"],
+      "properties": { "min": { "type": "number" }, "max": { "type": "number" } }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "level", "name"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[A-Z][A-Z0-9-]{0,39}$", "description": "Unique within the profile. Bindings map it to an app Equipment code." },
+        "level": { "$ref": "#/$defs/level" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "line": { "$ref": "#/$defs/lineSpec" },
+        "machine": { "$ref": "#/$defs/machineSpec" },
+        "module": { "$ref": "#/$defs/moduleSpec" },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/node" } }
+      }
+    },
+    "lineSpec": {
+      "type": "object", "additionalProperties": false,
+      "description": "Optional coupling between WorkUnits of one line (material flows through them in sequence).",
+      "properties": {
+        "sequence": { "type": "array", "items": { "type": "string" }, "description": "WorkUnit node keys in flow order" },
+        "buffers": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["after", "capacity"],
+            "properties": { "after": { "type": "string" }, "capacity": { "type": "number", "exclusiveMinimum": 0 }, "unit": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "moduleSpec": {
+      "type": "object", "additionalProperties": false, "required": ["archetype"],
+      "properties": {
+        "archetype": { "type": "string" },
+        "params": { "type": "object", "additionalProperties": { "type": ["number", "string", "boolean"] } },
+        "signals": { "type": "array", "items": { "$ref": "archetype.schema.json#/$defs/signal" } },
+        "disableSignals": { "type": "array", "items": { "type": "string" } },
+        "failureModes": { "type": "array", "items": { "$ref": "archetype.schema.json#/$defs/failureMode" } },
+        "alarms": { "type": "array", "items": { "$ref": "archetype.schema.json#/$defs/alarm" } }
+      }
+    },
+    "machineSpec": {
+      "type": "object", "additionalProperties": false, "required": ["archetype", "process"],
+      "properties": {
+        "archetype": { "type": "string" },
+        "params": { "type": "object", "additionalProperties": { "type": ["number", "string", "boolean"] } },
+        "signals": { "type": "array", "items": { "$ref": "archetype.schema.json#/$defs/signal" } },
+        "disableSignals": { "type": "array", "items": { "type": "string" } },
+        "failureModes": { "type": "array", "items": { "$ref": "archetype.schema.json#/$defs/failureMode" } },
+        "alarms": { "type": "array", "items": { "$ref": "archetype.schema.json#/$defs/alarm" } },
+        "process": { "$ref": "#/$defs/process" },
+        "mode": { "enum": ["autonomous", "mesDriven"], "default": "autonomous", "description": "mesDriven = waits for PLC commands (contracts/plc-interface.md); switchable at runtime" },
+        "plc": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "facts": { "type": "boolean", "default": true, "description": "publish the fact mailbox" },
+            "commands": { "type": "boolean", "default": false, "description": "accept the command mailbox (required for mesDriven)" },
+            "countBatchPieces": { "type": "integer", "minimum": 1, "default": 10, "description": "post a Count fact every N pieces/cycles …" },
+            "countBatchSec": { "type": "number", "minimum": 1, "default": 30, "description": "… or every N sim-seconds, whichever first" }
+          }
+        },
+        "availability": {
+          "type": "object", "additionalProperties": false,
+          "description": "Random minor stops on top of failure modes",
+          "properties": {
+            "minorStopMtbfMin": { "type": "number", "exclusiveMinimum": 0 },
+            "minorStopDurationMin": { "$ref": "#/$defs/range" },
+            "minorStopReasons": { "type": "array", "items": { "type": "string" } },
+            "starvedProb": { "type": "number", "minimum": 0, "maximum": 1, "description": "chance a uow handoff waits on material" }
+          }
+        },
+        "quality": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "scrapRate": { "type": "number", "minimum": 0, "maximum": 1 },
+            "startupScrapPieces": { "type": "integer", "minimum": 0 },
+            "characteristics": {
+              "type": "array",
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["name", "target", "sigma", "per"],
+                "properties": {
+                  "name": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$" },
+                  "unit": { "type": "string" },
+                  "target": { "$ref": "archetype.schema.json#/$defs/numOrExpr" },
+                  "lsl": { "$ref": "archetype.schema.json#/$defs/numOrExpr" },
+                  "usl": { "$ref": "archetype.schema.json#/$defs/numOrExpr" },
+                  "sigma": { "type": "number", "minimum": 0 },
+                  "per": { "enum": ["piece", "cycle", "uow", "interval"], "description": "measurement frequency; 'interval' uses everyMin" },
+                  "sampleEvery": { "type": "integer", "minimum": 1, "description": "measure every Nth piece/cycle" },
+                  "everyMin": { "type": "number", "exclusiveMinimum": 0 }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "process": {
+      "type": "object",
+      "required": ["type"],
+      "description": "How the machine turns units of work into output. Defines `speed` and the events. contracts/profile.md § Process models.",
+      "oneOf": [
+        {
+          "description": "Continuous strip from a coil (roll forming, slitting, cut-to-length): speed in m/min, pieces cut at pieceLengthM",
+          "properties": {
+            "type": { "const": "continuousStrip" },
+            "nominalSpeed": { "$ref": "archetype.schema.json#/$defs/numOrExpr", "description": "m/min; may depend on uow.thicknessMm etc." },
+            "threadSpeed": { "type": "number" }, "accelSec": { "type": "number" },
+            "pieceLengthM": { "$ref": "#/$defs/range", "description": "autonomous mode cut length range; mesDriven uses LoadCutLine" },
+            "piecesPerCutLine": { "$ref": "#/$defs/range" },
+            "bundlePieces": { "type": "integer", "minimum": 1 },
+            "multsPerPass": { "$ref": "#/$defs/range", "description": "slitting: strands per pass (pieces = mults)" },
+            "uowWeightKg": { "$ref": "#/$defs/range" },
+            "densityKgM3": { "type": "number", "default": 7850 },
+            "setupMin": { "$ref": "#/$defs/range", "description": "coil change / thread time" },
+            "changeoverMin": { "$ref": "#/$defs/range", "description": "tooling / pattern change" },
+            "changeoverEveryUow": { "$ref": "#/$defs/range" }
+          }, "additionalProperties": false
+        },
+        {
+          "description": "Discrete cycles (press, molding, CNC, filler): cycles per minute, partsPerCycle",
+          "properties": {
+            "type": { "const": "cyclic" },
+            "nominalCpm": { "$ref": "archetype.schema.json#/$defs/numOrExpr" },
+            "partsPerCycle": { "type": "integer", "minimum": 1 },
+            "uowCycles": { "$ref": "#/$defs/range", "description": "cycles per unit of work (lot / order quantity)" },
+            "stackParts": { "type": "integer", "minimum": 1 },
+            "setupMin": { "$ref": "#/$defs/range" },
+            "changeoverMin": { "$ref": "#/$defs/range" },
+            "changeoverEveryUow": { "$ref": "#/$defs/range" }
+          }, "additionalProperties": false
+        },
+        {
+          "description": "Recipe phases (EAF heat, autoclave cure, mixing, CIP): each phase sets context `phase` and phase setpoints",
+          "properties": {
+            "type": { "const": "batch" },
+            "phases": {
+              "type": "array", "minItems": 1,
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["name", "durationMin"],
+                "properties": {
+                  "name": { "type": "string", "pattern": "^[A-Za-z0-9]+$" },
+                  "durationMin": { "$ref": "#/$defs/range" },
+                  "setpoints": { "type": "object", "additionalProperties": { "$ref": "archetype.schema.json#/$defs/numOrExpr" }, "description": "readable as sp.<name> while the phase runs" },
+                  "producing": { "type": "boolean", "description": "true = counts as Running for OEE; false = e.g. charging/cleaning" }
+                }
+              }
+            },
+            "batchQty": { "$ref": "#/$defs/range" },
+            "batchUnit": { "type": "string" },
+            "turnaroundMin": { "$ref": "#/$defs/range" }
+          }, "required": ["phases"], "additionalProperties": false
+        },
+        {
+          "description": "Continuous flow (pasteuriser, caster, extrusion): rate in unit/min, unit of work = time-sliced lot",
+          "properties": {
+            "type": { "const": "continuousFlow" },
+            "nominalRate": { "$ref": "archetype.schema.json#/$defs/numOrExpr" },
+            "rateUnit": { "type": "string" },
+            "uowDurationMin": { "$ref": "#/$defs/range" },
+            "changeoverMin": { "$ref": "#/$defs/range" }
+          }, "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

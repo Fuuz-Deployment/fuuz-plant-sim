@@ -1,0 +1,130 @@
+# plant-sim — local plant simulator + edge store + (later) Fuuz gateway for mesIsa95.
+#
+# A NEW compose project, deliberately separate from `ace` (external/ace-engine/docker): own ports,
+# own networks, own volumes, so both stacks run side by side. Port map: ../PLAN.md § 2.
+#
+#   cp .env.example .env
+#   docker compose up -d                              # sim + QuestDB + console + analytics harness
+#   docker compose --profile local-collect up -d      # + local collector (stand-in for the gateway)
+#   docker compose --profile gateway up -d            # + Fuuz gateway + netctl (Phase F; pairs to mesIsa95)
+#
+# Run the local collector OR the gateway's subscription A into the same QuestDB, not both at once —
+# dedup keys make it harmless, but it doubles ingest work and muddies the latency numbers.
+#
+# Service ownership (wave 1/2 agents fill in the Dockerfiles they own):
+#   plant-sim  → agent A (sim/)          questdb, collector, netctl → agent B
+#   ui         → agent C (ui/)           harness → agent F (analytics/)   gateway → agent G
+
+name: plant-sim
+
+services:
+  # ── the plant: OPC UA server + control API ────────────────────────────────────────────────
+  plant-sim:
+    build: { context: .., dockerfile: docker/Dockerfile.sim }
+    hostname: plant-sim
+    ports: ["4850:4850", "4851:4851"]
+    environment:
+      OPCUA_PORT: 4850
+      CONTROL_PORT: 4851
+      # OPC UA clients match the endpoint URL they are given; advertise every name a client may use.
+      OPCUA_ALT_HOSTS: plant-sim,localhost,127.0.0.1,host.docker.internal
+      STATE_FILE: /data/plant.json
+      DEFAULT_PLANT: ${SIM_DEFAULT_PLANT:-steel-processing}
+      DEFAULT_SIZE: ${SIM_DEFAULT_SIZE:-S}
+      SEED: ${SIM_SEED:-20261004}
+      TIME_FACTOR: ${SIM_TIME_FACTOR:-1}
+      # backfill and sim_truth go straight to QuestDB over ILP-over-HTTP
+      QDB_HTTP: http://questdb:9000
+    volumes: ["sim-data:/data"]
+    depends_on: { questdb: { condition: service_started } }
+    restart: unless-stopped
+
+  # ── edge store ────────────────────────────────────────────────────────────────────────────
+  questdb:
+    image: questdb/questdb:10.0.1
+    hostname: questdb
+    ports:
+      - "${QDB_HTTP_PORT:-9000}:9000"   # web console, REST, ILP over HTTP (the questdb driver's ilpPort)
+      - "${QDB_PG_PORT:-8812}:8812"     # PostgreSQL wire (the questdb driver's pgPort)
+      - "9003:9003"                     # health / metrics
+    environment:
+      QDB_PG_USER: ${QDB_USER:-admin}
+      QDB_PG_PASSWORD: ${QDB_PASSWORD:-quest}
+      QDB_TELEMETRY_ENABLED: "false"
+    volumes: ["qdb-data:/var/lib/questdb"]
+    restart: unless-stopped
+
+  # ── local stand-in for gateway subscription A → QuestDB (no Fuuz needed) ──────────────────
+  collector:
+    profiles: ["local-collect"]
+    build: { context: .., dockerfile: docker/Dockerfile.collector }
+    ports: ["4852:4852"]
+    environment:
+      OPCUA_ENDPOINT: opc.tcp://plant-sim:4850/UA/PlantSim
+      SIM_CONTROL: http://plant-sim:4851
+      QDB_HTTP: http://questdb:9000
+      CONTROL_PORT: 4852
+    depends_on: { plant-sim: { condition: service_started }, questdb: { condition: service_started } }
+    restart: unless-stopped
+
+  # ── analytics harness: runs exactly what the 5-min edge flow will run ─────────────────────
+  harness:
+    build: { context: .., dockerfile: docker/Dockerfile.harness }
+    ports: ["4853:4853"]
+    environment:
+      QDB_HTTP: http://questdb:9000
+      QDB_PG: postgres://${QDB_USER:-admin}:${QDB_PASSWORD:-quest}@questdb:8812/qdb
+      PORT: 4853
+    depends_on: { questdb: { condition: service_started } }
+    restart: unless-stopped
+
+  # ── operations console ────────────────────────────────────────────────────────────────────
+  ui:
+    build: { context: .., dockerfile: docker/Dockerfile.ui }
+    ports: ["8085:8080"]   # ACE console is 8081, SigNoz 8080
+    depends_on: { plant-sim: { condition: service_started } }
+    restart: unless-stopped
+
+  # ── Fuuz device gateway (Phase F — pairs to mesIsa95) ─────────────────────────────────────
+  # The gateway's own port is set to 5700 in ./gateway/.gatewaydata/appData/config.json so the UI's
+  # env.js advertises 5700 and its WebSocket lands here, not on the ACE gateway (5500) or the
+  # parity-lab gateway (5600). Container and host ports are kept identical for that reason.
+  gateway:
+    profiles: ["gateway"]
+    image: public.ecr.aws/fuuz/build/native-app-device-gateway-server:latest
+    hostname: plant-sim-gateway
+    command: /fuuzdevicegateway/fuuzdevicegateway
+    stop_grace_period: 60s
+    ports:
+      - "5700-5750:5700-5750"
+      - "4860:4860"            # netctl shares this network namespace, so its port is published here
+    environment:
+      NODE_ENV: production
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./gateway/.gatewaydata/appData:/root/.fuuzdevicegateway/
+      - ./gateway/.gatewaydata/drivers:/fuuzdevicegateway/drivers/
+    pull_policy: always
+    restart: unless-stopped
+
+  # ── WAN cut / restore for the store-and-forward demo ──────────────────────────────────────
+  # Runs INSIDE the gateway's network namespace and drops egress to anything but private ranges,
+  # so the cloud link dies while OPC UA to the sim, QuestDB writes and the gateway UI keep working —
+  # the shape of a real WAN outage. See ../netctl/README.md.
+  netctl:
+    profiles: ["gateway"]
+    build: { context: .., dockerfile: docker/Dockerfile.netctl }
+    network_mode: "service:gateway"
+    cap_add: ["NET_ADMIN"]
+    environment:
+      PORT: 4860
+    depends_on: { gateway: { condition: service_started } }
+    restart: unless-stopped
+
+volumes:
+  sim-data:
+  qdb-data:
+
+networks:
+  default:
+    name: plant-sim_default

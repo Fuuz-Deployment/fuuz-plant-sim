@@ -1,0 +1,14 @@
+{
+  "name": "plant-sim-contracts",
+  "private": true,
+  "type": "module",
+  "description": "Shared contracts: schemas, expression language, resolver, validator. Imported by sim/, collector/, analytics/, ui/ (build time) and edge/.",
+  "scripts": {
+    "test": "node test/expr.test.mjs && node test/resolve.test.mjs",
+    "test:questdb": "node test/questdb-ddl.test.mjs",
+    "validate": "node validate.mjs"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1"
+  }
+}

@@ -1,0 +1,105 @@
+# PLC interface: the contract with the Coil Processing module
+
+The simulator plays the PLC for a coil line in the mesIsa95 app (isa95-pure-mes, module
+`coilProcessing`). The module already designs **Online** lines:
+- `CoilLineConfiguration.interfaceModeId = Online`, `deviceId` = a gateway device,
+  `commandTemplates` = commandType → JSONata over the payload;
+- `coilCommandDispatch` sends commands to the gateway device function;
+- PLC facts come back through `coilLineRouter`.
+
+This file fixes both directions so the sim (agent A/E), the cloud ingest flow (agent G) and the
+Phase F coil-module changes are built against the same thing.
+
+The mailboxes are on every WorkUnit with `plc.facts` (facts) or `plc.commands` (commands); see
+namespace.md. They are generic: any plant type can emit facts. Only MES-driven machines take
+commands.
+
+## Commands: MES → PLC
+
+**One writable node, one atomic write.** `PLC/Cmd/Request` (String) holds one JSON object:
+
+```json
+{ "seq": 42, "code": "CMD-000917", "type": "LoadCutLine",
+  "payload": { "workOrderNumber": "TEST-WO-2101", "sequence": 1, "lengthM": 3.6, "quantity": 120 } }
+```
+
+- `seq` is strictly increasing per WorkUnit; the writer owns it. The sim processes a request when
+  `seq > PLC/Cmd/LastSeq` and **ignores a repeat** (same or lower seq). A gateway retry is
+  therefore harmless.
+- The sim answers by setting `PLC/Cmd/LastSeq` = seq and `PLC/Cmd/LastResult` =
+  `{"seq","code","status":"Acknowledged"|"Failed","message"}`, **and** by emitting a `CommandAck` or
+  `CommandFailed` fact (below). The fact is the path that reaches the MES (router 328).
+- Why one JSON node rather than one node per field: `opcuaWrite` of several nodes is not atomic,
+  and a PLC that reads a half-written command (new type, old payload) is a real-world bug class.
+
+| type | payload | Sim behaviour | Refused (`Failed`) when |
+|---|---|---|---|
+| `SelectTooling` | `{toolingCode}` | changeover state for changeoverMin, then the tooling is set and a `ToolingChanged` fact is emitted | a coil is mounted |
+| `CoilOn` | `{lotNumber, materialCode, weightKg, thicknessMm, widthMm, lengthM?}` | setup/thread with this coil as the unit of work | a coil is already mounted |
+| `CoilOff` | `{}` | tails out, `uowEnd`, emits `CoilEnd` | a job is running |
+| `LoadJob` | `{workOrderNumber, productCode, productionExecutionCode?}` | job context set, `jobStart` | another job is loaded |
+| `LoadCutLine` | `{workOrderNumber, sequence, lengthM, quantity}` | runs pieces of lengthM until quantity, posting `Count` facts, then `CutLineDone` and waits (Starved) | no job / no coil / wrong job |
+| `CompleteJob` | `{workOrderNumber}` | `jobEnd`, job context cleared | not the loaded job |
+| `Pause` | `{}` | decelerate to stop (Idle, reason Operator) | — |
+| `Resume` | `{}` | back to Running | not paused |
+| `LoadPackingRun` | `{pieces, pieceLengthM}` | interrupts: runs packing pieces, then waits for `RestoreJob` | — |
+| `RestoreJob` | `{workOrderNumber, sequence}` | resumes the interrupted cut line | nothing interrupted |
+
+Line states the MES drives: a MES-driven line with no cut line loaded is **Starved** (reason
+`WAIT_JOB`), not Idle, so starvation shows in OEE.
+
+## Facts: PLC → MES (real time, store-and-forward)
+
+The mailbox is `PLC/Facts/Seq` (UInt32, monotonic, never resets while the plant is active) and
+`PLC/Facts/Ring` (String: a JSON array of the **last 64 facts**, oldest first):
+
+```json
+[{ "id": "RF02:1187", "seq": 1187, "type": "Count", "occurredAt": "2026-10-04T14:03:11.250Z",
+   "workUnit": "RF02",
+   "payload": { "workOrderNumber": "TEST-WO-2101", "sequence": 1, "pieces": 10, "pieceLengthM": 3.6,
+                "scrapPieces": 0, "postingKey": "RF02:1187" } }]
+```
+
+- `id` = `<WorkUnit code>:<seq>` is deterministic and globally unique for the active plant. **The
+  consumer dedupes on it.** Store-and-forward publishes a snapshot of the ring every second
+  (timer-driven), so the same fact arrives in up to 64 snapshots. Only the first application
+  counts.
+- `occurredAt` is **source time** (sim time, ms precision, ISO-8601 Z). The MES must record this,
+  not its own receive time. That is what makes replay after an outage honest (Phase F coil-module
+  change).
+- Consumer rule: per WorkUnit, apply facts in `seq` order and skip ids already applied. If the first
+  seq in a snapshot is more than (last applied + 1), facts were lost: the ring wrapped. Raise a
+  `FactGap` event with the missing range. **It never happens at 1 s publishing unless more than 64
+  facts occur in one second.** A gap is a loud error, never silent.
+- Every fact is also written to QuestDB `plc_fact` (by the collector locally, or by the edge flow
+  in Phase F). That is the reconciliation source.
+
+| type | payload | → coilLineRouter |
+|---|---|---|
+| `Count` | `{workOrderNumber, sequence, pieces, pieceLengthM, scrapPieces, postingKey}` | **320** `coilProductionCount` (`postingKey` = fact id, `occurredAt`) |
+| `Stop` | `{reasonHint, state}` (reasonHint = what the PLC can know: JAM, BREAKDOWN, … or null) | **321** `coilStop` `source: PLC` |
+| `Resume` | `{}` | **323** `coilResume` `source: PLC` |
+| `ToolingChanged` | `{toolingCode}` | **314** `coilToolingChange` `source: PLC` |
+| `CommandAck` / `CommandFailed` | `{commandCode, commandSeq, message}` | **328** `coilCommandAck` |
+| `CriticalAlarm` | `{code, severity, text, active, module}` | `OperationalSignal` severity 5 (and an optional Andon breakdown) |
+| `CutLineDone` | `{workOrderNumber, sequence, pieces}` | informational. The operator confirms 319 in the panel. |
+| `CoilEnd` | `{lotNumber, remainingKg, lengthRunM}` | informational. It pre-fills the coil-off weight. |
+
+**Count batching**: a `Count` fact every `plc.countBatchPieces` pieces or `plc.countBatchSec`
+seconds, whichever comes first, plus a final partial batch at `cutLineDone`. The sum of
+`pieces` over Count facts must equal `Status/GoodCount` growth. The integration test checks this.
+
+**Autonomous machines** emit the same facts (Stop/Resume/Count/CriticalAlarm) with
+`workOrderNumber: null`, which is useful for non-coil plant types. The ingest flow routes those to
+core `EquipmentStateHistory`/production posting rather than to coilLineRouter (Phase F).
+
+## Changes needed in the coil module (Phase F, with approval)
+1. 320, 321 and 323 accept **`occurredAt`** and write it as the event time (EquipmentStateHistory
+   start/end, posting time).
+2. 321 and 323 accept an idempotency key (fact id). A repeated key is a success with no write. 320
+   already has `postingKey`.
+3. RF01, RF02 and CTL01: `interfaceModeId: Online`, `deviceId: plantSimOpcua`, and `commandTemplates`
+   rendering each command type into the `PLC/Cmd/Request` JSON above. The `seq` comes from a module
+   sequence per line.
+4. A cloud flow `psPlcFactIngest` (DeviceSubscription B → dedupe → route) lives in a new module, not
+   inside coilProcessing, and calls the router with `executeFlow`.

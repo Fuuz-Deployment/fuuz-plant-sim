@@ -1,0 +1,251 @@
+/*
+ * resolve.mjs — profile + archetypes (+ binding) → a resolved plant.
+ *
+ * The ONE place that decides equipment codes, OPC UA paths, node ids and the tag list. The sim
+ * engine builds its address space from this, the validator checks it, the console previews it,
+ * the collector and the edge flows read the same tag list. If two components disagree about a
+ * path, one of them is not using this file.
+ *
+ * Pure and synchronous: no I/O except loadCatalog(), which only reads JSON files.
+ * Shapes are documented in contracts/profile.md § Resolved plant.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const NAMESPACE_URI = 'urn:plant-sim';
+
+/* Machine states. The Int32 published on Status/State is the index into this list. */
+export const STATES = ['Idle', 'Starting', 'Running', 'Slow', 'Starved', 'Blocked', 'Changeover', 'PlannedDown', 'Fault', 'Maintenance'];
+
+export const MACHINE_LEVELS = new Set(['WorkUnit', 'Unit', 'ProductionUnit']);
+export const MODULE_LEVELS = new Set(['EquipmentModule', 'ControlModule']);
+export const LINE_LEVELS = new Set(['ProductionLine', 'ProcessCell', 'WorkCenter']);
+
+const speedUnit = process => ({
+  continuousStrip: 'm/min', cyclic: 'cpm', batch: '', continuousFlow: (process.rateUnit || 'unit') + '/min'
+}[process.type] ?? '');
+
+/* Tags every WorkUnit publishes regardless of archetype (contracts/namespace.md § Standard nodes). */
+export function standardTags(machine) {
+  const t = (name, dataType, cls, extra = {}) => ({ name, dataType, class: cls, unit: '', sampleMs: 1000, push: 'none', standard: true, ...extra });
+  const tags = [
+    t('Status/State', 'Int32', 'ENUM', { states: STATES }),
+    t('Status/StateName', 'String', 'STRING'),
+    t('Status/Reason', 'String', 'STRING'),
+    t('Status/Mode', 'String', 'STRING'),
+    t('Status/UowId', 'String', 'STRING'),
+    t('Status/JobId', 'String', 'STRING'),
+    t('Status/CutLineSeq', 'Int32', 'STATE'),
+    t('Status/Speed', 'Double', 'PROCESS', { unit: speedUnit(machine.process), push: '5m', deadband: 0.5 }),
+    t('Status/GoodCount', 'UInt32', 'COUNTER', { push: '5m' }),
+    t('Status/ScrapCount', 'UInt32', 'COUNTER', { push: '5m' }),
+    t('Status/RunHours', 'Double', 'COUNTER', { unit: 'h', push: '5m', deadband: 0.01 })
+  ];
+  if (machine.process.type === 'batch') { tags.push(t('Status/Phase', 'String', 'STRING')); }
+  /* Event mailbox (contracts/data-classes.md § Event ring): local-only, feeds the QuestDB event tables. */
+  tags.push(t('Events/Seq', 'UInt32', 'COUNTER'));
+  tags.push(t('Events/Ring', 'String', 'STRING'));
+  if (machine.plc.facts) {
+    tags.push(t('PLC/Facts/Seq', 'UInt32', 'COUNTER', { subscription: 'B' }));
+    tags.push(t('PLC/Facts/Ring', 'String', 'STRING', { subscription: 'B' }));
+  }
+  if (machine.plc.commands) {
+    tags.push(t('PLC/Cmd/Request', 'String', 'STRING', { writable: true, subscription: 'none' }));
+    tags.push(t('PLC/Cmd/LastSeq', 'UInt32', 'COUNTER'));
+    tags.push(t('PLC/Cmd/LastResult', 'String', 'STRING'));
+  }
+  return tags;
+}
+
+/* Merge an archetype with instance overrides: params override, same-name signals/failure modes/alarms replace. */
+function mergeSpec(archetype, spec) {
+  const byName = (base, extra, key) => {
+    const m = new Map(base.map(x => [x[key], x]));
+    (extra || []).forEach(x => m.set(x[key], x));
+    return [...m.values()];
+  };
+  const disabled = new Set(spec.disableSignals || []);
+  return {
+    params: { ...(archetype.params || {}), ...(spec.params || {}) },
+    signals: byName(archetype.signals || [], spec.signals, 'name').filter(s => !disabled.has(s.name)),
+    failureModes: byName(archetype.failureModes || [], spec.failureModes, 'id'),
+    alarms: byName(archetype.alarms || [], spec.alarms, 'id')
+  };
+}
+
+/* Node keys included by a size preset: listed keys + their ancestors + all their descendants. */
+export function includedKeys(profile, size) {
+  const preset = profile.sizes[size];
+  if (!preset) { throw new Error('profile ' + profile.id + ' has no size ' + size); }
+  const all = new Set();
+  const parents = new Map();
+  const walk = (nodes, parent) => nodes.forEach(n => { all.add(n.key); parents.set(n.key, parent); walk(n.children || [], n.key); });
+  walk(profile.tree, null);
+  if (preset.include === '*') { return all; }
+  const out = new Set();
+  const addDesc = n => { out.add(n.key); (n.children || []).forEach(addDesc); };
+  const find = (nodes, key) => { for (const n of nodes) { if (n.key === key) { return n; } const f = find(n.children || [], key); if (f) { return f; } } return null; };
+  for (const key of preset.include) {
+    const n = find(profile.tree, key);
+    if (!n) { throw new Error('size ' + size + ' includes unknown node ' + key); }
+    addDesc(n);
+    for (let p = parents.get(key); p; p = parents.get(p)) { out.add(p); }
+  }
+  return out;
+}
+
+/*
+ * resolvePlant({ profile, archetypes, binding?, size = 'M' })
+ *   archetypes: Map(id → archetype) or plain object
+ *   binding: optional; without it, codes = node keys and status = 'unbound' (picker preview)
+ */
+export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }) {
+  const arch = archetypes instanceof Map ? archetypes : new Map(Object.entries(archetypes));
+  const include = includedKeys(profile, size);
+  const bind = key => {
+    if (!binding) { return { code: key, status: 'unbound' }; }
+    const b = binding.nodes[key];
+    if (!b) { throw new Error('binding ' + binding.plantType + ' has no entry for node ' + key); }
+    return b;
+  };
+  const enterprise = binding ? binding.enterprise : { code: 'ENTERPRISE', status: 'unbound' };
+  const site = binding ? binding.site : { code: 'SITE', status: 'unbound' };
+  const root = [enterprise.code, site.code];
+
+  const nodes = [];
+  const machines = [];
+  const tags = [];
+
+  const pushTag = (machine, moduleRef, def, relName) => {
+    const tagPath = [...(moduleRef ? moduleRef.pathParts : machine.pathParts), ...relName.split('/')].join('/');
+    tags.push({
+      path: tagPath,
+      nodeId: 'ns=1;s=' + tagPath,
+      site: site.code, area: machine.areaCode, line: machine.lineCode,
+      workunit: machine.code, module: moduleRef ? moduleRef.code : '',
+      signal: relName,
+      dataType: def.dataType, unit: def.unit || '', lo: def.lo, hi: def.hi, class: def.class,
+      states: def.states, decimals: def.decimals,
+      sampleMs: def.sampleMs || 1000, deadband: def.deadband ?? 0,
+      push: def.push || 'none',
+      subscription: def.subscription || 'A',
+      writable: !!def.writable,
+      standard: !!def.standard
+    });
+  };
+
+  const walk = (list, parentNode, ctx) => {
+    for (const n of list) {
+      if (!include.has(n.key)) { continue; }
+      const b = bind(n.key);
+      const pathParts = [...(parentNode ? parentNode.pathParts : root), b.code];
+      const node = {
+        key: n.key, code: b.code, status: b.status, level: n.level, name: n.name,
+        parentKey: parentNode ? parentNode.key : null,
+        parentCode: parentNode ? parentNode.code : site.code,
+        path: pathParts.join('/'), pathParts, depth: pathParts.length - 2
+      };
+      nodes.push(node);
+      const next = { ...ctx };
+      if (n.level === 'Area') { next.areaCode = b.code; }
+      if (LINE_LEVELS.has(n.level)) { next.lineCode = b.code; next.lineKey = n.key; }
+
+      if (n.machine) {
+        const a = arch.get(n.machine.archetype);
+        if (!a) { throw new Error('node ' + n.key + ': unknown archetype ' + n.machine.archetype); }
+        const merged = mergeSpec(a, n.machine);
+        const m = {
+          ...node,
+          archetype: a.id, archetypeName: a.name,
+          siteCode: site.code, areaCode: next.areaCode || '', lineCode: next.lineCode || '', lineKey: next.lineKey || null,
+          params: merged.params,
+          process: n.machine.process,
+          mode: n.machine.mode || 'autonomous',
+          plc: {
+            facts: n.machine.plc?.facts !== false,
+            commands: !!n.machine.plc?.commands || n.machine.mode === 'mesDriven',
+            countBatchPieces: n.machine.plc?.countBatchPieces ?? 10,
+            countBatchSec: n.machine.plc?.countBatchSec ?? 30
+          },
+          availability: n.machine.availability || {},
+          quality: n.machine.quality || {},
+          signals: merged.signals,
+          failureModes: merged.failureModes.map(f => ({ ...f, scopeKey: n.key, moduleKey: null, moduleCode: '' })),
+          alarms: merged.alarms.map(x => ({ ...x, moduleKey: null, moduleCode: '' })),
+          modules: []
+        };
+        machines.push(m);
+        next.machine = m;
+        m.signals.forEach(s => pushTag(m, null, s, s.name));
+        standardTags(m).forEach(s => pushTag(m, null, s, s.name));
+      }
+      if (n.module) {
+        const m = next.machine;
+        if (!m) { throw new Error('module node ' + n.key + ' is not under a machine node'); }
+        const a = arch.get(n.module.archetype);
+        if (!a) { throw new Error('node ' + n.key + ': unknown archetype ' + n.module.archetype); }
+        const merged = mergeSpec(a, n.module);
+        const mod = { ...node, archetype: a.id, archetypeName: a.name, params: merged.params, signals: merged.signals, failureModes: merged.failureModes, alarms: merged.alarms };
+        m.modules.push(mod);
+        m.failureModes.push(...merged.failureModes.map(f => ({ ...f, scopeKey: n.key, moduleKey: n.key, moduleCode: b.code })));
+        m.alarms.push(...merged.alarms.map(x => ({ ...x, moduleKey: n.key, moduleCode: b.code })));
+        mod.signals.forEach(s => pushTag(m, mod, s, s.name));
+      }
+      walk(n.children || [], node, next);
+    }
+  };
+  walk(profile.tree, null, {});
+
+  const numeric = tags.filter(t => t.dataType !== 'String');
+  const counts = {
+    nodes: nodes.length,
+    machines: machines.length,
+    modules: machines.reduce((a, m) => a + m.modules.length, 0),
+    signals: tags.filter(t => !t.standard).length,
+    standard: tags.filter(t => t.standard).length,
+    tags: tags.length,
+    subscriptionA: tags.filter(t => t.subscription === 'A').length,
+    subscriptionB: tags.filter(t => t.subscription === 'B').length,
+    push5m: tags.filter(t => t.push === '5m').length,
+    estSamplesPerSec: Math.round(numeric.reduce((a, t) => a + 1000 / t.sampleMs, 0)),
+    proposed: nodes.filter(n => n.status === 'proposed').length
+  };
+
+  return {
+    plantType: profile.id, name: profile.name, version: profile.version, size,
+    namespaceUri: NAMESPACE_URI,
+    enterprise, site, nodes, machines, tags, counts,
+    unitOfWork: profile.unitOfWork, materials: profile.materials || [], products: profile.products || [],
+    shifts: profile.shifts || {}, ambient: profile.ambient || {}, reasons: profile.reasons || {}
+  };
+}
+
+/* Read every archetype, profile and binding under the plant-sim root. */
+export function loadCatalog(root) {
+  const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
+  const archetypes = new Map();
+  const aDir = path.join(root, 'profiles', '_archetypes');
+  if (fs.existsSync(aDir)) {
+    for (const f of fs.readdirSync(aDir).filter(x => x.endsWith('.json')).sort()) {
+      const a = readJson(path.join(aDir, f));
+      archetypes.set(a.id, { ...a, _file: path.join(aDir, f) });
+    }
+  }
+  const profiles = new Map();
+  const pDir = path.join(root, 'profiles');
+  for (const d of fs.readdirSync(pDir).filter(x => !x.startsWith('_')).sort()) {
+    const f = path.join(pDir, d, 'profile.json');
+    if (fs.existsSync(f)) { profiles.set(readJson(f).id, { ...readJson(f), _file: f, _dir: d }); }
+  }
+  const bindings = new Map();
+  const bDir = path.join(root, 'hierarchy', 'bindings');
+  if (fs.existsSync(bDir)) {
+    for (const f of fs.readdirSync(bDir).filter(x => x.endsWith('.json')).sort()) {
+      const b = readJson(path.join(bDir, f));
+      bindings.set(b.plantType, { ...b, _file: path.join(bDir, f) });
+    }
+  }
+  const snapFile = path.join(root, 'hierarchy', 'mesIsa95.equipment.json');
+  const snapshot = fs.existsSync(snapFile) ? readJson(snapFile) : null;
+  return { archetypes, profiles, bindings, snapshot };
+}

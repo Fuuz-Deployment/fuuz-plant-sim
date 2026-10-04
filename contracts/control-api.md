@@ -1,0 +1,71 @@
+# Control API: plant-sim `:4851`
+
+HTTP/JSON beside the OPC UA server. CORS is open and there is **no auth**. It is a simulator on a
+private compose network, the same stance as the ACE sim. The console reaches it as `/api/sim/*`
+through nginx.
+
+Errors: `{ "error": "message" }` with 400 (bad input), 404 (unknown machine/type), 409 (conflict).
+Times are ISO-8601 UTC strings. `simTime` is the engine clock, which runs ahead of the wall
+clock at a time factor above 1.
+
+## Health and plant selection
+| Method | Path | Body / query | Returns |
+|---|---|---|---|
+| GET | `/` and `/health` | | `{ok, service:'plant-sim', opcuaEndpoint, plant:{type,size,seed}\|null, simTime, timeFactor, paused}`. The gateway health-probes `/`. |
+| GET | `/plant-types` | | `[{id, name, description, card, unitOfWork:{kind,label}, bound, sizes:{S:counts, M:counts, L?:counts}}]` (counts = resolver `counts`) |
+| GET | `/plant-types/:id/preview` | `?size=M&tags=0` | `{plantType, size, enterprise, site, counts, nodes:[{key,code,status,level,name,path,parentCode}], machines:[{code,name,archetype,archetypeName,mode,process:{type},modules:[{code,name,archetype}],failureModes:[{id,name,category,moduleCode}]}], tags?}` |
+| GET | `/plant` | | the active plant: `{type, size, seed, appliedAt, startSimTime, counts, nodes, machines}` (same shapes as preview) or `null` |
+| POST | `/plant` | `{type, size, seed?, timeFactor?, faultRate?, noise?, modes?:{<code>:'autonomous'\|'mesDriven'}}` | `202 {type,size,seed,counts}`. Swaps the active plant: stops the engine, rebuilds the OPC UA address space, and persists the selection to `/data/plant.json` so a restart resumes it. |
+
+## Live state
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/state` | `{simTime, timeFactor, paused, machines:[MachineSummary]}` |
+| GET | `/machines/:code` | `MachineSummary` + `signals:[{path,name,module,value,quality,unit,class}]` + `events` (last 50) + `facts` (last 20) + `commands` (last 20) |
+| GET | `/tree` | hierarchy with values: `{enterprise, site, nodes:[{code,level,status,children:[…],tags?:[…]}]}` |
+| GET | `/tags` | `?format=json\|csv&subscription=A\|B\|none&workunit=` → the resolver tag list (the gateway subscription setup lists) |
+| GET | `/events` | `?machine=&sinceSeq=&limit=200` → event-ring records (data-classes.md) |
+| GET | `/facts` | `?machine=&sinceSeq=&limit=200` → fact records (plc-interface.md) |
+| GET | `/commands` | `?machine=&limit=50` → `[{seq,code,type,payload,receivedAt,status,message}]` |
+| GET | `/stream` | SSE: `event: state` (a compact /state every wall second), `event: event`, `event: fact`, `event: command` |
+
+`MachineSummary`:
+```json
+{ "code": "RF02", "name": "Roll former 2", "path": "ENT-ACME/…/RF02", "areaCode": "AREA-ROLLFORM", "lineCode": "LINE-RF",
+  "archetype": "rollFormer", "mode": "mesDriven", "state": "Running", "stateIndex": 2, "reason": null, "stateSince": "…",
+  "speed": 58.4, "speedUnit": "m/min", "phase": null,
+  "uow": { "id": "C-2610-00042", "materialCode": "COIL-048-PM-CHAR", "remainingPct": 63 },
+  "job": { "workOrderNumber": "TEST-WO-2101", "cutLineSeq": 1, "lengthM": 3.6, "quantity": 120, "done": 70 },
+  "goodCount": 18342, "scrapCount": 211, "runHours": 1630.4,
+  "activeFailures": [{ "truthId": "…", "id": "gearboxBearingWear", "name": "…", "moduleCode": "RF02-STANDS", "p": 0.41, "phase": "detectable" }],
+  "alarms": [{ "code": "LUBE_LOW", "severity": 4, "since": "…" }],
+  "sensorFaults": [{ "path": "…", "fault": "STALE", "until": "…" }],
+  "factsSeq": 1187, "eventsSeq": 5531, "cmdLastSeq": 42 }
+```
+`phase` of a failure is `incipient` (before P), `detectable` (P→F) or `failed`. **This is ground
+truth.** The console shows it only on the Scenarios tab, labelled as such. It is never on the
+OPC UA wire.
+
+## Control
+| Method | Path | Body | Effect |
+|---|---|---|---|
+| GET/POST | `/params` | `{timeFactor (0.1–600), paused, faultRate (0–5, × base rates), noise (0–5)}` | clamped, not rejected |
+| GET | `/scenarios` | | `[{machine, moduleCode, failureMode, name, category, usageDriven, active, p, phase, truthId}]` |
+| POST | `/scenarios/inject` | `{machine, failureMode, startP?:0..1, pfHours?:number, hold?:bool}` | starts the failure mode now (manual), writes `sim_truth`. `hold` freezes progress (a demo pin). → `{truthId}` |
+| POST | `/scenarios/clear` | `{machine, failureMode?}` | repair: clears one or all, fires `repair:<id>` |
+| POST | `/sensor-fault` | `{path?\|machine?, fault, holdSec}` | `fault` ∈ COMMS, STALE, FLATLINE, DRIFT, SPIKE, COUNTER_RESET, NONE |
+| POST | `/machines/:code/mode` | `{mode}` | autonomous ↔ mesDriven at runtime |
+| POST | `/machines/:code/command` | `{type, payload, code?}` | test helper: exactly as if `PLC/Cmd/Request` had been written with the next seq. → the result. Lets the console and tests drive an MES-driven line with no gateway. |
+
+## Backfill (history into QuestDB)
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/backfill` | `{days?:7, from?, to?, truth?:true, chunkHours?:6}` | `202 {jobId}`. Runs a **separate headless engine** of the active plant (same seed) over `[from, to)`. The default `to` is the live start time. It writes every table over ILP with `src=backfill`. The live engine is unaffected. |
+| GET | `/backfill/:jobId` | | `{status: running\|done\|failed, simFrom, simTo, simCursor, progress:0..1, rows:{signal_raw,…}, rowsPerSec, error?}` |
+
+Backfill applies the **same deadband** the collector does (from the tag list), so backfilled and
+live data look alike in the historian.
+
+## Persistence
+`/data/plant.json` holds the active selection, tunables and runtime modes. The plant itself
+is reproducible from type + size + seed, so it is never serialised wholesale.

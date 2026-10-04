@@ -1,0 +1,161 @@
+# Profile semantics
+
+Machine-checked by `archetype.schema.json`, `profile.schema.json`, `binding.schema.json` and
+`validate.mjs`. This file says what the fields **mean**, so the engine (agent A) and the profile
+authors (agents D and E) agree on behaviour, not just on shape.
+
+```
+profiles/_archetypes/<id>.json    reusable machine (WorkUnit) and module (EquipmentModule) types
+profiles/<plantType>/profile.json one plant type: tree, process models, unit of work, catalogue, sizes
+hierarchy/bindings/<plantType>.json  node key → MES Equipment code (existing | proposed)
+```
+
+`node contracts/validate.mjs` must pass before anything is merged. The fixture in
+`contracts/fixtures/` is the smallest complete example.
+
+## Tree and levels
+- Top-level nodes sit under the bound **Site**, so they are normally `Area`.
+- Levels are the app's `EquipmentLevel` ids.
+- A **machine** (`node.machine`) lives at `WorkUnit` / `Unit` / `ProductionUnit`. It owns the state
+  machine, the process model, the unit of work and the PLC mailboxes.
+- A **module** (`node.module`) lives at `EquipmentModule` / `ControlModule` **under a machine**. It is
+  only a group of signals and failure modes. It shares its machine's state, speed and unit of work.
+- Other levels (`ProductionLine`, `WorkCell`, `StorageUnit`, …) are folders in the namespace. A
+  `ProductionLine`/`ProcessCell` can couple its machines with `line.sequence` and `line.buffers`
+  (the upstream fault → downstream starved behaviour).
+- `sizes.S/M/L.include`: the listed node keys, plus their ancestors and all their descendants.
+  Use `"*"` for everything. **S should be small** (it is the first gateway test).
+
+## Expression context
+Any numeric field may be an expression (`contracts/lib/expr.mjs`). Each signal, effect and process
+field is evaluated in its machine's (or module's) context:
+
+| Name | Meaning |
+|---|---|
+| `speed` | machine speed in process units: m/min (strip), cycles/min (cyclic), rate/min (flow). 0 when not producing. |
+| `speedPct` | `speed / nominal`, from 0 to about 1.1 |
+| `running` | 1 when the state is Running or Slow, else 0 |
+| `load` | defaults to `speedPct`. Archetypes use it as the thermal/electrical load. |
+| `state` | state name string (`state == 'Fault'`) |
+| `ambient` | plant ambient °C (profile `ambient`, with a daily sine) |
+| `t`, `hour`, `shift` | sim epoch seconds, hour of day 0–23, shift index 0..n-1 |
+| `phase` | current batch phase name (batch process), else `''` |
+| `sp.<name>` | the current batch phase's setpoint |
+| `uow.<attr>` | current unit of work attributes (`id`, `materialCode`, plus `unitOfWork.attributes`) |
+| `job.<attr>` | `workOrderNumber`, `productCode`, `cutLineSeq`, `lengthM`, `quantity` (MES-driven), else empty |
+| `cutLength` | current piece length in metres (strip process) |
+| `param.<name>` | merged archetype + instance params |
+| `sig.<Name>` | **previous-tick** value of a signal in the same scope (machine or module) |
+| `wu.<Name>` | previous-tick value of a WorkUnit-level signal, or a standard one (`wu.GoodCount`), from a module |
+
+Functions: `min max abs sqrt exp log pow sin cos floor ceil round clamp lerp step rand gauss`.
+`rand`/`gauss` are the engine's **seeded** generators. Comparisons and logic return 1/0.
+
+## Behaviours (`signal.behavior.type`)
+Each signal updates every `sampleMs` of sim time. Order within a tick: process and state first,
+then signals in declaration order. `sig.*` always reads the previous tick, so declaration order
+never changes results.
+
+| type | Semantics |
+|---|---|
+| `constant` | `value` |
+| `setpoint` | holds `value`. A Poisson process (`changePerHour`) jumps it to a random value in `range` (snapped to `step`) or to one of `choices`. |
+| `expr` | `expr` evaluated each update, plus noise. Booleans: non-zero → true. Strings: result as a string. |
+| `follow` | first-order lag toward `target`: `x += (target - x) * (1 - exp(-dt / lagSec))`, plus noise. `lagSec` 0 means it jumps. |
+| `thermal` | target = `ambient + rise * load`. `tauSec` time constant (heats and cools at the same τ). |
+| `counter` | `+= increment` (default 1) on each `on` event, **or** integrates `rate` per second. Resets to 0 on `resetOn`. Never decreases otherwise. An unplanned PLC counter reset is a *sensor fault*, not a behaviour. |
+| `perCycle` | latched `value` (plus noise) at each `on` event. Holds between events. |
+| `integrate` | set to `start` on `resetOn`, then `+= rate * dt`, clamped to `min`/`max`. Coil OD at payoff is `rate` < 0; at a recoiler it is > 0. |
+| `walk` | bounded random walk, reverting to the midpoint by `revert` per step |
+
+**Noise**: `sigma` (absolute) or `sigmaPct` (% of hi-lo). `pink` gives correlated noise.
+**Quantise** to `decimals`. The engine publishes the raw value. **Deadband** is applied by the
+*collector/gateway*, never by the sim, so the sim stays a faithful PLC.
+
+## Events
+The engine emits these per machine. Behaviours, failure modes and counters subscribe by name.
+
+| Event | When |
+|---|---|
+| `piece` | strip: each cut at `cutLength`. cyclic: each part (partsPerCycle per cycle). |
+| `cycle` | cyclic: each machine cycle (stroke, shot, spindle cycle) |
+| `stack` / `bundle` | every `stackParts` / `bundlePieces` |
+| `uowStart` / `uowEnd` | coil on/off, heat start/tap, batch start/end, lot start/end |
+| `changeoverStart` / `changeoverEnd` | tooling, pattern or product change |
+| `toolChange` | tool or tooling replaced (also fired by `repair` with `event: toolChange`) |
+| `cutLineDone` | MES-driven strip: the loaded cut line's quantity is complete |
+| `jobStart` / `jobEnd` | MES-driven: LoadJob accepted / CompleteJob |
+| `phaseStart:<Name>` / `phaseEnd:<Name>` | batch phases |
+| `repair:<failureModeId>` | that failure mode was repaired (cleared) |
+| `stateChange` | any state transition |
+| `custom:<name>` | reserved for archetype-specific events the engine grows later |
+
+## Process models
+- **continuousStrip**: a coil (`uowWeightKg` → length = weight / (density × thickness × width)) runs
+  at `nominalSpeed` m/min. The cycle per coil is: setup (`setupMin`, state Changeover with reason
+  coil change) → thread at `threadSpeed` → ramp over `accelSec` → run → cut `piece` every
+  `cutLength` m → tail out at coil end → `uowEnd`. Every `changeoverEveryUow` coils there is a
+  tooling/pattern changeover (`changeoverMin`). Slitters set `multsPerPass`: one pass yields N mults.
+- **cyclic**: `nominalCpm` cycles/min × `partsPerCycle`. A unit of work is `uowCycles` cycles.
+  Setup and changeover work as above.
+- **batch**: phases run in order with sampled durations. While a phase runs, `phase` and `sp.*`
+  are set. Only phases with `producing: true` count as Running. `turnaroundMin` runs between
+  batches.
+- **continuousFlow**: a constant `nominalRate` with time-sliced lots (`uowDurationMin`).
+
+**Availability**: random minor stops (`minorStopMtbfMin`, Poisson while running) put the machine in
+Fault with one of `minorStopReasons`. `starvedProb` makes a unit-of-work handoff wait (Starved,
+reason WAIT_COIL or equivalent). Shifts add PlannedDown (`plannedDownMinPerShift`). Line coupling
+adds Starved/Blocked.
+
+**Quality**: each `characteristic` is measured per `per` (every `sampleEvery`th piece/cycle, or every
+`everyMin`). The value is `target` + gauss(`sigma`) + failure-mode quality shifts. Results go to
+`quality_measure`. Out of spec → scrap and a production_event `scrap`. `scrapRate` adds random scrap.
+
+## Failure modes
+Each failure mode has three phases: **onset** → (`onsetToPHours`) → **P**, detectable →
+(`pfHours`) → **F**, functional failure.
+- Progress `p` runs from 0 at onset to 1 at F. Time-driven modes advance only while **Running**
+  (wear is a function of use).
+- `usageDriven` modes advance with a counter instead: `p = 0` below `pAt × 0.5`, rising so that
+  P is at `pAt` and F at `fAt`.
+- Onsets are random with `mtbfHours` running hours, scaled by the `faultRate` tunable. Manual
+  injection via the control API can start a mode at any `p`.
+- **Effects** apply `f(p)` × `magnitude` to the named signal, either `add` or `mul` (× (1 +
+  m·f)). The `f` curves:
+  - `linear`: `p`
+  - `exp`: `(e^{4p} − 1)/(e^4 − 1)`, the classic P-F curve
+  - `step`: 0 → 1 at P
+  - `noise`: noise sigma × (1 + m·p)
+- **At F**: the machine goes to `atFailure.state` (default Fault) with `reason`, for
+  `durationMin`. It raises `alarm` if one is set (a severity-5 alarm is also a real-time
+  CriticalAlarm fact).
+- After the repair: effects clear, `repair.resetsSignals` are zeroed, and `repair.event` and
+  `repair:<id>` fire.
+- Every onset writes `sim_truth` (onset, P time, F time, cleared time, affected tag paths). **The
+  engine never lets the analytics read it.**
+
+## Sensor faults (engine-level, every plant type)
+| Fault | Effect |
+|---|---|
+| COMMS | Bad_NotConnected; the value freezes |
+| STALE | Uncertain_LastUsableValue; the value freezes |
+| FLATLINE | Uncertain; the value is stuck at a plausible value |
+| DRIFT | the value creeps by 1% of the span per minute until Bad_OutOfRange |
+| SPIKE | one wild sample that is still Good |
+| COUNTER_RESET | the counter jumps to 0 |
+
+Random at a low rate (tunable `noise`/`faultRate`), injectable per tag or per machine. These are
+**data-quality** faults, separate from failure modes. They exist so the analytics learn not to
+call a dead sensor a dying bearing.
+
+## Resolved plant (`contracts/lib/resolve.mjs`)
+`resolvePlant({profile, archetypes, binding, size})` returns the following. Everything downstream
+reads this; nothing re-derives paths.
+- `enterprise`, `site`: the bound codes
+- `nodes[]`: key, code, status (existing | proposed | unbound), level, path, parentCode
+- `machines[]`: code, path, areaCode, lineCode, params, process, mode, plc, availability,
+  quality, signals, modules[], failureModes[] (flattened, with moduleCode), alarms[]
+- `tags[]`: path, nodeId, site/area/line/workunit/module/signal, dataType, unit, lo, hi, class,
+  sampleMs, deadband, push, subscription (A | B | none), writable, standard
+- `counts`: machines, modules, tags, subscriptionA/B, push5m, estSamplesPerSec, proposed

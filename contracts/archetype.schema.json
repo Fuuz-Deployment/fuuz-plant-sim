@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "plant-sim/archetype.schema.json",
+  "title": "Machine / module archetype",
+  "description": "A reusable machine (WorkUnit) or component (EquipmentModule) type: its parameters, signals, behaviours and failure modes. Lives in profiles/_archetypes/<id>.json. Profiles instantiate archetypes and may override params. See contracts/profile.md for semantics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "name", "signals"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$", "description": "camelCase; must equal the file name without .json" },
+    "kind": { "enum": ["machine", "module"], "description": "machine = instantiated at WorkUnit/Unit level; module = at EquipmentModule level" },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "industries": { "type": "array", "items": { "type": "string" }, "description": "plant-type ids that use it (informational)" },
+    "params": {
+      "type": "object",
+      "description": "Named defaults readable in expressions as param.<name>. Profiles override per instance.",
+      "additionalProperties": { "type": ["number", "string", "boolean"] }
+    },
+    "signals": { "type": "array", "items": { "$ref": "#/$defs/signal" } },
+    "failureModes": { "type": "array", "items": { "$ref": "#/$defs/failureMode" } },
+    "alarms": { "type": "array", "items": { "$ref": "#/$defs/alarm" } }
+  },
+  "$defs": {
+    "numOrExpr": {
+      "description": "A number, or an expression string (contracts/lib/expr.mjs) evaluated against the expression context.",
+      "type": ["number", "string"]
+    },
+    "range": {
+      "type": "object", "additionalProperties": false, "required": ["min", "max"],
+      "properties": { "min": { "type": "number" }, "max": { "type": "number" } }
+    },
+    "noise": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "sigma": { "type": "number", "minimum": 0, "description": "absolute gaussian sigma in the signal's unit" },
+        "sigmaPct": { "type": "number", "minimum": 0, "description": "sigma as % of (hi - lo)" },
+        "pink": { "type": "boolean", "description": "1/f-correlated noise instead of white" }
+      }
+    },
+    "signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "dataType", "class", "behavior"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]{1,40}$", "description": "PascalCase OPC UA browse name" },
+        "description": { "type": "string" },
+        "dataType": { "enum": ["Double", "Int32", "UInt32", "Boolean", "String"] },
+        "unit": { "type": "string", "description": "Engineering unit, published as OPC UA EngineeringUnits. '' for unitless." },
+        "lo": { "type": "number", "description": "EURange low" },
+        "hi": { "type": "number", "description": "EURange high" },
+        "class": {
+          "enum": ["PROCESS", "SETPOINT", "COUNTER", "STATE", "ENUM", "STRING"],
+          "description": "Downstream treatment: PROCESS interpolates, STATE/ENUM are step functions, COUNTER is monotonic (resets are events)."
+        },
+        "states": { "type": "array", "items": { "type": "string" }, "description": "ENUM only: index -> label" },
+        "decimals": { "type": "integer", "minimum": 0, "maximum": 6 },
+        "sampleMs": { "type": "integer", "minimum": 100, "default": 1000, "description": "Engine update period for this signal (sim time)" },
+        "deadband": { "type": "number", "minimum": 0, "description": "Absolute deadband the COLLECTOR applies (exception reporting). Not applied by the sim." },
+        "push": { "enum": ["5m", "none"], "default": "none", "description": "5m = include in the 5-minute aggregate push to the MES (contracts/data-classes.md)" },
+        "behavior": { "$ref": "#/$defs/behavior" }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "required": ["type"],
+      "description": "How the value evolves. Every numeric field accepts a number or an expression. See contracts/profile.md § Behaviours.",
+      "oneOf": [
+        { "properties": { "type": { "const": "constant" }, "value": { "$ref": "#/$defs/numOrExpr" } }, "required": ["value"], "additionalProperties": false },
+        {
+          "description": "operator setpoint: holds, occasionally changes to a new value in range/choices",
+          "properties": {
+            "type": { "const": "setpoint" }, "value": { "$ref": "#/$defs/numOrExpr" },
+            "changePerHour": { "type": "number", "minimum": 0 }, "range": { "$ref": "#/$defs/range" },
+            "choices": { "type": "array", "items": { "type": "number" } }, "step": { "type": "number" }
+          }, "required": ["value"], "additionalProperties": false
+        },
+        {
+          "description": "direct computation each update (booleans, derived values, strings from context)",
+          "properties": { "type": { "const": "expr" }, "expr": { "type": "string" }, "noise": { "$ref": "#/$defs/noise" } },
+          "required": ["expr"], "additionalProperties": false
+        },
+        {
+          "description": "first-order lag toward a target expression (followLineSpeed, pressures, tensions, vibration)",
+          "properties": {
+            "type": { "const": "follow" }, "target": { "$ref": "#/$defs/numOrExpr" },
+            "lagSec": { "type": "number", "minimum": 0 }, "noise": { "$ref": "#/$defs/noise" }
+          }, "required": ["target"], "additionalProperties": false
+        },
+        {
+          "description": "temperature: ambient + rise*load, first-order with time constant tauSec; cools toward ambient when load is 0",
+          "properties": {
+            "type": { "const": "thermal" }, "ambient": { "$ref": "#/$defs/numOrExpr" }, "rise": { "$ref": "#/$defs/numOrExpr" },
+            "load": { "$ref": "#/$defs/numOrExpr" }, "tauSec": { "type": "number", "exclusiveMinimum": 0 }, "noise": { "$ref": "#/$defs/noise" }
+          }, "required": ["rise", "load", "tauSec"], "additionalProperties": false
+        },
+        {
+          "description": "monotonic counter: increments on an engine event, or integrates a rate (per second); resets on an event",
+          "properties": {
+            "type": { "const": "counter" }, "on": { "$ref": "#/$defs/eventName" }, "rate": { "$ref": "#/$defs/numOrExpr" },
+            "increment": { "$ref": "#/$defs/numOrExpr" }, "resetOn": { "$ref": "#/$defs/eventName" }, "wrapAt": { "type": "number" }
+          }, "additionalProperties": false
+        },
+        {
+          "description": "value latched once per event (peak tonnage per stroke, cut length per piece, shot weight)",
+          "properties": {
+            "type": { "const": "perCycle" }, "on": { "$ref": "#/$defs/eventName" }, "value": { "$ref": "#/$defs/numOrExpr" },
+            "noise": { "$ref": "#/$defs/noise" }
+          }, "required": ["on", "value"], "additionalProperties": false
+        },
+        {
+          "description": "starts at `start` on resetOn, then integrates `rate` (units/s; negative = depletion e.g. coil OD at payoff, positive = buildup at recoiler)",
+          "properties": {
+            "type": { "const": "integrate" }, "start": { "$ref": "#/$defs/numOrExpr" }, "rate": { "$ref": "#/$defs/numOrExpr" },
+            "resetOn": { "$ref": "#/$defs/eventName" }, "min": { "type": "number" }, "max": { "type": "number" }
+          }, "required": ["start", "rate"], "additionalProperties": false
+        },
+        {
+          "description": "bounded mean-reverting random walk (ambient-ish signals with no driver)",
+          "properties": {
+            "type": { "const": "walk" }, "lo": { "type": "number" }, "hi": { "type": "number" }, "step": { "type": "number" },
+            "revert": { "type": "number", "minimum": 0, "maximum": 1 }
+          }, "required": ["lo", "hi", "step"], "additionalProperties": false
+        }
+      ]
+    },
+    "eventName": {
+      "type": "string",
+      "pattern": "^(piece|cycle|stack|bundle|uowStart|uowEnd|changeoverStart|changeoverEnd|toolChange|stateChange|cutLineDone|jobStart|jobEnd|phaseStart:[A-Za-z0-9]+|phaseEnd:[A-Za-z0-9]+|repair:[a-zA-Z0-9]+|custom:[a-zA-Z0-9]+)$",
+      "description": "Engine events (contracts/profile.md § Events). repair:<failureModeId> fires when that failure mode is repaired."
+    },
+    "failureMode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "category", "effects", "atFailure"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$" },
+        "name": { "type": "string" },
+        "appFailureModeCode": { "type": "string", "description": "Code of the matching FailureMode row in the MES app, when one exists" },
+        "category": { "enum": ["bearing", "wear", "hydraulic", "pneumatic", "electrical", "thermal", "tooling", "lubrication", "structural", "process", "sensor"] },
+        "mtbfHours": { "type": "number", "exclusiveMinimum": 0, "description": "Mean running hours between random onsets (scaled by the faultRate tunable). Omit for usage-driven-only modes." },
+        "onsetToPHours": { "$ref": "#/$defs/range", "description": "Incipient period before the fault becomes detectable (sim hours)" },
+        "pfHours": { "$ref": "#/$defs/range", "description": "P (detectable) to F (functional failure) interval, sim hours" },
+        "usageDriven": {
+          "type": "object", "additionalProperties": false, "required": ["signal", "pAt", "fAt"],
+          "description": "Progress driven by a usage counter instead of time (knife wear vs cut-km, blade wear vs cycles)",
+          "properties": { "signal": { "type": "string" }, "pAt": { "type": "number" }, "fAt": { "type": "number" } }
+        },
+        "effects": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["signal", "mode", "shape", "magnitude"],
+            "properties": {
+              "signal": { "type": "string", "description": "Signal name on the same machine/module (or <ModuleKey>/<Signal> from a machine)" },
+              "mode": { "enum": ["add", "mul"] },
+              "shape": { "enum": ["linear", "exp", "step", "noise"], "description": "f(progress) from onset (0) to F (1); exp is the classic P-F curve" },
+              "magnitude": { "$ref": "#/$defs/numOrExpr", "description": "effect at F (add: units; mul: factor - 1)" }
+            }
+          }
+        },
+        "quality": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["characteristic", "shift"],
+            "properties": { "characteristic": { "type": "string" }, "shift": { "$ref": "#/$defs/numOrExpr", "description": "mean shift at F, in the characteristic's unit" } }
+          }
+        },
+        "atFailure": {
+          "type": "object", "additionalProperties": false, "required": ["reason"],
+          "properties": {
+            "state": { "enum": ["Fault", "Slow"], "default": "Fault" },
+            "reason": { "type": "string", "description": "Downtime reason code (app DowntimeReason code where one exists)" },
+            "durationMin": { "$ref": "#/$defs/range" },
+            "alarm": { "type": "string", "description": "id of an alarm on this archetype raised at F" }
+          }
+        },
+        "repair": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "resetsSignals": { "type": "array", "items": { "type": "string" }, "description": "usage counters zeroed by the repair (e.g. KnifeCutKm)" },
+            "event": { "$ref": "#/$defs/eventName" }
+          }
+        }
+      }
+    },
+    "alarm": {
+      "type": "object", "additionalProperties": false, "required": ["id", "code", "severity", "text"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*$" },
+        "code": { "type": "string" },
+        "severity": { "type": "integer", "minimum": 1, "maximum": 5, "description": "5 = critical → also a real-time CriticalAlarm fact" },
+        "text": { "type": "string" },
+        "when": { "type": "string", "description": "optional expression; the alarm is active while it is non-zero (in addition to failure-mode raises)" },
+        "trips": { "type": "boolean", "description": "true = the machine faults while active" }
+      }
+    }
+  }
+}

@@ -1,0 +1,49 @@
+# plant-sim
+
+A local plant simulator for the **isa95-pure-mes** app on **mesIsa95**. Pick a plant type and it
+runs that factory over OPC UA, using the app's own Equipment codes. A Fuuz gateway (Phase F) stores
+every sample in QuestDB at the edge. It pushes a few facts to the MES in real time through
+store-and-forward, and the rest every 5 minutes.
+
+- **Plan:** [PLAN.md](PLAN.md). **Contracts:** [contracts/](contracts/). Read these before building anything.
+- **Status:** wave 0 done (contracts, hierarchy snapshot, compose skeleton). Waves 1–3 are in progress.
+- **Nothing goes to Fuuz until the local build is signed off.** `tools/pull-hierarchy.mjs` is
+  read-only.
+
+## Run (host, docker)
+```bash
+cd docker && cp .env.example .env
+docker compose up -d                           # sim :4850/:4851, QuestDB :9000/:8812, console :8085, harness :4853
+docker compose --profile local-collect up -d   # + local collector (OPC UA → QuestDB) while there is no gateway
+```
+
+## Build rules (every agent, every wave)
+1. **Contracts are law.** Build against `contracts/*`. If a contract is wrong or missing something,
+   **stop and report it** with a concrete proposed change. Do not quietly diverge. Changing a
+   contract changes every other agent's work.
+2. **Own your directories only.** Your brief lists them. Read anything; write only there.
+3. **Paths, codes and tag lists come from `contracts/lib/resolve.mjs`.** Never re-derive an OPC UA
+   path or an equipment code. Expressions are compiled with `contracts/lib/expr.mjs`, never `eval`.
+4. **`node contracts/validate.mjs` must pass** after any change to profiles, archetypes or bindings.
+5. **No docker here.** Test natively with Node 22. For QuestDB use your own instance:
+   `tools/qdb-local.sh start <yourName> <port>` (ports: A 9100, B 9200, C 9300, D 9400, E 9500,
+   F 9600, G 9700, H 9800). pg = port+1. Stop it when you're done. Never use :9000. Docker files
+   are written and reviewed, and run by the user on the host.
+6. **No Fuuz writes, no git commits, no pushes.** The lead merges and commits after each wave.
+7. Every component has its own `package.json` (ESM, Node 22) and an `npm test` that runs headless
+   and exits non-zero on failure.
+8. Report honestly: what was verified and how, what was not, and what is stubbed. A "done" that
+   was not run is worse than a "not done".
+
+## Layout
+| Dir | What | Owner |
+|---|---|---|
+| `contracts/` | schemas, expression language, resolver, validator, DDL, the written contracts | lead |
+| `hierarchy/` | read-only app hierarchy snapshot plus per-plant-type bindings | lead / D / E |
+| `sim/` | engine, OPC UA, control API, PLC mailboxes, backfill | A |
+| `collector/`, `netctl/` | local OPC UA → QuestDB collector; WAN cut sidecar | B |
+| `ui/` | console | C |
+| `profiles/` | archetypes and plant types | D (non-steel), E (steel) |
+| `analytics/` | rollups, algorithms, harness, scoring | F |
+| `edge/`, `tools/reconcile.mjs` | edge/cloud flow JSON, Fuuz model drafts, deploy runbook | G |
+| `test/` | integration | H |
