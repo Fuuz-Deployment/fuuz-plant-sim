@@ -256,6 +256,46 @@
         "$ref": "#/$defs/node"
       },
       "description": "Top-level nodes sit directly under the bound Site (normally Areas)."
+    },
+    "reasonRoles": {
+      "type": "object",
+      "description": "Maps engine reason ROLES to this plant's reason codes (the app's DowntimeReason codes). Roles: BREAK, OPERATOR, STARVED, BLOCKED, MINOR_STOP, WAIT_JOB, SETUP, CHANGEOVER, WAIT_MATERIAL, PLANNED_REPAIR, BREAKDOWN. Unmapped roles use the role name as the code.",
+      "additionalProperties": false,
+      "properties": {
+        "BREAK": {
+          "type": "string"
+        },
+        "OPERATOR": {
+          "type": "string"
+        },
+        "STARVED": {
+          "type": "string"
+        },
+        "BLOCKED": {
+          "type": "string"
+        },
+        "MINOR_STOP": {
+          "type": "string"
+        },
+        "WAIT_JOB": {
+          "type": "string"
+        },
+        "SETUP": {
+          "type": "string"
+        },
+        "CHANGEOVER": {
+          "type": "string"
+        },
+        "WAIT_MATERIAL": {
+          "type": "string"
+        },
+        "PLANNED_REPAIR": {
+          "type": "string"
+        },
+        "BREAKDOWN": {
+          "type": "string"
+        }
+      }
     }
   },
   "$defs": {
@@ -708,6 +748,29 @@
             "changeoverReason": {
               "type": "string",
               "description": "reason code during changeover (default CHANGEOVER)"
+            },
+            "slitting": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Slitter: multi-job slit runs (plc-interface.md § Slit runs). Autonomous mode plans its own patterns from these.",
+              "properties": {
+                "maxKnives": {
+                  "type": "integer",
+                  "minimum": 2
+                },
+                "minEdgeTrimMm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "dropLengthM": {
+                  "$ref": "#/$defs/range",
+                  "description": "length of one slit coil (a drop); a master yields floor(length/drop) drops per strand"
+                },
+                "lanesPerRun": {
+                  "$ref": "#/$defs/range",
+                  "description": "autonomous mode: jobs per run"
+                }
+              }
             }
           },
           "additionalProperties": false
@@ -749,6 +812,11 @@
             "changeoverReason": {
               "type": "string",
               "description": "reason code during changeover (default CHANGEOVER)"
+            },
+            "pitchM": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "coil-fed presses: metres of strip consumed per cycle. With it, a coil unit of work runs length/pitch cycles and payoff signals can deplete."
             }
           },
           "additionalProperties": false
@@ -812,6 +880,15 @@
             "turnaroundReason": {
               "type": "string",
               "description": "reason code during turnaround (default SETUP)"
+            },
+            "turnaroundState": {
+              "enum": [
+                "Changeover",
+                "Idle",
+                "Starting"
+              ],
+              "default": "Changeover",
+              "description": "machine state between batches"
             }
           },
           "required": [
@@ -844,6 +921,10 @@
             "changeoverReason": {
               "type": "string",
               "description": "reason code during changeover (default CHANGEOVER)"
+            },
+            "changeoverEveryUow": {
+              "$ref": "#/$defs/range",
+              "description": "changeover every N lots (default: only when the product changes)"
             }
           },
           "additionalProperties": false

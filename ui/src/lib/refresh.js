@@ -19,7 +19,7 @@ export const useRefresh = () => useContext(RefreshContext);
 
 /* Run `fn` now and on every global tick; keep the last good value on screen while a refresh is in
  * flight or failing, so a dead poll shows the last known state beside a clear error. */
-export function usePoll(fn, deps = [], { enabled = true } = {}) {
+export function usePoll(fn, deps = [], { enabled = true, service } = {}) {
   const { tick } = useRefresh();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -33,7 +33,7 @@ export function usePoll(fn, deps = [], { enabled = true } = {}) {
     setLoading(true);
     Promise.resolve().then(fn)
       .then(d => { if (mine === seq.current) { setData(d); setError(null); setAt(Date.now()); } })
-      .catch(e => { if (mine === seq.current) { setError(describeError(e)); } })
+      .catch(e => { if (mine === seq.current) { setError(describeError(e, service)); } })
       .finally(() => { if (mine === seq.current) { setLoading(false); } });
   }, [enabled, ...deps]);           // eslint-disable-line react-hooks/exhaustive-deps
 

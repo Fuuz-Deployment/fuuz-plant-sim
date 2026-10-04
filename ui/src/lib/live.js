@@ -27,7 +27,7 @@ export function reconstruct(machines, events) {
     .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
   const pts = [];
   for (const e of states) {
-    const code = String(e.id).replace(/:E\d+$/, '');
+    const code = e.workUnit || String(e.id).replace(/:E\d+$/, '');
     const m = cur.get(code);
     if (!m) { continue; }
     pts.push(snapshot(Date.parse(e.occurredAt), [...cur.values()]));
@@ -43,11 +43,14 @@ export function reconstruct(machines, events) {
  * the global tick; 0 → frozen. Also keeps a client-side state-mix history for the Floor chart,
  * seeded from the event ring so the chart is not empty when the console opens.
  */
-export function useLiveState(refresh, tick, plantKey) {
+export function useLiveState(refresh, tick, healthKey, onPlant) {
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
   const [transport, setTransport] = useState('poll');
   const [history, setHistory] = useState([]);
+  /* the stream says which plant it is (state.plant); before the first frame, health does */
+  const streamKey = state?.plant ? state.plant.type + '|' + state.plant.size + '|' + state.plant.seed : null;
+  const plantKey = streamKey || healthKey;
   const seeded = useRef(null);
   const lastPoint = useRef(0);
 
@@ -87,6 +90,7 @@ export function useLiveState(refresh, tick, plantKey) {
       if (poller) { return; }
       poller = setInterval(() => sim.state().then(accept).catch(e => setError(describeError(e))), 2000);
     };
+    es.addEventListener('plant', () => { if (onPlant) { onPlant(); } });
     es.addEventListener('state', ev => { try { accept(JSON.parse(ev.data)); setTransport('stream'); } catch { /* ignore a torn frame */ } });
     es.onopen = () => { setTransport('stream'); if (poller) { clearInterval(poller); poller = null; } };
     es.onerror = () => { setTransport('poll'); startPoll(); };
@@ -103,7 +107,7 @@ export function useLiveState(refresh, tick, plantKey) {
   /* first paint when live: do not wait for the stream's first frame */
   useEffect(() => { sim.state().then(accept).catch(e => setError(describeError(e))); }, [plantKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { state, error, transport, history };
+  return { state, error, transport, history, plantKey };
 }
 
 /* Sim clock that advances between server updates (simTime + wall elapsed × factor). */

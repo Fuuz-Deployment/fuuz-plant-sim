@@ -1,11 +1,11 @@
 {
   "$schema": "../../contracts/archetype.schema.json", "id": "rotaryFiller", "kind": "machine", "name": "Rotary gravity filler and capper",
-  "description": "24-valve rotary filler for HDPE jugs, 80-150 containers/min (one cycle = one carousel turn, partsPerCycle = valves). Fill volume = uow.fillMl + 4 ml with sigma about 3 ml, bowl level 50-60 %, product 3-5 C, cap application torque 150-200 Ncm. Fill-valve seal wear under-fills; capper chuck wear (about 1.2-1.8 M caps) drops torque. Process: cyclic. Instances should define quality characteristics fillVolume and capTorque.",
+  "description": "24-valve rotary filler for HDPE jugs, 80-150 containers/min (one cycle = one carousel turn, partsPerCycle = valves). Fill volume = product.fillMl + 8 ml with sigma about 3 ml (about 0.5 % below the declared volume), bowl level 50-60 %, product 3-5 C, cap application torque 150-200 Ncm. Fill-valve seal wear under-fills; capper chuck wear (about 1.2-1.8 M caps) drops torque. Process: cyclic. Instances should define quality characteristics fillVolume and capTorque.",
   "industries": ["food-beverage"], "params": { "fillMl": 1890, "capTorqueNcm": 170 },
   "signals": [
     {
       "name": "FillVolume", "dataType": "Double", "unit": "ml", "lo": 0, "hi": 5000, "class": "PROCESS", "decimals": 1, "deadband": 1, "push": "5m",
-      "behavior": { "type": "perCycle", "on": "piece", "value": "(uow.fillMl > 0 ? uow.fillMl : param.fillMl) + 4", "noise": { "sigma": 3 } }
+      "behavior": { "type": "perCycle", "on": "piece", "value": "(product.fillMl > 0 ? product.fillMl : param.fillMl) + 8", "noise": { "sigma": 3 } }
     },
     {
       "name": "BowlLevel", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
@@ -21,7 +21,7 @@
     },
     {
       "name": "CapperChuckCycles", "dataType": "UInt32", "unit": "caps", "lo": 0, "hi": 1000000000, "class": "COUNTER", "push": "5m",
-      "behavior": { "type": "counter", "on": "piece", "resetOn": "toolChange" }
+      "behavior": { "type": "counter", "on": "piece", "resetOn": "toolChange", "initial": { "min": 0, "max": 1000000 } }
     }
   ],
   "failureModes": [

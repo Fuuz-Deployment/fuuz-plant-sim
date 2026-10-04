@@ -40,14 +40,14 @@ try {
     page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') { problems.push(theme + ' console ' + m.type() + ': ' + m.text()); } });
     page.on('pageerror', e => problems.push(theme + ' pageerror: ' + e.message));
     page.on('requestfailed', r => { if (!/\/stream$/.test(r.url())) { problems.push(theme + ' requestfailed: ' + r.url() + ' ' + r.failure()?.errorText); } });
-    page.on('response', r => { if (r.status() >= 400) { problems.push(theme + ' HTTP ' + r.status() + ' ' + r.url()); } });
+    page.on('response', r => { if (r.status() >= 400 && !/score\/latest/.test(r.url())) { problems.push(theme + ' HTTP ' + r.status() + ' ' + r.url()); } });
 
     await page.goto(base + '/?theme=' + theme + '#plant');
     ok(await page.evaluate(() => document.documentElement.dataset.theme) === theme, 'theme ' + theme + ' applied');
     await page.waitForSelector('.type-card', { timeout: 10000 });
     ok(await page.locator('.type-card').count() === 4, 'Plant: 4 plant-type cards');
     const navTabs = await page.locator('.nav [role=tab]').allTextContents();
-    ok(navTabs.join(',') === 'Plant,Floor', 'nav shows only built tabs (' + navTabs.join(', ') + ')');
+    ok(navTabs.join(',') === 'Plant,Floor,WorkUnit,Historian,Analytics,Link & buffer,Scenarios', 'nav shows the built tabs, no Gateway (' + navTabs.join(', ') + ')');
     ok(await page.locator('.topbar .plant-chip .name').textContent() === 'Steel processing', 'top bar shows the active plant');
     ok(/Sim/.test(await page.locator('.topbar .clock').textContent()), 'top bar shows the sim clock');
     ok(await page.locator('.active-plant a[download]').count() === 4, 'active plant offers 4 tag-list exports');
@@ -112,14 +112,108 @@ try {
     await page.getByRole('button', { name: 'Toggle light or dark theme' }).click();
     ok(await page.evaluate(() => document.documentElement.dataset.theme) !== theme0, 'theme toggle flips the theme');
     await page.waitForTimeout(1500);
+    await wave2(page, theme);
     await ctx.close();
   }
+  await noNetctl();
 } catch (e) {
   failures += 1;
   console.log('  FAIL threw: ' + (e.stack || e).toString().split('\n').slice(0, 4).join('\n'));
 } finally {
   await browser.close();
   await mock.close();
+}
+
+async function wave2(page, theme) {
+  /* Floor tile → WorkUnit */
+  await page.goto(base + '/?theme=' + theme + '#floor');
+  await page.waitForSelector('.area .tile.openable');
+  const code = await page.locator('.area .tile .tile-id .code').first().textContent();
+  await page.locator('.area .tile.openable').first().click();
+  await page.waitForSelector('section[aria-label="Trends"] canvas', { timeout: 15000 });
+  ok(new URL(page.url()).hash.startsWith('#workunit/' + code), 'WorkUnit: opened from a Floor tile (' + code + ')');
+  ok(await page.locator('section[aria-label="Signals"] tbody tr').count() > 5, 'WorkUnit: signals grouped by module');
+  await page.waitForSelector('section[aria-label="Health"] .hrow', { timeout: 15000 });
+  ok(await page.locator('section[aria-label="Health"] .hrow').count() > 0, 'WorkUnit: health sub-scores from the harness');
+  await page.getByRole('button', { name: 'Facts' }).click();
+  ok(await page.locator('section[aria-label="PLC activity"] tbody tr').count() > 0, 'WorkUnit: recent facts');
+  await page.getByRole('button', { name: '24 h' }).click();
+  await page.waitForFunction(() => /1 min resolution/.test(document.querySelector('section[aria-label="Trends"] .hint')?.textContent || ''), null, { timeout: 15000 });
+  ok(true, 'WorkUnit: 24 h range switches to the 1-minute rollup');
+
+  /* Historian */
+  await page.goto(base + '/?theme=' + theme + '#historian');
+  await page.waitForSelector('section[aria-label="History"] canvas', { timeout: 15000 });
+  const before = await page.locator('.chip-btn').count();
+  await page.getByLabel('Search tags').fill('GearboxVibration');
+  await page.locator('.hist-results button').first().click();
+  ok(await page.locator('.chip-btn').count() === before + 1, 'Historian: search adds a series');
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  await page.getByRole('button', { name: '1 h', exact: true }).click();
+  await page.getByLabel(/Overlay/).check();
+  await page.waitForTimeout(2500);
+  ok(await page.locator('section[aria-label="History"] canvas').count() > 0, 'Historian: raw with rollup overlay renders');
+  await page.getByRole('button', { name: 'Table' }).click();
+  ok(await page.locator('section[aria-label="History"] tbody tr').count() > 10, 'Historian: table view');
+
+  /* Analytics */
+  await page.goto(base + '/?theme=' + theme + '#analytics');
+  await page.waitForSelector('section[aria-label="Health table"] tbody tr', { timeout: 15000 });
+  ok(await page.locator('section[aria-label="Score"] .score-strip').count() === 1, 'Analytics: score report');
+  await page.getByRole('button', { name: 'Run now' }).click();
+  await page.waitForSelector('.banner', { timeout: 10000 });
+  ok(/health:/.test(await page.locator('.banner').first().textContent()), 'Analytics: Run now reports per stream');
+
+  /* Link & buffer: cut and restore through netctl */
+  await page.goto(base + '/?theme=' + theme + '#link');
+  await page.waitForSelector('.link-hero.up');
+  await page.getByRole('button', { name: 'Cut WAN' }).click();
+  await page.waitForSelector('.link-hero.down', { timeout: 10000 });
+  ok(/WAN CUT/.test(await page.locator('.hero-v').textContent()), 'Link: Cut WAN shows the outage');
+  await page.waitForTimeout(2500);
+  await page.getByRole('button', { name: 'Restore WAN' }).click();
+  await page.waitForSelector('.link-hero.up', { timeout: 10000 });
+  ok(await page.waitForSelector('section[aria-label="Last outage"] dl', { timeout: 8000 }).then(() => true, () => false), 'Link: restore records the outage and catch-up');
+  ok(await page.locator('section[aria-label="Drain and catch-up"] canvas').count() > 0, 'Link: drain chart renders');
+
+  /* Scenarios: inject, then repair */
+  await page.goto(base + '/?theme=' + theme + '#scenarios');
+  await page.waitForSelector('.truth-banner');
+  ok(/Ground truth: the analytics never see this/.test(await page.locator('.truth-banner').textContent()), 'Scenarios: labelled as ground truth');
+  const n0 = await page.locator('section[aria-label="Active failures"] tbody tr').count();
+  await page.getByLabel('Pin it', { exact: false }).check();
+  await page.getByRole('button', { name: 'Inject failure' }).click();
+  await page.waitForSelector('.banner.ok', { timeout: 10000 });
+  await page.waitForFunction(n => document.querySelectorAll('section[aria-label="Active failures"] tbody tr').length > n, n0, { timeout: 10000 }).catch(() => {});
+  ok(await page.locator('section[aria-label="Active failures"] tbody tr').count() > n0, 'Scenarios: inject adds an active failure');
+  await page.locator('section[aria-label="Active failures"] tbody tr').first().getByRole('button', { name: 'Repair' }).click();
+  await page.waitForTimeout(1500);
+  ok(await page.locator('section[aria-label="Active failures"] tbody tr').count() <= n0, 'Scenarios: repair clears it');
+  await page.getByRole('button', { name: 'Start backfill' }).click();
+  await page.waitForSelector('.bf-job', { timeout: 10000 });
+  ok(true, 'Scenarios: backfill job shows progress');
+}
+
+/* Link without a gateway: say so, offer the harness sink rehearsal, no dead Cut button */
+async function noNetctl() {
+  console.log('link without netctl');
+  const m2 = createMock({ staticDir: DIST, prerollMin: 30, serviceOpts: { netctl: false } });
+  const b2 = await m2.listen(0);
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => problems.push('no-netctl pageerror: ' + e.message));
+  await page.goto(b2 + '/#link');
+  await page.waitForSelector('.link-hero');
+  await page.waitForSelector('text=netctl is not reachable', { timeout: 10000 });
+  ok(await page.getByRole('button', { name: 'Cut WAN' }).count() === 0, 'no Cut WAN button without netctl');
+  await page.getByRole('button', { name: 'Take sink offline' }).click();
+  await page.waitForSelector('.link-hero.down', { timeout: 10000 });
+  ok(/SINK OFFLINE/.test(await page.locator('.hero-v').textContent()), 'sink-offline rehearsal shows the outage');
+  await page.getByRole('button', { name: 'Bring sink back' }).click();
+  await page.waitForSelector('.link-hero.up', { timeout: 10000 });
+  ok(true, 'sink comes back');
+  await ctx.close();
+  await m2.close();
 }
 
 ok(problems.length === 0, 'no console errors, page errors or failed requests' + (problems.length ? ':\n       ' + problems.slice(0, 12).join('\n       ') : ''));

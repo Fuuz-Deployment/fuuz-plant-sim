@@ -12,6 +12,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { startServer } from '../src/main.mjs';
 import { IlpQueue } from '../src/ilp.mjs';
+import { LiveSim } from '../src/live.mjs';
 import { FIXTURES, HERE } from './lib/mini.mjs';
 
 const QDB = process.env.QDB_HTTP || 'http://localhost:9100';
@@ -133,6 +134,23 @@ test('live sim_truth and plc_command go to QuestDB over ILP', async t => {
   assert.equal(c[0].result, 'Acknowledged');
   const h = await (await fetch(API + '/')).json();
   assert.equal(h.questdb.dropped, 0);
+});
+
+test('E3: with sim_truth missing, the live sim creates it from the DDL (DEDUP on), not by ILP auto-create', async t => {
+  if (skip) { t.skip(skip); return; }
+  await q('DROP TABLE IF EXISTS sim_truth');
+  await q('DROP TABLE IF EXISTS plc_command');
+  const sim = new LiveSim({ plantRoot: FIXTURES, stateFile: null, opcua: null, qdbHttp: QDB, defaults: { type: 'example', size: 'M', seed: 3 }, log: () => {} });
+  await sim.startup();
+  const truthId = sim.engine.inject({ machine: 'RF01', failureMode: 'gearboxBearingWear', startP: 0.3 });
+  sim.engine.command('RF01', { type: 'LoadJob', payload: { workOrderNumber: 'E3' } });
+  sim.start();
+  let rows = [];
+  for (let k = 0; k < 60 && !rows.length; k++) { await sleep(250); try { rows = await q("select truth_id from sim_truth where truth_id = '" + truthId + "'"); } catch { /* table not there yet */ } }
+  await sim.shutdown();
+  assert.equal(rows.length, 1);
+  const tbl = await q("select table_name, dedup from tables() where table_name in ('sim_truth', 'plc_command')");
+  assert.deepEqual(tbl.map(r => [r.table_name, r.dedup]).sort(), [['plc_command', true], ['sim_truth', true]], 'created by the DDL, with DEDUP UPSERT KEYS');
 });
 
 test('an unreachable QuestDB buffers (bounded) and never throws', async () => {

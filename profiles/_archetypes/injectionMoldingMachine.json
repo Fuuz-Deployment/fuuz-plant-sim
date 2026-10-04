@@ -1,15 +1,15 @@
 {
   "$schema": "../../contracts/archetype.schema.json", "id": "injectionMoldingMachine", "kind": "machine", "name": "Injection moulding machine",
-  "description": "Reciprocating-screw IMM, 150-500 t. Per-shot values: peak injection pressure 800-2000 bar (hydraulic, at the screw tip), cushion 3-10 mm, injection 0.6-2 s, screw recovery 4-12 s, clamp force about 85 % of rating. Check-ring wear drops and scatters the cushion; screw/barrel wear lengthens recovery; clogged vents raise injection pressure and cause short shots. Process: cyclic (nominalCpm = 60 / cycleSec). Instances should define quality characteristics partWeight and criticalDim.",
+  "description": "Reciprocating-screw IMM, 150-500 t. Per-shot values: peak injection pressure 800-2000 bar (hydraulic, at the screw tip), cushion 3-10 mm, injection 0.6-2 s, screw recovery 4-12 s, clamp force about 85 % of rating. Check-ring wear drops and scatters the cushion; screw/barrel wear lengthens recovery; clogged vents raise injection pressure and cause short shots. Cycle time and injection pressure come from the product (product.cycleSec, product.injPressureBar; params are the fallback). Process: cyclic (nominalCpm = 60 / cycle time). Instances should define quality characteristics partWeight and criticalDim (targets from product.partWeightG / product.criticalDimMm) and may add splayIndex fed by the resin dryer through peer.*.",
   "industries": ["plastics-molding"], "params": { "clampTonnes": 250, "cycleSec": 30, "injPressureBar": 1200, "cushionMm": 6, "injTimeS": 1.2, "recoveryS": 8 },
   "signals": [
     {
       "name": "CycleTime", "dataType": "Double", "unit": "s", "lo": 0, "hi": 300, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
-      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.cycleSec", "noise": { "sigma": 0.12 } }
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "(product.cycleSec > 0 ? product.cycleSec : param.cycleSec)", "noise": { "sigma": 0.12 } }
     },
     {
       "name": "InjectionPressurePeak", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 2500, "class": "PROCESS", "decimals": 0, "deadband": 5,
-      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.injPressureBar", "noise": { "sigma": 12 } }
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "product.injPressureBar > 0 ? product.injPressureBar : param.injPressureBar", "noise": { "sigma": 12 } }
     },
     {
       "name": "Cushion", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 50, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
@@ -29,7 +29,7 @@
     },
     {
       "name": "MouldShots", "description": "Shots since the mould was hung", "dataType": "UInt32", "unit": "shots", "lo": 0, "hi": 100000000, "class": "COUNTER",
-      "push": "5m", "behavior": { "type": "counter", "on": "cycle", "resetOn": "changeoverEnd" }
+      "push": "5m", "behavior": { "type": "counter", "on": "cycle", "resetOn": "changeoverEnd", "initial": { "min": 0, "max": 10000 } }
     }
   ],
   "failureModes": [

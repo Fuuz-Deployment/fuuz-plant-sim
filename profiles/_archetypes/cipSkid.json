@@ -37,8 +37,8 @@
       "id": "heatExchangerFouling", "name": "CIP heat-exchanger fouling", "category": "thermal", "mtbfHours": 3000, "onsetToPHours": { "min": 200, "max": 600 },
       "pfHours": { "min": 300, "max": 900 },
       "effects": [
-        { "signal": "SteamValve", "mode": "add", "shape": "exp", "magnitude": 35 },
-        { "signal": "SupplyTemp", "mode": "add", "shape": "exp", "magnitude": "phase == 'Caustic' ? -6 : 0" }
+        { "signal": "SteamValve", "mode": "add", "shape": "exp", "magnitude": 35, "applyTo": "target" },
+        { "signal": "SupplyTemp", "mode": "add", "shape": "exp", "magnitude": "phase == 'Caustic' ? -6 : 0", "applyTo": "target" }
       ],
       "quality": [{ "characteristic": "causticTempMin", "shift": -5 }], "atFailure": { "reason": "CIP_FAIL", "durationMin": { "min": 60, "max": 180 } }
     },
@@ -46,8 +46,8 @@
       "id": "sprayDeviceBlockage", "name": "Spray device / return blockage", "category": "process", "mtbfHours": 2000,
       "onsetToPHours": { "min": 24, "max": 120 }, "pfHours": { "min": 48, "max": 200 },
       "effects": [
-        { "signal": "SupplyPressure", "mode": "add", "shape": "linear", "magnitude": "running * 1.2" },
-        { "signal": "SupplyFlow", "mode": "mul", "shape": "linear", "magnitude": -0.3 }
+        { "signal": "SupplyPressure", "mode": "add", "shape": "linear", "magnitude": "running * 1.2", "applyTo": "target" },
+        { "signal": "SupplyFlow", "mode": "mul", "shape": "linear", "magnitude": -0.3, "applyTo": "target" }
       ],
       "atFailure": { "reason": "CIP_FAIL", "durationMin": { "min": 30, "max": 90 } }
     }

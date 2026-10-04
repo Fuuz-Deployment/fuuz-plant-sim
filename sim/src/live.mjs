@@ -12,6 +12,7 @@ import { Engine, seqBaseFor } from './engine.mjs';
 import { loadPlant, previewOf, readState, writeState } from './plant.mjs';
 import { IlpQueue, truthLine, commandLine } from './ilp.mjs';
 import { iso } from './util.mjs';
+import { applyDdl } from './backfill.mjs';
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const httpError = (status, msg) => Object.assign(new Error(msg), { status });
@@ -34,6 +35,10 @@ export class LiveSim {
     this.lagMs = 0;
     this.listeners = new Set();     /* SSE subscribers: fn(type, data) */
     this.ilp = new IlpQueue(this.qdbHttp, { log });
+    /* E3: no live write before contracts/questdb.sql is applied (see ensureDdl) */
+    if (this.qdbHttp) { this.ilp.ready = false; }
+    this.ddlRetryMs = 5000;
+    this.ddlTimer = null;
     this.jobs = new Map();
     this.lastPersist = 0;
     this.timer = null;
@@ -46,6 +51,25 @@ export class LiveSim {
 
   start() {
     this.timer = setInterval(() => this.tick(), this.tickMs);
+    this.ensureDdl();
+  }
+
+  /* Apply contracts/questdb.sql (idempotent) before the first live ILP write, retrying until QuestDB
+     answers. Until then sim_truth / plc_command rows wait in the bounded queue. */
+  async ensureDdl() {
+    if (!this.qdbHttp || this.ilp.ready) { return true; }
+    try {
+      const n = await applyDdl(this.qdbHttp);
+      this.ilp.ready = true;
+      this.log('[ilp] QuestDB DDL applied (' + n + ' statements); live sim_truth / plc_command writes enabled');
+      this.ilp.flush();
+      return true;
+    } catch (e) {
+      this.log('[ilp] QuestDB DDL not applied yet (' + (e.cause?.code || e.message) + '); retry in ' + this.ddlRetryMs + ' ms');
+      this.ddlTimer = setTimeout(() => this.ensureDdl(), this.ddlRetryMs);
+      if (this.ddlTimer.unref) { this.ddlTimer.unref(); }
+      return false;
+    }
   }
 
   tick() {
@@ -288,6 +312,7 @@ export class LiveSim {
 
   async shutdown() {
     if (this.timer) { clearInterval(this.timer); }
+    if (this.ddlTimer) { clearTimeout(this.ddlTimer); }
     this.persist(true);
     await this.ilp.flush();
     this.ilp.close();

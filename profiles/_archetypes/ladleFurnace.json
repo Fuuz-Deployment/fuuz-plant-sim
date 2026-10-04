@@ -1,6 +1,6 @@
 {
   "$schema": "../../contracts/archetype.schema.json", "id": "ladleFurnace", "kind": "machine", "name": "Ladle furnace (LMF)",
-  "description": "Ladle metallurgy furnace, 25 MVA. Arc heating at 15-18 MW raises the steel about 3 C/min and it loses about 0.7 C/min otherwise (integrate from arrival at tap target - 70 C), argon stirring 150-600 Nl/min through a porous plug at 2-5 bar, ladle shell (IR scanner) 250-320 C, hot spot above 400-450 C. Process: batch with phases Arrive, Heat1, Alloy, Heat2, Trim, Depart (sp.powerMW, sp.argonNlmin). The ladle counter follows one representative ladle; the fleet in rotation is not modelled.",
+  "description": "Ladle metallurgy furnace, 25 MVA. Arc heating at 10-14 MW raises the steel 1.5-2 C/min and it loses about 0.7 C/min otherwise (integrate from the EAF tap temperature - 50 C, read from the furnace via peer in the profile), argon stirring 150-600 Nl/min through a porous plug at 2-5 bar, ladle shell (IR scanner) 250-320 C, hot spot above 400-450 C. Process: batch with phases Arrive, Heat1, Alloy, Heat2, Trim, Depart (sp.powerMW, sp.argonNlmin). The ladle counter follows one representative ladle; the fleet in rotation is not modelled.",
   "industries": ["steel-mill"], "params": { "secondaryKv": 0.4 },
   "signals": [
     {
@@ -24,6 +24,11 @@
       "behavior": { "type": "follow", "target": "sp.argonNlmin > 0 ? 2 + sp.argonNlmin / 200 : 0", "lagSec": 5, "noise": { "sigma": 0.05 } }
     },
     {
+      "name": "DepartTemp", "description": "Steel temperature at LF departure (last probe of the heat)", "dataType": "Double", "unit": "degC", "lo": 0,
+      "hi": 1800, "class": "PROCESS", "decimals": 0, "deadband": 1,
+      "behavior": { "type": "perCycle", "on": "phaseEnd:Trim", "value": "sig.SteelTemp", "noise": { "sigma": 2 } }
+    },
+    {
       "name": "LadleShellTempMax", "description": "Ladle shell IR scanner, hottest spot", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 700,
       "class": "PROCESS", "decimals": 0, "sampleMs": 10000, "deadband": 2,
       "behavior": { "type": "follow", "target": "running ? 285 : 265", "lagSec": 600, "noise": { "sigma": 3 } }
@@ -34,14 +39,14 @@
     },
     {
       "name": "LadleHeats", "dataType": "UInt32", "unit": "heats", "lo": 0, "hi": 10000, "class": "COUNTER", "push": "5m",
-      "behavior": { "type": "counter", "on": "uowEnd", "resetOn": "repair:ladleRefractoryWear" }
+      "behavior": { "type": "counter", "on": "uowEnd", "resetOn": "repair:ladleRefractoryWear", "initial": { "min": 0, "max": 60 } }
     }
   ],
   "failureModes": [
     {
       "id": "ladleRefractoryWear", "name": "Ladle working-lining wear (slag line)", "category": "wear",
       "usageDriven": { "signal": "LadleHeats", "pAt": 65, "fAt": 95 },
-      "effects": [{ "signal": "LadleShellTempMax", "mode": "add", "shape": "exp", "magnitude": 200 }],
+      "effects": [{ "signal": "LadleShellTempMax", "mode": "add", "shape": "exp", "magnitude": 200, "applyTo": "target" }],
       "atFailure": { "reason": "LADLE_CHANGE", "durationMin": { "min": 60, "max": 180 }, "alarm": "shellHotSpot" },
       "repair": { "resetsSignals": ["LadleHeats"] }
     },
@@ -49,8 +54,8 @@
       "id": "porousPlugBlockage", "name": "Porous plug blockage (poor stirring)", "category": "process", "mtbfHours": 400,
       "onsetToPHours": { "min": 6, "max": 24 }, "pfHours": { "min": 6, "max": 48 },
       "effects": [
-        { "signal": "ArgonFlow", "mode": "mul", "shape": "exp", "magnitude": -0.75 },
-        { "signal": "ArgonPressure", "mode": "add", "shape": "exp", "magnitude": 3 }
+        { "signal": "ArgonFlow", "mode": "mul", "shape": "exp", "magnitude": -0.75, "applyTo": "target" },
+        { "signal": "ArgonPressure", "mode": "add", "shape": "exp", "magnitude": 3, "applyTo": "target" }
       ],
       "quality": [{ "characteristic": "sulphurPpm", "shift": 60 }], "atFailure": { "reason": "LADLE_CHANGE", "durationMin": { "min": 30, "max": 90 } }
     }

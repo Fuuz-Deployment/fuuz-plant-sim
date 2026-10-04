@@ -48,7 +48,10 @@
     {
       "id": "heaterBandFailure", "name": "Zone 3 heater band failure", "category": "electrical", "mtbfHours": 6000, "onsetToPHours": { "min": 4, "max": 48 },
       "pfHours": { "min": 4, "max": 48 },
-      "effects": [{ "signal": "Zone3Output", "mode": "add", "shape": "exp", "magnitude": 55 }, { "signal": "Zone3Temp", "mode": "add", "shape": "exp", "magnitude": -12 }],
+      "effects": [
+        { "signal": "Zone3Output", "mode": "add", "shape": "exp", "magnitude": 55, "applyTo": "target" },
+        { "signal": "Zone3Temp", "mode": "add", "shape": "exp", "magnitude": -12, "applyTo": "target" }
+      ],
       "quality": [{ "characteristic": "partWeight", "shift": -0.3 }],
       "atFailure": { "reason": "HEATER", "durationMin": { "min": 30, "max": 90 }, "alarm": "zoneDeviation" }
     },
@@ -56,8 +59,8 @@
       "id": "nozzleHeaterFailure", "name": "Nozzle heater / thermocouple-well degradation", "category": "electrical", "mtbfHours": 5000,
       "onsetToPHours": { "min": 4, "max": 48 }, "pfHours": { "min": 4, "max": 24 },
       "effects": [
-        { "signal": "NozzleOutput", "mode": "add", "shape": "exp", "magnitude": 50 },
-        { "signal": "NozzleTemp", "mode": "add", "shape": "exp", "magnitude": -15 }
+        { "signal": "NozzleOutput", "mode": "add", "shape": "exp", "magnitude": 50, "applyTo": "target" },
+        { "signal": "NozzleTemp", "mode": "add", "shape": "exp", "magnitude": -15, "applyTo": "target" }
       ],
       "atFailure": { "reason": "HEATER", "durationMin": { "min": 30, "max": 90 }, "alarm": "zoneDeviation" }
     }

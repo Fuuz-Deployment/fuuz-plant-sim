@@ -60,14 +60,14 @@
     {
       "id": "oilCoolerFouling", "name": "Oil cooler fouling (airend runs hot)", "category": "thermal", "mtbfHours": 6000,
       "onsetToPHours": { "min": 100, "max": 400 }, "pfHours": { "min": 300, "max": 900 },
-      "effects": [{ "signal": "AirendTemp", "mode": "add", "shape": "exp", "magnitude": "running * 35" }],
+      "effects": [{ "signal": "AirendTemp", "mode": "add", "shape": "exp", "magnitude": "running * 35", "applyTo": "target" }],
       "atFailure": { "reason": "OVERTEMP", "durationMin": { "min": 60, "max": 240 }, "alarm": "airendHighTemp" }
     },
     {
       "id": "separatorLoading", "name": "Air/oil separator element loading", "category": "pneumatic", "mtbfHours": 4000,
       "onsetToPHours": { "min": 200, "max": 800 }, "pfHours": { "min": 300, "max": 1000 },
       "effects": [
-        { "signal": "SeparatorDp", "mode": "add", "shape": "exp", "magnitude": "running * 0.8" },
+        { "signal": "SeparatorDp", "mode": "add", "shape": "exp", "magnitude": "running * 0.8", "applyTo": "target" },
         { "signal": "Power", "mode": "mul", "shape": "exp", "magnitude": 0.07 }
       ],
       "atFailure": { "reason": "FILTER", "durationMin": { "min": 60, "max": 120 } }
@@ -76,8 +76,8 @@
       "id": "motorBearingWear", "name": "Drive motor bearing wear", "category": "bearing", "mtbfHours": 15000, "onsetToPHours": { "min": 300, "max": 1000 },
       "pfHours": { "min": 200, "max": 700 },
       "effects": [
-        { "signal": "MotorVibration", "mode": "add", "shape": "exp", "magnitude": "running * 7" },
-        { "signal": "MotorBearingTemp", "mode": "add", "shape": "exp", "magnitude": "running * 18" }
+        { "signal": "MotorVibration", "mode": "add", "shape": "exp", "magnitude": "running * 7", "applyTo": "target" },
+        { "signal": "MotorBearingTemp", "mode": "add", "shape": "exp", "magnitude": "running * 18", "applyTo": "target" }
       ],
       "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 720 } }
     }

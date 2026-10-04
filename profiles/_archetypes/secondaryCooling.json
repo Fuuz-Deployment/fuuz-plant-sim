@@ -26,9 +26,9 @@
       "id": "sprayNozzleClogging", "name": "Spray nozzle clogging", "category": "process", "mtbfHours": 2000, "onsetToPHours": { "min": 72, "max": 240 },
       "pfHours": { "min": 72, "max": 240 },
       "effects": [
-        { "signal": "Zone1Flow", "mode": "mul", "shape": "linear", "magnitude": -0.3 },
-        { "signal": "SprayHeaderPressure", "mode": "add", "shape": "linear", "magnitude": "running * 1.2" },
-        { "signal": "SurfaceTempExit", "mode": "add", "shape": "linear", "magnitude": "running * 45" }
+        { "signal": "Zone1Flow", "mode": "mul", "shape": "linear", "magnitude": -0.3, "applyTo": "target" },
+        { "signal": "SprayHeaderPressure", "mode": "add", "shape": "linear", "magnitude": "running * 1.2", "applyTo": "target" },
+        { "signal": "SurfaceTempExit", "mode": "add", "shape": "linear", "magnitude": "running * 45", "applyTo": "target" }
       ],
       "quality": [{ "characteristic": "cornerCrackIndex", "shift": 1.5 }],
       "atFailure": { "state": "Slow", "reason": "SPRAY_MAINT", "durationMin": { "min": 120, "max": 360 } }

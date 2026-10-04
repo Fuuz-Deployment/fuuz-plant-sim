@@ -1,0 +1,28 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "stripEntryGuide", "kind": "module", "name": "Entry guide with strip edge sensor",
+  "description": "Side-guide rollers plus an optical edge sensor at the mill entry. A tracking strip sits within +/-1 mm of centre and the guide actuator moves a few mm. Camber in the coil or worn guide rollers make the edge wander: the actuator works harder, the edge deviation widens and, when the strip rides up on a guide, the line jams. That is the JAM stop operators record on roll formers (app DowntimeReason JAM).",
+  "industries": ["steel-processing"],
+  "params": { "edgeSigmaMm": 0.35 },
+  "signals": [
+    {
+      "name": "EdgeDeviation", "dataType": "Double", "unit": "mm", "lo": -25, "hi": 25, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "0", "lagSec": 1, "noise": { "sigma": 0.35, "pink": true } }
+    },
+    {
+      "name": "GuideCorrection", "dataType": "Double", "unit": "mm", "lo": -30, "hi": 30, "class": "PROCESS", "decimals": 2, "deadband": 0.1, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * 1.2", "lagSec": 6, "noise": { "sigma": 0.2, "pink": true } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "stripMistrack", "name": "Strip mistracking (coil camber / worn guide rollers) ending in a jam", "category": "process",
+      "mtbfHours": 120, "onsetToPHours": { "min": 0.5, "max": 2 }, "pfHours": { "min": 1, "max": 5 },
+      "effects": [
+        { "signal": "EdgeDeviation", "mode": "add", "shape": "noise", "magnitude": 5 },
+        { "signal": "EdgeDeviation", "mode": "add", "shape": "linear", "magnitude": "running * 3.5" },
+        { "signal": "GuideCorrection", "mode": "add", "shape": "exp", "magnitude": "running * 14", "applyTo": "target" }
+      ],
+      "atFailure": { "state": "Fault", "reason": "JAM", "durationMin": { "min": 4, "max": 15 } }
+    }
+  ]
+}

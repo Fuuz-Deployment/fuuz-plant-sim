@@ -28,15 +28,15 @@
     {
       "id": "concentrationDrift", "name": "Coolant concentration drift (over-dilution)", "category": "process", "mtbfHours": 700,
       "onsetToPHours": { "min": 24, "max": 96 }, "pfHours": { "min": 48, "max": 168 },
-      "effects": [{ "signal": "Concentration", "mode": "add", "shape": "linear", "magnitude": -3.2 }],
+      "effects": [{ "signal": "Concentration", "mode": "add", "shape": "linear", "magnitude": -3.2, "applyTo": "target" }],
       "atFailure": { "reason": "COOLANT", "durationMin": { "min": 30, "max": 90 } }
     },
     {
       "id": "bacterialDegradation", "name": "Bacterial degradation of the fluid (pH loss)", "category": "process", "mtbfHours": 3000,
       "onsetToPHours": { "min": 100, "max": 300 }, "pfHours": { "min": 100, "max": 400 },
       "effects": [
-        { "signal": "CoolantPh", "mode": "add", "shape": "linear", "magnitude": -1.4 },
-        { "signal": "Concentration", "mode": "add", "shape": "linear", "magnitude": -0.8 }
+        { "signal": "CoolantPh", "mode": "add", "shape": "linear", "magnitude": -1.4, "applyTo": "target" },
+        { "signal": "Concentration", "mode": "add", "shape": "linear", "magnitude": -0.8, "applyTo": "target" }
       ],
       "atFailure": { "reason": "COOLANT", "durationMin": { "min": 240, "max": 720 } }
     },
@@ -44,8 +44,8 @@
       "id": "coolantFilterClogging", "name": "Coolant filter clogging", "category": "process", "mtbfHours": 1500, "onsetToPHours": { "min": 24, "max": 120 },
       "pfHours": { "min": 48, "max": 200 },
       "effects": [
-        { "signal": "FilterDp", "mode": "add", "shape": "exp", "magnitude": "running * 1.4" },
-        { "signal": "CoolantPressure", "mode": "mul", "shape": "exp", "magnitude": -0.35 }
+        { "signal": "FilterDp", "mode": "add", "shape": "exp", "magnitude": "running * 1.4", "applyTo": "target" },
+        { "signal": "CoolantPressure", "mode": "mul", "shape": "exp", "magnitude": -0.35, "applyTo": "target" }
       ],
       "atFailure": { "reason": "FILTER", "durationMin": { "min": 30, "max": 90 } }
     }

@@ -2,6 +2,11 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { ConsoleContext } from './lib/console.js';
 import Plant from './tabs/Plant.jsx';
 import Floor from './tabs/Floor.jsx';
+import WorkUnit from './tabs/WorkUnit.jsx';
+import Scenarios from './tabs/Scenarios.jsx';
+import Historian from './tabs/Historian.jsx';
+import Analytics from './tabs/Analytics.jsx';
+import Link from './tabs/Link.jsx';
 import { Icon, Badge } from './components/ui.jsx';
 import { RefreshContext, REFRESH_OPTIONS, pollMs } from './lib/refresh.js';
 import { ThemeContext, initialTheme, applyTheme } from './lib/theme.js';
@@ -13,17 +18,17 @@ import { clock, day, sameDay, timeFactor } from './lib/format.js';
  * about any particular view; each tab owns its loading and its failure handling, so one dead
  * service degrades one tab instead of blanking the console.
  *
- * `ready: false` entries are wave 2. They are NOT shown in the nav (no dead tabs) and a deep link
- * to one lands on the Plant tab. Flip `ready` and add `component` when the tab is built. */
+ * `ready: false` entries are not built yet (Gateway is Phase F). They are NOT shown in the nav (no
+ * dead tabs) and a deep link to one lands on the Plant tab. Scenarios is last: it is ground truth. */
 export const TABS = [
   { id: 'plant',     label: 'Plant',         component: Plant, ready: true },
   { id: 'floor',     label: 'Floor',         component: Floor, ready: true },
-  { id: 'workunit',  label: 'WorkUnit',      ready: false, wave: 2, about: 'trends from QuestDB, state timeline, facts, commands, health sub-scores' },
-  { id: 'scenarios', label: 'Scenarios',     ready: false, wave: 2, about: 'inject failure modes and sensor faults (ground truth, labelled)' },
-  { id: 'historian', label: 'Historian',     ready: false, wave: 2, about: 'raw vs 1m/5m/1h, Bad samples ringed' },
-  { id: 'analytics', label: 'Analytics',     ready: false, wave: 2, about: 'health table, RUL, last score vs truth' },
-  { id: 'link',      label: 'Link & buffer', ready: false, wave: 2, about: 'Cut WAN / Restore, backlog, watermark lag, drain chart' },
-  { id: 'gateway',   label: 'Gateway',       ready: false, wave: 2, about: 'Phase F: device and subscription status' }
+  { id: 'workunit',  label: 'WorkUnit',      component: WorkUnit,  ready: true },
+  { id: 'historian', label: 'Historian',     component: Historian, ready: true },
+  { id: 'analytics', label: 'Analytics',     component: Analytics, ready: true },
+  { id: 'link',      label: 'Link & buffer', component: Link,      ready: true },
+  { id: 'scenarios', label: 'Scenarios',     component: Scenarios, ready: true },
+  { id: 'gateway',   label: 'Gateway',       ready: false, phase: 'F', about: 'Phase F: device and subscription status' }
 ];
 const NAV = TABS.filter(t => t.ready);
 
@@ -64,9 +69,12 @@ export default function App() {
   const refreshCtx = useMemo(() => ({ tick, refresh }), [tick, refresh]);
   const health = usePollAt(refreshCtx, () => sim.health());
   const types = usePollAt(refreshCtx, () => sim.plantTypes(), { once: true });
-  const plant = health.data?.plant || null;
-  const plantKey = plant ? plant.type + '|' + plant.size + '|' + plant.seed : null;
-  const live = useLiveState(refresh, tick, plantKey);
+  const healthPlant = health.data?.plant || null;
+  const healthKey = healthPlant ? healthPlant.type + '|' + healthPlant.size + '|' + healthPlant.seed : null;
+  /* `event: plant` (a swap completed) refreshes health at once instead of on the next poll */
+  const live = useLiveState(refresh, tick, healthKey, health.reload);
+  const plant = live.state?.plant || healthPlant;
+  const plantKey = live.plantKey;
 
   /* the stream carries the freshest clock; health is the fallback */
   const simTime = live.state?.simTime || health.data?.simTime;

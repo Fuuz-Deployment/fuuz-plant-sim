@@ -123,6 +123,9 @@ export class IlpQueue {
     this.nextTry = 0;
     this.log = log;
     this.busy = false;
+    /* the owner holds writes until the DDL is in (an ILP write to a missing table would auto-create it
+       with the wrong schema and no DEDUP, and CREATE IF NOT EXISTS would never repair it) */
+    this.ready = true;
     this.timer = qdbHttp ? setInterval(() => this.flush(), flushMs) : null;
     if (this.timer && this.timer.unref) { this.timer.unref(); }
   }
@@ -132,7 +135,7 @@ export class IlpQueue {
     if (this.lines.length > this.max) { const n = this.lines.length - this.max; this.lines.splice(0, n); this.dropped += n; }
   }
   async flush() {
-    if (!this.url || this.busy || !this.lines.length || Date.now() < this.nextTry) { return; }
+    if (!this.url || !this.ready || this.busy || !this.lines.length || Date.now() < this.nextTry) { return; }
     this.busy = true;
     const batch = this.lines.splice(0, 5000);
     try {
@@ -151,6 +154,6 @@ export class IlpQueue {
       this.lastError = e.cause?.code || e.message;
     } finally { this.busy = false; }
   }
-  status() { return { url: this.url || null, queued: this.lines.length, written: this.written, dropped: this.dropped, failures: this.failures, lastError: this.lastError }; }
+  status() { return { url: this.url || null, ddlApplied: !!this.url && this.ready, queued: this.lines.length, written: this.written, dropped: this.dropped, failures: this.failures, lastError: this.lastError }; }
   close() { if (this.timer) { clearInterval(this.timer); } }
 }

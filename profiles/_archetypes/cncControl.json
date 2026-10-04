@@ -15,13 +15,13 @@
   "failureModes": [
     {
       "id": "cabinetCoolerFailure", "name": "Cabinet cooler degradation", "category": "thermal", "mtbfHours": 15000, "onsetToPHours": { "min": 48, "max": 200 },
-      "pfHours": { "min": 48, "max": 240 }, "effects": [{ "signal": "CabinetTemp", "mode": "add", "shape": "exp", "magnitude": 18 }],
+      "pfHours": { "min": 48, "max": 240 }, "effects": [{ "signal": "CabinetTemp", "mode": "add", "shape": "exp", "magnitude": 18, "applyTo": "target" }],
       "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 120, "max": 480 }, "alarm": "cabinetOverTemp" }
     },
     {
       "id": "encoderBatteryDepletion", "name": "Absolute encoder battery depletion", "category": "electrical", "mtbfHours": 9000,
       "onsetToPHours": { "min": 500, "max": 1500 }, "pfHours": { "min": 300, "max": 1000 },
-      "effects": [{ "signal": "EncoderBatteryV", "mode": "add", "shape": "linear", "magnitude": -1.8 }],
+      "effects": [{ "signal": "EncoderBatteryV", "mode": "add", "shape": "linear", "magnitude": -1.8, "applyTo": "target" }],
       "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 120, "max": 480 } }
     }
   ],

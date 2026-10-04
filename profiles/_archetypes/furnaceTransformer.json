@@ -32,8 +32,8 @@
       "id": "insulationDegradation", "name": "Winding insulation degradation (DGA)", "category": "electrical", "mtbfHours": 40000,
       "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 500, "max": 2000 },
       "effects": [
-        { "signal": "DgaHydrogen", "mode": "add", "shape": "exp", "magnitude": 600 },
-        { "signal": "WindingHotSpot", "mode": "add", "shape": "exp", "magnitude": 8 }
+        { "signal": "DgaHydrogen", "mode": "add", "shape": "exp", "magnitude": 600, "applyTo": "target" },
+        { "signal": "WindingHotSpot", "mode": "add", "shape": "exp", "magnitude": 8, "applyTo": "target" }
       ],
       "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 1440, "max": 4320 }, "alarm": "buchholzTrip" }
     },
@@ -41,8 +41,8 @@
       "id": "oilCoolerFouling", "name": "Oil-water cooler fouling", "category": "thermal", "mtbfHours": 10000, "onsetToPHours": { "min": 200, "max": 800 },
       "pfHours": { "min": 300, "max": 1000 },
       "effects": [
-        { "signal": "TopOilTemp", "mode": "add", "shape": "exp", "magnitude": 16 },
-        { "signal": "CoolingWaterFlow", "mode": "mul", "shape": "exp", "magnitude": -0.3 }
+        { "signal": "TopOilTemp", "mode": "add", "shape": "exp", "magnitude": 16, "applyTo": "target" },
+        { "signal": "CoolingWaterFlow", "mode": "mul", "shape": "exp", "magnitude": -0.3, "applyTo": "target" }
       ],
       "atFailure": { "state": "Slow", "reason": "POWER_LIMIT", "durationMin": { "min": 240, "max": 720 } }
     }

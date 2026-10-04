@@ -17,7 +17,7 @@
     },
     {
       "name": "SocketCycles", "dataType": "UInt32", "unit": "tightenings", "lo": 0, "hi": 10000000, "class": "COUNTER", "push": "5m",
-      "behavior": { "type": "counter", "on": "cycle", "increment": "param.spindles", "resetOn": "toolChange" }
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.spindles", "resetOn": "toolChange", "initial": { "min": 0, "max": 20000 } }
     }
   ],
   "failureModes": [

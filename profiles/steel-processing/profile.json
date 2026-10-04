@@ -1,0 +1,379 @@
+{
+  "$schema": "../../contracts/profile.schema.json",
+  "id": "steel-processing",
+  "name": "Steel coil processing (Detroit roll forming, CTL, slitting, blanking)",
+  "description": "A light-gauge coil processing plant on the real SITE-DETROIT / AREA-ROLLFORM tree of mesIsa95: roll formers RF01 (corrugated) and RF02 (trim), cut-to-length CTL01 and slitter SL01, all with the coil module's command and fact mailboxes, plus a proposed coil-fed blanking press BL01 and the shared site utilities. Materials, products, tooling and downtime reasons use the coil module's own codes (seedTestPlant / setupDemoLine). Every line starts autonomous; switch a line to mesDriven to drive it with SelectTooling / CoilOn / LoadJob / LoadCutLine like the coil module's Online mode.",
+  "version": "1.0.0",
+  "card": {
+    "tagline": "Roll forming, CTL, slitting and blanking on the existing Detroit coil lines",
+    "icon": "precision_manufacturing",
+    "highlights": [
+      "RF01, RF02, CTL01, SL01 bound to the app's real codes; coil-module PLC mailboxes on every line",
+      "Coil OD, remaining kg, knife cut-km, blade cuts, die hits, 4-corner tonnage",
+      "Gearbox bearings, knife / blade / die wear, leveler bearing, press brake fade (severity-5 trip)"
+    ]
+  },
+  "unitOfWork": {
+    "kind": "coil", "label": "Coil", "idPrefix": "C-",
+    "attributes": [
+      { "name": "id", "type": "string", "description": "coil lot number" },
+      { "name": "materialCode", "type": "string", "description": "coil MaterialDefinition code" },
+      { "name": "substrate", "type": "string", "description": "CoilSpecification.substrate" },
+      { "name": "grade", "type": "string", "description": "CoilSpecification.grade" },
+      { "name": "coatingClass", "type": "string", "description": "CoilSpecification.coatingClass" },
+      { "name": "colourCode", "type": "string", "description": "CoilSpecification.colourCode" },
+      { "name": "thicknessMm", "type": "number", "unit": "mm", "description": "CoilSpecification.thicknessMm (BMT)" },
+      { "name": "widthMm", "type": "number", "unit": "mm", "description": "CoilSpecification.widthMm" },
+      { "name": "massKgPerM", "type": "number", "unit": "kg/m", "description": "CoilSpecification.massKgPerM" },
+      { "name": "weightKg", "type": "number", "unit": "kg", "description": "mounted coil weight" },
+      { "name": "lengthM", "type": "number", "unit": "m", "description": "mounted coil length = weight / (7850 x t x w)" }
+    ]
+  },
+  "materials": [
+    { "code": "COIL-042-ZN", "name": "Zinc 0.42 x 940 G550 Z275", "weight": 1, "attributes": { "substrate": "STEEL", "grade": "G550", "coatingClass": "Z275", "colourCode": "ZN", "thicknessMm": 0.42, "widthMm": 940, "massKgPerM": 3.1 } },
+    { "code": "COIL-048-PM-CHAR", "name": "Prepainted 0.48 x 1200 G550 AM100 charcoal", "weight": 3, "attributes": { "substrate": "STEEL", "grade": "G550", "coatingClass": "AM100", "colourCode": "CHAR", "thicknessMm": 0.48, "widthMm": 1200, "massKgPerM": 4.6 } },
+    { "code": "COIL-048-PM-WHITE", "name": "Prepainted 0.48 x 1200 G550 AM100 white", "weight": 2, "attributes": { "substrate": "STEEL", "grade": "G550", "coatingClass": "AM100", "colourCode": "WHT", "thicknessMm": 0.48, "widthMm": 1200, "massKgPerM": 4.6 } },
+    { "code": "COIL-060-GALV", "name": "Galvanised 0.60 x 1200 G300 Z275", "weight": 1, "attributes": { "substrate": "STEEL", "grade": "G300", "coatingClass": "Z275", "colourCode": "GALV", "thicknessMm": 0.6, "widthMm": 1200, "massKgPerM": 5.7 } },
+    { "code": "COIL-1250-GALV-060", "name": "Galvanised master 0.60 x 1250 G300 Z275", "weight": 1, "attributes": { "substrate": "STEEL", "grade": "G300", "coatingClass": "Z275", "colourCode": "GALV", "thicknessMm": 0.6, "widthMm": 1250, "massKgPerM": 5.888 } }
+  ],
+  "products": [
+    { "code": "CORR-042-ZN", "name": "Corrugated sheet, zinc 0.42", "materialCodes": ["COIL-042-ZN"], "workUnits": ["RF01"], "toolingCode": "T-CORR", "attributes": { "ribHeightMm": 17, "coverWidthMm": 762 } },
+    { "code": "TRIM-048-CHAR", "name": "Trim, charcoal 0.48", "materialCodes": ["COIL-048-PM-CHAR"], "workUnits": ["RF02"], "toolingCode": "T-TRIM", "attributes": { "ribHeightMm": 32, "coverWidthMm": 700 } },
+    { "code": "TRIM-048-WHITE", "name": "Trim, white 0.48", "materialCodes": ["COIL-048-PM-WHITE"], "workUnits": ["RF02"], "toolingCode": "T-TRIM", "attributes": { "ribHeightMm": 32, "coverWidthMm": 700 } },
+    { "code": "SHEET-060-GALV", "name": "Flat sheet, galvanised 0.60", "materialCodes": ["COIL-060-GALV"], "workUnits": ["CTL01"], "toolingCode": "T-FLAT", "attributes": { "coverWidthMm": 1200 } },
+    { "code": "SLIT-060-GALV-400", "name": "Slit coil 400 mm, galvanised 0.60", "materialCodes": ["COIL-1250-GALV-060"], "workUnits": ["SL01"], "toolingCode": "T-SLIT", "attributes": { "slitWidthMm": 400 } },
+    { "code": "SLIT-060-GALV-300", "name": "Slit coil 300 mm, galvanised 0.60", "materialCodes": ["COIL-1250-GALV-060"], "workUnits": ["SL01"], "toolingCode": "T-SLIT", "attributes": { "slitWidthMm": 300 } },
+    { "code": "SLIT-060-GALV-200", "name": "Slit coil 200 mm, galvanised 0.60", "materialCodes": ["COIL-1250-GALV-060"], "workUnits": ["SL01"], "toolingCode": "T-SLIT", "attributes": { "slitWidthMm": 200 } },
+    { "code": "SLIT-060-GALV-150", "name": "Slit coil 150 mm, galvanised 0.60", "materialCodes": ["COIL-1250-GALV-060"], "workUnits": ["SL01"], "toolingCode": "T-SLIT", "attributes": { "slitWidthMm": 150 } },
+    { "code": "BLANK-060-GALV-A", "name": "Blank 600 x 1200, galvanised 0.60 (proposed, not in the app)", "materialCodes": ["COIL-060-GALV"], "workUnits": ["BL01"], "toolingCode": "T-BLK-A", "attributes": { "blankLengthMm": 600, "blankWidthMm": 1200 } },
+    { "code": "BLANK-060-GALV-B", "name": "Blank 600 x 1150 notched, galvanised 0.60 (proposed, not in the app)", "materialCodes": ["COIL-060-GALV"], "workUnits": ["BL01"], "toolingCode": "T-BLK-B", "attributes": { "blankLengthMm": 600, "blankWidthMm": 1150 } }
+  ],
+  "shifts": { "timeZone": "America/Detroit", "starts": ["06:00", "14:00", "22:00"], "plannedDownMinPerShift": 30, "weekendsOff": false },
+  "ambient": { "meanC": 19, "dailySwingC": 6 },
+  "reasons": {
+    "COIL-CHANGE": "Coil change (app DowntimeReason)",
+    "ROLL-ADJUST": "Roll adjustment (app DowntimeReason)",
+    "JAM": "Jam / misfeed (app DowntimeReason)",
+    "TOOL-CHANGE": "Tooling change (app DowntimeReason)",
+    "WAIT-COIL": "Waiting for coil (app DowntimeReason)",
+    "SHEET-QUALITY": "Sheet quality problem (app DowntimeReason)",
+    "COIL-BREAKDOWN": "Machine breakdown (reasonRoles BREAKDOWN; an AndonReason code in the app, no DowntimeReason yet)",
+    "BREAK": "Planned break (engine role, no app code yet)",
+    "OPERATOR": "Operator pause (engine role, no app code yet)",
+    "WAIT_JOB": "MES-driven line waiting for a cut line (engine role, no app code yet)",
+    "PLANNED_REPAIR": "Planned (condition-based) repair (engine role, no app code yet)",
+    "FILTER": "Hydraulic filter (shared HPU / utility archetypes)",
+    "HYDRAULIC": "Hydraulic fault (shared HPU archetype)",
+    "OVERTEMP": "Over-temperature trip (compressor)",
+    "BREAKDOWN": "Breakdown (utility archetypes)",
+    "ELECTRICAL": "Electrical fault (power meter)",
+    "POWER_QUALITY": "Power quality event (power meter)"
+  },
+  "reasonRoles": { "SETUP": "COIL-CHANGE", "CHANGEOVER": "TOOL-CHANGE", "WAIT_MATERIAL": "WAIT-COIL", "MINOR_STOP": "JAM", "BREAKDOWN": "COIL-BREAKDOWN" },
+  "sizes": {
+    "S": { "include": ["LINE-RF", "LINE-CTL", "LINE-SLIT"], "description": "The four lines that exist in the app (RF01, RF02, CTL01, SL01): the first gateway test" },
+    "M": { "include": ["LINE-RF", "LINE-CTL", "LINE-SLIT", "LINE-BL", "WC-UTIL-AIR", "WC-UTIL-PWR"], "description": "S + the proposed blanking press BL01 + compressors and the main power meter" },
+    "L": { "include": "*", "description": "M + the site fume collector DC-01 (shared physical equipment with metal-fab)" }
+  },
+  "tree": [
+    {
+      "key": "AREA-ROLLFORM", "level": "Area", "name": "Roll forming and coil processing",
+      "children": [
+        {
+          "key": "LINE-RF", "level": "ProductionLine", "name": "Roll forming",
+          "children": [
+            {
+              "key": "WC-RF01", "level": "WorkCell", "name": "RF01 cell",
+              "children": [
+                {
+                  "key": "RF01", "level": "WorkUnit", "name": "Roll former 1 (corrugated)",
+                  "machine": {
+                    "archetype": "rollFormer",
+                    "mode": "autonomous",
+                    "plc": { "facts": true, "commands": true, "countBatchPieces": 10, "countBatchSec": 60 },
+                    "process": {
+                      "type": "continuousStrip",
+                      "nominalSpeed": "uow.thicknessMm <= 0.45 ? 55 : 42",
+                      "threadSpeed": 8, "accelSec": 15,
+                      "pieceLengthM": { "min": 2.4, "max": 9.0 },
+                      "piecesPerCutLine": { "min": 8, "max": 40 },
+                      "bundlePieces": 50,
+                      "uowWeightKg": { "min": 2600, "max": 5600 },
+                      "setupMin": { "min": 8, "max": 15 },
+                      "changeoverMin": { "min": 40, "max": 80 },
+                      "changeoverEveryUow": { "min": 12, "max": 20 }
+                    },
+                    "availability": { "minorStopMtbfMin": 75, "minorStopDurationMin": { "min": 1, "max": 6 }, "minorStopReasons": ["JAM", "ROLL-ADJUST"], "starvedProb": 0.15 },
+                    "quality": {
+                      "scrapRate": 0.004, "startupScrapPieces": 1,
+                      "characteristics": [
+                        { "name": "profileHeight", "unit": "mm", "target": "product.ribHeightMm > 0 ? product.ribHeightMm : 17", "lsl": "(product.ribHeightMm > 0 ? product.ribHeightMm : 17) - 0.5", "usl": "(product.ribHeightMm > 0 ? product.ribHeightMm : 17) + 0.5", "sigma": 0.1, "per": "piece", "sampleEvery": 20 },
+                        { "name": "burrHeight", "unit": "um", "target": "16 * (0.5 + uow.thicknessMm)", "usl": "uow.thicknessMm * 100", "sigma": 2.5, "per": "piece", "sampleEvery": 10 },
+                        { "name": "cutLengthError", "unit": "mm", "target": 0, "lsl": -2, "usl": 2, "sigma": 0.4, "per": "piece", "sampleEvery": 10 }
+                      ]
+                    }
+                  },
+                  "children": [
+                    { "key": "RF01-DECOILER", "level": "StorageUnit", "name": "RF01 decoiler (coil feed storage unit)" },
+                    { "key": "RF01-PAYOFF", "level": "EquipmentModule", "name": "Payoff / decoiler mandrel", "module": { "archetype": "coilPayoff", "params": { "backTensionNPerMm2": 3 } } },
+                    { "key": "RF01-ENTRY", "level": "EquipmentModule", "name": "Entry guide", "module": { "archetype": "stripEntryGuide" } },
+                    { "key": "RF01-PUNCH", "level": "EquipmentModule", "name": "Pre-punch", "module": { "archetype": "prePunch", "params": { "punchKn": 18, "hitsPerPiece": 2 } } },
+                    { "key": "RF01-STANDS", "level": "EquipmentModule", "name": "Forming stands (14)", "module": { "archetype": "rollFormingStands", "params": { "standCount": 14, "torquePerMm": 70 } } },
+                    { "key": "RF01-SHEAR", "level": "EquipmentModule", "name": "Flying cut-off shear", "module": { "archetype": "cutoffShear" } },
+                    { "key": "RF01-PROFILE", "level": "EquipmentModule", "name": "Laser profile gauge", "module": { "archetype": "profileGauge", "params": { "profileHeightMm": 17 } } },
+                    { "key": "RF01-HPU", "level": "EquipmentModule", "name": "Punch and shear hydraulics", "module": { "archetype": "hydraulicPowerUnit", "params": { "workPressureBar": 140, "pumpFlaA": 32, "dutyFactor": 0.5, "caseDrainLpm": 1.0 } } }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-RF02", "level": "WorkCell", "name": "RF02 cell",
+              "children": [
+                {
+                  "key": "RF02", "level": "WorkUnit", "name": "Roll former 2 (trim)",
+                  "machine": {
+                    "archetype": "rollFormer",
+                    "mode": "autonomous",
+                    "plc": { "facts": true, "commands": true, "countBatchPieces": 10, "countBatchSec": 60 },
+                    "params": { "lubeLpm": 7 },
+                    "process": {
+                      "type": "continuousStrip",
+                      "nominalSpeed": "uow.thicknessMm <= 0.5 ? 32 : 26",
+                      "threadSpeed": 6, "accelSec": 12,
+                      "pieceLengthM": { "min": 1.8, "max": 8.1 },
+                      "piecesPerCutLine": { "min": 12, "max": 40 },
+                      "bundlePieces": 40,
+                      "uowWeightKg": { "min": 3000, "max": 5800 },
+                      "setupMin": { "min": 9, "max": 16 },
+                      "changeoverMin": { "min": 25, "max": 50 },
+                      "changeoverEveryUow": { "min": 6, "max": 12 }
+                    },
+                    "availability": { "minorStopMtbfMin": 60, "minorStopDurationMin": { "min": 1, "max": 6 }, "minorStopReasons": ["JAM", "ROLL-ADJUST"], "starvedProb": 0.15 },
+                    "quality": {
+                      "scrapRate": 0.005, "startupScrapPieces": 1,
+                      "characteristics": [
+                        { "name": "profileHeight", "unit": "mm", "target": "product.ribHeightMm > 0 ? product.ribHeightMm : 32", "lsl": "(product.ribHeightMm > 0 ? product.ribHeightMm : 32) - 0.5", "usl": "(product.ribHeightMm > 0 ? product.ribHeightMm : 32) + 0.5", "sigma": 0.11, "per": "piece", "sampleEvery": 20 },
+                        { "name": "burrHeight", "unit": "um", "target": "16 * (0.5 + uow.thicknessMm)", "usl": "uow.thicknessMm * 100", "sigma": 2.5, "per": "piece", "sampleEvery": 10 },
+                        { "name": "cutLengthError", "unit": "mm", "target": 0, "lsl": -2, "usl": 2, "sigma": 0.4, "per": "piece", "sampleEvery": 10 }
+                      ]
+                    }
+                  },
+                  "children": [
+                    { "key": "RF02-DECOILER", "level": "StorageUnit", "name": "RF02 decoiler (coil feed storage unit)" },
+                    { "key": "RF02-PAYOFF", "level": "EquipmentModule", "name": "Payoff / decoiler mandrel", "module": { "archetype": "coilPayoff", "params": { "backTensionNPerMm2": 2.5 } } },
+                    { "key": "RF02-ENTRY", "level": "EquipmentModule", "name": "Entry guide", "module": { "archetype": "stripEntryGuide" } },
+                    { "key": "RF02-PUNCH", "level": "EquipmentModule", "name": "Pre-punch / notch", "module": { "archetype": "prePunch", "params": { "punchKn": 26, "hitsPerPiece": 4 } } },
+                    { "key": "RF02-STANDS", "level": "EquipmentModule", "name": "Forming stands (20)", "module": { "archetype": "rollFormingStands", "params": { "standCount": 20, "torquePerMm": 90, "motorFlaA": 130 } } },
+                    { "key": "RF02-SHEAR", "level": "EquipmentModule", "name": "Flying cut-off shear", "module": { "archetype": "cutoffShear" } },
+                    { "key": "RF02-PROFILE", "level": "EquipmentModule", "name": "Laser profile gauge", "module": { "archetype": "profileGauge", "params": { "profileHeightMm": 32 } } },
+                    { "key": "RF02-HPU", "level": "EquipmentModule", "name": "Punch and shear hydraulics", "module": { "archetype": "hydraulicPowerUnit", "params": { "workPressureBar": 150, "pumpFlaA": 32, "dutyFactor": 0.6, "caseDrainLpm": 1.0 } } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-CTL", "level": "ProductionLine", "name": "Cut to length",
+          "children": [
+            {
+              "key": "WC-CTL01", "level": "WorkCell", "name": "CTL01 cell",
+              "children": [
+                {
+                  "key": "CTL01", "level": "WorkUnit", "name": "Cut-to-length line 1",
+                  "machine": {
+                    "archetype": "cutToLengthLine",
+                    "mode": "autonomous",
+                    "plc": { "facts": true, "commands": true, "countBatchPieces": 20, "countBatchSec": 60 },
+                    "process": {
+                      "type": "continuousStrip",
+                      "nominalSpeed": "uow.thicknessMm <= 0.7 ? 45 : 32",
+                      "threadSpeed": 10, "accelSec": 8,
+                      "pieceLengthM": { "min": 1.2, "max": 3.0 },
+                      "piecesPerCutLine": { "min": 30, "max": 120 },
+                      "bundlePieces": 100,
+                      "uowWeightKg": { "min": 6000, "max": 8000 },
+                      "setupMin": { "min": 10, "max": 18 }
+                    },
+                    "availability": { "minorStopMtbfMin": 90, "minorStopDurationMin": { "min": 1, "max": 5 }, "minorStopReasons": ["JAM", "SHEET-QUALITY"], "starvedProb": 0.12 },
+                    "quality": {
+                      "scrapRate": 0.003, "startupScrapPieces": 1,
+                      "characteristics": [
+                        { "name": "sheetLengthError", "unit": "mm", "target": 0, "lsl": -1, "usl": 1, "sigma": 0.2, "per": "piece", "sampleEvery": 10 },
+                        { "name": "squareness", "unit": "mm", "target": 0.4, "usl": 1.5, "sigma": 0.2, "per": "piece", "sampleEvery": 10 },
+                        { "name": "flatness", "unit": "I-unit", "target": 3, "usl": 10, "sigma": 0.8, "per": "piece", "sampleEvery": 25 },
+                        { "name": "burrHeight", "unit": "um", "target": "16 * (0.5 + uow.thicknessMm)", "usl": "uow.thicknessMm * 100", "sigma": 2.5, "per": "piece", "sampleEvery": 10 }
+                      ]
+                    }
+                  },
+                  "children": [
+                    { "key": "CTL01-DECOILER", "level": "StorageUnit", "name": "CTL01 decoiler (coil feed storage unit)" },
+                    { "key": "CTL01-PAYOFF", "level": "EquipmentModule", "name": "Payoff / decoiler mandrel", "module": { "archetype": "coilPayoff", "params": { "backTensionNPerMm2": 3 } } },
+                    { "key": "CTL01-LEVELER", "level": "EquipmentModule", "name": "Precision leveler (17 rolls)", "module": { "archetype": "rollerLeveler" } },
+                    { "key": "CTL01-FEED", "level": "EquipmentModule", "name": "Servo roll feed", "module": { "archetype": "servoFeed" } },
+                    {
+                      "key": "CTL01-SHEAR", "level": "EquipmentModule", "name": "Guillotine shear",
+                      "module": {
+                        "archetype": "cutoffShear",
+                        "disableSignals": ["CutLength"],
+                        "signals": [
+                          { "name": "BladeCuts", "dataType": "UInt32", "unit": "cuts", "lo": 0, "hi": 2000000, "class": "COUNTER", "push": "5m", "behavior": { "type": "counter", "on": "piece", "resetOn": "repair:shearBladeWear", "initial": { "min": 380000, "max": 590000 } } }
+                        ],
+                        "failureModes": [
+                          {
+                            "id": "shearBladeWear", "name": "Guillotine blade wear (edge rounding, rising burr)", "category": "tooling",
+                            "usageDriven": { "signal": "BladeCuts", "pAt": 480000, "fAt": 600000 },
+                            "effects": [
+                              { "signal": "BurrHeight", "mode": "add", "shape": "exp", "magnitude": 40 },
+                              { "signal": "CutError", "mode": "add", "shape": "noise", "magnitude": 1.2 }
+                            ],
+                            "quality": [ { "characteristic": "burrHeight", "shift": 40, "shape": "exp" }, { "characteristic": "squareness", "shift": 0.6, "shape": "exp" } ],
+                            "atFailure": { "state": "Fault", "reason": "TOOL-CHANGE", "durationMin": { "min": 45, "max": 90 } },
+                            "repair": { "resetsSignals": ["BladeCuts"], "event": "toolChange", "atP": 0.4, "planProb": 0.7 }
+                          }
+                        ]
+                      }
+                    },
+                    { "key": "CTL01-STACKER", "level": "EquipmentModule", "name": "Drop stacker", "module": { "archetype": "sheetStacker" } },
+                    { "key": "CTL01-HPU", "level": "EquipmentModule", "name": "Shear and leveler hydraulics", "module": { "archetype": "hydraulicPowerUnit", "params": { "workPressureBar": 160, "pumpFlaA": 45, "dutyFactor": 0.6, "caseDrainLpm": 1.4 } } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-SLIT", "level": "ProductionLine", "name": "Slitting",
+          "children": [
+            {
+              "key": "WC-SL01", "level": "WorkCell", "name": "SL01 cell",
+              "children": [
+                {
+                  "key": "SL01", "level": "WorkUnit", "name": "Slitter 1 (1250 mm, 12 knives)",
+                  "machine": {
+                    "archetype": "slitterLine",
+                    "mode": "autonomous",
+                    "plc": { "facts": true, "commands": true, "countBatchPieces": 12, "countBatchSec": 30 },
+                    "process": {
+                      "type": "continuousStrip",
+                      "nominalSpeed": "uow.thicknessMm <= 0.8 ? 250 : 160",
+                      "threadSpeed": 15, "accelSec": 40,
+                      "slitting": { "maxKnives": 12, "minEdgeTrimMm": 10, "dropLengthM": { "min": 600, "max": 900 }, "lanesPerRun": { "min": 2, "max": 4 } },
+                      "uowWeightKg": { "min": 7000, "max": 13000 },
+                      "setupMin": { "min": 18, "max": 30 },
+                      "changeoverMin": { "min": 30, "max": 50 },
+                      "changeoverEveryUow": { "min": 2, "max": 3 }
+                    },
+                    "availability": { "minorStopMtbfMin": 120, "minorStopDurationMin": { "min": 2, "max": 10 }, "minorStopReasons": ["JAM"], "starvedProb": 0.1 },
+                    "quality": {
+                      "scrapRate": 0.015, "startupScrapPieces": 0,
+                      "characteristics": [
+                        { "name": "thickness", "unit": "mm", "target": "uow.thicknessMm", "lsl": "uow.thicknessMm - 0.04", "usl": "uow.thicknessMm + 0.04", "sigma": 0.006, "per": "interval", "everyMin": 1 },
+                        { "name": "multWidthError", "unit": "mm", "target": 0, "lsl": -0.15, "usl": 0.15, "sigma": 0.04, "per": "interval", "everyMin": 1 },
+                        { "name": "burrHeight", "unit": "um", "target": 12, "usl": "uow.thicknessMm * 100", "sigma": 2.5, "per": "interval", "everyMin": 1 }
+                      ]
+                    }
+                  },
+                  "children": [
+                    { "key": "SL01-DECOILER", "level": "StorageUnit", "name": "SL01 decoiler (coil feed storage unit)" },
+                    { "key": "SL01-PAYOFF", "level": "EquipmentModule", "name": "Payoff / decoiler mandrel", "module": { "archetype": "coilPayoff", "params": { "backTensionNPerMm2": 6, "mandrelPressureBar": 95, "brakeRiseC": 35 } } },
+                    { "key": "SL01-LEVELER", "level": "EquipmentModule", "name": "Entry flattener (pinch-roll leveler)", "module": { "archetype": "rollerLeveler", "params": { "forceK": 180, "intermeshFactor": 1.2, "bearingRiseC": 18 } } },
+                    { "key": "SL01-HEAD", "level": "EquipmentModule", "name": "Slitter head", "module": { "archetype": "slitterHead" } },
+                    { "key": "SL01-TRIM", "level": "EquipmentModule", "name": "Edge-trim scrap winders", "module": { "archetype": "edgeTrimWinder", "params": { "trimWidthMm": 25 } } },
+                    { "key": "SL01-LOOP", "level": "EquipmentModule", "name": "Looping pit", "module": { "archetype": "loopingPit" } },
+                    { "key": "SL01-TENSION", "level": "EquipmentModule", "name": "Tension stand", "module": { "archetype": "tensionStand" } },
+                    { "key": "SL01-RECOILER", "level": "EquipmentModule", "name": "Recoiler", "module": { "archetype": "recoiler" } },
+                    { "key": "SL01-GAUGE", "level": "EquipmentModule", "name": "Exit thickness / width gauge", "module": { "archetype": "stripGauge" } },
+                    { "key": "SL01-HPU", "level": "EquipmentModule", "name": "Coil car, mandrel and separator hydraulics", "module": { "archetype": "hydraulicPowerUnit", "params": { "workPressureBar": 120, "pumpFlaA": 40, "dutyFactor": 0.45, "caseDrainLpm": 1.2 } } }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-BL", "level": "ProductionLine", "name": "Blanking",
+          "children": [
+            {
+              "key": "WC-BL01", "level": "WorkCell", "name": "BL01 cell",
+              "children": [
+                {
+                  "key": "BL01", "level": "WorkUnit", "name": "Blanking press 1 (250 t, coil-fed)",
+                  "machine": {
+                    "archetype": "blankingPress",
+                    "mode": "autonomous",
+                    "plc": { "facts": true, "commands": true, "countBatchPieces": 50, "countBatchSec": 90 },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "product.blankWidthMm > 0 && product.blankWidthMm < 1190 ? 46 : 42",
+                      "pitchM": 0.6,
+                      "partsPerCycle": 1,
+                      "uowCycles": { "min": 1700, "max": 2300 },
+                      "stackParts": 100,
+                      "setupMin": { "min": 8, "max": 15 },
+                      "changeoverMin": { "min": 12, "max": 25 },
+                      "changeoverEveryUow": { "min": 2, "max": 4 }
+                    },
+                    "availability": { "minorStopMtbfMin": 60, "minorStopDurationMin": { "min": 1, "max": 4 }, "minorStopReasons": ["JAM"], "starvedProb": 0.1 },
+                    "quality": {
+                      "scrapRate": 0.003, "startupScrapPieces": 2,
+                      "characteristics": [
+                        { "name": "burrHeight", "unit": "um", "target": 14, "usl": "uow.thicknessMm * 100", "sigma": 2.5, "per": "cycle", "sampleEvery": 50 },
+                        { "name": "blankLengthError", "unit": "mm", "target": 0, "lsl": -0.5, "usl": 0.5, "sigma": 0.1, "per": "cycle", "sampleEvery": 50 }
+                      ]
+                    }
+                  },
+                  "children": [
+                    { "key": "BL01-DECOILER", "level": "StorageUnit", "name": "BL01 decoiler (coil feed storage unit)" },
+                    { "key": "BL01-PAYOFF", "level": "EquipmentModule", "name": "Payoff and straightener", "module": { "archetype": "coilPayoff", "params": { "pitchM": 0.6 } } },
+                    { "key": "BL01-FEED", "level": "EquipmentModule", "name": "Servo press feed", "module": { "archetype": "servoFeed" } },
+                    { "key": "BL01-CLUTCH", "level": "EquipmentModule", "name": "Clutch / brake and brake monitor", "module": { "archetype": "pressClutchBrake" } },
+                    { "key": "BL01-CROWN", "level": "EquipmentModule", "name": "Crown and main bearings", "module": { "archetype": "pressCrown" } },
+                    { "key": "BL01-DIE", "level": "EquipmentModule", "name": "Blanking die and tonnage monitor", "module": { "archetype": "blankingDie" } },
+                    {
+                      "key": "BL01-STACKER", "level": "EquipmentModule", "name": "Blank stacker",
+                      "module": {
+                        "archetype": "sheetStacker",
+                        "signals": [ { "name": "StackCount", "dataType": "UInt32", "unit": "pcs", "lo": 0, "hi": 1000, "class": "COUNTER", "behavior": { "type": "counter", "on": "piece", "resetOn": "stack" } } ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-UTIL", "level": "Area", "name": "Utilities",
+      "description": "Proposed site utilities area, the same physical equipment and codes as the metal-fab profile",
+      "children": [
+        {
+          "key": "LINE-UTIL", "level": "ProductionLine", "name": "Site utilities",
+          "children": [
+            {
+              "key": "WC-UTIL-AIR", "level": "WorkCell", "name": "Compressor room",
+              "children": [
+                { "key": "COMP-01", "level": "WorkUnit", "name": "Air compressor 1 (110 kW)", "machine": { "archetype": "airCompressor", "params": { "ratedKw": 110, "ratedFlowM3min": 19, "motorFlaA": 190 }, "process": { "type": "continuousFlow", "nominalRate": 19, "rateUnit": "m3", "uowDurationMin": { "min": 1440, "max": 1440 } }, "plc": { "facts": false }, "followsShifts": false } },
+                { "key": "COMP-02", "level": "WorkUnit", "name": "Air compressor 2 (75 kW, trim)", "machine": { "archetype": "airCompressor", "params": { "ratedKw": 75, "ratedFlowM3min": 12.5, "motorFlaA": 130, "baseLoadPct": 45 }, "process": { "type": "continuousFlow", "nominalRate": 12.5, "rateUnit": "m3", "uowDurationMin": { "min": 1440, "max": 1440 } }, "plc": { "facts": false }, "followsShifts": false } }
+              ]
+            },
+            {
+              "key": "WC-UTIL-PWR", "level": "WorkCell", "name": "Main switchgear",
+              "children": [
+                { "key": "PWR-MAIN", "level": "WorkUnit", "name": "Main incomer meter", "machine": { "archetype": "plantPowerMeter", "params": { "baseKw": 350, "productionKw": 1800, "ratedCurrentA": 4000 }, "process": { "type": "continuousFlow", "nominalRate": 35, "rateUnit": "kWh", "uowDurationMin": { "min": 1440, "max": 1440 } }, "plc": { "facts": false }, "followsShifts": false } }
+              ]
+            },
+            {
+              "key": "WC-UTIL-DUST", "level": "WorkCell", "name": "Fume extraction",
+              "children": [
+                { "key": "DC-01", "level": "WorkUnit", "name": "Laser / weld fume collector", "machine": { "archetype": "dustCollector", "params": { "designFlowM3min": 600, "fanFlaA": 110 }, "process": { "type": "continuousFlow", "nominalRate": 600, "rateUnit": "m3", "uowDurationMin": { "min": 1440, "max": 1440 } }, "plc": { "facts": false }, "followsShifts": false } }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

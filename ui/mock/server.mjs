@@ -10,8 +10,8 @@
  * Env: MOCK_PLANT (default steel-processing), MOCK_SIZE (M), MOCK_SEED (20261004), MOCK_TF (10),
  *      MOCK_CATALOG=1 to add the real profiles/ when they exist.
  *
- * The other services the console proxies (collector, harness, netctl, qdb) are not mocked in
- * wave 1; their prefixes answer 502 with a JSON error so a tab sees "unreachable", as it would.
+ * /api/harness, /api/collector, /api/netctl and /api/qdb/exec are mocked in services.mjs.
+ * MOCK_NETCTL=0 makes netctl answer 502, as it does locally with no gateway running.
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildCatalog } from './catalog.mjs';
 import { MockPlant } from './engine.mjs';
+import { createServices } from './services.mjs';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.ico': 'image/x-icon' };
 
@@ -30,7 +31,7 @@ const csvCell = v => {
 export const TAG_CSV_COLUMNS = ['nodeId', 'path', 'site', 'area', 'line', 'workunit', 'module', 'signal', 'dataType', 'unit', 'class', 'lo', 'hi', 'sampleMs', 'deadband', 'push', 'subscription', 'writable', 'standard'];
 
 export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-processing', size = process.env.MOCK_SIZE || 'M',
-  seed = Number(process.env.MOCK_SEED || 20261004), timeFactor = Number(process.env.MOCK_TF || 10), staticDir = null, applyDelayMs = 800, prerollMin = Number(process.env.MOCK_PREROLL_MIN ?? 120) } = {}) {
+  seed = Number(process.env.MOCK_SEED || 20261004), timeFactor = Number(process.env.MOCK_TF || 10), staticDir = null, applyDelayMs = 800, prerollMin = Number(process.env.MOCK_PREROLL_MIN ?? 120), serviceOpts = {} } = {}) {
   const catalog = buildCatalog();
   let sim = null;
   const sse = new Set();
@@ -47,10 +48,12 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
     sim = next;
   };
   mount(plantType, size, seed, timeFactor);
+  const services = createServices(() => sim, serviceOpts);
 
   let last = Date.now();
   const ticker = setInterval(() => { const now = Date.now(); sim.tick(now - last); last = now; }, 250);
-  const stateTicker = setInterval(() => broadcast('state', sim.state()), 1000);
+  const stateBody = () => ({ plant: { type: sim.type, size: sim.size, seed: sim.seed }, ...sim.state() });
+  const stateTicker = setInterval(() => broadcast('state', stateBody()), 1000);
 
   function broadcast(kind, rec) {
     const frame = 'event: ' + kind + '\ndata: ' + JSON.stringify(rec) + '\n\n';
@@ -71,7 +74,8 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
   const health = () => ({
     ok: true, service: 'plant-sim', mock: true, opcuaEndpoint: 'opc.tcp://plant-sim:4850/UA/PlantSim',
     plant: sim ? { type: sim.type, size: sim.size, seed: sim.seed } : null,
-    simTime: sim.iso(), timeFactor: sim.timeFactor, paused: sim.paused
+    simTime: sim.iso(), timeFactor: sim.timeFactor, paused: sim.paused,
+    lagMs: 0, engineCpuPct: 0.3, questdb: { url: 'mock', queued: 0, written: 0, dropped: 0, failures: 0, lastError: null }
   });
 
   const filterRecs = (list, q, workUnitOf) => {
@@ -126,7 +130,7 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
     if (pathname === '/plant') {
       if (m === 'GET') {
         return send(200, sim ? { type: sim.type, size: sim.size, seed: sim.seed, appliedAt: sim.appliedAt, startSimTime: sim.startSimTime, counts: sim.plant.counts,
-          ...(({ nodes, machines }) => ({ nodes, machines }))(previewShape(sim.plant, false)) } : null);
+          ...(({ enterprise, site, nodes, machines }) => ({ enterprise, site, nodes, machines }))(previewShape(sim.plant, false)) } : null);
       }
       if (m === 'POST') {
         const b = await readBody(req);
@@ -142,12 +146,13 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
           if (b.modes) { for (const [code, mode] of Object.entries(b.modes)) { const x = sim.machines.find(y => y.code === code); if (x) { x.mode = mode; } } }
           if (b.faultRate !== undefined) { sim.faultRate = Math.max(0, Math.min(5, Number(b.faultRate))); }
           if (b.noise !== undefined) { sim.noise = Math.max(0, Math.min(5, Number(b.noise))); }
+          broadcast('plant', { type: b.type, size: sz, seed: sd });
         }, applyDelayMs);
         return send(202, { type: b.type, size: sz, seed: sd, counts });
       }
     }
 
-    if (m === 'GET' && pathname === '/state') { return send(200, sim.state()); }
+    if (m === 'GET' && pathname === '/state') { return send(200, stateBody()); }
     if (m === 'GET' && pathname === '/tree') { return send(200, sim.tree()); }
 
     if (seg[0] === 'machines' && seg[1]) {
@@ -169,15 +174,24 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
       }
     }
 
-    if (m === 'GET' && pathname === '/tags') {
+    const tagsRoute = (m === 'GET' && pathname === '/tags') || (m === 'GET' && seg[0] === 'plant-types' && seg[2] === 'tags');
+    if (tagsRoute) {
       let tags = sim.plant.tags;
+      let label = sim.type + '-' + sim.size;
+      if (seg[0] === 'plant-types') {
+        const sz = q.get('size') || 'M';
+        const pl = catalog.resolve(seg[1], sz);
+        if (pl === null) { return fail(404, 'unknown plant type ' + seg[1]); }
+        if (pl === undefined) { return fail(400, 'plant type ' + seg[1] + ' has no size ' + sz); }
+        tags = pl.tags; label = seg[1] + '-' + sz;
+      }
       const sub = q.get('subscription');
       if (sub) { if (!['A', 'B', 'none'].includes(sub)) { return fail(400, 'subscription must be A, B or none'); } tags = tags.filter(t => t.subscription === sub); }
       if (q.get('workunit')) { tags = tags.filter(t => t.workunit === q.get('workunit')); }
       if ((q.get('format') || 'json') === 'csv') {
         const body = [TAG_CSV_COLUMNS.join(','), ...tags.map(t => TAG_CSV_COLUMNS.map(c => csvCell(t[c])).join(','))].join('\n') + '\n';
         res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'access-control-allow-origin': '*',
-          'content-disposition': 'attachment; filename="' + sim.type + '-' + sim.size + '-tags' + (sub ? '-sub' + sub : '') + '.csv"' });
+          'content-disposition': 'attachment; filename="' + label + '-tags' + (sub ? '-sub' + sub : '') + '.csv"' });
         return res.end(body);
       }
       return send(200, tags);
@@ -192,7 +206,7 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
     if (m === 'GET' && pathname === '/stream') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'access-control-allow-origin': '*', 'x-accel-buffering': 'no' });
       res.write('retry: 2000\n\n');
-      res.write('event: state\ndata: ' + JSON.stringify(sim.state()) + '\n\n');
+      res.write('event: state\ndata: ' + JSON.stringify(stateBody()) + '\n\n');
       sse.add(res);
       req.on('close', () => sse.delete(res));
       return undefined;
@@ -256,9 +270,11 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
     let p = url.pathname;
     try {
       if (p.startsWith('/api/sim/') || p === '/api/sim') { p = p.slice('/api/sim'.length) || '/'; return await api(req, res, p, url.searchParams); }
+      const svc = p.match(/^\/api\/(harness|collector|netctl|qdb)(\/.*)?$/);
+      if (svc) { return await services.handle(svc[1], req, res, svc[2] || '/', url.searchParams); }
       if (p.startsWith('/api/')) {
-        res.writeHead(502, { 'content-type': 'application/json' });
-        return res.end(JSON.stringify({ error: 'not mocked in wave 1: ' + p.split('/')[2] }));
+        res.writeHead(404, { 'content-type': 'application/json' });
+        return res.end(JSON.stringify({ error: 'no such service' }));
       }
       if (staticDir && req.method === 'GET') { return serveStatic(req, res, p); }
       return await api(req, res, p, url.searchParams);
@@ -271,11 +287,12 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
   return {
     server,
     get sim() { return sim; },
+    services: () => services,
     listen(port = 4951, host = '127.0.0.1') {
       return new Promise(resolve => server.listen(port, host, () => resolve('http://' + host + ':' + server.address().port)));
     },
     close() {
-      clearInterval(ticker); clearInterval(stateTicker);
+      clearInterval(ticker); clearInterval(stateTicker); services.close();
       for (const r of sse) { r.end(); }
       return new Promise(resolve => server.close(() => resolve()));
     }

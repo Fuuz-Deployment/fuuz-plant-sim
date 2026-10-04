@@ -5,7 +5,7 @@ import { sim } from '../lib/api.js';
 import { int, one, pct, duration, unit, clock } from '../lib/format.js';
 import { STATES, PRODUCING, DARK_INK, label, stateVar, exceptionRank, RANK_WHY } from '../lib/states.js';
 import { Badge, Banner, Icon, Kpi, ModeBadge, Progress, Search } from '../components/ui.jsx';
-import EChart, { axisStyle, baseOption } from '../components/EChart.jsx';
+import EChart, { axisStyle, baseOption, TIME_LABELS } from '../components/EChart.jsx';
 
 /* Floor: what needs attention right now? Exceptions first (Fault / alarms / Starved / Blocked),
  * then Area › Line › WorkUnit tiles. Live from /stream (or /state on the poll tick).
@@ -13,7 +13,8 @@ import EChart, { axisStyle, baseOption } from '../components/EChart.jsx';
 const TOP_N = 6;
 
 export default function Floor() {
-  const { live, plantKey } = useConsole();
+  const { live, plantKey, go } = useConsole();
+  const open = code => go('#workunit/' + encodeURIComponent(code));
   const plantDetail = usePoll(() => sim.plant(), [plantKey]);
   const [q, setQ] = useState('');
   const [area, setArea] = useState('');
@@ -80,7 +81,7 @@ export default function Floor() {
           </div>
           {exceptions.length ? (
             <div className="tiles" style={{ padding: 16 }}>
-              {shown.map(({ m, rank }) => <MachineTile key={m.code} m={m} now={now} proc={procBy.get(m.code)} why={RANK_WHY[rank]} exception />)}
+              {shown.map(({ m, rank }) => <MachineTile key={m.code} m={m} now={now} proc={procBy.get(m.code)} why={RANK_WHY[rank]} exception onOpen={() => open(m.code)} />)}
             </div>
           ) : (
             <div className="attention-empty"><span className="dot" />{needle || area ? 'Nothing in this selection needs attention.' : 'Nothing needs attention: no faults, alarms, starved or blocked machines.'}</div>
@@ -92,7 +93,7 @@ export default function Floor() {
       {areas.filter(a => !area || a === area).map(a => {
         const ms = machines.filter(m => m.areaCode === a);
         if (!ms.length) { return null; }
-        return <Area key={a} code={a} machines={ms} nodeBy={nodeBy} now={now} procBy={procBy} defaultOpen={all.length <= 40 || ms.some(m => exceptionRank(m) !== null)} />;
+        return <Area key={a} open={open} code={a} machines={ms} nodeBy={nodeBy} now={now} procBy={procBy} defaultOpen={all.length <= 40 || ms.some(m => exceptionRank(m) !== null)} />;
       })}
       {!machines.length ? <div className="empty">No machine matches “{q}”.</div> : null}
     </>
@@ -119,7 +120,7 @@ function FloorHead({ q, setQ, area, setArea, areas, nodeBy }) {
   );
 }
 
-function Area({ code, machines, nodeBy, now, procBy, defaultOpen }) {
+function Area({ code, machines, nodeBy, now, procBy, defaultOpen, open: openWu }) {
   const [open, setOpen] = useState(defaultOpen);
   const node = nodeBy.get(code);
   const lines = [...new Set(machines.map(m => m.lineCode))];
@@ -145,7 +146,7 @@ function Area({ code, machines, nodeBy, now, procBy, defaultOpen }) {
               <div key={l} className="line-group" style={{ '--n': Math.min(ms.length, 4) }}>
                 <div className="line-head"><span>{nodeBy.get(l)?.name || l}</span><span className="code">{l}</span></div>
                 <div className="tiles">
-                  {ms.map(m => <MachineTile key={m.code} m={m} now={now} proc={procBy.get(m.code)} exception={exceptionRank(m) !== null} />)}
+                  {ms.map(m => <MachineTile key={m.code} m={m} now={now} proc={procBy.get(m.code)} exception={exceptionRank(m) !== null} onOpen={() => openWu(m.code)} />)}
                 </div>
               </div>
             );
@@ -159,7 +160,7 @@ function Area({ code, machines, nodeBy, now, procBy, defaultOpen }) {
 const sevClass = s => 'chip sev' + Math.max(1, Math.min(5, s || 1));
 
 /* One machine: state band, identity + mode, speed, unit of work, job progress, counts, alarms. */
-export function MachineTile({ m, now, proc, why, exception }) {
+export function MachineTile({ m, now, proc, why, exception, onOpen }) {
   const since = now - Date.parse(m.stateSince);
   const flow = proc === 'continuousFlow';
   const job = m.job;
@@ -168,7 +169,8 @@ export function MachineTile({ m, now, proc, why, exception }) {
   const sev = Math.max(0, ...(m.alarms || []).map(a => a.severity || 0));
   const tone = exception && sev >= 3 && m.state !== 'Fault' && !['Starved', 'Blocked', 'Maintenance'].includes(m.state) ? (sev >= 4 ? 'var(--bad)' : 'var(--warn)') : undefined;
   return (
-    <article className={'tile' + (exception ? ' exception' : '')} style={{ '--st': stateVar(m.state), '--tone': tone }} aria-label={m.code + ' ' + m.state}>
+    <article className={'tile' + (exception ? ' exception' : '') + (onOpen ? ' openable' : '')} style={{ '--st': stateVar(m.state), '--tone': tone }} aria-label={m.code + ' ' + m.state}
+      {...(onOpen ? { role: 'link', tabIndex: 0, title: 'Open ' + m.code, onClick: onOpen, onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } } } : {})}>
       <div className={'band' + (DARK_INK.has(m.state) ? ' dark-ink' : '')}>
         <span className="state">{label(m.state)}</span>
         {m.reason ? <span className="reason">{m.reason}</span> : null}
@@ -207,7 +209,7 @@ export function MachineTile({ m, now, proc, why, exception }) {
         {m.alarms?.length ? (
           <div className="chips" aria-label="Active alarms">
             {m.alarms.slice().sort((a, b) => b.severity - a.severity).map(a => (
-              <span key={a.code} className={sevClass(a.severity)} title={'Severity ' + a.severity + ' since ' + clock(Date.parse(a.since)) + ' (sim time)'}>
+              <span key={a.code} className={sevClass(a.severity)} title={(a.text ? a.text + ' · ' : '') + (a.moduleCode ? a.moduleCode + ' · ' : '') + 'severity ' + a.severity + ' since ' + clock(Date.parse(a.since)) + ' (sim time)'}>
                 {a.code}<span className="sev">S{a.severity}</span>
               </span>
             ))}
@@ -240,7 +242,7 @@ function ProducingChart({ history, total }) {
             + 'Need attention <b>' + p.exceptions + '</b><div style="margin-top:6px;line-height:1.6">' + rows.join('<br/>') + '</div>';
         }
       },
-      xAxis: { type: 'time', ...axisStyle(t), splitLine: { show: false } },
+      xAxis: { type: 'time', ...axisStyle(t), axisLabel: { ...axisStyle(t).axisLabel, formatter: TIME_LABELS, hideOverlap: true, showMinLabel: false, showMaxLabel: false }, splitLine: { show: false } },
       yAxis: [
         { type: 'value', min: 0, max: 100, interval: 25, ...axisStyle(t), axisLabel: { ...axisStyle(t).axisLabel, formatter: '{value}%' } },
         { type: 'value', min: 0, max: Math.max(1, total), minInterval: 1, ...axisStyle(t), splitLine: { show: false }, position: 'right' }

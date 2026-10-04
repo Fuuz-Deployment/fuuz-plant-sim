@@ -21,7 +21,7 @@
       "id": "accumulatorBladderLeak", "name": "Accumulator bladder / pre-charge loss", "category": "hydraulic", "mtbfHours": 10000,
       "onsetToPHours": { "min": 100, "max": 500 }, "pfHours": { "min": 300, "max": 1000 },
       "effects": [
-        { "signal": "AccumulatorPrecharge", "mode": "mul", "shape": "linear", "magnitude": -0.45 },
+        { "signal": "AccumulatorPrecharge", "mode": "mul", "shape": "linear", "magnitude": -0.45, "applyTo": "target" },
         { "signal": "HeaderPressure", "mode": "add", "shape": "noise", "magnitude": 3 }
       ],
       "atFailure": { "state": "Slow", "reason": "HYDRAULIC", "durationMin": { "min": 60, "max": 180 } }

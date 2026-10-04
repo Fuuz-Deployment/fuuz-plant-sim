@@ -1,6 +1,6 @@
 {
   "$schema": "../../contracts/archetype.schema.json", "id": "checkweigher", "kind": "module", "name": "Checkweigher",
-  "description": "In-motion checkweigher: one weight per piece (param.targetG; override NetWeight to follow a filler signal via wu.*), rolling mean, underweight reject rate 0.2-0.5 %. Weigh-belt wear adds vibration scatter. Cyclic machines only (latches on piece).",
+  "description": "In-motion checkweigher: one weight per piece (param.targetG; instances override NetWeight / MeanWeight to follow product.packG or a filler signal via wu.*), rolling mean, underweight reject rate 0.2-0.5 %. Weigh-belt wear adds vibration scatter. Cyclic machines only (latches on piece).",
   "industries": ["food-beverage"], "params": { "targetG": 690 },
   "signals": [
     {
@@ -22,7 +22,7 @@
       "onsetToPHours": { "min": 100, "max": 300 }, "pfHours": { "min": 200, "max": 500 },
       "effects": [
         { "signal": "NetWeight", "mode": "add", "shape": "noise", "magnitude": 2 },
-        { "signal": "UnderweightRate", "mode": "add", "shape": "exp", "magnitude": 1.5 }
+        { "signal": "UnderweightRate", "mode": "add", "shape": "exp", "magnitude": 1.5, "applyTo": "target" }
       ],
       "atFailure": { "reason": "QUALITY", "durationMin": { "min": 30, "max": 60 } }
     }

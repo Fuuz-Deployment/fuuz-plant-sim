@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { parse, identifiers } from './lib/expr.mjs';
+import { parse, identifiers, compile } from './lib/expr.mjs';
 import { loadCatalog, resolvePlant, includedKeys, MACHINE_LEVELS, MODULE_LEVELS, STATES } from './lib/resolve.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -117,7 +117,8 @@ export function validateAll({ root = ROOT, only = null } = {}) {
     const data = raw(p._file);
     if (!vProf(data)) { schemaErrors(vProf, where); continue; }
     if (p._dir !== p.id) { err(where, 'id must equal the folder name'); }
-    const uowAttrs = new Set((p.unitOfWork.attributes || []).map(x => x.name));
+    /* engine-provided unit-of-work fields + the profile's declared attributes */
+    const uowAttrs = new Set(['id', 'materialCode', 'mults', 'lengthM', 'weightKg', ...(p.unitOfWork.attributes || []).map(x => x.name)]);
     const keys = new Set();
     const materialCodes = new Set((p.materials || []).map(m => m.code));
     for (const pr of p.products || []) { for (const mc of pr.materialCodes || []) { if (!materialCodes.has(mc)) { err(where, 'product ' + pr.code + ' references unknown material ' + mc); } } }
@@ -184,7 +185,19 @@ export function validateAll({ root = ROOT, only = null } = {}) {
       /* fact budget (plc-interface.md § Count batching): ≤ 30 facts per sim-minute per WorkUnit at nominal rate */
       if (m.plc.facts) {
         const pr = m.process;
-        const lit = v => (typeof v === 'number' ? v : null);
+        /* a rate may be an expression of uow/product/param: take the worst case over every material x product */
+        const rng = { rand: () => 0.5, gauss: () => 0 };
+        const contexts = [];
+        for (const mat of (p.materials && p.materials.length ? p.materials : [{ code: '', attributes: {} }])) {
+          for (const prod of (p.products && p.products.length ? p.products : [{ code: '', attributes: {} }])) {
+            contexts.push({ uow: { materialCode: mat.code, ...mat.attributes }, product: { code: prod.code, toolingCode: prod.toolingCode, ...(prod.attributes || {}) }, param: m.params, running: 1, speedPct: 1, load: 1, state: 'Running' });
+          }
+        }
+        const lit = v => {
+          if (typeof v === 'number') { return v; }
+          if (typeof v !== 'string') { return null; }
+          try { const f = compile(v, rng); const xs = contexts.map(c => Number(f(c))).filter(Number.isFinite); return xs.length ? Math.max(...xs) : null; } catch { return null; }
+        };
         let ppm = null;
         if (pr.type === 'continuousStrip' && lit(pr.nominalSpeed) !== null && pr.pieceLengthM) { ppm = lit(pr.nominalSpeed) / pr.pieceLengthM.min * (pr.multsPerPass ? pr.multsPerPass.max : 1); }
         if (pr.type === 'cyclic' && lit(pr.nominalCpm) !== null) { ppm = lit(pr.nominalCpm) * (pr.partsPerCycle || 1); }
@@ -237,6 +250,23 @@ export function validateAll({ root = ROOT, only = null } = {}) {
       }
     }
     if (!binding) { for (const s of ['S', 'M', 'L']) { if (p.sizes[s]) { sizes[s] = resolvePlant({ profile: p, archetypes: cat.archetypes, size: s }).counts; } } }
+
+    /* peer.* reads that fall silent at a smaller size: the reader is included, the peer is not, so it reads 0 */
+    for (const s of ['S', 'M']) {
+      if (!p.sizes[s]) { continue; }
+      let small;
+      try { small = resolvePlant({ profile: p, archetypes: cat.archetypes, size: s }); } catch { continue; }
+      const present = new Set(small.machines.map(m => m.key.replace(/-/g, '_')));
+      for (const m of small.machines) {
+        const ids = new Set();
+        const grab = o => { if (o && typeof o === 'object') { for (const v of Object.values(o)) { if (typeof v === 'string') { try { identifiers(parse(v), ids); } catch { /* reported elsewhere */ } } else { grab(v); } } } };
+        grab({ signals: m.signals, failureModes: m.failureModes, quality: m.quality, process: m.process, modules: m.modules.map(x => x.signals) });
+        /* meters that SUM their peers are right to read an absent machine as 0 (it draws nothing) */
+        if (m.archetype === 'plantPowerMeter') { continue; }
+        const missing = [...new Set([...ids].filter(id => id.startsWith('peer.') && !present.has(id.split('.')[1])).map(id => id.split('.')[1]))];
+        if (missing.length) { warn(where + ' size ' + s + ' machine ' + m.key, 'peer.' + missing.join(', peer.') + ' read 0 (not in size ' + s + '): check the expression is guarded'); }
+      }
+    }
     report.plantTypes.push({ id: p.id, name: p.name, bound: !!binding, sizes });
   }
 

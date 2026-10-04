@@ -629,6 +629,19 @@
             },
             "event": {
               "$ref": "#/$defs/eventName"
+            },
+            "atP": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Planned (condition-based) replacement: when set, the repair happens at this fraction of the P→F interval with probability planProb, as Maintenance with reason PLANNED_REPAIR, instead of running to F. Truth records cleared_ts with no F."
+            },
+            "planProb": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 1,
+              "description": "Chance a given episode is caught by planned maintenance (the rest run to F) — so the analytics still see failures."
             }
           }
         }

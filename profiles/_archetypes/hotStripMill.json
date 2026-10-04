@@ -25,7 +25,7 @@
     },
     {
       "name": "WorkRollTonnes", "dataType": "UInt32", "unit": "t", "lo": 0, "hi": 1000000, "class": "COUNTER", "push": "5m",
-      "behavior": { "type": "counter", "on": "cycle", "increment": "param.slabT", "resetOn": "changeoverEnd" }
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.slabT", "resetOn": "changeoverEnd", "initial": { "min": 0, "max": 1500 } }
     }
   ],
   "failureModes": [

@@ -80,7 +80,8 @@ export class MockPlant {
       activeFailures: [], alarms: [], sensorFaults: [],
       factsSeq: Math.floor(this.r(200, 1500)), eventsSeq: Math.floor(this.r(2000, 6000)), cmdLastSeq: 0,
       events: [], facts: [], commands: [],
-      flow, cycleMode: m.process?.type === 'cyclic'
+      flow, cycleMode: m.process?.type === 'cyclic',
+      tooling: m.archetype === 'rollFormer' ? 'T-TRIM' : null
     };
     x.scrapCount = Math.floor(x.goodCount * this.r(0.004, 0.02));
     if (!flow && this.uowKind) { this.newUow(x, true); }
@@ -114,8 +115,7 @@ export class MockPlant {
 
   event(x, kind, data) {
     x.eventsSeq += 1;
-    const rec = { id: x.code + ':E' + x.eventsSeq, seq: x.eventsSeq, kind, occurredAt: this.iso(), data };
-    Object.defineProperty(rec, 'workUnit', { value: x.code, enumerable: false });
+    const rec = { id: x.code + ':E' + x.eventsSeq, seq: x.eventsSeq, kind, occurredAt: this.iso(), workUnit: x.code, data };
     x.events.push(rec); if (x.events.length > RING_EVENTS) { x.events.shift(); }
     this.globalEvents.push(rec); if (this.globalEvents.length > 2000) { this.globalEvents.shift(); }
     this.emit('event', rec);
@@ -304,15 +304,15 @@ export class MockPlant {
       code: x.code, name: x.def.name, path: x.def.path, areaCode: x.def.areaCode, lineCode: x.def.lineCode,
       archetype: x.def.archetype, mode: x.mode, state: x.state, stateIndex: STATES.indexOf(x.state), reason: x.reason,
       stateSince: this.iso(x.stateSince),
-      speed: Math.round(x.speed * 10) / 10, speedUnit: x.speedUnit, phase: null,
+      speed: Math.round(x.speed * 10) / 10, nominalSpeed: x.nominal, speedUnit: x.speedUnit, phase: null,
       uow: x.uow ? { id: x.uow.id, materialCode: x.uow.materialCode, remainingPct: Math.round(x.uow.remainingPct) } : null,
       job: x.job ? { workOrderNumber: x.job.workOrderNumber, cutLineSeq: x.job.cutLineSeq, lengthM: x.job.lengthM, quantity: x.job.quantity, done: x.job.done } : null,
       goodCount: x.goodCount, scrapCount: x.scrapCount, runHours: Math.round(x.runHours * 10) / 10,
       activeFailures: x.activeFailures.map(({ truthId, id, name, moduleCode, p, phase }) => ({ truthId, id, name, moduleCode, p: Math.round(p * 100) / 100, phase })),
-      /* contract shape only ({code, severity, since}); text/moduleCode are a proposed addition */
-      alarms: x.alarms.map(a => ({ code: a.code, severity: a.severity, since: a.since })),
+      alarms: x.alarms.map(a => ({ code: a.code, severity: a.severity, since: a.since, text: a.text || '', moduleCode: a.moduleCode || '' })),
       sensorFaults: x.sensorFaults,
-      factsSeq: x.factsSeq, eventsSeq: x.eventsSeq, cmdLastSeq: x.cmdLastSeq
+      factsSeq: x.factsSeq, eventsSeq: x.eventsSeq, cmdLastSeq: x.cmdLastSeq,
+      paused: !!x.pausedByMes, tooling: x.tooling ?? null
     };
   }
 
@@ -363,7 +363,7 @@ export class MockPlant {
       tagsBy.get(owner).push(t);
     }
     const build = n => {
-      const out = { code: n.code, name: n.name, level: n.level, status: n.status, children: (kids.get(n.code) || []).map(build) };
+      const out = { key: n.key, code: n.code, name: n.name, level: n.level, status: n.status, path: n.path, children: (kids.get(n.code) || []).map(build) };
       const owner = tagsBy.get(n.code);
       if (owner) {
         const x = byCode.get(owner[0].workunit);
@@ -382,7 +382,7 @@ export class MockPlant {
     const c = cmdCode || 'CMD-' + String(seq).padStart(6, '0');
     let fail = null;
     switch (type) {
-      case 'SelectTooling': if (x.uow) { fail = 'a coil is mounted'; } else { this.setState(x, 'Changeover', 'TOOLING'); this.fact(x, 'ToolingChanged', { toolingCode: payload.toolingCode || null }); } break;
+      case 'SelectTooling': if (x.uow) { fail = 'a coil is mounted'; } else { x.tooling = payload.toolingCode || null; this.setState(x, 'Changeover', 'TOOLING'); this.fact(x, 'ToolingChanged', { toolingCode: payload.toolingCode || null }); } break;
       case 'CoilOn': if (x.uow) { fail = 'a coil is already mounted'; } else { x.uow = { id: payload.lotNumber || 'C-MANUAL', materialCode: payload.materialCode || '', remainingPct: 100, totalMin: 30 }; this.setState(x, 'Changeover', 'COIL_CHANGE'); } break;
       case 'CoilOff': if (x.job && PRODUCING.has(x.state)) { fail = 'a job is running'; } else { if (x.uow) { this.fact(x, 'CoilEnd', { lotNumber: x.uow.id, remainingKg: 0, lengthRunM: 0 }); } x.uow = null; } break;
       case 'LoadJob': if (x.job) { fail = 'another job is loaded'; } else { x.job = { workOrderNumber: payload.workOrderNumber, cutLineSeq: 0, lengthM: null, quantity: 0, done: 0, linesLeft: 0 }; } break;
@@ -398,9 +398,7 @@ export class MockPlant {
       default: fail = 'unknown command type ' + type;
     }
     x.cmdLastSeq = seq;
-    const rec = { seq, code: c, type, payload, receivedAt: this.iso(), status: fail ? 'Failed' : 'Acknowledged', message: fail || 'ok' };
-    /* the contract's command record has no machine field; keep it off the wire, use it for filtering */
-    Object.defineProperty(rec, 'workUnit', { value: x.code, enumerable: false });
+    const rec = { workUnit: x.code, seq, code: c, type, payload, receivedAt: this.iso(), status: fail ? 'Failed' : 'Acknowledged', message: fail || 'ok', source: 'api' };
     x.commands.push(rec); if (x.commands.length > 50) { x.commands.shift(); }
     this.globalCommands.push(rec); if (this.globalCommands.length > 1000) { this.globalCommands.shift(); }
     this.fact(x, fail ? 'CommandFailed' : 'CommandAck', { commandCode: c, commandSeq: seq, message: fail || 'ok' });
@@ -414,7 +412,7 @@ export class MockPlant {
       for (const f of x.def.failureModes) {
         const a = x.activeFailures.find(y => y.id === f.id);
         out.push({ machine: x.code, moduleCode: f.moduleCode || '', failureMode: f.id, name: f.name, category: f.category || '', usageDriven: !!f.usageDriven || !!f.usage,
-          active: !!a, p: a ? Math.round(a.p * 100) / 100 : 0, phase: a ? a.phase : null, truthId: a ? a.truthId : null });
+          active: !!a, p: a ? Math.round(a.p * 100) / 100 : 0, phase: a ? a.phase : null, truthId: a ? a.truthId : null, hold: !!a?.hold });
       }
     }
     return out;

@@ -35,9 +35,9 @@
       "id": "bagBlinding", "name": "Filter bag blinding", "category": "process", "mtbfHours": 6000, "onsetToPHours": { "min": 200, "max": 800 },
       "pfHours": { "min": 300, "max": 900 },
       "effects": [
-        { "signal": "DifferentialPressure", "mode": "add", "shape": "exp", "magnitude": "running * 1100" },
-        { "signal": "Airflow", "mode": "mul", "shape": "exp", "magnitude": -0.3 },
-        { "signal": "FanMotorCurrent", "mode": "mul", "shape": "exp", "magnitude": -0.12 }
+        { "signal": "DifferentialPressure", "mode": "add", "shape": "exp", "magnitude": "running * 1100", "applyTo": "target" },
+        { "signal": "Airflow", "mode": "mul", "shape": "exp", "magnitude": -0.3, "applyTo": "target" },
+        { "signal": "FanMotorCurrent", "mode": "mul", "shape": "exp", "magnitude": -0.12, "applyTo": "target" }
       ],
       "atFailure": { "state": "Slow", "reason": "FILTER", "durationMin": { "min": 120, "max": 480 } }
     },
@@ -45,14 +45,15 @@
       "id": "bagRupture", "name": "Filter bag rupture (emissions)", "category": "process", "mtbfHours": 5000, "onsetToPHours": { "min": 1, "max": 12 },
       "pfHours": { "min": 4, "max": 48 },
       "effects": [
-        { "signal": "Emissions", "mode": "add", "shape": "exp", "magnitude": "running * 25" },
-        { "signal": "DifferentialPressure", "mode": "add", "shape": "linear", "magnitude": "running * -120" }
+        { "signal": "Emissions", "mode": "add", "shape": "exp", "magnitude": "running * 25", "applyTo": "target" },
+        { "signal": "DifferentialPressure", "mode": "add", "shape": "linear", "magnitude": "running * -120", "applyTo": "target" }
       ],
       "atFailure": { "reason": "FILTER", "durationMin": { "min": 120, "max": 360 }, "alarm": "emissionsHigh" }
     },
     {
       "id": "fanBearingWear", "name": "ID fan bearing wear", "category": "bearing", "mtbfHours": 15000, "onsetToPHours": { "min": 300, "max": 1000 },
-      "pfHours": { "min": 300, "max": 900 }, "effects": [{ "signal": "FanVibration", "mode": "add", "shape": "exp", "magnitude": "running * 8" }],
+      "pfHours": { "min": 300, "max": 900 },
+      "effects": [{ "signal": "FanVibration", "mode": "add", "shape": "exp", "magnitude": "running * 8", "applyTo": "target" }],
       "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 960 } }
     }
   ],

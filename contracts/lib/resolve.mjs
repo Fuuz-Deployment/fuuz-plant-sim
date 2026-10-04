@@ -231,7 +231,8 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
     namespaceUri: NAMESPACE_URI,
     enterprise, site, nodes, machines, lines, tags, counts,
     unitOfWork: profile.unitOfWork, materials: profile.materials || [], products: profile.products || [],
-    shifts: profile.shifts || {}, ambient: profile.ambient || {}, reasons: profile.reasons || {}
+    shifts: profile.shifts || {}, ambient: profile.ambient || {}, reasons: profile.reasons || {},
+    reasonRoles: profile.reasonRoles || {}
   };
 }
 

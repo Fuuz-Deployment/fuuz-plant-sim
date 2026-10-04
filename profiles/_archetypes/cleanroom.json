@@ -39,24 +39,24 @@
       "id": "ahuFilterLoading", "name": "AHU filter bank loading", "category": "process", "mtbfHours": 4000, "onsetToPHours": { "min": 100, "max": 400 },
       "pfHours": { "min": 300, "max": 900 },
       "effects": [
-        { "signal": "FilterDp", "mode": "add", "shape": "linear", "magnitude": 280 },
-        { "signal": "SupplyAirflow", "mode": "mul", "shape": "linear", "magnitude": -0.2 },
-        { "signal": "RoomDp", "mode": "add", "shape": "linear", "magnitude": -7 }
+        { "signal": "FilterDp", "mode": "add", "shape": "linear", "magnitude": 280, "applyTo": "target" },
+        { "signal": "SupplyAirflow", "mode": "mul", "shape": "linear", "magnitude": -0.2, "applyTo": "target" },
+        { "signal": "RoomDp", "mode": "add", "shape": "linear", "magnitude": -7, "applyTo": "target" }
       ],
       "atFailure": { "state": "Slow", "reason": "ENV_SPEC", "durationMin": { "min": 240, "max": 720 } }
     },
     {
       "id": "humidifierFailure", "name": "AHU humidifier failure", "category": "process", "mtbfHours": 3000, "onsetToPHours": { "min": 24, "max": 120 },
-      "pfHours": { "min": 24, "max": 120 }, "effects": [{ "signal": "RoomRh", "mode": "add", "shape": "exp", "magnitude": -20 }],
+      "pfHours": { "min": 24, "max": 120 }, "effects": [{ "signal": "RoomRh", "mode": "add", "shape": "exp", "magnitude": -20, "applyTo": "target" }],
       "atFailure": { "reason": "ENV_SPEC", "durationMin": { "min": 60, "max": 240 } }
     },
     {
       "id": "ahuFanBeltWear", "name": "AHU fan belt wear / slip", "category": "wear", "mtbfHours": 5000, "onsetToPHours": { "min": 100, "max": 300 },
       "pfHours": { "min": 100, "max": 400 },
       "effects": [
-        { "signal": "SupplyAirflow", "mode": "mul", "shape": "exp", "magnitude": -0.15 },
-        { "signal": "RoomDp", "mode": "add", "shape": "exp", "magnitude": -6 },
-        { "signal": "Particles05", "mode": "mul", "shape": "exp", "magnitude": 0.6 }
+        { "signal": "SupplyAirflow", "mode": "mul", "shape": "exp", "magnitude": -0.15, "applyTo": "target" },
+        { "signal": "RoomDp", "mode": "add", "shape": "exp", "magnitude": -6, "applyTo": "target" },
+        { "signal": "Particles05", "mode": "mul", "shape": "exp", "magnitude": 0.6, "applyTo": "target" }
       ],
       "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 120, "max": 360 } }
     }

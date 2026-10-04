@@ -13,13 +13,13 @@
     },
     {
       "name": "BladeCycles", "dataType": "UInt32", "unit": "loaves", "lo": 0, "hi": 100000000, "class": "COUNTER", "push": "5m",
-      "behavior": { "type": "counter", "on": "cycle", "resetOn": "toolChange" }
+      "behavior": { "type": "counter", "on": "cycle", "resetOn": "toolChange", "initial": { "min": 0, "max": 250000 } }
     }
   ],
   "failureModes": [
     {
       "id": "slicerBladeWear", "name": "Slicer band-blade wear", "category": "tooling", "usageDriven": { "signal": "BladeCycles", "pAt": 300000, "fAt": 420000 },
-      "effects": [{ "signal": "SlicerMotorCurrent", "mode": "add", "shape": "exp", "magnitude": "running * 3" }],
+      "effects": [{ "signal": "SlicerMotorCurrent", "mode": "add", "shape": "exp", "magnitude": "running * 3", "applyTo": "target" }],
       "quality": [{ "characteristic": "sliceThickness", "shift": 0.6 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 20, "max": 40 } },
       "repair": { "resetsSignals": ["BladeCycles"], "event": "toolChange" }
     }

@@ -31,7 +31,7 @@
     },
     {
       "name": "PierceCount", "dataType": "UInt32", "unit": "pierces", "lo": 0, "hi": 100000000, "class": "COUNTER", "push": "5m",
-      "behavior": { "type": "counter", "on": "cycle", "increment": "param.piercesPerSheet", "resetOn": "changeoverEnd" }
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.piercesPerSheet", "resetOn": "changeoverEnd", "initial": { "min": 0, "max": 2000 } }
     }
   ],
   "failureModes": [
@@ -39,22 +39,23 @@
       "id": "windowContamination", "name": "Protective window contamination (spatter)", "category": "process", "mtbfHours": 150,
       "onsetToPHours": { "min": 2, "max": 12 }, "pfHours": { "min": 6, "max": 36 },
       "effects": [
-        { "signal": "WindowContamination", "mode": "add", "shape": "exp", "magnitude": "running * 70" },
-        { "signal": "CuttingHeadTemp", "mode": "add", "shape": "exp", "magnitude": "running * 25" }
+        { "signal": "WindowContamination", "mode": "add", "shape": "exp", "magnitude": "running * 70", "applyTo": "target" },
+        { "signal": "CuttingHeadTemp", "mode": "add", "shape": "exp", "magnitude": "running * 25", "applyTo": "target" }
       ],
       "quality": [{ "characteristic": "edgeDross", "shift": 0.12 }], "atFailure": { "reason": "CONSUMABLE", "durationMin": { "min": 10, "max": 20 } }
     },
     {
       "id": "nozzleWear", "name": "Cutting nozzle wear", "category": "tooling", "usageDriven": { "signal": "PierceCount", "pAt": 3000, "fAt": 4500 },
-      "effects": [{ "signal": "AssistGasFlow", "mode": "mul", "shape": "exp", "magnitude": 0.3 }], "quality": [{ "characteristic": "edgeDross", "shift": 0.15 }],
-      "atFailure": { "reason": "TOOLING", "durationMin": { "min": 5, "max": 15 } }, "repair": { "resetsSignals": ["PierceCount"], "event": "toolChange" }
+      "effects": [{ "signal": "AssistGasFlow", "mode": "mul", "shape": "exp", "magnitude": 0.3, "applyTo": "target" }],
+      "quality": [{ "characteristic": "edgeDross", "shift": 0.15 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 5, "max": 15 } },
+      "repair": { "resetsSignals": ["PierceCount"], "event": "toolChange" }
     },
     {
       "id": "diodeDegradation", "name": "Laser pump-diode degradation", "category": "electrical", "mtbfHours": 30000,
       "onsetToPHours": { "min": 1000, "max": 3000 }, "pfHours": { "min": 1000, "max": 3000 },
       "effects": [
-        { "signal": "DiodeCurrentPct", "mode": "add", "shape": "linear", "magnitude": "running * 18" },
-        { "signal": "LaserPower", "mode": "mul", "shape": "exp", "magnitude": -0.08 }
+        { "signal": "DiodeCurrentPct", "mode": "add", "shape": "linear", "magnitude": "running * 18", "applyTo": "target" },
+        { "signal": "LaserPower", "mode": "mul", "shape": "exp", "magnitude": -0.08, "applyTo": "target" }
       ],
       "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 1440, "max": 4320 } }
     }

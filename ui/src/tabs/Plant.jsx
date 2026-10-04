@@ -100,9 +100,11 @@ function ActivePlantPanel() {
   );
 }
 
-function TagExport({ counts }) {
+function TagExport({ counts, type, size }) {
+  /* the active plant's lists, or (type + size) a plant that has not been applied yet */
+  const url = (sub, format) => (type ? sim.typeTagsUrl(type, { size, format, subscription: sub }) : sim.tagsUrl({ format, subscription: sub }));
   const link = (sub, format) => (
-    <a className="btn small" href={sim.tagsUrl({ format, subscription: sub })} download={'plant-sim-sub' + sub + '-tags.' + format}
+    <a className="btn small" href={url(sub, format)} download={(type ? type + '-' + size + '-' : 'plant-sim-') + 'sub' + sub + '-tags.' + format}
        title={'Download the subscription ' + sub + ' tag list as ' + format.toUpperCase()}>
       <Icon name="download" size={16} />{format.toUpperCase()}
     </a>
@@ -164,6 +166,12 @@ function Preview({ id, sizeParam }) {
             <BindingTree p={p} />
             <div className="preview-side">
               <ApplyPanel key={size} id={id} size={size} name={type?.name || id} counts={p.counts} isActive={isActive} />
+              {!isActive ? (
+                <section className="card card-pad stack" aria-label="Prepare subscriptions">
+                  <div><h2 className="h2">Prepare the gateway subscriptions</h2><div className="faint" style={{ fontSize: 12, marginTop: 4 }}>The tag lists this plant will publish, before you apply it.</div></div>
+                  <TagExport counts={p.counts} type={id} size={size} />
+                </section>
+              ) : null}
             </div>
           </div>
           <MachinesTable machines={p.machines} />

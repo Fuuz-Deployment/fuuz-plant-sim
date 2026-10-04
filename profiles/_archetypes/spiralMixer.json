@@ -30,8 +30,8 @@
       "id": "driveBeltSlip", "name": "Bowl / spiral drive belt slip", "category": "wear", "mtbfHours": 3000, "onsetToPHours": { "min": 48, "max": 200 },
       "pfHours": { "min": 48, "max": 240 },
       "effects": [
-        { "signal": "MotorPower", "mode": "mul", "shape": "exp", "magnitude": -0.18 },
-        { "signal": "MixerSpeed", "mode": "mul", "shape": "exp", "magnitude": -0.06 }
+        { "signal": "MotorPower", "mode": "mul", "shape": "exp", "magnitude": -0.18, "applyTo": "target" },
+        { "signal": "MixerSpeed", "mode": "mul", "shape": "exp", "magnitude": -0.06, "applyTo": "target" }
       ],
       "quality": [{ "characteristic": "doughTemp", "shift": -1.5 }], "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 60, "max": 180 } }
     }

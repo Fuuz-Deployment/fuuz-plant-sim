@@ -24,7 +24,10 @@
     {
       "id": "panelLeak", "name": "Water-cooled panel leak", "category": "structural", "mtbfHours": 4000, "onsetToPHours": { "min": 2, "max": 24 },
       "pfHours": { "min": 3, "max": 24 },
-      "effects": [{ "signal": "FlowImbalance", "mode": "add", "shape": "exp", "magnitude": 18 }, { "signal": "OffgasH2", "mode": "add", "shape": "exp", "magnitude": 4 }],
+      "effects": [
+        { "signal": "FlowImbalance", "mode": "add", "shape": "exp", "magnitude": 18, "applyTo": "target" },
+        { "signal": "OffgasH2", "mode": "add", "shape": "exp", "magnitude": 4, "applyTo": "target" }
+      ],
       "atFailure": { "reason": "WATER_LEAK", "durationMin": { "min": 120, "max": 480 }, "alarm": "waterLeak" }
     }
   ],

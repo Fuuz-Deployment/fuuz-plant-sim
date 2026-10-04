@@ -42,23 +42,24 @@
   "failureModes": [
     {
       "id": "returnFilterLoading", "name": "Return filter loading", "category": "hydraulic", "mtbfHours": 2500, "onsetToPHours": { "min": 50, "max": 200 },
-      "pfHours": { "min": 200, "max": 600 }, "effects": [{ "signal": "FilterDp", "mode": "add", "shape": "exp", "magnitude": "running * 3.2" }],
+      "pfHours": { "min": 200, "max": 600 },
+      "effects": [{ "signal": "FilterDp", "mode": "add", "shape": "exp", "magnitude": "running * 3.2", "applyTo": "target" }],
       "atFailure": { "reason": "FILTER", "durationMin": { "min": 30, "max": 90 }, "alarm": "filterClogged" }
     },
     {
       "id": "pumpWear", "name": "Hydraulic pump internal wear", "category": "hydraulic", "mtbfHours": 8000, "onsetToPHours": { "min": 200, "max": 600 },
       "pfHours": { "min": 300, "max": 900 },
       "effects": [
-        { "signal": "CaseDrainFlow", "mode": "add", "shape": "exp", "magnitude": "running * param.caseDrainLpm * 2.5" },
-        { "signal": "OilTemp", "mode": "add", "shape": "exp", "magnitude": 7 },
-        { "signal": "SystemPressure", "mode": "mul", "shape": "exp", "magnitude": -0.06 },
-        { "signal": "PumpVibration", "mode": "add", "shape": "exp", "magnitude": "running * 2.5" }
+        { "signal": "CaseDrainFlow", "mode": "add", "shape": "exp", "magnitude": "running * param.caseDrainLpm * 2.5", "applyTo": "target" },
+        { "signal": "OilTemp", "mode": "add", "shape": "exp", "magnitude": 7, "applyTo": "target" },
+        { "signal": "SystemPressure", "mode": "mul", "shape": "exp", "magnitude": -0.06, "applyTo": "target" },
+        { "signal": "PumpVibration", "mode": "add", "shape": "exp", "magnitude": "running * 2.5", "applyTo": "target" }
       ],
       "atFailure": { "reason": "HYDRAULIC", "durationMin": { "min": 240, "max": 720 } }
     },
     {
       "id": "externalSealLeak", "name": "External seal / hose leak", "category": "hydraulic", "mtbfHours": 5000, "onsetToPHours": { "min": 24, "max": 120 },
-      "pfHours": { "min": 48, "max": 240 }, "effects": [{ "signal": "ReservoirLevel", "mode": "add", "shape": "linear", "magnitude": -30 }],
+      "pfHours": { "min": 48, "max": 240 }, "effects": [{ "signal": "ReservoirLevel", "mode": "add", "shape": "linear", "magnitude": -30, "applyTo": "target" }],
       "atFailure": { "reason": "HYDRAULIC", "durationMin": { "min": 60, "max": 240 }, "alarm": "lowOilLevel" }
     }
   ],

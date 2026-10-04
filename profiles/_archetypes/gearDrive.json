@@ -30,8 +30,8 @@
       "id": "gearboxBearingWear", "name": "Gearbox bearing wear", "category": "bearing", "mtbfHours": 15000, "onsetToPHours": { "min": 300, "max": 1000 },
       "pfHours": { "min": 300, "max": 1000 },
       "effects": [
-        { "signal": "GearboxVibration", "mode": "add", "shape": "exp", "magnitude": "running * 8" },
-        { "signal": "GearboxOilTemp", "mode": "add", "shape": "exp", "magnitude": "running * 15" }
+        { "signal": "GearboxVibration", "mode": "add", "shape": "exp", "magnitude": "running * 8", "applyTo": "target" },
+        { "signal": "GearboxOilTemp", "mode": "add", "shape": "exp", "magnitude": "running * 15", "applyTo": "target" }
       ],
       "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 720, "max": 2160 } }
     },
@@ -39,7 +39,7 @@
       "id": "gearToothWear", "name": "Gear tooth pitting / wear", "category": "wear", "mtbfHours": 30000, "onsetToPHours": { "min": 1000, "max": 3000 },
       "pfHours": { "min": 1000, "max": 3000 },
       "effects": [
-        { "signal": "GearboxVibration", "mode": "add", "shape": "linear", "magnitude": "running * 3" },
+        { "signal": "GearboxVibration", "mode": "add", "shape": "linear", "magnitude": "running * 3", "applyTo": "target" },
         { "signal": "GearboxVibration", "mode": "add", "shape": "noise", "magnitude": 1 }
       ],
       "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 1440, "max": 4320 } }

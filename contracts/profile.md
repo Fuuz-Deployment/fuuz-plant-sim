@@ -111,16 +111,38 @@ The engine emits these per machine. Behaviours, failure modes and counters subsc
   tooling/pattern changeover (`changeoverMin`). Slitters set `multsPerPass`: one pass yields N mults.
 - **cyclic**: `nominalCpm` cycles/min × `partsPerCycle`. A unit of work is `uowCycles` cycles.
   Setup and changeover work as above.
+  - **`pitchM`** (v1.2): a coil-fed press consumes `pitchM` metres per cycle. A coil unit of work
+    then runs length/pitch cycles; `uow.lengthM` and `uow.weightKg` deplete, so payoff signals work.
+- **Slitting** (`continuousStrip.slitting`, v1.2): multi-job slit runs; see plc-interface.md § Slit
+  runs. `uow.mults` is the current strand count.
 - **batch**: phases run in order with sampled durations. While a phase runs, `phase` and `sp.*`
   are set. Only phases with `producing: true` count as Running. `turnaroundMin` runs between
   batches.
 - **continuousFlow**: a constant `nominalRate` with time-sliced lots (`uowDurationMin`).
+  Changeovers occur only when the product changes, or every `changeoverEveryUow` lots if that is
+  set (v1.2).
+- **batch** `turnaroundState` (v1.2): the state between batches (default Changeover; `Idle` for
+  machines that wait on demand, like CIP).
 
 **Reasons**:
 - setup uses `process.setupReason` (default `SETUP`; coil lines `COIL_CHANGE`);
 - changeover uses `process.changeoverReason` (default `CHANGEOVER`);
 - batch turnaround uses `turnaroundReason` (default `SETUP`);
 - starved uses `availability.starvedReason` (default `WAIT_MATERIAL`; coil lines `WAIT_COIL`).
+
+**`reasonRoles` (v1.2)** maps the engine's reason *roles* to the plant's real codes, the app's
+DowntimeReason codes. Steel, for example: `{"WAIT_MATERIAL": "WAIT-COIL", "CHANGEOVER":
+"TOOL-CHANGE", "BREAKDOWN": "COIL-BREAKDOWN"}`.
+- Roles: BREAK, OPERATOR, STARVED, BLOCKED, MINOR_STOP, WAIT_JOB, SETUP, CHANGEOVER, WAIT_MATERIAL,
+  PLANNED_REPAIR, BREAKDOWN.
+- Precedence: an explicit per-machine or per-mode reason, then `reasonRoles`, then the v1.1 coil
+  defaults (COIL_CHANGE / WAIT_COIL on coil units of work), then the role name.
+- `uow.lengthM` and `uow.weightKg` are what is **left** on the coil for strip lines and
+  pitch-fed presses; they equal the full coil at `uowStart`.
+- Planned repair applies to random and usage-driven episodes only. Manual and scenario injections
+  always run to F. The repair point is p_P + atP × (1 − p_P).
+- A flow machine without `changeoverEveryUow` keeps its product and never changes over.
+- Phase F seeds DowntimeReason rows for any role code the app lacks (with approval).
 
 Engine defaults, used when no profile reason applies:
 - `BREAK`: shift planned down;
@@ -176,6 +198,12 @@ Each failure mode has three phases: **onset** → (`onsetToPHours`) → **P**, d
 - **At F**: the machine goes to `atFailure.state` (default Fault) with `reason`, for
   `durationMin`. It raises `alarm` if one is set (a severity-5 alarm is also a real-time
   CriticalAlarm fact).
+- **Planned repair** (v1.2, `repair.atP` + `planProb`): with probability `planProb`, an episode is
+  caught by condition-based maintenance at fraction `atP` of the P→F interval. The machine goes to
+  **Maintenance** (reason role PLANNED_REPAIR) for `atFailure.durationMin` × 0.5, never reaches F,
+  and truth records `cleared_ts` with a null `f_ts`. The other episodes run to F as before. This is
+  what makes an early warning *worth* something in the demo: planned repairs are short and
+  scheduled, failures are long and unplanned.
 - After the repair: effects clear, `repair.resetsSignals` are zeroed, and `repair.event` and
   `repair:<id>` fire.
 - Every onset writes `sim_truth` (onset, P time, F time, cleared time, affected tag paths). **The

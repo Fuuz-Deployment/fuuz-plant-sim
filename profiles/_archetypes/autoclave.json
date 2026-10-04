@@ -52,29 +52,30 @@
       "id": "heaterBankFailure", "name": "Heater bank element failure", "category": "electrical", "mtbfHours": 4000, "onsetToPHours": { "min": 100, "max": 500 },
       "pfHours": { "min": 100, "max": 500 },
       "effects": [
-        { "signal": "HeaterOutput", "mode": "add", "shape": "exp", "magnitude": "running * 30" },
-        { "signal": "AirTemp", "mode": "add", "shape": "exp", "magnitude": "phase == 'Ramp' ? -12 : 0" }
+        { "signal": "HeaterOutput", "mode": "add", "shape": "exp", "magnitude": "running * 30", "applyTo": "target" },
+        { "signal": "AirTemp", "mode": "add", "shape": "exp", "magnitude": "phase == 'Ramp' ? -0.012 : 0", "applyTo": "target" }
       ],
       "quality": [{ "characteristic": "cureTempDev", "shift": -3 }], "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 240, "max": 720 } }
     },
     {
       "id": "vacuumPumpWear", "name": "Vacuum pump wear (bag vacuum loss)", "category": "pneumatic", "mtbfHours": 6000,
       "onsetToPHours": { "min": 200, "max": 600 }, "pfHours": { "min": 300, "max": 900 },
-      "effects": [{ "signal": "BagVacuum", "mode": "add", "shape": "linear", "magnitude": "sp.vacBar < 0 ? 0.25 : 0" }],
+      "effects": [{ "signal": "BagVacuum", "mode": "add", "shape": "linear", "magnitude": "sp.vacBar < 0 ? 0.25 : 0", "applyTo": "target" }],
       "quality": [{ "characteristic": "porosityPct", "shift": 1.5 }], "atFailure": { "reason": "VACUUM", "durationMin": { "min": 120, "max": 480 } }
     },
     {
       "id": "circulationFanBearingWear", "name": "Circulation fan bearing wear", "category": "bearing", "mtbfHours": 12000,
       "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 300, "max": 900 },
       "effects": [
-        { "signal": "FanVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6" },
-        { "signal": "FanMotorTemp", "mode": "add", "shape": "exp", "magnitude": "running * 15" }
+        { "signal": "FanVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6", "applyTo": "target" },
+        { "signal": "FanMotorTemp", "mode": "add", "shape": "exp", "magnitude": "running * 15", "applyTo": "target" }
       ],
       "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 480, "max": 1440 } }
     },
     {
       "id": "doorSealLeak", "name": "Door seal degradation (N2 leak)", "category": "pneumatic", "mtbfHours": 5000, "onsetToPHours": { "min": 48, "max": 200 },
-      "pfHours": { "min": 100, "max": 400 }, "effects": [{ "signal": "NitrogenFlow", "mode": "add", "shape": "exp", "magnitude": "sp.pressBar > 0 ? 40 : 0" }],
+      "pfHours": { "min": 100, "max": 400 },
+      "effects": [{ "signal": "NitrogenFlow", "mode": "add", "shape": "exp", "magnitude": "sp.pressBar > 0 ? 40 : 0", "applyTo": "target" }],
       "atFailure": { "reason": "DOOR_SEAL", "durationMin": { "min": 240, "max": 720 } }
     }
   ]

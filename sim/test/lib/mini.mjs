@@ -40,6 +40,7 @@ export function miniProfile(machines, opts = {}) {
     shifts: opts.shifts || {},
     ambient: opts.ambient || { meanC: 20, dailySwingC: 0 },
     reasons: opts.reasons || {},
+    ...(opts.reasonRoles ? { reasonRoles: opts.reasonRoles } : {}),
     sizes: { S: { include: '*' }, M: { include: '*' } },
     tree: [{ key: 'AREA', level: 'Area', name: 'Area', children: [{ key: 'LINE', level: 'ProductionLine', name: 'Line', ...(opts.line ? { line: opts.line } : {}), children }] }]
   };

@@ -1,7 +1,7 @@
 {
   "$schema": "../../contracts/archetype.schema.json", "id": "cncSpindle", "kind": "module", "name": "Motor spindle (CNC)",
-  "description": "Motor spindle on angular-contact bearings (milling, turning or grinding-wheel spindle). Spindle load 30-70 % in cut, bearing ring 30-45 C, vibration 0.5-1.5 mm/s RMS at speed (ISO 10816-3). Tool clamping lives on the machine (cncMachiningCenter ClampForce) because lathes and grinders have no drawbar.",
-  "industries": ["metal-fab", "aerospace"], "params": { "maxRpm": 12000, "spindleRpm": 8000, "cutLoadPct": 45, "bearingRiseC": 18 },
+  "description": "Motor spindle on angular-contact bearings (milling, turning or grinding-wheel spindle). Spindle load 30-70 % in cut, bearing ring 30-45 C, vibration 0.5-1.5 mm/s RMS at speed (ISO 10816-3), drawbar clamp force 15-25 kN new for HSK-A63 (40-60 kN for HSK-A100), alarm below about 70 % of new. Lathe and grinder spindles have no drawbar: disable ClampForce and drawbarSpringFatigue on those instances.",
+  "industries": ["metal-fab", "aerospace"], "params": { "maxRpm": 12000, "spindleRpm": 8000, "cutLoadPct": 45, "bearingRiseC": 18, "clampForceKn": 18 },
   "signals": [
     {
       "name": "SpindleSpeed", "dataType": "Double", "unit": "rpm", "lo": 0, "hi": 30000, "class": "PROCESS", "decimals": 0, "deadband": 10,
@@ -25,6 +25,11 @@
     {
       "name": "SpindleVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
       "behavior": { "type": "follow", "target": "running * (0.6 + 0.9 * param.spindleRpm / param.maxRpm)", "lagSec": 2, "noise": { "sigma": 0.05, "pink": true } }
+    },
+    {
+      "name": "ClampForce", "description": "Drawbar clamp force, measured at tool clamp", "dataType": "Double", "unit": "kN", "lo": 0, "hi": 80,
+      "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.clampForceKn", "noise": { "sigma": 0.25 } }
     }
   ],
   "failureModes": [
@@ -32,10 +37,19 @@
       "id": "spindleBearingWear", "name": "Spindle bearing wear", "category": "bearing", "mtbfHours": 10000, "onsetToPHours": { "min": 300, "max": 1200 },
       "pfHours": { "min": 300, "max": 1000 },
       "effects": [
-        { "signal": "SpindleVibration", "mode": "add", "shape": "exp", "magnitude": "running * 4.5" },
-        { "signal": "SpindleBearingTemp", "mode": "add", "shape": "exp", "magnitude": "running * 14" }
+        { "signal": "SpindleVibration", "mode": "add", "shape": "exp", "magnitude": "running * 4.5", "applyTo": "target" },
+        { "signal": "SpindleBearingTemp", "mode": "add", "shape": "exp", "magnitude": "running * 14", "applyTo": "target" }
       ],
       "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 1440, "max": 4320 } }
+    },
+    {
+      "id": "drawbarSpringFatigue", "name": "Drawbar disc-spring fatigue (clamp force loss)", "category": "wear", "mtbfHours": 6000,
+      "onsetToPHours": { "min": 500, "max": 1500 }, "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "ClampForce", "mode": "mul", "shape": "exp", "magnitude": -0.38 },
+        { "signal": "SpindleVibration", "mode": "add", "shape": "noise", "magnitude": 1.5 }
+      ],
+      "quality": [{ "characteristic": "featureDeviation", "shift": 10 }], "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 720 } }
     }
   ]
 }

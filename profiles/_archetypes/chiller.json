@@ -46,9 +46,9 @@
       "id": "refrigerantLeak", "name": "Refrigerant leak (undercharge)", "category": "thermal", "mtbfHours": 15000, "onsetToPHours": { "min": 200, "max": 1000 },
       "pfHours": { "min": 300, "max": 1200 },
       "effects": [
-        { "signal": "SuctionPressure", "mode": "add", "shape": "exp", "magnitude": "running * -0.9" },
-        { "signal": "Superheat", "mode": "add", "shape": "exp", "magnitude": "running * 9" },
-        { "signal": "SupplyTemp", "mode": "add", "shape": "exp", "magnitude": "running * 3.5" }
+        { "signal": "SuctionPressure", "mode": "add", "shape": "exp", "magnitude": "running * -0.9", "applyTo": "target" },
+        { "signal": "Superheat", "mode": "add", "shape": "exp", "magnitude": "running * 9", "applyTo": "target" },
+        { "signal": "SupplyTemp", "mode": "add", "shape": "exp", "magnitude": "running * 3.5", "applyTo": "target" }
       ],
       "atFailure": { "reason": "REFRIGERATION", "durationMin": { "min": 240, "max": 960 }, "alarm": "lowSuction" }
     },
@@ -56,8 +56,8 @@
       "id": "condenserFouling", "name": "Condenser coil fouling", "category": "thermal", "mtbfHours": 8000, "onsetToPHours": { "min": 300, "max": 1000 },
       "pfHours": { "min": 500, "max": 1500 },
       "effects": [
-        { "signal": "CondenserPressure", "mode": "add", "shape": "exp", "magnitude": "running * 3.5" },
-        { "signal": "CompressorCurrent", "mode": "mul", "shape": "exp", "magnitude": 0.12 }
+        { "signal": "CondenserPressure", "mode": "add", "shape": "exp", "magnitude": "running * 3.5", "applyTo": "target" },
+        { "signal": "CompressorCurrent", "mode": "mul", "shape": "exp", "magnitude": 0.12, "applyTo": "target" }
       ],
       "atFailure": { "reason": "REFRIGERATION", "durationMin": { "min": 60, "max": 240 }, "alarm": "highHeadPressure" }
     }

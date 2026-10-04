@@ -1,0 +1,19 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "sheetStacker", "kind": "module", "name": "Sheet / blank stacker with scale",
+  "description": "Drop stacker at the end of a CTL line or blanking press. Counts sheets into the current stack (bundle), reports stack height (count x thickness) and weight (count x piece mass, 7.85 kg/dm3). A stack is closed and strapped at the line's bundle / stack size, typically 50-150 sheets or 1-3 t. StackCount resets on the 'bundle' event (CTL lines); press instances override it to reset on 'stack'.",
+  "industries": ["steel-processing"],
+  "signals": [
+    {
+      "name": "StackCount", "dataType": "UInt32", "unit": "pcs", "lo": 0, "hi": 1000, "class": "COUNTER",
+      "behavior": { "type": "counter", "on": "piece", "resetOn": "bundle" }
+    },
+    {
+      "name": "StackHeight", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 1000, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "expr", "expr": "sig.StackCount * uow.thicknessMm" }
+    },
+    {
+      "name": "StackWeight", "dataType": "Double", "unit": "kg", "lo": 0, "hi": 6000, "class": "PROCESS", "decimals": 0, "deadband": 2,
+      "behavior": { "type": "expr", "expr": "sig.StackCount * (cutLength > 0 ? cutLength * 1000 : product.blankLengthMm) * (product.blankWidthMm > 0 ? product.blankWidthMm : uow.widthMm) * uow.thicknessMm * 0.00000785" }
+    }
+  ]
+}

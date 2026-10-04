@@ -1,6 +1,6 @@
 {
   "$schema": "../../contracts/archetype.schema.json", "id": "eafFurnace", "kind": "machine", "name": "Electric arc furnace (AC, EBT)",
-  "description": "120 t AC EAF on a 120 MVA transformer, two-bucket charge. Power-on 33-46 min of a 42-59 min tap-to-tap: 75-105 MW active power, 55-65 kA secondary current, arc voltage 550-750 V, O2 3000-5500 Nm3/h, carbon injection 15-25 kg/min, 380-420 kWh/t, tap temperature 1600-1650 C, electrode consumption about 4.5 kg/MWh. Hearth thermocouples 140-180 C rise as the bottom wears. Process: batch with phases Charge1, Bore, Melt1, Charge2, Melt2, Refine, Tap (sp.powerMW, sp.arcV, sp.o2Nm3h, sp.carbonKgMin).",
+  "description": "120 t AC EAF on a 120 MVA transformer, two-bucket charge. Power-on 30-38 min of a 40-50 min tap-to-tap: 70-95 MW active power, 55-65 kA secondary current, arc voltage 550-750 V, O2 3000-5500 Nm3/h, carbon injection 15-25 kg/min, 380-420 kWh/t, tap temperature 1600-1650 C, electrode consumption about 4.5 kg/MWh. Hearth thermocouples 140-180 C rise as the bottom wears. Process: batch with phases Charge1, Bore, Melt1, Charge2, Melt2, Refine, Tap (sp.powerMW, sp.arcV, sp.o2Nm3h, sp.carbonKgMin).",
   "industries": ["steel-mill"], "params": { "secondaryKv": 1.2, "electrodeKgPerMWh": 4.5 },
   "signals": [
     {
@@ -47,14 +47,14 @@
     },
     {
       "name": "HearthHeats", "dataType": "UInt32", "unit": "heats", "lo": 0, "hi": 100000, "class": "COUNTER",
-      "behavior": { "type": "counter", "on": "uowEnd", "resetOn": "repair:hearthRefractoryWear" }
+      "behavior": { "type": "counter", "on": "uowEnd", "resetOn": "repair:hearthRefractoryWear", "initial": { "min": 450, "max": 1000 } }
     }
   ],
   "failureModes": [
     {
       "id": "hearthRefractoryWear", "name": "Hearth / bottom refractory wear", "category": "wear",
       "usageDriven": { "signal": "HearthHeats", "pAt": 900, "fAt": 1300 },
-      "effects": [{ "signal": "BottomShellTemp", "mode": "add", "shape": "exp", "magnitude": 180 }],
+      "effects": [{ "signal": "BottomShellTemp", "mode": "add", "shape": "exp", "magnitude": 180, "applyTo": "target" }],
       "atFailure": { "reason": "RELINE", "durationMin": { "min": 2880, "max": 5760 }, "alarm": "bottomHot" }, "repair": { "resetsSignals": ["HearthHeats"] }
     }
   ],

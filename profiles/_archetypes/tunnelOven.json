@@ -53,8 +53,8 @@
       "id": "zone2BurnerFouling", "name": "Zone 2 burner / heat-exchanger fouling", "category": "thermal", "mtbfHours": 3000,
       "onsetToPHours": { "min": 100, "max": 400 }, "pfHours": { "min": 100, "max": 400 },
       "effects": [
-        { "signal": "Zone2BurnerOutput", "mode": "add", "shape": "exp", "magnitude": 35 },
-        { "signal": "Zone2Temp", "mode": "add", "shape": "exp", "magnitude": -12 }
+        { "signal": "Zone2BurnerOutput", "mode": "add", "shape": "exp", "magnitude": 35, "applyTo": "target" },
+        { "signal": "Zone2Temp", "mode": "add", "shape": "exp", "magnitude": -12, "applyTo": "target" }
       ],
       "quality": [{ "characteristic": "coreTemp", "shift": -3 }, { "characteristic": "crustColour", "shift": 4 }],
       "atFailure": { "state": "Slow", "reason": "OVEN_TEMP", "durationMin": { "min": 60, "max": 240 } }
@@ -63,14 +63,14 @@
       "id": "bandDriveBearingWear", "name": "Band drive drum bearing wear", "category": "bearing", "mtbfHours": 10000,
       "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 300, "max": 800 },
       "effects": [
-        { "signal": "BandDriveVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6" },
-        { "signal": "BandDriveCurrent", "mode": "mul", "shape": "exp", "magnitude": 0.15 }
+        { "signal": "BandDriveVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6", "applyTo": "target" },
+        { "signal": "BandDriveCurrent", "mode": "mul", "shape": "exp", "magnitude": 0.15, "applyTo": "target" }
       ],
       "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 720 } }
     },
     {
       "id": "bandMistracking", "name": "Oven band mistracking", "category": "structural", "mtbfHours": 2000, "onsetToPHours": { "min": 12, "max": 72 },
-      "pfHours": { "min": 24, "max": 96 }, "effects": [{ "signal": "BandTracking", "mode": "add", "shape": "linear", "magnitude": 35 }],
+      "pfHours": { "min": 24, "max": 96 }, "effects": [{ "signal": "BandTracking", "mode": "add", "shape": "linear", "magnitude": 35, "applyTo": "target" }],
       "atFailure": { "reason": "JAM", "durationMin": { "min": 30, "max": 120 } }
     }
   ]

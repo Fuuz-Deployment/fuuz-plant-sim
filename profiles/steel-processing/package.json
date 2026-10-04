@@ -1,0 +1,11 @@
+{
+  "name": "plant-sim-profile-steel-processing",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "steel-processing plant type (agent E): profile checks and the scripted MES run over OPC UA. Uses the engine and node-opcua from ../../sim (run npm install there first).",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --test-reporter=spec --test-concurrency=1 \"test/*.test.mjs\""
+  }
+}

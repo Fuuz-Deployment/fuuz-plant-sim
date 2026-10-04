@@ -25,7 +25,7 @@
     },
     {
       "name": "ProbeHits", "dataType": "UInt32", "unit": "points", "lo": 0, "hi": 10000000000, "class": "COUNTER",
-      "behavior": { "type": "counter", "on": "cycle", "increment": "param.pointsPerPart", "resetOn": "toolChange" }
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.pointsPerPart", "resetOn": "toolChange", "initial": { "min": 0, "max": 150000 } }
     }
   ],
   "failureModes": [
@@ -40,15 +40,15 @@
     {
       "id": "airSupplyDegradation", "name": "Air-bearing supply degradation (filter / regulator)", "category": "pneumatic", "mtbfHours": 4000,
       "onsetToPHours": { "min": 48, "max": 200 }, "pfHours": { "min": 100, "max": 300 },
-      "effects": [{ "signal": "AirBearingPressure", "mode": "add", "shape": "exp", "magnitude": -0.9 }],
+      "effects": [{ "signal": "AirBearingPressure", "mode": "add", "shape": "exp", "magnitude": -0.9, "applyTo": "target" }],
       "atFailure": { "reason": "AIR_SUPPLY", "durationMin": { "min": 60, "max": 180 } }
     },
     {
       "id": "labHvacDrift", "name": "Metrology lab HVAC degradation", "category": "thermal", "mtbfHours": 3000, "onsetToPHours": { "min": 48, "max": 200 },
       "pfHours": { "min": 48, "max": 200 },
       "effects": [
-        { "signal": "LabTemp", "mode": "add", "shape": "linear", "magnitude": 2.5 },
-        { "signal": "TempGradient", "mode": "add", "shape": "linear", "magnitude": 0.8 },
+        { "signal": "LabTemp", "mode": "add", "shape": "linear", "magnitude": 2.5, "applyTo": "target" },
+        { "signal": "TempGradient", "mode": "add", "shape": "linear", "magnitude": 0.8, "applyTo": "target" },
         { "signal": "MeasuredDeviationMax", "mode": "add", "shape": "linear", "magnitude": 8 }
       ],
       "atFailure": { "reason": "ENV_SPEC", "durationMin": { "min": 60, "max": 240 } }

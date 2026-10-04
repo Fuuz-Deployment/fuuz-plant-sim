@@ -13,7 +13,7 @@
     },
     {
       "name": "ToolCutMinutes", "dataType": "Double", "unit": "min", "lo": 0, "hi": 100000, "class": "COUNTER", "decimals": 1, "deadband": 0.5, "push": "5m",
-      "behavior": { "type": "counter", "rate": "running / 60", "resetOn": "changeoverEnd" }
+      "behavior": { "type": "counter", "rate": "running / 60", "resetOn": "changeoverEnd", "initial": { "min": 0, "max": 150 } }
     },
     {
       "name": "ChuckPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 60, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
@@ -32,10 +32,10 @@
   ],
   "failureModes": [
     {
-      "id": "insertWear", "name": "Turning insert wear", "category": "tooling", "usageDriven": { "signal": "ToolCutMinutes", "pAt": 200, "fAt": 300 },
+      "id": "insertWear", "name": "Turning insert wear", "category": "tooling", "usageDriven": { "signal": "ToolCutMinutes", "pAt": 400, "fAt": 600 },
       "effects": [
         { "signal": "ToolMonitorLoad", "mode": "add", "shape": "exp", "magnitude": 40 },
-        { "signal": "MachinePower", "mode": "add", "shape": "exp", "magnitude": "running * 0.2 * param.cutKw" }
+        { "signal": "MachinePower", "mode": "add", "shape": "exp", "magnitude": "running * 0.2 * param.cutKw", "applyTo": "target" }
       ],
       "quality": [{ "characteristic": "featureDeviation", "shift": 15 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 10, "max": 30 } },
       "repair": { "resetsSignals": ["ToolCutMinutes"], "event": "toolChange" }
@@ -49,7 +49,7 @@
     {
       "id": "chuckCylinderLeak", "name": "Chuck cylinder / rotary union leak", "category": "hydraulic", "mtbfHours": 8000,
       "onsetToPHours": { "min": 24, "max": 200 }, "pfHours": { "min": 24, "max": 200 },
-      "effects": [{ "signal": "ChuckPressure", "mode": "add", "shape": "exp", "magnitude": -10 }],
+      "effects": [{ "signal": "ChuckPressure", "mode": "add", "shape": "exp", "magnitude": -10, "applyTo": "target" }],
       "quality": [{ "characteristic": "featureDeviation", "shift": 20 }],
       "atFailure": { "reason": "HYDRAULIC", "durationMin": { "min": 120, "max": 360 }, "alarm": "chuckPressureLow" }
     }

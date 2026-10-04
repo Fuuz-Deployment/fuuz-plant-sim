@@ -45,6 +45,36 @@ commands.
 | `LoadPackingRun` | `{pieces, pieceLengthM}` | interrupts: runs packing pieces, then waits for `RestoreJob` | — |
 | `RestoreJob` | `{workOrderNumber, sequence}` | resumes the interrupted cut line | nothing interrupted |
 
+### Slit runs (v1.2, matching the coil module's §12)
+A slitter loads one wide master coil and slits it for **several jobs at once**. That is a slit run
+(`CoilSlitRun`) with one lane per job (`CoilSlitLane`). The MES flow is 350 plan → 351 start (sends
+`LoadSlitPattern`) → 352 record each slit coil → 353 trim → 354 complete. The PLC side:
+
+| type | payload | Sim behaviour | Refused when |
+|---|---|---|---|
+| `LoadSlitPattern` | `{runCode, masterWidthMm, usedWidthMm, trimWidthMm, lanes:[{sequence, workOrderNumber, widthMm, coilsAcross}]}` | sets knives: **strands = Σ coilsAcross**, `uow.mults` = strands. It runs the master in drops of `slitting.dropLengthM` and emits a `SlitCoil` fact per strand per drop, a `SlitTrim` fact per drop, and `SlitRunDone` when the master is used up. | no coil mounted; strands > `maxKnives − 1`; usedWidth + 2 × minEdgeTrim > master width; another run active |
+
+Slit facts:
+
+| type | payload | → coilLineRouter |
+|---|---|---|
+| `SlitCoil` | `{runCode, laneSequence, workOrderNumber, strand, widthMm, lengthM, weightKg, postingKey}` | **352** `coilSlitCoilRecord` (`postingKey` = fact id, `occurredAt`) |
+| `SlitTrim` | `{runCode, weightKg, postingKey}` | **353** `coilSlitTrim` |
+| `SlitRunDone` | `{runCode, lanes:[{sequence, producedCoils, producedKg}]}` | informational. The operator completes **354** in the Slitter Panel. |
+
+**Count facts during a slit run carry `slitRunCode`.** They keep `Status/GoodCount` reconcilable.
+The ingest must **not** route them to 320, because the slit coils are already posted by 352, and
+routing both would count production twice.
+
+Drops: a master yields floor(remaining ÷ dropLengthM) drops; the last drop takes the leftover, so
+weights sum exactly. Each drop emits strands + 1 facts at once. Defaults: `usedWidthMm` = Σ width ×
+coilsAcross, `trimWidthMm` = master − used, `masterWidthMm` = the coil width, `maxKnives` = 16.
+`SlitCoil` also carries `good`.
+
+Weights: slit coil kg = master kg/m × (widthMm / masterWidthMm) × lengthM. Trim kg likewise uses
+trimWidthMm. `CoilOn` accepts an optional `mults` for a single-job slit (the older path).
+**Autonomous** slitters plan their own runs from `slitting.lanesPerRun` and the product catalogue.
+
 Line states the MES drives: a MES-driven line with no cut line loaded is **Starved** (reason
 `WAIT_JOB`), not Idle, so starvation shows in OEE.
 
@@ -109,3 +139,8 @@ core `EquipmentStateHistory`/production posting rather than to coilLineRouter (P
    sequence per line.
 4. A cloud flow `psPlcFactIngest` (DeviceSubscription B → dedupe → route) lives in a new module, not
    inside coilProcessing, and calls the router with `executeFlow`.
+5. The ingest keeps a **per-WorkUnit cursor**: last applied fact seq, applied-at time, gap count.
+   It is stored in the new module (e.g. `EdgeFactCursor`) and readable through a small status flow.
+   That cursor is how the dedupe skips replays. It is also the "Fuuz confirmed seq" the console's
+   Link & buffer tab subtracts from the sim's `factsSeq` to show the real store-and-forward backlog
+   during the WAN-cut demo.

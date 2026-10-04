@@ -44,6 +44,8 @@ export class Engine {
    */
   constructor(plant, opts = {}) {
     this.plant = plant;
+    /* reason roles (profile.md v1.2): resolve.mjs does not carry them (yet), so read the profile */
+    this.reasonRoles = plant.reasonRoles || opts.profile?.reasonRoles || {};
     this.opts = opts;
     this.seed = String(opts.seed ?? 1);
     this.rng = new Rng(this.seed, plant.plantType + '/' + plant.size);
@@ -193,10 +195,7 @@ export class Engine {
     }
   }
 
-  _plannedReason() {
-    const r = this.plant.reasons || {};
-    return ['BREAK', 'PLANNED', 'PLANNED_DOWN'].find(x => x in r) || 'BREAK';
-  }
+  _plannedReason() { return this.reasonRoles.BREAK ?? 'BREAK'; }
 
   /* ───────────────────────────── line coupling (coupling.mjs) ───────────────────────────── */
   _buildLines(profile) { return buildLines(this, profile); }

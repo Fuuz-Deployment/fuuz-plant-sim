@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useContext } from 'react';
 import * as echarts from 'echarts/core';
-import { LineChart, BarChart } from 'echarts/charts';
+import { LineChart, BarChart, ScatterChart, CustomChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, MarkAreaComponent, MarkLineComponent, AriaComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import { ThemeContext } from '../lib/theme.js';
@@ -8,7 +8,7 @@ import { ThemeContext } from '../lib/theme.js';
 /* Tree-shaken Apache ECharts, bundled from npm (no CDN). Every chart in the console goes through
  * this wrapper so axes, tooltips, legends and zoom look the same and follow the light/dark theme.
  * Never hand-drawn SVG. */
-echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, MarkAreaComponent, MarkLineComponent, AriaComponent, CanvasRenderer]);
+echarts.use([LineChart, BarChart, ScatterChart, CustomChart, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, MarkAreaComponent, MarkLineComponent, AriaComponent, CanvasRenderer]);
 
 /* Read the live CSS tokens, so charts share the console's palette exactly. */
 export function chartTokens() {
@@ -19,6 +19,10 @@ export function chartTokens() {
     accent: v('--accent'), ok: v('--ok'), warn: v('--warn'), bad: v('--bad'), info: v('--info'),
     okSoft: v('--ok-soft'), warnSoft: v('--warn-soft'), badSoft: v('--bad-soft'),
     state: s => v('--st-' + s),
+    /* categorical series colours, checked on both grounds */
+    series: document.documentElement.dataset.theme === 'light'
+      ? ['#1e6fd9', '#c25e00', '#14866d', '#8e3fc2', '#c43c5a', '#00838f']
+      : ['#6aa9ff', '#ffa552', '#4fd1a5', '#c792ea', '#ff7a90', '#4dd0e1'],
     font: 'Roboto, Helvetica, Arial, sans-serif'
   };
 }
@@ -31,6 +35,9 @@ export function axisStyle(t) {
     nameTextStyle: { color: t.text3, fontFamily: t.font, fontSize: 11 }
   };
 }
+
+/* Time-axis labels: dates at day boundaries ("Oct 6", not a bare "6"), clock times otherwise. */
+export const TIME_LABELS = { year: '{yyyy}', month: '{MMM} {d}', day: '{MMM} {d}', hour: '{HH}:{mm}', minute: '{HH}:{mm}', second: '{HH}:{mm}:{ss}', millisecond: '{HH}:{mm}:{ss}', none: '{HH}:{mm}' };
 
 /* Base option every chart starts from: MUI-style dark tooltip, legend at the top. */
 export function baseOption(t) {
@@ -47,7 +54,9 @@ export function baseOption(t) {
   };
 }
 
-export default function EChart({ option, height = 260, label, deps = [] }) {
+/* `replace`: component types whose count can change between updates (ECharts replaceMerge), so
+   a removed series or panel really goes, while dataZoom keeps the user's zoom. */
+export default function EChart({ option, height = 260, label, deps = [], replace }) {
   const el = useRef(null);
   const chart = useRef(null);
   const theme = useContext(ThemeContext);
@@ -67,7 +76,7 @@ export default function EChart({ option, height = 260, label, deps = [] }) {
     const opt = typeof option === 'function' ? option(t) : option;
     const themeChanged = lastTheme.current !== theme;
     lastTheme.current = theme;
-    chart.current.setOption(opt, { notMerge: themeChanged, lazyUpdate: true });
+    chart.current.setOption(opt, themeChanged ? { notMerge: true } : { lazyUpdate: true, ...(replace ? { replaceMerge: replace } : {}) });
   }, [theme, ...deps]);       // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={el} style={{ height, width: '100%' }} role="img" aria-label={label} />;

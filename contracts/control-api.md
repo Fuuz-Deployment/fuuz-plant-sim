@@ -21,7 +21,7 @@ clock at a time factor above 1.
 | Method | Path | Returns |
 |---|---|---|
 | GET | `/state` | `{plant:{type,size,seed}\|null, simTime, timeFactor, paused, machines:[MachineSummary]}` |
-| GET | `/machines/:code` | `MachineSummary` + `signals:[{path,name,module,value,quality,unit,class}]` + `events` (last 50) + `facts` (last 20) + `commands` (last 20) |
+| GET | `/machines/:code` | `MachineSummary` + `signals:[{path,name,module,value,quality,qualityName,sourceTimestamp,unit,class}]` + `events` (last 50) + `facts` (last 20) + `commands` (last 20) |
 | GET | `/tree` | hierarchy with values: `{enterprise, site, nodes:[{code,level,status,children:[…],tags?:[…]}]}` |
 | GET | `/tags` | `?format=json\|csv&subscription=A\|B\|none&workunit=` → the active plant's resolver tag list (the gateway subscription setup lists) |
 | GET | `/plant-types/:id/tags` | `?size=&format=&subscription=` → the same list for a plant that has **not** been applied (so subscriptions can be prepared before a swap) |
@@ -66,7 +66,7 @@ OPC UA wire.
 ## Backfill (history into QuestDB)
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/backfill` | `{days?:7, from?, to?, truth?:true, chunkHours?:6}` | `202 {jobId}`. Runs a **separate headless engine** of the active plant (same seed) over `[from, to)`. The default `to` is the live start time. It writes every table over ILP with `src=backfill`. The live engine is unaffected. |
+| POST | `/backfill` | `{days?:7, from?, to?, truth?:true, chunkHours?:6, scenarios?:[{machine, failureMode, at (ISO, sim time), startP?, pfHours?}]}` (scenarios are injected with `injected_by=scenario`) | `202 {jobId}`. Runs a **separate headless engine** of the active plant (same seed) over `[from, to)`. The default `to` is the live start time. It writes every table over ILP with `src=backfill`. The live engine is unaffected. |
 | GET | `/backfill/:jobId` | | `{status: running\|done\|failed, simFrom, simTo, simCursor, progress:0..1, rows:{signal_raw,…}, rowsPerSec, error?}` |
 
 Backfill applies the **same deadband** the collector does (from the tag list), so backfilled and

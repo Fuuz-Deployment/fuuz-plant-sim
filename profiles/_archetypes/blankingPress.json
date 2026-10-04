@@ -1,0 +1,24 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "blankingPress", "kind": "machine", "name": "Coil-fed mechanical blanking press (straight side)",
+  "description": "Coil-fed straight-side mechanical press (cyclic, strokes per minute). 20-60 SPM depending on blank size and gauge (about 45 SPM for 600 mm blanks in 0.6 mm). Flywheel 350-450 rpm, slowing 3-5 % under load and recovering between hits. Main motor 75-110 kW. StrokeCounter is the press's lifetime stroke counter.",
+  "industries": ["steel-processing"],
+  "params": { "motorFlaA": 160, "flywheelRpm": 420 },
+  "signals": [
+    {
+      "name": "Spm", "dataType": "Double", "unit": "spm", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 1, "deadband": 0.2, "push": "5m",
+      "behavior": { "type": "follow", "target": "speed", "lagSec": 2, "noise": { "sigma": 0.1 } }
+    },
+    {
+      "name": "StrokeCounter", "dataType": "UInt32", "unit": "strokes", "lo": 0, "hi": 4000000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "cycle", "initial": { "min": 3000000, "max": 9000000 } }
+    },
+    {
+      "name": "MainMotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "follow", "target": "param.motorFlaA * (0.22 + running * 0.45 * speedPct)", "lagSec": 1.5, "noise": { "sigmaPct": 0.25 } }
+    },
+    {
+      "name": "FlywheelSpeed", "dataType": "Double", "unit": "rpm", "lo": 0, "hi": 600, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "param.flywheelRpm * (1 - 0.04 * running * speedPct)", "lagSec": 4, "noise": { "sigma": 0.6 } }
+    }
+  ]
+}

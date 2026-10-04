@@ -226,6 +226,12 @@
     "dailySwingC": 5
   },
   "reasons": {
+    "FIRST_ARTICLE": "First-article setup",
+    "DIE_CHANGE": "Press-brake tool change",
+    "FIXTURE_CHANGE": "Weld fixture change",
+    "SHEET_LOAD": "Sheet load / skeleton removal",
+    "MATERIAL_CHANGE": "Material / thickness change",
+    "PRODUCT_CHANGE": "Product change",
     "BREAKDOWN": "Breakdown",
     "ELECTRICAL": "Electrical fault",
     "HYDRAULIC": "Hydraulic fault",
@@ -256,7 +262,10 @@
     "BREAK": "Planned break",
     "POWER_QUALITY": "Power quality event",
     "REFRIGERATION": "Refrigeration fault",
-    "MAINTENANCE": "Planned maintenance"
+    "MAINTENANCE": "Planned maintenance",
+    "STARVED": "Starved (line coupling)",
+    "BLOCKED": "Blocked (line coupling)",
+    "MINOR_STOP": "Minor stop"
   },
   "sizes": {
     "S": {
@@ -327,7 +336,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "setupReason": "FIRST_ARTICLE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 120,
@@ -421,7 +431,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "setupReason": "FIRST_ARTICLE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 120,
@@ -501,8 +512,8 @@
                       "nominalCpm": "60 / param.cycleSec",
                       "partsPerCycle": 1,
                       "uowCycles": {
-                        "min": 50,
-                        "max": 300
+                        "min": 40,
+                        "max": 220
                       },
                       "setupMin": {
                         "min": 10,
@@ -515,7 +526,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "setupReason": "FIRST_ARTICLE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 100,
@@ -557,7 +569,13 @@
                           "spindleRpm": 2800,
                           "maxRpm": 4500,
                           "cutLoadPct": 55
-                        }
+                        },
+                        "disableSignals": [
+                          "ClampForce"
+                        ],
+                        "disableFailureModes": [
+                          "drawbarSpringFatigue"
+                        ]
                       }
                     },
                     {
@@ -602,17 +620,18 @@
                         "max": 300
                       },
                       "setupMin": {
-                        "min": 15,
-                        "max": 30
+                        "min": 10,
+                        "max": 20
                       },
                       "changeoverMin": {
-                        "min": 30,
-                        "max": 60
+                        "min": 20,
+                        "max": 40
                       },
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "setupReason": "FIRST_ARTICLE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 150,
@@ -663,7 +682,13 @@
                           "maxRpm": 3000,
                           "cutLoadPct": 35,
                           "bearingRiseC": 14
-                        }
+                        },
+                        "disableSignals": [
+                          "ClampForce"
+                        ],
+                        "disableFailureModes": [
+                          "drawbarSpringFatigue"
+                        ]
                       }
                     },
                     {
@@ -725,8 +750,8 @@
                       "nominalCpm": 3,
                       "partsPerCycle": 1,
                       "uowCycles": {
-                        "min": 100,
-                        "max": 400
+                        "min": 300,
+                        "max": 1200
                       },
                       "setupMin": {
                         "min": 5,
@@ -739,7 +764,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "PRODUCT_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 45,
@@ -813,8 +839,8 @@
                       "nominalCpm": 3,
                       "partsPerCycle": 1,
                       "uowCycles": {
-                        "min": 100,
-                        "max": 400
+                        "min": 300,
+                        "max": 1200
                       },
                       "setupMin": {
                         "min": 3,
@@ -827,7 +853,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "PRODUCT_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 40,
@@ -908,7 +935,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "setupReason": "SHEET_LOAD",
+                      "changeoverReason": "MATERIAL_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 150,
@@ -973,7 +1002,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "setupReason": "SHEET_LOAD",
+                      "changeoverReason": "MATERIAL_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 150,
@@ -1031,8 +1062,8 @@
                       "nominalCpm": 2,
                       "partsPerCycle": 1,
                       "uowCycles": {
-                        "min": 30,
-                        "max": 200
+                        "min": 80,
+                        "max": 400
                       },
                       "setupMin": {
                         "min": 8,
@@ -1045,7 +1076,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "DIE_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 90,
@@ -1106,8 +1138,8 @@
                       "nominalCpm": 2,
                       "partsPerCycle": 1,
                       "uowCycles": {
-                        "min": 30,
-                        "max": 200
+                        "min": 80,
+                        "max": 400
                       },
                       "setupMin": {
                         "min": 8,
@@ -1120,7 +1152,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "DIE_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 90,
@@ -1188,8 +1221,8 @@
                       "nominalCpm": 2,
                       "partsPerCycle": 1,
                       "uowCycles": {
-                        "min": 30,
-                        "max": 200
+                        "min": 80,
+                        "max": 400
                       },
                       "setupMin": {
                         "min": 8,
@@ -1202,7 +1235,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "DIE_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 90,
@@ -1291,7 +1325,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "FIXTURE_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 60,
@@ -1372,7 +1407,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "FIXTURE_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 60,
@@ -1460,7 +1496,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "FIXTURE_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 60,
@@ -1541,7 +1578,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "FIXTURE_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 60,
@@ -1770,8 +1808,8 @@
                     "archetype": "plantPowerMeter",
                     "params": {
                       "baseKw": 350,
-                      "productionKw": 1800,
-                      "ratedCurrentA": 4000
+                      "productionKw": 900,
+                      "ratedCurrentA": 2000
                     },
                     "process": {
                       "type": "continuousFlow",
@@ -1785,7 +1823,30 @@
                     "plc": {
                       "facts": false
                     },
-                    "followsShifts": false
+                    "followsShifts": false,
+                    "signals": [
+                      {
+                        "name": "ActivePower",
+                        "dataType": "Double",
+                        "unit": "kW",
+                        "lo": 0,
+                        "hi": 20000,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 5,
+                        "push": "5m",
+                        "behavior": {
+                          "type": "follow",
+                          "target": "state == 'Fault' ? 0 : param.baseKw + peer.MILL_01.MachinePower + peer.MILL_02.MachinePower + peer.LATHE_01.MachinePower + peer.GRINDER_01.MachinePower + 22 * (peer.PRESS_01.Speed > 0) + 6 * (peer.TORQUE_STN_01.Speed > 0) + (3 * peer.LASER_01.LaserPower + 8 * (peer.LASER_01.Speed > 0)) + (3 * peer.LASER_02.LaserPower + 8 * (peer.LASER_02.Speed > 0)) + 22 * (peer.BRAKE_01.Speed > 0) + 22 * (peer.BRAKE_02.Speed > 0) + 22 * (peer.BRAKE_03.Speed > 0) + (peer.WELD_01.WeldCurrent * peer.WELD_01.ArcVoltage / 850 + 3 * (peer.WELD_01.Speed > 0)) + (peer.WELD_02.WeldCurrent * peer.WELD_02.ArcVoltage / 850 + 3 * (peer.WELD_02.Speed > 0)) + (peer.WELD_03.WeldCurrent * peer.WELD_03.ArcVoltage / 850 + 3 * (peer.WELD_03.Speed > 0)) + (peer.WELD_04.WeldCurrent * peer.WELD_04.ArcVoltage / 850 + 3 * (peer.WELD_04.Speed > 0)) + 180 * (peer.PCOAT_01.Speed > 0) + peer.COMP_01.Power + peer.COMP_02.Power + 0.6 * peer.DC_01.FanMotorCurrent",
+                          "lagSec": 30,
+                          "noise": {
+                            "sigmaPct": 0.3,
+                            "pink": true
+                          }
+                        },
+                        "description": "Incomer active power: base load plus the live draw of every machine on this meter (peer.*)"
+                      }
+                    ]
                   }
                 }
               ]

@@ -1,0 +1,24 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "servoFeed", "kind": "module", "name": "Servo roll feed (index feed with measuring wheel)",
+  "description": "Servo-driven pinch-roll feed that indexes the strip to the shear or die. Feed length is the cut line's piece length (CTL) or the product's blank pitch (press). A good feed holds +/-0.1-0.2 mm (sigma about 0.12 mm) against the measuring wheel. Servo torque is dominated by acceleration of the strip and roll inertia: 30-60 % of rated on light gauge. Pinch-roll air pressure 4-6 bar.",
+  "industries": ["steel-processing"],
+  "params": { "feedLengthMm": 600, "rollPressureBar": 4.5 },
+  "signals": [
+    {
+      "name": "FeedLength", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 15000, "class": "PROCESS", "decimals": 2,
+      "behavior": { "type": "perCycle", "on": "piece", "value": "cutLength > 0 ? cutLength * 1000 : (product.blankLengthMm > 0 ? product.blankLengthMm : param.feedLengthMm)", "noise": { "sigma": 0.12 } }
+    },
+    {
+      "name": "FeedError", "dataType": "Double", "unit": "mm", "lo": -5, "hi": 5, "class": "PROCESS", "decimals": 3, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "piece", "value": "0", "noise": { "sigma": 0.12 } }
+    },
+    {
+      "name": "ServoTorque", "dataType": "Double", "unit": "%", "lo": 0, "hi": 300, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * (25 + 30 * speedPct) * (0.5 + 0.5 * uow.thicknessMm / 0.6)", "lagSec": 1, "noise": { "sigma": 1.2 } }
+    },
+    {
+      "name": "FeedRollPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "sampleMs": 2000, "deadband": 0.03,
+      "behavior": { "type": "follow", "target": "param.rollPressureBar", "lagSec": 10, "noise": { "sigma": 0.02 } }
+    }
+  ]
+}

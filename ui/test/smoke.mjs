@@ -55,10 +55,11 @@ try {
 
   console.log('live state');
   const s1 = await get('/state');
-  ok(s1.status === 200 && has(s1.json, ['simTime', 'timeFactor', 'paused', 'machines']) && s1.json.machines.length === 12, 'GET /state');
+  ok(s1.status === 200 && has(s1.json, ['plant', 'simTime', 'timeFactor', 'paused', 'machines']) && s1.json.plant.type === 'steel-processing' && s1.json.machines.length === 12, 'GET /state');
   const MS = ['code', 'name', 'path', 'areaCode', 'lineCode', 'archetype', 'mode', 'state', 'stateIndex', 'reason', 'stateSince', 'speed', 'speedUnit', 'phase', 'uow', 'job', 'goodCount', 'scrapCount', 'runHours', 'activeFailures', 'alarms', 'sensorFaults', 'factsSeq', 'eventsSeq', 'cmdLastSeq'];
   ok(s1.json.machines.every(m => has(m, MS)), 'MachineSummary has every documented field');
-  ok(s1.json.machines.every(m => m.alarms.every(a => Object.keys(a).sort().join() === 'code,severity,since')), 'alarms are exactly {code, severity, since}');
+  ok(s1.json.machines.every(m => m.alarms.every(a => has(a, ['code', 'severity', 'since', 'text', 'moduleCode']))), 'alarms carry {code, severity, since, text, moduleCode}');
+  ok(s1.json.machines.every(m => has(m, ['nominalSpeed', 'paused', 'tooling'])), 'MachineSummary carries nominalSpeed, paused, tooling (real sim superset)');
   ok(s1.json.machines.some(m => m.mode === 'mesDriven' && m.job), 'an MES-driven line carries a job');
   await sleep(2500);
   const s2 = await get('/state');
@@ -79,7 +80,7 @@ try {
   ok(csvB.type.startsWith('text/csv') && lines[0].startsWith('nodeId,path') && lines.length - 1 === 2 * 12, 'GET /tags csv sub B = Facts/Seq + Facts/Ring per WorkUnit (' + (lines.length - 1) + ' rows)');
   ok((await get('/tags?subscription=X')).status === 400, 'bad subscription → 400');
   const ev = await get('/events?limit=5');
-  ok(Array.isArray(ev.json) && ev.json.length === 5 && ev.json.every(e => has(e, ['id', 'seq', 'kind', 'occurredAt', 'data']) && /:E\d+$/.test(e.id)), 'GET /events');
+  ok(Array.isArray(ev.json) && ev.json.length === 5 && ev.json.every(e => has(e, ['id', 'seq', 'kind', 'occurredAt', 'workUnit', 'data']) && e.id === e.workUnit + ':E' + e.seq), 'GET /events (with workUnit)');
   const evm = await get('/events?machine=RF02&limit=50');
   ok(evm.json.every(e => e.id.startsWith('RF02:E')), 'GET /events?machine filters');
   const since = ev.json[ev.json.length - 1].seq;
@@ -106,7 +107,7 @@ try {
   const c2 = await post('/machines/RF02/command', { type: 'Pause', payload: {} });
   ok(c2.json.status === 'Acknowledged', 'POST command Pause acknowledged');
   const cmds = await get('/commands?machine=RF02');
-  ok(cmds.json.length === 2 && cmds.json.every(c => Object.keys(c).sort().join() === 'code,message,payload,receivedAt,seq,status,type'), 'GET /commands shape');
+  ok(cmds.json.length === 2 && cmds.json.every(c => has(c, ['workUnit', 'seq', 'code', 'type', 'payload', 'receivedAt', 'status', 'message']) && c.workUnit === 'RF02'), 'GET /commands shape (with workUnit)');
   const acks = (await get('/facts?machine=RF02&limit=200')).json.filter(f => f.type === 'CommandAck' || f.type === 'CommandFailed');
   ok(acks.length >= 2, 'commands emit CommandAck/CommandFailed facts');
 
@@ -128,9 +129,47 @@ try {
   ok(/event: state\ndata: \{/.test(frames) && (frames.match(/event: state/g) || []).length >= 2, 'GET /stream sends state frames every second');
   ok(/event: (event|fact)\n/.test(frames), 'GET /stream sends event/fact frames');
 
+  const pt = await get('/plant-types/plastics-molding/tags?size=S&format=csv&subscription=B');
+  ok(pt.status === 200 && pt.text.split('\n')[0].startsWith('nodeId,path,site') && pt.text.trim().split('\n').length - 1 === 4, 'GET /plant-types/:id/tags (pre-apply export)');
+  ok((await get('/plant-types/nope/tags')).status === 404, 'pre-apply tags of an unknown type → 404');
+
+  console.log('services (harness, collector, netctl, qdb)');
+  const hh = await get('/api/harness/health');
+  ok(hh.status === 200 && has(hh.json, ['ok', 'qdb', 'schedule', 'sink']), 'harness /health');
+  const st = await get('/api/harness/streams');
+  ok(st.json.length === 4 && st.json.every(x => has(x, ['stream', 'watermark', 'lagSec', 'lastRun', 'pendingWindows'])), 'harness /streams: 4 streams');
+  const ht = await get('/api/harness/health-table?workunit=RF01');
+  ok(ht.json.length > 0 && ht.json.every(r => r.workunit === 'RF01' && has(r, ['module', 'indicator', 'value', 'score', 'status', 'rulH', 'confidence', 'failureMode', 'since', 'detail'])), 'harness /health-table?workunit=');
+  ok(Array.isArray((await get('/api/harness/signals')).json), 'harness /signals');
+  const sc0 = await get('/api/harness/score/latest');
+  ok(sc0.status === 200 && has(sc0.json, ['window', 'assetWeeks', 'summary', 'byFailureMode', 'events', 'falseAlertList']), 'harness /score/latest');
+  ok((await post('/api/harness/sink/offline', { offline: true })).json.offline === true, 'harness sink offline');
+  const runOff = await post('/api/harness/run', {});
+  ok(Object.entries(runOff.json).filter(([k]) => k !== 'ms').every(([, r]) => r.windows === 0), 'sink offline: a run pushes nothing, watermarks hold');
+  await post('/api/harness/sink/offline', { offline: false });
+  const cs = await get('/api/collector/stats');
+  ok(cs.status === 200 && has(cs.json, ['opcua', 'questdb', 'buffer', 'rowsPerSec', 'totals', 'rings']) && Object.keys(cs.json.rings.perWorkUnit).length === 12, 'collector /stats');
+  const w1 = await post('/api/netctl/wan', { state: 'down', mode: 'reject' });
+  ok(w1.json.state === 'down' && w1.json.mode === 'reject' && w1.json.rules.length > 0, 'netctl cut');
+  ok((await get('/api/harness/health')).json.sink.offline === true, 'mock: a WAN cut takes the harness sink offline (Phase F coupling)');
+  ok((await post('/api/netctl/wan', { state: 'sideways' })).status === 400, 'netctl bad body → 400');
+  const w2 = await post('/api/netctl/wan', { state: 'up' });
+  ok(w2.json.state === 'up' && w2.json.rules.length === 0, 'netctl restore');
+  const P = (await get('/tags?subscription=A')).json.find(t => t.dataType === 'Double').path;
+  const sim0 = (await get('/state')).json.simTime;
+  const qx = await get('/api/qdb/exec?query=' + encodeURIComponent("SELECT ts, avg_v, min_v, max_v, n, n_bad, n_uncertain FROM signal_1m WHERE path = '" + P + "' AND ts >= '" + new Date(Date.parse(sim0) - 3600e3).toISOString() + "' AND ts < '" + sim0 + "' ORDER BY ts"));
+  ok(qx.status === 200 && qx.json.columns.map(c => c.name).join() === 'ts,avg_v,min_v,max_v,n,n_bad,n_uncertain' && qx.json.dataset.length >= 59, 'qdb /exec rollup shape (' + qx.json.dataset.length + ' buckets)');
+  const qs = await get('/api/qdb/exec?query=' + encodeURIComponent("SELECT ts, state, prev_state, reason FROM machine_state WHERE workunit = 'RF01' AND ts < '" + sim0 + "' LATEST ON ts PARTITION BY workunit"));
+  ok(qs.json.dataset.length === 1, 'qdb /exec state-before (LATEST ON)');
+
   console.log('plant swap');
   ok((await post('/plant', { type: 'nope', size: 'M' })).status === 404, 'POST /plant unknown type → 404');
   ok((await post('/plant', { type: 'example', size: 'L' })).status === 400, 'POST /plant unknown size → 400');
+  const plantFrames = new Promise(resolve => {
+    const got = [];
+    const req = http.get(base + '/stream', res => { res.setEncoding('utf8'); res.on('data', d => got.push(d)); });
+    setTimeout(() => { req.destroy(); resolve(got.join('')); }, 1500);
+  });
   const ap = await post('/plant', { type: 'plastics-molding', size: 'S', seed: 7, timeFactor: 5 });
   ok(ap.status === 202 && ap.json.type === 'plastics-molding' && ap.json.seed === 7 && ap.json.counts.machines === 2, 'POST /plant → 202');
   await sleep(400);
@@ -138,6 +177,7 @@ try {
   ok(h2.plant.type === 'plastics-molding' && h2.plant.size === 'S' && h2.plant.seed === 7 && h2.timeFactor === 5, 'health reports the new plant');
   ok((await get('/state')).json.machines.length === 2, 'state follows the new plant');
   ok((await get('/nope')).status === 404, 'unknown route → 404');
+  ok(/event: plant\ndata: \{"type":"plastics-molding"/.test(await plantFrames), 'SSE event: plant after the swap');
 } catch (e) {
   failures += 1;
   console.log('  FAIL threw: ' + (e.stack || e));

@@ -46,18 +46,6 @@
         "type": "number",
         "unit": "degC",
         "description": "HTST hold set (dairy recipes; 0 for bakery)"
-      },
-      {
-        "name": "fillMl",
-        "type": "number",
-        "unit": "ml",
-        "description": "fill volume (dairy; 0 for bakery)"
-      },
-      {
-        "name": "packG",
-        "type": "number",
-        "unit": "g",
-        "description": "declared pack weight (bakery; 0 for dairy)"
       }
     ]
   },
@@ -70,9 +58,7 @@
         "recipe": "WHITE-LOAF",
         "batchKg": 400,
         "bakeC": 230,
-        "holdC": 0,
-        "fillMl": 0,
-        "packG": 680
+        "holdC": 0
       }
     },
     {
@@ -83,9 +69,7 @@
         "recipe": "WHEAT-LOAF",
         "batchKg": 380,
         "bakeC": 225,
-        "holdC": 0,
-        "fillMl": 0,
-        "packG": 680
+        "holdC": 0
       }
     },
     {
@@ -96,9 +80,7 @@
         "recipe": "BRIOCHE",
         "batchKg": 350,
         "bakeC": 210,
-        "holdC": 0,
-        "fillMl": 0,
-        "packG": 500
+        "holdC": 0
       }
     },
     {
@@ -109,9 +91,7 @@
         "recipe": "MILK-2",
         "batchKg": 10000,
         "bakeC": 0,
-        "holdC": 73.5,
-        "fillMl": 1890,
-        "packG": 0
+        "holdC": 73.5
       }
     },
     {
@@ -122,9 +102,7 @@
         "recipe": "MILK-WHOLE",
         "batchKg": 10000,
         "bakeC": 0,
-        "holdC": 73.5,
-        "fillMl": 1890,
-        "packG": 0
+        "holdC": 73.5
       }
     },
     {
@@ -135,9 +113,7 @@
         "recipe": "MILK-CHOC",
         "batchKg": 8000,
         "bakeC": 0,
-        "holdC": 76,
-        "fillMl": 946,
-        "packG": 0
+        "holdC": 76
       }
     }
   ],
@@ -148,6 +124,9 @@
       "materialCodes": [
         "DOUGH-WHITE"
       ],
+      "attributes": {
+        "packG": 680
+      },
       "workUnits": [
         "MIXER-1",
         "OVEN-1",
@@ -165,6 +144,9 @@
       "materialCodes": [
         "DOUGH-WHEAT"
       ],
+      "attributes": {
+        "packG": 680
+      },
       "workUnits": [
         "MIXER-1",
         "OVEN-1",
@@ -182,6 +164,9 @@
       "materialCodes": [
         "DOUGH-BRIOCHE"
       ],
+      "attributes": {
+        "packG": 500
+      },
       "workUnits": [
         "MIXER-2",
         "OVEN-2",
@@ -195,6 +180,9 @@
       "materialCodes": [
         "MILK-2PCT"
       ],
+      "attributes": {
+        "fillMl": 1890
+      },
       "workUnits": [
         "HTST-1",
         "FILLER-1",
@@ -208,6 +196,9 @@
       "materialCodes": [
         "MILK-WHOLE"
       ],
+      "attributes": {
+        "fillMl": 1890
+      },
       "workUnits": [
         "HTST-1",
         "FILLER-1",
@@ -221,6 +212,9 @@
       "materialCodes": [
         "MILK-CHOC"
       ],
+      "attributes": {
+        "fillMl": 946
+      },
       "workUnits": [
         "HTST-2",
         "FILLER-2"
@@ -258,6 +252,9 @@
     "REFRIGERATION": "Refrigeration fault",
     "POWER_QUALITY": "Power quality event",
     "INGREDIENT_WAIT": "Waiting for ingredients",
+    "FILM_CHANGE": "Bag film / clip reel change",
+    "PRODUCT_CHANGE": "Product change",
+    "STANDBY": "CIP skid on standby",
     "OPERATOR": "Operator stop",
     "PAN_JAM": "Pan jam",
     "BAG_JAM": "Bag jam",
@@ -271,7 +268,10 @@
     "WAIT_MATERIAL": "Waiting for material",
     "SANITATION": "Sanitation",
     "BREAK": "Planned break",
-    "MAINTENANCE": "Planned maintenance"
+    "MAINTENANCE": "Planned maintenance",
+    "STARVED": "Starved (line coupling)",
+    "BLOCKED": "Blocked (line coupling)",
+    "MINOR_STOP": "Minor stop"
   },
   "sizes": {
     "S": {
@@ -347,7 +347,7 @@
                             "min": 3,
                             "max": 5
                           },
-                          "producing": false
+                          "producing": true
                         },
                         {
                           "name": "MixSlow",
@@ -377,7 +377,7 @@
                             "min": 2,
                             "max": 3
                           },
-                          "producing": false
+                          "producing": true
                         }
                       ],
                       "batchQty": {
@@ -583,22 +583,24 @@
                       "nominalCpm": 35,
                       "partsPerCycle": 1,
                       "uowCycles": {
-                        "min": 500,
-                        "max": 2500
+                        "min": 2000,
+                        "max": 6000
                       },
                       "stackParts": 12,
                       "setupMin": {
-                        "min": 3,
-                        "max": 8
+                        "min": 1,
+                        "max": 3
                       },
                       "changeoverMin": {
                         "min": 10,
                         "max": 20
                       },
                       "changeoverEveryUow": {
-                        "min": 1,
-                        "max": 2
-                      }
+                        "min": 2,
+                        "max": 4
+                      },
+                      "setupReason": "FILM_CHANGE",
+                      "changeoverReason": "PRODUCT_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 30,
@@ -660,7 +662,7 @@
                             "behavior": {
                               "type": "perCycle",
                               "on": "piece",
-                              "value": "uow.packG > 0 ? uow.packG + 10 : param.targetG",
+                              "value": "product.packG > 0 ? product.packG + 10 : param.targetG",
                               "noise": {
                                 "sigma": 3
                               }
@@ -678,7 +680,7 @@
                             "deadband": 0.5,
                             "behavior": {
                               "type": "follow",
-                              "target": "uow.packG > 0 ? uow.packG + 10 : param.targetG",
+                              "target": "product.packG > 0 ? product.packG + 10 : param.targetG",
                               "lagSec": 120,
                               "noise": {
                                 "sigma": 0.4
@@ -740,7 +742,7 @@
                             "min": 3,
                             "max": 5
                           },
-                          "producing": false
+                          "producing": true
                         },
                         {
                           "name": "MixSlow",
@@ -770,7 +772,7 @@
                             "min": 2,
                             "max": 3
                           },
-                          "producing": false
+                          "producing": true
                         }
                       ],
                       "batchQty": {
@@ -976,22 +978,24 @@
                       "nominalCpm": 35,
                       "partsPerCycle": 1,
                       "uowCycles": {
-                        "min": 500,
-                        "max": 2500
+                        "min": 2000,
+                        "max": 6000
                       },
                       "stackParts": 12,
                       "setupMin": {
-                        "min": 3,
-                        "max": 8
+                        "min": 1,
+                        "max": 3
                       },
                       "changeoverMin": {
                         "min": 10,
                         "max": 20
                       },
                       "changeoverEveryUow": {
-                        "min": 1,
-                        "max": 2
-                      }
+                        "min": 2,
+                        "max": 4
+                      },
+                      "setupReason": "FILM_CHANGE",
+                      "changeoverReason": "PRODUCT_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 30,
@@ -1053,7 +1057,7 @@
                             "behavior": {
                               "type": "perCycle",
                               "on": "piece",
-                              "value": "uow.packG > 0 ? uow.packG + 10 : param.targetG",
+                              "value": "product.packG > 0 ? product.packG + 10 : param.targetG",
                               "noise": {
                                 "sigma": 3
                               }
@@ -1071,7 +1075,7 @@
                             "deadband": 0.5,
                             "behavior": {
                               "type": "follow",
-                              "target": "uow.packG > 0 ? uow.packG + 10 : param.targetG",
+                              "target": "product.packG > 0 ? product.packG + 10 : param.targetG",
                               "lagSec": 120,
                               "noise": {
                                 "sigma": 0.4
@@ -1130,8 +1134,30 @@
                   "changeoverMin": {
                     "min": 15,
                     "max": 30
-                  }
+                  },
+                  "changeoverReason": "PRODUCT_CHANGE"
                 },
+                "signals": [
+                  {
+                    "name": "CoolingOutletTemp",
+                    "description": "Product leaving the glycol cooling section; follows the glycol chiller supply temperature",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": -5,
+                    "hi": 40,
+                    "class": "PROCESS",
+                    "decimals": 2,
+                    "deadband": 0.1,
+                    "behavior": {
+                      "type": "follow",
+                      "target": "running ? 3.0 + 0.8 * max(peer.CHILLER_FDS_01.SupplyTemp - 1, 0) : 6",
+                      "lagSec": 120,
+                      "noise": {
+                        "sigma": 0.06
+                      }
+                    }
+                  }
+                ],
                 "availability": {
                   "minorStopMtbfMin": 720,
                   "minorStopDurationMin": {
@@ -1201,7 +1227,8 @@
                   "changeoverEveryUow": {
                     "min": 1,
                     "max": 2
-                  }
+                  },
+                  "changeoverReason": "PRODUCT_CHANGE"
                 },
                 "availability": {
                   "minorStopMtbfMin": 45,
@@ -1222,9 +1249,9 @@
                     {
                       "name": "fillVolume",
                       "unit": "ml",
-                      "target": "(uow.fillMl > 0 ? uow.fillMl : 1890) + 4",
-                      "lsl": "(uow.fillMl > 0 ? uow.fillMl : 1890)",
-                      "usl": "(uow.fillMl > 0 ? uow.fillMl : 1890) + 15",
+                      "target": "(product.fillMl > 0 ? product.fillMl : 1890) + 8",
+                      "lsl": "(product.fillMl > 0 ? product.fillMl : 1890)",
+                      "usl": "(product.fillMl > 0 ? product.fillMl : 1890) + 20",
                       "sigma": 3,
                       "per": "piece",
                       "sampleEvery": 100
@@ -1335,8 +1362,30 @@
                   "changeoverMin": {
                     "min": 15,
                     "max": 30
-                  }
+                  },
+                  "changeoverReason": "PRODUCT_CHANGE"
                 },
+                "signals": [
+                  {
+                    "name": "CoolingOutletTemp",
+                    "description": "Product leaving the glycol cooling section; follows the glycol chiller supply temperature",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": -5,
+                    "hi": 40,
+                    "class": "PROCESS",
+                    "decimals": 2,
+                    "deadband": 0.1,
+                    "behavior": {
+                      "type": "follow",
+                      "target": "running ? 3.0 + 0.8 * max(peer.CHILLER_FDS_01.SupplyTemp - 1, 0) : 6",
+                      "lagSec": 120,
+                      "noise": {
+                        "sigma": 0.06
+                      }
+                    }
+                  }
+                ],
                 "availability": {
                   "minorStopMtbfMin": 720,
                   "minorStopDurationMin": {
@@ -1406,7 +1455,8 @@
                   "changeoverEveryUow": {
                     "min": 1,
                     "max": 2
-                  }
+                  },
+                  "changeoverReason": "PRODUCT_CHANGE"
                 },
                 "availability": {
                   "minorStopMtbfMin": 45,
@@ -1427,9 +1477,9 @@
                     {
                       "name": "fillVolume",
                       "unit": "ml",
-                      "target": "(uow.fillMl > 0 ? uow.fillMl : 1890) + 4",
-                      "lsl": "(uow.fillMl > 0 ? uow.fillMl : 1890)",
-                      "usl": "(uow.fillMl > 0 ? uow.fillMl : 1890) + 15",
+                      "target": "(product.fillMl > 0 ? product.fillMl : 1890) + 8",
+                      "lsl": "(product.fillMl > 0 ? product.fillMl : 1890)",
+                      "usl": "(product.fillMl > 0 ? product.fillMl : 1890) + 20",
                       "sigma": 3,
                       "per": "piece",
                       "sampleEvery": 100
@@ -1603,7 +1653,16 @@
                         "min": 2,
                         "max": 3
                       },
-                      "producing": false
+                      "producing": true
+                    },
+                    {
+                      "name": "Standby",
+                      "durationMin": {
+                        "min": 120,
+                        "max": 300
+                      },
+                      "producing": false,
+                      "state": "Idle"
                     }
                   ],
                   "batchQty": {
@@ -1612,8 +1671,8 @@
                   },
                   "batchUnit": "circuit",
                   "turnaroundMin": {
-                    "min": 120,
-                    "max": 300
+                    "min": 2,
+                    "max": 5
                   }
                 },
                 "quality": {
@@ -1771,9 +1830,9 @@
                   "machine": {
                     "archetype": "plantPowerMeter",
                     "params": {
-                      "baseKw": 600,
-                      "productionKw": 1400,
-                      "ratedCurrentA": 3000
+                      "baseKw": 450,
+                      "productionKw": 700,
+                      "ratedCurrentA": 1500
                     },
                     "process": {
                       "type": "continuousFlow",
@@ -1787,7 +1846,30 @@
                     "plc": {
                       "facts": false
                     },
-                    "followsShifts": false
+                    "followsShifts": false,
+                    "signals": [
+                      {
+                        "name": "ActivePower",
+                        "dataType": "Double",
+                        "unit": "kW",
+                        "lo": 0,
+                        "hi": 20000,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 5,
+                        "push": "5m",
+                        "behavior": {
+                          "type": "follow",
+                          "target": "state == 'Fault' ? 0 : param.baseKw + peer.MIXER_1.MotorPower + 60 * (peer.OVEN_1.Speed > 0) + 45 * (peer.COOLER_1.Speed > 0) + 15 * (peer.BAGGER_1.Speed > 0) + peer.MIXER_2.MotorPower + 60 * (peer.OVEN_2.Speed > 0) + 45 * (peer.COOLER_2.Speed > 0) + 15 * (peer.BAGGER_2.Speed > 0) + 40 * (peer.HTST_1.Speed > 0) + 25 * (peer.FILLER_1.Speed > 0) + 40 * (peer.HTST_2.Speed > 0) + 25 * (peer.FILLER_2.Speed > 0) + 30 * (peer.CIP_1.Speed > 0) + 0.6 * peer.CHILLER_FDS_01.CompressorCurrent + peer.COMP_FDS_01.Power + 0.6 * peer.DC_FDS_01.FanMotorCurrent",
+                          "lagSec": 30,
+                          "noise": {
+                            "sigmaPct": 0.3,
+                            "pink": true
+                          }
+                        },
+                        "description": "Incomer active power: base load plus the live draw of every machine on this meter (peer.*)"
+                      }
+                    ]
                   }
                 }
               ]

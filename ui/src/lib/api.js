@@ -36,6 +36,7 @@ export const sim = {
   tree:        () => json(SIM + '/tree'),
   tags:        params => json(SIM + '/tags' + qs({ format: 'json', ...params })),
   tagsUrl:     params => SIM + '/tags' + qs(params),
+  typeTagsUrl: (id, params) => SIM + '/plant-types/' + encodeURIComponent(id) + '/tags' + qs(params),
   events:      params => json(SIM + '/events' + qs(params)),
   facts:       params => json(SIM + '/facts' + qs(params)),
   commands:    params => json(SIM + '/commands' + qs(params)),
@@ -52,8 +53,34 @@ export const sim = {
   backfillJob: id => json(SIM + '/backfill/' + encodeURIComponent(id))
 };
 
-export function describeError(e) {
+/* contracts/harness-api.md */
+export const harness = {
+  health:      () => json('/api/harness/health'),
+  streams:     () => json('/api/harness/streams'),
+  run:         streams => post('/api/harness/run', streams ? { streams } : {}),
+  healthTable: workunit => json('/api/harness/health-table' + qs({ workunit })),
+  signals:     () => json('/api/harness/signals'),
+  sink:        params => json('/api/harness/sink' + qs(params)),
+  setOffline:  offline => post('/api/harness/sink/offline', { offline }),
+  scoreLatest: () => json('/api/harness/score/latest').catch(e => { if (e.status === 404) { return null; } throw e; }),
+  score:       body => post('/api/harness/score', body)
+};
+
+/* collector/README.md */
+export const collector = {
+  stats:  () => json('/api/collector/stats'),
+  health: () => json('/api/collector/health')
+};
+
+/* netctl/README.md: the gateway's WAN cut. Only reachable when the gateway profile runs. */
+export const netctl = {
+  wan:    () => json('/api/netctl/wan'),
+  cut:    (mode = 'drop', autoRestoreSec) => post('/api/netctl/wan', { state: 'down', mode, ...(autoRestoreSec ? { autoRestoreSec } : {}) }),
+  restore: () => post('/api/netctl/wan', { state: 'up' })
+};
+
+export function describeError(e, service = 'plant-sim') {
   const m = String((e && e.message) || e);
-  if (/Failed to fetch|NetworkError|ECONNREFUSED|HTTP 50[24]/i.test(m)) { return 'The simulator is not reachable. Is the plant-sim container running?'; }
+  if (/Failed to fetch|NetworkError|ECONNREFUSED|HTTP 50[24]/i.test(m)) { return 'The ' + service + ' service is not reachable. Is its container running?'; }
   return m;
 }

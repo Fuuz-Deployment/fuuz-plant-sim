@@ -27,8 +27,8 @@
       "id": "headBalanceDrift", "name": "Detector head balance drift", "category": "electrical", "mtbfHours": 4000, "onsetToPHours": { "min": 48, "max": 200 },
       "pfHours": { "min": 100, "max": 400 },
       "effects": [
-        { "signal": "BalanceDrift", "mode": "add", "shape": "linear", "magnitude": 45 },
-        { "signal": "RejectRate", "mode": "add", "shape": "exp", "magnitude": "running * 2.5" }
+        { "signal": "BalanceDrift", "mode": "add", "shape": "linear", "magnitude": 45, "applyTo": "target" },
+        { "signal": "RejectRate", "mode": "add", "shape": "exp", "magnitude": "running * 2.5", "applyTo": "target" }
       ],
       "atFailure": { "reason": "QUALITY", "durationMin": { "min": 30, "max": 90 } }
     }

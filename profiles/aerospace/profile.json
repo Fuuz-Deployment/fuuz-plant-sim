@@ -154,6 +154,13 @@
     "dailySwingC": 6
   },
   "reasons": {
+    "LOAD": "Autoclave loading",
+    "UNLOAD": "Autoclave unloading",
+    "DOOR_CLEAN": "Door seal clean / prep",
+    "WAIT_LAYUP": "Waiting for bagged lay-ups",
+    "WAIT_PARTS": "Waiting for parts to measure",
+    "FIRST_ARTICLE": "First-article setup",
+    "PROGRAM_CHANGE": "Program / fixture change",
     "BREAKDOWN": "Breakdown",
     "ELECTRICAL": "Electrical fault",
     "HYDRAULIC": "Hydraulic fault",
@@ -178,7 +185,10 @@
     "SETUP": "Setup / first-article",
     "WAIT_MATERIAL": "Waiting for material",
     "BREAK": "Planned break",
-    "MAINTENANCE": "Planned maintenance"
+    "MAINTENANCE": "Planned maintenance",
+    "STARVED": "Starved (line coupling)",
+    "BLOCKED": "Blocked (line coupling)",
+    "MINOR_STOP": "Minor stop"
   },
   "sizes": {
     "S": {
@@ -231,8 +241,7 @@
                       "toolLoadPct": 48,
                       "axisLoadPct": 22,
                       "cutKw": 45,
-                      "idleKw": 8,
-                      "clampForceKn": 18
+                      "idleKw": 8
                     },
                     "signals": [
                       {
@@ -275,7 +284,8 @@
                             "signal": "RotaryAxisTorque",
                             "mode": "add",
                             "shape": "exp",
-                            "magnitude": "running * 14"
+                            "magnitude": "running * 14",
+                            "applyTo": "target"
                           },
                           {
                             "signal": "RotaryAxisTorque",
@@ -312,13 +322,14 @@
                         "max": 45
                       },
                       "changeoverMin": {
-                        "min": 45,
-                        "max": 120
+                        "min": 30,
+                        "max": 90
                       },
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "setupReason": "FIRST_ARTICLE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 180,
@@ -359,7 +370,8 @@
                         "params": {
                           "spindleRpm": 18000,
                           "maxRpm": 24000,
-                          "cutLoadPct": 40
+                          "cutLoadPct": 40,
+                          "clampForceKn": 18
                         }
                       }
                     },
@@ -396,8 +408,7 @@
                       "toolLoadPct": 58,
                       "axisLoadPct": 32,
                       "cutKw": 35,
-                      "idleKw": 8,
-                      "clampForceKn": 45
+                      "idleKw": 8
                     },
                     "signals": [
                       {
@@ -440,7 +451,8 @@
                             "signal": "RotaryAxisTorque",
                             "mode": "add",
                             "shape": "exp",
-                            "magnitude": "running * 14"
+                            "magnitude": "running * 14",
+                            "applyTo": "target"
                           },
                           {
                             "signal": "RotaryAxisTorque",
@@ -477,13 +489,14 @@
                         "max": 45
                       },
                       "changeoverMin": {
-                        "min": 45,
-                        "max": 120
+                        "min": 30,
+                        "max": 90
                       },
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "setupReason": "FIRST_ARTICLE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 180,
@@ -524,7 +537,8 @@
                         "params": {
                           "spindleRpm": 2500,
                           "maxRpm": 8000,
-                          "cutLoadPct": 62
+                          "cutLoadPct": 62,
+                          "clampForceKn": 45
                         }
                       }
                     },
@@ -568,8 +582,7 @@
                       "toolLoadPct": 48,
                       "axisLoadPct": 22,
                       "cutKw": 45,
-                      "idleKw": 8,
-                      "clampForceKn": 18
+                      "idleKw": 8
                     },
                     "signals": [
                       {
@@ -612,7 +625,8 @@
                             "signal": "RotaryAxisTorque",
                             "mode": "add",
                             "shape": "exp",
-                            "magnitude": "running * 14"
+                            "magnitude": "running * 14",
+                            "applyTo": "target"
                           },
                           {
                             "signal": "RotaryAxisTorque",
@@ -649,13 +663,14 @@
                         "max": 45
                       },
                       "changeoverMin": {
-                        "min": 45,
-                        "max": 120
+                        "min": 30,
+                        "max": 90
                       },
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "setupReason": "FIRST_ARTICLE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 180,
@@ -696,7 +711,8 @@
                         "params": {
                           "spindleRpm": 18000,
                           "maxRpm": 24000,
-                          "cutLoadPct": 40
+                          "cutLoadPct": 40,
+                          "clampForceKn": 18
                         }
                       }
                     },
@@ -733,8 +749,7 @@
                       "toolLoadPct": 58,
                       "axisLoadPct": 32,
                       "cutKw": 35,
-                      "idleKw": 8,
-                      "clampForceKn": 45
+                      "idleKw": 8
                     },
                     "signals": [
                       {
@@ -777,7 +792,8 @@
                             "signal": "RotaryAxisTorque",
                             "mode": "add",
                             "shape": "exp",
-                            "magnitude": "running * 14"
+                            "magnitude": "running * 14",
+                            "applyTo": "target"
                           },
                           {
                             "signal": "RotaryAxisTorque",
@@ -814,13 +830,14 @@
                         "max": 45
                       },
                       "changeoverMin": {
-                        "min": 45,
-                        "max": 120
+                        "min": 30,
+                        "max": 90
                       },
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "setupReason": "FIRST_ARTICLE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 180,
@@ -861,7 +878,8 @@
                         "params": {
                           "spindleRpm": 2500,
                           "maxRpm": 8000,
-                          "cutLoadPct": 62
+                          "cutLoadPct": 62,
+                          "clampForceKn": 45
                         }
                       }
                     },
@@ -909,6 +927,29 @@
               "name": "Lay-up cleanroom 1 (ISO 8)",
               "machine": {
                 "archetype": "cleanroom",
+                "signals": [
+                  {
+                    "name": "RoomTemp",
+                    "description": "Room temperature; the AHU cooling coil runs on the plant chiller, so a weak chiller warms the room",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": 0,
+                    "hi": 40,
+                    "class": "PROCESS",
+                    "decimals": 2,
+                    "sampleMs": 10000,
+                    "deadband": 0.2,
+                    "push": "5m",
+                    "behavior": {
+                      "type": "follow",
+                      "target": "param.tempSetC + 0.5 * max(peer.CHILLER_AER_01.SupplyTemp - 7, 0)",
+                      "lagSec": 600,
+                      "noise": {
+                        "sigma": 0.12
+                      }
+                    }
+                  }
+                ],
                 "process": {
                   "type": "continuousFlow",
                   "nominalRate": 1.5,
@@ -1063,9 +1104,10 @@
                   },
                   "batchUnit": "part",
                   "turnaroundMin": {
-                    "min": 30,
-                    "max": 120
-                  }
+                    "min": 10,
+                    "max": 30
+                  },
+                  "turnaroundReason": "DOOR_CLEAN"
                 },
                 "availability": {
                   "minorStopMtbfMin": 1440,
@@ -1077,7 +1119,8 @@
                     "BAG_LEAK",
                     "TC_FAULT"
                   ],
-                  "starvedProb": 0.1
+                  "starvedProb": 0.15,
+                  "starvedReason": "WAIT_LAYUP"
                 },
                 "quality": {
                   "scrapRate": 0.01,
@@ -1223,9 +1266,10 @@
                   },
                   "batchUnit": "part",
                   "turnaroundMin": {
-                    "min": 30,
-                    "max": 120
-                  }
+                    "min": 10,
+                    "max": 30
+                  },
+                  "turnaroundReason": "DOOR_CLEAN"
                 },
                 "availability": {
                   "minorStopMtbfMin": 1440,
@@ -1237,7 +1281,8 @@
                     "BAG_LEAK",
                     "TC_FAULT"
                   ],
-                  "starvedProb": 0.1
+                  "starvedProb": 0.15,
+                  "starvedReason": "WAIT_LAYUP"
                 },
                 "quality": {
                   "scrapRate": 0.01,
@@ -1307,7 +1352,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "PROGRAM_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 600,
@@ -1319,7 +1365,8 @@
                         "PROBE_CRASH",
                         "OPERATOR"
                       ],
-                      "starvedProb": 0.15
+                      "starvedProb": 0.15,
+                      "starvedReason": "WAIT_PARTS"
                     }
                   }
                 },
@@ -1348,7 +1395,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "PROGRAM_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 600,
@@ -1360,7 +1408,8 @@
                         "PROBE_CRASH",
                         "OPERATOR"
                       ],
-                      "starvedProb": 0.15
+                      "starvedProb": 0.15,
+                      "starvedReason": "WAIT_PARTS"
                     }
                   }
                 }
@@ -1490,8 +1539,8 @@
                     "archetype": "plantPowerMeter",
                     "params": {
                       "baseKw": 500,
-                      "productionKw": 1500,
-                      "ratedCurrentA": 3000
+                      "productionKw": 1800,
+                      "ratedCurrentA": 4000
                     },
                     "process": {
                       "type": "continuousFlow",
@@ -1505,7 +1554,30 @@
                     "plc": {
                       "facts": false
                     },
-                    "followsShifts": false
+                    "followsShifts": false,
+                    "signals": [
+                      {
+                        "name": "ActivePower",
+                        "dataType": "Double",
+                        "unit": "kW",
+                        "lo": 0,
+                        "hi": 20000,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 5,
+                        "push": "5m",
+                        "behavior": {
+                          "type": "follow",
+                          "target": "state == 'Fault' ? 0 : param.baseKw + peer.HMC_5AX_01.MachinePower + peer.HMC_5AX_02.MachinePower + peer.HMC_5AX_03.MachinePower + peer.HMC_5AX_04.MachinePower + 55 * (peer.LAYUP_CR_01.Speed > 0) + (9 * peer.AUTOCLAVE_01.HeaterOutput + 75 * (peer.AUTOCLAVE_01.Speed > 0)) + (9 * peer.AUTOCLAVE_02.HeaterOutput + 75 * (peer.AUTOCLAVE_02.Speed > 0)) + 5 * (peer.CMM_01.Speed > 0) + 5 * (peer.CMM_02.Speed > 0) + peer.COMP_AER_01.Power + 0.6 * peer.CHILLER_AER_01.CompressorCurrent + 0.6 * peer.DC_AER_01.FanMotorCurrent",
+                          "lagSec": 30,
+                          "noise": {
+                            "sigmaPct": 0.3,
+                            "pink": true
+                          }
+                        },
+                        "description": "Incomer active power: base load plus the live draw of every machine on this meter (peer.*)"
+                      }
+                    ]
                   }
                 }
               ]

@@ -21,7 +21,7 @@
     },
     {
       "name": "BendCount", "dataType": "UInt32", "unit": "bends", "lo": 0, "hi": 100000000, "class": "COUNTER", "push": "5m",
-      "behavior": { "type": "counter", "on": "cycle", "increment": "param.bendsPerPart", "resetOn": "toolChange" }
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.bendsPerPart", "resetOn": "toolChange", "initial": { "min": 20000, "max": 100000 } }
     }
   ],
   "failureModes": [

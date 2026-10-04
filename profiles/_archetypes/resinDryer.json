@@ -32,21 +32,24 @@
   "failureModes": [
     {
       "id": "desiccantDegradation", "name": "Desiccant degradation", "category": "process", "mtbfHours": 8000, "onsetToPHours": { "min": 300, "max": 1000 },
-      "pfHours": { "min": 500, "max": 1500 }, "effects": [{ "signal": "DewPoint", "mode": "add", "shape": "linear", "magnitude": 25 }],
+      "pfHours": { "min": 500, "max": 1500 }, "effects": [{ "signal": "DewPoint", "mode": "add", "shape": "linear", "magnitude": 25, "applyTo": "target" }],
       "atFailure": { "state": "Slow", "reason": "MATERIAL_WET", "durationMin": { "min": 120, "max": 480 } }
     },
     {
       "id": "regenHeaterFailure", "name": "Regeneration heater failure", "category": "electrical", "mtbfHours": 6000, "onsetToPHours": { "min": 24, "max": 120 },
       "pfHours": { "min": 24, "max": 120 },
-      "effects": [{ "signal": "RegenTemp", "mode": "add", "shape": "exp", "magnitude": -90 }, { "signal": "DewPoint", "mode": "add", "shape": "exp", "magnitude": 30 }],
+      "effects": [
+        { "signal": "RegenTemp", "mode": "add", "shape": "exp", "magnitude": -90, "applyTo": "target" },
+        { "signal": "DewPoint", "mode": "add", "shape": "exp", "magnitude": 30, "applyTo": "target" }
+      ],
       "atFailure": { "reason": "HEATER", "durationMin": { "min": 60, "max": 240 } }
     },
     {
       "id": "processFilterClogging", "name": "Process air filter clogging", "category": "process", "mtbfHours": 2000, "onsetToPHours": { "min": 48, "max": 200 },
       "pfHours": { "min": 100, "max": 300 },
       "effects": [
-        { "signal": "ProcessAirflow", "mode": "mul", "shape": "exp", "magnitude": -0.35 },
-        { "signal": "FilterDp", "mode": "add", "shape": "exp", "magnitude": "running * 25" }
+        { "signal": "ProcessAirflow", "mode": "mul", "shape": "exp", "magnitude": -0.35, "applyTo": "target" },
+        { "signal": "FilterDp", "mode": "add", "shape": "exp", "magnitude": "running * 25", "applyTo": "target" }
       ],
       "atFailure": { "reason": "FILTER", "durationMin": { "min": 20, "max": 60 } }
     }

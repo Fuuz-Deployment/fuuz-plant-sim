@@ -32,8 +32,8 @@
       "id": "gearboxBearingWear", "name": "Conveyor gearbox bearing wear", "category": "bearing", "mtbfHours": 10000,
       "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 200, "max": 700 },
       "effects": [
-        { "signal": "GearboxVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6" },
-        { "signal": "GearboxTemp", "mode": "add", "shape": "exp", "magnitude": "running * 15" }
+        { "signal": "GearboxVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6", "applyTo": "target" },
+        { "signal": "GearboxTemp", "mode": "add", "shape": "exp", "magnitude": "running * 15", "applyTo": "target" }
       ],
       "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 120, "max": 480 } }
     },
@@ -41,8 +41,8 @@
       "id": "beltMistracking", "name": "Belt mistracking (worn lagging / misaligned idler)", "category": "structural", "mtbfHours": 3000,
       "onsetToPHours": { "min": 12, "max": 72 }, "pfHours": { "min": 24, "max": 120 },
       "effects": [
-        { "signal": "BeltTracking", "mode": "add", "shape": "linear", "magnitude": 30 },
-        { "signal": "DriveCurrent", "mode": "mul", "shape": "linear", "magnitude": 0.1 }
+        { "signal": "BeltTracking", "mode": "add", "shape": "linear", "magnitude": 30, "applyTo": "target" },
+        { "signal": "DriveCurrent", "mode": "mul", "shape": "linear", "magnitude": 0.1, "applyTo": "target" }
       ],
       "atFailure": { "reason": "JAM", "durationMin": { "min": 30, "max": 90 } }
     }

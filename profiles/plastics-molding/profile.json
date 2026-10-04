@@ -97,9 +97,28 @@
   "products": [
     {
       "code": "PM-CLIP-4C",
-      "name": "Harness clip (4-cav, 14.2 g)",
+      "name": "Harness clip (4-cav)",
       "materialCodes": [
-        "RES-PA66-GF30",
+        "RES-PA66-GF30"
+      ],
+      "workUnits": [
+        "IMM-01",
+        "IMM-05",
+        "IMM-09",
+        "IMM-13"
+      ],
+      "toolingCode": "MLD-CLIP-4C",
+      "attributes": {
+        "partWeightG": 14.2,
+        "criticalDimMm": 25.4,
+        "cycleSec": 22,
+        "injPressureBar": 1100
+      }
+    },
+    {
+      "code": "PM-GEAR-4C",
+      "name": "Drive gear (4-cav)",
+      "materialCodes": [
         "RES-POM"
       ],
       "workUnits": [
@@ -108,11 +127,17 @@
         "IMM-09",
         "IMM-13"
       ],
-      "toolingCode": "MLD-CLIP-4C"
+      "toolingCode": "MLD-GEAR-4C",
+      "attributes": {
+        "partWeightG": 9.8,
+        "criticalDimMm": 18,
+        "cycleSec": 18,
+        "injPressureBar": 1000
+      }
     },
     {
       "code": "PM-CAP-2C",
-      "name": "Closure cap (2-cav, 48.5 g)",
+      "name": "Closure cap (2-cav)",
       "materialCodes": [
         "RES-PP-H"
       ],
@@ -122,11 +147,37 @@
         "IMM-10",
         "IMM-14"
       ],
-      "toolingCode": "MLD-CAP-2C"
+      "toolingCode": "MLD-CAP-2C",
+      "attributes": {
+        "partWeightG": 48.5,
+        "criticalDimMm": 62,
+        "cycleSec": 30,
+        "injPressureBar": 1300
+      }
+    },
+    {
+      "code": "PM-CUP-2C",
+      "name": "Measuring cup (2-cav)",
+      "materialCodes": [
+        "RES-PP-H"
+      ],
+      "workUnits": [
+        "IMM-02",
+        "IMM-06",
+        "IMM-10",
+        "IMM-14"
+      ],
+      "toolingCode": "MLD-CUP-2C",
+      "attributes": {
+        "partWeightG": 36,
+        "criticalDimMm": 80,
+        "cycleSec": 26,
+        "injPressureBar": 1150
+      }
     },
     {
       "code": "PM-LENS-2C",
-      "name": "Instrument lens (2-cav, 96 g)",
+      "name": "Instrument lens (2-cav)",
       "materialCodes": [
         "RES-PC"
       ],
@@ -136,11 +187,37 @@
         "IMM-11",
         "IMM-15"
       ],
-      "toolingCode": "MLD-LENS-2C"
+      "toolingCode": "MLD-LENS-2C",
+      "attributes": {
+        "partWeightG": 96,
+        "criticalDimMm": 120,
+        "cycleSec": 38,
+        "injPressureBar": 1500
+      }
+    },
+    {
+      "code": "PM-BEZEL-2C",
+      "name": "Instrument bezel (2-cav)",
+      "materialCodes": [
+        "RES-ABS"
+      ],
+      "workUnits": [
+        "IMM-03",
+        "IMM-07",
+        "IMM-11",
+        "IMM-15"
+      ],
+      "toolingCode": "MLD-BEZ-2C",
+      "attributes": {
+        "partWeightG": 84,
+        "criticalDimMm": 140,
+        "cycleSec": 34,
+        "injPressureBar": 1350
+      }
     },
     {
       "code": "PM-HOUSING-1C",
-      "name": "Appliance housing (1-cav, 410 g)",
+      "name": "Appliance housing (1-cav)",
       "materialCodes": [
         "RES-ABS"
       ],
@@ -150,7 +227,33 @@
         "IMM-12",
         "IMM-16"
       ],
-      "toolingCode": "MLD-HSG-1C"
+      "toolingCode": "MLD-HSG-1C",
+      "attributes": {
+        "partWeightG": 410,
+        "criticalDimMm": 310,
+        "cycleSec": 52,
+        "injPressureBar": 1700
+      }
+    },
+    {
+      "code": "PM-TRAY-1C",
+      "name": "Storage tray (1-cav)",
+      "materialCodes": [
+        "RES-PP-H"
+      ],
+      "workUnits": [
+        "IMM-04",
+        "IMM-08",
+        "IMM-12",
+        "IMM-16"
+      ],
+      "toolingCode": "MLD-TRAY-1C",
+      "attributes": {
+        "partWeightG": 380,
+        "criticalDimMm": 400,
+        "cycleSec": 48,
+        "injPressureBar": 1450
+      }
     }
   ],
   "shifts": {
@@ -174,6 +277,8 @@
     "OVERTEMP": "Over-temperature trip",
     "FILTER": "Filter change / blocked",
     "HEATER": "Heater fault",
+    "PURGE": "Material change / purge",
+    "MOULD_CHANGE": "Mould change",
     "SCREW_REPAIR": "Screw / barrel repair",
     "MOULD_MAINT": "Mould maintenance",
     "MATERIAL_WET": "Material not dry",
@@ -187,7 +292,10 @@
     "SETUP": "Setup / purge",
     "WAIT_MATERIAL": "Waiting for material",
     "BREAK": "Planned break",
-    "MAINTENANCE": "Planned maintenance"
+    "MAINTENANCE": "Planned maintenance",
+    "STARVED": "Starved (line coupling)",
+    "BLOCKED": "Blocked (line coupling)",
+    "MINOR_STOP": "Minor stop"
   },
   "sizes": {
     "S": {
@@ -241,7 +349,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 4,
                       "uowCycles": {
                         "min": 1500,
@@ -259,7 +367,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -281,9 +391,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 14.2,
-                          "lsl": 13.99,
-                          "usl": 14.41,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.028,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -291,10 +401,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 25.4,
-                          "lsl": 25.3,
-                          "usl": 25.5,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -352,7 +471,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 2,
                       "uowCycles": {
                         "min": 1500,
@@ -370,7 +489,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -392,9 +513,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 48.5,
-                          "lsl": 47.77,
-                          "usl": 49.23,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.097,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -402,10 +523,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 62,
-                          "lsl": 61.9,
-                          "usl": 62.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -470,7 +600,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 2,
                       "uowCycles": {
                         "min": 1500,
@@ -488,7 +618,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -510,9 +642,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 96,
-                          "lsl": 94.56,
-                          "usl": 97.44,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.192,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -520,10 +652,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 120,
-                          "lsl": 119.9,
-                          "usl": 120.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -567,7 +708,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 1,
                       "uowCycles": {
                         "min": 1500,
@@ -585,7 +726,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -607,9 +750,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 410,
-                          "lsl": 403.85,
-                          "usl": 416.15,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.82,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -617,10 +760,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 310,
-                          "lsl": 309.9,
-                          "usl": 310.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -704,7 +856,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 4,
                       "uowCycles": {
                         "min": 1500,
@@ -722,7 +874,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -744,9 +898,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 14.2,
-                          "lsl": 13.99,
-                          "usl": 14.41,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.028,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -754,10 +908,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 25.4,
-                          "lsl": 25.3,
-                          "usl": 25.5,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -815,7 +978,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 2,
                       "uowCycles": {
                         "min": 1500,
@@ -833,7 +996,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -855,9 +1020,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 48.5,
-                          "lsl": 47.77,
-                          "usl": 49.23,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.097,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -865,10 +1030,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 62,
-                          "lsl": 61.9,
-                          "usl": 62.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -933,7 +1107,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 2,
                       "uowCycles": {
                         "min": 1500,
@@ -951,7 +1125,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -973,9 +1149,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 96,
-                          "lsl": 94.56,
-                          "usl": 97.44,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.192,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -983,10 +1159,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 120,
-                          "lsl": 119.9,
-                          "usl": 120.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -1030,7 +1215,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 1,
                       "uowCycles": {
                         "min": 1500,
@@ -1048,7 +1233,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -1070,9 +1257,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 410,
-                          "lsl": 403.85,
-                          "usl": 416.15,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.82,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -1080,10 +1267,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 310,
-                          "lsl": 309.9,
-                          "usl": 310.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -1167,7 +1363,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 4,
                       "uowCycles": {
                         "min": 1500,
@@ -1185,7 +1381,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -1207,9 +1405,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 14.2,
-                          "lsl": 13.99,
-                          "usl": 14.41,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.028,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -1217,10 +1415,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 25.4,
-                          "lsl": 25.3,
-                          "usl": 25.5,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -1278,7 +1485,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 2,
                       "uowCycles": {
                         "min": 1500,
@@ -1296,7 +1503,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -1318,9 +1527,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 48.5,
-                          "lsl": 47.77,
-                          "usl": 49.23,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.097,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -1328,10 +1537,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 62,
-                          "lsl": 61.9,
-                          "usl": 62.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -1396,7 +1614,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 2,
                       "uowCycles": {
                         "min": 1500,
@@ -1414,7 +1632,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -1436,9 +1656,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 96,
-                          "lsl": 94.56,
-                          "usl": 97.44,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.192,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -1446,10 +1666,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 120,
-                          "lsl": 119.9,
-                          "usl": 120.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -1493,7 +1722,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 1,
                       "uowCycles": {
                         "min": 1500,
@@ -1511,7 +1740,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -1533,9 +1764,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 410,
-                          "lsl": 403.85,
-                          "usl": 416.15,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.82,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -1543,10 +1774,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 310,
-                          "lsl": 309.9,
-                          "usl": 310.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -1630,7 +1870,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 4,
                       "uowCycles": {
                         "min": 1500,
@@ -1648,7 +1888,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -1670,9 +1912,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 14.2,
-                          "lsl": 13.99,
-                          "usl": 14.41,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.028,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -1680,10 +1922,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 25.4,
-                          "lsl": 25.3,
-                          "usl": 25.5,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -1741,7 +1992,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 2,
                       "uowCycles": {
                         "min": 1500,
@@ -1759,7 +2010,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -1781,9 +2034,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 48.5,
-                          "lsl": 47.77,
-                          "usl": 49.23,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.097,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -1791,10 +2044,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 62,
-                          "lsl": 61.9,
-                          "usl": 62.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -1859,7 +2121,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 2,
                       "uowCycles": {
                         "min": 1500,
@@ -1877,7 +2139,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -1899,9 +2163,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 96,
-                          "lsl": 94.56,
-                          "usl": 97.44,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.192,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -1909,10 +2173,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 120,
-                          "lsl": 119.9,
-                          "usl": 120.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -1956,7 +2229,7 @@
                     },
                     "process": {
                       "type": "cyclic",
-                      "nominalCpm": "60 / param.cycleSec",
+                      "nominalCpm": "60 / (product.cycleSec > 0 ? product.cycleSec : param.cycleSec)",
                       "partsPerCycle": 1,
                       "uowCycles": {
                         "min": 1500,
@@ -1974,7 +2247,9 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 3
-                      }
+                      },
+                      "setupReason": "PURGE",
+                      "changeoverReason": "MOULD_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 75,
@@ -1996,9 +2271,9 @@
                         {
                           "name": "partWeight",
                           "unit": "g",
-                          "target": 410,
-                          "lsl": 403.85,
-                          "usl": 416.15,
+                          "target": "product.partWeightG",
+                          "lsl": "product.partWeightG * 0.985",
+                          "usl": "product.partWeightG * 1.015",
                           "sigma": 0.82,
                           "per": "cycle",
                           "sampleEvery": 20
@@ -2006,10 +2281,19 @@
                         {
                           "name": "criticalDim",
                           "unit": "mm",
-                          "target": 310,
-                          "lsl": 309.9,
-                          "usl": 310.1,
+                          "target": "product.criticalDimMm",
+                          "lsl": "product.criticalDimMm - 0.1",
+                          "usl": "product.criticalDimMm + 0.1",
                           "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 50
+                        },
+                        {
+                          "name": "splayIndex",
+                          "unit": "",
+                          "target": "0.1 + (uow.resin == 'PP' ? 0 : (uow.resin == 'PC' ? (peer.DRYER_02.DewPoint < 0 ? clamp((peer.DRYER_02.DewPoint + 25) / 8, 0, 3) : 0) : (peer.DRYER_01.DewPoint < 0 ? clamp((peer.DRYER_01.DewPoint + 25) / 8, 0, 3) : 0)))",
+                          "usl": 1,
+                          "sigma": 0.08,
                           "per": "cycle",
                           "sampleEvery": 50
                         }
@@ -2239,8 +2523,8 @@
                     "archetype": "plantPowerMeter",
                     "params": {
                       "baseKw": 300,
-                      "productionKw": 2200,
-                      "ratedCurrentA": 4000
+                      "productionKw": 1200,
+                      "ratedCurrentA": 2000
                     },
                     "process": {
                       "type": "continuousFlow",
@@ -2254,7 +2538,30 @@
                     "plc": {
                       "facts": false
                     },
-                    "followsShifts": false
+                    "followsShifts": false,
+                    "signals": [
+                      {
+                        "name": "ActivePower",
+                        "dataType": "Double",
+                        "unit": "kW",
+                        "lo": 0,
+                        "hi": 20000,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 5,
+                        "push": "5m",
+                        "behavior": {
+                          "type": "follow",
+                          "target": "state == 'Fault' ? 0 : param.baseKw + 27 * (peer.IMM_01.Speed > 0) + 45 * (peer.IMM_02.Speed > 0) + 39 * (peer.IMM_03.Speed > 0) + 90 * (peer.IMM_04.Speed > 0) + 27 * (peer.IMM_05.Speed > 0) + 45 * (peer.IMM_06.Speed > 0) + 39 * (peer.IMM_07.Speed > 0) + 90 * (peer.IMM_08.Speed > 0) + 27 * (peer.IMM_09.Speed > 0) + 45 * (peer.IMM_10.Speed > 0) + 39 * (peer.IMM_11.Speed > 0) + 90 * (peer.IMM_12.Speed > 0) + 27 * (peer.IMM_13.Speed > 0) + 45 * (peer.IMM_14.Speed > 0) + 39 * (peer.IMM_15.Speed > 0) + 90 * (peer.IMM_16.Speed > 0) + 25 * (peer.DRYER_01.Speed > 0) + 25 * (peer.DRYER_02.Speed > 0) + 0.6 * peer.CHILLER_MLD_01.CompressorCurrent + (0.6 * peer.CT_MLD_01.FanMotorCurrent + 30 * (peer.CT_MLD_01.Speed > 0)) + peer.COMP_MLD_01.Power",
+                          "lagSec": 30,
+                          "noise": {
+                            "sigmaPct": 0.3,
+                            "pink": true
+                          }
+                        },
+                        "description": "Incomer active power: base load plus the live draw of every machine on this meter (peer.*)"
+                      }
+                    ]
                   }
                 }
               ]

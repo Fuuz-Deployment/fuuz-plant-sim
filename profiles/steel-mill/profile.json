@@ -216,6 +216,11 @@
     "REFRIGERATION": "Refrigeration fault",
     "POWER_QUALITY": "Power quality event",
     "ELECTRODE_SLIP": "Electrode slip / add",
+    "FETTLING": "Fettling / gunning between heats",
+    "LADLE_EXCHANGE": "Ladle exchange",
+    "SCHEDULE_CHANGE": "Rolling schedule change",
+    "WALKING_BEAM": "Walking beam stop",
+    "GAUGE_TROUBLE": "Gauge / setup trouble",
     "SCRAP_WAIT": "Waiting for scrap bucket",
     "DELAY_DOWNSTREAM": "Downstream delay",
     "CRANE_WAIT": "Crane wait",
@@ -226,7 +231,13 @@
     "SLAB_WAIT": "Waiting for slab",
     "CHANGEOVER": "Changeover",
     "WAIT_MATERIAL": "Waiting for material",
-    "MAINTENANCE": "Planned maintenance"
+    "MAINTENANCE": "Planned maintenance",
+    "BREAK": "Planned break",
+    "OPERATOR": "Operator stop",
+    "STARVED": "Starved (line coupling)",
+    "BLOCKED": "Blocked (line coupling)",
+    "MINOR_STOP": "Minor stop",
+    "SETUP": "Setup"
   },
   "sizes": {
     "S": {
@@ -297,17 +308,18 @@
                         "min": 3,
                         "max": 4
                       },
-                      "producing": false
+                      "producing": false,
+                      "state": "Running"
                     },
                     {
                       "name": "Bore",
                       "durationMin": {
                         "min": 3,
-                        "max": 5
+                        "max": 4
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 75,
+                        "powerMW": 70,
                         "arcV": 550,
                         "o2Nm3h": 2500,
                         "carbonKgMin": 0
@@ -316,12 +328,12 @@
                     {
                       "name": "Melt1",
                       "durationMin": {
-                        "min": 14,
-                        "max": 18
+                        "min": 13,
+                        "max": 15
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 105,
+                        "powerMW": 95,
                         "arcV": 750,
                         "o2Nm3h": 5000,
                         "carbonKgMin": 15
@@ -333,17 +345,18 @@
                         "min": 3,
                         "max": 4
                       },
-                      "producing": false
+                      "producing": false,
+                      "state": "Running"
                     },
                     {
                       "name": "Melt2",
                       "durationMin": {
-                        "min": 10,
-                        "max": 14
+                        "min": 9,
+                        "max": 12
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 105,
+                        "powerMW": 95,
                         "arcV": 750,
                         "o2Nm3h": 5500,
                         "carbonKgMin": 20
@@ -352,12 +365,12 @@
                     {
                       "name": "Refine",
                       "durationMin": {
-                        "min": 6,
-                        "max": 9
+                        "min": 5,
+                        "max": 7
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 90,
+                        "powerMW": 80,
                         "arcV": 700,
                         "o2Nm3h": 4000,
                         "carbonKgMin": 25
@@ -369,7 +382,8 @@
                         "min": 3,
                         "max": 5
                       },
-                      "producing": false
+                      "producing": false,
+                      "state": "Running"
                     }
                   ],
                   "batchQty": {
@@ -380,7 +394,8 @@
                   "turnaroundMin": {
                     "min": 4,
                     "max": 10
-                  }
+                  },
+                  "turnaroundReason": "FETTLING"
                 },
                 "availability": {
                   "minorStopMtbfMin": 240,
@@ -390,10 +405,10 @@
                   },
                   "minorStopReasons": [
                     "ELECTRODE_SLIP",
-                    "SCRAP_WAIT",
                     "DELAY_DOWNSTREAM"
                   ],
-                  "starvedProb": 0.04
+                  "starvedProb": 0.04,
+                  "starvedReason": "SCRAP_WAIT"
                 },
                 "quality": {
                   "characteristics": [
@@ -460,6 +475,7 @@
                         "max": 5
                       },
                       "producing": false,
+                      "state": "Running",
                       "setpoints": {
                         "argonNlmin": 150
                       }
@@ -472,7 +488,7 @@
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 18,
+                        "powerMW": 14,
                         "argonNlmin": 300
                       }
                     },
@@ -495,7 +511,7 @@
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 15,
+                        "powerMW": 10,
                         "argonNlmin": 300
                       }
                     },
@@ -516,7 +532,8 @@
                         "min": 2,
                         "max": 4
                       },
-                      "producing": false
+                      "producing": false,
+                      "state": "Running"
                     }
                   ],
                   "batchQty": {
@@ -527,8 +544,31 @@
                   "turnaroundMin": {
                     "min": 3,
                     "max": 8
-                  }
+                  },
+                  "turnaroundReason": "LADLE_EXCHANGE"
                 },
+                "signals": [
+                  {
+                    "name": "SteelTemp",
+                    "description": "Steel temperature (probe); starts at the EAF tap temperature less tapping losses",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": 1400,
+                    "hi": 1800,
+                    "class": "PROCESS",
+                    "decimals": 0,
+                    "deadband": 1,
+                    "push": "5m",
+                    "behavior": {
+                      "type": "integrate",
+                      "start": "peer.EAF_1.TapTemp > 1000 ? peer.EAF_1.TapTemp - 50 : uow.targetTapC - 70",
+                      "rate": "running * sp.powerMW * 0.0035 - 0.012",
+                      "resetOn": "uowStart",
+                      "min": 1450,
+                      "max": 1750
+                    }
+                  }
+                ],
                 "availability": {
                   "minorStopMtbfMin": 300,
                   "minorStopDurationMin": {
@@ -539,7 +579,8 @@
                     "CRANE_WAIT",
                     "SAMPLE_WAIT"
                   ],
-                  "starvedProb": 0.03
+                  "starvedProb": 0.03,
+                  "starvedReason": "LADLE_WAIT"
                 },
                 "quality": {
                   "characteristics": [
@@ -586,17 +627,40 @@
                 "archetype": "slabCaster",
                 "process": {
                   "type": "continuousFlow",
-                  "nominalRate": "param.castSpeedMpm * 0.23 * uow.slabWidthMm / 1000 * 7.8",
+                  "nominalRate": "param.castSpeedMpm * 0.23 * (uow.slabWidthMm > 0 ? uow.slabWidthMm : 1400) / 1000 * 7.8",
                   "rateUnit": "t",
                   "uowDurationMin": {
                     "min": 36,
                     "max": 44
                   },
                   "changeoverMin": {
-                    "min": 40,
-                    "max": 70
-                  }
+                    "min": 5,
+                    "max": 15
+                  },
+                  "changeoverReason": "TUNDISH_CHANGE"
                 },
+                "signals": [
+                  {
+                    "name": "TundishTemp",
+                    "description": "Tundish temperature; follows the ladle departure temperature less transfer losses (superheat 20-40 K)",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": 1400,
+                    "hi": 1700,
+                    "class": "PROCESS",
+                    "decimals": 0,
+                    "deadband": 1,
+                    "behavior": {
+                      "type": "follow",
+                      "target": "peer.LF_1.DepartTemp > 1400 ? peer.LF_1.DepartTemp - 45 : 1555",
+                      "lagSec": 600,
+                      "noise": {
+                        "sigma": 2,
+                        "pink": true
+                      }
+                    }
+                  }
+                ],
                 "availability": {
                   "minorStopMtbfMin": 600,
                   "minorStopDurationMin": {
@@ -604,10 +668,10 @@
                     "max": 15
                   },
                   "minorStopReasons": [
-                    "TUNDISH_CHANGE",
-                    "LADLE_WAIT"
+                    "SEN_CHANGE"
                   ],
-                  "starvedProb": 0.05
+                  "starvedProb": 0.05,
+                  "starvedReason": "LADLE_WAIT"
                 },
                 "quality": {
                   "scrapRate": 0.005,
@@ -704,17 +768,18 @@
                         "min": 3,
                         "max": 4
                       },
-                      "producing": false
+                      "producing": false,
+                      "state": "Running"
                     },
                     {
                       "name": "Bore",
                       "durationMin": {
                         "min": 3,
-                        "max": 5
+                        "max": 4
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 75,
+                        "powerMW": 70,
                         "arcV": 550,
                         "o2Nm3h": 2500,
                         "carbonKgMin": 0
@@ -723,12 +788,12 @@
                     {
                       "name": "Melt1",
                       "durationMin": {
-                        "min": 14,
-                        "max": 18
+                        "min": 13,
+                        "max": 15
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 105,
+                        "powerMW": 95,
                         "arcV": 750,
                         "o2Nm3h": 5000,
                         "carbonKgMin": 15
@@ -740,17 +805,18 @@
                         "min": 3,
                         "max": 4
                       },
-                      "producing": false
+                      "producing": false,
+                      "state": "Running"
                     },
                     {
                       "name": "Melt2",
                       "durationMin": {
-                        "min": 10,
-                        "max": 14
+                        "min": 9,
+                        "max": 12
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 105,
+                        "powerMW": 95,
                         "arcV": 750,
                         "o2Nm3h": 5500,
                         "carbonKgMin": 20
@@ -759,12 +825,12 @@
                     {
                       "name": "Refine",
                       "durationMin": {
-                        "min": 6,
-                        "max": 9
+                        "min": 5,
+                        "max": 7
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 90,
+                        "powerMW": 80,
                         "arcV": 700,
                         "o2Nm3h": 4000,
                         "carbonKgMin": 25
@@ -776,7 +842,8 @@
                         "min": 3,
                         "max": 5
                       },
-                      "producing": false
+                      "producing": false,
+                      "state": "Running"
                     }
                   ],
                   "batchQty": {
@@ -787,7 +854,8 @@
                   "turnaroundMin": {
                     "min": 4,
                     "max": 10
-                  }
+                  },
+                  "turnaroundReason": "FETTLING"
                 },
                 "availability": {
                   "minorStopMtbfMin": 240,
@@ -797,10 +865,10 @@
                   },
                   "minorStopReasons": [
                     "ELECTRODE_SLIP",
-                    "SCRAP_WAIT",
                     "DELAY_DOWNSTREAM"
                   ],
-                  "starvedProb": 0.04
+                  "starvedProb": 0.04,
+                  "starvedReason": "SCRAP_WAIT"
                 },
                 "quality": {
                   "characteristics": [
@@ -867,6 +935,7 @@
                         "max": 5
                       },
                       "producing": false,
+                      "state": "Running",
                       "setpoints": {
                         "argonNlmin": 150
                       }
@@ -879,7 +948,7 @@
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 18,
+                        "powerMW": 14,
                         "argonNlmin": 300
                       }
                     },
@@ -902,7 +971,7 @@
                       },
                       "producing": true,
                       "setpoints": {
-                        "powerMW": 15,
+                        "powerMW": 10,
                         "argonNlmin": 300
                       }
                     },
@@ -923,7 +992,8 @@
                         "min": 2,
                         "max": 4
                       },
-                      "producing": false
+                      "producing": false,
+                      "state": "Running"
                     }
                   ],
                   "batchQty": {
@@ -934,8 +1004,31 @@
                   "turnaroundMin": {
                     "min": 3,
                     "max": 8
-                  }
+                  },
+                  "turnaroundReason": "LADLE_EXCHANGE"
                 },
+                "signals": [
+                  {
+                    "name": "SteelTemp",
+                    "description": "Steel temperature (probe); starts at the EAF tap temperature less tapping losses",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": 1400,
+                    "hi": 1800,
+                    "class": "PROCESS",
+                    "decimals": 0,
+                    "deadband": 1,
+                    "push": "5m",
+                    "behavior": {
+                      "type": "integrate",
+                      "start": "peer.EAF_2.TapTemp > 1000 ? peer.EAF_2.TapTemp - 50 : uow.targetTapC - 70",
+                      "rate": "running * sp.powerMW * 0.0035 - 0.012",
+                      "resetOn": "uowStart",
+                      "min": 1450,
+                      "max": 1750
+                    }
+                  }
+                ],
                 "availability": {
                   "minorStopMtbfMin": 300,
                   "minorStopDurationMin": {
@@ -946,7 +1039,8 @@
                     "CRANE_WAIT",
                     "SAMPLE_WAIT"
                   ],
-                  "starvedProb": 0.03
+                  "starvedProb": 0.03,
+                  "starvedReason": "LADLE_WAIT"
                 },
                 "quality": {
                   "characteristics": [
@@ -993,17 +1087,40 @@
                 "archetype": "slabCaster",
                 "process": {
                   "type": "continuousFlow",
-                  "nominalRate": "param.castSpeedMpm * 0.23 * uow.slabWidthMm / 1000 * 7.8",
+                  "nominalRate": "param.castSpeedMpm * 0.23 * (uow.slabWidthMm > 0 ? uow.slabWidthMm : 1400) / 1000 * 7.8",
                   "rateUnit": "t",
                   "uowDurationMin": {
                     "min": 36,
                     "max": 44
                   },
                   "changeoverMin": {
-                    "min": 40,
-                    "max": 70
-                  }
+                    "min": 5,
+                    "max": 15
+                  },
+                  "changeoverReason": "TUNDISH_CHANGE"
                 },
+                "signals": [
+                  {
+                    "name": "TundishTemp",
+                    "description": "Tundish temperature; follows the ladle departure temperature less transfer losses (superheat 20-40 K)",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": 1400,
+                    "hi": 1700,
+                    "class": "PROCESS",
+                    "decimals": 0,
+                    "deadband": 1,
+                    "behavior": {
+                      "type": "follow",
+                      "target": "peer.LF_2.DepartTemp > 1400 ? peer.LF_2.DepartTemp - 45 : 1555",
+                      "lagSec": 600,
+                      "noise": {
+                        "sigma": 2,
+                        "pink": true
+                      }
+                    }
+                  }
+                ],
                 "availability": {
                   "minorStopMtbfMin": 600,
                   "minorStopDurationMin": {
@@ -1011,10 +1128,10 @@
                     "max": 15
                   },
                   "minorStopReasons": [
-                    "TUNDISH_CHANGE",
-                    "LADLE_WAIT"
+                    "SEN_CHANGE"
                   ],
-                  "starvedProb": 0.05
+                  "starvedProb": 0.05,
+                  "starvedReason": "LADLE_WAIT"
                 },
                 "quality": {
                   "scrapRate": 0.005,
@@ -1119,7 +1236,8 @@
                       "changeoverMin": {
                         "min": 10,
                         "max": 30
-                      }
+                      },
+                      "changeoverReason": "SCHEDULE_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 480,
@@ -1128,10 +1246,11 @@
                         "max": 15
                       },
                       "minorStopReasons": [
-                        "SLAB_WAIT",
-                        "DELAY_DOWNSTREAM"
+                        "DELAY_DOWNSTREAM",
+                        "WALKING_BEAM"
                       ],
-                      "starvedProb": 0.05
+                      "starvedProb": 0.05,
+                      "starvedReason": "SLAB_WAIT"
                     },
                     "quality": {
                       "characteristics": [
@@ -1179,7 +1298,8 @@
                       "changeoverEveryUow": {
                         "min": 1,
                         "max": 1
-                      }
+                      },
+                      "changeoverReason": "ROLL_CHANGE"
                     },
                     "availability": {
                       "minorStopMtbfMin": 360,
@@ -1189,9 +1309,10 @@
                       },
                       "minorStopReasons": [
                         "COBBLE",
-                        "SLAB_WAIT"
+                        "GAUGE_TROUBLE"
                       ],
-                      "starvedProb": 0.05
+                      "starvedProb": 0.05,
+                      "starvedReason": "SLAB_WAIT"
                     },
                     "quality": {
                       "scrapRate": 0.008,
@@ -1429,32 +1550,12 @@
                     "archetype": "plantPowerMeter",
                     "params": {
                       "baseKw": 6000,
-                      "productionKw": 24000,
+                      "productionKw": 34000,
                       "nominalVoltageV": 34500,
                       "ratedCurrentA": 1200,
                       "jointRiseC": 25
                     },
                     "signals": [
-                      {
-                        "name": "ActivePower",
-                        "dataType": "Double",
-                        "unit": "kW",
-                        "lo": 0,
-                        "hi": 80000,
-                        "class": "PROCESS",
-                        "decimals": 0,
-                        "deadband": 20,
-                        "push": "5m",
-                        "behavior": {
-                          "type": "follow",
-                          "target": "(state == 'Fault' ? 0 : param.baseKw) + param.productionKw * running * clamp(0.75 + 0.2 * sin((hour - 5) * 0.2618), 0.3, 1)",
-                          "lagSec": 60,
-                          "noise": {
-                            "sigmaPct": 0.4,
-                            "pink": true
-                          }
-                        }
-                      },
                       {
                         "name": "ReactivePower",
                         "dataType": "Double",
@@ -1486,6 +1587,27 @@
                             "sigmaPct": 0.01
                           }
                         }
+                      },
+                      {
+                        "name": "ActivePower",
+                        "dataType": "Double",
+                        "unit": "kW",
+                        "lo": 0,
+                        "hi": 80000,
+                        "class": "PROCESS",
+                        "decimals": 0,
+                        "deadband": 20,
+                        "push": "5m",
+                        "behavior": {
+                          "type": "follow",
+                          "target": "state == 'Fault' ? 0 : param.baseKw + 2500 * (peer.CCM_1.Speed > 0) + 2500 * (peer.CCM_2.Speed > 0) + 1500 * (peer.RHF_1.Speed > 0) + 20000 * (peer.HSM_1.Speed > 0) + (0.6 * peer.CT_MIL_01.FanMotorCurrent + 30 * (peer.CT_MIL_01.Speed > 0)) + 6 * peer.DC_MIL_01.FanMotorCurrent + peer.COMP_MIL_01.Power + peer.COMP_MIL_02.Power + 400 * (peer.HYD_MIL_01.Speed > 0)",
+                          "lagSec": 30,
+                          "noise": {
+                            "sigmaPct": 0.3,
+                            "pink": true
+                          }
+                        },
+                        "description": "Incomer active power: base load plus the live draw of every machine on this meter (peer.*)"
                       }
                     ],
                     "process": {

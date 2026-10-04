@@ -32,19 +32,24 @@ const STATE_INDEX = Object.fromEntries(STATES.map((s, i) => [s, i]));
 const num = v => (v === undefined || v === null || v === '' ? 0 : (typeof v === 'number' ? v : (typeof v === 'boolean' ? (v ? 1 : 0) : (Number.isFinite(+v) ? +v : 0))));
 const r6 = x => Math.round(x * 1e6) / 1e6;
 
-/* Reason roles the profile does not name explicitly → candidate codes; the first candidate present
-   in the profile's `reasons` wins, else the first candidate. setup / changeover / starved /
-   turnaround come from the profile (process.setupReason, process.changeoverReason,
-   availability.starvedReason, process.turnaroundReason) with the profile.md v1.1 defaults. */
-const REASON_ROLES = {
-  waitJob: ['WAIT_JOB'],
-  planned: ['BREAK', 'PLANNED', 'PLANNED_DOWN'],
-  operator: ['OPERATOR'],
-  upstream: ['STARVED', 'UPSTREAM', 'WAIT_MATERIAL'],
-  downstream: ['BLOCKED', 'DOWNSTREAM'],
-  minorStop: ['MINOR_STOP', 'JAM'],
-  breakdown: ['BREAKDOWN']
+/* engine reason roles (profile.md § reasonRoles, v1.2). Internal role key → contract role name. */
+const ROLE = {
+  planned: 'BREAK', operator: 'OPERATOR', upstream: 'STARVED', downstream: 'BLOCKED', minorStop: 'MINOR_STOP',
+  waitJob: 'WAIT_JOB', setup: 'SETUP', turnaround: 'SETUP', changeover: 'CHANGEOVER', starved: 'WAIT_MATERIAL',
+  plannedRepair: 'PLANNED_REPAIR', breakdown: 'BREAKDOWN'
 };
+/* Precedence: explicit per-machine/per-mode reason → profile reasonRoles → coil-line default
+   (v1.1: COIL_CHANGE / WAIT_COIL) → the role name. */
+export function reasonResolver({ proc = {}, avail = {}, roles = {}, coil = false }) {
+  const explicit = { setup: proc.setupReason, changeover: proc.changeoverReason, turnaround: proc.turnaroundReason, starved: avail.starvedReason };
+  const coilDefault = coil ? { setup: 'COIL_CHANGE', starved: 'WAIT_COIL' } : {};
+  const cache = {};
+  return role => {
+    if (role in cache) { return cache[role]; }
+    const r = ROLE[role] || role;
+    return (cache[role] = explicit[role] ?? roles[r] ?? coilDefault[role] ?? r);
+  };
+}
 
 export class Machine {
   constructor(engine, m, rng) {
@@ -67,14 +72,11 @@ export class Machine {
     const rf = { rand: this.rProc.rand, gauss: this.rProc.gauss };
     this.reasons = engine.plant.reasons || {};
     const coil = engine.plant.unitOfWork?.kind === 'coil';
-    const explicit = {
-      setup: this.proc.setupReason ?? (coil ? 'COIL_CHANGE' : 'SETUP'),
-      changeover: this.proc.changeoverReason ?? 'CHANGEOVER',
-      turnaround: this.proc.turnaroundReason ?? 'SETUP',
-      starved: this.avail.starvedReason ?? (coil ? 'WAIT_COIL' : 'WAIT_MATERIAL')
-    };
-    this.reasonFor = role => { if (role in explicit) { return explicit[role]; } const c = REASON_ROLES[role]; return c.find(x => x in this.reasons) || c[0]; };
+    this.reasonFor = reasonResolver({ proc: this.proc, avail: this.avail, roles: engine.reasonRoles, coil });
     this.followsShifts = m.followsShifts !== false;
+    /* coil-fed: strip lines, and cyclic presses with pitchM (v1.2). Their uow is a coil that depletes. */
+    this.coilFed = this.ptype === 'continuousStrip' || (this.ptype === 'cyclic' && this.proc.pitchM > 0);
+    this.slitting = this.ptype === 'continuousStrip' && this.proc.slitting ? this.proc.slitting : null;
 
     /* ── expression scopes ── */
     this.wuObj = {};
@@ -225,6 +227,14 @@ export class Machine {
     };
   }
 
+  /* uow / job / cutLength / phase / sp change inside a step (mount, cut line, phase): write them to
+     the machine AND every module context at once, so module behaviours reacting to the events fired
+     right after (uowStart, …) see the new values, not last tick's (bug E2). */
+  _ctxSet(k, v) {
+    this.ctx[k] = v;
+    for (let i = 1; i < this.scopes.length; i++) { this.scopes[i].ctx[k] = v; }
+  }
+
   /* product.<attr>: the MES job's product, else the product the machine is running autonomously */
   _setProductCtx() {
     const code = this.job?.productCode ?? null;
@@ -269,7 +279,7 @@ export class Machine {
     let hold = null, slow = false;
     for (let k = 0; k < this.stops.length; k++) {
       const s = this.stops[k];
-      if (s.state === 'Fault') { hold = s; break; }
+      if (s.state === 'Fault' || s.state === 'Maintenance') { hold = s; break; }
       if (s.state === 'Slow') { slow = true; }
     }
     if (!hold) {
@@ -380,16 +390,17 @@ export class Machine {
           return this._setActivity(this._timer('Starved', this.reasonFor('starved'), this.rAvail.range({ min: 5, max: 30 }) * 60000), t);
         }
       }
+      /* every changeoverEveryUow units of work (all process types, incl. continuousFlow v1.2); without it
+         an autonomous machine keeps its product and never changes over */
       if (this.uowSinceChangeover >= this.nextChangeoverEvery && this.proc.changeoverMin) {
-        return this._setActivity(this._changeoverActivity(this._pickProduct(), t), t);
-      }
-      if (p === 'continuousFlow' && this.uowCount > 0 && this.proc.changeoverMin && this.products.length > 1 && this.rProc.chance(0.3)) {
         return this._setActivity(this._changeoverActivity(this._pickProduct(), t), t);
       }
       this._mount(this._newUow(t), t);
       this.starveChecked = false;
     }
     const u = this.uow;
+    /* an autonomous slitter plans its own slit run for each master, before threading */
+    if (this.slitting && !this.cutLine?.slit) { this._loadSlitRun(this._planSlitPattern(t, this.rProc), t); }
     if (!u.setupDone) {
       const setupMs = (p === 'continuousFlow' ? 0 : this.rProc.range(this.proc.setupMin, 0) * 60000);
       return this._setActivity(this._timer('Changeover', this.reasonFor('setup'), setupMs, { onEnd: () => { u.setupDone = true; } }), t);
@@ -442,25 +453,41 @@ export class Machine {
   _newUow(t, over = null) {
     const mat = over?.materialCode ? (this.materialByCode.get(over.materialCode) || { code: over.materialCode, attributes: {} }) : this._pickMaterial();
     const attrs = { ...(mat?.attributes || {}) };
-    const u = { id: over?.lotNumber || this.engine.newUowId(t, this), materialCode: mat?.code || '', attrs, setupDone: false, threaded: false, startMs: t };
-    if (this.ptype === 'continuousStrip') {
-      const w = over?.weightKg ?? Math.round(this.rProc.range(this.proc.uowWeightKg, 5000));
+    const u = { id: over?.lotNumber || this.engine.newUowId(t, this), materialCode: mat?.code || '', attrs, setupDone: false, threaded: false, startMs: t, mults: 0 };
+    const dens = this.proc.densityKgM3 || 7850;
+    const coilGeometry = () => {
       const th = over?.thicknessMm ?? attrs.thicknessMm ?? 0.5;
       const wd = over?.widthMm ?? attrs.widthMm ?? 1000;
-      attrs.weightKg = w; attrs.thicknessMm = th; attrs.widthMm = wd;
-      const dens = this.proc.densityKgM3 || 7850;
-      u.lengthM = over?.lengthM ?? w / (dens * (th / 1000) * (wd / 1000));
-      attrs.lengthM = r6(u.lengthM);
-      u.remainingM = u.lengthM; u.runM = 0; u.weightKg = w;
-      u.mults = this.proc.multsPerPass ? this.rProc.intRange(this.proc.multsPerPass, 1) : 0;
+      attrs.thicknessMm = th; attrs.widthMm = wd;
+      return dens * (th / 1000) * (wd / 1000);          /* kg per metre of strip */
+    };
+    if (this.ptype === 'continuousStrip') {
+      const kgPerM = coilGeometry();
+      const w = over?.weightKg ?? Math.round(this.rProc.range(this.proc.uowWeightKg, 5000));
+      u.lengthM = over?.lengthM ?? w / kgPerM;
+      u.weightKg = w;
+      u.mults = over?.mults ?? (this.proc.multsPerPass && !this.slitting ? this.rProc.intRange(this.proc.multsPerPass, 1) : 0);
     } else if (this.ptype === 'cyclic') {
-      u.cycles = over ? Infinity : this.rProc.intRange(this.proc.uowCycles, 500);
+      if (this.coilFed) {
+        /* pitchM (v1.2): a coil-fed press consumes pitchM per cycle; the coil runs length / pitch cycles */
+        const kgPerM = coilGeometry();
+        const pitch = this.proc.pitchM;
+        if (over) { u.lengthM = over.lengthM ?? over.weightKg / kgPerM; u.weightKg = over.weightKg ?? u.lengthM * kgPerM; }
+        else { u.lengthM = this.rProc.intRange(this.proc.uowCycles, 500) * pitch; u.weightKg = u.lengthM * kgPerM; }
+        u.cycles = Math.max(1, Math.floor(u.lengthM / pitch + 1e-9));
+      } else {
+        u.cycles = over ? Infinity : this.rProc.intRange(this.proc.uowCycles, 500);
+      }
       u.cyclesDone = 0;
     } else if (this.ptype === 'continuousFlow') {
       u.remainingMs = this.rProc.range(this.proc.uowDurationMin, 60) * 60000;
       u.durationMs = u.remainingMs; u.qty = 0;
     }
-    for (const [k, v] of Object.entries(over || {})) { if (!(k in attrs) && k !== 'lotNumber') { attrs[k] = v; } }
+    if (u.lengthM !== undefined) { u.remainingM = u.lengthM; u.runM = 0; u.kgPerM = u.weightKg / u.lengthM; }
+    for (const [k, v] of Object.entries(over || {})) { if (!(k in attrs) && k !== 'lotNumber' && v !== undefined) { attrs[k] = v; } }
+    /* engine-provided uow fields (v1.2): lengthM / weightKg are what is left on the coil (full at uowStart) */
+    attrs.mults = u.mults;
+    if (u.lengthM !== undefined) { attrs.lengthM = r6(u.lengthM); attrs.weightKg = Math.round(u.weightKg * 10) / 10; }
     return u;
   }
 
@@ -471,7 +498,7 @@ export class Machine {
     this.uowPieces = 0;
     this.sinceCut = 0;
     this.cycleAcc = 0;
-    this.ctx.uow = { id: u.id, materialCode: u.materialCode, ...u.attrs };
+    this._ctxSet('uow', { id: u.id, materialCode: u.materialCode, ...u.attrs });
     this._fire('uowStart', 1);
     this._prod(t, this.ptype === 'batch' ? 'batch_start' : 'uow_start', { qty: u.cycles ?? null, lengthM: u.lengthM ?? null, weightKg: u.weightKg ?? null, detail: JSON.stringify({ materialCode: u.materialCode, ...u.attrs }) });
   }
@@ -482,18 +509,27 @@ export class Machine {
     this._flushCount(t);
     this._fire('uowEnd', 1);
     if (this.onUowEnd) { for (const f of this.onUowEnd) { f(); } }   /* line buffers fed by a batch upstream */
-    for (const c of this.chars) { if (c.def.per === 'uow') { this._measure(c, t); } }
+    if (!this._uowMeasured) { for (const c of this.chars) { if (c.def.per === 'uow') { this._measure(c, t); } } }
+    this._uowMeasured = false;
     const payload = { qty: this.uowPieces, lengthM: u.runM ?? null, weightKg: u.weightKg ?? null, detail: JSON.stringify({ materialCode: u.materialCode, remainingM: u.remainingM !== undefined ? r6(Math.max(0, u.remainingM)) : undefined }) };
     this._prod(t, this.ptype === 'batch' ? 'batch_end' : 'uow_end', payload);
-    if (this.mode === 'mesDriven' && this.ptype === 'continuousStrip') {
+    if (this.mode === 'mesDriven' && this.coilFed) {
       const remKg = u.lengthM ? Math.max(0, u.remainingM) / u.lengthM * u.weightKg : 0;
       this._fact(t, 'CoilEnd', { lotNumber: u.id, remainingKg: Math.round(remKg * 10) / 10, lengthRunM: Math.round(u.runM * 100) / 100 });
     }
     this.uow = null;
-    this.ctx.uow = {};
+    this._ctxSet('uow', {});
   }
 
-  _consume(d) { const u = this.uow; u.runM += d; u.remainingM -= d; }
+  /* strip (or pitch) consumed from the coil; uow.lengthM / uow.weightKg in the context deplete with it */
+  _consume(d) {
+    const u = this.uow;
+    u.runM += d; u.remainingM -= d;
+    const c = this.ctx.uow;     /* the same object is shared with every module context */
+    const rem = u.remainingM > 0 ? u.remainingM : 0;
+    c.lengthM = Math.round(rem * 1000) / 1000;
+    c.weightKg = Math.round(rem * u.kgPerM * 10) / 10;
+  }
 
   /* ── autonomous cut lines (strip/cyclic) ── */
   _newAutoCutLine(t) {
@@ -501,16 +537,13 @@ export class Machine {
     const len = this.ptype === 'continuousStrip' && this.proc.pieceLengthM ? Math.round(this.rProc.range(this.proc.pieceLengthM) * 1000) / 1000 : null;
     const qty = this.rProc.intRange(this.proc.piecesPerCutLine, this.ptype === 'cyclic' ? 1e9 : 100);
     this.cutLine = { workOrderNumber: null, sequence: ++this.cutSeqAuto, lengthM: len, quantity: qty, done: 0, scrap: 0, packing: false, finished: false, auto: true };
-    this.ctx.cutLength = len ?? 0;
-    this.ctx.job = {};
+    this._ctxSet('cutLength', len ?? 0);
+    this._ctxSet('job', {});
     if (this.ptype === 'continuousStrip') { this._prod(t, 'cut_line_start', { seq: this.cutLine.sequence, qty, lengthM: len }); }
   }
 
-  /* ── strip run ── */
-  _runStrip(tPrev, t, dt) {
-    const u = this.uow;
-    const cl = this.cutLine;
-    if (!u || !cl || cl.finished) { this.speed = 0; this._endActivity(this.activity, t); return; }
+  /* strip speed this step: ramp toward nominal (× Slow, capped by line coupling) */
+  _stripSpeed(dt) {
     this.nominal = num(this.fNominal(this.ctx));
     let target = this.nominal * (this.slow ? SLOW_FACTOR : 1);
     if (target > this.speedLimit) { target = this.speedLimit; }
@@ -519,6 +552,120 @@ export class Machine {
     let sp = this.speed + accel * dt;
     if (sp > target) { sp = target; }
     this.speed = sp;
+    return sp;
+  }
+
+  /* ───────────── slit runs (plc-interface.md § Slit runs, v1.2) ─────────────
+   * A run slits the mounted master into strands = Σ coilsAcross. The master is cut in drops of
+   * dropLengthM: floor(remaining / drop) drops, the last one absorbing the remainder, so every metre
+   * after the run is loaded lands in a drop and the slit + trim weights add up to the master's. */
+
+  /* autonomous / autoMes: a pattern from slitting.lanesPerRun and the product catalogue */
+  _planSlitPattern(t, rng) {
+    const s = this.slitting;
+    const u = this.uow;
+    const master = u.attrs.widthMm;
+    const usable = master - 2 * (s.minEdgeTrimMm || 0);
+    const maxStrands = Math.max(1, (s.maxKnives || 16) - 1);
+    const nl = Math.max(1, Math.min(maxStrands, rng.intRange(s.lanesPerRun, 1)));
+    const lanes = [];
+    let used = 0;
+    for (let k = 0; k < nl; k++) {
+      const prod = this.products.length ? rng.pick(this.products) : null;
+      let w = num(prod?.attributes?.slitWidthMm ?? prod?.attributes?.widthMm);
+      if (!(w > 0 && w < master)) { w = Math.round(rng.uniform(60, 400)); }
+      if (used + w > usable) { break; }
+      lanes.push({ sequence: k + 1, workOrderNumber: 'SIM-WO-' + this.code + '-' + Math.floor(t / 60000) + '-' + (k + 1), productCode: prod?.code ?? null, widthMm: w, coilsAcross: 1 });
+      used += w;
+    }
+    if (!lanes.length) { const w = Math.max(1, Math.floor(usable)); lanes.push({ sequence: 1, workOrderNumber: 'SIM-WO-' + this.code + '-' + Math.floor(t / 60000) + '-1', productCode: null, widthMm: w, coilsAcross: 1 }); used = w; }
+    /* add coils across, round robin, while knives and width allow */
+    let strands = lanes.length;
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const l of lanes) { if (strands < maxStrands && used + l.widthMm <= usable) { l.coilsAcross++; strands++; used += l.widthMm; grew = true; } }
+    }
+    return { runCode: 'SR-' + this.code + '-' + Math.floor(t / 60000), masterWidthMm: master, usedWidthMm: used, trimWidthMm: master - used, lanes };
+  }
+
+  _loadSlitRun(p, t) {
+    const u = this.uow;
+    const strandList = [];
+    for (const l of p.lanes) { for (let k = 0; k < l.coilsAcross; k++) { strandList.push({ laneSequence: l.sequence, workOrderNumber: l.workOrderNumber, widthMm: l.widthMm, strand: strandList.length + 1 }); } }
+    const total = Math.max(0, u.remainingM);
+    const dropLen = Math.max(1, this.rProc.range(this.slitting?.dropLengthM, total || 1));
+    const run = {
+      runCode: String(p.runCode), masterWidthMm: p.masterWidthMm, usedWidthMm: p.usedWidthMm, trimWidthMm: p.trimWidthMm,
+      lanes: p.lanes.map(l => ({ sequence: l.sequence, workOrderNumber: l.workOrderNumber, widthMm: l.widthMm, coilsAcross: l.coilsAcross, producedCoils: 0, producedKg: 0 })),
+      strands: strandList.length, strandList, dropLen, nDrops: Math.max(1, Math.floor(total / dropLen + 1e-9)), dropsDone: 0,
+      startRunM: u.runM, cutM: 0, kgPerM: u.kgPerM, trimKg: 0
+    };
+    u.mults = run.strands;
+    this.ctx.uow.mults = run.strands;
+    this.cutLine = { slit: run, workOrderNumber: null, sequence: null, lengthM: dropLen, quantity: Infinity, done: 0, scrap: 0, packing: false, finished: false, auto: this.mode !== 'mesDriven' };
+    this.sinceCut = 0;
+    this._ctxSet('cutLength', dropLen);
+    this._prod(t, 'cut_line_start', { qty: run.nDrops * run.strands, lengthM: dropLen, detail: JSON.stringify({ runCode: run.runCode, strands: run.strands, drops: run.nDrops, lanes: run.lanes.map(l => ({ sequence: l.sequence, workOrderNumber: l.workOrderNumber, widthMm: l.widthMm, coilsAcross: l.coilsAcross })) }) });
+    if (this.activity.type === 'wait') { this._setActivity(this._nextMes(t, false) || this._waitActivity(), t); }
+    return run;
+  }
+
+  _runSlit(tPrev, t, dt) {
+    const u = this.uow;
+    const run = this.cutLine.slit;
+    const sp = this._stripSpeed(dt);
+    let d = sp * dt / 60;
+    if (d <= 0) { return; }
+    if (d >= u.remainingM) { d = Math.max(0, u.remainingM); }
+    this._consume(d);
+    const pos = u.runM - run.startRunM;
+    while (run.dropsDone < run.nDrops - 1 && pos - run.cutM >= run.dropLen - 1e-9) {
+      run.cutM += run.dropLen;
+      this._slitDrop(run.dropLen, t);
+    }
+    if (u.remainingM <= 1e-9) {
+      this._slitDrop(Math.max(0, pos - run.cutM), t);   /* the last drop takes the remainder */
+      run.cutM = pos;
+      this._slitRunDone(t);
+      this._unmount(t);
+      if (this.activity.type === 'run') { this._endActivity(this.activity, t); }
+      else if (this.activity.type === 'wait') { this._setActivity(this._waitActivity(), t); }
+    }
+  }
+
+  _slitDrop(len, t) {
+    const run = this.cutLine.slit;
+    run.dropsDone++;
+    const lengthM = Math.round(len * 1000) / 1000;
+    const bad = this._produce(run.strands, t, lengthM);
+    const byLane = new Map(run.lanes.map(l => [l.sequence, l]));
+    for (const s of run.strandList) {
+      const kg = Math.round(run.kgPerM * s.widthMm / run.masterWidthMm * len * 1000) / 1000;
+      const lane = byLane.get(s.laneSequence);
+      lane.producedCoils++; lane.producedKg += kg;
+      this._fact(t, 'SlitCoil', { runCode: run.runCode, laneSequence: s.laneSequence, workOrderNumber: s.workOrderNumber, strand: s.strand, widthMm: s.widthMm, lengthM, weightKg: kg, postingKey: this.code + ':' + (this.factsSeq + 1), good: bad === 0 });
+    }
+    const trimKg = Math.round(run.kgPerM * run.trimWidthMm / run.masterWidthMm * len * 1000) / 1000;
+    run.trimKg += trimKg;
+    this._fact(t, 'SlitTrim', { runCode: run.runCode, weightKg: trimKg, postingKey: this.code + ':' + (this.factsSeq + 1) });
+  }
+
+  _slitRunDone(t) {
+    const run = this.cutLine.slit;
+    this._flushCount(t);
+    this._fact(t, 'SlitRunDone', { runCode: run.runCode, lanes: run.lanes.map(l => ({ sequence: l.sequence, producedCoils: l.producedCoils, producedKg: Math.round(l.producedKg * 1000) / 1000 })) });
+    this._prod(t, 'cut_line_done', { qty: run.dropsDone * run.strands, detail: JSON.stringify({ runCode: run.runCode, drops: run.dropsDone, trimKg: Math.round(run.trimKg * 1000) / 1000 }) });
+    this.cutLine = null;
+    this._ctxSet('cutLength', 0);
+  }
+
+  /* ── strip run ── */
+  _runStrip(tPrev, t, dt) {
+    const u = this.uow;
+    const cl = this.cutLine;
+    if (!u || !cl || cl.finished) { this.speed = 0; this._endActivity(this.activity, t); return; }
+    if (cl.slit) { this._runSlit(tPrev, t, dt); return; }
+    const sp = this._stripSpeed(dt);
     let d = sp * dt / 60;
     if (d <= 0) { return; }
     const total = d;
@@ -568,8 +715,11 @@ export class Machine {
       this.cycleIdx++;
       u.cyclesDone++;
       this._fire('cycle', 1);
-      for (const c of this.chars) { if (c.def.per === 'cycle' && this.cycleIdx % c.every === 0) { this._measure(c, tp); } }
-      this._produce(ppc, tp, null);
+      /* per:'cycle' measurements: an out-of-spec cycle scraps its parts (bug E1) */
+      let oos = 0;
+      for (const c of this.chars) { if (c.def.per === 'cycle' && this.cycleIdx % c.every === 0 && !this._measure(c, tp)) { oos = ppc; } }
+      this._produce(ppc, tp, null, false, oos);
+      if (this.proc.pitchM > 0 && u.lengthM) { this._consume(this.proc.pitchM); }
       if (cl.finished || u.cyclesDone >= u.cycles) { this.cycleAcc = 0; break; }
     }
     if (u.cyclesDone >= u.cycles) { this._unmount(t); this._endActivity(this.activity, t); return; }
@@ -602,7 +752,7 @@ export class Machine {
             return this._setActivity(this._timer('Starved', this.reasonFor('starved'), this.rAvail.range({ min: 5, max: 30 }) * 60000), t);
           }
           const ta = this.rProc.range(pr.turnaroundMin, 0) * 60000;
-          if (ta > 0) { return this._setActivity(this._timer('Changeover', this.reasonFor('turnaround'), ta), t); }
+          if (ta > 0) { return this._setActivity(this._timer(pr.turnaroundState || 'Changeover', this.reasonFor('turnaround'), ta), t); }
         }
       }
       this.starveChecked = false;
@@ -619,17 +769,21 @@ export class Machine {
     b.idx++;
     if (b.idx >= pr.phases.length) {
       const qty = Math.round(b.qty);
-      this._produce(qty, t, null, true);
+      /* per:'uow' characteristics are measured before the batch is counted: out of spec scraps the batch */
+      let oos = 0;
+      for (const c of this.chars) { if (c.def.per === 'uow' && !this._measure(c, t)) { oos = qty; } }
+      this._uowMeasured = true;
+      this._produce(qty, t, null, true, oos);
       this._unmount(t);
       this.batch = null;
-      this.ctx.phase = ''; this.ctx.sp = {}; this.curSp = null;
+      this._ctxSet('phase', ''); this._ctxSet('sp', {}); this.curSp = null;
       return this._nextBatch(t);
     }
     const ph = pr.phases[b.idx];
     const sp = {};
     this.curSp = this.phaseSp[b.idx];
     for (const [k, f] of this.curSp) { sp[k] = num(f(this.ctx)); }
-    this.ctx.phase = ph.name; this.ctx.sp = sp;
+    this._ctxSet('phase', ph.name); this._ctxSet('sp', sp);
     const phState = ph.state || (ph.producing ? 'Running' : 'Changeover');
     this._fire('phaseStart:' + ph.name, 1);
     this._prod(t, 'phase_start', { detail: JSON.stringify({ phase: ph.name, setpoints: sp }) });
@@ -643,10 +797,10 @@ export class Machine {
 
   /* ───────────────────────────── production ───────────────────────────── */
   /* n pieces (or mults, or flow units, or a batch) at time t. Decides good/scrap, counts, events. */
-  _produce(n, t, lengthM, wholeUnit = false) {
+  _produce(n, t, lengthM, wholeUnit = false, forcedOutOfSpec = 0) {
     const cl = this.cutLine;
     const q = this.qual;
-    let scrap = 0, startup = 0, outOfSpec = 0;
+    let scrap = 0, startup = 0, outOfSpec = Math.min(n, forcedOutOfSpec);
     const isMult = this.ptype === 'continuousStrip' && this.uow?.mults > 0;
     if (wholeUnit) {
       if (this.rQual.chance(q.scrapRate || 0)) { scrap = n; }
@@ -674,6 +828,7 @@ export class Machine {
         if (!inSpec && scrap + startup + outOfSpec < n) { outOfSpec += isMult ? n : 1; }
       }
     }
+    if (wholeUnit && outOfSpec) { scrap = 0; outOfSpec = n; }
     const bad = Math.min(n, scrap + startup + outOfSpec);
     const good = n - bad;
     this.uowPieces += isMult ? 1 : n;
@@ -703,6 +858,7 @@ export class Machine {
         while (this.stackCount >= this.proc.stackParts) { this.stackCount -= this.proc.stackParts; this._fire('stack', 1); this._prod(t, 'stack', { qty: this.proc.stackParts, seq: cl?.sequence ?? null }); }
       }
     }
+    return bad;
   }
 
   _cutLineFinished(t) {
@@ -710,7 +866,7 @@ export class Machine {
     this._flushCount(t);
     if (cl.packing) {
       this.cutLine = null;
-      this.ctx.cutLength = 0;
+      this._ctxSet('cutLength', 0);
       this.speed = 0;
       this._setActivity(this._waitActivity(), t);
       return;
@@ -746,10 +902,11 @@ export class Machine {
     const wo = cl && !cl.auto ? cl.workOrderNumber : null;
     const seq = cl && !cl.auto ? cl.sequence : null;
     const packing = !!cl?.packing;
-    const key = (wo ?? '') + '|' + (seq ?? '') + '|' + (lengthM ?? '') + '|' + packing;
+    const slitRun = cl?.slit ? cl.slit.runCode : null;
+    const key = (wo ?? '') + '|' + (seq ?? '') + '|' + (lengthM ?? '') + '|' + packing + '|' + (slitRun ?? '');
     const b = this.countBatch;
     if (b.key !== null && b.key !== key) { this._flushCount(t); }
-    b.key = key; b.wo = wo; b.seq = seq; b.len = lengthM; b.packing = packing;
+    b.key = key; b.wo = wo; b.seq = seq; b.len = lengthM; b.packing = packing; b.slitRun = slitRun;
     b.pieces += good; b.scrap += scrap;
     if (b.firstT === null) { b.firstT = t; }
     if (b.pieces + b.scrap >= this.plc.countBatchPieces) { this._flushCount(t); }
@@ -761,6 +918,8 @@ export class Machine {
       const id = this.code + ':' + (this.factsSeq + 1);
       const payload = { workOrderNumber: b.wo, sequence: b.seq, pieces: b.pieces, pieceLengthM: b.len, scrapPieces: b.scrap, postingKey: id };
       if (b.packing) { payload.packingRun = true; }
+      /* pieces of a slit run are posted per strand by SlitCoil (352); this Count keeps GoodCount reconciled */
+      if (b.slitRun) { payload.slitRunCode = b.slitRun; }
       this._fact(t, 'Count', payload);
     }
     b.pieces = 0; b.scrap = 0; b.firstT = null; b.key = null;
@@ -805,6 +964,14 @@ export class Machine {
       const al = this.alarms.find(x => x.def.id === af.alarm && x.def.moduleKey === fm.moduleKey) || this.alarms.find(x => x.def.id === af.alarm);
       if (al) { al.fmActive++; this._alarmEdge(al, t); fm._alarm = al; }
     }
+  }
+
+  /* planned (condition-based) repair, v1.2: Maintenance / PLANNED_REPAIR for atFailure.durationMin × 0.5;
+     the stop's expiry repairs the mode (truth: cleared_ts, no f_ts) */
+  onPlannedRepair(fm, t) {
+    const af = fm.def.atFailure || {};
+    const dur = this.rAvail.range(af.durationMin, 90) * 0.5 * 60000;
+    this.stops.push({ kind: 'planned', state: 'Maintenance', reason: this.reasonFor('plannedRepair'), until: t + dur, fm });
   }
 
   _expireStops(t) {
@@ -994,18 +1161,20 @@ export class Machine {
       case 'CoilOn': {
         if (this.uow) { return { ok: false, message: 'a coil is already mounted (' + this.uow.id + ')' }; }
         if (!p.lotNumber) { return { ok: false, message: 'missing lotNumber' }; }
-        if (strip) {
+        if (this.coilFed) {
           for (const f of ['weightKg', 'thicknessMm', 'widthMm']) { if (!(Number(p[f]) > 0)) { return { ok: false, message: 'missing or invalid ' + f }; } }
         }
+        if (p.mults !== undefined && !(strip && Number.isInteger(Number(p.mults)) && Number(p.mults) >= 1)) { return { ok: false, message: 'mults must be an integer ≥ 1 on a strip line' }; }
         const over = { lotNumber: String(p.lotNumber), materialCode: p.materialCode ? String(p.materialCode) : undefined };
         for (const f of ['weightKg', 'thicknessMm', 'widthMm', 'lengthM']) { if (Number(p[f]) > 0) { over[f] = Number(p[f]); } }
+        if (p.mults !== undefined) { over.mults = Number(p.mults); }   /* single-job slit (v1.2): N mults per cut */
         const u = this._newUow(t, over);
         this._mount(u, t);
         if (this.activity.type === 'wait') { this._setActivity(this._nextMes(t, false) || this._waitActivity(), t); }
         return { ok: true, message: 'coil ' + u.id + ' mounted' };
       }
       case 'CoilOff': {
-        if (running) { return { ok: false, message: 'a job is running (cut line ' + (cl.packing ? 'packing run' : cl.sequence) + ' in progress)' }; }
+        if (running) { return { ok: false, message: 'a job is running (cut line ' + (cl.slit ? 'slit run ' + cl.slit.runCode : (cl.packing ? 'packing run' : cl.sequence)) + ' in progress)' }; }
         if (!this.uow) { return { ok: true, message: 'no coil mounted (no-op)' }; }
         const id = this.uow.id;
         this._unmount(t);
@@ -1018,7 +1187,7 @@ export class Machine {
         if (this.job && this.job.workOrderNumber !== String(p.workOrderNumber)) { return { ok: false, message: 'another job is loaded (' + this.job.workOrderNumber + ')' }; }
         if (this.job) { return { ok: true, message: 'job ' + this.job.workOrderNumber + ' already loaded' }; }
         this.job = { workOrderNumber: String(p.workOrderNumber), productCode: p.productCode ?? null, productionExecutionCode: p.productionExecutionCode ?? null };
-        this.ctx.job = { workOrderNumber: this.job.workOrderNumber, productCode: this.job.productCode ?? '' }; this._setProductCtx();
+        this._ctxSet('job', { workOrderNumber: this.job.workOrderNumber, productCode: this.job.productCode ?? '' }); this._setProductCtx();
         this._fire('jobStart', 1);
         return { ok: true, message: 'job ' + this.job.workOrderNumber + ' loaded' };
       }
@@ -1026,7 +1195,7 @@ export class Machine {
         if (!this.job) { return { ok: false, message: 'no job loaded' }; }
         if (String(p.workOrderNumber) !== this.job.workOrderNumber) { return { ok: false, message: 'wrong job: loaded ' + this.job.workOrderNumber + ', got ' + p.workOrderNumber }; }
         if (!this.uow) { return { ok: false, message: 'no coil mounted' }; }
-        if (running) { return { ok: false, message: 'cut line ' + (cl.packing ? 'packing run' : cl.sequence) + ' in progress' }; }
+        if (running) { return { ok: false, message: 'cut line ' + (cl.slit ? 'slit run ' + cl.slit.runCode : (cl.packing ? 'packing run' : cl.sequence)) + ' in progress' }; }
         const qty = Math.round(Number(p.quantity));
         const len = Number(p.lengthM);
         if (!(qty >= 1)) { return { ok: false, message: 'invalid quantity' }; }
@@ -1039,10 +1208,10 @@ export class Machine {
         if (String(p.workOrderNumber) !== this.job.workOrderNumber) { return { ok: false, message: 'not the loaded job (' + this.job.workOrderNumber + ')' }; }
         this._flushCount(t);
         const wo = this.job.workOrderNumber;
-        if (cl && !cl.packing) { this.cutLine = null; this.ctx.cutLength = 0; }
+        if (cl && !cl.packing) { this.cutLine = null; this._ctxSet('cutLength', 0); }
         this.interrupted = null;
         this.job = null;
-        this.ctx.job = {}; this._setProductCtx();
+        this._ctxSet('job', {}); this._setProductCtx();
         this._fire('jobEnd', 1);
         if (this.activity.type === 'run' || this.activity.type === 'thread') { this.speed = 0; this._setActivity(this._waitActivity(), t); }
         return { ok: true, message: 'job ' + wo + ' complete' };
@@ -1074,6 +1243,32 @@ export class Machine {
         this._loadCutLine(it, t, true);
         return { ok: true, message: 'restored cut line ' + it.sequence };
       }
+      case 'LoadSlitPattern': {
+        const s = this.slitting;
+        if (!s) { return { ok: false, message: this.code + ' is not a slitter (no process.slitting)' }; }
+        if (!this.uow) { return { ok: false, message: 'no coil mounted' }; }
+        if (running) { return { ok: false, message: cl.slit ? 'another run active (' + cl.slit.runCode + ')' : 'cut line ' + (cl.packing ? 'packing run' : cl.sequence) + ' in progress' }; }
+        if (!p.runCode) { return { ok: false, message: 'missing runCode' }; }
+        const lanes = Array.isArray(p.lanes) ? p.lanes : [];
+        if (!lanes.length) { return { ok: false, message: 'no lanes' }; }
+        for (const l of lanes) {
+          if (!(Number(l.widthMm) > 0)) { return { ok: false, message: 'lane ' + l.sequence + ': invalid widthMm' }; }
+          if (!(Number.isInteger(Number(l.coilsAcross)) && Number(l.coilsAcross) >= 1)) { return { ok: false, message: 'lane ' + l.sequence + ': coilsAcross must be an integer ≥ 1' }; }
+        }
+        const master = Number(p.masterWidthMm) > 0 ? Number(p.masterWidthMm) : this.uow.attrs.widthMm;
+        const strands = lanes.reduce((a, l) => a + Number(l.coilsAcross), 0);
+        const knives = s.maxKnives ?? 16;
+        if (strands > knives - 1) { return { ok: false, message: strands + ' strands need ' + (strands + 1) + ' knives; the head has ' + knives }; }
+        const used = Number(p.usedWidthMm) > 0 ? Number(p.usedWidthMm) : lanes.reduce((a, l) => a + Number(l.widthMm) * Number(l.coilsAcross), 0);
+        const edge = s.minEdgeTrimMm ?? 0;
+        if (used + 2 * edge > master + 1e-9) { return { ok: false, message: 'used width ' + used + ' mm + 2 × ' + edge + ' mm edge trim exceeds the master width ' + master + ' mm' }; }
+        const trim = Number(p.trimWidthMm) >= 0 && p.trimWidthMm !== undefined && p.trimWidthMm !== null ? Number(p.trimWidthMm) : master - used;
+        const run = this._loadSlitRun({
+          runCode: p.runCode, masterWidthMm: master, usedWidthMm: used, trimWidthMm: trim,
+          lanes: lanes.map((l, k) => ({ sequence: l.sequence ?? k + 1, workOrderNumber: l.workOrderNumber ?? null, widthMm: Number(l.widthMm), coilsAcross: Number(l.coilsAcross) }))
+        }, t);
+        return { ok: true, message: 'slit run ' + run.runCode + ': ' + strands + ' strands, ' + run.nDrops + ' drop(s) of ' + Math.round(run.dropLen) + ' m' };
+      }
       default:
         return { ok: false, message: 'unknown command type ' + JSON.stringify(type) };
     }
@@ -1082,8 +1277,8 @@ export class Machine {
   _loadCutLine(cl, t, restored = false) {
     this.cutLine = cl;
     this.sinceCut = 0;
-    this.ctx.cutLength = cl.lengthM ?? 0;
-    this.ctx.job = this.job ? { workOrderNumber: this.job.workOrderNumber, productCode: this.job.productCode ?? '', cutLineSeq: cl.sequence ?? 0, lengthM: cl.lengthM ?? 0, quantity: cl.quantity } : {};
+    this._ctxSet('cutLength', cl.lengthM ?? 0);
+    this._ctxSet('job', this.job ? { workOrderNumber: this.job.workOrderNumber, productCode: this.job.productCode ?? '', cutLineSeq: cl.sequence ?? 0, lengthM: cl.lengthM ?? 0, quantity: cl.quantity } : {});
     if (!cl.packing && !restored && this.ptype === 'continuousStrip') { this._prod(t, 'cut_line_start', { seq: cl.sequence, qty: cl.quantity, lengthM: cl.lengthM }); }
     if (this.activity.type === 'wait') { this._setActivity(this._nextMes(t, false) || this._waitActivity(), t); }
   }
@@ -1115,13 +1310,14 @@ export class Machine {
     this._flushCount(t);
     this.mode = mode;
     if (mode === 'mesDriven') {
-      this.cutLine = null; this.ctx.cutLength = 0;
+      this.cutLine = null; this._ctxSet('cutLength', 0);
       if (['run', 'thread', 'wait'].includes(this.activity.type) || this.activity.type === 'timer' && this.activity.state === 'Idle') { this.speed = 0; this._setActivity(this._waitActivity(), t); }
     } else {
-      this.job = null; this.ctx.job = {}; this.interrupted = null; this.paused = false; this._setProductCtx();
+      this.job = null; this._ctxSet('job', {}); this.interrupted = null; this.paused = false; this._setProductCtx();
       if (this.cutLine && !this.cutLine.auto) { this.cutLine = null; }
       if (this.activity.type === 'wait') { this._nextAuto(t); }
     }
+    this.publishStd(t);   /* Status/Mode (and job/state) change now, not at the next sample (bug E4) */
   }
 
   /* ───────────────────────────── autoMes (headless/backfill MES stand-in) ───────────────────────────── */
@@ -1135,6 +1331,19 @@ export class Machine {
       this.writeRequest({ seq, code: 'AUTO-' + this.code + '-' + seq, type, payload }, t, 'autoMes');
     };
     const pick = () => this.products.length ? this.rMes.pick(this.products) : null;
+    const coilOn = (product) => {
+      const codes = product?.materialCodes;
+      const pool = codes && codes.length ? this.materials.filter(x => codes.includes(x.code)) : this.materials;
+      const mat = pool.length ? this.rMes.weighted(pool) : { code: 'MAT', attributes: {} };
+      const w = Math.round(this.rMes.range(this.proc.uowWeightKg, this.proc.pitchM ? this.rMes.intRange(this.proc.uowCycles, 500) * this.proc.pitchM * 7850 * (mat.attributes.thicknessMm ?? 0.5) / 1000 * (mat.attributes.widthMm ?? 1000) / 1000 : 5000));
+      return send('CoilOn', { lotNumber: this.engine.newUowId(t, this), materialCode: mat.code, weightKg: w, thicknessMm: mat.attributes.thicknessMm ?? 0.5, widthMm: mat.attributes.widthMm ?? 1000 });
+    };
+    /* slitters: master coil → slit pattern (several jobs per run), no LoadJob / LoadCutLine */
+    if (this.slitting) {
+      if (!this.uow) { return coilOn(pick()); }
+      if (!this.cutLine || this.cutLine.finished) { const pat = this._planSlitPattern(t, this.rMes); return send('LoadSlitPattern', pat); }
+      return;
+    }
     if (!this.job) {
       const prod = pick();
       this.autoMesJobs++;
@@ -1142,13 +1351,7 @@ export class Machine {
       return send('LoadJob', { workOrderNumber: 'SIM-WO-' + this.code + '-' + Math.floor(t / 60000), productCode: prod?.code ?? null });
     }
     const aj = this._autoJob || (this._autoJob = { cutLines: 1, done: 0, product: null });
-    if (!this.uow) {
-      const codes = aj.product?.materialCodes;
-      const pool = codes && codes.length ? this.materials.filter(x => codes.includes(x.code)) : this.materials;
-      const mat = pool.length ? this.rMes.weighted(pool) : { code: 'MAT', attributes: {} };
-      const w = Math.round(this.rMes.range(this.proc.uowWeightKg, 5000));
-      return send('CoilOn', { lotNumber: this.engine.newUowId(t, this), materialCode: mat.code, weightKg: w, thicknessMm: mat.attributes.thicknessMm ?? 0.5, widthMm: mat.attributes.widthMm ?? 1000 });
-    }
+    if (!this.uow) { return coilOn(aj.product); }
     if (this.cutLine && !this.cutLine.finished) { return; }
     if (aj.done >= aj.cutLines) { this._autoJob = null; return send('CompleteJob', { workOrderNumber: this.job.workOrderNumber }); }
     aj.done++;

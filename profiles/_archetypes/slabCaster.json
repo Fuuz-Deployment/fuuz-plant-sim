@@ -31,7 +31,8 @@
   "failureModes": [
     {
       "id": "segmentRollBearing", "name": "Segment roll bearing seizure", "category": "bearing", "mtbfHours": 3000, "onsetToPHours": { "min": 100, "max": 400 },
-      "pfHours": { "min": 100, "max": 400 }, "effects": [{ "signal": "StrandDriveTorque", "mode": "add", "shape": "exp", "magnitude": "running * 25" }],
+      "pfHours": { "min": 100, "max": 400 },
+      "effects": [{ "signal": "StrandDriveTorque", "mode": "add", "shape": "exp", "magnitude": "running * 25", "applyTo": "target" }],
       "quality": [{ "characteristic": "cornerCrackIndex", "shift": 0.8 }],
       "atFailure": { "reason": "SEGMENT_CHANGE", "durationMin": { "min": 240, "max": 600 } }
     }

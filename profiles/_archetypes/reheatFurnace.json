@@ -51,8 +51,8 @@
       "id": "skidInsulationLoss", "name": "Skid-pipe insulation loss", "category": "structural", "mtbfHours": 4000, "onsetToPHours": { "min": 300, "max": 1000 },
       "pfHours": { "min": 500, "max": 1500 },
       "effects": [
-        { "signal": "SkidWaterDeltaT", "mode": "add", "shape": "linear", "magnitude": "running * 6" },
-        { "signal": "HeatingZoneGasFlow", "mode": "mul", "shape": "linear", "magnitude": 0.1 }
+        { "signal": "SkidWaterDeltaT", "mode": "add", "shape": "linear", "magnitude": "running * 6", "applyTo": "target" },
+        { "signal": "HeatingZoneGasFlow", "mode": "mul", "shape": "linear", "magnitude": 0.1, "applyTo": "target" }
       ],
       "quality": [{ "characteristic": "skidMarkDelta", "shift": 20 }],
       "atFailure": { "state": "Slow", "reason": "SKID_REPAIR", "durationMin": { "min": 480, "max": 1440 } }
@@ -61,8 +61,8 @@
       "id": "combustionFanBearingWear", "name": "Combustion air fan bearing wear", "category": "bearing", "mtbfHours": 15000,
       "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 300, "max": 900 },
       "effects": [
-        { "signal": "CombustionFanVibration", "mode": "add", "shape": "exp", "magnitude": 7 },
-        { "signal": "CombustionFanBearingTemp", "mode": "add", "shape": "exp", "magnitude": 20 }
+        { "signal": "CombustionFanVibration", "mode": "add", "shape": "exp", "magnitude": 7, "applyTo": "target" },
+        { "signal": "CombustionFanBearingTemp", "mode": "add", "shape": "exp", "magnitude": 20, "applyTo": "target" }
       ],
       "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 720 } }
     }

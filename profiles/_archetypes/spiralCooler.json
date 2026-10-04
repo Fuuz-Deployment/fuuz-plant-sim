@@ -27,9 +27,9 @@
       "id": "defrostFailure", "name": "Evaporator defrost failure (frost build-up)", "category": "thermal", "mtbfHours": 1500,
       "onsetToPHours": { "min": 12, "max": 48 }, "pfHours": { "min": 24, "max": 72 },
       "effects": [
-        { "signal": "CoilDp", "mode": "add", "shape": "linear", "magnitude": 180 },
-        { "signal": "AirTemp", "mode": "add", "shape": "linear", "magnitude": 6 },
-        { "signal": "ProductExitTemp", "mode": "add", "shape": "linear", "magnitude": "running * 8" }
+        { "signal": "CoilDp", "mode": "add", "shape": "linear", "magnitude": 180, "applyTo": "target" },
+        { "signal": "AirTemp", "mode": "add", "shape": "linear", "magnitude": 6, "applyTo": "target" },
+        { "signal": "ProductExitTemp", "mode": "add", "shape": "linear", "magnitude": "running * 8", "applyTo": "target" }
       ],
       "quality": [{ "characteristic": "exitTemp", "shift": 8 }], "atFailure": { "state": "Slow", "reason": "DEFROST", "durationMin": { "min": 30, "max": 90 } }
     }

@@ -43,6 +43,9 @@ export class FailureRt {
     this.injectedBy = null;
     this.effects = [];                  /* [{ signal: SignalRt, mode, shape, fMag }] */
     this.qualityShifts = (def.quality || []).map(q => ({ characteristic: q.characteristic, shape: q.shape || 'exp', fShift: compileValue(q.shift, { rand: rng.rand, gauss: rng.gauss }) }));
+    this.rPlan = rng.fork('plan');   /* own stream: the plan draw must not shift the onset sequence */
+    this.planAt = null;
+    this.inMaint = false;
     this.onsetCountdownH = this.def.mtbfHours && !this.usage ? rng.exp(this.def.mtbfHours) : Infinity;
   }
 
@@ -77,6 +80,11 @@ export class FailureRt {
     this.fMs = null;
     this.clearedMs = null;
     this.injectedBy = injectedBy;
+    /* planned (condition-based) repair, v1.2: random / usage episodes are caught at atP of the P→F
+       interval with probability planProb. Manual and scenario injections always run to F. */
+    const rep = this.def.repair;
+    this.inMaint = false;
+    this.planAt = injectedBy === 'random' && rep && typeof rep.atP === 'number' && this.rPlan.chance(rep.planProb ?? 1) ? this.pP + rep.atP * (1 - this.pP) : null;
     const m = this.machine;
     this.truthId = m.code + ':' + (this.moduleCode || '-') + ':' + this.id + ':' + t;
     m.engine.emitTruth(this);
@@ -101,7 +109,7 @@ export class FailureRt {
       }
       return;
     }
-    if (this.failed || this.hold) { return; }
+    if (this.failed || this.hold || this.inMaint) { return; }
     if (this.timeDriven) {
       if (runH > 0) { this.p += runH / this.totalH; }
     } else {
@@ -109,6 +117,7 @@ export class FailureRt {
       if (!this.active) { return; }
     }
     if (this.pMs === null && this.p >= this.pP) { this.pMs = t; this.machine.engine.emitTruth(this); }
+    if (this.planAt !== null && this.p >= this.planAt && this.p < 1) { this.inMaint = true; this.machine.onPlannedRepair(this, t); return; }
     if (this.p >= 1) { this.p = 1; this._reachF(t); }
   }
 
@@ -143,6 +152,8 @@ export class FailureRt {
     this.active = false;
     this.failed = false;
     this.hold = false;
+    this.inMaint = false;
+    this.planAt = null;
     this.clearedMs = t;
     this.machine.engine.emitTruth(this);
     this.p = 0;
