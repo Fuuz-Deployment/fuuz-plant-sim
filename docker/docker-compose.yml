@@ -63,6 +63,8 @@ services:
       # The DDL (contracts/questdb.sql) asks for WAL explicitly; keep tables auto-created by a stray
       # ILP write WAL too, so dedup-capable.
       QDB_CAIRO_WAL_ENABLED_DEFAULT: "true"
+      # Prometheus metrics on :9003/metrics (JVM + native memory, WAL apply) for the harness /ingest panel
+      QDB_METRICS_ENABLED: "true"
     ulimits:
       nofile: { soft: 1048576, hard: 1048576 }   # QuestDB keeps a file handle per column per partition
     healthcheck:
