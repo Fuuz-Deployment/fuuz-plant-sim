@@ -1,0 +1,58 @@
+# plant-sim: handoff note (2026-10-05)
+
+Written for: whichever session picks this up (Agent C's session, if credit runs out). Branch
+`worktree-plant-sim`, worktree `.claude/worktrees/plant-sim`. Read README.md (the build rules),
+PLAN.md and contracts/ first.
+
+## Done and committed
+| Commit | What |
+|---|---|
+| c2baa29fb | wave 0: plan, contracts, the mesIsa95 hierarchy snapshot, compose skeleton |
+| 9dda49643 | wave 1: sim engine, collector, netctl, console shell, five plant types; contracts v1.1 |
+| ff605b4d0 | wave 2 part 1: steel processing (RF01/RF02/CTL01/SL01 existing, BL01 proposed), all console tabs, engine v1.2 (slit runs, planned repair, pitchM, reasonRoles) |
+| ed6825933 | compose builds from committed code; docker/HOST-RUNBOOK.md (PC + Tailscale + gateway pairing) |
+
+Last full test pass:
+- sim 85/85, collector 30/30 (46/46 with QuestDB), netctl 9/9, steel profile 8/8;
+- console: build, smoke, nginx rule, render;
+- contracts and validator clean.
+
+## In progress
+- **analytics/ (agent F, uncommitted).** The detectors, the 4 push streams and scoring work. Best
+  scores so far:
+  - plastics: 95% caught ≥24 h ahead, 0 false alerts/asset-week;
+  - steel: 87.5%, 0 false, 3 of 4 planned repairs caught first;
+  - metal-fab: 87%, but 0.38 false/asset-week after the last tuning step (0.03 one step earlier).
+
+  F was resumed to fix that regression, re-score steel on its v1.2 profile, add `lastCatchUp` and
+  `/signals {open, pending}` (contracts/harness-api.md), and get `npm test` green. **When it lands:**
+  commit analytics/ (its `.gitignore` keeps `.cache/`, about 600 MB, out of git), then remove
+  `profiles: ["analytics"]` from the harness service in docker/docker-compose.yml.
+
+## Next (one agent at a time; credit is low)
+1. **Wave 3 G: edge and cloud flow authoring, no pushes.** The brief I used is reconstructible from
+   PLAN §8/§9/§11/§12 and contracts/plc-interface.md (§ Changes needed in the coil module):
+   - edge flows `psCollectRaw` and `psPush5m` (generated from analytics/sql + jsonata);
+   - cloud flow `psPlcFactIngest` with the EdgeFactCursor;
+   - edgeTelemetry model drafts;
+   - the coil-module change spec;
+   - edge/DEPLOY.md with an approval gate before every tenant write, and a dry-run-default deploy.mjs;
+   - tools/reconcile.mjs.
+
+   Key facts: questdb driver function ids are `timeseriesQuery`, `timeseriesWriteRaw`, etc.
+   **Use writeRaw (ILP), not write** (contracts/questdb-notes.md). DeviceSubscriptions are created in
+   the Fuuz UI. Edge flows must be bound to the gateway. Count facts that carry `slitRunCode` must
+   **not** go to router 320.
+2. **Wave 3 H: integration QA** on the PC stack, using what the host runbook reports back (the CHECKs).
+3. **Phase F** on mesIsa95: **Craig approves each step.** The coil module lives on branch
+   `worktree-account-a` (another session deploys screens there; message it before touching
+   coilProcessing).
+
+## Small known gaps (not blocking)
+- Engine:
+  - `uow.trimWidthMm`/`usedWidthMm` are not in the expression context (the SL01 trim signal is a 4%
+    estimate);
+  - `pitchM` cannot be an expression.
+- The steel README lists the DowntimeReason codes Phase F must seed.
+- netctl iptables has only been model-tested. The gateway config.json port field and the QuestDB
+  healthcheck are first-boot CHECKs in HOST-RUNBOOK.md.
