@@ -50,6 +50,22 @@ replaces creating DeviceSubscriptions by hand in the Fuuz UI.**
   episode), and a scoring rule for overlapping episodes. The Phase F fact cursor must key on
   (WorkUnit, seq), not ts.
 
+## Queued after the gateway and Edge Data Explorer work: Fuuz Edge Studio (2026-10-05)
+Brief: /home/claude/briefs/edge-studio.md (Craig, via the coordinating session).
+- **What:** a connectivity-first companion container **around** the closed Fuuz gateway binary. It
+  keeps a local offline project (hierarchy, devices, mappings, pipelines, multi-point state rules,
+  driver packages), diffs it against a tenant and deploys it in one reviewed step. It generates edge
+  and cloud flows, and has an SDK for custom drivers (sidecar if not native).
+- **Roles:** A (this session) leads architecture and gateway/tenant integration, C builds, D designs
+  UX. Everything for C or D goes through the coordinating session.
+- **Phase 1 is design only:** `external/edge-studio/ARCHITECTURE.md` (A), `UX.md` + mock-up (D),
+  `PLAN.md` (A with C), then Craig reviews.
+- **Carry in from this week:** `createDeviceSubscription` derives the topic while **upsert gives
+  null and crashes the opcuaClient driver** (the brief's "API-created subscriptions get no topic" is
+  the upsert case); the gateway builds `api.` + host (fuuz-proxy); the app host does not serve the
+  Socket.IO bus; the gateway's subscription-service socket auth/timeout is unresolved; `periodic`
+  is still unprobed.
+
 ## Craig's 2026-10-05 asks (contract v1.3, already written into contracts/)
 - **Machinery on demand:** `POST /nodes/:code/enabled` (control-api.md). It is instant, keeps the
   OPC UA nodes, and is persisted per plant type. One active plant (reason in control-api.md); swap
