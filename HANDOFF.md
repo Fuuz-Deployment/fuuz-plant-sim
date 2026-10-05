@@ -36,8 +36,19 @@ replaces creating DeviceSubscriptions by hand in the Fuuz UI.**
 - Phase 0 probe list (8 writes + pairing) for Craig: [edge/PHASE0-PROBES.md](edge/PHASE0-PROBES.md).
   **Waiting for his approval.** mesIsa95 has no paired gateway yet; that comes first.
 - Then phases 1–6 of the plan, one at a time. Each phase's tenant writes are listed once and approved once.
-- Analytics (agent F) is finishing in parallel; its /ingest and /offline-budget feed the dashboard's
-  QuestDB panel. QuestDB metrics are enabled in compose (`QDB_METRICS_ENABLED`).
+- **Analytics is done and committed.** Final scores (14-day backfills at M):
+
+  | Plant | Caught ≥24 h ahead | False alerts / asset-week |
+  |---|---|---|
+  | metal-fab | 87% | 0.03 |
+  | plastics | 95.2% | 0 |
+  | steel | 93.8% | 0 (3 of 4 planned repairs caught first) |
+
+  `npm test` 26/26. The harness is a default compose service, with /ingest (including QuestDB memory)
+  and /offline-budget for the dashboard's QuestDB panel. **Parked proposals:** a re-learned baseline
+  store after repairs (2 misses come from a commissioning baseline contaminated by an earlier
+  episode), and a scoring rule for overlapping episodes. The Phase F fact cursor must key on
+  (WorkUnit, seq), not ts.
 
 ## Craig's 2026-10-05 asks (contract v1.3, already written into contracts/)
 - **Machinery on demand:** `POST /nodes/:code/enabled` (control-api.md). It is instant, keeps the

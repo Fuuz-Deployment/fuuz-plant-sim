@@ -1,0 +1,35 @@
+/*
+ * usage_push.jsonata — the `usage` stream payload: the latest value of every usage counter as of the
+ * window end (strokes, bends, cut minutes, shots, run hours …), for the Equipment usage counters.
+ *
+ * INPUT  { ctx: { windowEnd }, cfg: { counters: [{ path, equipmentCode, workunit, module, signal, unit }],
+ *                                     usage: [{ path, failureMode, pAt, fAt }] },
+ *          rows: [ usage_counters.sql rows evaluated at tEval = windowEnd ] }
+ * OUTPUT { records: [ { id: '<equipmentCode>:<counter>', equipmentCode, workunit, module, counter, value,
+ *                       unit, at, pmPct?, pAt?, failureMode? } ] }
+ *   id = the Equipment row's counter: mesIsa95 upserts it, so a re-push is harmless.
+ */
+(
+  $num := function($v) { $type($v) = 'number' ? $v : ($type($v) = 'string' and $v != '' ? $number($v)) };
+  $CTX := ctx;
+  $V := $merge([rows.{ path: $ }]);
+  $U := $merge([cfg.usage.{ path: $ }]);
+  $list := $distinct([cfg.counters.path, cfg.usage.path]);
+  $meta := $merge([cfg.counters.{ path: $ }, cfg.usage.{ path: $ }]);
+  {
+    'records': [
+      $list[$exists($lookup($V, $).v)].(
+        $m := $lookup($meta, $);
+        $r := $lookup($V, $);
+        $u := $lookup($U, $);
+        $v := $num($r.v);
+        {
+          'id': $m.equipmentCode & ':' & $m.signal,
+          'equipmentCode': $m.equipmentCode, 'workunit': $m.workunit, 'module': $m.module,
+          'counter': $m.signal, 'value': $v, 'unit': $m.unit, 'at': $CTX.windowEnd,
+          'pmPct': $u ? $round($v / $u.pAt * 100, 1), 'pAt': $u.pAt, 'failureMode': $u.failureMode
+        }
+      )
+    ]
+  }
+)

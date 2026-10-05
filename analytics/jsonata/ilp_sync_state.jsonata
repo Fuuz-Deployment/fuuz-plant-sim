@@ -1,0 +1,24 @@
+/*
+ * ilp_sync_state.jsonata — one watermark row → ILP text for writeRaw (precision=ms).
+ * Same format as collector/src/points.mjs toIlp() for table sync_state (contracts/questdb.sql):
+ *   tag stream · window_start, window_end TIMESTAMP (integer epoch MICROseconds + 't') ·
+ *   rows LONG ('i') · ok BOOLEAN (t/f) · message, run_id VARCHAR · designated ts = epoch ms.
+ * Written AFTER the push succeeded (ok=true: the new watermark), or with ok=false to record a failed
+ * push (the watermark is the latest ok=true row, so a failure never moves it).
+ *
+ * INPUT  { ts (ISO), stream, windowStart (ISO), windowEnd (ISO), rows, ok, message, runId }
+ * OUTPUT { data: "<one ILP line>\n", lines: 1 }
+ */
+(
+  $esc := function($s) { $replace($replace($string($s), /[\\, =]/, function($m) { '\\' & $m.match }), /\r?\n/, '\\ ') };
+  $str := function($s) { '"' & $replace($replace($s, /[\\"]/, function($m) { '\\' & $m.match }), /\r?\n/, '\\\n') & '"' };
+  $fields := [
+    'window_start=' & $string($toMillis(windowStart) * 1000) & 't',
+    'window_end=' & $string($toMillis(windowEnd) * 1000) & 't',
+    'rows=' & $string($floor(rows)) & 'i',
+    'ok=' & (ok ? 't' : 'f'),
+    $type(message) = 'string' ? 'message=' & $str(message),
+    $type(runId) = 'string' ? 'run_id=' & $str(runId)
+  ];
+  { 'data': 'sync_state,stream=' & $esc(stream) & ' ' & $join($fields, ',') & ' ' & $string($toMillis(ts)) & '\n', 'lines': 1 }
+)

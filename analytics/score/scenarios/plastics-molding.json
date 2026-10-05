@@ -1,0 +1,32 @@
+{
+  "note": "plastics-molding M, 24/7. startP 0 = natural onset (whole onset->P->F curve); otherwise late-life injection with remainH running hours to F and pfHours ~0.7 remainH (the effect starts part-way up the exp curve: a visible step). Wave 1 after three days of baseline, wave 2 at day 7.5.",
+  "scenarios": [
+    { "machine": "IMM-01", "failureMode": "heaterBandFailure", "atDay": 2.0, "startP": 0 },
+    { "machine": "IMM-02", "failureMode": "nozzleHeaterFailure", "atDay": 2.2, "startP": 0 },
+    { "machine": "DRYER-01", "failureMode": "regenHeaterFailure", "atDay": 2.0, "startP": 0 },
+    { "machine": "DRYER-02", "failureMode": "processFilterClogging", "atDay": 2.0, "startP": 0 },
+    { "machine": "IMM-05", "failureMode": "externalSealLeak", "atDay": 2.5, "startP": 0 },
+
+    { "machine": "IMM-03", "failureMode": "checkRingWear", "atDay": 3.2, "remainH": 120, "pfHours": 84 },
+    { "machine": "IMM-04", "failureMode": "pumpWear", "atDay": 3.2, "remainH": 100, "pfHours": 70 },
+    { "machine": "IMM-04", "failureMode": "axis2ReducerWear", "atDay": 3.3, "remainH": 150, "pfHours": 105 },
+    { "machine": "IMM-06", "failureMode": "returnFilterLoading", "atDay": 3.2, "remainH": 100, "pfHours": 70 },
+    { "machine": "IMM-07", "failureMode": "coolingChannelScaling", "atDay": 3.2, "remainH": 150, "pfHours": 105 },
+    { "machine": "IMM-08", "failureMode": "screwBarrelWear", "atDay": 3.2, "remainH": 150, "pfHours": 105 },
+    { "machine": "CHILLER-MLD-01", "failureMode": "refrigerantLeak", "atDay": 3.2, "remainH": 120, "pfHours": 84 },
+    { "machine": "CT-MLD-01", "failureMode": "fanGearboxBearingWear", "atDay": 3.2, "remainH": 140, "pfHours": 98 },
+    { "machine": "COMP-MLD-01", "failureMode": "motorBearingWear", "atDay": 3.2, "remainH": 120, "pfHours": 84 },
+    { "machine": "PWR-MLD-MAIN", "failureMode": "incomerHotJoint", "atDay": 3.2, "remainH": 150, "pfHours": 105 },
+    { "machine": "DRYER-01", "failureMode": "desiccantDegradation", "atDay": 4.0, "remainH": 200, "pfHours": 140 },
+
+    { "machine": "IMM-03", "failureMode": "heaterBandFailure", "atDay": 8.0, "startP": 0 },
+    { "machine": "DRYER-02", "failureMode": "regenHeaterFailure", "atDay": 8.0, "startP": 0 },
+    { "machine": "IMM-06", "failureMode": "externalSealLeak", "atDay": 8.0, "startP": 0 },
+
+    { "machine": "IMM-01", "failureMode": "checkRingWear", "atDay": 7.5, "remainH": 100, "pfHours": 70 },
+    { "machine": "IMM-02", "failureMode": "pumpWear", "atDay": 7.5, "remainH": 80, "pfHours": 56 },
+    { "machine": "IMM-05", "failureMode": "checkRingWear", "atDay": 7.5, "remainH": 90, "pfHours": 63 },
+    { "machine": "CHILLER-MLD-01", "failureMode": "condenserFouling", "atDay": 9.5, "remainH": 100, "pfHours": 70 },
+    { "machine": "COMP-MLD-01", "failureMode": "separatorLoading", "atDay": 9.5, "remainH": 100, "pfHours": 70 }
+  ]
+}

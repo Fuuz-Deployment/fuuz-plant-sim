@@ -1,0 +1,34 @@
+/*
+ * health_push.jsonata — the `health` stream payload for one window (data-classes.md § 5-minute push).
+ *
+ * INPUT  { ctx: { windowStart, windowEnd }, cfg: { assets }, rows: [ health_push.sql rows ] }
+ * OUTPUT { signals:   [ OperationalSignal ]          one per signal id: its LATEST state in the window
+ *                                                     (a signal opened and resolved inside the window
+ *                                                     arrives once, as Resolved; mesIsa95 upserts by id),
+ *          snapshots: [ EquipmentHealthSnapshot ]    one per health_index row (asset × evaluation) }
+ * Ids: OperationalSignal ps:<workunit>:<module>:<indicator>:<openedAt> · snapshot <equipmentCode>:<at>.
+ */
+(
+  $CTX := ctx;
+  $key := function($w, $m) { $w & '|' & $m };
+  $ASSET := $merge([cfg.assets.{ $key(workunit, module): $ }]);
+  $parsed := rows.$merge([$, { 'd': $type(detail) = 'string' and detail != '' ? $eval(detail) : {} }]);
+  $sigRows := [$parsed[indicator != 'health_index' and $exists(d.signal.id)]];
+  $ids := $distinct($sigRows.d.signal.id);
+  {
+    'signals': [ $ids.( $id := $; $sort([$sigRows[d.signal.id = $id]], function($a, $b) { $a.ts > $b.ts })[-1].d.signal ) ],
+    'snapshots': [
+      $parsed[indicator = 'health_index'].(
+        $a := $lookup($ASSET, $key(workunit, module));
+        $code := $a.equipmentCode ? $a.equipmentCode : (module != '' ? module : workunit);
+        {
+          'id': $code & ':' & ts,
+          'equipmentCode': $code, 'workunit': workunit, 'module': module, 'at': ts,
+          'healthIndex': score, 'status': status, 'rulH': rul_h, 'confidence': confidence,
+          'failureMode': failure_mode, 'worstIndicator': status != 'Good' ? d.worst : undefined,
+          'counts': d.counts, 'indicators': d.indicators
+        }
+      )
+    ]
+  }
+)

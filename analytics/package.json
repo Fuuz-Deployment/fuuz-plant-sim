@@ -1,0 +1,19 @@
+{
+  "name": "plant-sim-analytics",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "5-minute edge analytics: SQL + JSONata detectors, push streams with watermarks, the local harness (:4853) and scoring against sim_truth (agent F).",
+  "engines": { "node": ">=22" },
+  "main": "harness/server.mjs",
+  "scripts": {
+    "start": "TZ=UTC node harness/server.mjs",
+    "test": "TZ=UTC node --test --test-concurrency=1 --test-reporter=spec test/*.test.mjs",
+    "config": "node tools/build-config.mjs",
+    "dataset": "TZ=UTC node tools/dataset.mjs"
+  },
+  "dependencies": {
+    "jsonata": "^2.0.6",
+    "pg": "^8.13.0"
+  }
+}

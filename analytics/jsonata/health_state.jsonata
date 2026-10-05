@@ -1,0 +1,156 @@
+/*
+ * health_state.jsonata — algorithm 8: hysteresis and minimum dwell per indicator, the per-asset health
+ * index, and the OperationalSignal open / update / resolve actions. Standard JSONata; uses $eval to
+ * parse the previous run's detail JSON and $fromMillis for ISO times (both built-ins).
+ *
+ * INPUT  { ctx:  { tEval, tEvalMs, runId },
+ *          cfg:  { detectors, assets:[{ site, area, line, workunit, module, equipmentCode, archetype }] },
+ *          indicators: [ indicators.jsonata output ],
+ *          prev: [ health_state.sql rows: { workunit, module, indicator, status, detail (JSON string) } ] }
+ *
+ * OUTPUT { rows:      [ asset_health rows: { ts, site, area, line, workunit, module, indicator, value, score,
+ *                       status, rul_h, confidence, failure_mode, detail (object), run_id } ]  (one per
+ *                       indicator plus one `health_index` per asset),
+ *          signals:   [ { action: open|update|resolve, signal: OperationalSignal } ],
+ *          snapshots: [ EquipmentHealthSnapshot ] }
+ *
+ * STATE (carried in asset_health.detail.state between runs, read back by health_state.sql):
+ *   st 0..3 (Good, Watch, Alert, Alarm) · since (ms) · up: ms since the raw status has been above st ·
+ *   dn: ms since it has been below the stay threshold · openedAt (ms) and sid of the open signal.
+ * RULES (detectors.hysteresis):
+ *   up   raw `enter` above st for upDwellH[level] hours → st rises to the highest such level;
+ *   down raw `stay` (thresholds × exitFactor) below st for downDwellH hours AND st held minDwellH →
+ *        st falls to `stay`; a usage counter reset (tool change) drops at once;
+ *   no data (machine stopped, sensor bad, stale) → st is held, the timers restart.
+ * A signal OPENS when st reaches detectors.openAt (Alert), is UPDATED on every run while open (severity,
+ * confidence and payload refresh), and RESOLVES when st returns to Good.
+ * Signal id = ps:<workunit>:<module>:<indicator>:<openedAt ISO>  (data-classes.md § 5-minute push).
+ */
+(
+  $CTX := ctx;
+  $D := cfg.detectors;
+  $HY := $D.hysteresis;
+  $T := ctx.tEvalMs;
+  $HOUR := 3600000;
+  $NAMES := ['Good', 'Watch', 'Alert', 'Alarm'];
+  $OPEN := $D.openAt = 'Watch' ? 1 : ($D.openAt = 'Alarm' ? 3 : 2);
+  $iso := function($ms) { $type($ms) = 'number' ? $fromMillis($ms) };
+  $key := function($w, $m, $i) { $w & '|' & $m & '|' & $i };
+  $PREV := $merge([prev.{ $key(workunit, module, indicator): ($type(detail) = 'string' and detail != '' ? $eval(detail).state : {}) }]);
+  $ASSET := $merge([cfg.assets.{ $key(workunit, module, ''): $ }]);
+  $dwell := function($lvl) { $lookup($HY.upDwellH, $NAMES[$lvl]) * $HOUR };
+
+  /* ── per indicator: hysteresis + dwell ── */
+  $ind := indicators.(
+    $i := $;
+    $p := $lookup($PREV, $key($i.workunit, $i.module, $i.indicator));
+    $pst := $type($p.st) = 'number' ? $p.st : 0;
+    $psince := $type($p.since) = 'number' ? $p.since : $T;
+    $state := $i.noData
+      ? { 'st': $pst, 'since': $psince, 'up': null, 'dn': null }
+      : ($i.enter > $pst
+          ? (
+              $up := $type($p.up) = 'number' ? $p.up : $T;
+              $lvls := [($pst + 1)..($i.enter)][$T - $up >= $dwell($)];
+              $new := $count($lvls) > 0 ? $max($lvls) : $pst;
+              { 'st': $new, 'since': $new != $pst ? $T : $psince, 'up': $new < $i.enter ? $up : null, 'dn': null }
+            )
+          : ($i.stay < $pst
+              ? (
+                  $dn := $type($p.dn) = 'number' ? $p.dn : $T;
+                  $can := ($T - $dn >= $HY.downDwellH * $HOUR and $T - $psince >= $HY.minDwellH * $HOUR) or ($i.reset = true);
+                  { 'st': $can ? $i.stay : $pst, 'since': $can ? $T : $psince, 'up': null, 'dn': $can ? null : $dn }
+                )
+              : { 'st': $pst, 'since': $psince, 'up': null, 'dn': null }));
+    $opened := $type($p.openedAt) = 'number' ? $p.openedAt : ($state.st >= $OPEN ? $T);
+    $isOpen := $type($opened) = 'number' and $state.st > 0;
+    $action := $type($p.openedAt) = 'number'
+      ? ($state.st = 0 ? 'resolve' : 'update')
+      : ($state.st >= $OPEN ? 'open');
+    $sid := $type($opened) = 'number' ? 'ps:' & $i.workunit & ':' & $i.module & ':' & $i.indicator & ':' & $iso($opened);
+    $merge([$i, {
+      'st': $state.st,
+      'status': $NAMES[$state.st],
+      'state': $merge([$state, { 'openedAt': $isOpen ? $opened : null, 'sid': $isOpen ? $sid : null }]),
+      'action': $action,
+      'sid': $sid,
+      'openedAt': $opened
+    }])
+  );
+
+  /* ── per asset: health index ── */
+  $assetKeys := $distinct($ind.($key(workunit, module, '')));
+  $hi := $assetKeys.(
+    $k := $;
+    $list := [$ind[$key(workunit, module, '') = $k]];
+    $worstSt := $max($list.st);
+    $worst := $sort([$list[st = $worstSt]], function($a, $b) { $a.score > $b.score })[0];
+    $a := $lookup($ASSET, $k);
+    $p := $lookup($PREV, $key($worst.workunit, $worst.module, 'health_index'));
+    $pst := $type($p.st) = 'number' ? $p.st : 0;
+    {
+      'workunit': $worst.workunit, 'module': $worst.module, 'equipmentCode': $a.equipmentCode ? $a.equipmentCode : ($worst.module != '' ? $worst.module : $worst.workunit),
+      'indicator': 'health_index', 'st': $worstSt, 'status': $NAMES[$worstSt],
+      'score': $min($list.score), 'rulH': $min($list.rulH), 'confidence': $max($list[st = $worstSt].confidence),
+      'failureMode': $worstSt > 0 ? $worst.modes[0] : undefined,
+      'worst': $worst.indicator,
+      'state': { 'st': $worstSt, 'since': $worstSt != $pst ? $T : ($type($p.since) = 'number' ? $p.since : $T) },
+      'counts': { 'watch': $count($list[st = 1]), 'alert': $count($list[st = 2]), 'alarm': $count($list[st = 3]), 'learning': $count($list[learning = true]), 'noData': $count($list[noData = true]) },
+      'indicators': [$list[st > 0].{ 'indicator': indicator, 'status': status, 'score': score, 'value': value, 'rulH': rulH }]
+    }
+  );
+
+  /* the OperationalSignal record of an indicator that has an action this run (also kept in the row's
+     detail.signal, so the health push can be rebuilt from asset_health after an outage) */
+  $sigOf := function($x) { {
+    'id': $x.sid,
+    'signalType': $x.signalType,
+    'category': 'Maintenance',
+    'equipmentCode': $x.equipmentCode,
+    'workunit': $x.workunit,
+    'module': $x.module,
+    'severity': $lookup($D.severity, $x.status),
+    'confidence': $x.confidence,
+    'state': $x.action = 'resolve' ? 'Resolved' : 'Open',
+    'detectedAt': $iso($x.openedAt),
+    'updatedAt': $CTX.tEval,
+    'resolvedAt': $x.action = 'resolve' ? $CTX.tEval : undefined,
+    'payload': {
+      'indicator': $x.indicator, 'status': $x.status, 'score': $x.score, 'value': $x.value, 'unit': $x.unit,
+      'rulH': $x.rulH, 'failureModes': $x.modes, 'evidence': $x.evidence
+    }
+  } };
+  $hier := function($w, $m) { (
+    $a := $lookup($ASSET, $key($w, $m, ''));
+    { 'site': $a.site, 'area': $a.area, 'line': $a.line }
+  ) };
+  {
+    'rows': [
+      $ind.$merge([$hier(workunit, module), {
+        'ts': $CTX.tEval, 'workunit': workunit, 'module': module, 'indicator': indicator,
+        'value': value, 'score': score, 'status': status, 'rul_h': rulH, 'confidence': confidence,
+        'failure_mode': st > 0 ? modes[0] : undefined,
+        'detail': { 'state': state, 'algo': algo, 'signalType': signalType, 's': s, 'enter': enter, 'stay': stay,
+                    'noData': noData, 'learning': learning, 'modes': modes, 'evidence': evidence,
+                    'action': action, 'signal': $exists(action) ? $sigOf($) },
+        'run_id': $CTX.runId
+      }]),
+      $hi.$merge([$hier(workunit, module), {
+        'ts': $CTX.tEval, 'workunit': workunit, 'module': module, 'indicator': 'health_index',
+        'value': score, 'score': score, 'status': status, 'rul_h': rulH, 'confidence': confidence,
+        'failure_mode': failureMode,
+        'detail': { 'state': state, 'worst': worst, 'counts': counts, 'indicators': indicators },
+        'run_id': $CTX.runId
+      }])
+    ],
+    'signals': [ $ind[$exists(action)].{ 'action': action, 'signal': $sigOf($) } ],
+    'snapshots': [
+      $hi.{
+        'id': equipmentCode & ':' & $CTX.tEval,
+        'equipmentCode': equipmentCode, 'workunit': workunit, 'module': module, 'at': $CTX.tEval,
+        'healthIndex': score, 'status': status, 'rulH': rulH, 'confidence': confidence,
+        'failureMode': failureMode, 'worstIndicator': st > 0 ? worst : undefined, 'counts': counts, 'indicators': indicators
+      }
+    ]
+  }
+)

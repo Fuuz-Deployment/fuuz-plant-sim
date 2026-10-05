@@ -1,0 +1,232 @@
+/*
+ * indicators.jsonata — algorithms 1 to 7 of the 5-minute edge flow: one raw evaluation per
+ * monitored indicator. Standard JSONata only ($eval/$string are not needed here).
+ *
+ * INPUT  { ctx:      { tEval, tEvalMs },
+ *          cfg:      { detectors, monitors:[…], usage:[…] }          (analytics/config, plant config)
+ *          level:    [ features_level.sql rows ],
+ *          scatter:  [ features_scatter.sql rows ],
+ *          counters: [ usage_counters.sql rows ],
+ *          events:   [ features_event.sql rows ] }       (monitors with gate 'none')
+ *   (QuestDB LONG columns arrive as strings over PG wire; every number is read through $num.)
+ *
+ * OUTPUT [ { workunit, module, equipmentCode, indicator, algo, signalType, signal, path, kind, unit,
+ *            value, s, enter, stay, score, rulH, confidence, modes:[…], noData, learning, evidence:{…} } ]
+ *   s      normalised severity: 1 = at the Alert threshold, 0 = on baseline (negative = healthy side)
+ *   enter  raw status 0 Good, 1 Watch, 2 Alert, 3 Alarm with the entry thresholds
+ *   stay   the same with thresholds × hysteresis.exitFactor (what it takes to remain in a status)
+ *
+ * ALGORITHMS
+ *   1 vibration_zone  RMS (2 h mean of running buckets) → ISO 10816 zone A–D for the asset's class;
+ *                     status = worse of the zone and the baseline deviation.
+ *   2 baseline        deviation from the load-normalised baseline (features_level.sql), robust current
+ *                     value = median of the last five hourly deviations (at least three needed, else no data);
+ *                     z = dev / baseline sd.
+ *   3 RUL             24 h least-squares slope of the deviation; if R² ≥ rul.r2_24 (else the 7 d fit with
+ *                     R² ≥ rul.r2_7) and it moves toward failure, RUL = (Alarm limit − EWMA) / slope,
+ *                     else null. Hours of clock time.
+ *   4 thermal_rise    temperature deviation from the hour-of-day, load-binned baseline (the plant has no
+ *                     ambient tag; the hour bin carries the ambient swing): °C of extra rise per unit load.
+ *   5 hydraulic       filter dP slope, case drain, oil temperature, reservoir level, pressure: baseline
+ *                     deviation with the slope/RUL of algorithm 3.
+ *   6 usage_pm        usage counter ÷ the failure mode's P point (pAt): PM %; RUL from the 24 h usage rate.
+ *   7 stop_time       press-brake stopping-time trend (baseline deviation + RUL to the Alarm limit);
+ *     imbalance       Y1/Y2 parallelism, corner tonnage, current imbalance: deviation of the mean.
+ *   scatter           spread ratio (hourly pooled sd ÷ baseline sd) for noise-type failure effects.
+ * Thresholds: detectors.level / .scatter / .usage, as fractions of the FMEA at-failure magnitude
+ * (mag; × |baseline| for multiplicative effects), each gated by a z-score so noise cannot cross them.
+ */
+(
+  $D := cfg.detectors;
+  $L := $D.level;
+  $SC := $D.scatter;
+  $U := $D.usage;
+  $R := $D.rul;
+  $H := $D.hysteresis;
+  $T := ctx.tEvalMs;
+  $num := function($v) { $type($v) = 'number' ? $v : ($type($v) = 'string' and $v != '' ? $number($v)) };
+  $r4 := function($v) { $type($v) = 'number' ? $round($v, 4) };
+  $med := function($a) { (
+    $s := $sort([$a[$type($) = 'number']]);
+    $c := $count($s);
+    $c = 0 ? undefined : ($c % 2 = 1 ? $s[$floor($c / 2)] : ($s[$c / 2 - 1] + $s[$c / 2]) / 2)
+  ) };
+  $lvlOf := function($dd, $z, $mag, $f) {
+    $mag ? (
+      $dd >= $L.alarm * $mag * $f and $z >= $L.zAlarm * $f ? 3 :
+      $dd >= $L.alert * $mag * $f and $z >= $L.zAlert * $f ? 2 :
+      $dd >= $L.strongFrac * $mag * $f and $z >= $L.zStrong * $f ? 2 :
+      $dd >= $L.watch * $mag * $f and $z >= $L.zWatch * $f ? 1 : 0
+    ) : (
+      $z >= $L.noMagZ.alarm * $f ? 3 : $z >= $L.noMagZ.alert * $f ? 2 : $z >= $L.noMagZ.watch * $f ? 1 : 0
+    )
+  };
+  $fit := function($n, $sx, $sy, $sxx, $sxy, $syy) { (
+    $d := $n * $sxx - $sx * $sx;
+    $e := $n * $syy - $sy * $sy;
+    $n > 2 and $d > 0 and $e > 0
+      ? { 'slope': ($n * $sxy - $sx * $sy) / $d, 'r2': ($n * $sxy - $sx * $sy) * ($n * $sxy - $sx * $sy) / ($d * $e), 'n': $n }
+      : { 'slope': 0, 'r2': 0, 'n': $n }
+  ) };
+  $rulOf := function($f24, $f7, $dir, $ewma, $limit) { (
+    $use := ($f24.n >= $R.minPoints24 and $f24.r2 >= $R.r2_24 and $dir * $f24.slope > 0) ? $f24
+          : (($f7.n >= $R.minPoints7 and $f7.r2 >= $R.r2_7 and $dir * $f7.slope > 0) ? $f7);
+    $rem := $limit - $dir * $ewma;
+    $h := $use and $type($rem) = 'number' ? ($rem <= 0 ? 0 : $rem / ($dir * $use.slope));
+    $type($h) = 'number' and $h <= $R.maxH ? $round($h, 1)
+  ) };
+  $score := function($s) { $s <= 0 ? 100 : $round(100 / (1 + $s * $s)) };
+  $conf := function($z, $n, $full) { $round(($z <= 0 ? 0 : ($z >= 2 * $L.zAlert ? 1 : $z / (2 * $L.zAlert))) * ($n >= $full ? 1 : $n / $full), 2) };
+  $LV := $merge([level.{ path: $ }]);
+  /* event-latched signals (gate 'none'): features_event.sql rows in the features_level shape */
+  $EV := $merge([events.{ path: $merge([$, { 'd0': m0, 'd1': m1, 'd2': m2, 'd3': m3, 'd4': m4, 'ewma': m0, 'ageh': -a0, 'lvl': $type(bm) = 'number' and $type(m0) = 'number' ? bm + m0 }]) }]);
+  $SV := $merge([scatter.{ path: $ }]);
+  $CV := $merge([counters.{ path: $ }]);
+
+  /* ── level monitors: algorithms 1, 2, 3, 4, 5, 7 ── */
+  $levelOut := cfg.monitors[kind = 'level'].(
+    $m := $;
+    $f := $m.gate = 'none' ? $lookup($EV, $m.path) : $lookup($LV, $m.path);
+    $bm := $num($f.bm);
+    $bsd := $num($f.bsd);
+    $bn := $num($f.bn) ? $num($f.bn) : 0;
+    $n24 := $num($f.n24) ? $num($f.n24) : 0;
+    $ageh := $num($f.ageh);
+    $span := ($type($m.hi) = 'number' and $type($m.lo) = 'number') ? $m.hi - $m.lo : ($bm ? $abs($bm) : 1);
+    $magAbs := $m.mag ? ($m.magMode = 'mul' ? $m.mag * ($bm ? $abs($bm) : 0) : $m.mag);
+    $magAbs := $magAbs > 0 ? $magAbs;
+    $hours := [$num($f.d0), $num($f.d1), $num($f.d2), $num($f.d3), $num($f.d4)];
+    $raw := $count($hours[$type($) = 'number']) >= $L.minHours ? $med($hours);
+    /* thermal rise: remove the scope's common mode (median current deviation of the other temperatures
+       in the same machine/module: a setpoint change or ambient moves them all, a failing part only one) */
+    $peerDevs := [$m.peers.( $p := $lookup($LV, $); $med([$num($p.d0), $num($p.d1), $num($p.d2), $num($p.d3), $num($p.d4)]) )];
+    $common := $count($peerDevs[$type($) = 'number']) > 0 ? $med($peerDevs);
+    $cur := $type($raw) = 'number' ? ($type($common) = 'number' ? $raw - $common : $raw);
+    $ewma := $num($f.ewma);
+    $dir := $m.dir != 0 ? $m.dir : ($cur < 0 ? -1 : 1);
+    $dd := $type($cur) = 'number' ? $dir * $cur;
+    $sd := $bsd > $L.sdFloorPctSpan * $span ? $bsd : $L.sdFloorPctSpan * $span;
+    $z := $type($dd) = 'number' ? $dd / $sd;
+    $learning := $not($type($bm) = 'number') or $bn < $L.minBaselineBuckets;
+    $noData := $not($type($cur) = 'number') or $n24 < ($m.gate = 'none' ? 2 : $L.minRecentBuckets) or ($type($ageh) = 'number' and $ageh > $H.staleH);
+    $s := $type($dd) = 'number' ? ($magAbs ? $dd / ($L.alert * $magAbs) : $z / $L.noMagZ.alert);
+    $enterDev := ($learning or $noData) ? 0 : $lvlOf($dd, $z, $magAbs, 1);
+    $stayDev := ($learning or $noData) ? 0 : $lvlOf($dd, $z, $magAbs, $H.exitFactor);
+    /* ISO 10816 zone (algorithm 1) */
+    $lvl := $num($f.lvl);
+    $b := $m.algo = 'vibration_zone' ? $lookup($D.iso10816.classes, $m.isoClass);
+    $zone := $b and $type($lvl) = 'number' ? ($lvl < $b[0] ? 'A' : $lvl < $b[1] ? 'B' : $lvl < $b[2] ? 'C' : 'D');
+    $zf := ($H.exitFactor + 1) / 2;
+    $enterZ := ($zone and $not($noData)) ? ($lvl >= $b[2] ? 3 : $lvl >= $b[1] ? 2 : $lvl >= 0.8 * $b[1] ? 1 : 0) : 0;
+    $stayZ := ($zone and $not($noData)) ? ($lvl >= $b[2] * $zf ? 3 : $lvl >= $b[1] * $zf ? 2 : $lvl >= 0.8 * $b[1] * $zf ? 1 : 0) : 0;
+    $sZone := $zone ? $lvl / $b[1] : 0;
+    /* slope / R² / RUL (algorithm 3) */
+    $f24 := $fit($num($f.s24_n), $num($f.s24_x), $num($f.s24_y), $num($f.s24_xx), $num($f.s24_xy), $num($f.s24_yy));
+    $f7 := $fit($num($f.s7_n), $num($f.s7_x), $num($f.s7_y), $num($f.s7_xx), $num($f.s7_xy), $num($f.s7_yy));
+    $limit := $magAbs ? $L.alarm * $magAbs : $L.noMagZ.alarm * $sd;
+    $rul := ($learning or $noData) ? undefined : $rulOf($f24, $f7, $dir, $ewma, $limit);
+    $sAll := ($zone and $enterZ > 0) ? $max([$s, $sZone]) : $s;
+    {
+      'workunit': $m.workunit, 'module': $m.module, 'equipmentCode': $m.equipmentCode,
+      'indicator': $m.indicator, 'algo': $m.algo, 'signalType': $m.signalType, 'signal': $m.signal, 'path': $m.path,
+      'kind': 'level', 'unit': $m.unit,
+      'value': $r4($m.algo = 'vibration_zone' ? $lvl : $cur),
+      's': $r4($sAll),
+      'enter': $max([$enterDev, $enterZ]),
+      'stay': $max([$stayDev, $stayZ]),
+      'score': $learning or $noData ? 100 : $score($sAll),
+      'rulH': $rul,
+      'confidence': $learning ? 0 : $conf($z, $n24, 72),
+      'modes': $m.modes,
+      'noData': $noData,
+      'learning': $learning,
+      'evidence': {
+        'baseline': $r4($bm), 'baselineSd': $r4($bsd), 'baselineN': $bn, 'dev': $r4($cur), 'commonMode': $r4($common), 'ewma': $r4($ewma),
+        'z': $r4($z), 'limitAlert': $r4($magAbs ? $L.alert * $magAbs), 'limitAlarm': $r4($limit), 'dir': $dir,
+        'hourly': [$hours.$r4($)],
+        'level': $r4($lvl), 'zone': $zone, 'isoClass': $m.isoClass,
+        'slope24': $r4($f24.slope), 'r2_24': $r4($f24.r2), 'slope7': $r4($f7.slope), 'r2_7': $r4($f7.r2),
+        'n24': $n24, 'ageH': $r4($ageh)
+      }
+    }
+  );
+
+  /* ── scatter monitors ── */
+  $scatterOut := cfg.monitors[kind = 'scatter'].(
+    $m := $;
+    $f := $lookup($SV, $m.path);
+    $bsd := $num($f.bsd);
+    $bh := $num($f.bh) ? $num($f.bh) : 0;
+    $a0 := $num($f.a0);
+    $hours := [$num($f.h0), $num($f.h1), $num($f.h2), $num($f.h3), $num($f.h4)];
+    $cur := $count($hours[$type($) = 'number']) >= $L.minHours ? $med($hours);
+    $ratio := ($type($cur) = 'number' and $bsd > 0) ? $cur / $bsd;
+    $learning := $not($bsd > 0) or $bh < $SC.minBaselineHours;
+    $noData := $not($type($ratio) = 'number') or $not($type($a0) = 'number') or $a0 < -$H.staleH;
+    $over := $type($ratio) = 'number' ? $ratio - 1;
+    $s := $type($over) = 'number' ? $over / ($SC.alert * $m.mag);
+    /* z of the current spread against the hour-to-hour variability of the baseline spread: signals whose
+       spread moves with the operation (axis loads between programs) need a much larger change */
+    $bsdv := $num($f.bsdv);
+    /* continuous (non per-cycle) signals carry their operating profile in their spread (axis load per
+       program): they need continuousZMult × the z of a per-cycle value */
+    $zs0 := $type($cur) = 'number' and $bsd > 0 ? ($cur - $bsd) / ($bsdv > 0.05 * $bsd ? $bsdv : 0.05 * $bsd);
+    $zs := $m.perCycle = false ? $zs0 / $SC.continuousZMult : $zs0;
+    $lv := function($f) {
+      ($over >= $SC.alarm * $m.mag * $f and $zs >= $SC.zAlarm * $f) ? 3 :
+      ($over >= $SC.alert * $m.mag * $f and $ratio >= 1 + ($SC.minRatioAlert - 1) * $f and $zs >= $SC.zAlert * $f) ? 2 :
+      ($over >= $SC.watch * $m.mag * $f and $zs >= $SC.zWatch * $f) ? 1 : 0
+    };
+    {
+      'workunit': $m.workunit, 'module': $m.module, 'equipmentCode': $m.equipmentCode,
+      'indicator': $m.indicator, 'algo': $m.algo, 'signalType': $m.signalType, 'signal': $m.signal, 'path': $m.path,
+      'kind': 'scatter', 'unit': 'ratio',
+      'value': $r4($ratio),
+      's': $r4($s),
+      'enter': ($learning or $noData) ? 0 : $lv(1),
+      'stay': ($learning or $noData) ? 0 : $lv($H.exitFactor),
+      'score': ($learning or $noData) ? 100 : $score($s),
+      'rulH': undefined,
+      'confidence': $learning ? 0 : $round(($s >= 2 ? 1 : ($s <= 0 ? 0 : $s / 2)) * ($bh >= 48 ? 1 : $bh / 48), 2),
+      'modes': $m.modes,
+      'noData': $noData,
+      'learning': $learning,
+      'evidence': {
+        'baselineSd': $r4($bsd), 'baselineHours': $bh, 'sd': $r4($cur), 'ratio': $r4($ratio), 'ratioAtF': 1 + $m.mag,
+        'zs': $r4($zs), 'hourly': [$hours.$r4($)], 'ageH': $r4($a0 ? -$a0)
+      }
+    }
+  );
+
+  /* ── usage-based PM (algorithm 6) ── */
+  $usageOut := cfg.usage.(
+    $u := $;
+    $c := $lookup($CV, $u.path);
+    $v := $num($c.v);
+    $v24 := $num($c.v24);
+    $pm := $type($v) = 'number' ? $v / $u.pAt;
+    $alarmAt := ($u.pAt + $U.alarmBeyondP * ($u.fAt - $u.pAt)) / $u.pAt;
+    $rate := ($type($v) = 'number' and $type($v24) = 'number' and $v > $v24) ? ($v - $v24) / 24;
+    $rul := $rate ? ($v >= $u.fAt ? 0 : $round(($u.fAt - $v) / $rate, 1));
+    $lv := function($f) { $pm >= $alarmAt * $f ? 3 : $pm >= $U.alert * $f ? 2 : $pm >= $U.watch * $f ? 1 : 0 };
+    $noData := $not($type($pm) = 'number');
+    {
+      'workunit': $u.workunit, 'module': $u.module, 'equipmentCode': $u.equipmentCode,
+      'indicator': $D.usageAlgo.algo & '.' & $u.signal, 'algo': $D.usageAlgo.algo, 'signalType': $D.usageAlgo.signalType,
+      'signal': $u.signal, 'path': $u.path, 'kind': 'usage', 'unit': '%',
+      'value': $noData ? undefined : $round($pm * 100, 1),
+      's': $noData ? undefined : $r4($pm / $U.alert),
+      'enter': $noData ? 0 : $lv(1),
+      'stay': $noData ? 0 : $lv(1),
+      'score': $noData ? 100 : $score($pm / $U.alert),
+      'rulH': $rul and $rul <= $R.maxH ? $rul,
+      'confidence': $noData ? 0 : 0.9,
+      'modes': [$u.failureMode],
+      'noData': $noData,
+      'learning': false,
+      'reset': $type($v) = 'number' and $type($v24) = 'number' and $v < $v24,
+      'evidence': { 'counter': $v, 'counter24hAgo': $v24, 'pAt': $u.pAt, 'fAt': $u.fAt, 'ratePerH': $r4($rate), 'unit': $u.unit }
+    }
+  );
+  [$levelOut, $scatterOut, $usageOut]
+)

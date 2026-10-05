@@ -1,0 +1,50 @@
+{
+  "$comment": "Detector settings shared by every plant type. Data only: the 5-minute flow reads this file (merged into the plant config) and the JSONata in analytics/jsonata/ applies it. Thresholds are fractions of the FMEA at-failure magnitude of the most sensitive failure mode that moves the signal (the engineering limit), gated by a z-score against the load-normalised baseline so noise alone never crosses them.",
+  "version": 1,
+  "algorithms": [
+    { "algo": "vibration_zone", "signalType": "VibrationZone", "match": { "unit": "^mm/s$" } },
+    { "algo": "stop_time", "signalType": "StoppingTimeTrend", "match": { "signal": "StoppingTime$" } },
+    { "algo": "imbalance", "signalType": "LoadImbalance", "match": { "signal": "(Parallelism|Imbalance|Corner)" } },
+    { "algo": "hydraulic", "signalType": "HydraulicCondition", "match": { "archetype": "^hydraulic", "signal": "^(FilterDp|CaseDrainFlow|OilTemp|ReservoirLevel|SystemPressure|AccumulatorPrecharge|HeaderPressure)$" } },
+    { "algo": "thermal_rise", "signalType": "ThermalRise", "match": { "unit": "^degC$" } },
+    { "algo": "baseline", "signalType": "BaselineDeviation", "match": {} }
+  ],
+  "derived": [
+    { "signal": "(CornerImbalance|CurrentImbalance|Parallelism)$", "algo": "imbalance", "signalType": "LoadImbalance", "dir": 1 }
+  ],
+  "scatterAlgo": { "algo": "scatter", "signalType": "ScatterIncrease" },
+  "usageAlgo": { "algo": "usage_pm", "signalType": "UsageBasedPM" },
+  "level": {
+    "watch": 0.12, "alert": 0.25, "alarm": 0.6,
+    "zWatch": 3, "zAlert": 4, "zAlarm": 6, "zStrong": 12, "strongFrac": 0.08,
+    "noMagZ": { "watch": 5, "alert": 8, "alarm": 14 },
+    "sdFloorPctSpan": 0.002,
+    "minBaselineBuckets": 12,
+    "minRecentBuckets": 6,
+    "minHours": 3
+  },
+  "scatter": {
+    "watch": 0.15, "alert": 0.3, "alarm": 0.6,
+    "minRatioAlert": 1.3,
+    "zWatch": 3, "zAlert": 4, "zAlarm": 6,
+    "minBaselineHours": 48,
+    "continuousZMult": 2
+  },
+  "usage": { "watch": 0.75, "alert": 0.9, "alarmBeyondP": 0.5 },
+  "iso10816": {
+    "$comment": "ISO 10816-3 style zone boundaries, mm/s RMS: [A/B, B/C, C/D]. B/C → Alert, C/D → Alarm, Watch from 80 % of B/C. Class per archetype; default II.",
+    "classes": { "I": [0.71, 1.8, 4.5], "II": [1.12, 2.8, 7.1], "III": [1.8, 4.5, 11.2], "IV": [2.8, 7.1, 18] },
+    "byArchetype": { "cncSpindle": "I", "robot": "I", "hydraulicPowerUnit": "II", "gearDrive": "III", "conveyor": "II", "airCompressor": "II", "dustCollector": "III", "coolingTower": "III", "centrifugalPump": "II", "casterMould": "III", "reheatFurnace": "III", "autoclave": "II", "tunnelOven": "II" },
+    "default": "II"
+  },
+  "rul": { "r2_24": 0.6, "r2_7": 0.5, "minPoints24": 24, "minPoints7": 72, "maxH": 2160 },
+  "hysteresis": {
+    "exitFactor": 0.7,
+    "upDwellH": { "Watch": 0, "Alert": 1.5, "Alarm": 0.5 },
+    "downDwellH": 4,
+    "minDwellH": 6,
+    "staleH": 8
+  },
+  "severity": { "Good": 1, "Watch": 2, "Alert": 3, "Alarm": 4 },
+  "openAt": "Alert"
+}

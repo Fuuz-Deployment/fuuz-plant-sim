@@ -1,0 +1,42 @@
+{
+  "note": "metal-fab M, window starts Sunday 00:00Z; weekdays run three shifts (06:00 local = 10:00Z), weekends are off. startP 0 = natural onset (whole onset->P->F curve). Otherwise remainH = target running hours from injection to F, pfHours ~0.7 remainH so P lands after the injection (late-life injection: the effect starts part-way up the exp curve, which is a visible step).",
+  "scenarios": [
+    { "machine": "MILL-02", "failureMode": "coolantFilterClogging", "atDay": 1.5, "startP": 0 },
+    { "machine": "LATHE-01", "failureMode": "chuckCylinderLeak", "atDay": 1.5, "startP": 0 },
+    { "machine": "GRINDER-01", "failureMode": "wheelImbalance", "atDay": 1.5, "startP": 0 },
+    { "machine": "MILL-01", "failureMode": "cabinetCoolerFailure", "atDay": 1.5, "startP": 0 },
+    { "machine": "WELD-01", "failureMode": "wireFeederSlip", "atDay": 1.5, "startP": 0 },
+    { "machine": "PCOAT-01", "failureMode": "pretreatContamination", "atDay": 1.5, "startP": 0 },
+    { "machine": "PCOAT-01", "failureMode": "beltMistracking", "atDay": 1.6, "startP": 0 },
+    { "machine": "PRESS-01", "failureMode": "externalSealLeak", "atDay": 1.6, "startP": 0 },
+    { "machine": "DC-01", "failureMode": "bagRupture", "atDay": 3.2, "startP": 0 },
+    { "machine": "WELD-02", "failureMode": "gasCoverageLoss", "atDay": 2.6, "startP": 0 },
+    { "machine": "LASER-02", "failureMode": "windowContamination", "atDay": 2.6, "startP": 0 },
+
+    { "machine": "MILL-01", "failureMode": "spindleBearingWear", "atDay": 3.6, "remainH": 70, "pfHours": 49 },
+    { "machine": "PRESS-01", "failureMode": "pumpWear", "atDay": 3.6, "remainH": 60, "pfHours": 42 },
+    { "machine": "BRAKE-01", "failureMode": "safetyValveDegradation", "atDay": 3.6, "remainH": 60, "pfHours": 42 },
+    { "machine": "WELD-02", "failureMode": "axis2ReducerWear", "atDay": 3.6, "remainH": 60, "pfHours": 42 },
+    { "machine": "COMP-01", "failureMode": "motorBearingWear", "atDay": 3.6, "remainH": 140, "pfHours": 98 },
+    { "machine": "PWR-MAIN", "failureMode": "incomerHotJoint", "atDay": 3.6, "remainH": 150, "pfHours": 105 },
+    { "machine": "DC-01", "failureMode": "fanBearingWear", "atDay": 6.0, "remainH": 140, "pfHours": 98 },
+
+    { "machine": "MILL-01", "failureMode": "coolantFilterClogging", "atDay": 8.5, "startP": 0 },
+    { "machine": "GRINDER-01", "failureMode": "concentrationDrift", "atDay": 8.5, "startP": 0 },
+    { "machine": "BRAKE-01", "failureMode": "externalSealLeak", "atDay": 8.5, "startP": 0 },
+    { "machine": "MILL-02", "failureMode": "cabinetCoolerFailure", "atDay": 8.5, "startP": 0 },
+    { "machine": "WELD-02", "failureMode": "wireFeederSlip", "atDay": 8.6, "startP": 0 },
+    { "machine": "LASER-01", "failureMode": "windowContamination", "atDay": 9.5, "startP": 0 },
+
+    { "machine": "MILL-02", "failureMode": "spindleBearingWear", "atDay": 8.9, "remainH": 60, "pfHours": 42 },
+    { "machine": "BRAKE-02", "failureMode": "returnFilterLoading", "atDay": 8.9, "remainH": 60, "pfHours": 42 },
+    { "machine": "BRAKE-02", "failureMode": "proportionalValveDrift", "atDay": 8.95, "remainH": 65, "pfHours": 45 },
+    { "machine": "TORQUE-STN-01", "failureMode": "nutrunnerGearboxWear", "atDay": 8.9, "remainH": 60, "pfHours": 42 },
+    { "machine": "LASER-01", "failureMode": "diodeDegradation", "atDay": 8.9, "remainH": 70, "pfHours": 49 },
+    { "machine": "PCOAT-01", "failureMode": "gearboxBearingWear", "atDay": 8.9, "remainH": 60, "pfHours": 42 },
+    { "machine": "PCOAT-01", "failureMode": "cureBurnerDegradation", "atDay": 8.95, "remainH": 70, "pfHours": 49 },
+    { "machine": "COMP-02", "failureMode": "oilCoolerFouling", "atDay": 8.9, "remainH": 100, "pfHours": 70 },
+    { "machine": "LATHE-01", "failureMode": "turretIndexWear", "atDay": 8.9, "remainH": 60, "pfHours": 42 },
+    { "machine": "PRESS-01", "failureMode": "cylinderSealBypass", "atDay": 8.95, "remainH": 60, "pfHours": 42 }
+  ]
+}

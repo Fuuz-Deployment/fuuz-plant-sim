@@ -1,0 +1,27 @@
+{
+  "note": "steel-processing M, 24/7 (lines run 55-62 %, SL01 ~14 %). startP 0 = natural onset; otherwise late-life injection with remainH running hours to F and pfHours ~0.7 remainH. Usage modes (shear blades, slitter knives, blanking die) come from the part-worn counters on their own.",
+  "scenarios": [
+    { "machine": "RF01", "failureMode": "lubePumpWear", "atDay": 2.0, "startP": 0 },
+    { "machine": "RF02", "failureMode": "gearboxBearingWear", "atDay": 2.0, "startP": 0 },
+    { "machine": "BL01", "failureMode": "crownLubeStarvation", "atDay": 2.5, "startP": 0 },
+    { "machine": "CTL01", "failureMode": "externalSealLeak", "atDay": 2.5, "startP": 0 },
+    { "machine": "RF02", "failureMode": "stripMistrack", "atDay": 4.0, "startP": 0 },
+    { "machine": "RF01", "failureMode": "rollGapDrift", "atDay": 5.0, "startP": 0 },
+
+    { "machine": "BL01", "failureMode": "brakeFade", "atDay": 3.2, "remainH": 80, "pfHours": 56 },
+    { "machine": "CTL01", "failureMode": "levelerRollBearingWear", "atDay": 3.2, "remainH": 80, "pfHours": 56 },
+    { "machine": "SL01", "failureMode": "recoilerGearboxBearingWear", "atDay": 3.2, "remainH": 30, "pfHours": 21 },
+    { "machine": "RF01", "failureMode": "pumpWear", "atDay": 3.2, "remainH": 70, "pfHours": 49 },
+    { "machine": "RF02", "failureMode": "returnFilterLoading", "atDay": 3.2, "remainH": 70, "pfHours": 49 },
+    { "machine": "COMP-01", "failureMode": "motorBearingWear", "atDay": 3.2, "remainH": 120, "pfHours": 84 },
+    { "machine": "COMP-02", "failureMode": "oilCoolerFouling", "atDay": 3.2, "remainH": 100, "pfHours": 70 },
+    { "machine": "PWR-MAIN", "failureMode": "incomerHotJoint", "atDay": 3.2, "remainH": 150, "pfHours": 105 },
+
+    { "machine": "SL01", "failureMode": "levelerRollBearingWear", "atDay": 7.5, "remainH": 25, "pfHours": 18 },
+    { "machine": "RF01", "failureMode": "gearboxBearingWear", "atDay": 8.0, "remainH": 60, "pfHours": 42 },
+    { "machine": "CTL01", "failureMode": "pumpWear", "atDay": 8.0, "remainH": 60, "pfHours": 42 },
+    { "machine": "BL01", "failureMode": "crownLubeStarvation", "atDay": 9.0, "startP": 0 },
+    { "machine": "COMP-02", "failureMode": "separatorLoading", "atDay": 8.0, "remainH": 100, "pfHours": 70 },
+    { "machine": "RF02", "failureMode": "lubePumpWear", "atDay": 8.5, "startP": 0 }
+  ]
+}

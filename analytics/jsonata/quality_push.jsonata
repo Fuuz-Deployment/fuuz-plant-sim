@@ -1,0 +1,30 @@
+/*
+ * quality_push.jsonata — the `quality` stream payload: one UowQualitySummary per unit of work and
+ * characteristic touched in the window.
+ *
+ * INPUT  { ctx: { windowStart, windowEnd }, rows: [ quality_uow.sql rows ] }
+ * OUTPUT { records: [ { id: '<workunit>:<uow>:<characteristic>', workunit, uow, characteristic, job,
+ *                       count, mean, min, max, outOfSpec, outOfSpecPct, target, lsl, usl, firstAt, lastAt,
+ *                       asOf } ] }
+ */
+(
+  $num := function($v) { $type($v) = 'number' ? $v : ($type($v) = 'string' and $v != '' ? $number($v)) };
+  $r6 := function($v) { $type($v) = 'number' ? $round($v, 6) };
+  $CTX := ctx;
+  {
+    'records': [
+      rows.(
+        $n := $num(n);
+        $o := $num(oos);
+        {
+          'id': workunit & ':' & uow & ':' & characteristic,
+          'workunit': workunit, 'uow': uow, 'characteristic': characteristic, 'job': job,
+          'count': $n, 'mean': $r6($num(mean)), 'min': $r6($num(min_v)), 'max': $r6($num(max_v)),
+          'outOfSpec': $o, 'outOfSpecPct': $n > 0 ? $round($o / $n * 100, 2) : 0,
+          'target': $r6($num(target)), 'lsl': $r6($num(lsl)), 'usl': $r6($num(usl)),
+          'firstAt': first_ts, 'lastAt': last_ts, 'asOf': $CTX.windowEnd
+        }
+      )
+    ]
+  }
+)
