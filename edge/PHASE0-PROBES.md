@@ -16,7 +16,7 @@ Nothing below has been written. Every probe is small, reversible and listed row 
 | Module `edgeTelemetry` | does not exist (`coilProcessing` does) |
 
 ## Prerequisite (Craig, in the gateway UI)
-**W0. Pair the PC gateway** to reactinfuuz / mesIsa95 as `plant-sim-gateway` (docker/HOST-RUNBOOK.md §4).
+**W0. Pair the PC gateway** to the self-hosted reactinfuuz instance (https://<fuuz-host>.<tailnet>.ts.net) / mesIsa95 as `plant-sim-gateway` (docker/HOST-RUNBOOK.md §4).
 This creates the DeviceGateway row. Also set its config sync to 60 s, as the PC deploy already does.
 
 ## P1: can a subscription created over the API get its topic and run?

@@ -100,6 +100,26 @@ test('semantics while down (drop): the cloud dies, plant-sim / questdb / DNS / U
   assert.ok(inCidr(4, '172.31.255.255', '172.16.0.0/12') && !inCidr(4, '172.32.0.1', '172.16.0.0/12'), 'cidr helper sanity');
 });
 
+test('CLOUD_HOSTS: a Fuuz instance on the tailnet is cut even though 100.64/10 is otherwise allowed', async () => {
+  const m = createModel();
+  /* self-hosted reactinfuuz: api-<fuuz-host>.<tailnet>.ts.net resolves to a 100.x tailnet address */
+  const resolve = async h => (h === 'api-<fuuz-host>.example.ts.net' ? [{ address: '100.88.1.2', family: 4 }] : Promise.reject(Object.assign(new Error('nx'), { code: 'ENOTFOUND' })));
+  const n = createNetctl({ exec: m.exec, bins, log: quiet, cloudHosts: 'api-<fuuz-host>.example.ts.net, 100.99.0.0/16, nope.invalid', resolve });
+  const s = await n.apply({ state: 'down', mode: 'drop' });
+  const v4 = (dst, extra = {}) => m.evaluate({ family: 4, dst, proto: 'tcp', oif: 'eth0', ...extra });
+  assert.equal(v4('100.88.1.2'), 'DROP', 'the Fuuz API on the tailnet is cut');
+  assert.equal(v4('100.88.1.2', { ctstate: 'ESTABLISHED', ctdir: 'ORIGINAL' }), 'DROP', 'its open WebSocket dies too');
+  assert.equal(v4('100.99.4.5'), 'DROP', 'a literal CIDR in CLOUD_HOSTS');
+  assert.equal(v4('100.101.102.103'), 'ACCEPT', 'other tailnet peers stay reachable');
+  assert.equal(v4('172.18.0.4'), 'ACCEPT', 'plant-sim / questdb still reachable');
+  assert.deepEqual(s.cloudUnresolved.map(u => u.host), ['nope.invalid'], 'an unresolved host is reported, not fatal');
+  assert.equal(s.cloud.length, 2);
+  await n.apply({ state: 'down', mode: 'reject' });
+  assert.equal(v4('100.88.1.2'), 'REJECT:tcp-reset', 'reject mode applies to cloud hosts too');
+  await n.apply({ state: 'up' });
+  assert.equal(v4('100.88.1.2'), 'ACCEPT', 'restored');
+});
+
 test('sync() reads the real state after a netctl restart; IPv6 disabled is tolerated', async () => {
   const m = createModel();
   const a = createNetctl({ exec: m.exec, bins, log: quiet });

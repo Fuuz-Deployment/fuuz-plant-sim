@@ -11,7 +11,18 @@
  */
 import http from 'node:http';
 import { execFile } from 'node:child_process';
-import { CHAIN, planDown, planUp, parseChain, parseRequest } from './rules.mjs';
+import { lookup } from 'node:dns/promises';
+import { CHAIN, planDown, planUp, parseChain, parseRequest, parseCloudHosts, isLiteral } from './rules.mjs';
+
+/* Resolve CLOUD_HOSTS to addresses (all families). A host that does not resolve is reported, never fatal. */
+export async function resolveCloud(tokens, resolve = h => lookup(h, { all: true })) {
+  const cloud = []; const unresolved = [];
+  for (const t of tokens) {
+    if (isLiteral(t)) { cloud.push({ addr: t, host: t }); continue; }
+    try { for (const a of await resolve(t)) { cloud.push({ addr: a.address, host: t }); } } catch (e) { unresolved.push({ host: t, error: e.code || e.message }); }
+  }
+  return { cloud, unresolved };
+}
 
 export function realExec(bin, args) {
   return new Promise(resolve => {
@@ -24,9 +35,10 @@ export function realExec(bin, args) {
 export function createNetctl({
   exec = realExec,
   bins = { 4: process.env.IPTABLES || 'iptables', 6: process.env.IP6TABLES || 'ip6tables' },
-  log = console, now = () => new Date()
+  log = console, now = () => new Date(),
+  cloudHosts = process.env.CLOUD_HOSTS || '', resolve = undefined
 } = {}) {
-  const st = { state: 'up', mode: null, since: now().toISOString(), ipv6: 'unknown', autoRestoreAt: null, lastError: null, changes: 0 };
+  const st = { state: 'up', mode: null, since: now().toISOString(), ipv6: 'unknown', autoRestoreAt: null, lastError: null, changes: 0, cloud: [], cloudUnresolved: [] };
   let autoTimer = null;
   let queue = Promise.resolve();
   const serial = fn => (queue = queue.then(fn, fn));        /* one change at a time */
@@ -91,8 +103,12 @@ export function createNetctl({
       clearTimeout(autoTimer); autoTimer = null; st.autoRestoreAt = null;
       try {
         if (req.state === 'down') {
-          await runPlan(4, planDown(4, req.mode));
-          if (await v6Available()) { await runPlan(6, planDown(6, req.mode)); }
+          /* resolve while the WAN is still up (DNS may itself be cut afterwards) */
+          const { cloud, unresolved } = await resolveCloud(parseCloudHosts(cloudHosts), resolve);
+          st.cloud = cloud; st.cloudUnresolved = unresolved;
+          if (unresolved.length) { log.warn?.('[netctl] CLOUD_HOSTS not resolved: ' + unresolved.map(u => u.host + ' (' + u.error + ')').join(', ')); }
+          await runPlan(4, planDown(4, req.mode, cloud));
+          if (await v6Available()) { await runPlan(6, planDown(6, req.mode, cloud)); }
           if (st.state !== 'down' || st.mode !== req.mode) { st.since = now().toISOString(); st.changes++; }
           st.state = 'down'; st.mode = req.mode;
           if (req.autoRestoreSec) {
@@ -121,7 +137,8 @@ export function createNetctl({
   async function status() {
     return {
       state: st.state, mode: st.mode, since: st.since, rules: st.state === 'down' ? await liveRules() : [],
-      ipv6: st.ipv6, autoRestoreAt: st.autoRestoreAt, lastError: st.lastError
+      ipv6: st.ipv6, autoRestoreAt: st.autoRestoreAt, lastError: st.lastError,
+      cloudHosts: parseCloudHosts(cloudHosts), cloud: st.cloud, cloudUnresolved: st.cloudUnresolved
     };
   }
 
