@@ -62,14 +62,24 @@ Optional, HTTPS for the console on the tailnet:
 
 ## 4. The Fuuz gateway (profile `gateway`), paired to mesIsa95
 **Where Fuuz is.** The reactinfuuz tenants, mesIsa95 included, run on a **self-hosted Fuuz
-production build**, not on the build cloud:
+developer box**, which identifies as a *build* environment:
 - app: https://<fuuz-host>.<tailnet>.ts.net
 - API: https://api-<fuuz-host>.<tailnet>.ts.net
 
 The gateway container reaches both over the tailnet.
 
-**Image:** `public.ecr.aws/fuuz/production/native-app-device-gateway-server:latest`, the production
-image (2026.9.1 on the PC). The build image does not fit a production instance.
+**Image:** `public.ecr.aws/fuuz/build/native-app-device-gateway-server:latest`, the **build** image
+(2026.9.1.987 on the PC). The production image refuses to connect: "the production version cannot
+connect to Fuuz build environments".
+
+**Socket checks** (`tools/sio-check.mjs`) cover the Socket.IO bus (`/subscription`), which carries
+subscriptions and live values. Measured from the build container on 2026-10-05:
+- direct to the API host `api-<fuuz-host>.<tailnet>.ts.net`: websocket, polling and upgrade all
+  connect and stay up;
+- the **app** host `<fuuz-host>.<tailnet>.ts.net` does **not** serve the bus (`server error` on
+  every transport).
+
+The script's header has the `docker run` line for testing through fuuz-proxy on the compose network.
 
 **Ports and links:**
 | What | Local | Tailnet |

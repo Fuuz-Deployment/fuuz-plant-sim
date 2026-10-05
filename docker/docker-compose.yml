@@ -151,10 +151,11 @@ services:
   # parity-lab gateway (5600). Container and host ports are kept identical for that reason.
   gateway:
     profiles: ["gateway"]
-    # PRODUCTION image: the reactinfuuz tenants (mesIsa95) run on a self-hosted Fuuz production build
-    # (app https://<fuuz-host>.<tailnet>.ts.net, API https://api-<fuuz-host>.<tailnet>.ts.net),
-    # not on the build cloud. Verified on the PC: 2026.9.1.
-    image: public.ecr.aws/fuuz/production/native-app-device-gateway-server:latest
+    # BUILD image. React-in-Fuuz (app https://<fuuz-host>.<tailnet>.ts.net, API
+    # https://api-<fuuz-host>.<tailnet>.ts.net, self-hosted on the tailnet) identifies as a Fuuz BUILD
+    # environment, and the production image refuses to connect to build environments. Verified on the
+    # PC: build 2026.9.1.987 pairs and initialises as plant-sim-gateway.
+    image: public.ecr.aws/fuuz/build/native-app-device-gateway-server:latest
     hostname: plant-sim-gateway
     command: /fuuzdevicegateway/fuuzdevicegateway
     stop_grace_period: 60s
