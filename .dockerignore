@@ -1,0 +1,12 @@
+# Build context is external/plant-sim (every Dockerfile in docker/ uses context ..).
+# Keep host artefacts out: node_modules from another OS (native binaries differ), analytics' feature
+# cache (hundreds of MB), test outputs and gateway pairing state.
+**/node_modules
+**/.cache
+**/dist
+**/*.log
+analytics/score/out
+ui/test/screens
+docker/gateway/.gatewaydata
+docker/.env
+.git

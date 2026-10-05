@@ -4,9 +4,11 @@
 # own networks, own volumes, so both stacks run side by side. Port map: ../PLAN.md § 2.
 #
 #   cp .env.example .env
-#   docker compose up -d                              # sim + QuestDB + console + analytics harness
-#   docker compose --profile local-collect up -d      # + local collector (stand-in for the gateway)
-#   docker compose --profile gateway up -d            # + Fuuz gateway + netctl (Phase F; pairs to mesIsa95)
+#   docker compose up -d --build                      # sim + QuestDB + console
+#   docker compose --profile local-collect up -d      # + local collector (OPC UA -> QuestDB, no Fuuz needed)
+#   docker compose --profile analytics up -d          # + analytics harness (needs analytics/ committed)
+#   docker compose --profile gateway up -d            # + Fuuz gateway + netctl (pairs to mesIsa95)
+# Exact host steps, Tailscale and gateway pairing: HOST-RUNBOOK.md (this folder).
 #
 # Run the local collector OR the gateway's subscription A into the same QuestDB, not both at once —
 # dedup keys make it harmless, but it doubles ingest work and muddies the latency numbers.
@@ -27,7 +29,8 @@ services:
       OPCUA_PORT: 4850
       CONTROL_PORT: 4851
       # OPC UA clients match the endpoint URL they are given; advertise every name a client may use.
-      OPCUA_ALT_HOSTS: plant-sim,localhost,127.0.0.1,host.docker.internal
+      # SIM_EXTRA_HOSTS adds e.g. the PC's Tailscale MagicDNS name and 100.x address (comma list).
+      OPCUA_ALT_HOSTS: plant-sim,localhost,127.0.0.1,host.docker.internal${SIM_EXTRA_HOSTS:+,${SIM_EXTRA_HOSTS}}
       STATE_FILE: /data/plant.json
       DEFAULT_PLANT: ${SIM_DEFAULT_PLANT:-steel-processing}
       DEFAULT_SIZE: ${SIM_DEFAULT_SIZE:-S}
@@ -88,6 +91,8 @@ services:
 
   # ── analytics harness: runs exactly what the 5-min edge flow will run ─────────────────────
   harness:
+    # Profiled until analytics/ is committed (wave 2F); the default `up` must build from the repo alone.
+    profiles: ["analytics"]
     build: { context: .., dockerfile: docker/Dockerfile.harness }
     ports: ["4853:4853"]
     environment:

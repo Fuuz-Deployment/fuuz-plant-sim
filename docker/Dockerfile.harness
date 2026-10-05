@@ -1,0 +1,43 @@
+# plant-sim analytics harness (agent F): runs exactly what the 5-minute edge flow will run — the SQL in
+# analytics/sql/ over PG wire and the JSONata in analytics/jsonata/ — against QuestDB, pushes to a local
+# sink in place of mesIsa95, and scores detections against sim_truth. HTTP API :4853
+# (contracts/harness-api.md). See ../analytics/README.md.
+#
+# Build context: external/plant-sim (compose: build.context ..).
+#  - contracts/  : lib/resolve.mjs + lib/expr.mjs (plant config from the profiles) and questdb.sql (DDL)
+#  - profiles/, hierarchy/ : the plant catalogue the config is built from (any plant type the sim runs)
+FROM node:22-alpine
+
+ENV NODE_ENV=production \
+    TZ=UTC \
+    PORT=4853 \
+    SIM_URL=http://plant-sim:4851 \
+    SCHEDULE_SEC=300 \
+    MAX_CHUNK_MIN=60 \
+    SINK_FILE=/data/sink.jsonl
+WORKDIR /app
+
+COPY analytics/package.json analytics/package-lock.json ./analytics/
+RUN cd analytics && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+
+COPY contracts/lib ./contracts/lib
+COPY contracts/questdb.sql ./contracts/questdb.sql
+COPY profiles/ ./profiles/
+COPY hierarchy/ ./hierarchy/
+
+COPY analytics/harness ./analytics/harness
+COPY analytics/sql ./analytics/sql
+COPY analytics/jsonata ./analytics/jsonata
+COPY analytics/config ./analytics/config
+COPY analytics/score/score.mjs analytics/score/service.mjs ./analytics/score/
+COPY analytics/tools/build-config.mjs ./analytics/tools/
+COPY analytics/README.md ./analytics/README.md
+
+RUN mkdir -p /data && chown node:node /data
+VOLUME ["/data"]
+WORKDIR /app/analytics
+USER node
+EXPOSE 4853
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:4853/health >/dev/null || exit 1
+CMD ["node", "harness/server.mjs"]
