@@ -11,3 +11,5 @@ test/output/
 ui/test/screens/
 # fuuz-proxy local CA + server key: made once per PC by HOST-RUNBOOK.md, never commit
 docker/fuuz-proxy/certs/
+# fuuz-connect manifests (ids + topics of what was created on a tenant)
+edge/state/
