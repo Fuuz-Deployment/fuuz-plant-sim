@@ -76,6 +76,22 @@ Rollback: W1 active false, then delete W3, W2, W1.
   does not serve it at all. So the next check is the same script **through fuuz-proxy** on the PC, plus
   the gateway logs for 11:49–11:51: OPC UA connect, subscription start, publish errors.
 
+### Gateway logs for P1b (from the coordinating session) and the proxy fix
+- 11:49–11:51: the OPC UA device connected and RF01.probe subscribed and synced every 1 s. Then
+  **every publish failed** with "Failed to publish device subscription data: operation has timed out",
+  alongside "Devices Client Subscription service socket error (mfgx-device-gateway): operation has
+  timed out". There were no driver crashes.
+- Cause: the internal app host `<fuuz-host>.mfgx.localhost` did not serve `/subscription`. Fixed in
+  the fuuz-proxy Caddyfile: `/subscription*` on the internal host now goes to the API (commit
+  df8155c82). After a restart, the gateway holds an established socket and has logged no timeouts.
+  "No authentication token provided" still appears once at start on the `plant-sim-gateway` session.
+
+### P1c (13:13:52–13:16 UTC, after the proxy fix)
+Same as P1b with a 2-minute watch. The topic was derived in 0.2 s, kept on update, the gateway stayed
+`statusOk`, and cleanup ran. **The bus still received 0 messages in 120 s, and `socketActive` stayed
+null.** Open: the gateway logs for 13:13:52–13:16. Either the publishes now succeed and my listener
+misses them, or they still fail (the start-up auth error).
+
 ## P3a: do subscription values reach the Socket.IO bus? (no write)
 A read-only Node client subscribes to W3's topic on `/subscription`, using the existing MCP bearer
 token, and counts messages for 60 s.
