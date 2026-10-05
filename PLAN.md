@@ -2,7 +2,7 @@
 
 **Status:** plan v2, 2026-10-04. Nothing is built yet and nothing touches Fuuz until Phase F.
 **Branch:** `worktree-plant-sim` · **Home:** `external/plant-sim/` · **Compose project:** `plant-sim` (new)
-**Fuuz target:** the **isa95-pure-mes** app on tenant **`mesIsa95`** (reactinfuuz, a self-hosted Fuuz production build reached over the tailnet; see docker/HOST-RUNBOOK.md §4)
+**Fuuz target:** the **isa95-pure-mes** app on tenant **`mesIsa95`** (reactinfuuz, self-hosted Fuuz (a build environment) reached over the tailnet; see docker/HOST-RUNBOOK.md §4)
 
 ## 0. Decisions (confirmed 2026-10-04)
 

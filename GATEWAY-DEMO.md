@@ -2,13 +2,13 @@
 
 From Craig, via the coordinating session, 2026-10-05. **This replaces "DeviceSubscriptions are created in the Fuuz UI"
 in HANDOFF.md / PLAN §12.** Goal: the whole chain set up by one command for a demo, on tenant **mesIsa95**
-(reactinfuuz: a **self-hosted Fuuz production build**, app https://react-in-fuuz.tail6b370b.ts.net, API https://api-react-in-fuuz.tail6b370b.ts.net, reached over the tailnet; gateway image `public.ecr.aws/fuuz/production/native-app-device-gateway-server`, 2026.9.1), app isa95-pure-mes. Keep credit lean: one agent at a time; if you run short, update
+(reactinfuuz: **self-hosted Fuuz, identifying as a build environment**, app https://react-in-fuuz.tail6b370b.ts.net, API https://api-react-in-fuuz.tail6b370b.ts.net, reached over the tailnet; gateway image `public.ecr.aws/fuuz/build/native-app-device-gateway-server`, 2026.9.1.987), app isa95-pure-mes. Keep credit lean: one agent at a time; if you run short, update
 HANDOFF.md and Agent C takes over.
 
 ## Corrections (2026-10-05, from the coordinating session; these override the text below)
 - **Fuuz is self-hosted production, not the build cloud.**
   - The connect tool uses `FUUZ_API_URL=https://api-react-in-fuuz.tail6b370b.ts.net`.
-  - The gateway image is `public.ecr.aws/fuuz/production/…` (2026.9.1); it runs on the PC, unpaired.
+  - The gateway image is the **build** one (`public.ecr.aws/fuuz/build/…`, 2026.9.1.987). React-in-Fuuz identifies as a build environment, and the production image refused to connect. Paired as `plant-sim-gateway`.
 - **The gateway config sync is 60 s** (`configSyncIntervalSeconds` in config.json).
 - **Ports:**
   - gateway UI: :5700, tailnet https://craighomepc.tail6b370b.ts.net:10000;
@@ -89,7 +89,7 @@ HANDOFF.md and Agent C takes over.
 ## Unknowns: probe first (Phase 0, small, each needs Craig's OK before the tenant write)
 | # | Probe | Fallback if it fails |
 |---|---|---|
-| P1 | API-created opcuaClient `nodeValues` subscription on a **live** paired gateway gets its topic name and runs | Create subscriptions once in the UI from a printed list; the tool then adopts them by name |
+| P1 | API-created opcuaClient `nodeValues` subscription on a **live** paired gateway gets its topic name and runs. **Result 2026-10-05:** upsert gives null (and crashed the driver); `createDeviceSubscription` derives the topic. Whether a topic-carrying API row runs cleanly and publishes is still open. | Create subscriptions once in the UI from a printed list; the tool then adopts them by name |
 | P2 | An edge flow may create/update Equipment on mesIsa95 (only "upsert refused" is on record) | Edge flow publishes the hierarchy to a topic; a cloud flow does the upsert |
 | P3 | A DeviceSubscription publish reaches the browser Socket.IO bus, and the sandbox screen can get a token | Dashboard polls an inline flow that reads the cloud current values every 1–2 s |
 | P4 | `periodic` fires on this gateway build | Trigger the edge flow by `request` from the setup tool (HTTPServer device) |
@@ -104,9 +104,40 @@ Reads `FUUZ_API_URL=https://api-react-in-fuuz.tail6b370b.ts.net`, `FUUZ_TENANT=m
    (https://craighomepc.tail6b370b.ts.net:10000) and exit 2.
 2. **Device** `plantSimOpcua` (opcuaClient, `opc.tcp://plant-sim:4850/UA/PlantSim`, security None) and, optionally,
    `plantSimQuestdb` (questdb). Upsert `DeviceGatewayDevice` for each.
-3. **Subscriptions for every data point**, from `GET :4851/tags`: one subscription **per WorkUnit and data class**
-   (e.g. `RF01.telemetry` 1–5 s, `RF01.state` on change, `RF01.facts` S&F 1 s per PLAN §9), deterministic ids, nodes
-   arrays covering every point. Writes back each subscription's `fullyQualifiedTopicName` for the dashboard.
+3. **One subscription per data point** (Craig, 2026-10-05; the proveit one-subscription-per-IotTag
+   pattern), from `GET :4851/tags`:
+   - **Which tags:** every tag with `subscription` A or B. `PLC/Cmd/Request` is written, not subscribed.
+   - **id** = `ps.<workunit>[.<module>].<signal with / → .>`, e.g. `ps.RF01.Status.State`,
+     `ps.SL01.SL01-HPU.PumpVibration`. These are unique per plant, ≤ 40 chars, and dot-separated so
+     they read cleanly as the last level of the topic.
+   - **name** = the tag path; `configuration.nodes = [that nodeId]`.
+   - **Timing and buffering:**
+     - process tags `updateFrequencySeconds` 1 (5 for 5 s signals), `storeAndForward: false`;
+     - Status/State, Mode, counts and alarms publish on change;
+     - the facts ring (`PLC/Facts/*`): `storeAndForward: true`, 1 s (PLAN §9).
+   - **Counts:**
+
+     | Plant | S | M | L |
+     |---|---|---|---|
+     | steel-processing | **207** | 327 | 346 |
+     | metal-fab | 169 | 437 | 518 |
+     | plastics | 191 | 468 | 808 |
+     | food | 180 | 265 | 417 |
+     | steel-mill | 127 | 278 | 409 |
+     | aerospace | 134 | 244 | 331 |
+
+   - **Create, never upsert** (Phase 0 P1, edge/PHASE0-PROBES.md):
+     - `upsertDeviceSubscription` leaves `fullyQualifiedTopicName` null, which **crashes the gateway's
+       opcuaClient publish path**, even with the device inactive;
+     - `createDeviceSubscription` (`payload:[{create:{…}}]`) returns the derived topic in its response;
+     - so the tool creates in batches, checks every topic in the response, and **deletes any null-topic
+       row in the same run, within seconds**;
+     - changes go through `updateDeviceSubscription` with the allow-list. Before relying on it, verify
+       that an update of `configuration.nodes` keeps the topic.
+   - Writes back each `fullyQualifiedTopicName` (onto `EdgeDataPoint.topic`) for the dashboard.
+   - **UI fallback,** only if the create path also fails on a live gateway: one manual create per data
+     point, 207 for steel S, which is not practical. Before resorting to it, check for a bulk path (a
+     UI import, or a platform flow such as proveit's "Create Device Subscription From Iot Tags").
 4. **Machinery on demand stays in sync:** when a WorkUnit / plant type is disabled in the sim (`POST
    /nodes/:code/enabled`), the tool (or the console) sets that WorkUnit's subscriptions inactive, and vice versa; a
    plant-type swap re-runs step 3 for the new tag set.
