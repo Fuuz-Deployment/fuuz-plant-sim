@@ -29,6 +29,9 @@ try {
     const h = await get(p);
     ok(h.status === 200 && has(h.json, ['ok', 'service', 'opcuaEndpoint', 'plant', 'simTime', 'timeFactor', 'paused']) && h.json.service === 'plant-sim', 'GET ' + p);
   }
+  const host = await get('/host');
+  ok(host.status === 200 && host.json.simulator === true && has(host.json, ['notice', 'hostLabel', 'hostDescription', 'dockerHost', 'dockerEngine', 'container', 'process', 'sim'])
+    && has(host.json.container, ['hostname', 'os', 'cpu', 'memory', 'uptimeSec']), 'GET /host (banner identity, same builder as the sim)');
   const types = await get('/plant-types');
   ok(types.status === 200 && Array.isArray(types.json) && types.json.length >= 3, 'GET /plant-types lists ' + types.json?.length + ' types');
   ok(types.json.every(t => has(t, ['id', 'name', 'description', 'card', 'unitOfWork', 'bound', 'sizes']) && has(t.unitOfWork, ['kind', 'label'])), 'plant type shape');

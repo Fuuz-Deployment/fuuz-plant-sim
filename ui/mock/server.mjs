@@ -20,6 +20,9 @@ import { fileURLToPath } from 'node:url';
 import { buildCatalog } from './catalog.mjs';
 import { MockPlant } from './engine.mjs';
 import { createServices } from './services.mjs';
+/* the real sim's host identity builder (pure, Node built-ins only), so the mock /host has the exact shape */
+import { hostInfo } from '../../sim/src/host.mjs';
+const MOCK_STARTED = Date.now();
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.ico': 'image/x-icon' };
 
@@ -108,6 +111,12 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
       return res.end();
     }
     if (m === 'GET' && (pathname === '/' || pathname === '/health')) { return send(200, health()); }
+    if (m === 'GET' && pathname === '/host') {
+      return send(200, hostInfo({
+        env: { SIM_HOST_LABEL: process.env.MOCK_HOST_LABEL || 'Mock host (console dev)', SIM_HOST_DESCRIPTION: process.env.MOCK_HOST_DESCRIPTION || 'ui/mock: no real hardware behind this', SIM_DOCKER_HOST: null, SIM_DOCKER_VERSION: null },
+        startedAt: MOCK_STARTED, version: 'mock', plant: health().plant
+      }));
+    }
 
     if (seg[0] === 'plant-types') {
       if (m === 'GET' && seg.length === 1) {
