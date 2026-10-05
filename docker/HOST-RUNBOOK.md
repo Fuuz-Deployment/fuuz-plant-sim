@@ -95,6 +95,20 @@ The script's header has the `docker run` line for testing through fuuz-proxy on 
 serve has been removed. Use http://<pc-name>.<tailnet>.ts.net:5700 on the tailnet, or
 http://localhost:5700 on the PC.
 
+**Never enable gateway auto-update in Docker. Update by pulling the image.** With *Automatic updates* on in
+the gateway's settings in Fuuz, every start logs "Updater: Updates available … updating gateway and drivers", and
+then the process exits to apply an update that cannot stick in a container. On 2026-10-05 that meant a clean exit
+(code 0) about every 50 s, 53+ restarts, every subscription socket dropped, and the "No authentication token" error
+repeating on each start. The record showed `hasUpdates: true` and an uptime of about 51 s. To update:
+`docker compose --profile gateway pull gateway`, then `docker compose --profile gateway up -d --force-recreate gateway netctl`.
+
+The gateway's settings live on its **record in Fuuz** (DeviceGateway) and are applied at each config sync, so local
+edits do not hold. Recommended for plant-sim:
+- Automatic updates **off**;
+- log level **info**;
+- status sync **30 s** (10 s only for the cloud-offline demo, GATEWAY-DEMO.md F2; 5 s is needlessly chatty);
+- notification address only if someone reads it.
+
 **State:** `./gateway/.gatewaydata/` (gitignored, never commit). `config.json` there has
 `configSyncIntervalSeconds: 60` for the demo (default 900), so new devices and subscriptions are
 picked up within a minute.
