@@ -1,0 +1,178 @@
+# Plan: plant-sim → Fuuz gateway → cloud historian → live Edge Data dashboard (Agent A)
+
+From Craig, via the coordinating session, 2026-10-05. **This replaces "DeviceSubscriptions are created in the Fuuz UI"
+in HANDOFF.md / PLAN §12.** Goal: the whole chain set up by one command for a demo, on tenant **mesIsa95**
+(reactinfuuz, build env), app isa95-pure-mes. Keep credit lean: one agent at a time; if you run short, update
+HANDOFF.md and Agent C takes over.
+
+## Craig's asks (his words, condensed)
+1. The sim checks for a running Fuuz gateway (at least one), connects to it, **creates the device on the gateway and
+   starts the subscriptions for every data point**.
+2. An **edge flow reads all devices and data points and creates the hierarchy** in the tenant (check the models exist,
+   then upsert).
+3. A **cloud historian** and a way to view the data: a **React dashboard in the ISA-95 app** that subscribes to the
+   device data-change topics and shows real-time values, **sample rate, change from the prior value, and a link to
+   history**.
+4. That page is **the primary way to view gateway devices, data points, data and config**, with a **basic chart per
+   data point by type** (like the sim console), plus **QuestDB metrics**: collected volumes, frequency, disk use,
+   memory use, etc.
+5. **Some data points are bound to real Fuuz flows**, for example **status and mode changes** (they must drive the
+   MES, not just be charted).
+6. **As easy to set up as possible for a demo.**
+
+## Facts already established (survey of the repo; cite these, do not re-research)
+- Model chain: `DeviceGateway` ← `DeviceGatewayDevice {deviceGatewayId, deviceId}` → `Device {deviceDriverId}`;
+  `DeviceSubscription {deviceGatewayDeviceId}`. Idempotent reference: `external/ace-engine/platform/wire-gateway.js`
+  (`upsertDevice` / `upsertDeviceGatewayDevice` / `upsertDeviceSubscription`, `{where, create, update}`; FKs and id are
+  create-only; update allow-lists: Device name/description/configuration/active/statusSyncIntervalSeconds,
+  Subscription name/description/configuration/updateFrequencySeconds/publishLocalOnly). Also
+  `external/parity-lab/tools/build-fixtures.cjs` and proveit `internetOfThings` flows ("Create Device Subscription From
+  Iot Tags", "Update Iot Tag by Device Subscriptions", screen "Gateway Device Tag Browser").
+- opcuaClient device config `{endpoint, applicationName:'FuuzDeviceGateway', securityMode:'None', securityPolicy:'None'}`;
+  subscription type `nodeValues`, `configuration:{nodes:[...], storeAndForward, continuousValues}`. With
+  `storeAndForward:true` publishing is a timer, so `updateFrequencySeconds` must be ≥ 1; with false it publishes on change.
+- Topic = `DeviceSubscription.fullyQualifiedTopicName` (derived server-side; always read it, never build it). Payload
+  `$.value` = `{nodeId, value, ...}`.
+- Gateway health fields: `statusOk`, `statusMessage`, `statusLastUpdatedAt`, `socketActive`,
+  `socketActiveLastUpdatedAt`, `applicationVersion`, `hostname`. "Running and paired" = `statusOk && socketActive` and
+  a recent `statusLastUpdatedAt` (inference). Pairing is done in the gateway UI and creates the DeviceGateway row.
+- The gateway re-reads config every `configSyncIntervalSeconds` (900 s default). The PC deploy now uses 60 s.
+- OPC UA browse: device function `opcuaBrowse` (`{nodeId}`), but **we do not need it**: the sim's `GET :4851/tags`
+  (json/csv) already lists every point with nodeId, path, site/area/line/workunit/module, signal, dataType, unit,
+  class, lo/hi, sampleMs, deadband, subscription, writable.
+- QuestDB device: driver `questdb`, `{server:'questdb', ilpPort:9000, pgPort:8812, user, password, tls:false}`, function
+  ids `timeseriesQuery`, `timeseriesWriteRaw` (use writeRaw/ILP, not write).
+- Edge flows: `createDataFlow {dataFlowTypeId:'Edge'}` → version → `deployDataFlowVersion` → **bind with
+  `createDeviceGatewayDataFlow`** (`external/ace-engine/platform/push-flow.js`). JSONata on the gateway (not JS).
+  Edge sources: `request`, `periodic` (may not fire on some builds), `subscribe {topicBinding:<FQN>}`.
+- Equipment: `createEquipment(payload:[{create:{code, equipmentLevelId, parentEquipmentId, ...}}])`; levels in use incl.
+  Enterprise, Site, Area, ProductionLine, WorkCell, WorkCenter, WorkUnit, EquipmentModule, ControlModule; legal pairs in
+  `isa95-pure-mes/screens/equipmentHierarchyManager/flows/levelModel.js`; per-plant bindings mark existing vs
+  proposed nodes in `external/plant-sim/hierarchy/bindings/*.json`.
+- Live values in a React screen: `physicalTwinDesigner/src/lib/motion/live.ts` (`createDataChangeWatcher`,
+  `watchKeys(fqns)` over Socket.IO `/subscription`, token from `session.ts sharedSession()`, polling fallback when no
+  token). Screen conventions: coil module (`screens/<id>/{src, harness, tools/pushScreen.mjs}`, inline web flows only,
+  `_tools/files.mjs`, `pushScreens.mjs --offline → dry run → --apply → --deploy`), ECharts 5.5.1 vendored
+  (`coilScrapReport/src/EChart.tsx` wrapper).
+- QuestDB metrics already exist: collector `GET :4852/stats` (rowsPerSec, buffer, totals by table), harness
+  `GET :4853/ingest` (version, tablesBytes, volume total/free/usedPct, WAL queue, rows/s, points/s, latency p50/p95,
+  per-table rows/bytes/byDay, forward watermarks) and `/offline-budget`. Memory is not exposed yet:
+  set `QDB_METRICS_ENABLED=true` and read `/metrics` on :9003 (JVM / native memory) in the harness.
+- Existing historian shapes to borrow from: ACE `AceTagRollup` (5-min rollup fields), proveit `IotTag` +
+  `IotTagHistoricalValue`, proveit-scada `DataPoint` + `TelemetryRaw*`.
+
+## Unknowns: probe first (Phase 0, small, each needs Craig's OK before the tenant write)
+| # | Probe | Fallback if it fails |
+|---|---|---|
+| P1 | API-created opcuaClient `nodeValues` subscription on a **live** paired gateway gets its topic name and runs | Create subscriptions once in the UI from a printed list; the tool then adopts them by name |
+| P2 | An edge flow may create/update Equipment on mesIsa95 (only "upsert refused" is on record) | Edge flow publishes the hierarchy to a topic; a cloud flow does the upsert |
+| P3 | A DeviceSubscription publish reaches the browser Socket.IO bus, and the sandbox screen can get a token | Dashboard polls an inline flow that reads the cloud current values every 1–2 s |
+| P4 | `periodic` fires on this gateway build | Trigger the edge flow by `request` from the setup tool (HTTPServer device) |
+
+## Design
+
+### A. `tools/fuuz-connect.mjs` — one command (and a "Connect to Fuuz" panel in the console)
+Reads `FUUZ_API_URL`, `FUUZ_TENANT=mesIsa95`, `FUUZ_API_KEY` from `docker/.env` (gitignored; never print the key).
+**Dry run by default**; `--apply` writes; `--teardown` removes everything it created (by its deterministic ids).
+1. **Find gateways:** `deviceGateway{ id name statusOk socketActive statusLastUpdatedAt applicationVersion hostname }`.
+   Prefer `plant-sim-gateway`, else the first healthy one. None healthy → print the pairing steps and the gateway UI link
+   (https://craighomepc.tail6b370b.ts.net:10000) and exit 2.
+2. **Device** `plantSimOpcua` (opcuaClient, `opc.tcp://plant-sim:4850/UA/PlantSim`, security None) and, optionally,
+   `plantSimQuestdb` (questdb). Upsert `DeviceGatewayDevice` for each.
+3. **Subscriptions for every data point**, from `GET :4851/tags`: one subscription **per WorkUnit and data class**
+   (e.g. `RF01.telemetry` 1–5 s, `RF01.state` on change, `RF01.facts` S&F 1 s per PLAN §9), deterministic ids, nodes
+   arrays covering every point. Writes back each subscription's `fullyQualifiedTopicName` for the dashboard.
+4. **Machinery on demand stays in sync:** when a WorkUnit / plant type is disabled in the sim (`POST
+   /nodes/:code/enabled`), the tool (or the console) sets that WorkUnit's subscriptions inactive, and vice versa; a
+   plant-type swap re-runs step 3 for the new tag set.
+5. **Deploys the module** (B) and the flows (C, D) through a dry-run-default `deploy.mjs`, binds the edge flow
+   (`createDeviceGatewayDataFlow`), runs the hierarchy sync once, prints the dashboard URL.
+6. Idempotent: re-running changes nothing; prints a diff of what it would do.
+
+### B. Module `edgeTelemetry` (own Fuuz module in isa95-pure-mes; FKs into core, never patches core)
+- `EdgeDataPoint`: id (deterministic from nodeId), `equipmentId`, `deviceId`, `deviceSubscriptionId`, `topic`,
+  `nodeId`, `signal`, `dataType` (number / boolean / string / enum / counter), `unit`, `class`, `lo`, `hi`,
+  `deadband`, `sampleMs`, `historize`, **`bindingRole`** (none / state / mode / count / alarm / commandAck / fact),
+  **`bindingEnabled`**, current value (`numberValue` / `booleanValue` / `stringValue`, `quality`, `recordedAt`),
+  `previousValue`, `previousRecordedAt`, `observedSampleMs` (rolling), `active` (mirrors machinery enable).
+- `EdgeDataPointValue` (raw cloud history): `edgeDataPointId`, values, `quality`, `recordedAt` (source time),
+  `receivedAt`; retention (e.g. 7 d) via a cleanup flow. Only points with `historize` (defaults: state, mode, counts,
+  alarms, key process signals; deadband applied) — so 200+ tags at 1 s never hammer the tenant.
+- `EdgeDataPointRollup` 5 min (borrow `AceTagRollup` fields: min/max/avg/first/last/count/quality counts, transitions
+  for discrete), fed by the planned `psPush5m` from QuestDB — longer history without raw volume.
+- Keep the planned `EquipmentSignalAggregate`, `EquipmentHealthSnapshot`, `EdgeFactCursor` (PLAN §6) in the same module.
+
+### C. Cloud historian ingest flow `edgeValueIngest`
+`deviceSubscription` source (one per subscription, or a topic wildcard if supported) → map `nodeId` →
+`EdgeDataPoint` → update current / previous / observedSampleMs → append `EdgeDataPointValue` when `historize` →
+hand bound points to D. Batch writes; dedupe by `(edgeDataPointId, recordedAt)`.
+
+### D. Bindings: data points that drive real Fuuz flows (`edgeBindingRouter`)
+On a value change of a point with `bindingEnabled`:
+| bindingRole | Calls | Effect |
+|---|---|---|
+| `state` (Status) | coil router 321 / 323 (stop / resume, with reason) | `EquipmentStateHistory` → Work Center Board, OEE, downtime prompts |
+| `mode` (Mode: Auto / Manual / Setup / Maintenance) | the core equipment mode / state flow (find the right one; 207 sets work-unit state) | line mode on the board |
+| `count` | 320 production posting (`postingKey`) | job progress, next cut line (skip facts with `slitRunCode`, per HANDOFF) |
+| `alarm` | `OperationalSignal` severity by class; optional Andon | alarms in the MES |
+| `commandAck` | 328 | closes the command loop |
+| `fact` | `psPlcFactIngest` (PLAN §9, S&F, exactly-once by fact id) | everything that must survive a WAN cut |
+- Always pass **`occurredAt`** (source timestamp) and an **idempotency key**; this needs the coil-module changes
+  already listed in plc-interface.md (occurredAt on 320/321/323, idempotency on 321/323). The coil module is on branch
+  `worktree-account-a`; message the session that owns it before changing it.
+- Defaults: bindings **off**, except Status and Mode on the demo lines, which the setup tool turns on. Each binding is
+  visible and switchable per point in the dashboard (config tab), with the last call result and error.
+- Reconcile the command path: coil `coilCommandDispatch` uses function id `coilLineCommand`; the sim contract
+  expects `opcuaWrite` of JSON into `PLC/Cmd/Request`. Pick one and fix the other.
+
+### E. Hierarchy sync edge flow `edgeHierarchySync` (bound to the gateway)
+Reads the gateway's devices and the data points (from `EdgeDataPoint`, or the sim tag list through an HTTPClient
+device) → builds Enterprise › Site › Area › ProductionLine / WorkCell › WorkCenter › WorkUnit › EquipmentModule from
+the node paths and the plant binding file → **checks the models / levels exist** (`Equipment`, the
+`EquipmentLevel` ids, legal pairs from levelModel.js) → upserts by `code`: **never re-parents or renames an existing
+node**, creates only missing ones, and links each `EdgeDataPoint.equipmentId`. Dry-run report first (counts of
+existing / to create / conflicts). If P2 fails: edge flow publishes the tree to a topic and the cloud flow
+`edgeHierarchyUpsert` writes it.
+
+### F. React screen **Edge Data Explorer** (`edgeDataExplorer`, the primary view)
+Coil-module conventions: separate sandbox React screen, inline web flows only, harness with mocks + journeys,
+ECharts, Fuuz styling standard, dark-first, dense scrolling tables (10k+ rows), touch targets OK.
+- **Left:** Gateway(s) › Device(s) › Equipment hierarchy › data points (search, filter by class / binding / stale).
+  Gateway card: statusOk, socketActive, last status, version, host; device status.
+- **Centre:** live data-point table: name, equipment, value + unit, **change from prior** (Δ and arrow), **sample
+  rate** (observed vs configured), quality, age (stale highlight), binding badge, sparkline. Live via `watchKeys` on the
+  subscription topics (P3), polling fallback.
+- **Right / detail:** chart by type: number → line with lo/hi band and deadband; boolean → step / state timeline;
+  enum / string (status, mode) → state timeline with durations; counter → rate. Tabs: **Live**, **History** (range
+  picker: cloud raw values, 5-min rollups, and edge QuestDB raw through the questdb device `timeseriesQuery` —
+  "history" link from every row), **Config** (subscription, nodeId, topic, unit, limits, deadband, historize,
+  binding role + enable switch + last binding result).
+- **Edge store panel (QuestDB):** rows/s and points/s, volumes per table and per day, disk used / free, memory (from
+  :9003 `/metrics`), WAL queue, write latency, store-and-forward backlog and oldest unsent age, WAN link state, the
+  offline budget (from harness `/ingest` and `/offline-budget`, read through an HTTPClient device on the gateway, so
+  the tenant never needs to reach the PC directly).
+- Add a route and a menu entry (module access files), and link from Equipment / Work Center screens.
+
+### G. Demo in four steps (DEMO.md)
+1. `docker compose --profile gateway up -d` (already running on the PC).
+2. Pair the gateway in its UI once (Craig).
+3. `node tools/fuuz-connect.mjs` (dry run) → `--apply`.
+4. Open Edge Data Explorer. Script: values move live; disable a machine in the sim → its points go inactive / stale;
+   a stop on RF02 shows in the Work Center Board via the Status binding; Cut WAN → backlog and budget grow →
+   Restore → catch-up and reconcile.
+
+## Order (one at a time)
+0. **Probes P1–P4** (list the exact tenant writes; Craig approves).
+1. A (connect tool: gateway, devices, subscriptions) + the gateway check.
+2. B + C (module, historian ingest).
+3. E (hierarchy sync).
+4. F (dashboard) — ask Agent D (GPT-6-Astra, UI/UX lead) for a layout review using the `ui` pipeline; Agent D
+   reviews, you build.
+5. D (bindings) with the coil-module changes, coordinated with the coil session.
+6. G (DEMO.md, teardown, QA on the PC stack; the coordinating session rebuilds and runs it).
+
+## Rules
+- **Tenant writes on mesIsa95 need Craig's approval:** group them into one dry-run list per phase, ask once per phase.
+- Never print or commit keys or the gateway credentials (`gateway/.gatewaydata` is gitignored).
+- Commit each phase with tests on `worktree-plant-sim` (module and screen under isa95-pure-mes on the same branch, or
+  tell me where you put them). Tell the coordinating session when to rebuild the PC stack.

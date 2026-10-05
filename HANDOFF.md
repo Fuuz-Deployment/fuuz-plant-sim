@@ -29,6 +29,16 @@ Last full test pass:
   commit analytics/ (its `.gitignore` keeps `.cache/`, about 600 MB, out of git), then remove
   `profiles: ["analytics"]` from the harness service in docker/docker-compose.yml.
 
+## Current direction: GATEWAY-DEMO.md (2026-10-05, overrides wave 3 G as written)
+Plan: [GATEWAY-DEMO.md](GATEWAY-DEMO.md). The pipeline is one-command connect → edgeTelemetry cloud
+historian → hierarchy sync → bindings into the coil/MES flows → the Edge Data Explorer screen. **It
+replaces creating DeviceSubscriptions by hand in the Fuuz UI.**
+- Phase 0 probe list (8 writes + pairing) for Craig: [edge/PHASE0-PROBES.md](edge/PHASE0-PROBES.md).
+  **Waiting for his approval.** mesIsa95 has no paired gateway yet; that comes first.
+- Then phases 1–6 of the plan, one at a time. Each phase's tenant writes are listed once and approved once.
+- Analytics (agent F) is finishing in parallel; its /ingest and /offline-budget feed the dashboard's
+  QuestDB panel. QuestDB metrics are enabled in compose (`QDB_METRICS_ENABLED`).
+
 ## Craig's 2026-10-05 asks (contract v1.3, already written into contracts/)
 - **Machinery on demand:** `POST /nodes/:code/enabled` (control-api.md). It is instant, keeps the
   OPC UA nodes, and is persisted per plant type. One active plant (reason in control-api.md); swap

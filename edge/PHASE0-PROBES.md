@@ -1,0 +1,67 @@
+# Phase 0 probes on mesIsa95: the writes for Craig to approve
+
+Written for: Craig, to approve or decline. Plan: [../GATEWAY-DEMO.md](../GATEWAY-DEMO.md) § Unknowns.
+Nothing below has been written. Every probe is small, reversible and listed row by row.
+
+## State of mesIsa95 (read-only check, 2026-10-05)
+| | |
+|---|---|
+| DeviceGateway | **none, so the PC gateway is not paired yet.** Every probe needs it. |
+| Device / DeviceGatewayDevice / DeviceSubscription / DeviceGatewayDataFlow | none |
+| Drivers present | `opcuaClient`, `questdb`, `HTTPServer`, `HTTPClient` |
+| Subscription type | `nodeValues` exists |
+| Flow type | `Edge` exists |
+| Equipment levels | all 15 (Enterprise … EquipmentModule, ControlModule, Other) |
+| RF01 | exists (WorkUnit), with RF01-DECOILER; RF01-STANDS does not exist |
+| Module `edgeTelemetry` | does not exist (`coilProcessing` does) |
+
+## Prerequisite (Craig, in the gateway UI)
+**W0. Pair the PC gateway** to reactinfuuz / mesIsa95 as `plant-sim-gateway` (docker/HOST-RUNBOOK.md §4).
+This creates the DeviceGateway row. Also set its config sync to 60 s, as the PC deploy already does.
+
+## P1: can a subscription created over the API get its topic and run?
+This is the risk ACE hit: an API-created row had a null topic and crash-looped the OPC UA driver. The
+probe keeps the device **inactive** until the topic is confirmed, so the gateway never runs a bad row.
+
+| # | Write | Values |
+|---|---|---|
+| W1 | create `Device` | name `plantSimOpcua`, driver `opcuaClient`, **active false**, configuration `{endpoint: "opc.tcp://plant-sim:4850/UA/PlantSim", applicationName: "FuuzDeviceGateway", securityMode: "None", securityPolicy: "None"}` |
+| W2 | create `DeviceGatewayDevice` | gateway `plant-sim-gateway` ↔ device W1 |
+| W3 | create `DeviceSubscription` | name `RF01.probe`, type `nodeValues`, on W2, `updateFrequencySeconds 1`, `publishLocalOnly false`, configuration `{nodes: [RF01 Status/State, Status/Speed, PLC/Facts/Seq], storeAndForward: false, continuousValues: false}` |
+| — | read back | `fullyQualifiedTopicName`. **If null: delete W3 at once (P1 failed; fallback = create subscriptions in the UI from a printed list), and stop.** |
+| W4 | update `Device` W1 | active **true** (only if the topic is set) |
+
+Pass: within about 2 min the gateway stays `statusOk && socketActive`, and values arrive on the topic (P3a).
+Rollback: W1 active false, then delete W3, W2, W1.
+
+## P3a: do subscription values reach the Socket.IO bus? (no write)
+A read-only Node client subscribes to W3's topic on `/subscription`, using the existing MCP bearer
+token, and counts messages for 60 s.
+
+P3b (can a sandbox screen get a token) is deferred to the dashboard phase. Its fallback is
+polling, so it does not block anything.
+
+## P2 + P4: may an edge flow write Equipment, and does `periodic` fire? (one flow tests both)
+| # | Write | Values |
+|---|---|---|
+| W5 | create `Module` | `edgeTelemetry` ("Edge Telemetry"), in the same module group as coilProcessing. It is needed in Phase 2 anyway. |
+| W6 | create, version and deploy `DataFlow` | `psProbeHierarchy`, type **Edge**, module edgeTelemetry. Nodes: `periodic` every 60 s → query Equipment `code = RF01-STANDS` → if missing, create it → log the result. |
+| W7 | create `DeviceGatewayDataFlow` | bind W6 to `plant-sim-gateway` |
+| W8 | **written by the flow**: create `Equipment` | code `RF01-STANDS`, level `EquipmentModule`, parent `RF01`. This is a real node from the steel binding (the forming stands), not a throwaway. |
+
+Pass:
+- **P4:** the flow logs a run about every 60 s.
+- **P2:** RF01-STANDS exists exactly once after several runs (idempotent).
+
+Fallbacks:
+- `periodic` never fires within 5 min: switch to a `request` source. That needs one more listed write,
+  an `HTTPServer` device on port 5701, which I would ask for separately.
+- The Equipment write is refused: the flow publishes to a topic and a cloud flow writes (plan § E).
+
+Rollback: delete W7 (unbind), deactivate and delete W6. RF01-STANDS is kept, since it is planned, or
+deleted if you prefer. W5 is kept for Phase 2.
+
+## Summary for approval
+**W0** (Craig pairs), **W1–W4** (P1), **W5–W8** (P2/P4). That is 8 rows plus the pairing. All are in
+mesIsa95 only. There are no coil-module or core changes. Each probe is run by me with a dry-run printout
+first, then `--apply`, then the read-back, and the result goes to Craig before the next phase.
