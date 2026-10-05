@@ -91,15 +91,52 @@ else restarts the gateway (a Docker Desktop restart, `docker restart`, a crash),
 docker compose --profile gateway up -d --force-recreate gateway netctl
 ```
 
-**The WAN cut must block Fuuz on the tailnet.** The cut normally keeps private and Tailscale
-(100.64/10) ranges open. So netctl resolves `FUUZ_CLOUD_HOSTS` (default: the app and API hosts above)
-when you cut, and blocks those addresses first. Check it: after `POST /wan {"state":"down"}`,
-`GET /wan` lists them under `cloud`, and `cloudUnresolved` is empty.
+**The WAN cut must block Fuuz, which is reached through private addresses.** The cut normally keeps
+private and Tailscale (100.64/10) ranges open, but the gateway reaches Fuuz through **fuuz-proxy**, a
+private compose IP, and fuuz-proxy reaches it over the tailnet. So netctl resolves `FUUZ_CLOUD_HOSTS`
+when you cut, inside the gateway's network, where Docker DNS maps the proxy aliases to fuuz-proxy's
+address, and blocks those addresses first. The default list is the two proxy alias names, then the
+real app and API hosts.
 
-1. Create the state folders:
+Check it after `POST /wan {"state":"down"}`:
+- `GET /wan` lists the fuuz-proxy address (172.x) and the tailnet addresses under `cloud`, and
+  `cloudUnresolved` is empty;
+- the gateway UI shows it disconnected within a minute;
+- `docker compose exec gateway wget -qO- --timeout 5 https://api.<fuuz-host>.<tailnet>.ts.net/health`
+  fails, while `http://plant-sim:4851/health` still answers (if the gateway image has no `wget`, run the same two checks from netctl, which shares its network: `docker compose exec netctl curl -sk --max-time 5 …`).
+
+**If `.env` came from an older `.env.example`**, its `FUUZ_CLOUD_HOSTS` lacks the proxy aliases and
+the cut will not go offline. Copy the new line from `.env.example`.
+
+**fuuz-proxy, the API name fix.** The gateway always calls the API at `api.` + the host you pair
+to. The developer box serves its API at `api-<fuuz-host>.<tailnet>.ts.net`, so pairing failed
+with `ENOTFOUND api.api-<fuuz-host>.<tailnet>.ts.net`.
+
+`fuuz-proxy` (Caddy, profile `gateway`) fixes that:
+- it answers to the names the gateway builds, `api.<fuuz-host>.<tailnet>.ts.net` and
+  `api.api-<fuuz-host>.<tailnet>.ts.net`, as network aliases on the compose network;
+- it presents a cert from a **local CA**, which the gateway trusts through `NODE_EXTRA_CA_CERTS`;
+- it forwards everything, websockets included, to `FUUZ_UPSTREAM_API`, rewriting Host and SNI.
+
+**For another developer box**, the aliases in docker-compose.yml, the site names in
+`fuuz-proxy/Caddyfile` and `FUUZ_CLOUD_HOSTS` must all be `api.` + that tenant host.
+
+1. Create the state folders, and the proxy's CA and cert **once per PC**. The keys stay on the PC:
+   `fuuz-proxy/certs/` is gitignored and dockerignored, so never commit or copy them.
    ```bash
-   mkdir -p gateway/.gatewaydata/appData gateway/.gatewaydata/drivers
+   mkdir -p gateway/.gatewaydata/appData gateway/.gatewaydata/drivers fuuz-proxy/certs
+   cd fuuz-proxy/certs
+   openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -keyout ca-key.pem -out ca.pem \
+     -subj "/CN=plant-sim fuuz-proxy local CA" \
+     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign"
+   openssl req -newkey rsa:2048 -nodes -keyout key.pem -out cert.csr -subj "/CN=api.<fuuz-host>.<tailnet>.ts.net"
+   printf 'subjectAltName=DNS:api.<fuuz-host>.<tailnet>.ts.net,DNS:api.api-<fuuz-host>.<tailnet>.ts.net\nbasicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' > san.ext
+   openssl x509 -req -in cert.csr -CA ca.pem -CAkey ca-key.pem -CAcreateserial -days 825 -out cert.pem -extfile san.ext
+   openssl verify -CAfile ca.pem cert.pem          # -> cert.pem: OK
+   cd ../..
    ```
+   The proxy reads `cert.pem` and `key.pem`; the gateway mounts only `ca.pem`. This recipe was
+   checked with OpenSSL 3.0 (`openssl verify` OK, both SANs present).
 2. **First boot writes the gateway's config.** Its default port is 5500, which this compose does not
    publish (the ACE gateway owns host 5500):
    ```bash

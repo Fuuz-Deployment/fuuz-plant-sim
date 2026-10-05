@@ -113,6 +113,30 @@ services:
     depends_on: { plant-sim: { condition: service_started } }
     restart: unless-stopped
 
+  # ── Fuuz API proxy (developer-box tenants) ───────────────────────────────────────────────
+  # The gateway reaches the API at "api." + the host it is paired to. A self-hosted dev box such as
+  # React-in-Fuuz serves its API at api-<fuuz-host>.<tailnet>.ts.net instead, so that name never
+  # resolves (ENOTFOUND api.api-<fuuz-host>…). This Caddy answers to the names the gateway builds
+  # (network aliases), presents a cert from its own local CA (the gateway trusts it through
+  # NODE_EXTRA_CA_CERTS), and forwards everything, websockets included, to the real API host.
+  # The aliases (and the Caddyfile site names) must be "api." + the tenant host you pair to; change
+  # all three places for another developer box. Certs: HOST-RUNBOOK.md §4 (made once, gitignored).
+  fuuz-proxy:
+    profiles: ["gateway"]
+    image: caddy:2-alpine
+    environment:
+      FUUZ_UPSTREAM_API: ${FUUZ_UPSTREAM_API:-api-<fuuz-host>.<tailnet>.ts.net}
+    volumes:
+      - ./fuuz-proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./fuuz-proxy/certs:/certs:ro
+      - fuuz-proxy-data:/data
+    networks:
+      default:
+        aliases:
+          - api.<fuuz-host>.<tailnet>.ts.net
+          - api.api-<fuuz-host>.<tailnet>.ts.net
+    restart: unless-stopped
+
   # ── Fuuz device gateway (Phase F — pairs to mesIsa95) ─────────────────────────────────────
   # The gateway's own port is set to 5700 in ./gateway/.gatewaydata/appData/config.json so the UI's
   # env.js advertises 5700 and its WebSocket lands here, not on the ACE gateway (5500) or the
@@ -131,10 +155,14 @@ services:
       - "4860:4860"            # the netctl API (NOT the gateway UI, which is 5700): netctl shares this netns
     environment:
       NODE_ENV: production
+      # trust the fuuz-proxy local CA (developer-box tenants); the gateway's embedded Node honours it
+      NODE_EXTRA_CA_CERTS: /fuuz-proxy-certs/ca.pem
+    depends_on: { fuuz-proxy: { condition: service_started } }
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - ./gateway/.gatewaydata/appData:/root/.fuuzdevicegateway/
       - ./gateway/.gatewaydata/drivers:/fuuzdevicegateway/drivers/
+      - ./fuuz-proxy/certs/ca.pem:/fuuz-proxy-certs/ca.pem:ro
     pull_policy: always
     restart: unless-stopped
 
@@ -149,8 +177,11 @@ services:
     cap_add: ["NET_ADMIN"]
     environment:
       PORT: 4860
-      # Fuuz is on the tailnet (100.64/10), which the cut otherwise allows: block these hosts first.
-      CLOUD_HOSTS: ${FUUZ_CLOUD_HOSTS:-api-<fuuz-host>.<tailnet>.ts.net,<fuuz-host>.<tailnet>.ts.net}
+      # Block these hosts first; the cut otherwise keeps private + tailnet ranges open. The gateway
+      # reaches Fuuz through fuuz-proxy (a private compose IP), so its alias names come first: they
+      # are resolved here, inside the gateway's netns, where Docker DNS maps them to fuuz-proxy.
+      # The real tailnet hosts follow, in case anything reaches them directly.
+      CLOUD_HOSTS: ${FUUZ_CLOUD_HOSTS:-api.<fuuz-host>.<tailnet>.ts.net,api.api-<fuuz-host>.<tailnet>.ts.net,api-<fuuz-host>.<tailnet>.ts.net,<fuuz-host>.<tailnet>.ts.net}
     # netctl lives in the gateway's network namespace. When the gateway is restarted or recreated
     # that namespace is gone and :4860 is refused, so compose restarts netctl with it
     # (`restart: true`, Compose >= 2.17). Outside compose (Docker Desktop restart, `docker restart`),
@@ -162,6 +193,7 @@ volumes:
   sim-data:
   qdb-data:
   harness-data:
+  fuuz-proxy-data:
 
 networks:
   default:

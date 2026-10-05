@@ -114,6 +114,31 @@ test('CLOUD_HOSTS: a Fuuz instance on the tailnet is cut even though 100.64/10 i
   assert.equal(v4('172.18.0.4'), 'ACCEPT', 'plant-sim / questdb still reachable');
   assert.deepEqual(s.cloudUnresolved.map(u => u.host), ['nope.invalid'], 'an unresolved host is reported, not fatal');
   assert.equal(s.cloud.length, 2);
+  await n.apply({ state: 'up' });
+});
+
+test('CLOUD_HOSTS: the fuuz-proxy alias (a private compose IP) is cut; the rest of the compose network is not', async () => {
+  const m = createModel();
+  /* inside the gateway netns Docker DNS maps the proxy aliases to fuuz-proxy's private address */
+  const resolve = async h => (h.startsWith('api.') ? [{ address: '172.18.0.9', family: 4 }] : [{ address: '100.88.1.2', family: 4 }]);
+  const n = createNetctl({ exec: m.exec, bins, log: quiet, resolve,
+    cloudHosts: 'api.<fuuz-host>.example.ts.net,api.api-<fuuz-host>.example.ts.net,api-<fuuz-host>.example.ts.net' });
+  await n.apply({ state: 'down', mode: 'drop' });
+  const v4 = (dst, extra = {}) => m.evaluate({ family: 4, dst, proto: 'tcp', oif: 'eth0', ...extra });
+  assert.equal(v4('172.18.0.9'), 'DROP', 'gateway -> fuuz-proxy is cut, so Fuuz is unreachable');
+  assert.equal(v4('172.18.0.9', { ctstate: 'ESTABLISHED', ctdir: 'ORIGINAL' }), 'DROP', 'the open socket.io connection through the proxy dies');
+  assert.equal(v4('172.18.0.4'), 'ACCEPT', 'plant-sim / questdb on the same network still reachable');
+  assert.equal(v4('100.88.1.2'), 'DROP', 'the real API host is cut too');
+  await n.apply({ state: 'up' });
+  assert.equal(v4('172.18.0.9'), 'ACCEPT', 'restored');
+});
+
+test('CLOUD_HOSTS: restore after a tailnet cut', async () => {
+  const m = createModel();
+  const resolve = async () => [{ address: '100.88.1.2', family: 4 }];
+  const n = createNetctl({ exec: m.exec, bins, log: quiet, cloudHosts: 'api-<fuuz-host>.example.ts.net', resolve });
+  await n.apply({ state: 'down', mode: 'drop' });
+  const v4 = (dst, extra = {}) => m.evaluate({ family: 4, dst, proto: 'tcp', oif: 'eth0', ...extra });
   await n.apply({ state: 'down', mode: 'reject' });
   assert.equal(v4('100.88.1.2'), 'REJECT:tcp-reset', 'reject mode applies to cloud hosts too');
   await n.apply({ state: 'up' });
