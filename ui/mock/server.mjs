@@ -14,6 +14,7 @@
  * MOCK_NETCTL=0 makes netctl answer 502, as it does locally with no gateway running.
  */
 import http from 'node:http';
+import { mockHost } from './host.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +32,7 @@ const csvCell = v => {
 export const TAG_CSV_COLUMNS = ['nodeId', 'path', 'site', 'area', 'line', 'workunit', 'module', 'signal', 'dataType', 'unit', 'class', 'lo', 'hi', 'sampleMs', 'deadband', 'push', 'subscription', 'writable', 'standard'];
 
 export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-processing', size = process.env.MOCK_SIZE || 'M',
-  seed = Number(process.env.MOCK_SEED || 20261004), timeFactor = Number(process.env.MOCK_TF || 10), staticDir = null, applyDelayMs = 800, prerollMin = Number(process.env.MOCK_PREROLL_MIN ?? 120), serviceOpts = {} } = {}) {
+  seed = Number(process.env.MOCK_SEED || 20261004), timeFactor = Number(process.env.MOCK_TF || 10), staticDir = null, applyDelayMs = 800, prerollMin = Number(process.env.MOCK_PREROLL_MIN ?? 120), serviceOpts = {}, hostInfo = mockHost } = {}) {
   const catalog = buildCatalog();
   let sim = null;
   const sse = new Set();
@@ -108,6 +109,11 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
       return res.end();
     }
     if (m === 'GET' && (pathname === '/' || pathname === '/health')) { return send(200, health()); }
+
+    if (m === 'GET' && pathname === '/host') {
+      if (!hostInfo) { return send(404, { error: 'Host metadata not available' }); }
+      return send(200, typeof hostInfo === 'function' ? hostInfo() : hostInfo);
+    }
 
     if (seg[0] === 'plant-types') {
       if (m === 'GET' && seg.length === 1) {

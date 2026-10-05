@@ -169,7 +169,7 @@ export function MachineTile({ m, now, proc, why, exception, onOpen }) {
   const sev = Math.max(0, ...(m.alarms || []).map(a => a.severity || 0));
   const tone = exception && sev >= 3 && m.state !== 'Fault' && !['Starved', 'Blocked', 'Maintenance'].includes(m.state) ? (sev >= 4 ? 'var(--bad)' : 'var(--warn)') : undefined;
   return (
-    <article className={'tile' + (exception ? ' exception' : '') + (onOpen ? ' openable' : '')} style={{ '--st': stateVar(m.state), '--tone': tone }} aria-label={m.code + ' ' + m.state}
+    <div className={'tile' + (exception ? ' exception' : '') + (onOpen ? ' openable' : '')} style={{ '--st': stateVar(m.state), '--tone': tone }}
       {...(onOpen ? { role: 'link', tabIndex: 0, title: 'Open ' + m.code, onClick: onOpen, onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } } } : {})}>
       <div className={'band' + (DARK_INK.has(m.state) ? ' dark-ink' : '')}>
         <span className="state">{label(m.state)}</span>
@@ -216,7 +216,7 @@ export function MachineTile({ m, now, proc, why, exception, onOpen }) {
           </div>
         ) : null}
       </div>
-    </article>
+    </div>
   );
 }
 

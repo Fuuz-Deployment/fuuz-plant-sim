@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import SimulatorBanner from './components/SimulatorBanner.jsx';
+import { useHost } from './lib/host.js';
 import { ConsoleContext } from './lib/console.js';
 import Plant from './tabs/Plant.jsx';
 import Floor from './tabs/Floor.jsx';
@@ -41,6 +43,7 @@ function parseHash() {
 }
 
 export default function App() {
+  const host = useHost();
   const [route, setRoute] = useState(parseHash);
   const [theme, setTheme] = useState(initialTheme);
   const [refresh, setRefresh] = useState(() => {
@@ -91,8 +94,9 @@ export default function App() {
       <RefreshContext.Provider value={refreshCtx}>
         <ConsoleContext.Provider value={ctx}>
           <div className="shell">
+            <SimulatorBanner host={host} plantName={plant ? typeName(plant.type) : null} paused={paused} tf={tf} refresh={refresh} error={live.error || (!live.state && health.error)} observation={live.state || health.data} mock={health.data?.mock} />
             <header className="topbar">
-              <div className="brand"><span className="brand-mark">P</span>plant-sim <small>operations console</small></div>
+              <div className="brand"><span className="brand-mark" aria-hidden="true">PS</span>Plant Simulator <small>operations console</small></div>
               <ActivePlant plant={plant} name={plant ? typeName(plant.type) : null} error={health.error} mock={health.data?.mock} />
               <SimClock simTime={simTime} tf={tf} paused={paused} />
               <div className="grow" />
@@ -108,19 +112,32 @@ export default function App() {
                 </button>
               </div>
             </header>
-            <nav className="nav" role="tablist" aria-label="Console views">
+            <nav aria-label="Console views"><div className="nav" role="tablist" aria-label="Console views">
               {NAV.map(t => (
-                <button key={t.id} type="button" role="tab" aria-selected={t.id === current.id} onClick={() => go('#' + t.id)}>{t.label}</button>
+                <button key={t.id} id={'tab-' + t.id} aria-controls="console-panel" tabIndex={t.id === current.id ? 0 : -1} onKeyDown={e => moveTab(e, t.id, go)} type="button" role="tab" aria-selected={t.id === current.id} onClick={() => go('#' + t.id)}>{t.label}</button>
               ))}
-            </nav>
-            <main className="content" role="tabpanel" aria-label={current.label}>
+            </div></nav>
+            <main className="content"><section role="tabpanel" id="console-panel" aria-labelledby={'tab-' + current.id}>
               <Body />
-            </main>
+            </section></main>
           </div>
         </ConsoleContext.Provider>
       </RefreshContext.Provider>
     </ThemeContext.Provider>
   );
+}
+
+/* WAI-ARIA tab keyboard pattern: move focus and activate the destination. */
+function moveTab(event, id, go) {
+  const index = NAV.findIndex(tab => tab.id === id);
+  const next = event.key === 'Home' ? 0
+    : event.key === 'End' ? NAV.length - 1
+    : event.key === 'ArrowRight' ? (index + 1) % NAV.length
+    : event.key === 'ArrowLeft' ? (index - 1 + NAV.length) % NAV.length : null;
+  if (next === null) { return; }
+  event.preventDefault();
+  go('#' + NAV[next].id);
+  document.getElementById('tab-' + NAV[next].id)?.focus();
 }
 
 /* usePoll reads the tick from context, but App is above the provider; this is the same hook with
@@ -163,7 +180,7 @@ function SimClock({ simTime, tf, paused }) {
 
 function Connection({ transport, error, refresh }) {
   const offline = !!error;
-  const text = offline ? 'Offline' : refresh === 'live' && transport === 'stream' ? 'Streaming' : refresh === 0 || refresh === '0' ? 'Paused' : 'Polling';
+  const text = offline ? 'Offline' : refresh === 'live' && transport === 'stream' ? 'Streaming' : refresh === 0 || refresh === '0' ? 'View frozen' : 'Polling';
   const color = offline ? 'var(--bad)' : text === 'Streaming' ? 'var(--ok)' : 'var(--text-3)';
   return (
     <span className="row" style={{ gap: 6, fontSize: 12, color: 'var(--text-2)', marginRight: 8 }} title={error || (text === 'Streaming' ? 'Machine state streams from /stream' : 'Polling the control API')}>

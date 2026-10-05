@@ -29,6 +29,8 @@ try {
     const h = await get(p);
     ok(h.status === 200 && has(h.json, ['ok', 'service', 'opcuaEndpoint', 'plant', 'simTime', 'timeFactor', 'paused']) && h.json.service === 'plant-sim', 'GET ' + p);
   }
+  const host = await get('/host');
+  ok(host.status === 200 && has(host.json, ['hostLabel', 'hostname', 'os', 'cpu', 'cores', 'memory', 'uptimeSec']) && host.json.mock === true, 'GET /host reports mock hardware identity');
   const types = await get('/plant-types');
   ok(types.status === 200 && Array.isArray(types.json) && types.json.length >= 3, 'GET /plant-types lists ' + types.json?.length + ' types');
   ok(types.json.every(t => has(t, ['id', 'name', 'description', 'card', 'unitOfWork', 'bound', 'sizes']) && has(t.unitOfWork, ['kind', 'label'])), 'plant type shape');

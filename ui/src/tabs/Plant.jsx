@@ -43,7 +43,7 @@ function Catalog() {
                     onClick={() => go('#plant/' + encodeURIComponent(t.id) + (active ? '?size=' + plant.size : ''))}
                     aria-label={'Preview ' + t.name}>
               <div className="top">
-                <h3>{t.name}</h3>
+                <h2>{t.name}</h2>
                 {active ? <Badge kind="active">Active · {plant.size}</Badge> : null}
               </div>
               <div className="tagline">{t.card?.tagline || t.description}</div>

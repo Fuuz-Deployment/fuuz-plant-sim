@@ -27,6 +27,7 @@ export const SIM = '/api/sim';
 /* contracts/control-api.md */
 export const sim = {
   health:      () => json(SIM + '/health'),
+  host:        (opts = {}) => json(SIM + '/host', opts),
   plantTypes:  () => json(SIM + '/plant-types'),
   preview:     (id, size, tags) => json(SIM + '/plant-types/' + encodeURIComponent(id) + '/preview' + qs({ size, tags: tags ? 1 : 0 })),
   plant:       () => json(SIM + '/plant'),

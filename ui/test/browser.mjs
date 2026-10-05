@@ -11,12 +11,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const CANDIDATES = [process.env.PLAYWRIGHT_DIR, '/home/claude/work/deps/node_modules'].filter(Boolean);
+const CANDIDATES = [process.env.PLAYWRIGHT_DIR, '/home/claude/work/deps/node_modules', '/opt/ui-tools/node_modules'].filter(Boolean);
 
 export async function loadPlaywright() {
   for (const dir of CANDIDATES) {
-    const entry = path.join(dir, 'playwright', 'index.mjs');
-    if (fs.existsSync(entry)) { return import(pathToFileURL(entry).href); }
+    for (const name of ['playwright', 'playwright-core']) {
+      const entry = path.join(dir, name, 'index.mjs');
+      if (fs.existsSync(entry)) { return import(pathToFileURL(entry).href); }
+    }
   }
   try { return await import('playwright'); } catch { return null; }
 }
@@ -37,5 +39,5 @@ export async function launch() {
   const pw = await loadPlaywright();
   if (!pw) { return null; }
   const chromium = pw.chromium || pw.default?.chromium;
-  return chromium.launch({ env: browserEnv() });
+  return chromium.launch({ env: browserEnv(), ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args: ['--no-sandbox', '--disable-dev-shm-usage'] } : {}) });
 }

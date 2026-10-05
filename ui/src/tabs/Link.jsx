@@ -93,7 +93,7 @@ export default function Link() {
       <section className={'link-hero ' + (down ? 'down' : 'up')} aria-label="Cloud link">
         <div className="hero-state">
           <div className="hero-k">{hasNetctl ? 'Cloud link (gateway WAN)' : 'Cloud sink (local rehearsal)'}</div>
-          <div className="hero-v">{down ? (hasNetctl ? 'WAN CUT' : 'SINK OFFLINE') : (hasNetctl ? 'WAN UP' : 'SINK ONLINE')}</div>
+          <h1 className="hero-v">{down ? (hasNetctl ? 'WAN CUT' : 'SINK OFFLINE') : (hasNetctl ? 'WAN UP' : 'SINK ONLINE')}</h1>
           <div className="hero-sub">
             {down ? <>Outage <span className="timer num">{mmss(outageSec)}</span> · since {clock(Date.parse(since))}{hasNetctl && wan.data.mode ? ' · ' + wan.data.mode + ' mode' : ''}</>
               : <>Facts and 5-minute data flow to the cloud{lastDone ? ' · last outage ' + mmss((lastDone.end - lastDone.start) / 1000) : ''}</>}

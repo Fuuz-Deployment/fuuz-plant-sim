@@ -181,7 +181,7 @@ function SignalsCard({ detail, tags, moduleName, selected, keyOf, onToggle }) {
         <h2>Signals</h2><span className="hint">{signals.length} live values · grouped by module</span>
         <div className="right"><Search value={q} onChange={setQ} placeholder="Filter signals" /></div>
       </div>
-      <div className="table-wrap" style={{ padding: 8, maxHeight: 560, overflowY: 'auto' }}>
+      <div className="table-wrap" tabIndex={0} style={{ padding: 8, maxHeight: 560, overflowY: 'auto' }}>
         <table className="dense">
           <thead><tr><th style={{ width: 52 }}>Trend</th><th>Signal</th><th className="r">Value</th><th>Unit</th><th>Quality</th></tr></thead>
           {order.map(g => (
@@ -224,7 +224,7 @@ function ActivityCard({ d }) {
         <h2>Activity</h2>
         <div className="right"><Segmented label="Activity" value={tab} onChange={setTab} options={[{ value: 'events', label: 'Events' }, { value: 'facts', label: 'Facts' }, { value: 'commands', label: 'Commands' }]} /></div>
       </div>
-      <div className="table-wrap" style={{ padding: 8, maxHeight: 560, overflowY: 'auto' }}>
+      <div className="table-wrap" tabIndex={0} style={{ padding: 8, maxHeight: 560, overflowY: 'auto' }}>
         <table className="dense">
           <thead><tr><th>Sim time</th><th>Seq</th><th>{tab === 'events' ? 'Kind' : 'Type'}</th><th>Detail</th></tr></thead>
           <tbody>

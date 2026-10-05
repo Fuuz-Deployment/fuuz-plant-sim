@@ -5,7 +5,7 @@ export const LABEL = { PlannedDown: 'Planned down' };
 export const label = s => LABEL[s] || s;
 export const PRODUCING = new Set(['Running', 'Slow']);
 /* bands whose colour is light enough to need dark ink */
-export const DARK_INK = new Set(['Starved']);
+export const DARK_INK = new Set(['Starved', 'Slow', 'Blocked']);
 export const stateVar = s => 'var(--st-' + (STATES.includes(s) ? s : 'Idle') + ')';
 
 /* Exception ranking for the Floor: lower is worse. null = not an exception.
