@@ -1,0 +1,37 @@
+/*
+ * ilp_asset_health.jsonata — asset_health rows → ILP text for the questdb driver's writeRaw
+ * ({data}), POSTed with precision=ms. Byte-for-byte the format collector/src/points.mjs toIlp()
+ * produces for the same points (test/ilp.test.mjs checks it), typed from contracts/questdb.sql:
+ *   tags (SYMBOL): site, area, line, workunit, module, indicator, status, failure_mode
+ *   fields: value, score, rul_h, confidence (DOUBLE, bare numbers) · detail, run_id (VARCHAR, quoted)
+ *   timestamp: ts as epoch milliseconds (the designated timestamp).
+ * Null / missing tags and fields are omitted; '' tags are kept (module '' = the WorkUnit itself).
+ *
+ * INPUT  { rows: [ { ts (ISO), site, area, line, workunit, module, indicator, status, failure_mode,
+ *                    value, score, rul_h, confidence, detail (object or string), run_id } ] }
+ * OUTPUT { data: "<ILP lines, newline-terminated>", lines: n }
+ */
+(
+  $esc := function($s) { $replace($replace($string($s), /[\\, =]/, function($m) { '\\' & $m.match }), /\r?\n/, '\\ ') };
+  $str := function($s) { '"' & $replace($replace($s, /[\\"]/, function($m) { '\\' & $m.match }), /\r?\n/, '\\\n') & '"' };
+  $isNum := function($v) { $type($v) = 'number' };
+  $line := function($r) { (
+    $tags := [
+      ['site', $r.site], ['area', $r.area], ['line', $r.line], ['workunit', $r.workunit], ['module', $r.module],
+      ['indicator', $r.indicator], ['status', $r.status], ['failure_mode', $r.failure_mode]
+    ][$type($[1]) = 'string'];
+    $det := $type($r.detail) = 'string' ? $r.detail : ($exists($r.detail) and $r.detail != null ? $string($r.detail));
+    $fields := [
+      $isNum($r.value) ? 'value=' & $string($r.value),
+      $isNum($r.score) ? 'score=' & $string($r.score),
+      $isNum($r.rul_h) ? 'rul_h=' & $string($r.rul_h),
+      $isNum($r.confidence) ? 'confidence=' & $string($r.confidence),
+      $type($det) = 'string' ? 'detail=' & $str($det),
+      $type($r.run_id) = 'string' ? 'run_id=' & $str($r.run_id)
+    ];
+    $count($fields) = 0 ? undefined :
+      'asset_health' & $join($tags.(',' & $esc($[0]) & '=' & $esc($[1]))) & ' ' & $join($fields, ',') & ' ' & $string($toMillis($r.ts))
+  ) };
+  $lines := [rows.$line($)];
+  { 'data': $count($lines) ? $join($lines, '\n') & '\n' : '', 'lines': $count($lines) }
+)

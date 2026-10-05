@@ -30,7 +30,7 @@ CTL01, SL01, about 211 tags), at real time (factor 1), seed 20261004.
 docker compose --profile local-collect up -d --build
 docker compose ps
 ```
-This starts: `plant-sim` (OPC UA + control API), `questdb`, `ui` (console), and `collector`
+This starts: `plant-sim` (OPC UA + control API), `questdb`, `ui` (console), `harness` (analytics + edge store monitoring), and `collector`
 (OPC UA → QuestDB, standing in for the gateway until the edge flows exist).
 
 Verify:
@@ -113,7 +113,7 @@ docker compose --profile local-collect --profile gateway down -v     # stop and 
 ```
 - To change plant type, use the console's Plant tab, or `POST /plant`. After a swap, gateway
   subscriptions must be re-pointed (the tag lists change).
-- Profile `analytics` (the 5-minute harness on :4853) is added once `analytics/` is committed.
+- The analytics harness (:4853) is a default service: `/ingest` (edge store monitoring), `/offline-budget`, the 5-minute streams and scoring. Check it with `curl http://localhost:4853/ingest`.
 
 ## What to report back
 - The output of `docker compose ps`.

@@ -14,7 +14,12 @@ ENV NODE_ENV=production \
     SIM_URL=http://plant-sim:4851 \
     SCHEDULE_SEC=300 \
     MAX_CHUNK_MIN=60 \
-    SINK_FILE=/data/sink.jsonl
+    SINK_FILE=/data/sink.jsonl \
+    NETCTL_URL=http://gateway:4860 \
+    FACTS_FORWARD_RATE=50 \
+    FACTS_EVERY_SEC=10 \
+    QDB_VOLUME=/qdb \
+    QDB_METRICS_URL=http://questdb:9003/metrics
 WORKDIR /app
 
 COPY analytics/package.json analytics/package-lock.json ./analytics/

@@ -1,0 +1,44 @@
+/*
+ * aggregate_push.jsonata — the `aggregate` stream payload: one EquipmentSignalAggregate per pushed
+ * tag (plant config push5m, i.e. push:'5m' in the profile) and 5-minute bucket that has samples.
+ * Counters (class COUNTER) carry `delta` = increase over the bucket; a counter that went down (a reset
+ * or tool change) restarts from 0, so delta = its new last value.
+ *
+ * INPUT  { ctx: { windowStart, windowEnd }, cfg: { push5m: [{ path, equipmentCode, workunit, module, signal, class, unit }] },
+ *          rows: [ aggregate_5m.sql rows ] }
+ * OUTPUT { records: [ { id: '<path>:<bucketStart>', path, equipmentCode, workunit, module, signal, unit, class,
+ *                       windowStart, windowEnd, avg, min, max, last, n, nBad, delta? } ] }
+ * Buckets with no sample (a value that did not move past its deadband) produce no record.
+ */
+(
+  $num := function($v) { $type($v) = 'number' ? $v : ($type($v) = 'string' and $v != '' ? $number($v)) };
+  $r6 := function($v) { $type($v) = 'number' ? $round($v, 6) };
+  $TAGS := $merge([cfg.push5m.{ path: $ }]);
+  $byPath := rows{ path: [$] };
+  {
+    'records': [
+      $keys($byPath)[$exists($lookup($TAGS, $))].(
+        $t := $lookup($TAGS, $);
+        $all := $lookup($byPath, $);
+        $prev := $all[k = 'p'][0];
+        $w := [$sort([$all[k = 'w']], function($a, $b) { $a.ts > $b.ts })];
+        $w#$i.(
+          $before := $i = 0 ? $prev : $w[$i - 1];
+          $last := $num(last_v);
+          $pl := $num($before.last_v);
+          $end := $fromMillis($toMillis(ts) + 300000);
+          {
+            'id': $t.path & ':' & ts,
+            'path': $t.path, 'equipmentCode': $t.equipmentCode, 'workunit': $t.workunit, 'module': $t.module,
+            'signal': $t.signal, 'unit': $t.unit, 'class': $t.class,
+            'windowStart': ts, 'windowEnd': $end,
+            'avg': $r6($num(avg_v)), 'min': $r6($num(min_v)), 'max': $r6($num(max_v)), 'last': $r6($last),
+            'n': $num(n), 'nBad': $num(n_bad),
+            'delta': $t.class = 'COUNTER' and $type($last) = 'number'
+              ? $r6($type($pl) = 'number' ? ($last >= $pl ? $last - $pl : $last) : undefined)
+          }
+        )
+      )
+    ]
+  }
+)

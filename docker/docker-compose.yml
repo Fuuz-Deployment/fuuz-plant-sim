@@ -4,9 +4,8 @@
 # own networks, own volumes, so both stacks run side by side. Port map: ../PLAN.md § 2.
 #
 #   cp .env.example .env
-#   docker compose up -d --build                      # sim + QuestDB + console
+#   docker compose up -d --build                      # sim + QuestDB + console + analytics harness
 #   docker compose --profile local-collect up -d      # + local collector (OPC UA -> QuestDB, no Fuuz needed)
-#   docker compose --profile analytics up -d          # + analytics harness (needs analytics/ committed)
 #   docker compose --profile gateway up -d            # + Fuuz gateway + netctl (pairs to mesIsa95)
 # Exact host steps, Tailscale and gateway pairing: HOST-RUNBOOK.md (this folder).
 #
@@ -93,8 +92,6 @@ services:
 
   # ── analytics harness: runs exactly what the 5-min edge flow will run ─────────────────────
   harness:
-    # Profiled until analytics/ is committed (wave 2F); the default `up` must build from the repo alone.
-    profiles: ["analytics"]
     build: { context: .., dockerfile: docker/Dockerfile.harness }
     ports: ["4853:4853"]
     environment:
