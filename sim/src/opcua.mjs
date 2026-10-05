@@ -58,7 +58,11 @@ export class PlantOpcua {
       securityModes: [MessageSecurityMode.None],
       serverInfo: { applicationUri: NAMESPACE_URI, productUri: 'plant-sim', applicationName: { text: 'plant-sim', locale: 'en' } },
       buildInfo: { productName: 'plant-sim', productUri: 'plant-sim', manufacturerName: 'plant-sim', softwareVersion: '1.0.0', buildNumber: '1', buildDate: new Date(0) },
-      maxConnectionsPerEndpoint: 50
+      maxConnectionsPerEndpoint: 50,
+      // node-opcua defaults to 10 subscriptions per session and 100 per server. The Fuuz gateway opens one
+      // OPC UA subscription per DeviceSubscription (one per data point, up to 346 at size L) on one session,
+      // so the defaults left all but 9 of 207 refused with BadTooManySubscriptions.
+      serverCapabilities: { maxSessions: 50, maxSubscriptionsPerSession: 1000, maxSubscriptions: 5000 }
     });
     await this.server.initialize();
     const ns = this.server.engine.addressSpace.getOwnNamespace();
