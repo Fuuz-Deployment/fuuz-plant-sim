@@ -10,3 +10,4 @@ ui/test/screens
 docker/gateway/.gatewaydata
 docker/.env
 .git
+docker/fuuz-proxy/certs
