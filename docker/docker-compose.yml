@@ -119,13 +119,19 @@ services:
   # resolves (ENOTFOUND api.api-react-in-fuuz…). This Caddy answers to the names the gateway builds
   # (network aliases), presents a cert from its own local CA (the gateway trusts it through
   # NODE_EXTRA_CA_CERTS), and forwards everything, websockets included, to the real API host.
-  # The aliases (and the Caddyfile site names) must be "api." + the tenant host you pair to; change
-  # all three places for another developer box. Certs: HOST-RUNBOOK.md §4 (made once, gitignored).
+  # After sign-in the tenant also hands out its INTERNAL host (react-in-fuuz.mfgx.localhost), and the
+  # gateway calls api.<internal>/application and <internal> itself, so those are proxied too.
+  # All four names derive from three .env values (FUUZ_PAIR_HOST, FUUZ_UPSTREAM_API, FUUZ_INTERNAL_HOST),
+  # the same ones the Caddyfile, fuuz-proxy/make-certs.sh (SANs) and netctl's cut list use: retarget
+  # another developer box by changing .env and re-running make-certs.sh. HOST-RUNBOOK.md §4.
   fuuz-proxy:
     profiles: ["gateway"]
     image: caddy:2-alpine
     environment:
+      FUUZ_PAIR_HOST: ${FUUZ_PAIR_HOST:-react-in-fuuz.tail6b370b.ts.net}
       FUUZ_UPSTREAM_API: ${FUUZ_UPSTREAM_API:-api-react-in-fuuz.tail6b370b.ts.net}
+      FUUZ_UPSTREAM_APP: ${FUUZ_UPSTREAM_APP:-react-in-fuuz.tail6b370b.ts.net}
+      FUUZ_INTERNAL_HOST: ${FUUZ_INTERNAL_HOST:-react-in-fuuz.mfgx.localhost}
     volumes:
       - ./fuuz-proxy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./fuuz-proxy/certs:/certs:ro
@@ -133,8 +139,10 @@ services:
     networks:
       default:
         aliases:
-          - api.react-in-fuuz.tail6b370b.ts.net
-          - api.api-react-in-fuuz.tail6b370b.ts.net
+          - api.${FUUZ_PAIR_HOST:-react-in-fuuz.tail6b370b.ts.net}
+          - api.${FUUZ_UPSTREAM_API:-api-react-in-fuuz.tail6b370b.ts.net}
+          - api.${FUUZ_INTERNAL_HOST:-react-in-fuuz.mfgx.localhost}
+          - ${FUUZ_INTERNAL_HOST:-react-in-fuuz.mfgx.localhost}
     restart: unless-stopped
 
   # ── Fuuz device gateway (Phase F — pairs to mesIsa95) ─────────────────────────────────────
@@ -178,10 +186,11 @@ services:
     environment:
       PORT: 4860
       # Block these hosts first; the cut otherwise keeps private + tailnet ranges open. The gateway
-      # reaches Fuuz through fuuz-proxy (a private compose IP), so its alias names come first: they
-      # are resolved here, inside the gateway's netns, where Docker DNS maps them to fuuz-proxy.
-      # The real tailnet hosts follow, in case anything reaches them directly.
-      CLOUD_HOSTS: ${FUUZ_CLOUD_HOSTS:-api.react-in-fuuz.tail6b370b.ts.net,api.api-react-in-fuuz.tail6b370b.ts.net,api-react-in-fuuz.tail6b370b.ts.net,react-in-fuuz.tail6b370b.ts.net}
+      # reaches Fuuz through fuuz-proxy (a private compose IP): every proxy alias resolves here, inside
+      # the gateway's netns, to fuuz-proxy's address, so one alias name blocks that path. The real
+      # tailnet hosts follow, in case anything reaches them directly. Derived from the same .env values
+      # as the proxy; FUUZ_CLOUD_HOSTS_EXTRA appends more (comma list).
+      CLOUD_HOSTS: api.${FUUZ_PAIR_HOST:-react-in-fuuz.tail6b370b.ts.net},${FUUZ_INTERNAL_HOST:-react-in-fuuz.mfgx.localhost},${FUUZ_UPSTREAM_API:-api-react-in-fuuz.tail6b370b.ts.net},${FUUZ_UPSTREAM_APP:-react-in-fuuz.tail6b370b.ts.net}${FUUZ_CLOUD_HOSTS_EXTRA:+,${FUUZ_CLOUD_HOSTS_EXTRA}}
     # netctl lives in the gateway's network namespace. When the gateway is restarted or recreated
     # that namespace is gone and :4860 is refused, so compose restarts netctl with it
     # (`restart: true`, Compose >= 2.17). Outside compose (Docker Desktop restart, `docker restart`),

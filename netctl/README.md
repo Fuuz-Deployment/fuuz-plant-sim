@@ -75,8 +75,10 @@ only, which is fine because there is no IPv6 egress to cut.
 The allow list keeps private and CGNAT ranges reachable, including **100.64.0.0/10, which is
 Tailscale**. The self-hosted reactinfuuz instance (mesIsa95) is reached over the tailnet, so a plain
 cut would leave the Fuuz link up.
-- `CLOUD_HOSTS` (compose: `FUUZ_CLOUD_HOSTS`; default the reactinfuuz app and API hosts) is a comma
-  list of hostnames, IPs or CIDRs.
+- `CLOUD_HOSTS` is a comma list of hostnames, IPs or CIDRs. In compose it is derived from the
+  fuuz-proxy `.env` values: `api.<FUUZ_PAIR_HOST>`, `<FUUZ_INTERNAL_HOST>` (both resolve to
+  fuuz-proxy's private address inside the gateway netns), the real API and app hosts, and
+  `FUUZ_CLOUD_HOSTS_EXTRA`.
 - On `POST /wan down`, the hostnames are resolved **while the link is still up**, and the addresses
   are blocked **before** the allow rules, with the same drop or reject verdict.
 - `GET /wan` reports `cloudHosts`, the resolved `cloud` addresses and `cloudUnresolved`. An
