@@ -34,6 +34,28 @@ probe keeps the device **inactive** until the topic is confirmed, so the gateway
 Pass: within about 2 min the gateway stays `statusOk && socketActive`, and values arrive on the topic (P3a).
 Rollback: W1 active false, then delete W3, W2, W1.
 
+### P1 result (2026-10-05, run with Craig's go-ahead)
+| Time (UTC) | What | Result |
+|---|---|---|
+| 11:31:49 | W1 Device `plantSimOpcua` **active false**, W2 link, W3 `upsertDeviceSubscription` | W3 `fullyQualifiedTopicName` **null**, still null a minute later |
+| ~11:33 | delete W3 | deleted. The first delete call used the wrong shape: it takes `payload:[{where:{id}}]`. |
+| ~11:33:30 | W3 again, same row, through **`createDeviceSubscription`** (`payload:[{create:{…}}]`) | **topic derived at once, in the mutation response**: `mfgx.tenant.mesIsa95.deviceSubscription.opcua.opcuaClient.plantSimOpcua.plant-sim-gateway.nodeValues.RF01.probe` |
+| 11:34 | Craig reports gateway crashes: `unhandledRejection … reading 'length'` in `emitFlowEvent` ← `OpcuaClient.publishToDeviceSubscription` (opcuaClient-2026.9.1.30060550), 15 in 30 min | every probe subscription deleted (none remain). The device stays **inactive**; W2 is kept. |
+
+**What it proves:**
+- **`upsert` does not derive the topic; `create` does.** ACE's "API-created subscriptions get no topic"
+  was really "upserted subscriptions get no topic". So the connect tool must use
+  `createDeviceSubscription`, check the topic in the response, and delete within seconds if it is
+  null.
+- **An inactive device does not protect the gateway.** The null-topic row crashed the opcuaClient
+  publish path although W1 was `active: false`, so the safety gate in this probe design was wrong.
+- Still open, for the coordinating session to check in `docker logs`: did the crashes stop after the
+  null-topic row was deleted (about 11:33), and did the **topic-carrying** row (about 11:33:30–11:34)
+  cause any? Only if it caused none is the API create path safe to adopt.
+- `socketActive` on the DeviceGateway is still null. This matches the "Subscription service socket
+  error … No authentication token provided" at gateway start. Whether values reach the cloud is
+  untested (P3a), because the device was never activated.
+
 ## P3a: do subscription values reach the Socket.IO bus? (no write)
 A read-only Node client subscribes to W3's topic on `/subscription`, using the existing MCP bearer
 token, and counts messages for 60 s.
