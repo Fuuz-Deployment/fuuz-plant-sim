@@ -2,8 +2,24 @@
 
 From Craig, via the coordinating session, 2026-10-05. **This replaces "DeviceSubscriptions are created in the Fuuz UI"
 in HANDOFF.md / PLAN §12.** Goal: the whole chain set up by one command for a demo, on tenant **mesIsa95**
-(reactinfuuz, build env), app isa95-pure-mes. Keep credit lean: one agent at a time; if you run short, update
+(reactinfuuz: a **self-hosted Fuuz production build**, app https://react-in-fuuz.tail6b370b.ts.net, API https://api-react-in-fuuz.tail6b370b.ts.net, reached over the tailnet; gateway image `public.ecr.aws/fuuz/production/native-app-device-gateway-server`, 2026.9.1), app isa95-pure-mes. Keep credit lean: one agent at a time; if you run short, update
 HANDOFF.md and Agent C takes over.
+
+## Corrections (2026-10-05, from the coordinating session; these override the text below)
+- **Fuuz is self-hosted production, not the build cloud.**
+  - The connect tool uses `FUUZ_API_URL=https://api-react-in-fuuz.tail6b370b.ts.net`.
+  - The gateway image is `public.ecr.aws/fuuz/production/…` (2026.9.1); it runs on the PC, unpaired.
+- **The gateway config sync is 60 s** (`configSyncIntervalSeconds` in config.json).
+- **Ports:**
+  - gateway UI: :5700, tailnet https://craighomepc.tail6b370b.ts.net:10000;
+  - :4860 is the **netctl API**, not the gateway UI;
+  - console: tailnet :8443; QuestDB: tailnet :9443.
+- **netctl shares the gateway's network namespace.** Recreate the two together. Compose restarts
+  netctl with the gateway (`restart: true`); otherwise run
+  `up -d --force-recreate gateway netctl`.
+- **The WAN cut blocks `FUUZ_CLOUD_HOSTS` explicitly** (default: the app and API hosts). Fuuz is on
+  the tailnet, and the cut otherwise keeps 100.64/10 open, so without this the demo's "offline" would
+  leave the cloud link up. Model-tested in netctl/test (10/10).
 
 ## Craig's asks (his words, condensed)
 1. The sim checks for a running Fuuz gateway (at least one), connects to it, **creates the device on the gateway and
@@ -72,7 +88,7 @@ HANDOFF.md and Agent C takes over.
 ## Design
 
 ### A. `tools/fuuz-connect.mjs` — one command (and a "Connect to Fuuz" panel in the console)
-Reads `FUUZ_API_URL`, `FUUZ_TENANT=mesIsa95`, `FUUZ_API_KEY` from `docker/.env` (gitignored; never print the key).
+Reads `FUUZ_API_URL=https://api-react-in-fuuz.tail6b370b.ts.net`, `FUUZ_TENANT=mesIsa95`, `FUUZ_API_KEY` from `docker/.env` (gitignored; never print the key).
 **Dry run by default**; `--apply` writes; `--teardown` removes everything it created (by its deterministic ids).
 1. **Find gateways:** `deviceGateway{ id name statusOk socketActive statusLastUpdatedAt applicationVersion hostname }`.
    Prefer `plant-sim-gateway`, else the first healthy one. None healthy → print the pairing steps and the gateway UI link

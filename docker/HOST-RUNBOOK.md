@@ -61,10 +61,40 @@ Optional, HTTPS for the console on the tailnet:
 `tailscale serve --bg --https=443 http://localhost:8085`.
 
 ## 4. The Fuuz gateway (profile `gateway`), paired to mesIsa95
-Image: `public.ecr.aws/fuuz/build/native-app-device-gateway-server:latest` (the build-environment
-image that ACE and parity-lab already use; reactinfuuz is a build environment). Ports: **5700–5750**
-for the gateway and its UI, and **4860** for netctl, which shares the gateway's network. State:
-`./gateway/.gatewaydata/` (gitignored, never commit).
+**Where Fuuz is.** The reactinfuuz tenants, mesIsa95 included, run on a **self-hosted Fuuz
+production build**, not on the build cloud:
+- app: https://react-in-fuuz.tail6b370b.ts.net
+- API: https://api-react-in-fuuz.tail6b370b.ts.net
+
+The gateway container reaches both over the tailnet.
+
+**Image:** `public.ecr.aws/fuuz/production/native-app-device-gateway-server:latest`, the production
+image (2026.9.1 on the PC). The build image does not fit a production instance.
+
+**Ports and links:**
+| What | Local | Tailnet |
+|---|---|---|
+| gateway UI | http://localhost:**5700** (5700–5750 published) | https://craighomepc.tail6b370b.ts.net:10000 |
+| **netctl API** (WAN cut) | http://localhost:**4860**. This is *not* the gateway UI; netctl shares the gateway's network, so its port is published on the gateway service. | — |
+| console | http://localhost:8085 | https://craighomepc.tail6b370b.ts.net:8443 |
+| QuestDB console | http://localhost:9000 | https://craighomepc.tail6b370b.ts.net:9443 |
+
+**State:** `./gateway/.gatewaydata/` (gitignored, never commit). `config.json` there has
+`configSyncIntervalSeconds: 60` for the demo (default 900), so new devices and subscriptions are
+picked up within a minute.
+
+**netctl and the gateway restart together.** netctl runs in the gateway's network namespace. Every
+time the gateway restarts or is recreated, netctl loses its network and :4860 refuses connections.
+Compose restarts netctl when it restarts the gateway (`depends_on … restart: true`). After anything
+else restarts the gateway (a Docker Desktop restart, `docker restart`, a crash), recreate both:
+```bash
+docker compose --profile gateway up -d --force-recreate gateway netctl
+```
+
+**The WAN cut must block Fuuz on the tailnet.** The cut normally keeps private and Tailscale
+(100.64/10) ranges open. So netctl resolves `FUUZ_CLOUD_HOSTS` (default: the app and API hosts above)
+when you cut, and blocks those addresses first. Check it: after `POST /wan {"state":"down"}`,
+`GET /wan` lists them under `cloud`, and `cloudUnresolved` is empty.
 
 1. Create the state folders:
    ```bash
@@ -84,8 +114,10 @@ for the gateway and its UI, and **4860** for netctl, which shares the gateway's 
    ```bash
    docker compose --profile local-collect --profile gateway up -d --build
    ```
-   Then open **http://localhost:5700** (or `http://<pc-name>:5700` over Tailscale).
-5. **Pair** from the gateway UI to the **reactinfuuz** environment, tenant **mesIsa95**:
+   Then open **http://localhost:5700** (tailnet: https://craighomepc.tail6b370b.ts.net:10000).
+   Set `configSyncIntervalSeconds` to 60 in the same config.json if it is not already.
+5. **Pair** from the gateway UI to the self-hosted **reactinfuuz** instance
+   (https://react-in-fuuz.tail6b370b.ts.net), tenant **mesIsa95**:
    - sign in as Craig;
    - name the gateway `plant-sim-gateway`.
 
@@ -93,7 +125,9 @@ for the gateway and its UI, and **4860** for netctl, which shares the gateway's 
 6. **CHECK: drivers.** The gateway's driver list must include **QuestDB** (`questdb`) and **OPCUA
    Client** (`opcuaClient`). If QuestDB is missing, the driver bundle is older than the driver; let
    the gateway update its drivers, or re-pull the image.
-7. netctl: `curl http://localhost:4860/wan` returns `{"state":"up"}`. Do not cut the WAN yet.
+7. netctl: `curl http://localhost:4860/wan` returns `{"state":"up"}` and `cloudHosts` lists the two
+   Fuuz hosts. Do not cut the WAN yet. Connection refused on :4860 means netctl lost the gateway's
+   network; recreate both (above).
    **CHECK:** if a later `POST /wan` fails with an iptables error, add
    `IPTABLES: iptables-legacy` and `IP6TABLES: ip6tables-legacy` under `netctl.environment`.
 

@@ -39,23 +39,45 @@ export const MODES = ['drop', 'reject'];
 const withComments = () => (globalThis.process?.env?.NETCTL_COMMENTS ?? '1') !== '0';
 const comment = text => (withComments() ? ['-m', 'comment', '--comment', ('plant-sim netctl: ' + text).slice(0, 255)] : []);
 
-/* The rules of the chain for one family, as iptables argv (without the binary). */
-export function chainRules(family, mode) {
+/* The verdict rules for the cut (drop, or reject with a reset / admin-prohibited), optionally for one destination. */
+const verdict = (v6, mode, dst, why) => {
+  const d = dst ? ['-d', dst] : [];
+  if (mode === 'drop') { return [['-A', CHAIN, ...d, '-j', 'DROP', ...comment(why + ' (drop)')]]; }
+  return [
+    ['-A', CHAIN, ...d, '-p', 'tcp', '-j', 'REJECT', '--reject-with', 'tcp-reset', ...comment(why + ' (reject tcp)')],
+    ['-A', CHAIN, ...d, '-j', 'REJECT', '--reject-with', v6 ? 'icmp6-adm-prohibited' : 'icmp-admin-prohibited', ...comment(why + ' (reject)')]
+  ];
+};
+
+/*
+ * CLOUD_HOSTS: the Fuuz endpoints, blocked FIRST, before the private / CGNAT exceptions. This is
+ * needed when Fuuz itself is reached over a private path. The self-hosted reactinfuuz instance is
+ * on the tailnet (100.64.0.0/10), so without this a "WAN cut" would leave the cloud link up.
+ * Tokens are IPs, CIDRs or hostnames; isLiteral() tells which ones the server must resolve.
+ */
+export function parseCloudHosts(str) {
+  return String(str || '').split(',').map(s => s.trim()).filter(Boolean);
+}
+export const isLiteral = t => /^[0-9.]+(\/\d+)?$/.test(t) || (t.includes(':') && /^[0-9a-f:]+(\/\d+)?$/i.test(t));
+export const familyOf = addr => (addr.includes(':') ? 6 : 4);
+
+/* The rules of the chain for one family, as iptables argv (without the binary).
+   cloud: [{addr, host}] resolved CLOUD_HOSTS addresses; only this family's are used. */
+export function chainRules(family, mode, cloud = []) {
   if (!MODES.includes(mode)) { throw new Error('mode must be drop or reject, got ' + mode); }
   const v6 = family === 6;
   const allow = v6 ? ALLOW_V6 : ALLOW_V4;
   const rules = [
     ['-A', CHAIN, '-o', 'lo', '-j', 'RETURN', ...comment('loopback interface')]
   ];
+  for (const c of cloud.filter(x => familyOf(x.addr) === family)) {
+    const dst = c.addr.includes('/') ? c.addr : c.addr + (v6 ? '/128' : '/32');
+    rules.push(...verdict(v6, mode, dst, 'cloud ' + c.host));
+  }
   for (const [cidr, why] of allow) { rules.push(['-A', CHAIN, '-d', cidr, '-j', 'RETURN', ...comment(why)]); }
   rules.push(['-A', CHAIN, '-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '--ctdir', 'REPLY', '-j', 'RETURN',
     ...comment('replies on connections opened towards the gateway (UI)')]);
-  if (mode === 'drop') {
-    rules.push(['-A', CHAIN, '-j', 'DROP', ...comment('WAN cut (drop)')]);
-  } else {
-    rules.push(['-A', CHAIN, '-p', 'tcp', '-j', 'REJECT', '--reject-with', 'tcp-reset', ...comment('WAN cut (reject tcp)')]);
-    rules.push(['-A', CHAIN, '-j', 'REJECT', '--reject-with', v6 ? 'icmp6-adm-prohibited' : 'icmp-admin-prohibited', ...comment('WAN cut (reject)')]);
-  }
+  rules.push(...verdict(v6, mode, null, 'WAN cut'));
   return rules;
 }
 
@@ -68,11 +90,11 @@ const JUMP = ['OUTPUT', '-j', CHAIN];
  *   { unless: argv, run: argv }         run only if the check fails (ensure exactly one jump)
  *   { whileOk: argv, run: argv, max }   repeat run while the check succeeds (remove every jump)
  */
-export function planDown(family, mode) {
+export function planDown(family, mode, cloud = []) {
   return [
     { run: ['-w', '-N', CHAIN], tolerate: true },
     { run: ['-w', '-F', CHAIN] },
-    ...chainRules(family, mode).map(r => ({ run: ['-w', ...r] })),
+    ...chainRules(family, mode, cloud).map(r => ({ run: ['-w', ...r] })),
     { unless: ['-w', '-C', ...JUMP], run: ['-w', '-I', 'OUTPUT', '1', '-j', CHAIN] }
   ];
 }

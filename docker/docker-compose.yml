@@ -119,13 +119,16 @@ services:
   # parity-lab gateway (5600). Container and host ports are kept identical for that reason.
   gateway:
     profiles: ["gateway"]
-    image: public.ecr.aws/fuuz/build/native-app-device-gateway-server:latest
+    # PRODUCTION image: the reactinfuuz tenants (mesIsa95) run on a self-hosted Fuuz production build
+    # (app https://react-in-fuuz.tail6b370b.ts.net, API https://api-react-in-fuuz.tail6b370b.ts.net),
+    # not on the build cloud. Verified on the PC: 2026.9.1.
+    image: public.ecr.aws/fuuz/production/native-app-device-gateway-server:latest
     hostname: plant-sim-gateway
     command: /fuuzdevicegateway/fuuzdevicegateway
     stop_grace_period: 60s
     ports:
       - "5700-5750:5700-5750"
-      - "4860:4860"            # netctl shares this network namespace, so its port is published here
+      - "4860:4860"            # the netctl API (NOT the gateway UI, which is 5700): netctl shares this netns
     environment:
       NODE_ENV: production
     extra_hosts: ["host.docker.internal:host-gateway"]
@@ -146,7 +149,13 @@ services:
     cap_add: ["NET_ADMIN"]
     environment:
       PORT: 4860
-    depends_on: { gateway: { condition: service_started } }
+      # Fuuz is on the tailnet (100.64/10), which the cut otherwise allows: block these hosts first.
+      CLOUD_HOSTS: ${FUUZ_CLOUD_HOSTS:-api-react-in-fuuz.tail6b370b.ts.net,react-in-fuuz.tail6b370b.ts.net}
+    # netctl lives in the gateway's network namespace. When the gateway is restarted or recreated
+    # that namespace is gone and :4860 is refused, so compose restarts netctl with it
+    # (`restart: true`, Compose >= 2.17). Outside compose (Docker Desktop restart, `docker restart`),
+    # recreate both: docker compose --profile gateway up -d --force-recreate gateway netctl
+    depends_on: { gateway: { condition: service_started, restart: true } }
     restart: unless-stopped
 
 volumes:
