@@ -11,7 +11,7 @@ HANDOFF.md and Agent C takes over.
   - The gateway image is the **build** one (`public.ecr.aws/fuuz/build/…`, 2026.9.1.987). React-in-Fuuz identifies as a build environment, and the production image refused to connect. Paired as `plant-sim-gateway`.
 - **The gateway config sync is 60 s** (`configSyncIntervalSeconds` in config.json).
 - **Ports:**
-  - gateway UI: :5700, tailnet https://<pc-name>.<tailnet>.ts.net:10000;
+  - gateway UI: open it directly at **http://<pc-name>.<tailnet>.ts.net:5700** (plain HTTP on the tailnet; locally http://localhost:5700). Never use a Tailscale Serve HTTPS port: the UI opens its IPC websocket on `WS_IPC_PORT` 5700 at the same host, so behind https://…:10000 it cannot connect and looks unauthenticated. The :10000 serve has been removed;
   - :4860 is the **netctl API**, not the gateway UI;
   - console: tailnet :8443; QuestDB: tailnet :9443.
 - **netctl shares the gateway's network namespace.** Recreate the two together. Compose restarts
@@ -101,7 +101,7 @@ Reads `FUUZ_API_URL=https://api-<fuuz-host>.<tailnet>.ts.net`, `FUUZ_TENANT=mesI
 **Dry run by default**; `--apply` writes; `--teardown` removes everything it created (by its deterministic ids).
 1. **Find gateways:** `deviceGateway{ id name statusOk socketActive statusLastUpdatedAt applicationVersion hostname }`.
    Prefer `plant-sim-gateway`, else the first healthy one. None healthy → print the pairing steps and the gateway UI link
-   (https://<pc-name>.<tailnet>.ts.net:10000) and exit 2.
+   (http://<pc-name>.<tailnet>.ts.net:5700, plain HTTP, never through a Tailscale Serve HTTPS port) and exit 2.
 2. **Device** `plantSimOpcua` (opcuaClient, `opc.tcp://plant-sim:4850/UA/PlantSim`, security None) and, optionally,
    `plantSimQuestdb` (questdb). Upsert `DeviceGatewayDevice` for each.
 3. **One subscription per data point** (Craig, 2026-10-05; the proveit one-subscription-per-IotTag
