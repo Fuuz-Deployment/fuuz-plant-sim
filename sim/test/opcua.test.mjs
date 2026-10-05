@@ -60,6 +60,20 @@ test('namespace index 1 is urn:plant-sim; browse path = Equipment codes; node id
   assert.equal(desc.value.value.text, 'Roll forming line (fixture)', 'WorkUnit description = archetype name');
 });
 
+test('one session can hold one subscription per data point (the Fuuz gateway does this; node-opcua allows 10)', async () => {
+  const caps = srv.opcua.server.engine.serverCapabilities;
+  assert.ok(caps.maxSubscriptionsPerSession >= 400 && caps.maxSubscriptions >= caps.maxSubscriptionsPerSession, 'room for size L (346) on one session');
+  const subs = [];
+  try {
+    for (let i = 0; i < 120; i++) {
+      subs.push(await session.createSubscription2({ requestedPublishingInterval: 1000, requestedLifetimeCount: 100, requestedMaxKeepAliveCount: 10, publishingEnabled: false }));
+    }
+    assert.equal(subs.length, 120);
+  } finally {
+    for (const s of subs) { await s.terminate().catch(() => {}); }
+  }
+});
+
 test('analog items carry EngineeringUnits and EURange', async () => {
   const br = await session.browse({ nodeId: id('RF01-STANDS/GearboxVibration'), referenceTypeId: 'HasProperty', includeSubtypes: true, nodeClassMask: 0, resultMask: 63 });
   const props = Object.fromEntries(br.references.map(r => [r.browseName.name, r.nodeId.toString()]));
