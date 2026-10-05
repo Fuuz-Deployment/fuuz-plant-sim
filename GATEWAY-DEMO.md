@@ -17,9 +17,18 @@ HANDOFF.md and Agent C takes over.
 - **netctl shares the gateway's network namespace.** Recreate the two together. Compose restarts
   netctl with the gateway (`restart: true`); otherwise run
   `up -d --force-recreate gateway netctl`.
-- **The WAN cut blocks `FUUZ_CLOUD_HOSTS` explicitly** (default: the app and API hosts). Fuuz is on
-  the tailnet, and the cut otherwise keeps 100.64/10 open, so without this the demo's "offline" would
-  leave the cloud link up. Model-tested in netctl/test (10/10).
+- **fuuz-proxy** (Caddy, profile `gateway`) answers as the host names the gateway builds:
+  - `api.` + the paired host;
+  - the tenant's internal `<fuuz-host>.mfgx.localhost` and `api.` + it.
+
+  It forwards them to the box's real API and app hosts, using a local CA the gateway trusts.
+  Everything is configured by four `.env` values: `FUUZ_PAIR_HOST`, `FUUZ_UPSTREAM_API`,
+  `FUUZ_UPSTREAM_APP`, `FUUZ_INTERNAL_HOST`. Certs come from `docker/fuuz-proxy/make-certs.sh`.
+- **The WAN cut blocks the Fuuz path explicitly.** That is the proxy's address (a private compose IP)
+  and the real tailnet hosts, derived from the same `.env` values, plus `FUUZ_CLOUD_HOSTS_EXTRA`.
+  Without it, the demo's "offline" would leave the cloud link up. Model-tested in netctl/test (12/12).
+- **The connect tool's own API calls** go to `FUUZ_API_URL` from this container or the PC directly,
+  not through the proxy.
 
 ## Craig's asks (his words, condensed)
 1. The sim checks for a running Fuuz gateway (at least one), connects to it, **creates the device on the gateway and

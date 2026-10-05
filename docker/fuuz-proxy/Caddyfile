@@ -1,18 +1,35 @@
-# Answers as the API names the Fuuz gateway builds ("api." + paired host) and forwards to the real
-# developer-box API host. The site names match the network aliases in docker-compose.yml. The cert is
-# a fixed one from a local CA (./certs, made once by the runbook) because Caddy would otherwise try to
-# fetch *.ts.net certificates from Tailscale.
+# fuuz-proxy: answers as the host names the Fuuz gateway builds, and forwards them to the real
+# developer-box hosts.
+#   api.{$FUUZ_PAIR_HOST}      "api." + the host you pair to (e.g. api.<fuuz-host>.<tailnet>.ts.net)
+#   api.{$FUUZ_UPSTREAM_API}   the same, if you paired to the API host itself (api.api-<fuuz-host>…)
+#   api.{$FUUZ_INTERNAL_HOST}  after sign-in the tenant hands out its internal host (<fuuz-host>.mfgx.localhost);
+#   {$FUUZ_INTERNAL_HOST}      the gateway then calls api.<that> for /application, and <that> for the app
+# Every name comes from env (docker-compose.yml → .env), the SAME variables that drive the compose
+# network aliases, the certificate SANs (make-certs.sh) and the netctl WAN-cut list. To retarget another
+# developer box, change .env only.
+# The cert is a fixed one from a local CA (./certs, made by make-certs.sh): Caddy would otherwise try
+# to fetch *.ts.net certificates from Tailscale.
 {
 	auto_https disable_certs
 	admin off
 }
 
-api.<fuuz-host>.<tailnet>.ts.net, api.api-<fuuz-host>.<tailnet>.ts.net {
+api.{$FUUZ_PAIR_HOST}, api.{$FUUZ_UPSTREAM_API}, api.{$FUUZ_INTERNAL_HOST} {
 	tls /certs/cert.pem /certs/key.pem
 	reverse_proxy https://{$FUUZ_UPSTREAM_API} {
 		header_up Host {$FUUZ_UPSTREAM_API}
 		transport http {
 			tls_server_name {$FUUZ_UPSTREAM_API}
+		}
+	}
+}
+
+{$FUUZ_INTERNAL_HOST} {
+	tls /certs/cert.pem /certs/key.pem
+	reverse_proxy https://{$FUUZ_UPSTREAM_APP} {
+		header_up Host {$FUUZ_UPSTREAM_APP}
+		transport http {
+			tls_server_name {$FUUZ_UPSTREAM_APP}
 		}
 	}
 }
