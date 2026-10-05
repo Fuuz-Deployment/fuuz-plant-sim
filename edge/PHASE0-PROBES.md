@@ -56,6 +56,26 @@ Rollback: W1 active false, then delete W3, W2, W1.
   error … No authentication token provided" at gateway start. Whether values reach the cloud is
   untested (P3a), because the device was never activated.
 
+### P1b result (11:49:13–11:50:45 UTC): the create path, device active
+| Check | Result |
+|---|---|
+| `createDevice` (active) + `createDeviceGatewayDevice` + `createDeviceSubscription` | topic derived **in 0.3 s**, in the response |
+| gateway health over 90 s | `statusOk` true, heartbeat every 30 s; no crash visible from the tenant (gateway logs still to confirm) |
+| **P3a**: values on the Socket.IO bus for that topic (user token, direct to the API) | **0 messages in 90 s** |
+| `socketActive` | null throughout |
+| `updateDeviceSubscription` (`{where:{id}, update:{configuration}}`) adding a node | **topic kept** |
+| cleanup | subscription, link and device deleted |
+
+**Reading:**
+- The create path is safe to build on: topic, update and gateway health are all fine. That makes
+  the connect tool's per-data-point create workable, and no UI fallback is needed.
+- **Values do not reach the cloud.** The likely cause is the gateway's own subscription-service socket:
+  "No authentication token provided" on the `plant-sim-gateway` session, "operation has timed out" on
+  the `mfgx-device-gateway` session, and `socketActive` never set.
+- Direct to the API host, the bus works for a normal client (`tools/sio-check.mjs`), and the app host
+  does not serve it at all. So the next check is the same script **through fuuz-proxy** on the PC, plus
+  the gateway logs for 11:49–11:51: OPC UA connect, subscription start, publish errors.
+
 ## P3a: do subscription values reach the Socket.IO bus? (no write)
 A read-only Node client subscribes to W3's topic on `/subscription`, using the existing MCP bearer
 token, and counts messages for 60 s.
