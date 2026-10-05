@@ -29,6 +29,19 @@ Last full test pass:
   commit analytics/ (its `.gitignore` keeps `.cache/`, about 600 MB, out of git), then remove
   `profiles: ["analytics"]` from the harness service in docker/docker-compose.yml.
 
+## Craig's 2026-10-05 asks (contract v1.3, already written into contracts/)
+- **Machinery on demand:** `POST /nodes/:code/enabled` (control-api.md). It is instant, keeps the
+  OPC UA nodes, and is persisted per plant type. One active plant (reason in control-api.md); swap
+  must take ≤ 2 s. → **agent A** (sim/).
+- **Historian monitoring + offline model:** harness `GET /ingest`, `GET /offline-budget`, a local
+  `facts` forwarding stream, and the link state from netctl (harness-api.md § v1.3) → **agent F**
+  (queued after its finish list).
+- **Console:** an "Edge store" tab (ingest monitoring); the Link tab gets the facts backlog and the
+  budget calculator; enable/disable toggles on Plant, Floor and WorkUnit → **agent C**, after A and F.
+- **Rebuild the PC stack after C lands** (sim, harness and ui all change). Compose already has the
+  harness mounts and env.
+- Order: F → A → C → G → H, one at a time.
+
 ## Next (one agent at a time; credit is low)
 1. **Wave 3 G: edge and cloud flow authoring, no pushes.** The brief I used is reconstructible from
    PLAN §8/§9/§11/§12 and contracts/plc-interface.md (§ Changes needed in the coil module):

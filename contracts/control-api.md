@@ -61,6 +61,20 @@ OPC UA wire.
 | POST | `/scenarios/clear` | `{machine, failureMode?}` | repair: clears one or all, fires `repair:<id>` |
 | POST | `/sensor-fault` | `{path?\|machine?, fault, holdSec}` | `fault` ∈ COMMS, STALE, FLATLINE, DRIFT, SPIKE, COUNTER_RESET, NONE |
 | POST | `/machines/:code/mode` | `{mode}` | autonomous ↔ mesDriven at runtime |
+| POST | `/nodes/:code/enabled` | `{enabled: bool}` | **Machinery on demand (v1.3).** `:code` is any machine or ancestor node (area, line, cell); the setting applies to every machine below it. A disabled machine finishes its current piece, emits a `Stop` fact, then sits in **PlannedDown** with reason role **DISABLED**, with `running` = 0, so behaviours cool and coast. Its OPC UA nodes **stay**, so gateway subscriptions remain valid. Enabling resumes it as Idle → Starting. **Instant, with no address-space rebuild.** Persisted per plant type in STATE_FILE, so switching type and back restores the set. → `{code, enabled, machines:[codes]}` |
+
+**Enabled state everywhere:**
+- `MachineSummary.enabled` (bool);
+- `/plant` and `/plant-types/:id/preview` nodes carry `enabled`;
+- `POST /plant` accepts `enabled: {<code>: bool}`.
+
+**Plant swap** must complete in **≤ 2 s** for size M, including the OPC UA rebuild. Each plant type
+remembers its last size, seed, modes and enabled set.
+
+**One active plant at a time** (decided 2026-10-05): plant types share a site and its utility equipment
+(steel-processing and metal-fab both bind SITE-DETROIT and COMP-01/PWR-MAIN). Running two at once would
+make two simulators drive the same physical asset. To get "machinery from several industries", enable
+or disable lines inside the active plant, or switch type: both are instant and persisted.
 | POST | `/machines/:code/command` | `{type, payload, code?}` | test helper: exactly as if `PLC/Cmd/Request` had been written with the next seq. → the result. Lets the console and tests drive an MES-driven line with no gateway. |
 
 ## Backfill (history into QuestDB)

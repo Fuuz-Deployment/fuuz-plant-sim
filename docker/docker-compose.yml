@@ -99,6 +99,11 @@ services:
       QDB_HTTP: http://questdb:9000
       QDB_PG: postgres://${QDB_USER:-admin}:${QDB_PASSWORD:-quest}@questdb:8812/qdb
       PORT: 4853
+      # link state for the offline model: a WAN cut via netctl stops local forwarding too
+      NETCTL_URL: http://gateway:4860
+      FACTS_FORWARD_RATE: ${FACTS_FORWARD_RATE:-50}
+    # read-only view of QuestDB's volume, for disk use and headroom (statfs) in /ingest
+    volumes: ["qdb-data:/qdb:ro", "harness-data:/data"]
     depends_on: { questdb: { condition: service_started } }
     restart: unless-stopped
 
@@ -148,6 +153,7 @@ services:
 volumes:
   sim-data:
   qdb-data:
+  harness-data:
 
 networks:
   default:
