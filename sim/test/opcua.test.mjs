@@ -192,6 +192,10 @@ test('control API views agree with the wire', async () => {
   const health = await get('/');
   assert.equal(health.ok, true);
   assert.equal(health.plant.type, 'example');
+  const host = await get('/host');
+  assert.equal(host.simulator, true);
+  assert.equal(host.sim.plant.type, 'example', '/host carries the active plant');
+  assert.ok(host.hostLabel && host.container.cpu.cores >= 1);
 });
 
 test('control API v1.1: /state.plant, SSE state == /state body, plant event, unapplied tag list, CSV order, workUnit on records, limits', async () => {

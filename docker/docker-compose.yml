@@ -37,6 +37,13 @@ services:
       TIME_FACTOR: ${SIM_TIME_FACTOR:-1}
       # backfill and sim_truth go straight to QuestDB over ILP-over-HTTP
       QDB_HTTP: http://questdb:9000
+      # Host identity for the console's "LIVE SIMULATOR on <hardware>" banner (GET /host). The container
+      # cannot see the PC, so compose passes it in. The default label is the Docker host's own name
+      # (COMPUTERNAME on Windows, HOSTNAME where the shell exports it).
+      SIM_HOST_LABEL: ${SIM_HOST_LABEL:-}
+      SIM_HOST_DESCRIPTION: ${SIM_HOST_DESCRIPTION:-}
+      SIM_DOCKER_HOST: ${SIM_DOCKER_HOST:-${COMPUTERNAME:-${HOSTNAME:-}}}
+      SIM_DOCKER_VERSION: ${SIM_DOCKER_VERSION:-}
     volumes: ["sim-data:/data"]
     depends_on: { questdb: { condition: service_started } }
     restart: unless-stopped
