@@ -37,6 +37,11 @@ docker compose --profile local-collect up -d   # + local collector (OPC UA → Q
 8. Report honestly: what was verified and how, what was not, and what is stubbed. A "done" that
    was not run is worse than a "not done".
 
+**Gateway sizing (2026-10-07).** The Fuuz gateway opens **one OPC UA session per subscribed data point**, so the sim's
+`OPCUA_LIMITS` (sim/src/opcua.mjs) must stay above the largest plant: 240 on mesIsa95 today, 346+ at steel L,
+808 at plastics L. `sim/test/unit.opcuaLimits.test.mjs` fails otherwise. At 50 sessions only CTL01 ever delivered
+(contracts/namespace.md § Subscriptions).
+
 ## Layout
 | Dir | What | Owner |
 |---|---|---|

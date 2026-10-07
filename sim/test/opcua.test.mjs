@@ -88,11 +88,15 @@ test('analog items carry EngineeringUnits and EURange', async () => {
 });
 
 test('a MES-driven line with no cut line is Starved / WAIT_JOB; values carry sim-time source timestamps', async () => {
-  assert.equal((await read(id('Status/StateName'))).value.value, 'Starved');
-  assert.equal((await read(id('Status/Reason'))).value.value, 'WAIT_JOB');
+  /* the live server starts on the wall clock: inside a planned shift break the line is PlannedDown instead (time of day,
+     not a defect; seen 2026-10-07 at 09:00 Detroit) */
+  const name = (await read(id('Status/StateName'))).value.value;
+  const inBreak = name === 'PlannedDown';
+  assert.equal(name, inBreak ? 'PlannedDown' : 'Starved');
+  if (!inBreak) { assert.equal((await read(id('Status/Reason'))).value.value, 'WAIT_JOB'); }
   assert.equal((await read(id('Status/Mode'))).value.value, 'MesDriven');
   const st = await read(id('Status/State'));
-  assert.equal(st.value.value, 4);
+  assert.equal(st.value.value, inBreak ? 7 : 4);
   assert.ok(st.sourceTimestamp instanceof Date);
 });
 

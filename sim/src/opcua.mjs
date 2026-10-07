@@ -28,6 +28,20 @@ const statusOf = q => STATUS.get(q >>> 0) || StatusCodes.Good;
 const DT = { Double: DataType.Double, Int32: DataType.Int32, UInt32: DataType.UInt32, Boolean: DataType.Boolean, String: DataType.String };
 const ANALOG_CLASSES = new Set(['PROCESS', 'SETPOINT', 'COUNTER']);
 
+/*
+ * Server limits, sized for the Fuuz gateway's one-session-per-DeviceSubscription behaviour (see start()). The rule,
+ * checked by test/unit.opcuaLimits.test.mjs: maxSessions and maxConnectionsPerEndpoint must exceed the number of
+ * subscribable data points of the largest plant (all types, all sizes) plus SESSION_HEADROOM (collector, console,
+ * a second gateway, test clients). Matches the PC fix of 2026-10-07 (coordinator).
+ */
+export const SESSION_HEADROOM = 50;
+export const OPCUA_LIMITS = Object.freeze({
+  maxSessions: 2000,
+  maxConnectionsPerEndpoint: 1000,
+  maxSubscriptionsPerSession: 1000,
+  maxSubscriptions: 20000
+});
+
 function coerce(dataType, v) {
   switch (dataType) {
     case 'Double': return typeof v === 'number' ? v : Number(v) || 0;
@@ -58,11 +72,15 @@ export class PlantOpcua {
       securityModes: [MessageSecurityMode.None],
       serverInfo: { applicationUri: NAMESPACE_URI, productUri: 'plant-sim', applicationName: { text: 'plant-sim', locale: 'en' } },
       buildInfo: { productName: 'plant-sim', productUri: 'plant-sim', manufacturerName: 'plant-sim', softwareVersion: '1.0.0', buildNumber: '1', buildDate: new Date(0) },
-      maxConnectionsPerEndpoint: 50,
-      // node-opcua defaults to 10 subscriptions per session and 100 per server. The Fuuz gateway opens one
-      // OPC UA subscription per DeviceSubscription (one per data point, up to 346 at size L) on one session,
-      // so the defaults left all but 9 of 207 refused with BadTooManySubscriptions.
-      serverCapabilities: { maxSessions: 50, maxSubscriptionsPerSession: 1000, maxSubscriptions: 5000 }
+      // The Fuuz gateway's opcuaClient driver (2026.9.1.x) opens ONE OPC UA SESSION (and connection) PER
+      // DeviceSubscription: its subscriptionSetup calls client.createSession for each one, and every data point is
+      // its own DeviceSubscription (240 on mesIsa95 today, 346+ at size L). With 50 sessions only the first 49
+      // subscriptions (all CTL01) ever connected, and RF01 / RF02 / SL01 never delivered (found 2026-10-07).
+      // Limits: contracts/namespace.md § Subscriptions; test/unit.opcuaLimits.test.mjs checks them against the
+      // largest plant. (node-opcua's own defaults are 10 subscriptions per session, 100 per server.)
+      maxAllowedSessionNumber: OPCUA_LIMITS.maxSessions,
+      maxConnectionsPerEndpoint: OPCUA_LIMITS.maxConnectionsPerEndpoint,
+      serverCapabilities: { maxSessions: OPCUA_LIMITS.maxSessions, maxSubscriptionsPerSession: OPCUA_LIMITS.maxSubscriptionsPerSession, maxSubscriptions: OPCUA_LIMITS.maxSubscriptions }
     });
     await this.server.initialize();
     const ns = this.server.engine.addressSpace.getOwnNamespace();
