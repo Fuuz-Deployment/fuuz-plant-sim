@@ -1,0 +1,19 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "tagPrinter", "kind": "module", "name": "Bundle tag printer (line label printer)",
+  "description": "Thermal-transfer label printer at the bundler that prints the bundle tag sent by Fuuz (Label Designer). PrinterStatus: 0 Ready, 1 Printing, 2 OutOfLabels, 3 RibbonOut, 4 Fault, 5 Offline (control API scenario). LabelsRemaining counts down per printed tag; LastPrintSeq is the last bundle number confirmed printed (= Tag/PrintedSeq on the PLC). Roll Former HMI-SPEC §3.1 (B): the HMI warns TAG_PRINTER_NOT_READY from PrinterStatus.",
+  "industries": ["steel-processing"],
+  "signals": [
+    {
+      "name": "PrinterStatus", "dataType": "Int32", "lo": 0, "hi": 5, "class": "ENUM", "states": ["Ready", "Printing", "OutOfLabels", "RibbonOut", "Fault", "Offline"],
+      "behavior": { "type": "expr", "expr": "roof.printerStatus" }
+    },
+    {
+      "name": "LabelsRemaining", "dataType": "UInt32", "unit": "labels", "lo": 0, "hi": 2000, "class": "STATE",
+      "behavior": { "type": "expr", "expr": "roof.labelsRemaining" }
+    },
+    {
+      "name": "LastPrintSeq", "dataType": "UInt32", "lo": 0, "hi": 100000, "class": "STATE",
+      "behavior": { "type": "expr", "expr": "roof.printedSeq" }
+    }
+  ]
+}

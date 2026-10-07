@@ -38,6 +38,7 @@
   ],
   "products": [
     { "code": "CORR-042-ZN", "name": "Corrugated sheet, zinc 0.42", "materialCodes": ["COIL-042-ZN"], "workUnits": ["RF01"], "toolingCode": "T-CORR", "attributes": { "ribHeightMm": 17, "coverWidthMm": 762 } },
+    { "code": "CORR-048-CHAR", "name": "Corrugated roof sheet, charcoal 0.48", "materialCodes": ["COIL-048-PM-CHAR"], "workUnits": ["RF01"], "toolingCode": "T-CORR", "attributes": { "ribHeightMm": 17, "coverWidthMm": 762 } },
     { "code": "TRIM-048-CHAR", "name": "Trim, charcoal 0.48", "materialCodes": ["COIL-048-PM-CHAR"], "workUnits": ["RF02"], "toolingCode": "T-TRIM", "attributes": { "ribHeightMm": 32, "coverWidthMm": 700 } },
     { "code": "TRIM-048-WHITE", "name": "Trim, white 0.48", "materialCodes": ["COIL-048-PM-WHITE"], "workUnits": ["RF02"], "toolingCode": "T-TRIM", "attributes": { "ribHeightMm": 32, "coverWidthMm": 700 } },
     { "code": "SHEET-060-GALV", "name": "Flat sheet, galvanised 0.60", "materialCodes": ["COIL-060-GALV"], "workUnits": ["CTL01"], "toolingCode": "T-FLAT", "attributes": { "coverWidthMm": 1200 } },
@@ -90,7 +91,7 @@
                   "machine": {
                     "archetype": "rollFormer",
                     "mode": "autonomous",
-                    "plc": { "facts": true, "commands": true, "countBatchPieces": 10, "countBatchSec": 60 },
+                    "plc": { "facts": true, "commands": true, "countBatchPieces": 10, "countBatchSec": 60, "roofing": { "bundlePieces": 40 } },
                     "process": {
                       "type": "continuousStrip",
                       "nominalSpeed": "uow.thicknessMm <= 0.45 ? 55 : 42",
@@ -121,7 +122,10 @@
                     { "key": "RF01-STANDS", "level": "EquipmentModule", "name": "Forming stands (14)", "module": { "archetype": "rollFormingStands", "params": { "standCount": 14, "torquePerMm": 70 } } },
                     { "key": "RF01-SHEAR", "level": "EquipmentModule", "name": "Flying cut-off shear", "module": { "archetype": "cutoffShear" } },
                     { "key": "RF01-PROFILE", "level": "EquipmentModule", "name": "Laser profile gauge", "module": { "archetype": "profileGauge", "params": { "profileHeightMm": 17 } } },
-                    { "key": "RF01-HPU", "level": "EquipmentModule", "name": "Punch and shear hydraulics", "module": { "archetype": "hydraulicPowerUnit", "params": { "workPressureBar": 140, "pumpFlaA": 32, "dutyFactor": 0.5, "caseDrainLpm": 1.0 } } }
+                    { "key": "RF01-HPU", "level": "EquipmentModule", "name": "Punch and shear hydraulics", "module": { "archetype": "hydraulicPowerUnit", "params": { "workPressureBar": 140, "pumpFlaA": 32, "dutyFactor": 0.5, "caseDrainLpm": 1.0 } } },
+                    { "key": "RF01-STACKER", "level": "EquipmentModule", "name": "Run-out table and stacker", "module": { "archetype": "runoutStacker" } },
+                    { "key": "RF01-BUNDLER", "level": "EquipmentModule", "name": "Bundler (strapping, scale)", "module": { "archetype": "bundler" } },
+                    { "key": "RF01-TAGPRN", "level": "EquipmentModule", "name": "Bundle tag printer", "module": { "archetype": "tagPrinter" } }
                   ]
                 }
               ]

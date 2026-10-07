@@ -144,3 +144,9 @@ core `EquipmentStateHistory`/production posting rather than to coilLineRouter (P
    That cursor is how the dedupe skips replays. It is also the "Fuuz confirmed seq" the console's
    Link & buffer tab subtracts from the sim's `factsSeq` to show the real store-and-forward backlog
    during the WAN-cut demo.
+
+## v1.4: roofing lines (Roll Former HMI)
+A WorkUnit with `plc.roofing` (RF01) adds the job download with a cut-list checksum, the run permissive, Fuuz pause
+requests, the bundle latch, tooling and coil read-back, PackState / PackMode, the heartbeat and the Fuuz watchdog. Every
+NACK now also carries `reasonCode` (LastResult and the CommandFailed fact). The contract is
+[roll-former-hmi.md](roll-former-hmi.md) (B's HMI-SPEC is the authority).

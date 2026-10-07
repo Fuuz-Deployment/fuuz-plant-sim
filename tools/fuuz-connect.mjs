@@ -8,6 +8,9 @@
  *   node tools/fuuz-connect.mjs --teardown [--apply] remove exactly what this tool creates (by its ids)
  *   options: --sim <url> (default $SIM_URL or http://localhost:4851)   --gateway <id> (default plant-sim-gateway)
  *            --batch <n> (default 25)   --only <workunit>   --json
+ *            --from-profile <type> [--size M]   plan from the repo profile instead of a running sim (prepare writes
+ *                                               before the PC image is rebuilt; subscriptions to nodes the running
+ *                                               sim does not serve yet would only report BadNodeIdUnknown)
  *
  * Tenant: $FUUZ_API_URL + $FUUZ_API_KEY (bearer; docker/.env on the PC), else the MCP config at $FUUZ_MCP_CONFIG
  * (server fuuz-reactinfuuz-mesIsa95). The key is never printed.
@@ -36,6 +39,8 @@ const SIM = (opt('--sim', process.env.SIM_URL || 'http://localhost:4851')).repla
 const GATEWAY = opt('--gateway', 'plant-sim-gateway');
 const BATCH = Math.max(1, Math.min(100, Number(opt('--batch', 25))));
 const ONLY = opt('--only', null);
+const FROM_PROFILE = opt('--from-profile', null);
+const SIZE = opt('--size', 'M');
 
 const DEVICE = 'plantSimOpcua';
 const LINK = `${GATEWAY}.${DEVICE}`;
@@ -54,8 +59,9 @@ function tenant() {
   }
   throw new Error('set FUUZ_API_URL + FUUZ_API_KEY (docker/.env) or FUUZ_MCP_CONFIG');
 }
-const T = tenant();
+let T = null;   /* resolved on first use, so the plan helpers can be imported without credentials */
 async function gql(query, variables = {}) {
+  T = T || tenant();
   const r = await fetch(T.base + '/application', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: T.auth }, body: JSON.stringify({ query, variables }), signal: AbortSignal.timeout(60000) });
   const text = await r.text();
   let j; try { j = JSON.parse(text); } catch { throw new Error('HTTP ' + r.status + ' ' + text.slice(0, 200)); }
@@ -67,15 +73,30 @@ const deleteIds = (M, ids) => (ids.length ? gql(`mutation($p:[${M}DeletePayloadI
 
 /* ── the plan ── */
 export const subscriptionId = t => 'ps.' + t.workunit + (t.module ? '.' + t.module : '') + '.' + t.signal.replace(/\//g, '.');
+/* store-and-forward: the fact ring (B) and the roofing control points (R, contracts/roll-former-hmi.md); 1 s, never 0 */
 export function subscriptionRow(t) {
   const facts = t.subscription === 'B';
+  const roof = t.subscription === 'R';
+  const sf = facts || roof;
   return {
     id: subscriptionId(t), name: t.path, deviceGatewayDeviceId: LINK, deviceSubscriptionTypeId: 'nodeValues',
-    description: `plant-sim data point ${t.path} (${t.class}${t.unit ? ', ' + t.unit : ''})${facts ? '; PLC fact ring, store-and-forward' : ''}`,
+    description: `plant-sim data point ${t.path} (${t.class}${t.unit ? ', ' + t.unit : ''})${facts ? '; PLC fact ring, store-and-forward' : ''}${roof ? '; roofing control point, store-and-forward' : ''}`,
     updateFrequencySeconds: facts ? 1 : Math.max(1, Math.round((t.sampleMs || 1000) / 1000)),
     publishLocalOnly: false,
-    configuration: { nodes: [t.nodeId], storeAndForward: facts, continuousValues: false }
+    configuration: { nodes: [t.nodeId], storeAndForward: sf, continuousValues: false }
   };
+}
+
+/* the data points: from the running sim, or (--from-profile) resolved from the repo profile + binding */
+export async function planTags({ fromProfile = null, size = 'M', sim = SIM } = {}) {
+  if (fromProfile) {
+    const { loadPlant } = await import('../sim/src/plant.mjs');
+    const { plant } = loadPlant(ROOT, fromProfile, size);
+    return { plant: { type: plant.plantType, size: plant.size, source: 'profile' }, tags: plant.tags, nodes: plant.nodes };
+  }
+  const plant = await (await fetch(sim + '/plant', { signal: AbortSignal.timeout(20000) })).json();
+  const tags = await (await fetch(sim + '/tags?format=json', { signal: AbortSignal.timeout(30000) })).json();
+  return { plant, tags, nodes: null };
 }
 const deviceRow = active => ({
   id: DEVICE, name: 'plant-sim OPC UA', deviceDriverId: 'opcuaClient', active, statusSyncIntervalSeconds: 60,
@@ -114,8 +135,9 @@ async function main() {
   }
 
   /* 2. the data points, from the running sim */
-  const plant = await (await fetch(SIM + '/plant', { signal: AbortSignal.timeout(20000) })).json();
-  const tags = (await (await fetch(SIM + '/tags?format=json', { signal: AbortSignal.timeout(30000) })).json())
+  const planned = await planTags({ fromProfile: FROM_PROFILE, size: SIZE });
+  const plant = planned.plant;
+  const tags = planned.tags
     .filter(t => t.subscription !== 'none' && (!ONLY || t.workunit === ONLY));
   const rows = tags.map(subscriptionRow);
   const dup = rows.length - new Set(rows.map(r => r.id)).size;
@@ -123,7 +145,7 @@ async function main() {
   const nullTopic = [...exSubs.values()].filter(s => !s.fullyQualifiedTopicName).map(s => s.id);
   const todo = rows.filter(r => !exSubs.has(r.id));
   const byWu = rows.reduce((m, r) => { const wu = r.id.split('.')[1]; m[wu] = (m[wu] || 0) + 1; return m; }, {});
-  log(`plant ${plant?.type || '?'} size ${plant?.size || '?'} from ${SIM}: ${rows.length} data points (${Object.entries(byWu).map(([k, v]) => k + ' ' + v).join(', ')})`);
+  log(`plant ${plant?.type || '?'} size ${plant?.size || '?'} from ${FROM_PROFILE ? 'the repo profile (--from-profile)' : SIM}: ${rows.length} data points (${Object.entries(byWu).map(([k, v]) => k + ' ' + v).join(', ')})`);
   log(`plan: device ${DEVICE} ${exDevice ? (exDevice.active ? '(exists, active)' : '(exists → set active)') : '(create, active)'} · link ${LINK} ${exLink ? '(exists)' : '(create)'} · subscriptions: create ${todo.length}, keep ${rows.length - todo.length}${nullTopic.length ? ', DELETE null-topic ' + nullTopic.length : ''}`);
   log('sample:', JSON.stringify(rows[0]));
   if (!APPLY) { log('\n[DRY RUN] nothing written. --apply to write.'); return; }

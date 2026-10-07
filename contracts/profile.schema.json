@@ -570,6 +570,24 @@
               "minimum": 1,
               "default": 30,
               "description": "… or every N sim-seconds, whichever first"
+            },
+            "roofing": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Roofing roll-former PLC (contracts/roll-former-hmi.md): job download + checksum, permissive, pause, bundle latch, tooling / coil read-back, PackState, heartbeat and Fuuz watchdog. Defaults in contracts/lib/resolve.mjs ROOFING_DEFAULTS.",
+              "properties": {
+                "watchdogSec": { "type": "number", "minimum": 1, "default": 30 },
+                "watchdogRequired": { "type": "boolean", "default": true },
+                "maxLines": { "type": "integer", "minimum": 1, "default": 64 },
+                "minPanelMm": { "type": "integer", "minimum": 1, "default": 300 },
+                "maxPanelMm": { "type": "integer", "minimum": 1, "default": 15000 },
+                "bundlePieces": { "type": "integer", "minimum": 1, "default": 50, "description": "when the download carries no bundle rule" },
+                "holdDecelMs": { "type": "integer", "minimum": 0, "default": 3000 },
+                "unholdMs": { "type": "integer", "minimum": 0, "default": 3000 },
+                "labels": { "type": "integer", "minimum": 0, "default": 500 },
+                "gaugeSigmaMm": { "type": "number", "minimum": 0, "default": 0.003 },
+                "autostartMs": { "type": "integer", "minimum": 0, "default": 5000 }
+              }
             }
           }
         },

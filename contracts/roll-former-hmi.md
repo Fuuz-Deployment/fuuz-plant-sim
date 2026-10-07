@@ -1,232 +1,168 @@
-# Roll Former HMI: the RF01 roofing PLC contract (plc-interface v1.4, DRAFT for B's spec)
+# Roll Former HMI: the RF01 roofing PLC (plc-interface v1.4)
 
-- **Source:** Craig's brief, 2026-10-07 (`/home/claude/briefs/roll-former-hmi.md`).
-- **Owner:** A (sim and gateway). **B's HMI spec is the authority** for the phase model, the validation matrix and the
-  timeouts. Where B's spec differs from this draft, this file changes to match it before C builds.
-- **Base contract:** `plc-interface.md`:
-  - one atomic JSON command node, `PLC/Cmd/Request`;
-  - `seq` owned by the writer, and a repeat is ignored;
-  - every command is answered by `PLC/Cmd/LastResult` and a `CommandAck` / `CommandFailed` fact;
+- **Authority.** B's Roll Former HMI spec is the authority for points, commands, facts, state codes and the checksum: HMI-SPEC §1.2-§5 and §12.4 (`modules/coilProcessing/design/roll-former-hmi/HMI-SPEC.md`, branch `cmms/b-reliability`, 4add42b98).
+- **What this file adds.** It records what the sim PLC implements (`sim/src/roofing.mjs`), and the 10 interpretation points B and C need to confirm (§7).
+- **Supersedes** A's first draft (95a1fa18f): its own point names, a sha256 checksum, and a watchdog that dropped the permissive at once.
+- **Base contract** (`plc-interface.md`):
+  - one atomic JSON command node, `PLC/Cmd/Request` = `{seq, code, type, payload}`;
+  - a repeat seq is ignored;
+  - every command is answered in `PLC/Cmd/LastSeq` / `LastResult` and by a `CommandAck` / `CommandFailed` fact;
   - facts travel in the 64-fact ring with store-and-forward.
+- **Enabled by** `plc.roofing` on a WorkUnit (RF01 in `profiles/steel-processing`). Defaults are `ROOFING_DEFAULTS` in `contracts/lib/resolve.mjs`.
 
-  Everything here is **additive**. Existing command types and facts keep their meaning.
+## 1. Points (HMI-SPEC §3.1, exactly)
 
-## 1. Control authority (Craig)
+Prefix `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/`.
 
-Fuuz decides *whether* the line may run; the machine decides *when*:
-- **Fuuz downloads the job.**
-- **Fuuz grants the run permissive** only after its own validations pass.
-- **Fuuz may request a controlled pause.**
-- **The physical start button and the e-stop stay on the machine.** In the sim they are control-API calls (§6).
+**Subscription class `R`** (new):
+- what it is: real time, store-and-forward on, one `createDeviceSubscription` each;
+- update frequency: the point's sample rate (1 s; `Coil/GaugeMm` 5 s);
+- `tools/fuuz-connect.mjs` builds these rows.
 
-**Without the permissive, the PLC does not start.** A start press is refused; the line shows `Idle`, with the reason
-`NO_PERMISSIVE`. **A running line whose permissive is revoked** decelerates to a stop with the reason `PERMISSIVE_REVOKED`.
-
-**What clears the permissive:**
-- a revoke;
-- a pause (§3.3);
-- an e-stop;
-- a fault;
-- a coil change;
-- a roll-set change;
-- a new job download;
-- job complete;
-- **the heartbeat watchdog:** no Fuuz command or `Heartbeat` write for `mesWatchdogSec`, default 30 s. This is what
-  makes PLC-offline behaviour honest: a line cut off from Fuuz cannot keep a stale permissive.
-
-## 2. Points (new nodes under `…/RF01/`, created only when `plc.roofing: true`)
-
-All are read-only for OPC UA clients except `PLC/Cmd/Request` and `PLC/Heartbeat/Mes`. The subscription column is the
-gateway plan: **R** = real time, store-and-forward on, 1 s; **5m** = the 5-minute stream.
-
-| Node | Type | Unit | Meaning | Sub |
-|---|---|---|---|---|
-| `PLC/Heartbeat/Plc` | UInt32 | | +1 every second while the PLC runs (wraps at 2^32) | R |
-| `PLC/Heartbeat/Mes` | UInt32, **writable** | | Fuuz writes any increasing value; resets the watchdog | — |
-| `PLC/Link/MesOnline` | Boolean | | false once the watchdog expires | R |
-| `PackML/State` | Int32 | | PackML state number (§4) | R |
-| `PackML/StateName` | String | | e.g. `Execute`, `Held`, `Suspended` | R |
-| `PackML/Mode` | Int32 | | 1 Production, 2 Maintenance, 3 Manual | R |
-| `Job/JobId` | String | | work order of the downloaded job ('' = none) | R |
-| `Job/ProfileCode` | String | | profile the job needs (= product code) | R |
-| `Job/RequiredRollSetId` | String | | roll set the job needs | R |
-| `Job/CutListChecksum` | String | | checksum the PLC computed over the cut list it holds (§5) | R |
-| `Job/CutListLines` / `Job/CutListPieces` | UInt32 | pcs | size of the held cut list | R |
-| `Job/PiecesDone` | UInt32 | pcs | good pieces against this job (resets on download) | R |
-| `Job/LengthDoneM` / `Job/WeightDoneKg` | Double | m / kg | produced against this job | R |
-| `Tooling/RollSetId` | String | | **installed roll set, read by the RFID / tooling sensor** ('' while changing) | R |
-| `Tooling/RollSetMatch` | Boolean | | `RollSetId = RequiredRollSetId` (PLC's own view) | R |
-| `Control/Permissive` | Boolean | | permissive held by the PLC | R |
-| `Control/PermissiveReason` | String | | why it is false (`NO_JOB`, `CHECKSUM`, `ROLLSET`, `NO_COIL`, `REVOKED`, `PAUSED`, `WATCHDOG`, `ESTOP`, `FAULT`, …) | R |
-| `Control/StartReady` | Boolean | | permissive and no stop condition: the start button would work | R |
-| `Control/PauseRequest` | Boolean | | a Fuuz pause request is pending or held | R |
-| `Control/PauseState` | String | | `None`, `Requested`, `Pausing`, `Paused` | R |
-| `Control/EStop` | Boolean | | e-stop pressed (sim: control API) | R |
-| `Panel/LengthSetpointM` | Double | m | current panel length (= existing `CutLengthSetpoint`) | R |
-| `Panel/LengthActualM` | Double | m | measured length of the last cut panel | 5m |
-| `Bundle/Seq` | UInt32 | | bundle number on this job (1, 2, …) | R |
-| `Bundle/Pieces` / `Bundle/Target` | UInt32 | pcs | pieces in the open bundle / pieces per bundle | R |
-| `Bundle/WeightKg` / `Bundle/LengthM` | Double | kg / m | of the open bundle | R |
-| `Bundle/Full` | Boolean | | the bundle reached its target and is waiting for Fuuz | R |
-| `Coil/LotNumber` | String | | coil id read back (= `Status/UowId`) | R |
-| `Coil/MaterialCode` / `Coil/Grade` / `Coil/Coating` / `Coil/Colour` | String | | coil identity read back from the mounted coil | R |
-| `Coil/GaugeMm` / `Coil/WidthMm` | Double | mm | | R |
-| `Tag/PrinterStatus` | String | | `Ready`, `Printing`, `OutOfLabels`, `Fault` | R |
-| `Tag/LastTagId` / `Tag/LastBundleSeq` | String / UInt32 | | the last tag the line printer confirmed | R |
-| `Tag/PrintedAck` | Boolean | | true from tag confirmation until the next bundle opens | R |
-
-Existing nodes stay as they are: the `Status/*` nodes, `PLC/Facts/*`, `PLC/Cmd/*`, `LineSpeed`, `CoilLengthRemaining`,
-`CoilLengthRun`, `CutLengthSetpoint`, `LubeFlow`, and the module signals. **The live production numbers the HMI shows**
-(panels, length, weight, scrap, speed, state, phase) are `Job/*`, `Status/GoodCount` and `Status/ScrapCount`,
-`Status/Speed`, `PackML/*` and `Control/PauseState`.
-
-### 2.1 Equipment telemetry (new modules, machine-first codes per namespace.md)
-
-| Module (EquipmentModule) | Archetype | Signals |
+| Point | Type | Notes |
 |---|---|---|
-| `RF01-PAYOFF` (decoiler, existing) | coilPayoff | existing |
-| `RF01-ENTRY` (existing) | stripEntryGuide | existing |
-| `RF01-STANDS` (existing) | rollFormingStands | existing: `DriveMotorCurrent`, `DriveTorque` and the gearbox signals |
-| `RF01-SHEAR` (existing) | cutoffShear | existing |
-| `RF01-HPU` (existing) | hydraulicPowerUnit | existing |
-| **`RF01-RUNOUT`** | **runoutStacker** (new) | `ConveyorSpeed` m/min, `StackCount` pcs, `StackHeightMm`, `StackWeightKg`, `DropGateCycles` |
-| **`RF01-BUNDLER`** | **bundler** (new) | `StrapCycles`, `StrapTensionN`, `StrapFeedFault` (Boolean), `CycleTimeSec` |
-| **`RF01-TAGPRINTER`** | **tagPrinter** (new) | `LabelsRemaining`, `PrintheadTempC`, `RibbonRemainingPct`, `Status` (the same value as `Tag/PrinterStatus`) |
+| `Roof/ProfileCode` | String | the downloaded job's profile; otherwise the product the line is set up for |
+| `Tooling/RollSetId` | String | the installed roll set. It is the mesIsa95 `CoilLineTooling.code` (`T-CORR`, spare `T-CORR-2`). It is '' while a SelectTooling changeover swaps the sets, or when the tag is unreadable (scenario) |
+| `Roof/PanelLengthSp` / `Roof/PanelLengthAct` | Double, mm | setpoint = cut length × 1000; actual = the shear's measured `CutLength` of the last panel |
+| `Bundle/Number`, `Bundle/Pieces` | UInt32 | the bundle number restarts at 1 per job |
+| `Bundle/Full` | Boolean | latched; cleared only by BundleAck (or the machine-panel reset when offline) |
+| `Bundle/WeightKg` | Double, kg | pieces × length × the coil's kg/m |
+| `Coil/Id`, `Coil/ColorCode`, `Coil/Coating` | String | the tag read at the decoiler: lot number, the material's `colourCode` / `coatingClass` |
+| `Coil/GaugeMm` | Double, mm | thickness sensor: the coil's thickness ± 0.003 mm |
+| `Tag/PrintedSeq` | UInt32 | the last bundle number confirmed printed. It restarts per job |
+| `Permissive/Granted` | Boolean | |
+| `Permissive/Seq` | UInt32 | the command seq of the grant / revoke in force. A drop the PLC makes itself (download, e-stop, watchdog, job complete) keeps the seq |
+| `Permissive/LimitRemaining` | Int32 | −1 = no limit. Counts **good** panels (§7.1) |
+| `Pause/Requested`, `Pause/State` | Boolean, Int32 | 0 None, 1 Requested, 2 Holding, 3 Paused, 4 ResumeRequested |
+| `Job/Id`, `Job/Checksum` | String, UInt32 | the checksum the PLC computed from what it received (§3) |
+| `Status/PackState`, `Status/PackMode` | Int32 | codes from HMI-SPEC §1.2 (§4); modes 1 Production, 2 Maintenance, 3 Manual |
+| `PLC/Heartbeat` | UInt32 | +1 per **wall-clock** second (the live sim uses `Date.now`; headless runs use sim time) |
+| `PLC/Cmd/MesWatchdog` | UInt32, **writable** | Fuuz writes any changing value. It is not subscribed (`subscription: none`) |
 
-Telemetry goes on the 5-minute stream, as for every other module (`push: "5m"`). Failure modes:
-- the bundler strap feed (minor stop `STRAP_FEED`);
-- the printer out of labels (`Tag/PrinterStatus = OutOfLabels`; Fuuz cannot confirm a tag, so the bundle stays full and
-  the line blocks).
+**Telemetry**, on subscription class `A` (1 s, no store-and-forward), as HMI-SPEC §3.1 and §10:
 
-## 3. Commands (all through `PLC/Cmd/Request`, `RF01` must be `mesDriven`)
+| Module | Signals |
+|---|---|
+| `RF01-STACKER` (runoutStacker) | `TableSpeed`, `PiecesOnTable`, `StackerState` (0 Idle, 1 Stacking, 2 Full, 3 Fault), `DropCount` |
+| `RF01-BUNDLER` (bundler) | `BundlerState` (0 Idle, 1 Strapping, 2 Done, 3 Fault), `StrapCount`, `ScaleKg` |
+| `RF01-TAGPRN` (tagPrinter) | `PrinterStatus` (0 Ready, 1 Printing, 2 OutOfLabels, 3 RibbonOut, 4 Fault, 5 Offline), `LabelsRemaining`, `LastPrintSeq` |
 
-| type | payload | PLC behaviour | Refused (`Failed`, message names the reason) when |
+The existing RF01 modules (PAYOFF, ENTRY, PUNCH, STANDS, SHEAR, PROFILE, HPU) are unchanged. Module expressions read the roofing state through the new root `roof.*`.
+
+## 2. Commands (HMI-SPEC §3.2), as implemented
+
+Every NACK carries `reasonCode`, in `LastResult` and in the `CommandFailed` fact. The status word stays `Failed`; 328 maps it to `Rejected` (§7.8).
+
+| type | payload | ACK effect | NACK `reasonCode` |
 |---|---|---|---|
-| **`DownloadJob`** | `{jobId, productionExecutionCode?, profileCode, requiredRollSetId, units:"metric"\|"us", cutList:[{sequence, lengthMm, quantity}], bundle:{piecesPerBundle, maxWeightKg?}, checksum}` | Stores the job, computes §5 over what it received, sets the `Job/*` nodes, then emits **`JobDownloaded`**. The **Ack message carries the PLC's checksum**. Any previous permissive is cleared. | a job is running (permissive true and pieces in progress); **checksum mismatch** (the PLC keeps nothing); empty cut list; lengthMm outside the machine range (2,400-9,000 mm on RF01); quantity < 1 |
-| **`GrantPermissive`** | `{jobId, checksum}` | `Control/Permissive = true`, then emits **`PermissiveChanged`** | jobId or checksum ≠ the held job; no coil mounted; `RollSetId ≠ RequiredRollSetId`; `Bundle/Full`; e-stop; an active fault; the PLC is paused and not yet `Paused` |
-| **`RevokePermissive`** | `{reason}` | permissive false; a running line decelerates to stop (`PERMISSIVE_REVOKED`) | — (always Ack) |
-| **`RequestPause`** | `{reason: "QualityCheck"\|…, triggerRef?}` | `PauseState` goes `Requested`, then `Pausing` (controlled deceleration, finishing the current panel), then **`Paused`**. Each step emits `PauseStateChanged`. On `Paused`, the permissive clears (`PAUSED`). | no job; already pausing or paused |
-| **`ReleasePause`** | `{}` | `PauseState = None`. The line stays stopped until a **new `GrantPermissive`** and a start. | not paused |
-| **`ConfirmBundle`** | `{bundleSeq, tagId, pieces, weightKg}` | Fuuz recorded the bundle and printed its tag. The PLC checks `bundleSeq = Bundle/Seq` and that `pieces` matches, then sets `Tag/LastTagId`, `Tag/LastBundleSeq` and `Tag/PrintedAck`, resets the open-bundle counters, increments `Bundle/Seq`, clears `Bundle/Full` and emits **`BundleCleared`**. A line blocked on the full bundle may restart (start button). | not full; wrong bundleSeq; pieces mismatch; printer status `Fault` |
-| **`Heartbeat`** | `{}` | resets the watchdog (the same effect as writing `PLC/Heartbeat/Mes`) | — |
-| existing `CoilOn` / `CoilOff` / `SelectTooling` / `CompleteJob` / `Pause` / `Resume` | as plc-interface.md | `CoilOn` **must** carry `grade`, `coating` and `colour` on roofing lines (read back on `Coil/*`). `SelectTooling` changes the roll set: `RollSetId` becomes '' during the changeover, then the new id (§3.1). `CompleteJob` clears the job and the permissive. | as before |
+| `DownloadJob` | `{workOrderNumber, profileCode, checksum?, lines:[{sequence, lengthMm, quantity}], bundle:{pieces?, maxKg?}, coil?}` | stores the job; `Job/Id` and `Job/Checksum` are set; the permissive drops; the PLC job context is set (as LoadJob: `Status/JobId`, jobStart); `JobLoaded` fact. The ACK message gives the PLC checksum and whether it matches the sent one | `NOT_IN_PRODUCTION_MODE`, **`WATCHDOG_LOST`** (D6), `BAD_PAYLOAD` (missing fields, non-integer or duplicate values, a length outside 300-15000 mm, a bad bundle rule), `TOO_MANY_LINES` (> 64), `PROFILE_UNKNOWN` (not in the line's profile library = the RF01 products), `JOB_ACTIVE` (another uncompleted job, or this job while a cut line runs) |
+| `PermissiveGrant` | `{workOrderNumber, checksum, limitPieces}` | `Granted` true, `Seq` = seq, `LimitRemaining` = limit; `PermissiveChanged` fact | `NOT_IN_PRODUCTION_MODE`, `FAULT_ACTIVE` (e-stop or Fault), `JOB_MISMATCH` (job or checksum ≠ held), `PAUSE_ACTIVE` (Requested / Holding / Paused), `BUNDLE_FULL`, `BAD_PAYLOAD` (limit not −1 or ≥ 1) |
+| `PermissiveRevoke` | `{reason}` | `Granted` false. A cutting line goes Holding → Held (`PERMISSIVE_REVOKED`), never an abort | never refused |
+| `PauseRequest` | `{reason: QualityCheck \| Operator \| Smartcut, checkCode?, atPieces?}` | `Pause/State` 1. It holds at the next cut, or at `atPieces` (§7.2): 2 Holding, then 3 Paused together with PackState Held | `NOT_RUNNING`. A repeat is answered with an ACK: `ALREADY_STOPPED` when Paused, "pause already …" otherwise |
+| `PauseRelease` | `{checkCode?}` | `Pause/State` 4, then 0 at Execute, or at once when nothing is left to resume (the cut line ended at the pause panel) | `NOT_PAUSED` |
+| `BundleAck` | `{bundleNumber, bundleCode?, pieces?}` | `Bundle/Full` false, `Pieces` 0, `Number` + 1; the bundler straps (`StrapCount` + 1); a line blocked on the full bundle restarts by itself | `NOT_FULL`, `BUNDLE_MISMATCH` (number) |
+| `TagPrintedAck` | `{bundleNumber, bundleCode?}` | `Tag/PrintedSeq` = n; printer labels − 1; `TagPrinted` fact | `BUNDLE_MISMATCH` (not the full or the just-released bundle) |
+| `LoadCutLine` (existing) | as before | — | **added** `CUTLINE_MISMATCH` when the job was downloaded and the line is not one of its lines (sequence, ± 1 mm, quantity) |
+| `CompleteJob` (existing) | as before | also: the permissive drops (`JOB_COMPLETE`), the pause clears, PackState Complete (16) until the next download | as before |
+| `CoilOn` (existing) | as before | also: a `CoilRead` fact | as before |
 
-`LoadJob` and `LoadCutLine` stay valid for non-roofing lines. **On a roofing line they are refused** with
-"use DownloadJob", so no job can reach the line without a checksum.
+`LoadJob` stays valid. With a downloaded job of the same work order it answers "already loaded" (HMI-SPEC D1: 317 skips it).
 
-### 3.1 Roll sets (tooling proof)
-- Each tooling code has physical roll sets with ids `RS-<toolingCode>-<nn>`, e.g. `RS-T-CORR-01`.
-- `SelectTooling {toolingCode, rollSetId?}` installs the given set, or the first one. The sensor value appears only after
-  the changeover time.
-- **Fuuz matches `RollSetId` to the profile's roll set itself.** `Tooling/RollSetMatch` is the PLC's own view; Fuuz never
-  relies on it.
-- Control API `POST /nodes/RF01/rollset {rollSetId}` simulates a wrong set being installed. This is the negative test:
-  no permissive.
+## 3. Cut-list checksum (HMI-SPEC §2 group 1)
 
-### 3.2 Bundle full
-- At `Bundle/Pieces = Bundle/Target`, or when the weight would exceed `maxWeightKg` with the next panel, the PLC sets
-  `Bundle/Full` and emits **`BundleFull`** `{jobId, bundleSeq, pieces, lengthM, weightKg, cutLineSeqs}`.
-- The line finishes the panel in the shear and then **blocks** (`Blocked`, reason `BUNDLE_FULL`, PackML `Suspended`)
-  until `ConfirmBundle`.
-- The PLC never resets the counter by itself.
-- If Fuuz is offline, the operator uses manual mode (§7).
+- **Algorithm:** FNV-1a 32-bit over the UTF-8 string `"<workOrderNumber>|<profileCode>|"` + the lines in numeric sequence order, as `sequence:lengthMm:quantity` joined with `;`. It is shown as `0x` + 8 hex digits.
+- **Accepted `checksum` forms:** a number, `"0x…"`, or a decimal string.
+- **Shared vectors:** `contracts/fixtures/rollFormer-checksum.json`, with 6 cases plus the published FNV-1a reference values. The sim tests pass all of them; C's `_logic.mjs` must pass the same file.
 
-### 3.3 Quality-check pause
-- Fuuz decides the trigger: first piece, every N pieces or feet, coil change, colour change (B's configuration).
-- The PLC only executes `RequestPause` and reports the state.
-- PackML: `Holding`, then `Held`. Resuming takes `ReleasePause` + `GrantPermissive` + start.
+## 4. PackState (HMI-SPEC §1.2 codes)
 
-## 4. PackML mapping (sim state to PackML)
-
-| Sim state / condition | PackML/StateName (number) |
+| Condition (first that applies) | PackState |
 |---|---|
-| no job, Idle | Stopped (2) |
-| job held, permissive false or waiting for start | Idle (4) |
-| Starting (thread, accel) | Starting (3) |
-| Running, Slow | Execute (6) |
-| Pausing | Holding (10) |
-| Paused | Held (11) |
-| Starved, Blocked (incl. BUNDLE_FULL) | Suspended (5) |
-| Fault | Aborted (9) |
-| E-stop | Aborted (9) (`Control/EStop`) |
-| Changeover, Maintenance | Stopped (2), PackML/Mode = 2 Maintenance |
-| job complete, before the next download | Complete (17) |
+| e-stop pressed, or Fault | 8 Aborted |
+| PackMode Maintenance, Changeover, Maintenance, PlannedDown | 1 Stopped |
+| a hold over the running line (bundle full, pause, limit reached, revoke, operator stop): for `holdDecelMs` (3 s), then held | 9 Holding, then 10 Held |
+| Running / Slow: for `unholdMs` (3 s) after a hold cleared, then producing | 11 Unholding, then 5 Execute |
+| Starting (threading) | 2 Starting |
+| Starved / Blocked while started (no cut line loaded, waiting for coil) | 4 Suspended |
+| job completed | 16 Complete |
+| a job is held, not running (no permissive, or waiting for the start button) | 3 Idle |
+| no job | 1 Stopped |
 
-## 5. Cut-list checksum (computed identically by the PLC and by a Fuuz flow)
+- **PackMode:**
+  - 3 Manual in autonomous mode, or with the manual key switch;
+  - 2 Maintenance with the maintenance key;
+  - 1 Production otherwise.
+- **The OEE state stays separate:** `Status/State` and `Reason` keep their OEE meaning. The reasons are `NO_PERMISSIVE`, `WAIT_START`, `FIRST_ARTICLE`, `QC_PAUSE`, `PERMISSIVE_REVOKED`, `OPERATOR_STOP`, `BUNDLE_FULL` (Blocked) and `ESTOP` (Fault).
 
-```
-canonical = jobId & "|" & profileCode & "|" & requiredRollSetId & "|" &
-            join( cutList sorted by sequence, each as sequence & ":" & lengthMm & ":" & quantity , ";" )
-checksum  = sha256(canonical) as BASE64
-```
+## 5. Watchdog and heartbeat (HMI-SPEC §3.4, D6)
 
-- **Integers only** (`lengthMm`, `quantity`, `sequence`), so float formatting cannot differ.
-- **Base64, because the platform `$hash("sha256", s)` returns base64.** A Fuuz flow therefore computes:
+- **Fuuz is gone** when `PLC/Cmd/MesWatchdog` has not changed for `watchdogSec` (30 s), measured on the wall clock. It never having been written counts as gone.
+- **While Fuuz is gone:**
+  - `DownloadJob` is refused (`WATCHDOG_LOST`);
+  - **a running cut line runs on**;
+  - the permissive drops (`PermissiveChanged`, reason `WATCHDOG`) at the end of that cut line, or once the line is Held.
+- **The PLC never stops a running line because Fuuz went quiet.** The OPC UA write of a non-number is refused (`BadTypeMismatch`).
 
-  ```
-  $hash("sha256", jobId & "|" & profileCode & "|" & rollSet & "|" & $join($map($sort(cutList, function($a,$b){$a.sequence > $b.sequence}), function($l){ $string($l.sequence) & ":" & $string($l.lengthMm) & ":" & $string($l.quantity) }), ";"))
-  ```
+## 6. Facts (HMI-SPEC §3.5) and the machine side
 
-  The sim computes `createHash('sha256').update(canonical, 'utf8').digest('base64')`.
-- Test vector:
-  - jobId `TEST-WO-RF-0001`, profile `CORR-042-ZN`, roll set `RS-T-CORR-01`;
-  - cut list `[{1, 6000, 20}, {2, 4500, 12}]`;
-  - canonical `TEST-WO-RF-0001|CORR-042-ZN|RS-T-CORR-01|1:6000:20;2:4500:12`;
-  - checksum **`TQGLxj+eBE2OdovP9IEFJS617RIHR8dGfHnTCJkiCv0=`**.
-  - Verified 2026-10-07: the JSONata expression above (JSONata 2.1.1, the platform version; `$hash` = sha256 base64,
-    the platform's measured output form) and node:crypto give the same value, with the cut list given out of order.
-    It still needs one live `$hash` check in a Fuuz flow before C builds on it.
+**Facts:**
 
-## 6. Control API additions (sim only, the "machine side")
-
-| Call | Simulates |
+| Fact | Payload |
 |---|---|
-| `POST /nodes/RF01/start` | the operator's start button. Refused unless `Control/StartReady`. |
-| `POST /nodes/RF01/estop {active}` | the e-stop |
-| `POST /nodes/RF01/rollset {rollSetId}` | a different roll set installed (wrong-tooling test) |
-| `POST /nodes/RF01/printer {status}` | printer out of labels or faulted |
-| `POST /nodes/RF01/autostart {enabled}` | the "operator" presses start a few seconds after every permissive, for unattended demos (default **on** in autoMes, **off** otherwise) |
+| `JobLoaded` | `{workOrderNumber, checksum, checksumHex, profileCode}` |
+| `BundleFull` | `{bundleNumber, pieces, lengthM, weightKg, workOrderNumber, cutLineSeqs}` |
+| `TagPrinted` | `{bundleNumber, bundleCode}` |
+| `PermissiveChanged` | `{granted, seq, limitRemaining, reason?}`. `reason` is set on drops and `LIMIT_REACHED` |
+| `PauseStateChanged` | `{state, stateName, checkCode, reason}` |
+| `CoilRead` | `{coilId, colorCode, coating, gaugeMm}` |
+| `ToolingChanged` | as before; the roll-set scenario emits it too |
+| `CommandAck` / `CommandFailed` | `+ reasonCode` |
 
-## 7. PLC offline: manual mode and reconciliation (the PLC side)
+- **Rate:** an 8-hour autoMes run averages about 3 facts per sim-minute on RF01, within the 30-per-minute budget.
+- **Autonomous mode** (no Fuuz): bundles fill and clear by themselves (`BundleFull`, then strapping), and no permissive is needed.
 
-- **When the watchdog expires:**
-  - `PLC/Link/MesOnline = false`, and the permissive clears;
-  - the line finishes the current panel and stops;
-  - the HMI shows offline (it sees the gateway and data age).
-- **Manual mode:**
-  - Control API `POST /nodes/RF01/manual {enabled}` simulates the key switch: PackML/Mode 3.
-  - The line runs on the operator's start without a permissive.
-  - The PLC **still counts everything**, and keeps emitting `Count`, `BundleFull` and `ManualRun` facts
-    `{from, to, pieces, lengthM, weightKg}` into the ring and QuestDB.
-- **When the link returns:**
-  - store-and-forward drains the ring;
-  - Fuuz reconciles its manual entries against `Job/PiecesDone` and the facts (dedupe on fact id, as today);
-  - the manual-mode switch goes back and Fuuz re-grants the permissive.
+**Control API `POST /machines/RF01/roof {action, value}`**, the machine side Fuuz never controls:
 
-## 8. New facts (into the ring; the ingest routes them, the HMI shows them)
-
-| type | payload |
+| action | Simulates |
 |---|---|
-| `JobDownloaded` | `{jobId, checksum, lines, pieces, profileCode, requiredRollSetId}` |
-| `PermissiveChanged` | `{granted, reason, jobId}` |
-| `PauseStateChanged` | `{state, reason}` |
-| `BundleFull` | `{jobId, bundleSeq, pieces, lengthM, weightKg, cutLineSeqs}` |
-| `BundleCleared` | `{jobId, bundleSeq, tagId}` |
-| `RollSetChanged` | `{rollSetId, toolingCode}` (alongside `ToolingChanged`) |
-| `ManualRun` | `{from, to, pieces, lengthM, weightKg}` |
-| `EStop` | `{active}` |
+| `start` | the start button; it does nothing without the permissive (Production mode) |
+| `stop` | the stop button (controlled) |
+| `estop` `{value: true \| false}` | the e-stop |
+| `reset` | reset after an e-stop |
+| `rollset` `{value: id \| ""}` | a roll set installed, with a ToolingChanged fact; `""` = the tag is unreadable |
+| `coilTag` `{value: id \| null}` | a wrong coil tag read |
+| `printer` `{value: OutOfLabels \| RibbonOut \| Fault \| Offline \| Ready}` | printer states |
+| `manual` / `maintenance` `{value}` | the key switches |
+| `autostart` `{value}` | the simulated operator presses start 5 s after a grant. It is on with autoMes |
+| `bundleReset` | the machine-panel bundle reset used offline (HMI-SPEC §4.2) |
 
-- Budget: these add at most about 6 facts per bundle. That is well inside 30 per sim-minute.
-- The heartbeat is a node, not a fact (it would flood the ring).
+**autoMes** (headless Fuuz stand-in, `roofing.mjs autoMes`):
+- it writes the watchdog every 5 s;
+- for each job it sends DownloadJob → CoilOn → PermissiveGrant (limit 1) → LoadCutLine → (first article) PermissiveGrant −1;
+- it raises a QC PauseRequest every 30 panels, then PauseRelease;
+- at a full bundle it sends TagPrintedAck → BundleAck;
+- it finishes with CompleteJob.
 
-## 9. Open points for B and Craig
+## 7. Interpretation points (A's reading of HMI-SPEC; B and C please confirm or correct)
 
-1. **Timeouts:** the defaults are command ack 5 s, pause-to-Paused 60 s, and watchdog 30 s. B confirms them.
-2. **The units flag:** the PLC holds metric. `units` only says what the HMI shows. The line is configurable per line
-   (Craig), so the PLC never converts.
-3. **Who prints the tag:**
-   - The HMI prints through Label Designer, to the line printer via the gateway (`devicePrintDocument`), and then sends
-     `ConfirmBundle`.
-   - The printer telemetry is simulated.
-   - A real printer's own "printed" signal would replace `ConfirmBundle`'s trust in Fuuz.
-4. **Restart after the bundle block:** does it need a start press (current proposal), or is it automatic?
+1. **`LimitRemaining` counts good panels.** RF01's startup scrap panel (the threading head) does not use the first-article permissive, so the line holds after the first *good* panel.
+2. **`atPieces`** is the job's good-panel count at which to pause (absolute, not "N more").
+3. **Held → Unholding → Execute happens without a new start press** once the cause is gone and the permissive is held: after a re-grant (following a revoke or the limit), a PauseRelease, or a BundleAck. Only Idle → Starting needs the start button.
+4. **DownloadJob does not NACK a checksum difference.** The PLC stores what it received, publishes its own checksum, and says in the ACK message whether it matches. Fuuz decides (303 `CUTLIST_CHECKSUM_MISMATCH`), as HMI-SPEC §2 intends.
+5. **Re-downloading the same work order** while no cut line runs replaces its lines and keeps the bundle numbering. A different work order while a job is uncompleted gets `JOB_ACTIVE`.
+6. **`TagPrintedAck`** is accepted for the full bundle or the one just released, so the tag can print before or after BundleAck.
+7. **A PLC-made permissive drop** (download, e-stop, watchdog, job complete, key switch) keeps `Permissive/Seq`. Only grant and revoke commands set it.
+8. **The NACK status word stays `Failed`** in LastResult and the fact. The 328 extension maps `Failed` + `reasonCode` to `Rejected` (HMI-SPEC §3.3).
+9. **A watchdog that was never written counts as lost.** The first DownloadJob after a sim start therefore needs one watchdog write first.
+10. **Pause and bundle holds act at the panel boundary.** The panel in the shear is always finished: "the next cut".
+
+## 8. Gateway (A; tenant writes need Craig)
+
+- **New subscriptions:** 33 on RF01, made with `node tools/fuuz-connect.mjs --from-profile steel-processing --only RF01`:
+  - 23 roofing points of class `R`, with store-and-forward;
+  - 10 telemetry points of class `A`.
+
+  They are created, never upserted, and each topic is checked in the create response.
+- **Order:** rebuild the PC sim image **first**, so the nodes exist. A subscription to a node the running sim does not serve only reports BadNodeIdUnknown.
+- **D2 (how Fuuz writes `PLC/Cmd/Request` and `PLC/Cmd/MesWatchdog`):** a device function or the OPC UA write node. It is the live check L-RF-1, still open.
+- **Equipment:** 10 EquipmentModule rows under RF01 (the 7 existing sim modules, which mesIsa95 does not have yet, plus STACKER, BUNDLER and TAGPRN). The Edge Data Explorer already groups module points under the unit, so the rows are for module-level mapping (HMI-SPEC §10) and CMMS meters.

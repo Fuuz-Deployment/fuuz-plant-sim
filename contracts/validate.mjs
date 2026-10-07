@@ -22,7 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 
 /* Roots an expression may read (contracts/profile.md § Expression context). */
-export const CONTEXT_ROOTS = new Set(['speed', 'speedPct', 'running', 'state', 'load', 'ambient', 't', 'hour', 'shift', 'phase', 'uow', 'job', 'param', 'sig', 'wu', 'sp', 'cutLength', 'peer', 'product']);
+export const CONTEXT_ROOTS = new Set(['speed', 'speedPct', 'running', 'state', 'load', 'ambient', 't', 'hour', 'shift', 'phase', 'uow', 'job', 'param', 'sig', 'wu', 'sp', 'cutLength', 'peer', 'product', 'roof']);
 
 export function validateAll({ root = ROOT, only = null } = {}) {
   const ajv = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true });

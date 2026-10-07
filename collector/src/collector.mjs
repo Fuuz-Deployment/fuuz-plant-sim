@@ -182,9 +182,11 @@ export class Collector {
       this.plantKey = key;
       if (!plant) { this.log.log('[collector] no active plant; nothing to subscribe'); return; }
 
-      const [a, b] = await Promise.all([this.fetchTags('A'), this.fetchTags('B')]);
-      /* sub A: every tag (signals + Status + Events/*); sub B: only the fact ring is consumed here
+      const [a0, b, r] = await Promise.all([this.fetchTags('A'), this.fetchTags('B'), this.fetchTags('R')]);
+      /* sub A: every tag (signals + Status + Events/*); sub R: the roofing control points (contracts/roll-former-hmi.md),
+         recorded like A so reconciliation (HMI-SPEC §4.3) has them in QuestDB; sub B: only the fact ring is consumed here
          (PLC/Facts/Seq is redundant with the ring's own seq). */
+      const a = [...a0, ...r];
       const tags = [...a, ...b.filter(t => t.signal === FACT_RING)];
       if (this.seedFacts) {
         await Promise.race([this.ddlReady, sleep(10000)]);

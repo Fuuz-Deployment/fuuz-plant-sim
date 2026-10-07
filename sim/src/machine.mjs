@@ -17,6 +17,7 @@ import { STATES } from '../../contracts/lib/resolve.mjs';
 import { SignalRt } from './signals.mjs';
 import { FailureRt } from './failures.mjs';
 import { iso } from './util.mjs';
+import { RoofingPlc } from './roofing.mjs';
 
 export const EVENT_RING = 128;
 export const FACT_RING = 64;
@@ -79,6 +80,8 @@ export class Machine {
     this.slitting = this.ptype === 'continuousStrip' && this.proc.slitting ? this.proc.slitting : null;
 
     /* ── expression scopes ── */
+    /* roofing state for module expressions (`roof.*`; contracts/roll-former-hmi.md), shared by every scope */
+    this.roofCtx = { bundlePieces: 0, bundleFull: 0, bundleKg: 0, bundlerState: 0, printerStatus: 0, labelsRemaining: 0, printedSeq: 0 };
     this.wuObj = {};
     this.ctx = this._newCtx(m.params, {}, this.wuObj);
     this.scope = { key: m.key, code: m.code, moduleCode: '', ctx: this.ctx, sig: this.ctx.sig, machine: this, engine, signals: [] };
@@ -218,12 +221,14 @@ export class Machine {
     this.mesPending = null;          /* autoMes: next command time */
     this.autoMesJobs = 0;
     this.lastAlarmEvalMs = -Infinity;
+    /* roofing PLC (plc.roofing): permissive, job download, bundles, pause, PackState (sim/src/roofing.mjs) */
+    this.roof = m.plc.roofing ? new RoofingPlc(this, m.plc.roofing) : null;
   }
 
   _newCtx(params, sig, wu) {
     return {
       speed: 0, speedPct: 0, running: 0, load: 0, state: 'Idle', ambient: 20, t: 0, hour: 0, shift: 0,
-      phase: '', sp: {}, uow: {}, job: {}, cutLength: 0, param: { ...params }, sig, wu, peer: this.engine.peerObj, product: {}
+      phase: '', sp: {}, uow: {}, job: {}, cutLength: 0, param: { ...params }, sig, wu, peer: this.engine.peerObj, product: {}, roof: this.roofCtx
     };
   }
 
@@ -288,6 +293,7 @@ export class Machine {
       else if (this.paused) { hold = { state: 'Idle', reason: this.reasonFor('operator') }; }
       else if (this.coupling && this.activity && this.activity.producing) { hold = this.coupling; }
     }
+    if (this.roof) { const rh = this.roof.holdFor(t); if (rh && (!hold || rh.state === 'Fault')) { hold = rh; } }
     this.slow = slow;
     /* 3. advance */
     if (!hold) { this._advance(tPrev, t, dt); }
@@ -321,6 +327,7 @@ export class Machine {
     const cb = this.countBatch;
     if (cb.firstT !== null && t - cb.firstT >= this.plc.countBatchSec * 1000) { this._flushCount(t); }
     if (eng.autoMes && this.mode === 'mesDriven') { this._autoMes(t); }
+    if (this.roof) { this.roof.tick(t); }
   }
 
   /* ───────────────────────────── activities ───────────────────────────── */
@@ -501,6 +508,7 @@ export class Machine {
     this._ctxSet('uow', { id: u.id, materialCode: u.materialCode, ...u.attrs });
     this._fire('uowStart', 1);
     this._prod(t, this.ptype === 'batch' ? 'batch_start' : 'uow_start', { qty: u.cycles ?? null, lengthM: u.lengthM ?? null, weightKg: u.weightKg ?? null, detail: JSON.stringify({ materialCode: u.materialCode, ...u.attrs }) });
+    if (this.roof) { this.roof.onCoilMount(t); }
   }
 
   _unmount(t) {
@@ -848,8 +856,9 @@ export class Machine {
     }
     this._countAdd(good, bad, t, lengthM);
     /* stack / bundle */
+    if (this.roof) { this.roof.onPieces(good, bad, t, lengthM); }
     if (good > 0) {
-      if (this.proc.bundlePieces) {
+      if (this.proc.bundlePieces && !this.roof) {
         this.bundleCount += good;
         while (this.bundleCount >= this.proc.bundlePieces) { this.bundleCount -= this.proc.bundlePieces; this._fire('bundle', 1); this._prod(t, 'bundle', { qty: this.proc.bundlePieces, lengthM, seq: cl?.sequence ?? null }); }
       }
@@ -875,6 +884,7 @@ export class Machine {
     if (this.ptype === 'continuousStrip') { this._prod(t, 'cut_line_done', { seq: cl.sequence, qty: cl.done, lengthM: cl.lengthM, detail: JSON.stringify({ scrap: cl.scrap, quantity: cl.quantity }) }); }
     if (this.mode === 'mesDriven') {
       this._fact(t, 'CutLineDone', { workOrderNumber: cl.workOrderNumber, sequence: cl.sequence, pieces: cl.done });
+      if (this.roof) { this.roof.onCutLineDone(t); }
       this.speed = 0;
       this._setActivity(this._waitActivity(), t);
     } else {
@@ -1114,6 +1124,7 @@ export class Machine {
     e.setStd(s.EventsSeq, this.eventsSeq, t);
     if (s.FactsSeq !== undefined) { e.setStd(s.FactsSeq, this.factsSeq, t); }
     if (s.CmdLastSeq !== undefined) { e.setStd(s.CmdLastSeq, this.cmdLastSeq, t); e.setStd(s.CmdLastResult, this.cmdLastResult, t); e.setStd(s.CmdRequest, this.cmdRequest, t); }
+    if (this.roof) { this.roof.publish(t); }
     this._commitStd();
   }
 
@@ -1130,23 +1141,26 @@ export class Machine {
     const payload = req.payload && typeof req.payload === 'object' ? req.payload : {};
     const code = req.code ?? null;
     let res;
-    try { res = this._command(type, payload, t); } catch (e) { res = { ok: false, message: 'error: ' + e.message }; }
+    try { res = this._command(type, payload, t, seq); } catch (e) { res = { ok: false, message: 'error: ' + e.message }; }
     const status = res.ok ? 'Acknowledged' : 'Failed';
     const message = res.message || (res.ok ? 'ok' : 'refused');
     this.cmdLastSeq = seq;
-    this.cmdLastResult = JSON.stringify({ seq, code, status, message });
-    this._fact(t, res.ok ? 'CommandAck' : 'CommandFailed', { commandCode: code, commandSeq: seq, message });
-    const rec = { workUnit: this.code, seq, code, type, payload, receivedAt: iso(t), status, message, source };
+    /* reasonCode (v1.4, HMI-SPEC §3.3): the machine-readable NACK reason, next to the message */
+    const rc = res.reasonCode ? { reasonCode: res.reasonCode } : {};
+    this.cmdLastResult = JSON.stringify({ seq, code, status, message, ...rc });
+    this._fact(t, res.ok ? 'CommandAck' : 'CommandFailed', { commandCode: code, commandSeq: seq, message, ...rc });
+    const rec = { workUnit: this.code, seq, code, type, payload, receivedAt: iso(t), status, message, source, ...rc };
     Object.defineProperty(rec, '_t', { value: t, enumerable: false });
     this.cmdHist.push(rec); if (this.cmdHist.length > CMD_HISTORY) { this.cmdHist.shift(); }
     this.engine.onCommand(this, rec);
     /* the PLC updates its mailbox (LastSeq/LastResult, state, job) at once, not at the next sample */
     this.publishStd(t);
-    return { processed: true, seq, code, status, message };
+    return { processed: true, seq, code, status, message, ...rc };
   }
 
-  _command(type, p, t) {
-    if (this.mode !== 'mesDriven') { return { ok: false, message: this.code + ' is autonomous: commands need mesDriven mode' }; }
+  _command(type, p, t, seq) {
+    if (this.mode !== 'mesDriven') { return { ok: false, reasonCode: 'NOT_IN_PRODUCTION_MODE', message: this.code + ' is autonomous: commands need mesDriven mode' }; }
+    if (this.roof) { const r = this.roof.command(type, p, t, seq); if (r) { return r; } }
     const strip = this.ptype === 'continuousStrip';
     const cl = this.cutLine;
     const running = cl && !cl.finished;
@@ -1200,6 +1214,7 @@ export class Machine {
         const len = Number(p.lengthM);
         if (!(qty >= 1)) { return { ok: false, message: 'invalid quantity' }; }
         if (strip && !(len > 0)) { return { ok: false, message: 'invalid lengthM' }; }
+        if (this.roof) { const bad = this.roof.checkCutLine(p); if (bad) { return bad; } }
         this._loadCutLine({ workOrderNumber: this.job.workOrderNumber, sequence: Number(p.sequence) || 0, lengthM: strip ? len : (len > 0 ? len : null), quantity: qty, done: 0, scrap: 0, packing: false, finished: false }, t);
         return { ok: true, message: 'cut line ' + p.sequence + ': ' + qty + ' × ' + (strip ? len + ' m' : 'pcs') };
       }
@@ -1213,6 +1228,7 @@ export class Machine {
         this.job = null;
         this._ctxSet('job', {}); this._setProductCtx();
         this._fire('jobEnd', 1);
+        if (this.roof) { this.roof.onJobComplete(t); }
         if (this.activity.type === 'run' || this.activity.type === 'thread') { this.speed = 0; this._setActivity(this._waitActivity(), t); }
         return { ok: true, message: 'job ' + wo + ' complete' };
       }
@@ -1293,6 +1309,11 @@ export class Machine {
       return this._timer('Changeover', this.reasonFor('setup'), ms, { onEnd: () => { u.setupDone = true; } });
     }
     if (u && cl && !cl.finished) {
+      if (this.roof) {
+        /* roofing: no thread / run without the permissive and the start button (contracts/roll-former-hmi.md) */
+        const g = this.roof.runGate(t);
+        if (g) { return fromWait && this.activity.type === 'wait' && this.activity.state === g.state && this.activity.reason === g.reason ? null : g; }
+      }
       if (this.ptype === 'continuousStrip' && !u.threaded) { return this._threadActivity(); }
       return { type: 'run', state: 'Running', reason: null, producing: true };
     }
@@ -1322,6 +1343,7 @@ export class Machine {
 
   /* ───────────────────────────── autoMes (headless/backfill MES stand-in) ───────────────────────────── */
   _autoMes(t) {
+    if (this.roof) { this.roof.autoMes(t); return; }   /* roofing: DownloadJob / permissive / bundles (roofing.mjs) */
     if (this.activity.type !== 'wait' || this.paused) { this.mesPending = null; return; }
     if (this.mesPending === null) { this.mesPending = t + this.rMes.range({ min: 1, max: 6 }) * 60000; return; }
     if (t < this.mesPending) { return; }
@@ -1389,7 +1411,8 @@ export class Machine {
       alarms: this.alarms.filter(a => a.active).map(a => ({ code: a.def.code, severity: a.def.severity, since: iso(a.since), text: a.def.text, moduleCode: a.def.moduleCode || '' })),
       sensorFaults: e.sensorFaultsFor(this),
       factsSeq: this.factsSeq, eventsSeq: this.eventsSeq, cmdLastSeq: this.cmdLastSeq,
-      paused: this.paused, tooling: this.tooling
+      paused: this.paused, tooling: this.tooling,
+      ...(this.roof ? { roof: this.roof.summary() } : {})
     };
   }
 }
