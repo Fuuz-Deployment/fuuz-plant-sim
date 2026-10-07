@@ -84,6 +84,12 @@ export function createApi(sim) {
     if (!body.type) { throw Object.assign(new Error('type is required'), { status: 400 }); }
     return sim.requireEngine().command(params.code, { type: body.type, payload: body.payload || {}, code: body.code });
   });
+  /* roofing lines: the machine side (start / stop / estop / reset / rollset / coilTag / printer / manual / maintenance /
+     autostart / bundleReset), contracts/roll-former-hmi.md § Control API */
+  route('POST', '/machines/:code/roof', ({ params, body }) => {
+    if (!body.action) { throw Object.assign(new Error('action is required'), { status: 400 }); }
+    return sim.requireEngine().roofAction(params.code, body);
+  });
 
   /* ── backfill ── */
   route('POST', '/backfill', ({ body }) => [202, sim.startBackfill(body)]);

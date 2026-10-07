@@ -140,6 +140,21 @@ export class PlantOpcua {
         } };
         opts.description = ring.ring === 'events' ? 'Event ring: JSON array of the last 128 events (contracts/data-classes.md)' : 'Fact ring: JSON array of the last 64 facts (contracts/plc-interface.md)';
         ns.addVariable(opts);
+      } else if (tag.writable && engine.watchdogTag?.has(tag.path)) {
+        /* roofing: PLC/Cmd/MesWatchdog (UInt32), written by Fuuz every few seconds (contracts/roll-former-hmi.md § D6) */
+        const path = tag.path;
+        opts.accessLevel = 'CurrentRead | CurrentWrite';
+        opts.userAccessLevel = 'CurrentRead | CurrentWrite';
+        opts.description = 'Fuuz watchdog: write any changing UInt32 every few seconds; unchanged for watchdogSec = Fuuz gone';
+        opts.value = {
+          get: () => new Variant({ dataType: DataType.UInt32, value: coerce('UInt32', engine.val[i]) }),
+          set: variant => {
+            if (typeof variant.value !== 'number') { return StatusCodes.BadTypeMismatch; }
+            const r = engine.writeWatchdogByPath(path, variant.value);
+            return r.ok ? StatusCodes.Good : StatusCodes.BadInvalidArgument;
+          }
+        };
+        ns.addVariable(opts);
       } else if (tag.writable) {
         const path = tag.path;
         const mc = engine.requestTag.get(path);

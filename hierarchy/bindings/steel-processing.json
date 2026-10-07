@@ -67,6 +67,21 @@
       "status": "proposed",
       "description": "Create EquipmentModule RF01-HPU \"Punch and shear hydraulics\" (Hydraulic power unit (pump set, tank, filtration)) under RF01"
     },
+    "RF01-STACKER": {
+      "code": "RF01-STACKER",
+      "status": "proposed",
+      "description": "Create EquipmentModule RF01-STACKER \"Run-out table and stacker\" (Run-out table and panel stacker) under RF01"
+    },
+    "RF01-BUNDLER": {
+      "code": "RF01-BUNDLER",
+      "status": "proposed",
+      "description": "Create EquipmentModule RF01-BUNDLER \"Bundler (strapping, scale)\" (Panel bundler (strapping with scale)) under RF01"
+    },
+    "RF01-TAGPRN": {
+      "code": "RF01-TAGPRN",
+      "status": "proposed",
+      "description": "Create EquipmentModule RF01-TAGPRN \"Bundle tag printer\" (Bundle tag printer (line label printer)) under RF01"
+    },
     "WC-RF02": {
       "code": "WC-RF02",
       "status": "existing"

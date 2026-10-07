@@ -55,6 +55,8 @@ export class Engine {
     this.keepRings = opts.keepRings !== false;
     this.randomSensorFaults = opts.randomSensorFaults !== false;
     this.listeners = { event: [], fact: [], command: [], truth: [], warn: [] };
+    /* wall clock for the roofing heartbeat and Fuuz watchdog (live: Date.now; headless/backfill/tests: sim time) */
+    this.wallNow = opts.wallNow || null;
     this.warnings = [];
     this.nanCount = 0;
 
@@ -96,6 +98,9 @@ export class Engine {
     this.machineByKey = new Map(this.machines.map(m => [m.key, m]));
     this.requestTag = new Map();
     for (const m of this.machines) { if (m.std.CmdRequest !== undefined) { this.requestTag.set(this.tags[m.std.CmdRequest].path, m); } }
+    /* roofing: PLC/Cmd/MesWatchdog is the other writable node (Fuuz alive; contracts/roll-former-hmi.md § D6) */
+    this.watchdogTag = new Map();
+    for (const m of this.machines) { if (m.roof) { this.watchdogTag.set(this.tags[m.roof.tag.Watchdog].path, m); } }
 
     /* sampling buckets */
     const byStep = new Map();
@@ -340,6 +345,25 @@ export class Engine {
     const m = this.requestTag.get(path);
     if (!m) { return { processed: false, error: 'not a command mailbox: ' + path }; }
     return m.writeRequest(raw, this.now, 'opcua');
+  }
+
+  /* the PLC/Cmd/MesWatchdog write (OPC UA): any changed value proves Fuuz is alive */
+  writeWatchdogByPath(path, value) {
+    const m = this.watchdogTag.get(path);
+    if (!m) { return { ok: false, error: 'not a watchdog node: ' + path }; }
+    const r = m.roof.writeWatchdog(value);
+    if (r.ok) { this.setStd(m.roof.tag.Watchdog, Number(value), this.now); }
+    return r;
+  }
+
+  /* control API: the machine side of a roofing line (start / stop / e-stop / key switches / scenarios) */
+  roofAction(code, body) {
+    const m = this.machineByCode.get(code);
+    if (!m) { throw Object.assign(new Error('unknown machine ' + code), { status: 404 }); }
+    if (!m.roof) { throw Object.assign(new Error(code + ' is not a roofing line (plc.roofing)'), { status: 409 }); }
+    const r = m.roof.scenario(body || {}, this.now);
+    m.publishStd(this.now);
+    return { code, ...r, roof: m.roof.summary() };
   }
 
   /* control API helper: as if PLC/Cmd/Request had been written with the next seq */

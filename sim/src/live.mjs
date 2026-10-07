@@ -131,7 +131,7 @@ export class LiveSim {
     /* seqs: time-based for a fresh apply; persisted (+ margin after a crash) when resuming (machine.mjs) */
     const engine = new Engine(loaded.plant, {
       seed, startMs, profile: loaded.profile, faultRate: this.tun.faultRate, noise: this.tun.noise, modes,
-      autoMes: this.autoMes, keepRings: true, resumeSeqs: resumeSeqs || null
+      autoMes: this.autoMes, keepRings: true, resumeSeqs: resumeSeqs || null, wallNow: () => Date.now()
     });
     /* address space first: if it cannot be built, the previous plant stays active and served */
     if (this.opcua) {

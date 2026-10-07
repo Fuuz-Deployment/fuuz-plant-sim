@@ -77,6 +77,7 @@ remembers its last size, seed, modes and enabled set.
 make two simulators drive the same physical asset. To get "machinery from several industries", enable
 or disable lines inside the active plant, or switch type: both are instant and persisted.
 | POST | `/machines/:code/command` | `{type, payload, code?}` | test helper: exactly as if `PLC/Cmd/Request` had been written with the next seq. → the result. Lets the console and tests drive an MES-driven line with no gateway. |
+| POST | `/machines/:code/roof` | `{action, value?}` | roofing lines only (v1.4, roll-former-hmi.md §6): the machine side Fuuz never controls. `start`, `stop`, `estop`, `reset`, `rollset`, `coilTag`, `printer`, `manual`, `maintenance`, `autostart`, `bundleReset` → `{code, ok, message, roof}` (409 when the line is not a roofing line). |
 
 ## Backfill (history into QuestDB)
 | Method | Path | Body | Returns |

@@ -54,7 +54,61 @@ export function standardTags(machine) {
     tags.push(t('PLC/Cmd/LastSeq', 'UInt32', 'COUNTER'));
     tags.push(t('PLC/Cmd/LastResult', 'String', 'STRING'));
   }
+  if (machine.plc.roofing) { tags.push(...roofingTags(t)); }
   return tags;
+}
+
+/* plc.roofing defaults (contracts/roll-former-hmi.md § Configuration) */
+export const ROOFING_DEFAULTS = {
+  watchdogSec: 30,          /* PLC/Cmd/MesWatchdog unchanged this long (wall clock) → Fuuz is gone (D6) */
+  watchdogRequired: true,   /* DownloadJob refused (WATCHDOG_LOST) until the watchdog has moved */
+  maxLines: 64,             /* DownloadJob TOO_MANY_LINES above this */
+  minPanelMm: 300, maxPanelMm: 15000,
+  bundlePieces: 50,         /* when the download carries no bundle rule */
+  holdDecelMs: 3000,        /* Holding (9) → Held (10) */
+  unholdMs: 3000,           /* Unholding (11) → Execute (5) */
+  labels: 500,              /* tag printer roll */
+  gaugeSigmaMm: 0.003,      /* thickness sensor noise */
+  autostartMs: 5000         /* autostart: the simulated operator presses start this long after the permissive */
+};
+
+/* Packaging-line control states (Roll Former HMI-SPEC §1.2, B 4add42b98): Status/PackState carries the code (1-17). */
+export const PACK_STATES = ['', 'Stopped', 'Starting', 'Idle', 'Suspended', 'Execute', 'Stopping', 'Aborting', 'Aborted', 'Holding', 'Held', 'Unholding', 'Suspending', 'Unsuspending', 'Resetting', 'Completing', 'Complete', 'Clearing'];
+export const PACK_MODES = ['', 'Production', 'Maintenance', 'Manual'];
+export const PAUSE_STATES = ['None', 'Requested', 'Holding', 'Paused', 'ResumeRequested'];
+
+/*
+ * Roofing control points (contracts/roll-former-hmi.md, HMI-SPEC §3.1). Subscription 'R' = real time with
+ * store-and-forward (the brief: S&F on every new L2→L3 roofing point); PLC/Cmd/MesWatchdog is written by Fuuz.
+ */
+function roofingTags(t) {
+  const r = (name, dataType, cls, extra = {}) => t(name, dataType, cls, { subscription: 'R', ...extra });
+  return [
+    r('Roof/ProfileCode', 'String', 'STRING'),
+    r('Tooling/RollSetId', 'String', 'STRING'),
+    r('Roof/PanelLengthSp', 'Double', 'SETPOINT', { unit: 'mm' }),
+    r('Roof/PanelLengthAct', 'Double', 'PROCESS', { unit: 'mm' }),
+    r('Bundle/Number', 'UInt32', 'STATE'),
+    r('Bundle/Pieces', 'UInt32', 'STATE', { unit: 'pcs' }),
+    r('Bundle/Full', 'Boolean', 'STATE'),
+    r('Bundle/WeightKg', 'Double', 'PROCESS', { unit: 'kg' }),
+    r('Coil/Id', 'String', 'STRING'),
+    r('Coil/ColorCode', 'String', 'STRING'),
+    r('Coil/Coating', 'String', 'STRING'),
+    r('Coil/GaugeMm', 'Double', 'PROCESS', { unit: 'mm', sampleMs: 5000 }),
+    r('Tag/PrintedSeq', 'UInt32', 'STATE'),
+    r('Permissive/Granted', 'Boolean', 'STATE'),
+    r('Permissive/Seq', 'UInt32', 'STATE'),
+    r('Permissive/LimitRemaining', 'Int32', 'STATE', { unit: 'pcs' }),
+    r('Pause/Requested', 'Boolean', 'STATE'),
+    r('Pause/State', 'Int32', 'ENUM', { states: PAUSE_STATES }),
+    r('Job/Id', 'String', 'STRING'),
+    r('Job/Checksum', 'UInt32', 'STATE'),
+    r('Status/PackState', 'Int32', 'ENUM', { states: PACK_STATES }),
+    r('Status/PackMode', 'Int32', 'ENUM', { states: PACK_MODES }),
+    r('PLC/Heartbeat', 'UInt32', 'COUNTER'),
+    t('PLC/Cmd/MesWatchdog', 'UInt32', 'COUNTER', { writable: true, subscription: 'none' })
+  ];
 }
 
 /* Merge an archetype with instance overrides: params override, same-name signals/failure modes/alarms replace. */
@@ -171,7 +225,8 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
             facts: n.machine.plc?.facts !== false,
             commands: !!n.machine.plc?.commands || n.machine.mode === 'mesDriven',
             countBatchPieces: n.machine.plc?.countBatchPieces ?? 10,
-            countBatchSec: n.machine.plc?.countBatchSec ?? 30
+            countBatchSec: n.machine.plc?.countBatchSec ?? 30,
+            roofing: n.machine.plc?.roofing ? { ...ROOFING_DEFAULTS, ...n.machine.plc.roofing } : null
           },
           availability: n.machine.availability || {},
           quality: n.machine.quality || {},
