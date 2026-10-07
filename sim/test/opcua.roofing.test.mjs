@@ -72,7 +72,9 @@ test('DownloadJob through PLC/Cmd/Request: ACK in LastResult, Job/Id and the UIn
   await sleep(1200);
   assert.equal((await read('Job/Id')).value, 'TEST-WO-RF-0001');
   assert.equal((await read('Job/Checksum')).value, sum);
-  assert.equal((await read('Status/PackState')).value, 3, 'job held, not started = Idle (3)');
+  /* the live server runs on the wall clock: inside a planned shift break the line is PlannedDown, PackState Stopped (1) */
+  const inBreak = (await read('Status/StateName')).value === 'PlannedDown';
+  assert.equal((await read('Status/PackState')).value, inBreak ? 1 : 3, inBreak ? 'planned break = Stopped (1)' : 'job held, not started = Idle (3)');
   /* a grant with the wrong checksum: NACK with a reasonCode in LastResult */
   await writeStr('PLC/Cmd/Request', JSON.stringify({ seq: seq + 1, code: 'CMD-RF-T2', type: 'PermissiveGrant', payload: { workOrderNumber: 'TEST-WO-RF-0001', checksum: 1, limitPieces: 1 } }));
   const nack = JSON.parse((await read('PLC/Cmd/LastResult')).value);
