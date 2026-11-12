@@ -1,0 +1,14 @@
+{
+  "name": "ecoat-plantsim",
+  "version": "0.1.0",
+  "private": true,
+  "description": "E-coat line module for the plant sim: an OPC UA server (ns=1 string node ids, UNS paths) driven by the same hoist schedule the Process Configuration screen plans.",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild ../src/plan.ts --format=esm --outfile=lib/plan.mjs --log-level=error && esbuild ../src/model.ts --format=esm --outfile=lib/model.mjs --log-level=error",
+    "start": "node ecoat-sim.mjs",
+    "check": "node client-check.mjs"
+  },
+  "dependencies": { "node-opcua": "2.153.0" },
+  "devDependencies": { "esbuild": "0.21.5" }
+}

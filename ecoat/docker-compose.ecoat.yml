@@ -1,0 +1,12 @@
+# Adds the e-coat module to the existing plant-sim compose network without touching its other services.
+# From C:\Users\Craig\.fuuz-agents\plant-sim\docker (the project name plant-sim keeps it on the same network):
+#   docker compose -p plant-sim -f docker-compose.yml -f <path to this file> up -d --build ecoat-sim
+# The build context below is the processConfiguration folder; edit the path to where this repo lives.
+services:
+  ecoat-sim:
+    build:
+      context: D:/dev/fuuz/.claude/worktrees/schedule-app-batch-production-5b9b61/fuuz/accelerators/isa95-pure-mes/screens/processConfiguration
+      dockerfile: plantsim/Dockerfile
+    command: ["node", "ecoat-sim.mjs", "--port", "4870", "--speed", "1"]
+    ports: ["4870:4870"]
+    restart: unless-stopped
