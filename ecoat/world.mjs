@@ -7,7 +7,8 @@ import { PRESETS } from './lib/model.mjs';
 
 const DIP = PRESETS.find(p => p.code === 'MOCK-ECOAT-DIP').config;
 const MIX = ['F150', 'SD', 'F150', 'RANGER', 'F150', 'SD', 'F150', 'RANGER', 'SD', 'F150', 'RANGER', 'F150', 'SD', 'F150'];
-const QTY = { F150: 6, SD: 4, RANGER: 8 };
+const QTY = { F150: 1, SD: 1, RANGER: 1 };                    // one job = one finished frame
+const AREA_A = { F150: 960, SD: 640, RANGER: 1280 };            // e-coat current at the start of the dip: depends on the frame's surface area
 const OVEN_SECONDS = [3, 8, 8, 4].map(m => m * 60);   // flash, bake 1, bake 2, cool: residence of one carrier
 const OVEN_START_DELAY = 3;                            // minutes from leaving the last tank to entering the oven
 
@@ -94,7 +95,7 @@ export function createWorld(opts) {
     if (k.kind === 'ecoat') {
       const d = q.dwellS, on = q.occupied;
       const volts = on ? 250 * Math.min(1, d / 25) : 0;
-      const amps = on ? q.qty * 160 * Math.exp(-d / 75) * (volts / 250) : 0;
+      const amps = on ? (AREA_A[q.recipe] || 960) * Math.exp(-d / 75) * (volts / 250) : 0;
       // film grows with charge: asymptote 21 um, 18 um when the low-film scenario is on (drum B)
       const asym = state.filmLow ? 17.4 : 21.4;
       out.RectifierVoltage = volts + (on ? 1.2 * noise(key + 'V', s, 5) : 0);
