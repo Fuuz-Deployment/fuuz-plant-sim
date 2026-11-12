@@ -18,7 +18,7 @@ const out = { device: 0, link: 0, subs: 0, kept: 0 };
 
 if (!have('device', 'ecoatSimOpcua')) { if (APPLY) make('device', { id: 'ecoatSimOpcua', name: 'e-coat sim OPC UA', description: 'E-coat line module for the plant sim (plantsim/ecoat-sim.mjs in processConfiguration); same convention as plantSimOpcua.', deviceDriverId: 'opcuaClient', active: true, statusSyncIntervalSeconds: 60, configuration: { endpoint: ENDPOINT, applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' } }); out.device++; } else out.kept++;
 if (!have('deviceGatewayDevice', 'plant-sim-gateway.ecoatSimOpcua')) { if (APPLY) make('deviceGatewayDevice', { id: 'plant-sim-gateway.ecoatSimOpcua', deviceGatewayId: 'plant-sim-gateway', deviceId: 'ecoatSimOpcua' }); out.link++; } else out.kept++;
-const existing = new Set(nodes(gql('{ deviceSubscription(first:1000, where:{id:{_startsWith:"ps.MOCK-ECOAT"}}){ edges{ node{ id } } } }').deviceSubscription));
+const existing = new Set(nodes(gql('{ deviceSubscription(first:1000, where:{deviceGatewayDeviceId:{_eq:"plant-sim-gateway.ecoatSimOpcua"}}){ edges{ node{ id } } } }').deviceSubscription).map(n => n.id));
 tags.forEach(t => {
   const id = 'ps.' + [t.unit, t.module, t.name].filter(Boolean).join('.');
   if (existing.has(id)) { out.kept++; return; }

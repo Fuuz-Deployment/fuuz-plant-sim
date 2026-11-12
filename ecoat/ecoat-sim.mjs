@@ -56,7 +56,7 @@ if (SPEC) {
 }
 
 // ---- the server
-const server = new OPCUAServer({ port: PORT, resourcePath: PATH, buildInfo: { productName: 'EcoatPlantSim', buildNumber: '0.1.0' }, securityPolicies: [SecurityPolicy.None], securityModes: [MessageSecurityMode.None], allowAnonymous: true });
+const server = new OPCUAServer({ port: PORT, alternateHostname: (process.env.ECOAT_HOSTS || "ecoat-sim,localhost").split(","), maxAllowedSessionNumber: 500, maxConnectionsPerEndpoint: 500, resourcePath: PATH, buildInfo: { productName: 'EcoatPlantSim', buildNumber: '0.1.0' }, securityPolicies: [SecurityPolicy.None], securityModes: [MessageSecurityMode.None], allowAnonymous: true });
 await server.initialize();
 const as = server.engine.addressSpace, ns = as.getOwnNamespace();
 const objs = new Map();
