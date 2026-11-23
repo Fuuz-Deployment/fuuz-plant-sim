@@ -14,7 +14,6 @@
  * MOCK_NETCTL=0 makes netctl answer 502, as it does locally with no gateway running.
  */
 import http from 'node:http';
-import { mockHost } from './host.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +21,7 @@ import { buildCatalog } from './catalog.mjs';
 import { MockPlant } from './engine.mjs';
 import { createServices } from './services.mjs';
 /* the real sim's host identity builder (pure, Node built-ins only), so the mock /host has the exact shape */
-import { hostInfo } from '../../sim/src/host.mjs';
+import { hostInfo as simHostInfo } from '../../sim/src/host.mjs';
 const MOCK_STARTED = Date.now();
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.ico': 'image/x-icon' };
@@ -35,7 +34,7 @@ const csvCell = v => {
 export const TAG_CSV_COLUMNS = ['nodeId', 'path', 'site', 'area', 'line', 'workunit', 'module', 'signal', 'dataType', 'unit', 'class', 'lo', 'hi', 'sampleMs', 'deadband', 'push', 'subscription', 'writable', 'standard'];
 
 export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-processing', size = process.env.MOCK_SIZE || 'M',
-  seed = Number(process.env.MOCK_SEED || 20261004), timeFactor = Number(process.env.MOCK_TF || 10), staticDir = null, applyDelayMs = 800, prerollMin = Number(process.env.MOCK_PREROLL_MIN ?? 120), serviceOpts = {}, hostInfo = mockHost } = {}) {
+  seed = Number(process.env.MOCK_SEED || 20261004), timeFactor = Number(process.env.MOCK_TF || 10), staticDir = null, applyDelayMs = 800, prerollMin = Number(process.env.MOCK_PREROLL_MIN ?? 120), serviceOpts = {}, hostInfo } = {}) {
   const catalog = buildCatalog();
   let sim = null;
   const sse = new Set();
@@ -113,15 +112,13 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
     }
     if (m === 'GET' && (pathname === '/' || pathname === '/health')) { return send(200, health()); }
     if (m === 'GET' && pathname === '/host') {
-      return send(200, hostInfo({
+      /* injected hostInfo (tests) wins; null means "not available"; by default the real sim's builder, so the shape is exact */
+      if (hostInfo === null) { return send(404, { error: 'Host metadata not available' }); }
+      if (hostInfo !== undefined) { return send(200, typeof hostInfo === 'function' ? hostInfo() : hostInfo); }
+      return send(200, simHostInfo({
         env: { SIM_HOST_LABEL: process.env.MOCK_HOST_LABEL || 'Mock host (console dev)', SIM_HOST_DESCRIPTION: process.env.MOCK_HOST_DESCRIPTION || 'ui/mock: no real hardware behind this', SIM_DOCKER_HOST: null, SIM_DOCKER_VERSION: null },
         startedAt: MOCK_STARTED, version: 'mock', plant: health().plant
       }));
-    }
-
-    if (m === 'GET' && pathname === '/host') {
-      if (!hostInfo) { return send(404, { error: 'Host metadata not available' }); }
-      return send(200, typeof hostInfo === 'function' ? hostInfo() : hostInfo);
     }
 
     if (seg[0] === 'plant-types') {
