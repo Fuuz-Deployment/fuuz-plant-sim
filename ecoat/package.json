@@ -5,7 +5,7 @@
   "description": "E-coat line module for the plant sim: an OPC UA server (ns=1 string node ids, UNS paths) driven by the same hoist schedule the Process Configuration screen plans.",
   "type": "module",
   "scripts": {
-    "build": "esbuild ../src/plan.ts --format=esm --outfile=lib/plan.mjs --log-level=error && esbuild ../src/model.ts --format=esm --outfile=lib/model.mjs --log-level=error",
+    "build": "node build.mjs",
     "start": "node ecoat-sim.mjs",
     "check": "node client-check.mjs"
   },

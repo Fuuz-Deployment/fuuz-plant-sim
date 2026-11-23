@@ -1,12 +1,15 @@
 # Adds the e-coat module to the existing plant-sim compose network without touching its other services.
-# From C:\Users\Craig\.fuuz-agents\plant-sim\docker (the project name plant-sim keeps it on the same network):
-#   docker compose -p plant-sim -f docker-compose.yml -f <path to this file> up -d --build ecoat-sim
-# The build context below is the processConfiguration folder; edit the path to where this repo lives.
+# Run from the repo's docker/ folder (the project name plant-sim keeps it on the same network):
+#   $env:PROCESS_CONFIG_SRC = '<path>\fuuz-isa95-mes\fuuz\accelerators\isa95-pure-mes\screens\processConfiguration\src'
+#   docker compose -p plant-sim -f docker-compose.yml -f ../ecoat/docker-compose.ecoat.yml up -d --build ecoat-sim
+# PROCESS_CONFIG_SRC is the MES app's planner source (csFuuz/fuuz-isa95-mes). It is read at build time and not copied here.
 services:
   ecoat-sim:
     build:
-      context: D:/dev/fuuz/.claude/worktrees/schedule-app-batch-production-5b9b61/fuuz/accelerators/isa95-pure-mes/screens/processConfiguration
-      dockerfile: plantsim/Dockerfile
+      context: .
+      dockerfile: Dockerfile
+      additional_contexts:
+        mes_src: ${PROCESS_CONFIG_SRC:?set PROCESS_CONFIG_SRC to the processConfiguration/src folder of fuuz-isa95-mes}
     command: ["node", "ecoat-sim.mjs", "--port", "4870", "--speed", "1"]
     ports: ["4870:4870"]
     restart: unless-stopped

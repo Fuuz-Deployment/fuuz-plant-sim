@@ -13,3 +13,5 @@ ui/test/screens/
 docker/fuuz-proxy/certs/
 # fuuz-connect manifests (ids + topics of what was created on a tenant)
 edge/state/
+# e-coat build output (bundled from the MES app's planner)
+ecoat/lib/

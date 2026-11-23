@@ -2,12 +2,13 @@
 
 An OPC UA server for the e-coat line, in the plant sim's own convention: node ids `ns=1;s=ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/<unit>/<module>/<Signal>`, with the MES equipment codes in the path, so the platform reads it exactly like the coil line (device subscriptions of type `nodeValues` through the plant-sim gateway).
 
-**What it simulates (133 tags, 18 pieces of equipment):** the same hoist plan the Process Configuration screen shows (`../src/plan.ts`) is the choreography. Fourteen carriers released ten minutes apart, repeated. So tank occupancy, carrier ids, dwell seconds and the two hoists' position, motion state and load come from the schedule; on top of that: bath temperature, level, pH and conductivity per tank, phosphate acid points, cleaner alkalinity, e-coat rectifier voltage and current (current decays as the film builds, and follows the number of frames on the rack), film build in microns, solids and anode-cell flow, oven zone setpoint and actual temperature with the dip when a carrier enters, burner and fan state, conveyor speed, carriers in line and completed.
+**What it simulates (133 tags, 18 pieces of equipment):** the same hoist plan the Process Configuration screen shows (the MES app's `processConfiguration/src/plan.ts`) is the choreography. Fourteen carriers released ten minutes apart, repeated. So tank occupancy, carrier ids, dwell seconds and the two hoists' position, motion state and load come from the schedule; on top of that: bath temperature, level, pH and conductivity per tank, phosphate acid points, cleaner alkalinity, e-coat rectifier voltage and current (current decays as the film builds, and follows the number of frames on the rack), film build in microns, solids and anode-cell flow, oven zone setpoint and actual temperature with the dip when a carrier enters, burner and fan state, conveyor speed, carriers in line and completed.
 
 **Control nodes** under `.../Sim`: `SimSpeed` (writable, 1 = real time, 120 = two simulated minutes per second), `ScenarioFilmLow` (writable: low solids and low film, the "paint drum B" story), `SimClock`.
 
 ```
-npm install && npm run build      # build copies the planner out of ../src into lib/
+# needs the MES app's planner source (csFuuz/fuuz-isa95-mes). Clone it next to this repo or set PROCESS_CONFIG_SRC.
+npm install && npm run build      # bundles plan.ts and model.ts from PROCESS_CONFIG_SRC into lib/
 node ecoat-sim.mjs --speed 60     # --port 4870 --path /UA/PlantSim --spec (writes tags.json)
 node client-check.mjs opc.tcp://localhost:4870/UA/PlantSim 25     # connects as the gateway would and checks the values
 ```
@@ -15,7 +16,7 @@ node client-check.mjs opc.tcp://localhost:4870/UA/PlantSim 25     # connects as 
 
 ## Putting it on the plant sim (needs your OK: it adds a container to your Docker stack)
 1. `docker-compose.ecoat.yml` adds one service, `ecoat-sim`, to the `plant-sim` project network (the coil sim and the gateway are not touched).
-2. `node wire-tenant.cjs --apply` creates the device `ecoatSimOpcua`, the gateway link `plant-sim-gateway.ecoatSimOpcua` and 130 subscriptions `ps.<unit>.<module>.<signal>` in the tenant. Dry run by default.
+2. `TENANT_HELPER=<path to the MES app's seed/tenant.cjs> node wire-tenant.cjs` is a dry run; adding `--apply` with `ECOAT_ALLOW_TENANT_WRITES=1` creates the device `ecoatSimOpcua`, the gateway link `plant-sim-gateway.ecoatSimOpcua` and 130 subscriptions `ps.<unit>.<module>.<signal>` in the tenant. Dry run by default.
 3. Edge mapping rules (state to equipment state history, and so on) come after that, through the Edge Mapping screens.
 
 ## What this is not

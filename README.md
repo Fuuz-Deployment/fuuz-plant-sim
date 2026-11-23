@@ -1,5 +1,13 @@
 # plant-sim
 
+> **Split out of `csFuuz/fuuz`** (2026-11-22), with history. This repo is a companion to the MES ISA 95 app and does not contain its code.
+>
+> **Sibling dependencies (clone next to this repo, never copy in):**
+> - `csFuuz/fuuz-isa95-mes`: the **isa95-pure-mes** app. The simulator uses its Equipment codes (snapshot in `hierarchy/`), and `ecoat/` builds from its Process Configuration planner (`PROCESS_CONFIG_SRC`, see `ecoat/README.md`).
+> - The **mesIsa95** Fuuz tenant (self-hosted). Connection settings go in `docker/.env` (gitignored): `FUUZ_API_URL`, `FUUZ_TENANT`, `FUUZ_API_KEY`. The URLs in the docs are placeholders (`<fuuz-host>`, `<tailnet>`, `<pc-name>`).
+> - Docker (Desktop on Windows) to run the stack. Nothing here writes to the tenant unless you explicitly run the tools that do.
+> - `ecoat/` is the e-coat line OPC UA simulator, moved here from `isa95-pure-mes/screens/processConfiguration/plantsim`. Its `wire-tenant.cjs` is a dry run unless `--apply` and `ECOAT_ALLOW_TENANT_WRITES=1` are both given.
+
 A local plant simulator for the **isa95-pure-mes** app on **mesIsa95**. Pick a plant type and it
 runs that factory over OPC UA, using the app's own Equipment codes. A Fuuz gateway (Phase F) stores
 every sample in QuestDB at the edge. It pushes a few facts to the MES in real time through
