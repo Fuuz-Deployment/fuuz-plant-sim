@@ -60,6 +60,20 @@ test('namespace index 1 is urn:plant-sim; browse path = Equipment codes; node id
   assert.equal(desc.value.value.text, 'Roll forming line (fixture)', 'WorkUnit description = archetype name');
 });
 
+test('one session can hold one subscription per data point (the Fuuz gateway does this; node-opcua allows 10)', async () => {
+  const caps = srv.opcua.server.engine.serverCapabilities;
+  assert.ok(caps.maxSubscriptionsPerSession >= 400 && caps.maxSubscriptions >= caps.maxSubscriptionsPerSession, 'room for size L (346) on one session');
+  const subs = [];
+  try {
+    for (let i = 0; i < 120; i++) {
+      subs.push(await session.createSubscription2({ requestedPublishingInterval: 1000, requestedLifetimeCount: 100, requestedMaxKeepAliveCount: 10, publishingEnabled: false }));
+    }
+    assert.equal(subs.length, 120);
+  } finally {
+    for (const s of subs) { await s.terminate().catch(() => {}); }
+  }
+});
+
 test('analog items carry EngineeringUnits and EURange', async () => {
   const br = await session.browse({ nodeId: id('RF01-STANDS/GearboxVibration'), referenceTypeId: 'HasProperty', includeSubtypes: true, nodeClassMask: 0, resultMask: 63 });
   const props = Object.fromEntries(br.references.map(r => [r.browseName.name, r.nodeId.toString()]));
@@ -74,11 +88,15 @@ test('analog items carry EngineeringUnits and EURange', async () => {
 });
 
 test('a MES-driven line with no cut line is Starved / WAIT_JOB; values carry sim-time source timestamps', async () => {
-  assert.equal((await read(id('Status/StateName'))).value.value, 'Starved');
-  assert.equal((await read(id('Status/Reason'))).value.value, 'WAIT_JOB');
+  /* the live server starts on the wall clock: inside a planned shift break the line is PlannedDown instead (time of day,
+     not a defect; seen 2026-10-07 at 09:00 Detroit) */
+  const name = (await read(id('Status/StateName'))).value.value;
+  const inBreak = name === 'PlannedDown';
+  assert.equal(name, inBreak ? 'PlannedDown' : 'Starved');
+  if (!inBreak) { assert.equal((await read(id('Status/Reason'))).value.value, 'WAIT_JOB'); }
   assert.equal((await read(id('Status/Mode'))).value.value, 'MesDriven');
   const st = await read(id('Status/State'));
-  assert.equal(st.value.value, 4);
+  assert.equal(st.value.value, inBreak ? 7 : 4);
   assert.ok(st.sourceTimestamp instanceof Date);
 });
 
@@ -192,6 +210,10 @@ test('control API views agree with the wire', async () => {
   const health = await get('/');
   assert.equal(health.ok, true);
   assert.equal(health.plant.type, 'example');
+  const host = await get('/host');
+  assert.equal(host.simulator, true);
+  assert.equal(host.sim.plant.type, 'example', '/host carries the active plant');
+  assert.ok(host.hostLabel && host.container.cpu.cores >= 1);
 });
 
 test('control API v1.1: /state.plant, SSE state == /state body, plant event, unapplied tag list, CSV order, workUnit on records, limits', async () => {

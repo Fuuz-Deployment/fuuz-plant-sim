@@ -11,7 +11,7 @@ HANDOFF.md and Agent C takes over.
   - The gateway image is the **build** one (`public.ecr.aws/fuuz/build/…`, 2026.9.1.987). React-in-Fuuz identifies as a build environment, and the production image refused to connect. Paired as `plant-sim-gateway`.
 - **The gateway config sync is 60 s** (`configSyncIntervalSeconds` in config.json).
 - **Ports:**
-  - gateway UI: :5700, tailnet https://<pc-name>.<tailnet>.ts.net:10000;
+  - gateway UI: open it directly at **http://<pc-name>.<tailnet>.ts.net:5700** (plain HTTP on the tailnet; locally http://localhost:5700). Never use a Tailscale Serve HTTPS port: the UI opens its IPC websocket on `WS_IPC_PORT` 5700 at the same host, so behind https://…:10000 it cannot connect and looks unauthenticated. The :10000 serve has been removed;
   - :4860 is the **netctl API**, not the gateway UI;
   - console: tailnet :8443; QuestDB: tailnet :9443.
 - **netctl shares the gateway's network namespace.** Recreate the two together. Compose restarts
@@ -101,7 +101,7 @@ Reads `FUUZ_API_URL=https://api-<fuuz-host>.<tailnet>.ts.net`, `FUUZ_TENANT=mesI
 **Dry run by default**; `--apply` writes; `--teardown` removes everything it created (by its deterministic ids).
 1. **Find gateways:** `deviceGateway{ id name statusOk socketActive statusLastUpdatedAt applicationVersion hostname }`.
    Prefer `plant-sim-gateway`, else the first healthy one. None healthy → print the pairing steps and the gateway UI link
-   (https://<pc-name>.<tailnet>.ts.net:10000) and exit 2.
+   (http://<pc-name>.<tailnet>.ts.net:5700, plain HTTP, never through a Tailscale Serve HTTPS port) and exit 2.
 2. **Device** `plantSimOpcua` (opcuaClient, `opc.tcp://plant-sim:4850/UA/PlantSim`, security None) and, optionally,
    `plantSimQuestdb` (questdb). Upsert `DeviceGatewayDevice` for each.
 3. **One subscription per data point** (Craig, 2026-10-05; the proveit one-subscription-per-IotTag
@@ -208,6 +208,59 @@ ECharts, Fuuz styling standard, dark-first, dense scrolling tables (10k+ rows), 
   offline budget (from harness `/ingest` and `/offline-budget`, read through an HTTPClient device on the gateway, so
   the tenant never needs to reach the PC directly).
 - Add a route and a menu entry (module access files), and link from Equipment / Work Center screens.
+
+#### F2. Integration monitoring in the cloud: Floor, WorkUnit and Connectivity (Craig, 2026-10-05)
+The sim console's monitoring must also live **in the isa95 app on mesIsa95**, so that what our machine
+integrations are doing can be seen outside the operational screens. These are views of the Edge Data
+Explorer, or companion screens linked from it. **Agent D designs the UX** (the spec is relayed by the
+coordinating session). Same rules as all screens: inline web flows only, harness and tests, and the
+tenant write list to Craig before deploy.
+
+**Floor** (cloud twin of the console's Floor tab):
+- Area › Line › WorkUnit tiles: live state and reason, key signals (speed, counts, the worst health
+  indicator), and **data freshness**: the age of the newest value against the point's expected rate.
+- Which device and subscription feed each tile.
+- Exceptions first: stale feeds, faulted lines, open alarms.
+- Source: `EdgeDataPoint` current values, keyed to Equipment by the hierarchy sync.
+
+**WorkUnit** (cloud twin of the console's WorkUnit tab):
+- per point: value, Δ from prior, observed vs configured sample rate, quality, age, the feeding
+  subscription and topic, and the binding role and result;
+- a state timeline;
+- history from the cloud historian (`EdgeDataPointValue`, 5-min rollups), with a link to edge
+  QuestDB history.
+
+**Connectivity** (edge → cloud):
+- **Gateway status**, derived from the DeviceGateway fields:
+
+  | Status | Rule |
+  |---|---|
+  | **Online** | `statusOk` and `now − statusLastUpdatedAt ≤ 2 × statusSyncIntervalSeconds` |
+  | **Offline** | the heartbeat is older than that. Show the **last-seen time**. |
+  | **Reconnecting / catching up** | the heartbeat is fresh again, but a backlog remains (below) |
+
+  - The heartbeat was measured every **30 s** on 2026-10-05, so offline shows within **about 60 s**
+    by default. For the demo, set `statusSyncIntervalSeconds` lower (e.g. 10 → offline within
+    ~20 s). That is a tenant write on the DeviceGateway row and goes on the write list.
+  - `socketActive` is **null on this build** (the subscription-service socket issue,
+    PHASE0-PROBES.md). Show it when it is present, but never rely on it for the online/offline rule.
+- **Device status:** `Device.active`, plus the gateway's last device status where the driver reports it.
+- **Per subscription:**
+  - last data received (the newest `EdgeDataPoint.recordedAt` among its points);
+  - receive lag, meaning `receivedAt − recordedAt`. It is large during a store-and-forward replay,
+    which is what makes the drain visible;
+  - a stale flag.
+- **Backlog draining after a reconnect:**
+  - real-time facts: sim `factsSeq` vs `EdgeFactCursor.lastSeq` per WorkUnit (PLAN §9);
+  - 5-minute streams: watermark lag (harness `/streams`, or the Phase F `sync_state`);
+  - a chart of backlog and receive lag over time, showing the drain;
+  - the reconcile result once it has caught up.
+- **Acceptance:**
+  - **Cut WAN** (netctl) or **stop the gateway container** → the screen shows Offline, with
+    last-seen, within about a minute (default interval);
+  - restore → Reconnecting while the backlog drains, then Online with the backlog at 0, and per-point
+    freshness recovering;
+  - all of this is tested in the harness with mocked status sequences, and once live on the PC stack.
 
 ### G. Demo in four steps (DEMO.md)
 1. `docker compose --profile gateway up -d` (already running on the PC).

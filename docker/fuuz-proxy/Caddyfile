@@ -14,8 +14,8 @@
 	admin off
 }
 
-api.{$FUUZ_PAIR_HOST}, api.{$FUUZ_UPSTREAM_API}, api.{$FUUZ_INTERNAL_HOST} {
-	tls /certs/cert.pem /certs/key.pem
+# Everything that must reach the API host. Websockets and long-polling pass through reverse_proxy.
+(to_api) {
 	reverse_proxy https://{$FUUZ_UPSTREAM_API} {
 		header_up Host {$FUUZ_UPSTREAM_API}
 		transport http {
@@ -24,12 +24,25 @@ api.{$FUUZ_PAIR_HOST}, api.{$FUUZ_UPSTREAM_API}, api.{$FUUZ_INTERNAL_HOST} {
 	}
 }
 
+api.{$FUUZ_PAIR_HOST}, api.{$FUUZ_UPSTREAM_API}, api.{$FUUZ_INTERNAL_HOST} {
+	tls /certs/cert.pem /certs/key.pem
+	import to_api
+}
+
+# The internal app host. Only the API host serves the Socket.IO bus: on the app host /subscription
+# returns the web app ("server error"), and the gateway's subscription-service socket timed out
+# (verified 2026-10-05 with tools/sio-check.mjs). So /subscription* goes to the API; the rest to the app.
 {$FUUZ_INTERNAL_HOST} {
 	tls /certs/cert.pem /certs/key.pem
-	reverse_proxy https://{$FUUZ_UPSTREAM_APP} {
-		header_up Host {$FUUZ_UPSTREAM_APP}
-		transport http {
-			tls_server_name {$FUUZ_UPSTREAM_APP}
+	handle /subscription* {
+		import to_api
+	}
+	handle {
+		reverse_proxy https://{$FUUZ_UPSTREAM_APP} {
+			header_up Host {$FUUZ_UPSTREAM_APP}
+			transport http {
+				tls_server_name {$FUUZ_UPSTREAM_APP}
+			}
 		}
 	}
 }

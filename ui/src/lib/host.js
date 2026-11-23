@@ -8,17 +8,19 @@ const number = value => value !== null && value !== undefined && value !== '' &&
  * Flat fields are the announced /host contract; nested variants allow older deployments to migrate.
  */
 export function hostDetails(raw) {
-  const h = raw && typeof raw === 'object' ? raw : {};
+  const base = raw && typeof raw === 'object' ? raw : {};
+  /* The real sim reports measured figures under container{}; flat fields are the console's mock shape. */
+  const h = { ...base, ...(base.container && typeof base.container === 'object' ? base.container : {}) };
   const os = text(h.os) || text(h.OS) || [text(h.os?.name) || text(h.os?.type) || text(h.os?.platform), text(h.os?.release)].filter(Boolean).join(' ');
   const cpu = text(h.cpu) || text(h.cpu?.model) || text(h.cpuModel);
   const cores = number(h.cores ?? h.cpu?.cores ?? h.cpu?.logicalCores);
   const memoryBytes = number(h.memoryBytes ?? h.memory?.totalBytes ?? h.memory?.total ?? (typeof h.memory === 'number' ? h.memory : null));
   const uptime = number(h.uptimeSec ?? h.uptimeSeconds ?? h.uptime);
   return {
-    label: text(h.hostLabel) || text(h.hostname),
-    description: text(h.hostDescription),
+    label: text(base.hostLabel) || text(h.hostname),
+    description: text(base.hostDescription),
     hostname: text(h.hostname), os: os || null, cpu, cores, memoryBytes, uptime,
-    docker: text(h.dockerVersion) || text(h.docker?.version),
+    docker: text(h.dockerVersion) || text(base.dockerEngine) || text(h.docker?.version),
   };
 }
 export function memoryLabel(bytes) { return bytes === null ? null : `${(bytes / 1024 ** 3).toLocaleString(undefined, { maximumFractionDigits: 1 })} GiB RAM`; }

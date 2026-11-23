@@ -84,10 +84,30 @@ The script's header has the `docker run` line for testing through fuuz-proxy on 
 **Ports and links:**
 | What | Local | Tailnet |
 |---|---|---|
-| gateway UI | http://localhost:**5700** (5700–5750 published) | https://<pc-name>.<tailnet>.ts.net:10000 |
+| gateway UI | http://localhost:**5700** (5700–5750 published) | **http://<pc-name>.<tailnet>.ts.net:5700**, plain HTTP and direct, never through a Tailscale Serve HTTPS port (see below) |
 | **netctl API** (WAN cut) | http://localhost:**4860**. This is *not* the gateway UI; netctl shares the gateway's network, so its port is published on the gateway service. | — |
 | console | http://localhost:8085 | https://<pc-name>.<tailnet>.ts.net:8443 |
 | QuestDB console | http://localhost:9000 | https://<pc-name>.<tailnet>.ts.net:9443 |
+
+**Open the gateway UI directly, over plain HTTP.** The UI page opens its IPC websocket on
+`WS_IPC_PORT` (5700) at the **same host** it was loaded from. Behind a Tailscale Serve HTTPS port
+(the old https://…:10000), the websocket cannot connect, and the UI looks unauthenticated. That
+serve has been removed. Use http://<pc-name>.<tailnet>.ts.net:5700 on the tailnet, or
+http://localhost:5700 on the PC.
+
+**Never enable gateway auto-update in Docker. Update by pulling the image.** With *Automatic updates* on in
+the gateway's settings in Fuuz, every start logs "Updater: Updates available … updating gateway and drivers", and
+then the process exits to apply an update that cannot stick in a container. On 2026-10-05 that meant a clean exit
+(code 0) about every 50 s, 53+ restarts, every subscription socket dropped, and the "No authentication token" error
+repeating on each start. The record showed `hasUpdates: true` and an uptime of about 51 s. To update:
+`docker compose --profile gateway pull gateway`, then `docker compose --profile gateway up -d --force-recreate gateway netctl`.
+
+The gateway's settings live on its **record in Fuuz** (DeviceGateway) and are applied at each config sync, so local
+edits do not hold. Recommended for plant-sim:
+- Automatic updates **off**;
+- log level **info**;
+- status sync **30 s** (10 s only for the cloud-offline demo, GATEWAY-DEMO.md F2; 5 s is needlessly chatty);
+- notification address only if someone reads it.
 
 **State:** `./gateway/.gatewaydata/` (gitignored, never commit). `config.json` there has
 `configSyncIntervalSeconds: 60` for the demo (default 900), so new devices and subscriptions are
@@ -168,7 +188,7 @@ Check it after `POST /wan {"state":"down"}`:
    ```bash
    docker compose --profile local-collect --profile gateway up -d --build
    ```
-   Then open **http://localhost:5700** (tailnet: https://<pc-name>.<tailnet>.ts.net:10000).
+   Then open **http://localhost:5700** (tailnet: http://<pc-name>.<tailnet>.ts.net:5700).
    Set `configSyncIntervalSeconds` to 60 in the same config.json if it is not already.
 5. **Pair** from the gateway UI to the self-hosted **reactinfuuz** instance
    (https://<fuuz-host>.<tailnet>.ts.net), tenant **mesIsa95**:

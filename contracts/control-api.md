@@ -12,6 +12,7 @@ clock at a time factor above 1.
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
 | GET | `/` and `/health` | | `{ok, service:'plant-sim', opcuaEndpoint, plant:{type,size,seed}\|null, simTime, timeFactor, paused}`. The gateway health-probes `/`. |
+| GET | `/host` | | **Host identity, for the console's LIVE SIMULATOR banner.** Returns `{simulator:true, notice, hostLabel, hostDescription, dockerHost, dockerEngine, container:{hostname, os:{type,platform,arch,release,distro}, cpu:{model,cores}, memory:{totalBytes,freeBytes,limitBytes}, loadAvg, uptimeSec, note}, process:{node,pid,startedAt,uptimeSec}, sim:{version, plant}}`. `hostLabel`, `hostDescription`, `dockerHost` and `dockerEngine` come from compose env (`SIM_HOST_LABEL`, `SIM_HOST_DESCRIPTION`, `SIM_DOCKER_HOST`, `SIM_DOCKER_VERSION`), because the container cannot see the PC. `hostLabel` falls back to `dockerHost`, then to the container hostname. `container.*` is measured inside the container; on Docker Desktop that is the VM. |
 | GET | `/plant-types` | | `[{id, name, description, card, unitOfWork:{kind,label}, bound, sizes:{S:counts, M:counts, L?:counts}}]` (counts = resolver `counts`) |
 | GET | `/plant-types/:id/preview` | `?size=M&tags=0` | `{plantType, size, enterprise, site, counts, nodes:[{key,code,status,level,name,path,parentCode}], machines:[{code,name,archetype,archetypeName,mode,process:{type},modules:[{code,name,archetype}],failureModes:[{id,name,category,moduleCode}]}], tags?}` |
 | GET | `/plant` | | the active plant: `{type, size, seed, appliedAt, startSimTime, counts, nodes, machines}` (same shapes as preview) or `null` |
@@ -76,6 +77,7 @@ remembers its last size, seed, modes and enabled set.
 make two simulators drive the same physical asset. To get "machinery from several industries", enable
 or disable lines inside the active plant, or switch type: both are instant and persisted.
 | POST | `/machines/:code/command` | `{type, payload, code?}` | test helper: exactly as if `PLC/Cmd/Request` had been written with the next seq. → the result. Lets the console and tests drive an MES-driven line with no gateway. |
+| POST | `/machines/:code/roof` | `{action, value?}` | roofing lines only (v1.4, roll-former-hmi.md §6): the machine side Fuuz never controls. `start`, `stop`, `estop`, `reset`, `rollset`, `coilTag`, `printer`, `manual`, `maintenance`, `autostart`, `bundleReset` → `{code, ok, message, roof}` (409 when the line is not a roofing line). |
 
 ## Backfill (history into QuestDB)
 | Method | Path | Body | Returns |

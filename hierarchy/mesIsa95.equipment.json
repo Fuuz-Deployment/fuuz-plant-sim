@@ -2,8 +2,8 @@
   "_about": "READ-ONLY snapshot of the MES app Equipment tree. Regenerate with tools/pull-hierarchy.mjs; never hand-edit.",
   "tenant": "mesIsa95",
   "app": "isa95-pure-mes",
-  "pulledAt": "2026-10-04T14:19:37.995Z",
-  "count": 297,
+  "pulledAt": "2026-10-07T11:14:36.450Z",
+  "count": 347,
   "equipment": [
     {
       "code": "E2E-ISA95-ENTERPRISE",
@@ -234,10 +234,70 @@
       "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01"
     },
     {
+      "code": "RF01-BUNDLER",
+      "level": "EquipmentModule",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-BUNDLER"
+    },
+    {
       "code": "RF01-DECOILER",
       "level": "StorageUnit",
       "parentCode": "RF01",
       "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-DECOILER"
+    },
+    {
+      "code": "RF01-ENTRY",
+      "level": "EquipmentModule",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-ENTRY"
+    },
+    {
+      "code": "RF01-HPU",
+      "level": "EquipmentModule",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-HPU"
+    },
+    {
+      "code": "RF01-PAYOFF",
+      "level": "EquipmentModule",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PAYOFF"
+    },
+    {
+      "code": "RF01-PROFILE",
+      "level": "EquipmentModule",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PROFILE"
+    },
+    {
+      "code": "RF01-PUNCH",
+      "level": "EquipmentModule",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PUNCH"
+    },
+    {
+      "code": "RF01-SHEAR",
+      "level": "EquipmentModule",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-SHEAR"
+    },
+    {
+      "code": "RF01-STACKER",
+      "level": "EquipmentModule",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STACKER"
+    },
+    {
+      "code": "RF01-STANDS",
+      "level": "EquipmentModule",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STANDS"
+    },
+    {
+      "code": "RF01-TAGPRN",
+      "level": "EquipmentModule",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-TAGPRN"
     },
     {
       "code": "WC-RF02",
@@ -1752,6 +1812,72 @@
       "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0240"
     },
     {
+      "code": "TEST-UX-AREA",
+      "level": "Area",
+      "parentCode": "SITE-DETROIT",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA"
+    },
+    {
+      "code": "TEST-UX-CONV-03",
+      "level": "WorkUnit",
+      "parentCode": "TEST-UX-AREA",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA/TEST-UX-CONV-03"
+    },
+    {
+      "code": "TEST-UX-PRESS-01",
+      "level": "WorkUnit",
+      "parentCode": "TEST-UX-AREA",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA/TEST-UX-PRESS-01"
+    },
+    {
+      "code": "TEST-UX-PUMP-02",
+      "level": "WorkUnit",
+      "parentCode": "TEST-UX-AREA",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA/TEST-UX-PUMP-02"
+    },
+    {
+      "code": "TEST-UX-STOREROOM",
+      "level": "StorageZone",
+      "parentCode": "TEST-UX-AREA",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA/TEST-UX-STOREROOM"
+    },
+    {
+      "code": "TEST-UX-STOREROOM-A-01",
+      "level": "StorageUnit",
+      "parentCode": "TEST-UX-STOREROOM",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA/TEST-UX-STOREROOM/TEST-UX-STOREROOM-A-01"
+    },
+    {
+      "code": "TEST-UX-STOREROOM-A-02",
+      "level": "StorageUnit",
+      "parentCode": "TEST-UX-STOREROOM",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA/TEST-UX-STOREROOM/TEST-UX-STOREROOM-A-02"
+    },
+    {
+      "code": "TEST-UX-STOREROOM-A-03",
+      "level": "StorageUnit",
+      "parentCode": "TEST-UX-STOREROOM",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA/TEST-UX-STOREROOM/TEST-UX-STOREROOM-A-03"
+    },
+    {
+      "code": "TEST-UX-STOREROOM-A-04",
+      "level": "StorageUnit",
+      "parentCode": "TEST-UX-STOREROOM",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA/TEST-UX-STOREROOM/TEST-UX-STOREROOM-A-04"
+    },
+    {
+      "code": "TEST-UX-STOREROOM-A-05",
+      "level": "StorageUnit",
+      "parentCode": "TEST-UX-STOREROOM",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA/TEST-UX-STOREROOM/TEST-UX-STOREROOM-A-05"
+    },
+    {
+      "code": "TEST-UX-STOREROOM-A-06",
+      "level": "StorageUnit",
+      "parentCode": "TEST-UX-STOREROOM",
+      "path": "ENT-ACME/SITE-DETROIT/TEST-UX-AREA/TEST-UX-STOREROOM/TEST-UX-STOREROOM-A-06"
+    },
+    {
       "code": "SITE-MONTERREY",
       "level": "Site",
       "parentCode": "ENT-ACME",
@@ -1786,6 +1912,180 @@
       "level": "StorageUnit",
       "parentCode": "ZONE-MTY-FINISHED",
       "path": "ENT-ACME/SITE-MONTERREY/ZONE-MTY-FINISHED/FG-MTY-0001"
+    },
+    {
+      "code": "PH-SITE-01",
+      "level": "Site",
+      "parentCode": null,
+      "path": "PH-SITE-01"
+    },
+    {
+      "code": "PH-ST-FG",
+      "level": "StorageUnit",
+      "parentCode": "PH-SITE-01",
+      "path": "PH-SITE-01/PH-ST-FG"
+    },
+    {
+      "code": "PH-ST-HOLD",
+      "level": "StorageUnit",
+      "parentCode": "PH-SITE-01",
+      "path": "PH-SITE-01/PH-ST-HOLD"
+    },
+    {
+      "code": "PH-ST-QC",
+      "level": "StorageUnit",
+      "parentCode": "PH-SITE-01",
+      "path": "PH-SITE-01/PH-ST-QC"
+    },
+    {
+      "code": "PH-ST-RAW",
+      "level": "StorageUnit",
+      "parentCode": "PH-SITE-01",
+      "path": "PH-SITE-01/PH-ST-RAW"
+    },
+    {
+      "code": "PH-ST-WIP",
+      "level": "StorageUnit",
+      "parentCode": "PH-SITE-01",
+      "path": "PH-SITE-01/PH-ST-WIP"
+    },
+    {
+      "code": "PH-SUITE-01",
+      "level": "Area",
+      "parentCode": "PH-SITE-01",
+      "path": "PH-SITE-01/PH-SUITE-01"
+    },
+    {
+      "code": "PH-RM-BLEND",
+      "level": "ProcessCell",
+      "parentCode": "PH-SUITE-01",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-BLEND"
+    },
+    {
+      "code": "PH-EQ-BLEND-01",
+      "level": "Unit",
+      "parentCode": "PH-RM-BLEND",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-BLEND/PH-EQ-BLEND-01"
+    },
+    {
+      "code": "PH-RM-COAT",
+      "level": "ProcessCell",
+      "parentCode": "PH-SUITE-01",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-COAT"
+    },
+    {
+      "code": "PH-EQ-COAT-01",
+      "level": "Unit",
+      "parentCode": "PH-RM-COAT",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-COAT/PH-EQ-COAT-01"
+    },
+    {
+      "code": "PH-RM-COMP",
+      "level": "ProcessCell",
+      "parentCode": "PH-SUITE-01",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-COMP"
+    },
+    {
+      "code": "PH-EQ-PRESS-01",
+      "level": "Unit",
+      "parentCode": "PH-RM-COMP",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-COMP/PH-EQ-PRESS-01"
+    },
+    {
+      "code": "PH-RM-DISP",
+      "level": "ProcessCell",
+      "parentCode": "PH-SUITE-01",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-DISP"
+    },
+    {
+      "code": "PH-EQ-SCALE-01",
+      "level": "Unit",
+      "parentCode": "PH-RM-DISP",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-DISP/PH-EQ-SCALE-01"
+    },
+    {
+      "code": "PH-RM-GRAN",
+      "level": "ProcessCell",
+      "parentCode": "PH-SUITE-01",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-GRAN"
+    },
+    {
+      "code": "PH-EQ-FBD-01",
+      "level": "Unit",
+      "parentCode": "PH-RM-GRAN",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-GRAN/PH-EQ-FBD-01"
+    },
+    {
+      "code": "PH-EQ-GRAN-01",
+      "level": "Unit",
+      "parentCode": "PH-RM-GRAN",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-GRAN/PH-EQ-GRAN-01"
+    },
+    {
+      "code": "PH-RM-PACK",
+      "level": "ProcessCell",
+      "parentCode": "PH-SUITE-01",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-PACK"
+    },
+    {
+      "code": "PH-EQ-BLISTER-01",
+      "level": "Unit",
+      "parentCode": "PH-RM-PACK",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-PACK/PH-EQ-BLISTER-01"
+    },
+    {
+      "code": "PH-RM-QC",
+      "level": "ProcessCell",
+      "parentCode": "PH-SUITE-01",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-QC"
+    },
+    {
+      "code": "PH-EQ-HPLC-01",
+      "level": "Unit",
+      "parentCode": "PH-RM-QC",
+      "path": "PH-SITE-01/PH-SUITE-01/PH-RM-QC/PH-EQ-HPLC-01"
+    },
+    {
+      "code": "TEST-UX-GATE-EQ",
+      "level": "WorkUnit",
+      "parentCode": null,
+      "path": "TEST-UX-GATE-EQ"
+    },
+    {
+      "code": "TEST-UX-GATE-EQ-FRESH-MUX9TXCX",
+      "level": "WorkUnit",
+      "parentCode": null,
+      "path": "TEST-UX-GATE-EQ-FRESH-MUX9TXCX"
+    },
+    {
+      "code": "TEST-UX-GATE-EQ-FRESH-MUXALYJE",
+      "level": "WorkUnit",
+      "parentCode": null,
+      "path": "TEST-UX-GATE-EQ-FRESH-MUXALYJE"
+    },
+    {
+      "code": "TEST-UX-GATE-EQ-NOMODE",
+      "level": "WorkUnit",
+      "parentCode": null,
+      "path": "TEST-UX-GATE-EQ-NOMODE"
+    },
+    {
+      "code": "TEST-UX-R6-AREA",
+      "level": "Area",
+      "parentCode": null,
+      "path": "TEST-UX-R6-AREA"
+    },
+    {
+      "code": "TEST-UX-R6-LINE-A",
+      "level": "WorkUnit",
+      "parentCode": "TEST-UX-R6-AREA",
+      "path": "TEST-UX-R6-AREA/TEST-UX-R6-LINE-A"
+    },
+    {
+      "code": "TEST-UX-R6-LINE-B",
+      "level": "WorkUnit",
+      "parentCode": "TEST-UX-R6-AREA",
+      "path": "TEST-UX-R6-AREA/TEST-UX-R6-LINE-B"
     }
   ]
 }

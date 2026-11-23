@@ -3,7 +3,12 @@
  * CORS, no auth (a simulator on a private compose network). Errors are {error} with 400/404/409.
  */
 import http from 'node:http';
+import fs from 'node:fs';
 import { plantTypes, loadPlant, previewOf, tagsCsv } from './plant.mjs';
+import { hostInfo } from './host.mjs';
+
+const STARTED_AT = Date.now();
+const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version; } catch { return null; } })();
 
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
 
@@ -33,6 +38,8 @@ export function createApi(sim) {
   /* ── health & plant selection ── */
   route('GET', '/', () => sim.health());
   route('GET', '/health', () => sim.health());
+  /* host identity for the console banner (contracts/control-api.md § Host) */
+  route('GET', '/host', () => hostInfo({ startedAt: STARTED_AT, version: VERSION, plant: sim.health().plant }));
   route('GET', '/plant-types', () => plantTypes(sim.root).types);
   route('GET', '/plant-types/:id/preview', ({ params, q }) => {
     const { plant } = loadPlant(sim.root, params.id, q.get('size') || 'M');
@@ -76,6 +83,12 @@ export function createApi(sim) {
   route('POST', '/machines/:code/command', ({ params, body }) => {
     if (!body.type) { throw Object.assign(new Error('type is required'), { status: 400 }); }
     return sim.requireEngine().command(params.code, { type: body.type, payload: body.payload || {}, code: body.code });
+  });
+  /* roofing lines: the machine side (start / stop / estop / reset / rollset / coilTag / printer / manual / maintenance /
+     autostart / bundleReset), contracts/roll-former-hmi.md § Control API */
+  route('POST', '/machines/:code/roof', ({ params, body }) => {
+    if (!body.action) { throw Object.assign(new Error('action is required'), { status: 400 }); }
+    return sim.requireEngine().roofAction(params.code, body);
   });
 
   /* ── backfill ── */

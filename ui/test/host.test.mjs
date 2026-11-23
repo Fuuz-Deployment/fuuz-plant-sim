@@ -13,3 +13,4 @@ assert.equal(simulatorStatus({...base,now:26000}).text,'State stale');assert.equ
 assert.equal(simulatorStatus({...base,refresh:60000,now:81000}).text,'State stale');assert.equal(simulatorStatus({...base,hasState:false}).text,'Connecting');
 assert.equal(simulatorStatus({...base,paused:undefined}).text,'Connecting');
 console.log('PASS hardware fields, missing/partial metadata, units, uptime, running/paused/frozen/disconnected/stale state and polling intervals.');
+assert.deepEqual((({label,os,cores,docker})=>({label,os,cores,docker}))(hostDetails({hostLabel:'Rig',dockerEngine:'27.1',container:{hostname:'c1',os:{type:'Linux',release:'6.8'},cpu:{model:'X',cores:8},memory:{totalBytes:8*1024**3},uptimeSec:90}})),{label:'Rig',os:'Linux 6.8',cores:8,docker:'27.1'});

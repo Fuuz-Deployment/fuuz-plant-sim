@@ -34,38 +34,43 @@
     },
     "RF01-PAYOFF": {
       "code": "RF01-PAYOFF",
-      "status": "proposed",
-      "description": "Create EquipmentModule RF01-PAYOFF \"Payoff / decoiler mandrel\" (Coil payoff / decoiler (expanding mandrel, hold-down, drag brake)) under RF01"
+      "status": "existing"
     },
     "RF01-ENTRY": {
       "code": "RF01-ENTRY",
-      "status": "proposed",
-      "description": "Create EquipmentModule RF01-ENTRY \"Entry guide\" (Entry guide with strip edge sensor) under RF01"
+      "status": "existing"
     },
     "RF01-PUNCH": {
       "code": "RF01-PUNCH",
-      "status": "proposed",
-      "description": "Create EquipmentModule RF01-PUNCH \"Pre-punch\" (In-line hydraulic pre-punch (pierce / notch before forming)) under RF01"
+      "status": "existing"
     },
     "RF01-STANDS": {
       "code": "RF01-STANDS",
-      "status": "proposed",
-      "description": "Create EquipmentModule RF01-STANDS \"Forming stands (14)\" (Roll forming stands (common AC drive, stand gearboxes)) under RF01"
+      "status": "existing"
     },
     "RF01-SHEAR": {
       "code": "RF01-SHEAR",
-      "status": "proposed",
-      "description": "Create EquipmentModule RF01-SHEAR \"Flying cut-off shear\" (Cut-off shear (flying or stop-to-cut)) under RF01"
+      "status": "existing"
     },
     "RF01-PROFILE": {
       "code": "RF01-PROFILE",
-      "status": "proposed",
-      "description": "Create EquipmentModule RF01-PROFILE \"Laser profile gauge\" (Laser profile gauge (after the last forming stand)) under RF01"
+      "status": "existing"
     },
     "RF01-HPU": {
       "code": "RF01-HPU",
-      "status": "proposed",
-      "description": "Create EquipmentModule RF01-HPU \"Punch and shear hydraulics\" (Hydraulic power unit (pump set, tank, filtration)) under RF01"
+      "status": "existing"
+    },
+    "RF01-STACKER": {
+      "code": "RF01-STACKER",
+      "status": "existing"
+    },
+    "RF01-BUNDLER": {
+      "code": "RF01-BUNDLER",
+      "status": "existing"
+    },
+    "RF01-TAGPRN": {
+      "code": "RF01-TAGPRN",
+      "status": "existing"
     },
     "WC-RF02": {
       "code": "WC-RF02",
