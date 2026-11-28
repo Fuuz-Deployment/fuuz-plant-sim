@@ -1,0 +1,22 @@
+{
+  "name": "@plant-sim/mtconnect-cnc",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MTConnect CNC simulator: FANUC, Haas and Mori Seiki machines as MTConnect agents (cppagent 2.8 or a Haas-style Node agent), one machine per container.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 \"test/*.test.mjs\"",
+    "make-presets": "node tools/make-presets.mjs"
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0"
+  },
+  "devDependencies": {
+    "fast-xml-parser": "5.12.1"
+  }
+}

@@ -1,0 +1,1270 @@
+{
+  "title": "Mori Seiki NLX 2500 (MAPPS)",
+  "description": "Turning center with main spindle C5 and a turret milling drive C6, MAPPS (Mitsubishi backend), MTConnect 1.3, no chuck state (MAPPS does not publish it). cppagent on 5000.",
+  "device": {
+    "name": "NLX2500",
+    "description": "CNC turning center",
+    "identity": {
+      "deviceId": "d1",
+      "uuid": "DMG_MORI-NLX2500-0001",
+      "manufacturer": "DMG MORI",
+      "model": "NLX 2500",
+      "serialNumber": "NLX25182044"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "nlx-1",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {
+        "dwellS": {
+          "min": 900,
+          "max": 2400
+        },
+        "next": {
+          "Idle": 2,
+          "FeedHold": 1,
+          "Setup": 1
+        }
+      },
+      "Idle": {
+        "dwellS": {
+          "min": 60,
+          "max": 300
+        },
+        "next": {
+          "Running": 4,
+          "Setup": 1
+        }
+      },
+      "Setup": {
+        "dwellS": {
+          "min": 300,
+          "max": 900
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "FeedHold": {
+        "dwellS": {
+          "min": 20,
+          "max": 90
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Alarm": {
+        "dwellS": {
+          "min": 60,
+          "max": 180
+        },
+        "next": {
+          "Idle": 1
+        }
+      }
+    }
+  },
+  "groups": [
+    {
+      "id": "motion",
+      "name": "Axes and spindle (500 ms)",
+      "updateMs": 500
+    },
+    {
+      "id": "slow",
+      "name": "Slow (5 s)",
+      "updateMs": 5000
+    }
+  ],
+  "tags": [
+    {
+      "id": "DMGavail",
+      "name": "DMGavail",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "AVAILABLE"
+      },
+      "address": {
+        "component": "device",
+        "dataItemId": "DMGavail",
+        "category": "EVENT",
+        "type": "AVAILABILITY",
+        "role": "availability"
+      }
+    },
+    {
+      "id": "DMGestop",
+      "name": "DMGestop",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "ARMED"
+      },
+      "address": {
+        "component": "device",
+        "dataItemId": "DMGestop",
+        "category": "EVENT",
+        "type": "EMERGENCY_STOP",
+        "role": "estop"
+      }
+    },
+    {
+      "id": "DMGcoolant",
+      "name": "DMGcoolant",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "ON"
+        },
+        "default": "OFF"
+      },
+      "address": {
+        "component": "device",
+        "dataItemId": "DMGcoolant",
+        "category": "EVENT",
+        "type": "x:COOLANT"
+      }
+    },
+    {
+      "id": "DMGcutting1",
+      "name": "DMGcutting1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "ON"
+        },
+        "default": "OFF"
+      },
+      "address": {
+        "component": "device",
+        "dataItemId": "DMGcutting1",
+        "category": "EVENT",
+        "type": "x:CUTTING_STATUS"
+      }
+    },
+    {
+      "id": "DMGXact",
+      "name": "DMGXact",
+      "description": "",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 60 + 50 * sin(t / 7) : DMGXact"
+      },
+      "address": {
+        "component": "axX",
+        "dataItemId": "DMGXact",
+        "category": "SAMPLE",
+        "type": "POSITION",
+        "subType": "ACTUAL",
+        "units": "MILLIMETER"
+      },
+      "decimals": 3,
+      "group": "motion"
+    },
+    {
+      "id": "DMGXload",
+      "name": "DMGXload",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 5,
+            "max": 40,
+            "mean": 18,
+            "stepSigma": 0.875,
+            "revert": 0.05
+          },
+          "Setup": 1.5
+        },
+        "default": 0
+      },
+      "address": {
+        "component": "axX",
+        "dataItemId": "DMGXload",
+        "category": "SAMPLE",
+        "type": "LOAD",
+        "units": "PERCENT"
+      },
+      "decimals": 0,
+      "group": "motion"
+    },
+    {
+      "id": "DMGZact",
+      "name": "DMGZact",
+      "description": "",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? -150 + 140 * sin(t / 11) : DMGZact"
+      },
+      "address": {
+        "component": "axZ",
+        "dataItemId": "DMGZact",
+        "category": "SAMPLE",
+        "type": "POSITION",
+        "subType": "ACTUAL",
+        "units": "MILLIMETER"
+      },
+      "decimals": 3,
+      "group": "motion"
+    },
+    {
+      "id": "DMGZload",
+      "name": "DMGZload",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 5,
+            "max": 40,
+            "mean": 18,
+            "stepSigma": 0.875,
+            "revert": 0.05
+          },
+          "Setup": 1.5
+        },
+        "default": 0
+      },
+      "address": {
+        "component": "axZ",
+        "dataItemId": "DMGZload",
+        "category": "SAMPLE",
+        "type": "LOAD",
+        "units": "PERCENT"
+      },
+      "decimals": 0,
+      "group": "motion"
+    },
+    {
+      "id": "DMGC5speed",
+      "name": "DMGC5speed",
+      "description": "",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 2500 * DMGspindleoverride5 / 100 + gauss(0, 5) : 0"
+      },
+      "address": {
+        "component": "axC5",
+        "dataItemId": "DMGC5speed",
+        "category": "SAMPLE",
+        "type": "ROTARY_VELOCITY",
+        "subType": "ACTUAL",
+        "units": "REVOLUTION/MINUTE"
+      },
+      "decimals": 0,
+      "group": "motion"
+    },
+    {
+      "id": "DMGC5load",
+      "name": "DMGC5load",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 8,
+            "max": 60,
+            "mean": 30,
+            "stepSigma": 1.3,
+            "revert": 0.05
+          },
+          "Setup": 1.5
+        },
+        "default": 0
+      },
+      "address": {
+        "component": "axC5",
+        "dataItemId": "DMGC5load",
+        "category": "SAMPLE",
+        "type": "LOAD",
+        "units": "PERCENT"
+      },
+      "decimals": 0,
+      "group": "motion"
+    },
+    {
+      "id": "DMGC5mode",
+      "name": "DMGC5mode",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "SPINDLE"
+      },
+      "address": {
+        "component": "axC5",
+        "dataItemId": "DMGC5mode",
+        "category": "EVENT",
+        "type": "ROTARY_MODE"
+      }
+    },
+    {
+      "id": "DMGspindleoverride5",
+      "name": "DMGspindleoverride5",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "component": "axC5",
+        "dataItemId": "DMGspindleoverride5",
+        "category": "SAMPLE",
+        "type": "ROTARY_VELOCITY",
+        "subType": "OVERRIDE",
+        "units": "PERCENT"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "DMGspindlerotating5",
+      "name": "DMGspindlerotating5",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "ON"
+        },
+        "default": "OFF"
+      },
+      "address": {
+        "component": "axC5",
+        "dataItemId": "DMGspindlerotating5",
+        "category": "EVENT",
+        "type": "x:SPINDLE_ROTATING"
+      }
+    },
+    {
+      "id": "DMGC6speed",
+      "name": "DMGC6speed",
+      "description": "",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 3000 * DMGspindleoverride6 / 100 + gauss(0, 6) : 0"
+      },
+      "address": {
+        "component": "axC6",
+        "dataItemId": "DMGC6speed",
+        "category": "SAMPLE",
+        "type": "ROTARY_VELOCITY",
+        "subType": "ACTUAL",
+        "units": "REVOLUTION/MINUTE"
+      },
+      "decimals": 0,
+      "group": "motion"
+    },
+    {
+      "id": "DMGC6load",
+      "name": "DMGC6load",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 8,
+            "max": 60,
+            "mean": 30,
+            "stepSigma": 1.3,
+            "revert": 0.05
+          },
+          "Setup": 1.5
+        },
+        "default": 0
+      },
+      "address": {
+        "component": "axC6",
+        "dataItemId": "DMGC6load",
+        "category": "SAMPLE",
+        "type": "LOAD",
+        "units": "PERCENT"
+      },
+      "decimals": 0,
+      "group": "motion"
+    },
+    {
+      "id": "DMGC6mode",
+      "name": "DMGC6mode",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "SPINDLE"
+      },
+      "address": {
+        "component": "axC6",
+        "dataItemId": "DMGC6mode",
+        "category": "EVENT",
+        "type": "ROTARY_MODE"
+      }
+    },
+    {
+      "id": "DMGspindleoverride6",
+      "name": "DMGspindleoverride6",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "component": "axC6",
+        "dataItemId": "DMGspindleoverride6",
+        "category": "SAMPLE",
+        "type": "ROTARY_VELOCITY",
+        "subType": "OVERRIDE",
+        "units": "PERCENT"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "DMGspindlerotating6",
+      "name": "DMGspindlerotating6",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "ON"
+        },
+        "default": "OFF"
+      },
+      "address": {
+        "component": "axC6",
+        "dataItemId": "DMGspindlerotating6",
+        "category": "EVENT",
+        "type": "x:SPINDLE_ROTATING"
+      }
+    },
+    {
+      "id": "DMGmode1",
+      "name": "DMGmode1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "AUTOMATIC",
+          "Idle": "AUTOMATIC",
+          "Setup": "MANUAL_DATA_INPUT",
+          "FeedHold": "AUTOMATIC",
+          "Alarm": "AUTOMATIC"
+        },
+        "default": "AUTOMATIC"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGmode1",
+        "category": "EVENT",
+        "type": "CONTROLLER_MODE"
+      }
+    },
+    {
+      "id": "DMGoperationmode1",
+      "name": "DMGoperationmode1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "MEMORY",
+          "Setup": "MDI",
+          "Idle": "MEMORY"
+        },
+        "default": "MEMORY"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGoperationmode1",
+        "category": "EVENT",
+        "type": "x:OPERATION_MODE"
+      }
+    },
+    {
+      "id": "DMGexecution1",
+      "name": "DMGexecution1",
+      "description": "MAPPS: READY, ACTIVE, INTERRUPTED, STOPPED only (no FEED_HOLD)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "ACTIVE",
+          "Idle": "READY",
+          "Setup": "READY",
+          "FeedHold": "INTERRUPTED",
+          "Alarm": "STOPPED"
+        },
+        "default": "READY"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGexecution1",
+        "category": "EVENT",
+        "type": "EXECUTION",
+        "role": "execution"
+      }
+    },
+    {
+      "id": "DMGprogram1",
+      "name": "DMGprogram1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "O3100"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGprogram1",
+        "category": "EVENT",
+        "type": "PROGRAM"
+      }
+    },
+    {
+      "id": "DMGmainprogram1",
+      "name": "DMGmainprogram1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "O3100"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGmainprogram1",
+        "category": "EVENT",
+        "type": "PROGRAM",
+        "subType": "MAIN"
+      }
+    },
+    {
+      "id": "DMGpart_count1",
+      "name": "DMGpart_count1",
+      "description": "",
+      "dataType": "int32",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "counter",
+        "start": 702,
+        "ratePerS": 0.00909,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGpart_count1",
+        "category": "EVENT",
+        "type": "PART_COUNT"
+      }
+    },
+    {
+      "id": "DMGtoolnumber1",
+      "name": "DMGtoolnumber1",
+      "description": "",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "steps",
+        "values": [
+          1,
+          3,
+          5,
+          8,
+          11
+        ],
+        "dwellS": 45
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGtoolnumber1",
+        "category": "EVENT",
+        "type": "TOOL_NUMBER"
+      }
+    },
+    {
+      "id": "DMGreset1",
+      "name": "DMGreset1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "OFF"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGreset1",
+        "category": "EVENT",
+        "type": "x:RESET"
+      }
+    },
+    {
+      "id": "DMGoptionalstop1",
+      "name": "DMGoptionalstop1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "OFF"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGoptionalstop1",
+        "category": "EVENT",
+        "type": "x:OPTIONAL_STOP"
+      }
+    },
+    {
+      "id": "DMGdryrun1",
+      "name": "DMGdryrun1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "OFF"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGdryrun1",
+        "category": "EVENT",
+        "type": "CONTROLLER_MODE_OVERRIDE",
+        "subType": "DRY_RUN"
+      }
+    },
+    {
+      "id": "DMGblockdelete1",
+      "name": "DMGblockdelete1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "OFF"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGblockdelete1",
+        "category": "EVENT",
+        "type": "x:BLOCK_DELETE"
+      }
+    },
+    {
+      "id": "DMGjogoverride1",
+      "name": "DMGjogoverride1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "100"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGjogoverride1",
+        "category": "EVENT",
+        "type": "x:JOG_OVERRIDE"
+      }
+    },
+    {
+      "id": "DMGrapidoverride1",
+      "name": "DMGrapidoverride1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": "100"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGrapidoverride1",
+        "category": "EVENT",
+        "type": "x:RAPID_OVERRIDE"
+      }
+    },
+    {
+      "id": "DMGlogic1",
+      "name": "DMGlogic1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGlogic1",
+        "category": "CONDITION",
+        "type": "LOGIC_PROGRAM"
+      }
+    },
+    {
+      "id": "DMGlogic2",
+      "name": "DMGlogic2",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGlogic2",
+        "category": "CONDITION",
+        "type": "LOGIC_PROGRAM"
+      }
+    },
+    {
+      "id": "DMGlogic3",
+      "name": "DMGlogic3",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGlogic3",
+        "category": "CONDITION",
+        "type": "LOGIC_PROGRAM"
+      }
+    },
+    {
+      "id": "DMGlogic4",
+      "name": "DMGlogic4",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGlogic4",
+        "category": "CONDITION",
+        "type": "LOGIC_PROGRAM"
+      }
+    },
+    {
+      "id": "DMGmotion1",
+      "name": "DMGmotion1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGmotion1",
+        "category": "CONDITION",
+        "type": "MOTION_PROGRAM"
+      }
+    },
+    {
+      "id": "DMGmotion2",
+      "name": "DMGmotion2",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGmotion2",
+        "category": "CONDITION",
+        "type": "MOTION_PROGRAM"
+      }
+    },
+    {
+      "id": "DMGmotion3",
+      "name": "DMGmotion3",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGmotion3",
+        "category": "CONDITION",
+        "type": "MOTION_PROGRAM"
+      }
+    },
+    {
+      "id": "DMGmotion4",
+      "name": "DMGmotion4",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "ctl1",
+        "dataItemId": "DMGmotion4",
+        "category": "CONDITION",
+        "type": "MOTION_PROGRAM"
+      }
+    },
+    {
+      "id": "DMGpath_feedrate1",
+      "name": "DMGpath_feedrate1",
+      "description": "",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 2,
+            "max": 8,
+            "mean": 5,
+            "stepSigma": 0.2,
+            "revert": 0.05
+          }
+        },
+        "default": 0
+      },
+      "address": {
+        "component": "path1",
+        "dataItemId": "DMGpath_feedrate1",
+        "category": "SAMPLE",
+        "type": "PATH_FEEDRATE",
+        "subType": "ACTUAL",
+        "units": "MILLIMETER/SECOND"
+      },
+      "decimals": 2,
+      "group": "motion"
+    },
+    {
+      "id": "DMGblock1",
+      "name": "DMGblock1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "steps",
+        "values": [
+          "G00X52.Z2.",
+          "G71U2.R.5",
+          "G01Z-45.F.25",
+          "G00X150.Z150."
+        ],
+        "dwellS": 3
+      },
+      "address": {
+        "component": "path1",
+        "dataItemId": "DMGblock1",
+        "category": "EVENT",
+        "type": "BLOCK"
+      }
+    },
+    {
+      "id": "DMGline1",
+      "name": "DMGline1",
+      "description": "MAPPS line label (N number)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "steps",
+        "values": [
+          "N10",
+          "N20",
+          "N30",
+          "N40",
+          "N50",
+          "N60",
+          "N70",
+          "N80"
+        ],
+        "dwellS": 3
+      },
+      "address": {
+        "component": "path1",
+        "dataItemId": "DMGline1",
+        "category": "EVENT",
+        "type": "LINE_LABEL"
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "EMG",
+      "code": "EMG",
+      "text": "EMERGENCY STOP",
+      "severity": 1000,
+      "category": "safety",
+      "estop": true,
+      "condition": "none"
+    },
+    {
+      "id": "M01_0035",
+      "code": "M01 0035",
+      "text": "Operation error",
+      "severity": 500,
+      "category": "nc",
+      "condition": "DMGmotion1",
+      "level": "WARNING"
+    },
+    {
+      "id": "M01_0001",
+      "code": "M01 0001",
+      "text": "Dog overrun",
+      "severity": 700,
+      "category": "nc",
+      "condition": "DMGmotion1",
+      "level": "FAULT"
+    },
+    {
+      "id": "S01_0052",
+      "code": "S01 0052",
+      "text": "Servo alarm: PR (illustrative detail number)",
+      "severity": 900,
+      "category": "servo",
+      "condition": "DMGmotion2",
+      "level": "FAULT"
+    },
+    {
+      "id": "S52_0096",
+      "code": "S52 0096",
+      "text": "Servo warning (illustrative detail number)",
+      "severity": 500,
+      "category": "servo",
+      "condition": "DMGmotion2",
+      "level": "WARNING"
+    },
+    {
+      "id": "PLC_LUBE",
+      "code": "2001",
+      "text": "LUBRICATION OIL LOW (ladder message, illustrative)",
+      "severity": 500,
+      "category": "plc",
+      "condition": "DMGlogic1",
+      "level": "WARNING"
+    },
+    {
+      "id": "PLC_COOLANT",
+      "code": "2014",
+      "text": "COOLANT TANK LEVEL LOW (ladder message, illustrative)",
+      "severity": 500,
+      "category": "plc",
+      "condition": "DMGlogic1",
+      "level": "WARNING"
+    },
+    {
+      "id": "PLC_ATC",
+      "code": "2105",
+      "text": "ATC ARM POSITION ERROR (ladder message, illustrative)",
+      "severity": 800,
+      "category": "plc",
+      "condition": "DMGlogic2",
+      "level": "FAULT"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "servo-overload",
+      "name": "Servo overload",
+      "description": "A servo alarm stops the machine; cleared after a minute.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "S01_0052"
+        },
+        {
+          "atS": 60,
+          "action": "clearAlarm",
+          "id": "S01_0052"
+        }
+      ]
+    },
+    {
+      "id": "estop",
+      "name": "E-stop and reset",
+      "description": "Operator hits E-stop, resets after 20 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "EMG"
+        },
+        {
+          "atS": 20,
+          "action": "clearAlarm",
+          "id": "EMG"
+        }
+      ]
+    },
+    {
+      "id": "feed-hold",
+      "name": "Feed hold",
+      "description": "Operator holds the cycle for 45 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "state",
+          "state": "FeedHold"
+        },
+        {
+          "atS": 45,
+          "action": "releaseState"
+        },
+        {
+          "atS": 45,
+          "action": "state",
+          "state": "Running"
+        },
+        {
+          "atS": 46,
+          "action": "releaseState"
+        }
+      ]
+    },
+    {
+      "id": "adapter-drop",
+      "name": "Adapter link drops",
+      "description": "The machine side of the agent drops for 30 s: every item goes UNAVAILABLE, the agent keeps answering.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "commLoss",
+            "durationS": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "power-cycle",
+      "name": "Power cycle",
+      "description": "Machine off for 15 s: the agent port closes; on power-up a new instanceId.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "powerOff",
+            "durationS": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "slow-agent",
+      "name": "Slow agent",
+      "description": "Replies take 2 s (±0.5 s) for two minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 2000,
+              "jitterMs": 500
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "atc-error",
+      "name": "ATC arm error",
+      "description": "PLC alarm on the tool changer; the cell stops for two minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "PLC_ATC"
+        },
+        {
+          "atS": 120,
+          "action": "clearAlarm",
+          "id": "PLC_ATC"
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "device",
+      "type": "commLoss",
+      "params": {},
+      "mtbfS": 14400,
+      "durationS": {
+        "min": 10,
+        "max": 60
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "agentBackend": "cppagent",
+    "port": 5000,
+    "schemaVersion": "1.3",
+    "sender": "MAPPS",
+    "bufferSize": 131072,
+    "streaming": "allow",
+    "disableAgentDevice": true,
+    "extensionNamespace": "urn:dmgmori.com:MTConnectDevices:1.3",
+    "nativeCodeFormat": "asIs",
+    "defaultCondition": "DMGmotion1",
+    "alarmTextIdle": "",
+    "alarmState": "Alarm",
+    "recoverState": "Idle",
+    "executionWhenStopped": "STOPPED",
+    "components": [
+      {
+        "id": "ax1",
+        "type": "Axes",
+        "name": "Axes"
+      },
+      {
+        "id": "axX",
+        "type": "Linear",
+        "name": "X",
+        "parent": "ax1"
+      },
+      {
+        "id": "axZ",
+        "type": "Linear",
+        "name": "Z",
+        "parent": "ax1"
+      },
+      {
+        "id": "axC5",
+        "type": "Rotary",
+        "name": "C5",
+        "parent": "ax1"
+      },
+      {
+        "id": "axC6",
+        "type": "Rotary",
+        "name": "C6",
+        "parent": "ax1"
+      },
+      {
+        "id": "ctl1",
+        "type": "Controller",
+        "name": "Controller"
+      },
+      {
+        "id": "path1",
+        "type": "Path",
+        "name": "path1",
+        "parent": "ctl1"
+      }
+    ]
+  }
+}

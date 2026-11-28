@@ -15,3 +15,11 @@ docker/fuuz-proxy/certs/
 edge/state/
 # e-coat build output (bundled from the MES app's planner)
 ecoat/lib/
+
+# equipment simulators: local env and saved device configs
+sims/.env
+sims/**/.data/
+sims/.venv-test/
+
+# test gateway state (pairing keystore)
+sims/apps/mtconnect-cnc/fuuz/test-gateway/.gatewaydata/

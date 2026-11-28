@@ -1,0 +1,2846 @@
+{
+  "title": "CompactLogix 5380 (5069-L330ER) packaging line",
+  "description": "5069-L330ER/A rev 35.11 (the controller is slot 0; 8 local I/O slots): the same packaging-line program as the L83E preset.",
+  "device": {
+    "name": "PKG_LINE_2",
+    "description": "Packaging line 2, CompactLogix",
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "5069-L330ER",
+    "run": "run",
+    "identity": {
+      "productName": "5069-L330ER/A",
+      "productCode": 218,
+      "revision": "35.11",
+      "serial": "60A41C27",
+      "vendorId": 1,
+      "deviceType": 14
+    }
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {
+        "dwellS": {
+          "min": 600,
+          "max": 1800
+        },
+        "next": {
+          "Starved": 3,
+          "Blocked": 2,
+          "Faulted": 1,
+          "Idle": 1
+        }
+      },
+      "Starved": {
+        "dwellS": {
+          "min": 20,
+          "max": 120
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Blocked": {
+        "dwellS": {
+          "min": 15,
+          "max": 90
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Faulted": {
+        "dwellS": {
+          "min": 60,
+          "max": 300
+        },
+        "next": {
+          "Running": 1
+        },
+        "alarm": "MOTOR_OVERLOAD"
+      },
+      "Idle": {
+        "dwellS": {
+          "min": 60,
+          "max": 300
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Stopped": {
+        "auto": false
+      }
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "Line_State",
+      "name": "Line.State",
+      "description": "0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted",
+      "dataType": "int32",
+      "generator": {
+        "type": "state",
+        "values": {
+          "Stopped": 0,
+          "Running": 1,
+          "Idle": 2,
+          "Starved": 3,
+          "Blocked": 4,
+          "Faulted": 5
+        },
+        "default": 0
+      },
+      "address": {
+        "tagPath": "Line.State"
+      }
+    },
+    {
+      "id": "Line_StateText",
+      "name": "Line.StateText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "expr",
+        "expr": "state"
+      },
+      "address": {
+        "tagPath": "Line.StateText"
+      }
+    },
+    {
+      "id": "Line_SpeedSP",
+      "name": "Line.SpeedSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 240
+      },
+      "address": {
+        "tagPath": "Line.SpeedSP"
+      },
+      "writable": true,
+      "unit": "bpm",
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "Line_Speed",
+      "name": "Line.Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP : 0"
+      },
+      "address": {
+        "tagPath": "Line.Speed"
+      },
+      "unit": "bpm",
+      "noise": {
+        "sigma": 1.2
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "Line_GoodCount",
+      "name": "Line.GoodCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 3.9,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Line.GoodCount"
+      },
+      "writable": true
+    },
+    {
+      "id": "Line_RejectCount",
+      "name": "Line.RejectCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.07,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Line.RejectCount"
+      },
+      "writable": true
+    },
+    {
+      "id": "Line_TotalCount",
+      "name": "Line.TotalCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "expr",
+        "expr": "Line_GoodCount + Line_RejectCount"
+      },
+      "address": {
+        "tagPath": "Line.TotalCount"
+      }
+    },
+    {
+      "id": "Line_Running",
+      "name": "Line.Running",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Line.Running"
+      }
+    },
+    {
+      "id": "Line_Faulted",
+      "name": "Line.Faulted",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Faulted'"
+      },
+      "address": {
+        "tagPath": "Line.Faulted"
+      }
+    },
+    {
+      "id": "Line_Starved",
+      "name": "Line.Starved",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Starved'"
+      },
+      "address": {
+        "tagPath": "Line.Starved"
+      }
+    },
+    {
+      "id": "Line_Blocked",
+      "name": "Line.Blocked",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Blocked'"
+      },
+      "address": {
+        "tagPath": "Line.Blocked"
+      }
+    },
+    {
+      "id": "Line_FaultCode",
+      "name": "Line.FaultCode",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "state",
+        "values": {
+          "Faulted": 101
+        },
+        "default": 0
+      },
+      "address": {
+        "tagPath": "Line.FaultCode"
+      }
+    },
+    {
+      "id": "Line_Availability",
+      "name": "Line.Availability",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 82,
+        "max": 98,
+        "mean": 91,
+        "stepSigma": 0.05
+      },
+      "address": {
+        "tagPath": "Line.Availability"
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "Line_Performance",
+      "name": "Line.Performance",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 78,
+        "max": 97,
+        "mean": 89,
+        "stepSigma": 0.05
+      },
+      "address": {
+        "tagPath": "Line.Performance"
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "Line_Quality",
+      "name": "Line.Quality",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "Line_TotalCount > 0 ? 100 * Line_GoodCount / Line_TotalCount : 100"
+      },
+      "address": {
+        "tagPath": "Line.Quality"
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "Line_OEE",
+      "name": "Line.OEE",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "Line_Availability * Line_Performance * Line_Quality / 10000"
+      },
+      "address": {
+        "tagPath": "Line.OEE"
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "Line_ShiftProduced",
+      "name": "Line.ShiftProduced",
+      "description": "",
+      "dataType": "int64",
+      "generator": {
+        "type": "expr",
+        "expr": "Line_TotalCount"
+      },
+      "address": {
+        "tagPath": "Line.ShiftProduced"
+      }
+    },
+    {
+      "id": "Line_EnergyKWh",
+      "name": "Line.EnergyKWh",
+      "description": "",
+      "dataType": "float64",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 1,
+        "increment": 0.0125
+      },
+      "address": {
+        "tagPath": "Line.EnergyKWh"
+      },
+      "unit": "kWh"
+    },
+    {
+      "id": "Line_CycleTime_ms",
+      "name": "Line.CycleTime_ms",
+      "description": "",
+      "dataType": "int16",
+      "generator": {
+        "type": "walk",
+        "min": 230,
+        "max": 290,
+        "mean": 255,
+        "stepSigma": 1.5
+      },
+      "address": {
+        "tagPath": "Line.CycleTime_ms"
+      },
+      "unit": "ms"
+    },
+    {
+      "id": "M0_Name",
+      "name": "Motor[0].Name",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Infeed conveyor"
+      },
+      "address": {
+        "tagPath": "Motor[0].Name"
+      }
+    },
+    {
+      "id": "M0_Run",
+      "name": "Motor[0].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[0].Run"
+      }
+    },
+    {
+      "id": "M0_Fault",
+      "name": "Motor[0].Fault",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "tagPath": "Motor[0].Fault"
+      }
+    },
+    {
+      "id": "M0_Speed",
+      "name": "Motor[0].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.60 / 4 : 0"
+      },
+      "address": {
+        "tagPath": "Motor[0].Speed"
+      },
+      "unit": "Hz",
+      "noise": {
+        "sigma": 0.15
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M0_Amps",
+      "name": "Motor[0].Amps",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M0_Speed",
+        "gain": 0.22,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "tagPath": "Motor[0].Amps"
+      },
+      "unit": "A",
+      "noise": {
+        "sigma": 0.05
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M0_Temp",
+      "name": "Motor[0].MotorTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M0_Amps",
+        "gain": 2.2,
+        "offset": 28,
+        "tauS": 240
+      },
+      "address": {
+        "tagPath": "Motor[0].MotorTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 85,
+          "deadband": 2,
+          "text": "Infeed conveyor motor temperature high",
+          "code": "M0_TEMP_HI"
+        }
+      ]
+    },
+    {
+      "id": "M0_Hours",
+      "name": "Motor[0].RunHours",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0002777777777777778,
+        "start": 12000,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[0].RunHours"
+      },
+      "unit": "h"
+    },
+    {
+      "id": "M1_Name",
+      "name": "Motor[1].Name",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Rinser"
+      },
+      "address": {
+        "tagPath": "Motor[1].Name"
+      }
+    },
+    {
+      "id": "M1_Run",
+      "name": "Motor[1].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[1].Run"
+      }
+    },
+    {
+      "id": "M1_Fault",
+      "name": "Motor[1].Fault",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "tagPath": "Motor[1].Fault"
+      }
+    },
+    {
+      "id": "M1_Speed",
+      "name": "Motor[1].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.70 / 4 : 0"
+      },
+      "address": {
+        "tagPath": "Motor[1].Speed"
+      },
+      "unit": "Hz",
+      "noise": {
+        "sigma": 0.15
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M1_Amps",
+      "name": "Motor[1].Amps",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M1_Speed",
+        "gain": 0.22,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "tagPath": "Motor[1].Amps"
+      },
+      "unit": "A",
+      "noise": {
+        "sigma": 0.05
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M1_Temp",
+      "name": "Motor[1].MotorTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M1_Amps",
+        "gain": 2.2,
+        "offset": 28,
+        "tauS": 240
+      },
+      "address": {
+        "tagPath": "Motor[1].MotorTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 85,
+          "deadband": 2,
+          "text": "Rinser motor temperature high",
+          "code": "M1_TEMP_HI"
+        }
+      ]
+    },
+    {
+      "id": "M1_Hours",
+      "name": "Motor[1].RunHours",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0002777777777777778,
+        "start": 13777,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[1].RunHours"
+      },
+      "unit": "h"
+    },
+    {
+      "id": "M2_Name",
+      "name": "Motor[2].Name",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Filler main drive"
+      },
+      "address": {
+        "tagPath": "Motor[2].Name"
+      }
+    },
+    {
+      "id": "M2_Run",
+      "name": "Motor[2].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[2].Run"
+      }
+    },
+    {
+      "id": "M2_Fault",
+      "name": "Motor[2].Fault",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "tagPath": "Motor[2].Fault"
+      }
+    },
+    {
+      "id": "M2_Speed",
+      "name": "Motor[2].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.80 / 4 : 0"
+      },
+      "address": {
+        "tagPath": "Motor[2].Speed"
+      },
+      "unit": "Hz",
+      "noise": {
+        "sigma": 0.15
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M2_Amps",
+      "name": "Motor[2].Amps",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M2_Speed",
+        "gain": 0.22,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "tagPath": "Motor[2].Amps"
+      },
+      "unit": "A",
+      "noise": {
+        "sigma": 0.05
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M2_Temp",
+      "name": "Motor[2].MotorTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M2_Amps",
+        "gain": 2.2,
+        "offset": 28,
+        "tauS": 240
+      },
+      "address": {
+        "tagPath": "Motor[2].MotorTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 85,
+          "deadband": 2,
+          "text": "Filler main drive motor temperature high",
+          "code": "M2_TEMP_HI"
+        }
+      ]
+    },
+    {
+      "id": "M2_Hours",
+      "name": "Motor[2].RunHours",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0002777777777777778,
+        "start": 15554,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[2].RunHours"
+      },
+      "unit": "h"
+    },
+    {
+      "id": "M3_Name",
+      "name": "Motor[3].Name",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Capper"
+      },
+      "address": {
+        "tagPath": "Motor[3].Name"
+      }
+    },
+    {
+      "id": "M3_Run",
+      "name": "Motor[3].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[3].Run"
+      }
+    },
+    {
+      "id": "M3_Fault",
+      "name": "Motor[3].Fault",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Faulted'"
+      },
+      "address": {
+        "tagPath": "Motor[3].Fault"
+      }
+    },
+    {
+      "id": "M3_Speed",
+      "name": "Motor[3].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.90 / 4 : 0"
+      },
+      "address": {
+        "tagPath": "Motor[3].Speed"
+      },
+      "unit": "Hz",
+      "noise": {
+        "sigma": 0.15
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M3_Amps",
+      "name": "Motor[3].Amps",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M3_Speed",
+        "gain": 0.22,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "tagPath": "Motor[3].Amps"
+      },
+      "unit": "A",
+      "noise": {
+        "sigma": 0.05
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M3_Temp",
+      "name": "Motor[3].MotorTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M3_Amps",
+        "gain": 2.2,
+        "offset": 28,
+        "tauS": 240
+      },
+      "address": {
+        "tagPath": "Motor[3].MotorTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 85,
+          "deadband": 2,
+          "text": "Capper motor temperature high",
+          "code": "M3_TEMP_HI"
+        }
+      ]
+    },
+    {
+      "id": "M3_Hours",
+      "name": "Motor[3].RunHours",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0002777777777777778,
+        "start": 17331,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[3].RunHours"
+      },
+      "unit": "h"
+    },
+    {
+      "id": "M4_Name",
+      "name": "Motor[4].Name",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Labeler"
+      },
+      "address": {
+        "tagPath": "Motor[4].Name"
+      }
+    },
+    {
+      "id": "M4_Run",
+      "name": "Motor[4].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[4].Run"
+      }
+    },
+    {
+      "id": "M4_Fault",
+      "name": "Motor[4].Fault",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "tagPath": "Motor[4].Fault"
+      }
+    },
+    {
+      "id": "M4_Speed",
+      "name": "Motor[4].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.60 / 4 : 0"
+      },
+      "address": {
+        "tagPath": "Motor[4].Speed"
+      },
+      "unit": "Hz",
+      "noise": {
+        "sigma": 0.15
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M4_Amps",
+      "name": "Motor[4].Amps",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M4_Speed",
+        "gain": 0.22,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "tagPath": "Motor[4].Amps"
+      },
+      "unit": "A",
+      "noise": {
+        "sigma": 0.05
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M4_Temp",
+      "name": "Motor[4].MotorTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M4_Amps",
+        "gain": 2.2,
+        "offset": 28,
+        "tauS": 240
+      },
+      "address": {
+        "tagPath": "Motor[4].MotorTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 85,
+          "deadband": 2,
+          "text": "Labeler motor temperature high",
+          "code": "M4_TEMP_HI"
+        }
+      ]
+    },
+    {
+      "id": "M4_Hours",
+      "name": "Motor[4].RunHours",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0002777777777777778,
+        "start": 19108,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[4].RunHours"
+      },
+      "unit": "h"
+    },
+    {
+      "id": "M5_Name",
+      "name": "Motor[5].Name",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Case packer"
+      },
+      "address": {
+        "tagPath": "Motor[5].Name"
+      }
+    },
+    {
+      "id": "M5_Run",
+      "name": "Motor[5].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[5].Run"
+      }
+    },
+    {
+      "id": "M5_Fault",
+      "name": "Motor[5].Fault",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "tagPath": "Motor[5].Fault"
+      }
+    },
+    {
+      "id": "M5_Speed",
+      "name": "Motor[5].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.70 / 4 : 0"
+      },
+      "address": {
+        "tagPath": "Motor[5].Speed"
+      },
+      "unit": "Hz",
+      "noise": {
+        "sigma": 0.15
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M5_Amps",
+      "name": "Motor[5].Amps",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M5_Speed",
+        "gain": 0.22,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "tagPath": "Motor[5].Amps"
+      },
+      "unit": "A",
+      "noise": {
+        "sigma": 0.05
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M5_Temp",
+      "name": "Motor[5].MotorTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M5_Amps",
+        "gain": 2.2,
+        "offset": 28,
+        "tauS": 240
+      },
+      "address": {
+        "tagPath": "Motor[5].MotorTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 85,
+          "deadband": 2,
+          "text": "Case packer motor temperature high",
+          "code": "M5_TEMP_HI"
+        }
+      ]
+    },
+    {
+      "id": "M5_Hours",
+      "name": "Motor[5].RunHours",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0002777777777777778,
+        "start": 20885,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[5].RunHours"
+      },
+      "unit": "h"
+    },
+    {
+      "id": "M6_Name",
+      "name": "Motor[6].Name",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Discharge conveyor"
+      },
+      "address": {
+        "tagPath": "Motor[6].Name"
+      }
+    },
+    {
+      "id": "M6_Run",
+      "name": "Motor[6].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[6].Run"
+      }
+    },
+    {
+      "id": "M6_Fault",
+      "name": "Motor[6].Fault",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "tagPath": "Motor[6].Fault"
+      }
+    },
+    {
+      "id": "M6_Speed",
+      "name": "Motor[6].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.80 / 4 : 0"
+      },
+      "address": {
+        "tagPath": "Motor[6].Speed"
+      },
+      "unit": "Hz",
+      "noise": {
+        "sigma": 0.15
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M6_Amps",
+      "name": "Motor[6].Amps",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M6_Speed",
+        "gain": 0.22,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "tagPath": "Motor[6].Amps"
+      },
+      "unit": "A",
+      "noise": {
+        "sigma": 0.05
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M6_Temp",
+      "name": "Motor[6].MotorTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M6_Amps",
+        "gain": 2.2,
+        "offset": 28,
+        "tauS": 240
+      },
+      "address": {
+        "tagPath": "Motor[6].MotorTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 85,
+          "deadband": 2,
+          "text": "Discharge conveyor motor temperature high",
+          "code": "M6_TEMP_HI"
+        }
+      ]
+    },
+    {
+      "id": "M6_Hours",
+      "name": "Motor[6].RunHours",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0002777777777777778,
+        "start": 22662,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[6].RunHours"
+      },
+      "unit": "h"
+    },
+    {
+      "id": "M7_Name",
+      "name": "Motor[7].Name",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Palletizer infeed"
+      },
+      "address": {
+        "tagPath": "Motor[7].Name"
+      }
+    },
+    {
+      "id": "M7_Run",
+      "name": "Motor[7].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[7].Run"
+      }
+    },
+    {
+      "id": "M7_Fault",
+      "name": "Motor[7].Fault",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "tagPath": "Motor[7].Fault"
+      }
+    },
+    {
+      "id": "M7_Speed",
+      "name": "Motor[7].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.90 / 4 : 0"
+      },
+      "address": {
+        "tagPath": "Motor[7].Speed"
+      },
+      "unit": "Hz",
+      "noise": {
+        "sigma": 0.15
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M7_Amps",
+      "name": "Motor[7].Amps",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M7_Speed",
+        "gain": 0.22,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "tagPath": "Motor[7].Amps"
+      },
+      "unit": "A",
+      "noise": {
+        "sigma": 0.05
+      },
+      "decimals": 2
+    },
+    {
+      "id": "M7_Temp",
+      "name": "Motor[7].MotorTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "M7_Amps",
+        "gain": 2.2,
+        "offset": 28,
+        "tauS": 240
+      },
+      "address": {
+        "tagPath": "Motor[7].MotorTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 85,
+          "deadband": 2,
+          "text": "Palletizer infeed motor temperature high",
+          "code": "M7_TEMP_HI"
+        }
+      ]
+    },
+    {
+      "id": "M7_Hours",
+      "name": "Motor[7].RunHours",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0002777777777777778,
+        "start": 24439,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Motor[7].RunHours"
+      },
+      "unit": "h"
+    },
+    {
+      "id": "Recipe_Name",
+      "name": "Recipe.Name",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "COLA-12OZ-24PK"
+      },
+      "address": {
+        "tagPath": "Recipe.Name"
+      },
+      "writable": true,
+      "maxLength": 82
+    },
+    {
+      "id": "Recipe_ProductCode",
+      "name": "Recipe.ProductCode",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 40112
+      },
+      "address": {
+        "tagPath": "Recipe.ProductCode"
+      },
+      "writable": true
+    },
+    {
+      "id": "Recipe_TargetSpeed",
+      "name": "Recipe.TargetSpeed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 240
+      },
+      "address": {
+        "tagPath": "Recipe.TargetSpeed"
+      },
+      "writable": true,
+      "unit": "bpm"
+    },
+    {
+      "id": "Recipe_FillWeight",
+      "name": "Recipe.FillWeight_g",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 355
+      },
+      "address": {
+        "tagPath": "Recipe.FillWeight_g"
+      },
+      "writable": true,
+      "unit": "g"
+    },
+    {
+      "id": "Recipe_LabelID",
+      "name": "Recipe.LabelID",
+      "description": "",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 7
+      },
+      "address": {
+        "tagPath": "Recipe.LabelID"
+      },
+      "writable": true
+    },
+    {
+      "id": "Recipe_CaseCount",
+      "name": "Recipe.CaseCount",
+      "description": "",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 24
+      },
+      "address": {
+        "tagPath": "Recipe.CaseCount"
+      },
+      "writable": true
+    },
+    {
+      "id": "Recipe_Active",
+      "name": "Recipe.Active",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "constant",
+        "value": true
+      },
+      "address": {
+        "tagPath": "Recipe.Active"
+      }
+    },
+    {
+      "id": "CV0_Run",
+      "name": "Conveyor[0].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' || state == 'Starved'"
+      },
+      "address": {
+        "tagPath": "Conveyor[0].Run"
+      }
+    },
+    {
+      "id": "CV0_Jam",
+      "name": "Conveyor[0].Jam",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Blocked'"
+      },
+      "address": {
+        "tagPath": "Conveyor[0].Jam"
+      }
+    },
+    {
+      "id": "CV0_PhotoEye",
+      "name": "Conveyor[0].PhotoEye",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 0.6,
+        "duty": 0.4
+      },
+      "address": {
+        "tagPath": "Conveyor[0].PhotoEye"
+      },
+      "updateMs": 200
+    },
+    {
+      "id": "CV0_Speed",
+      "name": "Conveyor[0].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.11 : 0"
+      },
+      "address": {
+        "tagPath": "Conveyor[0].Speed"
+      },
+      "unit": "m/min",
+      "decimals": 1
+    },
+    {
+      "id": "CV0_Count",
+      "name": "Conveyor[0].Count",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 3.9,
+        "when": "state == 'Running'",
+        "start": 0
+      },
+      "address": {
+        "tagPath": "Conveyor[0].Count"
+      }
+    },
+    {
+      "id": "CV1_Run",
+      "name": "Conveyor[1].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' || state == 'Starved'"
+      },
+      "address": {
+        "tagPath": "Conveyor[1].Run"
+      }
+    },
+    {
+      "id": "CV1_Jam",
+      "name": "Conveyor[1].Jam",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "tagPath": "Conveyor[1].Jam"
+      }
+    },
+    {
+      "id": "CV1_PhotoEye",
+      "name": "Conveyor[1].PhotoEye",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 0.7,
+        "duty": 0.4
+      },
+      "address": {
+        "tagPath": "Conveyor[1].PhotoEye"
+      },
+      "updateMs": 200
+    },
+    {
+      "id": "CV1_Speed",
+      "name": "Conveyor[1].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.11 : 0"
+      },
+      "address": {
+        "tagPath": "Conveyor[1].Speed"
+      },
+      "unit": "m/min",
+      "decimals": 1
+    },
+    {
+      "id": "CV1_Count",
+      "name": "Conveyor[1].Count",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 3.9,
+        "when": "state == 'Running'",
+        "start": 1000
+      },
+      "address": {
+        "tagPath": "Conveyor[1].Count"
+      }
+    },
+    {
+      "id": "CV2_Run",
+      "name": "Conveyor[2].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' || state == 'Starved'"
+      },
+      "address": {
+        "tagPath": "Conveyor[2].Run"
+      }
+    },
+    {
+      "id": "CV2_Jam",
+      "name": "Conveyor[2].Jam",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "tagPath": "Conveyor[2].Jam"
+      }
+    },
+    {
+      "id": "CV2_PhotoEye",
+      "name": "Conveyor[2].PhotoEye",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 0.8,
+        "duty": 0.4
+      },
+      "address": {
+        "tagPath": "Conveyor[2].PhotoEye"
+      },
+      "updateMs": 200
+    },
+    {
+      "id": "CV2_Speed",
+      "name": "Conveyor[2].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.11 : 0"
+      },
+      "address": {
+        "tagPath": "Conveyor[2].Speed"
+      },
+      "unit": "m/min",
+      "decimals": 1
+    },
+    {
+      "id": "CV2_Count",
+      "name": "Conveyor[2].Count",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 3.9,
+        "when": "state == 'Running'",
+        "start": 2000
+      },
+      "address": {
+        "tagPath": "Conveyor[2].Count"
+      }
+    },
+    {
+      "id": "CV3_Run",
+      "name": "Conveyor[3].Run",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' || state == 'Starved'"
+      },
+      "address": {
+        "tagPath": "Conveyor[3].Run"
+      }
+    },
+    {
+      "id": "CV3_Jam",
+      "name": "Conveyor[3].Jam",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "tagPath": "Conveyor[3].Jam"
+      }
+    },
+    {
+      "id": "CV3_PhotoEye",
+      "name": "Conveyor[3].PhotoEye",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 0.9,
+        "duty": 0.4
+      },
+      "address": {
+        "tagPath": "Conveyor[3].PhotoEye"
+      },
+      "updateMs": 200
+    },
+    {
+      "id": "CV3_Speed",
+      "name": "Conveyor[3].Speed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Line_SpeedSP * 0.11 : 0"
+      },
+      "address": {
+        "tagPath": "Conveyor[3].Speed"
+      },
+      "unit": "m/min",
+      "decimals": 1
+    },
+    {
+      "id": "CV3_Count",
+      "name": "Conveyor[3].Count",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 3.9,
+        "when": "state == 'Running'",
+        "start": 3000
+      },
+      "address": {
+        "tagPath": "Conveyor[3].Count"
+      }
+    },
+    {
+      "id": "AI_InfeedAir",
+      "name": "Infeed air pressure",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 5.6,
+        "max": 6.8,
+        "stepSigma": 0.006000000000000001
+      },
+      "address": {
+        "tagPath": "AI_Eng[0]"
+      },
+      "unit": "bar",
+      "decimals": 2
+    },
+    {
+      "id": "AI_BowlLevel",
+      "name": "Filler bowl level",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 55,
+        "max": 75,
+        "stepSigma": 0.1
+      },
+      "address": {
+        "tagPath": "AI_Eng[1]"
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "AI_ProductTemp",
+      "name": "Product temperature",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 3,
+        "max": 6,
+        "stepSigma": 0.015
+      },
+      "address": {
+        "tagPath": "AI_Eng[2]"
+      },
+      "unit": "degC",
+      "decimals": 2
+    },
+    {
+      "id": "AI_CO2",
+      "name": "CO2 supply pressure",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 3.1,
+        "max": 3.9,
+        "stepSigma": 0.003999999999999999
+      },
+      "address": {
+        "tagPath": "AI_Eng[3]"
+      },
+      "unit": "bar",
+      "decimals": 2
+    },
+    {
+      "id": "AI_GlycolTemp",
+      "name": "Glycol supply temperature",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": -3,
+        "max": 1,
+        "stepSigma": 0.02
+      },
+      "address": {
+        "tagPath": "AI_Eng[4]"
+      },
+      "unit": "degC",
+      "decimals": 2
+    },
+    {
+      "id": "AI_Vacuum",
+      "name": "Vacuum",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": -82,
+        "max": -70,
+        "stepSigma": 0.06
+      },
+      "address": {
+        "tagPath": "AI_Eng[5]"
+      },
+      "unit": "kPa",
+      "decimals": 2
+    },
+    {
+      "id": "AI_Hydraulic",
+      "name": "Hydraulic pressure",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 118,
+        "max": 132,
+        "stepSigma": 0.07
+      },
+      "address": {
+        "tagPath": "AI_Eng[6]"
+      },
+      "unit": "bar",
+      "decimals": 2
+    },
+    {
+      "id": "AI_Ambient",
+      "name": "Ambient temperature",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 19,
+        "max": 27,
+        "stepSigma": 0.04
+      },
+      "address": {
+        "tagPath": "AI_Eng[7]"
+      },
+      "unit": "degC",
+      "decimals": 2
+    },
+    {
+      "id": "AI_Raw",
+      "name": "AI_Raw",
+      "description": "4-20 mA raw counts (1756-IF16)",
+      "dataType": "int16",
+      "generator": {
+        "type": "random",
+        "min": 3277,
+        "max": 16383
+      },
+      "address": {
+        "tagPath": "AI_Raw"
+      },
+      "arrayLength": 16
+    },
+    {
+      "id": "Zone_Temp",
+      "name": "Zone_Temp",
+      "description": "Shrink tunnel zones",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 180,
+        "max": 196,
+        "stepSigma": 0.2
+      },
+      "address": {
+        "tagPath": "Zone_Temp"
+      },
+      "arrayLength": 6,
+      "unit": "degC",
+      "decimals": 1
+    },
+    {
+      "id": "HMI_Start",
+      "name": "HMI_Start",
+      "description": "Momentary: start the line",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "HMI_Start",
+        "role": "start"
+      },
+      "writable": true
+    },
+    {
+      "id": "HMI_Stop",
+      "name": "HMI_Stop",
+      "description": "Momentary: stop the line",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "HMI_Stop",
+        "role": "stop"
+      },
+      "writable": true
+    },
+    {
+      "id": "HMI_Reset",
+      "name": "HMI_Reset",
+      "description": "Momentary: fault reset",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "HMI_Reset",
+        "role": "reset"
+      },
+      "writable": true
+    },
+    {
+      "id": "HMI_Mode",
+      "name": "HMI_Mode",
+      "description": "1 Auto, 2 Manual, 3 Maintenance",
+      "dataType": "int8",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "tagPath": "HMI_Mode"
+      },
+      "writable": true
+    },
+    {
+      "id": "HMI_PB",
+      "name": "HMI_PB",
+      "description": "BOOL[32] pushbuttons (DWORD storage; bit writes are read-modify-write)",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "HMI_PB"
+      },
+      "writable": true,
+      "arrayLength": 32
+    },
+    {
+      "id": "HMI_JogFwd",
+      "name": "HMI_Cmd.0",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "HMI_Cmd.0"
+      },
+      "writable": true
+    },
+    {
+      "id": "HMI_JogRev",
+      "name": "HMI_Cmd.1",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "HMI_Cmd.1"
+      },
+      "writable": true
+    },
+    {
+      "id": "HMI_BypassReject",
+      "name": "HMI_Cmd.2",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "HMI_Cmd.2"
+      },
+      "writable": true
+    },
+    {
+      "id": "HMI_LampTest",
+      "name": "HMI_Cmd.3",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "HMI_Cmd.3"
+      },
+      "writable": true
+    },
+    {
+      "id": "Alarm",
+      "name": "Alarm",
+      "description": "Alarm bits (catalog alarm \"bit\")",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Alarm",
+        "role": "alarmBits"
+      },
+      "arrayLength": 64
+    },
+    {
+      "id": "AlarmCode",
+      "name": "AlarmCode",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "AlarmCode",
+        "role": "alarmCode"
+      }
+    },
+    {
+      "id": "AlarmCount",
+      "name": "AlarmCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "AlarmCount",
+        "role": "alarmCount"
+      }
+    },
+    {
+      "id": "Heartbeat",
+      "name": "Heartbeat",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 1
+      },
+      "address": {
+        "tagPath": "Heartbeat"
+      }
+    },
+    {
+      "id": "Shift",
+      "name": "Shift",
+      "description": "",
+      "dataType": "int8",
+      "generator": {
+        "type": "steps",
+        "values": [
+          1,
+          2,
+          3
+        ],
+        "dwellS": 28800
+      },
+      "address": {
+        "tagPath": "Shift"
+      }
+    },
+    {
+      "id": "Batch_ID",
+      "name": "Batch_ID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "B-20261128-01"
+      },
+      "address": {
+        "tagPath": "Batch_ID"
+      },
+      "writable": true
+    },
+    {
+      "id": "LastFaultTime",
+      "name": "LastFaultTime",
+      "description": "LINT, microseconds since 1970 (Logix DT)",
+      "dataType": "datetime",
+      "generator": {
+        "type": "constant",
+        "value": 1795850000000
+      },
+      "address": {
+        "tagPath": "LastFaultTime"
+      }
+    },
+    {
+      "id": "Trend_Buffer",
+      "name": "Trend_Buffer",
+      "description": "REAL[500] for fragmented reads",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "50 + 10 * sin(t / 30 + index / 25)"
+      },
+      "address": {
+        "tagPath": "Trend_Buffer"
+      },
+      "arrayLength": 500,
+      "decimals": 3
+    },
+    {
+      "id": "Main_CycleCount",
+      "name": "Program:MainProgram.CycleCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 3.9,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Program:MainProgram.CycleCount"
+      }
+    },
+    {
+      "id": "Main_StepNo",
+      "name": "Program:MainProgram.StepNo",
+      "description": "",
+      "dataType": "int16",
+      "generator": {
+        "type": "steps",
+        "values": [
+          10,
+          20,
+          30,
+          40,
+          50
+        ],
+        "dwellS": 3
+      },
+      "address": {
+        "tagPath": "Program:MainProgram.StepNo"
+      }
+    },
+    {
+      "id": "Main_CycleTime",
+      "name": "Program:MainProgram.CycleTime_us",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "walk",
+        "min": 1800,
+        "max": 4200,
+        "stepSigma": 40
+      },
+      "address": {
+        "tagPath": "Program:MainProgram.CycleTime_us"
+      },
+      "unit": "us"
+    },
+    {
+      "id": "Main_DebugEnable",
+      "name": "Program:MainProgram.Debug_Enable",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Program:MainProgram.Debug_Enable"
+      },
+      "writable": true
+    },
+    {
+      "id": "Main_TimerAcc",
+      "name": "Program:MainProgram.Timer_ACC",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "ramp",
+        "min": 0,
+        "max": 5000,
+        "periodS": 5
+      },
+      "address": {
+        "tagPath": "Program:MainProgram.Timer_ACC"
+      },
+      "updateMs": 250
+    },
+    {
+      "id": "Filler_ValveOpen",
+      "name": "Program:Filler.Valve_Open",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' && sin(t * 2 + index) > 0"
+      },
+      "address": {
+        "tagPath": "Program:Filler.Valve_Open"
+      },
+      "arrayLength": 24,
+      "updateMs": 500
+    },
+    {
+      "id": "Filler_FillWeight",
+      "name": "Program:Filler.FillWeight",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 349,
+        "max": 361,
+        "mean": 355,
+        "stepSigma": 0.4
+      },
+      "address": {
+        "tagPath": "Program:Filler.FillWeight"
+      },
+      "arrayLength": 24,
+      "unit": "g",
+      "decimals": 1
+    },
+    {
+      "id": "Filler_Rejects",
+      "name": "Program:Filler.Rejects",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.03,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "tagPath": "Program:Filler.Rejects"
+      }
+    },
+    {
+      "id": "Filler_BowlLevel",
+      "name": "Program:Filler.BowlLevel",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "AI_BowlLevel",
+        "tauS": 2
+      },
+      "address": {
+        "tagPath": "Program:Filler.BowlLevel"
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "SIM_ControllerSlot",
+      "name": "SIM_ControllerSlot",
+      "description": "Slot the controller answers on (move it to simulate a wrong-slot client)",
+      "dataType": "int16",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "internal": true,
+        "control": "slot"
+      }
+    },
+    {
+      "id": "SIM_MaxConnections",
+      "name": "SIM_MaxConnections",
+      "description": "CIP connection limit (0 = every Forward Open refused)",
+      "dataType": "int32",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 256
+      },
+      "address": {
+        "internal": true,
+        "control": "maxConnections"
+      }
+    },
+    {
+      "id": "SIM_Download",
+      "name": "SIM_Download",
+      "description": "While true: a program download is in progress (tag services answer 0x05)",
+      "dataType": "bool",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "internal": true,
+        "control": "download"
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "MOTOR_OVERLOAD",
+      "code": "E101",
+      "numCode": 101,
+      "text": "Capper motor overload (M3)",
+      "severity": 800,
+      "category": "equipment",
+      "bit": 0
+    },
+    {
+      "id": "ESTOP",
+      "code": "E001",
+      "numCode": 1,
+      "text": "Emergency stop pressed",
+      "severity": 1000,
+      "category": "safety",
+      "bit": 1
+    },
+    {
+      "id": "GUARD_OPEN",
+      "code": "E002",
+      "numCode": 2,
+      "text": "Guard door 4 open",
+      "severity": 900,
+      "category": "safety",
+      "bit": 2
+    },
+    {
+      "id": "INFEED_JAM",
+      "code": "E120",
+      "numCode": 120,
+      "text": "Infeed conveyor jam",
+      "severity": 700,
+      "category": "equipment",
+      "bit": 3
+    },
+    {
+      "id": "IO_FAULT",
+      "code": "E204",
+      "numCode": 204,
+      "text": "Local:3 I/O module connection fault (16#0204)",
+      "severity": 800,
+      "category": "equipment",
+      "bit": 4
+    },
+    {
+      "id": "LOW_AIR",
+      "code": "W210",
+      "numCode": 210,
+      "text": "Instrument air pressure low",
+      "severity": 500,
+      "category": "utility",
+      "bit": 10
+    },
+    {
+      "id": "LABEL_LOW",
+      "code": "W220",
+      "numCode": 220,
+      "text": "Label stock low",
+      "severity": 300,
+      "category": "material",
+      "bit": 11
+    },
+    {
+      "id": "REJECT_FULL",
+      "code": "W230",
+      "numCode": 230,
+      "text": "Reject bin full",
+      "severity": 400,
+      "category": "equipment",
+      "bit": 12
+    },
+    {
+      "id": "BATTERY_LOW",
+      "code": "W900",
+      "numCode": 900,
+      "text": "Controller energy storage / battery low (minor fault)",
+      "severity": 300,
+      "category": "minorFault",
+      "bit": 62
+    },
+    {
+      "id": "MAJOR_FAULT_T04_C20",
+      "code": "T04:C20",
+      "numCode": 420,
+      "text": "Major fault Type 4 Code 20: array subscript too large (MainRoutine)",
+      "severity": 1000,
+      "category": "majorFault",
+      "bit": 63
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "major-fault",
+      "name": "Major fault, then fault reset",
+      "description": "Type 4 Code 20: the controller faults (status mode 5, bit 10), values freeze; cleared after 60 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "MAJOR_FAULT_T04_C20"
+        },
+        {
+          "atS": 60,
+          "action": "clearAlarm",
+          "id": "MAJOR_FAULT_T04_C20"
+        }
+      ]
+    },
+    {
+      "id": "program-mode",
+      "name": "Switch to PROGRAM for a minute",
+      "description": "Remote Program: values freeze, reads and writes keep working.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "stop"
+        },
+        {
+          "atS": 60,
+          "action": "run"
+        }
+      ]
+    },
+    {
+      "id": "connection-limit",
+      "name": "Connection limit reached",
+      "description": "Every new Forward Open is refused (0x01/0x0113) for two minutes; open connections keep working.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "SIM_MaxConnections",
+          "value": 0
+        },
+        {
+          "atS": 120,
+          "action": "write",
+          "tag": "SIM_MaxConnections",
+          "value": 256
+        }
+      ]
+    },
+    {
+      "id": "wrong-slot",
+      "name": "Controller moved to slot 3",
+      "description": "Clients routed to the old slot get 0x01/0x0204 after the Unconnected Send timeout, for two minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "SIM_ControllerSlot",
+          "value": 3
+        },
+        {
+          "atS": 120,
+          "action": "write",
+          "tag": "SIM_ControllerSlot",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "network-flap",
+      "name": "Network flap",
+      "description": "Two minutes of 10 s up / 5 s down with 200 ms latency.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "flap",
+            "params": {
+              "upS": 10,
+              "downS": 5
+            },
+            "durationS": 120
+          }
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 200,
+              "jitterMs": 50
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "download",
+      "name": "Program download",
+      "description": "Tag services answer 0x05 for 20 s, then the 0xAC change counter moves so clients rebrowse.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "stop"
+        },
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "SIM_Download",
+          "value": true
+        },
+        {
+          "atS": 20,
+          "action": "write",
+          "tag": "SIM_Download",
+          "value": false
+        },
+        {
+          "atS": 22,
+          "action": "run"
+        }
+      ]
+    },
+    {
+      "id": "infeed-jam",
+      "name": "Infeed jam",
+      "description": "Infeed conveyor jams; the line is blocked for 45 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "INFEED_JAM"
+        },
+        {
+          "atS": 0,
+          "action": "state",
+          "state": "Blocked"
+        },
+        {
+          "atS": 45,
+          "action": "clearAlarm",
+          "id": "INFEED_JAM"
+        },
+        {
+          "atS": 45,
+          "action": "releaseState"
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "device",
+      "type": "latency",
+      "params": {
+        "ms": 400,
+        "jitterMs": 200
+      },
+      "mtbfS": 7200,
+      "durationS": {
+        "min": 20,
+        "max": 90
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "programs": [
+      "MainProgram",
+      "Filler"
+    ],
+    "udts": {
+      "LINE_STATUS": {
+        "description": "Line state, rates and counts",
+        "members": [
+          {
+            "name": "State",
+            "type": "DINT"
+          },
+          {
+            "name": "StateText",
+            "type": "STRING"
+          },
+          {
+            "name": "Speed",
+            "type": "REAL"
+          },
+          {
+            "name": "SpeedSP",
+            "type": "REAL"
+          },
+          {
+            "name": "GoodCount",
+            "type": "DINT"
+          },
+          {
+            "name": "RejectCount",
+            "type": "DINT"
+          },
+          {
+            "name": "TotalCount",
+            "type": "DINT"
+          },
+          {
+            "name": "Running",
+            "type": "BOOL"
+          },
+          {
+            "name": "Faulted",
+            "type": "BOOL"
+          },
+          {
+            "name": "Starved",
+            "type": "BOOL"
+          },
+          {
+            "name": "Blocked",
+            "type": "BOOL"
+          },
+          {
+            "name": "FaultCode",
+            "type": "DINT"
+          },
+          {
+            "name": "Availability",
+            "type": "REAL"
+          },
+          {
+            "name": "Performance",
+            "type": "REAL"
+          },
+          {
+            "name": "Quality",
+            "type": "REAL"
+          },
+          {
+            "name": "OEE",
+            "type": "REAL"
+          },
+          {
+            "name": "ShiftProduced",
+            "type": "LINT"
+          },
+          {
+            "name": "EnergyKWh",
+            "type": "LREAL"
+          },
+          {
+            "name": "CycleTime_ms",
+            "type": "INT"
+          },
+          {
+            "name": "Spare",
+            "type": "DINT",
+            "dims": 4
+          }
+        ]
+      },
+      "MOTOR": {
+        "description": "VFD-driven motor",
+        "members": [
+          {
+            "name": "Run",
+            "type": "BOOL"
+          },
+          {
+            "name": "Fault",
+            "type": "BOOL"
+          },
+          {
+            "name": "Ready",
+            "type": "BOOL"
+          },
+          {
+            "name": "Reverse",
+            "type": "BOOL"
+          },
+          {
+            "name": "SpeedRef",
+            "type": "REAL"
+          },
+          {
+            "name": "Speed",
+            "type": "REAL"
+          },
+          {
+            "name": "Amps",
+            "type": "REAL"
+          },
+          {
+            "name": "MotorTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "RunHours",
+            "type": "DINT"
+          },
+          {
+            "name": "Starts",
+            "type": "DINT"
+          },
+          {
+            "name": "FaultCode",
+            "type": "INT"
+          },
+          {
+            "name": "Name",
+            "type": "STRING"
+          }
+        ]
+      },
+      "RECIPE": {
+        "description": "Active product recipe",
+        "members": [
+          {
+            "name": "Name",
+            "type": "STRING"
+          },
+          {
+            "name": "ProductCode",
+            "type": "DINT"
+          },
+          {
+            "name": "TargetSpeed",
+            "type": "REAL"
+          },
+          {
+            "name": "FillWeight_g",
+            "type": "REAL"
+          },
+          {
+            "name": "LabelID",
+            "type": "INT"
+          },
+          {
+            "name": "CaseCount",
+            "type": "INT"
+          },
+          {
+            "name": "Active",
+            "type": "BOOL"
+          }
+        ]
+      },
+      "CONVEYOR": {
+        "description": "Accumulation conveyor zone",
+        "members": [
+          {
+            "name": "Run",
+            "type": "BOOL"
+          },
+          {
+            "name": "Jam",
+            "type": "BOOL"
+          },
+          {
+            "name": "PhotoEye",
+            "type": "BOOL"
+          },
+          {
+            "name": "Speed",
+            "type": "REAL"
+          },
+          {
+            "name": "Count",
+            "type": "DINT"
+          }
+        ]
+      }
+    },
+    "tags": {
+      "Line": {
+        "type": "LINE_STATUS"
+      },
+      "Motor": {
+        "type": "MOTOR",
+        "dims": 8
+      },
+      "Recipe": {
+        "type": "RECIPE"
+      },
+      "Conveyor": {
+        "type": "CONVEYOR",
+        "dims": 4
+      },
+      "AI_Eng": {
+        "type": "REAL",
+        "dims": 16,
+        "access": "ReadOnly"
+      },
+      "Alarm": {
+        "type": "BOOL",
+        "dims": 64,
+        "access": "ReadOnly"
+      },
+      "HMI_Cmd": {
+        "type": "DINT",
+        "access": "ReadWrite"
+      }
+    },
+    "slot": 0,
+    "chassisSize": 9,
+    "maxConnections": 256,
+    "maxSessions": 120
+  }
+}

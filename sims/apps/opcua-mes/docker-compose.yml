@@ -1,0 +1,36 @@
+# OPC UA MES simulator. Runs alone:  docker compose -f apps/opcua-mes/docker-compose.yml up -d --build   (from sims/)
+# or with every app:                  docker compose up -d --build                                         (from sims/)
+#
+# On the plant-floor network the MES is opc.tcp://opcua-mes:4840/UA/MES (or 172.30.0.12:4840), the
+# address the Fuuz gateway uses once it joins the network. From the PC: opc.tcp://localhost:4842/UA/MES
+# (set OPCUA_MES_ADVERTISE_HOST to the PC's name if clients on other machines connect).
+# OPC UA clients reconnect to the endpoint URL the server returns, so every name a client may use
+# must be in OPCUA_ALT_HOSTS (the service name, localhost, 127.0.0.1 and host.docker.internal are built in).
+
+services:
+  opcua-mes:
+    build: { context: ../.., dockerfile: apps/opcua-mes/Dockerfile }
+    image: plant-sim/opcua-mes:0.1.0
+    hostname: opcua-mes
+    environment:
+      PRESET: ${OPCUA_MES_PRESET:-mes-plant}
+      DEVICE_NAME: ${OPCUA_MES_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${OPCUA_MES_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${OPCUA_MES_OPCUA_PORT:-4842}
+      PLANT_FLOOR_HOST: opcua-mes
+      OPCUA_ALT_HOSTS: 172.30.0.12${OPCUA_MES_ALT_HOSTS:+,${OPCUA_MES_ALT_HOSTS}}
+    ports:
+      - "${OPCUA_MES_UI_PORT:-7012}:8080"         # config UI + control API
+      - "${OPCUA_MES_OPCUA_PORT:-4842}:4840"      # OPC UA
+    volumes: ["opcua-mes-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.12 }
+    restart: unless-stopped
+
+volumes:
+  opcua-mes-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

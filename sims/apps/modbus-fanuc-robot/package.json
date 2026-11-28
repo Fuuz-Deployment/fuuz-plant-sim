@@ -1,0 +1,19 @@
+{
+  "name": "@plant-sim/modbus-fanuc-robot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "FANUC R-30iB Plus robot controller simulator: the HMI-device (SNPX) Modbus TCP server, UOP handshake, pick-and-place cycle, FANUC alarms in ALM[] records.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0",
+    "modbus-serial": "8.0.25"
+  }
+}

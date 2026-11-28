@@ -1,0 +1,20 @@
+{
+  "name": "@plant-sim/enip-logix",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Allen-Bradley ControlLogix 5580 / CompactLogix 5380 simulator: EtherNet/IP + CIP Logix tag services on the plant-sim core.",
+  "main": "src/main.mjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "preset": "node tools/make-preset.mjs",
+    "test": "node --test --test-force-exit --test-timeout=60000 --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0"
+  },
+  "devDependencies": {
+    "st-ethernet-ip": "2.7.5"
+  }
+}

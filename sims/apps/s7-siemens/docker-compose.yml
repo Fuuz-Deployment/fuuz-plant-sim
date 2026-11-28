@@ -1,0 +1,56 @@
+# Siemens S7 simulators (S7comm, ISO-on-TCP 102). Two CPUs by default:
+#   s7-1516   CPU 1516-3 PN/DP  172.30.0.41:102   host 102    UI 7041
+#   s7-1215c  CPU 1215C         172.30.0.42:102   host 10242  UI 7042
+# Runs alone:      docker compose -f apps/s7-siemens/docker-compose.yml up -d --build   (from sims/)
+# With every app:  docker compose up -d --build                                         (from sims/)
+#
+# Clients on the plant-floor network (the Fuuz gateway) use the device IP and port 102, rack 0,
+# slot 1 (or 0). From this PC: localhost:102 is the 1516 (if nothing else holds 102, e.g. the
+# Step 7 / TIA service s7oiehsx) and localhost:10242 the 1215C. The image runs as `node`, so the
+# sysctl below lets it bind port 102 inside its own network namespace.
+
+x-s7: &s7
+  build: { context: ../.., dockerfile: apps/s7-siemens/Dockerfile }
+  image: plant-sim/s7-siemens:0.1.0
+  sysctls: { net.ipv4.ip_unprivileged_port_start: 0 }
+  restart: unless-stopped
+
+services:
+  s7-1516:
+    <<: *s7
+    hostname: s7-1516
+    environment:
+      PRESET: ${S7_1516_PRESET:-siemens-1516-3pn}
+      DEVICE_NAME: ${S7_1516_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${S7_1516_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${S7_1516_HOST_PORT:-102}
+    ports:
+      - "${S7_1516_UI_PORT:-7041}:8080"
+      - "${S7_1516_HOST_PORT:-102}:102"
+    volumes: ["s7-1516-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.41 }
+
+  s7-1215c:
+    <<: *s7
+    hostname: s7-1215c
+    environment:
+      PRESET: ${S7_1215C_PRESET:-siemens-1215c}
+      DEVICE_NAME: ${S7_1215C_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${S7_1215C_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${S7_1215C_HOST_PORT:-10242}
+    ports:
+      - "${S7_1215C_UI_PORT:-7042}:8080"
+      - "${S7_1215C_HOST_PORT:-10242}:102"
+    volumes: ["s7-1215c-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.42 }
+
+volumes:
+  s7-1516-data:
+  s7-1215c-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

@@ -1,0 +1,1380 @@
+{
+  "title": "FANUC 0i-TF Plus lathe",
+  "description": "2-axis turning center on a FANUC 0i-TF Plus, read through a FOCAS adapter + cppagent 2.8 (the reference adapter model). Port 5000.",
+  "device": {
+    "name": "LATHE-01",
+    "description": "2-axis CNC lathe",
+    "identity": {
+      "deviceId": "lathe01",
+      "uuid": "fanuc-0itf-lathe-01",
+      "manufacturer": "FANUC",
+      "model": "Series 0i-TF Plus",
+      "serialNumber": "E09A12345",
+      "station": "CELL-A"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "0i-tf-1",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {
+        "dwellS": {
+          "min": 900,
+          "max": 2400
+        },
+        "next": {
+          "Idle": 2,
+          "FeedHold": 1,
+          "Setup": 1
+        }
+      },
+      "Idle": {
+        "dwellS": {
+          "min": 60,
+          "max": 300
+        },
+        "next": {
+          "Running": 4,
+          "Setup": 1
+        }
+      },
+      "Setup": {
+        "dwellS": {
+          "min": 300,
+          "max": 900
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "FeedHold": {
+        "dwellS": {
+          "min": 20,
+          "max": 90
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Alarm": {
+        "dwellS": {
+          "min": 60,
+          "max": 180
+        },
+        "next": {
+          "Idle": 1
+        }
+      }
+    }
+  },
+  "groups": [
+    {
+      "id": "motion",
+      "name": "Axes and spindle (500 ms)",
+      "updateMs": 500
+    },
+    {
+      "id": "slow",
+      "name": "Slow (5 s)",
+      "updateMs": 5000
+    }
+  ],
+  "tags": [
+    {
+      "id": "avail",
+      "name": "avail",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "AVAILABLE"
+      },
+      "address": {
+        "component": "device",
+        "dataItemId": "avail",
+        "category": "EVENT",
+        "type": "AVAILABILITY",
+        "role": "availability"
+      }
+    },
+    {
+      "id": "Xact",
+      "name": "Xact",
+      "description": "",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 60 + 50 * sin(t / 7) : Xact"
+      },
+      "address": {
+        "component": "x",
+        "dataItemId": "Xact",
+        "category": "SAMPLE",
+        "type": "POSITION",
+        "subType": "ACTUAL",
+        "units": "MILLIMETER"
+      },
+      "decimals": 3,
+      "group": "motion"
+    },
+    {
+      "id": "Xload",
+      "name": "Xload",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 8,
+            "max": 45,
+            "mean": 22,
+            "stepSigma": 0.925,
+            "revert": 0.05
+          },
+          "Setup": 1.5
+        },
+        "default": 0
+      },
+      "address": {
+        "component": "x",
+        "dataItemId": "Xload",
+        "category": "SAMPLE",
+        "type": "LOAD",
+        "units": "PERCENT"
+      },
+      "decimals": 0,
+      "group": "motion",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 150,
+          "deadband": 10,
+          "delayS": 5,
+          "severity": 800,
+          "code": "SV0436",
+          "text": "SOFT THERMAL (OVC)",
+          "condition": "Xservo",
+          "level": "FAULT"
+        }
+      ]
+    },
+    {
+      "id": "Xtravel",
+      "name": "Xtravel",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "x",
+        "dataItemId": "Xtravel",
+        "category": "CONDITION",
+        "type": "POSITION"
+      }
+    },
+    {
+      "id": "Xoverheat",
+      "name": "Xoverheat",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "x",
+        "dataItemId": "Xoverheat",
+        "category": "CONDITION",
+        "type": "TEMPERATURE"
+      }
+    },
+    {
+      "id": "Xservo",
+      "name": "Xservo",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "x",
+        "dataItemId": "Xservo",
+        "category": "CONDITION",
+        "type": "LOAD"
+      }
+    },
+    {
+      "id": "Zact",
+      "name": "Zact",
+      "description": "",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? -120 + 110 * sin(t / 13) : Zact"
+      },
+      "address": {
+        "component": "z",
+        "dataItemId": "Zact",
+        "category": "SAMPLE",
+        "type": "POSITION",
+        "subType": "ACTUAL",
+        "units": "MILLIMETER"
+      },
+      "decimals": 3,
+      "group": "motion"
+    },
+    {
+      "id": "Zload",
+      "name": "Zload",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 8,
+            "max": 45,
+            "mean": 22,
+            "stepSigma": 0.925,
+            "revert": 0.05
+          },
+          "Setup": 1.5
+        },
+        "default": 0
+      },
+      "address": {
+        "component": "z",
+        "dataItemId": "Zload",
+        "category": "SAMPLE",
+        "type": "LOAD",
+        "units": "PERCENT"
+      },
+      "decimals": 0,
+      "group": "motion"
+    },
+    {
+      "id": "Ztravel",
+      "name": "Ztravel",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "z",
+        "dataItemId": "Ztravel",
+        "category": "CONDITION",
+        "type": "POSITION"
+      }
+    },
+    {
+      "id": "Zoverheat",
+      "name": "Zoverheat",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "z",
+        "dataItemId": "Zoverheat",
+        "category": "CONDITION",
+        "type": "TEMPERATURE"
+      }
+    },
+    {
+      "id": "Zservo",
+      "name": "Zservo",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "z",
+        "dataItemId": "Zservo",
+        "category": "CONDITION",
+        "type": "LOAD"
+      }
+    },
+    {
+      "id": "S1speed",
+      "name": "S1speed",
+      "description": "",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 2200 * SspeedOvr / 100 + gauss(0, 4.4) : 0"
+      },
+      "address": {
+        "component": "c",
+        "dataItemId": "S1speed",
+        "category": "SAMPLE",
+        "type": "ROTARY_VELOCITY",
+        "subType": "ACTUAL",
+        "units": "REVOLUTION/MINUTE"
+      },
+      "decimals": 0,
+      "group": "motion"
+    },
+    {
+      "id": "S1load",
+      "name": "S1load",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 10,
+            "max": 70,
+            "mean": 35,
+            "stepSigma": 1.5,
+            "revert": 0.05
+          },
+          "Setup": 1.5
+        },
+        "default": 0
+      },
+      "address": {
+        "component": "c",
+        "dataItemId": "S1load",
+        "category": "SAMPLE",
+        "type": "LOAD",
+        "units": "PERCENT"
+      },
+      "decimals": 0,
+      "group": "motion",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 110,
+          "deadband": 5,
+          "delayS": 3,
+          "severity": 500,
+          "code": "SP-LOAD",
+          "text": "SPINDLE LOAD HIGH",
+          "condition": "S1servo",
+          "level": "WARNING"
+        }
+      ]
+    },
+    {
+      "id": "SspeedOvr",
+      "name": "SspeedOvr",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "component": "c",
+        "dataItemId": "SspeedOvr",
+        "category": "SAMPLE",
+        "type": "ROTARY_VELOCITY_OVERRIDE",
+        "units": "PERCENT"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "S1temp",
+      "name": "S1temp",
+      "description": "Not reported by this FOCAS adapter (left UNAVAILABLE, as on many real machines)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "component": "c",
+        "dataItemId": "S1temp",
+        "category": "SAMPLE",
+        "type": "TEMPERATURE",
+        "units": "CELSIUS",
+        "unavailable": "true"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Smode",
+      "name": "Smode",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "SPINDLE"
+      },
+      "address": {
+        "component": "c",
+        "dataItemId": "Smode",
+        "category": "EVENT",
+        "type": "ROTARY_MODE"
+      }
+    },
+    {
+      "id": "S1servo",
+      "name": "S1servo",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "c",
+        "dataItemId": "S1servo",
+        "category": "CONDITION",
+        "type": "LOAD"
+      }
+    },
+    {
+      "id": "chuck",
+      "name": "chuck",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Setup": "OPEN"
+        },
+        "default": "CLOSED"
+      },
+      "address": {
+        "component": "c",
+        "dataItemId": "chuck",
+        "category": "EVENT",
+        "type": "CHUCK_STATE"
+      }
+    },
+    {
+      "id": "estop",
+      "name": "estop",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "ARMED"
+      },
+      "address": {
+        "component": "cn",
+        "dataItemId": "estop",
+        "category": "EVENT",
+        "type": "EMERGENCY_STOP",
+        "role": "estop"
+      }
+    },
+    {
+      "id": "message",
+      "name": "message",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "component": "cn",
+        "dataItemId": "message",
+        "category": "EVENT",
+        "type": "MESSAGE"
+      }
+    },
+    {
+      "id": "servo",
+      "name": "servo",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "cn",
+        "dataItemId": "servo",
+        "category": "CONDITION",
+        "type": "ACTUATOR"
+      }
+    },
+    {
+      "id": "comms",
+      "name": "comms",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "cn",
+        "dataItemId": "comms",
+        "category": "CONDITION",
+        "type": "COMMUNICATIONS"
+      }
+    },
+    {
+      "id": "logic",
+      "name": "logic",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "cn",
+        "dataItemId": "logic",
+        "category": "CONDITION",
+        "type": "LOGIC_PROGRAM"
+      }
+    },
+    {
+      "id": "motion",
+      "name": "motion",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "cn",
+        "dataItemId": "motion",
+        "category": "CONDITION",
+        "type": "MOTION_PROGRAM"
+      }
+    },
+    {
+      "id": "system",
+      "name": "system",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "cn",
+        "dataItemId": "system",
+        "category": "CONDITION",
+        "type": "SYSTEM"
+      }
+    },
+    {
+      "id": "execution",
+      "name": "execution",
+      "description": "FANUC reference adapter reports hold as INTERRUPTED, not FEED_HOLD",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "ACTIVE",
+          "Idle": "READY",
+          "Setup": "READY",
+          "FeedHold": "INTERRUPTED",
+          "Alarm": "STOPPED"
+        },
+        "default": "READY"
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "execution",
+        "category": "EVENT",
+        "type": "EXECUTION",
+        "role": "execution"
+      }
+    },
+    {
+      "id": "mode",
+      "name": "mode",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "AUTOMATIC",
+          "Idle": "AUTOMATIC",
+          "Setup": "MANUAL_DATA_INPUT",
+          "FeedHold": "AUTOMATIC",
+          "Alarm": "AUTOMATIC"
+        },
+        "default": "AUTOMATIC"
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "mode",
+        "category": "EVENT",
+        "type": "CONTROLLER_MODE"
+      }
+    },
+    {
+      "id": "program",
+      "name": "program",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "O1001"
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "program",
+        "category": "EVENT",
+        "type": "PROGRAM"
+      }
+    },
+    {
+      "id": "program_comment",
+      "name": "program_comment",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "(SHAFT 40MM OP10)"
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "program_comment",
+        "category": "EVENT",
+        "type": "PROGRAM_COMMENT"
+      }
+    },
+    {
+      "id": "block",
+      "name": "block",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "steps",
+        "values": [
+          "G00 X42.0 Z2.0",
+          "G71 U1.5 R0.5",
+          "G71 P10 Q20 U0.4 W0.1 F0.25",
+          "G01 Z-60.0 F0.2",
+          "G70 P10 Q20",
+          "G00 X100.0 Z100.0",
+          "M30"
+        ],
+        "dwellS": 3
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "block",
+        "category": "EVENT",
+        "type": "BLOCK"
+      }
+    },
+    {
+      "id": "line",
+      "name": "line",
+      "description": "",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 1,
+        "ratePerS": 0.8,
+        "when": "state == 'Running'",
+        "rollover": 180
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "line",
+        "category": "EVENT",
+        "type": "LINE_NUMBER",
+        "subType": "ABSOLUTE"
+      }
+    },
+    {
+      "id": "part_count",
+      "name": "part_count",
+      "description": "FANUC parameter 6711, counts on M02/M30",
+      "dataType": "int32",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "counter",
+        "start": 1284,
+        "ratePerS": 0.01053,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "part_count",
+        "category": "EVENT",
+        "type": "PART_COUNT",
+        "subType": "ALL"
+      }
+    },
+    {
+      "id": "tool_id",
+      "name": "tool_id",
+      "description": "",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "steps",
+        "values": [
+          101,
+          303,
+          505,
+          707
+        ],
+        "dwellS": 40
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "tool_id",
+        "category": "EVENT",
+        "type": "TOOL_NUMBER"
+      }
+    },
+    {
+      "id": "active_axes",
+      "name": "active_axes",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "X Z"
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "active_axes",
+        "category": "EVENT",
+        "type": "ACTIVE_AXES"
+      }
+    },
+    {
+      "id": "path_feedrate",
+      "name": "path_feedrate",
+      "description": "",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 2,
+            "max": 6,
+            "mean": 4,
+            "stepSigma": 0.13333333333333333,
+            "revert": 0.05
+          }
+        },
+        "default": 0
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "path_feedrate",
+        "category": "SAMPLE",
+        "type": "PATH_FEEDRATE",
+        "subType": "ACTUAL",
+        "units": "MILLIMETER/SECOND"
+      },
+      "decimals": 2,
+      "group": "motion"
+    },
+    {
+      "id": "path_position",
+      "name": "path_position",
+      "description": "",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "index == 0 ? Xact : (index == 2 ? Zact : 0)"
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "path_position",
+        "category": "SAMPLE",
+        "type": "PATH_POSITION",
+        "subType": "ACTUAL",
+        "units": "MILLIMETER_3D"
+      },
+      "decimals": 3,
+      "arrayLength": 3,
+      "group": "motion"
+    },
+    {
+      "id": "Fovr",
+      "name": "Fovr",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "Fovr",
+        "category": "SAMPLE",
+        "type": "PATH_FEEDRATE_OVERRIDE",
+        "subType": "PROGRAMMED",
+        "units": "PERCENT"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "Frapidovr",
+      "name": "Frapidovr",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "component": "pth",
+        "dataItemId": "Frapidovr",
+        "category": "SAMPLE",
+        "type": "PATH_FEEDRATE_OVERRIDE",
+        "subType": "RAPID",
+        "units": "PERCENT"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "doorstate",
+      "name": "doorstate",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Setup": "OPEN",
+          "Idle": "CLOSED"
+        },
+        "default": "CLOSED"
+      },
+      "address": {
+        "component": "dr",
+        "dataItemId": "doorstate",
+        "category": "EVENT",
+        "type": "DOOR_STATE"
+      }
+    },
+    {
+      "id": "coolant_cond",
+      "name": "coolant_cond",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "cool",
+        "dataItemId": "coolant_cond",
+        "category": "CONDITION",
+        "type": "LEVEL"
+      }
+    },
+    {
+      "id": "coolant_level",
+      "name": "coolant_level",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 55,
+        "max": 95,
+        "mean": 80,
+        "stepSigma": 0.05,
+        "revert": 0.01
+      },
+      "address": {
+        "component": "cool",
+        "dataItemId": "coolant_level",
+        "category": "SAMPLE",
+        "type": "FILL_LEVEL",
+        "units": "PERCENT"
+      },
+      "decimals": 0,
+      "group": "slow",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 40,
+          "deadband": 3,
+          "severity": 500,
+          "code": "EX1000",
+          "text": "COOLANT LEVEL LOW",
+          "condition": "coolant_cond",
+          "level": "WARNING"
+        }
+      ]
+    },
+    {
+      "id": "hyd_pressure",
+      "name": "hyd_pressure",
+      "description": "Chuck hydraulic pressure",
+      "dataType": "float64",
+      "unit": "Pa",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 3000000,
+        "max": 3600000,
+        "mean": 3300000,
+        "stepSigma": 5000,
+        "revert": 0.05
+      },
+      "address": {
+        "component": "hyd",
+        "dataItemId": "hyd_pressure",
+        "category": "SAMPLE",
+        "type": "PRESSURE",
+        "units": "PASCAL"
+      },
+      "decimals": 0,
+      "group": "slow"
+    },
+    {
+      "id": "hyd_cond",
+      "name": "hyd_cond",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "hyd",
+        "dataItemId": "hyd_cond",
+        "category": "CONDITION",
+        "type": "PRESSURE"
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "ESTOP",
+      "code": "EMG",
+      "text": "EMERGENCY STOP",
+      "severity": 1000,
+      "category": "safety",
+      "estop": true,
+      "condition": "none"
+    },
+    {
+      "id": "OT0500",
+      "code": "OT0500",
+      "text": "OVER TRAVEL ( +X )",
+      "severity": 900,
+      "category": "overtravel",
+      "condition": "Xtravel",
+      "level": "FAULT"
+    },
+    {
+      "id": "OT0501",
+      "code": "OT0501",
+      "text": "OVER TRAVEL ( -Z )",
+      "severity": 900,
+      "category": "overtravel",
+      "condition": "Ztravel",
+      "level": "FAULT"
+    },
+    {
+      "id": "SV0410",
+      "code": "SV0410",
+      "text": "EXCESS ERROR (STOP)",
+      "severity": 900,
+      "category": "servo",
+      "condition": "Xservo",
+      "level": "FAULT"
+    },
+    {
+      "id": "SV0411",
+      "code": "SV0411",
+      "text": "EXCESS ERROR (MOVING)",
+      "severity": 900,
+      "category": "servo",
+      "condition": "Zservo",
+      "level": "FAULT"
+    },
+    {
+      "id": "SV0401",
+      "code": "SV0401",
+      "text": "IMPROPER V_READY OFF",
+      "severity": 900,
+      "category": "servo",
+      "condition": "servo",
+      "level": "FAULT"
+    },
+    {
+      "id": "SP9001",
+      "code": "SP9001",
+      "text": "SSPA:01 MOTOR OVERHEAT",
+      "severity": 800,
+      "category": "spindle",
+      "condition": "S1servo",
+      "level": "FAULT"
+    },
+    {
+      "id": "PS0010",
+      "code": "PS0010",
+      "text": "IMPROPER G-CODE",
+      "severity": 700,
+      "category": "program",
+      "condition": "motion",
+      "level": "FAULT"
+    },
+    {
+      "id": "EX1001",
+      "code": "EX1001",
+      "text": "LUBRICATION OIL LOW (machine builder PMC alarm, illustrative)",
+      "severity": 500,
+      "category": "pmc",
+      "condition": "logic",
+      "level": "WARNING"
+    },
+    {
+      "id": "SR0001",
+      "code": "SR0001",
+      "text": "OVERRUN ERROR (illustrative)",
+      "severity": 600,
+      "category": "io",
+      "condition": "comms",
+      "level": "FAULT"
+    },
+    {
+      "id": "OH0700",
+      "code": "OH0700",
+      "text": "OVERHEAT: CONTROL UNIT (illustrative)",
+      "severity": 800,
+      "category": "system",
+      "condition": "system",
+      "level": "FAULT"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "servo-overload",
+      "name": "Servo overload",
+      "description": "A servo alarm stops the machine; cleared after a minute.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "SV0410"
+        },
+        {
+          "atS": 60,
+          "action": "clearAlarm",
+          "id": "SV0410"
+        }
+      ]
+    },
+    {
+      "id": "estop",
+      "name": "E-stop and reset",
+      "description": "Operator hits E-stop, resets after 20 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "ESTOP"
+        },
+        {
+          "atS": 20,
+          "action": "clearAlarm",
+          "id": "ESTOP"
+        }
+      ]
+    },
+    {
+      "id": "feed-hold",
+      "name": "Feed hold",
+      "description": "Operator holds the cycle for 45 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "state",
+          "state": "FeedHold"
+        },
+        {
+          "atS": 45,
+          "action": "releaseState"
+        },
+        {
+          "atS": 45,
+          "action": "state",
+          "state": "Running"
+        },
+        {
+          "atS": 46,
+          "action": "releaseState"
+        }
+      ]
+    },
+    {
+      "id": "adapter-drop",
+      "name": "Adapter link drops",
+      "description": "The machine side of the agent drops for 30 s: every item goes UNAVAILABLE, the agent keeps answering.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "commLoss",
+            "durationS": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "power-cycle",
+      "name": "Power cycle",
+      "description": "Machine off for 15 s: the agent port closes; on power-up a new instanceId.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "powerOff",
+            "durationS": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "slow-agent",
+      "name": "Slow agent",
+      "description": "Replies take 2 s (±0.5 s) for two minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 2000,
+              "jitterMs": 500
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "overtravel",
+      "name": "Over travel",
+      "description": "Axis hits a soft limit: OT0500 on the travel condition until reset.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "OT0500"
+        },
+        {
+          "atS": 30,
+          "action": "clearAlarm",
+          "id": "OT0500"
+        }
+      ]
+    },
+    {
+      "id": "spindle-overload",
+      "name": "Spindle overload",
+      "description": "Spindle load climbs past 110 % (warning) for a minute.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "S1load",
+            "type": "offset",
+            "params": {
+              "value": 90
+            },
+            "durationS": 60
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "device",
+      "type": "commLoss",
+      "params": {},
+      "mtbfS": 14400,
+      "durationS": {
+        "min": 10,
+        "max": 60
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "agentBackend": "cppagent",
+    "port": 5000,
+    "schemaVersion": "2.0",
+    "sender": "fanuc-mtc-pc",
+    "bufferSize": 131072,
+    "streaming": "allow",
+    "disableAgentDevice": false,
+    "nativeCodeFormat": "bareNumber",
+    "defaultCondition": "system",
+    "alarmTextIdle": "",
+    "alarmState": "Alarm",
+    "recoverState": "Idle",
+    "executionWhenStopped": "STOPPED",
+    "components": [
+      {
+        "id": "a",
+        "type": "Axes",
+        "name": "base"
+      },
+      {
+        "id": "x",
+        "type": "Linear",
+        "name": "X",
+        "parent": "a"
+      },
+      {
+        "id": "z",
+        "type": "Linear",
+        "name": "Z",
+        "parent": "a"
+      },
+      {
+        "id": "c",
+        "type": "Rotary",
+        "name": "C",
+        "nativeName": "S",
+        "parent": "a"
+      },
+      {
+        "id": "cn",
+        "type": "Controller",
+        "name": "controller"
+      },
+      {
+        "id": "pth",
+        "type": "Path",
+        "name": "path",
+        "parent": "cn"
+      },
+      {
+        "id": "dr",
+        "type": "Door",
+        "name": "door"
+      },
+      {
+        "id": "sys",
+        "type": "Systems",
+        "name": "systems"
+      },
+      {
+        "id": "cool",
+        "type": "Coolant",
+        "name": "coolant",
+        "parent": "sys"
+      },
+      {
+        "id": "hyd",
+        "type": "Hydraulic",
+        "name": "hydraulic",
+        "parent": "sys"
+      }
+    ]
+  }
+}

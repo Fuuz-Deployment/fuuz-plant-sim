@@ -1,0 +1,87 @@
+# MTConnect CNCs: one container per machine (PLAN.md §5). Runs alone:
+#   docker compose -f apps/mtconnect-cnc/docker-compose.yml up -d --build      (from sims/)
+# or with every app from the root compose. Each machine listens on its REAL agent port at its own
+# plant-floor IP (5000 FANUC / Mori, 8082 Haas); host ports are only for tools on the PC.
+# Other presets (fanuc-robodrill-31i, mori-nlx2500) can replace any PRESET below, or be added as
+# a fifth service copied from these.
+
+x-cnc: &cnc
+  build: { context: ../.., dockerfile: apps/mtconnect-cnc/Dockerfile }
+  image: plant-sim/mtconnect-cnc:0.1.0
+  restart: unless-stopped
+
+services:
+  cnc-fanuc-lathe:
+    <<: *cnc
+    hostname: cnc-fanuc-lathe
+    environment:
+      PRESET: ${CNC_FANUC_LATHE_PRESET:-fanuc-0i-tf-lathe}
+      DEVICE_NAME: ${CNC_FANUC_LATHE_NAME:-}
+      PROTOCOL_PORT: 5000
+      ADVERTISE_HOST: ${CNC_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${CNC_FANUC_LATHE_AGENT_PORT:-5021}
+    ports:
+      - "${CNC_FANUC_LATHE_UI_PORT:-7021}:8080"
+      - "${CNC_FANUC_LATHE_AGENT_PORT:-5021}:5000"
+    volumes: ["cnc-fanuc-lathe-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.21 }
+
+  cnc-haas-vf2:
+    <<: *cnc
+    hostname: cnc-haas-vf2
+    environment:
+      PRESET: ${CNC_HAAS_VF2_PRESET:-haas-vf2-ngc}
+      DEVICE_NAME: ${CNC_HAAS_VF2_NAME:-}
+      PROTOCOL_PORT: 8082
+      ADVERTISE_HOST: ${CNC_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${CNC_HAAS_VF2_AGENT_PORT:-5022}
+    ports:
+      - "${CNC_HAAS_VF2_UI_PORT:-7022}:8080"
+      - "${CNC_HAAS_VF2_AGENT_PORT:-5022}:8082"
+    volumes: ["cnc-haas-vf2-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.22 }
+
+  cnc-haas-st20:
+    <<: *cnc
+    hostname: cnc-haas-st20
+    environment:
+      PRESET: ${CNC_HAAS_ST20_PRESET:-haas-st20-ngc}
+      DEVICE_NAME: ${CNC_HAAS_ST20_NAME:-}
+      PROTOCOL_PORT: 8082
+      ADVERTISE_HOST: ${CNC_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${CNC_HAAS_ST20_AGENT_PORT:-5023}
+    ports:
+      - "${CNC_HAAS_ST20_UI_PORT:-7023}:8080"
+      - "${CNC_HAAS_ST20_AGENT_PORT:-5023}:8082"
+    volumes: ["cnc-haas-st20-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.23 }
+
+  cnc-mori-nhx5000:
+    <<: *cnc
+    hostname: cnc-mori-nhx5000
+    environment:
+      PRESET: ${CNC_MORI_NHX5000_PRESET:-mori-nhx5000}
+      DEVICE_NAME: ${CNC_MORI_NHX5000_NAME:-}
+      PROTOCOL_PORT: 5000
+      ADVERTISE_HOST: ${CNC_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${CNC_MORI_NHX5000_AGENT_PORT:-5024}
+    ports:
+      - "${CNC_MORI_NHX5000_UI_PORT:-7024}:8080"
+      - "${CNC_MORI_NHX5000_AGENT_PORT:-5024}:5000"
+    volumes: ["cnc-mori-nhx5000-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.24 }
+
+volumes:
+  cnc-fanuc-lathe-data:
+  cnc-haas-vf2-data:
+  cnc-haas-st20-data:
+  cnc-mori-nhx5000-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

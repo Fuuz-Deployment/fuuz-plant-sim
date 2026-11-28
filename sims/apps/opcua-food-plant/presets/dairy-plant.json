@@ -1,0 +1,3388 @@
+{
+  "title": "Dairy plant (fluid milk)",
+  "description": "Receiving, silos, HTST pasteurizer (CCP with flow diversion), separator, homogenizer, batch tanks, CIP, a PackML filling line (filler, capper, case packer, palletizer), checkweigher, metal detector, cold storage, ammonia refrigeration, boiler and utilities.",
+  "device": {
+    "name": "DAIRY-01",
+    "description": "Fluid milk plant SCADA server",
+    "identity": {
+      "manufacturerName": "Acme Dairy Automation",
+      "productUri": "urn:acme:dairy:scada",
+      "softwareVersion": "4.2.1",
+      "buildNumber": "4210",
+      "applicationUri": "urn:plant-sims:opcua-food-plant"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261128",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Production",
+    "states": {
+      "Production": {
+        "dwellS": {
+          "min": 14400,
+          "max": 28800
+        },
+        "next": {
+          "CIP": 1
+        }
+      },
+      "CIP": {
+        "dwellS": {
+          "min": 3000,
+          "max": 3600
+        },
+        "next": {
+          "Production": 1
+        }
+      }
+    }
+  },
+  "groups": [
+    {
+      "id": "fast",
+      "name": "Fast (500 ms)",
+      "updateMs": 500
+    }
+  ],
+  "tags": [
+    {
+      "id": "RCV_TruckVolume",
+      "name": "RCV01.TruckVolume",
+      "dataType": "float32",
+      "unit": "L",
+      "decimals": 0,
+      "generator": {
+        "type": "ramp",
+        "min": 0,
+        "max": 26000,
+        "periodS": 2400
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-RCV/RCV01/TruckVolume"
+      },
+      "range": {
+        "min": 0,
+        "max": 30000
+      }
+    },
+    {
+      "id": "RCV_MilkTemp",
+      "name": "RCV01.MilkTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 2.5,
+        "max": 7,
+        "mean": 4.2,
+        "start": 4.2,
+        "stepSigma": 0.05,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-RCV/RCV01/MilkTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 15
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7.2,
+          "deadband": 0.2,
+          "delayS": 30,
+          "severity": 600,
+          "code": "RCV_TEMP_HI",
+          "text": "Received milk above 7.2 °C (45 °F)"
+        }
+      ]
+    },
+    {
+      "id": "RCV_FlowRate",
+      "name": "RCV01.FlowRate",
+      "dataType": "float32",
+      "unit": "L/h",
+      "decimals": 0,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": {
+            "type": "walk",
+            "min": 28000,
+            "max": 32000,
+            "mean": 30000,
+            "start": 30000,
+            "stepSigma": 150,
+            "revert": 0.05
+          }
+        },
+        "default": 0
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-RCV/RCV01/FlowRate"
+      }
+    },
+    {
+      "id": "RCV_AntibioticTest",
+      "name": "RCV01.AntibioticTest",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Negative"
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-RCV/RCV01/AntibioticTest"
+      },
+      "writable": true,
+      "maxLength": 16
+    },
+    {
+      "id": "RCV_TruckId",
+      "name": "RCV01.TruckId",
+      "dataType": "string",
+      "generator": {
+        "type": "steps",
+        "values": [
+          "TRK-4471",
+          "TRK-4483",
+          "TRK-4502",
+          "TRK-4519"
+        ],
+        "dwellS": 2400
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-RCV/RCV01/TruckId"
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "SILO1_Level",
+      "name": "SILO01.Level",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "triangle",
+        "min": 18,
+        "max": 92,
+        "periodS": 7200
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-SILO/SILO01/Level"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 95,
+          "deadband": 1,
+          "severity": 500,
+          "text": "Silo 1 level high"
+        }
+      ]
+    },
+    {
+      "id": "SILO1_Temp",
+      "name": "SILO01.Temp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 2.5,
+        "max": 6,
+        "mean": 3.6,
+        "start": 3.6,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-SILO/SILO01/Temp"
+      },
+      "range": {
+        "min": 0,
+        "max": 15
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7.2,
+          "deadband": 0.2,
+          "delayS": 60,
+          "severity": 700,
+          "text": "Silo 1 temperature above 7.2 °C"
+        }
+      ]
+    },
+    {
+      "id": "SILO1_AgitatorRun",
+      "name": "SILO01.AgitatorRun",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 1800,
+        "duty": 0.25
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-SILO/SILO01/AgitatorRun"
+      }
+    },
+    {
+      "id": "SILO1_Product",
+      "name": "SILO01.Product",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "RAW-WHOLE"
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-SILO/SILO01/Product"
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "SILO2_Level",
+      "name": "SILO02.Level",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "triangle",
+        "min": 18,
+        "max": 92,
+        "periodS": 9000
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-SILO/SILO02/Level"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 95,
+          "deadband": 1,
+          "severity": 500,
+          "text": "Silo 2 level high"
+        }
+      ]
+    },
+    {
+      "id": "SILO2_Temp",
+      "name": "SILO02.Temp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 2.5,
+        "max": 6,
+        "mean": 3.6,
+        "start": 3.6,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-SILO/SILO02/Temp"
+      },
+      "range": {
+        "min": 0,
+        "max": 15
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7.2,
+          "deadband": 0.2,
+          "delayS": 60,
+          "severity": 700,
+          "text": "Silo 2 temperature above 7.2 °C"
+        }
+      ]
+    },
+    {
+      "id": "SILO2_AgitatorRun",
+      "name": "SILO02.AgitatorRun",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 1800,
+        "duty": 0.25
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-SILO/SILO02/AgitatorRun"
+      }
+    },
+    {
+      "id": "SILO2_Product",
+      "name": "SILO02.Product",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "RAW-WHOLE"
+      },
+      "address": {
+        "path": "AREA-RECEIVING/LINE-SILO/SILO02/Product"
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "HTST_HoldTubeTemp",
+      "name": "HTST01.HoldTubeTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": {
+            "type": "walk",
+            "min": 72.4,
+            "max": 75.2,
+            "mean": 73.6,
+            "start": 73.6,
+            "stepSigma": 0.04,
+            "revert": 0.03
+          },
+          "CIP": {
+            "type": "walk",
+            "min": 74,
+            "max": 80,
+            "mean": 77,
+            "start": 77,
+            "stepSigma": 0.1,
+            "revert": 0.05
+          }
+        },
+        "default": 20
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/HoldTubeTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 72,
+          "deadband": 0.1,
+          "severity": 900,
+          "code": "CCP1_TEMP_LOW",
+          "text": "Hold tube below legal 72.0 °C"
+        }
+      ],
+      "description": "Hold tube outlet temperature (STLR sensor). Legal minimum 72 °C / 161 °F for 15 s."
+    },
+    {
+      "id": "HTST_HoldTubeTempF",
+      "name": "HTST01.HoldTubeTempF",
+      "dataType": "float32",
+      "unit": "degF",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "HTST_HoldTubeTemp * 1.8 + 32"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/HoldTubeTempF"
+      },
+      "range": {
+        "min": 32,
+        "max": 212
+      }
+    },
+    {
+      "id": "HTST_RecorderTemp",
+      "name": "HTST01.RecorderTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "HTST_HoldTubeTemp",
+        "tauS": 2,
+        "offset": -0.05
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/RecorderTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "HTST_IndicatingTemp",
+      "name": "HTST01.IndicatingTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "HTST_HoldTubeTemp",
+        "tauS": 1
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/IndicatingTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "HTST_CutInSetpoint",
+      "name": "HTST01.CutInSetpoint",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "constant",
+        "value": 72.2
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/CutInSetpoint"
+      },
+      "description": "Sealed; forward flow at or above this"
+    },
+    {
+      "id": "HTST_CutOutSetpoint",
+      "name": "HTST01.CutOutSetpoint",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "constant",
+        "value": 72
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/CutOutSetpoint"
+      },
+      "description": "Sealed; divert below this"
+    },
+    {
+      "id": "HTST_FDDPosition",
+      "name": "HTST01.FDDPosition",
+      "dataType": "int16",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Production' ? (HTST_HoldTubeTemp < HTST_CutOutSetpoint ? 2 : (HTST_HoldTubeTemp >= HTST_CutInSetpoint ? 1 : (HTST_FDDPosition == 0 ? 1 : HTST_FDDPosition))) : 2"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/FDDPosition"
+      },
+      "description": "Flow diversion device: 1 Forward, 2 Divert"
+    },
+    {
+      "id": "HTST_ForwardFlow",
+      "name": "HTST01.ForwardFlow",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "HTST_FDDPosition == 1"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/ForwardFlow"
+      }
+    },
+    {
+      "id": "HTST_Divert",
+      "name": "HTST01.Divert",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Production' && HTST_FDDPosition == 2"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/Divert"
+      },
+      "alarms": [
+        {
+          "type": "discrete",
+          "on": true,
+          "severity": 950,
+          "code": "CCP1_DIVERT",
+          "text": "HTST flow diverted: product below legal temperature"
+        }
+      ]
+    },
+    {
+      "id": "HTST_DivertSeconds",
+      "name": "HTST01.DivertSeconds",
+      "dataType": "uint32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 1,
+        "when": "HTST_Divert"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/DivertSeconds"
+      },
+      "writable": true,
+      "unit": "s"
+    },
+    {
+      "id": "HTST_TimingPumpFlow",
+      "name": "HTST01.TimingPumpFlow",
+      "dataType": "float32",
+      "unit": "L/h",
+      "decimals": 0,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": {
+            "type": "walk",
+            "min": 9700,
+            "max": 10300,
+            "mean": 10000,
+            "start": 10000,
+            "stepSigma": 25,
+            "revert": 0.05
+          }
+        },
+        "default": 0
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/TimingPumpFlow"
+      },
+      "range": {
+        "min": 0,
+        "max": 12000
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 10500,
+          "deadband": 50,
+          "severity": 800,
+          "code": "HTST_FLOW_HI",
+          "text": "Timing pump above sealed maximum flow"
+        }
+      ]
+    },
+    {
+      "id": "HTST_RegenRawPressure",
+      "name": "HTST01.RegenRawPressure",
+      "dataType": "float32",
+      "unit": "bar",
+      "decimals": 3,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": {
+            "type": "walk",
+            "min": 2,
+            "max": 2.6,
+            "mean": 2.3,
+            "start": 2.3,
+            "stepSigma": 0.01,
+            "revert": 0.05
+          }
+        },
+        "default": 0.2
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/RegenRawPressure"
+      }
+    },
+    {
+      "id": "HTST_RegenPastPressure",
+      "name": "HTST01.RegenPastPressure",
+      "dataType": "float32",
+      "unit": "bar",
+      "decimals": 3,
+      "generator": {
+        "type": "expr",
+        "expr": "HTST_RegenRawPressure + (state == 'Production' ? 0.32 : 0.05)"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/RegenPastPressure"
+      },
+      "noise": {
+        "sigma": 0.01
+      }
+    },
+    {
+      "id": "HTST_RegenDiffPressure",
+      "name": "HTST01.RegenDiffPressure",
+      "dataType": "float32",
+      "unit": "bar",
+      "decimals": 3,
+      "generator": {
+        "type": "expr",
+        "expr": "HTST_RegenPastPressure - HTST_RegenRawPressure"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/RegenDiffPressure"
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 0.07,
+          "deadband": 0.01,
+          "delayS": 5,
+          "severity": 850,
+          "code": "HTST_REGEN_DP_LOW",
+          "text": "Regenerator pasteurized side not above raw side (< 1 psi)"
+        }
+      ]
+    },
+    {
+      "id": "HTST_BoosterPumpRun",
+      "name": "HTST01.BoosterPumpRun",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Production'"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/BoosterPumpRun"
+      }
+    },
+    {
+      "id": "HTST_HeatingMediaTemp",
+      "name": "HTST01.HeatingMediaTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": {
+            "type": "walk",
+            "min": 75.5,
+            "max": 79.5,
+            "mean": 77.2,
+            "start": 77.2,
+            "stepSigma": 0.05,
+            "revert": 0.05
+          },
+          "CIP": {
+            "type": "walk",
+            "min": 80,
+            "max": 85,
+            "mean": 82,
+            "start": 82,
+            "stepSigma": 0.1,
+            "revert": 0.05
+          }
+        },
+        "default": 25
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/HeatingMediaTemp"
+      }
+    },
+    {
+      "id": "HTST_CoolingOutTemp",
+      "name": "HTST01.CoolingOutTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": {
+            "type": "walk",
+            "min": 2.5,
+            "max": 6,
+            "mean": 3.8,
+            "start": 3.8,
+            "stepSigma": 0.03,
+            "revert": 0.05
+          }
+        },
+        "default": 15
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/CoolingOutTemp"
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7.2,
+          "deadband": 0.2,
+          "delayS": 30,
+          "severity": 700,
+          "text": "Pasteurized milk leaving above 7.2 °C"
+        }
+      ]
+    },
+    {
+      "id": "HTST_BalanceTankLevel",
+      "name": "HTST01.BalanceTankLevel",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "triangle",
+        "min": 45,
+        "max": 75,
+        "periodS": 300
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/BalanceTankLevel"
+      }
+    },
+    {
+      "id": "HTST_Mode",
+      "name": "HTST01.Mode",
+      "dataType": "int16",
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": 1,
+          "CIP": 2
+        },
+        "default": 0
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/Mode"
+      },
+      "description": "0 Off, 1 Production, 2 CIP"
+    },
+    {
+      "id": "HTST_ProductCode",
+      "name": "HTST01.ProductCode",
+      "dataType": "string",
+      "generator": {
+        "type": "steps",
+        "values": [
+          "WHOLE-3.25",
+          "2PCT",
+          "1PCT",
+          "SKIM"
+        ],
+        "dwellS": 7200
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/ProductCode"
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "HTST_LotId",
+      "name": "HTST01.LotId",
+      "dataType": "string",
+      "generator": {
+        "type": "steps",
+        "values": [
+          "L26332-01",
+          "L26332-02",
+          "L26332-03",
+          "L26332-04"
+        ],
+        "dwellS": 7200
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HTST01/LotId"
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "SEP_BowlSpeed",
+      "name": "SEP01.BowlSpeed",
+      "dataType": "float32",
+      "unit": "rpm",
+      "decimals": 0,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": {
+            "type": "walk",
+            "min": 6400,
+            "max": 6600,
+            "mean": 6500,
+            "start": 6500,
+            "stepSigma": 5,
+            "revert": 0.05
+          }
+        },
+        "default": 0
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/SEP01/BowlSpeed"
+      }
+    },
+    {
+      "id": "SEP_CreamFat",
+      "name": "SEP01.CreamFat",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 38,
+        "max": 42,
+        "mean": 40,
+        "start": 40,
+        "stepSigma": 0.05,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/SEP01/CreamFat"
+      }
+    },
+    {
+      "id": "SEP_SkimFat",
+      "name": "SEP01.SkimFat",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 3,
+      "generator": {
+        "type": "walk",
+        "min": 0.03,
+        "max": 0.09,
+        "mean": 0.05,
+        "start": 0.05,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/SEP01/SkimFat"
+      }
+    },
+    {
+      "id": "SEP_MotorCurrent",
+      "name": "SEP01.MotorCurrent",
+      "dataType": "float32",
+      "unit": "A",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "SEP_BowlSpeed",
+        "gain": 0.0062,
+        "offset": 2,
+        "tauS": 5
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/SEP01/MotorCurrent"
+      }
+    },
+    {
+      "id": "HOM_Stage1Pressure",
+      "name": "HOM01.Stage1Pressure",
+      "dataType": "float32",
+      "unit": "bar",
+      "decimals": 1,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": {
+            "type": "walk",
+            "min": 150,
+            "max": 175,
+            "mean": 160,
+            "start": 160,
+            "stepSigma": 0.6,
+            "revert": 0.05
+          }
+        },
+        "default": 0
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HOM01/Stage1Pressure"
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 130,
+          "delayS": 10,
+          "severity": 600,
+          "text": "Homogenizer stage 1 pressure low"
+        }
+      ]
+    },
+    {
+      "id": "HOM_Stage2Pressure",
+      "name": "HOM01.Stage2Pressure",
+      "dataType": "float32",
+      "unit": "bar",
+      "decimals": 1,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": {
+            "type": "walk",
+            "min": 30,
+            "max": 42,
+            "mean": 35,
+            "start": 35,
+            "stepSigma": 0.3,
+            "revert": 0.05
+          }
+        },
+        "default": 0
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HOM01/Stage2Pressure"
+      }
+    },
+    {
+      "id": "HOM_MotorCurrent",
+      "name": "HOM01.MotorCurrent",
+      "dataType": "float32",
+      "unit": "A",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "HOM_Stage1Pressure",
+        "gain": 0.55,
+        "offset": 4,
+        "tauS": 3
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HOM01/MotorCurrent"
+      }
+    },
+    {
+      "id": "HOM_Running",
+      "name": "HOM01.Running",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Production'"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-HTST/HOM01/Running"
+      }
+    },
+    {
+      "id": "TANK1_Level",
+      "name": "TANK01.Level",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "triangle",
+        "min": 10,
+        "max": 88,
+        "periodS": 3600
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-BATCH/TANK01/Level"
+      }
+    },
+    {
+      "id": "TANK1_Temp",
+      "name": "TANK01.Temp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 2.8,
+        "max": 5.5,
+        "mean": 3.8,
+        "start": 3.8,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-BATCH/TANK01/Temp"
+      }
+    },
+    {
+      "id": "TANK1_AgitatorRun",
+      "name": "TANK01.AgitatorRun",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 600,
+        "duty": 0.6
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-BATCH/TANK01/AgitatorRun"
+      }
+    },
+    {
+      "id": "TANK1_Phase",
+      "name": "TANK01.Phase",
+      "dataType": "int16",
+      "generator": {
+        "type": "steps",
+        "values": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "dwellS": 900
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-BATCH/TANK01/Phase"
+      },
+      "description": "1 Filling, 2 Mixing, 3 Holding, 4 Emptying"
+    },
+    {
+      "id": "TANK1_Recipe",
+      "name": "TANK01.Recipe",
+      "dataType": "string",
+      "generator": {
+        "type": "steps",
+        "values": [
+          "CHOC-1PCT",
+          "STRAW-1PCT"
+        ],
+        "dwellS": 7200
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-BATCH/TANK01/Recipe"
+      },
+      "maxLength": 24
+    },
+    {
+      "id": "TANK2_Level",
+      "name": "TANK02.Level",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "triangle",
+        "min": 10,
+        "max": 88,
+        "periodS": 4500
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-BATCH/TANK02/Level"
+      }
+    },
+    {
+      "id": "TANK2_Temp",
+      "name": "TANK02.Temp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 2.8,
+        "max": 5.5,
+        "mean": 3.8,
+        "start": 3.8,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-BATCH/TANK02/Temp"
+      }
+    },
+    {
+      "id": "TANK2_AgitatorRun",
+      "name": "TANK02.AgitatorRun",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 600,
+        "duty": 0.6
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-BATCH/TANK02/AgitatorRun"
+      }
+    },
+    {
+      "id": "TANK2_Phase",
+      "name": "TANK02.Phase",
+      "dataType": "int16",
+      "generator": {
+        "type": "steps",
+        "values": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "dwellS": 900
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-BATCH/TANK02/Phase"
+      },
+      "description": "1 Filling, 2 Mixing, 3 Holding, 4 Emptying"
+    },
+    {
+      "id": "TANK2_Recipe",
+      "name": "TANK02.Recipe",
+      "dataType": "string",
+      "generator": {
+        "type": "steps",
+        "values": [
+          "VANILLA-2PCT",
+          "CHOC-1PCT"
+        ],
+        "dwellS": 7200
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-BATCH/TANK02/Recipe"
+      },
+      "maxLength": 24
+    },
+    {
+      "id": "CIP_PhaseHold",
+      "name": "CIP01.PhaseHold",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/PhaseHold"
+      },
+      "writable": true,
+      "description": "Operator phase hold: 0 = automatic, 1..5 = hold that phase"
+    },
+    {
+      "id": "CIP_Phase",
+      "name": "CIP01.Phase",
+      "dataType": "int16",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'CIP' ? (CIP_PhaseHold > 0 ? CIP_PhaseHold : 1 + floor((t % 3000) / 600)) : 0"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/Phase"
+      },
+      "description": "0 Idle, 1 Pre-rinse, 2 Caustic wash, 3 Intermediate rinse, 4 Acid wash, 5 Final rinse"
+    },
+    {
+      "id": "CIP_PhaseTimeRemaining",
+      "name": "CIP01.PhaseTimeRemaining",
+      "dataType": "int32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'CIP' ? 600 - floor(t % 600) : 0"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/PhaseTimeRemaining"
+      },
+      "unit": "s"
+    },
+    {
+      "id": "CIP_SupplyTemp",
+      "name": "CIP01.SupplyTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'CIP' ? (CIP_Phase == 2 ? 78 : (CIP_Phase == 4 ? 68 : 45)) : 20"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/SupplyTemp"
+      },
+      "noise": {
+        "sigma": 0.3
+      }
+    },
+    {
+      "id": "CIP_ReturnTemp",
+      "name": "CIP01.ReturnTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "CIP_SupplyTemp",
+        "tauS": 60,
+        "offset": -3
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/ReturnTemp"
+      }
+    },
+    {
+      "id": "CIP_SupplyFlow",
+      "name": "CIP01.SupplyFlow",
+      "dataType": "float32",
+      "unit": "m3/h",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'CIP' ? 24 : 0"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/SupplyFlow"
+      },
+      "noise": {
+        "sigma": 0.4
+      },
+      "alarms": []
+    },
+    {
+      "id": "CIP_ReturnConductivity",
+      "name": "CIP01.ReturnConductivity",
+      "dataType": "float32",
+      "unit": "mS/cm",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'CIP' ? (CIP_Phase == 2 ? 68 : (CIP_Phase == 4 ? 26 : 0.6)) : 0.4"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/ReturnConductivity"
+      },
+      "noise": {
+        "sigma": 0.8
+      }
+    },
+    {
+      "id": "CIP_CausticConc",
+      "name": "CIP01.CausticConcentration",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 3,
+      "generator": {
+        "type": "walk",
+        "min": 1.3,
+        "max": 1.8,
+        "mean": 1.5,
+        "start": 1.5,
+        "stepSigma": 0.005,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/CausticConcentration"
+      }
+    },
+    {
+      "id": "CIP_AcidConc",
+      "name": "CIP01.AcidConcentration",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 3,
+      "generator": {
+        "type": "walk",
+        "min": 0.6,
+        "max": 0.9,
+        "mean": 0.75,
+        "start": 0.75,
+        "stepSigma": 0.003,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/AcidConcentration"
+      }
+    },
+    {
+      "id": "CIP_CircuitId",
+      "name": "CIP01.CircuitId",
+      "dataType": "string",
+      "generator": {
+        "type": "steps",
+        "values": [
+          "HTST01",
+          "SILO01",
+          "FILLER01",
+          "TANK01"
+        ],
+        "dwellS": 3000
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/CircuitId"
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "CIP_SupplyPumpRun",
+      "name": "CIP01.SupplyPumpRun",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'CIP'"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/SupplyPumpRun"
+      }
+    },
+    {
+      "id": "CIP_ReturnPumpRun",
+      "name": "CIP01.ReturnPumpRun",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'CIP'"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/ReturnPumpRun"
+      }
+    },
+    {
+      "id": "CIP_CausticTankLevel",
+      "name": "CIP01.CausticTankLevel",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 55,
+        "max": 85,
+        "mean": 70,
+        "start": 70,
+        "stepSigma": 0.1,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/CausticTankLevel"
+      }
+    },
+    {
+      "id": "CIP_AcidTankLevel",
+      "name": "CIP01.AcidTankLevel",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 55,
+        "max": 85,
+        "mean": 72,
+        "start": 72,
+        "stepSigma": 0.1,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/AcidTankLevel"
+      }
+    },
+    {
+      "id": "CIP_WaterTankLevel",
+      "name": "CIP01.WaterTankLevel",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 40,
+        "max": 95,
+        "mean": 75,
+        "start": 75,
+        "stepSigma": 0.2,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/WaterTankLevel"
+      }
+    },
+    {
+      "id": "CIP_CycleCount",
+      "name": "CIP01.CycleCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0003333333333333333,
+        "when": "state == 'CIP'"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/CycleCount"
+      },
+      "writable": true
+    },
+    {
+      "id": "CIP_ConductivityLow",
+      "name": "CIP01.ConductivityLow",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'CIP' && CIP_Phase == 2 && CIP_ReturnConductivity < 40"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/ConductivityLow"
+      },
+      "alarms": [
+        {
+          "type": "discrete",
+          "on": true,
+          "severity": 800,
+          "code": "CIP_COND_LOW",
+          "text": "CIP caustic return conductivity low: wash not effective"
+        }
+      ]
+    },
+    {
+      "id": "CIP_ReturnTempLow",
+      "name": "CIP01.ReturnTempLow",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'CIP' && CIP_Phase == 2 && CIP_ReturnTemp < 70"
+      },
+      "address": {
+        "path": "AREA-PROCESS/LINE-CIP/CIP01/ReturnTempLow"
+      },
+      "alarms": [
+        {
+          "type": "discrete",
+          "on": true,
+          "delayS": 120,
+          "severity": 600,
+          "code": "CIP_TEMP_LOW",
+          "text": "CIP return temperature below 70 °C in caustic wash: step timer held"
+        }
+      ]
+    },
+    {
+      "id": "Filler_StateCurrent",
+      "name": "FILLER01.StateCurrent",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 2
+      },
+      "description": "ISA-TR88 state number (2 Stopped, 4 Idle, 6 Execute, 11 Held, 9 Aborted …)",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrent"
+      }
+    },
+    {
+      "id": "Filler_StateCurrentText",
+      "name": "FILLER01.StateCurrentText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Stopped"
+      },
+      "maxLength": 16,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StateCurrentText"
+      }
+    },
+    {
+      "id": "Filler_UnitModeCurrent",
+      "name": "FILLER01.UnitModeCurrent",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "description": "1 Produce, 2 Maintenance, 3 Manual",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/UnitModeCurrent"
+      }
+    },
+    {
+      "id": "Filler_MachSpeed",
+      "name": "FILLER01.MachSpeed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 300
+      },
+      "writable": true,
+      "unit": "Bottles/min",
+      "description": "Speed setpoint",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/MachSpeed"
+      }
+    },
+    {
+      "id": "Filler_CurMachSpeed",
+      "name": "FILLER01.CurMachSpeed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Bottles/min",
+      "decimals": 1,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/CurMachSpeed"
+      }
+    },
+    {
+      "id": "Filler_ProdProcessedCount",
+      "name": "FILLER01.ProdProcessedCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Bottles",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/ProdProcessedCount"
+      }
+    },
+    {
+      "id": "Filler_ProdDefectiveCount",
+      "name": "FILLER01.ProdDefectiveCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Bottles",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/ProdDefectiveCount"
+      }
+    },
+    {
+      "id": "Filler_StopReasonId",
+      "name": "FILLER01.StopReasonId",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StopReasonId"
+      }
+    },
+    {
+      "id": "Filler_StopReasonMessage",
+      "name": "FILLER01.StopReasonMessage",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 80,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/StopReasonMessage"
+      }
+    },
+    {
+      "id": "Filler_CommandRequest",
+      "name": "FILLER01.CommandRequest",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "writable": true,
+      "description": "Write a PackTags command: 1 Reset, 2 Start, 3 Stop, 4 Hold, 5 Unhold, 6 Suspend, 7 Unsuspend, 8 Abort, 9 Clear, 10 Complete",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/CommandRequest"
+      }
+    },
+    {
+      "id": "Filler_AlarmActive",
+      "name": "FILLER01.AlarmActive",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/AlarmActive"
+      }
+    },
+    {
+      "id": "Filler_EquipmentBlocked",
+      "name": "FILLER01.EquipmentBlocked",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/EquipmentBlocked"
+      }
+    },
+    {
+      "id": "Filler_EquipmentStarved",
+      "name": "FILLER01.EquipmentStarved",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mirror/EquipmentStarved"
+      }
+    },
+    {
+      "id": "Capper_StateCurrent",
+      "name": "CAPPER01.StateCurrent",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 2
+      },
+      "description": "ISA-TR88 state number (2 Stopped, 4 Idle, 6 Execute, 11 Held, 9 Aborted …)",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/StateCurrent"
+      }
+    },
+    {
+      "id": "Capper_StateCurrentText",
+      "name": "CAPPER01.StateCurrentText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Stopped"
+      },
+      "maxLength": 16,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/StateCurrentText"
+      }
+    },
+    {
+      "id": "Capper_UnitModeCurrent",
+      "name": "CAPPER01.UnitModeCurrent",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "description": "1 Produce, 2 Maintenance, 3 Manual",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/UnitModeCurrent"
+      }
+    },
+    {
+      "id": "Capper_MachSpeed",
+      "name": "CAPPER01.MachSpeed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 300
+      },
+      "writable": true,
+      "unit": "Bottles/min",
+      "description": "Speed setpoint",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/MachSpeed"
+      }
+    },
+    {
+      "id": "Capper_CurMachSpeed",
+      "name": "CAPPER01.CurMachSpeed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Bottles/min",
+      "decimals": 1,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/CurMachSpeed"
+      }
+    },
+    {
+      "id": "Capper_ProdProcessedCount",
+      "name": "CAPPER01.ProdProcessedCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Bottles",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/ProdProcessedCount"
+      }
+    },
+    {
+      "id": "Capper_ProdDefectiveCount",
+      "name": "CAPPER01.ProdDefectiveCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Bottles",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/ProdDefectiveCount"
+      }
+    },
+    {
+      "id": "Capper_StopReasonId",
+      "name": "CAPPER01.StopReasonId",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/StopReasonId"
+      }
+    },
+    {
+      "id": "Capper_StopReasonMessage",
+      "name": "CAPPER01.StopReasonMessage",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 80,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/StopReasonMessage"
+      }
+    },
+    {
+      "id": "Capper_CommandRequest",
+      "name": "CAPPER01.CommandRequest",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "writable": true,
+      "description": "Write a PackTags command: 1 Reset, 2 Start, 3 Stop, 4 Hold, 5 Unhold, 6 Suspend, 7 Unsuspend, 8 Abort, 9 Clear, 10 Complete",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/CommandRequest"
+      }
+    },
+    {
+      "id": "Capper_AlarmActive",
+      "name": "CAPPER01.AlarmActive",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/AlarmActive"
+      }
+    },
+    {
+      "id": "Capper_EquipmentBlocked",
+      "name": "CAPPER01.EquipmentBlocked",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/EquipmentBlocked"
+      }
+    },
+    {
+      "id": "Capper_EquipmentStarved",
+      "name": "CAPPER01.EquipmentStarved",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mirror/EquipmentStarved"
+      }
+    },
+    {
+      "id": "CasePacker_StateCurrent",
+      "name": "CASEPACKER01.StateCurrent",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 2
+      },
+      "description": "ISA-TR88 state number (2 Stopped, 4 Idle, 6 Execute, 11 Held, 9 Aborted …)",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/StateCurrent"
+      }
+    },
+    {
+      "id": "CasePacker_StateCurrentText",
+      "name": "CASEPACKER01.StateCurrentText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Stopped"
+      },
+      "maxLength": 16,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/StateCurrentText"
+      }
+    },
+    {
+      "id": "CasePacker_UnitModeCurrent",
+      "name": "CASEPACKER01.UnitModeCurrent",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "description": "1 Produce, 2 Maintenance, 3 Manual",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/UnitModeCurrent"
+      }
+    },
+    {
+      "id": "CasePacker_MachSpeed",
+      "name": "CASEPACKER01.MachSpeed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 25
+      },
+      "writable": true,
+      "unit": "Cases/min",
+      "description": "Speed setpoint",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/MachSpeed"
+      }
+    },
+    {
+      "id": "CasePacker_CurMachSpeed",
+      "name": "CASEPACKER01.CurMachSpeed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Cases/min",
+      "decimals": 1,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/CurMachSpeed"
+      }
+    },
+    {
+      "id": "CasePacker_ProdProcessedCount",
+      "name": "CASEPACKER01.ProdProcessedCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Cases",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/ProdProcessedCount"
+      }
+    },
+    {
+      "id": "CasePacker_ProdDefectiveCount",
+      "name": "CASEPACKER01.ProdDefectiveCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Cases",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/ProdDefectiveCount"
+      }
+    },
+    {
+      "id": "CasePacker_StopReasonId",
+      "name": "CASEPACKER01.StopReasonId",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/StopReasonId"
+      }
+    },
+    {
+      "id": "CasePacker_StopReasonMessage",
+      "name": "CASEPACKER01.StopReasonMessage",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 80,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/StopReasonMessage"
+      }
+    },
+    {
+      "id": "CasePacker_CommandRequest",
+      "name": "CASEPACKER01.CommandRequest",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "writable": true,
+      "description": "Write a PackTags command: 1 Reset, 2 Start, 3 Stop, 4 Hold, 5 Unhold, 6 Suspend, 7 Unsuspend, 8 Abort, 9 Clear, 10 Complete",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/CommandRequest"
+      }
+    },
+    {
+      "id": "CasePacker_AlarmActive",
+      "name": "CASEPACKER01.AlarmActive",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/AlarmActive"
+      }
+    },
+    {
+      "id": "CasePacker_EquipmentBlocked",
+      "name": "CASEPACKER01.EquipmentBlocked",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/EquipmentBlocked"
+      }
+    },
+    {
+      "id": "CasePacker_EquipmentStarved",
+      "name": "CASEPACKER01.EquipmentStarved",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01/Mirror/EquipmentStarved"
+      }
+    },
+    {
+      "id": "Palletizer_StateCurrent",
+      "name": "PALLETIZER01.StateCurrent",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 2
+      },
+      "description": "ISA-TR88 state number (2 Stopped, 4 Idle, 6 Execute, 11 Held, 9 Aborted …)",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/StateCurrent"
+      }
+    },
+    {
+      "id": "Palletizer_StateCurrentText",
+      "name": "PALLETIZER01.StateCurrentText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Stopped"
+      },
+      "maxLength": 16,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/StateCurrentText"
+      }
+    },
+    {
+      "id": "Palletizer_UnitModeCurrent",
+      "name": "PALLETIZER01.UnitModeCurrent",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "description": "1 Produce, 2 Maintenance, 3 Manual",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/UnitModeCurrent"
+      }
+    },
+    {
+      "id": "Palletizer_MachSpeed",
+      "name": "PALLETIZER01.MachSpeed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0.5
+      },
+      "writable": true,
+      "unit": "Pallets/min",
+      "description": "Speed setpoint",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/MachSpeed"
+      }
+    },
+    {
+      "id": "Palletizer_CurMachSpeed",
+      "name": "PALLETIZER01.CurMachSpeed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Pallets/min",
+      "decimals": 1,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/CurMachSpeed"
+      }
+    },
+    {
+      "id": "Palletizer_ProdProcessedCount",
+      "name": "PALLETIZER01.ProdProcessedCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Pallets",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/ProdProcessedCount"
+      }
+    },
+    {
+      "id": "Palletizer_ProdDefectiveCount",
+      "name": "PALLETIZER01.ProdDefectiveCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "Pallets",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/ProdDefectiveCount"
+      }
+    },
+    {
+      "id": "Palletizer_StopReasonId",
+      "name": "PALLETIZER01.StopReasonId",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/StopReasonId"
+      }
+    },
+    {
+      "id": "Palletizer_StopReasonMessage",
+      "name": "PALLETIZER01.StopReasonMessage",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 80,
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/StopReasonMessage"
+      }
+    },
+    {
+      "id": "Palletizer_CommandRequest",
+      "name": "PALLETIZER01.CommandRequest",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "writable": true,
+      "description": "Write a PackTags command: 1 Reset, 2 Start, 3 Stop, 4 Hold, 5 Unhold, 6 Suspend, 7 Unsuspend, 8 Abort, 9 Clear, 10 Complete",
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/CommandRequest"
+      }
+    },
+    {
+      "id": "Palletizer_AlarmActive",
+      "name": "PALLETIZER01.AlarmActive",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/AlarmActive"
+      }
+    },
+    {
+      "id": "Palletizer_EquipmentBlocked",
+      "name": "PALLETIZER01.EquipmentBlocked",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/EquipmentBlocked"
+      }
+    },
+    {
+      "id": "Palletizer_EquipmentStarved",
+      "name": "PALLETIZER01.EquipmentStarved",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01/Mirror/EquipmentStarved"
+      }
+    },
+    {
+      "id": "Filler_BowlLevel",
+      "name": "FILLER01.BowlLevel",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 55,
+        "max": 80,
+        "mean": 68,
+        "start": 68,
+        "stepSigma": 0.3,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/BowlLevel"
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 20,
+          "severity": 500,
+          "text": "Filler bowl level low"
+        }
+      ]
+    },
+    {
+      "id": "Filler_ProductTemp",
+      "name": "FILLER01.ProductTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 2.8,
+        "max": 5.5,
+        "mean": 3.9,
+        "start": 3.9,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/ProductTemp"
+      }
+    },
+    {
+      "id": "Filler_FillVolume",
+      "name": "FILLER01.FillVolume",
+      "dataType": "float32",
+      "unit": "mL",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 1000,
+        "max": 1012,
+        "mean": 1005,
+        "start": 1005,
+        "stepSigma": 0.4,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/FillVolume"
+      }
+    },
+    {
+      "id": "CW_ActualWeight",
+      "name": "CW01.ActualWeight",
+      "dataType": "float32",
+      "unit": "g",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 1022,
+        "max": 1046,
+        "mean": 1034,
+        "start": 1034,
+        "stepSigma": 1.2,
+        "revert": 0.2
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/ActualWeight"
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 1017,
+          "delayS": 5,
+          "severity": 700,
+          "code": "CW_UNDER_RUN",
+          "text": "Checkweigher: run of under-weight packs"
+        }
+      ]
+    },
+    {
+      "id": "CW_NominalWeight",
+      "name": "CW01.NominalWeight",
+      "dataType": "float32",
+      "unit": "g",
+      "decimals": 1,
+      "generator": {
+        "type": "constant",
+        "value": 1032
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/NominalWeight"
+      }
+    },
+    {
+      "id": "CW_TareWeight",
+      "name": "CW01.TareWeight",
+      "dataType": "float32",
+      "unit": "g",
+      "decimals": 1,
+      "generator": {
+        "type": "constant",
+        "value": 22
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/TareWeight"
+      }
+    },
+    {
+      "id": "CW_T1Limit",
+      "name": "CW01.T1Limit",
+      "dataType": "float32",
+      "unit": "g",
+      "decimals": 1,
+      "generator": {
+        "type": "constant",
+        "value": 1017
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/T1Limit"
+      }
+    },
+    {
+      "id": "CW_T2Limit",
+      "name": "CW01.T2Limit",
+      "dataType": "float32",
+      "unit": "g",
+      "decimals": 1,
+      "generator": {
+        "type": "constant",
+        "value": 1002
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/T2Limit"
+      }
+    },
+    {
+      "id": "CW_UpperLimit",
+      "name": "CW01.UpperLimit",
+      "dataType": "float32",
+      "unit": "g",
+      "decimals": 1,
+      "generator": {
+        "type": "constant",
+        "value": 1060
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/UpperLimit"
+      }
+    },
+    {
+      "id": "CW_TotalCount",
+      "name": "CW01.TotalCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 5,
+        "when": "Filler_StateCurrent == 6"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/TotalCount"
+      },
+      "writable": true
+    },
+    {
+      "id": "CW_AcceptCount",
+      "name": "CW01.AcceptCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 4.96,
+        "when": "Filler_StateCurrent == 6"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/AcceptCount"
+      },
+      "writable": true
+    },
+    {
+      "id": "CW_RejectCount",
+      "name": "CW01.RejectCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.04,
+        "when": "Filler_StateCurrent == 6"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/RejectCount"
+      },
+      "writable": true
+    },
+    {
+      "id": "CW_MeanWeight",
+      "name": "CW01.MeanWeight",
+      "dataType": "float32",
+      "unit": "g",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "CW_ActualWeight",
+        "tauS": 60
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/MeanWeight"
+      }
+    },
+    {
+      "id": "CW_StdDev",
+      "name": "CW01.StdDev",
+      "dataType": "float32",
+      "unit": "g",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 2.5,
+        "max": 4.5,
+        "mean": 3.2,
+        "start": 3.2,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/StdDev"
+      }
+    },
+    {
+      "id": "CW_Giveaway",
+      "name": "CW01.Giveaway",
+      "dataType": "float32",
+      "unit": "g",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "CW_MeanWeight - CW_NominalWeight"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/Giveaway"
+      }
+    },
+    {
+      "id": "CW_Throughput",
+      "name": "CW01.Throughput",
+      "dataType": "float32",
+      "unit": "packs/min",
+      "decimals": 1,
+      "generator": {
+        "type": "expr",
+        "expr": "Filler_StateCurrent == 6 ? Filler_CurMachSpeed : 0"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/Throughput"
+      }
+    },
+    {
+      "id": "CW_BeltSpeed",
+      "name": "CW01.BeltSpeed",
+      "dataType": "float32",
+      "unit": "m/min",
+      "decimals": 1,
+      "generator": {
+        "type": "expr",
+        "expr": "Filler_StateCurrent == 6 ? 62 : 0"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/BeltSpeed"
+      }
+    },
+    {
+      "id": "CW_RejectBinFull",
+      "name": "CW01.RejectBinFull",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/RejectBinFull"
+      },
+      "writable": true
+    },
+    {
+      "id": "CW_RejectConfirmed",
+      "name": "CW01.RejectConfirmed",
+      "dataType": "bool",
+      "generator": {
+        "type": "constant",
+        "value": true
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CW01/RejectConfirmed"
+      }
+    },
+    {
+      "id": "MD_SignalLevel",
+      "name": "MD01.SignalLevel",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 0,
+        "max": 25,
+        "mean": 6,
+        "start": 6,
+        "stepSigma": 0.8,
+        "revert": 0.3
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/SignalLevel"
+      }
+    },
+    {
+      "id": "MD_DetectCount",
+      "name": "MD01.DetectCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0005,
+        "when": "Filler_StateCurrent == 6"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/DetectCount"
+      },
+      "writable": true
+    },
+    {
+      "id": "MD_RejectCount",
+      "name": "MD01.RejectCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.0005,
+        "when": "Filler_StateCurrent == 6"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/RejectCount"
+      },
+      "writable": true
+    },
+    {
+      "id": "MD_LastTestResult",
+      "name": "MD01.LastTestResult",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Pass"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/LastTestResult"
+      },
+      "writable": true,
+      "maxLength": 8
+    },
+    {
+      "id": "MD_LastTestTime",
+      "name": "MD01.LastTestTime",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 1795845600000
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/LastTestTime"
+      },
+      "writable": true
+    },
+    {
+      "id": "MD_TestDue",
+      "name": "MD01.TestDue",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 7200,
+        "duty": 0.04
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/TestDue"
+      }
+    },
+    {
+      "id": "MD_SensitivityFe",
+      "name": "MD01.SensitivityFe",
+      "dataType": "float32",
+      "unit": "mm",
+      "decimals": 1,
+      "generator": {
+        "type": "constant",
+        "value": 1.5
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/SensitivityFe"
+      }
+    },
+    {
+      "id": "MD_SensitivityNFe",
+      "name": "MD01.SensitivityNFe",
+      "dataType": "float32",
+      "unit": "mm",
+      "decimals": 1,
+      "generator": {
+        "type": "constant",
+        "value": 2
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/SensitivityNFe"
+      }
+    },
+    {
+      "id": "MD_SensitivitySS",
+      "name": "MD01.SensitivitySS",
+      "dataType": "float32",
+      "unit": "mm",
+      "decimals": 1,
+      "generator": {
+        "type": "constant",
+        "value": 2.5
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/SensitivitySS"
+      }
+    },
+    {
+      "id": "MD_ProductProfile",
+      "name": "MD01.ProductProfile",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "MILK-1L-HDPE"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/ProductProfile"
+      },
+      "maxLength": 24
+    },
+    {
+      "id": "MD_BeltRunning",
+      "name": "MD01.BeltRunning",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "Filler_StateCurrent == 6"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/BeltRunning"
+      }
+    },
+    {
+      "id": "MD_Fault",
+      "name": "MD01.Fault",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/MD01/Fault"
+      },
+      "writable": true
+    },
+    {
+      "id": "COLD_RoomTemp",
+      "name": "COLD01.RoomTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 1.5,
+        "max": 4,
+        "mean": 2.6,
+        "start": 2.6,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-WAREHOUSE/LINE-COLD/COLD01/RoomTemp"
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 4.4,
+          "deadband": 0.2,
+          "delayS": 120,
+          "severity": 750,
+          "code": "COLD_TEMP_HI",
+          "text": "Cooler above 4.4 °C (40 °F)"
+        }
+      ]
+    },
+    {
+      "id": "COLD_Humidity",
+      "name": "COLD01.Humidity",
+      "dataType": "float32",
+      "unit": "%RH",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 75,
+        "max": 92,
+        "mean": 85,
+        "start": 85,
+        "stepSigma": 0.2,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-WAREHOUSE/LINE-COLD/COLD01/Humidity"
+      }
+    },
+    {
+      "id": "COLD_DoorOpen",
+      "name": "COLD01.DoorOpen",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 900,
+        "duty": 0.08
+      },
+      "address": {
+        "path": "AREA-WAREHOUSE/LINE-COLD/COLD01/DoorOpen"
+      }
+    },
+    {
+      "id": "COLD_PalletCount",
+      "name": "COLD01.PalletCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "triangle",
+        "min": 40,
+        "max": 180,
+        "periodS": 43200
+      },
+      "address": {
+        "path": "AREA-WAREHOUSE/LINE-COLD/COLD01/PalletCount"
+      }
+    },
+    {
+      "id": "NH3_SuctionPressure",
+      "name": "NH3COMP01.SuctionPressure",
+      "dataType": "float32",
+      "unit": "bar",
+      "decimals": 3,
+      "generator": {
+        "type": "walk",
+        "min": 1,
+        "max": 1.5,
+        "mean": 1.2,
+        "start": 1.2,
+        "stepSigma": 0.005,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-REFRIG/NH3COMP01/SuctionPressure"
+      }
+    },
+    {
+      "id": "NH3_DischargePressure",
+      "name": "NH3COMP01.DischargePressure",
+      "dataType": "float32",
+      "unit": "bar",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 9.5,
+        "max": 12,
+        "mean": 10.6,
+        "start": 10.6,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-REFRIG/NH3COMP01/DischargePressure"
+      },
+      "alarms": [
+        {
+          "type": "hihi",
+          "limit": 14,
+          "severity": 900,
+          "text": "Ammonia compressor discharge pressure high-high"
+        }
+      ]
+    },
+    {
+      "id": "NH3_CompressorRun",
+      "name": "NH3COMP01.CompressorRun",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 1200,
+        "duty": 0.75
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-REFRIG/NH3COMP01/CompressorRun"
+      }
+    },
+    {
+      "id": "NH3_MotorCurrent",
+      "name": "NH3COMP01.MotorCurrent",
+      "dataType": "float32",
+      "unit": "A",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "NH3_CompressorRun ? 182 : 0"
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-REFRIG/NH3COMP01/MotorCurrent"
+      },
+      "noise": {
+        "sigma": 2
+      }
+    },
+    {
+      "id": "NH3_OilPressure",
+      "name": "NH3COMP01.OilPressure",
+      "dataType": "float32",
+      "unit": "bar",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 2.8,
+        "max": 3.6,
+        "mean": 3.2,
+        "start": 3.2,
+        "stepSigma": 0.01,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-REFRIG/NH3COMP01/OilPressure"
+      }
+    },
+    {
+      "id": "NH3_LeakPpm",
+      "name": "NH3COMP01.LeakDetector",
+      "dataType": "float32",
+      "unit": "ppm",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 0,
+        "max": 8,
+        "mean": 1,
+        "start": 1,
+        "stepSigma": 0.2,
+        "revert": 0.2
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-REFRIG/NH3COMP01/LeakDetector"
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 25,
+          "severity": 950,
+          "code": "NH3_LEAK",
+          "text": "Ammonia detected in machine room (25 ppm)"
+        }
+      ]
+    },
+    {
+      "id": "BLR_SteamPressure",
+      "name": "BOILER01.SteamPressure",
+      "dataType": "float32",
+      "unit": "bar",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 8,
+        "max": 10,
+        "mean": 9,
+        "start": 9,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-STEAM/BOILER01/SteamPressure"
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 7,
+          "delayS": 30,
+          "severity": 600,
+          "text": "Steam pressure low"
+        }
+      ]
+    },
+    {
+      "id": "BLR_FeedwaterLevel",
+      "name": "BOILER01.FeedwaterLevel",
+      "dataType": "float32",
+      "unit": "%",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 45,
+        "max": 65,
+        "mean": 55,
+        "start": 55,
+        "stepSigma": 0.2,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-STEAM/BOILER01/FeedwaterLevel"
+      },
+      "alarms": [
+        {
+          "type": "lolo",
+          "limit": 20,
+          "severity": 900,
+          "text": "Boiler low water"
+        }
+      ]
+    },
+    {
+      "id": "BLR_Firing",
+      "name": "BOILER01.Firing",
+      "dataType": "bool",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 600,
+        "duty": 0.65
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-STEAM/BOILER01/Firing"
+      }
+    },
+    {
+      "id": "BLR_StackTemp",
+      "name": "BOILER01.StackTemp",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "BLR_Firing ? 185 : 120"
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-STEAM/BOILER01/StackTemp"
+      },
+      "noise": {
+        "sigma": 1.5
+      }
+    },
+    {
+      "id": "BLR_GasFlow",
+      "name": "BOILER01.GasFlow",
+      "dataType": "float32",
+      "unit": "m3/h",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "BLR_Firing ? 95 : 0"
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-STEAM/BOILER01/GasFlow"
+      },
+      "noise": {
+        "sigma": 1
+      }
+    },
+    {
+      "id": "AIR_HeaderPressure",
+      "name": "AIR01.HeaderPressure",
+      "dataType": "float32",
+      "unit": "bar",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 6.4,
+        "max": 7.2,
+        "mean": 6.8,
+        "start": 6.8,
+        "stepSigma": 0.01,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-AIR/AIR01/HeaderPressure"
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 5.5,
+          "delayS": 10,
+          "severity": 600,
+          "text": "Instrument air pressure low"
+        }
+      ]
+    },
+    {
+      "id": "AIR_DewPoint",
+      "name": "AIR01.DewPoint",
+      "dataType": "float32",
+      "unit": "degC",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": -42,
+        "max": -35,
+        "mean": -40,
+        "start": -40,
+        "stepSigma": 0.05,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-AIR/AIR01/DewPoint"
+      }
+    },
+    {
+      "id": "WTR_MainsFlow",
+      "name": "WTR01.MainsFlow",
+      "dataType": "float32",
+      "unit": "m3/h",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 8,
+        "max": 22,
+        "mean": 14,
+        "start": 14,
+        "stepSigma": 0.3,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-WATER/WTR01/MainsFlow"
+      }
+    },
+    {
+      "id": "PWR_PlantDemand",
+      "name": "MCC01.PlantDemand",
+      "dataType": "float32",
+      "unit": "kW",
+      "decimals": 0,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Production' ? 820 : 540"
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-POWER/MCC01/PlantDemand"
+      },
+      "noise": {
+        "sigma": 12
+      }
+    },
+    {
+      "id": "PWR_EnergyTotal",
+      "name": "MCC01.EnergyTotal",
+      "dataType": "uint32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.2
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-POWER/MCC01/EnergyTotal"
+      },
+      "unit": "kWh"
+    }
+  ],
+  "alarms": [
+    {
+      "id": "FILLER_JAM",
+      "code": "FIL-101",
+      "text": "Filler: bottle jam at infeed star wheel",
+      "severity": 700,
+      "category": "equipment"
+    },
+    {
+      "id": "FILLER_LOW_BOWL",
+      "code": "FIL-104",
+      "text": "Filler: product bowl low level",
+      "severity": 500,
+      "category": "process"
+    },
+    {
+      "id": "CAPPER_CAP_FEED_EMPTY",
+      "code": "CAP-201",
+      "text": "Capper: cap feed chute empty",
+      "severity": 500,
+      "category": "equipment"
+    },
+    {
+      "id": "CASEPACKER_JAM",
+      "code": "CSP-301",
+      "text": "Case packer: case jam at erector",
+      "severity": 600,
+      "category": "equipment"
+    },
+    {
+      "id": "PALLETIZER_FAULT",
+      "code": "PAL-401",
+      "text": "Palletizer: layer pusher fault",
+      "severity": 600,
+      "category": "equipment"
+    },
+    {
+      "id": "PACK_ESTOP",
+      "code": "PKG-001",
+      "text": "Packaging line emergency stop",
+      "severity": 1000,
+      "category": "safety"
+    },
+    {
+      "id": "MD_TEST_FAILED",
+      "code": "MD-501",
+      "text": "Metal detector failed verification test: line held",
+      "severity": 900,
+      "category": "food safety"
+    },
+    {
+      "id": "MD_REJECT_BIN_FULL",
+      "code": "MD-502",
+      "text": "Metal detector reject bin full",
+      "severity": 600,
+      "category": "food safety"
+    },
+    {
+      "id": "CW_REJECT_BIN_FULL",
+      "code": "CW-602",
+      "text": "Checkweigher reject bin full",
+      "severity": 500,
+      "category": "quality"
+    },
+    {
+      "id": "CIP_FLOW_LOW",
+      "code": "CIP-701",
+      "text": "CIP supply flow below minimum velocity",
+      "severity": 700,
+      "category": "sanitation"
+    },
+    {
+      "id": "BOILER_FLAME_FAILURE",
+      "code": "BLR-801",
+      "text": "Boiler flame failure lockout",
+      "severity": 900,
+      "category": "utility"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "pasteurizer-divert",
+      "name": "Pasteurizer divert",
+      "description": "Heating falls behind: hold tube temperature drops below 72.0 °C, the flow diversion valve diverts (CCP), then recovers.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "HTST_HoldTubeTemp",
+            "type": "offset",
+            "params": {
+              "value": -2.2
+            },
+            "durationS": 45
+          }
+        }
+      ]
+    },
+    {
+      "id": "cip-conductivity-low",
+      "name": "CIP conductivity low",
+      "description": "Plant goes to CIP, the caustic wash is held and the caustic is weak: return conductivity alarm.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "state",
+          "state": "CIP"
+        },
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "CIP_PhaseHold",
+          "value": 2
+        },
+        {
+          "atS": 5,
+          "action": "fault",
+          "fault": {
+            "target": "CIP_ReturnConductivity",
+            "type": "offset",
+            "params": {
+              "value": -35
+            },
+            "durationS": 120
+          }
+        },
+        {
+          "atS": 130,
+          "action": "write",
+          "tag": "CIP_PhaseHold",
+          "value": 0
+        },
+        {
+          "atS": 135,
+          "action": "releaseState"
+        }
+      ]
+    },
+    {
+      "id": "filler-jam",
+      "name": "Filler jam",
+      "description": "Bottle jam: the filler goes to Held with a stop reason; the operator clears it and unholds.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "FILLER_JAM"
+        },
+        {
+          "atS": 45,
+          "action": "clearAlarm",
+          "id": "FILLER_JAM"
+        },
+        {
+          "atS": 50,
+          "action": "write",
+          "tag": "Filler_CommandRequest",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "md-test-failed",
+      "name": "Metal detector failed test",
+      "description": "The stainless test piece is not rejected: the case packer is held until the detector is re-verified.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "MD_LastTestResult",
+          "value": "Fail"
+        },
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "MD_TEST_FAILED"
+        },
+        {
+          "atS": 120,
+          "action": "write",
+          "tag": "MD_LastTestResult",
+          "value": "Pass"
+        },
+        {
+          "atS": 120,
+          "action": "clearAlarm",
+          "id": "MD_TEST_FAILED"
+        },
+        {
+          "atS": 125,
+          "action": "write",
+          "tag": "CasePacker_CommandRequest",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "network-flap",
+      "name": "Network flap",
+      "description": "Two minutes of 10 s up / 5 s down with 300 ms latency: OPC UA sessions drop and reconnect.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "flap",
+            "params": {
+              "upS": 10,
+              "downS": 5
+            },
+            "durationS": 120
+          }
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 300,
+              "jitterMs": 100
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "cooler-door",
+      "name": "Cooler door left open",
+      "description": "Cold room warms past 4.4 °C for ten minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "COLD_RoomTemp",
+            "type": "offset",
+            "params": {
+              "value": 2.5
+            },
+            "durationS": 600
+          }
+        }
+      ]
+    },
+    {
+      "id": "packaging-estop",
+      "name": "Packaging E-stop",
+      "description": "E-stop on the filling line aborts every PackML machine; reset after 60 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "PACK_ESTOP"
+        },
+        {
+          "atS": 60,
+          "action": "clearAlarm",
+          "id": "PACK_ESTOP"
+        },
+        {
+          "atS": 65,
+          "action": "write",
+          "tag": "Filler_CommandRequest",
+          "value": 9
+        },
+        {
+          "atS": 65,
+          "action": "write",
+          "tag": "Capper_CommandRequest",
+          "value": 9
+        },
+        {
+          "atS": 65,
+          "action": "write",
+          "tag": "CasePacker_CommandRequest",
+          "value": 9
+        },
+        {
+          "atS": 65,
+          "action": "write",
+          "tag": "Palletizer_CommandRequest",
+          "value": 9
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "HTST_HoldTubeTemp",
+      "type": "spike",
+      "params": {
+        "probability": 0.05,
+        "magnitude": 1.2
+      },
+      "mtbfS": 21600,
+      "durationS": {
+        "min": 30,
+        "max": 120
+      },
+      "enabled": false
+    },
+    {
+      "target": "device",
+      "type": "commLoss",
+      "params": {},
+      "mtbfS": 43200,
+      "durationS": {
+        "min": 10,
+        "max": 60
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "enterprise": "ENT-ACME",
+    "site": "SITE-DETROIT",
+    "security": "none",
+    "allowAnonymous": true,
+    "username": "",
+    "password": "",
+    "alternateHostnames": "",
+    "alarmsAndConditions": true,
+    "packml": {
+      "autoRun": true,
+      "actingS": 3,
+      "machines": [
+        {
+          "key": "Filler",
+          "name": "FILLER01",
+          "path": "AREA-PACKAGING/LINE-FILL1/FILLER01",
+          "designSpeed": 300,
+          "unit": "Bottles",
+          "defectRate": 0.004,
+          "holdAlarms": [
+            "FILLER_JAM",
+            "FILLER_LOW_BOWL"
+          ],
+          "abortAlarms": [
+            "PACK_ESTOP"
+          ]
+        },
+        {
+          "key": "Capper",
+          "name": "CAPPER01",
+          "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01",
+          "designSpeed": 300,
+          "unit": "Bottles",
+          "defectRate": 0.002,
+          "holdAlarms": [
+            "CAPPER_CAP_FEED_EMPTY"
+          ],
+          "abortAlarms": [
+            "PACK_ESTOP"
+          ]
+        },
+        {
+          "key": "CasePacker",
+          "name": "CASEPACKER01",
+          "path": "AREA-PACKAGING/LINE-FILL1/CASEPACKER01",
+          "designSpeed": 25,
+          "unit": "Cases",
+          "defectRate": 0.001,
+          "holdAlarms": [
+            "CASEPACKER_JAM",
+            "MD_TEST_FAILED"
+          ],
+          "abortAlarms": [
+            "PACK_ESTOP"
+          ]
+        },
+        {
+          "key": "Palletizer",
+          "name": "PALLETIZER01",
+          "path": "AREA-PACKAGING/LINE-FILL1/PALLETIZER01",
+          "designSpeed": 0.5,
+          "unit": "Pallets",
+          "defectRate": 0,
+          "holdAlarms": [
+            "PALLETIZER_FAULT"
+          ],
+          "abortAlarms": [
+            "PACK_ESTOP"
+          ]
+        }
+      ]
+    }
+  }
+}

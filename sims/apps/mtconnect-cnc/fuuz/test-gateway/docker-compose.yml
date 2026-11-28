@@ -1,0 +1,26 @@
+# A second Fuuz device gateway, for testing the MTConnect package in another tenant (e.g. mesIsa88Development
+# on the hosted MFGx build enterprise). It joins plant-floor like the main gateway, so it reaches the CNC
+# agents by name, and it is paired as `plant-sim-gateway` in that tenant (the id the package expects).
+#
+#   node setup.mjs                      seeds .gatewaydata/appData/config.json (UI port 5800)
+#   docker compose up -d                then pair from http://localhost:5800 (sign-in is yours)
+#   docker compose down                 stop it; .gatewaydata keeps the pairing (gitignored, never commit)
+#
+# Hosted Fuuz resolves normally, so unlike the main gateway (paired to a self-hosted developer box) this one
+# needs no fuuz-proxy and no extra CA. Never turn on gateway auto-update in Docker (docker/HOST-RUNBOOK.md §4).
+name: plant-sim-gateway-test
+services:
+  gateway:
+    image: fuuz-device-gateway-server:pinned-20261005     # same build image as the main gateway
+    hostname: plant-sim-gateway
+    command: /fuuzdevicegateway/fuuzdevicegateway
+    stop_grace_period: 60s
+    ports: ["5800:5800"]                                     # container and host port must match (the UI advertises it)
+    environment: { NODE_ENV: production }
+    volumes:
+      - ./.gatewaydata/appData:/root/.fuuzdevicegateway/
+      - ./.gatewaydata/drivers:/fuuzdevicegateway/drivers/
+    networks: [plant-floor, default]
+    restart: unless-stopped
+networks:
+  plant-floor: { external: true }

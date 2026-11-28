@@ -1,0 +1,2959 @@
+{
+  "title": "CPU 315-2 PN/DP (S7-300)",
+  "description": "Packaging line PLC. S7-300 persona: slot 2, PDU 240, timers and counters, PLC start / stop and clock read.",
+  "device": {
+    "name": "PLC_315",
+    "description": "Legacy line PLC, CPU 315-2 PN/DP",
+    "identity": {
+      "orderNumber": "6ES7 315-2EH14-0AB0",
+      "firmware": "V3.2.6",
+      "hwVersion": 1,
+      "serial": "S C-D4XR17052014",
+      "asName": "SIMATIC 300(1)",
+      "moduleTypeName": "CPU 315-2 PN/DP",
+      "plantId": "",
+      "copyright": "Original Siemens Equipment",
+      "bootLoader": "V3.3.0",
+      "memoryCardSerial": "MMC 267FF11F"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "siemens-315-2dp",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {
+        "dwellS": {
+          "min": 600,
+          "max": 1800
+        },
+        "next": {
+          "Idle": 2,
+          "Starved": 2,
+          "Blocked": 1,
+          "Fault": 1
+        }
+      },
+      "Idle": {
+        "dwellS": {
+          "min": 60,
+          "max": 240
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Starved": {
+        "dwellS": {
+          "min": 30,
+          "max": 150
+        },
+        "next": {
+          "Running": 1
+        },
+        "alarm": "STARVED"
+      },
+      "Blocked": {
+        "dwellS": {
+          "min": 30,
+          "max": 120
+        },
+        "next": {
+          "Running": 1
+        },
+        "alarm": "BLOCKED"
+      },
+      "Fault": {
+        "dwellS": {
+          "min": 60,
+          "max": 300
+        },
+        "next": {
+          "Running": 1
+        },
+        "alarm": "DRIVE_M3_FAULT"
+      },
+      "Stopped": {
+        "auto": false
+      }
+    }
+  },
+  "groups": [
+    {
+      "id": "fast",
+      "name": "Fast (250 ms)",
+      "updateMs": 250
+    }
+  ],
+  "tags": [
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "Running",
+      "name": "\"Line\".Running",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "Faulted",
+      "name": "\"Line\".Faulted",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Fault'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 1
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "Starved",
+      "name": "\"Line\".Starved",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Starved'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "Blocked",
+      "name": "\"Line\".Blocked",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Blocked'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 3
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": true,
+      "id": "AutoMode",
+      "name": "\"Line\".AutoMode",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 4
+      }
+    },
+    {
+      "description": "HMI start (pulse; the PLC resets it)",
+      "unit": "",
+      "writable": true,
+      "id": "Cmd_Start",
+      "name": "\"Line\".Cmd.Start",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 5
+      }
+    },
+    {
+      "description": "HMI stop (pulse)",
+      "unit": "",
+      "writable": true,
+      "id": "Cmd_Stop",
+      "name": "\"Line\".Cmd.Stop",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 6
+      }
+    },
+    {
+      "description": "HMI fault reset (pulse)",
+      "unit": "",
+      "writable": true,
+      "id": "Cmd_Reset",
+      "name": "\"Line\".Cmd.Reset",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 7
+      }
+    },
+    {
+      "description": "1 running, 2 idle, 3 starved, 4 blocked, 5 fault, 6 stopped",
+      "unit": "",
+      "writable": false,
+      "id": "State",
+      "name": "\"Line\".State",
+      "dataType": "int16",
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": 1,
+          "Idle": 2,
+          "Starved": 3,
+          "Blocked": 4,
+          "Fault": 5,
+          "Stopped": 6
+        },
+        "default": 0
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "INT",
+        "offset": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "ppm",
+      "writable": true,
+      "id": "SpeedSP",
+      "name": "\"Line\".SpeedSetpoint",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "manual",
+        "value": 120
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "REAL",
+        "offset": 4
+      }
+    },
+    {
+      "description": "",
+      "unit": "ppm",
+      "writable": false,
+      "id": "Speed",
+      "name": "\"Line\".Speed",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? SpeedSP : 0"
+      },
+      "noise": {
+        "sigma": 0.6
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      },
+      "group": "fast",
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "REAL",
+        "offset": 8
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": true,
+      "id": "GoodCount",
+      "name": "\"Line\".GoodCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 2,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "DINT",
+        "offset": 12
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": true,
+      "id": "RejectCount",
+      "name": "\"Line\".RejectCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.04,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "DINT",
+        "offset": 16
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "TotalCount",
+      "name": "\"Line\".TotalCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "expr",
+        "expr": "GoodCount + RejectCount"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "DINT",
+        "offset": 20
+      }
+    },
+    {
+      "description": "",
+      "unit": "%",
+      "writable": false,
+      "id": "Availability",
+      "name": "\"Line\".OEE.Availability",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 80,
+        "max": 97,
+        "mean": 90,
+        "stepSigma": 0.05
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "REAL",
+        "offset": 24
+      }
+    },
+    {
+      "description": "",
+      "unit": "%",
+      "writable": false,
+      "id": "Performance",
+      "name": "\"Line\".OEE.Performance",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 85,
+        "max": 99,
+        "mean": 93,
+        "stepSigma": 0.05
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "REAL",
+        "offset": 28
+      }
+    },
+    {
+      "description": "",
+      "unit": "%",
+      "writable": false,
+      "id": "Quality",
+      "name": "\"Line\".OEE.Quality",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "TotalCount > 0 ? GoodCount / TotalCount * 100 : 100"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "REAL",
+        "offset": 32
+      }
+    },
+    {
+      "description": "",
+      "unit": "%",
+      "writable": false,
+      "id": "OEE",
+      "name": "\"Line\".OEE.OEE",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "expr",
+        "expr": "Availability * Performance * Quality / 10000"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "REAL",
+        "offset": 36
+      }
+    },
+    {
+      "description": "",
+      "unit": "ms",
+      "writable": false,
+      "id": "RunTime",
+      "name": "\"Line\".RunTime",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 1000,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "TIME",
+        "offset": 40
+      }
+    },
+    {
+      "description": "",
+      "unit": "ms",
+      "writable": false,
+      "id": "CycleTime",
+      "name": "\"Line\".CycleTime",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "expr",
+        "expr": "Speed > 1 ? 60000 / Speed : 0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "REAL",
+        "offset": 44
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "ShiftStart",
+      "name": "\"Line\".ShiftStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "DT",
+        "offset": 48
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": true,
+      "id": "ProductCode",
+      "name": "\"Line\".ProductCode",
+      "dataType": "string",
+      "maxLength": 20,
+      "generator": {
+        "type": "steps",
+        "values": [
+          "PRD-1001-500G",
+          "PRD-2040-1KG",
+          "PRD-3300-250G"
+        ],
+        "dwellS": 3600
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "STRING",
+        "length": 20,
+        "offset": 56
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "BatchId",
+      "name": "\"Line\".BatchId",
+      "dataType": "string",
+      "maxLength": 16,
+      "generator": {
+        "type": "steps",
+        "values": [
+          "B26-1128-01",
+          "B26-1128-02",
+          "B26-1128-03",
+          "B26-1128-04"
+        ],
+        "dwellS": 1800
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "STRING",
+        "length": 16,
+        "offset": 78
+      }
+    },
+    {
+      "description": "1 idle, 2 starved, 3 blocked, 4 fault, 5 stop command",
+      "unit": "",
+      "writable": false,
+      "id": "LastStopReason",
+      "name": "\"Line\".LastStopReason",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "INT",
+        "offset": 96
+      }
+    },
+    {
+      "description": "",
+      "unit": "kWh",
+      "writable": false,
+      "id": "EnergyTotal",
+      "name": "\"Line\".EnergyTotal",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "counter",
+        "start": 18234.5,
+        "increment": 0.01,
+        "ratePerS": 1.2,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 1,
+        "type": "REAL",
+        "offset": 98
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M1_Run",
+      "name": "\"Motors\".Motor[1].Run",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M1_Fault",
+      "name": "\"Motors\".Motor[1].Fault",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 1
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M1_Ready",
+      "name": "\"Motors\".Motor[1].Ready",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "1"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "rpm",
+      "writable": false,
+      "id": "M1_Speed",
+      "name": "\"Motors\".Motor[1].Speed",
+      "dataType": "float32",
+      "decimals": 0,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 1450 * Speed / max(SpeedSP, 1) : 0"
+      },
+      "noise": {
+        "sigma": 3
+      },
+      "group": "fast",
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "A",
+      "writable": false,
+      "id": "M1_Current",
+      "name": "\"Motors\".Motor[1].Current",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "M1_Speed",
+        "gain": 0.006500000000000001,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 6
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": false,
+      "id": "M1_Temp",
+      "name": "\"Motors\".Motor[1].Temperature",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 32,
+        "max": 78,
+        "mean": 49,
+        "stepSigma": 0.05,
+        "revert": 0.01
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 10
+      }
+    },
+    {
+      "description": "",
+      "unit": "h",
+      "writable": false,
+      "id": "M1_Hours",
+      "name": "\"Motors\".Motor[1].Hours",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "start": 8731,
+        "ratePerS": 0.0002777777777777778,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "DINT",
+        "offset": 14
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M2_Run",
+      "name": "\"Motors\".Motor[2].Run",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 18,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M2_Fault",
+      "name": "\"Motors\".Motor[2].Fault",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 18,
+        "bit": 1
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M2_Ready",
+      "name": "\"Motors\".Motor[2].Ready",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "1"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 18,
+        "bit": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "rpm",
+      "writable": false,
+      "id": "M2_Speed",
+      "name": "\"Motors\".Motor[2].Speed",
+      "dataType": "float32",
+      "decimals": 0,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 1450 * Speed / max(SpeedSP, 1) : 0"
+      },
+      "noise": {
+        "sigma": 3
+      },
+      "group": "fast",
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 20
+      }
+    },
+    {
+      "description": "",
+      "unit": "A",
+      "writable": false,
+      "id": "M2_Current",
+      "name": "\"Motors\".Motor[2].Current",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "M2_Speed",
+        "gain": 0.007,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 24
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": false,
+      "id": "M2_Temp",
+      "name": "\"Motors\".Motor[2].Temperature",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 32,
+        "max": 78,
+        "mean": 50,
+        "stepSigma": 0.05,
+        "revert": 0.01
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 28
+      }
+    },
+    {
+      "description": "",
+      "unit": "h",
+      "writable": false,
+      "id": "M2_Hours",
+      "name": "\"Motors\".Motor[2].Hours",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "start": 9462,
+        "ratePerS": 0.0002777777777777778,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "DINT",
+        "offset": 32
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M3_Run",
+      "name": "\"Motors\".Motor[3].Run",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 36,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M3_Fault",
+      "name": "\"Motors\".Motor[3].Fault",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Fault'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 36,
+        "bit": 1
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M3_Ready",
+      "name": "\"Motors\".Motor[3].Ready",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state != 'Fault'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 36,
+        "bit": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "rpm",
+      "writable": false,
+      "id": "M3_Speed",
+      "name": "\"Motors\".Motor[3].Speed",
+      "dataType": "float32",
+      "decimals": 0,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 960 * Speed / max(SpeedSP, 1) : 0"
+      },
+      "noise": {
+        "sigma": 3
+      },
+      "group": "fast",
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 38
+      }
+    },
+    {
+      "description": "",
+      "unit": "A",
+      "writable": false,
+      "id": "M3_Current",
+      "name": "\"Motors\".Motor[3].Current",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "M3_Speed",
+        "gain": 0.0075,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 14,
+          "deadband": 0.5,
+          "delayS": 5,
+          "text": "Drive -M3 current high",
+          "code": "DB10.M3.I_HI"
+        }
+      ],
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 42
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": false,
+      "id": "M3_Temp",
+      "name": "\"Motors\".Motor[3].Temperature",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 32,
+        "max": 78,
+        "mean": 51,
+        "stepSigma": 0.05,
+        "revert": 0.01
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 75,
+          "deadband": 1,
+          "text": "Drive -M3 motor temperature high",
+          "code": "DB10.M3.T_HI"
+        }
+      ],
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 46
+      }
+    },
+    {
+      "description": "",
+      "unit": "h",
+      "writable": false,
+      "id": "M3_Hours",
+      "name": "\"Motors\".Motor[3].Hours",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "start": 10193,
+        "ratePerS": 0.0002777777777777778,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "DINT",
+        "offset": 50
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M4_Run",
+      "name": "\"Motors\".Motor[4].Run",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 54,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M4_Fault",
+      "name": "\"Motors\".Motor[4].Fault",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 54,
+        "bit": 1
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M4_Ready",
+      "name": "\"Motors\".Motor[4].Ready",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "1"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 54,
+        "bit": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "rpm",
+      "writable": false,
+      "id": "M4_Speed",
+      "name": "\"Motors\".Motor[4].Speed",
+      "dataType": "float32",
+      "decimals": 0,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 2900 * Speed / max(SpeedSP, 1) : 0"
+      },
+      "noise": {
+        "sigma": 3
+      },
+      "group": "fast",
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 56
+      }
+    },
+    {
+      "description": "",
+      "unit": "A",
+      "writable": false,
+      "id": "M4_Current",
+      "name": "\"Motors\".Motor[4].Current",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "M4_Speed",
+        "gain": 0.008,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 60
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": false,
+      "id": "M4_Temp",
+      "name": "\"Motors\".Motor[4].Temperature",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 32,
+        "max": 78,
+        "mean": 52,
+        "stepSigma": 0.05,
+        "revert": 0.01
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 64
+      }
+    },
+    {
+      "description": "",
+      "unit": "h",
+      "writable": false,
+      "id": "M4_Hours",
+      "name": "\"Motors\".Motor[4].Hours",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "start": 10924,
+        "ratePerS": 0.0002777777777777778,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "DINT",
+        "offset": 68
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M5_Run",
+      "name": "\"Motors\".Motor[5].Run",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 72,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M5_Fault",
+      "name": "\"Motors\".Motor[5].Fault",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 72,
+        "bit": 1
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M5_Ready",
+      "name": "\"Motors\".Motor[5].Ready",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "1"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 72,
+        "bit": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "rpm",
+      "writable": false,
+      "id": "M5_Speed",
+      "name": "\"Motors\".Motor[5].Speed",
+      "dataType": "float32",
+      "decimals": 0,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 1450 * Speed / max(SpeedSP, 1) : 0"
+      },
+      "noise": {
+        "sigma": 3
+      },
+      "group": "fast",
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 74
+      }
+    },
+    {
+      "description": "",
+      "unit": "A",
+      "writable": false,
+      "id": "M5_Current",
+      "name": "\"Motors\".Motor[5].Current",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "M5_Speed",
+        "gain": 0.0085,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 78
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": false,
+      "id": "M5_Temp",
+      "name": "\"Motors\".Motor[5].Temperature",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 32,
+        "max": 78,
+        "mean": 53,
+        "stepSigma": 0.05,
+        "revert": 0.01
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 82
+      }
+    },
+    {
+      "description": "",
+      "unit": "h",
+      "writable": false,
+      "id": "M5_Hours",
+      "name": "\"Motors\".Motor[5].Hours",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "start": 11655,
+        "ratePerS": 0.0002777777777777778,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "DINT",
+        "offset": 86
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M6_Run",
+      "name": "\"Motors\".Motor[6].Run",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 90,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M6_Fault",
+      "name": "\"Motors\".Motor[6].Fault",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 90,
+        "bit": 1
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M6_Ready",
+      "name": "\"Motors\".Motor[6].Ready",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "1"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 90,
+        "bit": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "rpm",
+      "writable": false,
+      "id": "M6_Speed",
+      "name": "\"Motors\".Motor[6].Speed",
+      "dataType": "float32",
+      "decimals": 0,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 720 * Speed / max(SpeedSP, 1) : 0"
+      },
+      "noise": {
+        "sigma": 3
+      },
+      "group": "fast",
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 92
+      }
+    },
+    {
+      "description": "",
+      "unit": "A",
+      "writable": false,
+      "id": "M6_Current",
+      "name": "\"Motors\".Motor[6].Current",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "M6_Speed",
+        "gain": 0.009000000000000001,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 96
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": false,
+      "id": "M6_Temp",
+      "name": "\"Motors\".Motor[6].Temperature",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 32,
+        "max": 78,
+        "mean": 54,
+        "stepSigma": 0.05,
+        "revert": 0.01
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 100
+      }
+    },
+    {
+      "description": "",
+      "unit": "h",
+      "writable": false,
+      "id": "M6_Hours",
+      "name": "\"Motors\".Motor[6].Hours",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "start": 12386,
+        "ratePerS": 0.0002777777777777778,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "DINT",
+        "offset": 104
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M7_Run",
+      "name": "\"Motors\".Motor[7].Run",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 108,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M7_Fault",
+      "name": "\"Motors\".Motor[7].Fault",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 108,
+        "bit": 1
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M7_Ready",
+      "name": "\"Motors\".Motor[7].Ready",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "1"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 108,
+        "bit": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "rpm",
+      "writable": false,
+      "id": "M7_Speed",
+      "name": "\"Motors\".Motor[7].Speed",
+      "dataType": "float32",
+      "decimals": 0,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 1450 * Speed / max(SpeedSP, 1) : 0"
+      },
+      "noise": {
+        "sigma": 3
+      },
+      "group": "fast",
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 110
+      }
+    },
+    {
+      "description": "",
+      "unit": "A",
+      "writable": false,
+      "id": "M7_Current",
+      "name": "\"Motors\".Motor[7].Current",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "M7_Speed",
+        "gain": 0.0095,
+        "offset": 0.8,
+        "tauS": 3
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 114
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": false,
+      "id": "M7_Temp",
+      "name": "\"Motors\".Motor[7].Temperature",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 32,
+        "max": 78,
+        "mean": 55,
+        "stepSigma": 0.05,
+        "revert": 0.01
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 118
+      }
+    },
+    {
+      "description": "",
+      "unit": "h",
+      "writable": false,
+      "id": "M7_Hours",
+      "name": "\"Motors\".Motor[7].Hours",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "start": 13117,
+        "ratePerS": 0.0002777777777777778,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "DINT",
+        "offset": 122
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M8_Run",
+      "name": "\"Motors\".Motor[8].Run",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 126,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M8_Fault",
+      "name": "\"Motors\".Motor[8].Fault",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 126,
+        "bit": 1
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "M8_Ready",
+      "name": "\"Motors\".Motor[8].Ready",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "BOOL",
+        "offset": 126,
+        "bit": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "rpm",
+      "writable": false,
+      "id": "M8_Speed",
+      "name": "\"Motors\".Motor[8].Speed",
+      "dataType": "float32",
+      "decimals": 0,
+      "generator": {
+        "type": "expr",
+        "expr": "0 ? 1450 * Speed / max(SpeedSP, 1) : 0"
+      },
+      "noise": {
+        "sigma": 3
+      },
+      "group": "fast",
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 128
+      }
+    },
+    {
+      "description": "",
+      "unit": "A",
+      "writable": false,
+      "id": "M8_Current",
+      "name": "\"Motors\".Motor[8].Current",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "follow",
+        "tag": "M8_Speed",
+        "gain": 0.01,
+        "offset": 0,
+        "tauS": 3
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 132
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": false,
+      "id": "M8_Temp",
+      "name": "\"Motors\".Motor[8].Temperature",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 32,
+        "max": 78,
+        "mean": 24,
+        "stepSigma": 0.05,
+        "revert": 0.01
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "REAL",
+        "offset": 136
+      }
+    },
+    {
+      "description": "",
+      "unit": "h",
+      "writable": false,
+      "id": "M8_Hours",
+      "name": "\"Motors\".Motor[8].Hours",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "start": 13848,
+        "ratePerS": 0.0002777777777777778,
+        "when": "0"
+      },
+      "address": {
+        "area": "DB",
+        "db": 10,
+        "type": "DINT",
+        "offset": 140
+      }
+    },
+    {
+      "description": "",
+      "unit": "%",
+      "writable": false,
+      "id": "TankLevel",
+      "name": "\"Analog\".TankLevel",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "triangle",
+        "min": 22,
+        "max": 91,
+        "periodS": 900
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 25,
+          "deadband": 1,
+          "text": "Buffer tank level low",
+          "code": "DB20.LVL_LO"
+        }
+      ],
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "REAL",
+        "offset": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": false,
+      "id": "TankTemp",
+      "name": "\"Analog\".TankTemperature",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 55,
+        "max": 76,
+        "mean": 65,
+        "stepSigma": 0.12,
+        "revert": 0.02
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 72,
+          "deadband": 0.5,
+          "text": "Buffer tank temperature high",
+          "code": "DB20.TT_HI"
+        }
+      ],
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "REAL",
+        "offset": 4
+      }
+    },
+    {
+      "description": "",
+      "unit": "bar",
+      "writable": false,
+      "id": "Pressure",
+      "name": "\"Analog\".Pressure",
+      "dataType": "float32",
+      "decimals": 3,
+      "generator": {
+        "type": "sine",
+        "min": 1.8,
+        "max": 2.4,
+        "periodS": 120
+      },
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "REAL",
+        "offset": 8
+      }
+    },
+    {
+      "description": "",
+      "unit": "l/min",
+      "writable": false,
+      "id": "Flow",
+      "name": "\"Analog\".Flow",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? Speed * 0.42 : 0"
+      },
+      "noise": {
+        "sigma": 0.3
+      },
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "REAL",
+        "offset": 12
+      }
+    },
+    {
+      "description": "",
+      "unit": "bar",
+      "writable": false,
+      "id": "AirPressure",
+      "name": "\"Analog\".AirPressure",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 5.6,
+        "max": 6.8,
+        "mean": 6.3,
+        "stepSigma": 0.01
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 5.8,
+          "deadband": 0.05,
+          "delayS": 10,
+          "text": "Compressed air pressure low",
+          "code": "DB20.AIR_LO"
+        }
+      ],
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "REAL",
+        "offset": 16
+      }
+    },
+    {
+      "description": "",
+      "unit": "%RH",
+      "writable": false,
+      "id": "Humidity",
+      "name": "\"Analog\".Humidity",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 35,
+        "max": 65,
+        "mean": 48,
+        "stepSigma": 0.05
+      },
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "REAL",
+        "offset": 20
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": false,
+      "id": "AmbientTemp",
+      "name": "\"Analog\".AmbientTemperature",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "sine",
+        "min": 21,
+        "max": 27,
+        "periodS": 86400,
+        "phaseDeg": -90
+      },
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "REAL",
+        "offset": 24
+      }
+    },
+    {
+      "description": "",
+      "unit": "mm/s",
+      "writable": false,
+      "id": "Vibration",
+      "name": "\"Analog\".VibrationRMS",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 0.4,
+        "max": 9,
+        "mean": 1.8,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7.1,
+          "text": "Vibration above ISO 10816 zone C",
+          "code": "DB20.VIB_HI"
+        }
+      ],
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "REAL",
+        "offset": 28
+      }
+    },
+    {
+      "description": "",
+      "unit": "V",
+      "writable": false,
+      "id": "Voltage",
+      "name": "\"Analog\".SupplyVoltage",
+      "dataType": "float32",
+      "decimals": 1,
+      "generator": {
+        "type": "walk",
+        "min": 392,
+        "max": 408,
+        "mean": 400,
+        "stepSigma": 0.2
+      },
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "REAL",
+        "offset": 32
+      }
+    },
+    {
+      "description": "",
+      "unit": "kW",
+      "writable": false,
+      "id": "Power",
+      "name": "\"Analog\".ActivePower",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 38 + Speed * 0.05 : 7.5"
+      },
+      "noise": {
+        "sigma": 0.4
+      },
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "REAL",
+        "offset": 36
+      }
+    },
+    {
+      "description": "Analog raw counts 0..27648",
+      "unit": "",
+      "writable": false,
+      "id": "RawInputs",
+      "name": "\"Analog\".RawInputs",
+      "dataType": "int16",
+      "arrayLength": 8,
+      "generator": {
+        "type": "walk",
+        "min": 0,
+        "max": 27648,
+        "mean": 13824,
+        "stepSigma": 60
+      },
+      "address": {
+        "area": "DB",
+        "db": 20,
+        "type": "INT",
+        "offset": 40
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": true,
+      "id": "RecipeActive",
+      "name": "\"Recipe\".Active",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "area": "DB",
+        "db": 30,
+        "type": "BOOL",
+        "offset": 0,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": true,
+      "id": "RecipeNo",
+      "name": "\"Recipe\".Number",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 3
+      },
+      "address": {
+        "area": "DB",
+        "db": 30,
+        "type": "INT",
+        "offset": 2
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": true,
+      "id": "RecipeName",
+      "name": "\"Recipe\".Name",
+      "dataType": "string",
+      "maxLength": 24,
+      "generator": {
+        "type": "manual",
+        "value": "TOMATO-SAUCE-500G"
+      },
+      "address": {
+        "area": "DB",
+        "db": 30,
+        "type": "STRING",
+        "length": 24,
+        "offset": 4
+      }
+    },
+    {
+      "description": "",
+      "unit": "g",
+      "writable": true,
+      "id": "FillTarget",
+      "name": "\"Recipe\".FillTarget",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "manual",
+        "value": 500
+      },
+      "address": {
+        "area": "DB",
+        "db": 30,
+        "type": "REAL",
+        "offset": 30
+      }
+    },
+    {
+      "description": "",
+      "unit": "g",
+      "writable": true,
+      "id": "FillTolerance",
+      "name": "\"Recipe\".FillTolerance",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "manual",
+        "value": 2.5
+      },
+      "address": {
+        "area": "DB",
+        "db": 30,
+        "type": "REAL",
+        "offset": 34
+      }
+    },
+    {
+      "description": "",
+      "unit": "ms",
+      "writable": true,
+      "id": "MixTime",
+      "name": "\"Recipe\".MixTime",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 90000
+      },
+      "address": {
+        "area": "DB",
+        "db": 30,
+        "type": "TIME",
+        "offset": 38
+      }
+    },
+    {
+      "description": "",
+      "unit": "degC",
+      "writable": true,
+      "id": "TempSetpoint",
+      "name": "\"Recipe\".TemperatureSetpoint",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "manual",
+        "value": 65
+      },
+      "address": {
+        "area": "DB",
+        "db": 30,
+        "type": "REAL",
+        "offset": 42
+      }
+    },
+    {
+      "description": "One bit per active alarm (catalog `bit`)",
+      "unit": "",
+      "writable": false,
+      "id": "AlarmWords",
+      "name": "\"Alarms\".Words",
+      "dataType": "uint16",
+      "arrayLength": 4,
+      "generator": {
+        "type": "manual",
+        "value": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "address": {
+        "area": "DB",
+        "db": 40,
+        "type": "WORD",
+        "offset": 0
+      }
+    },
+    {
+      "description": "HMI acknowledge (pulse)",
+      "unit": "",
+      "writable": true,
+      "id": "AlarmAck",
+      "name": "\"Alarms\".Acknowledge",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "area": "DB",
+        "db": 40,
+        "type": "BOOL",
+        "offset": 8,
+        "bit": 0
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "Clock_1Hz",
+      "name": "Clock_1Hz",
+      "dataType": "bool",
+      "group": "fast",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 1,
+        "duty": 0.5
+      },
+      "address": {
+        "area": "M",
+        "offset": 0,
+        "bit": 5,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "Clock_2Hz",
+      "name": "Clock_2Hz",
+      "dataType": "bool",
+      "group": "fast",
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 0.5,
+        "duty": 0.5
+      },
+      "address": {
+        "area": "M",
+        "offset": 0,
+        "bit": 3,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "FirstScan",
+      "name": "FirstScan",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "area": "M",
+        "offset": 1,
+        "bit": 0,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "Heartbeat",
+      "name": "Heartbeat",
+      "dataType": "int16",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 1,
+        "rollover": 32767
+      },
+      "address": {
+        "area": "M",
+        "offset": 10,
+        "type": "INT"
+      }
+    },
+    {
+      "description": "",
+      "unit": "ms",
+      "writable": false,
+      "id": "ScanTime",
+      "name": "ScanTime",
+      "dataType": "float32",
+      "decimals": 2,
+      "generator": {
+        "type": "walk",
+        "min": 1.2,
+        "max": 6.5,
+        "mean": 2.8,
+        "stepSigma": 0.05
+      },
+      "address": {
+        "area": "M",
+        "offset": 20,
+        "type": "REAL"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "ShiftNo",
+      "name": "ShiftNo",
+      "dataType": "int16",
+      "generator": {
+        "type": "steps",
+        "values": [
+          1,
+          2,
+          3
+        ],
+        "dwellS": 28800
+      },
+      "address": {
+        "area": "M",
+        "offset": 30,
+        "type": "INT"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "EStopOK",
+      "name": "EStop_OK",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "area": "I",
+        "offset": 0,
+        "bit": 0,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "GuardClosed",
+      "name": "Guard_Closed",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "area": "I",
+        "offset": 0,
+        "bit": 1,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "PartPresent",
+      "name": "Part_Present",
+      "dataType": "bool",
+      "group": "fast",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? floor(t * 4) % 2 : 0"
+      },
+      "address": {
+        "area": "I",
+        "offset": 0,
+        "bit": 2,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "LowAirSwitch",
+      "name": "Air_Pressure_Low",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "AirPressure < 5.8"
+      },
+      "address": {
+        "area": "I",
+        "offset": 0,
+        "bit": 3,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "Peripheral input word PIW64",
+      "unit": "",
+      "writable": false,
+      "id": "TankLevelRaw",
+      "name": "TankLevel_Raw",
+      "dataType": "int16",
+      "generator": {
+        "type": "expr",
+        "expr": "TankLevel * 276.48"
+      },
+      "address": {
+        "area": "PE",
+        "offset": 64,
+        "type": "INT"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "ConveyorRun",
+      "name": "Conveyor_Run",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "area": "Q",
+        "offset": 0,
+        "bit": 0,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "BeaconGreen",
+      "name": "Beacon_Green",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "area": "Q",
+        "offset": 0,
+        "bit": 1,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "BeaconAmber",
+      "name": "Beacon_Amber",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Idle' || state == 'Starved' || state == 'Blocked'"
+      },
+      "address": {
+        "area": "Q",
+        "offset": 0,
+        "bit": 2,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": false,
+      "id": "BeaconRed",
+      "name": "Beacon_Red",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Fault' || state == 'Stopped'"
+      },
+      "address": {
+        "area": "Q",
+        "offset": 0,
+        "bit": 3,
+        "type": "BOOL"
+      }
+    },
+    {
+      "description": "Peripheral output word PQW64 (0..27648)",
+      "unit": "",
+      "writable": false,
+      "id": "SpeedRef",
+      "name": "Speed_Reference",
+      "dataType": "int16",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? SpeedSP * 138.24 : 0"
+      },
+      "address": {
+        "area": "PA",
+        "offset": 64,
+        "type": "INT"
+      }
+    },
+    {
+      "description": "",
+      "unit": "ms",
+      "writable": true,
+      "id": "T_StartDelay",
+      "name": "T1 start delay",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 5000
+      },
+      "address": {
+        "area": "T",
+        "offset": 1,
+        "type": "TIMER"
+      }
+    },
+    {
+      "description": "",
+      "unit": "ms",
+      "writable": true,
+      "id": "T_JamTimeout",
+      "name": "T2 jam timeout",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 12000
+      },
+      "address": {
+        "area": "T",
+        "offset": 2,
+        "type": "TIMER"
+      }
+    },
+    {
+      "description": "",
+      "unit": "ms",
+      "writable": false,
+      "id": "T_Horn",
+      "name": "T3 horn",
+      "dataType": "int32",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Fault' ? 3000 : 0"
+      },
+      "address": {
+        "area": "T",
+        "offset": 3,
+        "type": "TIMER"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": true,
+      "id": "C_Cases",
+      "name": "C1 case count",
+      "dataType": "int16",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.2,
+        "rollover": 1000,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "C",
+        "offset": 1,
+        "type": "COUNTER"
+      }
+    },
+    {
+      "description": "",
+      "unit": "",
+      "writable": true,
+      "id": "C_Pallets",
+      "name": "C2 pallet count",
+      "dataType": "int16",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.005,
+        "rollover": 1000,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "area": "C",
+        "offset": 2,
+        "type": "COUNTER"
+      }
+    },
+    {
+      "description": "Scenario control: as if PUT/GET were switched off in TIA",
+      "unit": "",
+      "writable": true,
+      "id": "Sim_PutGetBlocked",
+      "name": "Simulator: PUT/GET blocked",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "area": "SIM"
+      }
+    },
+    {
+      "description": "Scenario control: drops clients and refuses new ones as if they used the wrong slot",
+      "unit": "",
+      "writable": true,
+      "id": "Sim_WrongSlot",
+      "name": "Simulator: refuse every slot",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "area": "SIM"
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "DRIVE_M3_FAULT",
+      "code": "ALM 1001",
+      "text": "Drive -M3 infeed conveyor: fault (SINAMICS G120)",
+      "severity": 800,
+      "category": "equipment",
+      "bit": 0
+    },
+    {
+      "id": "ESTOP",
+      "code": "ALM 1002",
+      "text": "Emergency stop circuit open",
+      "severity": 1000,
+      "category": "safety",
+      "bit": 1
+    },
+    {
+      "id": "GUARD_OPEN",
+      "code": "ALM 1003",
+      "text": "Safety door -S12 open",
+      "severity": 900,
+      "category": "safety",
+      "bit": 2
+    },
+    {
+      "id": "LOW_AIR",
+      "code": "ALM 1004",
+      "text": "Compressed air pressure low",
+      "severity": 500,
+      "category": "utility",
+      "bit": 3
+    },
+    {
+      "id": "STARVED",
+      "code": "ALM 1005",
+      "text": "Infeed starved: no product at -B7",
+      "severity": 300,
+      "category": "process",
+      "bit": 4
+    },
+    {
+      "id": "BLOCKED",
+      "code": "ALM 1006",
+      "text": "Outfeed blocked: accumulation full at -B21",
+      "severity": 300,
+      "category": "process",
+      "bit": 5
+    },
+    {
+      "id": "PN_DEVICE_FAILURE",
+      "code": "ALM 1007",
+      "text": "PROFINET IO device failure: ET200SP station_2",
+      "severity": 800,
+      "category": "network",
+      "bit": 6
+    },
+    {
+      "id": "BATTERY_LOW",
+      "code": "ALM 1008",
+      "text": "Buffer battery low on HMI panel",
+      "severity": 200,
+      "category": "maintenance",
+      "bit": 7
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "cpu-stop",
+      "name": "CPU goes to STOP",
+      "description": "The CPU stops for a minute (values freeze, SZL 0x0424 reports STOP), then restarts.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "stop"
+        },
+        {
+          "atS": 60,
+          "action": "run"
+        }
+      ]
+    },
+    {
+      "id": "putget-disabled",
+      "name": "PUT/GET switched off",
+      "description": "Every classic read and write gets header error 0x8104 for two minutes, as after a TIA download with PUT/GET off.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_PutGetBlocked",
+          "value": true
+        },
+        {
+          "atS": 120,
+          "action": "write",
+          "tag": "Sim_PutGetBlocked",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": "wrong-slot",
+      "name": "Client on the wrong slot",
+      "description": "Connections are dropped and every new COTP connect is refused for a minute, as when a client is configured with the wrong rack / slot.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_WrongSlot",
+          "value": true
+        },
+        {
+          "atS": 60,
+          "action": "write",
+          "tag": "Sim_WrongSlot",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": "network-flap",
+      "name": "Network flap",
+      "description": "Two minutes of 10 s up / 5 s down with 300 ms latency.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "flap",
+            "params": {
+              "upS": 10,
+              "downS": 5
+            },
+            "durationS": 120
+          }
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 300,
+              "jitterMs": 100
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "drive-fault",
+      "name": "Drive -M3 fault",
+      "description": "The infeed drive faults; the line stops until reset (Cmd_Reset or the alarm Clear).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "state",
+          "state": "Fault"
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "M3_Temp",
+            "type": "drift",
+            "params": {
+              "ratePerS": 0.3
+            },
+            "durationS": 90
+          }
+        },
+        {
+          "atS": 90,
+          "action": "releaseState"
+        }
+      ]
+    },
+    {
+      "id": "estop",
+      "name": "E-stop and recovery",
+      "description": "E-stop pressed, line stopped; released after 30 s and restarted.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "ESTOP"
+        },
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "EStopOK",
+          "value": false
+        },
+        {
+          "atS": 0,
+          "action": "state",
+          "state": "Stopped"
+        },
+        {
+          "atS": 30,
+          "action": "clearAlarm",
+          "id": "ESTOP"
+        },
+        {
+          "atS": 30,
+          "action": "write",
+          "tag": "EStopOK",
+          "value": true
+        },
+        {
+          "atS": 35,
+          "action": "state",
+          "state": "Running"
+        },
+        {
+          "atS": 35,
+          "action": "releaseState"
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "Vibration",
+      "type": "spike",
+      "params": {
+        "probability": 0.2,
+        "magnitude": 4
+      },
+      "mtbfS": 7200,
+      "durationS": {
+        "min": 30,
+        "max": 90
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "family": "300",
+    "putGet": true,
+    "putGetWriteError": "8104",
+    "allowedSlots": [
+      2
+    ],
+    "wrongSlot": "dr",
+    "maxPdu": 240,
+    "amq": 3,
+    "maxConnections": 16,
+    "optimizedDbError": 5,
+    "szlRefuse": [],
+    "areas": {
+      "M": 2048,
+      "I": 1024,
+      "Q": 1024,
+      "T": 256,
+      "C": 256
+    },
+    "dbs": [
+      {
+        "number": 1,
+        "name": "Line",
+        "size": 102
+      },
+      {
+        "number": 10,
+        "name": "Motors",
+        "size": 144
+      },
+      {
+        "number": 20,
+        "name": "Analog",
+        "size": 56
+      },
+      {
+        "number": 30,
+        "name": "Recipe",
+        "size": 46
+      },
+      {
+        "number": 40,
+        "name": "Alarms",
+        "size": 10
+      },
+      {
+        "number": 50,
+        "name": "Trace (optimized)",
+        "size": 64,
+        "optimized": true
+      },
+      {
+        "number": 60,
+        "name": "Config (write protected)",
+        "size": 16,
+        "writeProtected": true
+      }
+    ]
+  }
+}

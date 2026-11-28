@@ -1,0 +1,37 @@
+# OPC UA food plant. Runs alone:  docker compose -f apps/opcua-food-plant/docker-compose.yml up -d --build   (from sims/)
+# or with every app:              docker compose up -d --build                                              (from sims/, root compose)
+#
+# On the plant-floor network the server is opc.tcp://opcua-food-plant:4840/UA/FoodPlant (172.30.0.11:4840),
+# which is what the Fuuz gateway should use once it joins the network. From the PC it is
+# opc.tcp://localhost:4841/UA/FoodPlant: that URL is also advertised by the server, because OPC UA
+# clients reconnect to the endpoint URL the server returns (PROTOCOL.md § 7.1).
+
+services:
+  opcua-food-plant:
+    build: { context: ../.., dockerfile: apps/opcua-food-plant/Dockerfile }
+    image: plant-sim/opcua-food-plant:0.1.0
+    hostname: opcua-food-plant
+    environment:
+      PRESET: ${OPCUA_FOOD_PLANT_PRESET:-dairy-plant}
+      DEVICE_NAME: ${OPCUA_FOOD_PLANT_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${OPCUA_FOOD_PLANT_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${OPCUA_FOOD_PLANT_PROTOCOL_PORT:-4841}
+      # every name a client may use for this server (the compose service name and localhost are built in)
+      OPCUA_ALT_HOSTS: 172.30.0.11${OPCUA_FOOD_PLANT_ALT_HOSTS:+,${OPCUA_FOOD_PLANT_ALT_HOSTS}}
+      # the port-mapped URLs host-side clients use
+      OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${OPCUA_FOOD_PLANT_PROTOCOL_PORT:-4841}/UA/FoodPlant,opc.tcp://${OPCUA_FOOD_PLANT_ADVERTISE_HOST:-localhost}:${OPCUA_FOOD_PLANT_PROTOCOL_PORT:-4841}/UA/FoodPlant
+    ports:
+      - "${OPCUA_FOOD_PLANT_UI_PORT:-7011}:8080"        # config UI + control API
+      - "${OPCUA_FOOD_PLANT_PROTOCOL_PORT:-4841}:4840"  # OPC UA
+    volumes: ["opcua-food-plant-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.11 }
+    restart: unless-stopped
+
+volumes:
+  opcua-food-plant-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }
