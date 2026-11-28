@@ -97,6 +97,11 @@ into the API Explorer. Then:
 
 Without the App Store, a `.fuuz` file can be installed directly from **Fuuz Packages** in the target tenant.
 
+**Status:** 1.0.0 was exported from mesIsa95 on 2026-11-28 as `Plant Sim MTConnect CNCs@1.0.0.fuuz`. Download it from that
+tenant's Package Definitions → Plant Sim MTConnect CNCs → Package Definition Versions → Exported File. Its sensitive-data
+scan found nothing, and it is not yet on the App Store. Version 1.0.0 is locked, so set `package.version` to 1.0.1 for the
+next change.
+
 ## Verify
 
 - The gateway log `logs/HTTPClient/simsMtcIngestClient` shows `request - response` lines every 5 s.
