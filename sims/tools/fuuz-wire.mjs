@@ -5,6 +5,8 @@
  *   node tools/fuuz-wire.mjs                     DRY RUN: checks the sims and the plan (no tenant needed)
  *   node tools/fuuz-wire.mjs --apply             devices (active) → gateway links → subscriptions
  *   node tools/fuuz-wire.mjs --teardown [--apply] remove exactly what this tool creates (ids starting sims.)
+ *   node tools/fuuz-wire.mjs --emit <dir>       write the create mutations + variables as files, for a GraphQL
+ *                                               console such as Fuuz's API Explorer (no tenant credentials needed)
  *   options: --only <device id>   --gateway <id> (default plant-sim-gateway)
  *
  * Five devices, the ones the gateway has drivers for (it has no S7 or MTConnect driver):
@@ -32,6 +34,7 @@ const opt = (f, d) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : d);
 const APPLY = has('--apply');
 const TEARDOWN = has('--teardown');
 const ONLY = opt('--only', null);
+const EMIT = opt('--emit', null);
 const GATEWAY = opt('--gateway', 'plant-sim-gateway');
 const PREFIX = 'sims.';
 
@@ -72,7 +75,7 @@ export const DEVICES = [
   },
   {
     id: 'simsLogixL83e', name: 'sims: ControlLogix 1756-L83E', driver: 'ethernetIpPlc', uiPort: 7031,
-    configuration: { ip: 'logix-l83e', slot: 0, scanRateSeconds: 1 },
+    configuration: { ip: '172.30.0.31', slot: 0, scanRateSeconds: 1 },  /* the field is an IP address: the static plant-floor IP */
     async subscriptions(tags) {
       const ok = tags.filter(t => LOGIX_TYPE[t.dataType] && !t.arrayLength && t.address?.tagPath && !/\[/.test(t.address.tagPath));
       const chosen = pick(ok, [/^Line_State$/, /^Line_Speed$/, /^Line_SpeedSP/, /^Line_.*Count/, /^Line_StateText/, /Motor.*Amps|^M\d.*Amps/i, /Motor.*Running|^M\d.*Run/i, /^Recipe_/i, /^AlarmCode/i, /^HMI_Start/i, /^Program_|^Prog/i, /^AI_Eng/]);
@@ -177,6 +180,18 @@ async function main() {
   const total = plan.reduce((n, p) => n + p.subs.length, 0);
   log(`\nplan: ${plan.length} devices, ${plan.length} gateway links, ${total} subscriptions on gateway ${GATEWAY}`);
   if (process.exitCode === 4) { log('stopping: fix the node ids first.'); return; }
+
+  if (EMIT) {
+    /* step 1: devices + gateway links (one document, executed in order); then one document per device's subscriptions */
+    fs.mkdirSync(EMIT, { recursive: true });
+    const deviceRows = plan.map(({ d }) => ({ create: { id: d.id, name: d.name, deviceDriverId: d.driver, active: true, statusSyncIntervalSeconds: 60, description: `Equipment simulator (sims/, ${d.driver}); created by sims/tools/fuuz-wire.mjs for acceptance.`, configuration: d.configuration } }));
+    const linkRows = plan.map(({ d }) => ({ create: { id: `${GATEWAY}.${d.id}`, deviceGatewayId: GATEWAY, deviceId: d.id } }));
+    const write = (name, doc, vars) => { fs.writeFileSync(path.join(EMIT, name + '.graphql'), doc + '\n'); fs.writeFileSync(path.join(EMIT, name + '.json'), JSON.stringify(vars) + '\n'); };
+    write('01-devices-and-links', 'mutation($d:[DeviceCreatePayloadInput!]!,$l:[DeviceGatewayDeviceCreatePayloadInput!]!){ createDevice(payload:$d){ id } createDeviceGatewayDevice(payload:$l){ id } }', { d: deviceRows, l: linkRows });
+    plan.forEach(({ d, subs }, i) => write(`${String(i + 2).padStart(2, '0')}-subscriptions-${d.id}`, 'mutation($p:[DeviceSubscriptionCreatePayloadInput!]!){ createDeviceSubscription(payload:$p){ id fullyQualifiedTopicName } }', { p: subs.map(x => ({ create: x.row })) }));
+    log(`\nwrote ${plan.length + 1} mutation documents to ${EMIT} (run them in order; check every fullyQualifiedTopicName in the subscription results)`);
+    return;
+  }
 
   if (!T) { log('\nno tenant credentials (FUUZ_API_URL + FUUZ_API_KEY in the environment or docker/.env): dry run only.'); return; }
 

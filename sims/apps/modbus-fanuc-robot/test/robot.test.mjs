@@ -189,3 +189,16 @@ test('the preset validates and rename is reported on the Device page (Modbus has
     assert.ok(app.sim.cfg.alarms.find(a => a.code === 'PRIO-490'));
   } finally { await app.stop(); }
 });
+
+test('preset defaults (auto-run) keep cycling with no tick errors across many cycle boundaries', async () => {
+  /* regression: _advance() kept stepping the finished sequence after _cycleDone() started the next one */
+  const app = await startApp();
+  app.sim.setDevice({ timeFactor: 20 });
+  const c = await app.client();
+  try {
+    const c0 = await cycleCount(c);
+    await until(async () => (await cycleCount(c)) >= c0 + 3, 8000);
+    const errors = app.sim.log.since(0).filter(e => e.dir === 'error' && /tick failed/.test(e.summary));
+    assert.equal(errors.length, 0, errors[0]?.summary);
+  } finally { await app.stop(); }
+});

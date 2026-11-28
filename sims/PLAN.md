@@ -487,6 +487,20 @@ modbusTCP, mqttClient, mqttSparkplugB (Tahu client). **No S7 and no MTConnect dr
 so s7-siemens and mtconnect-cnc cannot be gateway-tested until such drivers exist. Next: Fuuz device
 connections and subscriptions for the five supported apps (tenant writes; needs approval).
 
+**Gateway acceptance (2026-11-28):** with your approval, 5 devices, 5 gateway links and 39
+subscriptions were created in the mesIsa95 tenant through its API Explorer, from
+`tools/fuuz-wire.mjs --emit` (every mutation schema-checked first; every subscription came back
+with a topic). Results from the sims' side: **food plant** 11 OPC UA sessions (one per point),
+~5 req/s; **MES** subscribed to all 12 nodes, ~3.5 req/s; **Logix L83E** read by the Fuuz
+ethernetIpPlc driver at 1 req/s; **MQTT** factory consumed by the Fuuz mqttClient. **Robot (Modbus):**
+the Fuuz modbusTCP driver connects only when the gateway initialises the device and **does not
+reconnect after the device drops** (a sim restart left it failing every scan with "Modbus client is
+disconnected" while its status check still reported OK; toggling the device inactive/active did not
+recover it). Recovery needs a gateway restart. Also found and fixed: the robot sim's motion loop threw
+on every tick once a cycle ended mid-tick (regression test added). The Fuuz mqttSparkplugB driver is an
+edge-node publisher, not a host, so Sparkplug reaches Fuuz only as raw MQTT. Teardown:
+`node tools/fuuz-wire.mjs --teardown --apply` (needs API credentials) or delete ids starting `sims`.
+
 | Wave | Work | Size |
 |---|---|---|
 | **0. Foundation** ✅ | `sims/core`, `sims/ui`, app template, workspace, root compose, network; port `rng`, signals and failure curves from `sim/` | L |

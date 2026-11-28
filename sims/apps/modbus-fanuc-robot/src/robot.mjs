@@ -271,14 +271,16 @@ export class RobotModel {
 
   /* ── motion ── */
   _advance(dtS) {
-    const q = this.sequence;
-    if (!q || this.prog.status !== PRG_STATUS.RUNNING) { return; }
+    if (!this.sequence || this.prog.status !== PRG_STATUS.RUNNING) { return; }
     const s = this.settings();
     const ov = Math.max(1, Math.min(100, +this.val('Override') || 100)) / 100;
-    const k = (q.macro ? 1 : Math.max(0.5, +s.cycleTimeS || 8) / CYCLE_S) / ov;
     let left = dtS;
-    while (left > 0 && this.sequence) {
+    /* re-read the sequence every pass: _cycleDone() may start the next one (or end it) mid-tick */
+    while (left > 0 && this.sequence && this.prog.status === PRG_STATUS.RUNNING) {
+      const q = this.sequence;
       const st = q.steps[q.i];
+      if (!st) { break; }
+      const k = (q.macro ? 1 : Math.max(0.5, +s.cycleTimeS || 8) / CYCLE_S) / ov;
       const dur = st.s * k;
       const take = Math.min(left, dur - q.t);
       q.t += take; left -= take;
