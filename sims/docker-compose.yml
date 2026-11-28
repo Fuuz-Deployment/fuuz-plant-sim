@@ -1,0 +1,30 @@
+# plant-sims: the equipment simulators, one container per device, on one plant-floor network.
+#
+#   cd sims && cp .env.example .env
+#   docker compose up -d --build                 # every app listed below
+#   docker compose --profile template up -d      # + the template app (for trying the core)
+#
+# Separate from the `plant-sim` stack in ../docker (different project, ports and network), so both
+# run side by side. Port and IP plan: PLAN.md § 5. Each app's compose file also runs on its own.
+#
+# The Fuuz gateway (../docker) reaches the devices at their plant-floor IPs and native ports once
+# it joins the network: add `plant-floor: { external: true }` to its networks (HOST notes in README).
+
+name: plant-sims
+
+include:
+  - apps/_template/docker-compose.yml
+  # wave 1 (add as each app lands):
+  # - apps/opcua-food-plant/docker-compose.yml
+  # - apps/opcua-mes/docker-compose.yml
+  # - apps/modbus-fanuc-robot/docker-compose.yml
+  # - apps/mqtt-factory/docker-compose.yml
+  # wave 2:
+  # - apps/mtconnect-cnc/docker-compose.yml
+  # - apps/s7-siemens/docker-compose.yml
+  # - apps/enip-logix/docker-compose.yml
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

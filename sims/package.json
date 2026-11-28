@@ -1,0 +1,18 @@
+{
+  "name": "plant-sims",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Equipment simulators (one app per protocol / device type) on a shared core and config UI. See PLAN.md.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": [
+    "core",
+    "ui",
+    "apps/_template"
+  ],
+  "scripts": {
+    "build": "npm run build -w @plant-sim/sim-ui",
+    "test": "npm test --workspaces --if-present",
+    "new-app": "node tools/new-app.mjs"
+  }
+}
