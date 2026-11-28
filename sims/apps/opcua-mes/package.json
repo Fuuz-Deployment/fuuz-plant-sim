@@ -3,14 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Template for a new equipment simulator app. Copy with `npm run new-app -- <protocol>-<subject>` from sims/.",
+  "description": "On-premise MES over OPC UA: ISA-95 Job Control (OPC 10031-4) in the Machinery Job Management layout, a flat variable mirror and a variable dispatch path.",
   "main": "src/main.mjs",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "start": "node src/main.mjs",
-    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\"",
+    "preset": "node tools/make-preset.mjs"
   },
   "dependencies": {
     "@plant-sim/sim-core": "0.1.0",

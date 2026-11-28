@@ -1,22 +1,27 @@
-# Template app. Runs alone:   docker compose -f apps/modbus-fanuc-robot/docker-compose.yml up -d --build   (from sims/)
-# or with every app:          docker compose --profile template up -d --build                    (from sims/, root compose)
+# FANUC R-30iB Plus robot (Modbus TCP). Runs alone:  docker compose -f apps/modbus-fanuc-robot/docker-compose.yml up -d --build   (from sims/)
+# or with every app:                                  docker compose up -d --build                                                (from sims/)
 #
-# Every app's compose file declares the same `plant-floor` network (identical definitions merge
-# when the root compose includes them). Each device gets a static IP and listens on its REAL
-# protocol port there, like a machine on an OT subnet; host ports are only for tools on the PC.
+# On the plant-floor network the robot answers at 172.30.0.61:502, unit 1, like the real controller.
+# From this PC: localhost:5502 (Modbus) and http://localhost:7061 (config UI).
 
 services:
   modbus-fanuc-robot:
     build: { context: ../.., dockerfile: apps/modbus-fanuc-robot/Dockerfile }
     image: plant-sim/modbus-fanuc-robot:0.1.0
-    hostname: modbus-fanuc-robot
+    hostname: robot-r30ib
     environment:
-      PRESET: ${MODBUS_FANUC_ROBOT_PRESET:-example-device}
+      PRESET: ${MODBUS_FANUC_ROBOT_PRESET:-fanuc-r30ib-plus}
       DEVICE_NAME: ${MODBUS_FANUC_ROBOT_DEVICE_NAME:-}
+      PROTOCOL_PORT: 502
+      # what the Device page shows clients to use
       ADVERTISE_HOST: ${MODBUS_FANUC_ROBOT_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${MODBUS_FANUC_ROBOT_PROTOCOL_PORT:-5502}
+    # the image runs as the non-root `node` user; this lets it bind port 502 inside its own network namespace
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
     ports:
-      - "${MODBUS_FANUC_ROBOT_UI_PORT:-7061}:8080"        # config UI + control API
-      - "${MODBUS_FANUC_ROBOT_PROTOCOL_PORT:-7091}:7000"  # the template protocol
+      - "${MODBUS_FANUC_ROBOT_UI_PORT:-7061}:8080"         # config UI + control API
+      - "${MODBUS_FANUC_ROBOT_PROTOCOL_PORT:-5502}:502"    # Modbus TCP
     volumes: ["modbus-fanuc-robot-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.61 }

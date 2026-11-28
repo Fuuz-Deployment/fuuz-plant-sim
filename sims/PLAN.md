@@ -446,10 +446,25 @@ the UI was checked by hand in a browser; the template image builds and runs. One
 the UI is **one build for every app**, with the app's address and identity fields described in
 `/api/meta`, so apps have no `ui/` folder unless they later need a custom panel.
 
+**Wave 1 done (2026-11-28):** `opcua-food-plant` (dairy, 173 tags, PackML ×4 with flat
+mirrors, A&C + mirrored alarms, 7 scenarios), `opcua-mes` (ISA-95 Job Control V2 in the Machinery
+Job Management layout, MES engine on 4 work centers, variable dispatch path), `modbus-fanuc-robot`
+(own Modbus TCP server on FANUC's fixed tables and an editable `$SNPX_ASG`, UOP handshake,
+pick-and-place, ALM[]/PRG[] records, PRIO-490), `mqtt-factory` (10 devices × 10–12 metrics every
+10 s; Sparkplug B 3.0 edge node, UNS JSON, VDA 5050 2.1; Mosquitto 2.1.4). Core gained app
+settings (`/api/settings`, the Device page's Protocol settings card) and an array-tag fix.
+91 tests pass across the workspace (2 skipped: Python clients not installed); all images build
+and start healthy with their protocol ports open. **Not yet verified:** any Fuuz gateway driver,
+UaExpert, Kepware, Ignition, the Sparkplug TCK, Mosquitto `--test-config`, and a full
+`docker compose up` of the stack. Follow-ups found: app-defined actions/forms in the UI (MES job
+creation is a JSON write today), scenario steps that change settings, ExclusiveLimit/OffNormal
+alarm types and model-change events in the food plant, MQTT half-open / data-before-birth /
+unknown-alias faults.
+
 | Wave | Work | Size |
 |---|---|---|
 | **0. Foundation** ✅ | `sims/core`, `sims/ui`, app template, workspace, root compose, network; port `rng`, signals and failure curves from `sim/` | L |
-| **1. Library-backed** | `opcua-food-plant`, `opcua-mes`, `modbus-fanuc-robot`, `mqtt-factory` (our Sparkplug layer, but small) | M each |
+| **1. Library-backed** ✅ | `opcua-food-plant`, `opcua-mes`, `modbus-fanuc-robot`, `mqtt-factory` (our Sparkplug layer, but small) | M each |
 | **2. Own protocol stacks** | `mtconnect-cnc` (agent integration, 4 machines) M · `s7-siemens` (own server) **L** · `enip-logix` (own server) **L** | |
 | **3. Acceptance** | each app's `ACCEPTANCE.md` against the Fuuz gateway drivers on your host; Sparkplug TCK; Ignition / Kepware where available; Wireshark captures of what commercial clients send, fixing anything they need | M |
 

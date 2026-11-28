@@ -1,0 +1,1787 @@
+{
+ "title": "FANUC R-30iB Plus robot cell (Modbus TCP)",
+ "description": "A pick-and-place robot on an R-30iB Plus with the HMI Device (SNPX) and MODBUS TCP (R800) options: FANUC fixed Modbus tables, a $SNPX_ASG holding-register map, UOP driven through F[] flags, and the controller real alarm codes.",
+ "device": {
+  "name": "ROBOT-01",
+  "description": "Pick-and-place cell robot",
+  "identity": {
+   "controller": "R-30iB Plus",
+   "robotModel": "M-20iD/25",
+   "serial": "E21-04711",
+   "software": "V9.30P",
+   "options": "R553 HMI Device (SNPX), R800 MODBUS TCP"
+  },
+  "updateMs": 500,
+  "timeFactor": 1,
+  "seed": "30",
+  "run": "run"
+ },
+ "model": {
+  "initial": "Idle",
+  "states": {
+   "Idle": {},
+   "Running": {},
+   "Paused": {},
+   "Faulted": {}
+  }
+ },
+ "groups": [],
+ "tags": [
+  {
+   "id": "DI",
+   "name": "DI[1..64]",
+   "dataType": "bool",
+   "arrayLength": 64,
+   "description": "Cell inputs. DI[1] part present at pick, DI[2] last part rejected, DI[3] place nest occupied",
+   "generator": {
+    "type": "manual",
+    "value": [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 0
+   }
+  },
+  {
+   "id": "RI",
+   "name": "RI[1..8]",
+   "dataType": "bool",
+   "arrayLength": 8,
+   "description": "End-effector inputs. RI[1] gripper closed, RI[2] gripper open",
+   "generator": {
+    "type": "manual",
+    "value": [
+     false,
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 10000
+   }
+  },
+  {
+   "id": "UI_IMSTP",
+   "name": "*IMSTP (UI[1])",
+   "dataType": "bool",
+   "description": "Immediate stop, active low: must be ON to run. Read-only over Modbus: driven by F[1] (uopSource flags)",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20000
+   }
+  },
+  {
+   "id": "UI_HOLD",
+   "name": "*HOLD (UI[2])",
+   "dataType": "bool",
+   "description": "Hold, active low. Read-only over Modbus: driven by F[2] (uopSource flags)",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20001
+   }
+  },
+  {
+   "id": "UI_SFSPD",
+   "name": "*SFSPD (UI[3])",
+   "dataType": "bool",
+   "description": "Safety speed / fence, active low. Read-only over Modbus: driven by F[3] (uopSource flags)",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20002
+   }
+  },
+  {
+   "id": "UI_CSTOPI",
+   "name": "CSTOPI (UI[4])",
+   "dataType": "bool",
+   "description": "Cycle stop: aborts the program. Read-only over Modbus: driven by F[4] (uopSource flags)",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20003
+   }
+  },
+  {
+   "id": "UI_RESET",
+   "name": "FAULT RESET (UI[5])",
+   "dataType": "bool",
+   "description": "Rising edge clears alarms. Read-only over Modbus: driven by F[5] (uopSource flags)",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20004
+   }
+  },
+  {
+   "id": "UI_START",
+   "name": "START (UI[6])",
+   "dataType": "bool",
+   "description": "Falling edge resumes a paused program (or starts the selected one). Read-only over Modbus: driven by F[6] (uopSource flags)",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20005
+   }
+  },
+  {
+   "id": "UI_HOME",
+   "name": "HOME (UI[7])",
+   "dataType": "bool",
+   "description": "Runs the home macro. Read-only over Modbus: driven by F[7] (uopSource flags)",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20006
+   }
+  },
+  {
+   "id": "UI_ENBL",
+   "name": "ENBL (UI[8])",
+   "dataType": "bool",
+   "description": "Enable: must be ON for remote start. Read-only over Modbus: driven by F[8] (uopSource flags)",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20007
+   }
+  },
+  {
+   "id": "UI_PNS",
+   "name": "PNS1-8 (UI[9..16])",
+   "dataType": "bool",
+   "arrayLength": 8,
+   "description": "Program number bits, latched by PNSTROBE",
+   "generator": {
+    "type": "manual",
+    "value": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20008
+   }
+  },
+  {
+   "id": "UI_PNSTROBE",
+   "name": "PNSTROBE (UI[17])",
+   "dataType": "bool",
+   "description": "Rising edge latches PNS1-8",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20016
+   }
+  },
+  {
+   "id": "UI_PROD_START",
+   "name": "PROD_START (UI[18])",
+   "dataType": "bool",
+   "description": "Falling edge starts the PNS-selected program",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 20017
+   }
+  },
+  {
+   "id": "UO_CMDENBL",
+   "name": "CMDENBL (UO[1])",
+   "dataType": "bool",
+   "description": "Remote commands accepted",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21000
+   }
+  },
+  {
+   "id": "UO_SYSRDY",
+   "name": "SYSRDY (UO[2])",
+   "dataType": "bool",
+   "description": "Servo power on",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21001
+   }
+  },
+  {
+   "id": "UO_PROGRUN",
+   "name": "PROGRUN (UO[3])",
+   "dataType": "bool",
+   "description": "A program is running",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21002
+   }
+  },
+  {
+   "id": "UO_PAUSED",
+   "name": "PAUSED (UO[4])",
+   "dataType": "bool",
+   "description": "A program is paused",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21003
+   }
+  },
+  {
+   "id": "UO_HELD",
+   "name": "HELD (UO[5])",
+   "dataType": "bool",
+   "description": "Hold active",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21004
+   }
+  },
+  {
+   "id": "UO_FAULT",
+   "name": "FAULT (UO[6])",
+   "dataType": "bool",
+   "description": "An alarm is active",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21005
+   }
+  },
+  {
+   "id": "UO_ATPERCH",
+   "name": "ATPERCH (UO[7])",
+   "dataType": "bool",
+   "description": "At the home / perch position",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21006
+   }
+  },
+  {
+   "id": "UO_TPENBL",
+   "name": "TPENBL (UO[8])",
+   "dataType": "bool",
+   "description": "Teach pendant enabled",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21007
+   }
+  },
+  {
+   "id": "UO_BATALM",
+   "name": "BATALM (UO[9])",
+   "dataType": "bool",
+   "description": "Encoder battery low",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21008
+   }
+  },
+  {
+   "id": "UO_BUSY",
+   "name": "BUSY (UO[10])",
+   "dataType": "bool",
+   "description": "Robot busy",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21009
+   }
+  },
+  {
+   "id": "UO_SNO",
+   "name": "SNO1-8 (UO[11..18])",
+   "dataType": "bool",
+   "arrayLength": 8,
+   "description": "Selected program number echo",
+   "generator": {
+    "type": "manual",
+    "value": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21010
+   }
+  },
+  {
+   "id": "UO_SNACK",
+   "name": "SNACK (UO[19])",
+   "dataType": "bool",
+   "description": "PNS acknowledge pulse",
+   "generator": {
+    "type": "manual",
+    "value": false
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 21018
+   }
+  },
+  {
+   "id": "SI",
+   "name": "SI[0..15]",
+   "dataType": "bool",
+   "arrayLength": 16,
+   "description": "Operator panel inputs",
+   "generator": {
+    "type": "manual",
+    "value": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 22000
+   }
+  },
+  {
+   "id": "SO",
+   "name": "SO[0..15]",
+   "dataType": "bool",
+   "arrayLength": 16,
+   "description": "Operator panel outputs; SO[0] REMOTE lamp",
+   "generator": {
+    "type": "manual",
+    "value": [
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "address": {
+    "table": "discreteInput",
+    "address": 23000
+   }
+  },
+  {
+   "id": "DO",
+   "name": "DO[1..64]",
+   "dataType": "bool",
+   "arrayLength": 64,
+   "writable": true,
+   "description": "Cell outputs. DO[1] toggles at each cycle end. With uopSource \"dout\", DO[3..6] drive START / *HOLD / RESET / CSTOPI",
+   "generator": {
+    "type": "manual",
+    "value": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "address": {
+    "table": "coil",
+    "address": 0
+   }
+  },
+  {
+   "id": "RO",
+   "name": "RO[1..8]",
+   "dataType": "bool",
+   "arrayLength": 8,
+   "writable": true,
+   "description": "End-effector outputs. RO[1] gripper close, RO[2] gripper open",
+   "generator": {
+    "type": "manual",
+    "value": [
+     false,
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "address": {
+    "table": "coil",
+    "address": 10000
+   }
+  },
+  {
+   "id": "F",
+   "name": "F[1..256]",
+   "dataType": "bool",
+   "arrayLength": 256,
+   "writable": true,
+   "description": "Flags. F[1..18] drive UI[1..18] (UI assigned to Rack 34); at power-up the PLC holds *IMSTP, *HOLD, *SFSPD and ENBL on",
+   "generator": {
+    "type": "manual",
+    "value": [
+     true,
+     true,
+     true,
+     false,
+     false,
+     false,
+     false,
+     true,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "address": {
+    "table": "coil",
+    "address": 20000
+   }
+  },
+  {
+   "id": "GI",
+   "name": "GI[1..8]",
+   "dataType": "uint16",
+   "arrayLength": 8,
+   "description": "Group inputs from the cell. GI[1] requested part type",
+   "generator": {
+    "type": "manual",
+    "value": [
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "address": {
+    "table": "inputRegister",
+    "address": 0,
+    "format": "uint16"
+   }
+  },
+  {
+   "id": "GO",
+   "name": "GO[1..8]",
+   "dataType": "uint16",
+   "arrayLength": 8,
+   "description": "Group outputs. GO[1] selected PNS number, GO[2] active alarm code (facility x 1000 + number), GO[3] cycle count (low 16 bits)",
+   "generator": {
+    "type": "manual",
+    "value": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "address": {
+    "table": "inputRegister",
+    "address": 1000,
+    "format": "uint16"
+   }
+  },
+  {
+   "id": "AI",
+   "name": "AI[1..4]",
+   "dataType": "int16",
+   "arrayLength": 4,
+   "unit": "counts",
+   "description": "Analog inputs. AI[1] vacuum transducer",
+   "generator": {
+    "type": "walk",
+    "min": 6000,
+    "max": 7000,
+    "mean": 6500,
+    "stepSigma": 20
+   },
+   "address": {
+    "table": "inputRegister",
+    "address": 2000,
+    "format": "int16"
+   }
+  },
+  {
+   "id": "AO",
+   "name": "AO[1..4]",
+   "dataType": "int16",
+   "arrayLength": 4,
+   "description": "Analog outputs",
+   "generator": {
+    "type": "manual",
+    "value": [
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "address": {
+    "table": "inputRegister",
+    "address": 3000,
+    "format": "int16"
+   }
+  },
+  {
+   "id": "R",
+   "name": "R[1..100]",
+   "dataType": "float64",
+   "arrayLength": 100,
+   "writable": true,
+   "description": "Numeric registers. R[1] cycle count, R[2] last cycle time (ms), R[3] good parts, R[4] rejected parts, R[5] requested part type, R[10] speed %, R[11] place offset (mm). Holding registers via $SNPX_ASG: int16 at 0+ (R[1]@1.1), float32 at 100+ (R[1], $MULTIPLY 0)",
+   "generator": {
+    "type": "manual",
+    "value": [
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     100,
+     2.5,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "address": {
+    "table": "variable",
+    "varName": "R"
+   }
+  },
+  {
+   "id": "Pos_X",
+   "name": "POS[0].X",
+   "dataType": "float32",
+   "unit": "mm",
+   "decimals": 3,
+   "description": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+   "generator": {
+    "type": "manual",
+    "value": 500
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].X"
+   }
+  },
+  {
+   "id": "Pos_Y",
+   "name": "POS[0].Y",
+   "dataType": "float32",
+   "unit": "mm",
+   "decimals": 3,
+   "description": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+   "generator": {
+    "type": "manual",
+    "value": 0
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].Y"
+   }
+  },
+  {
+   "id": "Pos_Z",
+   "name": "POS[0].Z",
+   "dataType": "float32",
+   "unit": "mm",
+   "decimals": 3,
+   "description": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+   "generator": {
+    "type": "manual",
+    "value": 600
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].Z"
+   }
+  },
+  {
+   "id": "Pos_W",
+   "name": "POS[0].W",
+   "dataType": "float32",
+   "unit": "deg",
+   "decimals": 3,
+   "description": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+   "generator": {
+    "type": "manual",
+    "value": 180
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].W"
+   }
+  },
+  {
+   "id": "Pos_P",
+   "name": "POS[0].P",
+   "dataType": "float32",
+   "unit": "deg",
+   "decimals": 3,
+   "description": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+   "generator": {
+    "type": "manual",
+    "value": 0
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].P"
+   }
+  },
+  {
+   "id": "Pos_R",
+   "name": "POS[0].R",
+   "dataType": "float32",
+   "unit": "deg",
+   "decimals": 3,
+   "description": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+   "generator": {
+    "type": "manual",
+    "value": 0
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].R"
+   }
+  },
+  {
+   "id": "Pos_J1",
+   "name": "POS[0].J1",
+   "dataType": "float32",
+   "unit": "deg",
+   "decimals": 3,
+   "description": "Joint 1",
+   "generator": {
+    "type": "manual",
+    "value": 0
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].J1"
+   }
+  },
+  {
+   "id": "Pos_J2",
+   "name": "POS[0].J2",
+   "dataType": "float32",
+   "unit": "deg",
+   "decimals": 3,
+   "description": "Joint 2",
+   "generator": {
+    "type": "manual",
+    "value": 0
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].J2"
+   }
+  },
+  {
+   "id": "Pos_J3",
+   "name": "POS[0].J3",
+   "dataType": "float32",
+   "unit": "deg",
+   "decimals": 3,
+   "description": "Joint 3",
+   "generator": {
+    "type": "manual",
+    "value": 0
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].J3"
+   }
+  },
+  {
+   "id": "Pos_J4",
+   "name": "POS[0].J4",
+   "dataType": "float32",
+   "unit": "deg",
+   "decimals": 3,
+   "description": "Joint 4",
+   "generator": {
+    "type": "manual",
+    "value": 0
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].J4"
+   }
+  },
+  {
+   "id": "Pos_J5",
+   "name": "POS[0].J5",
+   "dataType": "float32",
+   "unit": "deg",
+   "decimals": 3,
+   "description": "Joint 5",
+   "generator": {
+    "type": "manual",
+    "value": -90
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].J5"
+   }
+  },
+  {
+   "id": "Pos_J6",
+   "name": "POS[0].J6",
+   "dataType": "float32",
+   "unit": "deg",
+   "decimals": 3,
+   "description": "Joint 6",
+   "generator": {
+    "type": "manual",
+    "value": 0
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].J6"
+   }
+  },
+  {
+   "id": "Pos_UF",
+   "name": "POS[0].UF",
+   "dataType": "int16",
+   "description": "User frame (-1 = current)",
+   "generator": {
+    "type": "manual",
+    "value": -1
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].UF"
+   }
+  },
+  {
+   "id": "Pos_UT",
+   "name": "POS[0].UT",
+   "dataType": "int16",
+   "description": "Tool frame (-1 = current)",
+   "generator": {
+    "type": "manual",
+    "value": -1
+   },
+   "address": {
+    "table": "variable",
+    "varName": "POS[0].UT"
+   }
+  },
+  {
+   "id": "PR1",
+   "name": "PR[1] HOME",
+   "dataType": "float32",
+   "arrayLength": 12,
+   "writable": true,
+   "description": "Position register 1: X Y Z W P R J1..J6. Holding registers 1050+",
+   "generator": {
+    "type": "manual",
+    "value": [
+     500,
+     0,
+     600,
+     180,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     -90,
+     0
+    ]
+   },
+   "address": {
+    "table": "variable",
+    "varName": "PR[1]"
+   }
+  },
+  {
+   "id": "Prg_Name",
+   "name": "PRG[1] program",
+   "dataType": "string",
+   "maxLength": 16,
+   "description": "Running program (task 1). Holding registers 2000+",
+   "generator": {
+    "type": "manual",
+    "value": ""
+   },
+   "address": {
+    "table": "variable",
+    "varName": "PRG[1].name"
+   }
+  },
+  {
+   "id": "Prg_Line",
+   "name": "PRG[1] line",
+   "dataType": "int16",
+   "generator": {
+    "type": "manual",
+    "value": 0
+   },
+   "address": {
+    "table": "variable",
+    "varName": "PRG[1].line"
+   }
+  },
+  {
+   "id": "Prg_Status",
+   "name": "PRG[1] status",
+   "dataType": "int16",
+   "description": "0 ABORTED, 1 PAUSED, 2 RUNNING",
+   "generator": {
+    "type": "manual",
+    "value": 0
+   },
+   "address": {
+    "table": "variable",
+    "varName": "PRG[1].status"
+   }
+  },
+  {
+   "id": "Prg_Parent",
+   "name": "PRG[1] parent",
+   "dataType": "string",
+   "maxLength": 16,
+   "generator": {
+    "type": "manual",
+    "value": ""
+   },
+   "address": {
+    "table": "variable",
+    "varName": "PRG[1].parent"
+   }
+  },
+  {
+   "id": "Override",
+   "name": "$MCR.$GENOVERRIDE",
+   "dataType": "int32",
+   "unit": "%",
+   "writable": true,
+   "range": {
+    "min": 1,
+    "max": 100
+   },
+   "description": "General speed override. Holding registers 4000-4001 (int32, low word first)",
+   "generator": {
+    "type": "manual",
+    "value": 100
+   },
+   "address": {
+    "table": "variable",
+    "varName": "$MCR.$GENOVERRIDE"
+   }
+  },
+  {
+   "id": "Alm_Active",
+   "name": "Active alarm",
+   "dataType": "string",
+   "description": "Newest active alarm (the full records are ALM[1] at holding register 3000, history ALM[E1] at 3100)",
+   "generator": {
+    "type": "manual",
+    "value": ""
+   },
+   "address": {
+    "table": "internal"
+   }
+  }
+ ],
+ "alarms": [
+  {
+   "id": "SRVO_001",
+   "code": "SRVO-001",
+   "text": "Operator panel E-stop",
+   "severity": 1000,
+   "category": "SERVO",
+   "fanucSeverity": "SERVO"
+  },
+  {
+   "id": "SRVO_002",
+   "code": "SRVO-002",
+   "text": "Teach pendant E-stop",
+   "severity": 1000,
+   "category": "SERVO",
+   "fanucSeverity": "SERVO"
+  },
+  {
+   "id": "SRVO_003",
+   "code": "SRVO-003",
+   "text": "Deadman switch released",
+   "severity": 900,
+   "category": "SERVO",
+   "fanucSeverity": "SERVO"
+  },
+  {
+   "id": "SRVO_004",
+   "code": "SRVO-004",
+   "text": "Fence open",
+   "severity": 900,
+   "category": "SERVO",
+   "fanucSeverity": "SERVO"
+  },
+  {
+   "id": "SRVO_005",
+   "code": "SRVO-005",
+   "text": "Robot overtravel",
+   "severity": 900,
+   "category": "SERVO",
+   "fanucSeverity": "SERVO"
+  },
+  {
+   "id": "SRVO_007",
+   "code": "SRVO-007",
+   "text": "External emergency stops",
+   "severity": 1000,
+   "category": "SERVO",
+   "fanucSeverity": "SERVO"
+  },
+  {
+   "id": "SRVO_037",
+   "code": "SRVO-037",
+   "text": "IMSTP input (Group:1)",
+   "severity": 900,
+   "category": "SERVO",
+   "fanucSeverity": "SERVO"
+  },
+  {
+   "id": "SRVO_050",
+   "code": "SRVO-050",
+   "text": "Collision Detect alarm (G:1 A:2)",
+   "severity": 900,
+   "category": "SERVO",
+   "fanucSeverity": "SERVO"
+  },
+  {
+   "id": "SRVO_062",
+   "code": "SRVO-062",
+   "text": "BZAL alarm (G:1 A:1)",
+   "severity": 950,
+   "category": "SERVO2",
+   "fanucSeverity": "SERVO2"
+  },
+  {
+   "id": "SRVO_065",
+   "code": "SRVO-065",
+   "text": "BLAL alarm (G:1 A:1)",
+   "severity": 300,
+   "category": "WARN",
+   "fanucSeverity": "WARN"
+  },
+  {
+   "id": "SRVO_403",
+   "code": "SRVO-403",
+   "text": "DCS Cart. speed limit",
+   "severity": 700,
+   "category": "STOP.G",
+   "fanucSeverity": "STOP.G"
+  },
+  {
+   "id": "MOTN_017",
+   "code": "MOTN-017",
+   "text": "Limit error (G:1, A:4 Hex)",
+   "severity": 700,
+   "category": "STOP.G",
+   "fanucSeverity": "STOP.G"
+  },
+  {
+   "id": "MOTN_018",
+   "code": "MOTN-018",
+   "text": "Position not reachable",
+   "severity": 700,
+   "category": "STOP.G",
+   "fanucSeverity": "STOP.G"
+  },
+  {
+   "id": "MOTN_023",
+   "code": "MOTN-023",
+   "text": "In singularity",
+   "severity": 700,
+   "category": "STOP.G",
+   "fanucSeverity": "STOP.G"
+  },
+  {
+   "id": "INTP_105",
+   "code": "INTP-105",
+   "text": "Run request failed",
+   "severity": 600,
+   "category": "ABORT.L",
+   "fanucSeverity": "ABORT.L"
+  },
+  {
+   "id": "INTP_106",
+   "code": "INTP-106",
+   "text": "Continue request failed",
+   "severity": 500,
+   "category": "PAUSE.L",
+   "fanucSeverity": "PAUSE.L"
+  },
+  {
+   "id": "INTP_222",
+   "code": "INTP-222",
+   "text": "Call program failed",
+   "severity": 600,
+   "category": "ABORT.L",
+   "fanucSeverity": "ABORT.L"
+  },
+  {
+   "id": "SYST_011",
+   "code": "SYST-011",
+   "text": "Failed to run task",
+   "severity": 600,
+   "category": "ABORT.L",
+   "fanucSeverity": "ABORT.L"
+  },
+  {
+   "id": "SYST_034",
+   "code": "SYST-034",
+   "text": "HOLD signal from SOP/UOP is lost",
+   "severity": 500,
+   "category": "PAUSE.G",
+   "fanucSeverity": "PAUSE.G"
+  },
+  {
+   "id": "PRIO_490",
+   "code": "PRIO-490",
+   "text": "Modbus TCP Server Error",
+   "severity": 300,
+   "category": "WARN",
+   "fanucSeverity": "WARN"
+  }
+ ],
+ "settings": {
+  "wordOrder": "lowFirst",
+  "unitIdPolicy": "any",
+  "unitId": 1,
+  "numModbus": 2,
+  "idleTimeoutS": 0,
+  "unmapped": "zero",
+  "uopSource": "flags",
+  "doutMap": {
+   "2": 4,
+   "4": 6,
+   "5": 5,
+   "6": 3
+  },
+  "minPulseMs": 0,
+  "snackPulseMs": 300,
+  "remote": true,
+  "mode": "AUTO",
+  "tpEnabled": false,
+  "startForContinueOnly": false,
+  "pnsBase": 0,
+  "autoRun": true,
+  "cycleTimeS": 8,
+  "rejectRate": 0.03,
+  "snpxAsg": [
+   {
+    "address": 1,
+    "size": 100,
+    "varName": "R[1]@1.1",
+    "multiply": 1
+   },
+   {
+    "address": 101,
+    "size": 100,
+    "varName": "R[1]",
+    "multiply": 0
+   },
+   {
+    "address": 1001,
+    "size": 50,
+    "varName": "POS[0]",
+    "multiply": 0
+   },
+   {
+    "address": 1051,
+    "size": 50,
+    "varName": "PR[1]",
+    "multiply": 0
+   },
+   {
+    "address": 2001,
+    "size": 18,
+    "varName": "PRG[1]",
+    "multiply": 1
+   },
+   {
+    "address": 3001,
+    "size": 100,
+    "varName": "ALM[1]",
+    "multiply": 1
+   },
+   {
+    "address": 3101,
+    "size": 300,
+    "varName": "ALM[E1]",
+    "multiply": 1
+   },
+   {
+    "address": 4001,
+    "size": 2,
+    "varName": "$MCR.$GENOVERRIDE",
+    "multiply": 1
+   }
+  ]
+ },
+ "scenarios": [
+  {
+   "id": "collision",
+   "name": "Collision detect",
+   "description": "SRVO-050 stops the robot (servo off). A FAULT RESET from the PLC clears it.",
+   "steps": [
+    {
+     "atS": 0,
+     "action": "alarm",
+     "id": "SRVO_050"
+    }
+   ]
+  },
+  {
+   "id": "estop",
+   "name": "Operator E-stop",
+   "description": "SRVO-001: servo off until the PLC pulses FAULT RESET.",
+   "steps": [
+    {
+     "atS": 0,
+     "action": "alarm",
+     "id": "SRVO_001"
+    }
+   ]
+  },
+  {
+   "id": "battery-low",
+   "name": "Encoder battery low",
+   "description": "SRVO-065 BLAL: a warning, BATALM on, the robot keeps running.",
+   "steps": [
+    {
+     "atS": 0,
+     "action": "alarm",
+     "id": "SRVO_065"
+    }
+   ]
+  },
+  {
+   "id": "unreachable",
+   "name": "Position not reachable",
+   "description": "MOTN-018 stops the program mid-cycle.",
+   "steps": [
+    {
+     "atS": 0,
+     "action": "alarm",
+     "id": "MOTN_018"
+    }
+   ]
+  },
+  {
+   "id": "modbus-flap",
+   "name": "Network flap",
+   "description": "Two minutes of 8 s up / 4 s down with 200 ms latency.",
+   "steps": [
+    {
+     "atS": 0,
+     "action": "fault",
+     "fault": {
+      "target": "device",
+      "type": "flap",
+      "params": {
+       "upS": 8,
+       "downS": 4
+      },
+      "durationS": 120
+     }
+    },
+    {
+     "atS": 0,
+     "action": "fault",
+     "fault": {
+      "target": "device",
+      "type": "latency",
+      "params": {
+       "ms": 200,
+       "jitterMs": 50
+      },
+      "durationS": 120
+     }
+    }
+   ]
+  }
+ ],
+ "randomFaults": []
+}

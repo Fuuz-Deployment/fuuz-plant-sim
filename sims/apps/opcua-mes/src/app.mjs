@@ -1,0 +1,244 @@
+/*
+ * app.mjs — ties the core (tags, faults, alarms, UI), the MES engine and the OPC UA server together.
+ *
+ *  - engine clock: every second, advance the MES by the core's simulated time (frozen in STOP)
+ *  - mirror: write work center, job slot, shift, info and dispatch variables into the core's tags
+ *    (source 'model'), which the OPC UA server and the UI read
+ *  - dispatch path: writes to MES/Dispatch/* (OPC UA clients, the UI's Write, scenarios) become
+ *    MES commands; the ReturnStatus and text land in Dispatch/ReturnStatus + ResultText
+ *  - alarms: DB_OFFLINE, MATERIAL_SHORTAGE_<wc> drive the engine; WC_DOWN_<wc> follow breakdowns
+ *  - persistence: jobs are saved next to the core's config (opcua-mes-jobs.json) every 10 s
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { Rng } from '@plant-sim/sim-core';
+import { Mes, RS, rsText, joFromJson, STATE } from './mes.mjs';
+import { MesServer } from './opcua.mjs';
+
+const keyOf = wcId => wcId.replace(/^WC-/, '');
+
+export class MesApp {
+  constructor(sim, { port, altHosts, advertisedUrls, applicationUri, dataDir }) {
+    this.sim = sim;
+    this.dataDir = dataDir;
+    this.jobsFile = path.join(dataDir, 'opcua-mes-jobs.json');
+    this.slotOf = new Map();       /* jobId -> slot number */
+    this.lastSim = sim.simT;
+    this._index();
+    this._newEngine(true);
+    this.server = new MesServer(sim, this.mes, { port, altHosts, advertisedUrls, applicationUri, pkiDir: path.join(dataDir, 'pki') });
+    this.server.onMesChange = () => this.sync();
+
+    sim.on('values', b => this._onValues(b));
+    sim.on('alarm', e => this._onAlarm(e));
+    sim.on('link', l => this.server.onLink(l));
+    sim.on('device', e => { this.server.onDevice(e.changed); this.sync(); });
+    sim.on('structure', e => { this._index(); if (e.op === 'reload') { this._newEngine(false); } this.server.onStructure(e); this.sync(); });
+    sim.on('settings', e => this._onSettings(e));
+  }
+
+  async start() {
+    if (this.sim.link().powered) { await this.server.start(); }
+    this.timer = setInterval(() => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'MES tick failed: ' + e.message }); } }, 1000);
+    this.saveTimer = setInterval(() => this.save(), 10000);
+    this.sync();
+    return this;
+  }
+
+  async stop() { clearInterval(this.timer); clearInterval(this.saveTimer); this.save(); await this.server.stop(); }
+
+  /* ── engine ──────────────────────────────────────────────────────────────────────────── */
+
+  _newEngine(first) {
+    const s = this.sim.cfg.settings || {};
+    const cfg = { workCenters: s.workCenters || [], items: s.items || [], materials: s.materials || {}, operators: s.operators || [], shifts: s.shifts };
+    if (!cfg.workCenters.length || !cfg.items.length) { throw new Error('settings.workCenters and settings.items are required'); }
+    const sim = this.sim;
+    const startEpoch = Date.now() - sim.simT * 1000;
+    const mes = new Mes(cfg, {
+      rng: new Rng(sim.cfg.device.seed, 'mes'), settings: () => sim.cfg.settings || {}, now: () => sim.simT, startEpoch,
+      onEvent: (kind, job, info) => this._onMesEvent(kind, job, info)
+    });
+    this.slotOf.clear();
+    if (this.server) { this.server.mes = mes; }
+    this.mes = mes;
+    let restored = false;
+    if (first) { try { restored = mes.restore(JSON.parse(fs.readFileSync(this.jobsFile, 'utf8'))); } catch { /* no saved jobs */ } }
+    if (!restored) { mes.seed(); }
+    for (const j of mes.list()) { this._slot(j); }
+    for (const a of sim.alarms.list()) { if (a.active) { this._onAlarm({ op: 'raised', alarm: a }); } }
+  }
+
+  tick() {
+    const dt = this.sim.simT - this.lastSim;
+    this.lastSim = this.sim.simT;
+    if (this.sim.isRunning()) { this.mes.tick(dt); }
+    this.sync();
+  }
+
+  save() {
+    try { fs.mkdirSync(this.dataDir, { recursive: true }); fs.writeFileSync(this.jobsFile, JSON.stringify(this.mes.toJSON())); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'saving jobs failed: ' + e.message }); }
+  }
+
+  _onMesEvent(kind, job, info = {}) {
+    if (kind === 'state' || kind === 'stored') {
+      this._slot(job);
+      if (kind === 'state') { this.server?.raiseJobEvent(job, info.why); }
+      if (this.sim.log.on && kind === 'state') { this.sim.log.add({ dir: 'info', summary: `job ${job.id}: ${info.prev} → ${job.state}${job.sub ? '.' + job.sub : ''}${info.why ? ' (' + info.why + ')' : ''}` }); }
+    }
+    if (kind === 'removed') {
+      this.slotOf.delete(job.id);
+      if (this.sim.log.on) { this.sim.log.add({ dir: 'info', summary: `job ${job.id} removed (${info.why})` }); }
+    }
+    if (kind === 'wc') {
+      const id = 'WC_DOWN_' + keyOf(info.wc);
+      if (this.sim.cfg.alarms.some(a => a.id === id)) {
+        try { if (info.state === 'Down') { this.sim.raiseAlarm(id); } else { this.sim.clearAlarm(id); this.sim.ackAlarm(id); } } catch { /* catalog edited */ }
+      }
+    }
+  }
+
+  _onAlarm(e) {
+    const a = e.alarm;
+    if (!a || a.kind !== 'catalog' || (e.op !== 'raised' && e.op !== 'cleared')) { return; }
+    const on = e.op === 'raised';
+    if (a.id === 'DB_OFFLINE') { this.mes.dbOffline = on; this.sync(); return; }
+    const m = /^MATERIAL_SHORTAGE_(.+)$/.exec(a.id);
+    if (m) { const wc = 'WC-' + m[1]; if (on) { this.mes.shortage.add(wc); } else { this.mes.shortage.delete(wc); } this.mes.tick(0.001); this.sync(); }
+  }
+
+  _onSettings(e) {
+    const s = e.settings, p = e.prev || {};
+    const changed = k => JSON.stringify(s[k]) !== JSON.stringify(p[k]);
+    if (['workCenters', 'items', 'materials', 'operators', 'shifts'].some(changed)) { this._newEngine(false); }
+    if (['resourcePath', 'security', 'allowAnonymous', 'username', 'password'].some(changed)) { this.server.restart('settings changed').catch(err => this.sim.log.add({ dir: 'error', summary: err.message })); }
+    this.sync();
+  }
+
+  /* ── dispatch path ───────────────────────────────────────────────────────────────────── */
+
+  _onValues(batch) {
+    for (const v of batch) {
+      if (!v.source || v.source === 'model') { continue; }
+      const tag = this.byId.get(v.id);
+      if (!tag?.address?.path?.startsWith('MES/Dispatch/')) { continue; }
+      const field = tag.address.path.slice('MES/Dispatch/'.length);
+      const val = typeof v.value === 'string' ? v.value.trim() : v.value;
+      if (val === '' || val === null || val === undefined) { continue; }
+      let r, id = '';
+      switch (field) {
+        case 'Request': ({ r, id } = this._request(val)); break;
+        case 'StartJobOrderID': id = val; r = this.mes.start(val); break;
+        case 'StopJobOrderID': id = val; r = this.mes.stop(val); break;
+        case 'CancelJobOrderID': id = val; r = this.mes.cancel(val); break;
+        default: continue;
+      }
+      this._result(r, id, field);
+    }
+  }
+
+  _request(text) {
+    let o;
+    try { o = typeof text === 'string' ? JSON.parse(text) : text; } catch { return { r: { rs: RS.INVALID_REQUEST, text: 'Invalid request: not JSON' }, id: '' }; }
+    if (!o || typeof o !== 'object') { return { r: { rs: RS.INVALID_REQUEST, text: rsText(RS.INVALID_REQUEST) }, id: '' }; }
+    const jo = joFromJson(o.jobOrder || (o.command ? null : o));
+    const cmd = String(o.command || (jo ? 'StoreAndStart' : '')).toLowerCase();
+    const id = String(o.jobOrderID ?? o.JobOrderID ?? jo?.jobOrderID ?? '');
+    const m = this.mes;
+    const table = {
+      store: () => (jo ? m.store(jo, { comment: o.comment }) : null), storeandstart: () => (jo ? m.storeAndStart(jo, { comment: o.comment }) : null), update: () => (jo ? m.update(jo) : null),
+      start: () => m.start(id), stop: () => m.stop(id), pause: () => m.pause(id), resume: () => m.resume(id), abort: () => m.abort(id),
+      cancel: () => m.cancel(id), clear: () => m.clear(id), revokestart: () => m.revokeStart(id)
+    };
+    const r = table[cmd]?.() || { rs: RS.INVALID_REQUEST, text: 'Invalid request: command must be one of Store, StoreAndStart, Update, Start, Stop, Pause, Resume, Abort, Cancel, Clear, RevokeStart' + (jo ? '' : ' (and job commands need a jobOrder)') };
+    return { r, id };
+  }
+
+  _result(r, id, field) {
+    const w = (tid, v) => { if (this.byId.has(tid)) { this.sim.write(tid, v, 'model'); } };
+    const seq = (this.sim.get('Dispatch_Seq')?.value || 0) + 1;
+    w('Dispatch_ReturnStatus', r.rs);
+    w('Dispatch_ResultText', r.text || rsText(r.rs));
+    w('Dispatch_LastJobOrderID', id);
+    w('Dispatch_Seq', seq);
+    if (this.sim.log.on) { this.sim.log.add({ dir: r.rs === RS.OK ? 'out' : 'error', summary: `Dispatch/${field} ${id} → ReturnStatus ${r.rs} ${r.text || ''}` }); }
+    this.sync();
+  }
+
+  /* ── mirror ──────────────────────────────────────────────────────────────────────────── */
+
+  _index() {
+    this.byId = new Map(this.sim.tags().map(t => [t.id, t]));
+    this.byPath = new Map(this.sim.tags().filter(t => t.address?.path).map(t => [t.address.path, t.id]));
+    const slots = new Set();
+    for (const p of this.byPath.keys()) { const m = /^MES\/JobOrders\/Slot(\d+)\//.exec(p); if (m) { slots.add(+m[1]); } }
+    this.slots = [...slots].sort((a, b) => a - b);
+  }
+
+  _slot(job) {
+    if (!job || this.slotOf.has(job.id)) { return; }
+    const used = new Set(this.slotOf.values());
+    const free = this.slots.find(n => !used.has(n));
+    if (free !== undefined) { this.slotOf.set(job.id, free); }
+  }
+
+  _w(p, v) {
+    const id = this.byPath.get(p);
+    if (!id) { return; }
+    const cur = this.sim.get(id);
+    if (cur && (cur.value === v || (v instanceof Date && cur.value === v.getTime()))) { return; }
+    this.sim.write(id, v instanceof Date ? v.getTime() : v, 'model');
+  }
+
+  sync() {
+    const m = this.mes;
+    const jobs = m.list();
+    this._w('MES/Info/SystemName', this.sim.cfg.device.name);
+    this._w('MES/Info/DatabaseOnline', !m.dbOffline);
+    this._w('MES/Info/MesTime', m.mesNow());
+    this._w('MES/Info/JobOrderCount', jobs.length);
+    this._w('MES/Info/RunningJobs', jobs.filter(j => j.state === 'Running').length);
+    if (m.shift) { this._w('MES/Shift/Name', m.shift.name); this._w('MES/Shift/Crew', m.shift.crew || ''); this._w('MES/Shift/StartedAt', m.shift.startedAt); }
+    for (const w of m.workCenters()) {
+      const p = `MES/WorkCenters/${w.id}/`;
+      const job = w.jobId ? m.get(w.jobId) : null;
+      const o = m.oee(w);
+      this._w(p + 'State', w.state);
+      this._w(p + 'Running', w.state === 'Running' && job?.state === 'Running');
+      this._w(p + 'CurrentJobOrderID', job?.id || '');
+      this._w(p + 'CurrentItem', job?.item || '');
+      this._w(p + 'CurrentLot', job?.lotId || '');
+      this._w(p + 'CurrentOperator', w.operator || '');
+      this._w(p + 'QtyPlanned', job?.qtyPlanned || 0);
+      this._w(p + 'QtyGood', job?.qtyGood || 0);
+      this._w(p + 'QtyScrap', job?.qtyScrap || 0);
+      this._w(p + 'RunTime', Math.round(o.runS));
+      this._w(p + 'DownTime', Math.round(o.downS));
+      this._w(p + 'Availability', +o.availability.toFixed(1));
+      this._w(p + 'Performance', +o.performance.toFixed(1));
+      this._w(p + 'Quality', +o.quality.toFixed(1));
+      this._w(p + 'OEE', +o.oee.toFixed(1));
+    }
+    const bySlot = new Map([...this.slotOf].filter(([id]) => m.get(id)).map(([id, n]) => [n, m.get(id)]));
+    for (const n of this.slots) {
+      const j = bySlot.get(n);
+      const p = `MES/JobOrders/Slot${String(n).padStart(2, '0')}/`;
+      this._w(p + 'JobOrderID', j?.id || '');
+      this._w(p + 'ItemID', j?.item || '');
+      this._w(p + 'Description', j?.description || '');
+      this._w(p + 'WorkCenter', j?.workCenter || '');
+      this._w(p + 'State', j ? j.state + (j.sub ? '.' + j.sub : '') : '');
+      this._w(p + 'StateNumber', j ? STATE[j.state] : 0);
+      this._w(p + 'Priority', j?.priority || 0);
+      this._w(p + 'QtyPlanned', j?.qtyPlanned || 0);
+      this._w(p + 'QtyGood', j?.qtyGood || 0);
+      this._w(p + 'QtyScrap', j?.qtyScrap || 0);
+      this._w(p + 'Progress', j && j.qtyPlanned ? +Math.min(100, j.qtyGood / j.qtyPlanned * 100).toFixed(1) : 0);
+      this._w(p + 'ScheduledStart', j?.scheduledStart || new Date(0));
+      this._w(p + 'ScheduledEnd', j?.scheduledEnd || new Date(0));
+      this._w(p + 'ActualStart', j?.actualStart || new Date(0));
+      this._w(p + 'ActualEnd', j?.actualEnd || new Date(0));
+      this._w(p + 'LotID', j?.lotId || '');
+    }
+  }
+}
