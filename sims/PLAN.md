@@ -457,15 +457,30 @@ settings (`/api/settings`, the Device page's Protocol settings card) and an arra
 and start healthy with their protocol ports open. **Not yet verified:** any Fuuz gateway driver,
 UaExpert, Kepware, Ignition, the Sparkplug TCK, Mosquitto `--test-config`, and a full
 `docker compose up` of the stack. Follow-ups found: app-defined actions/forms in the UI (MES job
-creation is a JSON write today), scenario steps that change settings, ExclusiveLimit/OffNormal
-alarm types and model-change events in the food plant, MQTT half-open / data-before-birth /
-unknown-alias faults.
+creation is a JSON write today), ExclusiveLimit/OffNormal alarm types and model-change events in
+the food plant, MQTT half-open / data-before-birth / unknown-alias faults.
+
+**Wave 2 done (2026-11-28):** `mtconnect-cnc` (six presets; cppagent 2.8.0.6 in the image behind
+our SHDR adapter for FANUC and Mori, our Haas-style Node agent copying the real VF-4 probe for
+Haas; four compose instances), `s7-siemens` (own S7comm server: TSAP / slot checks, per-preset PDU,
+SZL identity in the real record layout with fragmentation, PUT/GET-off 0x8104, STOP, 27 types;
+1516 / 1215C / 315 presets), `enip-logix` (own EtherNet/IP + CIP Logix server: Large / standard
+Forward Open with fallback, symbolic and instance paths, RMW bits, tag listing and templates, 0xAC
+change counters, wrong-slot codes; L83E and L330ER presets). Core gained `settings` scenario steps
+and passes the other tags and settings to `validateAddress`. A test-only Python venv
+(`sims/.venv-test`: pylogix, pycomm3, python-snap7, asyncua, pymodbus) now runs every independent
+client: **168 tests pass, none skipped**. All wave 2 images build; from outside the containers,
+python-snap7 reads the 1516's identity and RUN state, pycomm3 reads `1756-L83E/B` rev 33.11 and
+the tag list, and both MTConnect back ends serve their probes. **Not yet verified:** Fuuz gateway
+drivers, Kepware / Ignition / Optix, libplctag, MTConnect.NET, PLC4X / S7.Net / nmap, and a full
+`docker compose up`. Not built: CuttingTool assets, multi-dimensional Logix arrays and BOOL arrays
+in UDTs, the Omron persona (§8 decision 7).
 
 | Wave | Work | Size |
 |---|---|---|
 | **0. Foundation** ✅ | `sims/core`, `sims/ui`, app template, workspace, root compose, network; port `rng`, signals and failure curves from `sim/` | L |
 | **1. Library-backed** ✅ | `opcua-food-plant`, `opcua-mes`, `modbus-fanuc-robot`, `mqtt-factory` (our Sparkplug layer, but small) | M each |
-| **2. Own protocol stacks** | `mtconnect-cnc` (agent integration, 4 machines) M · `s7-siemens` (own server) **L** · `enip-logix` (own server) **L** | |
+| **2. Own protocol stacks** ✅ | `mtconnect-cnc` (agent integration, 4 machines) M · `s7-siemens` (own server) **L** · `enip-logix` (own server) **L** | |
 | **3. Acceptance** | each app's `ACCEPTANCE.md` against the Fuuz gateway drivers on your host; Sparkplug TCK; Ignition / Kepware where available; Wireshark captures of what commercial clients send, fixing anything they need | M |
 
 Apps within a wave are independent and can be built in parallel once wave 0 lands. Repo rules

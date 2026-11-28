@@ -12,7 +12,7 @@ RUN npm ci --no-audit --no-fund \
 FROM node:22-alpine
 ENV NODE_ENV=production \
     UI_PORT=8080 \
-    PROTOCOL_PORT=7000 \
+    PROTOCOL_PORT=102 \
     STATE_FILE=/data/config.json
 WORKDIR /sims
 COPY --from=build /sims/package.json ./
@@ -23,7 +23,8 @@ COPY --from=build /sims/apps/s7-siemens ./apps/s7-siemens
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
-# 8080 = config UI + control API; 7000 = the template protocol (a real app exposes its native port)
-EXPOSE 8080 7000
+# 8080 = config UI + control API; 102 = S7comm (ISO-on-TCP). Binding 102 as `node` needs the sysctl
+# net.ipv4.ip_unprivileged_port_start=0 (set in docker-compose.yml; with docker run: --sysctl ...).
+EXPOSE 8080 102
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s CMD wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1
 CMD ["node", "apps/s7-siemens/src/main.mjs"]

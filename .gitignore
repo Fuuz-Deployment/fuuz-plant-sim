@@ -19,3 +19,4 @@ ecoat/lib/
 # equipment simulators: local env and saved device configs
 sims/.env
 sims/**/.data/
+sims/.venv-test/

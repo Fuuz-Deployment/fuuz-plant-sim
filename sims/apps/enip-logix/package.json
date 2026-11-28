@@ -3,14 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Template for a new equipment simulator app. Copy with `npm run new-app -- <protocol>-<subject>` from sims/.",
+  "description": "Allen-Bradley ControlLogix 5580 / CompactLogix 5380 simulator: EtherNet/IP + CIP Logix tag services on the plant-sim core.",
   "main": "src/main.mjs",
-  "engines": {
-    "node": ">=22"
-  },
+  "engines": { "node": ">=22" },
   "scripts": {
     "start": "node src/main.mjs",
-    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
+    "preset": "node tools/make-preset.mjs",
+    "test": "node --test --test-force-exit --test-timeout=60000 --test-reporter=spec \"test/*.test.mjs\""
   },
   "dependencies": {
     "@plant-sim/sim-core": "0.1.0"

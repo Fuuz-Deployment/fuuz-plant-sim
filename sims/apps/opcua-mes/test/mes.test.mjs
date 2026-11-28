@@ -2,6 +2,7 @@
  * opcua-mes end to end: the app on random ports, driven by a node-opcua CLIENT (as a gateway or an
  * ERP would) and by the control API (as the UI would).
  */
+import { fileURLToPath } from 'node:url';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -277,7 +278,7 @@ test('power off closes the port; power on brings the server back with the same a
 
 test('asyncua (Python) as an independent client, if installed', async (t) => {
   const { spawnSync } = await import('node:child_process');
-  const py = ['python', 'python3', 'py'].find(p => spawnSync(p, ['-c', 'import asyncua'], { encoding: 'utf8' }).status === 0);
+  const py = [process.env.SIMS_PYTHON, ...['Scripts/python.exe', 'bin/python'].map(p => new URL('../../../.venv-test/' + p, import.meta.url)).filter(u => fs.existsSync(u)).map(u => fileURLToPath(u)), 'python3', 'python', 'py'].filter(Boolean).find(p => spawnSync(p, ['-c', 'import asyncua'], { encoding: 'utf8' }).status === 0);
   if (!py) { t.skip('Python with asyncua is not installed (pip install asyncua) — skipped'); return; }
   const script = `
 import asyncio, sys
@@ -288,11 +289,12 @@ async def main():
         joc = c.get_node("${JOC}")
         n = await c.get_node("${JOC}-MaxDownloadableJobOrders").read_value()
         jo = ua.ISA95JobOrderDataType(JobOrderID="PY-1", Priority=5)
-        rs = await joc.call_method("2:Store", jo, [])
+        rs = await joc.call_method("2:Store", jo, ua.Variant([], ua.VariantType.LocalizedText))
         print(n, rs)
 asyncio.run(main())
 `;
-  const r = spawnSync(py, ['-c', script, url], { encoding: 'utf8', timeout: 30000 });
+  const { execFile } = await import('node:child_process');
+  const r = await new Promise(res => execFile(py, ['-c', script, url], { encoding: 'utf8', timeout: 30000 }, (err, stdout, stderr) => res({ status: err ? (err.code ?? 1) : 0, stdout, stderr })));
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout.trim(), /^20 1$/);
 });

@@ -1,105 +1,169 @@
 /*
- * The template's protocol: a line-based TCP protocol, just enough to show how a real protocol
- * server sits on the core. Replace this folder with the real protocol (OPC UA, S7comm, CIP …).
+ * The MTConnect side of the simulator: one HTTP front on the agent port, one agent back end.
  *
- *   READ <tagId>            → OK <json value> <quality>        | ERR <reason>
- *   WRITE <tagId> <json>    → OK                                | ERR <reason>
- *   LIST                    → OK <tagId,tagId,…>
- *   IDENT                   → OK <device name> <vendor> <model> <firmware>
+ *   back end 'node'      our Node agent (Haas-style presets, and the fallback when cppagent is absent)
+ *   back end 'cppagent'  mtconnect/agent 2.8 as a child process, fed by our SHDR adapter; the front proxies to it
  *
- * What every protocol server must do with the core (the parts to copy):
- *   1. listen only while sim.link().powered; close the listener and every socket on power off
- *   2. refuse new connections while !link.accept; drop existing ones while !link.up ('link' event)
- *   3. register each client (sim.clients.add) and count requests; close on disconnect
- *   4. per request: delay by link.latencyMs, answer an error when link.error
- *   5. read values with sim.get(id), write with sim.write(id, v, 'client') (403 = read-only)
- *   6. react to 'structure' (tags added / removed) and 'device' (rename, identity) events
- *   7. log decoded requests and replies when sim.log.on
+ * The front applies the core's device faults the way a client would meet them:
+ *   powerOff       the agent port is closed (and cppagent is stopped; power on = new instanceId)
+ *   refuse         new HTTP connections are reset
+ *   commLoss/flap  the ADAPTER link drops: the agent keeps answering, every item goes UNAVAILABLE
+ *   latency        each reply is delayed
+ *   protocolError  a sampled share of requests get HTTP 500 with an MTConnectError INTERNAL_ERROR
+ *   notRunning     E-stop TRIGGERED, execution STOPPED (machine.mjs)
+ * and registers each TCP connection as a client (requests, open streams) and logs every request.
  */
-import net from 'node:net';
+import http from 'node:http';
+import path from 'node:path';
+import os from 'node:os';
+import { Feed } from '../mtc/feed.mjs';
+import { NodeAgent } from '../mtc/node-agent.mjs';
+import { ShdrAdapter } from '../mtc/shdr.mjs';
+import { CppAgent, cppagentAvailable } from '../mtc/cppagent.mjs';
+import { errorDoc } from '../mtc/xml.mjs';
+import { Machine } from '../machine.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 7000), host = '0.0.0.0' } = {}) {
-  let server = null;
-  const sockets = new Map();   /* socket -> client handle */
+/*
+ * opts: { port (agent HTTP port; default settings.port), host, backend ('auto'|'node'|'cppagent'),
+ *         dataDir (for cppagent files), shdrPort, cppagentPort, bin }
+ */
+export async function startServer(sim, opts = {}) {
+  const settings = () => sim.cfg.settings || {};
+  const log = (dir, summary) => sim.log.add({ dir, summary });
+  const feed = new Feed(sim);
+  const machine = new Machine(sim, feed);
+  const host = opts.host || '0.0.0.0';
+  const envPort = opts.port;
+  let port = envPort ?? +(settings().port || 5000);
 
-  const handle = async (sock, client, line) => {
-    const [verb, id, ...rest] = line.trim().split(/\s+/);
-    if (!verb) { return null; }
-    client.request();
-    if (sim.log.on) { sim.log.add({ dir: 'in', client: client.id, summary: line.trim() }); }
+  /* ── back end ── */
+  const wanted = opts.backend && opts.backend !== 'auto' ? opts.backend : (settings().agentBackend || 'node');
+  let backend = 'node';
+  let node = null, cpp = null, shdr = null;
+  let throttle = 0;
+  const cppLog = (dir, msg) => {
+    /* the agent retries the adapter every second while the link is down: one line per 30 s is enough */
+    if (/Connector::/.test(msg)) { if (Date.now() - throttle < 30000) { return; } throttle = Date.now(); msg += ' (agent ↔ adapter link; repeats suppressed for 30 s)'; }
+    if (/Session::fail|Could not find data item: .*_update_rate/.test(msg)) { return; }
+    log(dir, msg);
+  };
+  if (wanted === 'cppagent' && cppagentAvailable(opts.bin)) {
+    backend = 'cppagent';
+    shdr = new ShdrAdapter(feed, {
+      port: opts.shdrPort ?? 7878, heartbeatMs: 10000, log: (d, m) => log(d, m),
+      header: () => { const i = sim.cfg.device.identity || {}; return [`adapterVersion: 2.0`, `shdrVersion: 2`, `manufacturer: ${i.manufacturer || ''}`, `serialNumber: ${i.serialNumber || ''}`].filter(l => !/: $/.test(l)); }
+    });
+    await shdr.start();
+    cpp = new CppAgent({ dir: opts.dataDir || path.join(os.tmpdir(), 'mtconnect-cnc-agent'), port: opts.cppagentPort ?? 5099, shdrPort: shdr.port, settings, feed, log: cppLog, bin: opts.bin });
+    feed.on('model', () => { if (sim.link().powered) { cpp.restart().then(() => log('info', 'cppagent restarted with the new device model (new instanceId)')).catch(e => log('error', 'cppagent restart failed: ' + e.message)); } });
+  } else {
+    if (wanted === 'cppagent') { log('info', 'cppagent is not installed here (MTCAGENT_BIN); serving this preset with the built-in Node agent instead'); }
+    node = new NodeAgent(feed, { settings, log });
+  }
+
+  /* ── HTTP front ── */
+  const conns = new Map();     /* socket -> client handle */
+  const errDoc = (code, msg) => errorDoc({ creationTime: new Date().toISOString(), sender: settings().sender || os.hostname(), instanceId: node?.instanceId ?? 0, version: settings().headerVersion || `${settings().schemaVersion || '2.0'}.0.0`, bufferSize: settings().bufferSize || 131072 }, String(settings().schemaVersion || '2.0'), code, msg);
+
+  const handler = async (req, res) => {
+    const client = conns.get(req.socket);
+    client?.request();
+    const t0 = Date.now();
+    if (sim.log.on) { sim.log.add({ dir: 'in', client: client?.id, summary: `${req.method} ${req.url}` }); }
+    res.on('finish', () => { if (sim.log.on) { sim.log.add({ dir: res.statusCode >= 400 ? 'error' : 'out', client: client?.id, summary: `${res.statusCode} ${req.url} (${Date.now() - t0} ms)` }); } });
     const l = sim.link();
     if (l.latencyMs) { await sleep(l.latencyMs); }
-    if (!sim.link().up) { return null; }                 /* the link died while we waited */
-    if (l.error) { client.error('injected protocol error'); return 'ERR protocol'; }
-    switch ((verb || '').toUpperCase()) {
-      case 'READ': {
-        const v = sim.get(id);
-        if (!v) { return 'ERR unknown tag'; }
-        return `OK ${JSON.stringify(v.value)} ${v.quality}`;
-      }
-      case 'WRITE': {
-        let value;
-        try { value = JSON.parse(rest.join(' ')); } catch { value = rest.join(' '); }
-        try { sim.write(id, value, 'client'); return 'OK'; } catch (e) { return 'ERR ' + (e.status === 403 ? 'read-only' : e.status === 404 ? 'unknown tag' : e.message); }
-      }
-      case 'LIST': return 'OK ' + sim.tags().map(t => t.id).join(',');
-      case 'IDENT': { const d = sim.cfg.device; return `OK ${d.name} ${d.identity.vendor || '-'} ${d.identity.model || '-'} ${d.identity.firmware || '-'}`; }
-      default: return 'ERR unknown command';
+    if (!sim.link().powered || req.socket.destroyed) { req.socket.destroy(); return; }
+    if (l.error) {
+      client?.error('injected protocol error');
+      res.writeHead(500, { 'Content-Type': 'text/xml' });
+      res.end(errDoc('INTERNAL_ERROR', 'Internal agent error'));
+      return;
     }
-  };
-
-  const onConnection = sock => {
-    const l = sim.link();
-    if (!l.accept) { sock.destroy(); return; }          /* refuse: RST right after accept */
-    const client = sim.clients.add({ protocol: 'template-tcp', remote: `${sock.remoteAddress}:${sock.remotePort}`, kick: () => sock.destroy() });
-    sockets.set(sock, client);
-    let buf = '';
-    let chain = Promise.resolve();
-    sock.setEncoding('utf8');
-    sock.on('data', d => {
-      buf += d;
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i); buf = buf.slice(i + 1);
-        chain = chain.then(async () => {
-          const reply = await handle(sock, client, line);
-          if (reply !== null && !sock.destroyed) {
-            sock.write(reply + '\n');
-            if (sim.log.on) { sim.log.add({ dir: reply.startsWith('ERR') ? 'error' : 'out', client: client.id, summary: reply }); }
-          }
-        });
+    const hooks = {
+      stream: info => {
+        client?.update({ info: { streaming: `${info.kind} every ${info.interval} ms` } });
+        return () => client?.update({ info: { streaming: null } });
       }
-    });
-    const done = () => { if (sockets.delete(sock)) { client.close(); } };
-    sock.on('close', done);
-    sock.on('error', done);
+    };
+    if (backend === 'cppagent') {
+      if (/[?&]interval=/.test(req.url)) { hooks.stream({ kind: req.url.includes('current') ? 'current' : 'sample', interval: (req.url.match(/interval=(\d+)/) || [])[1] }); res.on('close', () => client?.update({ info: { streaming: null } })); }
+      cpp.forward(req, res, e => {
+        if (!res.headersSent) { res.writeHead(503, { 'Content-Type': 'text/xml' }); res.end(errDoc('INTERNAL_ERROR', 'Agent not available: ' + e.message)); } else { res.destroy(); }
+      });
+      return;
+    }
+    node.handle(req, res, hooks);
   };
 
+  let server = null;
   const listen = () => new Promise((res, rej) => {
-    server = net.createServer(onConnection);
+    server = http.createServer(handler);
+    server.keepAliveTimeout = 5000;
+    server.on('connection', sock => {
+      const l = sim.link();
+      if (!l.powered || sim.faults.device('refuse')) { sock.destroy(); return; }
+      const c = sim.clients.add({ protocol: 'MTConnect HTTP', remote: `${sock.remoteAddress}:${sock.remotePort}`, kick: () => sock.destroy() });
+      conns.set(sock, c);
+      sock.on('close', () => { conns.delete(sock); c.close(); });
+    });
     server.once('error', rej);
     server.listen(port, host, () => { port = server.address().port; res(); });
   });
-  const close = () => new Promise(res => {
-    for (const s of sockets.keys()) { s.destroy(); }
+  const unlisten = () => new Promise(res => {
     if (!server) { return res(); }
     const s = server; server = null;
+    for (const sock of conns.keys()) { sock.destroy(); }
     s.close(() => res());
+    s.closeAllConnections?.();
   });
 
-  /* power and link changes: close the port when powered off, drop sockets when the link is down */
-  const onLink = async l => {
-    if (!l.powered) { await close(); sim.log.add({ dir: 'info', summary: 'power off: port closed' }); return; }
-    if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port }); }
-    if (!l.up) { for (const s of sockets.keys()) { s.destroy(); } }
+  /* power: port closed while off; the agent restarts on power on (new instanceId) */
+  let powering = Promise.resolve();
+  const onLink = l => {
+    powering = powering.then(async () => {
+      if (!l.powered && server) {
+        await unlisten();
+        if (cpp) { await cpp.stop(); }
+        log('info', 'power off: agent port closed');
+      } else if (l.powered && !server) {
+        if (cpp) { await cpp.start(); } else { node.reset('power on'); }
+        await listen();
+        log('info', `power on: agent listening on ${port}`);
+      }
+    }).catch(e => log('error', 'power change failed: ' + e.message));
   };
   sim.on('link', onLink);
-  sim.on('structure', e => { if (sim.log.on && e.op !== 'reload') { sim.log.add({ dir: 'info', summary: `tag ${e.op}: ${e.tag?.id}` }); } });
-  sim.on('device', e => { if (e.changed.includes('name') && sim.log.on) { sim.log.add({ dir: 'info', summary: 'device renamed to ' + e.device.name }); } });
 
-  if (sim.link().powered) { await listen(); }
-  console.log(`[${sim.app.id}] template protocol on tcp://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
-  return { get port() { return port; }, close: async () => { sim.off('link', onLink); await close(); } };
+  /* a settings change of the port (when no PROTOCOL_PORT override) moves the listener */
+  const onSettings = e => {
+    const np = +(e.settings.port || 5000);
+    if (envPort === undefined && np !== port && server) { powering = powering.then(async () => { await unlisten(); port = np; await listen(); log('info', 'agent port moved to ' + port); }); }
+  };
+  sim.on('settings', onSettings);
+
+  if (sim.link().powered) {
+    if (cpp) { await cpp.start(); }
+    await listen();
+  }
+  log('info', `MTConnect agent (${backend}) on http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
+  console.log(`[${sim.app.id}] MTConnect agent (${backend}${wanted !== backend ? `, wanted ${wanted}` : ''}) on http://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
+
+  return {
+    get port() { return port; },
+    backend, feed, machine, node, cpp, shdr,
+    whenSettled: () => powering,
+    close: async () => {
+      sim.off('link', onLink); sim.off('settings', onSettings);
+      await unlisten();
+      machine.close();
+      node?.close();
+      if (cpp) { await cpp.stop(); }
+      if (shdr) { await shdr.close(); }
+      feed.close();
+    }
+  };
 }
+

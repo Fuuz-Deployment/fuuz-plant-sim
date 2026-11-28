@@ -12,7 +12,7 @@ RUN npm ci --no-audit --no-fund \
 FROM node:22-alpine
 ENV NODE_ENV=production \
     UI_PORT=8080 \
-    PROTOCOL_PORT=7000 \
+    PROTOCOL_PORT=44818 \
     STATE_FILE=/data/config.json
 WORKDIR /sims
 COPY --from=build /sims/package.json ./
@@ -23,7 +23,7 @@ COPY --from=build /sims/apps/enip-logix ./apps/enip-logix
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
-# 8080 = config UI + control API; 7000 = the template protocol (a real app exposes its native port)
-EXPOSE 8080 7000
+# 8080 = config UI + control API; 44818 = EtherNet/IP (TCP sessions, UDP ListIdentity)
+EXPOSE 8080 44818/tcp 44818/udp
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s CMD wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1
 CMD ["node", "apps/enip-logix/src/main.mjs"]
