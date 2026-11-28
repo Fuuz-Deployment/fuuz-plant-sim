@@ -476,6 +476,17 @@ drivers, Kepware / Ignition / Optix, libplctag, MTConnect.NET, PLC4X / S7.Net / 
 `docker compose up`. Not built: CuttingTool assets, multi-dimensional Logix arrays and BOOL arrays
 in UDTs, the Omron persona (§8 decision 7).
 
+**Stack test (2026-11-28):** `docker compose up -d --build` in sims/ starts all 14 containers on
+`plant-floor`; every app reports healthy. `tools/probe-stack.py` (venv) reads every device through
+its host port with an independent client and passes 13 / 13 (asyncua ×2, python-snap7 ×2, pycomm3
+and pylogix ×2, pymodbus, HTTP ×4); MQTT carries ~100 UNS messages and 10 Sparkplug DDATA per
+10 s. The Fuuz gateway (`plant-sim-gateway-1`) was attached to `plant-floor` (172.30.0.2) and
+reaches all 12 device endpoints at their native ports. **Its installed drivers:** opcuaClient
+(node-opcua), ethernetIpPlc (built on **st-ethernet-ip**, the library enip-logix is tested with),
+modbusTCP, mqttClient, mqttSparkplugB (Tahu client). **No S7 and no MTConnect driver** is installed,
+so s7-siemens and mtconnect-cnc cannot be gateway-tested until such drivers exist. Next: Fuuz device
+connections and subscriptions for the five supported apps (tenant writes; needs approval).
+
 | Wave | Work | Size |
 |---|---|---|
 | **0. Foundation** ✅ | `sims/core`, `sims/ui`, app template, workspace, root compose, network; port `rng`, signals and failure curves from `sim/` | L |
