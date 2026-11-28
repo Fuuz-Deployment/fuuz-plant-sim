@@ -518,7 +518,7 @@ DeviceSubscription ×4, DataFlow ×2, DeviceGatewayDataFlow ×1. The linter is c
 dependency checks are ignored: `plant-sim-gateway` and the MES `equipment` module are prerequisites, not content.
 **Findings:** only Fuuz's app management user may set a package's `applicationPublisherId`, `readOnly` or
 `exportedFileId`, so App Store publishing is theirs. The poll flow's gateway binding now has a fixed id
-(`plant-sim-gateway.simsMtconnectPoll`) so the package can select it. The EdgePublish binding was removed. **Exported 2026-11-28 21:20Z:** `Plant Sim MTConnect CNCs@1.0.0.fuuz` (File `cmx0wzu6tfaio013p2z1ngp18`, linter clean, sensitive-data scan 0 entries). Version 1.0.0 is now read-only, so the next change is 1.0.1. Not yet published to the App Store.
+(`plant-sim-gateway.simsMtconnectPoll`) so the package can select it. The EdgePublish binding was removed. **Exported 2026-11-28 21:20Z:** `Plant Sim MTConnect CNCs@1.0.0.fuuz` (File `cmx0wzu6tfaio013p2z1ngp18`, linter clean, sensitive-data scan 0 entries). Version 1.0.0 is read-only. **1.0.1** (exported 21:31Z, File `cmx0xdvvjfbmi013p9zz8hs5y`, linter clean, scan 0 entries) fixes the subscription descriptions, which still named the retired `simsMtconnectPublish` flow; the tenant subscriptions were corrected too. **Verified in the Event Explorer:** all four `/mtconnect/<machine>` subscriptions receive a full snapshot about every 5 s. Not yet published to the App Store, and not yet installed in another tenant.
 
 | Wave | Work | Size |
 |---|---|---|
