@@ -20,3 +20,6 @@ ecoat/lib/
 sims/.env
 sims/**/.data/
 sims/.venv-test/
+
+# test gateway state (pairing keystore)
+sims/apps/mtconnect-cnc/fuuz/test-gateway/.gatewaydata/

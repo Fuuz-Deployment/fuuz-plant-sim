@@ -35,6 +35,7 @@ const LEGACY = { topics: ['simsMtconnectSnapshots'], flows: ['simsMtconnectEdgeP
 
 /* ── GraphQL documents (shared by --apply and --emit) ── */
 const DOC = {
+  modules: 'mutation($g:[ModuleGroupCreatePayloadInput!]!,$m:[ModuleCreatePayloadInput!]!){ createModuleGroup(payload:$g){ id } createModule(payload:$m){ id } }',
   records: 'mutation($d:[DeviceCreatePayloadInput!]!,$l:[DeviceGatewayDeviceCreatePayloadInput!]!,$s:[DeviceSubscriptionCreatePayloadInput!]!){ createDevice(payload:$d){ id } createDeviceGatewayDevice(payload:$l){ id } createDeviceSubscription(payload:$s){ id fullyQualifiedTopicName } }',
   flows: 'mutation($f:[DataFlowCreatePayloadInput!]!,$v:[DataFlowVersionCreatePayloadInput!]!){ createDataFlow(payload:$f){ id } createDataFlowVersion(payload:$v){ id number dataFlowId } }',
   deploy: 'mutation($p:[DeployDataFlowVersionPayloadInput!]!){ deployDataFlowVersion(payload:$p){ id } }',
@@ -59,13 +60,14 @@ if (EMIT) {
     fs.writeFileSync(path.join(EMIT, `${name}.graphql`), (note ? `# ${note}\n` : '') + doc + '\n');
     fs.writeFileSync(path.join(EMIT, `${name}.variables.json`), JSON.stringify(vars, null, 1) + '\n');
   };
+  write('0-module', DOC.modules, { g: pkg.moduleGroups.map(create => ({ create })), m: pkg.modules.map(create => ({ create })) }, 'Run first if the tenant has no "'+pkg.modules[0].id+'" module yet (the flows live in it).');
   write('1-records', DOC.records, recordVars(), 'Run first. Check that every fullyQualifiedTopicName in the result is set; delete any subscription that comes back without one before the gateway syncs it.');
   write('2-flows', DOC.flows, { f: pkg.flows.map(flowRow), v: pkg.flows.map(versionRow) }, 'Creates the flows and their 1.0.0 versions. Copy each returned createDataFlowVersion id into 3-deploy.');
   write('3-deploy', DOC.deploy, { p: pkg.flows.map(f => ({ dataFlowVersionId: `<version id of ${f.id} from step 2>`, forceStopPreviousVersions: true })) }, 'Replace the placeholders with the version ids from step 2.');
   write('4-bind', DOC.bind, { p: edgeFlows.map(f => ({ create: { id: `${pkg.gateway}.${f.id}`, deviceGatewayId: pkg.gateway, dataFlowId: f.id } })) }, 'Binds the edge flows to the gateway; the gateway picks them up on its next sync.');
   const pd = packageDefinition();
   write('5-package', PACKAGE_DOC, packageVars(pd), 'Optional: the Package Builder definition. Open it in Fuuz (Package Builder), lint, export the .fuuz archive, publish.');
-  log(`wrote 5 documents (+ variables) to ${EMIT}. Paste 1-4 into the API Explorer in order (5 is the optional package definition); see README.md.`);
+  log(`wrote 6 documents (+ variables) to ${EMIT}. Paste 0-4 into the API Explorer in order (5 is the optional package definition); see README.md.`);
   process.exit(0);
 }
 
@@ -97,8 +99,10 @@ async function main() {
   if (!APPLY && !TEARDOWN) { log('\n[DRY RUN] nothing written. --apply to install (needs FUUZ_API_URL + FUUZ_API_KEY), or --emit <dir> for the API Explorer route.'); return; }
   if (!T) { log('\nno tenant credentials: set FUUZ_API_URL + FUUZ_API_KEY (environment or docker/.env), or use --emit <dir>.'); process.exit(2); }
 
-  const ids = { d: pkg.devices.map(d => d.id), l: pkg.links.map(l => l.id), s: pkg.subscriptions.map(s => s.id), t: LEGACY.topics, f: TEARDOWN ? [...pkg.flows.map(f => f.id), ...LEGACY.flows] : pkg.flows.map(f => f.id) };
-  const ex = await gql(`query($d:[ID!],$l:[ID!],$s:[ID!],$t:[ID!],$f:[ID!]){
+  const ids = { d: pkg.devices.map(d => d.id), l: pkg.links.map(l => l.id), s: pkg.subscriptions.map(s => s.id), t: LEGACY.topics, f: TEARDOWN ? [...pkg.flows.map(f => f.id), ...LEGACY.flows] : pkg.flows.map(f => f.id), m: pkg.modules.map(x => x.id), g: pkg.moduleGroups.map(x => x.id) };
+  const ex = await gql(`query($d:[ID!],$l:[ID!],$s:[ID!],$t:[ID!],$f:[ID!],$m:[ID!],$g:[ID!]){
+    module(where:{id:{_in:$m}}, first:10){ edges{ node{ id } } }
+    moduleGroup(where:{id:{_in:$g}}, first:10){ edges{ node{ id } } }
     device(where:{id:{_in:$d}}, first:100){ edges{ node{ id } } }
     deviceGatewayDevice(where:{id:{_in:$l}}, first:100){ edges{ node{ id } } }
     deviceSubscription(where:{id:{_in:$s}}, first:100){ edges{ node{ id fullyQualifiedTopicName } } }
@@ -106,11 +110,11 @@ async function main() {
     dataFlow(where:{id:{_in:$f}}, first:10){ edges{ node{ id currentDeploymentId } } }
     deviceGatewayDataFlow(where:{dataFlowId:{_in:$f}}, first:10){ edges{ node{ id dataFlowId } } } }`, ids);
   const have = k => new Set(ex[k].edges.map(e => e.node.id));
-  const H = { d: have('device'), l: have('deviceGatewayDevice'), s: have('deviceSubscription'), t: have('topic'), f: have('dataFlow') };
+  const H = { d: have('device'), l: have('deviceGatewayDevice'), s: have('deviceSubscription'), t: have('topic'), f: have('dataFlow'), m: have('module'), g: have('moduleGroup') };
   const bound = new Set(ex.deviceGatewayDataFlow.edges.map(e => e.node.dataFlowId));
 
   if (TEARDOWN) {
-    log(`\nteardown: ${bound.size} gateway bindings, ${H.f.size} flows, ${H.t.size} legacy topic, ${H.s.size} subscriptions, ${H.l.size} links, ${H.d.size} devices`);
+    log(`\nteardown: ${bound.size} gateway bindings, ${H.f.size} flows, ${H.t.size} legacy topic, ${H.s.size} subscriptions, ${H.l.size} links, ${H.d.size} devices, ${H.m.size} module, ${H.g.size} module group`);
     if (!APPLY) { log('[DRY RUN] add --apply to remove them.'); return; }
     if (PACKAGE) { const pd = packageDefinition(); try { await del('PackageDefinitionSelection', pd.selections.map(x => x.id)); await del('PackageDefinitionVersion', [pd.version.id]); await del('PackageDefinition', [pd.definition.id]); log('removed the package definition'); } catch (e) { log('package definition: ' + e.message.slice(0, 160)); } }
     await del('DeviceGatewayDataFlow', ex.deviceGatewayDataFlow.edges.map(e => e.node.id));
@@ -119,6 +123,7 @@ async function main() {
     await del('DeviceSubscription', [...H.s]);
     await del('DeviceGatewayDevice', [...H.l]);
     await del('Device', [...H.d]);
+    try { await del('Module', [...H.m]); await del('ModuleGroup', [...H.g]); } catch (e) { log('module: ' + e.message.slice(0, 160) + ' (something else still uses it)'); }
     log('teardown done.');
     return;
   }
@@ -135,7 +140,11 @@ async function main() {
     log(`created ${out.createDevice.length} devices, ${out.createDeviceGatewayDevice.length} links, ${out.createDeviceSubscription.length} subscriptions (all with topics)`);
   } else { log('records: all present'); }
 
-  /* 2. flows (create + version), 3. deploy, 4. bind */
+  /* 2. the flows' module (and its group), owned by this package */
+  const ng = pkg.moduleGroups.filter(x => !H.g.has(x.id)), nm = pkg.modules.filter(x => !H.m.has(x.id));
+  if (ng.length + nm.length) { await gql(DOC.modules, { g: ng.map(create => ({ create })), m: nm.map(create => ({ create })) }); log(`created module ${nm.map(x => x.id).join(', ') || '-'} (group ${ng.map(x => x.id).join(', ') || '-'})`); }
+
+  /* 3. flows (create + version), deploy, bind */
   const newFlows = pkg.flows.filter(f => !H.f.has(f.id));
   if (newFlows.length) {
     const out = await gql(DOC.flows, { f: newFlows.map(flowRow), v: newFlows.map(versionRow) });

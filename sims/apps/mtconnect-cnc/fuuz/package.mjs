@@ -21,9 +21,9 @@ const PKG = JSON.parse(fs.readFileSync(path.join(HERE, 'machines.json'), 'utf8')
 const rich = text => ({ blocks: text.split('\n').map((t, i) => ({ key: `b${i}`, text: t, type: 'unstyled', depth: 0, inlineStyleRanges: [], entityRanges: [], data: {} })), entityMap: {} });
 const f = names => [...names, '_customFields._externalId'].map(name => ({ name }));
 const LINTER = { linterOptions: { lintOnSave: true, failOnError: true, ignoreSystemModels: false, ignoreEmptySelections: false,
-  /* the gateway (plant-sim-gateway) and the flows' module (equipment) are prerequisites in the target tenant,
-     not package content: a gateway registers itself, and the module belongs to the MES app */
-  ignoreErrors: { MissingDataModel: false, MissingModelDependency: true, MissingDataModelDependency: false, MissingDataDependency: true, MissingNullableDataDependency: true },
+  /* the gateway (plant-sim-gateway) is a prerequisite in the target tenant, not package content: a gateway
+     registers itself. The flows' module and its group ship in the package. */
+  ignoreErrors: { MissingDataModel: false, MissingModelDependency: true, MissingDataModelDependency: false, MissingDataDependency: true, MissingNullableDataDependency: false },
   ignoreWarnings: { InvalidMutationField: false, MissingRequiredField: false, MissingVersion: false, NoDataSelected: false, UnselectedScreen: false } } };
 
 export function packageDefinition() {
@@ -36,6 +36,8 @@ export function packageDefinition() {
   });
   const edge = p.flows.filter(x => x.bindToGateway);
   const selections = [
+    sel('ModuleGroup', p.moduleGroups, ['id', 'name', 'icon', 'description'], r => r.name, ['Module']),
+    sel('Module', p.modules, ['id', 'name', 'description', 'moduleGroupId'], r => r.name, ['DataFlow']),
     sel('Device', p.devices, ['id', 'name', 'description', 'deviceDriverId', 'configuration', 'active', 'statusSyncIntervalSeconds'], r => r.name, ['DeviceGatewayDevice']),
     sel('DeviceGatewayDevice', p.links, ['id', 'deviceGatewayId', 'deviceId'], r => r.id, ['DeviceSubscription']),
     sel('DeviceSubscription', p.subscriptions, ['id', 'name', 'description', 'configuration', 'deviceGatewayDeviceId', 'deviceSubscriptionTypeId', 'updateFrequencySeconds', 'publishLocalOnly'], r => r.name),

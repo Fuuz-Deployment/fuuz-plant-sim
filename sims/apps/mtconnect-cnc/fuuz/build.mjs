@@ -111,7 +111,10 @@ export function build() {
     { id: FLOW_POLL, header: { name: FLOW_POLL, dataFlowTypeId: 'Edge', moduleId: cfg.module, active: true, logLevelId: 'Info', description: 'Polls each MTConnect CNC agent (HTTP Client, GET /current) on a schedule, parses the XML and posts each snapshot into its device subscription (HTTP Server httpEndpoint) so any flow can listen to it.' }, nodes: poll, bindToGateway: true },
     { id: FLOW_LISTEN, header: { name: FLOW_LISTEN, dataFlowTypeId: 'Integration', moduleId: cfg.module, active: true, logLevelId: 'Info', description: 'Example consumer: listens to the CNC device subscriptions and logs each machine state.' }, nodes: listen }
   ];
-  return { gateway: GW, machines: cfg.machines, devices, links, subscriptions, flows };
+  /* the flows live in a module the package owns (and its group), so installing never depends on, or overwrites, another app's module */
+  const moduleGroups = [{ id: cfg.moduleGroup.id, name: cfg.moduleGroup.name, icon: cfg.moduleGroup.icon, description: cfg.moduleGroup.description }];
+  const modules = [{ id: cfg.module, name: cfg.moduleName, description: 'MTConnect CNC simulators: HTTP polling edge flow and the example listener (sims/apps/mtconnect-cnc/fuuz).', moduleGroupId: cfg.moduleGroup.id }];
+  return { gateway: GW, machines: cfg.machines, moduleGroups, modules, devices, links, subscriptions, flows };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
