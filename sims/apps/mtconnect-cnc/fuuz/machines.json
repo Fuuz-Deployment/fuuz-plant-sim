@@ -5,11 +5,28 @@
   "module": "equipment",
   "pollCron": "* * * * *",
   "pollEverySeconds": 5,
-  "ingest": { "port": 5741, "pathPrefix": "/mtconnect/" },
+  "ingest": {
+    "port": 5741,
+    "pathPrefix": "/mtconnect/"
+  },
+  "package": {
+    "id": "simsMtconnect",
+    "name": "Plant Sim MTConnect CNCs",
+    "version": "1.0.0",
+    "tags": [
+      "mtconnect",
+      "cnc",
+      "simulator",
+      "http",
+      "edge"
+    ],
+    "description": "MTConnect for Fuuz over the standard HTTP drivers. An edge flow polls each CNC agent (GET /current) every 5 s, shapes the XML into a snapshot and posts it into a device subscription on the gateway HTTP Server, one per machine; a backend flow listens to them.\nCompanion to the fuuz-plant-sim mtconnect-cnc simulators (FANUC lathe, Haas VF-2 and ST-20, Mori NHX 5000). Needs a device gateway with id plant-sim-gateway on the plant-floor network, and the MES app (module equipment).",
+    "versionNotes": "1.0.0: 6 HTTP devices, 4 httpEndpoint subscriptions, edge poll flow (bound to plant-sim-gateway) and the example listener flow."
+  },
   "machines": [
-    { "key": "cnc-fanuc-lathe",  "deviceId": "simsMtcFanucLathe",  "name": "sims: MTConnect FANUC 0i-TF lathe",  "baseUrl": "http://cnc-fanuc-lathe:5000" },
-    { "key": "cnc-haas-vf2",     "deviceId": "simsMtcHaasVf2",     "name": "sims: MTConnect Haas VF-2 (NGC)",    "baseUrl": "http://cnc-haas-vf2:8082" },
-    { "key": "cnc-haas-st20",    "deviceId": "simsMtcHaasSt20",    "name": "sims: MTConnect Haas ST-20 (NGC)",   "baseUrl": "http://cnc-haas-st20:8082" },
-    { "key": "cnc-mori-nhx5000", "deviceId": "simsMtcMoriNhx5000", "name": "sims: MTConnect Mori NHX 5000",      "baseUrl": "http://cnc-mori-nhx5000:5000" }
+    { "key": "cnc-fanuc-lathe", "deviceId": "simsMtcFanucLathe", "name": "sims: MTConnect FANUC 0i-TF lathe", "baseUrl": "http://cnc-fanuc-lathe:5000" },
+    { "key": "cnc-haas-vf2", "deviceId": "simsMtcHaasVf2", "name": "sims: MTConnect Haas VF-2 (NGC)", "baseUrl": "http://cnc-haas-vf2:8082" },
+    { "key": "cnc-haas-st20", "deviceId": "simsMtcHaasSt20", "name": "sims: MTConnect Haas ST-20 (NGC)", "baseUrl": "http://cnc-haas-st20:8082" },
+    { "key": "cnc-mori-nhx5000", "deviceId": "simsMtcMoriNhx5000", "name": "sims: MTConnect Mori NHX 5000", "baseUrl": "http://cnc-mori-nhx5000:5000" }
   ]
 }

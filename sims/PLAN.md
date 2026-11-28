@@ -512,6 +512,14 @@ finding:** the gateway's service user can call device functions, but cannot `exe
 authorized"). So the edge flow posts directly, and the device subscriptions are the hand-off to backend
 flows. Haas NGC has no PartCount; the snapshot uses its M30 counter.
 
+**Fuuz package (2026-11-28):** the same records are a Package Builder package, `simsMtconnect` 1.0.0
+("Plant Sim MTConnect CNCs"), created in mesIsa95 from `fuuz/package.mjs`: Device ×6, DeviceGatewayDevice ×6,
+DeviceSubscription ×4, DataFlow ×2, DeviceGatewayDataFlow ×1. The linter is clean once the gateway and module
+dependency checks are ignored: `plant-sim-gateway` and the MES `equipment` module are prerequisites, not content.
+**Findings:** only Fuuz's app management user may set a package's `applicationPublisherId`, `readOnly` or
+`exportedFileId`, so App Store publishing is theirs. The poll flow's gateway binding now has a fixed id
+(`plant-sim-gateway.simsMtconnectPoll`) so the package can select it. The EdgePublish binding was removed.
+
 | Wave | Work | Size |
 |---|---|---|
 | **0. Foundation** ✅ | `sims/core`, `sims/ui`, app template, workspace, root compose, network; port `rng`, signals and failure curves from `sim/` | L |

@@ -5,6 +5,8 @@
  *   node install.mjs                       DRY RUN: what would be created (no tenant access needed)
  *   node install.mjs --apply               create everything, deploy the flows, bind the edge flows to the gateway
  *   node install.mjs --teardown [--apply]  remove exactly what this package creates
+ *   node install.mjs --package [--apply] also create the Fuuz Package Builder definition (package.mjs), to
+ *                                          export as a .fuuz archive and publish to the App Store
  *   node install.mjs --emit <dir>          write numbered GraphQL documents + variables to paste into the
  *                                          tenant's API Explorer (no API key needed; see README)
  *
@@ -18,13 +20,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from './build.mjs';
+import { packageDefinition, PACKAGE_DOC, packageVars } from './package.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../../../..');
 const argv = process.argv.slice(2);
 const has = f => argv.includes(f);
 const opt = (f, d) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : d);
-const APPLY = has('--apply'), TEARDOWN = has('--teardown'), EMIT = opt('--emit', null);
+const PACKAGE = has('--package'), APPLY = has('--apply'), TEARDOWN = has('--teardown'), EMIT = opt('--emit', null);
 const log = (...a) => console.log(...a);
 const pkg = build();
 /* records from earlier versions of this package (topic hand-off, executeFlow hand-off); teardown removes them too */
@@ -59,8 +62,10 @@ if (EMIT) {
   write('1-records', DOC.records, recordVars(), 'Run first. Check that every fullyQualifiedTopicName in the result is set; delete any subscription that comes back without one before the gateway syncs it.');
   write('2-flows', DOC.flows, { f: pkg.flows.map(flowRow), v: pkg.flows.map(versionRow) }, 'Creates the flows and their 1.0.0 versions. Copy each returned createDataFlowVersion id into 3-deploy.');
   write('3-deploy', DOC.deploy, { p: pkg.flows.map(f => ({ dataFlowVersionId: `<version id of ${f.id} from step 2>`, forceStopPreviousVersions: true })) }, 'Replace the placeholders with the version ids from step 2.');
-  write('4-bind', DOC.bind, { p: edgeFlows.map(f => ({ create: { deviceGatewayId: pkg.gateway, dataFlowId: f.id } })) }, 'Binds the edge flows to the gateway; the gateway picks them up on its next sync.');
-  log(`wrote 4 documents (+ variables) to ${EMIT}. Paste each into the API Explorer in order; see README.md.`);
+  write('4-bind', DOC.bind, { p: edgeFlows.map(f => ({ create: { id: `${pkg.gateway}.${f.id}`, deviceGatewayId: pkg.gateway, dataFlowId: f.id } })) }, 'Binds the edge flows to the gateway; the gateway picks them up on its next sync.');
+  const pd = packageDefinition();
+  write('5-package', PACKAGE_DOC, packageVars(pd), 'Optional: the Package Builder definition. Open it in Fuuz (Package Builder), lint, export the .fuuz archive, publish.');
+  log(`wrote 5 documents (+ variables) to ${EMIT}. Paste 1-4 into the API Explorer in order (5 is the optional package definition); see README.md.`);
   process.exit(0);
 }
 
@@ -107,6 +112,7 @@ async function main() {
   if (TEARDOWN) {
     log(`\nteardown: ${bound.size} gateway bindings, ${H.f.size} flows, ${H.t.size} legacy topic, ${H.s.size} subscriptions, ${H.l.size} links, ${H.d.size} devices`);
     if (!APPLY) { log('[DRY RUN] add --apply to remove them.'); return; }
+    if (PACKAGE) { const pd = packageDefinition(); try { await del('PackageDefinitionSelection', pd.selections.map(x => x.id)); await del('PackageDefinitionVersion', [pd.version.id]); await del('PackageDefinition', [pd.definition.id]); log('removed the package definition'); } catch (e) { log('package definition: ' + e.message.slice(0, 160)); } }
     await del('DeviceGatewayDataFlow', ex.deviceGatewayDataFlow.edges.map(e => e.node.id));
     for (const id of H.f) { try { await gql('mutation($p:[DataFlowUpdatePayloadInput!]!){ updateDataFlow(payload:$p){ id } }', { p: [{ where: { id }, update: { active: false } }] }); await del('DataFlow', [id]); } catch (e) { log(`flow ${id}: ${e.message.slice(0, 160)} (left inactive; delete it in the UI)`); } }
     await del('Topic', [...H.t]);
@@ -138,7 +144,13 @@ async function main() {
     log('deployed', out.createDataFlowVersion.map(v => `${v.dataFlowId} ${v.number}`).join(', '));
   } else { log('flows: all present (edit them in the designer, or tear down and re-install to pick up a rebuilt package)'); }
   const toBind = edgeFlows.filter(f => !bound.has(f.id));
-  if (toBind.length) { await gql(DOC.bind, { p: toBind.map(f => ({ create: { deviceGatewayId: pkg.gateway, dataFlowId: f.id } })) }); log(`bound to ${pkg.gateway}: ${toBind.map(f => f.id).join(', ')}`); }
+  if (toBind.length) { await gql(DOC.bind, { p: toBind.map(f => ({ create: { id: `${pkg.gateway}.${f.id}`, deviceGatewayId: pkg.gateway, dataFlowId: f.id } })) }); log(`bound to ${pkg.gateway}: ${toBind.map(f => f.id).join(', ')}`); }
+  if (PACKAGE) {
+    const pd = packageDefinition();
+    const have = await gql('query($i:[ID!]){ packageDefinitionVersion(where:{id:{_in:$i}}){ edges{ node{ id readOnly } } } }', { i: [pd.version.id] });
+    if (have.packageDefinitionVersion.edges.length) { log(`package ${pd.version.id} already exists (bump package.version in machines.json for a new one)`); }
+    else { await gql(PACKAGE_DOC, packageVars(pd)); log(`created package definition ${pd.definition.id} ${pd.version.version}: open it in Package Builder to lint and export`); }
+  }
   log('\ndone. The gateway picks the edge flows up on its next sync; data starts on the next minute.');
 }
 
