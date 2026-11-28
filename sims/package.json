@@ -14,7 +14,10 @@
     "apps/opcua-food-plant",
     "apps/opcua-mes",
     "apps/modbus-fanuc-robot",
-    "apps/mqtt-factory"
+    "apps/mqtt-factory",
+    "apps/mtconnect-cnc",
+    "apps/s7-siemens",
+    "apps/enip-logix"
   ],
   "scripts": {
     "build": "npm run build -w @plant-sim/sim-ui",

@@ -1,0 +1,31 @@
+# Template app. Runs alone:   docker compose -f apps/mtconnect-cnc/docker-compose.yml up -d --build   (from sims/)
+# or with every app:          docker compose --profile template up -d --build                    (from sims/, root compose)
+#
+# Every app's compose file declares the same `plant-floor` network (identical definitions merge
+# when the root compose includes them). Each device gets a static IP and listens on its REAL
+# protocol port there, like a machine on an OT subnet; host ports are only for tools on the PC.
+
+services:
+  mtconnect-cnc:
+    build: { context: ../.., dockerfile: apps/mtconnect-cnc/Dockerfile }
+    image: plant-sim/mtconnect-cnc:0.1.0
+    hostname: mtconnect-cnc
+    environment:
+      PRESET: ${MTCONNECT_CNC_PRESET:-example-device}
+      DEVICE_NAME: ${MTCONNECT_CNC_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${MTCONNECT_CNC_ADVERTISE_HOST:-localhost}
+    ports:
+      - "${MTCONNECT_CNC_UI_PORT:-7021}:8080"        # config UI + control API
+      - "${MTCONNECT_CNC_PROTOCOL_PORT:-7091}:7000"  # the template protocol
+    volumes: ["mtconnect-cnc-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.21 }
+    restart: unless-stopped
+
+volumes:
+  mtconnect-cnc-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

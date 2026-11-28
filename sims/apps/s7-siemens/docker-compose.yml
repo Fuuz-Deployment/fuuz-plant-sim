@@ -1,0 +1,31 @@
+# Template app. Runs alone:   docker compose -f apps/s7-siemens/docker-compose.yml up -d --build   (from sims/)
+# or with every app:          docker compose --profile template up -d --build                    (from sims/, root compose)
+#
+# Every app's compose file declares the same `plant-floor` network (identical definitions merge
+# when the root compose includes them). Each device gets a static IP and listens on its REAL
+# protocol port there, like a machine on an OT subnet; host ports are only for tools on the PC.
+
+services:
+  s7-siemens:
+    build: { context: ../.., dockerfile: apps/s7-siemens/Dockerfile }
+    image: plant-sim/s7-siemens:0.1.0
+    hostname: s7-siemens
+    environment:
+      PRESET: ${S7_SIEMENS_PRESET:-example-device}
+      DEVICE_NAME: ${S7_SIEMENS_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${S7_SIEMENS_ADVERTISE_HOST:-localhost}
+    ports:
+      - "${S7_SIEMENS_UI_PORT:-7041}:8080"        # config UI + control API
+      - "${S7_SIEMENS_PROTOCOL_PORT:-7091}:7000"  # the template protocol
+    volumes: ["s7-siemens-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.41 }
+    restart: unless-stopped
+
+volumes:
+  s7-siemens-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

@@ -20,9 +20,9 @@ include:
   - apps/modbus-fanuc-robot/docker-compose.yml
   - apps/mqtt-factory/docker-compose.yml
   # wave 2:
-  # - apps/mtconnect-cnc/docker-compose.yml
-  # - apps/s7-siemens/docker-compose.yml
-  # - apps/enip-logix/docker-compose.yml
+  - apps/mtconnect-cnc/docker-compose.yml
+  - apps/s7-siemens/docker-compose.yml
+  - apps/enip-logix/docker-compose.yml
 
 networks:
   plant-floor:
