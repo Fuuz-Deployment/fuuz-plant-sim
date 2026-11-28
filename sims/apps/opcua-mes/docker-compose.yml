@@ -1,0 +1,31 @@
+# Template app. Runs alone:   docker compose -f apps/opcua-mes/docker-compose.yml up -d --build   (from sims/)
+# or with every app:          docker compose --profile template up -d --build                    (from sims/, root compose)
+#
+# Every app's compose file declares the same `plant-floor` network (identical definitions merge
+# when the root compose includes them). Each device gets a static IP and listens on its REAL
+# protocol port there, like a machine on an OT subnet; host ports are only for tools on the PC.
+
+services:
+  opcua-mes:
+    build: { context: ../.., dockerfile: apps/opcua-mes/Dockerfile }
+    image: plant-sim/opcua-mes:0.1.0
+    hostname: opcua-mes
+    environment:
+      PRESET: ${OPCUA_MES_PRESET:-example-device}
+      DEVICE_NAME: ${OPCUA_MES_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${OPCUA_MES_ADVERTISE_HOST:-localhost}
+    ports:
+      - "${OPCUA_MES_UI_PORT:-7012}:8080"        # config UI + control API
+      - "${OPCUA_MES_PROTOCOL_PORT:-7091}:7000"  # the template protocol
+    volumes: ["opcua-mes-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.12 }
+    restart: unless-stopped
+
+volumes:
+  opcua-mes-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

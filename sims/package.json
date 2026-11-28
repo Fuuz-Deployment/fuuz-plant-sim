@@ -4,11 +4,17 @@
   "private": true,
   "description": "Equipment simulators (one app per protocol / device type) on a shared core and config UI. See PLAN.md.",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "workspaces": [
     "core",
     "ui",
-    "apps/_template"
+    "apps/_template",
+    "apps/opcua-food-plant",
+    "apps/opcua-mes",
+    "apps/modbus-fanuc-robot",
+    "apps/mqtt-factory"
   ],
   "scripts": {
     "build": "npm run build -w @plant-sim/sim-ui",

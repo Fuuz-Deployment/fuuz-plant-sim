@@ -15,10 +15,10 @@ name: plant-sims
 include:
   - apps/_template/docker-compose.yml
   # wave 1 (add as each app lands):
-  # - apps/opcua-food-plant/docker-compose.yml
-  # - apps/opcua-mes/docker-compose.yml
-  # - apps/modbus-fanuc-robot/docker-compose.yml
-  # - apps/mqtt-factory/docker-compose.yml
+  - apps/opcua-food-plant/docker-compose.yml
+  - apps/opcua-mes/docker-compose.yml
+  - apps/modbus-fanuc-robot/docker-compose.yml
+  - apps/mqtt-factory/docker-compose.yml
   # wave 2:
   # - apps/mtconnect-cnc/docker-compose.yml
   # - apps/s7-siemens/docker-compose.yml
