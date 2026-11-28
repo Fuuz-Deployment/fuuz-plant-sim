@@ -78,6 +78,12 @@ npm test                                              # 20 tests; the 2 cppagent
 docker build -f apps/mtconnect-cnc/Dockerfile -t plant-sim/mtconnect-cnc:0.1.0 .   # from sims/
 ```
 
+## Connecting to Fuuz
+Fuuz has no MTConnect driver. [fuuz/](fuuz/README.md) is an installable package that polls the agents
+with the gateway's HTTP Client driver (edge flow, every 5 s), posts each machine's snapshot into a device
+subscription on the gateway's HTTP Server, and includes an example backend flow that listens to them.
+Install it with `node apps/mtconnect-cnc/fuuz/install.mjs --apply` (or `--emit <dir>` for the API Explorer).
+
 ## Known differences from real machines
 - cppagent's header `version` is its own build (`2.8.0.6`) whatever `SchemaVersion` is set, and it
   adds an Agent device (FANUC preset; hidden for MAPPS with `disableAgentDevice`) and

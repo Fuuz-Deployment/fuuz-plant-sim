@@ -1,0 +1,15 @@
+{
+  "$comment": "The CNCs the MTConnect package polls. key = the compose service (plant-floor host name); baseUrl is how the gateway reaches its MTConnect agent. Edit, then `node build.mjs`.",
+  "tenant": "mesIsa95",
+  "gateway": "plant-sim-gateway",
+  "module": "equipment",
+  "pollCron": "* * * * *",
+  "pollEverySeconds": 5,
+  "ingest": { "port": 5741, "pathPrefix": "/mtconnect/" },
+  "machines": [
+    { "key": "cnc-fanuc-lathe",  "deviceId": "simsMtcFanucLathe",  "name": "sims: MTConnect FANUC 0i-TF lathe",  "baseUrl": "http://cnc-fanuc-lathe:5000" },
+    { "key": "cnc-haas-vf2",     "deviceId": "simsMtcHaasVf2",     "name": "sims: MTConnect Haas VF-2 (NGC)",    "baseUrl": "http://cnc-haas-vf2:8082" },
+    { "key": "cnc-haas-st20",    "deviceId": "simsMtcHaasSt20",    "name": "sims: MTConnect Haas ST-20 (NGC)",   "baseUrl": "http://cnc-haas-st20:8082" },
+    { "key": "cnc-mori-nhx5000", "deviceId": "simsMtcMoriNhx5000", "name": "sims: MTConnect Mori NHX 5000",      "baseUrl": "http://cnc-mori-nhx5000:5000" }
+  ]
+}

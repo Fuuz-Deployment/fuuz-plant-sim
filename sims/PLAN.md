@@ -501,6 +501,17 @@ on every tick once a cycle ended mid-tick (regression test added). The Fuuz mqtt
 edge-node publisher, not a host, so Sparkplug reaches Fuuz only as raw MQTT. Teardown:
 `node tools/fuuz-wire.mjs --teardown --apply` (needs API credentials) or delete ids starting `sims`.
 
+**MTConnect through Fuuz HTTP drivers (2026-11-28):** `apps/mtconnect-cnc/fuuz/` is an installable
+package: 4 HTTP Client devices (one per agent), an HTTP Server on the gateway (port 5741) with one httpEndpoint
+device subscription per CNC, an edge flow `simsMtconnectPoll` (minute cron plus a 5 s delay chain; GET
+/current → xmlToJson → shape → POST /mtconnect/<machine>) and an example backend listener
+`simsMtconnectListener`. Installed and verified in mesIsa95: the listener logs all four machines every
+5 s (e.g. `cnc-fanuc-lathe: ACTIVE / AUTOMATIC / program O1001 / parts 1353 / alarms 0`). **Hand-off
+finding:** the gateway's service user can call device functions, but cannot `executeFlow` a backend flow
+(403: needs `orchestration:executeFlow`), publish to a tenant topic, or subscribe to one ("User is not
+authorized"). So the edge flow posts directly, and the device subscriptions are the hand-off to backend
+flows. Haas NGC has no PartCount; the snapshot uses its M30 counter.
+
 | Wave | Work | Size |
 |---|---|---|
 | **0. Foundation** ✅ | `sims/core`, `sims/ui`, app template, workspace, root compose, network; port `rng`, signals and failure curves from `sim/` | L |

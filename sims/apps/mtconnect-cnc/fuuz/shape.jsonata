@@ -1,0 +1,60 @@
+(
+  /* input: { machine, doc } where doc is MTConnectStreams from xmlToJson (attribute key "@", character key "_",
+     explicitArray false); output: one snapshot of that machine */
+  $machine := machine;
+  $num := function($s) { $type($s) = "string" and $contains($s, /^-?[0-9]+([.][0-9]+)?([eE][-+]?[0-9]+)?$/) ? $number($s) : $s };
+  $arr := function($x) { $type($x) = "array" ? $x : ($exists($x) ? [$x] : []) };
+  $doc := doc.MTConnectStreams;
+  $hdr := $doc.Header.`@`;
+  $devs := $arr($doc.Streams.DeviceStream)[`@`.name != "Agent"];
+  $dev := $devs[0];
+  $obs := $arr($dev.ComponentStream).(
+    $c := $;
+    $cs := $c.`@`;
+    $append(
+      $append(
+        $arr($c.Samples) ~> $map(function($grp) { $each($grp, function($v, $k) { $arr($v).{
+          "component": $cs.component, "componentId": $cs.componentId, "componentName": $cs.name,
+          "category": "SAMPLE", "type": $k, "dataItemId": `@`.dataItemId, "name": `@`.name, "subType": `@`.subType,
+          "timestamp": `@`.timestamp, "sequence": $number(`@`.sequence),
+          "value": $exists(`_`) ? $num(`_`) : ($type($) = "string" ? $num($) : null)
+        } }) }),
+        $arr($c.Events) ~> $map(function($grp) { $each($grp, function($v, $k) { $arr($v).{
+          "component": $cs.component, "componentId": $cs.componentId, "componentName": $cs.name,
+          "category": "EVENT", "type": $k, "dataItemId": `@`.dataItemId, "name": `@`.name, "subType": `@`.subType,
+          "timestamp": `@`.timestamp, "sequence": $number(`@`.sequence),
+          "value": $exists(`_`) ? `_` : ($type($) = "string" ? $ : null)
+        } }) })
+      ),
+      $arr($c.Condition) ~> $map(function($grp) { $each($grp, function($v, $k) { $arr($v).{
+        "component": $cs.component, "componentId": $cs.componentId, "componentName": $cs.name,
+        "category": "CONDITION", "type": `@`.type, "dataItemId": `@`.dataItemId, "name": `@`.name,
+        "timestamp": `@`.timestamp, "sequence": $number(`@`.sequence),
+        "value": $k, "nativeCode": `@`.nativeCode, "nativeSeverity": `@`.nativeSeverity, "qualifier": `@`.qualifier,
+        "text": $exists(`_`) ? `_` : ($type($) = "string" ? $ : null)
+      } }) })
+    )
+  );
+  $obs := $reduce($obs, function($acc, $o) { $append($acc, $o) }, []);
+  $first := function($t) { $obs[type = $t][0].value };
+  {
+    "machine": $machine,
+    "device": $dev.`@`.name,
+    "uuid": $dev.`@`.uuid,
+    "sender": $hdr.sender,
+    "agentVersion": $hdr.version,
+    "instanceId": $hdr.instanceId,
+    "nextSequence": $number($hdr.nextSequence),
+    "polledAt": $now(),
+    "availability": $first("Availability"),
+    "emergencyStop": $first("EmergencyStop"),
+    "execution": $first("Execution"),
+    "controllerMode": $first("ControllerMode"),
+    "program": $first("Program"),
+    /* Haas NGC has no PartCount: its part counter is the M30 counter (Message M30Counter1) */
+    "partCount": $num($exists($first("PartCount")) ? $first("PartCount") : $obs[name = "M30Counter1"][0].value),
+    "conditions": [$obs[category = "CONDITION" and value != "Normal"].{ "type": type, "level": value, "nativeCode": nativeCode, "text": text, "dataItemId": dataItemId }],
+    "values": $merge($obs[category != "CONDITION"].{ (name ? name : dataItemId): value }),
+    "observations": $obs
+  }
+)
