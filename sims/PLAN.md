@@ -496,7 +496,7 @@ ethernetIpPlc driver at 1 req/s; **MQTT** factory consumed by the Fuuz mqttClien
 the Fuuz modbusTCP driver connects only when the gateway initialises the device and **does not
 reconnect after the device drops** (a sim restart left it failing every scan with "Modbus client is
 disconnected" while its status check still reported OK; toggling the device inactive/active did not
-recover it). Recovery needs a gateway restart. Also found and fixed: the robot sim's motion loop threw
+recover it). Recovery needs a gateway restart: after `docker restart plant-sim-gateway-1` (and `netctl`, which shares its network namespace) the driver re-initialised and the robot is read at 6 req/s with no errors; all five devices were then being read with zero errors and the gateway reported socketActive again. Also found and fixed: the robot sim's motion loop threw
 on every tick once a cycle ended mid-tick (regression test added). The Fuuz mqttSparkplugB driver is an
 edge-node publisher, not a host, so Sparkplug reaches Fuuz only as raw MQTT. Teardown:
 `node tools/fuuz-wire.mjs --teardown --apply` (needs API credentials) or delete ids starting `sims`.
