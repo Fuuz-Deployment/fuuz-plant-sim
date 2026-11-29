@@ -1,0 +1,62 @@
+# Live device dashboards
+
+One native Fuuz screen per simulator device. Each shows the device's health, every subscription's value,
+gauges, counters and trends that update in real time, and the native **Event Console** (in a collapsible panel)
+bound to the same device.
+
+| Screen | Route | Device |
+|---|---|---|
+| Plant Sim Food Plant Dashboard | `/simsFoodPlant/plantSimFoodPlantDashboard` | `simsFoodPlantOpcua` (OPC UA) |
+| Plant Sim MES Dashboard | `/simsMes/plantSimMesDashboard` | `simsMesOpcua` (OPC UA) |
+| Plant Sim ControlLogix Dashboard | `/simsLogix/plantSimControlLogixDashboard` | `simsLogixL83e` (EtherNet/IP) |
+| Plant Sim FANUC Robot Dashboard | `/simsRobot/plantSimFanucRobotDashboard` | `simsRobotModbus` (Modbus TCP) |
+| Plant Sim MQTT Factory Dashboard | `/simsMqtt/plantSimMqttFactoryDashboard` | `simsMqttFactory` (MQTT, UNS + Sparkplug B) |
+
+## How it works
+
+The screens are canvas (native) screens using the flow-generated HTML pattern:
+
+```
+Screen ─ Form ── $executeFlow("simsDeviceDashboard", { device, theme }) ── DisplayText (markdown: <iframe srcdoc>)
+       └ Container (collapsible "Live event console") ── Event Console (bindingKey = the device's subscriptions)
+```
+
+- **`simsDeviceDashboard`** (System flow, module `simsShared`) renders the page for any device:
+  request, then *Read Current Values* (one `$executeDeviceFunction` read through the gateway, inside a try/catch),
+  then *Render*, which returns the page as the `srcdoc` of an iframe.
+- **The page** (`page.js`, `page.css`, plain DOM + SVG, no libraries) runs same-origin with Fuuz, as the signed-in
+  user. It starts from the values the flow read, then:
+  - streams live values from the platform's Socket.IO subscription bus, bound to
+    `mfgx.tenant.<tenant>.deviceSubscription.<type>.<driver>.<device>.<gateway>.<subType>.#`;
+  - polls device health (Device, DeviceGatewayDevice, DeviceGateway) over GraphQL every 15 s.
+- **Layouts** are data, in `devices.mjs`: labels, units, gauges, state colours, trends, Modbus register decoding.
+
+## Access
+
+`access.mjs` defines the shared records every package ships with the same ids:
+
+- Role `plantSimulators` ("Plant Simulators"), whose menu is one group linking every dashboard;
+- AccessControlPolicy `plantSimulatorsView`: the dashboard screens, executing the render flow, querying
+  `internetOfThings` models, and `websocket:deviceSubscription:*`;
+- AccessControlPolicyGroup `plantSimulatorsViewers`, joined to the policy and the role;
+- a Route per dashboard.
+
+After installing, assign yourself the **Plant Simulators** role (Access Control → Users), then switch to it.
+
+## Build and push (in the tenant the records are built in)
+
+```powershell
+node build.mjs          # dist/: the flow and each screen design, with a sandbox lint and a parse check
+node preview.mjs        # dist/preview/<device>.html: each page fed with fake data, to check layout offline
+node push.mjs           # create or update the flow and screens through the tenant's MCP server, then deploy
+node access.mjs         # prints the GraphQL that creates routes, role, policy and policy group
+```
+
+`push.mjs` sends its arguments through `../tools/mcp-call.mjs`, which reads the MCP server's URL and token from
+`~/.claude.json`; the flow is too large to send through a chat turn.
+
+## Subscriptions publish every scan
+
+The dashboards need every value, not just changes, so `tools/fuuz-wire.mjs` creates the OPC UA, Logix and
+Modbus subscriptions with `continuousValues: true`. (The EtherNet/IP driver still publishes on change only; the
+flow's starting read covers values that rarely change.)

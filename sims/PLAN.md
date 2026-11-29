@@ -560,3 +560,17 @@ tenant, no commits or pushes without your OK.
 7. Add the Omron NJ/NX persona to `enip-logix` (cheap, since FactoryTalk Optix's Omron driver needs
    no tag browsing)?
 8. Is FactoryTalk Optix one of the clients each app must pass, alongside the Fuuz gateway?
+
+**Native-driver packages (2026-11-29):** `sims/fuuz/` builds one package per native-driver simulator (Food Plant, MES,
+Logix, Robot, MQTT), each holding the Device, its DeviceGatewayDevice and its DeviceSubscriptions. All five were created,
+linted and exported (1.0.0) in mesIsa95, then installed in mesIsa88Development through Manual Installation.
+**Food Plant, Logix, Robot and MQTT passed:** the installs completed, the test gateway picked up the devices, and the
+Event Explorer showed live data on their subscriptions (values that never change only publish once).
+**MES failed** with "Cannot create DeviceSubscription data: 11 documents have conflicting unique fields." No MES name
+exists in isa88. The 11 records are the Food Plant's, the only other `nodeValues` subscriptions there. The installer
+seems to check `deviceSubscriptionTypeId` as unique on its own; the database doesn't (mesIsa95 holds both sets). So a
+tenant can only take one OPC UA package by installer until Fuuz fixes this. The MES Device and DeviceGatewayDevice
+were created before the error.
+**MES subscriptions created by hand:** the same 12 records, created with a plain `createDeviceSubscription` in isa88's
+API Explorer, were accepted beside the Food Plant's, which confirms the conflict is only the installer's check. All 12
+showed live MES data in the Event Explorer, so all five simulators now stream into isa88.
