@@ -128,7 +128,7 @@ html,body{margin:0;background:var(--mes-bg-page);color:var(--mes-text-primary);f
 @media (prefers-reduced-motion:reduce){.fz-pill,.fz-pill[data-pulse="true"] .fz-pill-dot{animation:none;transition:none}}
 
 /* page frame */
-.wrap{padding:16px 0 0}
+.wrap{padding:31px 15px 16px}
 .fz-hdr{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .fz-hdr .sp{flex:1}
 .fz-hdr .fz-pill-group{margin-top:8px}
