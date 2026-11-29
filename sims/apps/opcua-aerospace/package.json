@@ -1,0 +1,20 @@
+{
+  "name": "@plant-sim/opcua-aerospace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OPC UA aerostructures plant simulator: composite layup, autoclave cure, 5-axis machining, NDT, CMM, assembly jigs and serialized traceability (AS9100).",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec --test-timeout=600000 \"test/*.test.mjs\"",
+    "make-preset": "node scripts/make-preset.mjs"
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0",
+    "node-opcua": "2.186.15"
+  }
+}

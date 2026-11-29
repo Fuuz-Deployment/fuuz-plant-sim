@@ -6,6 +6,25 @@
  */
 export const factoryDevices = sub => [
   {
+    id: 'simsAerospaceOpcua', name: 'sims: ACME Aerostructures plant (OPC UA)', driver: 'opcuaClient', uiPort: 7091, opcuaPort: 4891, opcuaPath: '/UA/Aerospace',
+    configuration: { endpoint: 'opc.tcp://opcua-aerospace:4840/UA/Aerospace', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
+    async subscriptions() {
+      /* [key, path under ENT-ACME/SITE-WICHITA] from apps/opcua-aerospace/README.md "Fuuz subscriptions" (one OPC UA session each) */
+      const face = [
+        ['cr_temp', 'AREA-COMPOSITES/LINE-CLEANROOM/CR01/Temp'], ['afp_ply_count', 'AREA-COMPOSITES/LINE-LAYUP/LAY01/PlyCount'],
+        ['ac1_phase', 'AREA-COMPOSITES/LINE-CURE/AC01/Phase'], ['ac1_phase_text', 'AREA-COMPOSITES/LINE-CURE/AC01/PhaseText'],
+        ['ac1_lag_tc', 'AREA-COMPOSITES/LINE-CURE/AC01/LagTC'], ['ac1_load_id', 'AREA-COMPOSITES/LINE-CURE/AC01/LoadId'],
+        ['cnc1_program_state', 'AREA-MACHINING/LINE-5AXIS/CNC01/Production/ActiveProgram/State'], ['cnc1_spindle_load', 'AREA-MACHINING/LINE-5AXIS/CNC01/Monitoring/Spindle1/Load'],
+        ['cnc1_parts_produced', 'AREA-MACHINING/LINE-5AXIS/CNC01/Production/PartsProduced'], ['ut1_indications', 'AREA-QUALITY/LINE-NDT/UT01/Indications'],
+        ['cmm_kc_cpk', 'AREA-QUALITY/LINE-CMM/CMM01/KC07/Cpk'], ['jig1_fasteners', 'AREA-ASSEMBLY/LINE-JIGS/JIG01/FastenersInstalled'],
+        ['work_order', 'AREA-OPS/LINE-TRACE/MES01/WorkOrder'], ['serial_started', 'AREA-OPS/LINE-TRACE/MES01/LastSerialStarted'],
+        ['ncr_open', 'AREA-OPS/LINE-TRACE/MES01/NCROpen'], ['fpy', 'AREA-OPS/LINE-TRACE/MES01/FirstPassYield'],
+        ['alarm_code', 'AREA-OPS/LINE-SCADA/ALM01/ActiveAlarmCode'], ['alarm_text', 'AREA-OPS/LINE-SCADA/ALM01/ActiveAlarmText']
+      ];
+      return face.map(([key, p]) => ({ t: { id: key }, row: sub(this.id, key, p, 'nodeValues', { nodes: ['ns=1;s=ENT-ACME/SITE-WICHITA/' + p], storeAndForward: false, continuousValues: true }, 'aerospace ' + p.split('/').slice(-2).join('/')) }));
+    }
+  },
+  {
     id: 'simsCheeseLogix', name: 'sims: ACME Creamery cheese plant (ControlLogix 1756-L85E)', driver: 'ethernetIpPlc', uiPort: 7092,
     configuration: { ip: '172.30.0.92', slot: 0, scanRateSeconds: 1 },   /* the static plant-floor IP, as for simsLogixL83e */
     async subscriptions() {

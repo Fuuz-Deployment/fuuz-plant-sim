@@ -1,0 +1,37 @@
+# OPC UA aerostructures plant. Runs alone:  docker compose -p plant-sims -f apps/opcua-aerospace/docker-compose.yml up -d --build   (from sims/)
+# or with every app:                       docker compose up -d --build                                                         (from sims/, root compose)
+#
+# On the plant-floor network the server is opc.tcp://opcua-aerospace:4840/UA/Aerospace (172.30.0.91:4840),
+# which is what the Fuuz gateway uses once it joins the network. From the PC it is
+# opc.tcp://localhost:4891/UA/Aerospace: that URL is also advertised by the server, because OPC UA
+# clients reconnect to the endpoint URL the server returns.
+
+services:
+  opcua-aerospace:
+    build: { context: ../.., dockerfile: apps/opcua-aerospace/Dockerfile }
+    image: plant-sim/opcua-aerospace:0.1.0
+    hostname: opcua-aerospace
+    environment:
+      PRESET: ${OPCUA_AEROSPACE_PRESET:-aerostructures-plant}
+      DEVICE_NAME: ${OPCUA_AEROSPACE_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${OPCUA_AEROSPACE_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${OPCUA_AEROSPACE_PROTOCOL_PORT:-4891}
+      # every name a client may use for this server (the compose service name and localhost are built in)
+      OPCUA_ALT_HOSTS: 172.30.0.91${OPCUA_AEROSPACE_ALT_HOSTS:+,${OPCUA_AEROSPACE_ALT_HOSTS}}
+      # the port-mapped URLs host-side clients use
+      OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${OPCUA_AEROSPACE_PROTOCOL_PORT:-4891}/UA/Aerospace,opc.tcp://${OPCUA_AEROSPACE_ADVERTISE_HOST:-localhost}:${OPCUA_AEROSPACE_PROTOCOL_PORT:-4891}/UA/Aerospace
+    ports:
+      - "${OPCUA_AEROSPACE_UI_PORT:-7091}:8080"        # config UI + control API
+      - "${OPCUA_AEROSPACE_PROTOCOL_PORT:-4891}:4840"  # OPC UA
+    volumes: ["opcua-aerospace-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.91 }
+    restart: unless-stopped
+
+volumes:
+  opcua-aerospace-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }
