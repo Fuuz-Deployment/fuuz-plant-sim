@@ -312,3 +312,7 @@ DEVICES.push({
       { type: 'trend', label: 'UPS load', unit: '%', series: [{ key: 'UPSA_LoadPct', label: 'UPS-A', color: TEAL }, { key: 'UPSB_LoadPct', label: 'UPS-B', color: PURPLE }, { key: 'UPSA_BatterySoc', label: 'UPS-A battery', color: AMBER }] } ] }
   ]
 });
+
+/* the four factory simulators (factories.mjs) */
+import { FACTORIES } from './factories.mjs';
+DEVICES.push(...FACTORIES);

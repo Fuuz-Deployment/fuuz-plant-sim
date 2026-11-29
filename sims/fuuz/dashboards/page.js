@@ -81,7 +81,13 @@
     var arr = v && !Array.isArray(v) && v.values ? v.values : v; if (!Array.isArray(arr)) { return; }
     ds.forEach(function (d) {
       var x;
-      if (d.float) { var lo = arr[d.i] & 0xFFFF, hi = arr[d.i + 1] & 0xFFFF; var b = new DataView(new ArrayBuffer(4)); b.setUint16(0, hi); b.setUint16(2, lo); x = b.getFloat32(0); }
+      /* 32-bit pairs. Defaults kept: float low word first (CDAB), u32 high word first; d.order 'abcd' | 'cdab' overrides */
+      if (d.float || d.i32 || (d.u32 && d.order)) {
+        var cd = d.order ? d.order === 'cdab' : !!d.float, w0 = arr[d.i] & 0xFFFF, w1 = arr[d.i + 1] & 0xFFFF;
+        var b = new DataView(new ArrayBuffer(4)); b.setUint16(0, cd ? w1 : w0); b.setUint16(2, cd ? w0 : w1);
+        x = d.float ? b.getFloat32(0) : d.i32 ? b.getInt32(0) : b.getUint32(0);
+        if (d.scale) { x = +(x * d.scale).toFixed(4); }
+      }
       else if (d.bit != null) { x = !!arr[d.bit]; }
       else if (d.u32) { x = (arr[d.i] & 0xFFFF) * 65536 + (arr[d.i + 1] & 0xFFFF); }
       else if (d.bits) { x = []; for (var bi = 0; bi < d.bits; bi++) { x.push(!!(((arr[d.i] & 0xFFFF) >> bi) & 1)); } }
@@ -103,6 +109,8 @@
       var d = UNS[dev] || (UNS[dev] = { area: area, m: {}, count: 0, at: 0 });
       d.m[metric] = { v: val, q: pv && pv.quality, at: t }; d.count++; d.at = t;
       dirty.__uns = 1;
+      /* every topic is also a key widgets can bind to: "uns:<area>/<device>/<metric>" */
+      put('uns:' + parts.slice(base).join('/'), val, t);
     } else if (key === (C.sparkplug || {}).key) {
       var p = String(v.topic).split('/');   /* spBv1.0/<group>/<type>/<edge>[/<device>] */
       var ty = p[2] || '?', node = p[3] ? p[3] + (p[4] ? ' / ' + p[4] : '') : '?';
@@ -412,6 +420,11 @@
       b.innerHTML = v == null ? '<div class="fz-empty">Waiting for the first snapshot</div>' : cs.length
         ? cs.map(function (c) { return '<div style="display:flex;gap:8px;align-items:center;margin:4px 0">' + K.pill(c.level, { tone: c.level === 'Fault' ? 'error' : 'warning', dot: true }) + '<span class="fz-supporting">' + esc((c.type || '') + (c.nativeCode ? ' · ' + c.nativeCode : '') + (c.text ? ' · ' + c.text : '')) + '</span></div>'; }).join('')
         : K.pill('All conditions normal', { tone: 'ok', dot: true, size: 'lg' }) + '<div class="fz-caption" style="margin-top:6px">' + ago(s.at) + '</div>';
+    } else if (w.type === 'progress') {
+      /* a value against a range, as a bar: batch / cycle progress, fill level, utilisation */
+      var plo = w.min || 0, phi = w.max != null ? w.max : 100, pct = n == null ? 0 : Math.max(0, Math.min(100, 100 * (n - plo) / ((phi - plo) || 1)));
+      b.innerHTML = '<div style="font-size:28px;font-weight:400;line-height:1.2">' + esc(fmt(v, w.dp != null ? w.dp : meta.dp)) + ' <span class="fz-supporting">' + esc(w.unit || meta.unit || '') + '</span></div>'
+        + '<div class="fz-bars"><div class="row"><span>' + esc(w.caption || '') + '</span><div><i style="width:' + pct.toFixed(1) + '%"></i></div><b>' + pct.toFixed(0) + '%</b></div></div><div class="fz-caption">' + ago(s.at) + '</div>';
     } else if (w.type === 'heatmap') { heatmap(w, b, o.el);
     } else if (w.type === 'sparkplug') {
       var src = w.by === 'node' ? SPB.nodes : SPB.types, ks = Object.keys(src).sort(function (x, y) { return src[y] - src[x]; }).slice(0, 10), mx = ks.length ? src[ks[0]] : 1;
