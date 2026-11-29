@@ -17,7 +17,11 @@
     "apps/mqtt-factory",
     "apps/mtconnect-cnc",
     "apps/s7-siemens",
-    "apps/enip-logix"
+    "apps/enip-logix",
+    "apps/opcua-aerospace",
+    "apps/enip-cheese",
+    "apps/modbus-distillery",
+    "apps/mqtt-auto-plant"
   ],
   "scripts": {
     "build": "npm run build -w @plant-sim/sim-ui",

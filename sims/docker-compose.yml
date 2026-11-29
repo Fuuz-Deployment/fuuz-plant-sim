@@ -23,6 +23,11 @@ include:
   - apps/mtconnect-cnc/docker-compose.yml
   - apps/s7-siemens/docker-compose.yml
   - apps/enip-logix/docker-compose.yml
+  # factories:
+  - apps/opcua-aerospace/docker-compose.yml
+  - apps/enip-cheese/docker-compose.yml
+  - apps/modbus-distillery/docker-compose.yml
+  - apps/mqtt-auto-plant/docker-compose.yml
 
 networks:
   plant-floor:
