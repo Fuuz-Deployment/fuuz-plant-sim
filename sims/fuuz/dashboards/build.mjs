@@ -101,20 +101,25 @@ const node = (resolvedName, props, name, parent, nodes = [], isCanvas = true) =>
 
 export function screen(d) {
   const form = d.package + 'DashboardForm';
-  return { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: d.route, props: { design: {
-    ROOT: node('Screen', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false,
-      flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } }, 'Screen', null, ['dashForm', 'consoleBox']),
+  const rootProps = { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false,
+    flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } };
+  /* Two tabs. The native Event Console scrolls itself into view on every message (scrollIntoView), which
+     dragged the page to the bottom when it sat under the dashboard; on its own tab it can't move the dashboard. */
+  return { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { design: {
+    ROOT: node('Screen', rootProps, 'Screen', null, ['dashForm']),
     dashForm: node('Form', { query: { api: 'Application', query: null, dataPath: 'edges[0]',
       dataTransform: { transform: '$executeFlow("' + FLOW_ID + '", { "device": "' + d.device + '", "theme": $metadata.settings.ThemeMode })', remote: true },
       dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, dataChangeIndicatorSize: 'normal' },
       blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' }, form, 'ROOT', ['dashInner']),
     dashInner: node('Container', box({}), d.package + 'DashboardInner', 'dashForm', ['dashDisplay']),
     dashDisplay: node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'None', label: 'None' }, dataPath: 'data.markdown', formElement: form,
-      query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, d.package + 'DashboardDisplay', 'dashInner', [], false),
-    consoleBox: node('Container', box({ padding: 16, label: 'Live event console · ' + d.device, collapsible: true, collapsedByDefault: true, collapsedSize: 52, collapsedFooter: false,
-      background: 'paper', borderRadius: 8, margin: 16, width: 'auto', overflow: 'hidden', style: { minWidth: 0, maxWidth: 'calc(100% - 32px)', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
-    console: node('EventConsoleAdapter', { label: 'Live events: ' + d.device + ' (every subscription on ' + d.gateway + ')', bindingKey: { __transform: bindingExpr(d), __remote: false },
-      subscribeOnMount: true, padding: 8, width: '100%', height: '520px' }, d.package + 'EventConsole', 'consoleBox', [], false)
+      query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, d.package + 'DashboardDisplay', 'dashInner', [], false)
+  } } }, { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
+    ROOT: node('Screen', { ...rootProps, padding: 24 }, 'Screen', null, ['consoleBox']),
+    consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + (d.subKey || d.device), collapsible: true, collapsedByDefault: false, collapsedSize: 52, collapsedFooter: false,
+      background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
+    console: node('EventConsoleAdapter', { label: 'Every message from ' + d.device + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
+      subscribeOnMount: true, padding: 8, width: '100%', height: '640px' }, d.package + 'EventConsole', 'consoleBox', [], false)
   } } }] };
 }
 

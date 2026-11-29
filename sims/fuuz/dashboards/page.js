@@ -22,7 +22,20 @@
   /* theme */
   var mode = String(window.__THEME__ || '').toLowerCase();
   if (mode !== 'light' && mode !== 'dark') { try { mode = String(JSON.parse(P.localStorage.getItem('settings') || '{}').ThemeMode || '').toLowerCase(); } catch (e) { mode = ''; } }
-  document.documentElement.setAttribute('data-theme', mode === 'light' ? 'light' : 'dark');
+  document.documentElement.setAttribute('data-theme', mode === 'dark' ? 'dark' : 'light');
+  /* Match the host screen: its surface colour, its text colour and the tenant's primary colour. */
+  var PRI = env.PRIMARY_COLOR || '#5b30df';
+  (function () {
+    var r = document.documentElement.style;
+    try {
+      var e = window.frameElement, bg = null;
+      while (e && !bg) { var c = P.getComputedStyle(e).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') { bg = c; } e = e.parentElement; }
+      if (bg) { r.setProperty('--bg', bg); }
+      var ty = P.document.querySelector('.mfgx-v4-MuiTypography-root');
+      if (ty) { r.setProperty('--tx', P.getComputedStyle(ty).color); }
+    } catch (x) { /* not same-origin: keep the defaults */ }
+    if (/^#[0-9a-f]{6}$/i.test(PRI)) { r.setProperty('--pri', PRI); r.setProperty('--pri20', PRI + '1f'); }
+  })();
 
   /* ---------- helpers ---------- */
   function h(tag, attrs, kids) {
@@ -53,7 +66,7 @@
     ok: '<path d="M5 12l5 5 9-10"/>', bad: '<path d="M6 6l12 12M18 6L6 18"/>', unk: '<path d="M12 8v5M12 16h.01"/><circle cx="12" cy="12" r="9"/>'
   };
   function icon(n) { return '<svg viewBox="0 0 24 24">' + (ICONS[n] || ICONS.unk) + '</svg>'; }
-  var PALETTE = ['#7c5cff', '#03caaf', '#f59e0b', '#3b82f6', '#ec4899', '#22c55e', '#f97316', '#06b6d4'];
+  var PALETTE = [PRI, '#03caaf', '#d97706', '#3B82F6', '#5b30df', '#16a34a', '#ec4899', '#06b6d4'];
 
   /* ---------- store ---------- */
   var HIST = 240;
@@ -256,7 +269,7 @@
     var lo = Infinity, hi = -Infinity; hst.forEach(function (p) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }); if (hi - lo < 1e-9) { hi = lo + 1; lo -= 1; }
     var t0 = hst[0][0], t1 = hst[hst.length - 1][0] || t0 + 1;
     var pts = hst.map(function (p) { return [2 + 116 * (p[0] - t0) / Math.max(1, t1 - t0), 23 - 20 * (p[1] - lo) / (hi - lo)]; });
-    return '<svg width="120" height="26"><path d="' + smooth(pts) + '" fill="none" stroke="#03caaf" stroke-width="1.6"/></svg>';
+    return '<svg width="120" height="26"><path d="' + smooth(pts) + '" fill="none" stroke="' + PRI + '" stroke-width="1.6"/></svg>';
   }
 
   /* ---------- layout ---------- */
@@ -275,6 +288,8 @@
     ]);
     root.appendChild(hdr);
     root.appendChild(h('div', { class: 'brand' }));
+    /* everything below the header sits in the 24px content margin */
+    var main = h('div', { class: 'body' }); root.appendChild(main); root = main;
   }
   function healthCard(id, title) { return h('div', { class: 'card unk', id: id }, [h('h4', { text: title }), h('div', { class: 'hc', html: '<div class="ic">' + icon('unk') + '</div><div><div class="st">…</div><div class="ms"></div></div>' })]); }
   function buildHealth() {
