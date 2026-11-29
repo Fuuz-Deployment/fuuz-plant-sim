@@ -20,6 +20,7 @@
     "apps/enip-logix",
     "apps/i3x-packaging",
     "apps/ai-datacenter",
+    "apps/modbus-energy",
     "apps/opcua-aerospace",
     "apps/enip-cheese",
     "apps/modbus-distillery",

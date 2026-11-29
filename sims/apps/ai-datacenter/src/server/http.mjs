@@ -190,6 +190,9 @@ export async function startHttp(sim, ports = {}) {
   };
   const prom = face(sim, 'prometheus', ports.prom ?? 9090, (req, url, body) => {
     const p = url.pathname;
+    /* the web UI: / redirects to /query (Prometheus 3); a status probe (e.g. Fuuz's HTTP Client) sees the server as up */
+    if (p === '/') { return { status: 302, headers: { Location: '/query' }, type: 'text/plain', body: 'Found.\n' }; }
+    if (p === '/query' || p === '/graph') { return { type: 'text/html; charset=utf-8', body: '<!doctype html><title>Prometheus Time Series Collection and Processing Server</title><p>Prometheus (simulated): use /api/v1/query</p>' }; }
     if (p === '/-/healthy') { return { type: 'text/plain', body: 'Prometheus Server is Healthy.\n' }; }
     if (p === '/-/ready') { return { type: 'text/plain', body: 'Prometheus Server is Ready.\n' }; }
     if (p === '/api/v1/query') {

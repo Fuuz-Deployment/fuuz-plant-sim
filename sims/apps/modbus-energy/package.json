@@ -1,0 +1,20 @@
+{
+  "name": "@plant-sim/modbus-energy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Energy equipment on Modbus TCP: a Schneider Link150 gateway with PowerLogic PM5560 meters, and an ABB ACS880 drive with an FENA-21 adapter.",
+  "main": "src/main.mjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 \"test/*.test.mjs\"",
+    "make-presets": "node tools/make-presets.mjs"
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0"
+  },
+  "devDependencies": {
+    "modbus-serial": "8.0.25"
+  }
+}

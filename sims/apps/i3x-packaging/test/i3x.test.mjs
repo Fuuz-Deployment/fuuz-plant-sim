@@ -13,7 +13,7 @@ const resultOf = r => { assert.equal(r.status, 200, JSON.stringify(r.body)); ass
 test('GET /info: spec version 1.0 and the required capability flags; no auth needed', async () => {
   const i = resultOf(await c.get('/info'));
   assert.equal(i.specVersion, '1.0');
-  assert.deepEqual(i.capabilities, { query: { history: true }, update: { current: true, history: false }, subscribe: { stream: true } });
+  assert.deepEqual(i.capabilities, { query: { history: true }, update: { current: true, history: true }, subscribe: { stream: true } });
   assert.equal(i.serverName, 'Riverbend Columbus i3X');
 });
 
@@ -147,30 +147,70 @@ test('objects/history: newest first, time range, compositions, required times', 
   assert.equal(typeof comp.result.values[0].value.speed, 'number');
   assert.ok(comp.result.components[SPEED].values.length >= 2);
   assert.equal(miss.responseDetail.status, 404);
+  const org = (await c.post('/objects/history', { elementIds: ['cbus'], startTime: start, endTime: end })).body.results[0].result.values;
+  assert.equal(org.length, 1, 'an organizational object answers one GoodNoData point');
+  assert.deepEqual(vqtProblems(org[0]), []);
+  assert.deepEqual([org[0].value, org[0].quality], [null, 'GoodNoData']);
   const empty = await c.post('/objects/history', { elementIds: [SPEED], startTime: '2020-01-01T00:00:00Z', endTime: '2020-01-02T00:00:00Z' });
   assert.deepEqual(empty.body.results[0].result.values, []);
   assert.equal((await c.post('/objects/history', { elementIds: [SPEED] })).status, 400);
-  const put = await c.put('/objects/history', { updates: [] });
-  assert.equal(put.status, 501);
-  assert.equal(put.body.responseDetail.title, 'Not Implemented');
+  /* history writes go into this server's own history: create, replace, validate */
+  const at = '2026-01-15T08:00:00Z';
+  const put = await c.put('/objects/history', { updates: [
+    { elementId: SPEED, value: { value: 512.5, quality: 'Good', timestamp: at } },
+    { elementId: SPEED, value: { value: 513, quality: 'Good', timestamp: at } },
+    { elementId: SPEED, value: { value: null, quality: 'Good', timestamp: at } },
+    { elementId: SPEED, value: { value: 1, quality: 'Good', timestamp: '2026-01-15 08:00' } },
+    { elementId: 'cbus', value: { value: 1, quality: 'Good', timestamp: at } },
+    { elementId: 'nope', value: { value: 1, quality: 'Good', timestamp: at } }
+  ] });
+  assert.deepEqual(put.body.results.map(x => x.success), [true, true, false, false, false, false]);
+  assert.deepEqual(put.body.results.slice(2).map(x => x.responseDetail.status), [400, 400, 403, 404]);
+  const back = (await c.post('/objects/history', { elementIds: [SPEED], startTime: '2026-01-15T07:00:00Z', endTime: '2026-01-15T09:00:00Z' })).body.results[0].result.values;
+  assert.deepEqual(back, [{ value: 513, quality: 'Good', timestamp: at }], 'the second write replaced the first');
+  app.sim.setSettings({ historyWrites: 'off' });
+  try {
+    assert.equal((await c.put('/objects/history', { updates: [] })).status, 501);
+    assert.equal((await c.get('/info')).body.result.capabilities.update.history, false);
+  } finally { app.sim.setSettings({ historyWrites: 'on' }); }
 });
 
-test('PUT /objects/value writes a writable leaf; read-only leaves and compositions are refused', async () => {
+test('PUT /objects/value (writeMode override): set points keep the value, simulated values and compositions take it as an override', async () => {
   const r = await c.put('/objects/value', { updates: [
     { elementId: SP, value: { value: 450 } },
     { elementId: SPEED, value: { value: 1 } },
-    { elementId: FILLER, value: { value: { speed: 1 } } },
+    { elementId: FILLER, value: { value: { bowlLevel: 61.5, mainDrive: { vibration: 2.5 } } } },
     { elementId: 'nope', value: { value: 1 } },
-    { elementId: SP, value: {} }
+    { elementId: SP, value: {} },
+    { elementId: FILLER, value: { value: { noSuchAttribute: 1 } } },
+    { elementId: 'cbus', value: { value: 1 } }
   ] });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.results.map(x => x.success), [true, false, false, false, false]);
+  assert.deepEqual(r.body.results.map(x => x.success), [true, true, true, false, false, false, false]);
   assert.equal(r.body.results[0].result, null);
-  assert.deepEqual(r.body.results.slice(1).map(x => x.responseDetail.status), [403, 403, 404, 400]);
-  const v = (await c.post('/objects/value', { elementIds: [SP] })).body.results[0].result;
-  assert.equal(v.value, 450);
+  assert.deepEqual(r.body.results.slice(3).map(x => x.responseDetail.status), [404, 400, 400, 403]);
+  assert.equal((await c.post('/objects/value', { elementIds: [SP] })).body.results[0].result.value, 450);
   assert.equal(app.sim.get('FillerSpeedSP').value, 450);
+  assert.equal(app.sim.get('FillerDriveVibration').value, 2.5, 'nested component written');
+  /* the echo of a composition's own current value is accepted (what the CESMII suite does) */
+  const cur = (await c.post('/objects/value', { elementIds: ['cbus-air-b'] })).body.results[0].result.value;
+  assert.equal((await c.put('/objects/value', { updates: [{ elementId: 'cbus-air-b', value: { value: cur, quality: 'Good' } }] })).body.success, true);
   await c.put('/objects/value', { updates: [{ elementId: SP, value: { value: 600 } }] });
+});
+
+test('PUT /objects/value (writeMode writable): read-only leaves and changed read-only parts are refused', async () => {
+  app.sim.setSettings({ writeMode: 'writable' });
+  try {
+    const r = await c.put('/objects/value', { updates: [
+      { elementId: SP, value: { value: 470 } },
+      { elementId: SPEED, value: { value: -5 } },
+      { elementId: FILLER, value: { value: { speed: -5 } } },
+      { elementId: FILLER, value: { value: { speedSetpoint: 480 } } }
+    ] });
+    assert.deepEqual(r.body.results.map(x => x.success), [true, false, false, true]);
+    assert.deepEqual(r.body.results.slice(1, 3).map(x => x.responseDetail.status), [403, 403]);
+    assert.equal(app.sim.get('FillerSpeedSP').value, 480);
+  } finally { app.sim.setSettings({ writeMode: 'override' }); await c.put('/objects/value', { updates: [{ elementId: SP, value: { value: 600 } }] }); }
 });
 
 test('gzip on request, CORS, error envelopes for unknown paths and bad JSON', async () => {

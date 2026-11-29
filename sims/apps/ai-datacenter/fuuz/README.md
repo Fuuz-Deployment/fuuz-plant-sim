@@ -44,3 +44,10 @@ The real alternative is scraping 72 dcgm-exporters (Prometheus text) from the ed
 API returns JSON, and one regex query on `__name__` returns every GPU's temperature, utilisation, power, clocks
 event reasons and last XID plus the Slurm exporter in a single call. A GPU that fell off the bus has no series: its
 slot in the snapshot stays `null` and the heat map shows it outlined in red.
+
+## Status
+**1.0.0** exported from mesIsa95 on 2026-11-29 (`Plant Sim AI Data Center@1.0.0.fuuz`, linter clean, version now
+read-only). It carries the shared `simsDeviceDashboard` flow as deployed then (1.22.0, which includes this pod's
+layout). Live in mesIsa95: the gateway reads the Modbus blocks every second, `simsAidcPoll` posts the GPU snapshot
+every 5 s, and the dashboard showed a clogged-tray scenario (four throttling GPUs on r02-ct07) within seconds over
+both paths. Not yet installed in a second tenant. Bump `package.version` in config.json for the next change.

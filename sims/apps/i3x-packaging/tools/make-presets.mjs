@@ -255,6 +255,8 @@ const preset = {
     queueLimit: 1000,
     subscriptionTtlS: 300,
     stream: 'allow',
+    writeMode: 'override',
+    historyWrites: 'on',
     authToken: '',
     namespaces: [
       { uri: NS_I3X, displayName: 'I3X' },
