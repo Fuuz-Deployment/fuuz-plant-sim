@@ -570,3 +570,6 @@ exists in isa88. The 11 records are the Food Plant's, the only other `nodeValues
 seems to check `deviceSubscriptionTypeId` as unique on its own; the database doesn't (mesIsa95 holds both sets). So a
 tenant can only take one OPC UA package by installer until Fuuz fixes this. The MES Device and DeviceGatewayDevice
 were created before the error.
+**MES subscriptions created by hand:** the same 12 records, created with a plain `createDeviceSubscription` in isa88's
+API Explorer, were accepted beside the Food Plant's, which confirms the conflict is only the installer's check. All 12
+showed live MES data in the Event Explorer, so all five simulators now stream into isa88.

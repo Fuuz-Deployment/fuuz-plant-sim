@@ -59,3 +59,7 @@ The installer rejects a package whose subscriptions share a subscription type (`
 conflicting unique fields", where *n* is the number already there. In mesIsa88Development, MES failed this way after
 Food Plant had installed. The other drivers use different types, so they install side by side. The database allows
 it (mesIsa95 holds both sets), so this looks like an installer check, not a real conflict.
+
+Workaround: create the failed package's subscriptions with `createDeviceSubscription` in the API Explorer (same ids and
+fields as the source tenant). The installer creates the Device and DeviceGatewayDevice before it fails, so only the
+subscriptions are missing. This is how MES was completed in mesIsa88Development.
