@@ -103,6 +103,76 @@ const AEROSPACE = {
   ]
 };
 
+/* ── bourbon distillery (Modbus TCP, AutomationDirect Productivity-style PLC; 32-bit values low word first) ── */
+const COOK_STATE = { 0: ['Idle', GREY], 1: ['Filling', BLUE], 2: ['Heating', AMBER], 3: ['Corn cook', AMBER], 4: ['Cool to rye', BLUE], 5: ['Rye rest', TEAL], 6: ['Cool to malt', BLUE], 7: ['Malt rest', TEAL], 8: ['Transfer', BLUE] };
+const FV_STATE = { 0: ['Empty', GREY], 1: ['Filling', BLUE], 2: ['Pitched', TEAL], 3: ['Fermenting', GREEN], 4: ['Complete', TEAL], 5: ['Dropping', BLUE], 6: ['CIP', PURPLE] };
+const CUT = { 0: ['Idle', GREY], 1: ['Charging', BLUE], 2: ['Heating', AMBER], 3: ['Heads', AMBER], 4: ['Hearts', GREEN], 5: ['Tails', AMBER], 6: ['Discharge', BLUE] };
+const BT_STATE = { 0: ['Stopped', GREY], 1: ['Running', GREEN], 2: ['Starved', AMBER], 3: ['Faulted', RED] };
+const DIST_ALARM = { 0: ['No alarm', GREEN], 101: ['Cooker agitator trip', RED], 102: ['Hammer mill choked', RED], 103: ['Cooker mash above 102 °C', AMBER], 201: ['Fermenter cooling water failure', RED],
+  211: ['FV1 above 34 °C', AMBER], 212: ['FV2 above 34 °C', AMBER], 213: ['FV3 above 34 °C', AMBER], 214: ['FV4 above 34 °C', AMBER], 215: ['FV5 above 34 °C', AMBER], 216: ['FV6 above 34 °C', AMBER],
+  301: ['Beer still feed pump trip', RED], 302: ['Steam header below 7 bar', AMBER], 303: ['Spirit safe above 30 °C', AMBER], 305: ['Beer well above 95 %', AMBER],
+  401: ['Barrel filling scale fault', RED], 402: ['Barrel entry proof above 125', AMBER], 403: ['Rickhouse above 40 °C', AMBER], 501: ['Labeler jam', RED], 502: ['Capper fault', RED], 901: ['Plant emergency stop', RED] };
+const DIST_ITEMS = [['Cooker/Step', 'cookState'], ['Cooker/Mash temperature', 'mashTemp'], ['Cooker/Batch', 'cookBatch'], ['Fermentation/Lead FV', 'fvLead'], ['Fermentation/State', 'fvState'],
+  ['Fermentation/Temperature', 'fvTemp'], ['Fermentation/ABV', 'fvAbv'], ['Stills/Doubler cut', 'dblCut'], ['Stills/Low wines proof', 'lowWinesProof'], ['Stills/Spirit safe ABV', 'safeAbv'],
+  ['Spirit receiver/Proof gallons today', 'pgToday'], ['Warehouse/Barrels filled today', 'barrelsToday'], ['Warehouse/Barrels in bond', 'barrelsInBond'], ['Warehouse/Rickhouse temperature', 'rickTemp'],
+  ['Bottling/State', 'btState'], ['Bottling/Speed', 'btBpm'], ['Bottling/OEE', 'btOee'], ['Plant/Active alarm', 'alarmCode']].map(([p, key]) => ({ path: p, key }));
+const DISTILLERY = {
+  package: 'simsDistillery', module: 'simsDistillery', screenId: 'plantSimDistilleryDashboard', device: 'simsDistilleryModbus', gateway: G,
+  driverType: 'modbus', driver: 'modbusTCP', subType: 'modbusValues',
+  screen: 'Plant Sim Distillery Dashboard', route: 'Distillery Dashboard', icon: 'plc',
+  title: 'ACME Distilling Bardstown · Bourbon Distillery', subtitle: 'Modbus TCP PLC · mash cooker, fermenters, beer still and doubler cuts, spirit receiver, rickhouse and bottling',
+  chips: ['Modbus TCP', 'modbusTCP', 'Unit 1', '8 blocks', 'CDAB floats'],
+  subs: {
+    COOK: { label: 'Mash cooker block', note: 'Input 0+20' }, FERM: { label: 'Fermentation block', note: 'Input 100+12' }, STILL: { label: 'Stills block', note: 'Input 200+16' },
+    SPIRIT: { label: 'Spirit receiver block', note: 'Input 300+14' }, WHSE: { label: 'Warehouse block', note: 'Input 400+16' }, BOTTLE: { label: 'Bottling block', note: 'Input 500+18' },
+    PLANT: { label: 'Plant block', note: 'Input 600+10' }, STATUS: { label: 'Status bits', note: 'Discrete 0+16' },
+    cookState: { label: 'Cooker step', map: COOK_STATE }, mashTemp: { label: 'Mash temperature', unit: '°C', dp: 1 }, cookBatch: { label: 'Cook batch' },
+    fvLead: { label: 'Lead fermenter (FV)' }, fvState: { label: 'Lead fermenter state', map: FV_STATE }, fvTemp: { label: 'Lead fermenter temperature', unit: '°C', dp: 1 }, fvAbv: { label: 'Lead fermenter ABV', unit: '%', dp: 2 },
+    dblCut: { label: 'Doubler cut', map: CUT }, lowWinesProof: { label: 'Low wines proof', unit: 'proof', dp: 1 }, safeAbv: { label: 'Spirit safe ABV', unit: '%', dp: 1 },
+    pgToday: { label: 'Proof gallons today', unit: 'PG', dp: 1 }, barrelsToday: { label: 'Barrels filled today' }, barrelsInBond: { label: 'Barrels in bond' }, rickTemp: { label: 'Rickhouse temperature', unit: '°C', dp: 1 },
+    btState: { label: 'Bottling line', map: BT_STATE }, btBpm: { label: 'Bottling speed', unit: 'bpm', dp: 1 }, btOee: { label: 'Bottling OEE', unit: '%', dp: 1 }, alarmCode: { label: 'Active alarm', map: DIST_ALARM }
+  },
+  derive: {
+    COOK: [{ key: 'cookState', i: 0 }, { key: 'mashTemp', i: 2, float: true }, { key: 'cookBatch', i: 4, u32: true, order: 'cdab' }],
+    FERM: [{ key: 'fvLead', i: 0 }, { key: 'fvState', i: 1 }, { key: 'fvTemp', i: 2, float: true }, { key: 'fvAbv', i: 4, float: true }],
+    STILL: [{ key: 'dblCut', i: 1 }, { key: 'lowWinesProof', i: 2, float: true }, { key: 'safeAbv', i: 4, float: true }],
+    SPIRIT: [{ key: 'pgToday', i: 0, float: true }],
+    WHSE: [{ key: 'barrelsToday', i: 0 }, { key: 'barrelsInBond', i: 2, u32: true, order: 'cdab' }, { key: 'rickTemp', i: 4, float: true }],
+    BOTTLE: [{ key: 'btState', i: 0 }, { key: 'btBpm', i: 2, float: true }, { key: 'btOee', i: 4, float: true }],
+    PLANT: [{ key: 'alarmCode', i: 0 }]
+  },
+  sections: [
+    { title: 'Mash cooker and fermentation', cols: 'g4', widgets: [
+      { type: 'state', key: 'cookState', label: 'Cooker step', map: COOK_STATE },
+      { type: 'gauge', key: 'mashTemp', label: 'Mash temperature', unit: '°C', min: 20, max: 110, dp: 1, bands: [[20, BLUE], [60, TEAL], [102, RED]] },
+      { type: 'state', key: 'fvState', label: 'Lead fermenter', map: FV_STATE },
+      { type: 'gauge', key: 'fvTemp', label: 'Lead fermenter temperature', unit: '°C', min: 15, max: 40, dp: 1, bands: [[15, BLUE], [22, TEAL], [34, RED]] } ] },
+    { title: 'Distillation', cols: 'g4', widgets: [
+      { type: 'progress', key: 'fvAbv', label: 'Lead fermenter ABV', unit: '%', min: 0, max: 9, dp: 2 },
+      { type: 'gauge', key: 'lowWinesProof', label: 'Beer still low wines', unit: 'proof', min: 100, max: 140, dp: 1, bands: [[100, AMBER], [118, TEAL], [132, AMBER]] },
+      { type: 'state', key: 'dblCut', label: 'Doubler cut', map: CUT },
+      { type: 'gauge', key: 'safeAbv', label: 'Spirit safe ABV', unit: '%', min: 0, max: 90, dp: 1, bands: [[0, AMBER], [63, TEAL], [74, AMBER]] } ] },
+    { title: 'Spirit and warehouse', cols: 'g4', widgets: [
+      { type: 'kpi', key: 'pgToday', label: 'Proof gallons today', unit: 'PG', dp: 1 },
+      { type: 'counter', key: 'barrelsToday', label: 'Barrels filled today' },
+      { type: 'kpi', key: 'barrelsInBond', label: 'Barrels in bond' },
+      { type: 'gauge', key: 'rickTemp', label: 'Rickhouse', unit: '°C', min: -5, max: 45, dp: 1, bands: [[-5, BLUE], [5, TEAL], [35, AMBER], [40, RED]] } ] },
+    { title: 'Bottling and plant', cols: 'g4', widgets: [
+      { type: 'state', key: 'btState', label: 'Bottling line', map: BT_STATE },
+      { type: 'gauge', key: 'btBpm', label: 'Bottling speed', unit: 'bpm', min: 0, max: 80, dp: 1 },
+      { type: 'gauge', key: 'btOee', label: 'Bottling OEE', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, RED], [60, AMBER], [75, TEAL]] },
+      { type: 'state', key: 'alarmCode', label: 'Active alarm', map: DIST_ALARM } ] },
+    { title: 'Status', cols: 'g1', widgets: [
+      { type: 'bits', key: 'STATUS', label: 'Status bits (DI 0-15)', names: ['PL_Running', 'COOK_Running', 'MILL_Running', 'BS_Running', 'DBL_OnHearts', 'FILL_Filling', 'BT_Running', 'PL_AlarmActive', 'BLR_SteamOK', 'COOK_Agitator', 'FV1_Cooling', 'FV2_Cooling', 'FV3_Cooling', 'FV4_Cooling', 'FV5_Cooling', 'FV6_Cooling'], alarm: ['PL_AlarmActive'] } ] },
+    { title: 'Trends', cols: 'g2', widgets: [
+      { type: 'trend', label: 'Fermentation', series: [{ key: 'fvTemp', label: 'Temp °C' }, { key: 'fvAbv', label: 'ABV %' }] },
+      { type: 'trend', label: 'Spirit safe', unit: '%', series: [{ key: 'safeAbv', label: 'ABV' }] },
+      { type: 'trend', label: 'Mash cooker', unit: '°C', series: [{ key: 'mashTemp', label: 'Mash temp' }] },
+      { type: 'trend', label: 'Bottling', series: [{ key: 'btBpm', label: 'bpm' }, { key: 'btOee', label: 'OEE %' }] } ] },
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'PLC register map', subtitle: 'Decoded values by area', source: 'items', depth: 1, items: DIST_ITEMS }] }
+  ]
+};
+
 /* ── cheese plant (EtherNet/IP, ControlLogix 1756-L85E) ────────────────────────────────────────── */
 const VAT_PHASE = { 0: ['Idle', GREY], 1: ['Filling', BLUE], 2: ['Ripening', TEAL], 3: ['Setting', TEAL], 4: ['Cutting', BLUE], 5: ['Cooking', AMBER], 6: ['Stirring', GREEN], 7: ['Draining', BLUE], 8: ['CIP', PURPLE], 9: ['Held', RED] };
 const HTST_STATE = { 'Forward flow': ['Forward flow', GREEN], Diverted: ['Diverted', RED], Standby: ['Standby', GREY], Startup: ['Startup', BLUE], CIP: ['CIP', PURPLE], Stopped: ['Stopped', GREY] };
@@ -151,4 +221,4 @@ const CHEESE = {
   ]
 };
 
-export const FACTORIES = [AEROSPACE, CHEESE, AUTO];
+export const FACTORIES = [AEROSPACE, CHEESE, DISTILLERY, AUTO];

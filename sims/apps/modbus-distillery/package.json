@@ -1,0 +1,19 @@
+{
+  "name": "@plant-sim/modbus-distillery",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Bourbon distillery simulator (ACME Distilling, Bardstown KY): one Productivity2000-style PLC as a Modbus TCP server; cook, fermenters, beer still, doubler cuts, barrel filling, rickhouse, bottling OEE.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0",
+    "modbus-serial": "8.0.25"
+  }
+}

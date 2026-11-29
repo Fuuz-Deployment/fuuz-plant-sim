@@ -6,6 +6,24 @@
  */
 export const factoryDevices = sub => [
   {
+    id: 'simsDistilleryModbus', name: 'sims: ACME Distilling bourbon distillery (Productivity PLC, Modbus TCP)', driver: 'modbusTCP', uiPort: 7093,
+    configuration: { host: 'modbus-distillery', port: 502, scanRateSeconds: 1 },
+    async subscriptions() {
+      /* register blocks from apps/modbus-distillery/README.md "Fuuz subscriptions" (0-based; 32-bit values low word first) */
+      const blocks = [
+        ['COOK', 'Input Register', 0, 20, 'Mash cooker + mill: state, mash temp, batch number'],
+        ['FERM', 'Input Register', 100, 12, 'Fermentation summary (the most active fermenter): FV, state, temp, ABV, SG, hours'],
+        ['STILL', 'Input Register', 200, 16, 'Beer still + doubler / spirit safe: cut, low wines proof, safe ABV'],
+        ['SPIRIT', 'Input Register', 300, 14, 'Spirit receiver: proof gallons today, volume, ABV'],
+        ['WHSE', 'Input Register', 400, 16, 'Barrel filling + rickhouse: barrels filled today, in bond, temperature, angels share'],
+        ['BOTTLE', 'Input Register', 500, 18, 'Bottling line: state, bpm, OEE, A/P/Q, good bottles, cases'],
+        ['PLANT', 'Input Register', 600, 10, 'Active alarm code, plant state, heartbeat, utilities'],
+        ['STATUS', 'Discrete Input', 0, 16, 'Status bits: plant running, cooker, mill, beer still, hearts, filling, bottling, alarm']
+      ];
+      return blocks.map(([key, registerType, address, length, d]) => ({ t: { id: key }, row: sub(this.id, key, `${registerType} ${address}+${length}`, 'modbusValues', { address, length, registerType, swapEndianness: false, storeAndForward: false, continuousValues: true }, d) }));
+    }
+  },
+  {
     id: 'simsAerospaceOpcua', name: 'sims: ACME Aerostructures plant (OPC UA)', driver: 'opcuaClient', uiPort: 7091, opcuaPort: 4891, opcuaPath: '/UA/Aerospace',
     configuration: { endpoint: 'opc.tcp://opcua-aerospace:4840/UA/Aerospace', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
     async subscriptions() {

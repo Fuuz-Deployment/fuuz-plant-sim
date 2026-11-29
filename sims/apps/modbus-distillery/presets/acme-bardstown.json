@@ -1,0 +1,3761 @@
+{
+  "title": "ACME Distilling, Bardstown KY (bourbon)",
+  "description": "A bourbon distillery on one Productivity2000-style PLC: mill and mash cooker, six fermenters, beer still, doubler with heads/hearts/tails cuts, spirit receiver, barrel filling, rickhouse inventory with angel's share, and a bottling line with OEE. Modbus TCP, unit 1, 32-bit values low word first.",
+  "device": {
+    "name": "ACME-BDS-PLC01",
+    "description": "ACME Distilling, Bardstown KY: distillery process PLC",
+    "identity": {
+      "vendor": "AutomationDirect",
+      "model": "Productivity2000 P2-622",
+      "serial": "P2622-2611-00437",
+      "firmware": "4.2.1",
+      "project": "ACME_BARDSTOWN_DISTILLERY_v12"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261129",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Production",
+    "states": {
+      "Production": {},
+      "Standby": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "COOK_State",
+      "name": "Cooker.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 0
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Idle, 1 Filling, 2 Heating, 3 Corn cook, 4 Cool to rye, 5 Rye rest, 6 Cool to malt, 7 Malt rest, 8 Transfer"
+    },
+    {
+      "id": "COOK_StateTimeMin",
+      "name": "Cooker.StepTime",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "min"
+    },
+    {
+      "id": "COOK_MashTemp",
+      "name": "Cooker.MashTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 2
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 110
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 102,
+          "deadband": 0.5,
+          "delayS": 30,
+          "severity": 600,
+          "code": "103",
+          "text": "Cooker mash temperature above 102 °C"
+        }
+      ]
+    },
+    {
+      "id": "COOK_Batch",
+      "name": "Cooker.BatchNumber",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 4
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "Cook (mash) batch number; the fermenter it fills carries it as its batch"
+    },
+    {
+      "id": "COOK_TempSP",
+      "name": "Cooker.TempSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 6
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2
+    },
+    {
+      "id": "COOK_Volume",
+      "name": "Cooker.Volume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 8
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "COOK_GrainCharged",
+      "name": "Cooker.GrainCharged",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 10
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "decimals": 0
+    },
+    {
+      "id": "COOK_MashOG",
+      "name": "Cooker.MashGravity",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "SG",
+      "decimals": 4,
+      "description": "Specific gravity after conversion (original gravity of the fermenter)"
+    },
+    {
+      "id": "COOK_AgitatorAmps",
+      "name": "Cooker.AgitatorCurrent",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 14
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "A",
+      "decimals": 1
+    },
+    {
+      "id": "COOK_SteamFlow",
+      "name": "Cooker.SteamFlow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 16
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "decimals": 0
+    },
+    {
+      "id": "COOK_DestFV",
+      "name": "Cooker.DestinationFermenter",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 18
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "COOK_BatchesToday",
+      "name": "Cooker.BatchesToday",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 19
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "MILL_State",
+      "name": "Mill.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 20
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Stopped, 1 Running, 2 Choked"
+    },
+    {
+      "id": "MILL_Rate",
+      "name": "Mill.GrindRate",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 22
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "decimals": 0
+    },
+    {
+      "id": "MILL_MotorAmps",
+      "name": "Mill.MotorCurrent",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 24
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "A",
+      "decimals": 1
+    },
+    {
+      "id": "MILL_GrindTotal",
+      "name": "Mill.GrindTotal",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 26
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg"
+    },
+    {
+      "id": "COOK_CornKg",
+      "name": "Cooker.CornKg",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 28
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "decimals": 0
+    },
+    {
+      "id": "COOK_RyeKg",
+      "name": "Cooker.RyeKg",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 30
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "decimals": 0
+    },
+    {
+      "id": "COOK_MaltKg",
+      "name": "Cooker.MaltKg",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 32
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "decimals": 0
+    },
+    {
+      "id": "COOK_pH",
+      "name": "Cooker.pH",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 34
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "pH",
+      "decimals": 2
+    },
+    {
+      "id": "COOK_StateText",
+      "name": "Cooker.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 36,
+        "length": 16
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "MILL_HopperKg",
+      "name": "Mill.MealHopper",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 44
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "decimals": 0
+    },
+    {
+      "id": "COOK_BatchText",
+      "name": "Cooker.BatchId",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 46,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "FV_Lead",
+      "name": "Fermentation.LeadFermenter",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 100
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "The most active fermenter (highest CO2 rate) among Pitched / Fermenting"
+    },
+    {
+      "id": "FV_LeadState",
+      "name": "Fermentation.LeadState",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 101
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "Fermenter state of FV_Lead (codes as FVn_State)"
+    },
+    {
+      "id": "FV_LeadTemp",
+      "name": "Fermentation.LeadTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 102
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2
+    },
+    {
+      "id": "FV_LeadABV",
+      "name": "Fermentation.LeadABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 104
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "FV_LeadSG",
+      "name": "Fermentation.LeadSG",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 106
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "SG",
+      "decimals": 4
+    },
+    {
+      "id": "FV_LeadHours",
+      "name": "Fermentation.LeadHours",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 108
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "h",
+      "decimals": 1
+    },
+    {
+      "id": "FV_ActiveCount",
+      "name": "Fermentation.ActiveCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 110
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FV_ReadyCount",
+      "name": "Fermentation.ReadyCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 111
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FV1_State",
+      "name": "FV1.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1100
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete, 5 Dropping to beer well, 6 CIP"
+    },
+    {
+      "id": "FV1_CoolValve",
+      "name": "FV1.CoolingValve",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1101
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%"
+    },
+    {
+      "id": "FV1_Temp",
+      "name": "FV1.Temperature",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1102
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 60
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 34,
+          "deadband": 0.3,
+          "delayS": 60,
+          "severity": 700,
+          "code": "211",
+          "text": "FV1 temperature above 34 °C"
+        }
+      ]
+    },
+    {
+      "id": "FV1_SG",
+      "name": "FV1.SpecificGravity",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1104
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "SG",
+      "decimals": 4
+    },
+    {
+      "id": "FV1_ABV",
+      "name": "FV1.ABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1106
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "FV1_Volume",
+      "name": "FV1.Volume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1108
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "FV1_Batch",
+      "name": "FV1.BatchNumber",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 1110
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FV1_CO2",
+      "name": "FV1.CO2Rate",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1112
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "decimals": 1
+    },
+    {
+      "id": "FV1_Hours",
+      "name": "FV1.FermentHours",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1114
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "h",
+      "decimals": 1
+    },
+    {
+      "id": "FV1_pH",
+      "name": "FV1.pH",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1116
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "pH",
+      "decimals": 2
+    },
+    {
+      "id": "FV1_StateText",
+      "name": "FV1.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 1118,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "FV1_CoolingOn",
+      "name": "FV1.CoolingOn",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 10
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "FV2_State",
+      "name": "FV2.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1130
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete, 5 Dropping to beer well, 6 CIP"
+    },
+    {
+      "id": "FV2_CoolValve",
+      "name": "FV2.CoolingValve",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1131
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%"
+    },
+    {
+      "id": "FV2_Temp",
+      "name": "FV2.Temperature",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1132
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 60
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 34,
+          "deadband": 0.3,
+          "delayS": 60,
+          "severity": 700,
+          "code": "212",
+          "text": "FV2 temperature above 34 °C"
+        }
+      ]
+    },
+    {
+      "id": "FV2_SG",
+      "name": "FV2.SpecificGravity",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1134
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "SG",
+      "decimals": 4
+    },
+    {
+      "id": "FV2_ABV",
+      "name": "FV2.ABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1136
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "FV2_Volume",
+      "name": "FV2.Volume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1138
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "FV2_Batch",
+      "name": "FV2.BatchNumber",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 1140
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FV2_CO2",
+      "name": "FV2.CO2Rate",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1142
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "decimals": 1
+    },
+    {
+      "id": "FV2_Hours",
+      "name": "FV2.FermentHours",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1144
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "h",
+      "decimals": 1
+    },
+    {
+      "id": "FV2_pH",
+      "name": "FV2.pH",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1146
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "pH",
+      "decimals": 2
+    },
+    {
+      "id": "FV2_StateText",
+      "name": "FV2.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 1148,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "FV2_CoolingOn",
+      "name": "FV2.CoolingOn",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 11
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "FV3_State",
+      "name": "FV3.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1160
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete, 5 Dropping to beer well, 6 CIP"
+    },
+    {
+      "id": "FV3_CoolValve",
+      "name": "FV3.CoolingValve",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1161
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%"
+    },
+    {
+      "id": "FV3_Temp",
+      "name": "FV3.Temperature",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1162
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 60
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 34,
+          "deadband": 0.3,
+          "delayS": 60,
+          "severity": 700,
+          "code": "213",
+          "text": "FV3 temperature above 34 °C"
+        }
+      ]
+    },
+    {
+      "id": "FV3_SG",
+      "name": "FV3.SpecificGravity",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1164
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "SG",
+      "decimals": 4
+    },
+    {
+      "id": "FV3_ABV",
+      "name": "FV3.ABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1166
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "FV3_Volume",
+      "name": "FV3.Volume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1168
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "FV3_Batch",
+      "name": "FV3.BatchNumber",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 1170
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FV3_CO2",
+      "name": "FV3.CO2Rate",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1172
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "decimals": 1
+    },
+    {
+      "id": "FV3_Hours",
+      "name": "FV3.FermentHours",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1174
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "h",
+      "decimals": 1
+    },
+    {
+      "id": "FV3_pH",
+      "name": "FV3.pH",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1176
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "pH",
+      "decimals": 2
+    },
+    {
+      "id": "FV3_StateText",
+      "name": "FV3.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 1178,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "FV3_CoolingOn",
+      "name": "FV3.CoolingOn",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "FV4_State",
+      "name": "FV4.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1190
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete, 5 Dropping to beer well, 6 CIP"
+    },
+    {
+      "id": "FV4_CoolValve",
+      "name": "FV4.CoolingValve",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1191
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%"
+    },
+    {
+      "id": "FV4_Temp",
+      "name": "FV4.Temperature",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1192
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 60
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 34,
+          "deadband": 0.3,
+          "delayS": 60,
+          "severity": 700,
+          "code": "214",
+          "text": "FV4 temperature above 34 °C"
+        }
+      ]
+    },
+    {
+      "id": "FV4_SG",
+      "name": "FV4.SpecificGravity",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1194
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "SG",
+      "decimals": 4
+    },
+    {
+      "id": "FV4_ABV",
+      "name": "FV4.ABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1196
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "FV4_Volume",
+      "name": "FV4.Volume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1198
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "FV4_Batch",
+      "name": "FV4.BatchNumber",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 1200
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FV4_CO2",
+      "name": "FV4.CO2Rate",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1202
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "decimals": 1
+    },
+    {
+      "id": "FV4_Hours",
+      "name": "FV4.FermentHours",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1204
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "h",
+      "decimals": 1
+    },
+    {
+      "id": "FV4_pH",
+      "name": "FV4.pH",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1206
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "pH",
+      "decimals": 2
+    },
+    {
+      "id": "FV4_StateText",
+      "name": "FV4.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 1208,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "FV4_CoolingOn",
+      "name": "FV4.CoolingOn",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 13
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "FV5_State",
+      "name": "FV5.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1220
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete, 5 Dropping to beer well, 6 CIP"
+    },
+    {
+      "id": "FV5_CoolValve",
+      "name": "FV5.CoolingValve",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1221
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%"
+    },
+    {
+      "id": "FV5_Temp",
+      "name": "FV5.Temperature",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1222
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 60
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 34,
+          "deadband": 0.3,
+          "delayS": 60,
+          "severity": 700,
+          "code": "215",
+          "text": "FV5 temperature above 34 °C"
+        }
+      ]
+    },
+    {
+      "id": "FV5_SG",
+      "name": "FV5.SpecificGravity",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1224
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "SG",
+      "decimals": 4
+    },
+    {
+      "id": "FV5_ABV",
+      "name": "FV5.ABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1226
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "FV5_Volume",
+      "name": "FV5.Volume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1228
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "FV5_Batch",
+      "name": "FV5.BatchNumber",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 1230
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FV5_CO2",
+      "name": "FV5.CO2Rate",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1232
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "decimals": 1
+    },
+    {
+      "id": "FV5_Hours",
+      "name": "FV5.FermentHours",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1234
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "h",
+      "decimals": 1
+    },
+    {
+      "id": "FV5_pH",
+      "name": "FV5.pH",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1236
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "pH",
+      "decimals": 2
+    },
+    {
+      "id": "FV5_StateText",
+      "name": "FV5.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 1238,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "FV5_CoolingOn",
+      "name": "FV5.CoolingOn",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 14
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "FV6_State",
+      "name": "FV6.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1250
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete, 5 Dropping to beer well, 6 CIP"
+    },
+    {
+      "id": "FV6_CoolValve",
+      "name": "FV6.CoolingValve",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1251
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%"
+    },
+    {
+      "id": "FV6_Temp",
+      "name": "FV6.Temperature",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1252
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 60
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 34,
+          "deadband": 0.3,
+          "delayS": 60,
+          "severity": 700,
+          "code": "216",
+          "text": "FV6 temperature above 34 °C"
+        }
+      ]
+    },
+    {
+      "id": "FV6_SG",
+      "name": "FV6.SpecificGravity",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1254
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "SG",
+      "decimals": 4
+    },
+    {
+      "id": "FV6_ABV",
+      "name": "FV6.ABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1256
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "FV6_Volume",
+      "name": "FV6.Volume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1258
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "FV6_Batch",
+      "name": "FV6.BatchNumber",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 1260
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FV6_CO2",
+      "name": "FV6.CO2Rate",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1262
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "decimals": 1
+    },
+    {
+      "id": "FV6_Hours",
+      "name": "FV6.FermentHours",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1264
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "h",
+      "decimals": 1
+    },
+    {
+      "id": "FV6_pH",
+      "name": "FV6.pH",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 1266
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "pH",
+      "decimals": 2
+    },
+    {
+      "id": "FV6_StateText",
+      "name": "FV6.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 1268,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "FV6_CoolingOn",
+      "name": "FV6.CoolingOn",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 15
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "BS_State",
+      "name": "BeerStill.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 200
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Stopped, 1 Warming, 2 Running, 3 Tripped"
+    },
+    {
+      "id": "DBL_Cut",
+      "name": "Doubler.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 201
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Idle, 1 Charging, 2 Heating, 3 Heads, 4 Hearts, 5 Tails, 6 Discharge (3-5 are the cuts)"
+    },
+    {
+      "id": "BS_LowWinesProof",
+      "name": "BeerStill.LowWinesProof",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 202
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "proof",
+      "decimals": 1
+    },
+    {
+      "id": "DBL_SafeABV",
+      "name": "Doubler.SpiritSafeABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 204
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "BS_FeedRate",
+      "name": "BeerStill.BeerFeed",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 206
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L/min",
+      "decimals": 1
+    },
+    {
+      "id": "BS_SteamFlow",
+      "name": "BeerStill.SteamFlow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 208
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "decimals": 0
+    },
+    {
+      "id": "BS_TopTemp",
+      "name": "BeerStill.TopTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 210
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2
+    },
+    {
+      "id": "BS_BaseTemp",
+      "name": "BeerStill.BaseTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 212
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2
+    },
+    {
+      "id": "BS_ColumnDP",
+      "name": "BeerStill.ColumnDP",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 214
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kPa",
+      "decimals": 2
+    },
+    {
+      "id": "BW_Level",
+      "name": "BeerWell.Level",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 216
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 95,
+          "deadband": 1,
+          "severity": 500,
+          "code": "305",
+          "text": "Beer well level above 95 %"
+        }
+      ]
+    },
+    {
+      "id": "BW_Volume",
+      "name": "BeerWell.Volume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 218
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "LW_Volume",
+      "name": "LowWines.Volume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 220
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "LW_ABV",
+      "name": "LowWines.ABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 222
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "DBL_PotTemp",
+      "name": "Doubler.PotTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 224
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2
+    },
+    {
+      "id": "DBL_SafeTemp",
+      "name": "Doubler.SpiritSafeTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 226
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 30,
+          "deadband": 0.5,
+          "delayS": 30,
+          "severity": 650,
+          "code": "303",
+          "text": "Spirit safe distillate above 30 °C (condenser)"
+        }
+      ]
+    },
+    {
+      "id": "DBL_SafeFlow",
+      "name": "Doubler.SpiritSafeFlow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 228
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L/min",
+      "decimals": 2
+    },
+    {
+      "id": "DBL_SafeProof",
+      "name": "Doubler.SpiritSafeProof",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 230
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "proof",
+      "decimals": 1
+    },
+    {
+      "id": "DBL_PotVolume",
+      "name": "Doubler.PotVolume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 232
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "DBL_SteamPressure",
+      "name": "Doubler.SteamPressure",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 234
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "bar",
+      "decimals": 2
+    },
+    {
+      "id": "DBL_RunNumber",
+      "name": "Doubler.RunNumber",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 236
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "DBL_RunMinutes",
+      "name": "Doubler.RunMinutes",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 238
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "min",
+      "decimals": 1
+    },
+    {
+      "id": "DBL_CutText",
+      "name": "Doubler.CutText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 240,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "DBL_HeartsLPA",
+      "name": "Doubler.HeartsLPA",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 246
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "LPA",
+      "decimals": 1
+    },
+    {
+      "id": "BS_StateText",
+      "name": "BeerStill.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 248,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "BW_ABV",
+      "name": "BeerWell.ABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 254
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "BS_LowWinesFlow",
+      "name": "BeerStill.LowWinesFlow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 256
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L/min",
+      "decimals": 2
+    },
+    {
+      "id": "DBL_StateText",
+      "name": "Doubler.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 258,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "SR_PGToday",
+      "name": "SpiritReceiver.ProofGallonsToday",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 300
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "PG",
+      "decimals": 1,
+      "description": "Proof gallons of hearts produced since midnight (plant clock)"
+    },
+    {
+      "id": "SR_Volume",
+      "name": "SpiritReceiver.Volume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 302
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "SR_ABV",
+      "name": "SpiritReceiver.ABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 304
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "SR_LPA",
+      "name": "SpiritReceiver.LPA",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 306
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "LPA",
+      "decimals": 0
+    },
+    {
+      "id": "SR_PG",
+      "name": "SpiritReceiver.ProofGallons",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 308
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "PG",
+      "decimals": 1
+    },
+    {
+      "id": "SR_PGTotal",
+      "name": "SpiritReceiver.ProofGallonsProduced",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 310
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "PG",
+      "description": "Excise-style production counter, whole proof gallons"
+    },
+    {
+      "id": "SR_Proof",
+      "name": "SpiritReceiver.Proof",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 312
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "proof",
+      "decimals": 1
+    },
+    {
+      "id": "WH_BarrelsFilledToday",
+      "name": "Filling.BarrelsToday",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 400
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FILL_State",
+      "name": "Filling.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 401
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Idle, 1 Filling, 2 Bunging (weigh, bung, stencil)"
+    },
+    {
+      "id": "WH_BarrelsInBond",
+      "name": "Warehouse.BarrelsInBond",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 402
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "WH_RickhouseTemp",
+      "name": "Warehouse.RickhouseTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 404
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 40,
+          "deadband": 1,
+          "severity": 400,
+          "code": "403",
+          "text": "Rickhouse above 40 °C"
+        }
+      ]
+    },
+    {
+      "id": "WH_RickhouseRH",
+      "name": "Warehouse.RickhouseRH",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 406
+      },
+      "generator": {
+        "type": "walk",
+        "min": 45,
+        "max": 85,
+        "mean": 64,
+        "start": 64,
+        "stepSigma": 0.08,
+        "revert": 0.02,
+        "value": 64
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "WH_PGInBond",
+      "name": "Warehouse.ProofGallonsInBond",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 408
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "PG",
+      "decimals": 0
+    },
+    {
+      "id": "WH_AvgAgeYears",
+      "name": "Warehouse.AverageAge",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 410
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "y",
+      "decimals": 3
+    },
+    {
+      "id": "WH_OldestAgeYears",
+      "name": "Warehouse.OldestAge",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 412
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "y",
+      "decimals": 3
+    },
+    {
+      "id": "WH_AngelsSharePct",
+      "name": "Warehouse.AngelsShare",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 414
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%/y",
+      "decimals": 2
+    },
+    {
+      "id": "FILL_EntryProof",
+      "name": "Filling.EntryProof",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 416
+      },
+      "generator": {
+        "type": "manual",
+        "value": 120
+      },
+      "unit": "proof",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 125,
+          "deadband": 0.2,
+          "severity": 800,
+          "code": "402",
+          "text": "Barrel entry proof above 125 (bourbon limit)"
+        }
+      ]
+    },
+    {
+      "id": "FILL_LastBarrel",
+      "name": "Filling.LastBarrelSerial",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 418
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FILL_FillWeightKg",
+      "name": "Filling.LastNetWeight",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 420
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "decimals": 1
+    },
+    {
+      "id": "FILL_FlowLpm",
+      "name": "Filling.Flow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 422
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L/min",
+      "decimals": 1
+    },
+    {
+      "id": "FILL_BarrelsTotal",
+      "name": "Filling.BarrelsTotal",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 424
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "WH_BarrelsDumpedToday",
+      "name": "Warehouse.BarrelsDumpedToday",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 426
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "FILL_FillPct",
+      "name": "Filling.FillPercent",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 427
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%"
+    },
+    {
+      "id": "WH_TopFloorTemp",
+      "name": "Warehouse.TopFloorTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 428
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "decimals": 2
+    },
+    {
+      "id": "FILL_StateText",
+      "name": "Filling.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 430,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "BT_State",
+      "name": "Bottling.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 500
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Stopped, 1 Running, 2 Starved, 3 Faulted"
+    },
+    {
+      "id": "BT_Shift",
+      "name": "Bottling.Shift",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 501
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "1 06-14, 2 14-22, 3 22-06 (plant clock)"
+    },
+    {
+      "id": "BT_BPM",
+      "name": "Bottling.BottlesPerMinute",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 502
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "bpm",
+      "decimals": 1
+    },
+    {
+      "id": "BT_OEE",
+      "name": "Bottling.OEE",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 504
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "BT_Availability",
+      "name": "Bottling.Availability",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 506
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "BT_Performance",
+      "name": "Bottling.Performance",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 508
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "BT_Quality",
+      "name": "Bottling.Quality",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 510
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 2
+    },
+    {
+      "id": "BT_GoodBottles",
+      "name": "Bottling.GoodBottles",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 512
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "BT_RejectBottles",
+      "name": "Bottling.RejectBottles",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 514
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "BT_Cases",
+      "name": "Bottling.Cases",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 516
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "12 × 750 mL per case, this shift"
+    },
+    {
+      "id": "BT_FillVolume",
+      "name": "Bottling.FillVolume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 518
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "mL",
+      "decimals": 2
+    },
+    {
+      "id": "BT_ABV",
+      "name": "Bottling.ABV",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 520
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%ABV",
+      "decimals": 2
+    },
+    {
+      "id": "BT_DumpTankVolume",
+      "name": "Bottling.DumpTankVolume",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 522
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "decimals": 0
+    },
+    {
+      "id": "BT_LabelRejects",
+      "name": "Bottling.LabelRejects",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 524
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "BT_CapRejects",
+      "name": "Bottling.CapRejects",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 526
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "BT_FillRejects",
+      "name": "Bottling.FillRejects",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 528
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "BT_StateText",
+      "name": "Bottling.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 530,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "BT_StopReason",
+      "name": "Bottling.StopReason",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 536
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 none, 1 starved, 2 stopped (plant / operator), 501 labeler jam, 502 capper fault, 901 E-stop"
+    },
+    {
+      "id": "PL_AlarmCode",
+      "name": "Plant.ActiveAlarmCode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 600
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "Code of the highest-severity active alarm, 0 = none (README alarm table)"
+    },
+    {
+      "id": "PL_AlarmCount",
+      "name": "Plant.ActiveAlarmCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 601
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "PL_State",
+      "name": "Plant.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 602
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "1 Production, 2 Standby, 3 E-stop"
+    },
+    {
+      "id": "PL_Heartbeat",
+      "name": "Plant.Heartbeat",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 603
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "+1 per second while the PLC runs"
+    },
+    {
+      "id": "BLR_SteamPressure",
+      "name": "Boiler.SteamHeaderPressure",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 604
+      },
+      "generator": {
+        "type": "walk",
+        "min": 8.8,
+        "max": 10.6,
+        "mean": 9.8,
+        "start": 9.8,
+        "stepSigma": 0.02,
+        "revert": 0.03,
+        "value": 9.8
+      },
+      "unit": "bar",
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 7,
+          "deadband": 0.2,
+          "delayS": 10,
+          "severity": 750,
+          "code": "302",
+          "text": "Steam header pressure below 7 bar"
+        }
+      ]
+    },
+    {
+      "id": "UT_CoolingWaterTemp",
+      "name": "Utilities.CoolingWaterSupplyTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 606
+      },
+      "generator": {
+        "type": "walk",
+        "min": 19,
+        "max": 26,
+        "mean": 22.5,
+        "start": 22.5,
+        "stepSigma": 0.01,
+        "revert": 0.01,
+        "value": 22.5
+      },
+      "unit": "degC",
+      "decimals": 2
+    },
+    {
+      "id": "BLR_SteamFlow",
+      "name": "Boiler.SteamFlow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 608
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "decimals": 0
+    },
+    {
+      "id": "PL_AlarmText",
+      "name": "Plant.ActiveAlarmText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 610,
+        "length": 40
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 40
+    },
+    {
+      "id": "PL_StateText",
+      "name": "Plant.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 630,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "PL_Running",
+      "name": "Plant.Running",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 0
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "COOK_Running",
+      "name": "Cooker.Running",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 1
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "MILL_Running",
+      "name": "Mill.Running",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 2
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "BS_Running",
+      "name": "BeerStill.Running",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 3
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "DBL_OnHearts",
+      "name": "Doubler.OnHearts",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 4
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "FILL_Filling",
+      "name": "Filling.Filling",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 5
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "BT_Running",
+      "name": "Bottling.Running",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 6
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "PL_AlarmActive",
+      "name": "Plant.AlarmActive",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 7
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "BLR_SteamOK",
+      "name": "Boiler.SteamOK",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 8
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "COOK_AgitatorRun",
+      "name": "Cooker.AgitatorRunning",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 9
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "CMD_CookAuto",
+      "name": "Command.CookAuto",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 0
+      },
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "writable": true,
+      "description": "Start a cook whenever a fermenter is clean and free"
+    },
+    {
+      "id": "CMD_BeerStillRun",
+      "name": "Command.BeerStillRun",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 1
+      },
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "writable": true,
+      "description": "Run the beer still"
+    },
+    {
+      "id": "CMD_DoublerAuto",
+      "name": "Command.DoublerAuto",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 2
+      },
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "writable": true,
+      "description": "Charge the doubler whenever the low wine tank holds a charge"
+    },
+    {
+      "id": "CMD_FillAuto",
+      "name": "Command.FillAuto",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 3
+      },
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "writable": true,
+      "description": "Fill barrels whenever the receiver holds one"
+    },
+    {
+      "id": "CMD_BottlingRun",
+      "name": "Command.BottlingRun",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 4
+      },
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "writable": true,
+      "description": "Run the bottling line"
+    },
+    {
+      "id": "CMD_AlarmAck",
+      "name": "Command.AlarmAcknowledge",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 5
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Write 1: acknowledge all alarms (the PLC resets it to 0)"
+    },
+    {
+      "id": "CMD_ShiftReset",
+      "name": "Command.ShiftCounterReset",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 6
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Write 1: reset the bottling shift counters (the PLC resets it to 0)"
+    },
+    {
+      "id": "SP_CookGrainKg",
+      "name": "Setpoint.CookGrain",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 0
+      },
+      "generator": {
+        "type": "manual",
+        "value": 12000
+      },
+      "unit": "kg",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 2000,
+        "max": 15000
+      },
+      "description": "Grain per cook (about 472 bushels)"
+    },
+    {
+      "id": "SP_StrikeTemp",
+      "name": "Setpoint.StrikeWaterTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 2
+      },
+      "generator": {
+        "type": "manual",
+        "value": 66
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 40,
+        "max": 80
+      },
+      "description": "Cook water + backset temperature when the corn goes in"
+    },
+    {
+      "id": "SP_CornCookTemp",
+      "name": "Setpoint.CornCookTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 4
+      },
+      "generator": {
+        "type": "manual",
+        "value": 99
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 85,
+        "max": 104
+      }
+    },
+    {
+      "id": "SP_RyeRestTemp",
+      "name": "Setpoint.RyeRestTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 6
+      },
+      "generator": {
+        "type": "manual",
+        "value": 77
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 90
+      }
+    },
+    {
+      "id": "SP_MaltRestTemp",
+      "name": "Setpoint.MaltRestTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 8
+      },
+      "generator": {
+        "type": "manual",
+        "value": 64
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 55,
+        "max": 70
+      }
+    },
+    {
+      "id": "SP_PitchTemp",
+      "name": "Setpoint.PitchTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 10
+      },
+      "generator": {
+        "type": "manual",
+        "value": 25
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 18,
+        "max": 32
+      },
+      "description": "Set temperature when yeast is pitched"
+    },
+    {
+      "id": "SP_FVCoolTemp",
+      "name": "Setpoint.FermenterCoolingTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": 32
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 25,
+        "max": 36
+      },
+      "description": "Fermenter cooling holds the temperature at or below this"
+    },
+    {
+      "id": "SP_FermentHours",
+      "name": "Setpoint.FermentHours",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 14
+      },
+      "generator": {
+        "type": "manual",
+        "value": 72
+      },
+      "unit": "h",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 0.5,
+        "max": 168
+      }
+    },
+    {
+      "id": "SP_BeerFeedLpm",
+      "name": "Setpoint.BeerFeed",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 16
+      },
+      "generator": {
+        "type": "manual",
+        "value": 64
+      },
+      "unit": "L/min",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "SP_HeadsCutABV",
+      "name": "Setpoint.HeadsCut",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 18
+      },
+      "generator": {
+        "type": "manual",
+        "value": 74
+      },
+      "unit": "%ABV",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 80
+      },
+      "description": "Heads → hearts when the spirit safe falls to this"
+    },
+    {
+      "id": "SP_HeartsCutABV",
+      "name": "Setpoint.HeartsCut",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 20
+      },
+      "generator": {
+        "type": "manual",
+        "value": 63
+      },
+      "unit": "%ABV",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 40,
+        "max": 75
+      },
+      "description": "Hearts → tails"
+    },
+    {
+      "id": "SP_TailsEndABV",
+      "name": "Setpoint.TailsEnd",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 22
+      },
+      "generator": {
+        "type": "manual",
+        "value": 10
+      },
+      "unit": "%ABV",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 1,
+        "max": 40
+      },
+      "description": "End of the run"
+    },
+    {
+      "id": "SP_EntryProof",
+      "name": "Setpoint.BarrelEntryProof",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 24
+      },
+      "generator": {
+        "type": "manual",
+        "value": 120
+      },
+      "unit": "proof",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 100,
+        "max": 140
+      },
+      "description": "Bourbon: not more than 125 proof into the barrel"
+    },
+    {
+      "id": "SP_BottlingProof",
+      "name": "Setpoint.BottlingProof",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 26
+      },
+      "generator": {
+        "type": "manual",
+        "value": 90
+      },
+      "unit": "proof",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 80,
+        "max": 125
+      }
+    },
+    {
+      "id": "SP_BottlingBPM",
+      "name": "Setpoint.BottlingSpeed",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 28
+      },
+      "generator": {
+        "type": "manual",
+        "value": 60
+      },
+      "unit": "bpm",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "SP_CornPct",
+      "name": "Setpoint.MashBillCorn",
+      "dataType": "uint16",
+      "address": {
+        "table": "holding",
+        "address": 30
+      },
+      "generator": {
+        "type": "manual",
+        "value": 75
+      },
+      "writable": true,
+      "unit": "%",
+      "range": {
+        "min": 51,
+        "max": 100
+      },
+      "description": "Bourbon: at least 51 % corn"
+    },
+    {
+      "id": "SP_RyePct",
+      "name": "Setpoint.MashBillRye",
+      "dataType": "uint16",
+      "address": {
+        "table": "holding",
+        "address": 31
+      },
+      "generator": {
+        "type": "manual",
+        "value": 13
+      },
+      "writable": true,
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 49
+      }
+    },
+    {
+      "id": "SP_MaltPct",
+      "name": "Setpoint.MashBillMalt",
+      "dataType": "uint16",
+      "address": {
+        "table": "holding",
+        "address": 32
+      },
+      "generator": {
+        "type": "manual",
+        "value": 12
+      },
+      "writable": true,
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 49
+      },
+      "description": "Informational; malt = 100 - corn - rye"
+    },
+    {
+      "id": "SP_ProductCode",
+      "name": "Setpoint.ProductCode",
+      "dataType": "string",
+      "address": {
+        "table": "holding",
+        "address": 34,
+        "length": 16
+      },
+      "generator": {
+        "type": "manual",
+        "value": "ACME-KSB-BIB"
+      },
+      "maxLength": 16,
+      "writable": true
+    },
+    {
+      "id": "BT_SKU",
+      "name": "Bottling.SKU",
+      "dataType": "string",
+      "address": {
+        "table": "holding",
+        "address": 42,
+        "length": 16
+      },
+      "generator": {
+        "type": "manual",
+        "value": "ACME BIB 750ML"
+      },
+      "maxLength": 16,
+      "writable": true
+    }
+  ],
+  "alarms": [
+    {
+      "id": "MILL_CHOKE",
+      "code": "102",
+      "text": "Hammer mill choked: grinding stopped",
+      "severity": 500,
+      "category": "cook"
+    },
+    {
+      "id": "COOK_AGITATOR_TRIP",
+      "code": "101",
+      "text": "Cooker agitator motor trip: cook held",
+      "severity": 700,
+      "category": "cook"
+    },
+    {
+      "id": "FV_COOLING_FAIL",
+      "code": "201",
+      "text": "Fermenter cooling water failure",
+      "severity": 750,
+      "category": "fermentation"
+    },
+    {
+      "id": "BS_FEED_PUMP_TRIP",
+      "code": "301",
+      "text": "Beer still feed pump trip",
+      "severity": 700,
+      "category": "distillation"
+    },
+    {
+      "id": "FILL_SCALE_FAULT",
+      "code": "401",
+      "text": "Barrel filling scale fault: filling stopped",
+      "severity": 500,
+      "category": "warehouse"
+    },
+    {
+      "id": "BT_LABELER_JAM",
+      "code": "501",
+      "text": "Bottling labeler jam",
+      "severity": 450,
+      "category": "bottling"
+    },
+    {
+      "id": "BT_CAPPER_FAULT",
+      "code": "502",
+      "text": "Bottling capper fault",
+      "severity": 450,
+      "category": "bottling"
+    },
+    {
+      "id": "PLANT_ESTOP",
+      "code": "901",
+      "text": "Plant emergency stop",
+      "severity": 1000,
+      "category": "safety"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "fermenter-cooling-failure",
+      "name": "Fermenter cooling failure",
+      "description": "Cooling water to the fermenter jackets fails for 6 simulated hours: the fermenter near its peak heats past 34 °C (FVn temperature alarm) and recovers when cooling returns. Run with timeFactor 60 to watch it in about 6 minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "FV_COOLING_FAIL"
+        },
+        {
+          "atS": 21600,
+          "action": "clearAlarm",
+          "id": "FV_COOLING_FAIL"
+        }
+      ]
+    },
+    {
+      "id": "beer-feed-pump-trip",
+      "name": "Beer still feed pump trip",
+      "description": "The beer feed pump trips: the beer still goes to Tripped, low wines stop, the beer well fills. Reset after 15 minutes; the still warms up again.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "BS_FEED_PUMP_TRIP"
+        },
+        {
+          "atS": 900,
+          "action": "clearAlarm",
+          "id": "BS_FEED_PUMP_TRIP"
+        }
+      ]
+    },
+    {
+      "id": "steam-pressure-drop",
+      "name": "Boiler steam pressure drop",
+      "description": "Steam header falls below 6.5 bar for 10 minutes: low-pressure alarm, the beer still trips, the doubler and cooker stop heating.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "BLR_SteamPressure",
+            "type": "offset",
+            "params": {
+              "value": -3.5
+            },
+            "durationS": 600
+          }
+        }
+      ]
+    },
+    {
+      "id": "condenser-water-hot",
+      "name": "Condenser water hot",
+      "description": "Cooling water supply 12 °C too warm for 15 minutes: the spirit safe distillate runs above 30 °C and the doubler throttles its steam.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "UT_CoolingWaterTemp",
+            "type": "offset",
+            "params": {
+              "value": 12
+            },
+            "durationS": 900
+          }
+        }
+      ]
+    },
+    {
+      "id": "labeler-jam",
+      "name": "Labeler jam",
+      "description": "The bottling labeler jams for 5 minutes: line Faulted (stop reason 501), availability and OEE drop.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "BT_LABELER_JAM"
+        },
+        {
+          "atS": 300,
+          "action": "clearAlarm",
+          "id": "BT_LABELER_JAM"
+        }
+      ]
+    },
+    {
+      "id": "entry-proof-high",
+      "name": "Barrel entry proof too high",
+      "description": "The reduction setpoint is mis-keyed to 127 proof: the next barrel fills above the 125-proof bourbon limit (alarm 402) until it is set back to 120 after 10 minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "SP_EntryProof",
+          "value": 127
+        },
+        {
+          "atS": 600,
+          "action": "write",
+          "tag": "SP_EntryProof",
+          "value": 120
+        }
+      ]
+    },
+    {
+      "id": "plant-estop",
+      "name": "Plant E-stop",
+      "description": "Emergency stop for 2 minutes: cook held, stills trip, filling and bottling stop, plant state 3.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "PLANT_ESTOP"
+        },
+        {
+          "atS": 120,
+          "action": "clearAlarm",
+          "id": "PLANT_ESTOP"
+        }
+      ]
+    },
+    {
+      "id": "network-flap",
+      "name": "Network flap",
+      "description": "Two minutes of 10 s up / 5 s down with 300 ms latency: Modbus connections drop and reconnect.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "flap",
+            "params": {
+              "upS": 10,
+              "downS": 5
+            },
+            "durationS": 120
+          }
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 300,
+              "jitterMs": 100
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "WH_RickhouseRH",
+      "type": "spike",
+      "params": {
+        "probability": 0.1,
+        "magnitude": 8
+      },
+      "mtbfS": 21600,
+      "durationS": {
+        "min": 60,
+        "max": 300
+      },
+      "enabled": true
+    },
+    {
+      "target": "BLR_SteamPressure",
+      "type": "offset",
+      "params": {
+        "value": -3.2
+      },
+      "mtbfS": 172800,
+      "durationS": {
+        "min": 120,
+        "max": 480
+      },
+      "enabled": true
+    },
+    {
+      "target": "device",
+      "type": "commLoss",
+      "params": {},
+      "mtbfS": 86400,
+      "durationS": {
+        "min": 10,
+        "max": 60
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "wordOrder": "lowFirst",
+    "unitIdPolicy": "any",
+    "unitId": 1,
+    "maxConnections": 8,
+    "idleTimeoutS": 0,
+    "unmapped": "range",
+    "fermenterCapacityL": 60000,
+    "beerWellCapacityL": 80000,
+    "doublerChargeL": 4000,
+    "doublerWaterL": 1500,
+    "barrelGal": 53,
+    "angelsSharePctYr": 4,
+    "initialBarrels": 38000,
+    "dumpBarrelsPerDay": 60,
+    "bottlingMtbfMin": 45,
+    "autoFaults": true,
+    "utcOffsetH": -5
+  }
+}
