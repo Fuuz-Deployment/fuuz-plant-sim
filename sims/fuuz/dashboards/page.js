@@ -24,7 +24,7 @@
   if (mode !== 'light' && mode !== 'dark') { try { mode = String(JSON.parse(P.localStorage.getItem('settings') || '{}').ThemeMode || '').toLowerCase(); } catch (e) { mode = ''; } }
   document.documentElement.setAttribute('data-theme', mode === 'dark' ? 'dark' : 'light');
   /* Match the host screen: its surface colour, its text colour and the tenant's primary colour. */
-  var PRI = env.PRIMARY_COLOR || '#5b30df';
+  var PRI = env.PRIMARY_COLOR || '#1976d2';
   (function () {
     var r = document.documentElement.style;
     try {
@@ -34,7 +34,7 @@
       var ty = P.document.querySelector('.mfgx-v4-MuiTypography-root');
       if (ty) { r.setProperty('--tx', P.getComputedStyle(ty).color); }
     } catch (x) { /* not same-origin: keep the defaults */ }
-    if (/^#[0-9a-f]{6}$/i.test(PRI)) { r.setProperty('--pri', PRI); r.setProperty('--pri20', PRI + '1f'); }
+    if (/^#[0-9a-f]{6}$/i.test(PRI)) { r.setProperty('--pri', PRI); r.setProperty('--pri08', PRI + '14'); }
   })();
 
   /* ---------- helpers ---------- */
@@ -98,6 +98,8 @@
       else if (d.bit != null) { x = !!arr[d.bit]; }
       else { x = arr[d.i]; if (d.signed && x > 32767) { x -= 65536; } if (d.scale) { x = x * d.scale; } }
       if (d.map) { x = d.map[String(x)] != null ? d.map[String(x)] : x; }
+      /* noneIf: when these words are all zero the record is empty (e.g. no active alarm) */
+      if (d.noneIf && d.noneIf.every(function (i) { return !arr[i]; })) { x = d.none != null ? d.none : null; }
       put(d.key, x, t);
     });
   }
@@ -209,20 +211,15 @@
   }
   var gid = 0;
   function gaugeSvg(w, n) {
-    var id = 'g' + (gid++), min = w.min || 0, max = w.max == null ? 100 : w.max;
+    var min = w.min || 0, max = w.max == null ? 100 : w.max;
     var f = n == null ? 0 : Math.max(0, Math.min(1, (n - min) / (max - min)));
     var A0 = Math.PI * 0.75, A1 = Math.PI * 2.25, a = A0 + (A1 - A0) * f;
-    var col = '#03caaf'; (w.bands || []).forEach(function (b) { if (n != null && n >= b[0]) { col = b[1]; } });
-    var s = '<svg class="gauge" viewBox="0 0 200 150" width="100%" style="max-width:240px">'
-      + '<defs><linearGradient id="' + id + '" x1="0" x2="1"><stop offset="0" stop-color="#5b30df"/><stop offset="1" stop-color="' + col + '"/></linearGradient>'
-      + '<filter id="' + id + 'f"><feGaussianBlur stdDeviation="3"/></filter></defs>'
-      + '<path d="' + arc(100, 92, 70, A0, A1) + '" stroke="var(--line2)" stroke-width="12" fill="none" stroke-linecap="round"/>';
-    if (n != null && f > 0.001) {
-      s += '<path d="' + arc(100, 92, 70, A0, a) + '" stroke="url(#' + id + ')" stroke-width="12" fill="none" stroke-linecap="round" filter="url(#' + id + 'f)" opacity=".55"/>'
-        + '<path d="' + arc(100, 92, 70, A0, a) + '" stroke="url(#' + id + ')" stroke-width="12" fill="none" stroke-linecap="round"/>';
-    }
-    for (var i = 0; i <= 10; i++) { var ta = A0 + (A1 - A0) * i / 10, r1 = 56, r2 = i % 5 ? 52 : 48; s += '<line x1="' + (100 + r1 * Math.cos(ta)).toFixed(1) + '" y1="' + (92 + r1 * Math.sin(ta)).toFixed(1) + '" x2="' + (100 + r2 * Math.cos(ta)).toFixed(1) + '" y2="' + (92 + r2 * Math.sin(ta)).toFixed(1) + '" stroke="var(--tx3)" stroke-width="1.2"/>'; }
-    s += '<text x="100" y="98" text-anchor="middle" font-size="30" font-weight="700" fill="var(--tx)">' + esc(fmt(n, w.dp)) + '</text>'
+    /* solid primary arc; a band colour (warning, error) replaces it past its threshold */
+    var col = PRI; (w.bands || []).forEach(function (b, i) { if (i && n != null && n >= b[0]) { col = b[1]; } });
+    var s = '<svg class="gauge" viewBox="0 0 200 150" width="100%" style="max-width:220px">'
+      + '<path d="' + arc(100, 92, 70, A0, A1) + '" stroke="var(--track)" stroke-width="10" fill="none" stroke-linecap="round"/>';
+    if (n != null && f > 0.001) { s += '<path d="' + arc(100, 92, 70, A0, a) + '" stroke="' + col + '" stroke-width="10" fill="none" stroke-linecap="round"/>'; }
+    s += '<text x="100" y="98" text-anchor="middle" font-size="28" font-weight="500" fill="var(--tx)">' + esc(fmt(n, w.dp)) + '</text>'
       + '<text x="100" y="118" text-anchor="middle" font-size="11" fill="var(--tx2)">' + esc(w.unit || '') + '</text>'
       + '<text x="38" y="146" text-anchor="middle" class="axis">' + fmt(min, 0) + '</text><text x="162" y="146" text-anchor="middle" class="axis">' + fmt(max, 0) + '</text></svg>';
     return s;
@@ -248,7 +245,7 @@
     var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
     function X(t) { return L + (W - L - R) * (1 - (now - t) / span); } function Y(v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); }
     var s = '<svg class="trend" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="height:' + H + 'px"><defs>';
-    series.forEach(function (sr, i) { var c = sr.color || PALETTE[i % PALETTE.length]; sr.c = c; s += '<linearGradient id="tg' + gid + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c + '" stop-opacity=".38"/><stop offset="1" stop-color="' + c + '" stop-opacity="0"/></linearGradient>'; });
+    series.forEach(function (sr, i) { var c = sr.color || PALETTE[i % PALETTE.length]; sr.c = c; s += '<linearGradient id="tg' + gid + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c + '" stop-opacity=".14"/><stop offset="1" stop-color="' + c + '" stop-opacity="0"/></linearGradient>'; });
     s += '</defs>';
     for (var g = 0; g <= 4; g++) { var gv = lo + (hi - lo) * g / 4, gy = Y(gv); s += '<line class="gridl" x1="' + L + '" x2="' + (W - R) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '"/><text class="axis" x="' + (L - 6) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end">' + esc(fmt(gv)) + '</text>'; }
     for (var k = 0; k <= 3; k++) { var tx = L + (W - L - R) * k / 3; s += '<text class="axis" x="' + tx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + (k === 3 ? 'now' : '-' + Math.round((span / 1000) * (1 - k / 3)) + 's') + '</text>'; }
@@ -322,6 +319,7 @@
     if (!S.__rate || now - S.__rate.at >= 1000) { put('__rate', +rate.toFixed(2), now); }
     document.getElementById('lrate').textContent = rate < 10 ? rate.toFixed(1) : Math.round(rate);
     document.getElementById('ldot').className = 'dot ' + (connected && fresh ? 'on' : connected ? '' : lastErr ? 'bad' : '');
+    document.getElementById('live').className = 'live' + (connected && fresh ? ' on' : '');
     document.getElementById('lstat').textContent = lastErr ? lastErr : connected ? (fresh ? 'streaming · ' + total.toLocaleString() + ' msgs' : 'connected · waiting for data') : 'connecting…';
     setHealth('hStream', lastErr ? false : connected && fresh ? true : null, lastErr ? 'Error' : connected ? (fresh ? 'Streaming' : 'Waiting') : 'Connecting',
       total.toLocaleString() + ' messages · ' + Object.keys(S).filter(function (k) { return C.subs && C.subs[k]; }).length + ' of ' + Object.keys(C.subs || {}).length + ' subscriptions reporting<br><span style="color:var(--tx3)">last message ' + ago(lastMsgAt) + '</span>');
@@ -383,7 +381,7 @@
       b.innerHTML = '<div class="big">' + esc(fmt(v, w.dp != null ? w.dp : meta.dp)) + '<span class="unit">' + esc(w.unit || meta.unit || '') + '</span></div><div class="meta">' + rate + '<span>' + ago(s.at) + '</span></div>';
     } else if (w.type === 'state') {
       var mp = (w.map || meta.map || {})[String(v)] || [v == null ? '—' : String(v), '#64748b'];
-      b.innerHTML = '<span class="pill" style="color:' + mp[1] + ';background:' + mp[1] + '1f;border:1px solid ' + mp[1] + '55"><i></i>' + esc(mp[0]) + '</span><div class="meta"><span>' + (v == null ? 'no data' : 'code ' + esc(v)) + '</span><span>' + ago(s.at) + '</span></div>';
+      b.innerHTML = '<span class="stx" style="color:' + mp[1] + '"><i style="background:' + mp[1] + '"></i>' + esc(mp[0]) + '</span><div class="meta"><span>' + (v == null ? 'no data' : 'code ' + esc(v)) + '</span><span>' + ago(s.at) + '</span></div>';
     } else if (w.type === 'lamp') {
       var on = v === true || v === 1 || v === '1' || v === 'true' || v === 'TRUE';
       b.innerHTML = '<div class="lamp"><span class="bulb' + (on ? ' on' : '') + '" style="--c:' + (w.color || '#22c55e') + '"></span><div><b>' + esc(v == null ? '—' : on ? (w.on || 'ON') : (w.off || 'OFF')) + '</b><div class="meta"><span>' + ago(s.at) + '</span></div></div></div>';
@@ -402,7 +400,7 @@
       }).join('') + '</div>' : '<div class="empty">waiting for UNS messages</div>';
     } else if (w.type === 'conditions') {
       var cs = Array.isArray(v) ? v : [];
-      b.innerHTML = v == null ? '<div class="empty">waiting for the first snapshot</div>' : cs.length ? '<div class="bars">' + cs.map(function (c) { var col = c.level === 'Fault' ? 'var(--bad)' : 'var(--warn)'; return '<div class="kv"><span><b style="color:' + col + '">' + esc(c.level) + '</b> ' + esc(c.type || '') + (c.nativeCode ? ' · ' + esc(c.nativeCode) : '') + '</span><b>' + esc(c.text || c.dataItemId || '') + '</b></div>'; }).join('') + '</div>' : '<span class="pill" style="color:#22c55e;background:#22c55e1f;border:1px solid #22c55e55"><i></i>All conditions normal</span><div class="meta"><span>' + ago(s.at) + '</span></div>';
+      b.innerHTML = v == null ? '<div class="empty">waiting for the first snapshot</div>' : cs.length ? '<div class="bars">' + cs.map(function (c) { var col = c.level === 'Fault' ? 'var(--bad)' : 'var(--warn)'; return '<div class="kv"><span><b style="color:' + col + '">' + esc(c.level) + '</b> ' + esc(c.type || '') + (c.nativeCode ? ' · ' + esc(c.nativeCode) : '') + '</span><b>' + esc(c.text || c.dataItemId || '') + '</b></div>'; }).join('') + '</div>' : '<span class="stx" style="color:#2e7d32"><i style="background:#2e7d32"></i>All conditions normal</span><div class="meta"><span>' + ago(s.at) + '</span></div>';
     } else if (w.type === 'sparkplug') {
       var src = w.by === 'node' ? SPB.nodes : SPB.types, ks = Object.keys(src).sort(function (x, y) { return src[y] - src[x]; }).slice(0, 10), mx = ks.length ? src[ks[0]] : 1;
       b.innerHTML = ks.length ? '<div class="bars">' + ks.map(function (k) { return '<div class="row"><span title="' + esc(k) + '">' + esc(k) + '</span><div><i style="width:' + (100 * src[k] / mx).toFixed(1) + '%"></i></div><b>' + src[k] + '</b></div>'; }).join('') + '</div>' : '<div class="empty">waiting for Sparkplug messages</div>';
@@ -444,18 +442,29 @@
   buildHeader(); buildHealth(); buildSections(); buildTableShell();
   root.appendChild(h('div', { class: 'foot', html: '<span>Binding ' + esc(bindingKey()) + '</span><span>Fuuz native device subscription · ' + esc(C.device) + ' on ' + esc(C.gateway) + '</span>' }));
   Object.keys(W).forEach(function (id) { renderWidget(W[id]); });
-  /* starting values read through the gateway when the page was rendered (flow `seed` node); not counted as updates */
-  (function () {
-    var seed = window.__SEED__ || {}, t = Date.now();
-    Object.keys(seed).forEach(function (k) {
+  /* Starting values, read through the gateway by the same flow in seedOnly mode. Requested after the page is up so a
+     slow device can't hold the screen; values the live stream already delivered win. Not counted as updates. */
+  function applySeed(seed) {
+    var t = Date.now();
+    Object.keys(seed || {}).forEach(function (k) {
+      if (S[k] && S[k].count) { return; }
       var raw0 = seed[k];
       if (raw0 && typeof raw0 === 'object') { var arr = raw0.registerValues || raw0.discreteInputs || raw0.coils; if (Array.isArray(arr)) { raw0 = { values: arr }; } }
       var v = unwrap(raw0);
       if (v && typeof v === 'object' && !Array.isArray(v) && 'value' in v) { v = v.value; }
       put(k, v, t); derive(k, raw0 && raw0.values ? raw0 : v, t); S[k].count = 0;
     });
-  })();
-  connect(); loadHealth();
+  }
+  applySeed(window.__SEED__);
+  function loadSeed() {
+    if (C.kind === 'mqtt' || C.kind === 'mtc') { return; }   /* nothing to read: these stream everything */
+    fetch(API + '/orchestration/executeFlow', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
+      body: JSON.stringify({ flowId: 'simsDeviceDashboard', payload: { device: C.device, seedOnly: true } }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { var s = j && j.data && j.data.seed; if (typeof s === 'string') { s = JSON.parse(s); } applySeed(s); })
+      .catch(function () { /* the live stream fills in */ });
+  }
+  connect(); loadHealth(); loadSeed();
   setInterval(loadHealth, 15000);
   setInterval(frame, 500);
   setInterval(fit, 700); fit();

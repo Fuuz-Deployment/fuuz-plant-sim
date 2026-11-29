@@ -60,7 +60,7 @@ const SEED = `(
   $d in ${JSON.stringify(DEVICES.map(d => d.device))} ? (
     $subs := $append([], $query({ "statement": "query{ deviceSubscription(where:{deviceGatewayDevice:{deviceId:{_eq:\\"" & $d & "\\"}}}, first:200){ edges{ node{ id deviceSubscriptionTypeId configuration } } } }" }).deviceSubscription.edges.node);
     $key := function($s) { $split($s.id, ".")[-1] };
-    $call := function($fid, $req) { ( $x := $executeDeviceFunction({ "deviceId": $d, "functionId": $fid, "request": $req }); $x.error ? null : $x.response ) };
+    $call := function($fid, $req) { ( $x := $executeDeviceFunction({ "deviceId": $d, "functionId": $fid, "request": $req, "functionTimeoutSeconds": 4 }); $x.error ? null : $x.response ) };
     $pick := function($r, $s, $i, $by) { $type($r) = "array" ? $r[$i] : $type($r) = "object" ? $lookup($r, $by) : null };
     $t := $subs[0].deviceSubscriptionTypeId;
     $pairs := $t = "nodeValues" ? (
@@ -82,10 +82,16 @@ export function flow() {
   return { nodes: [
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
     { id: 'ctx', name: 'Capture Device and Theme', type: 'setContext', logging: LOG,
-      data: { nextNodes: ['try'], transform: '{ "device": $string($.device), "theme": $exists($.theme) ? $string($.theme) : "" }' } },
-    { id: 'try', name: 'Try Device Read', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['seed'], catchNextNodes: ['noSeed'] } },
-    { id: 'seed', name: 'Read Current Values', type: 'mergeContext', logging: LOG, data: { nextNodes: ['render'], transform: SEED } },
-    { id: 'noSeed', name: 'No Starting Values', type: 'mergeContext', logging: LOG, data: { nextNodes: ['render'], transform: '{ "seedJson": "{}" }' } },
+      data: { nextNodes: ['mode'], transform: '{ "device": $string($.device), "theme": $exists($.theme) ? $string($.theme) : "", "seedOnly": $.seedOnly = true }' } },
+    /* The page renders without waiting on the device; it then calls this flow again with seedOnly for the starting
+       values, so a slow or stuck device link can't keep the screen from opening. */
+    { id: 'mode', name: 'Starting Values Only?', type: 'ifElse', logging: LOG, data: { transform: '$state.context.seedOnly = true', onTrueNextNodes: ['try'], onFalseNextNodes: ['noSeed'] } },
+    { id: 'try', name: 'Try Device Read', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['seed'], catchNextNodes: ['seedFail'] } },
+    { id: 'seed', name: 'Read Current Values', type: 'mergeContext', logging: LOG, data: { nextNodes: ['seedOut'], transform: SEED } },
+    { id: 'seedFail', name: 'Read Failed', type: 'mergeContext', logging: LOG, data: { nextNodes: ['seedOut'], transform: '{ "seedJson": "{}" }' } },
+    { id: 'seedOut', name: 'Starting Values', type: 'javascriptTransform', logging: LOG, data: { nextNodes: ['seedResp'], transform: 'return { payload: { seed: String($state.context.seedJson || "{}") } };' } },
+    { id: 'seedResp', name: 'Starting Values Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": { "seed": $.payload.seed } }', nextNodes: [] } },
+    { id: 'noSeed', name: 'Render Without Waiting', type: 'mergeContext', logging: LOG, data: { nextNodes: ['render'], transform: '{ "seedJson": "{}" }' } },
     { id: 'render', name: 'Render Dashboard Page', type: 'javascriptTransform', logging: LOG, data: { nextNodes: ['resp'], transform: RENDERER } },
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": { "markdown": $.payload.markdown } }', nextNodes: [] } }
   ] };
