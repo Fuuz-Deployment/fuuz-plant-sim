@@ -10,10 +10,18 @@ import { validateSettings } from '../src/main.mjs';
 
 const file = new URL('../presets/packaging-line-3.json', import.meta.url);
 
+/* Line endings don't count (a Windows checkout may have CRLF), and the file is put back afterwards, so running
+   the tests never leaves the working tree modified. */
+const lf = s => s.replace(/\r\n/g, '\n');
+
 test('presets/packaging-line-3.json is up to date with tools/make-presets.mjs', () => {
   const before = fs.readFileSync(file, 'utf8');
-  execFileSync(process.execPath, [fileURLToPath(new URL('../tools/make-presets.mjs', import.meta.url))]);
-  assert.equal(fs.readFileSync(file, 'utf8'), before, 'run `npm run make-presets` and commit the result');
+  try {
+    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/make-presets.mjs', import.meta.url))]);
+    assert.equal(lf(fs.readFileSync(file, 'utf8')), lf(before), 'run `npm run make-presets` and commit the result');
+  } finally {
+    fs.writeFileSync(file, before);
+  }
 });
 
 test('the preset validates (core + i3X model + every leaf address)', () => {
