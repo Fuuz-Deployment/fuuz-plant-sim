@@ -6,6 +6,22 @@
  */
 export const factoryDevices = sub => [
   {
+    id: 'simsCheeseLogix', name: 'sims: ACME Creamery cheese plant (ControlLogix 1756-L85E)', driver: 'ethernetIpPlc', uiPort: 7092,
+    configuration: { ip: '172.30.0.92', slot: 0, scanRateSeconds: 1 },   /* the static plant-floor IP, as for simsLogixL83e */
+    async subscriptions() {
+      /* [key, tag, type, scope] from apps/enip-cheese/README.md "Fuuz subscriptions" */
+      const face = [
+        ['rcv_raw_milk', 'RawMilk_L', 'REAL', 'Reception'], ['bay1_milk_temp', 'Bay1.MilkTemp', 'REAL'], ['htst_hold_temp', 'HTST.HoldTemp', 'REAL'],
+        ['htst_state', 'HTST.StateText', 'STRING'], ['htst_forward', 'HTST.FDVForward', 'BOOL'], ['vat1_phase', 'Vat1.Phase', 'DINT'],
+        ['vat1_phase_text', 'Vat1.PhaseText', 'STRING'], ['vat1_batch', 'Vat1.BatchID', 'STRING'], ['vat1_temp', 'Vat1.Temp', 'REAL'], ['vat1_ph', 'Vat1.pH', 'REAL'],
+        ['mill_ph', 'Cheddar.MillpH', 'REAL'], ['blocks_formed', 'Cheddar.BlocksFormed', 'DINT'], ['brine_salt', 'Brine.SaltPct', 'REAL'], ['room1_temp', 'Room1.Temp', 'REAL'],
+        ['pkg_oee', 'Pkg.OEE', 'REAL'], ['plant_yield', 'Plant.YieldPct', 'REAL'], ['alarm_code', 'Plant.AlarmCode', 'DINT'], ['alarm_text', 'Plant.AlarmText', 'STRING']
+      ];
+      return face.map(([key, tag, type, scope]) => ({ t: { id: key }, row: sub(this.id, key, scope ? `Program:${scope}.${tag}` : tag, 'tagValues',
+        { tag, type, ...(scope ? { scope } : {}), storeAndForward: false, continuousValues: true }, `cheese plant ${scope ? 'Program:' + scope + '.' : ''}${tag} (${type})`) }));
+    }
+  },
+  {
     id: 'simsAutoPlantMqtt', name: 'sims: ACME Motors auto assembly plant (MQTT UNS + Sparkplug)', driver: 'mqttClient', uiPort: 7094,
     configuration: { brokerUrl: 'mqtt://auto-broker:1883' },
     async subscriptions() {

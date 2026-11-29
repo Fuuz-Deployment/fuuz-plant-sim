@@ -1,0 +1,34 @@
+# ACME Creamery cheese plant: one ControlLogix 1756-L85E (CHEESE_PLANT) over EtherNet/IP.
+#   alone:  docker compose -p plant-sims -f apps/enip-cheese/docker-compose.yml up -d --build   (from sims/)
+#   all:    docker compose up -d --build                                                       (root compose)
+#
+# On the plant-floor network the controller listens on the real EtherNet/IP port 44818 (TCP and
+# UDP) at 172.30.0.92, route 1,0. From the Windows host: TCP 44892 (no UDP discovery there).
+# ADVERTISE_IP is the address ListIdentity reports (the plant-floor IP the Fuuz gateway uses).
+
+services:
+  enip-cheese:
+    build: { context: ../.., dockerfile: apps/enip-cheese/Dockerfile }
+    image: plant-sim/enip-cheese:0.1.0
+    hostname: enip-cheese
+    environment:
+      PRESET: ${ENIP_CHEESE_PRESET:-ab-1756-l85e-cheese}
+      DEVICE_NAME: ${ENIP_CHEESE_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${ENIP_CHEESE_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${ENIP_CHEESE_HOST_PORT:-44892}
+      ADVERTISE_IP: ${ENIP_CHEESE_ADVERTISE_IP:-172.30.0.92}
+    ports:
+      - "${ENIP_CHEESE_UI_PORT:-7092}:8080"            # config UI + control API
+      - "${ENIP_CHEESE_HOST_PORT:-44892}:44818/tcp"    # EtherNet/IP (TCP only from the host)
+    volumes: ["enip-cheese-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.92 }
+    restart: unless-stopped
+
+volumes:
+  enip-cheese-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

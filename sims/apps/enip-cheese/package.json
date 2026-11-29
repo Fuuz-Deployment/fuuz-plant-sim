@@ -1,0 +1,23 @@
+{
+  "name": "@plant-sim/enip-cheese",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ACME Creamery cheese plant (milk reception, HTST, cheese vats, cheddaring, brine, ripening, packaging) on a ControlLogix 1756-L85E over EtherNet/IP; the CIP server comes from @plant-sim/enip-logix.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "preset": "node scripts/make-preset.mjs",
+    "test": "node --test --test-force-exit --test-timeout=120000 --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0",
+    "@plant-sim/enip-logix": "0.1.0"
+  },
+  "devDependencies": {
+    "st-ethernet-ip": "2.7.5"
+  }
+}
