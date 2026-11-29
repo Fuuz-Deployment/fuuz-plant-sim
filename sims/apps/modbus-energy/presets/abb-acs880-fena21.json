@@ -1,0 +1,714 @@
+{
+  "title": "ABB ACS880 + FENA-21",
+  "description": "ABB ACS880-01-045A-5 drive running the Line 3 filler main motor (30 kW), with an FENA-21 Modbus/TCP adapter in the ABB Drives Enhanced profile: control / status words, references, actual values and 16-bit parameter access (400000 + 100 × group + index).",
+  "device": {
+    "name": "ACS880-L3-FILLER",
+    "description": "Line 3 filler main drive",
+    "identity": {
+      "vendor": "ABB",
+      "model": "ACS880-01-045A-5 + FENA-21",
+      "serial": "1182600471",
+      "firmware": "AINFX 3.51"
+    },
+    "updateMs": 500,
+    "timeFactor": 1,
+    "seed": "20261129",
+    "run": "run"
+  },
+  "settings": {
+    "mode": "device",
+    "unitIdPolicy": "any",
+    "maxConnections": 2,
+    "connectionLimit": "refuse",
+    "idleTimeoutS": 0,
+    "fc43": true,
+    "units": [
+      {
+        "unit": 1,
+        "name": "FENA-21",
+        "model": "ACS880 + FENA-21",
+        "wordOrder": "highFirst",
+        "unmapped": "exception",
+        "functions": [
+          3,
+          6,
+          16,
+          23,
+          43
+        ],
+        "identity": {
+          "vendorName": "ABB",
+          "productCode": "FENA-21",
+          "revision": "3.10",
+          "vendorUrl": "www.abb.com",
+          "productName": "FENA-21 Ethernet adapter"
+        }
+      }
+    ]
+  },
+  "model": {
+    "initial": "Normal",
+    "states": {
+      "Normal": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "DriveCw",
+      "name": "control word (400001)",
+      "description": "0x047E ready, 0x047F run, rising bit 7 resets a fault",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 1151
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 0,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "DriveRef1",
+      "name": "reference 1, speed (400002)",
+      "description": "20000 = 46.01 (1800 rpm)",
+      "dataType": "int16",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 18333
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 1,
+        "format": "int16"
+      },
+      "range": {
+        "min": -32768,
+        "max": 32767
+      }
+    },
+    {
+      "id": "DriveRef2",
+      "name": "reference 2 (400003)",
+      "description": "",
+      "dataType": "int16",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 2,
+        "format": "int16"
+      }
+    },
+    {
+      "id": "DriveFault",
+      "name": "04.01 tripping fault",
+      "description": "ACS880 fault code, e.g. 0x2310 overcurrent; write it to trip the drive",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(floor(DriveCw / 128) % 2) == 1 ? 0 : (DriveFault > 0 ? DriveFault : 0)"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 400,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "DriveRunning",
+      "name": "running (derived from the control word and faults)",
+      "description": "",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "((floor(DriveCw / 1) % 2) == 1 && (floor(DriveCw / 2) % 2) == 1 && (floor(DriveCw / 4) % 2) == 1 && (floor(DriveCw / 8) % 2) == 1 && (floor(DriveCw / 1024) % 2) == 1 && DriveFault == 0)"
+      },
+      "address": {
+        "unit": 1,
+        "table": "internal"
+      }
+    },
+    {
+      "id": "DriveSpeedTarget",
+      "name": "speed target (ramp input)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveRunning ? DriveRef1 / 20000 * 1800 : 0"
+      },
+      "address": {
+        "unit": 1,
+        "table": "internal"
+      }
+    },
+    {
+      "id": "DriveSpeed",
+      "name": "01.01 motor speed used",
+      "description": "20000 = 46.01",
+      "dataType": "float32",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveSpeed + clamp(DriveSpeedTarget - DriveSpeed, -450 * dt, 450 * dt)"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 100,
+        "format": "int16",
+        "scale": 11.11111111111111
+      },
+      "decimals": 1
+    },
+    {
+      "id": "DriveFreq",
+      "name": "01.06 output frequency",
+      "description": "",
+      "dataType": "float32",
+      "unit": "Hz",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveSpeed / 1800 * 60"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 105,
+        "format": "int16",
+        "scale": 333.3333333333333
+      },
+      "decimals": 2
+    },
+    {
+      "id": "DriveTorque",
+      "name": "01.10 motor torque",
+      "description": "10000 = 46.03 (100 %)",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveRunning ? 38 + 6 * sin(t / 47) + gauss(0, 1.5) : 0"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 109,
+        "format": "int16",
+        "scale": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "DrivePower",
+      "name": "01.14 output power",
+      "description": "10000 = 46.04 (30 kW)",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveTorque / 100 * 30 * DriveSpeed / 1775"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 113,
+        "format": "int16",
+        "scale": 333.3333333333333
+      },
+      "decimals": 2
+    },
+    {
+      "id": "DriveCurrent",
+      "name": "01.07 motor current",
+      "description": "10000 = 46.05 (45 A)",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveRunning ? 14 + DrivePower / 30 * 30 + gauss(0, 0.3) : 0"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 106,
+        "format": "int16",
+        "scale": 222.22222222222223
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 40,
+          "deadband": 1,
+          "delayS": 5,
+          "text": "Filler drive current high"
+        }
+      ]
+    },
+    {
+      "id": "DriveDcV",
+      "name": "01.11 DC voltage",
+      "description": "10 = 1 V",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 645,
+        "max": 662,
+        "mean": 652,
+        "stepSigma": 0.3,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 110,
+        "format": "int16",
+        "scale": 10
+      },
+      "decimals": 1
+    },
+    {
+      "id": "DriveOutV",
+      "name": "01.13 output voltage",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveSpeed / 1800 * 460"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 112,
+        "format": "int16",
+        "scale": 1
+      },
+      "decimals": 0
+    },
+    {
+      "id": "DriveKwhTotal",
+      "name": "motoring energy total (feeds 01.18-01.20)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(DriveKwhTotal > 0 ? DriveKwhTotal : 184210.4) + max(DrivePower, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 1,
+        "table": "internal"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "DriveGwh",
+      "name": "01.18 inverter GWh motoring",
+      "description": "",
+      "dataType": "int16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "floor(DriveKwhTotal / 1000000)"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 117,
+        "format": "int16"
+      }
+    },
+    {
+      "id": "DriveMwh",
+      "name": "01.19 inverter MWh motoring",
+      "description": "",
+      "dataType": "int16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "floor((DriveKwhTotal % 1000000) / 1000)"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 118,
+        "format": "int16"
+      }
+    },
+    {
+      "id": "DriveKwh",
+      "name": "01.20 inverter kWh motoring",
+      "description": "10 = 1 kWh",
+      "dataType": "float32",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveKwhTotal % 1000"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 119,
+        "format": "int16",
+        "scale": 10
+      },
+      "decimals": 1
+    },
+    {
+      "id": "DriveAmbient",
+      "name": "01.31 ambient temperature",
+      "description": "",
+      "dataType": "float32",
+      "unit": "°C",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 28,
+        "max": 36,
+        "mean": 31,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 130,
+        "format": "int16",
+        "scale": 1
+      }
+    },
+    {
+      "id": "DriveOnDays",
+      "name": "05.01 on-time counter",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "d",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 1131
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 500,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "DriveRunDays",
+      "name": "05.02 run-time counter",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "d",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 988
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 501,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "DriveBoardTemp",
+      "name": "05.10 control board temperature",
+      "description": "",
+      "dataType": "int16",
+      "unit": "°C",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 38,
+        "max": 46,
+        "mean": 41,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 509,
+        "format": "int16",
+        "scale": 1
+      }
+    },
+    {
+      "id": "DriveInvTemp",
+      "name": "05.11 inverter temperature (% of fault limit)",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "min(100, 42 + DriveCurrent * 0.6 + (DriveAmbient - 30) * 0.8 + gauss(0, 0.4))"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 510,
+        "format": "int16",
+        "scale": 1
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 94,
+          "deadband": 1,
+          "text": "A4290 inverter temperature warning"
+        }
+      ]
+    },
+    {
+      "id": "DriveSpeedScaling",
+      "name": "46.01 speed scaling",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 1800
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 4600,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "DriveSw",
+      "name": "status word (400051)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(DriveFault == 0 && (floor(DriveCw / 2) % 2) == 1 && (floor(DriveCw / 4) % 2) == 1 ? 1 : 0) + (DriveFault == 0 && (floor(DriveCw / 1) % 2) == 1 && (floor(DriveCw / 2) % 2) == 1 && (floor(DriveCw / 4) % 2) == 1 ? 2 : 0) + (DriveRunning ? 4 : 0) + (DriveFault > 0 ? 8 : 0) + ((floor(DriveCw / 2) % 2) == 1 ? 16 : 0) + ((floor(DriveCw / 4) % 2) == 1 ? 32 : 0) + (DriveInvTemp >= 94 ? 128 : 0) + (DriveRunning && abs(DriveSpeed - DriveSpeedTarget) < 15 ? 256 : 0) + ((floor(DriveCw / 1024) % 2) == 1 ? 512 : 0) + (DriveSpeed > 1700 ? 1024 : 0) + 4096"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 50,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "DriveAct1",
+      "name": "actual 1, speed (400052)",
+      "description": "20000 = 46.01",
+      "dataType": "float32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveSpeed"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 51,
+        "format": "int16",
+        "scale": 11.11111111111111
+      }
+    },
+    {
+      "id": "DriveAct2",
+      "name": "actual 2, torque (400053)",
+      "description": "10000 = 100 %",
+      "dataType": "float32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveTorque"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 52,
+        "format": "int16",
+        "scale": 100
+      }
+    },
+    {
+      "id": "DriveDataIn1",
+      "name": "DATA IN 1 = 01.14 output power (52.01)",
+      "description": "",
+      "dataType": "float32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DrivePower"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 53,
+        "format": "int16",
+        "scale": 333.3333333333333
+      }
+    },
+    {
+      "id": "DriveDataIn2",
+      "name": "DATA IN 2 = 01.07 motor current (52.02)",
+      "description": "",
+      "dataType": "float32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveCurrent"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 54,
+        "format": "int16",
+        "scale": 222.22222222222223
+      }
+    },
+    {
+      "id": "DriveDataIn3",
+      "name": "DATA IN 3 = 01.11 DC voltage (52.03)",
+      "description": "",
+      "dataType": "float32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "DriveDcV"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 55,
+        "format": "int16",
+        "scale": 10
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "F2310",
+      "code": "2310",
+      "text": "Overcurrent",
+      "severity": 900,
+      "category": "drive"
+    },
+    {
+      "id": "F4210",
+      "code": "4210",
+      "text": "IGBT overtemperature",
+      "severity": 900,
+      "category": "drive"
+    },
+    {
+      "id": "F3220",
+      "code": "3220",
+      "text": "DC link undervoltage",
+      "severity": 800,
+      "category": "drive"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "overcurrent-trip",
+      "name": "Overcurrent trip (2310)",
+      "description": "The drive trips on 2310 overcurrent; a PLC (or you) resets it with a rising edge on control-word bit 7, e.g. 0x04FE then 0x047E then 0x047F.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "DriveFault",
+          "value": 8976
+        },
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "F2310"
+        }
+      ]
+    },
+    {
+      "id": "stop-start",
+      "name": "Stop and restart",
+      "description": "The PLC ramps the drive down (0x047E), waits 30 s and restarts it (0x047F).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "DriveCw",
+          "value": 1150
+        },
+        {
+          "atS": 30,
+          "action": "write",
+          "tag": "DriveCw",
+          "value": 1151
+        }
+      ]
+    },
+    {
+      "id": "hot-cabinet",
+      "name": "Hot cabinet",
+      "description": "Ambient temperature climbs for five minutes; the inverter temperature warning (A4290) follows.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "DriveAmbient",
+            "type": "drift",
+            "params": {
+              "ratePerS": 0.05
+            },
+            "durationS": 300
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": []
+}

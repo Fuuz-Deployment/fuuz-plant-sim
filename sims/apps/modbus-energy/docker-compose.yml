@@ -1,0 +1,56 @@
+# Energy equipment on Modbus TCP (README.md). Runs alone:
+#   docker compose -f apps/modbus-energy/docker-compose.yml up -d --build      (from sims/)
+# or with every app from the root compose. Each device answers on 502 at its plant-floor IP, like the real one;
+# host ports are only for tools on the PC.
+#   energy-msb1       172.30.0.65:502  Link150 gateway, PM5560 meters at units 1-4   host 5565, UI 7065
+#   drive-l3-filler   172.30.0.66:502  ACS880 + FENA-21 (any unit id)                 host 5566, UI 7066
+
+x-energy: &energy
+  build: { context: ../.., dockerfile: apps/modbus-energy/Dockerfile }
+  image: plant-sim/modbus-energy:0.1.0
+  # the image runs as the non-root `node` user; this lets it bind port 502 inside its own network namespace
+  sysctls:
+    net.ipv4.ip_unprivileged_port_start: 0
+  restart: unless-stopped
+
+services:
+  energy-msb1:
+    <<: *energy
+    hostname: energy-msb1
+    environment:
+      PRESET: ${ENERGY_MSB1_PRESET:-schneider-link150-pm5560}
+      DEVICE_NAME: ${ENERGY_MSB1_NAME:-}
+      PROTOCOL_PORT: 502
+      ADVERTISE_HOST: ${ENERGY_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${ENERGY_MSB1_MODBUS_PORT:-5565}
+    ports:
+      - "${ENERGY_MSB1_UI_PORT:-7065}:8080"
+      - "${ENERGY_MSB1_MODBUS_PORT:-5565}:502"
+    volumes: ["energy-msb1-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.65 }
+
+  drive-l3-filler:
+    <<: *energy
+    hostname: drive-l3-filler
+    environment:
+      PRESET: ${DRIVE_L3_FILLER_PRESET:-abb-acs880-fena21}
+      DEVICE_NAME: ${DRIVE_L3_FILLER_NAME:-}
+      PROTOCOL_PORT: 502
+      ADVERTISE_HOST: ${ENERGY_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${DRIVE_L3_FILLER_MODBUS_PORT:-5566}
+    ports:
+      - "${DRIVE_L3_FILLER_UI_PORT:-7066}:8080"
+      - "${DRIVE_L3_FILLER_MODBUS_PORT:-5566}:502"
+    volumes: ["drive-l3-filler-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.66 }
+
+volumes:
+  energy-msb1-data:
+  drive-l3-filler-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }
