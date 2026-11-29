@@ -1,0 +1,46 @@
+(
+  /* input: the HTTPRequest function result for GET /api/v1/query (Prometheus instant vector, JSON);
+     output: one compact snapshot of the pod's GPUs and Slurm, posted to the ingest subscription.
+     The key list below is filled in by build.mjs with the 288 "<host>:<gpu>" keys in rack / tray / GPU order. */
+  $raw := $exists(response.body) ? response.body : ($exists(response.data) ? response.data : $);
+  $doc := $type($raw) = "string" ? $eval($raw) : $raw;
+  $res := $append([], $doc.data.result);
+  $K := __KEYS__;
+  $by := function($name) { $merge($append([{}], $res[metric.__name__ = $name].{ (metric.Hostname & ":" & metric.gpu): $number(value[1]) })) };
+  $one := function($name) { $number($res[metric.__name__ = $name][0].value[1]) };
+  $temp := $by("DCGM_FI_DEV_GPU_TEMP");
+  $util := $by("DCGM_FI_DEV_GPU_UTIL");
+  $pow := $by("DCGM_FI_DEV_POWER_USAGE");
+  $rsn := $by("DCGM_FI_DEV_CLOCKS_EVENT_REASONS");
+  $xid := $by("DCGM_FI_DEV_XID_ERRORS");
+  /* clocks event reasons → 0 none, 1 power cap (0x4), 2 thermal (0x8 / 0x20 / 0x40) */
+  /* a GPU with no series (fallen off the bus) stays in its slot as null */
+  $nz := function($v) { $exists($v) ? $v : null };
+  $thr := function($r) { $exists($r) ? ($floor($r / 8) % 2 = 1 or $floor($r / 32) % 4 > 0 ? 2 : ($floor($r / 4) % 2 = 1 ? 1 : 0)) : null };
+  $T := $map($K, function($k) { $nz($lookup($temp, $k)) });
+  $U := $map($K, function($k) { $nz($lookup($util, $k)) });
+  $P := $map($K, function($k) { $nz($round($lookup($pow, $k), 0)) });
+  $R := $map($K, function($k) { $nz($thr($lookup($rsn, $k))) });
+  $live := $T[$type($) = "number"];
+  {
+    "pod": "aipod1",
+    "polledAt": $now(),
+    "status": $doc.status,
+    "gpus": { "temp": $T, "util": $U, "power": $P, "thr": $R },
+    "summary": {
+      "gpusReporting": $count($live),
+      "tempMax": $max($live),
+      "tempAvg": $round($average($live), 1),
+      "utilAvg": $round($average($U[$type($) = "number"]), 1),
+      "powerKw": $round($sum($P[$type($) = "number"]) / 1000, 1),
+      "throttling": $count($R[$type($) = "number" and $ > 0]),
+      "powerCapped": $count($R[$ = 1]),
+      "xid": $count($K[$lookup($xid, $) > 0]) + ($count($K) - $count($live)),
+      "jobsRunning": $one("slurm_queue_running"),
+      "jobsPending": $one("slurm_queue_pending"),
+      "gpusAlloc": $one("slurm_gpus_alloc"),
+      "gpusTotal": $one("slurm_gpus_total"),
+      "nodesDrain": $one("slurm_nodes_drain")
+    }
+  }
+)

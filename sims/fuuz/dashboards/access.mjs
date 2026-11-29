@@ -26,7 +26,7 @@ export const routePath = d => `/${d.module}/${d.screenId}`;
 export const EXTRA_LINKS = [];
 
 export function records() {
-  const links = DEVICES.map(d => ({ text: d.route.replace(/ Dashboard$/, ''), link: routePath(d), icon: { opcua: 'microchip', mes: 'industry', plc: 'server', robot: 'robot', mqtt: 'tower-broadcast', cnc: 'gears' }[d.icon] || 'gauge-high' }));
+  const links = DEVICES.map(d => ({ text: d.route.replace(/ Dashboard$/, ''), link: routePath(d), icon: { opcua: 'microchip', mes: 'industry', plc: 'server', robot: 'robot', mqtt: 'tower-broadcast', cnc: 'gears', gpu: 'microchip' }[d.icon] || 'gauge-high' }));
   return {
     routes: DEVICES.map(d => ({ id: routeId(d), title: d.route, path: routePath(d), moduleId: d.module, screenId: d.screenId, isMenuAccessible: true, submenu: '', isFullscreen: false })),
     role: { id: ROLE, name: 'Plant Simulators', description: 'Live dashboards for the plant simulators (sims/fuuz). Assign it to yourself, then switch to it for the Plant Simulators menu.',

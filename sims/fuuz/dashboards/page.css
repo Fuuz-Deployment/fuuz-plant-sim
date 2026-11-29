@@ -88,3 +88,7 @@ tr.flash td{animation:flr .8s ease-out}
 .empty{color:var(--tx3);font-size:12px;padding:18px 4px;text-align:center}
 .err{color:var(--bad);font-size:12px;margin-top:8px}
 .foot{margin-top:18px;color:var(--tx3);font-size:10.5px;display:flex;gap:16px;flex-wrap:wrap}
+.hmtabs{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.hmtabs button{font:inherit;font-size:11px;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);background:var(--card2);color:var(--tx2);cursor:pointer}
+.hmtabs button.on{background:linear-gradient(135deg,rgba(124,92,255,.35),rgba(3,202,175,.3));color:var(--tx);border-color:transparent}
+.hm{display:block}

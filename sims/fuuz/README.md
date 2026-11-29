@@ -13,7 +13,9 @@ gateway starts reading it, with no other setup.
 | `simsMqtt`: Plant Sim MQTT Factory | [mqtt-factory](../apps/mqtt-factory) | `simsMqttFactory` (mqttClient) | 2 topics (UNS, Sparkplug B) |
 
 The MTConnect CNCs have their own package with flows, because Fuuz has no MTConnect driver. See
-[apps/mtconnect-cnc/fuuz](../apps/mtconnect-cnc/fuuz/README.md).
+[apps/mtconnect-cnc/fuuz](../apps/mtconnect-cnc/fuuz/README.md). The AI data center pod also has its own package (`simsAidc`:
+its Modbus TCP EPMS gateway plus an edge flow polling Prometheus for the GPUs), see
+[apps/ai-datacenter/fuuz](../apps/ai-datacenter/fuuz/README.md).
 
 Each package holds the device, its link to `plant-sim-gateway` and its subscriptions. These packages have no flows, so
 they need no module. The data appears on the subscriptions' topics; in Fuuz, watch it in **Event Explorer**, or

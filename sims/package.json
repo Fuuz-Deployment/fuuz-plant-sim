@@ -18,7 +18,8 @@
     "apps/mtconnect-cnc",
     "apps/s7-siemens",
     "apps/enip-logix",
-    "apps/i3x-packaging"
+    "apps/i3x-packaging",
+    "apps/ai-datacenter"
   ],
   "scripts": {
     "build": "npm run build -w @plant-sim/sim-ui",

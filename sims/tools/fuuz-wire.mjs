@@ -24,6 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { modbusDevice, MODBUS_BLOCKS, modbusSubscription } from '../apps/ai-datacenter/fuuz/build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SIMS = path.resolve(HERE, '..');
@@ -114,6 +115,10 @@ export const DEVICES = [
     }
   }
 ];
+
+/* AI data center pod (apps/ai-datacenter): the EPMS / BMS gateway over Modbus TCP, unit 1, 9 register blocks. Defined in its
+   package build (apps/ai-datacenter/fuuz/build.mjs), which also holds the HTTP side (Prometheus poll flow, ingest server). */
+DEVICES.push({ ...modbusDevice(), uiPort: 7081, async subscriptions() { return MODBUS_BLOCKS.map(b => ({ t: { id: b.key }, row: modbusSubscription(b) })); } });
 
 /* dry-run checks against the running sims (host ports) */
 async function checkOpcua(port, nodeIds) {

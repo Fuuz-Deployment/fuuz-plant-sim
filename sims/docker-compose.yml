@@ -25,6 +25,7 @@ include:
   - apps/enip-logix/docker-compose.yml
   # wave 3:
   - apps/i3x-packaging/docker-compose.yml
+  - apps/ai-datacenter/docker-compose.yml
 
 networks:
   plant-floor:

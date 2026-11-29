@@ -1,0 +1,26 @@
+{
+  "$comment": "The AI data center package. Edit (tenant, gateway, hosts, poll rate), then `node build.mjs`.",
+  "tenant": "mesIsa95",
+  "gateway": "plant-sim-gateway",
+  "module": "simsAidc",
+  "moduleName": "Plant Sim AI Data Center",
+  "moduleGroup": {
+    "id": "plantSimulators",
+    "name": "Plant Simulators",
+    "icon": "sitemap",
+    "description": "Equipment simulators from fuuz-plant-sim (sims/), installed by their Fuuz packages."
+  },
+  "modbus": { "deviceId": "simsAidcModbus", "name": "sims: AI pod EPMS / BMS gateway (Modbus TCP)", "host": "ai-datacenter", "port": 502, "scanRateSeconds": 1 },
+  "prometheus": { "deviceId": "simsAidcPrometheus", "name": "sims: AI pod Prometheus (HTTP Client)", "baseUrl": "http://ai-datacenter:9090" },
+  "pollCron": "* * * * *",
+  "pollEverySeconds": 5,
+  "ingest": { "port": 5742, "path": "/aidc/gpu", "key": "gpu" },
+  "package": {
+    "id": "simsAidc",
+    "name": "Plant Sim AI Data Center",
+    "version": "1.0.0",
+    "tags": ["datacenter", "ai", "gpu", "modbus", "prometheus", "simulator", "edge"],
+    "description": "An AI pod (4 GB200 NVL72 racks, 288 GPUs) for Fuuz: the EPMS / BMS gateway over Modbus TCP (CDUs, UPS, racks, CRAHs, plant, PUE; 9 register blocks), and an edge flow that polls Prometheus (dcgm-exporter + Slurm) every 5 s and posts a per-GPU snapshot into an HTTP Server subscription.\nCompanion to the fuuz-plant-sim ai-datacenter simulator. Needs a device gateway with id plant-sim-gateway on the plant-floor network.",
+    "versionNotes": "1.0.0: Modbus device + 9 subscriptions, Prometheus HTTP Client, HTTP Server ingest (port 5742) + client, edge poll flow, live dashboard (rack heat map, cooling, power, PUE) rendered by the shared simsDeviceDashboard flow, and the shared Plant Simulators role."
+  }
+}
