@@ -5,7 +5,8 @@
     {
       "id": "simsFoodPlant",
       "name": "Plant Sim OPC UA Food Plant",
-      "version": "1.1.0",
+      "version": "1.2.0",
+      "versionNotes": "1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
       "description": "OPC UA food processing plant (sims/apps/opcua-food-plant): the opcuaClient device and 11 node subscriptions across receiving, HTST, CIP, filling and cold storage.",
       "tags": [
         "opcua",
@@ -30,7 +31,8 @@
     {
       "id": "simsMes",
       "name": "Plant Sim OPC UA MES",
-      "version": "1.1.0",
+      "version": "1.2.0",
+      "versionNotes": "1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
       "description": "On-premise MES over OPC UA (sims/apps/opcua-mes): the opcuaClient device and 12 node subscriptions (system info, work centers, job orders, shift).",
       "tags": [
         "opcua",
@@ -56,7 +58,8 @@
     {
       "id": "simsLogix",
       "name": "Plant Sim ControlLogix EtherNet-IP",
-      "version": "1.1.0",
+      "version": "1.2.0",
+      "versionNotes": "1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
       "description": "Allen-Bradley ControlLogix 1756-L83E (sims/apps/enip-logix): the ethernetIpPlc device (static plant-floor IP 172.30.0.31, slot 0) and 8 tag subscriptions.",
       "tags": [
         "ethernet-ip",
@@ -79,7 +82,8 @@
     {
       "id": "simsRobot",
       "name": "Plant Sim FANUC Robot (Modbus TCP)",
-      "version": "1.1.0",
+      "version": "1.2.0",
+      "versionNotes": "1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
       "description": "FANUC R-30iB Plus robot controller over Modbus TCP (sims/apps/modbus-fanuc-robot): the modbusTCP device and 6 register-block subscriptions (UO, UI, R as int and float, GI, active alarm).",
       "tags": [
         "modbus",
@@ -100,7 +104,8 @@
     {
       "id": "simsMqtt",
       "name": "Plant Sim MQTT Factory",
-      "version": "1.1.0",
+      "version": "1.2.0",
+      "versionNotes": "1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
       "description": "MQTT factory with 10 devices (sims/apps/mqtt-factory): the mqttClient device on the plant broker and 2 topic subscriptions (UNS JSON acme/detroit/#, Sparkplug B spBv1.0/#).",
       "tags": [
         "mqtt",

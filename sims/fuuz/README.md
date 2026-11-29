@@ -59,10 +59,10 @@ path: "An error occurred while exporting the package file", and nothing is expor
 To change what a package selects, edit `packages.json`. The subscription keys are the suffixes of the ids
 `fuuz-wire.mjs` creates (`sims.<device>.<key>`).
 
-## What each package installs (1.1.0)
+## What each package installs (1.2.0; MTConnect 1.1.0)
 
 - The device, its link to `plant-sim-gateway` and its subscriptions (which publish every scan).
-- A live dashboard: screen, route and module, plus the shared `simsDeviceDashboard` render flow
+- A live dashboard (Dashboard and Event Console tabs): screen, route and module, plus the shared `simsDeviceDashboard` render flow
   (module `simsShared`). See [dashboards/](dashboards/README.md).
 - The shared **Plant Simulators** role, its policy group and policy. Every package ships the same records with
   the same ids, and the role's menu links every dashboard. After installing, assign yourself the role
@@ -89,6 +89,19 @@ MES 1.0.0 failed this way after Food Plant had installed (both `nodeValues`). It
 Logix package fails the same way in a tenant that already has PLC tag subscriptions. OPC UA has no second
 subscription type, so a package can't avoid it; it needs a platform fix (report to Fuuz).
 
-Workaround: create the failed package's subscriptions with `createDeviceSubscription` in the API Explorer
-(same ids and fields as the source tenant). The installer creates the records that come before DeviceSubscription
-first, so only the subscriptions (and whatever follows them) are missing. This is how MES was completed in mesIsa88Development.
+Workaround, used for every package in mesIsa88Development on 2026-11-29:
+1. Install the package. It creates the Device and DeviceGatewayDevice, then fails on the subscriptions.
+2. Create the package's subscriptions with `createDeviceSubscription(payload: [{create: {...}}])`, with the same ids and fields
+   as the source tenant, but leave out `fullyQualifiedTopicName`: the platform builds it with the target tenant's id.
+   The gateway link must already exist (step 1), because the topic name is built from it.
+3. Install the package again. Existing records go through the installer's update path, which doesn't make the
+   uniqueness check, so the rest (flow, screens, routes, role and policies) installs and the stage reaches `completed`.
+
+Upgrades never hit the bug: once the subscriptions exist, a newer version of the package only updates them.
+That's how the 1.2.0 native packages and MTConnect 1.1.0 installed cleanly over 1.1.0 in mesIsa88Development.
+
+## Installed in mesIsa88Development (2026-11-29)
+
+All 14 dashboards stream live there, and the Plant Simulators role's menu links all of them:
+Food Plant, MES, Logix, Robot and MQTT 1.2.0, MTConnect 1.1.0, AI Data Center 1.0.0, and the Aerospace, Cheese,
+Distillery and Auto Assembly factories 1.0.0. The .fuuz files are exported from mesIsa95 and linter clean.
