@@ -62,7 +62,7 @@ export const DEVICES = [
       const ent = settings.enterprise || settings.enterpriseCode || 'ENT-ACME';
       const site = settings.site || settings.siteCode || 'SITE-DETROIT';
       const chosen = pick(tags, [/^HTST_HoldTemp/i, /^HTST_.*Flow/i, /^HTST_.*Divert/i, /^CIP_.*Phase/i, /^CIP_.*Conduct/i, /^FIL.*StateCurrent/i, /^FIL.*ProdProcessed/i, /^CW.*Weight/i, /^MD.*Reject/i, /^COLD.*Temp/i, /^SILO1.*Level|^SIL.*Level/i, /^RCV_MilkTemp/]);
-      return chosen.map(t => ({ t, row: sub(this.id, t.id, t.address.path, 'nodeValues', { nodes: [`ns=1;s=${ent}/${site}/${t.address.path}`], storeAndForward: false, continuousValues: false }, `food plant ${t.id} (${t.dataType}${t.unit ? ', ' + t.unit : ''})`) }));
+      return chosen.map(t => ({ t, row: sub(this.id, t.id, t.address.path, 'nodeValues', { nodes: [`ns=1;s=${ent}/${site}/${t.address.path}`], storeAndForward: false, continuousValues: true }, `food plant ${t.id} (${t.dataType}${t.unit ? ', ' + t.unit : ''})`) }));
     }
   },
   {
@@ -70,7 +70,7 @@ export const DEVICES = [
     configuration: { endpoint: 'opc.tcp://opcua-mes:4840/UA/MES', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
     async subscriptions(tags) {
       const chosen = pick(tags, [/^Info_DatabaseOnline/, /^Info_JobOrderCount/, /^Info_MesTime/, /^MIX01_State/, /^MIX01_JobOrderID|^MIX01_Job/, /^MIX01_QtyGood/, /^MIX01_QtyScrap/, /^MIX01_OEE/, /^FILL01_QtyGood/, /^FILL01_OEE/, /^Shift_Name|^Shift_/, /^Job01_State/, /^Job01_WorkCenter/]);
-      return chosen.map(t => ({ t, row: sub(this.id, t.id, t.address.path, 'nodeValues', { nodes: [`ns=1;s=${t.address.path}`], storeAndForward: false, continuousValues: false }, `MES ${t.id} (${t.dataType})`) }));
+      return chosen.map(t => ({ t, row: sub(this.id, t.id, t.address.path, 'nodeValues', { nodes: [`ns=1;s=${t.address.path}`], storeAndForward: false, continuousValues: true }, `MES ${t.id} (${t.dataType})`) }));
     }
   },
   {
@@ -81,7 +81,7 @@ export const DEVICES = [
       const chosen = pick(ok, [/^Line_State$/, /^Line_Speed$/, /^Line_SpeedSP/, /^Line_.*Count/, /^Line_StateText/, /Motor.*Amps|^M\d.*Amps/i, /Motor.*Running|^M\d.*Run/i, /^Recipe_/i, /^AlarmCode/i, /^HMI_Start/i, /^Program_|^Prog/i, /^AI_Eng/]);
       return chosen.map(t => {
         const m = /^Program:([^.]+)\.(.+)$/.exec(t.address.tagPath);
-        const configuration = { tag: m ? m[2] : t.address.tagPath, type: LOGIX_TYPE[t.dataType], storeAndForward: false, continuousValues: false };
+        const configuration = { tag: m ? m[2] : t.address.tagPath, type: LOGIX_TYPE[t.dataType], storeAndForward: false, continuousValues: true };
         if (m) { configuration.scope = m[1]; }
         return { t, row: sub(this.id, t.id, t.address.tagPath, 'tagValues', configuration, `Logix ${t.address.tagPath} (${LOGIX_TYPE[t.dataType]})`) };
       });
@@ -100,7 +100,7 @@ export const DEVICES = [
         ['GI', 'Input Register', 0, 4, 'GI[1..4] group inputs'],
         ['ALM1', 'Holding Register', 3000, 20, 'ALM[1] active alarm record, first 20 words (facility, number, severity …)']
       ];
-      return blocks.map(([key, registerType, address, length, d]) => ({ t: { id: key }, row: sub(this.id, key, `${registerType} ${address}+${length}`, 'modbusValues', { address, length, registerType, swapEndianness: false, storeAndForward: false, continuousValues: false }, d) }));
+      return blocks.map(([key, registerType, address, length, d]) => ({ t: { id: key }, row: sub(this.id, key, `${registerType} ${address}+${length}`, 'modbusValues', { address, length, registerType, swapEndianness: false, storeAndForward: false, continuousValues: true }, d) }));
     }
   },
   {
