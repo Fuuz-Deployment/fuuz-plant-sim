@@ -10,7 +10,7 @@ const GREEN = '#2e7d32', AMBER = '#ed6c02', RED = '#d32f2f', BLUE = '#0288d1', G
 const AUTO_STATE = { 0: ['Idle', GREY], 1: ['Running', GREEN], 2: ['Starved', AMBER], 3: ['Blocked', AMBER], 4: ['Fault', RED], 5: ['Andon stop', RED], 6: ['Changeover', BLUE], 7: ['Break', GREY] };
 const U = m => 'uns:' + m;   /* a UNS topic under acme/spartanburg */
 const AUTO = {
-  package: 'simsAutoPlant', module: 'simsAutoPlant', screenId: 'plantSimAutoPlantDashboard', device: 'simsAutoPlantMqtt', gateway: G,
+  package: 'simsAutoPlant', module: 'simsAutoPlant', screenId: 'plantSimAutoAssemblyPlantDashboard', device: 'simsAutoPlantMqtt', gateway: G,
   driverType: 'mqtt', driver: 'mqttClient', subType: 'mqttTopics', kind: 'mqtt',
   screen: 'Plant Sim Auto Assembly Plant Dashboard', route: 'Auto Assembly Plant Dashboard', icon: 'mqtt',
   title: 'ACME Motors Spartanburg · Vehicle Assembly', subtitle: 'MQTT broker · press, body-in-white, paint, general assembly, end-of-line test and OEE as UNS JSON and Sparkplug B',
@@ -50,7 +50,8 @@ const AUTO = {
     { title: 'Sparkplug B', cols: 'g2', widgets: [
       { type: 'sparkplug', label: 'Messages by type', by: 'type' },
       { type: 'sparkplug', label: 'Messages by edge node / device', by: 'node' } ] },
-    { title: 'Unified Namespace', cols: 'g1', widgets: [{ type: 'uns', label: 'Devices (latest values)', max: 8 }] }
+    { title: 'Unified Namespace', cols: 'g1', widgets: [{ type: 'uns', label: 'Devices (latest values)', max: 8 }] },
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Unified Namespace', subtitle: 'acme / spartanburg: area / device / metric', source: 'uns', depth: 1 }] }
   ]
 };
 
@@ -97,7 +98,8 @@ const AEROSPACE = {
       { type: 'trend', label: 'Autoclave 1 lagging TC', unit: '°C', series: [{ key: 'ac1_lag_tc', label: 'Lag TC' }] },
       { type: 'trend', label: 'CNC01 spindle load', unit: '%', series: [{ key: 'cnc1_spindle_load', label: 'Load' }] },
       { type: 'trend', label: 'Quality', series: [{ key: 'fpy', label: 'FPY %' }, { key: 'ncr_open', label: 'Open NCRs', step: true }] },
-      { type: 'trend', label: 'Cleanroom', unit: '°C', series: [{ key: 'cr_temp', label: 'Temperature' }] } ] }
+      { type: 'trend', label: 'Cleanroom', unit: '°C', series: [{ key: 'cr_temp', label: 'Temperature' }] } ] },
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'OPC UA namespace (ISA-95)', subtitle: 'Enterprise ACME / site Wichita: area / line / unit / node', source: 'subs', sep: '/', depth: 3 }] }
   ]
 };
 
@@ -144,7 +146,8 @@ const CHEESE = {
       { type: 'trend', label: 'Vat 1 make', series: [{ key: 'vat1_temp', label: 'Temp °C' }, { key: 'vat1_ph', label: 'pH' }] },
       { type: 'trend', label: 'HTST hold tube', unit: '°C', series: [{ key: 'htst_hold_temp', label: 'Hold temp' }] },
       { type: 'trend', label: 'Raw milk in silos', unit: 'L', series: [{ key: 'rcv_raw_milk', label: 'Silos' }] },
-      { type: 'trend', label: 'Blocks formed', series: [{ key: 'blocks_formed', label: 'Blocks' }] } ] }
+      { type: 'trend', label: 'Blocks formed', series: [{ key: 'blocks_formed', label: 'Blocks' }] } ] },
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Controller tags', subtitle: 'Logix tag structure: program / UDT / member', source: 'subs', sep: '.', depth: 2 }] }
   ]
 };
 
