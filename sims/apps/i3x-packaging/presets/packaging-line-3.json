@@ -23,6 +23,8 @@
     "queueLimit": 1000,
     "subscriptionTtlS": 300,
     "stream": "allow",
+    "writeMode": "override",
+    "historyWrites": "on",
     "authToken": "",
     "namespaces": [
       {

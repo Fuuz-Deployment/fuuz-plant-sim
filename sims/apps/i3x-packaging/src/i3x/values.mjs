@@ -104,7 +104,23 @@ export class Values {
     if (drop) { h.splice(0, drop); }
   }
 
+  /* a historical write: insert in time order, replacing a record with the same timestamp */
+  put(id, vqt) {
+    let h = this.history.get(id);
+    if (!h) { h = []; this.history.set(id, h); }
+    const ms = Date.parse(vqt.timestamp);
+    const at = h.findIndex(p => p.ms >= ms);
+    const rec = { ...vqt, ms };
+    if (at < 0) { h.push(rec); } else if (h[at].ms === ms) { h[at] = rec; } else { h.splice(at, 0, rec); }
+  }
+
   range(id, lo, hi) {
+    /* an object that never holds data (enterprise, site, area, work cell) answers GoodNoData for the range, as the guide asks */
+    const o = this.space().objects.get(id);
+    if (o && !o.tagId && !o.isComposition) {
+      if (hi < this.startedAt) { return []; }
+      return [{ value: null, quality: 'GoodNoData', timestamp: iso(Math.min(hi, Math.max(lo, this.startedAt))) }];
+    }
     const h = this.history.get(id) || [];
     const out = [];
     for (let i = h.length - 1; i >= 0; i--) {          /* newest first, as the guide and the demo return */

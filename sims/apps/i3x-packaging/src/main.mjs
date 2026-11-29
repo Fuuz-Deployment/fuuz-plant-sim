@@ -33,6 +33,8 @@ export const meta = {
     { key: 'port', label: 'i3X port', type: 'number', hint: 'PROTOCOL_PORT overrides' },
     { key: 'basePath', label: 'Base path', type: 'text', mono: true, hint: 'The spec requires /v1' },
     { key: 'authToken', label: 'Bearer token', type: 'text', mono: true, hint: 'Empty = no auth (I3X_AUTH_TOKEN overrides)' },
+    { key: 'writeMode', label: 'PUT /objects/value', type: 'select', options: [{ value: 'override', label: 'override: any value (simulated ones move on)' }, { value: 'writable', label: 'writable only (others 403)' }] },
+    { key: 'historyWrites', label: 'PUT /objects/history', type: 'select', options: [{ value: 'on', label: 'on: into its own in-memory history' }, { value: 'off', label: 'off (501)' }] },
     { key: 'stream', label: 'SSE streaming', type: 'select', options: [{ value: 'allow', label: 'allow' }, { value: 'refuse', label: 'refuse (501, clients must sync)' }] },
     { key: 'historyMinutes', label: 'History kept (min)', type: 'number' },
     { key: 'historyMaxPoints', label: 'History points per element', type: 'number' },
@@ -57,6 +59,8 @@ export function validateSettings(s, cfg) {
   const errs = [];
   if (s.port !== undefined && !(Number.isInteger(+s.port) && +s.port > 0 && +s.port < 65536)) { errs.push('port must be 1..65535'); }
   if (s.stream !== undefined && !['allow', 'refuse'].includes(s.stream)) { errs.push('stream must be allow or refuse'); }
+  if (s.historyWrites !== undefined && !['on', 'off'].includes(s.historyWrites)) { errs.push('historyWrites must be on or off'); }
+  if (s.writeMode !== undefined && !['override', 'writable'].includes(s.writeMode)) { errs.push('writeMode must be override or writable'); }
   if (s.basePath !== undefined && !/^\/[A-Za-z0-9/_-]*$/.test(String(s.basePath))) { errs.push('basePath must start with /'); }
   for (const k of ['historyMinutes', 'historyMaxPoints', 'queueLimit', 'subscriptionTtlS']) { if (s[k] !== undefined && !(+s[k] > 0)) { errs.push(`${k} must be > 0`); } }
   if (s.authToken !== undefined && typeof s.authToken !== 'string') { errs.push('authToken must be a string'); }
