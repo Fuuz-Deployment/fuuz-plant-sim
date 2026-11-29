@@ -52,3 +52,10 @@ path: "An error occurred while exporting the package file", and nothing is expor
 
 To change what a package selects, edit `packages.json`. The subscription keys are the suffixes of the ids
 `fuuz-wire.mjs` creates (`sims.<device>.<key>`).
+
+## Known issue: one OPC UA package per tenant
+The installer rejects a package whose subscriptions share a subscription type (`deviceSubscriptionTypeId`, for OPC UA
+`nodeValues`) with subscriptions already in the tenant: "Cannot create DeviceSubscription data: *n* documents have
+conflicting unique fields", where *n* is the number already there. In mesIsa88Development, MES failed this way after
+Food Plant had installed. The other drivers use different types, so they install side by side. The database allows
+it (mesIsa95 holds both sets), so this looks like an installer check, not a real conflict.
