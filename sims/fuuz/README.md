@@ -55,24 +55,24 @@ To change what a package selects, edit `packages.json`. The subscription keys ar
 
 ## What each package installs (1.1.0)
 
-- The device, its link to  and its subscriptions (which publish every scan).
-- A live dashboard: screen, route and module, plus the shared  render flow
-  (module ). See [dashboards/](dashboards/README.md).
+- The device, its link to `plant-sim-gateway` and its subscriptions (which publish every scan).
+- A live dashboard: screen, route and module, plus the shared `simsDeviceDashboard` render flow
+  (module `simsShared`). See [dashboards/](dashboards/README.md).
 - The shared **Plant Simulators** role, its policy group and policy. Every package ships the same records with
   the same ids, and the role's menu links every dashboard. After installing, assign yourself the role
   (Access Control → Users) and switch to it.
 
 ## Known issue: the installer rejects a second package with the same subscription type
 
- lists  as a unique key on its own (with ,
- and ). It can't be meant literally: every OPC UA subscription in a tenant has
-type . The database doesn't enforce it, but the package installer does: it refuses a package
+`DeviceSubscriptionWhereUniqueInput` lists `deviceSubscriptionTypeId` as a unique key on its own (with `id`,
+`name` and `fullyQualifiedTopicName`). It can't be meant literally: every OPC UA subscription in a tenant has
+type `nodeValues`. The database doesn't enforce it, but the package installer does: it refuses a package
 whose subscriptions share a type with subscriptions already in the tenant, "Cannot create DeviceSubscription
 data: *n* documents have conflicting unique fields", *n* being how many already exist. In mesIsa88Development,
-MES 1.0.0 failed this way after Food Plant had installed (both ). It applies to every driver: a
+MES 1.0.0 failed this way after Food Plant had installed (both `nodeValues`). It applies to every driver: a
 Logix package fails the same way in a tenant that already has PLC tag subscriptions. OPC UA has no second
 subscription type, so a package can't avoid it; it needs a platform fix (report to Fuuz).
 
-Workaround: create the failed package's subscriptions with  in the API Explorer
-(same ids and fields as the source tenant). The installer creates the records before DeviceSubscription first,
-so only the subscriptions are missing. This is how MES was completed in mesIsa88Development.
+Workaround: create the failed package's subscriptions with `createDeviceSubscription` in the API Explorer
+(same ids and fields as the source tenant). The installer creates the records that come before DeviceSubscription
+first, so only the subscriptions (and whatever follows them) are missing. This is how MES was completed in mesIsa88Development.
