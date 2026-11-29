@@ -99,7 +99,7 @@
     });
   }
   /* UNS + Sparkplug: topic trees. */
-  var UNS = {}, SPB = { types: {}, nodes: {} };
+  var UNS = {}, SPB = { types: {}, nodes: {} }, OBS = [];
   function ingestMqtt(key, v, t) {
     if (!v || !v.topic) { return; }
     if (key === (C.uns || {}).key) {
@@ -126,6 +126,7 @@
     ['availability', 'execution', 'controllerMode', 'emergencyStop', 'program', 'partCount', 'device', 'agentVersion'].forEach(function (k) { if (s[k] !== undefined) { put(k, s[k], t); } });
     put('snapshot', (S.snapshot ? S.snapshot.n || 0 : 0) + 1, t);
     put('conditions', s.conditions || [], t);
+    if (Array.isArray(s.observations)) { OBS = s.observations; dirty.__tree = 1; }
     var vals = s.values || {};
     Object.keys(vals).forEach(function (k) { put('v:' + k, vals[k], t); });
   }
@@ -327,7 +328,8 @@
   function card(w) {
     var label = w.label || sub(w.key).label || w.key, id = 'w' + Object.keys(W).length, o;
     if (TILE[w.type]) { var kt = K.kpiTile(label); o = { w: w, el: kt.el, set: kt.set }; }
-    else { var sc = K.surfaceCard(label, w.unit && w.type === 'trend' ? w.unit : ''); o = { w: w, el: sc.el, body: sc.body }; }
+    else { var sc = K.surfaceCard(label, w.type === 'trend' ? (w.unit || '') : w.type === 'tree' ? (w.subtitle || 'Live values, updated as they stream in') : ''); o = { w: w, el: sc.el, body: sc.body };
+      if (w.type === 'tree') { sc.body.style.padding = '0'; o.tree = K.treeView(sc.body, { maxHeight: w.maxHeight || '520px', defaultDepth: w.depth == null ? 1 : w.depth }); } }
     W[id] = o; return o.el;
   }
   function buildSections() {
@@ -372,6 +374,44 @@
     return fmt(v, meta.dp) + (meta.unit ? ' ' + meta.unit : '');
   }
 
+  /* ---------- live data tree ----------
+     source 'subs':  each subscription, by its name split on w.sep (OPC UA node paths, Logix tag paths)
+     source 'items': w.items [{ path, key }] and w.bits [{ path, key, names }] (decoded register blocks)
+     source 'uns':   the MQTT Unified Namespace (area / device / metric)
+     source 'mtc':   MTConnect observations (component / data item) */
+  function leafFor(k, extra) {
+    var s = S[k], meta = sub(k), v = s ? s.v : null, mp = meta.map && v != null ? meta.map[String(v)] : null;
+    return Object.assign({ value: shortVal(k), valueHtml: mp ? K.pill(mp[0], { tone: toneOf(mp[0], mp[1]), dot: true, size: 'sm' }) : undefined, caption: s ? ago(s.at) : 'never' }, extra || {});
+  }
+  function treeItems(w) {
+    var out = [];
+    if (w.source === 'uns') {
+      Object.keys(UNS).forEach(function (dn) { var d = UNS[dn]; Object.keys(d.m).forEach(function (mn) { var mv = d.m[mn]; out.push({ path: [K.humanize(d.area), dn].concat(mn.split('/')), leaf: { value: fmt(mv.v), caption: ago(mv.at), valueHtml: mv.q && mv.q !== 'GOOD' ? K.pill(String(mv.q), { tone: 'warning', size: 'sm' }) + ' ' + esc(fmt(mv.v)) : undefined } }); }); });
+    } else if (w.source === 'mtc') {
+      OBS.forEach(function (ob) {
+        var comp = ob.componentName || K.humanize(ob.component || 'Device'), item = ob.name || ob.dataItemId;
+        var leaf = ob.category === 'CONDITION'
+          ? { valueHtml: K.pill(String(ob.value), { tone: ob.value === 'Normal' ? 'ok' : ob.value === 'Fault' ? 'error' : ob.value === 'Warning' ? 'warning' : 'neutral', dot: true, size: 'sm' }), caption: ob.type }
+          : { value: ob.value == null ? 'UNAVAILABLE' : fmt(ob.value), caption: K.humanize(ob.type) };
+        out.push({ path: [K.humanize(ob.category === 'CONDITION' ? 'Conditions' : ob.category === 'SAMPLE' ? 'Samples' : 'Events'), comp, item], leaf: leaf });
+      });
+    } else if (w.source === 'items') {
+      (w.items || []).forEach(function (it) { out.push({ path: it.path.split('/'), leaf: leafFor(it.key) }); });
+      (w.bits || []).forEach(function (b) {
+        var s = S[b.key], arr = s && s.v ? (s.v.values || s.v) : null;
+        b.names.forEach(function (nm, i) { if (!nm) { return; } var on = Array.isArray(arr) ? !!arr[i] : null;
+          out.push({ path: b.path.split('/').concat(nm), leaf: { valueHtml: on == null ? '-' : K.pill(on ? 'On' : 'Off', { tone: on ? ((b.alarm || []).indexOf(nm) >= 0 ? 'error' : 'ok') : 'neutral', variant: on ? 'soft' : 'dot', size: 'sm' }), caption: s ? ago(s.at) : 'never' } }); });
+      });
+    } else {
+      Object.keys(C.subs || {}).forEach(function (k) {
+        var srv = SUBS.filter(function (x) { return String(x.id).split('.').pop() === k; })[0];
+        var name = (srv && srv.name) || sub(k).label || k;
+        out.push({ path: String(name).split(w.sep || '/').filter(Boolean), leaf: leafFor(k, { title: sub(k).label || name }) });
+      });
+    }
+    return K.treeFromPaths(out);
+  }
+
   /* ---------- render loop ---------- */
   function renderWidget(o) {
     var w = o.w, s = S[w.key] || {}, n = s.n, v = s.v, meta = sub(w.key);
@@ -393,6 +433,7 @@
       return;
     }
     var b = o.body;
+    if (w.type === 'tree') { o.tree.set(treeItems(w)); return; }
     if (w.type === 'gauge') {
       b.innerHTML = K.angularGauge({ value: n, min: w.min, max: w.max, unit: w.unit, ranges: gaugeRanges(w), format: function (x) { return fmt(x, w.dp); } });
     } else if (w.type === 'trend') {
@@ -474,6 +515,7 @@
     var d = dirty; dirty = {};
     Object.keys(W).forEach(function (id) {
       var o = W[id], ks = widgetKeys(o.w), hit = ks.some(function (k) { return d[k]; });
+      if (o.w.type === 'tree') { if (!o.last || Date.now() - o.last > 1000) { o.last = Date.now(); renderWidget(o); } return; }
       if (hit || o.w.type === 'trend' || o.w.type === 'counter') { renderWidget(o); }
     });
     Object.keys(rowEls).forEach(function (k) {
@@ -494,7 +536,7 @@
         fe.__sized = true;
         fe.style.width = '100%'; fe.style.border = '0'; fe.style.display = 'block';
         var p = fe.parentElement;
-        for (var i = 0; i < 2 && p; i++) { p.style.width = '100%'; p.style.flex = '1 1 auto'; p.style.margin = '0'; p = p.parentElement; }
+        for (var i = 0; i < 4 && p; i++) { if (i < 2) { p.style.width = '100%'; p.style.flex = '1 1 auto'; } p.style.margin = '0'; p.style.padding = '0'; p = p.parentElement; }
       }
       var hgt = document.documentElement.scrollHeight;
       if (Math.abs(fe.offsetHeight - hgt) > 4) { fe.style.height = hgt + 'px'; }

@@ -129,7 +129,7 @@ html,body{margin:0;background:var(--mes-bg-page);color:var(--mes-text-primary);f
 @media (prefers-reduced-motion:reduce){.fz-pill,.fz-pill[data-pulse="true"] .fz-pill-dot{animation:none;transition:none}}
 
 /* page frame */
-.wrap{padding:16px 24px 24px}
+.wrap{padding:0}
 .fz-hdr{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .fz-hdr .sp{flex:1}
 .fz-hdr .fz-pill-group{margin-top:8px}
@@ -141,3 +141,18 @@ svg text{font-family:var(--mes-font)}
 .hmtabs button{font:inherit;font-size:13px;padding:4px 12px;border-radius:var(--mes-radius-chip);border:1px solid var(--mes-border-control);background:var(--mes-bg-card);color:var(--mes-text-secondary);cursor:pointer}
 .hmtabs button.on{background:var(--mes-bg-selected);color:var(--mes-primary-text);border-color:var(--mes-primary)}
 .hm{display:block}.hm-ax{fill:var(--mes-chart-label);font-size:10px}.hm-rk{font-size:11px;fill:var(--mes-text-secondary)}
+
+/* TreeViewPro look */
+.fz-tree{overflow:auto;outline:none}
+.fz-tree:focus-visible{outline:2px solid var(--mes-focus);outline-offset:-2px}
+.fz-tree-row{height:32px;display:flex;align-items:center;gap:4px;padding-inline-end:8px;font-size:14px;cursor:pointer;position:relative}
+.fz-tree-row:nth-child(even){background:var(--mes-bg-row-alt)}
+@media (hover:hover){.fz-tree-row:hover{background:var(--mes-bg-hover)}}
+.fz-tree-row.sel{background:var(--mes-bg-selected);box-shadow:inset 3px 0 0 var(--mes-indicator)}
+.fz-tree-chev{width:20px;height:20px;display:grid;place-items:center;flex:none;border-radius:2px;color:var(--mes-text-secondary)}
+.fz-tree-chev svg{transition:transform var(--mes-dur-fast) var(--mes-ease)}
+.fz-tree-chev.open svg{transform:rotate(90deg)}
+.fz-tree-label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fz-tree-row[aria-expanded] .fz-tree-label{font-weight:500}
+.fz-tree-val{font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.fz-tree-cap{font-size:12px;color:var(--mes-text-secondary);white-space:nowrap;margin-left:8px;min-width:64px;text-align:right}

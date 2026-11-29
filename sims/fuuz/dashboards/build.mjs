@@ -122,7 +122,7 @@ export function screen(d) {
     dashDisplay: node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'None', label: 'None' }, dataPath: 'data.markdown', formElement: form,
       query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, d.package + 'DashboardDisplay', 'dashInner', [], false)
   } } }, { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
-    ROOT: node('Screen', { ...rootProps, padding: 24 }, 'Screen', null, ['consoleBox']),
+    ROOT: node('Screen', { ...rootProps, padding: 0 }, 'Screen', null, ['consoleBox']),
     consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + (d.subKey || d.device), collapsible: false,
       background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
     console: node('EventConsoleAdapter', { label: 'Every message from ' + d.device + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
