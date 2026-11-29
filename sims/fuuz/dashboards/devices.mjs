@@ -57,7 +57,8 @@ export const DEVICES = [
         { type: 'trend', label: 'Temperatures', unit: '°C', series: [{ key: 'RCV_MilkTemp', label: 'Raw milk', color: TEAL }, { key: 'COLD_RoomTemp', label: 'Cold room', color: BLUE }] },
         { type: 'trend', label: 'Checkweigher', unit: 'g', series: [{ key: 'CW_ActualWeight', label: 'Actual weight', color: PURPLE }] },
         { type: 'trend', label: 'Filler output', series: [{ key: 'Filler_ProdProcessedCount', label: 'Bottles filled', color: TEAL }] },
-        { type: 'trend', label: 'Silo 1 and CIP', series: [{ key: 'SILO1_Level', label: 'Silo level %', color: AMBER }, { key: 'CIP_ReturnConductivity', label: 'CIP conductivity', color: PURPLE }] } ] }
+        { type: 'trend', label: 'Silo 1 and CIP', series: [{ key: 'SILO1_Level', label: 'Silo level %', color: AMBER }, { key: 'CIP_ReturnConductivity', label: 'CIP conductivity', color: PURPLE }] } ] },
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'OPC UA namespace (ISA-95)', subtitle: 'Enterprise ACME / site Detroit: area / line / unit / node', source: 'subs', sep: '/', depth: 3 }] }
     ]
   },
   {
@@ -87,7 +88,8 @@ export const DEVICES = [
         { type: 'counter', key: 'FILL01_QtyGood', label: 'WC-FILL01 good' }, { type: 'text', key: 'Job01_WorkCenter', label: 'Job slot 1 work center' } ] },
       { title: 'Trends', cols: 'g2', widgets: [
         { type: 'trend', label: 'OEE', unit: '%', series: [{ key: 'MIX01_OEE', label: 'WC-MIX01', color: TEAL }, { key: 'FILL01_OEE', label: 'WC-FILL01', color: PURPLE }] },
-        { type: 'trend', label: 'Good quantity', series: [{ key: 'MIX01_QtyGood', label: 'WC-MIX01', color: TEAL }, { key: 'FILL01_QtyGood', label: 'WC-FILL01', color: PURPLE }, { key: 'MIX01_QtyScrap', label: 'WC-MIX01 scrap', color: RED }] } ] }
+        { type: 'trend', label: 'Good quantity', series: [{ key: 'MIX01_QtyGood', label: 'WC-MIX01', color: TEAL }, { key: 'FILL01_QtyGood', label: 'WC-FILL01', color: PURPLE }, { key: 'MIX01_QtyScrap', label: 'WC-MIX01 scrap', color: RED }] } ] },
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'MES namespace', subtitle: 'MES / folder / object / node', source: 'subs', sep: '/', depth: 2 }] }
     ]
   },
   {
@@ -113,7 +115,8 @@ export const DEVICES = [
         { type: 'lamp', key: 'HMI_Start', label: 'HMI start', on: 'Start requested', off: 'Idle', color: BLUE } ] },
       { title: 'Trends', cols: 'g2', widgets: [
         { type: 'trend', label: 'Speed vs setpoint', unit: 'ppm', series: [{ key: 'Line_Speed', label: 'Speed', color: TEAL }, { key: 'Line_SpeedSP', label: 'Setpoint', color: PURPLE, step: true }] },
-        { type: 'trend', label: 'Good count', series: [{ key: 'Line_GoodCount', label: 'Line.GoodCount', color: TEAL }] } ] }
+        { type: 'trend', label: 'Good count', series: [{ key: 'Line_GoodCount', label: 'Line.GoodCount', color: TEAL }] } ] },
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Controller tags', subtitle: 'Logix tag structure: UDT / member', source: 'subs', sep: '.', depth: 2 }] }
     ]
   },
   {
@@ -146,7 +149,13 @@ export const DEVICES = [
         { type: 'bits', key: 'UI', label: 'UI remote inputs', names: ['IMSTP', 'HOLD', 'SFSPD', 'CSTOPI', 'RESET', 'START', 'HOME', 'ENBL', 'PNS1', 'PNS2', 'PNS3', 'PNS4', 'PNS5', 'PNS6', 'PNS7', 'PNS8', 'PNSTROBE', 'PROD_START'] } ] },
       { title: 'Trends', cols: 'g2', widgets: [
         { type: 'trend', label: 'Cycle time', unit: 'ms', series: [{ key: 'cycleTimeMs', label: 'Last cycle time', color: TEAL, step: true }] },
-        { type: 'trend', label: 'Parts', series: [{ key: 'goodParts', label: 'Good', color: TEAL }, { key: 'rejectParts', label: 'Rejected', color: RED }] } ] }
+        { type: 'trend', label: 'Parts', series: [{ key: 'goodParts', label: 'Good', color: TEAL }, { key: 'rejectParts', label: 'Rejected', color: RED }] } ] },
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Robot controller', subtitle: 'Decoded registers and UOP signals', source: 'items', depth: 1,
+        items: [{ path: 'Numeric registers/R[1] Cycle count', key: 'cycleCount' }, { path: 'Numeric registers/R[2] Last cycle time', key: 'cycleTimeMs' }, { path: 'Numeric registers/R[3] Good parts', key: 'goodParts' },
+          { path: 'Numeric registers/R[4] Rejected parts', key: 'rejectParts' }, { path: 'Numeric registers/R[5] Requested part type', key: 'partType' }, { path: 'Numeric registers/R[10] Speed override', key: 'speedPct' },
+          { path: 'Alarm/ALM[1] Severity', key: 'almSeverity' }, { path: 'Raw blocks/R[1..10] int16', key: 'R_int' }, { path: 'Raw blocks/R[1..10] float32', key: 'R_float' }, { path: 'Raw blocks/GI[1..4]', key: 'GI' }, { path: 'Raw blocks/ALM[1] record', key: 'ALM1' }],
+        bits: [{ path: 'UOP outputs (UO)', key: 'UO', names: ['CMDENBL', 'SYSRDY', 'PROGRUN', 'PAUSED', 'HELD', 'FAULT', 'ATPERCH', 'TPENBL', 'BATALM', 'BUSY', 'SNO1', 'SNO2', 'SNO3', 'SNO4', 'SNO5', 'SNO6', 'SNO7', 'SNO8', 'SNACK', 'RSV'], alarm: ['FAULT', 'BATALM', 'HELD'] },
+          { path: 'UOP inputs (UI)', key: 'UI', names: ['IMSTP', 'HOLD', 'SFSPD', 'CSTOPI', 'RESET', 'START', 'HOME', 'ENBL', 'PNS1', 'PNS2', 'PNS3', 'PNS4', 'PNS5', 'PNS6', 'PNS7', 'PNS8', 'PNSTROBE', 'PROD_START'] }] }] }
     ]
   },
   {
@@ -161,7 +170,8 @@ export const DEVICES = [
         { type: 'sparkplug', label: 'Messages by type', by: 'type' },
         { type: 'sparkplug', label: 'Messages by edge node / device', by: 'node' } ] },
       { title: 'Throughput', cols: 'g1', widgets: [{ type: 'trend', label: 'Messages per second (both subscriptions)', h: 160, series: [{ key: '__rate', label: 'msg/s', color: TEAL }] }] },
-      { title: 'Unified Namespace', cols: 'g1', widgets: [{ type: 'uns', label: 'Devices (latest values)', max: 8 }] }
+      { title: 'Unified Namespace', cols: 'g1', widgets: [{ type: 'uns', label: 'Devices (latest values)', max: 8 }] },
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Unified Namespace', subtitle: 'acme / detroit: area / device / metric', source: 'uns', depth: 1 }] }
     ]
   }
 ];
@@ -187,7 +197,8 @@ function mtc(key, deviceId, screenId, screen, route, title, subtitle, chips, gau
       { title: 'Program and alarms', cols: 'g3', widgets: [
         { type: 'text', key: 'program', label: 'Program' }, { type: 'text', key: 'controllerMode', label: 'Controller mode' }, { type: 'conditions', key: 'conditions', label: 'Active conditions' }, ...extra] },
       { title: 'Spindle and axes', cols: 'g4', widgets: gauges },
-      { title: 'Trends', cols: 'g2', widgets: trends }
+      { title: 'Trends', cols: 'g2', widgets: trends },
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'MTConnect device model', subtitle: 'Category / component / data item, from the agent', source: 'mtc', depth: 1 }] }
     ]
   };
 }

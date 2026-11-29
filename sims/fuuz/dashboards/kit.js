@@ -138,6 +138,59 @@
     return s + '</svg>';
   }
 
+  /* ---- components/TreeViewPro.tsx look: role=tree, 32px rows, 18px indent, rotating chevron, hover, selection rail ----
+     treeView(el, { maxHeight, defaultDepth }) -> { set(nodes) } ; node: { id, label, value, valueHtml, caption, children } */
+  var CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 6l6 6-6 6"/></svg>';
+  function treeView(el, o) {
+    o = o || {};
+    var open = {}, seen = {}, sel = null, nodes = [];
+    var box = document.createElement('div');
+    box.className = 'fz-tree'; box.setAttribute('role', 'tree'); box.tabIndex = 0; box.style.maxHeight = o.maxHeight || '480px';
+    el.appendChild(box);
+    function leaves(n) { return n.children && n.children.length ? n.children.reduce(function (a, c) { return a + leaves(c); }, 0) : 1; }
+    function rows(list, depth, out) {
+      list.forEach(function (n) {
+        var kids = n.children && n.children.length;
+        if (kids && !seen[n.id]) { seen[n.id] = 1; if (depth < (o.defaultDepth == null ? 1 : o.defaultDepth)) { open[n.id] = 1; } }
+        var ex = !!open[n.id];
+        out.push('<div class="fz-tree-row' + (sel === n.id ? ' sel' : '') + '" role="treeitem" data-id="' + esc(n.id) + '" aria-level="' + (depth + 1) + '"' + (kids ? ' aria-expanded="' + ex + '"' : '')
+          + ' style="padding-inline-start:' + (8 + depth * 18) + 'px">'
+          + '<span class="fz-tree-chev' + (kids ? '' : ' leaf') + (ex ? ' open' : '') + '">' + (kids ? CHEV : '') + '</span>'
+          + '<span class="fz-tree-label" title="' + esc(n.title || n.label) + '">' + esc(n.label) + '</span>'
+          + (kids ? pill(String(leaves(n)), { size: 'sm', tone: 'neutral', title: leaves(n) + ' items' })
+            : '<span class="fz-tree-val">' + (n.valueHtml != null ? n.valueHtml : esc(n.value == null ? '-' : n.value)) + '</span>' + (n.caption ? '<span class="fz-tree-cap">' + esc(n.caption) + '</span>' : ''))
+          + '</div>');
+        if (kids && ex) { rows(n.children, depth + 1, out); }
+      });
+      return out;
+    }
+    function render() { var st = box.scrollTop; box.innerHTML = nodes.length ? rows(nodes, 0, []).join('') : '<div class="fz-empty">Waiting for data</div>'; box.scrollTop = st; }
+    box.addEventListener('click', function (e) {
+      var r = e.target.closest('.fz-tree-row'); if (!r) { return; }
+      var id = r.getAttribute('data-id');
+      if (r.hasAttribute('aria-expanded')) { if (open[id]) { delete open[id]; } else { open[id] = 1; } }
+      sel = id; render();
+    });
+    return { set: function (n) { nodes = n || []; render(); } };
+  }
+  /* group flat { path: [..], ...leaf } items into nested tree nodes (folders sorted, leaves in path order) */
+  function treeFromPaths(items) {
+    var root = { children: [], idx: {} };
+    items.forEach(function (it) {
+      var cur = root, id = '';
+      it.path.forEach(function (seg, i) {
+        id += '/' + seg;
+        if (i === it.path.length - 1) { cur.children.push(Object.assign({ id: id, label: seg }, it.leaf)); return; }
+        var f = cur.idx[seg];
+        if (!f) { f = { id: id, label: seg, children: [], idx: {} }; cur.idx[seg] = f; cur.children.push(f); }
+        cur = f;
+      });
+    });
+    (function sortF(n) { n.children.sort(function (a, b) { var fa = !!a.children, fb = !!b.children; return fa === fb ? 0 : fa ? -1 : 1; }); n.children.forEach(function (c) { if (c.children) { sortF(c); } }); })(root);
+    return root.children;
+  }
+
   window.FzKit = { esc: esc, toneFor: toneFor, humanize: humanize, pill: pill, statusPill: statusPill, pillGroup: pillGroup,
-    surfaceCard: surfaceCard, kpiTile: kpiTile, sparkline: sparkline, chartTheme: chartTheme, angularGauge: angularGauge };
+    surfaceCard: surfaceCard, kpiTile: kpiTile, sparkline: sparkline, chartTheme: chartTheme, angularGauge: angularGauge,
+    treeView: treeView, treeFromPaths: treeFromPaths };
 })();

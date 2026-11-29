@@ -1,8 +1,14 @@
 # Live device dashboards
 
 One native Fuuz screen per simulator device. Each shows the device's health, every subscription's value,
-gauges, counters and trends that update in real time, and the native **Event Console** (in a collapsible panel)
-bound to the same device.
+gauges, counters and trends that update in real time, a live **data tree** of every value, and the native
+**Event Console** (on its own tab) bound to the same device. The page is built from HTML ports of the shared-ui
+kit (`kit.js`, `kit.css`: Pill, KpiTile, SurfaceCard, AngularGauge, TreeViewPro) and runs edge to edge, with no outer margin.
+
+The native Data Tree element can't be used for the tree: it browses records of one data model over GraphQL and
+has no subscription, so it can't show streaming values. The tree is the kit's TreeViewPro, rebuilt in HTML and fed
+from the same Socket.IO stream as the rest of the page: OPC UA node paths, Logix tag paths, decoded robot registers
+and UOP bits, the MQTT Unified Namespace, or the MTConnect device model.
 
 | Screen | Route | Device |
 |---|---|---|
@@ -18,13 +24,13 @@ The screens are canvas (native) screens using the flow-generated HTML pattern:
 
 ```
 Screen ─ Form ── $executeFlow("simsDeviceDashboard", { device, theme }) ── DisplayText (markdown: <iframe srcdoc>)
-       └ Container (collapsible "Live event console") ── Event Console (bindingKey = the device's subscriptions)
+  tab 2: Container ── Event Console (bindingKey = the device's subscriptions)
 ```
 
 - **`simsDeviceDashboard`** (System flow, module `simsShared`) renders the page for any device:
   request, then *Read Current Values* (one `$executeDeviceFunction` read through the gateway, inside a try/catch),
   then *Render*, which returns the page as the `srcdoc` of an iframe.
-- **The page** (`page.js`, `page.css`, plain DOM + SVG, no libraries) runs same-origin with Fuuz, as the signed-in
+- **The page** (`kit.js`, `kit.css`, `page.js`; plain DOM + SVG, no libraries) runs same-origin with Fuuz, as the signed-in
   user. It starts from the values the flow read, then:
   - streams live values from the platform's Socket.IO subscription bus, bound to
     `mfgx.tenant.<tenant>.deviceSubscription.<type>.<driver>.<device>.<gateway>.<subType>.#`;
