@@ -164,3 +164,63 @@ export const DEVICES = [
     ]
   }
 ];
+
+/* MTConnect CNCs (package simsMtconnect, apps/mtconnect-cnc/fuuz): Fuuz has no MTConnect driver, so the edge flow
+   polls each agent and posts a shaped snapshot to the HTTP Server device's subscription for that machine. The
+   dashboard streams that one subscription (streamDevice + subKey) and reports the CNC's own HTTP device health. */
+const EXEC = { ACTIVE: ['Active', GREEN], READY: ['Ready', BLUE], INTERRUPTED: ['Interrupted', AMBER], FEED_HOLD: ['Feed hold', AMBER], STOPPED: ['Stopped', GREY],
+  OPTIONAL_STOP: ['Optional stop', AMBER], PROGRAM_STOPPED: ['Program stopped', GREY], PROGRAM_COMPLETED: ['Program completed', TEAL], WAIT: ['Wait', AMBER], UNAVAILABLE: ['Unavailable', RED] };
+const AVAIL = { AVAILABLE: ['Available', GREEN], UNAVAILABLE: ['Unavailable', RED] };
+const ESTOP = { ARMED: ['Armed (OK)', GREEN], TRIGGERED: ['Triggered', RED], UNAVAILABLE: ['Unavailable', GREY] };
+const LOAD = [[0, TEAL], [80, AMBER], [100, RED]];
+function mtc(key, deviceId, screenId, screen, route, title, subtitle, chips, gauges, trends, extra) {
+  return {
+    package: 'simsMtconnect', module: 'simsMtconnect', screenId, routeId: deviceId + 'Dashboard', device: deviceId, streamDevice: 'simsMtcIngestServer', subKey: key, gateway: G,
+    driverType: 'server', driver: 'HTTPServer', subType: 'httpEndpoint', kind: 'mtc', screen, route, icon: 'cnc', title, subtitle, chips,
+    subs: { execution: { label: 'Execution', map: EXEC }, availability: { label: 'Availability', map: AVAIL }, controllerMode: { label: 'Controller mode' },
+      emergencyStop: { label: 'Emergency stop', map: ESTOP }, program: { label: 'Program' }, partCount: { label: 'Part count' } },
+    sections: [
+      { title: 'Machine', cols: 'g4', widgets: [
+        { type: 'state', key: 'execution', label: 'Execution', map: EXEC }, { type: 'state', key: 'availability', label: 'Availability', map: AVAIL },
+        { type: 'state', key: 'emergencyStop', label: 'Emergency stop', map: ESTOP }, { type: 'counter', key: 'partCount', label: 'Part count' }] },
+      { title: 'Program and alarms', cols: 'g3', widgets: [
+        { type: 'text', key: 'program', label: 'Program' }, { type: 'text', key: 'controllerMode', label: 'Controller mode' }, { type: 'conditions', key: 'conditions', label: 'Active conditions' }, ...extra] },
+      { title: 'Spindle and axes', cols: 'g4', widgets: gauges },
+      { title: 'Trends', cols: 'g2', widgets: trends }
+    ]
+  };
+}
+const HAAS = (max) => [
+  { type: 'gauge', key: 'v:SpindleSpeed', label: 'Spindle speed', unit: 'rpm', min: 0, max, dp: 0 }, { type: 'gauge', key: 'v:SpindleSpeedOverride', label: 'Spindle override', unit: '%', min: 0, max: 200, dp: 0 },
+  { type: 'gauge', key: 'v:FeedrateOverride', label: 'Feed override', unit: '%', min: 0, max: 200, dp: 0 }, { type: 'kpi', key: 'v:ThisCycle', label: 'This cycle', unit: 's' }];
+const HAAS_TRENDS = [
+  { type: 'trend', label: 'Spindle', series: [{ key: 'v:SpindleSpeed', label: 'Speed rpm', color: TEAL }] },
+  { type: 'trend', label: 'Cycle time', unit: 's', series: [{ key: 'v:ThisCycle', label: 'This cycle', color: PURPLE }, { key: 'v:LastCycle', label: 'Last cycle', color: AMBER, step: true }] },
+  { type: 'trend', label: 'Feedrate', series: [{ key: 'v:MaxFeedrate', label: 'Feedrate', color: AMBER }] },
+  { type: 'trend', label: 'Parts (M30 counter)', series: [{ key: 'v:M30Counter1', label: 'M30 #1', color: TEAL }] }];
+DEVICES.push(
+  mtc('cnc-fanuc-lathe', 'simsMtcFanucLathe', 'plantSimFanucLatheDashboard', 'Plant Sim FANUC Lathe Dashboard', 'FANUC Lathe Dashboard', 'FANUC 0i-TF · CNC Lathe',
+    'MTConnect agent · polled by the gateway edge flow every 5 s', ['MTConnect', 'HTTP poll', 'FANUC 0i-TF', '2-axis lathe'],
+    [{ type: 'gauge', key: 'v:S1speed', label: 'Spindle speed', unit: 'rpm', min: 0, max: 4000, dp: 0 }, { type: 'gauge', key: 'v:S1load', label: 'Spindle load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD },
+      { type: 'gauge', key: 'v:Xload', label: 'X axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }, { type: 'gauge', key: 'v:Zload', label: 'Z axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }],
+    [{ type: 'trend', label: 'Spindle', series: [{ key: 'v:S1speed', label: 'Speed rpm', color: TEAL }] },
+      { type: 'trend', label: 'Loads', unit: '%', series: [{ key: 'v:S1load', label: 'Spindle', color: PURPLE }, { key: 'v:Xload', label: 'X', color: AMBER }, { key: 'v:Zload', label: 'Z', color: BLUE }] },
+      { type: 'trend', label: 'Axis position', unit: 'mm', series: [{ key: 'v:Xact', label: 'X', color: TEAL }, { key: 'v:Zact', label: 'Z', color: PURPLE }] },
+      { type: 'trend', label: 'Feedrate', series: [{ key: 'v:path_feedrate', label: 'Path feedrate', color: AMBER }] }],
+    [{ type: 'kpi', key: 'v:tool_id', label: 'Tool' }, { type: 'kpi', key: 'v:coolant_level', label: 'Coolant level', unit: '%' }, { type: 'text', key: 'v:program_comment', label: 'Program comment' }]),
+  mtc('cnc-haas-vf2', 'simsMtcHaasVf2', 'plantSimHaasVf2Dashboard', 'Plant Sim Haas VF-2 Dashboard', 'Haas VF-2 Dashboard', 'Haas VF-2 · Vertical Machining Center',
+    'MTConnect agent (Haas NGC) · polled by the gateway edge flow every 5 s', ['MTConnect', 'HTTP poll', 'Haas NGC', '3-axis VMC'], HAAS(8100), HAAS_TRENDS,
+    [{ type: 'kpi', key: 'v:ToolNumber', label: 'Tool' }, { type: 'text', key: 'v:WorkMaterial', label: 'Material' }, { type: 'text', key: 'v:EventLog', label: 'Last event' }]),
+  mtc('cnc-haas-st20', 'simsMtcHaasSt20', 'plantSimHaasSt20Dashboard', 'Plant Sim Haas ST-20 Dashboard', 'Haas ST-20 Dashboard', 'Haas ST-20 · CNC Lathe',
+    'MTConnect agent (Haas NGC) · polled by the gateway edge flow every 5 s', ['MTConnect', 'HTTP poll', 'Haas NGC', 'Turning center'], HAAS(4000), HAAS_TRENDS,
+    [{ type: 'kpi', key: 'v:ToolNumberLathe', label: 'Tool' }, { type: 'text', key: 'v:WorkMaterial', label: 'Material' }, { type: 'text', key: 'v:EventLog', label: 'Last event' }]),
+  mtc('cnc-mori-nhx5000', 'simsMtcMoriNhx5000', 'plantSimMoriNhx5000Dashboard', 'Plant Sim Mori NHX 5000 Dashboard', 'Mori NHX 5000 Dashboard', 'DMG MORI NHX 5000 · Horizontal Machining Center',
+    'MTConnect agent (MAPPS) · polled by the gateway edge flow every 5 s', ['MTConnect', 'HTTP poll', 'DMG MORI MAPPS', '4-axis HMC'],
+    [{ type: 'gauge', key: 'v:DMGC5speed', label: 'Spindle speed', unit: 'rpm', min: 0, max: 14000, dp: 0 }, { type: 'gauge', key: 'v:DMGC5load', label: 'Spindle load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD },
+      { type: 'gauge', key: 'v:DMGXload', label: 'X axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }, { type: 'gauge', key: 'v:DMGZload', label: 'Z axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }],
+    [{ type: 'trend', label: 'Spindle', series: [{ key: 'v:DMGC5speed', label: 'Speed rpm', color: TEAL }] },
+      { type: 'trend', label: 'Loads', unit: '%', series: [{ key: 'v:DMGC5load', label: 'Spindle', color: PURPLE }, { key: 'v:DMGXload', label: 'X', color: AMBER }, { key: 'v:DMGYload', label: 'Y', color: BLUE }, { key: 'v:DMGZload', label: 'Z', color: TEAL }] },
+      { type: 'trend', label: 'Axis position', unit: 'mm', series: [{ key: 'v:DMGXact', label: 'X', color: TEAL }, { key: 'v:DMGYact', label: 'Y', color: PURPLE }, { key: 'v:DMGZact', label: 'Z', color: AMBER }] },
+      { type: 'trend', label: 'Feedrate', series: [{ key: 'v:DMGpath_feedrate1', label: 'Path feedrate', color: AMBER }] }],
+    [{ type: 'kpi', key: 'v:DMGtoolnumber1', label: 'Tool' }, { type: 'kpi', key: 'v:DMGBact', label: 'B axis', unit: '°' }, { type: 'state', key: 'v:DMGcutting1', label: 'Cutting', map: { ON: ['Cutting', GREEN], OFF: ['Not cutting', GREY] } }])
+);

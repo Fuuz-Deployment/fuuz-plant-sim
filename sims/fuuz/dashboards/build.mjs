@@ -29,7 +29,7 @@ const HEAD = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
   + '<title>Device dashboard</title><style>' + rd('page.css').split('\n').map(l => l.trim()).join('') + '</style></head><body><div class="wrap" id="root"></div>';
 const JS = escScript(slim(rd('page.js')));
 /* the page's view of a device: everything except packaging fields */
-const pageCfg = d => { const { package: _p, module: _m, screen: _s, screenId: _i, route: _r, ...c } = d; return c; };
+const pageCfg = d => { const { package: _p, module: _m, screen: _s, screenId: _i, routeId: _ri, route: _r, ...c } = d; return c; };
 const CFGS = Object.fromEntries(DEVICES.map(d => [d.device, escScript(JSON.stringify(pageCfg(d)))]));
 
 const RENDERER = [
@@ -92,7 +92,8 @@ export function flow() {
 }
 
 export function bindingExpr(d) {
-  return '"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.' + [d.driverType, d.driver, d.device, d.gateway, d.subType, '#'].join('.') + '"';
+  const dev = d.streamDevice || d.device;
+  return '"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.' + [d.driverType, d.driver, dev, d.gateway, d.subType, d.subKey ? `sims.${dev}.${d.subKey}` : '#'].join('.') + '"';
 }
 const box = (props, extra = {}) => ({ padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto',
   display: 'flex', flexGrow: false, shadow: false, borderRadius: 0, gap: 0, background: 'default', ...props, ...extra });

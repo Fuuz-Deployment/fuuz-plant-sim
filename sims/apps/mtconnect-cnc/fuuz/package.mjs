@@ -15,6 +15,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from './build.mjs';
+import { DEVICES } from '../../../fuuz/dashboards/devices.mjs';
+import { FLOW_ID } from '../../../fuuz/dashboards/build.mjs';
+import { ROLE, GROUP, POLICY, routeId } from '../../../fuuz/dashboards/access.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = JSON.parse(fs.readFileSync(path.join(HERE, 'machines.json'), 'utf8')).package;
@@ -35,17 +38,29 @@ export function packageDefinition() {
     metadata: { dataTransform: '$', viewFields: [{ id: 'id', label: 'id' }], labelField: 'id', ...(insertBefore ? { insertBefore: insertBefore.map(modelName => ({ modelName })) } : {}) }
   });
   const edge = p.flows.filter(x => x.bindToGateway);
-  const selections = [
-    sel('ModuleGroup', p.moduleGroups, ['id', 'name', 'icon', 'description'], r => r.name, ['Module']),
-    sel('Module', p.modules, ['id', 'name', 'description', 'moduleGroupId'], r => r.name, ['DataFlow']),
-    sel('Device', p.devices, ['id', 'name', 'description', 'deviceDriverId', 'configuration', 'active', 'statusSyncIntervalSeconds'], r => r.name, ['DeviceGatewayDevice']),
-    sel('DeviceGatewayDevice', p.links, ['id', 'deviceGatewayId', 'deviceId'], r => r.id, ['DeviceSubscription']),
-    sel('DeviceSubscription', p.subscriptions, ['id', 'name', 'description', 'configuration', 'deviceGatewayDeviceId', 'deviceSubscriptionTypeId', 'updateFrequencySeconds', 'publishLocalOnly'], r => r.name),
-    sel('DataFlow', p.flows, ['id', 'name', 'description', 'active', 'substitutesDataFlowId', 'dataFlowTypeId', 'logLevelId',
-      'mcpToolConfiguration.enabled', 'mcpToolConfiguration.inputSchema', 'mcpToolConfiguration.outputSchema', 'mcpToolConfiguration.readOnly',
-      'mcpToolConfiguration.destructive', 'mcpToolConfiguration.idempotent', 'moduleId'], r => r.id, ['DeviceGatewayDataFlow']),
-    sel('DeviceGatewayDataFlow', edge.map(x => ({ id: `${p.gateway}.${x.id}` })), ['id', 'deviceGatewayId', 'dataFlowId'], r => r.id)
+  /* the live dashboards (fuuz/dashboards) and the shared Plant Simulators access records */
+  const dash = DEVICES.filter(d => d.package === PKG.id);
+  const ids = xs => xs.map(id => ({ id }));
+  const FLOW_FIELDS = ['id', 'name', 'description', 'active', 'substitutesDataFlowId', 'dataFlowTypeId', 'logLevelId',
+    'mcpToolConfiguration.enabled', 'mcpToolConfiguration.inputSchema', 'mcpToolConfiguration.outputSchema', 'mcpToolConfiguration.readOnly',
+    'mcpToolConfiguration.destructive', 'mcpToolConfiguration.idempotent', 'moduleId'];
+  const order = [
+    ['ModuleGroup', p.moduleGroups, ['id', 'name', 'icon', 'description'], r => r.name],
+    ['Module', [...p.modules, { id: 'simsShared', name: 'simsShared' }], ['id', 'name', 'description', 'moduleGroupId'], r => r.name],
+    ['Device', p.devices, ['id', 'name', 'description', 'deviceDriverId', 'configuration', 'active', 'statusSyncIntervalSeconds'], r => r.name],
+    ['DeviceGatewayDevice', p.links, ['id', 'deviceGatewayId', 'deviceId'], r => r.id],
+    ['DeviceSubscription', p.subscriptions, ['id', 'name', 'description', 'configuration', 'deviceGatewayDeviceId', 'deviceSubscriptionTypeId', 'updateFrequencySeconds', 'publishLocalOnly'], r => r.name],
+    ['DataFlow', [...p.flows, { id: FLOW_ID }], FLOW_FIELDS, r => r.id],
+    ['Screen', dash.map(d => ({ id: d.screenId, name: d.screen })), ['id', 'name', 'description', 'active', 'edgeScreen', 'forceFullscreen', 'moduleId', 'substitutesScreenId', 'isWidget'], r => r.name],
+    ['Route', dash.map(d => ({ id: routeId(d), name: d.route })), ['id', 'title', 'path', 'moduleId', 'screenId', 'isMenuAccessible', 'submenu', 'isFullscreen', 'navigateOnQuerystring', 'ignoreQuerystringKeys'], r => r.name],
+    ['DeviceGatewayDataFlow', edge.map(x => ({ id: `${p.gateway}.${x.id}` })), ['id', 'deviceGatewayId', 'dataFlowId'], r => r.id],
+    ['AccessControlPolicy', ids([POLICY]), ['id', 'name', 'policy', 'description'], r => r.id],
+    ['AccessControlPolicyGroup', ids([GROUP]), ['id', 'name', 'description'], r => r.id],
+    ['AccessControlPolicyGroupAccessControlPolicy', ids([`${GROUP}.${POLICY}`]), ['id', 'accessControlPolicyGroupId', 'accessControlPolicyId'], r => r.id],
+    ['Role', [{ id: ROLE, name: 'Plant Simulators' }], ['id', 'name', 'description', 'menu', 'homeScreenId'], r => r.name],
+    ['RoleAccessControlPolicyGroup', ids([`${ROLE}.${GROUP}`]), ['id', 'accessControlPolicyGroupId', 'roleId'], r => r.id]
   ];
+  const selections = order.map(([m, rows, fields, label], i) => sel(m, rows, fields, label, order[i + 1] ? [order[i + 1][0]] : null));
   return {
     definition: { id: PKG.id, name: PKG.name, description: rich(PKG.description), tags: PKG.tags }  /* the publisher is set when the package is published to the App Store (app management user only) */,
     version: { id: versionId, version: PKG.version, description: rich(PKG.versionNotes), packageDefinitionId: PKG.id, metadata: LINTER }  /* readOnly and exportedFileId are set by Fuuz on export */,

@@ -106,6 +106,17 @@
       dirty.__spb = 1;
     }
   }
+  /* MTConnect: the edge flow posts one shaped snapshot per poll to the HTTP Server subscription
+     ({ body: { machine, availability, execution, ..., conditions, values: { dataItem: value } }, query, parameters }) */
+  function ingestMtc(m, t) {
+    var s = m && m.body && typeof m.body === 'object' ? m.body : m;
+    if (!s || typeof s !== 'object') { return; }
+    ['availability', 'execution', 'controllerMode', 'emergencyStop', 'program', 'partCount', 'device', 'agentVersion'].forEach(function (k) { if (s[k] !== undefined) { put(k, s[k], t); } });
+    put('snapshot', (S.snapshot ? S.snapshot.n || 0 : 0) + 1, t);
+    put('conditions', s.conditions || [], t);
+    var vals = s.values || {};
+    Object.keys(vals).forEach(function (k) { put('v:' + k, vals[k], t); });
+  }
   function onMessage(ev, bk) {
     var t = Date.now();
     var m = ev && ev.body !== undefined ? ev.body : ev;
@@ -121,6 +132,7 @@
     }
     if (!key) { return; }
     total++; rateWin.push(t); lastMsgAt = t;
+    if (C.kind === 'mtc') { ingestMtc(m, t); return; }
     var v = unwrap(val);
     put(key, C.kind === 'mqtt' ? (v && v.topic ? v.topic : v) : v, t);
     derive(key, val, t);
@@ -130,7 +142,9 @@
   /* ---------- live socket ---------- */
   var socket = null;
   function bindingKey() {
-    return ['mfgx', 'tenant', tenant(), 'deviceSubscription', C.driverType, C.driver, C.device, C.gateway, C.subType, '#'].join('.');
+    /* streamDevice/subKey: a device whose values arrive on another device's subscription (MTConnect via the HTTP Server) */
+    var dev = C.streamDevice || C.device;
+    return ['mfgx', 'tenant', tenant(), 'deviceSubscription', C.driverType, C.driver, dev, C.gateway, C.subType, C.subKey ? 'sims.' + dev + '.' + C.subKey : '#'].join('.');
   }
   function loadIO() {
     if (window.io) { return Promise.resolve(window.io); }
@@ -318,15 +332,18 @@
     tbody = h('tbody'); t.appendChild(tbody); c.appendChild(t); root.appendChild(c);
     buildTable();
   }
-  var rowEls = {};
+  var rowEls = {}, dynCount = 0;
   function buildTable() {
     if (!tbody) { return; }
     var keys = Object.keys(C.subs || {});
     SUBS.forEach(function (s) { var k = String(s.id).split('.').pop(); if (keys.indexOf(k) < 0) { keys.push(k); } });
+    /* MTConnect: one row per data item the machine reports */
+    Object.keys(S).filter(function (k) { return k.indexOf('v:') === 0; }).sort().forEach(function (k) { if (keys.indexOf(k) < 0) { keys.push(k); } });
+    dynCount = Object.keys(S).filter(function (k) { return k.indexOf('v:') === 0; }).length;
     tbody.innerHTML = ''; rowEls = {};
     keys.forEach(function (k) {
       var meta = sub(k), srv = SUBS.filter(function (s) { return String(s.id).split('.').pop() === k; })[0] || {};
-      var tr = h('tr', null, [h('td', { html: '<b>' + esc(meta.label || srv.name || k) + '</b><div class="d" style="color:var(--tx3);font-size:11px">' + esc(srv.description || meta.note || srv.name || '') + '</div>' }), h('td', { class: 'v' }), h('td', { class: 'sk' }), h('td', { class: 'n c' }), h('td', { class: 'n a' })]);
+      var tr = h('tr', null, [h('td', { html: '<b>' + esc(meta.label || srv.name || k.replace(/^v:/, '')) + '</b><div class="d" style="color:var(--tx3);font-size:11px">' + esc(srv.description || meta.note || srv.name || '') + '</div>' }), h('td', { class: 'v' }), h('td', { class: 'sk' }), h('td', { class: 'n c' }), h('td', { class: 'n a' })]);
       rowEls[k] = tr; tbody.appendChild(tr);
     });
     keys.forEach(function (k) { dirty[k] = 1; });
@@ -368,6 +385,9 @@
         var d = UNS[dn], ms = Object.keys(d.m).sort().slice(0, w.max || 7);
         return '<div class="dev"><div class="ar">' + esc(d.area) + '</div><div class="dh"><b>' + esc(dn) + '</b><span>' + d.count + ' msgs · ' + ago(d.at) + '</span></div>' + ms.map(function (mn) { var mv = d.m[mn]; return '<div class="kv"><span title="' + esc(mn) + '">' + esc(mn) + '</span><b>' + esc(fmt(mv.v)) + '</b></div>'; }).join('') + '</div>';
       }).join('') + '</div>' : '<div class="empty">waiting for UNS messages</div>';
+    } else if (w.type === 'conditions') {
+      var cs = Array.isArray(v) ? v : [];
+      b.innerHTML = v == null ? '<div class="empty">waiting for the first snapshot</div>' : cs.length ? '<div class="bars">' + cs.map(function (c) { var col = c.level === 'Fault' ? 'var(--bad)' : 'var(--warn)'; return '<div class="kv"><span><b style="color:' + col + '">' + esc(c.level) + '</b> ' + esc(c.type || '') + (c.nativeCode ? ' · ' + esc(c.nativeCode) : '') + '</span><b>' + esc(c.text || c.dataItemId || '') + '</b></div>'; }).join('') + '</div>' : '<span class="pill" style="color:#22c55e;background:#22c55e1f;border:1px solid #22c55e55"><i></i>All conditions normal</span><div class="meta"><span>' + ago(s.at) + '</span></div>';
     } else if (w.type === 'sparkplug') {
       var src = w.by === 'node' ? SPB.nodes : SPB.types, ks = Object.keys(src).sort(function (x, y) { return src[y] - src[x]; }).slice(0, 10), mx = ks.length ? src[ks[0]] : 1;
       b.innerHTML = ks.length ? '<div class="bars">' + ks.map(function (k) { return '<div class="row"><span title="' + esc(k) + '">' + esc(k) + '</span><div><i style="width:' + (100 * src[k] / mx).toFixed(1) + '%"></i></div><b>' + src[k] + '</b></div>'; }).join('') + '</div>' : '<div class="empty">waiting for Sparkplug messages</div>';
@@ -375,6 +395,7 @@
   }
   function widgetKeys(w) { return w.type === 'trend' ? w.series.map(function (x) { return x.key; }) : w.type === 'uns' ? ['__uns'] : w.type === 'sparkplug' ? ['__spb'] : [w.key]; }
   function frame() {
+    if (C.kind === 'mtc' && Object.keys(S).filter(function (k) { return k.indexOf('v:') === 0; }).length !== dynCount) { buildTable(); }
     var d = dirty; dirty = {};
     Object.keys(W).forEach(function (id) {
       var o = W[id], ks = widgetKeys(o.w), hit = ks.some(function (k) { return d[k]; });
