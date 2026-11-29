@@ -6,10 +6,10 @@
  *
  * One shared System flow, `simsDeviceDashboard` (module `simsShared`, shipped in every package), renders the page
  * for any device: request {device, theme} -> setContext -> render -> response {data:{markdown}}.
- * The markdown is an <iframe srcdoc> holding page.css + page.js + that device's layout from devices.mjs.
+ * The markdown is an <iframe srcdoc> holding kit.css + kit.js (the shared-ui kit port) + page.js + that device's layout from devices.mjs.
  * Each device's screen is a canvas screen:
  *   Screen ─ Form (runs the flow on load) ─ Container ─ DisplayText (markdown: the dashboard iframe)
- *          └ Container (collapsible "Live event console") ─ Event Console (bound to the device's subscriptions)
+ *          └ second tab: Container ─ Event Console (bound to the device's subscriptions)
  * The render node runs in Fuuz's ES5 sandbox: its own code is var-only, no arrows, template literals or Date;
  * the page rides along as string literals, so its syntax is never parsed there.
  */
@@ -26,8 +26,9 @@ const escScript = s => s.replace(/<\/script>/gi, '<\\/script>');
 /* light minify: drop comment-only lines and indentation (page.js and page.css have no multi-line strings) */
 const slim = t => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n');
 const HEAD = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-  + '<title>Device dashboard</title><style>' + rd('page.css').split('\n').map(l => l.trim()).join('') + '</style></head><body><div class="wrap" id="root"></div>';
-const JS = escScript(slim(rd('page.js')));
+  + '<title>Device dashboard</title><style>' + rd('kit.css').split('\n').map(l => l.trim()).join('') + '</style></head><body><div class="wrap" id="root"></div>';
+const PAGE_JS = () => rd('kit.js') + '\n' + rd('page.js');
+const JS = escScript(slim(PAGE_JS()));
 /* the page's view of a device: everything except packaging fields */
 const pageCfg = d => { const { package: _p, module: _m, screen: _s, screenId: _i, routeId: _ri, route: _r, ...c } = d; return c; };
 const CFGS = Object.fromEntries(DEVICES.map(d => [d.device, escScript(JSON.stringify(pageCfg(d)))]));
@@ -122,7 +123,7 @@ export function screen(d) {
       query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, d.package + 'DashboardDisplay', 'dashInner', [], false)
   } } }, { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
     ROOT: node('Screen', { ...rootProps, padding: 24 }, 'Screen', null, ['consoleBox']),
-    consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + (d.subKey || d.device), collapsible: true, collapsedByDefault: false, collapsedSize: 52, collapsedFooter: false,
+    consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + (d.subKey || d.device), collapsible: false,
       background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
     console: node('EventConsoleAdapter', { label: 'Every message from ' + d.device + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
       subscribeOnMount: true, padding: 8, width: '100%', height: '640px' }, d.package + 'EventConsole', 'consoleBox', [], false)
@@ -141,6 +142,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   console.log(`flow ${FLOW_ID}: ${(JSON.stringify(f).length / 1024).toFixed(0)} KB, sandbox lint ${bad.length ? 'FAIL ' + bad.join(', ') : 'clean'}`);
   for (const d of DEVICES) { console.log(`screen "${d.screen}" (${d.device}) -> module ${d.module}`); }
   /* the page itself must parse after minifying */
-  try { new Function(slim(rd('page.js'))); } catch (e) { bad.push('page.js does not parse after minify: ' + e.message); console.log(bad[bad.length - 1]); }
+  try { new Function(slim(PAGE_JS())); } catch (e) { bad.push('page.js does not parse after minify: ' + e.message); console.log(bad[bad.length - 1]); }
   if (bad.length) { process.exit(1); }
 }
