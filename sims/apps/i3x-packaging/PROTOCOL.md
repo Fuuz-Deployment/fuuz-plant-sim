@@ -33,6 +33,7 @@ All of the 1.0 surface: `GET /info`, `GET /namespaces`, `GET /objecttypes` (+`na
 (`maxDepth`), `PUT /objects/value`, `POST /objects/history`, `PUT /objects/history` (501), and the seven
 subscription POSTs. `/info.capabilities` = `query.history: true`, `update.current: true`, `update.history: false`,
 `subscribe.stream: true` (false when `settings.stream = refuse`, and `/subscriptions/stream` then answers 501).
+`update.history` is true unless `settings.historyWrites = off`.
 
 ## 3. Address space
 
@@ -73,15 +74,30 @@ null; `Bad` / `GoodNoData` always null.
 elementId and nested (`components` inside a child that is itself a composition), the reading of "nested child values"
 in the guide; the conformance mock flattens instead (both pass its validators). No server limit truncates, so no 206 here.
 
-**Writes** (`PUT /objects/value`): full value replace of a **writable leaf** (`cbus-l3-filler-speed-setpoint`); the
-sim stamps its own time (a supplied quality / timestamp is accepted and ignored). Read-only leaves → 403;
-compositions → 403 (write the component); missing `value.value` → 400.
+**Writes** (`PUT /objects/value`), a full value replace, per `settings.writeMode`:
+- **`override` (default):** every leaf accepts a value. A writable tag (the filler speed set point) keeps it. A
+  simulated tag takes it as a manual override and carries on from it at its next update. A composition's value is
+  split into its components by attribute, recursively, so writing back a composition's own current value succeeds.
+  The CESMII suite does exactly that with the first Good object it finds (UPD-01), and the guide does not limit which
+  elements are writable.
+- **`writable`:** only writable leaves. In a composition write, read-only parts must be unchanged, or the write is
+  refused with 403.
+- **Errors in both modes:** organizational objects → 403, unknown attributes → 400, missing `value.value` → 400.
+  Everything is checked before anything is written. The sim stamps its own time; a supplied quality or timestamp is
+  ignored.
 
 **History** (`POST /objects/history`): an in-memory ring per element (leaf on every change; composition once per
 change batch), trimmed to `historyMinutes` (120) and `historyMaxPoints` (7200); starts empty at container start.
 `values` newest first (guide and demo). With `maxDepth` ≠ 1 a composition adds `components: { <childId>: { values } }`,
 the demo's shape, since 1.0 leaves it undefined (`issues/history-components-shape-undefined.md`). `startTime` /
-`endTime` required; reversed range is swapped. `PUT /objects/history` → 501 (`capabilities.update.history: false`).
+`endTime` required; reversed range is swapped. Objects that never hold data (enterprise, site, area, work cell)
+answer one `GoodNoData` point for the range, as the guide asks of a server with no history for an element.
+
+**History writes** (`PUT /objects/history`):
+- Each update needs `value`, `quality` and an RFC 3339 UTC `timestamp`, with the null / quality pairing enforced.
+- The record is created in the server's own in-memory history, or replaces the one at the same timestamp.
+- The history is the simulator's own, so nothing outside it is backdated. It is not durable across restarts.
+- `historyWrites: off` → 501 and `capabilities.update.history: false`.
 
 ## 5. Subscriptions
 
@@ -101,6 +117,5 @@ the demo's shape, since 1.0 leaves it undefined (`issues/history-components-shap
 - No TLS (plant-floor network; put a proxy in front for HTTPS).
 - No `schemaExtensions` / `isExtended: true` objects.
 - History is not persisted across restarts and is not pre-filled.
-- Not yet run against the CESMII conformance CLI (`conformance-tests/bin/i3x-test.js`); the tests here encode the
-  same rules (envelopes, bulk order, reverseOf, VQT pairing, UTC timestamps, gzip, -1 clear-all, single stream,
-  clientId scoping). See ACCEPTANCE.md.
+- CESMII conformance CLI (`conformance-tests/bin/i3x-test.js`, branch `1.0`): **Full 1.0 Compliance**, 55-56 / 60
+  passed, 0 failed (README).
