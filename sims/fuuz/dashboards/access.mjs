@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+/*
+ * access.mjs: the records that put the dashboards in a menu and let a user open them. All packages ship the
+ * same shared records (same ids, same content), so whichever installs last leaves the same result:
+ *
+ *   Role                 plantSimulators        "Plant Simulators", menu: one group linking every dashboard
+ *   AccessControlPolicy  plantSimulatorsView    view the dashboards, run their render flow, read device status,
+ *                                               subscribe to device subscriptions (live values, event console)
+ *   AccessControlPolicyGroup plantSimulatorsViewers, joined to the policy and the role
+ *   Route                one per dashboard      /<module>/<screenId>
+ *
+ * After installing, a user assigns themselves the "Plant Simulators" role (Access Control → Users), then picks it
+ * in the role switcher to get the menu.
+ *
+ *   node access.mjs            prints the GraphQL that creates all of it (for the API Explorer)
+ */
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { DEVICES } from './devices.mjs';
+import { FLOW_ID } from './build.mjs';
+
+export const ROLE = 'plantSimulators', GROUP = 'plantSimulatorsViewers', POLICY = 'plantSimulatorsView';
+export const routeId = d => d.package + 'Dashboard';
+export const routePath = d => `/${d.module}/${d.screenId}`;
+/* MTConnect has its own package (apps/mtconnect-cnc/fuuz); its menu entry is listed when it ships a dashboard */
+export const EXTRA_LINKS = [];
+
+export function records() {
+  const links = DEVICES.map(d => ({ text: d.route.replace(/ Dashboard$/, ''), link: routePath(d), icon: { opcua: 'microchip', mes: 'industry', plc: 'server', robot: 'robot', mqtt: 'tower-broadcast' }[d.icon] || 'gauge-high' }));
+  return {
+    routes: DEVICES.map(d => ({ id: routeId(d), title: d.route, path: routePath(d), moduleId: d.module, screenId: d.screenId, isMenuAccessible: true, submenu: '', isFullscreen: false })),
+    role: { id: ROLE, name: 'Plant Simulators', description: 'Live dashboards for the plant simulators (sims/fuuz). Assign it to yourself, then switch to it for the Plant Simulators menu.',
+      menu: { items: [{ text: 'Plant Simulators', type: 'group', icon: 'industry', children: [...links, ...EXTRA_LINKS] }] } },
+    policy: { id: POLICY, name: 'Plant Simulators: view dashboards', description: 'Open the plant simulator dashboards, run their render flow, read device status and stream device subscriptions.',
+      policy: { statements: [
+        { effect: 'allow', actions: ['screen:*'], resources: DEVICES.map(d => 'screen:' + d.screenId), rules: [] },
+        { effect: 'allow', actions: ['orchestration:executeFlow'], resources: ['orchestration:dataFlow:' + FLOW_ID], rules: [] },
+        { effect: 'allow', actions: ['graphql:query'], resources: ['graphql:system:internetOfThings:*'], rules: [] },
+        { effect: 'allow', actions: ['websocket:*'], resources: ['websocket:deviceSubscription:*'], rules: [] }
+      ] } },
+    group: { id: GROUP, name: 'Plant Simulators viewers', description: 'Everything the Plant Simulators role needs to use the simulator dashboards.' },
+    groupPolicy: { id: GROUP + '.' + POLICY, accessControlPolicyGroupId: GROUP, accessControlPolicyId: POLICY },
+    roleGroup: { id: ROLE + '.' + GROUP, roleId: ROLE, accessControlPolicyGroupId: GROUP }
+  };
+}
+
+const gql = o => JSON.stringify(o).replace(/"([A-Za-z_][A-Za-z0-9_]*)":/g, '$1:');
+export function createDoc() {
+  const r = records();
+  return 'mutation{'
+    + 'routes:createRoute(payload:' + gql(r.routes.map(create => ({ create }))) + '){id}'
+    + ' role:createRole(payload:' + gql([{ create: r.role }]) + '){id}'
+    + ' policy:createAccessControlPolicy(payload:' + gql([{ create: r.policy }]) + '){id}'
+    + ' grp:createAccessControlPolicyGroup(payload:' + gql([{ create: r.group }]) + '){id}'
+    + ' gp:createAccessControlPolicyGroupAccessControlPolicy(payload:' + gql([{ create: r.groupPolicy }]) + '){id}'
+    + ' rg:createRoleAccessControlPolicyGroup(payload:' + gql([{ create: r.roleGroup }]) + '){id}}';
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) { process.stdout.write(createDoc()); }
