@@ -6,10 +6,10 @@
  *
  * One shared System flow, `simsDeviceDashboard` (module `simsShared`, shipped in every package), renders the page
  * for any device: request {device, theme} -> setContext -> render -> response {data:{markdown}}.
- * The markdown is an <iframe srcdoc> holding page.css + page.js + that device's layout from devices.mjs.
+ * The markdown is an <iframe srcdoc> holding kit.css + kit.js (the shared-ui kit port) + page.js + that device's layout from devices.mjs.
  * Each device's screen is a canvas screen:
  *   Screen ─ Form (runs the flow on load) ─ Container ─ DisplayText (markdown: the dashboard iframe)
- *          └ Container (collapsible "Live event console") ─ Event Console (bound to the device's subscriptions)
+ *          └ second tab: Container ─ Event Console (bound to the device's subscriptions)
  * The render node runs in Fuuz's ES5 sandbox: its own code is var-only, no arrows, template literals or Date;
  * the page rides along as string literals, so its syntax is never parsed there.
  */
@@ -26,8 +26,9 @@ const escScript = s => s.replace(/<\/script>/gi, '<\\/script>');
 /* light minify: drop comment-only lines and indentation (page.js and page.css have no multi-line strings) */
 const slim = t => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n');
 const HEAD = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-  + '<title>Device dashboard</title><style>' + rd('page.css').split('\n').map(l => l.trim()).join('') + '</style></head><body><div class="wrap" id="root"></div>';
-const JS = escScript(slim(rd('page.js')));
+  + '<title>Device dashboard</title><style>' + rd('kit.css').split('\n').map(l => l.trim()).join('') + '</style></head><body><div class="wrap" id="root"></div>';
+const PAGE_JS = () => rd('kit.js') + '\n' + rd('page.js');
+const JS = escScript(slim(PAGE_JS()));
 /* the page's view of a device: everything except packaging fields */
 const pageCfg = d => { const { package: _p, module: _m, screen: _s, screenId: _i, routeId: _ri, route: _r, ...c } = d; return c; };
 const CFGS = Object.fromEntries(DEVICES.map(d => [d.device, escScript(JSON.stringify(pageCfg(d)))]));
@@ -60,7 +61,7 @@ const SEED = `(
   $d in ${JSON.stringify(DEVICES.map(d => d.device))} ? (
     $subs := $append([], $query({ "statement": "query{ deviceSubscription(where:{deviceGatewayDevice:{deviceId:{_eq:\\"" & $d & "\\"}}}, first:200){ edges{ node{ id deviceSubscriptionTypeId configuration } } } }" }).deviceSubscription.edges.node);
     $key := function($s) { $split($s.id, ".")[-1] };
-    $call := function($fid, $req) { ( $x := $executeDeviceFunction({ "deviceId": $d, "functionId": $fid, "request": $req }); $x.error ? null : $x.response ) };
+    $call := function($fid, $req) { ( $x := $executeDeviceFunction({ "deviceId": $d, "functionId": $fid, "request": $req, "functionTimeoutSeconds": 4 }); $x.error ? null : $x.response ) };
     $pick := function($r, $s, $i, $by) { $type($r) = "array" ? $r[$i] : $type($r) = "object" ? $lookup($r, $by) : null };
     $t := $subs[0].deviceSubscriptionTypeId;
     $pairs := $t = "nodeValues" ? (
@@ -82,10 +83,16 @@ export function flow() {
   return { nodes: [
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
     { id: 'ctx', name: 'Capture Device and Theme', type: 'setContext', logging: LOG,
-      data: { nextNodes: ['try'], transform: '{ "device": $string($.device), "theme": $exists($.theme) ? $string($.theme) : "" }' } },
-    { id: 'try', name: 'Try Device Read', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['seed'], catchNextNodes: ['noSeed'] } },
-    { id: 'seed', name: 'Read Current Values', type: 'mergeContext', logging: LOG, data: { nextNodes: ['render'], transform: SEED } },
-    { id: 'noSeed', name: 'No Starting Values', type: 'mergeContext', logging: LOG, data: { nextNodes: ['render'], transform: '{ "seedJson": "{}" }' } },
+      data: { nextNodes: ['mode'], transform: '{ "device": $string($.device), "theme": $exists($.theme) ? $string($.theme) : "", "seedOnly": $.seedOnly = true }' } },
+    /* The page renders without waiting on the device; it then calls this flow again with seedOnly for the starting
+       values, so a slow or stuck device link can't keep the screen from opening. */
+    { id: 'mode', name: 'Starting Values Only?', type: 'ifElse', logging: LOG, data: { transform: '$state.context.seedOnly = true', onTrueNextNodes: ['try'], onFalseNextNodes: ['noSeed'] } },
+    { id: 'try', name: 'Try Device Read', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['seed'], catchNextNodes: ['seedFail'] } },
+    { id: 'seed', name: 'Read Current Values', type: 'mergeContext', logging: LOG, data: { nextNodes: ['seedOut'], transform: SEED } },
+    { id: 'seedFail', name: 'Read Failed', type: 'mergeContext', logging: LOG, data: { nextNodes: ['seedOut'], transform: '{ "seedJson": "{}" }' } },
+    { id: 'seedOut', name: 'Starting Values', type: 'javascriptTransform', logging: LOG, data: { nextNodes: ['seedResp'], transform: 'return { payload: { seed: String($state.context.seedJson || "{}") } };' } },
+    { id: 'seedResp', name: 'Starting Values Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": { "seed": $.payload.seed } }', nextNodes: [] } },
+    { id: 'noSeed', name: 'Render Without Waiting', type: 'mergeContext', logging: LOG, data: { nextNodes: ['render'], transform: '{ "seedJson": "{}" }' } },
     { id: 'render', name: 'Render Dashboard Page', type: 'javascriptTransform', logging: LOG, data: { nextNodes: ['resp'], transform: RENDERER } },
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": { "markdown": $.payload.markdown } }', nextNodes: [] } }
   ] };
@@ -101,20 +108,25 @@ const node = (resolvedName, props, name, parent, nodes = [], isCanvas = true) =>
 
 export function screen(d) {
   const form = d.package + 'DashboardForm';
-  return { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: d.route, props: { design: {
-    ROOT: node('Screen', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false,
-      flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } }, 'Screen', null, ['dashForm', 'consoleBox']),
+  const rootProps = { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false,
+    flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } };
+  /* Two tabs. The native Event Console scrolls itself into view on every message (scrollIntoView), which
+     dragged the page to the bottom when it sat under the dashboard; on its own tab it can't move the dashboard. */
+  return { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { design: {
+    ROOT: node('Screen', rootProps, 'Screen', null, ['dashForm']),
     dashForm: node('Form', { query: { api: 'Application', query: null, dataPath: 'edges[0]',
       dataTransform: { transform: '$executeFlow("' + FLOW_ID + '", { "device": "' + d.device + '", "theme": $metadata.settings.ThemeMode })', remote: true },
       dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, dataChangeIndicatorSize: 'normal' },
       blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' }, form, 'ROOT', ['dashInner']),
     dashInner: node('Container', box({}), d.package + 'DashboardInner', 'dashForm', ['dashDisplay']),
     dashDisplay: node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'None', label: 'None' }, dataPath: 'data.markdown', formElement: form,
-      query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, d.package + 'DashboardDisplay', 'dashInner', [], false),
-    consoleBox: node('Container', box({ padding: 16, label: 'Live event console · ' + d.device, collapsible: true, collapsedByDefault: true, collapsedSize: 52, collapsedFooter: false,
-      background: 'paper', borderRadius: 8, margin: 16, width: 'auto', overflow: 'hidden', style: { minWidth: 0, maxWidth: 'calc(100% - 32px)', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
-    console: node('EventConsoleAdapter', { label: 'Live events: ' + d.device + ' (every subscription on ' + d.gateway + ')', bindingKey: { __transform: bindingExpr(d), __remote: false },
-      subscribeOnMount: true, padding: 8, width: '100%', height: '520px' }, d.package + 'EventConsole', 'consoleBox', [], false)
+      query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, d.package + 'DashboardDisplay', 'dashInner', [], false)
+  } } }, { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
+    ROOT: node('Screen', { ...rootProps, padding: 24 }, 'Screen', null, ['consoleBox']),
+    consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + (d.subKey || d.device), collapsible: false,
+      background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
+    console: node('EventConsoleAdapter', { label: 'Every message from ' + d.device + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
+      subscribeOnMount: true, padding: 8, width: '100%', height: '640px' }, d.package + 'EventConsole', 'consoleBox', [], false)
   } } }] };
 }
 
@@ -130,6 +142,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   console.log(`flow ${FLOW_ID}: ${(JSON.stringify(f).length / 1024).toFixed(0)} KB, sandbox lint ${bad.length ? 'FAIL ' + bad.join(', ') : 'clean'}`);
   for (const d of DEVICES) { console.log(`screen "${d.screen}" (${d.device}) -> module ${d.module}`); }
   /* the page itself must parse after minifying */
-  try { new Function(slim(rd('page.js'))); } catch (e) { bad.push('page.js does not parse after minify: ' + e.message); console.log(bad[bad.length - 1]); }
+  try { new Function(slim(PAGE_JS())); } catch (e) { bad.push('page.js does not parse after minify: ' + e.message); console.log(bad[bad.length - 1]); }
   if (bad.length) { process.exit(1); }
 }

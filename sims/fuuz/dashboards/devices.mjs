@@ -17,7 +17,8 @@ import { allPoints } from '../../apps/ai-datacenter/src/points.mjs';
 
 const G = 'plant-sim-gateway';
 const AIDC_POINTS = allPoints();
-const GREEN = '#22c55e', AMBER = '#f59e0b', RED = '#ef4444', BLUE = '#3b82f6', GREY = '#64748b', PURPLE = '#7c5cff', TEAL = '#03caaf';
+/* MUI palette, as the platform's React screens use */
+const GREEN = '#2e7d32', AMBER = '#ed6c02', RED = '#d32f2f', BLUE = '#0288d1', GREY = '#757575', PURPLE = '#3949ab', TEAL = '#00897b';
 
 /* PackML StateCurrent (ISA-TR88.00.02) */
 const PACKML = { 1: ['Clearing', BLUE], 2: ['Stopped', GREY], 3: ['Starting', BLUE], 4: ['Idle', AMBER], 5: ['Suspended', AMBER], 6: ['Execute', GREEN], 7: ['Stopping', BLUE],
@@ -133,7 +134,7 @@ export const DEVICES = [
     },
     derive: {
       R_int: [{ key: 'cycleCount', i: 0 }, { key: 'cycleTimeMs', i: 1 }, { key: 'goodParts', i: 2 }, { key: 'rejectParts', i: 3 }, { key: 'partType', i: 4 }, { key: 'speedPct', i: 9 }],
-      ALM1: [{ key: 'almSeverity', i: 4, map: { 128: 'NONE', 0: 'WARN', 2: 'PAUSE.L', 34: 'PAUSE.G', 6: 'STOP.L', 38: 'STOP.G', 54: 'SERVO', 11: 'ABORT.L', 43: 'ABORT.G', 58: 'SERVO2', 123: 'SYSTEM' } }]
+      ALM1: [{ key: 'almSeverity', i: 4, noneIf: [0, 1], none: 'NONE', map: { 128: 'NONE', 0: 'WARN', 2: 'PAUSE.L', 34: 'PAUSE.G', 6: 'STOP.L', 38: 'STOP.G', 54: 'SERVO', 11: 'ABORT.L', 43: 'ABORT.G', 58: 'SERVO2', 123: 'SYSTEM' } }]
     },
     sections: [
       { title: 'Cycle', cols: 'g4', widgets: [

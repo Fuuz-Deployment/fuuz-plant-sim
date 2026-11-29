@@ -97,9 +97,9 @@ try {
 
 for (const d of DEVICES) {
   const { package: _p, module: _m, screen: _s, route: _r, ...cfg } = d;
-  const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + d.title + '</title><style>' + rd('page.css') + '</style></head><body><div class="wrap" id="root"></div>'
+  const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + d.title + '</title><style>' + rd('kit.css') + '</style></head><body><div class="wrap" id="root"></div>'
     + '<script>window.__THEME__=' + JSON.stringify(process.argv[2] || 'dark') + ';window.__DASH__=' + JSON.stringify(cfg) + ';' + (d.streams && AIDC ? 'window.__AIDC__=' + JSON.stringify(AIDC) + ';' : '') + '</script>'
-    + '<script>' + rd('page.js') + '</script><script>(' + DEMO + ')(window.__DASH__);</script></body></html>';
+    + '<script>' + rd('kit.js') + '</script><script>' + rd('page.js') + '</script><script>(' + DEMO + ')(window.__DASH__);</script></body></html>';
   fs.writeFileSync(path.join(out, d.device + '.html'), html);
 }
 console.log('wrote', DEVICES.length, 'previews to', path.relative(process.cwd(), out));
