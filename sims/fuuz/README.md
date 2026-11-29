@@ -53,13 +53,26 @@ path: "An error occurred while exporting the package file", and nothing is expor
 To change what a package selects, edit `packages.json`. The subscription keys are the suffixes of the ids
 `fuuz-wire.mjs` creates (`sims.<device>.<key>`).
 
-## Known issue: one OPC UA package per tenant
-The installer rejects a package whose subscriptions share a subscription type (`deviceSubscriptionTypeId`, for OPC UA
-`nodeValues`) with subscriptions already in the tenant: "Cannot create DeviceSubscription data: *n* documents have
-conflicting unique fields", where *n* is the number already there. In mesIsa88Development, MES failed this way after
-Food Plant had installed. The other drivers use different types, so they install side by side. The database allows
-it (mesIsa95 holds both sets), so this looks like an installer check, not a real conflict.
+## What each package installs (1.1.0)
 
-Workaround: create the failed package's subscriptions with `createDeviceSubscription` in the API Explorer (same ids and
-fields as the source tenant). The installer creates the Device and DeviceGatewayDevice before it fails, so only the
-subscriptions are missing. This is how MES was completed in mesIsa88Development.
+- The device, its link to  and its subscriptions (which publish every scan).
+- A live dashboard: screen, route and module, plus the shared  render flow
+  (module ). See [dashboards/](dashboards/README.md).
+- The shared **Plant Simulators** role, its policy group and policy. Every package ships the same records with
+  the same ids, and the role's menu links every dashboard. After installing, assign yourself the role
+  (Access Control → Users) and switch to it.
+
+## Known issue: the installer rejects a second package with the same subscription type
+
+ lists  as a unique key on its own (with ,
+ and ). It can't be meant literally: every OPC UA subscription in a tenant has
+type . The database doesn't enforce it, but the package installer does: it refuses a package
+whose subscriptions share a type with subscriptions already in the tenant, "Cannot create DeviceSubscription
+data: *n* documents have conflicting unique fields", *n* being how many already exist. In mesIsa88Development,
+MES 1.0.0 failed this way after Food Plant had installed (both ). It applies to every driver: a
+Logix package fails the same way in a tenant that already has PLC tag subscriptions. OPC UA has no second
+subscription type, so a package can't avoid it; it needs a platform fix (report to Fuuz).
+
+Workaround: create the failed package's subscriptions with  in the API Explorer
+(same ids and fields as the source tenant). The installer creates the records before DeviceSubscription first,
+so only the subscriptions are missing. This is how MES was completed in mesIsa88Development.
