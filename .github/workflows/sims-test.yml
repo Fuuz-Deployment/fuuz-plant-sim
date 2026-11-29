@@ -1,0 +1,46 @@
+# Runs every simulator workspace's tests on each pull request and on main.
+# Linux and Windows both run, because the simulators are developed on Windows and run in Linux containers.
+# The optional second-client tests (pycomm3, pymodbus, python-snap7) skip without Python, and the cppagent
+# Docker test is switched off so the run never depends on pulling an image.
+name: sims tests
+
+on:
+  pull_request:
+    paths: ['sims/**', '.github/workflows/sims-test.yml', '.gitattributes']
+  push:
+    branches: [main]
+    paths: ['sims/**', '.github/workflows/sims-test.yml', '.gitattributes']
+  workflow_dispatch:
+
+concurrency:
+  group: sims-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: npm test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: sims
+    env:
+      MTC_DOCKER_TEST: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sims/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Tests leave the working tree clean
+        shell: bash
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain -- .)"

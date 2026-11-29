@@ -32,7 +32,13 @@ test('a cook fills a fermenter and the batch ferments to completion: states, gra
     }, 90000, 40);
     const seq = fv1.join(',');
     assert.match(seq, /4,5,6,0,1,2,3,4$/, 'FV1: Complete → Dropping → CIP → Empty → Filling → Pitched → Fermenting → Complete: ' + seq);
-    assert.match(cook.join(','), /1,2,3,4,5,6,7,8,0/, 'cooker steps in order: ' + cook.join(','));
+    /* One full cook, in order: from the first Filling (1) the steps only go up until Transfer (8), then back to Idle (0).
+       At 2400x one tick can cover a short step (Cool to malt is ~9 sim-minutes, a fraction of a second here), so a
+       sample may skip a step; it must never see one out of order. */
+    const from = cook.indexOf(1), to = cook.indexOf(0, from);
+    const run = from >= 0 && to > from ? cook.slice(from, to + 1) : [];
+    assert.ok(run.length >= 4 && run[run.length - 2] === 8 && run.slice(0, -1).every((s, i, a) => i === 0 || s > a[i - 1]),
+      'cooker steps in order, Filling → … → Transfer → Idle: ' + cook.join(','));
     assert.ok(atComplete.sg <= 1.0005 && atComplete.sg >= 0.997, 'final gravity ' + atComplete.sg);
     assert.ok(atComplete.abv > 7 && atComplete.abv < 10, 'distiller\'s beer ABV ' + atComplete.abv);
     assert.ok(atComplete.batch > firstBatch, 'FV1 carries the new cook batch');
