@@ -88,6 +88,7 @@ html,body{margin:0;overflow:hidden;background:var(--mes-bg-page);color:var(--mes
 /* bars (Sparkplug counts) */
 .fz-bars .row{display:flex;align-items:center;gap:12px;margin:6px 0;font-size:14px}
 .fz-bars .row span{width:160px;color:var(--mes-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fz-bars .row span:empty{display:none}
 .fz-bars .row div{flex:1;height:8px;border-radius:4px;background:var(--mes-bg-row-alt);overflow:hidden}
 .fz-bars .row div i{display:block;height:100%;border-radius:4px;background:var(--mes-chart-1)}
 .fz-bars .row b{width:56px;text-align:right;font-weight:500;font-variant-numeric:tabular-nums}

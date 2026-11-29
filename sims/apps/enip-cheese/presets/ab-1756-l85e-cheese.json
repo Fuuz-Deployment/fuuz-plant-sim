@@ -1,0 +1,4762 @@
+{
+  "title": "ACME Creamery Green Bay: cheese plant on a ControlLogix 1756-L85E",
+  "description": "CHEESE_PLANT, 1756-L85E/B rev 35.11 in slot 0 of a 13-slot chassis: milk reception (2 bays, 4 silos), HTST, six 18 000 L cheese vats (5 cheddar, 1 mozzarella), cheddaring + block formers, stretcher + brine, three ripening rooms and a 40 lb block packaging line.",
+  "device": {
+    "name": "CHEESE_PLANT",
+    "description": "ACME Creamery, site Green Bay: make-room ControlLogix",
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "acme-green-bay",
+    "run": "run",
+    "identity": {
+      "productName": "1756-L85E/B",
+      "productCode": 168,
+      "revision": "35.11",
+      "serial": "0105A3C9",
+      "vendorId": 1,
+      "deviceType": 14
+    }
+  },
+  "model": {
+    "initial": "Production",
+    "states": {
+      "Production": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "Bay1_State",
+      "name": "Bay1.State",
+      "description": "0 Idle, 1 Sampling, 2 Unloading, 3 Rinse, 4 Rejected, 5 Waiting (silos full)",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Bay1.State"
+      }
+    },
+    {
+      "id": "Bay1_StateText",
+      "name": "Bay1.StateText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "tagPath": "Bay1.StateText"
+      }
+    },
+    {
+      "id": "Bay1_TankerID",
+      "name": "Bay1.TankerID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Bay1.TankerID"
+      }
+    },
+    {
+      "id": "Bay1_Flow",
+      "name": "Bay1.Flow",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L/min",
+      "range": {
+        "min": 0,
+        "max": 1200
+      },
+      "address": {
+        "tagPath": "Bay1.Flow"
+      }
+    },
+    {
+      "id": "Bay1_LoadVolume",
+      "name": "Bay1.LoadVolume",
+      "description": "Received from the current tanker",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "address": {
+        "tagPath": "Bay1.LoadVolume"
+      }
+    },
+    {
+      "id": "Bay1_MilkTemp",
+      "name": "Bay1.MilkTemp",
+      "description": "Load temperature at receiving (PMO: ≤ 7 °C / 45 °F)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 4
+      },
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 15
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7,
+          "deadband": 0.2,
+          "text": "Bay 1: tanker milk above 7.0 °C (45 °F)",
+          "code": "L1101",
+          "severity": 700
+        }
+      ],
+      "address": {
+        "tagPath": "Bay1.MilkTemp"
+      }
+    },
+    {
+      "id": "Bay1_Antibiotic",
+      "name": "Bay1.AntibioticResult",
+      "description": "0 not tested / pending, 1 negative, 2 POSITIVE (load rejected)",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Bay1.AntibioticResult"
+      }
+    },
+    {
+      "id": "Bay1_LoadsToday",
+      "name": "Bay1.LoadsToday",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Bay1.LoadsToday"
+      }
+    },
+    {
+      "id": "Bay1_RejectsToday",
+      "name": "Bay1.RejectsToday",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Bay1.RejectsToday"
+      }
+    },
+    {
+      "id": "Bay2_State",
+      "name": "Bay2.State",
+      "description": "0 Idle, 1 Sampling, 2 Unloading, 3 Rinse, 4 Rejected, 5 Waiting (silos full)",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Bay2.State"
+      }
+    },
+    {
+      "id": "Bay2_StateText",
+      "name": "Bay2.StateText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "tagPath": "Bay2.StateText"
+      }
+    },
+    {
+      "id": "Bay2_TankerID",
+      "name": "Bay2.TankerID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Bay2.TankerID"
+      }
+    },
+    {
+      "id": "Bay2_Flow",
+      "name": "Bay2.Flow",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L/min",
+      "range": {
+        "min": 0,
+        "max": 1200
+      },
+      "address": {
+        "tagPath": "Bay2.Flow"
+      }
+    },
+    {
+      "id": "Bay2_LoadVolume",
+      "name": "Bay2.LoadVolume",
+      "description": "Received from the current tanker",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "address": {
+        "tagPath": "Bay2.LoadVolume"
+      }
+    },
+    {
+      "id": "Bay2_MilkTemp",
+      "name": "Bay2.MilkTemp",
+      "description": "Load temperature at receiving (PMO: ≤ 7 °C / 45 °F)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 4
+      },
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 15
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7,
+          "deadband": 0.2,
+          "text": "Bay 2: tanker milk above 7.0 °C (45 °F)",
+          "code": "L1102",
+          "severity": 700
+        }
+      ],
+      "address": {
+        "tagPath": "Bay2.MilkTemp"
+      }
+    },
+    {
+      "id": "Bay2_Antibiotic",
+      "name": "Bay2.AntibioticResult",
+      "description": "0 not tested / pending, 1 negative, 2 POSITIVE (load rejected)",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Bay2.AntibioticResult"
+      }
+    },
+    {
+      "id": "Bay2_LoadsToday",
+      "name": "Bay2.LoadsToday",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Bay2.LoadsToday"
+      }
+    },
+    {
+      "id": "Bay2_RejectsToday",
+      "name": "Bay2.RejectsToday",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Bay2.RejectsToday"
+      }
+    },
+    {
+      "id": "Silo1_Level",
+      "name": "Silo1.Level",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "address": {
+        "tagPath": "Silo1.Level"
+      }
+    },
+    {
+      "id": "Silo1_Volume",
+      "name": "Silo1.Volume",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "range": {
+        "min": 0,
+        "max": 120000
+      },
+      "address": {
+        "tagPath": "Silo1.Volume"
+      }
+    },
+    {
+      "id": "Silo1_Temp",
+      "name": "Silo1.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 3.8
+      },
+      "unit": "degC",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7,
+          "deadband": 0.3,
+          "text": "Silo 1 raw milk above 7.0 °C",
+          "code": "L1201",
+          "severity": 700
+        }
+      ],
+      "address": {
+        "tagPath": "Silo1.Temp"
+      }
+    },
+    {
+      "id": "Silo1_Agitator",
+      "name": "Silo1.Agitator",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Silo1.Agitator"
+      }
+    },
+    {
+      "id": "Silo1_Mode",
+      "name": "Silo1.Mode",
+      "description": "0 Idle, 1 Receiving, 2 Feeding HTST",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Silo1.Mode"
+      }
+    },
+    {
+      "id": "Silo2_Level",
+      "name": "Silo2.Level",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "address": {
+        "tagPath": "Silo2.Level"
+      }
+    },
+    {
+      "id": "Silo2_Volume",
+      "name": "Silo2.Volume",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "range": {
+        "min": 0,
+        "max": 120000
+      },
+      "address": {
+        "tagPath": "Silo2.Volume"
+      }
+    },
+    {
+      "id": "Silo2_Temp",
+      "name": "Silo2.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 3.8
+      },
+      "unit": "degC",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7,
+          "deadband": 0.3,
+          "text": "Silo 2 raw milk above 7.0 °C",
+          "code": "L1202",
+          "severity": 700
+        }
+      ],
+      "address": {
+        "tagPath": "Silo2.Temp"
+      }
+    },
+    {
+      "id": "Silo2_Agitator",
+      "name": "Silo2.Agitator",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Silo2.Agitator"
+      }
+    },
+    {
+      "id": "Silo2_Mode",
+      "name": "Silo2.Mode",
+      "description": "0 Idle, 1 Receiving, 2 Feeding HTST",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Silo2.Mode"
+      }
+    },
+    {
+      "id": "Silo3_Level",
+      "name": "Silo3.Level",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "address": {
+        "tagPath": "Silo3.Level"
+      }
+    },
+    {
+      "id": "Silo3_Volume",
+      "name": "Silo3.Volume",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "range": {
+        "min": 0,
+        "max": 120000
+      },
+      "address": {
+        "tagPath": "Silo3.Volume"
+      }
+    },
+    {
+      "id": "Silo3_Temp",
+      "name": "Silo3.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 3.8
+      },
+      "unit": "degC",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7,
+          "deadband": 0.3,
+          "text": "Silo 3 raw milk above 7.0 °C",
+          "code": "L1203",
+          "severity": 700
+        }
+      ],
+      "address": {
+        "tagPath": "Silo3.Temp"
+      }
+    },
+    {
+      "id": "Silo3_Agitator",
+      "name": "Silo3.Agitator",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Silo3.Agitator"
+      }
+    },
+    {
+      "id": "Silo3_Mode",
+      "name": "Silo3.Mode",
+      "description": "0 Idle, 1 Receiving, 2 Feeding HTST",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Silo3.Mode"
+      }
+    },
+    {
+      "id": "Silo4_Level",
+      "name": "Silo4.Level",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "address": {
+        "tagPath": "Silo4.Level"
+      }
+    },
+    {
+      "id": "Silo4_Volume",
+      "name": "Silo4.Volume",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "range": {
+        "min": 0,
+        "max": 120000
+      },
+      "address": {
+        "tagPath": "Silo4.Volume"
+      }
+    },
+    {
+      "id": "Silo4_Temp",
+      "name": "Silo4.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 3.8
+      },
+      "unit": "degC",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 7,
+          "deadband": 0.3,
+          "text": "Silo 4 raw milk above 7.0 °C",
+          "code": "L1204",
+          "severity": 700
+        }
+      ],
+      "address": {
+        "tagPath": "Silo4.Temp"
+      }
+    },
+    {
+      "id": "Silo4_Agitator",
+      "name": "Silo4.Agitator",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Silo4.Agitator"
+      }
+    },
+    {
+      "id": "Silo4_Mode",
+      "name": "Silo4.Mode",
+      "description": "0 Idle, 1 Receiving, 2 Feeding HTST",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Silo4.Mode"
+      }
+    },
+    {
+      "id": "Rcv_RawMilk",
+      "name": "Program:Reception.RawMilk_L",
+      "description": "Raw milk in the four silos",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "address": {
+        "tagPath": "Program:Reception.RawMilk_L"
+      }
+    },
+    {
+      "id": "Rcv_Received",
+      "name": "Program:Reception.MilkReceived_L",
+      "description": "Accepted today",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "address": {
+        "tagPath": "Program:Reception.MilkReceived_L"
+      }
+    },
+    {
+      "id": "Rcv_TankersWaiting",
+      "name": "Program:Reception.TankersWaiting",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Program:Reception.TankersWaiting"
+      }
+    },
+    {
+      "id": "HTST_State",
+      "name": "HTST.State",
+      "description": "0 Stopped, 1 Startup, 2 Forward flow, 3 Diverted, 4 Standby, 5 CIP",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "HTST.State"
+      }
+    },
+    {
+      "id": "HTST_StateText",
+      "name": "HTST.StateText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Standby"
+      },
+      "address": {
+        "tagPath": "HTST.StateText"
+      }
+    },
+    {
+      "id": "HTST_Flow",
+      "name": "HTST.Flow",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L/h",
+      "range": {
+        "min": 0,
+        "max": 50000
+      },
+      "address": {
+        "tagPath": "HTST.Flow"
+      }
+    },
+    {
+      "id": "HTST_FlowSP",
+      "name": "HTST.FlowSP",
+      "description": "Timing pump set point (the hold tube is sized for 45 000 L/h)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 45000
+      },
+      "writable": true,
+      "unit": "L/h",
+      "range": {
+        "min": 10000,
+        "max": 45000
+      },
+      "address": {
+        "tagPath": "HTST.FlowSP"
+      }
+    },
+    {
+      "id": "HTST_HoldTemp",
+      "name": "HTST.HoldTemp",
+      "description": "Hold tube outlet (recorder-controller)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 73
+      },
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 95
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 72,
+          "deadband": 0.2,
+          "text": "HTST hold tube below 72.0 °C legal limit",
+          "code": "L2001",
+          "severity": 900
+        }
+      ],
+      "address": {
+        "tagPath": "HTST.HoldTemp"
+      }
+    },
+    {
+      "id": "HTST_HoldTempSP",
+      "name": "HTST.HoldTempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 73
+      },
+      "writable": true,
+      "unit": "degC",
+      "range": {
+        "min": 72,
+        "max": 80
+      },
+      "address": {
+        "tagPath": "HTST.HoldTempSP"
+      }
+    },
+    {
+      "id": "HTST_CutInTemp",
+      "name": "HTST.CutInTemp",
+      "description": "FDV cut-in (forward flow at or above)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 72
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "HTST.CutInTemp"
+      }
+    },
+    {
+      "id": "HTST_HoldTime",
+      "name": "HTST.HoldTime",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 16.2
+      },
+      "unit": "s",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 15,
+          "deadband": 0.1,
+          "text": "HTST hold time below 15 s",
+          "code": "L2002",
+          "severity": 900
+        }
+      ],
+      "address": {
+        "tagPath": "HTST.HoldTime"
+      }
+    },
+    {
+      "id": "HTST_RawInTemp",
+      "name": "HTST.RawInTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 3.8
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "HTST.RawInTemp"
+      }
+    },
+    {
+      "id": "HTST_RegenOutTemp",
+      "name": "HTST.RegenOutTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 65
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "HTST.RegenOutTemp"
+      }
+    },
+    {
+      "id": "HTST_HotWaterTemp",
+      "name": "HTST.HotWaterTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 75
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "HTST.HotWaterTemp"
+      }
+    },
+    {
+      "id": "HTST_CoolOutTemp",
+      "name": "HTST.CoolOutTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 31
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "HTST.CoolOutTemp"
+      }
+    },
+    {
+      "id": "HTST_RegenDiffP",
+      "name": "HTST.RegenDiffP",
+      "description": "Pasteurized side above raw side",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 35
+      },
+      "unit": "kPa",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 14,
+          "deadband": 1,
+          "text": "Regenerator differential pressure low (≤ 14 kPa / 2 psi)",
+          "code": "L2003",
+          "severity": 800
+        }
+      ],
+      "address": {
+        "tagPath": "HTST.RegenDiffP"
+      }
+    },
+    {
+      "id": "HTST_FDVForward",
+      "name": "HTST.FDVForward",
+      "description": "Flow diversion valve in forward flow",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "HTST.FDVForward"
+      }
+    },
+    {
+      "id": "HTST_DivertCount",
+      "name": "HTST.DivertCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "HTST.DivertCount"
+      }
+    },
+    {
+      "id": "HTST_Pasteurized_L",
+      "name": "HTST.Pasteurized_L",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "address": {
+        "tagPath": "HTST.Pasteurized_L"
+      }
+    },
+    {
+      "id": "HTST_RunHours",
+      "name": "HTST.RunHours",
+      "description": "Since the last CIP",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "h",
+      "address": {
+        "tagPath": "HTST.RunHours"
+      }
+    },
+    {
+      "id": "HTST_DestVat",
+      "name": "HTST.DestVat",
+      "description": "Vat being filled (0 = none)",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "HTST.DestVat"
+      }
+    },
+    {
+      "id": "Vat1_Phase",
+      "name": "Vat1.Phase",
+      "description": "0 Idle, 1 Filling, 2 Ripening, 3 Setting, 4 Cutting, 5 Cooking, 6 Stirring, 7 Draining, 8 CIP, 9 Held",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat1.Phase"
+      }
+    },
+    {
+      "id": "Vat1_PhaseText",
+      "name": "Vat1.PhaseText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "tagPath": "Vat1.PhaseText"
+      }
+    },
+    {
+      "id": "Vat1_BatchID",
+      "name": "Vat1.BatchID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat1.BatchID"
+      }
+    },
+    {
+      "id": "Vat1_Recipe",
+      "name": "Vat1.Recipe",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat1.Recipe"
+      }
+    },
+    {
+      "id": "Vat1_Volume",
+      "name": "Vat1.Volume",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "range": {
+        "min": 0,
+        "max": 20000
+      },
+      "address": {
+        "tagPath": "Vat1.Volume"
+      }
+    },
+    {
+      "id": "Vat1_Temp",
+      "name": "Vat1.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 20
+      },
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 80
+      },
+      "address": {
+        "tagPath": "Vat1.Temp"
+      }
+    },
+    {
+      "id": "Vat1_TempSP",
+      "name": "Vat1.TempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "Vat1.TempSP"
+      }
+    },
+    {
+      "id": "Vat1_pH",
+      "name": "Vat1.pH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 7
+      },
+      "range": {
+        "min": 4.5,
+        "max": 7.5
+      },
+      "address": {
+        "tagPath": "Vat1.pH"
+      }
+    },
+    {
+      "id": "Vat1_RPM",
+      "name": "Vat1.AgitatorRPM",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "rpm",
+      "address": {
+        "tagPath": "Vat1.AgitatorRPM"
+      }
+    },
+    {
+      "id": "Vat1_Firmness",
+      "name": "Vat1.Firmness",
+      "description": "Coagulum firmness (cutting sensor, 100 % = cut point)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Vat1.Firmness"
+      }
+    },
+    {
+      "id": "Vat1_PhaseTime",
+      "name": "Vat1.PhaseTime",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "min",
+      "address": {
+        "tagPath": "Vat1.PhaseTime"
+      }
+    },
+    {
+      "id": "Vat1_BatchCount",
+      "name": "Vat1.BatchCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat1.BatchCount"
+      }
+    },
+    {
+      "id": "Vat1_Held",
+      "name": "Vat1.Held",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Vat1.Held"
+      }
+    },
+    {
+      "id": "Vat2_Phase",
+      "name": "Vat2.Phase",
+      "description": "0 Idle, 1 Filling, 2 Ripening, 3 Setting, 4 Cutting, 5 Cooking, 6 Stirring, 7 Draining, 8 CIP, 9 Held",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat2.Phase"
+      }
+    },
+    {
+      "id": "Vat2_PhaseText",
+      "name": "Vat2.PhaseText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "tagPath": "Vat2.PhaseText"
+      }
+    },
+    {
+      "id": "Vat2_BatchID",
+      "name": "Vat2.BatchID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat2.BatchID"
+      }
+    },
+    {
+      "id": "Vat2_Recipe",
+      "name": "Vat2.Recipe",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat2.Recipe"
+      }
+    },
+    {
+      "id": "Vat2_Volume",
+      "name": "Vat2.Volume",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "range": {
+        "min": 0,
+        "max": 20000
+      },
+      "address": {
+        "tagPath": "Vat2.Volume"
+      }
+    },
+    {
+      "id": "Vat2_Temp",
+      "name": "Vat2.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 20
+      },
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 80
+      },
+      "address": {
+        "tagPath": "Vat2.Temp"
+      }
+    },
+    {
+      "id": "Vat2_TempSP",
+      "name": "Vat2.TempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "Vat2.TempSP"
+      }
+    },
+    {
+      "id": "Vat2_pH",
+      "name": "Vat2.pH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 7
+      },
+      "range": {
+        "min": 4.5,
+        "max": 7.5
+      },
+      "address": {
+        "tagPath": "Vat2.pH"
+      }
+    },
+    {
+      "id": "Vat2_RPM",
+      "name": "Vat2.AgitatorRPM",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "rpm",
+      "address": {
+        "tagPath": "Vat2.AgitatorRPM"
+      }
+    },
+    {
+      "id": "Vat2_Firmness",
+      "name": "Vat2.Firmness",
+      "description": "Coagulum firmness (cutting sensor, 100 % = cut point)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Vat2.Firmness"
+      }
+    },
+    {
+      "id": "Vat2_PhaseTime",
+      "name": "Vat2.PhaseTime",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "min",
+      "address": {
+        "tagPath": "Vat2.PhaseTime"
+      }
+    },
+    {
+      "id": "Vat2_BatchCount",
+      "name": "Vat2.BatchCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat2.BatchCount"
+      }
+    },
+    {
+      "id": "Vat2_Held",
+      "name": "Vat2.Held",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Vat2.Held"
+      }
+    },
+    {
+      "id": "Vat3_Phase",
+      "name": "Vat3.Phase",
+      "description": "0 Idle, 1 Filling, 2 Ripening, 3 Setting, 4 Cutting, 5 Cooking, 6 Stirring, 7 Draining, 8 CIP, 9 Held",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat3.Phase"
+      }
+    },
+    {
+      "id": "Vat3_PhaseText",
+      "name": "Vat3.PhaseText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "tagPath": "Vat3.PhaseText"
+      }
+    },
+    {
+      "id": "Vat3_BatchID",
+      "name": "Vat3.BatchID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat3.BatchID"
+      }
+    },
+    {
+      "id": "Vat3_Recipe",
+      "name": "Vat3.Recipe",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat3.Recipe"
+      }
+    },
+    {
+      "id": "Vat3_Volume",
+      "name": "Vat3.Volume",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "range": {
+        "min": 0,
+        "max": 20000
+      },
+      "address": {
+        "tagPath": "Vat3.Volume"
+      }
+    },
+    {
+      "id": "Vat3_Temp",
+      "name": "Vat3.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 20
+      },
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 80
+      },
+      "address": {
+        "tagPath": "Vat3.Temp"
+      }
+    },
+    {
+      "id": "Vat3_TempSP",
+      "name": "Vat3.TempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "Vat3.TempSP"
+      }
+    },
+    {
+      "id": "Vat3_pH",
+      "name": "Vat3.pH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 7
+      },
+      "range": {
+        "min": 4.5,
+        "max": 7.5
+      },
+      "address": {
+        "tagPath": "Vat3.pH"
+      }
+    },
+    {
+      "id": "Vat3_RPM",
+      "name": "Vat3.AgitatorRPM",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "rpm",
+      "address": {
+        "tagPath": "Vat3.AgitatorRPM"
+      }
+    },
+    {
+      "id": "Vat3_Firmness",
+      "name": "Vat3.Firmness",
+      "description": "Coagulum firmness (cutting sensor, 100 % = cut point)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Vat3.Firmness"
+      }
+    },
+    {
+      "id": "Vat3_PhaseTime",
+      "name": "Vat3.PhaseTime",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "min",
+      "address": {
+        "tagPath": "Vat3.PhaseTime"
+      }
+    },
+    {
+      "id": "Vat3_BatchCount",
+      "name": "Vat3.BatchCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat3.BatchCount"
+      }
+    },
+    {
+      "id": "Vat3_Held",
+      "name": "Vat3.Held",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Vat3.Held"
+      }
+    },
+    {
+      "id": "Vat4_Phase",
+      "name": "Vat4.Phase",
+      "description": "0 Idle, 1 Filling, 2 Ripening, 3 Setting, 4 Cutting, 5 Cooking, 6 Stirring, 7 Draining, 8 CIP, 9 Held",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat4.Phase"
+      }
+    },
+    {
+      "id": "Vat4_PhaseText",
+      "name": "Vat4.PhaseText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "tagPath": "Vat4.PhaseText"
+      }
+    },
+    {
+      "id": "Vat4_BatchID",
+      "name": "Vat4.BatchID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat4.BatchID"
+      }
+    },
+    {
+      "id": "Vat4_Recipe",
+      "name": "Vat4.Recipe",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat4.Recipe"
+      }
+    },
+    {
+      "id": "Vat4_Volume",
+      "name": "Vat4.Volume",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "range": {
+        "min": 0,
+        "max": 20000
+      },
+      "address": {
+        "tagPath": "Vat4.Volume"
+      }
+    },
+    {
+      "id": "Vat4_Temp",
+      "name": "Vat4.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 20
+      },
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 80
+      },
+      "address": {
+        "tagPath": "Vat4.Temp"
+      }
+    },
+    {
+      "id": "Vat4_TempSP",
+      "name": "Vat4.TempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "Vat4.TempSP"
+      }
+    },
+    {
+      "id": "Vat4_pH",
+      "name": "Vat4.pH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 7
+      },
+      "range": {
+        "min": 4.5,
+        "max": 7.5
+      },
+      "address": {
+        "tagPath": "Vat4.pH"
+      }
+    },
+    {
+      "id": "Vat4_RPM",
+      "name": "Vat4.AgitatorRPM",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "rpm",
+      "address": {
+        "tagPath": "Vat4.AgitatorRPM"
+      }
+    },
+    {
+      "id": "Vat4_Firmness",
+      "name": "Vat4.Firmness",
+      "description": "Coagulum firmness (cutting sensor, 100 % = cut point)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Vat4.Firmness"
+      }
+    },
+    {
+      "id": "Vat4_PhaseTime",
+      "name": "Vat4.PhaseTime",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "min",
+      "address": {
+        "tagPath": "Vat4.PhaseTime"
+      }
+    },
+    {
+      "id": "Vat4_BatchCount",
+      "name": "Vat4.BatchCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat4.BatchCount"
+      }
+    },
+    {
+      "id": "Vat4_Held",
+      "name": "Vat4.Held",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Vat4.Held"
+      }
+    },
+    {
+      "id": "Vat5_Phase",
+      "name": "Vat5.Phase",
+      "description": "0 Idle, 1 Filling, 2 Ripening, 3 Setting, 4 Cutting, 5 Cooking, 6 Stirring, 7 Draining, 8 CIP, 9 Held",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat5.Phase"
+      }
+    },
+    {
+      "id": "Vat5_PhaseText",
+      "name": "Vat5.PhaseText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "tagPath": "Vat5.PhaseText"
+      }
+    },
+    {
+      "id": "Vat5_BatchID",
+      "name": "Vat5.BatchID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat5.BatchID"
+      }
+    },
+    {
+      "id": "Vat5_Recipe",
+      "name": "Vat5.Recipe",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat5.Recipe"
+      }
+    },
+    {
+      "id": "Vat5_Volume",
+      "name": "Vat5.Volume",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "range": {
+        "min": 0,
+        "max": 20000
+      },
+      "address": {
+        "tagPath": "Vat5.Volume"
+      }
+    },
+    {
+      "id": "Vat5_Temp",
+      "name": "Vat5.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 20
+      },
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 80
+      },
+      "address": {
+        "tagPath": "Vat5.Temp"
+      }
+    },
+    {
+      "id": "Vat5_TempSP",
+      "name": "Vat5.TempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "Vat5.TempSP"
+      }
+    },
+    {
+      "id": "Vat5_pH",
+      "name": "Vat5.pH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 7
+      },
+      "range": {
+        "min": 4.5,
+        "max": 7.5
+      },
+      "address": {
+        "tagPath": "Vat5.pH"
+      }
+    },
+    {
+      "id": "Vat5_RPM",
+      "name": "Vat5.AgitatorRPM",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "rpm",
+      "address": {
+        "tagPath": "Vat5.AgitatorRPM"
+      }
+    },
+    {
+      "id": "Vat5_Firmness",
+      "name": "Vat5.Firmness",
+      "description": "Coagulum firmness (cutting sensor, 100 % = cut point)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Vat5.Firmness"
+      }
+    },
+    {
+      "id": "Vat5_PhaseTime",
+      "name": "Vat5.PhaseTime",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "min",
+      "address": {
+        "tagPath": "Vat5.PhaseTime"
+      }
+    },
+    {
+      "id": "Vat5_BatchCount",
+      "name": "Vat5.BatchCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat5.BatchCount"
+      }
+    },
+    {
+      "id": "Vat5_Held",
+      "name": "Vat5.Held",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Vat5.Held"
+      }
+    },
+    {
+      "id": "Vat6_Phase",
+      "name": "Vat6.Phase",
+      "description": "0 Idle, 1 Filling, 2 Ripening, 3 Setting, 4 Cutting, 5 Cooking, 6 Stirring, 7 Draining, 8 CIP, 9 Held",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat6.Phase"
+      }
+    },
+    {
+      "id": "Vat6_PhaseText",
+      "name": "Vat6.PhaseText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "tagPath": "Vat6.PhaseText"
+      }
+    },
+    {
+      "id": "Vat6_BatchID",
+      "name": "Vat6.BatchID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat6.BatchID"
+      }
+    },
+    {
+      "id": "Vat6_Recipe",
+      "name": "Vat6.Recipe",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Vat6.Recipe"
+      }
+    },
+    {
+      "id": "Vat6_Volume",
+      "name": "Vat6.Volume",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "range": {
+        "min": 0,
+        "max": 20000
+      },
+      "address": {
+        "tagPath": "Vat6.Volume"
+      }
+    },
+    {
+      "id": "Vat6_Temp",
+      "name": "Vat6.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 20
+      },
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 80
+      },
+      "address": {
+        "tagPath": "Vat6.Temp"
+      }
+    },
+    {
+      "id": "Vat6_TempSP",
+      "name": "Vat6.TempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "Vat6.TempSP"
+      }
+    },
+    {
+      "id": "Vat6_pH",
+      "name": "Vat6.pH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 7
+      },
+      "range": {
+        "min": 4.5,
+        "max": 7.5
+      },
+      "address": {
+        "tagPath": "Vat6.pH"
+      }
+    },
+    {
+      "id": "Vat6_RPM",
+      "name": "Vat6.AgitatorRPM",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "rpm",
+      "address": {
+        "tagPath": "Vat6.AgitatorRPM"
+      }
+    },
+    {
+      "id": "Vat6_Firmness",
+      "name": "Vat6.Firmness",
+      "description": "Coagulum firmness (cutting sensor, 100 % = cut point)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Vat6.Firmness"
+      }
+    },
+    {
+      "id": "Vat6_PhaseTime",
+      "name": "Vat6.PhaseTime",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "min",
+      "address": {
+        "tagPath": "Vat6.PhaseTime"
+      }
+    },
+    {
+      "id": "Vat6_BatchCount",
+      "name": "Vat6.BatchCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Vat6.BatchCount"
+      }
+    },
+    {
+      "id": "Vat6_Held",
+      "name": "Vat6.Held",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Vat6.Held"
+      }
+    },
+    {
+      "id": "Vats_FillsEnabled",
+      "name": "Program:Vats.FillsEnabled",
+      "description": "New vat fills allowed (HMI.StartFills / StopFills)",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "tagPath": "Program:Vats.FillsEnabled"
+      }
+    },
+    {
+      "id": "Vats_ActiveBatches",
+      "name": "Program:Vats.ActiveBatches",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Program:Vats.ActiveBatches"
+      }
+    },
+    {
+      "id": "Vats_CultureActivity",
+      "name": "Program:Vats.CultureActivity",
+      "description": "Starter culture activity vs. normal",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Program:Vats.CultureActivity"
+      }
+    },
+    {
+      "id": "Ched_State",
+      "name": "Cheddar.State",
+      "description": "0 Empty, 1 Cheddaring, 2 Milling, 3 Faulted",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Cheddar.State"
+      }
+    },
+    {
+      "id": "Ched_StateText",
+      "name": "Cheddar.StateText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Empty"
+      },
+      "address": {
+        "tagPath": "Cheddar.StateText"
+      }
+    },
+    {
+      "id": "Ched_LotID",
+      "name": "Cheddar.LotID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Cheddar.LotID"
+      }
+    },
+    {
+      "id": "Ched_CurdOnBelt",
+      "name": "Cheddar.CurdOnBelt",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "address": {
+        "tagPath": "Cheddar.CurdOnBelt"
+      }
+    },
+    {
+      "id": "Ched_MillpH",
+      "name": "Cheddar.MillpH",
+      "description": "Curd pH at the mill (mill at ≤ 5.40)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Cheddar.MillpH"
+      }
+    },
+    {
+      "id": "Ched_InfeedpH",
+      "name": "Cheddar.InfeedpH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Cheddar.InfeedpH"
+      }
+    },
+    {
+      "id": "Ched_MillRate",
+      "name": "Cheddar.MillRate",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "address": {
+        "tagPath": "Cheddar.MillRate"
+      }
+    },
+    {
+      "id": "Ched_SaltPct",
+      "name": "Cheddar.SaltPct",
+      "description": "Salt dose, % of milled curd",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 2.6
+      },
+      "writable": true,
+      "unit": "%",
+      "range": {
+        "min": 1.5,
+        "max": 3.5
+      },
+      "address": {
+        "tagPath": "Cheddar.SaltPct"
+      }
+    },
+    {
+      "id": "Ched_SaltRate",
+      "name": "Cheddar.SaltRate",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg/h",
+      "address": {
+        "tagPath": "Cheddar.SaltRate"
+      }
+    },
+    {
+      "id": "Ched_SaltUsed",
+      "name": "Cheddar.SaltUsed",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "address": {
+        "tagPath": "Cheddar.SaltUsed"
+      }
+    },
+    {
+      "id": "Ched_BlocksFormed",
+      "name": "Cheddar.BlocksFormed",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Cheddar.BlocksFormed"
+      }
+    },
+    {
+      "id": "Ched_BlockWeight",
+      "name": "Cheddar.BlockWeight",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 18.3
+      },
+      "unit": "kg",
+      "address": {
+        "tagPath": "Cheddar.BlockWeight"
+      }
+    },
+    {
+      "id": "Ched_TowerVacuum",
+      "name": "Cheddar.TowerVacuum",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": -80
+      },
+      "unit": "kPa",
+      "address": {
+        "tagPath": "Cheddar.TowerVacuum"
+      }
+    },
+    {
+      "id": "Mozz_State",
+      "name": "Mozz.State",
+      "description": "0 Empty, 1 Acidifying, 2 Stretching, 3 Faulted",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Mozz.State"
+      }
+    },
+    {
+      "id": "Mozz_StateText",
+      "name": "Mozz.StateText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Empty"
+      },
+      "address": {
+        "tagPath": "Mozz.StateText"
+      }
+    },
+    {
+      "id": "Mozz_LotID",
+      "name": "Mozz.LotID",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "Mozz.LotID"
+      }
+    },
+    {
+      "id": "Mozz_CurdKg",
+      "name": "Mozz.CurdKg",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "address": {
+        "tagPath": "Mozz.CurdKg"
+      }
+    },
+    {
+      "id": "Mozz_pH",
+      "name": "Mozz.pH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Mozz.pH"
+      }
+    },
+    {
+      "id": "Mozz_WaterTemp",
+      "name": "Mozz.WaterTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 75
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "Mozz.WaterTemp"
+      }
+    },
+    {
+      "id": "Mozz_CurdExitTemp",
+      "name": "Mozz.CurdExitTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 20
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "Mozz.CurdExitTemp"
+      }
+    },
+    {
+      "id": "Mozz_LoafRate",
+      "name": "Mozz.LoafRate",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "loaves/min",
+      "address": {
+        "tagPath": "Mozz.LoafRate"
+      }
+    },
+    {
+      "id": "Brine_SaltPct",
+      "name": "Brine.SaltPct",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 21
+      },
+      "unit": "%",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 18,
+          "deadband": 0.3,
+          "text": "Brine salt below 18 %",
+          "code": "L5001",
+          "severity": 600
+        }
+      ],
+      "address": {
+        "tagPath": "Brine.SaltPct"
+      }
+    },
+    {
+      "id": "Brine_SaltSP",
+      "name": "Brine.SaltSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 21
+      },
+      "writable": true,
+      "unit": "%",
+      "range": {
+        "min": 16,
+        "max": 26
+      },
+      "address": {
+        "tagPath": "Brine.SaltSP"
+      }
+    },
+    {
+      "id": "Brine_Temp",
+      "name": "Brine.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 10
+      },
+      "unit": "degC",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 13,
+          "deadband": 0.3,
+          "text": "Brine temperature above 13 °C",
+          "code": "L5002",
+          "severity": 600
+        }
+      ],
+      "address": {
+        "tagPath": "Brine.Temp"
+      }
+    },
+    {
+      "id": "Brine_TempSP",
+      "name": "Brine.TempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 10
+      },
+      "writable": true,
+      "unit": "degC",
+      "range": {
+        "min": 2,
+        "max": 14
+      },
+      "address": {
+        "tagPath": "Brine.TempSP"
+      }
+    },
+    {
+      "id": "Brine_Level",
+      "name": "Brine.Level",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 82
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Brine.Level"
+      }
+    },
+    {
+      "id": "Brine_pH",
+      "name": "Brine.pH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 5.15
+      },
+      "address": {
+        "tagPath": "Brine.pH"
+      }
+    },
+    {
+      "id": "Brine_LoavesInBrine",
+      "name": "Brine.LoavesInBrine",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Brine.LoavesInBrine"
+      }
+    },
+    {
+      "id": "Brine_LoavesOut",
+      "name": "Brine.LoavesOut",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Brine.LoavesOut"
+      }
+    },
+    {
+      "id": "Brine_ChillerOn",
+      "name": "Brine.ChillerOn",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "tagPath": "Brine.ChillerOn"
+      }
+    },
+    {
+      "id": "Brine_SaltDosing",
+      "name": "Brine.SaltDosing",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "Brine.SaltDosing"
+      }
+    },
+    {
+      "id": "Room1_Temp",
+      "name": "Room1.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 8
+      },
+      "unit": "degC",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 13,
+          "deadband": 0.3,
+          "text": "Ripening room 1 above 13 °C",
+          "code": "L6001",
+          "severity": 700,
+          "delayS": 60
+        }
+      ],
+      "address": {
+        "tagPath": "Room1.Temp"
+      }
+    },
+    {
+      "id": "Room1_TempSP",
+      "name": "Room1.TempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 8
+      },
+      "writable": true,
+      "unit": "degC",
+      "range": {
+        "min": 2,
+        "max": 15
+      },
+      "address": {
+        "tagPath": "Room1.TempSP"
+      }
+    },
+    {
+      "id": "Room1_RH",
+      "name": "Room1.RH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 86
+      },
+      "unit": "%",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 78,
+          "deadband": 1,
+          "text": "Ripening room 1 humidity below 78 %",
+          "code": "L6011",
+          "severity": 400,
+          "delayS": 120
+        }
+      ],
+      "address": {
+        "tagPath": "Room1.RH"
+      }
+    },
+    {
+      "id": "Room1_CO2",
+      "name": "Room1.CO2",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 1100
+      },
+      "unit": "ppm",
+      "address": {
+        "tagPath": "Room1.CO2"
+      }
+    },
+    {
+      "id": "Room1_Inventory",
+      "name": "Room1.Inventory",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "blocks",
+      "address": {
+        "tagPath": "Room1.Inventory"
+      }
+    },
+    {
+      "id": "Room1_Capacity",
+      "name": "Room1.Capacity",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 26000
+      },
+      "unit": "blocks",
+      "address": {
+        "tagPath": "Room1.Capacity"
+      }
+    },
+    {
+      "id": "Room1_AvgAge",
+      "name": "Room1.AvgAgeDays",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "d",
+      "address": {
+        "tagPath": "Room1.AvgAgeDays"
+      }
+    },
+    {
+      "id": "Room1_RefrigOn",
+      "name": "Room1.RefrigOn",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "tagPath": "Room1.RefrigOn"
+      }
+    },
+    {
+      "id": "Room2_Temp",
+      "name": "Room2.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 8
+      },
+      "unit": "degC",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 13,
+          "deadband": 0.3,
+          "text": "Ripening room 2 above 13 °C",
+          "code": "L6002",
+          "severity": 700,
+          "delayS": 60
+        }
+      ],
+      "address": {
+        "tagPath": "Room2.Temp"
+      }
+    },
+    {
+      "id": "Room2_TempSP",
+      "name": "Room2.TempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 8
+      },
+      "writable": true,
+      "unit": "degC",
+      "range": {
+        "min": 2,
+        "max": 15
+      },
+      "address": {
+        "tagPath": "Room2.TempSP"
+      }
+    },
+    {
+      "id": "Room2_RH",
+      "name": "Room2.RH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 86
+      },
+      "unit": "%",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 78,
+          "deadband": 1,
+          "text": "Ripening room 2 humidity below 78 %",
+          "code": "L6012",
+          "severity": 400,
+          "delayS": 120
+        }
+      ],
+      "address": {
+        "tagPath": "Room2.RH"
+      }
+    },
+    {
+      "id": "Room2_CO2",
+      "name": "Room2.CO2",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 1100
+      },
+      "unit": "ppm",
+      "address": {
+        "tagPath": "Room2.CO2"
+      }
+    },
+    {
+      "id": "Room2_Inventory",
+      "name": "Room2.Inventory",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "blocks",
+      "address": {
+        "tagPath": "Room2.Inventory"
+      }
+    },
+    {
+      "id": "Room2_Capacity",
+      "name": "Room2.Capacity",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 26000
+      },
+      "unit": "blocks",
+      "address": {
+        "tagPath": "Room2.Capacity"
+      }
+    },
+    {
+      "id": "Room2_AvgAge",
+      "name": "Room2.AvgAgeDays",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "d",
+      "address": {
+        "tagPath": "Room2.AvgAgeDays"
+      }
+    },
+    {
+      "id": "Room2_RefrigOn",
+      "name": "Room2.RefrigOn",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "tagPath": "Room2.RefrigOn"
+      }
+    },
+    {
+      "id": "Room3_Temp",
+      "name": "Room3.Temp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 10
+      },
+      "unit": "degC",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 13,
+          "deadband": 0.3,
+          "text": "Ripening room 3 above 13 °C",
+          "code": "L6003",
+          "severity": 700,
+          "delayS": 60
+        }
+      ],
+      "address": {
+        "tagPath": "Room3.Temp"
+      }
+    },
+    {
+      "id": "Room3_TempSP",
+      "name": "Room3.TempSP",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 10
+      },
+      "writable": true,
+      "unit": "degC",
+      "range": {
+        "min": 2,
+        "max": 15
+      },
+      "address": {
+        "tagPath": "Room3.TempSP"
+      }
+    },
+    {
+      "id": "Room3_RH",
+      "name": "Room3.RH",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 86
+      },
+      "unit": "%",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 78,
+          "deadband": 1,
+          "text": "Ripening room 3 humidity below 78 %",
+          "code": "L6013",
+          "severity": 400,
+          "delayS": 120
+        }
+      ],
+      "address": {
+        "tagPath": "Room3.RH"
+      }
+    },
+    {
+      "id": "Room3_CO2",
+      "name": "Room3.CO2",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 1100
+      },
+      "unit": "ppm",
+      "address": {
+        "tagPath": "Room3.CO2"
+      }
+    },
+    {
+      "id": "Room3_Inventory",
+      "name": "Room3.Inventory",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "blocks",
+      "address": {
+        "tagPath": "Room3.Inventory"
+      }
+    },
+    {
+      "id": "Room3_Capacity",
+      "name": "Room3.Capacity",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 26000
+      },
+      "unit": "blocks",
+      "address": {
+        "tagPath": "Room3.Capacity"
+      }
+    },
+    {
+      "id": "Room3_AvgAge",
+      "name": "Room3.AvgAgeDays",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "d",
+      "address": {
+        "tagPath": "Room3.AvgAgeDays"
+      }
+    },
+    {
+      "id": "Room3_RefrigOn",
+      "name": "Room3.RefrigOn",
+      "description": "",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "tagPath": "Room3.RefrigOn"
+      }
+    },
+    {
+      "id": "Pkg_State",
+      "name": "Pkg.State",
+      "description": "0 Stopped, 1 Running, 2 Starved, 3 Faulted",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Pkg.State"
+      }
+    },
+    {
+      "id": "Pkg_StateText",
+      "name": "Pkg.StateText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Starved"
+      },
+      "address": {
+        "tagPath": "Pkg.StateText"
+      }
+    },
+    {
+      "id": "Pkg_SpeedSP",
+      "name": "Pkg.SpeedSP",
+      "description": "Design (ideal) rate 4 blocks/min",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 3.6
+      },
+      "writable": true,
+      "unit": "blocks/min",
+      "range": {
+        "min": 0.5,
+        "max": 4.5
+      },
+      "address": {
+        "tagPath": "Pkg.SpeedSP"
+      }
+    },
+    {
+      "id": "Pkg_Rate",
+      "name": "Pkg.Rate",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "blocks/min",
+      "address": {
+        "tagPath": "Pkg.Rate"
+      }
+    },
+    {
+      "id": "Pkg_InfeedBuffer",
+      "name": "Pkg.InfeedBuffer",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "blocks",
+      "address": {
+        "tagPath": "Pkg.InfeedBuffer"
+      }
+    },
+    {
+      "id": "Pkg_GoodCount",
+      "name": "Pkg.GoodCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Pkg.GoodCount"
+      }
+    },
+    {
+      "id": "Pkg_RejectWeight",
+      "name": "Pkg.RejectWeight",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Pkg.RejectWeight"
+      }
+    },
+    {
+      "id": "Pkg_RejectMetal",
+      "name": "Pkg.RejectMetal",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Pkg.RejectMetal"
+      }
+    },
+    {
+      "id": "Pkg_TotalCount",
+      "name": "Pkg.TotalCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Pkg.TotalCount"
+      }
+    },
+    {
+      "id": "Pkg_LastWeight",
+      "name": "Pkg.LastWeight",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "address": {
+        "tagPath": "Pkg.LastWeight"
+      }
+    },
+    {
+      "id": "Pkg_CaseCount",
+      "name": "Pkg.CaseCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Pkg.CaseCount"
+      }
+    },
+    {
+      "id": "Pkg_SealTemp",
+      "name": "Pkg.SealTemp",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 165
+      },
+      "unit": "degC",
+      "address": {
+        "tagPath": "Pkg.SealTemp"
+      }
+    },
+    {
+      "id": "Pkg_Availability",
+      "name": "Pkg.Availability",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Pkg.Availability"
+      }
+    },
+    {
+      "id": "Pkg_Performance",
+      "name": "Pkg.Performance",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Pkg.Performance"
+      }
+    },
+    {
+      "id": "Pkg_Quality",
+      "name": "Pkg.Quality",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Pkg.Quality"
+      }
+    },
+    {
+      "id": "Pkg_OEE",
+      "name": "Pkg.OEE",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Pkg.OEE"
+      }
+    },
+    {
+      "id": "Pkg_ShiftGood",
+      "name": "Program:Packaging.ShiftGood",
+      "description": "Good blocks this shift",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Program:Packaging.ShiftGood"
+      }
+    },
+    {
+      "id": "Plant_AlarmCode",
+      "name": "Plant.AlarmCode",
+      "description": "Code of the most severe active alarm (0 = none)",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Plant.AlarmCode"
+      }
+    },
+    {
+      "id": "Plant_AlarmText",
+      "name": "Plant.AlarmText",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "No active alarms"
+      },
+      "address": {
+        "tagPath": "Plant.AlarmText"
+      }
+    },
+    {
+      "id": "Plant_AlarmCount",
+      "name": "Plant.AlarmCount",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Plant.AlarmCount"
+      }
+    },
+    {
+      "id": "Plant_AlarmWord1",
+      "name": "Plant.AlarmWord1",
+      "description": "Catalog alarm bits 0-31",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Plant.AlarmWord1"
+      }
+    },
+    {
+      "id": "Plant_AlarmWord2",
+      "name": "Plant.AlarmWord2",
+      "description": "Catalog alarm bits 32-63",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Plant.AlarmWord2"
+      }
+    },
+    {
+      "id": "Plant_YieldPct",
+      "name": "Plant.YieldPct",
+      "description": "Last batch: kg cheese per 100 kg milk",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Plant.YieldPct"
+      }
+    },
+    {
+      "id": "Plant_YieldAvgPct",
+      "name": "Plant.YieldAvgPct",
+      "description": "Today",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "address": {
+        "tagPath": "Plant.YieldAvgPct"
+      }
+    },
+    {
+      "id": "Plant_MilkToVats",
+      "name": "Plant.MilkToVats",
+      "description": "Today",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "address": {
+        "tagPath": "Plant.MilkToVats"
+      }
+    },
+    {
+      "id": "Plant_CheeseMade",
+      "name": "Plant.CheeseMade",
+      "description": "Today (curd to cheddaring / stretcher)",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "address": {
+        "tagPath": "Plant.CheeseMade"
+      }
+    },
+    {
+      "id": "Plant_Whey",
+      "name": "Plant.Whey",
+      "description": "Today",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "L",
+      "address": {
+        "tagPath": "Plant.Whey"
+      }
+    },
+    {
+      "id": "Plant_WheyTankLevel",
+      "name": "Plant.WheyTankLevel",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 35
+      },
+      "unit": "%",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 90,
+          "deadband": 2,
+          "text": "Whey silo above 90 %",
+          "code": "L8001",
+          "severity": 500
+        }
+      ],
+      "address": {
+        "tagPath": "Plant.WheyTankLevel"
+      }
+    },
+    {
+      "id": "Plant_BatchesToday",
+      "name": "Plant.BatchesToday",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "Plant.BatchesToday"
+      }
+    },
+    {
+      "id": "Plant_Shift",
+      "name": "Plant.Shift",
+      "description": "",
+      "dataType": "int8",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "tagPath": "Plant.Shift"
+      }
+    },
+    {
+      "id": "Plant_Heartbeat",
+      "name": "Plant.Heartbeat",
+      "description": "Counts while the controller runs",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 1
+      },
+      "address": {
+        "tagPath": "Plant.Heartbeat"
+      }
+    },
+    {
+      "id": "Main_ScanTime",
+      "name": "Program:MainProgram.ScanTime_us",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 4200
+      },
+      "unit": "us",
+      "address": {
+        "tagPath": "Program:MainProgram.ScanTime_us"
+      }
+    },
+    {
+      "id": "HMI_StartFills",
+      "name": "HMI.StartFills",
+      "description": "Momentary: Allow new vat fills",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "address": {
+        "tagPath": "HMI.StartFills"
+      }
+    },
+    {
+      "id": "HMI_StopFills",
+      "name": "HMI.StopFills",
+      "description": "Momentary: No new vat fills (vats in make finish)",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "address": {
+        "tagPath": "HMI.StopFills"
+      }
+    },
+    {
+      "id": "HMI_FaultReset",
+      "name": "HMI.FaultReset",
+      "description": "Momentary: Clear equipment / process alarms and acknowledge",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "address": {
+        "tagPath": "HMI.FaultReset"
+      }
+    },
+    {
+      "id": "HMI_AckAll",
+      "name": "HMI.AckAll",
+      "description": "Momentary: Acknowledge all alarms",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "address": {
+        "tagPath": "HMI.AckAll"
+      }
+    },
+    {
+      "id": "HMI_HTST_CIP",
+      "name": "HMI.HTST_CIP",
+      "description": "Momentary: Send the HTST to CIP at the next gap",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "address": {
+        "tagPath": "HMI.HTST_CIP"
+      }
+    },
+    {
+      "id": "HMI_VatHold",
+      "name": "HMI.VatHold",
+      "description": "Write a vat number 1-6 to hold it",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "writable": true,
+      "address": {
+        "tagPath": "HMI.VatHold"
+      }
+    },
+    {
+      "id": "HMI_VatResume",
+      "name": "HMI.VatResume",
+      "description": "Write a vat number 1-6 to release its hold",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "writable": true,
+      "address": {
+        "tagPath": "HMI.VatResume"
+      }
+    },
+    {
+      "id": "SIM_NextLoadPositive",
+      "name": "SIM_NextLoadPositive",
+      "description": "Next tanker tests antibiotic positive",
+      "dataType": "bool",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "internal": true
+      }
+    },
+    {
+      "id": "SIM_CultureActivity",
+      "name": "SIM_CultureActivity",
+      "description": "Starter culture activity (1 = normal, 0.4 = slow / phage)",
+      "dataType": "float32",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "internal": true
+      }
+    },
+    {
+      "id": "SIM_MetalContam",
+      "name": "SIM_MetalContam",
+      "description": "Metal contamination upstream of packaging",
+      "dataType": "bool",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "internal": true
+      }
+    },
+    {
+      "id": "SIM_ControllerSlot",
+      "name": "SIM_ControllerSlot",
+      "description": "Slot the controller answers on",
+      "dataType": "int16",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "internal": true,
+        "control": "slot"
+      }
+    },
+    {
+      "id": "SIM_MaxConnections",
+      "name": "SIM_MaxConnections",
+      "description": "CIP connection limit",
+      "dataType": "int32",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 256
+      },
+      "address": {
+        "internal": true,
+        "control": "maxConnections"
+      }
+    },
+    {
+      "id": "SIM_Download",
+      "name": "SIM_Download",
+      "description": "While true: a program download is in progress",
+      "dataType": "bool",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "internal": true,
+        "control": "download"
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "RCV_ANTIBIOTIC_POS",
+      "code": "1101",
+      "numCode": 1101,
+      "bit": 0,
+      "severity": 800,
+      "category": "quality",
+      "text": "Tanker load beta-lactam test POSITIVE - load rejected"
+    },
+    {
+      "id": "RCV_PUMP_FAULT",
+      "code": "1102",
+      "numCode": 1102,
+      "bit": 1,
+      "severity": 500,
+      "category": "equipment",
+      "text": "Receiving pump fault"
+    },
+    {
+      "id": "SILO_LOW",
+      "code": "1201",
+      "numCode": 1201,
+      "bit": 2,
+      "severity": 600,
+      "category": "process",
+      "text": "Raw milk silos empty - HTST has no supply"
+    },
+    {
+      "id": "HTST_DIVERT",
+      "code": "2101",
+      "numCode": 2101,
+      "bit": 3,
+      "severity": 900,
+      "category": "foodSafety",
+      "text": "HTST flow diverted - hold tube below cut-in 72.0 °C"
+    },
+    {
+      "id": "HTST_STEAM_FAULT",
+      "code": "2102",
+      "numCode": 2102,
+      "bit": 4,
+      "severity": 800,
+      "category": "equipment",
+      "text": "HTST hot water set: steam control valve fault"
+    },
+    {
+      "id": "HTST_BOOSTER_FAULT",
+      "code": "2103",
+      "numCode": 2103,
+      "bit": 5,
+      "severity": 800,
+      "category": "equipment",
+      "text": "HTST booster pump fault - regenerator differential lost"
+    },
+    {
+      "id": "VAT1_AGITATOR",
+      "code": "3101",
+      "numCode": 3101,
+      "bit": 6,
+      "severity": 700,
+      "category": "equipment",
+      "text": "Vat 1 agitator drive fault (VFD trip)"
+    },
+    {
+      "id": "VAT2_AGITATOR",
+      "code": "3102",
+      "numCode": 3102,
+      "bit": 7,
+      "severity": 700,
+      "category": "equipment",
+      "text": "Vat 2 agitator drive fault (VFD trip)"
+    },
+    {
+      "id": "VAT3_AGITATOR",
+      "code": "3103",
+      "numCode": 3103,
+      "bit": 8,
+      "severity": 700,
+      "category": "equipment",
+      "text": "Vat 3 agitator drive fault (VFD trip)"
+    },
+    {
+      "id": "VAT4_AGITATOR",
+      "code": "3104",
+      "numCode": 3104,
+      "bit": 9,
+      "severity": 700,
+      "category": "equipment",
+      "text": "Vat 4 agitator drive fault (VFD trip)"
+    },
+    {
+      "id": "VAT5_AGITATOR",
+      "code": "3105",
+      "numCode": 3105,
+      "bit": 10,
+      "severity": 700,
+      "category": "equipment",
+      "text": "Vat 5 agitator drive fault (VFD trip)"
+    },
+    {
+      "id": "VAT6_AGITATOR",
+      "code": "3106",
+      "numCode": 3106,
+      "bit": 11,
+      "severity": 700,
+      "category": "equipment",
+      "text": "Vat 6 agitator drive fault (VFD trip)"
+    },
+    {
+      "id": "VAT_SLOW_ACID",
+      "code": "3201",
+      "numCode": 3201,
+      "bit": 12,
+      "severity": 500,
+      "category": "process",
+      "text": "Slow acid development - make time extended (check starter / phage)"
+    },
+    {
+      "id": "CHED_MILL_JAM",
+      "code": "4101",
+      "numCode": 4101,
+      "bit": 13,
+      "severity": 700,
+      "category": "equipment",
+      "text": "Curd mill jam"
+    },
+    {
+      "id": "SALT_FEED_FAULT",
+      "code": "4102",
+      "numCode": 4102,
+      "bit": 14,
+      "severity": 600,
+      "category": "equipment",
+      "text": "Salt feeder fault / hopper low"
+    },
+    {
+      "id": "BLOCKFORMER_VAC",
+      "code": "4201",
+      "numCode": 4201,
+      "bit": 15,
+      "severity": 600,
+      "category": "equipment",
+      "text": "Block former tower vacuum low"
+    },
+    {
+      "id": "STRETCHER_FAULT",
+      "code": "5101",
+      "numCode": 5101,
+      "bit": 16,
+      "severity": 600,
+      "category": "equipment",
+      "text": "Cooker-stretcher auger fault"
+    },
+    {
+      "id": "BRINE_CHILLER_TRIP",
+      "code": "5102",
+      "numCode": 5102,
+      "bit": 17,
+      "severity": 700,
+      "category": "equipment",
+      "text": "Brine chiller compressor trip"
+    },
+    {
+      "id": "RIPEN_REFRIG_FAULT",
+      "code": "6101",
+      "numCode": 6101,
+      "bit": 18,
+      "severity": 700,
+      "category": "equipment",
+      "text": "Ripening room 2 refrigeration fault"
+    },
+    {
+      "id": "PKG_SEAL_FAULT",
+      "code": "7101",
+      "numCode": 7101,
+      "bit": 19,
+      "severity": 700,
+      "category": "equipment",
+      "text": "Vacuum packer seal bar fault"
+    },
+    {
+      "id": "PKG_METAL_REJECT",
+      "code": "7102",
+      "numCode": 7102,
+      "bit": 20,
+      "severity": 600,
+      "category": "quality",
+      "text": "Metal detector reject - check reject bin"
+    },
+    {
+      "id": "PKG_CHECKWEIGHER_3X",
+      "code": "7103",
+      "numCode": 7103,
+      "bit": 21,
+      "severity": 500,
+      "category": "quality",
+      "text": "Checkweigher: 3 consecutive underweight rejects"
+    },
+    {
+      "id": "ESTOP",
+      "code": "9001",
+      "numCode": 9001,
+      "bit": 30,
+      "severity": 1000,
+      "category": "safety",
+      "text": "Emergency stop pressed (make room)"
+    },
+    {
+      "id": "PLC_BATTERY_LOW",
+      "code": "9900",
+      "numCode": 9900,
+      "bit": 32,
+      "severity": 300,
+      "category": "minorFault",
+      "text": "Controller energy storage low (minor fault)"
+    },
+    {
+      "id": "MAJOR_FAULT_T04_C20",
+      "code": "420",
+      "numCode": 420,
+      "bit": 63,
+      "severity": 1000,
+      "category": "majorFault",
+      "text": "Major fault Type 4 Code 20: array subscript too large (Vats routine)"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "htst-steam-fault",
+      "name": "HTST steam valve fault (divert)",
+      "description": "The hot water set loses steam: the hold tube falls below 72.0 °C, the FDV diverts and vat filling stops; repaired after 5 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "HTST_STEAM_FAULT"
+        },
+        {
+          "atS": 300,
+          "action": "clearAlarm",
+          "id": "HTST_STEAM_FAULT"
+        }
+      ]
+    },
+    {
+      "id": "antibiotic-positive",
+      "name": "Antibiotic-positive tanker",
+      "description": "The next tanker tests beta-lactam positive at receiving and is rejected (RCV_ANTIBIOTIC_POS).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "SIM_NextLoadPositive",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "slow-starter",
+      "name": "Slow starter culture (phage)",
+      "description": "Culture activity drops to 40 % for 3 h: pH falls slowly, stirring is extended and VAT_SLOW_ACID trips.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "SIM_CultureActivity",
+          "value": 0.4
+        },
+        {
+          "atS": 10800,
+          "action": "write",
+          "tag": "SIM_CultureActivity",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "vat3-agitator-trip",
+      "name": "Vat 3 agitator trip",
+      "description": "Vat 3 holds (agitator stopped) for 10 min, then resumes its phase.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "VAT3_AGITATOR"
+        },
+        {
+          "atS": 600,
+          "action": "clearAlarm",
+          "id": "VAT3_AGITATOR"
+        }
+      ]
+    },
+    {
+      "id": "ripening-refrigeration",
+      "name": "Ripening room 2 refrigeration fault",
+      "description": "Room 2 warms past 13 °C (limit alarm) over ~1 h; refrigeration back after 2 h and the alarm clears.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "RIPEN_REFRIG_FAULT"
+        },
+        {
+          "atS": 7200,
+          "action": "clearAlarm",
+          "id": "RIPEN_REFRIG_FAULT"
+        }
+      ]
+    },
+    {
+      "id": "brine-chiller-trip",
+      "name": "Brine chiller trip",
+      "description": "The brine warms past 13 °C; the chiller restarts after 2 h.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "BRINE_CHILLER_TRIP"
+        },
+        {
+          "atS": 7200,
+          "action": "clearAlarm",
+          "id": "BRINE_CHILLER_TRIP"
+        }
+      ]
+    },
+    {
+      "id": "metal-contamination",
+      "name": "Metal contamination at packaging",
+      "description": "For 10 min blocks carry metal: metal-detector rejects and PKG_METAL_REJECT.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "SIM_MetalContam",
+          "value": true
+        },
+        {
+          "atS": 600,
+          "action": "write",
+          "tag": "SIM_MetalContam",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": "estop",
+      "name": "E-stop in the make room",
+      "description": "Vats hold, the HTST stops and packaging stops for 2 min; then FaultReset.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "ESTOP"
+        },
+        {
+          "atS": 120,
+          "action": "clearAlarm",
+          "id": "ESTOP"
+        },
+        {
+          "atS": 121,
+          "action": "write",
+          "tag": "HMI_FaultReset",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "major-fault",
+      "name": "Controller major fault",
+      "description": "Type 4 Code 20: the L85E faults (status mode 5), the logic stops and values freeze; cleared after 60 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "MAJOR_FAULT_T04_C20"
+        },
+        {
+          "atS": 60,
+          "action": "clearAlarm",
+          "id": "MAJOR_FAULT_T04_C20"
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "device",
+      "type": "latency",
+      "params": {
+        "ms": 400,
+        "jitterMs": 200
+      },
+      "mtbfS": 7200,
+      "durationS": {
+        "min": 20,
+        "max": 90
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "slot": 0,
+    "chassisSize": 13,
+    "maxConnections": 256,
+    "maxSessions": 128,
+    "programs": [
+      "MainProgram",
+      "Reception",
+      "Vats",
+      "Packaging"
+    ],
+    "udts": {
+      "RECEIVING_BAY": {
+        "description": "Raw milk tanker receiving bay",
+        "members": [
+          {
+            "name": "State",
+            "type": "DINT"
+          },
+          {
+            "name": "StateText",
+            "type": "STRING"
+          },
+          {
+            "name": "TankerID",
+            "type": "STRING"
+          },
+          {
+            "name": "Flow",
+            "type": "REAL"
+          },
+          {
+            "name": "LoadVolume",
+            "type": "REAL"
+          },
+          {
+            "name": "MilkTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "AntibioticResult",
+            "type": "DINT"
+          },
+          {
+            "name": "LoadsToday",
+            "type": "DINT"
+          },
+          {
+            "name": "RejectsToday",
+            "type": "DINT"
+          }
+        ]
+      },
+      "RAW_SILO": {
+        "description": "Raw milk silo",
+        "members": [
+          {
+            "name": "Level",
+            "type": "REAL"
+          },
+          {
+            "name": "Volume",
+            "type": "REAL"
+          },
+          {
+            "name": "Temp",
+            "type": "REAL"
+          },
+          {
+            "name": "Agitator",
+            "type": "BOOL"
+          },
+          {
+            "name": "Mode",
+            "type": "DINT"
+          }
+        ]
+      },
+      "HTST_PASTEURIZER": {
+        "description": "HTST pasteurizer (PMO: 72.0 °C / 15 s)",
+        "members": [
+          {
+            "name": "State",
+            "type": "DINT"
+          },
+          {
+            "name": "StateText",
+            "type": "STRING"
+          },
+          {
+            "name": "Flow",
+            "type": "REAL"
+          },
+          {
+            "name": "FlowSP",
+            "type": "REAL"
+          },
+          {
+            "name": "HoldTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "HoldTempSP",
+            "type": "REAL"
+          },
+          {
+            "name": "CutInTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "HoldTime",
+            "type": "REAL"
+          },
+          {
+            "name": "RawInTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "RegenOutTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "HotWaterTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "CoolOutTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "RegenDiffP",
+            "type": "REAL"
+          },
+          {
+            "name": "FDVForward",
+            "type": "BOOL"
+          },
+          {
+            "name": "DivertCount",
+            "type": "DINT"
+          },
+          {
+            "name": "Pasteurized_L",
+            "type": "REAL"
+          },
+          {
+            "name": "RunHours",
+            "type": "REAL"
+          },
+          {
+            "name": "DestVat",
+            "type": "DINT"
+          }
+        ]
+      },
+      "CHEESE_VAT": {
+        "description": "Enclosed horizontal cheese vat (batch phase, recipe, process values)",
+        "members": [
+          {
+            "name": "Phase",
+            "type": "DINT"
+          },
+          {
+            "name": "PhaseText",
+            "type": "STRING"
+          },
+          {
+            "name": "BatchID",
+            "type": "STRING"
+          },
+          {
+            "name": "Recipe",
+            "type": "STRING"
+          },
+          {
+            "name": "Volume",
+            "type": "REAL"
+          },
+          {
+            "name": "Temp",
+            "type": "REAL"
+          },
+          {
+            "name": "TempSP",
+            "type": "REAL"
+          },
+          {
+            "name": "pH",
+            "type": "REAL"
+          },
+          {
+            "name": "AgitatorRPM",
+            "type": "REAL"
+          },
+          {
+            "name": "Firmness",
+            "type": "REAL"
+          },
+          {
+            "name": "PhaseTime",
+            "type": "REAL"
+          },
+          {
+            "name": "BatchCount",
+            "type": "DINT"
+          },
+          {
+            "name": "Held",
+            "type": "BOOL"
+          }
+        ]
+      },
+      "CHEDDARING": {
+        "description": "Cheddaring belt, curd mill, salting and block former towers",
+        "members": [
+          {
+            "name": "State",
+            "type": "DINT"
+          },
+          {
+            "name": "StateText",
+            "type": "STRING"
+          },
+          {
+            "name": "LotID",
+            "type": "STRING"
+          },
+          {
+            "name": "CurdOnBelt",
+            "type": "REAL"
+          },
+          {
+            "name": "MillpH",
+            "type": "REAL"
+          },
+          {
+            "name": "InfeedpH",
+            "type": "REAL"
+          },
+          {
+            "name": "MillRate",
+            "type": "REAL"
+          },
+          {
+            "name": "SaltPct",
+            "type": "REAL"
+          },
+          {
+            "name": "SaltRate",
+            "type": "REAL"
+          },
+          {
+            "name": "SaltUsed",
+            "type": "REAL"
+          },
+          {
+            "name": "BlocksFormed",
+            "type": "DINT"
+          },
+          {
+            "name": "BlockWeight",
+            "type": "REAL"
+          },
+          {
+            "name": "TowerVacuum",
+            "type": "REAL"
+          }
+        ]
+      },
+      "MOZZ_LINE": {
+        "description": "Pasta filata: cooker-stretcher and molder",
+        "members": [
+          {
+            "name": "State",
+            "type": "DINT"
+          },
+          {
+            "name": "StateText",
+            "type": "STRING"
+          },
+          {
+            "name": "LotID",
+            "type": "STRING"
+          },
+          {
+            "name": "CurdKg",
+            "type": "REAL"
+          },
+          {
+            "name": "pH",
+            "type": "REAL"
+          },
+          {
+            "name": "WaterTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "CurdExitTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "LoafRate",
+            "type": "REAL"
+          }
+        ]
+      },
+      "BRINE_SYSTEM": {
+        "description": "Mozzarella brine tank, salt dosing and chiller",
+        "members": [
+          {
+            "name": "SaltPct",
+            "type": "REAL"
+          },
+          {
+            "name": "SaltSP",
+            "type": "REAL"
+          },
+          {
+            "name": "Temp",
+            "type": "REAL"
+          },
+          {
+            "name": "TempSP",
+            "type": "REAL"
+          },
+          {
+            "name": "Level",
+            "type": "REAL"
+          },
+          {
+            "name": "pH",
+            "type": "REAL"
+          },
+          {
+            "name": "LoavesInBrine",
+            "type": "DINT"
+          },
+          {
+            "name": "LoavesOut",
+            "type": "DINT"
+          },
+          {
+            "name": "ChillerOn",
+            "type": "BOOL"
+          },
+          {
+            "name": "SaltDosing",
+            "type": "BOOL"
+          }
+        ]
+      },
+      "RIPENING_ROOM": {
+        "description": "Cheese ripening (curing) room",
+        "members": [
+          {
+            "name": "Temp",
+            "type": "REAL"
+          },
+          {
+            "name": "TempSP",
+            "type": "REAL"
+          },
+          {
+            "name": "RH",
+            "type": "REAL"
+          },
+          {
+            "name": "CO2",
+            "type": "REAL"
+          },
+          {
+            "name": "Inventory",
+            "type": "DINT"
+          },
+          {
+            "name": "Capacity",
+            "type": "DINT"
+          },
+          {
+            "name": "AvgAgeDays",
+            "type": "REAL"
+          },
+          {
+            "name": "RefrigOn",
+            "type": "BOOL"
+          }
+        ]
+      },
+      "PACKAGING_LINE": {
+        "description": "40 lb block packaging: vacuum packer, checkweigher, metal detector, case erector",
+        "members": [
+          {
+            "name": "State",
+            "type": "DINT"
+          },
+          {
+            "name": "StateText",
+            "type": "STRING"
+          },
+          {
+            "name": "SpeedSP",
+            "type": "REAL"
+          },
+          {
+            "name": "Rate",
+            "type": "REAL"
+          },
+          {
+            "name": "InfeedBuffer",
+            "type": "DINT"
+          },
+          {
+            "name": "GoodCount",
+            "type": "DINT"
+          },
+          {
+            "name": "RejectWeight",
+            "type": "DINT"
+          },
+          {
+            "name": "RejectMetal",
+            "type": "DINT"
+          },
+          {
+            "name": "TotalCount",
+            "type": "DINT"
+          },
+          {
+            "name": "LastWeight",
+            "type": "REAL"
+          },
+          {
+            "name": "CaseCount",
+            "type": "DINT"
+          },
+          {
+            "name": "SealTemp",
+            "type": "REAL"
+          },
+          {
+            "name": "Availability",
+            "type": "REAL"
+          },
+          {
+            "name": "Performance",
+            "type": "REAL"
+          },
+          {
+            "name": "Quality",
+            "type": "REAL"
+          },
+          {
+            "name": "OEE",
+            "type": "REAL"
+          }
+        ]
+      },
+      "PLANT_STATUS": {
+        "description": "Plant KPIs and alarm summary",
+        "members": [
+          {
+            "name": "AlarmCode",
+            "type": "DINT"
+          },
+          {
+            "name": "AlarmText",
+            "type": "STRING"
+          },
+          {
+            "name": "AlarmCount",
+            "type": "DINT"
+          },
+          {
+            "name": "AlarmWord1",
+            "type": "DINT"
+          },
+          {
+            "name": "AlarmWord2",
+            "type": "DINT"
+          },
+          {
+            "name": "YieldPct",
+            "type": "REAL"
+          },
+          {
+            "name": "YieldAvgPct",
+            "type": "REAL"
+          },
+          {
+            "name": "MilkToVats",
+            "type": "REAL"
+          },
+          {
+            "name": "CheeseMade",
+            "type": "REAL"
+          },
+          {
+            "name": "Whey",
+            "type": "REAL"
+          },
+          {
+            "name": "WheyTankLevel",
+            "type": "REAL"
+          },
+          {
+            "name": "BatchesToday",
+            "type": "DINT"
+          },
+          {
+            "name": "Shift",
+            "type": "SINT"
+          },
+          {
+            "name": "Heartbeat",
+            "type": "DINT"
+          }
+        ]
+      },
+      "HMI_CMD": {
+        "description": "HMI command bits (momentary: the logic resets them)",
+        "members": [
+          {
+            "name": "StartFills",
+            "type": "BOOL"
+          },
+          {
+            "name": "StopFills",
+            "type": "BOOL"
+          },
+          {
+            "name": "FaultReset",
+            "type": "BOOL"
+          },
+          {
+            "name": "AckAll",
+            "type": "BOOL"
+          },
+          {
+            "name": "HTST_CIP",
+            "type": "BOOL"
+          },
+          {
+            "name": "VatHold",
+            "type": "DINT"
+          },
+          {
+            "name": "VatResume",
+            "type": "DINT"
+          }
+        ]
+      }
+    },
+    "tags": {
+      "Bay1": {
+        "type": "RECEIVING_BAY"
+      },
+      "Bay2": {
+        "type": "RECEIVING_BAY"
+      },
+      "Silo1": {
+        "type": "RAW_SILO"
+      },
+      "Silo2": {
+        "type": "RAW_SILO"
+      },
+      "Silo3": {
+        "type": "RAW_SILO"
+      },
+      "Silo4": {
+        "type": "RAW_SILO"
+      },
+      "HTST": {
+        "type": "HTST_PASTEURIZER",
+        "access": "ReadWrite"
+      },
+      "Vat1": {
+        "type": "CHEESE_VAT"
+      },
+      "Vat2": {
+        "type": "CHEESE_VAT"
+      },
+      "Vat3": {
+        "type": "CHEESE_VAT"
+      },
+      "Vat4": {
+        "type": "CHEESE_VAT"
+      },
+      "Vat5": {
+        "type": "CHEESE_VAT"
+      },
+      "Vat6": {
+        "type": "CHEESE_VAT"
+      },
+      "Cheddar": {
+        "type": "CHEDDARING",
+        "access": "ReadWrite"
+      },
+      "Mozz": {
+        "type": "MOZZ_LINE"
+      },
+      "Brine": {
+        "type": "BRINE_SYSTEM",
+        "access": "ReadWrite"
+      },
+      "Room1": {
+        "type": "RIPENING_ROOM",
+        "access": "ReadWrite"
+      },
+      "Room2": {
+        "type": "RIPENING_ROOM",
+        "access": "ReadWrite"
+      },
+      "Room3": {
+        "type": "RIPENING_ROOM",
+        "access": "ReadWrite"
+      },
+      "Pkg": {
+        "type": "PACKAGING_LINE",
+        "access": "ReadWrite"
+      },
+      "Plant": {
+        "type": "PLANT_STATUS"
+      },
+      "HMI": {
+        "type": "HMI_CMD",
+        "access": "ReadWrite"
+      }
+    },
+    "cheese": {
+      "recipes": {
+        "CHEDDAR-MILD": {
+          "prefix": "CH",
+          "product": "cheddar",
+          "fillL": 18000,
+          "setTemp": 31,
+          "cookTemp": 38.5,
+          "ripenMin": 45,
+          "setMin": 30,
+          "cutMin": 15,
+          "cookMin": 35,
+          "stirMin": 35,
+          "drainMin": 15,
+          "cipMin": 15,
+          "milkpH": 6.65,
+          "ripenpH": 6.58,
+          "cutpH": 6.5,
+          "drainpH": 6.2,
+          "millpH": 5.4,
+          "yieldPct": 10.2,
+          "rennetLper1000": 0.2,
+          "starterPct": 1
+        },
+        "MOZZ-LMPS": {
+          "prefix": "MZ",
+          "product": "mozzarella",
+          "fillL": 18000,
+          "setTemp": 33,
+          "cookTemp": 41,
+          "ripenMin": 30,
+          "setMin": 25,
+          "cutMin": 10,
+          "cookMin": 25,
+          "stirMin": 30,
+          "drainMin": 15,
+          "cipMin": 15,
+          "milkpH": 6.65,
+          "ripenpH": 6.55,
+          "cutpH": 6.45,
+          "drainpH": 6.05,
+          "stretchpH": 5.25,
+          "yieldPct": 10.8,
+          "rennetLper1000": 0.18,
+          "starterPct": 1.2
+        }
+      },
+      "vatRecipes": [
+        "CHEDDAR-MILD",
+        "CHEDDAR-MILD",
+        "CHEDDAR-MILD",
+        "CHEDDAR-MILD",
+        "CHEDDAR-MILD",
+        "MOZZ-LMPS"
+      ],
+      "tankerIntervalMin": 50,
+      "tankerVolumeL": {
+        "min": 21000,
+        "max": 24500
+      },
+      "unloadLpm": 800,
+      "sampleMin": 8,
+      "rinseMin": 6,
+      "siloCapacityL": 120000,
+      "holdTubeL": 202.5,
+      "htstCipAfterH": 16,
+      "htstCipMin": 45,
+      "cheddaringTauS": 5000,
+      "millCapacityKgph": 4500,
+      "blockKg": 18.3,
+      "packIdealBpm": 4,
+      "shipBlocksPerH": 250,
+      "equipmentFaults": true,
+      "faultMtbfH": {
+        "VAT_AGITATOR": 300,
+        "CHED_MILL_JAM": 120,
+        "PKG_SEAL_FAULT": 60,
+        "BLOCKFORMER_VAC": 200,
+        "RCV_PUMP_FAULT": 250,
+        "STRETCHER_FAULT": 200
+      }
+    }
+  }
+}

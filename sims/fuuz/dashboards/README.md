@@ -18,6 +18,14 @@ and UOP bits, the MQTT Unified Namespace, or the MTConnect device model.
 | Plant Sim FANUC Robot Dashboard | `/simsRobot/plantSimFanucRobotDashboard` | `simsRobotModbus` (Modbus TCP) |
 | Plant Sim MQTT Factory Dashboard | `/simsMqtt/plantSimMqttFactoryDashboard` | `simsMqttFactory` (MQTT, UNS + Sparkplug B) |
 | Plant Sim AI Data Center Dashboard | `/simsAidc/plantSimAiDataCenterDashboard` | `simsAidcModbus` (Modbus TCP) + the GPU snapshot on `simsAidcIngestServer` (two streams, GPU heat map) |
+| Plant Sim Aerospace Plant Dashboard | `/simsAerospace/plantSimAerospacePlantDashboard` | `simsAerospaceOpcua` (OPC UA) |
+| Plant Sim Cheese Plant Dashboard | `/simsCheese/plantSimCheesePlantDashboard` | `simsCheeseLogix` (EtherNet/IP) |
+| Plant Sim Distillery Dashboard | `/simsDistillery/plantSimDistilleryDashboard` | `simsDistilleryModbus` (Modbus TCP, 8 decoded register blocks) |
+| Plant Sim Auto Assembly Plant Dashboard | `/simsAutoPlant/plantSimAutoAssemblyPlantDashboard` | `simsAutoPlantMqtt` (MQTT, gauges bound to UNS topics) |
+
+The four factory layouts live in `factories.mjs` (appended to `DEVICES`). Extra widget and data options they use:
+`progress` {key,min,max,unit,caption}; MQTT pages put every UNS topic under the key `uns:<area>/<device>/<metric>`;
+`derive` takes `order: 'abcd'|'cdab'` and `i32` for 32-bit pairs. Role menu icons come from `menuIcon`.
 
 ## How it works
 
@@ -66,4 +74,5 @@ node access.mjs         # prints the GraphQL that creates routes, role, policy a
 
 The dashboards need every value, not just changes, so `tools/fuuz-wire.mjs` creates the OPC UA, Logix and
 Modbus subscriptions with `continuousValues: true`. (The EtherNet/IP driver still publishes on change only; the
-flow's starting read covers values that rarely change.)
+flow's starting read covers values that rarely change; it passes a program-scoped tag's `scope`, or the whole read fails. The
+Modbus driver publishes a register block only when its words change, whatever `continuousValues` says.)

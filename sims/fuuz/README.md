@@ -11,6 +11,10 @@ gateway starts reading it, with no other setup.
 | `simsLogix`: Plant Sim ControlLogix EtherNet-IP | [enip-logix](../apps/enip-logix) | `simsLogixL83e` (ethernetIpPlc) | 8 tags |
 | `simsRobot`: Plant Sim FANUC Robot (Modbus TCP) | [modbus-fanuc-robot](../apps/modbus-fanuc-robot) | `simsRobotModbus` (modbusTCP) | 6 register blocks |
 | `simsMqtt`: Plant Sim MQTT Factory | [mqtt-factory](../apps/mqtt-factory) | `simsMqttFactory` (mqttClient) | 2 topics (UNS, Sparkplug B) |
+| `simsAerospace`: Plant Sim Aerospace Plant | [opcua-aerospace](../apps/opcua-aerospace) | `simsAerospaceOpcua` (opcuaClient) | 18 nodes |
+| `simsCheese`: Plant Sim Cheese Plant | [enip-cheese](../apps/enip-cheese) | `simsCheeseLogix` (ethernetIpPlc, 172.30.0.92) | 18 tags |
+| `simsDistillery`: Plant Sim Distillery | [modbus-distillery](../apps/modbus-distillery) | `simsDistilleryModbus` (modbusTCP) | 8 register blocks |
+| `simsAutoPlant`: Plant Sim Auto Assembly Plant | [mqtt-auto-plant](../apps/mqtt-auto-plant) | `simsAutoPlantMqtt` (mqttClient, broker `auto-broker`) | 2 topics (UNS, Sparkplug B) |
 
 The MTConnect CNCs have their own package with flows, because Fuuz has no MTConnect driver. See
 [apps/mtconnect-cnc/fuuz](../apps/mtconnect-cnc/fuuz/README.md). The AI data center pod also has its own package (`simsAidc`:
@@ -63,6 +67,16 @@ To change what a package selects, edit `packages.json`. The subscription keys ar
 - The shared **Plant Simulators** role, its policy group and policy. Every package ships the same records with
   the same ids, and the role's menu links every dashboard. After installing, assign yourself the role
   (Access Control → Users) and switch to it.
+
+The four factory packages are 1.0.0, exported 2026-11-29 (`Plant Sim Aerospace Plant@1.0.0.fuuz`, `Plant Sim Cheese
+Plant@1.0.0.fuuz`, `Plant Sim Distillery@1.0.0.fuuz`, `Plant Sim Auto Assembly Plant@1.0.0.fuuz`), each linter clean.
+Their devices and subscriptions come from `tools/fuuz-wire-factories.mjs`; build them with
+`node package.mjs --only simsAerospace,simsCheese,simsDistillery,simsAutoPlant --emit ./out`.
+
+**Installer note per factory package** (see the known issue below): Aerospace shares `nodeValues` with Food Plant and MES,
+Cheese shares `tagValues` with Logix, Distillery shares `modbusValues` with Robot and the AI pod, Auto Plant shares
+`mqttTopics` with MQTT Factory. In a tenant that already has any of those, install the package and then create its
+subscriptions with `createDeviceSubscription` (`node ../tools/fuuz-wire.mjs --only <device> --emit <dir>`).
 
 ## Known issue: the installer rejects a second package with the same subscription type
 

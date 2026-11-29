@@ -68,7 +68,7 @@ const SEED = `(
         $r := $call("opcuaRead", $append([], $subs.{ "nodeId": configuration.nodes[0] }));
         $map($subs, function($s, $i) { { "k": $key($s), "v": $pick($r, $s, $i, $s.configuration.nodes[0]) } })
       ) : $t = "tagValues" ? (
-        $r := $call("plcReadTags", $append([], $subs.{ "tag": configuration.tag, "type": configuration.type }));
+        $r := $call("plcReadTags", $append([], $subs.{ "tag": configuration.tag, "type": configuration.type, "scope": configuration.scope }));
         $map($subs, function($s, $i) { { "k": $key($s), "v": $pick($r, $s, $i, $s.configuration.tag) } })
       ) : $t = "modbusValues" ? (
         $fn := { "Holding Register": "modbusReadHoldingRegister", "Input Register": "modbusReadInputRegister", "Discrete Input": "modbusReadDiscreteInput", "Coil": "modbusReadCoil" };

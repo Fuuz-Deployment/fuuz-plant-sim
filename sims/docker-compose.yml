@@ -27,6 +27,11 @@ include:
   - apps/i3x-packaging/docker-compose.yml
   - apps/ai-datacenter/docker-compose.yml
   - apps/modbus-energy/docker-compose.yml
+  # factories:
+  - apps/opcua-aerospace/docker-compose.yml
+  - apps/enip-cheese/docker-compose.yml
+  - apps/modbus-distillery/docker-compose.yml
+  - apps/mqtt-auto-plant/docker-compose.yml
 
 networks:
   plant-floor:

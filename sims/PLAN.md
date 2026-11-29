@@ -438,6 +438,11 @@ Detail: [apps/modbus-fanuc-robot/PROTOCOL.md](apps/modbus-fanuc-robot/PROTOCOL.m
 | drive-l3-filler (ACS880 + FENA-21, `apps/modbus-energy`) | 172.30.0.66 | 502 | 5566 | 7066 |
 | i3x-line3 (i3X 1.0, `apps/i3x-packaging`) | 172.30.0.71 | 8000 | 8071 | 7071 |
 | ai-datacenter (`apps/ai-datacenter`) | 172.30.0.81 | 502 · 9400 · 9090 · 80 · 6820 | 5581 · 9481 · 9491 · 8481 · 6881 | 7081 |
+| aerospace (`apps/opcua-aerospace`) | 172.30.0.91 | 4840 | 4891 | 7091 |
+| enip-cheese (`apps/enip-cheese`, ControlLogix L85E) | 172.30.0.92 | 44818 tcp/udp | 44892 (tcp) | 7092 |
+| modbus-distillery (`apps/modbus-distillery`) | 172.30.0.93 | 502 | 5593 | 7093 |
+| mqtt-auto-plant publisher (`apps/mqtt-auto-plant`) | 172.30.0.94 | — | — | 7094 |
+| auto-broker (Mosquitto for the auto plant) | 172.30.0.95 | 1883 | 1885 | — |
 
 No clash with the existing stack (4850–4853, 4860, 5700–5750, 8085, 9000, 8812).
 
@@ -577,3 +582,20 @@ were created before the error.
 **MES subscriptions created by hand:** the same 12 records, created with a plain `createDeviceSubscription` in isa88's
 API Explorer, were accepted beside the Food Plant's, which confirms the conflict is only the installer's check. All 12
 showed live MES data in the Event Explorer, so all five simulators now stream into isa88.
+
+**Factory simulators (2026-11-29):** four whole-plant simulators, each researched first (`PROTOCOL.md` with sources,
+every number confirmed or assumed), each on a different native driver: `opcua-aerospace` (ACME Aerostructures Wichita:
+cleanroom layup, autoclave cure recipes with out-of-spec detection, 5-axis trim, UT, CMM with FAI and Cpk, assembly jigs,
+serialized work orders / NCR / MRB; 234 tags, 11 tests), `enip-cheese` (ACME Creamery Green Bay on a ControlLogix
+1756-L85E reusing the enip-logix CIP server: reception, HTST, six vats with batch state machines, cheddaring, brine,
+ripening, packaging; 240 tags, 22 tests), `modbus-distillery` (ACME Distilling Bardstown bourbon behind one Modbus TCP PLC:
+cooker, fermenters, beer still and doubler cuts, spirit receiver, rickhouse with angel's share, scheduled bottling; 219
+tags, 18 tests) and `mqtt-auto-plant` (ACME Motors Spartanburg: press, BIW, paint, GA with takt and andon, EOL, OEE as
+UNS JSON + Sparkplug B on its own broker; 240 tags, 20 tests). All run in Docker on plant-floor (.91–.95). In mesIsa95
+they are wired as 4 devices and 46 subscriptions (`tools/fuuz-wire-factories.mjs`), each has a live dashboard
+(`fuuz/dashboards/factories.mjs`, flow simsDeviceDashboard 1.26.0), a route and a menu entry, and a package
+(`simsAerospace`, `simsCheese`, `simsDistillery`, `simsAutoPlant` 1.0.0) linted clean and exported as .fuuz.
+**Findings:** the Fuuz EtherNet/IP driver decodes Logix STRING tags to text; the dashboard's starting read must pass a
+program-scoped tag's `scope` (fixed in build.mjs); the Modbus driver publishes a block only when its words change
+(`continuousValues` has no effect there); each factory package shares a subscription type with an existing package, so
+the installer's uniqueness bug (fuuz/README.md) applies to all four.

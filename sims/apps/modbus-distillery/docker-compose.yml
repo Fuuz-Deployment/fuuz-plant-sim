@@ -1,0 +1,38 @@
+# ACME Distilling, Bardstown KY (bourbon) on one PLC, Modbus TCP.
+# Runs alone:      docker compose -p plant-sims -f apps/modbus-distillery/docker-compose.yml up -d --build   (from sims/)
+# or with every app: docker compose up -d --build                                                         (from sims/)
+#
+# On the plant-floor network the PLC answers at 172.30.0.93:502, unit 1 (any unit id is answered by default).
+# From this PC: localhost:5593 (Modbus) and http://localhost:7093 (config UI).
+
+services:
+  modbus-distillery:
+    build: { context: ../.., dockerfile: apps/modbus-distillery/Dockerfile }
+    image: plant-sim/modbus-distillery:0.1.0
+    hostname: acme-bds-plc01
+    environment:
+      PRESET: ${MODBUS_DISTILLERY_PRESET:-acme-bardstown}
+      DEVICE_NAME: ${MODBUS_DISTILLERY_DEVICE_NAME:-}
+      TIME_FACTOR: ${MODBUS_DISTILLERY_TIME_FACTOR:-}
+      PROTOCOL_PORT: 502
+      # what the Device page shows clients to use
+      ADVERTISE_HOST: ${MODBUS_DISTILLERY_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${MODBUS_DISTILLERY_PROTOCOL_PORT:-5593}
+    # the image runs as the non-root `node` user; this lets it bind port 502 inside its own network namespace
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    ports:
+      - "${MODBUS_DISTILLERY_UI_PORT:-7093}:8080"         # config UI + control API
+      - "${MODBUS_DISTILLERY_PROTOCOL_PORT:-5593}:502"    # Modbus TCP
+    volumes: ["modbus-distillery-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.93 }
+    restart: unless-stopped
+
+volumes:
+  modbus-distillery-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

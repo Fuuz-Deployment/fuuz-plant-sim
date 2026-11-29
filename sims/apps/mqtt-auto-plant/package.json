@@ -1,0 +1,25 @@
+{
+  "name": "@plant-sim/mqtt-auto-plant",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MQTT automotive assembly plant simulator (ACME Motors Spartanburg): press, body-in-white, paint, GA with andon, EOL test and OEE, publishing UNS JSON and Sparkplug B 3.0 to its own Mosquitto broker.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\"",
+    "make-preset": "node scripts/make-preset.mjs"
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0",
+    "mqtt": "5.16.1",
+    "protobufjs": "8.8.1",
+    "@plant-sim/mqtt-factory": "0.1.0"
+  },
+  "devDependencies": {
+    "aedes": "1.2.0"
+  }
+}

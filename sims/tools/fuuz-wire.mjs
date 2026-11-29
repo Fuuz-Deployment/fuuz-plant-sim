@@ -7,7 +7,7 @@
  *   node tools/fuuz-wire.mjs --teardown [--apply] remove exactly what this tool creates (ids starting sims.)
  *   node tools/fuuz-wire.mjs --emit <dir>       write the create mutations + variables as files, for a GraphQL
  *                                               console such as Fuuz's API Explorer (no tenant credentials needed)
- *   options: --only <device id>   --gateway <id> (default plant-sim-gateway)
+ *   options: --only <device id[,id…]> --gateway <id> (default plant-sim-gateway)
  *
  * Five devices, the ones the gateway has drivers for (it has no S7 or MTConnect driver):
  *   simsFoodPlantOpcua (opcuaClient)  simsMesOpcua (opcuaClient)  simsLogixL83e (ethernetIpPlc)
@@ -24,6 +24,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { factoryDevices } from './fuuz-wire-factories.mjs';
 import { modbusDevice, MODBUS_BLOCKS, modbusSubscription } from '../apps/ai-datacenter/fuuz/build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -120,12 +121,15 @@ export const DEVICES = [
    package build (apps/ai-datacenter/fuuz/build.mjs), which also holds the HTTP side (Prometheus poll flow, ingest server). */
 DEVICES.push({ ...modbusDevice(), uiPort: 7081, async subscriptions() { return MODBUS_BLOCKS.map(b => ({ t: { id: b.key }, row: modbusSubscription(b) })); } });
 
+/* the four factory simulators (tools/fuuz-wire-factories.mjs) */
+DEVICES.push(...factoryDevices(sub));
+
 /* dry-run checks against the running sims (host ports) */
-async function checkOpcua(port, nodeIds) {
+async function checkOpcua(port, nodeIds, resourcePath) {
   const { OPCUAClient, AttributeIds } = await import('node-opcua');
   const c = OPCUAClient.create({ endpointMustExist: false, connectionStrategy: { maxRetry: 1 } });
   const url = `opc.tcp://localhost:${port}`;
-  await c.connect(url + (port === 4841 ? '/UA/FoodPlant' : '/UA/MES'));
+  await c.connect(url + (resourcePath || (port === 4841 ? '/UA/FoodPlant' : '/UA/MES')));
   const s = await c.createSession();
   const res = await s.read(nodeIds.map(nodeId => ({ nodeId, attributeId: AttributeIds.Value })));
   await s.close(); await c.disconnect();
@@ -162,7 +166,7 @@ const deleteIds = (M, ids) => (ids.length ? gql(`mutation($p:[${M}DeletePayloadI
 
 async function main() {
   const log = (...a) => console.log(...a);
-  const devices = DEVICES.filter(d => !ONLY || d.id === ONLY);
+  const devices = DEVICES.filter(d => !ONLY || ONLY.split(',').includes(d.id));
   T = tenant();
 
   /* 1. plan from the running sims, with checks */
@@ -174,7 +178,7 @@ async function main() {
     const subs = await d.subscriptions(tags, settings);
     let check = '';
     if (d.opcuaPort) {
-      const st = await checkOpcua(d.opcuaPort, subs.map(s => s.row.configuration.nodes[0]));
+      const st = await checkOpcua(d.opcuaPort, subs.map(s => s.row.configuration.nodes[0]), d.opcuaPath);
       const bad = subs.filter((s, i) => st[i] !== 'Good').map((s, i) => s.row.configuration.nodes[0] + '=' + st[i]);
       check = bad.length ? `  !! ${bad.length} node(s) not Good: ${bad.join(', ')}` : '  (every node read Good from the sim)';
       if (bad.length) { process.exitCode = 4; }
