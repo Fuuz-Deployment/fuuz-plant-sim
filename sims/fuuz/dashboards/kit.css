@@ -135,6 +135,11 @@ html,body{margin:0;background:var(--mes-bg-page);color:var(--mes-text-primary);f
 .fz-live{display:flex;flex-direction:column;align-items:flex-end;gap:4px;padding-top:6px}
 .foot{margin-top:16px;color:var(--mes-text-secondary);font-size:12px;display:flex;gap:16px;flex-wrap:wrap}
 svg text{font-family:var(--mes-font)}
+/* AI pod GPU heat map (page.js heatmap widget) */
+.hmtabs{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.hmtabs button{font:inherit;font-size:13px;padding:4px 12px;border-radius:var(--mes-radius-chip);border:1px solid var(--mes-border-control);background:var(--mes-bg-card);color:var(--mes-text-secondary);cursor:pointer}
+.hmtabs button.on{background:var(--mes-bg-selected);color:var(--mes-primary-text);border-color:var(--mes-primary)}
+.hm{display:block}.hm-ax{fill:var(--mes-chart-label);font-size:10px}.hm-rk{font-size:11px;fill:var(--mes-text-secondary)}
 
 /* TreeViewPro look */
 .fz-tree{overflow:auto;outline:none}

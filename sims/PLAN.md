@@ -437,6 +437,7 @@ Detail: [apps/modbus-fanuc-robot/PROTOCOL.md](apps/modbus-fanuc-robot/PROTOCOL.m
 | energy-msb1 (Link150 + 4 × PM5560, `apps/modbus-energy`) | 172.30.0.65 | 502 | 5565 | 7065 |
 | drive-l3-filler (ACS880 + FENA-21, `apps/modbus-energy`) | 172.30.0.66 | 502 | 5566 | 7066 |
 | i3x-line3 (i3X 1.0, `apps/i3x-packaging`) | 172.30.0.71 | 8000 | 8071 | 7071 |
+| ai-datacenter (`apps/ai-datacenter`) | 172.30.0.81 | 502 · 9400 · 9090 · 80 · 6820 | 5581 · 9481 · 9491 · 8481 · 6881 | 7081 |
 
 No clash with the existing stack (4850–4853, 4860, 5700–5750, 8085, 9000, 8812).
 

@@ -17,6 +17,7 @@ and UOP bits, the MQTT Unified Namespace, or the MTConnect device model.
 | Plant Sim ControlLogix Dashboard | `/simsLogix/plantSimControlLogixDashboard` | `simsLogixL83e` (EtherNet/IP) |
 | Plant Sim FANUC Robot Dashboard | `/simsRobot/plantSimFanucRobotDashboard` | `simsRobotModbus` (Modbus TCP) |
 | Plant Sim MQTT Factory Dashboard | `/simsMqtt/plantSimMqttFactoryDashboard` | `simsMqttFactory` (MQTT, UNS + Sparkplug B) |
+| Plant Sim AI Data Center Dashboard | `/simsAidc/plantSimAiDataCenterDashboard` | `simsAidcModbus` (Modbus TCP) + the GPU snapshot on `simsAidcIngestServer` (two streams, GPU heat map) |
 
 ## How it works
 

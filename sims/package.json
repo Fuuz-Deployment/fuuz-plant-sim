@@ -19,6 +19,7 @@
     "apps/s7-siemens",
     "apps/enip-logix",
     "apps/i3x-packaging",
+    "apps/ai-datacenter",
     "apps/modbus-energy"
   ],
   "scripts": {

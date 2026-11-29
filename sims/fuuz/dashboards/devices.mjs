@@ -9,9 +9,14 @@
  *   derive   { subKey: [{ key, i | bit | float, signed, scale, map }] }   values pulled out of register blocks
  * Widgets: gauge {key,min,max,unit,dp,bands:[[from,color]]} · kpi/counter {key,unit,dp} · state {key,map}
  *          lamp {key,on,off,color} · text {key} · trend {label,series:[{key,label,color,step}],span,min,max,h}
- *          bits {key,names,alarm} · uns · sparkplug {by: type|node}
+ *          bits {key,names,alarm} · uns · sparkplug {by: type|node} · heatmap {metric: temp|util|power} (AI pod GPU snapshot)
+ *   streams  [{kind, driverType, driver, device, subType, subKey}]   several subscriptions on one page (default: the device)
+ *   derive   also { u32 } (high word first), { bits: n } (word → bool[n]), { invalid: 0x8000 } (bad-quality sentinel → no value)
  */
+import { allPoints } from '../../apps/ai-datacenter/src/points.mjs';
+
 const G = 'plant-sim-gateway';
+const AIDC_POINTS = allPoints();
 /* MUI palette, as the platform's React screens use */
 const GREEN = '#2e7d32', AMBER = '#ed6c02', RED = '#d32f2f', BLUE = '#0288d1', GREY = '#757575', PURPLE = '#3949ab', TEAL = '#00897b';
 
@@ -236,3 +241,85 @@ DEVICES.push(
       { type: 'trend', label: 'Feedrate', series: [{ key: 'v:DMGpath_feedrate1', label: 'Path feedrate', color: AMBER }] }],
     [{ type: 'kpi', key: 'v:DMGtoolnumber1', label: 'Tool' }, { type: 'kpi', key: 'v:DMGBact', label: 'B axis', unit: '°' }, { type: 'state', key: 'v:DMGcutting1', label: 'Cutting', map: { ON: ['Cutting', GREEN], OFF: ['Not cutting', GREY] } }])
 );
+
+/* AI data center pod (package simsAidc, apps/ai-datacenter/fuuz). Two streams: the EPMS / BMS gateway's Modbus register
+   blocks (decoded with `derive` from the simulator's own point map) and the GPU snapshot the edge flow posts to the
+   HTTP Server subscription every 5 s (heat map, g:* summary keys). */
+const AIDC_BLOCK_OF = { site: 'site', cduA: 'cduA', cduB: 'cduB', upsA: 'upsA', upsB: 'upsB', plant: 'plant', rack1: 'racks', rack2: 'racks', rack3: 'racks', rack4: 'racks', crah1: 'crahs', crah2: 'crahs' };
+const AIDC_SUB_BASE = { site: 0, cduA: 100, cduB: 200, upsA: 300, upsB: 400, plant: 700, racks: 500, crahs: 600, setpoints: 1000 };
+const aidcDerive = {};
+for (const p of AIDC_POINTS) {
+  const sub = p.block === 'setpoints' ? 'setpoints' : AIDC_BLOCK_OF[p.block];
+  const d = { key: p.id, i: p.address - AIDC_SUB_BASE[sub] };
+  if (p.format === 'uint32') { d.u32 = true; } else { if (p.format === 'int16') { d.signed = true; d.invalid = 0x8000; } else if (p.scale > 1) { d.invalid = 0xFFFF; } if (p.scale > 1) { d.scale = 1 / p.scale; } }
+  (aidcDerive[sub] ||= []).push(d);
+  if (/AlarmWord1$/.test(p.id)) { aidcDerive[sub].push({ key: 'alarms1', i: d.i, bits: 16 }); }
+  if (/AlarmWord2$/.test(p.id)) { aidcDerive[sub].push({ key: 'alarms2', i: d.i, bits: 4 }); }
+}
+const PT = Object.fromEntries(AIDC_POINTS.map(p => [p.id, p]));
+const lbl = (id, label) => ({ label: label || PT[id].label, unit: PT[id].unit || undefined, dp: PT[id].scale >= 1000 ? 3 : PT[id].scale >= 100 ? 2 : PT[id].scale >= 10 ? 1 : 0 });
+const CDU_ST = { 0: ['Off', GREY], 1: ['Running', GREEN], 2: ['Standby', BLUE], 3: ['Alarm', AMBER], 4: ['Fault', RED] };
+const UPS_MODE = { 0: ['Off', GREY], 1: ['Online', GREEN], 2: ['Eco', TEAL], 3: ['On battery', AMBER], 4: ['Bypass', AMBER], 5: ['Fault', RED] };
+const PLANT_MODE = { 0: ['Off', GREY], 1: ['Free cooling', TEAL], 2: ['Mechanical', BLUE], 3: ['Hybrid (trim chiller)', BLUE], 4: ['Fault', RED] };
+const PHASE = { 0: ['Idle', GREY], 1: ['Training', GREEN], 2: ['Checkpoint', BLUE], 3: ['Restarting', AMBER], 4: ['Drained', GREY] };
+const UTIL = { 0: ['Utility', GREEN], 1: ['Outage (UPS battery)', RED], 2: ['On generator', AMBER] };
+const TEMP_BANDS = [[0, TEAL], [80, AMBER], [87, RED]];
+const AIDC_SUBS = {
+  site: { label: 'Site / EPMS', note: 'Input 0+23' }, cduA: { label: 'CDU-A', note: 'Input 100+24' }, cduB: { label: 'CDU-B', note: 'Input 200+24' },
+  upsA: { label: 'UPS-A', note: 'Input 300+15' }, upsB: { label: 'UPS-B', note: 'Input 400+15' }, plant: { label: 'Heat rejection plant', note: 'Input 700+13' },
+  racks: { label: 'Racks R01-R04', note: 'Input 500+76' }, crahs: { label: 'CRAH-1 / CRAH-2', note: 'Input 600+41' }, setpoints: { label: 'Setpoints', note: 'Holding 1000+9' },
+  gpu: { label: 'GPU snapshot (Prometheus)', note: 'HTTP Server /aidc/gpu, posted by simsAidcPoll every 5 s' }
+};
+['SITE_PUE', 'SITE_ItKw', 'SITE_FacilityKw', 'SITE_CoolingKw', 'SITE_GpuUtil', 'SITE_GpusThrottling', 'SITE_JobsRunning', 'SITE_JobsPending', 'CDUA_SupplyTemp', 'CDUA_ReturnTemp', 'CDUA_Flow', 'CDUB_SupplyTemp', 'CDUB_Flow',
+  'UPSA_LoadPct', 'UPSB_LoadPct', 'UPSA_BatterySoc', 'R01_Kw', 'R02_Kw', 'R03_Kw', 'R04_Kw', 'R01_GpuTempMax', 'R01_InletTemp', 'PLANT_FwsSupplyTemp', 'PLANT_OutdoorTemp', 'SP_GpuPowerCapW'].forEach(id => { AIDC_SUBS[id] = lbl(id); });
+const rackGauges = [1, 2, 3, 4].map(k => ({ type: 'gauge', key: `R0${k}_Kw`, label: `Rack R0${k} power`, unit: 'kW', min: 0, max: 132, dp: 1, bands: [[0, TEAL], [110, AMBER], [125, RED]] }));
+DEVICES.push({
+  package: 'simsAidc', module: 'simsAidc', screenId: 'plantSimAiDataCenterDashboard', device: 'simsAidcModbus', gateway: G, driverType: 'modbus', driver: 'modbusTCP', subType: 'modbusValues',
+  screen: 'Plant Sim AI Data Center Dashboard', route: 'AI Data Center Dashboard', icon: 'gpu',
+  title: 'AI Pod 1 · 4 × GB200 NVL72 (288 GPUs)', subtitle: 'EPMS / BMS gateway over Modbus TCP (CDUs, UPS, racks, CRAHs, plant) · GPUs and Slurm from Prometheus via the edge flow',
+  chips: ['Modbus TCP', 'modbusTCP', 'Prometheus', 'dcgm-exporter', 'Slurm', '9 blocks + GPU snapshot'],
+  streams: [{ kind: 'modbus' }, { kind: 'aidc', driverType: 'server', driver: 'HTTPServer', device: 'simsAidcIngestServer', subType: 'httpEndpoint', subKey: 'gpu' }],
+  subs: AIDC_SUBS, derive: aidcDerive,
+  sections: [
+    { title: 'Site', cols: 'g4', widgets: [
+      { type: 'gauge', key: 'SITE_PUE', label: 'PUE', unit: '', min: 1, max: 1.6, dp: 3, bands: [[1, TEAL], [1.3, AMBER], [1.45, RED]] },
+      { type: 'kpi', key: 'SITE_ItKw', label: 'IT power', unit: 'kW', dp: 1 },
+      { type: 'kpi', key: 'SITE_FacilityKw', label: 'Facility power', unit: 'kW', dp: 1 },
+      { type: 'gauge', key: 'SITE_GpuUtil', label: 'Cluster GPU utilisation', unit: '%', min: 0, max: 100, dp: 1 } ] },
+    { title: 'GPU fleet · Prometheus (dcgm-exporter) every 5 s', cols: 'g1', widgets: [{ type: 'heatmap', label: 'GPU heat map (rack × tray × GPU)', metric: 'temp', every: 5 }] },
+    { title: 'Compute and jobs', cols: 'g4', widgets: [
+      { type: 'kpi', key: 'g:tempMax', label: 'Hottest GPU', unit: '°C', dp: 0 }, { type: 'kpi', key: 'g:powerKw', label: 'GPU power (DCGM)', unit: 'kW', dp: 1 },
+      { type: 'kpi', key: 'g:throttling', label: 'GPUs throttling', dp: 0 }, { type: 'state', key: 'SITE_Phase', label: 'Training job', map: PHASE },
+      { type: 'kpi', key: 'g:jobsRunning', label: 'Slurm jobs running', dp: 0 }, { type: 'kpi', key: 'g:jobsPending', label: 'Slurm jobs pending', dp: 0 },
+      { type: 'kpi', key: 'g:gpusReporting', label: 'GPUs reporting', dp: 0 }, { type: 'kpi', key: 'SP_GpuPowerCapW', label: 'GPU power cap', unit: 'W', dp: 0 } ] },
+    { title: 'Racks', cols: 'g4', widgets: rackGauges },
+    { title: 'Liquid cooling (TCS)', cols: 'g4', widgets: [
+      { type: 'gauge', key: 'CDUA_SupplyTemp', label: 'CDU-A supply', unit: '°C', min: 20, max: 45, dp: 1, bands: [[20, TEAL], [34, AMBER], [36, RED]] },
+      { type: 'gauge', key: 'CDUB_SupplyTemp', label: 'CDU-B supply', unit: '°C', min: 20, max: 45, dp: 1, bands: [[20, TEAL], [34, AMBER], [36, RED]] },
+      { type: 'state', key: 'CDUA_Status', label: 'CDU-A', map: CDU_ST }, { type: 'state', key: 'CDUB_Status', label: 'CDU-B', map: CDU_ST },
+      { type: 'kpi', key: 'CDUA_Flow', label: 'CDU-A flow', unit: 'L/min', dp: 0 }, { type: 'kpi', key: 'CDUB_Flow', label: 'CDU-B flow', unit: 'L/min', dp: 0 },
+      { type: 'kpi', key: 'CDUA_DiffPressure', label: 'Loop ΔP', unit: 'kPa', dp: 1 }, { type: 'kpi', key: 'CDUA_HeatLoad', label: 'CDU-A heat', unit: 'kW', dp: 1 } ] },
+    { title: 'Power', cols: 'g4', widgets: [
+      { type: 'gauge', key: 'UPSA_LoadPct', label: 'UPS-A load', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, TEAL], [50, AMBER], [80, RED]] },
+      { type: 'gauge', key: 'UPSB_LoadPct', label: 'UPS-B load', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, TEAL], [50, AMBER], [80, RED]] },
+      { type: 'state', key: 'UPSA_Mode', label: 'UPS-A', map: UPS_MODE }, { type: 'state', key: 'UPSB_Mode', label: 'UPS-B', map: UPS_MODE },
+      { type: 'state', key: 'SITE_UtilityState', label: 'Utility', map: UTIL }, { type: 'kpi', key: 'UPSA_BatterySoc', label: 'UPS-A battery', unit: '%', dp: 1 },
+      { type: 'kpi', key: 'SITE_GeneratorKw', label: 'Generator', unit: 'kW', dp: 1 }, { type: 'counter', key: 'SITE_FacilityEnergy', label: 'Facility energy', unit: 'kWh' } ] },
+    { title: 'Air side and heat rejection', cols: 'g4', widgets: [
+      { type: 'kpi', key: 'R01_InletTemp', label: 'R01 inlet air', unit: '°C', dp: 1 }, { type: 'kpi', key: 'CRAH1_SupplyAir', label: 'CRAH-1 supply air', unit: '°C', dp: 1 },
+      { type: 'state', key: 'PLANT_Mode', label: 'Plant', map: PLANT_MODE }, { type: 'kpi', key: 'PLANT_FwsSupplyTemp', label: 'Facility water supply', unit: '°C', dp: 1 },
+      { type: 'kpi', key: 'PLANT_OutdoorTemp', label: 'Outdoor', unit: '°C', dp: 1 }, { type: 'kpi', key: 'PLANT_ChillerKw', label: 'Trim chiller', unit: 'kW', dp: 1 },
+      { type: 'kpi', key: 'PLANT_DryCoolerFan', label: 'Dry cooler fans', unit: '%', dp: 1 }, { type: 'kpi', key: 'SITE_CoolingKw', label: 'Cooling power', unit: 'kW', dp: 1 } ] },
+    { title: 'Alarms (site alarm words)', cols: 'g2', widgets: [
+      { type: 'bits', key: 'alarms1', label: 'Alarm word 1', names: ['CDU-A fault', 'CDU-B fault', 'TCS supply high', 'TCS flow low', 'Leak', 'GPU throttle', 'GPU XID', 'UPS on battery', 'UPS fault', 'Utility outage', 'Generator', 'Chiller trip', 'Rack inlet high', 'Rack power high', 'CRAH fault', 'PUE high'],
+        alarm: ['CDU-A fault', 'CDU-B fault', 'TCS supply high', 'TCS flow low', 'Leak', 'GPU throttle', 'GPU XID', 'UPS on battery', 'UPS fault', 'Utility outage', 'Chiller trip', 'Rack inlet high', 'Rack power high', 'CRAH fault', 'PUE high'] },
+      { type: 'bits', key: 'alarms2', label: 'Alarm word 2', names: ['Job failed', 'CDU pump failover', 'FWS supply high', 'Battery low'], alarm: ['Job failed', 'CDU pump failover', 'FWS supply high', 'Battery low'] } ] },
+    { title: 'Trends', cols: 'g2', widgets: [
+      { type: 'trend', label: 'Power', unit: 'kW', series: [{ key: 'SITE_FacilityKw', label: 'Facility', color: PURPLE }, { key: 'SITE_ItKw', label: 'IT', color: TEAL }, { key: 'g:powerKw', label: 'GPUs (DCGM)', color: AMBER }] },
+      { type: 'trend', label: 'PUE', series: [{ key: 'SITE_PUE', label: 'PUE', color: TEAL, dp: 3 }] },
+      { type: 'trend', label: 'Hottest GPU per rack', unit: '°C', series: [1, 2, 3, 4].map((k, i) => ({ key: `R0${k}_GpuTempMax`, label: `R0${k}`, color: [TEAL, PURPLE, AMBER, BLUE][i] })) },
+      { type: 'trend', label: 'TCS loop', unit: '°C', series: [{ key: 'CDUA_SupplyTemp', label: 'CDU-A supply', color: TEAL }, { key: 'CDUA_ReturnTemp', label: 'CDU-A return', color: RED }, { key: 'PLANT_FwsSupplyTemp', label: 'FWS supply', color: BLUE }] },
+      { type: 'trend', label: 'CDU flow', unit: 'L/min', series: [{ key: 'CDUA_Flow', label: 'CDU-A', color: TEAL }, { key: 'CDUB_Flow', label: 'CDU-B', color: PURPLE }] },
+      { type: 'trend', label: 'UPS load', unit: '%', series: [{ key: 'UPSA_LoadPct', label: 'UPS-A', color: TEAL }, { key: 'UPSB_LoadPct', label: 'UPS-B', color: PURPLE }, { key: 'UPSA_BatterySoc', label: 'UPS-A battery', color: AMBER }] } ] }
+  ]
+});
