@@ -1,0 +1,33 @@
+# i3X packaging line (README.md). Runs alone:
+#   docker compose -f apps/i3x-packaging/docker-compose.yml up -d --build      (from sims/)
+# or with every app from the root compose. The i3X server listens on 8000 at its plant-floor IP
+# (http://172.30.0.71:8000/v1, hostname i3x-line3); host ports are only for tools on the PC.
+# Set I3X_LINE3_TOKEN to require "Authorization: Bearer <token>" (everything but /v1/info).
+
+services:
+  i3x-line3:
+    build: { context: ../.., dockerfile: apps/i3x-packaging/Dockerfile }
+    image: plant-sim/i3x-packaging:0.1.0
+    hostname: i3x-line3
+    environment:
+      PRESET: ${I3X_LINE3_PRESET:-packaging-line-3}
+      DEVICE_NAME: ${I3X_LINE3_NAME:-}
+      PROTOCOL_PORT: 8000
+      I3X_AUTH_TOKEN: ${I3X_LINE3_TOKEN:-}
+      ADVERTISE_HOST: ${I3X_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${I3X_LINE3_API_PORT:-8071}
+    ports:
+      - "${I3X_LINE3_UI_PORT:-7071}:8080"     # config UI + control API
+      - "${I3X_LINE3_API_PORT:-8071}:8000"    # i3X REST API (/v1)
+    volumes: ["i3x-line3-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.71 }
+    restart: unless-stopped
+
+volumes:
+  i3x-line3-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

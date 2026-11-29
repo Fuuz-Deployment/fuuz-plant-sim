@@ -23,6 +23,9 @@ include:
   - apps/mtconnect-cnc/docker-compose.yml
   - apps/s7-siemens/docker-compose.yml
   - apps/enip-logix/docker-compose.yml
+  # wave 3:
+  - apps/i3x-packaging/docker-compose.yml
+  - apps/ai-datacenter/docker-compose.yml
   # factories:
   - apps/opcua-aerospace/docker-compose.yml
   - apps/enip-cheese/docker-compose.yml

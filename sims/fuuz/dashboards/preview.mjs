@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEVICES } from './devices.mjs';
+import { encode } from '../../apps/ai-datacenter/src/server/modbus.mjs';
+import { allPoints } from '../../apps/ai-datacenter/src/points.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const rd = f => fs.readFileSync(path.join(HERE, f), 'utf8');
@@ -43,6 +45,20 @@ const DEMO = String(function demo(C) {
   var DEVS = ['press-01', 'press-02', 'agv-01', 'agv-02', 'oven-01', 'cnc-03', 'robot-07', 'conveyor-a', 'compressor-1', 'imm-04'], AREAS = ['stamping', 'logistics', 'paint', 'machining', 'assembly', 'molding'];
   function tick() {
     var keys = Object.keys(C.subs || {});
+    if (C.streams && window.__AIDC__) {
+      /* AI pod: the register blocks from a snapshot of the running simulator, wiggled, and the GPU snapshot */
+      var A = window.__AIDC__;
+      Object.keys(A.blocks).forEach(function (k) {
+        var v = A.blocks[k].map(function (w) { return w > 100 && w < 32768 && Math.random() < 0.5 ? w + Math.round((Math.random() - 0.5) * 6) : w; });
+        window.__DASH_DEBUG__.feed({ topic: 'mfgx.tenant.demo.deviceSubscription.modbus.modbusTCP.' + C.device + '.g.modbusValues.sims.' + C.device + '.' + k, value: { address: 0, length: v.length, values: v } }, 'bk', C.streams[0]);
+      });
+      if (Math.random() < 0.3) {
+        var g = JSON.parse(JSON.stringify(A.gpu));
+        g.gpus.temp = g.gpus.temp.map(function (t) { return t == null ? null : t + Math.round((Math.random() - 0.5) * 2); });
+        window.__DASH_DEBUG__.feed({ body: g }, 'bk2', C.streams[1]);
+      }
+      return;
+    }
     if (C.kind === 'mqtt') {
       for (var i = 0; i < 6; i++) {
         var d = DEVS[Math.floor(Math.random() * DEVS.length)], a = AREAS[DEVS.indexOf(d) % AREAS.length];
@@ -59,11 +75,31 @@ const DEMO = String(function demo(C) {
   setInterval(tick, 700); tick();
 });
 
+/* AI pod: a live snapshot of the simulator (sims/apps/ai-datacenter on :7081 / :9491), when it runs */
+let AIDC = null;
+try {
+  const tags = await fetch('http://localhost:7081/api/tags').then(r => r.json());
+  const val = Object.fromEntries(tags.map(t => [t.id, t]));
+  const blocks = {};
+  const SUBS = { site: [0, 23], cduA: [100, 24], cduB: [200, 24], upsA: [300, 15], upsB: [400, 15], plant: [700, 13], racks: [500, 76], crahs: [600, 41], setpoints: [1000, 9] };
+  for (const [k, [a0, n]] of Object.entries(SUBS)) {
+    const w = new Array(n).fill(0);
+    for (const p of allPoints()) { if (p.address >= a0 && p.address < a0 + n) { const t = val[p.id]; encode({ address: p }, t.value, t.quality).forEach((x, i) => { w[p.address - a0 + i] = x; }); } }
+    blocks[k] = w;
+  }
+  const { build } = await import('../../apps/ai-datacenter/fuuz/build.mjs');
+  const { default: jsonata } = await import('../../apps/ai-datacenter/node_modules/jsonata/jsonata.js').catch(() => import('jsonata'));
+  const f = build().flows[0];
+  const body = await fetch('http://localhost:9491' + JSON.parse(f.nodes.find(n => n.id === 'get').data.requestTransform.path)).then(r => r.json());
+  const gpu = await jsonata(f.nodes.find(n => n.id === 'shape').data.transform).evaluate({ response: { body } });
+  AIDC = { blocks, gpu };
+} catch (e) { console.log('AI pod preview without live data (' + e.message + ')'); }
+
 for (const d of DEVICES) {
   const { package: _p, module: _m, screen: _s, route: _r, ...cfg } = d;
-  const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + d.title + '</title><style>' + rd('page.css') + '</style></head><body><div class="wrap" id="root"></div>'
-    + '<script>window.__THEME__=' + JSON.stringify(process.argv[2] || 'dark') + ';window.__DASH__=' + JSON.stringify(cfg) + ';</script>'
-    + '<script>' + rd('page.js') + '</script><script>(' + DEMO + ')(window.__DASH__);</script></body></html>';
+  const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + d.title + '</title><style>' + rd('kit.css') + '</style></head><body><div class="wrap" id="root"></div>'
+    + '<script>window.__THEME__=' + JSON.stringify(process.argv[2] || 'dark') + ';window.__DASH__=' + JSON.stringify(cfg) + ';' + (d.streams && AIDC ? 'window.__AIDC__=' + JSON.stringify(AIDC) + ';' : '') + '</script>'
+    + '<script>' + rd('kit.js') + '</script><script>' + rd('page.js') + '</script><script>(' + DEMO + ')(window.__DASH__);</script></body></html>';
   fs.writeFileSync(path.join(out, d.device + '.html'), html);
 }
 console.log('wrote', DEVICES.length, 'previews to', path.relative(process.cwd(), out));

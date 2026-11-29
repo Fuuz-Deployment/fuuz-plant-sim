@@ -18,6 +18,8 @@
     "apps/mtconnect-cnc",
     "apps/s7-siemens",
     "apps/enip-logix",
+    "apps/i3x-packaging",
+    "apps/ai-datacenter",
     "apps/opcua-aerospace",
     "apps/enip-cheese",
     "apps/modbus-distillery",

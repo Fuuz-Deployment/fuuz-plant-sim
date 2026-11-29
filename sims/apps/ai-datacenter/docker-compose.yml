@@ -1,0 +1,42 @@
+# AI data center pod (Modbus TCP + HTTP). Runs alone:  docker compose -f apps/ai-datacenter/docker-compose.yml up -d --build   (from sims/)
+# or with every app:                                    docker compose up -d --build                                           (from sims/)
+#
+# On the plant-floor network the pod answers at 172.30.0.81 (host name ai-datacenter) on its real ports:
+#   502 Modbus TCP (EPMS / BMS gateway, unit 1)   9400 dcgm-exporter   9090 Prometheus   80 Redfish   6820 slurmrestd
+# From this PC: localhost:5581 (Modbus), :9481 (dcgm), :9491 (Prometheus), :8481 (Redfish), :6881 (slurmrestd), UI http://localhost:7081
+
+services:
+  ai-datacenter:
+    build: { context: ../.., dockerfile: apps/ai-datacenter/Dockerfile }
+    image: plant-sim/ai-datacenter:0.1.0
+    hostname: aidc-pod1
+    environment:
+      PRESET: ${AI_DATACENTER_PRESET:-nvidia-gb200-nvl72-pod}
+      DEVICE_NAME: ${AI_DATACENTER_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${AI_DATACENTER_ADVERTISE_HOST:-localhost}
+      ADVERTISE_MODBUS_PORT: ${AI_DATACENTER_MODBUS_PORT:-5581}
+      ADVERTISE_DCGM_PORT: ${AI_DATACENTER_DCGM_PORT:-9481}
+      ADVERTISE_PROM_PORT: ${AI_DATACENTER_PROM_PORT:-9491}
+      ADVERTISE_REDFISH_PORT: ${AI_DATACENTER_REDFISH_PORT:-8481}
+      ADVERTISE_SLURM_PORT: ${AI_DATACENTER_SLURM_PORT:-6881}
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    ports:
+      - "${AI_DATACENTER_UI_PORT:-7081}:8080"          # config UI + control API
+      - "${AI_DATACENTER_MODBUS_PORT:-5581}:502"       # Modbus TCP
+      - "${AI_DATACENTER_DCGM_PORT:-9481}:9400"        # dcgm-exporter
+      - "${AI_DATACENTER_PROM_PORT:-9491}:9090"        # Prometheus API
+      - "${AI_DATACENTER_REDFISH_PORT:-8481}:80"       # Redfish
+      - "${AI_DATACENTER_SLURM_PORT:-6881}:6820"       # slurmrestd
+    volumes: ["ai-datacenter-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.81 }
+    restart: unless-stopped
+
+volumes:
+  ai-datacenter-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }
