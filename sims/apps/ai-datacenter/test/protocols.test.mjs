@@ -111,6 +111,9 @@ test('Prometheus API: selectors, regex on __name__, aggregation, topk, errors', 
   assert.equal(r.status, 400); assert.equal(r.j.errorType, 'bad_data');
   r = await fetch(`http://127.0.0.1:${P.prom}/api/v1/query`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'query=up%7Bjob%3D%22slurm%22%7D' }).then(x => x.json());
   assert.equal(r.data.result.length, 1);
+  const root = await fetch(`http://127.0.0.1:${P.prom}/`, { redirect: 'manual' });
+  assert.equal(root.status, 302, 'the web UI redirect a status probe sees');
+  assert.equal((await fetch(`http://127.0.0.1:${P.prom}/`)).status, 200);
 });
 
 test('PromQL subset parser', () => {
