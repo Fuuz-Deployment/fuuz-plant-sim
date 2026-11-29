@@ -6,7 +6,7 @@
  *   GET  /namespaces               GET /objecttypes[?namespaceUri]     POST /objecttypes/query
  *   GET  /relationshiptypes[?namespaceUri]                             POST /relationshiptypes/query
  *   GET  /objects[?typeElementId&includeMetadata&root]                 POST /objects/list | /objects/related
- *   POST /objects/value            PUT /objects/value (writable leaves)  POST /objects/history   PUT /objects/history → 501
+ *   POST /objects/value            PUT /objects/value (settings.writeMode)  POST /objects/history   PUT /objects/history (into its own history)
  *   POST /subscriptions | /list | /delete | /register | /unregister | /sync | /stream (SSE)
  *
  * Envelopes: { success, result } · { success:false, responseDetail:{ title, status, detail } } ·
@@ -123,8 +123,37 @@ export async function startServer(sim, opts = {}) {
       specVersion: '1.0',
       serverVersion: i.serverVersion || sim.app.version,
       serverName: i.serverName || sim.cfg.device.name,
-      capabilities: { query: { history: true }, update: { current: true, history: false }, subscribe: { stream: settings().stream !== 'refuse' } }
+      capabilities: { query: { history: true }, update: { current: true, history: settings().historyWrites !== 'off' }, subscribe: { stream: settings().stream !== 'refuse' } }
     };
+  };
+
+  /*
+   * PUT /objects/value is a full-value replace. settings.writeMode:
+   *   'override' (default)  any leaf takes the value as a manual override: a writable tag (a set point) keeps it,
+   *                         a simulated one carries on from it at its next update. A composition's value is split
+   *                         into its components by attribute, recursively.
+   *   'writable'            only writable leaves (and compositions whose changed parts are all writable); else 403.
+   * The value is checked against the attributes first, so a bad write changes nothing.
+   */
+  const writePlan = (o, value, depth = 0) => {
+    const strict = settings().writeMode === 'writable';
+    if (o.tagId) {
+      if (o.writable) { return [[o.tagId, value, 'client']]; }
+      if (strict) { throw new HttpError(403, `Element is read-only: ${o.elementId}`); }
+      return [[o.tagId, value, 'i3x-override']];
+    }
+    if (!o.isComposition) { throw new HttpError(403, `Element has no value to write: ${o.elementId}`); }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) { throw new HttpError(400, `${o.elementId} is a composition: the value must be an object of its attributes`); }
+    if (depth > 20) { throw new HttpError(400, 'composition too deep'); }
+    const byAttr = new Map((o.rel.HasComponent || []).map(cid => space.objects.get(cid)).filter(Boolean).map(c => [c.attribute || c.elementId, c]));
+    const out = [];
+    for (const [attr, v] of Object.entries(value)) {
+      const c = byAttr.get(attr);
+      if (!c) { throw new HttpError(400, `${o.elementId} has no attribute ${attr}`); }
+      if (strict && !c.writable && JSON.stringify(values.vqt(c.elementId)?.value) === JSON.stringify(v)) { continue; }   /* unchanged read-only part */
+      out.push(...writePlan(c, v, depth + 1));
+    }
+    return out;
   };
 
   /* ── routes (paths after the base path) ── */
@@ -174,10 +203,10 @@ export async function startServer(sim, opts = {}) {
         const o = typeof id === 'string' ? space.objects.get(id) : null;
         if (!o) { return fail('elementId', id ?? null, 404, notFound(id)); }
         if (!u.value || typeof u.value !== 'object' || !('value' in u.value)) { return fail('elementId', id, 400, 'updates[].value.value is required'); }
-        if (!o.tagId) { return fail('elementId', id, 403, `Element is not writable: ${id} (write its components)`); }
-        if (!o.writable) { return fail('elementId', id, 403, `Element is read-only: ${id}`); }
-        try { sim.write(o.tagId, u.value.value, 'client'); } catch (e) { return fail('elementId', id, e.status === 403 ? 403 : 400, e.message); }
-        log('info', `write ${id} = ${JSON.stringify(u.value.value)}`);
+        let plan;
+        try { plan = writePlan(o, u.value.value); } catch (e) { return fail('elementId', id, e.status || 400, e.message); }
+        try { for (const [tagId, v, source] of plan) { sim.write(tagId, v, source); } } catch (e) { return fail('elementId', id, e.status === 403 ? 403 : 400, e.message); }
+        log('info', `write ${id} = ${JSON.stringify(u.value.value)} (${plan.length} value${plan.length === 1 ? '' : 's'})`);
         return ok('elementId', id, null);
       }));
     },
@@ -196,7 +225,25 @@ export async function startServer(sim, opts = {}) {
         return ok('elementId', id, r);
       }));
     },
-    'PUT /objects/history': () => { throw new HttpError(501, 'Operation not implemented'); },
+    /* writes into this server's own (in-memory) history: create or replace the record at that timestamp */
+    'PUT /objects/history': (req, url, body) => {
+      if (settings().historyWrites === 'off') { throw new HttpError(501, 'Operation not implemented'); }
+      if (!Array.isArray(body.updates)) { throw new HttpError(400, 'updates: array required'); }
+      return bulk(body.updates.map(u => {
+        const id = u?.elementId;
+        const o = typeof id === 'string' ? space.objects.get(id) : null;
+        if (!o) { return fail('elementId', id ?? null, 404, notFound(id)); }
+        const v = u.value;
+        if (!v || typeof v !== 'object' || !('value' in v) || typeof v.quality !== 'string' || typeof v.timestamp !== 'string') { return fail('elementId', id, 400, 'updates[].value needs value, quality and timestamp'); }
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(v.timestamp) || Number.isNaN(Date.parse(v.timestamp))) { return fail('elementId', id, 400, 'timestamp must be RFC 3339 UTC (…Z)'); }
+        if (!['Good', 'GoodNoData', 'Bad', 'Uncertain'].includes(v.quality)) { return fail('elementId', id, 400, 'quality must be Good, GoodNoData, Bad or Uncertain'); }
+        if ((v.value === null) !== ['Bad', 'GoodNoData'].includes(v.quality)) { return fail('elementId', id, 400, 'null values go with Bad / GoodNoData, and only those'); }
+        if (!o.tagId && !o.isComposition) { return fail('elementId', id, 403, `Element has no value history: ${id}`); }
+        values.put(id, { value: v.value, quality: v.quality, timestamp: v.timestamp });
+        log('info', `history write ${id} @ ${v.timestamp}`);
+        return ok('elementId', id, null);
+      }));
+    },
 
     'POST /subscriptions': (req, url, body) => {
       const clientId = needClient(body);

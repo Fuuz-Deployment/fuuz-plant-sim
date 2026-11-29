@@ -58,11 +58,23 @@ curl.exe -X POST http://localhost:8071/v1/objects/value -H "Content-Type: applic
 | `GET /objects[?root&typeElementId&includeMetadata]`, `POST /objects/list`, `/objects/related` | objects; metadata carries `relationships` (HasParent / HasChildren / HasComponent / ComponentOf / SuppliesTo / SuppliedBy / Monitors / MonitoredBy) |
 | `POST /objects/value` | VQT; a composition's value is `{ attribute: value }`; `maxDepth` 0 / N adds `components` |
 | `POST /objects/history` | newest first, last 120 min in memory (from container start) |
-| `PUT /objects/value` | writes a writable leaf (`cbus-l3-filler-speed-setpoint`); `PUT /objects/history` → 501 |
+| `PUT /objects/value` | writes any leaf or composition (`writeMode: override`): the set point `cbus-l3-filler-speed-setpoint` keeps the value, simulated values take it as an override and move on; `writeMode: writable` allows only writable leaves |
+| `PUT /objects/history` | creates or replaces records in the server's in-memory history (`historyWrites: off` → 501) |
 | `POST /subscriptions`, `/register`, `/sync`, `/stream`, `/list`, `/unregister`, `/delete` | clientId-scoped subscriptions, sequence-numbered sync with acknowledgement, SSE stream |
 
 Element ids are readable and stable: `cbus-l3` (the line), `cbus-l3-filler`, `cbus-l3-filler-speed`,
 `cbus-l3-filler-drive-vibration`, `cbus-l3-oee` …
+
+## CESMII conformance
+
+The official CESMII conformance suite (`conformance-tests` in github.com/cesmii/i3X, branch `1.0`) grades this
+server **Full 1.0 Compliance** (2026-11-29, against the container on plant-floor):
+- **No auth:** 55 passed, 0 failed, 3 skipped, 2 warnings (CORE-05 plain HTTP, CORE-06 no auth).
+- **With `I3X_LINE3_TOKEN` set and `--token`:** 56 passed, 0 failed, 3 skipped, 1 warning (CORE-05).
+
+The skips are SUB-12 and UPD-05, which only apply to servers without streaming or updates, and SUB-13. SUB-13
+saw no pending updates between two immediate syncs, which is expected: this server queues updates only when a
+value changes.
 
 ## Faults as an i3X client sees them
 
@@ -78,7 +90,7 @@ Element ids are readable and stable: `cbus-l3` (the line), `cbus-l3-filler`, `cb
 | tag added / removed / settings changed | the address space is rebuilt at once |
 
 ## Settings (Device page → Protocol settings)
-`port` (8000), `basePath` (`/v1`), `authToken` (empty = no auth; `I3X_AUTH_TOKEN` env overrides; `/info` is
+`port` (8000), `basePath` (`/v1`), `writeMode` (`override` / `writable`), `historyWrites` (`on` / `off`), `authToken` (empty = no auth; `I3X_AUTH_TOKEN` env overrides; `/info` is
 always open), `stream` (`allow` / `refuse` → 501), `historyMinutes`, `historyMaxPoints`, `queueLimit`
 (subscription overflow → 206), `subscriptionTtlS` (300). The model itself (`namespaces`, `objectTypes`,
 `relationshipTypes`, `objects`) is edited as JSON there; leaf data points are ordinary tags whose address is
@@ -89,7 +101,7 @@ always open), `stream` (`allow` / `refuse` → 501), `historyMinutes`, `historyM
 
 ```powershell
 node src/main.mjs                      # UI http://localhost:8080, i3X http://localhost:8000/v1
-npm test                               # 23 tests over HTTP: discovery, values, history, writes, faults, auth, subscriptions, SSE
+npm test                               # 24 tests over HTTP: discovery, values, history, writes, faults, auth, subscriptions, SSE
 docker compose -f apps/i3x-packaging/docker-compose.yml up -d --build     # from sims/ (or the root compose)
 ```
 
