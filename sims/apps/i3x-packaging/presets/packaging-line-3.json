@@ -1,0 +1,3225 @@
+{
+  "title": "Packaging line 3 (i3X)",
+  "description": "Riverbend Beverage Co., Columbus plant, Line 3: PET water line with filler, capper, inspector, labeler, case packer and palletizer, served as a CESMII i3X 1.0 server with ISA-95 hierarchy, compositions and graph relationships.",
+  "device": {
+    "name": "RIVERBEND-I3X",
+    "description": "i3X server over Line 3",
+    "identity": {
+      "vendor": "Riverbend Beverage Co.",
+      "product": "Plant information server",
+      "serverName": "Riverbend Columbus i3X",
+      "serverVersion": "0.1.0"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261129",
+    "run": "run"
+  },
+  "settings": {
+    "port": 8000,
+    "basePath": "/v1",
+    "historyMinutes": 120,
+    "historyMaxPoints": 7200,
+    "queueLimit": 1000,
+    "subscriptionTtlS": 300,
+    "stream": "allow",
+    "authToken": "",
+    "namespaces": [
+      {
+        "uri": "https://cesmii.org/i3x",
+        "displayName": "I3X"
+      },
+      {
+        "uri": "https://isa.org/isa95",
+        "displayName": "ISA-95"
+      },
+      {
+        "uri": "urn:riverbend:packaging:1.0",
+        "displayName": "Riverbend Packaging Equipment"
+      }
+    ],
+    "relationshipTypes": [
+      {
+        "id": "SuppliesTo",
+        "reverse": "SuppliedBy",
+        "namespaceUri": "urn:riverbend:packaging:1.0"
+      },
+      {
+        "id": "Monitors",
+        "reverse": "MonitoredBy",
+        "namespaceUri": "urn:riverbend:packaging:1.0"
+      }
+    ],
+    "objectTypes": [
+      {
+        "elementId": "enterprise-type",
+        "displayName": "Enterprise",
+        "namespaceUri": "https://isa.org/isa95",
+        "sourceTypeId": "Enterprise",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "elementId": "site-type",
+        "displayName": "Site",
+        "namespaceUri": "https://isa.org/isa95",
+        "sourceTypeId": "Site",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "elementId": "area-type",
+        "displayName": "Area",
+        "namespaceUri": "https://isa.org/isa95",
+        "sourceTypeId": "Area",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "elementId": "production-line-type",
+        "displayName": "Production Line",
+        "namespaceUri": "https://isa.org/isa95",
+        "sourceTypeId": "ProductionLine",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "Running",
+                "MinorStop",
+                "Starved",
+                "Blocked",
+                "Fault",
+                "Changeover",
+                "Idle",
+                null
+              ]
+            },
+            "sku": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "orderNumber": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "plannedRate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bottles/min"
+            },
+            "actualRate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bottles/min"
+            },
+            "availability": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "%"
+            },
+            "performance": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "%"
+            },
+            "quality": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "%"
+            },
+            "oee": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "%"
+            },
+            "goodCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "totalCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      },
+      {
+        "elementId": "work-cell-type",
+        "displayName": "Work Cell",
+        "namespaceUri": "https://isa.org/isa95",
+        "sourceTypeId": "WorkCell",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "elementId": "packaging-machine-type",
+        "displayName": "Packaging Machine",
+        "namespaceUri": "urn:riverbend:packaging:1.0",
+        "sourceTypeId": "PackagingMachine",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "Idle",
+                "Execute",
+                "Held",
+                "Suspended",
+                "Stopped",
+                "Aborted",
+                null
+              ]
+            },
+            "speed": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bottles/min"
+            },
+            "goodCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "rejectCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      },
+      {
+        "elementId": "filler-type",
+        "displayName": "Rotary Filler",
+        "namespaceUri": "urn:riverbend:packaging:1.0",
+        "sourceTypeId": "Filler",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "Idle",
+                "Execute",
+                "Held",
+                "Suspended",
+                "Stopped",
+                "Aborted",
+                null
+              ]
+            },
+            "speed": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bottles/min"
+            },
+            "goodCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "rejectCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "speedSetpoint": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bottles/min"
+            },
+            "bowlLevel": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "%"
+            },
+            "productTemperature": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "°C"
+            },
+            "fillVolume": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "mL"
+            },
+            "mainDrive": {
+              "type": "object",
+              "properties": {
+                "current": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "A"
+                },
+                "temperature": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "°C"
+                },
+                "vibration": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "mm/s"
+                },
+                "running": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "inherits": [
+          "packaging-machine-type"
+        ]
+      },
+      {
+        "elementId": "capper-type",
+        "displayName": "Capper",
+        "namespaceUri": "urn:riverbend:packaging:1.0",
+        "sourceTypeId": "Capper",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "Idle",
+                "Execute",
+                "Held",
+                "Suspended",
+                "Stopped",
+                "Aborted",
+                null
+              ]
+            },
+            "speed": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bottles/min"
+            },
+            "goodCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "rejectCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "capTorque": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "N·m"
+            },
+            "capChuteLow": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "mainDrive": {
+              "type": "object",
+              "properties": {
+                "current": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "A"
+                },
+                "temperature": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "°C"
+                },
+                "vibration": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "mm/s"
+                },
+                "running": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "inherits": [
+          "packaging-machine-type"
+        ]
+      },
+      {
+        "elementId": "inspector-type",
+        "displayName": "Fill-Level Inspector",
+        "namespaceUri": "urn:riverbend:packaging:1.0",
+        "sourceTypeId": "FillLevelInspector",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "Idle",
+                "Execute",
+                "Held",
+                "Suspended",
+                "Stopped",
+                "Aborted",
+                null
+              ]
+            },
+            "speed": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bottles/min"
+            },
+            "goodCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "rejectCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "fillHeight": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "mm"
+            },
+            "lowFillRejects": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "capMissingRejects": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "inherits": [
+          "packaging-machine-type"
+        ]
+      },
+      {
+        "elementId": "labeler-type",
+        "displayName": "Roll-Fed Labeler",
+        "namespaceUri": "urn:riverbend:packaging:1.0",
+        "sourceTypeId": "Labeler",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "Idle",
+                "Execute",
+                "Held",
+                "Suspended",
+                "Stopped",
+                "Aborted",
+                null
+              ]
+            },
+            "speed": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bottles/min"
+            },
+            "goodCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "rejectCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "labelRollRemaining": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "%"
+            },
+            "glueTemperature": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "°C"
+            },
+            "mainDrive": {
+              "type": "object",
+              "properties": {
+                "current": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "A"
+                },
+                "temperature": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "°C"
+                },
+                "vibration": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "mm/s"
+                },
+                "running": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "inherits": [
+          "packaging-machine-type"
+        ]
+      },
+      {
+        "elementId": "case-packer-type",
+        "displayName": "Wrap-Around Case Packer",
+        "namespaceUri": "urn:riverbend:packaging:1.0",
+        "sourceTypeId": "CasePacker",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "Idle",
+                "Execute",
+                "Held",
+                "Suspended",
+                "Stopped",
+                "Aborted",
+                null
+              ]
+            },
+            "speed": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bottles/min"
+            },
+            "goodCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "rejectCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "caseRate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "cases/min"
+            },
+            "caseCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "hotMeltTemperature": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "°C"
+            },
+            "mainDrive": {
+              "type": "object",
+              "properties": {
+                "current": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "A"
+                },
+                "temperature": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "°C"
+                },
+                "vibration": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "x-unit": "mm/s"
+                },
+                "running": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "inherits": [
+          "packaging-machine-type"
+        ]
+      },
+      {
+        "elementId": "palletizer-type",
+        "displayName": "Palletizer",
+        "namespaceUri": "urn:riverbend:packaging:1.0",
+        "sourceTypeId": "Palletizer",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "Idle",
+                "Execute",
+                "Held",
+                "Suspended",
+                "Stopped",
+                "Aborted",
+                null
+              ]
+            },
+            "speed": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bottles/min"
+            },
+            "goodCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "rejectCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "palletCount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "currentLayer": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "stretchFilmRemaining": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "%"
+            }
+          }
+        },
+        "inherits": [
+          "packaging-machine-type"
+        ]
+      },
+      {
+        "elementId": "motor-type",
+        "displayName": "Motor Drive",
+        "namespaceUri": "urn:riverbend:packaging:1.0",
+        "sourceTypeId": "MotorDrive",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "current": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "A"
+            },
+            "temperature": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "°C"
+            },
+            "vibration": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "mm/s"
+            },
+            "running": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "elementId": "air-header-type",
+        "displayName": "Compressed Air Header",
+        "namespaceUri": "urn:riverbend:packaging:1.0",
+        "sourceTypeId": "AirHeader",
+        "version": "1.0.0",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "pressure": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "bar"
+            },
+            "flow": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "x-unit": "Nm³/h"
+            }
+          }
+        }
+      },
+      {
+        "elementId": "analog-value-type",
+        "displayName": "Analog Value",
+        "namespaceUri": "https://cesmii.org/i3x",
+        "sourceTypeId": "AnalogValue",
+        "version": "1.0.0",
+        "schema": {
+          "type": "number"
+        }
+      },
+      {
+        "elementId": "counter-type",
+        "displayName": "Counter",
+        "namespaceUri": "https://cesmii.org/i3x",
+        "sourceTypeId": "Counter",
+        "version": "1.0.0",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      {
+        "elementId": "discrete-value-type",
+        "displayName": "Discrete Value",
+        "namespaceUri": "https://cesmii.org/i3x",
+        "sourceTypeId": "DiscreteValue",
+        "version": "1.0.0",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      {
+        "elementId": "text-value-type",
+        "displayName": "Text Value",
+        "namespaceUri": "https://cesmii.org/i3x",
+        "sourceTypeId": "TextValue",
+        "version": "1.0.0",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "elementId": "machine-state-type",
+        "displayName": "Machine State",
+        "namespaceUri": "urn:riverbend:packaging:1.0",
+        "sourceTypeId": "MachineState",
+        "version": "1.0.0",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "Idle",
+            "Execute",
+            "Held",
+            "Suspended",
+            "Stopped",
+            "Aborted"
+          ]
+        }
+      }
+    ],
+    "objects": [
+      {
+        "elementId": "riverbend",
+        "displayName": "Riverbend Beverage Co.",
+        "typeElementId": "enterprise-type",
+        "parentId": null,
+        "isComposition": false,
+        "description": "Enterprise (ISA-95 level 4)."
+      },
+      {
+        "elementId": "cbus",
+        "displayName": "Columbus Plant",
+        "typeElementId": "site-type",
+        "parentId": "riverbend",
+        "isComposition": false,
+        "description": "Bottled water and sports drinks, 3 lines."
+      },
+      {
+        "elementId": "cbus-hall-b",
+        "displayName": "Packaging Hall B",
+        "typeElementId": "area-type",
+        "parentId": "cbus",
+        "isComposition": false,
+        "description": "Lines 3 and 4."
+      },
+      {
+        "elementId": "cbus-air-b",
+        "displayName": "Compressed Air Header B",
+        "typeElementId": "air-header-type",
+        "parentId": "cbus-hall-b",
+        "isComposition": true,
+        "description": "7 bar header feeding Hall B.",
+        "relationships": {
+          "SuppliesTo": [
+            "cbus-l3"
+          ]
+        }
+      },
+      {
+        "elementId": "cbus-l3",
+        "displayName": "Line 3 – PET 500 mL",
+        "typeElementId": "production-line-type",
+        "parentId": "cbus-hall-b",
+        "isComposition": true,
+        "description": "PET still water, 36,000 bottles/h nameplate.",
+        "relationships": {
+          "SuppliedBy": [
+            "cbus-air-b"
+          ]
+        }
+      },
+      {
+        "elementId": "cbus-l3-filling",
+        "displayName": "Filling Cell",
+        "typeElementId": "work-cell-type",
+        "parentId": "cbus-l3",
+        "isComposition": false,
+        "description": "Filler and capper monoblock."
+      },
+      {
+        "elementId": "cbus-l3-inspection",
+        "displayName": "Inspection & Labeling Cell",
+        "typeElementId": "work-cell-type",
+        "parentId": "cbus-l3",
+        "isComposition": false,
+        "description": "Fill-level inspection and labeling."
+      },
+      {
+        "elementId": "cbus-l3-eol",
+        "displayName": "End-of-Line Cell",
+        "typeElementId": "work-cell-type",
+        "parentId": "cbus-l3",
+        "isComposition": false,
+        "description": "Case packing and palletizing."
+      },
+      {
+        "elementId": "cbus-l3-filler",
+        "displayName": "Filler FL-301",
+        "typeElementId": "filler-type",
+        "parentId": "cbus-l3-filling",
+        "isComposition": true,
+        "description": "Krones-style 60-valve rotary gravity filler.",
+        "relationships": {
+          "SuppliesTo": [
+            "cbus-l3-capper"
+          ],
+          "MonitoredBy": [
+            "cbus-l3-inspector"
+          ]
+        }
+      },
+      {
+        "elementId": "cbus-l3-filler-drive",
+        "displayName": "FL-301 Main Drive",
+        "typeElementId": "motor-type",
+        "parentId": "cbus-l3-filler",
+        "isComposition": true,
+        "description": "22 kW main turret drive.",
+        "attribute": "mainDrive"
+      },
+      {
+        "elementId": "cbus-l3-capper",
+        "displayName": "Capper CP-301",
+        "typeElementId": "capper-type",
+        "parentId": "cbus-l3-filling",
+        "isComposition": true,
+        "description": "18-head screw capper, 28 mm PCO caps.",
+        "relationships": {
+          "SuppliedBy": [
+            "cbus-l3-filler"
+          ],
+          "SuppliesTo": [
+            "cbus-l3-inspector"
+          ],
+          "MonitoredBy": [
+            "cbus-l3-inspector"
+          ]
+        }
+      },
+      {
+        "elementId": "cbus-l3-capper-drive",
+        "displayName": "CP-301 Main Drive",
+        "typeElementId": "motor-type",
+        "parentId": "cbus-l3-capper",
+        "isComposition": true,
+        "description": "7.5 kW capper drive.",
+        "attribute": "mainDrive"
+      },
+      {
+        "elementId": "cbus-l3-inspector",
+        "displayName": "Inspector IN-301",
+        "typeElementId": "inspector-type",
+        "parentId": "cbus-l3-inspection",
+        "isComposition": true,
+        "description": "X-ray fill-level and cap-presence inspector with reject kicker.",
+        "relationships": {
+          "SuppliedBy": [
+            "cbus-l3-capper"
+          ],
+          "SuppliesTo": [
+            "cbus-l3-labeler"
+          ],
+          "Monitors": [
+            "cbus-l3-filler",
+            "cbus-l3-capper"
+          ]
+        }
+      },
+      {
+        "elementId": "cbus-l3-labeler",
+        "displayName": "Labeler LB-301",
+        "typeElementId": "labeler-type",
+        "parentId": "cbus-l3-inspection",
+        "isComposition": true,
+        "description": "Roll-fed wrap-around labeler, hot-melt glue.",
+        "relationships": {
+          "SuppliedBy": [
+            "cbus-l3-inspector"
+          ],
+          "SuppliesTo": [
+            "cbus-l3-casepacker"
+          ]
+        }
+      },
+      {
+        "elementId": "cbus-l3-labeler-drive",
+        "displayName": "LB-301 Vacuum Drum Drive",
+        "typeElementId": "motor-type",
+        "parentId": "cbus-l3-labeler",
+        "isComposition": true,
+        "description": "5.5 kW vacuum drum drive.",
+        "attribute": "mainDrive"
+      },
+      {
+        "elementId": "cbus-l3-casepacker",
+        "displayName": "Case Packer CS-301",
+        "typeElementId": "case-packer-type",
+        "parentId": "cbus-l3-eol",
+        "isComposition": true,
+        "description": "Wrap-around case packer, 24-pack (4×6).",
+        "relationships": {
+          "SuppliedBy": [
+            "cbus-l3-labeler"
+          ],
+          "SuppliesTo": [
+            "cbus-l3-palletizer"
+          ]
+        }
+      },
+      {
+        "elementId": "cbus-l3-casepacker-drive",
+        "displayName": "CS-301 Main Drive",
+        "typeElementId": "motor-type",
+        "parentId": "cbus-l3-casepacker",
+        "isComposition": true,
+        "description": "11 kW servo main drive.",
+        "attribute": "mainDrive"
+      },
+      {
+        "elementId": "cbus-l3-palletizer",
+        "displayName": "Palletizer PZ-301",
+        "typeElementId": "palletizer-type",
+        "parentId": "cbus-l3-eol",
+        "isComposition": true,
+        "description": "Robotic layer palletizer with stretch wrapper, 5 layers × 15 cases.",
+        "relationships": {
+          "SuppliedBy": [
+            "cbus-l3-casepacker"
+          ]
+        }
+      }
+    ]
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {
+        "dwellS": {
+          "min": 600,
+          "max": 1800
+        },
+        "next": {
+          "MinorStop": 5,
+          "Starved": 2,
+          "Blocked": 2,
+          "Fault": 1,
+          "Changeover": 0.5
+        }
+      },
+      "MinorStop": {
+        "dwellS": {
+          "min": 15,
+          "max": 90
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Starved": {
+        "dwellS": {
+          "min": 30,
+          "max": 240
+        },
+        "next": {
+          "Running": 1
+        },
+        "alarm": "PREFORM_STARVED"
+      },
+      "Blocked": {
+        "dwellS": {
+          "min": 30,
+          "max": 300
+        },
+        "next": {
+          "Running": 1
+        },
+        "alarm": "PALLETIZER_BLOCKED"
+      },
+      "Fault": {
+        "dwellS": {
+          "min": 120,
+          "max": 600
+        },
+        "next": {
+          "Running": 1
+        },
+        "alarm": "FILLER_VALVE_FAULT"
+      },
+      "Changeover": {
+        "dwellS": {
+          "min": 900,
+          "max": 1800
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Idle": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "LineState",
+      "name": "Line 3 state",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state"
+      },
+      "address": {
+        "elementId": "cbus-l3-state",
+        "parentId": "cbus-l3",
+        "attribute": "state",
+        "typeElementId": "text-value-type"
+      }
+    },
+    {
+      "id": "LineSku",
+      "name": "Line 3 SKU",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "steps",
+        "values": [
+          "RB-W500-24",
+          "RB-W500-24",
+          "RB-SPARK500-24",
+          "RB-W500-12"
+        ],
+        "dwellS": 14400
+      },
+      "address": {
+        "elementId": "cbus-l3-sku",
+        "parentId": "cbus-l3",
+        "attribute": "sku",
+        "typeElementId": "text-value-type"
+      }
+    },
+    {
+      "id": "LineOrder",
+      "name": "Line 3 order",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "steps",
+        "values": [
+          "PO-2611-0412",
+          "PO-2611-0413",
+          "PO-2611-0414",
+          "PO-2611-0415"
+        ],
+        "dwellS": 14400
+      },
+      "address": {
+        "elementId": "cbus-l3-order-number",
+        "parentId": "cbus-l3",
+        "attribute": "orderNumber",
+        "typeElementId": "text-value-type"
+      }
+    },
+    {
+      "id": "LinePlannedRate",
+      "name": "Line 3 planned rate",
+      "description": "",
+      "dataType": "float32",
+      "unit": "bottles/min",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 580
+      },
+      "address": {
+        "elementId": "cbus-l3-planned-rate",
+        "parentId": "cbus-l3",
+        "attribute": "plannedRate",
+        "typeElementId": "analog-value-type"
+      }
+    },
+    {
+      "id": "LineActualRate",
+      "name": "Line 3 actual rate",
+      "description": "",
+      "dataType": "float32",
+      "unit": "bottles/min",
+      "writable": false,
+      "generator": {
+        "type": "follow",
+        "tag": "FillerSpeed",
+        "gain": 1,
+        "offset": 0,
+        "tauS": 20
+      },
+      "address": {
+        "elementId": "cbus-l3-actual-rate",
+        "parentId": "cbus-l3",
+        "attribute": "actualRate",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "LineAvailability",
+      "name": "Line 3 availability",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 82,
+        "max": 96,
+        "mean": 90,
+        "stepSigma": 0.05,
+        "revert": 0.05
+      },
+      "address": {
+        "elementId": "cbus-l3-availability",
+        "parentId": "cbus-l3",
+        "attribute": "availability",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "LinePerformance",
+      "name": "Line 3 performance",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "clamp(LineActualRate / LinePlannedRate * 100, 0, 110)"
+      },
+      "address": {
+        "elementId": "cbus-l3-performance",
+        "parentId": "cbus-l3",
+        "attribute": "performance",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "LineQuality",
+      "name": "Line 3 quality",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "InspectorGood > 0 ? InspectorGood / (InspectorGood + InspectorReject + CapperReject + FillerReject) * 100 : 100"
+      },
+      "address": {
+        "elementId": "cbus-l3-quality",
+        "parentId": "cbus-l3",
+        "attribute": "quality",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "LineOee",
+      "name": "Line 3 OEE",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "LineAvailability * LinePerformance * LineQuality / 10000"
+      },
+      "address": {
+        "elementId": "cbus-l3-oee",
+        "parentId": "cbus-l3",
+        "attribute": "oee",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 60,
+          "deadband": 2,
+          "delayS": 120,
+          "text": "Line 3 OEE below 60 %"
+        }
+      ]
+    },
+    {
+      "id": "LineGood",
+      "name": "Line 3 good bottles",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "InspectorGood"
+      },
+      "address": {
+        "elementId": "cbus-l3-good-count",
+        "parentId": "cbus-l3",
+        "attribute": "goodCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "LineTotal",
+      "name": "Line 3 total bottles",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "FillerGood + FillerReject"
+      },
+      "address": {
+        "elementId": "cbus-l3-total-count",
+        "parentId": "cbus-l3",
+        "attribute": "totalCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "FillerState",
+      "name": "Filler FL-301 state",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "Execute",
+          "MinorStop": "Held",
+          "Starved": "Suspended",
+          "Blocked": "Suspended",
+          "Fault": "Aborted",
+          "Changeover": "Stopped",
+          "Idle": "Idle"
+        },
+        "default": "Idle"
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-state",
+        "parentId": "cbus-l3-filler",
+        "attribute": "state",
+        "typeElementId": "machine-state-type"
+      }
+    },
+    {
+      "id": "FillerSpeedSP",
+      "name": "Filler FL-301 speedSetpoint",
+      "description": "Writable through PUT /objects/value",
+      "dataType": "float32",
+      "unit": "bottles/min",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 600
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-speed-setpoint",
+        "parentId": "cbus-l3-filler",
+        "attribute": "speedSetpoint",
+        "typeElementId": "analog-value-type"
+      },
+      "range": {
+        "min": 0,
+        "max": 660
+      }
+    },
+    {
+      "id": "FillerSpeed",
+      "name": "Filler FL-301 speed",
+      "description": "",
+      "dataType": "float32",
+      "unit": "bottles/min",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? FillerSpeedSP : 0"
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-speed",
+        "parentId": "cbus-l3-filler",
+        "attribute": "speed",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 700
+      },
+      "noise": {
+        "sigma": 2.5
+      }
+    },
+    {
+      "id": "FillerGood",
+      "name": "Filler FL-301 goodCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 9.9,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-good-count",
+        "parentId": "cbus-l3-filler",
+        "attribute": "goodCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "FillerReject",
+      "name": "Filler FL-301 rejectCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 0.02,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-reject-count",
+        "parentId": "cbus-l3-filler",
+        "attribute": "rejectCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "FillerBowlLevel",
+      "name": "Filler FL-301 bowlLevel",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 55,
+        "max": 75,
+        "mean": 65,
+        "stepSigma": 0.3,
+        "revert": 0.05
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-bowl-level",
+        "parentId": "cbus-l3-filler",
+        "attribute": "bowlLevel",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 45,
+          "deadband": 2,
+          "text": "Filler bowl level low"
+        }
+      ]
+    },
+    {
+      "id": "FillerProductTemp",
+      "name": "Filler FL-301 productTemperature",
+      "description": "",
+      "dataType": "float32",
+      "unit": "°C",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 13,
+        "max": 17,
+        "mean": 15,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-product-temperature",
+        "parentId": "cbus-l3-filler",
+        "attribute": "productTemperature",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "FillerFillVolume",
+      "name": "Filler FL-301 fillVolume",
+      "description": "",
+      "dataType": "float32",
+      "unit": "mL",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 499.2,
+            "max": 502.8,
+            "mean": 501,
+            "stepSigma": 0.08,
+            "revert": 0.05
+          }
+        },
+        "default": 0
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-fill-volume",
+        "parentId": "cbus-l3-filler",
+        "attribute": "fillVolume",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 520
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 499.5,
+          "deadband": 0.2,
+          "delayS": 30,
+          "text": "Average fill volume below label claim"
+        }
+      ]
+    },
+    {
+      "id": "FillerDriveCurrent",
+      "name": "FL-301 Main Drive current",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 26.599999999999998,
+            "max": 41.800000000000004,
+            "mean": 32.3,
+            "stepSigma": 0.6333333333333333,
+            "revert": 0.05
+          }
+        },
+        "default": 1.9000000000000001
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-drive-current",
+        "parentId": "cbus-l3-filler-drive",
+        "attribute": "current",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 57
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 39.9,
+          "deadband": 1.14,
+          "delayS": 5,
+          "text": "filler drive current high"
+        }
+      ]
+    },
+    {
+      "id": "FillerDriveTemp",
+      "name": "FL-301 Main Drive temperature",
+      "description": "",
+      "dataType": "float32",
+      "unit": "°C",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 50,
+        "max": 70,
+        "mean": 58,
+        "stepSigma": 0.08,
+        "revert": 0.05
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-drive-temperature",
+        "parentId": "cbus-l3-filler-drive",
+        "attribute": "temperature",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 120
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 68,
+          "deadband": 1,
+          "text": "filler drive temperature high"
+        }
+      ]
+    },
+    {
+      "id": "FillerDriveVibration",
+      "name": "FL-301 Main Drive vibration",
+      "description": "",
+      "dataType": "float32",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 1.2,
+            "max": 4.5,
+            "mean": 2.1,
+            "stepSigma": 0.05,
+            "revert": 0.05
+          }
+        },
+        "default": 0.1
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-drive-vibration",
+        "parentId": "cbus-l3-filler-drive",
+        "attribute": "vibration",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 20
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 4.5,
+          "deadband": 0.2,
+          "delayS": 10,
+          "text": "filler drive vibration high (ISO 10816 zone C)"
+        }
+      ]
+    },
+    {
+      "id": "FillerDriveRunning",
+      "name": "FL-301 Main Drive running",
+      "description": "",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-filler-drive-running",
+        "parentId": "cbus-l3-filler-drive",
+        "attribute": "running",
+        "typeElementId": "discrete-value-type"
+      }
+    },
+    {
+      "id": "CapperState",
+      "name": "Capper CP-301 state",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "Execute",
+          "MinorStop": "Held",
+          "Starved": "Suspended",
+          "Blocked": "Suspended",
+          "Fault": "Aborted",
+          "Changeover": "Stopped",
+          "Idle": "Idle"
+        },
+        "default": "Idle"
+      },
+      "address": {
+        "elementId": "cbus-l3-capper-state",
+        "parentId": "cbus-l3-capper",
+        "attribute": "state",
+        "typeElementId": "machine-state-type"
+      }
+    },
+    {
+      "id": "CapperSpeed",
+      "name": "Capper CP-301 speed",
+      "description": "",
+      "dataType": "float32",
+      "unit": "bottles/min",
+      "writable": false,
+      "generator": {
+        "type": "follow",
+        "tag": "FillerSpeed",
+        "gain": 1,
+        "offset": 0,
+        "tauS": 1
+      },
+      "address": {
+        "elementId": "cbus-l3-capper-speed",
+        "parentId": "cbus-l3-capper",
+        "attribute": "speed",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CapperGood",
+      "name": "Capper CP-301 goodCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 9.88,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-capper-good-count",
+        "parentId": "cbus-l3-capper",
+        "attribute": "goodCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "CapperReject",
+      "name": "Capper CP-301 rejectCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 0.015,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-capper-reject-count",
+        "parentId": "cbus-l3-capper",
+        "attribute": "rejectCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "CapperTorque",
+      "name": "Capper CP-301 capTorque",
+      "description": "",
+      "dataType": "float32",
+      "unit": "N·m",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 1.5,
+            "max": 2.3,
+            "mean": 1.9,
+            "stepSigma": 0.01,
+            "revert": 0.05
+          }
+        },
+        "default": 0
+      },
+      "address": {
+        "elementId": "cbus-l3-capper-cap-torque",
+        "parentId": "cbus-l3-capper",
+        "attribute": "capTorque",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 4
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 1.6,
+          "deadband": 0.05,
+          "delayS": 20,
+          "text": "Cap application torque low"
+        }
+      ]
+    },
+    {
+      "id": "CapperChuteLow",
+      "name": "Capper CP-301 capChuteLow",
+      "description": "",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "square",
+        "low": false,
+        "high": true,
+        "periodS": 2700,
+        "duty": 0.04
+      },
+      "address": {
+        "elementId": "cbus-l3-capper-cap-chute-low",
+        "parentId": "cbus-l3-capper",
+        "attribute": "capChuteLow",
+        "typeElementId": "discrete-value-type"
+      }
+    },
+    {
+      "id": "CapperDriveCurrent",
+      "name": "CP-301 Main Drive current",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 9.799999999999999,
+            "max": 15.400000000000002,
+            "mean": 11.9,
+            "stepSigma": 0.23333333333333334,
+            "revert": 0.05
+          }
+        },
+        "default": 0.7000000000000001
+      },
+      "address": {
+        "elementId": "cbus-l3-capper-drive-current",
+        "parentId": "cbus-l3-capper-drive",
+        "attribute": "current",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 21
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 14.700000000000001,
+          "deadband": 0.42,
+          "delayS": 5,
+          "text": "capper drive current high"
+        }
+      ]
+    },
+    {
+      "id": "CapperDriveTemp",
+      "name": "CP-301 Main Drive temperature",
+      "description": "",
+      "dataType": "float32",
+      "unit": "°C",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 44,
+        "max": 64,
+        "mean": 52,
+        "stepSigma": 0.08,
+        "revert": 0.05
+      },
+      "address": {
+        "elementId": "cbus-l3-capper-drive-temperature",
+        "parentId": "cbus-l3-capper-drive",
+        "attribute": "temperature",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 120
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 62,
+          "deadband": 1,
+          "text": "capper drive temperature high"
+        }
+      ]
+    },
+    {
+      "id": "CapperDriveVibration",
+      "name": "CP-301 Main Drive vibration",
+      "description": "",
+      "dataType": "float32",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 1.2,
+            "max": 4.5,
+            "mean": 2.1,
+            "stepSigma": 0.05,
+            "revert": 0.05
+          }
+        },
+        "default": 0.1
+      },
+      "address": {
+        "elementId": "cbus-l3-capper-drive-vibration",
+        "parentId": "cbus-l3-capper-drive",
+        "attribute": "vibration",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 20
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 4.5,
+          "deadband": 0.2,
+          "delayS": 10,
+          "text": "capper drive vibration high (ISO 10816 zone C)"
+        }
+      ]
+    },
+    {
+      "id": "CapperDriveRunning",
+      "name": "CP-301 Main Drive running",
+      "description": "",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-capper-drive-running",
+        "parentId": "cbus-l3-capper-drive",
+        "attribute": "running",
+        "typeElementId": "discrete-value-type"
+      }
+    },
+    {
+      "id": "InspectorState",
+      "name": "Inspector IN-301 state",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "Execute",
+          "MinorStop": "Held",
+          "Starved": "Suspended",
+          "Blocked": "Suspended",
+          "Fault": "Aborted",
+          "Changeover": "Stopped",
+          "Idle": "Idle"
+        },
+        "default": "Idle"
+      },
+      "address": {
+        "elementId": "cbus-l3-inspector-state",
+        "parentId": "cbus-l3-inspector",
+        "attribute": "state",
+        "typeElementId": "machine-state-type"
+      }
+    },
+    {
+      "id": "InspectorSpeed",
+      "name": "Inspector IN-301 speed",
+      "description": "",
+      "dataType": "float32",
+      "unit": "bottles/min",
+      "writable": false,
+      "generator": {
+        "type": "follow",
+        "tag": "CapperSpeed",
+        "gain": 1,
+        "offset": 0,
+        "tauS": 1
+      },
+      "address": {
+        "elementId": "cbus-l3-inspector-speed",
+        "parentId": "cbus-l3-inspector",
+        "attribute": "speed",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "InspectorGood",
+      "name": "Inspector IN-301 goodCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 9.84,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-inspector-good-count",
+        "parentId": "cbus-l3-inspector",
+        "attribute": "goodCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "InspectorReject",
+      "name": "Inspector IN-301 rejectCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "InspectorLowFill + InspectorCapMissing"
+      },
+      "address": {
+        "elementId": "cbus-l3-inspector-reject-count",
+        "parentId": "cbus-l3-inspector",
+        "attribute": "rejectCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "InspectorFillHeight",
+      "name": "Inspector IN-301 fillHeight",
+      "description": "",
+      "dataType": "float32",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 184.2,
+            "max": 186.4,
+            "mean": 185.3,
+            "stepSigma": 0.04,
+            "revert": 0.05
+          }
+        },
+        "default": 0
+      },
+      "address": {
+        "elementId": "cbus-l3-inspector-fill-height",
+        "parentId": "cbus-l3-inspector",
+        "attribute": "fillHeight",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "InspectorLowFill",
+      "name": "Inspector IN-301 lowFillRejects",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 0.035,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-inspector-low-fill-rejects",
+        "parentId": "cbus-l3-inspector",
+        "attribute": "lowFillRejects",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "InspectorCapMissing",
+      "name": "Inspector IN-301 capMissingRejects",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 0.006,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-inspector-cap-missing-rejects",
+        "parentId": "cbus-l3-inspector",
+        "attribute": "capMissingRejects",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "LabelerState",
+      "name": "Labeler LB-301 state",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "Execute",
+          "MinorStop": "Held",
+          "Starved": "Suspended",
+          "Blocked": "Suspended",
+          "Fault": "Aborted",
+          "Changeover": "Stopped",
+          "Idle": "Idle"
+        },
+        "default": "Idle"
+      },
+      "address": {
+        "elementId": "cbus-l3-labeler-state",
+        "parentId": "cbus-l3-labeler",
+        "attribute": "state",
+        "typeElementId": "machine-state-type"
+      }
+    },
+    {
+      "id": "LabelerSpeed",
+      "name": "Labeler LB-301 speed",
+      "description": "",
+      "dataType": "float32",
+      "unit": "bottles/min",
+      "writable": false,
+      "generator": {
+        "type": "follow",
+        "tag": "InspectorSpeed",
+        "gain": 1,
+        "offset": 0,
+        "tauS": 1.5
+      },
+      "address": {
+        "elementId": "cbus-l3-labeler-speed",
+        "parentId": "cbus-l3-labeler",
+        "attribute": "speed",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "LabelerGood",
+      "name": "Labeler LB-301 goodCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 9.82,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-labeler-good-count",
+        "parentId": "cbus-l3-labeler",
+        "attribute": "goodCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "LabelerReject",
+      "name": "Labeler LB-301 rejectCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 0.01,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-labeler-reject-count",
+        "parentId": "cbus-l3-labeler",
+        "attribute": "rejectCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "LabelerRollRemaining",
+      "name": "Labeler LB-301 labelRollRemaining",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "100 - (t % 3000) / 30"
+      },
+      "address": {
+        "elementId": "cbus-l3-labeler-label-roll-remaining",
+        "parentId": "cbus-l3-labeler",
+        "attribute": "labelRollRemaining",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 8,
+          "text": "Label roll nearly empty: splice soon"
+        }
+      ]
+    },
+    {
+      "id": "LabelerGlueTemp",
+      "name": "Labeler LB-301 glueTemperature",
+      "description": "",
+      "dataType": "float32",
+      "unit": "°C",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 160,
+        "max": 172,
+        "mean": 165,
+        "stepSigma": 0.1,
+        "revert": 0.05
+      },
+      "address": {
+        "elementId": "cbus-l3-labeler-glue-temperature",
+        "parentId": "cbus-l3-labeler",
+        "attribute": "glueTemperature",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 155,
+          "deadband": 1,
+          "text": "Labeler glue temperature low"
+        }
+      ]
+    },
+    {
+      "id": "LabelerDriveCurrent",
+      "name": "LB-301 Vacuum Drum Drive current",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 7.699999999999999,
+            "max": 12.100000000000001,
+            "mean": 9.35,
+            "stepSigma": 0.18333333333333332,
+            "revert": 0.05
+          }
+        },
+        "default": 0.55
+      },
+      "address": {
+        "elementId": "cbus-l3-labeler-drive-current",
+        "parentId": "cbus-l3-labeler-drive",
+        "attribute": "current",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 16.5
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 11.55,
+          "deadband": 0.32999999999999996,
+          "delayS": 5,
+          "text": "labeler drive current high"
+        }
+      ]
+    },
+    {
+      "id": "LabelerDriveTemp",
+      "name": "LB-301 Vacuum Drum Drive temperature",
+      "description": "",
+      "dataType": "float32",
+      "unit": "°C",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 39,
+        "max": 59,
+        "mean": 47,
+        "stepSigma": 0.08,
+        "revert": 0.05
+      },
+      "address": {
+        "elementId": "cbus-l3-labeler-drive-temperature",
+        "parentId": "cbus-l3-labeler-drive",
+        "attribute": "temperature",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 120
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 57,
+          "deadband": 1,
+          "text": "labeler drive temperature high"
+        }
+      ]
+    },
+    {
+      "id": "LabelerDriveVibration",
+      "name": "LB-301 Vacuum Drum Drive vibration",
+      "description": "",
+      "dataType": "float32",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 1.2,
+            "max": 4.5,
+            "mean": 2.1,
+            "stepSigma": 0.05,
+            "revert": 0.05
+          }
+        },
+        "default": 0.1
+      },
+      "address": {
+        "elementId": "cbus-l3-labeler-drive-vibration",
+        "parentId": "cbus-l3-labeler-drive",
+        "attribute": "vibration",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 20
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 4.5,
+          "deadband": 0.2,
+          "delayS": 10,
+          "text": "labeler drive vibration high (ISO 10816 zone C)"
+        }
+      ]
+    },
+    {
+      "id": "LabelerDriveRunning",
+      "name": "LB-301 Vacuum Drum Drive running",
+      "description": "",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-labeler-drive-running",
+        "parentId": "cbus-l3-labeler-drive",
+        "attribute": "running",
+        "typeElementId": "discrete-value-type"
+      }
+    },
+    {
+      "id": "CasePackerState",
+      "name": "Case Packer CS-301 state",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "Execute",
+          "MinorStop": "Held",
+          "Starved": "Suspended",
+          "Blocked": "Suspended",
+          "Fault": "Aborted",
+          "Changeover": "Stopped",
+          "Idle": "Idle"
+        },
+        "default": "Idle"
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-state",
+        "parentId": "cbus-l3-casepacker",
+        "attribute": "state",
+        "typeElementId": "machine-state-type"
+      }
+    },
+    {
+      "id": "CasePackerSpeed",
+      "name": "Case Packer CS-301 speed",
+      "description": "",
+      "dataType": "float32",
+      "unit": "bottles/min",
+      "writable": false,
+      "generator": {
+        "type": "follow",
+        "tag": "LabelerSpeed",
+        "gain": 1,
+        "offset": 0,
+        "tauS": 3
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-speed",
+        "parentId": "cbus-l3-casepacker",
+        "attribute": "speed",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CasePackerRate",
+      "name": "Case Packer CS-301 caseRate",
+      "description": "",
+      "dataType": "float32",
+      "unit": "cases/min",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CasePackerSpeed / 24"
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-case-rate",
+        "parentId": "cbus-l3-casepacker",
+        "attribute": "caseRate",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CasePackerGood",
+      "name": "Case Packer CS-301 goodCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 9.8,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-good-count",
+        "parentId": "cbus-l3-casepacker",
+        "attribute": "goodCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "CasePackerReject",
+      "name": "Case Packer CS-301 rejectCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 0.004,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-reject-count",
+        "parentId": "cbus-l3-casepacker",
+        "attribute": "rejectCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "CasePackerCases",
+      "name": "Case Packer CS-301 caseCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 0,
+        "ratePerS": 0.4083333333333334,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-case-count",
+        "parentId": "cbus-l3-casepacker",
+        "attribute": "caseCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "CasePackerHotMelt",
+      "name": "Case Packer CS-301 hotMeltTemperature",
+      "description": "",
+      "dataType": "float32",
+      "unit": "°C",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 170,
+        "max": 182,
+        "mean": 176,
+        "stepSigma": 0.1,
+        "revert": 0.05
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-hot-melt-temperature",
+        "parentId": "cbus-l3-casepacker",
+        "attribute": "hotMeltTemperature",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CasePackerDriveCurrent",
+      "name": "CS-301 Main Drive current",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 15.399999999999999,
+            "max": 24.200000000000003,
+            "mean": 18.7,
+            "stepSigma": 0.36666666666666664,
+            "revert": 0.05
+          }
+        },
+        "default": 1.1
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-drive-current",
+        "parentId": "cbus-l3-casepacker-drive",
+        "attribute": "current",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 33
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 23.1,
+          "deadband": 0.6599999999999999,
+          "delayS": 5,
+          "text": "casepacker drive current high"
+        }
+      ]
+    },
+    {
+      "id": "CasePackerDriveTemp",
+      "name": "CS-301 Main Drive temperature",
+      "description": "",
+      "dataType": "float32",
+      "unit": "°C",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 42,
+        "max": 62,
+        "mean": 50,
+        "stepSigma": 0.08,
+        "revert": 0.05
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-drive-temperature",
+        "parentId": "cbus-l3-casepacker-drive",
+        "attribute": "temperature",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 120
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 60,
+          "deadband": 1,
+          "text": "casepacker drive temperature high"
+        }
+      ]
+    },
+    {
+      "id": "CasePackerDriveVibration",
+      "name": "CS-301 Main Drive vibration",
+      "description": "",
+      "dataType": "float32",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": {
+            "type": "walk",
+            "min": 1.2,
+            "max": 4.5,
+            "mean": 2.1,
+            "stepSigma": 0.05,
+            "revert": 0.05
+          }
+        },
+        "default": 0.1
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-drive-vibration",
+        "parentId": "cbus-l3-casepacker-drive",
+        "attribute": "vibration",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 20
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 4.5,
+          "deadband": 0.2,
+          "delayS": 10,
+          "text": "casepacker drive vibration high (ISO 10816 zone C)"
+        }
+      ]
+    },
+    {
+      "id": "CasePackerDriveRunning",
+      "name": "CS-301 Main Drive running",
+      "description": "",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "elementId": "cbus-l3-casepacker-drive-running",
+        "parentId": "cbus-l3-casepacker-drive",
+        "attribute": "running",
+        "typeElementId": "discrete-value-type"
+      }
+    },
+    {
+      "id": "PalletizerState",
+      "name": "Palletizer PZ-301 state",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "Execute",
+          "MinorStop": "Held",
+          "Starved": "Suspended",
+          "Blocked": "Held",
+          "Fault": "Aborted",
+          "Changeover": "Stopped",
+          "Idle": "Idle"
+        },
+        "default": "Idle"
+      },
+      "address": {
+        "elementId": "cbus-l3-palletizer-state",
+        "parentId": "cbus-l3-palletizer",
+        "attribute": "state",
+        "typeElementId": "machine-state-type"
+      }
+    },
+    {
+      "id": "PalletizerSpeed",
+      "name": "Palletizer PZ-301 speed",
+      "description": "",
+      "dataType": "float32",
+      "unit": "bottles/min",
+      "writable": false,
+      "generator": {
+        "type": "follow",
+        "tag": "CasePackerSpeed",
+        "gain": 1,
+        "offset": 0,
+        "tauS": 5
+      },
+      "address": {
+        "elementId": "cbus-l3-palletizer-speed",
+        "parentId": "cbus-l3-palletizer",
+        "attribute": "speed",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PalletizerGood",
+      "name": "Palletizer PZ-301 goodCount",
+      "description": "Cases palletized",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CasePackerCases"
+      },
+      "address": {
+        "elementId": "cbus-l3-palletizer-good-count",
+        "parentId": "cbus-l3-palletizer",
+        "attribute": "goodCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "PalletizerReject",
+      "name": "Palletizer PZ-301 rejectCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 0
+      },
+      "address": {
+        "elementId": "cbus-l3-palletizer-reject-count",
+        "parentId": "cbus-l3-palletizer",
+        "attribute": "rejectCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "PalletizerPallets",
+      "name": "Palletizer PZ-301 palletCount",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "floor(CasePackerCases / 75)"
+      },
+      "address": {
+        "elementId": "cbus-l3-palletizer-pallet-count",
+        "parentId": "cbus-l3-palletizer",
+        "attribute": "palletCount",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "PalletizerLayer",
+      "name": "Palletizer PZ-301 currentLayer",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "floor((CasePackerCases % 75) / 15) + 1"
+      },
+      "address": {
+        "elementId": "cbus-l3-palletizer-current-layer",
+        "parentId": "cbus-l3-palletizer",
+        "attribute": "currentLayer",
+        "typeElementId": "counter-type"
+      }
+    },
+    {
+      "id": "PalletizerFilm",
+      "name": "Palletizer PZ-301 stretchFilmRemaining",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "100 - (t % 21600) / 216"
+      },
+      "address": {
+        "elementId": "cbus-l3-palletizer-stretch-film-remaining",
+        "parentId": "cbus-l3-palletizer",
+        "attribute": "stretchFilmRemaining",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 5,
+          "text": "Stretch film roll nearly empty"
+        }
+      ]
+    },
+    {
+      "id": "AirPressure",
+      "name": "Compressed Air Header B pressure",
+      "description": "",
+      "dataType": "float32",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 6.4,
+        "max": 7.3,
+        "mean": 6.9,
+        "stepSigma": 0.01,
+        "revert": 0.05
+      },
+      "address": {
+        "elementId": "cbus-air-b-pressure",
+        "parentId": "cbus-air-b",
+        "attribute": "pressure",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 6.2,
+          "deadband": 0.1,
+          "delayS": 10,
+          "text": "Hall B air header pressure low"
+        }
+      ]
+    },
+    {
+      "id": "AirFlow",
+      "name": "Compressed Air Header B flow",
+      "description": "",
+      "dataType": "float32",
+      "unit": "Nm³/h",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 410 + gauss(0, 8) : 160 + gauss(0, 5)"
+      },
+      "address": {
+        "elementId": "cbus-air-b-flow",
+        "parentId": "cbus-air-b",
+        "attribute": "flow",
+        "typeElementId": "analog-value-type"
+      },
+      "decimals": 1
+    }
+  ],
+  "alarms": [
+    {
+      "id": "FILLER_VALVE_FAULT",
+      "code": "FL301-E117",
+      "text": "Filler FL-301: fill valve 23 not closing",
+      "severity": 800,
+      "category": "equipment"
+    },
+    {
+      "id": "PREFORM_STARVED",
+      "code": "L3-W201",
+      "text": "Line 3 starved: no bottles from the blow molder",
+      "severity": 500,
+      "category": "process"
+    },
+    {
+      "id": "PALLETIZER_BLOCKED",
+      "code": "PZ301-W310",
+      "text": "Palletizer PZ-301 blocked: pallet outfeed full",
+      "severity": 500,
+      "category": "process"
+    },
+    {
+      "id": "CAPPER_JAM",
+      "code": "CP301-E042",
+      "text": "Capper CP-301: cap chute jam",
+      "severity": 700,
+      "category": "equipment"
+    },
+    {
+      "id": "LABEL_SPLICE",
+      "code": "LB301-W088",
+      "text": "Labeler LB-301: label splice failed",
+      "severity": 600,
+      "category": "equipment"
+    },
+    {
+      "id": "ESTOP",
+      "code": "L3-E001",
+      "text": "Line 3 emergency stop pressed",
+      "severity": 1000,
+      "category": "safety"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "filler-fault",
+      "name": "Filler valve fault",
+      "description": "The filler aborts for 4 minutes; the whole line stops behind it.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "state",
+          "state": "Fault"
+        },
+        {
+          "atS": 240,
+          "action": "state",
+          "state": "Running"
+        },
+        {
+          "atS": 241,
+          "action": "releaseState"
+        }
+      ]
+    },
+    {
+      "id": "capper-torque-drift",
+      "name": "Capper torque drifts low",
+      "description": "Cap torque drifts down over two minutes (worn chuck), then recovers.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "CapperTorque",
+            "type": "drift",
+            "params": {
+              "ratePerS": -0.004
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "drive-bearing",
+      "name": "Filler drive bearing wear",
+      "description": "Filler main drive vibration and temperature climb for five minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "FillerDriveVibration",
+            "type": "drift",
+            "params": {
+              "ratePerS": 0.01
+            },
+            "durationS": 300
+          }
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "FillerDriveTemp",
+            "type": "drift",
+            "params": {
+              "ratePerS": 0.04
+            },
+            "durationS": 300
+          }
+        }
+      ]
+    },
+    {
+      "id": "estop",
+      "name": "E-stop and recovery",
+      "description": "E-stop, line stopped, reset after 60 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "ESTOP"
+        },
+        {
+          "atS": 0,
+          "action": "stop"
+        },
+        {
+          "atS": 60,
+          "action": "clearAlarm",
+          "id": "ESTOP"
+        },
+        {
+          "atS": 65,
+          "action": "run"
+        }
+      ]
+    },
+    {
+      "id": "source-offline",
+      "name": "Line PLC offline",
+      "description": "The i3X server loses its line PLC for 90 s: every leaf value goes Bad (null) while the API keeps answering.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "commLoss",
+            "durationS": 90
+          }
+        }
+      ]
+    },
+    {
+      "id": "slow-server",
+      "name": "Slow server",
+      "description": "Two minutes of 800 ms replies with jitter.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 800,
+              "jitterMs": 300
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "AirPressure",
+      "type": "spike",
+      "params": {
+        "probability": 0.2,
+        "magnitude": -0.6
+      },
+      "mtbfS": 3600,
+      "durationS": {
+        "min": 10,
+        "max": 40
+      },
+      "enabled": false
+    }
+  ]
+}

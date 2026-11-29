@@ -434,6 +434,7 @@ Detail: [apps/modbus-fanuc-robot/PROTOCOL.md](apps/modbus-fanuc-robot/PROTOCOL.m
 | mqtt-broker | 172.30.0.51 | 1883 / 8883 / 9001 | same | — |
 | mqtt-factory (10 devices) | 172.30.0.52 | — | — | 7051 |
 | robot-r30ib | 172.30.0.61 | 502 | 5502 | 7061 |
+| i3x-line3 (i3X 1.0, `apps/i3x-packaging`) | 172.30.0.71 | 8000 | 8071 | 7071 |
 
 No clash with the existing stack (4850–4853, 4860, 5700–5750, 8085, 9000, 8812).
 
