@@ -8,7 +8,7 @@ API: host `http://localhost:8071/v1`; on plant-floor `http://172.30.0.71:8000/v1
 - [ ] `GET /v1/objects?root=true` → only `riverbend`; `GET /v1/objects?includeMetadata=true` lists ~88 objects with relationships.
 - [ ] `POST /v1/objects/value {"elementIds":["cbus-l3"],"maxDepth":0}` → line KPIs; values change between calls.
 - [ ] `POST /v1/objects/history` for `cbus-l3-filler-speed` over the last 10 minutes → newest first.
-- [ ] `PUT /v1/objects/value` on `cbus-l3-filler-speed-setpoint` → the filler speed follows; on `cbus-l3-filler-speed` → 403.
+- [ ] `PUT /v1/objects/value` on `cbus-l3-filler-speed-setpoint` → the filler speed follows; on `cbus-l3-filler-speed` → accepted as an override (403 with Protocol settings → writeMode `writable`).
 - [ ] Subscription: create, register `cbus-l3-filler`, sync twice with the returned `sequenceNumber`; `curl -N` the stream.
 - [ ] UI → Faults → Comm loss: every leaf `Bad`/null; clear: Good again. Scenario "Line PLC offline" does the same for 90 s.
 
