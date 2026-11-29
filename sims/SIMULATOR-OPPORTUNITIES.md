@@ -12,7 +12,7 @@ running gateway container `plant-sim-gateway-1` (image `fuuz-device-gateway-serv
 | `opcuaClient` | OPCUA Client | opcua | 2026.9.1 | yes: `opcua-food-plant`, `opcua-mes` |
 | `ethernetIpPlc` | Ethernet/IP PLC (Logix tags, st-ethernet-ip) | plc | 2026.9.1 | yes: `enip-logix` |
 | `plcPCCC` | PCCC PLC (SLC 500 / MicroLogix / PLC-5 file addressing: `N7:`, `B3:`, `L` words) | pccc | 2026.9.1 | **no** |
-| `modbusTCP` | Modbus TCP | modbus | 2026.9.1 | yes: `modbus-fanuc-robot` |
+| `modbusTCP` | Modbus TCP | modbus | 2026.9.1 | yes: `modbus-fanuc-robot`, `modbus-energy` |
 | `mqttClient` | MQTT Client | mqtt | 2026.9.1 | yes: `mqtt-factory` (JSON UNS, VDA 5050) |
 | `mqttSparkplugB` | MQTT Sparkplug B | mqttSparkplug | 2026.9.1 | yes: `mqtt-factory` |
 | `mqttBroker` | MQTT Broker (gateway is the broker) | server | 2026.9.1 | partly: `mqtt-factory` could publish to it |
@@ -50,7 +50,7 @@ Effort: S ≈ 1–2 days on the shared core, M ≈ 3–5 days, L ≈ 1–2 weeks
 | # | App | Driver | Protocol | Equipment to imitate | Demo value | Effort |
 |---|---|---|---|---|---|---|
 | 1 | `i3x-packaging` (**built in this branch**) | HTTPClient + edge poll flow | CESMII i3X REST (JSON) | A contextualized packaging line: work cells, filler, capper, labeler, case packer, with SM Profile-style types | The only standards-based *contextualized* API in the family: types, hierarchy and history in one call; shows Fuuz consuming a CESMII / Smart Manufacturing information model | M |
-| 2 | `modbus-energy` | modbusTCP (`modbusValues`) | Modbus TCP | Schneider PowerLogic PM5560 power meters (float32 at 3000+), ABB ACS880 VFD (parameter-group registers), Watlow F4T temperature controller; one container, several unit ids | Energy per line / per part is the most asked-for demo; meters are on every plant floor; reuses `modbus-fanuc-robot`'s server | S |
+| 2 | `modbus-energy` (**built**: Link150 + 4 × PM5560, ACS880 + FENA-21) | modbusTCP (`modbusValues`) | Modbus TCP | Schneider PowerLogic PM5560 power meters (float32 at 3000+), ABB ACS880 VFD (parameter-group registers), Watlow F4T temperature controller; one container, several unit ids | Energy per line / per part is the most asked-for demo; meters are on every plant floor; reuses `modbus-fanuc-robot`'s server | S |
 | 3 | `pccc-slc` | plcPCCC (`pcccTagValues`) | EtherNet/IP encapsulation + PCCC (CIP Execute PCCC 0x4B), file addressing `N7:0`, `F8:3`, `B3:0/5`, `T4:2.ACC`, `ST`, `L` (MicroLogix) | Allen-Bradley SLC 5/05 and MicroLogix 1400 running an older line (conveyors, ovens) | Brownfield is the real sales story: "we read your 25-year-old SLC". The driver exists and nothing exercises it. Reuses `enip-logix` encapsulation and sessions | M |
 | 4 | `tcp-scale-scanner` | tcpSocket / TCPClient (`tcpSocketReceiveData`) | Raw TCP, line protocols | Mettler Toledo IND570 terminal speaking MT-SICS (`S`, `SI`, `T`, `Z`; replies `S S 12.345 kg`), Cognex DataMan 370 pushing reads on TCP 23, Keyence SR-1000 | Checkweighing, fill-weight SPC and traceability scans are core MES demos; cheap and very believable | S |
 | 5 | `openprotocol-torque` | tcpSocket | Atlas Copco Open Protocol (TCP 4545: MID 0001 start, 0060 last tightening subscribe, 0061 result, keep-alive 9999) | Atlas Copco Power Focus 6000 nutrunner on an assembly station | Torque / angle results per serial number: classic automotive traceability; Open Protocol is also used by Stanley, Desoutter, Bosch Rexroth | M |
@@ -70,6 +70,6 @@ printer (not plant equipment).
 ## 3. Suggested order
 
 1. `i3x-packaging` (this branch).
-2. `modbus-energy` and `tcp-scale-scanner`: small, reuse existing servers, big demo payoff.
+2. `modbus-energy` (built) and `tcp-scale-scanner`: small, reuse existing servers, big demo payoff.
 3. `pccc-slc`: the one installed PLC driver with no simulator.
 4. `openprotocol-torque`, `localfile-cmm`, `zpl-printer`: complete an assembly / quality / label story.

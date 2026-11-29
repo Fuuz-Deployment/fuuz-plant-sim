@@ -1,0 +1,4283 @@
+{
+  "title": "Link150 gateway + 4 × PM5560",
+  "description": "Schneider Link150 Ethernet gateway with four PowerLogic PM5560 meters on its RS-485 bus (units 1-4): main incomer, Line 3 feeder, air compressor, chiller. Registers from the PM556x public register list.",
+  "device": {
+    "name": "LINK150-MSB1",
+    "description": "Main switchboard energy gateway",
+    "identity": {
+      "vendor": "Schneider Electric",
+      "model": "Link150 (EGX150)",
+      "serial": "LK150-21460077",
+      "firmware": "005.000.020"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261129",
+    "run": "run"
+  },
+  "settings": {
+    "mode": "gateway",
+    "serialBaud": 19200,
+    "serialTimeoutMs": 3000,
+    "turnaroundMs": 5,
+    "missingUnit": "exception0B",
+    "maxConnections": 32,
+    "connectionLimit": "refuse",
+    "idleTimeoutS": 0,
+    "fc43": true,
+    "units": [
+      {
+        "unit": 1,
+        "name": "MSB-1 main incomer",
+        "model": "PM5560",
+        "wordOrder": "highFirst",
+        "unmapped": "exception",
+        "blocks": [
+          [
+            29,
+            139
+          ],
+          [
+            1636,
+            1644
+          ],
+          [
+            2013,
+            2016
+          ],
+          [
+            2699,
+            2722
+          ],
+          [
+            2999,
+            3110
+          ],
+          [
+            3199,
+            3250
+          ],
+          [
+            3763,
+            3804
+          ],
+          [
+            21299,
+            21338
+          ]
+        ],
+        "inputRegisters": "zero",
+        "present": true,
+        "identity": {
+          "vendorName": "Schneider Electric",
+          "productCode": "PM5560",
+          "revision": "v4.10.8",
+          "productName": "PowerLogic PM5560",
+          "modelName": "MSB-1 main incomer"
+        }
+      },
+      {
+        "unit": 2,
+        "name": "Line 3 feeder",
+        "model": "PM5560",
+        "wordOrder": "highFirst",
+        "unmapped": "exception",
+        "blocks": [
+          [
+            29,
+            139
+          ],
+          [
+            1636,
+            1644
+          ],
+          [
+            2013,
+            2016
+          ],
+          [
+            2699,
+            2722
+          ],
+          [
+            2999,
+            3110
+          ],
+          [
+            3199,
+            3250
+          ],
+          [
+            3763,
+            3804
+          ],
+          [
+            21299,
+            21338
+          ]
+        ],
+        "inputRegisters": "zero",
+        "present": true,
+        "identity": {
+          "vendorName": "Schneider Electric",
+          "productCode": "PM5560",
+          "revision": "v4.10.8",
+          "productName": "PowerLogic PM5560",
+          "modelName": "Line 3 feeder"
+        }
+      },
+      {
+        "unit": 3,
+        "name": "Air compressor CMP-2",
+        "model": "PM5560",
+        "wordOrder": "highFirst",
+        "unmapped": "exception",
+        "blocks": [
+          [
+            29,
+            139
+          ],
+          [
+            1636,
+            1644
+          ],
+          [
+            2013,
+            2016
+          ],
+          [
+            2699,
+            2722
+          ],
+          [
+            2999,
+            3110
+          ],
+          [
+            3199,
+            3250
+          ],
+          [
+            3763,
+            3804
+          ],
+          [
+            21299,
+            21338
+          ]
+        ],
+        "inputRegisters": "zero",
+        "present": true,
+        "identity": {
+          "vendorName": "Schneider Electric",
+          "productCode": "PM5560",
+          "revision": "v4.10.8",
+          "productName": "PowerLogic PM5560",
+          "modelName": "Air compressor CMP-2"
+        }
+      },
+      {
+        "unit": 4,
+        "name": "Chiller CH-1",
+        "model": "PM5560",
+        "wordOrder": "highFirst",
+        "unmapped": "exception",
+        "blocks": [
+          [
+            29,
+            139
+          ],
+          [
+            1636,
+            1644
+          ],
+          [
+            2013,
+            2016
+          ],
+          [
+            2699,
+            2722
+          ],
+          [
+            2999,
+            3110
+          ],
+          [
+            3199,
+            3250
+          ],
+          [
+            3763,
+            3804
+          ],
+          [
+            21299,
+            21338
+          ]
+        ],
+        "inputRegisters": "zero",
+        "present": true,
+        "identity": {
+          "vendorName": "Schneider Electric",
+          "productCode": "PM5560",
+          "revision": "v4.10.8",
+          "productName": "PowerLogic PM5560",
+          "modelName": "Chiller CH-1"
+        }
+      }
+    ]
+  },
+  "model": {
+    "initial": "Production",
+    "states": {
+      "Production": {
+        "dwellS": {
+          "min": 1800,
+          "max": 5400
+        },
+        "next": {
+          "Break": 3,
+          "Changeover": 1,
+          "Reduced": 1
+        }
+      },
+      "Break": {
+        "dwellS": {
+          "min": 600,
+          "max": 1800
+        },
+        "next": {
+          "Production": 1
+        }
+      },
+      "Changeover": {
+        "dwellS": {
+          "min": 900,
+          "max": 2400
+        },
+        "next": {
+          "Production": 1
+        }
+      },
+      "Reduced": {
+        "dwellS": {
+          "min": 1800,
+          "max": 3600
+        },
+        "next": {
+          "Production": 2
+        }
+      },
+      "Idle": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "L3Name",
+      "name": "meter name",
+      "description": "Reg 30, 20 registers UTF8",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "MCC-3 LINE 3"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 29,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "L3Model",
+      "name": "meter model",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "PM5560"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 49,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "L3Manufacturer",
+      "name": "manufacturer",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "Schneider Electric"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 69,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "L3ProductId",
+      "name": "product ID (PM5560 = 15235)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 15235
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 89,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "L3Serial",
+      "name": "serial number",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 1922071518
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 129,
+        "format": "uint32"
+      }
+    },
+    {
+      "id": "L3Firmware",
+      "name": "present firmware version (XXYYT)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4108
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 1636,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "L3FwMajor",
+      "name": "firmware major",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 1637,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "L3FwMinor",
+      "name": "firmware minor",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 10
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 1638,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "L3Phases",
+      "name": "number of phases",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 3
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 2013,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "L3Wires",
+      "name": "number of wires",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 2014,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "L3SystemType",
+      "name": "power system type (11 = 3PH4W wye grounded)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 11
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 2015,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "L3Kw",
+      "name": "active power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "max(0, (state == 'Production' ? 168 : state == 'Reduced' ? 110 : state == 'Idle' ? 22 : 95) + gauss(0, 4))"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3059,
+        "format": "float32"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "L3Pf",
+      "name": "power factor total (4Q FP PF, lagging = 0..1)",
+      "description": "",
+      "dataType": "float32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 0.88,
+        "max": 0.9400000000000001,
+        "mean": 0.91,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3083,
+        "format": "float32"
+      },
+      "decimals": 3,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 0.85,
+          "deadband": 0.01,
+          "delayS": 60,
+          "text": "Line 3 feeder power factor below 0.85"
+        }
+      ]
+    },
+    {
+      "id": "L3Kva",
+      "name": "apparent power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kVA",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Kw / max(L3Pf, 0.1)"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3075,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "L3Kvar",
+      "name": "reactive power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kVAR",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "sqrt(max(L3Kva ^ 2 - L3Kw ^ 2, 0))"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3067,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "L3Vll",
+      "name": "voltage L-L avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 465.59999999999997,
+        "max": 494.40000000000003,
+        "mean": 480,
+        "stepSigma": 0.192,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3025,
+        "format": "float32"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 441.6,
+          "deadband": 2,
+          "delayS": 2,
+          "text": "Line 3 feeder undervoltage"
+        }
+      ]
+    },
+    {
+      "id": "L3Vab",
+      "name": "voltage A-B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Vll * 1.004"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3019,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3Vbc",
+      "name": "voltage B-C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Vll * 0.997"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3021,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3Vca",
+      "name": "voltage C-A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Vll * 0.999"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3023,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3Vln",
+      "name": "voltage L-N avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Vll / 1.7320508"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3035,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3Van",
+      "name": "voltage A-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Vln * 1.003"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3027,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3Vbn",
+      "name": "voltage B-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Vln * 0.998"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3029,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3Vcn",
+      "name": "voltage C-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Vln * 0.999"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3031,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3Iavg",
+      "name": "current avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Kva * 1000 / (1.7320508 * max(L3Vll, 1))"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3009,
+        "format": "float32"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 400,
+          "deadband": 8,
+          "delayS": 10,
+          "text": "Line 3 feeder current above 400 A"
+        }
+      ]
+    },
+    {
+      "id": "L3Ia",
+      "name": "current A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Iavg * 1.012"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 2999,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3Ib",
+      "name": "current B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Iavg * 0.991"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3001,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3Ic",
+      "name": "current C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Iavg * 0.997"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3003,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3In",
+      "name": "current N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Iavg * 0.047"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3005,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "L3KwA",
+      "name": "active power A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Kw / 3 * 1.012"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3053,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "L3KwB",
+      "name": "active power B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Kw / 3 * 0.991"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3055,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "L3KwC",
+      "name": "active power C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Kw / 3 * 0.997"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3057,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "L3Hz",
+      "name": "frequency",
+      "description": "",
+      "dataType": "float32",
+      "unit": "Hz",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 59.97,
+        "max": 60.03,
+        "mean": 60,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3109,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "L3KwhDel",
+      "name": "active energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(L3KwhDel > 0 ? L3KwhDel : 612204.7) + max(L3Kw, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 2699,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "L3KwhRec",
+      "name": "active energy received",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 0
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 2701,
+        "format": "float32"
+      }
+    },
+    {
+      "id": "L3KvarhDel",
+      "name": "reactive energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kVARh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(L3KvarhDel > 0 ? L3KvarhDel : 257126) + max(L3Kvar, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 2707,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "L3KvahDel",
+      "name": "apparent energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kVAh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(L3KvahDel > 0 ? L3KvahDel : 667303) + max(L3Kva, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 2715,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "L3WhDel",
+      "name": "active energy delivered (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "Wh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3KwhDel * 1000"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3203,
+        "format": "int64",
+        "scale": 1
+      },
+      "decimals": 0
+    },
+    {
+      "id": "L3WhRec",
+      "name": "active energy received (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "Wh",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 0
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3207,
+        "format": "int64",
+        "scale": 1
+      }
+    },
+    {
+      "id": "L3VarhDel",
+      "name": "reactive energy delivered (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "VARh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3KvarhDel * 1000"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3219,
+        "format": "int64",
+        "scale": 1
+      },
+      "decimals": 0
+    },
+    {
+      "id": "L3KwDem",
+      "name": "active power demand present",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "follow",
+        "tag": "L3Kw",
+        "gain": 1,
+        "offset": 0,
+        "tauS": 300
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3765,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "L3KwDemPeak",
+      "name": "active power demand peak",
+      "description": "Writable so a demand reset can be simulated",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": true,
+      "generator": {
+        "type": "expr",
+        "expr": "max(L3KwDemPeak, L3KwDem)"
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 3769,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "L3ThdIa",
+      "name": "THD current A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 7.699999999999999,
+        "max": 14.3,
+        "mean": 11,
+        "stepSigma": 0.1375,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 21299,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "L3ThdVan",
+      "name": "THD voltage A-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 1.2,
+        "max": 3.8,
+        "mean": 2.2,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 2,
+        "table": "holdingRegister",
+        "address": 21329,
+        "format": "float32"
+      },
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 5,
+          "deadband": 0.2,
+          "delayS": 30,
+          "text": "Line 3 feeder voltage THD above 5 % (IEEE 519)"
+        }
+      ]
+    },
+    {
+      "id": "CmpName",
+      "name": "meter name",
+      "description": "Reg 30, 20 registers UTF8",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "CMP-2 AIR"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 29,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "CmpModel",
+      "name": "meter model",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "PM5560"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 49,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "CmpManufacturer",
+      "name": "manufacturer",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "Schneider Electric"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 69,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "CmpProductId",
+      "name": "product ID (PM5560 = 15235)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 15235
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 89,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "CmpSerial",
+      "name": "serial number",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 1922072231
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 129,
+        "format": "uint32"
+      }
+    },
+    {
+      "id": "CmpFirmware",
+      "name": "present firmware version (XXYYT)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4108
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 1636,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "CmpFwMajor",
+      "name": "firmware major",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 1637,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "CmpFwMinor",
+      "name": "firmware minor",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 10
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 1638,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "CmpPhases",
+      "name": "number of phases",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 3
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 2013,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "CmpWires",
+      "name": "number of wires",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 2014,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "CmpSystemType",
+      "name": "power system type (11 = 3PH4W wye grounded)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 11
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 2015,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "CmpKw",
+      "name": "active power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(t % 240 < (state == 'Production' ? 170 : 70) ? 74 : 23) + gauss(0, 1.2)"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3059,
+        "format": "float32"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "CmpPf",
+      "name": "power factor total (4Q FP PF, lagging = 0..1)",
+      "description": "",
+      "dataType": "float32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 0.85,
+        "max": 0.91,
+        "mean": 0.88,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3083,
+        "format": "float32"
+      },
+      "decimals": 3,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 0.85,
+          "deadband": 0.01,
+          "delayS": 60,
+          "text": "Air compressor CMP-2 power factor below 0.85"
+        }
+      ]
+    },
+    {
+      "id": "CmpKva",
+      "name": "apparent power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kVA",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpKw / max(CmpPf, 0.1)"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3075,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CmpKvar",
+      "name": "reactive power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kVAR",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "sqrt(max(CmpKva ^ 2 - CmpKw ^ 2, 0))"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3067,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CmpVll",
+      "name": "voltage L-L avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 465.59999999999997,
+        "max": 494.40000000000003,
+        "mean": 480,
+        "stepSigma": 0.192,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3025,
+        "format": "float32"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 441.6,
+          "deadband": 2,
+          "delayS": 2,
+          "text": "Air compressor CMP-2 undervoltage"
+        }
+      ]
+    },
+    {
+      "id": "CmpVab",
+      "name": "voltage A-B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpVll * 1.004"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3019,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpVbc",
+      "name": "voltage B-C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpVll * 0.997"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3021,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpVca",
+      "name": "voltage C-A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpVll * 0.999"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3023,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpVln",
+      "name": "voltage L-N avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpVll / 1.7320508"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3035,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpVan",
+      "name": "voltage A-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpVln * 1.003"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3027,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpVbn",
+      "name": "voltage B-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpVln * 0.998"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3029,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpVcn",
+      "name": "voltage C-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpVln * 0.999"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3031,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpIavg",
+      "name": "current avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpKva * 1000 / (1.7320508 * max(CmpVll, 1))"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3009,
+        "format": "float32"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 140,
+          "deadband": 2.8000000000000003,
+          "delayS": 10,
+          "text": "Air compressor CMP-2 current above 140 A"
+        }
+      ]
+    },
+    {
+      "id": "CmpIa",
+      "name": "current A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpIavg * 1.012"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 2999,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpIb",
+      "name": "current B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpIavg * 0.991"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3001,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpIc",
+      "name": "current C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpIavg * 0.997"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3003,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpIn",
+      "name": "current N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpIavg * 0.047"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3005,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CmpKwA",
+      "name": "active power A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpKw / 3 * 1.012"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3053,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CmpKwB",
+      "name": "active power B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpKw / 3 * 0.991"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3055,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CmpKwC",
+      "name": "active power C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpKw / 3 * 0.997"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3057,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CmpHz",
+      "name": "frequency",
+      "description": "",
+      "dataType": "float32",
+      "unit": "Hz",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 59.97,
+        "max": 60.03,
+        "mean": 60,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3109,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "CmpKwhDel",
+      "name": "active energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(CmpKwhDel > 0 ? CmpKwhDel : 905117.4) + max(CmpKw, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 2699,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "CmpKwhRec",
+      "name": "active energy received",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 0
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 2701,
+        "format": "float32"
+      }
+    },
+    {
+      "id": "CmpKvarhDel",
+      "name": "reactive energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kVARh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(CmpKvarhDel > 0 ? CmpKvarhDel : 380149) + max(CmpKvar, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 2707,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "CmpKvahDel",
+      "name": "apparent energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kVAh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(CmpKvahDel > 0 ? CmpKvahDel : 986578) + max(CmpKva, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 2715,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "CmpWhDel",
+      "name": "active energy delivered (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "Wh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpKwhDel * 1000"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3203,
+        "format": "int64",
+        "scale": 1
+      },
+      "decimals": 0
+    },
+    {
+      "id": "CmpWhRec",
+      "name": "active energy received (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "Wh",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 0
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3207,
+        "format": "int64",
+        "scale": 1
+      }
+    },
+    {
+      "id": "CmpVarhDel",
+      "name": "reactive energy delivered (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "VARh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "CmpKvarhDel * 1000"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3219,
+        "format": "int64",
+        "scale": 1
+      },
+      "decimals": 0
+    },
+    {
+      "id": "CmpKwDem",
+      "name": "active power demand present",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "follow",
+        "tag": "CmpKw",
+        "gain": 1,
+        "offset": 0,
+        "tauS": 300
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3765,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CmpKwDemPeak",
+      "name": "active power demand peak",
+      "description": "Writable so a demand reset can be simulated",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": true,
+      "generator": {
+        "type": "expr",
+        "expr": "max(CmpKwDemPeak, CmpKwDem)"
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 3769,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CmpThdIa",
+      "name": "THD current A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 12.6,
+        "max": 23.400000000000002,
+        "mean": 18,
+        "stepSigma": 0.225,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 21299,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CmpThdVan",
+      "name": "THD voltage A-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 1.2,
+        "max": 3.8,
+        "mean": 2.2,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 3,
+        "table": "holdingRegister",
+        "address": 21329,
+        "format": "float32"
+      },
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 5,
+          "deadband": 0.2,
+          "delayS": 30,
+          "text": "Air compressor CMP-2 voltage THD above 5 % (IEEE 519)"
+        }
+      ]
+    },
+    {
+      "id": "ChName",
+      "name": "meter name",
+      "description": "Reg 30, 20 registers UTF8",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "CH-1 CHILLER"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 29,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "ChModel",
+      "name": "meter model",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "PM5560"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 49,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "ChManufacturer",
+      "name": "manufacturer",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "Schneider Electric"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 69,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "ChProductId",
+      "name": "product ID (PM5560 = 15235)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 15235
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 89,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "ChSerial",
+      "name": "serial number",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 1922072602
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 129,
+        "format": "uint32"
+      }
+    },
+    {
+      "id": "ChFirmware",
+      "name": "present firmware version (XXYYT)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4108
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 1636,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "ChFwMajor",
+      "name": "firmware major",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 1637,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "ChFwMinor",
+      "name": "firmware minor",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 10
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 1638,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "ChPhases",
+      "name": "number of phases",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 3
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 2013,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "ChWires",
+      "name": "number of wires",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 2014,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "ChSystemType",
+      "name": "power system type (11 = 3PH4W wye grounded)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 11
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 2015,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "ChKw",
+      "name": "active power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "max(20, (state == 'Production' ? 118 : state == 'Reduced' ? 96 : state == 'Idle' ? 55 : 86.5) + 14 * sin(t / 1800) + gauss(0, 2))"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3059,
+        "format": "float32"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 250
+      }
+    },
+    {
+      "id": "ChPf",
+      "name": "power factor total (4Q FP PF, lagging = 0..1)",
+      "description": "",
+      "dataType": "float32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 0.89,
+        "max": 0.9500000000000001,
+        "mean": 0.92,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3083,
+        "format": "float32"
+      },
+      "decimals": 3,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 0.85,
+          "deadband": 0.01,
+          "delayS": 60,
+          "text": "Chiller CH-1 power factor below 0.85"
+        }
+      ]
+    },
+    {
+      "id": "ChKva",
+      "name": "apparent power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kVA",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChKw / max(ChPf, 0.1)"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3075,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "ChKvar",
+      "name": "reactive power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kVAR",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "sqrt(max(ChKva ^ 2 - ChKw ^ 2, 0))"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3067,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "ChVll",
+      "name": "voltage L-L avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 465.59999999999997,
+        "max": 494.40000000000003,
+        "mean": 480,
+        "stepSigma": 0.192,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3025,
+        "format": "float32"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 441.6,
+          "deadband": 2,
+          "delayS": 2,
+          "text": "Chiller CH-1 undervoltage"
+        }
+      ]
+    },
+    {
+      "id": "ChVab",
+      "name": "voltage A-B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChVll * 1.004"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3019,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChVbc",
+      "name": "voltage B-C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChVll * 0.997"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3021,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChVca",
+      "name": "voltage C-A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChVll * 0.999"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3023,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChVln",
+      "name": "voltage L-N avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChVll / 1.7320508"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3035,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChVan",
+      "name": "voltage A-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChVln * 1.003"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3027,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChVbn",
+      "name": "voltage B-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChVln * 0.998"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3029,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChVcn",
+      "name": "voltage C-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChVln * 0.999"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3031,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChIavg",
+      "name": "current avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChKva * 1000 / (1.7320508 * max(ChVll, 1))"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3009,
+        "format": "float32"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 260,
+          "deadband": 5.2,
+          "delayS": 10,
+          "text": "Chiller CH-1 current above 260 A"
+        }
+      ]
+    },
+    {
+      "id": "ChIa",
+      "name": "current A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChIavg * 1.012"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 2999,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChIb",
+      "name": "current B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChIavg * 0.991"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3001,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChIc",
+      "name": "current C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChIavg * 0.997"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3003,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChIn",
+      "name": "current N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChIavg * 0.047"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3005,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ChKwA",
+      "name": "active power A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChKw / 3 * 1.012"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3053,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "ChKwB",
+      "name": "active power B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChKw / 3 * 0.991"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3055,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "ChKwC",
+      "name": "active power C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChKw / 3 * 0.997"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3057,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "ChHz",
+      "name": "frequency",
+      "description": "",
+      "dataType": "float32",
+      "unit": "Hz",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 59.97,
+        "max": 60.03,
+        "mean": 60,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3109,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "ChKwhDel",
+      "name": "active energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(ChKwhDel > 0 ? ChKwhDel : 1288430.9) + max(ChKw, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 2699,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "ChKwhRec",
+      "name": "active energy received",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 0
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 2701,
+        "format": "float32"
+      }
+    },
+    {
+      "id": "ChKvarhDel",
+      "name": "reactive energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kVARh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(ChKvarhDel > 0 ? ChKvarhDel : 541141) + max(ChKvar, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 2707,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "ChKvahDel",
+      "name": "apparent energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kVAh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(ChKvahDel > 0 ? ChKvahDel : 1404390) + max(ChKva, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 2715,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "ChWhDel",
+      "name": "active energy delivered (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "Wh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChKwhDel * 1000"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3203,
+        "format": "int64",
+        "scale": 1
+      },
+      "decimals": 0
+    },
+    {
+      "id": "ChWhRec",
+      "name": "active energy received (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "Wh",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 0
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3207,
+        "format": "int64",
+        "scale": 1
+      }
+    },
+    {
+      "id": "ChVarhDel",
+      "name": "reactive energy delivered (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "VARh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "ChKvarhDel * 1000"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3219,
+        "format": "int64",
+        "scale": 1
+      },
+      "decimals": 0
+    },
+    {
+      "id": "ChKwDem",
+      "name": "active power demand present",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "follow",
+        "tag": "ChKw",
+        "gain": 1,
+        "offset": 0,
+        "tauS": 300
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3765,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "ChKwDemPeak",
+      "name": "active power demand peak",
+      "description": "Writable so a demand reset can be simulated",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": true,
+      "generator": {
+        "type": "expr",
+        "expr": "max(ChKwDemPeak, ChKwDem)"
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 3769,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "ChThdIa",
+      "name": "THD current A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 6.3,
+        "max": 11.700000000000001,
+        "mean": 9,
+        "stepSigma": 0.1125,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 21299,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "ChThdVan",
+      "name": "THD voltage A-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 1.2,
+        "max": 3.8,
+        "mean": 2.2,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 4,
+        "table": "holdingRegister",
+        "address": 21329,
+        "format": "float32"
+      },
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 5,
+          "deadband": 0.2,
+          "delayS": 30,
+          "text": "Chiller CH-1 voltage THD above 5 % (IEEE 519)"
+        }
+      ]
+    },
+    {
+      "id": "MainName",
+      "name": "meter name",
+      "description": "Reg 30, 20 registers UTF8",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "MSB-1 MAIN"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 29,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "MainModel",
+      "name": "meter model",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "PM5560"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 49,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "MainManufacturer",
+      "name": "manufacturer",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": "Schneider Electric"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 69,
+        "format": "string",
+        "words": 20
+      }
+    },
+    {
+      "id": "MainProductId",
+      "name": "product ID (PM5560 = 15235)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 15235
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 89,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "MainSerial",
+      "name": "serial number",
+      "description": "",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 1922071143
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 129,
+        "format": "uint32"
+      }
+    },
+    {
+      "id": "MainFirmware",
+      "name": "present firmware version (XXYYT)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4108
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 1636,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "MainFwMajor",
+      "name": "firmware major",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 1637,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "MainFwMinor",
+      "name": "firmware minor",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 10
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 1638,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "MainPhases",
+      "name": "number of phases",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 3
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 2013,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "MainWires",
+      "name": "number of wires",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 4
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 2014,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "MainSystemType",
+      "name": "power system type (11 = 3PH4W wye grounded)",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 11
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 2015,
+        "format": "uint16"
+      }
+    },
+    {
+      "id": "MainKw",
+      "name": "active power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "L3Kw + CmpKw + ChKw + (state == 'Production' ? 520 : state == 'Reduced' ? 380 : state == 'Idle' ? 160 : 340) + gauss(0, 6)"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3059,
+        "format": "float32"
+      },
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 2000
+      }
+    },
+    {
+      "id": "MainPf",
+      "name": "power factor total (4Q FP PF, lagging = 0..1)",
+      "description": "",
+      "dataType": "float32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 0.9,
+        "max": 0.9600000000000001,
+        "mean": 0.93,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3083,
+        "format": "float32"
+      },
+      "decimals": 3,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 0.85,
+          "deadband": 0.01,
+          "delayS": 60,
+          "text": "MSB-1 main incomer power factor below 0.85"
+        }
+      ]
+    },
+    {
+      "id": "MainKva",
+      "name": "apparent power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kVA",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainKw / max(MainPf, 0.1)"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3075,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "MainKvar",
+      "name": "reactive power total",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kVAR",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "sqrt(max(MainKva ^ 2 - MainKw ^ 2, 0))"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3067,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "MainVll",
+      "name": "voltage L-L avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 465.59999999999997,
+        "max": 494.40000000000003,
+        "mean": 480,
+        "stepSigma": 0.192,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3025,
+        "format": "float32"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 441.6,
+          "deadband": 2,
+          "delayS": 2,
+          "text": "MSB-1 main incomer undervoltage"
+        }
+      ]
+    },
+    {
+      "id": "MainVab",
+      "name": "voltage A-B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainVll * 1.004"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3019,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainVbc",
+      "name": "voltage B-C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainVll * 0.997"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3021,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainVca",
+      "name": "voltage C-A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainVll * 0.999"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3023,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainVln",
+      "name": "voltage L-N avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainVll / 1.7320508"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3035,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainVan",
+      "name": "voltage A-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainVln * 1.003"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3027,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainVbn",
+      "name": "voltage B-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainVln * 0.998"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3029,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainVcn",
+      "name": "voltage C-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainVln * 0.999"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3031,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainIavg",
+      "name": "current avg",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainKva * 1000 / (1.7320508 * max(MainVll, 1))"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3009,
+        "format": "float32"
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 2000,
+          "deadband": 40,
+          "delayS": 10,
+          "text": "MSB-1 main incomer current above 2000 A"
+        }
+      ]
+    },
+    {
+      "id": "MainIa",
+      "name": "current A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainIavg * 1.012"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 2999,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainIb",
+      "name": "current B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainIavg * 0.991"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3001,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainIc",
+      "name": "current C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainIavg * 0.997"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3003,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainIn",
+      "name": "current N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainIavg * 0.047"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3005,
+        "format": "float32"
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MainKwA",
+      "name": "active power A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainKw / 3 * 1.012"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3053,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "MainKwB",
+      "name": "active power B",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainKw / 3 * 0.991"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3055,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "MainKwC",
+      "name": "active power C",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainKw / 3 * 0.997"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3057,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "MainHz",
+      "name": "frequency",
+      "description": "",
+      "dataType": "float32",
+      "unit": "Hz",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 59.97,
+        "max": 60.03,
+        "mean": 60,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3109,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "MainKwhDel",
+      "name": "active energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(MainKwhDel > 0 ? MainKwhDel : 4812553.2) + max(MainKw, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 2699,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "MainKwhRec",
+      "name": "active energy received",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 0
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 2701,
+        "format": "float32"
+      }
+    },
+    {
+      "id": "MainKvarhDel",
+      "name": "reactive energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kVARh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(MainKvarhDel > 0 ? MainKvarhDel : 2021272) + max(MainKvar, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 2707,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "MainKvahDel",
+      "name": "apparent energy delivered",
+      "description": "",
+      "dataType": "float64",
+      "unit": "kVAh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(MainKvahDel > 0 ? MainKvahDel : 5245683) + max(MainKva, 0) * dt / 3600"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 2715,
+        "format": "float32"
+      },
+      "decimals": 3
+    },
+    {
+      "id": "MainWhDel",
+      "name": "active energy delivered (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "Wh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainKwhDel * 1000"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3203,
+        "format": "int64",
+        "scale": 1
+      },
+      "decimals": 0
+    },
+    {
+      "id": "MainWhRec",
+      "name": "active energy received (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "Wh",
+      "writable": false,
+      "generator": {
+        "type": "constant",
+        "value": 0
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3207,
+        "format": "int64",
+        "scale": 1
+      }
+    },
+    {
+      "id": "MainVarhDel",
+      "name": "reactive energy delivered (INT64)",
+      "description": "",
+      "dataType": "float64",
+      "unit": "VARh",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "MainKvarhDel * 1000"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3219,
+        "format": "int64",
+        "scale": 1
+      },
+      "decimals": 0
+    },
+    {
+      "id": "MainKwDem",
+      "name": "active power demand present",
+      "description": "",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "follow",
+        "tag": "MainKw",
+        "gain": 1,
+        "offset": 0,
+        "tauS": 300
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3765,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "MainKwDemPeak",
+      "name": "active power demand peak",
+      "description": "Writable so a demand reset can be simulated",
+      "dataType": "float32",
+      "unit": "kW",
+      "writable": true,
+      "generator": {
+        "type": "expr",
+        "expr": "max(MainKwDemPeak, MainKwDem)"
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 3769,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "MainThdIa",
+      "name": "THD current A",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 4.55,
+        "max": 8.450000000000001,
+        "mean": 6.5,
+        "stepSigma": 0.08125,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 21299,
+        "format": "float32"
+      },
+      "decimals": 2
+    },
+    {
+      "id": "MainThdVan",
+      "name": "THD voltage A-N",
+      "description": "",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "walk",
+        "min": 1.2,
+        "max": 3.8,
+        "mean": 2.2,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "unit": 1,
+        "table": "holdingRegister",
+        "address": 21329,
+        "format": "float32"
+      },
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 5,
+          "deadband": 0.2,
+          "delayS": 30,
+          "text": "MSB-1 main incomer voltage THD above 5 % (IEEE 519)"
+        }
+      ]
+    }
+  ],
+  "alarms": [
+    {
+      "id": "UNDERVOLTAGE",
+      "code": "MSB1-UV",
+      "text": "Utility undervoltage on MSB-1",
+      "severity": 800,
+      "category": "power"
+    },
+    {
+      "id": "DEMAND_PEAK",
+      "code": "MSB1-DMD",
+      "text": "Plant demand approaching the contract peak",
+      "severity": 500,
+      "category": "energy"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "voltage-sag",
+      "name": "Utility voltage sag",
+      "description": "MSB-1 voltage drops 12 % for 20 s (utility event).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "UNDERVOLTAGE"
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "MainVll",
+            "type": "spike",
+            "params": {
+              "probability": 1,
+              "magnitude": -58
+            },
+            "durationS": 20
+          }
+        },
+        {
+          "atS": 20,
+          "action": "clearAlarm",
+          "id": "UNDERVOLTAGE"
+        }
+      ]
+    },
+    {
+      "id": "compressor-offline",
+      "name": "Compressor meter off the bus",
+      "description": "Unit 3 stops answering for 2 minutes (RS-485 wire pulled): the gateway returns exception 0B after its 3 s timeout.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "settings",
+          "settings": {
+            "units": [
+              {
+                "unit": 1,
+                "name": "MSB-1 main incomer",
+                "model": "PM5560",
+                "wordOrder": "highFirst",
+                "unmapped": "exception",
+                "blocks": [
+                  [
+                    29,
+                    139
+                  ],
+                  [
+                    1636,
+                    1644
+                  ],
+                  [
+                    2013,
+                    2016
+                  ],
+                  [
+                    2699,
+                    2722
+                  ],
+                  [
+                    2999,
+                    3110
+                  ],
+                  [
+                    3199,
+                    3250
+                  ],
+                  [
+                    3763,
+                    3804
+                  ],
+                  [
+                    21299,
+                    21338
+                  ]
+                ],
+                "inputRegisters": "zero",
+                "present": true,
+                "identity": {
+                  "vendorName": "Schneider Electric",
+                  "productCode": "PM5560",
+                  "revision": "v4.10.8",
+                  "productName": "PowerLogic PM5560",
+                  "modelName": "MSB-1 main incomer"
+                }
+              },
+              {
+                "unit": 2,
+                "name": "Line 3 feeder",
+                "model": "PM5560",
+                "wordOrder": "highFirst",
+                "unmapped": "exception",
+                "blocks": [
+                  [
+                    29,
+                    139
+                  ],
+                  [
+                    1636,
+                    1644
+                  ],
+                  [
+                    2013,
+                    2016
+                  ],
+                  [
+                    2699,
+                    2722
+                  ],
+                  [
+                    2999,
+                    3110
+                  ],
+                  [
+                    3199,
+                    3250
+                  ],
+                  [
+                    3763,
+                    3804
+                  ],
+                  [
+                    21299,
+                    21338
+                  ]
+                ],
+                "inputRegisters": "zero",
+                "present": true,
+                "identity": {
+                  "vendorName": "Schneider Electric",
+                  "productCode": "PM5560",
+                  "revision": "v4.10.8",
+                  "productName": "PowerLogic PM5560",
+                  "modelName": "Line 3 feeder"
+                }
+              },
+              {
+                "unit": 3,
+                "name": "Air compressor CMP-2",
+                "model": "PM5560",
+                "wordOrder": "highFirst",
+                "unmapped": "exception",
+                "blocks": [
+                  [
+                    29,
+                    139
+                  ],
+                  [
+                    1636,
+                    1644
+                  ],
+                  [
+                    2013,
+                    2016
+                  ],
+                  [
+                    2699,
+                    2722
+                  ],
+                  [
+                    2999,
+                    3110
+                  ],
+                  [
+                    3199,
+                    3250
+                  ],
+                  [
+                    3763,
+                    3804
+                  ],
+                  [
+                    21299,
+                    21338
+                  ]
+                ],
+                "inputRegisters": "zero",
+                "present": false,
+                "identity": {
+                  "vendorName": "Schneider Electric",
+                  "productCode": "PM5560",
+                  "revision": "v4.10.8",
+                  "productName": "PowerLogic PM5560",
+                  "modelName": "Air compressor CMP-2"
+                }
+              },
+              {
+                "unit": 4,
+                "name": "Chiller CH-1",
+                "model": "PM5560",
+                "wordOrder": "highFirst",
+                "unmapped": "exception",
+                "blocks": [
+                  [
+                    29,
+                    139
+                  ],
+                  [
+                    1636,
+                    1644
+                  ],
+                  [
+                    2013,
+                    2016
+                  ],
+                  [
+                    2699,
+                    2722
+                  ],
+                  [
+                    2999,
+                    3110
+                  ],
+                  [
+                    3199,
+                    3250
+                  ],
+                  [
+                    3763,
+                    3804
+                  ],
+                  [
+                    21299,
+                    21338
+                  ]
+                ],
+                "inputRegisters": "zero",
+                "present": true,
+                "identity": {
+                  "vendorName": "Schneider Electric",
+                  "productCode": "PM5560",
+                  "revision": "v4.10.8",
+                  "productName": "PowerLogic PM5560",
+                  "modelName": "Chiller CH-1"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "atS": 120,
+          "action": "settings",
+          "settings": {
+            "units": [
+              {
+                "unit": 1,
+                "name": "MSB-1 main incomer",
+                "model": "PM5560",
+                "wordOrder": "highFirst",
+                "unmapped": "exception",
+                "blocks": [
+                  [
+                    29,
+                    139
+                  ],
+                  [
+                    1636,
+                    1644
+                  ],
+                  [
+                    2013,
+                    2016
+                  ],
+                  [
+                    2699,
+                    2722
+                  ],
+                  [
+                    2999,
+                    3110
+                  ],
+                  [
+                    3199,
+                    3250
+                  ],
+                  [
+                    3763,
+                    3804
+                  ],
+                  [
+                    21299,
+                    21338
+                  ]
+                ],
+                "inputRegisters": "zero",
+                "present": true,
+                "identity": {
+                  "vendorName": "Schneider Electric",
+                  "productCode": "PM5560",
+                  "revision": "v4.10.8",
+                  "productName": "PowerLogic PM5560",
+                  "modelName": "MSB-1 main incomer"
+                }
+              },
+              {
+                "unit": 2,
+                "name": "Line 3 feeder",
+                "model": "PM5560",
+                "wordOrder": "highFirst",
+                "unmapped": "exception",
+                "blocks": [
+                  [
+                    29,
+                    139
+                  ],
+                  [
+                    1636,
+                    1644
+                  ],
+                  [
+                    2013,
+                    2016
+                  ],
+                  [
+                    2699,
+                    2722
+                  ],
+                  [
+                    2999,
+                    3110
+                  ],
+                  [
+                    3199,
+                    3250
+                  ],
+                  [
+                    3763,
+                    3804
+                  ],
+                  [
+                    21299,
+                    21338
+                  ]
+                ],
+                "inputRegisters": "zero",
+                "present": true,
+                "identity": {
+                  "vendorName": "Schneider Electric",
+                  "productCode": "PM5560",
+                  "revision": "v4.10.8",
+                  "productName": "PowerLogic PM5560",
+                  "modelName": "Line 3 feeder"
+                }
+              },
+              {
+                "unit": 3,
+                "name": "Air compressor CMP-2",
+                "model": "PM5560",
+                "wordOrder": "highFirst",
+                "unmapped": "exception",
+                "blocks": [
+                  [
+                    29,
+                    139
+                  ],
+                  [
+                    1636,
+                    1644
+                  ],
+                  [
+                    2013,
+                    2016
+                  ],
+                  [
+                    2699,
+                    2722
+                  ],
+                  [
+                    2999,
+                    3110
+                  ],
+                  [
+                    3199,
+                    3250
+                  ],
+                  [
+                    3763,
+                    3804
+                  ],
+                  [
+                    21299,
+                    21338
+                  ]
+                ],
+                "inputRegisters": "zero",
+                "present": true,
+                "identity": {
+                  "vendorName": "Schneider Electric",
+                  "productCode": "PM5560",
+                  "revision": "v4.10.8",
+                  "productName": "PowerLogic PM5560",
+                  "modelName": "Air compressor CMP-2"
+                }
+              },
+              {
+                "unit": 4,
+                "name": "Chiller CH-1",
+                "model": "PM5560",
+                "wordOrder": "highFirst",
+                "unmapped": "exception",
+                "blocks": [
+                  [
+                    29,
+                    139
+                  ],
+                  [
+                    1636,
+                    1644
+                  ],
+                  [
+                    2013,
+                    2016
+                  ],
+                  [
+                    2699,
+                    2722
+                  ],
+                  [
+                    2999,
+                    3110
+                  ],
+                  [
+                    3199,
+                    3250
+                  ],
+                  [
+                    3763,
+                    3804
+                  ],
+                  [
+                    21299,
+                    21338
+                  ]
+                ],
+                "inputRegisters": "zero",
+                "present": true,
+                "identity": {
+                  "vendorName": "Schneider Electric",
+                  "productCode": "PM5560",
+                  "revision": "v4.10.8",
+                  "productName": "PowerLogic PM5560",
+                  "modelName": "Chiller CH-1"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "shutdown",
+      "name": "Plant idle",
+      "description": "Production stops for 10 minutes: loads drop to base load.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "state",
+          "state": "Idle"
+        },
+        {
+          "atS": 600,
+          "action": "state",
+          "state": "Production"
+        },
+        {
+          "atS": 601,
+          "action": "releaseState"
+        }
+      ]
+    },
+    {
+      "id": "slow-gateway",
+      "name": "Slow gateway",
+      "description": "Two minutes of 600 ms extra latency (busy network).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 600,
+              "jitterMs": 200
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": []
+}
