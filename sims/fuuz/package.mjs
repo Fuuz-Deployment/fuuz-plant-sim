@@ -7,6 +7,7 @@
  *   node package.mjs                         writes dist/packages.json (every definition) and prints a summary
  *   node package.mjs --emit <dir>            also writes create-packages.graphql + .variables.json (definitions,
  *                                            versions and selections) for the API Explorer
+ *   options: --only <package id,…>  just those packages
  *   node package.mjs --emit <dir> --versions-only   the same without the definitions (a new version of packages
  *                                            that already exist)
  *
@@ -55,8 +56,8 @@ const F = {
   RoleAccessControlPolicyGroup: ['id', 'accessControlPolicyGroupId', 'roleId']
 };
 
-export function definitions() {
-  return CFG.packages.map(p => {
+export function definitions(only = null) {
+  return CFG.packages.filter(p => !only || only.includes(p.id)).map(p => {
     const vid = `${p.id}_pdv_${p.version.replace(/\./g, '_')}`;
     const dash = DEVICES.find(d => d.package === p.id);
     const devs = p.devices || [{ id: p.device, subscriptions: p.subscriptions }];
@@ -84,7 +85,7 @@ export function definitions() {
     return {
       definition: { id: p.id, name: p.name, tags: p.tags,
         description: rich(`${p.description}\nIncludes a live dashboard (${dash ? dash.route : 'none'}) and the shared Plant Simulators role: assign it to yourself after installing.\nNeeds a device gateway with id ${GW} on the plant-floor network, and the simulator running there.`) },
-      version: { id: vid, version: p.version, description: rich(CFG.versionNotes || `${p.version}: ${p.description}`), packageDefinitionId: p.id, metadata: LINTER },
+      version: { id: vid, version: p.version, description: rich(p.versionNotes || CFG.versionNotes || `${p.version}: ${p.description}`), packageDefinitionId: p.id, metadata: LINTER },
       selections
     };
   });
@@ -99,7 +100,8 @@ export const createVars = (defs, versionsOnly = false) => ({
 });
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const defs = definitions();
+  const oi = process.argv.indexOf("--only");
+  const defs = definitions(oi > 0 ? process.argv[oi + 1].split(",") : null);
   fs.mkdirSync(path.join(HERE, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(HERE, 'dist', 'packages.json'), JSON.stringify(defs, null, 2) + '\n');
   for (const x of defs) { console.log(`${x.definition.id} ${x.version.version}: ${x.selections.map(s => `${s.modelName} x${s.selected.length}`).join(', ')}`); }

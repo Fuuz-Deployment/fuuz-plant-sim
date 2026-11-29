@@ -7,7 +7,7 @@
  *   node tools/fuuz-wire.mjs --teardown [--apply] remove exactly what this tool creates (ids starting sims.)
  *   node tools/fuuz-wire.mjs --emit <dir>       write the create mutations + variables as files, for a GraphQL
  *                                               console such as Fuuz's API Explorer (no tenant credentials needed)
- *   options: --only <device id>   --gateway <id> (default plant-sim-gateway)
+ *   options: --only <device id[,id…]> --gateway <id> (default plant-sim-gateway)
  *
  * Five devices, the ones the gateway has drivers for (it has no S7 or MTConnect driver):
  *   simsFoodPlantOpcua (opcuaClient)  simsMesOpcua (opcuaClient)  simsLogixL83e (ethernetIpPlc)
@@ -166,7 +166,7 @@ const deleteIds = (M, ids) => (ids.length ? gql(`mutation($p:[${M}DeletePayloadI
 
 async function main() {
   const log = (...a) => console.log(...a);
-  const devices = DEVICES.filter(d => !ONLY || d.id === ONLY);
+  const devices = DEVICES.filter(d => !ONLY || ONLY.split(',').includes(d.id));
   T = tenant();
 
   /* 1. plan from the running sims, with checks */

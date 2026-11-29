@@ -10,7 +10,7 @@ const GREEN = '#2e7d32', AMBER = '#ed6c02', RED = '#d32f2f', BLUE = '#0288d1', G
 const AUTO_STATE = { 0: ['Idle', GREY], 1: ['Running', GREEN], 2: ['Starved', AMBER], 3: ['Blocked', AMBER], 4: ['Fault', RED], 5: ['Andon stop', RED], 6: ['Changeover', BLUE], 7: ['Break', GREY] };
 const U = m => 'uns:' + m;   /* a UNS topic under acme/spartanburg */
 const AUTO = {
-  package: 'simsAutoPlant', module: 'simsAutoPlant', screenId: 'plantSimAutoAssemblyPlantDashboard', device: 'simsAutoPlantMqtt', gateway: G,
+  package: 'simsAutoPlant', module: 'simsAutoPlant', screenId: 'plantSimAutoAssemblyPlantDashboard', menuIcon: 'car', device: 'simsAutoPlantMqtt', gateway: G,
   driverType: 'mqtt', driver: 'mqttClient', subType: 'mqttTopics', kind: 'mqtt',
   screen: 'Plant Sim Auto Assembly Plant Dashboard', route: 'Auto Assembly Plant Dashboard', icon: 'mqtt',
   title: 'ACME Motors Spartanburg · Vehicle Assembly', subtitle: 'MQTT broker · press, body-in-white, paint, general assembly, end-of-line test and OEE as UNS JSON and Sparkplug B',
@@ -60,7 +60,7 @@ const CURE_PHASE = { 0: ['Idle', GREY], 1: ['Loading', BLUE], 2: ['Leak check', 
   7: ['Ramp 2', AMBER], 8: ['Cure dwell', GREEN], 9: ['Cooldown', BLUE], 10: ['Vent', BLUE], 11: ['Unload', BLUE] };
 const PROG_STATE = { 0: ['Initializing', BLUE], 1: ['Running', GREEN], 2: ['Ended', TEAL], 3: ['Interrupted', AMBER], 4: ['Aborted', RED] };
 const AEROSPACE = {
-  package: 'simsAerospace', module: 'simsAerospace', screenId: 'plantSimAerospacePlantDashboard', device: 'simsAerospaceOpcua', gateway: G,
+  package: 'simsAerospace', module: 'simsAerospace', screenId: 'plantSimAerospacePlantDashboard', menuIcon: 'plane', device: 'simsAerospaceOpcua', gateway: G,
   driverType: 'opcua', driver: 'opcuaClient', subType: 'nodeValues',
   screen: 'Plant Sim Aerospace Plant Dashboard', route: 'Aerospace Plant Dashboard', icon: 'opcua',
   title: 'ACME Aerostructures Wichita · Composite Aerostructures', subtitle: 'OPC UA server · cleanroom layup, autoclave cure, 5-axis trim, NDT, CMM, assembly jigs and serialized traceability (AS9100)',
@@ -117,7 +117,7 @@ const DIST_ITEMS = [['Cooker/Step', 'cookState'], ['Cooker/Mash temperature', 'm
   ['Spirit receiver/Proof gallons today', 'pgToday'], ['Warehouse/Barrels filled today', 'barrelsToday'], ['Warehouse/Barrels in bond', 'barrelsInBond'], ['Warehouse/Rickhouse temperature', 'rickTemp'],
   ['Bottling/State', 'btState'], ['Bottling/Speed', 'btBpm'], ['Bottling/OEE', 'btOee'], ['Plant/Active alarm', 'alarmCode']].map(([p, key]) => ({ path: p, key }));
 const DISTILLERY = {
-  package: 'simsDistillery', module: 'simsDistillery', screenId: 'plantSimDistilleryDashboard', device: 'simsDistilleryModbus', gateway: G,
+  package: 'simsDistillery', module: 'simsDistillery', screenId: 'plantSimDistilleryDashboard', menuIcon: 'whiskey-glass', device: 'simsDistilleryModbus', gateway: G,
   driverType: 'modbus', driver: 'modbusTCP', subType: 'modbusValues',
   screen: 'Plant Sim Distillery Dashboard', route: 'Distillery Dashboard', icon: 'plc',
   title: 'ACME Distilling Bardstown · Bourbon Distillery', subtitle: 'Modbus TCP PLC · mash cooker, fermenters, beer still and doubler cuts, spirit receiver, rickhouse and bottling',
@@ -177,7 +177,7 @@ const DISTILLERY = {
 const VAT_PHASE = { 0: ['Idle', GREY], 1: ['Filling', BLUE], 2: ['Ripening', TEAL], 3: ['Setting', TEAL], 4: ['Cutting', BLUE], 5: ['Cooking', AMBER], 6: ['Stirring', GREEN], 7: ['Draining', BLUE], 8: ['CIP', PURPLE], 9: ['Held', RED] };
 const HTST_STATE = { 'Forward flow': ['Forward flow', GREEN], Diverted: ['Diverted', RED], Standby: ['Standby', GREY], Startup: ['Startup', BLUE], CIP: ['CIP', PURPLE], Stopped: ['Stopped', GREY] };
 const CHEESE = {
-  package: 'simsCheese', module: 'simsCheese', screenId: 'plantSimCheesePlantDashboard', device: 'simsCheeseLogix', gateway: G,
+  package: 'simsCheese', module: 'simsCheese', screenId: 'plantSimCheesePlantDashboard', menuIcon: 'cheese', device: 'simsCheeseLogix', gateway: G,
   driverType: 'plc', driver: 'ethernetIpPlc', subType: 'tagValues',
   screen: 'Plant Sim Cheese Plant Dashboard', route: 'Cheese Plant Dashboard', icon: 'plc',
   title: 'ACME Creamery Green Bay · Cheese Plant', subtitle: 'ControlLogix 1756-L85E over EtherNet/IP · milk reception, HTST, cheese vats, cheddaring, brine, ripening and packaging',

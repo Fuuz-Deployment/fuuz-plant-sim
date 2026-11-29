@@ -13,6 +13,7 @@
  * in the role switcher to get the menu.
  *
  *   node access.mjs            prints the GraphQL that creates all of it (for the API Explorer)
+ *   node access.mjs --update <device,…>   routes for those devices' dashboards + the role menu and policy rewritten in place
  */
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -26,7 +27,7 @@ export const routePath = d => `/${d.module}/${d.screenId}`;
 export const EXTRA_LINKS = [];
 
 export function records() {
-  const links = DEVICES.map(d => ({ text: d.route.replace(/ Dashboard$/, ''), link: routePath(d), icon: { opcua: 'microchip', mes: 'industry', plc: 'server', robot: 'robot', mqtt: 'tower-broadcast', cnc: 'gears', gpu: 'microchip' }[d.icon] || 'gauge-high' }));
+  const links = DEVICES.map(d => ({ text: d.route.replace(/ Dashboard$/, ''), link: routePath(d), icon: d.menuIcon || { opcua: 'microchip', mes: 'industry', plc: 'server', robot: 'robot', mqtt: 'tower-broadcast', cnc: 'gears', gpu: 'microchip' }[d.icon] || 'gauge-high' }));
   return {
     routes: DEVICES.map(d => ({ id: routeId(d), title: d.route, path: routePath(d), moduleId: d.module, screenId: d.screenId, isMenuAccessible: true, submenu: '', isFullscreen: false })),
     role: { id: ROLE, name: 'Plant Simulators', description: 'Live dashboards for the plant simulators (sims/fuuz). Assign it to yourself, then switch to it for the Plant Simulators menu.',
@@ -56,4 +57,18 @@ export function createDoc() {
     + ' rg:createRoleAccessControlPolicyGroup(payload:' + gql([{ create: r.roleGroup }]) + '){id}}';
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) { process.stdout.write(createDoc()); }
+/* For a tenant that already has the shared records: create the routes of the given devices' dashboards, and rewrite the
+   role's menu and the policy in place (both list every dashboard). */
+export function updateDoc(deviceIds) {
+  const r = records();
+  const routes = r.routes.filter(x => DEVICES.some(d => deviceIds.includes(d.device) && routeId(d) === x.id));
+  return 'mutation{'
+    + (routes.length ? 'routes:createRoute(payload:' + gql(routes.map(create => ({ create }))) + '){id}' : '')
+    + ' role:updateRole(payload:' + gql([{ where: { id: ROLE }, update: { menu: r.role.menu } }]) + '){id}'
+    + ' policy:updateAccessControlPolicy(payload:' + gql([{ where: { id: POLICY }, update: { policy: r.policy.policy } }]) + '){id}}';
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const at = process.argv.indexOf('--update');
+  process.stdout.write(at > 0 ? updateDoc(String(process.argv[at + 1] || '').split(',')) : createDoc());
+}

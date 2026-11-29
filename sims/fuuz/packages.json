@@ -113,6 +113,114 @@
         "sparkplug",
         "uns"
       ]
+    },
+    {
+      "id": "simsAerospace",
+      "name": "Plant Sim Aerospace Plant",
+      "version": "1.0.0",
+      "description": "Composite aerostructures plant over OPC UA (sims/apps/opcua-aerospace): the opcuaClient device and 18 node subscriptions across cleanroom layup, autoclave cure, 5-axis trim, NDT, CMM, assembly jigs and AS9100 traceability.",
+      "tags": [
+        "opcua",
+        "aerospace",
+        "simulator"
+      ],
+      "device": "simsAerospaceOpcua",
+      "subscriptions": [
+        "ac1_lag_tc",
+        "ac1_load_id",
+        "ac1_phase",
+        "ac1_phase_text",
+        "afp_ply_count",
+        "alarm_code",
+        "alarm_text",
+        "cmm_kc_cpk",
+        "cnc1_parts_produced",
+        "cnc1_program_state",
+        "cnc1_spindle_load",
+        "cr_temp",
+        "fpy",
+        "jig1_fasteners",
+        "ncr_open",
+        "serial_started",
+        "ut1_indications",
+        "work_order"
+      ],
+      "versionNotes": "1.0.0: first release. Device, 18 OPC UA node subscriptions, live dashboard, route and the shared Plant Simulators role."
+    },
+    {
+      "id": "simsCheese",
+      "name": "Plant Sim Cheese Plant",
+      "version": "1.0.0",
+      "description": "Cheddar and mozzarella plant on a ControlLogix 1756-L85E over EtherNet-IP (sims/apps/enip-cheese): the ethernetIpPlc device (static plant-floor IP 172.30.0.92, slot 0) and 18 tag subscriptions across reception, HTST, vats, cheddaring, brine, ripening and packaging.",
+      "tags": [
+        "ethernetip",
+        "food",
+        "cheese",
+        "simulator"
+      ],
+      "device": "simsCheeseLogix",
+      "subscriptions": [
+        "alarm_code",
+        "alarm_text",
+        "bay1_milk_temp",
+        "blocks_formed",
+        "brine_salt",
+        "htst_forward",
+        "htst_hold_temp",
+        "htst_state",
+        "mill_ph",
+        "pkg_oee",
+        "plant_yield",
+        "rcv_raw_milk",
+        "room1_temp",
+        "vat1_batch",
+        "vat1_ph",
+        "vat1_phase",
+        "vat1_phase_text",
+        "vat1_temp"
+      ],
+      "versionNotes": "1.0.0: first release. Device, 18 Logix tag subscriptions, live dashboard, route and the shared Plant Simulators role."
+    },
+    {
+      "id": "simsDistillery",
+      "name": "Plant Sim Distillery",
+      "version": "1.0.0",
+      "description": "Bourbon distillery behind one Modbus TCP PLC (sims/apps/modbus-distillery): the modbusTCP device and 8 register-block subscriptions across the mash cooker, fermenters, stills and cuts, spirit receiver, rickhouse and bottling.",
+      "tags": [
+        "modbus",
+        "distillery",
+        "simulator"
+      ],
+      "device": "simsDistilleryModbus",
+      "subscriptions": [
+        "BOTTLE",
+        "COOK",
+        "FERM",
+        "PLANT",
+        "SPIRIT",
+        "STATUS",
+        "STILL",
+        "WHSE"
+      ],
+      "versionNotes": "1.0.0: first release. Device, 8 Modbus register-block subscriptions, live dashboard, route and the shared Plant Simulators role."
+    },
+    {
+      "id": "simsAutoPlant",
+      "name": "Plant Sim Auto Assembly Plant",
+      "version": "1.0.0",
+      "description": "Automotive OEM vehicle assembly plant over MQTT (sims/apps/mqtt-auto-plant): the mqttClient device on its own broker (auto-broker) and 2 topic subscriptions, UNS JSON and Sparkplug B, across press, body, paint, general assembly with andon, end-of-line test and OEE.",
+      "tags": [
+        "mqtt",
+        "sparkplug",
+        "automotive",
+        "simulator"
+      ],
+      "device": "simsAutoPlantMqtt",
+      "subscriptions": [
+        "sparkplug",
+        "uns"
+      ],
+      "versionNotes": "1.0.0: first release. Device, UNS and Sparkplug B topic subscriptions, live dashboard, route and the shared Plant Simulators role."
     }
   ],
   "versionNotes": "1.1.0: a live dashboard screen for the device (route, module, the shared simsDeviceDashboard render flow), the shared Plant Simulators role with its policy group and policy, and subscriptions that publish every scan. 1.0.0: the device, its gateway link and its subscriptions."
