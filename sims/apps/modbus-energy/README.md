@@ -119,3 +119,5 @@ The gateway's **Modbus TCP** driver (`modbusTCP`, subscription type `modbusValue
 - **Drive:** a device at `172.30.0.66:502`. Status word at 50, ACT1 at 51, parameters at `100 × group + index − 1` (16-bit, scaled as listed).
 
 Keep each read inside one register block (the meter answers `02` past a block's end). Poll the four meters with one device each, because they share the 19200-baud bus.
+
+**The Fuuz package** (`simsEnergy`, defined in `sims/fuuz/packages.json` and `sims/tools/fuuz-wire-extra.mjs`): `simsEnergyMsb1` (7 PM5560 blocks) and `simsEnergyDrive` (6 FENA-21 blocks), one dashboard for both. **Limitation:** the gateway's `modbusTCP` driver has no unit-id setting (not on the device, the subscription or its read functions), so through the Link150 it reads the gateway's default unit only: unit 1, the MSB-1 main incomer. Units 2-4 (Line 3 feeder, compressor, chiller) need a driver with a unit id.

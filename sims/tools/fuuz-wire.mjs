@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { factoryDevices } from './fuuz-wire-factories.mjs';
+import { extraDevices } from './fuuz-wire-extra.mjs';
 import { modbusDevice, MODBUS_BLOCKS, modbusSubscription } from '../apps/ai-datacenter/fuuz/build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -123,6 +124,9 @@ DEVICES.push({ ...modbusDevice(), uiPort: 7081, async subscriptions() { return M
 
 /* the four factory simulators (tools/fuuz-wire-factories.mjs) */
 DEVICES.push(...factoryDevices(sub));
+
+/* the energy simulator (tools/fuuz-wire-extra.mjs) */
+DEVICES.push(...extraDevices(sub));
 
 /* dry-run checks against the running sims (host ports) */
 async function checkOpcua(port, nodeIds, resourcePath) {

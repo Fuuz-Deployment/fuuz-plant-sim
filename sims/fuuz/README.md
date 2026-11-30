@@ -104,4 +104,4 @@ That's how the 1.2.0 native packages and MTConnect 1.1.0 installed cleanly over 
 
 All 14 dashboards stream live there, and the Plant Simulators role's menu links all of them:
 Food Plant, MES, Logix, Robot and MQTT 1.2.0, MTConnect 1.1.0, AI Data Center 1.0.0, and the Aerospace, Cheese,
-Distillery and Auto Assembly factories 1.0.0. The .fuuz files are exported from mesIsa95 and linter clean.
+Distillery and Auto Assembly factories 1.0.0, and Energy, Siemens S7 (OPC UA) and i3X Packaging Line 1.0.0 (2026-11-30; 17 dashboards). The .fuuz files are exported from mesIsa95 and linter clean.

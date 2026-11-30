@@ -226,6 +226,86 @@
         "uns"
       ],
       "versionNotes": "1.0.0: first release. Device, UNS and Sparkplug B topic subscriptions, live dashboard, route and the shared Plant Simulators role."
+    },
+    {
+      "id": "simsEnergy",
+      "name": "Plant Sim Energy (Meters + Drive)",
+      "version": "1.0.0",
+      "description": "Energy equipment on Modbus TCP (sims/apps/modbus-energy): the MSB-1 main incomer (Schneider PowerLogic PM5560 behind a Link150 gateway, unit 1) with 7 register-block subscriptions (currents, voltages, power, frequency, energy, demand, THD), and the Line 3 filler drive (ABB ACS880 with an FENA-21 adapter) with 6 (control and status words, speed, torque, power, frequency, energy counter, fault, temperatures).",
+      "tags": [
+        "modbus",
+        "energy",
+        "power-meter",
+        "drive",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsEnergyMsb1",
+          "subscriptions": [
+            "I",
+            "V",
+            "P",
+            "HZ",
+            "E",
+            "DEM",
+            "THD"
+          ]
+        },
+        {
+          "id": "simsEnergyDrive",
+          "subscriptions": [
+            "CTRL",
+            "STAT",
+            "OUT",
+            "KWH",
+            "FAULT",
+            "TEMP"
+          ]
+        }
+      ],
+      "versionNotes": "1.0.0: first release. Two Modbus TCP devices (main incomer meter, filler drive), 13 register-block subscriptions, one live dashboard for both, route and the shared Plant Simulators role. The modbusTCP driver has no unit id setting, so only the Link150 gateway default unit (1, the main incomer) is read."
+    },
+    {
+      "id": "simsS7",
+      "name": "Plant Sim Siemens S7 (OPC UA)",
+      "version": "1.0.0",
+      "description": "Siemens S7-1516-3 PN/DP packaging line PLC (sims/apps/s7-siemens), read through the CPU's built-in OPC UA server (as on a real S7-1500: opc.tcp port 4840, TIA symbols in ns=3). The Fuuz gateway has no S7comm driver; the same simulated CPU still serves S7comm on port 102 for other clients. The opcuaClient device and 24 node subscriptions: line state, speed, counts, OEE factors, power and energy, tank, pressure, flow, vibration, motor currents and the alarm word.",
+      "tags": [
+        "opcua",
+        "siemens",
+        "s7",
+        "plc",
+        "simulator"
+      ],
+      "device": "simsS7Opcua",
+      "subscriptions": [
+        "lineRunning",
+        "lineFaulted",
+        "lineState",
+        "lineSpeed",
+        "lineSpeedSetpoint",
+        "goodCount",
+        "rejectCount",
+        "totalCount",
+        "oee",
+        "availability",
+        "performance",
+        "quality",
+        "activePower",
+        "energyTotal",
+        "tankLevel",
+        "tankTemperature",
+        "pressure",
+        "flow",
+        "vibration",
+        "m1Current",
+        "m2Current",
+        "m3Current",
+        "m4Current",
+        "alarmWord0"
+      ],
+      "versionNotes": "1.0.0: first release. OPC UA device on the S7-1516 CPU server, 24 node subscriptions, live dashboard, route and the shared Plant Simulators role."
     }
   ],
   "versionNotes": "1.1.0: a live dashboard screen for the device (route, module, the shared simsDeviceDashboard render flow), the shared Plant Simulators role with its policy group and policy, and subscriptions that publish every scan. 1.0.0: the device, its gateway link and its subscriptions."

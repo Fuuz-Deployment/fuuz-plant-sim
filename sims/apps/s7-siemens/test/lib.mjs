@@ -8,7 +8,7 @@ import { main } from '../src/main.mjs';
 
 export async function start(preset, { settings } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 's7-'));
-  const ctx = await main({ env: { STATE_FILE: path.join(tmp, 'c.json'), UI_PORT: '0', UI_HOST: '127.0.0.1', PRESET: preset }, handleSignals: false, protocolPort: 0, protocolHost: '127.0.0.1' });
+  const ctx = await main({ env: { STATE_FILE: path.join(tmp, 'c.json'), UI_PORT: '0', UI_HOST: '127.0.0.1', PRESET: preset }, handleSignals: false, protocolPort: 0, protocolHost: '127.0.0.1', opcuaPort: 0 });
   if (settings) { ctx.sim.setSettings(settings); }
   const base = `http://127.0.0.1:${ctx.port}`;
   const api = (m, p, b) => fetch(base + p, { method: m, headers: { 'content-type': 'application/json' }, body: b === undefined ? undefined : JSON.stringify(b) }).then(r => r.json());

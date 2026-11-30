@@ -649,7 +649,7 @@ follow this so they match a real TIA "standard" DB.
   (array `"DB"."Arr"[2]`, struct `"DB"."S"."Field"`), plus `ns=3;s=PLC_1` / `DataBlocksGlobal`
   folders [U: widely reported, not confirmed from Siemens docs here]. The OPC UA server also
   sees optimized DBs, and absolute addresses are not valid NodeIds. [secondary source, U]
-  We could reuse our OPC UA stack to expose the same tag table this way.
+  **Implemented** (1500 and 1200 presets, node-opcua): see §14.
 
 ---
 
@@ -784,3 +784,56 @@ PUT/GET-off header error or a refused connection as `BadNoCommunication`/`BadCom
 
 **Test plan addition:** Optix (trial) against the 1215C and 1516 presets with RemoteDeviceId 2, slot 1, and
 then slot 2 (the default) to check the wrong-slot fault; one DataBlock tag of each type above; a Peripheral tag.
+
+---
+
+## 14. The CPU's built-in OPC UA server (what the simulator does)
+
+Real CPUs: S7-1500 (FW 2.0+) and S7-1200 (FW 4.4+) have an OPC UA server that TIA Portal switches on;
+a 315-2 PN/DP has none. The simulator runs one next to S7comm (`src/opcua/`), so a gateway with an
+OPC UA client and no S7 driver (the Fuuz gateway) reads the same program. [Layout U: as reported for
+TIA V16+ in UaExpert screenshots / forum posts; not checked against a CPU here.]
+
+- **On / off:** `settings.opcua` (true / false). Unset means on for family 1500 / 1200, off for 300.
+  The presets set it (`true`, `true`, `false`). Toggling it opens / closes the endpoint live.
+- **Endpoint:** `opc.tcp://<ip>:4840` (`OPCUA_PORT`), no resource path, security None, anonymous
+  (a real CPU needs "guest authentication" and "no security" enabled in TIA for this).
+  `OPCUA_ADVERTISED_ENDPOINTS` adds endpoint URLs for Docker port mapping; the container's own IPs and
+  `OPCUA_ALT_HOSTS` are advertised as host names.
+- **Namespaces:** ns=1 `urn:SIMATIC.S7-1500.OPC-UA.Application:<device name>` (S7-1200 on a 1200),
+  ns=2 `http://opcfoundation.org/UA/DI/` (registered, no DI types loaded), **ns=3
+  `http://www.siemens.com/simatic-s7-opcua`** holds every PLC tag. Resolve the index by URI in a client;
+  here it is always 3.
+- **Folders:** Objects > `<device name>` (`ns=3;s=PLC`) > `DataBlocksGlobal` (`ns=3;s=DataBlocksGlobal`) >
+  one object per DB (`ns=3;s="Line"`), struct members as child objects; `Inputs` / `Outputs` / `Memory`
+  (`ns=3;s=Inputs` …) for I (and PE) / Q (and PA) / M tags. SIM-area control tags are not exposed.
+- **Node ids**, built from the TIA symbol in `tag.name`, every name quoted:
+
+  | Symbol (tag.name) | Node id |
+  |---|---|
+  | `"Line".Speed` | `ns=3;s="Line"."Speed"` |
+  | `"Line".OEE.OEE` (struct member) | `ns=3;s="Line"."OEE"."OEE"` |
+  | `"Motors".Motor[1].Speed` (array of struct) | `ns=3;s="Motors"."Motor"[1]."Speed"` (browse: Motor > Motor[1] > Speed) |
+  | `"Alarms".Words` (WORD[4]) | `ns=3;s="Alarms"."Words"` (UInt16[4]) and elements `ns=3;s="Alarms"."Words"[0]` … `[3]` (0-based) |
+  | `Clock_1Hz` (M0.5), `EStop_OK` (I0.0), `Beacon_Green` (Q0.1) | `ns=3;s="Clock_1Hz"`, `ns=3;s="EStop_OK"`, `ns=3;s="Beacon_Green"` |
+
+  A DB tag whose name has no `"DB".` prefix gets `"<DB name from settings.dbs>"."<tag id>"`.
+- **Data types:** BOOL Boolean, BYTE / USINT Byte, SINT SByte, WORD / UINT UInt16, INT Int16, DWORD /
+  UDINT UInt32, DINT Int32, REAL Float, LREAL Double, LINT Int64, ULINT / LWORD UInt64, TIME Int32 (ms),
+  LTIME Int64 (ns), TOD UInt32 (ms), LTOD UInt64 (ns), STRING / WSTRING / CHAR String, DATE / DT / DTL
+  DateTime (a real CPU maps DATE to UInt16 days and DTL to a DTL structure; we give a DateTime),
+  S5TIME / TIMER Int32 (ms), COUNTER Int16. Arrays are ValueRank 1. Tags with a unit are AnalogItemType
+  (EngineeringUnits).
+- **Values** are decoded from the S7comm server's memory image on every read / sample, so a PUT/GET
+  write is visible over OPC UA at once and an OPC UA write (sim.write → memory image) is visible over
+  S7comm. Writable = the tag's `writable` flag (DB30 Recipe, HMI command bits, counters, …); read-only
+  tags answer BadNotWritable. Optimized DBs would be exposed too (real CPUs expose them over OPC UA);
+  the presets have no tags in DB50 / DB60. PUT/GET off does not affect OPC UA (as on a real CPU).
+- **Faults:** power off closes 4840 with 102; comm loss / flap suspend the listener and drop channels
+  (reads Bad while down); refuse keeps sessions, refuses new ones; latency delays requests; protocol
+  error answers reads with BadCommunicationError at the fault's rate; tag quality bad → Bad. CPU STOP:
+  values freeze, status Good.
+- **Restarts** (about half a second, sessions reconnect): device rename, tag table change, DB list or
+  family change.
+
+Recommended dashboard subscriptions: `fuuz/opcua-nodes.json` (key, nodeId, label, unit, UA type, group).

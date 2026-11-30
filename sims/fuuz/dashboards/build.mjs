@@ -58,7 +58,7 @@ const RENDERER = [
    Modbus; MQTT has nothing to read. Only the simulator devices this flow knows are queried. */
 const SEED = `(
   $d := $state.context.device;
-  $d in ${JSON.stringify(DEVICES.map(d => d.device))} ? (
+  $d in ${JSON.stringify([...new Set(DEVICES.flatMap(d => [d.device, ...(d.streams || []).filter(s => s.device && !s.subKey).map(s => s.device)]))])} ? (
     $subs := $append([], $query({ "statement": "query{ deviceSubscription(where:{deviceGatewayDevice:{deviceId:{_eq:\\"" & $d & "\\"}}}, first:200){ edges{ node{ id deviceSubscriptionTypeId configuration } } } }" }).deviceSubscription.edges.node);
     $key := function($s) { $split($s.id, ".")[-1] };
     $call := function($fid, $req) { ( $x := $executeDeviceFunction({ "deviceId": $d, "functionId": $fid, "request": $req, "functionTimeoutSeconds": 4 }); $x.error ? null : $x.response ) };

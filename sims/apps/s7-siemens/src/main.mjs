@@ -3,17 +3,24 @@
  * See ../README.md and ../PROTOCOL.md.
  */
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@plant-sim/sim-core';
 import { startServer } from './server/index.mjs';
 import { LineModel } from './line.mjs';
 import { S7_TYPES, extentOf } from './s7/types.mjs';
 import { AREA_OF } from './s7/memory.mjs';
+import { startOpcua, opcuaEnabled } from './opcua/index.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const PROTOCOL_PORT = +(process.env.PROTOCOL_PORT || 102);
 const ADVERTISE = process.env.ADVERTISE_HOST || 'localhost';
 const ADVERTISE_PORT = process.env.ADVERTISE_PORT || PROTOCOL_PORT;
+/* built-in OPC UA server (1500 / 1200): OPCUA_PORT, OPCUA_ADVERTISE_PORT (Docker host port), OPCUA_ALT_HOSTS, OPCUA_ADVERTISED_ENDPOINTS */
+const OPCUA_PORT = +(process.env.OPCUA_PORT || 4840);
+const OPCUA_ADVERTISE_PORT = process.env.OPCUA_ADVERTISE_PORT || OPCUA_PORT;
+const list = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
 
 export const SETTINGS_DEFAULTS = {
   family: '1500', putGet: true, putGetWriteError: '8104', allowedSlots: [0, 1], wrongSlot: 'dr',
@@ -46,6 +53,7 @@ export const meta = {
   ],
   settingsFields: [
     { key: 'family', label: 'CPU family', type: 'select', options: [{ value: '1500', label: 'S7-1500' }, { value: '1200', label: 'S7-1200' }, { value: '300', label: 'S7-300' }], hint: 'Which services and types the CPU offers' },
+    { key: 'opcua', label: 'OPC UA server', type: 'bool', hint: 'Built-in CPU OPC UA server on OPCUA_PORT (4840), node ids ns=3;s="DB"."Tag". Default on for 1500 / 1200, off for 300' },
     { key: 'putGet', label: 'Permit PUT/GET access', type: 'bool', hint: 'Off: every read / write gets header error 0x8104' },
     { key: 'putGetWriteError', label: 'PUT/GET-off write error', type: 'select', options: [{ value: '8104', label: '0x8104 (as reads)' }, { value: '8304', label: '0x8304 (one PLC4X report)' }] },
     { key: 'wrongSlot', label: 'Wrong rack / slot', type: 'select', options: [{ value: 'dr', label: 'COTP disconnect (DR)' }, { value: 'close', label: 'Close the TCP connection' }, { value: 'accept', label: 'Accept any slot (Snap7-like)' }] },
@@ -55,7 +63,7 @@ export const meta = {
     { key: 'optimizedDbError', label: 'Optimized DB item error', type: 'select', options: [{ value: 5, label: '0x05 address out of range' }, { value: 10, label: '0x0A object does not exist' }], hint: 'Unconfirmed on real CPUs' }
   ],
   endpoints: () => [{ label: 'S7comm (ISO-on-TCP)', url: `${ADVERTISE}:${ADVERTISE_PORT}  rack 0, slot ${''}` }],
-  notes: 'Classic S7comm with absolute addresses (DB1.DBD4, M0.0, IW64). PUT/GET must be on and DBs non-optimized, as on a real S7-1200/1500. DB layout and properties (optimized, write-protected) and accepted slots are in Protocol settings → JSON. S7comm-Plus (symbolic, TIA Portal) is not simulated.'
+  notes: 'Classic S7comm with absolute addresses (DB1.DBD4, M0.0, IW64). PUT/GET must be on and DBs non-optimized, as on a real S7-1200/1500. DB layout and properties (optimized, write-protected) and accepted slots are in Protocol settings → JSON. S7comm-Plus (symbolic, TIA Portal) is not simulated. 1500 / 1200: the CPU OPC UA server on 4840 (security None, anonymous), node ids ns=3;s="Line"."Speed" under Objects > <device> > DataBlocksGlobal.'
 };
 
 /*
@@ -101,6 +109,7 @@ export function validateSettings(raw, cfg) {
   const s = { ...SETTINGS_DEFAULTS, ...raw };
   const e = [];
   if (!['1500', '1200', '300'].includes(String(s.family))) { e.push('family must be 1500, 1200 or 300'); }
+  if (s.opcua !== undefined && s.opcua !== null && typeof s.opcua !== 'boolean') { e.push('opcua must be true or false'); }
   if (!['8104', '8304'].includes(String(s.putGetWriteError))) { e.push('putGetWriteError must be 8104 or 8304'); }
   if (!['dr', 'close', 'accept'].includes(s.wrongSlot)) { e.push('wrongSlot must be dr, close or accept'); }
   if (!(Array.isArray(s.allowedSlots) && s.allowedSlots.every(x => Number.isInteger(+x) && +x >= 0 && +x <= 31))) { e.push('allowedSlots must be a list of slot numbers 0..31'); }
@@ -139,13 +148,27 @@ export async function main(overrides = {}) {
     defaultPreset: 'siemens-1516-3pn',
     validateAddress: tag => validateAddress(tag, vctx),
     validateSettings,
-    meta: { ...meta, endpoints: sim => [{ label: 'S7comm (ISO-on-TCP)', url: `${ADVERTISE}:${ADVERTISE_PORT}  rack 0, slot ${(sim.cfg.settings.allowedSlots || [1]).join(' or ')}` }] },
+    meta: {
+      ...meta,
+      endpoints: sim => [
+        { label: 'S7comm (ISO-on-TCP)', url: `${ADVERTISE}:${ADVERTISE_PORT}  rack 0, slot ${(sim.cfg.settings.allowedSlots || [1]).join(' or ')}` },
+        ...(opcuaEnabled(sim.cfg.settings) ? [{ label: 'OPC UA (CPU server, ns=3)', url: `opc.tcp://${ADVERTISE}:${OPCUA_ADVERTISE_PORT}` }] : [])
+      ]
+    },
     ...overrides
   });
   simRef = ctx.sim;
   const line = new LineModel(ctx.sim);
   const server = await startServer(ctx.sim, { port: overrides.protocolPort ?? PROTOCOL_PORT, host: overrides.protocolHost });
-  return { ...ctx, server, line };
+  const env = overrides.env || process.env;
+  const opcua = await startOpcua(ctx.sim, server.memory, {
+    port: overrides.opcuaPort ?? +(env.OPCUA_PORT || OPCUA_PORT), host: overrides.protocolHost, version: pkg.version,
+    altHosts: [...new Set([os.hostname(), 'localhost', '127.0.0.1', 'host.docker.internal', ...list(env.OPCUA_ALT_HOSTS)])],
+    advertised: [...new Set(list(env.OPCUA_ADVERTISED_ENDPOINTS))],
+    pkiDir: env.PKI_DIR || path.join(path.dirname(ctx.store.file), 'pki')
+  });
+  const shutdown = async () => { await opcua.close(); await ctx.shutdown(); };
+  return { ...ctx, server, line, opcua, shutdown };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

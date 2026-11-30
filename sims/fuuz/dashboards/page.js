@@ -78,7 +78,11 @@
   /* Derived keys: words / float pairs / bits pulled out of register blocks (devices.mjs `derive`). */
   function derive(key, v, t) {
     var ds = (C.derive || {})[key]; if (!ds) { return; }
-    var arr = v && !Array.isArray(v) && v.values ? v.values : v; if (!Array.isArray(arr)) { return; }
+    var arr = v && !Array.isArray(v) && v.values ? v.values : v;
+    /* a single word (an OPC UA UInt16 alarm word, say) decodes like a one-register block */
+    if (arr && typeof arr === 'object' && !Array.isArray(arr) && 'value' in arr) { arr = arr.value; }
+    if (typeof arr === 'number') { arr = [arr]; }
+    if (!Array.isArray(arr)) { return; }
     ds.forEach(function (d) {
       var x;
       /* 32-bit pairs. Defaults kept: float low word first (CDAB), u32 high word first; d.order 'abcd' | 'cdab' overrides */
@@ -141,6 +145,19 @@
     put('g:status', s.status || (s.error ? 'unreachable' : '?'), t);
     put((C.streams && C.streams[1] && C.streams[1].subKey) || 'gpu', sm.gpusReporting != null ? sm.gpusReporting + ' GPUs · ' + fmt(sm.powerKw, 1) + ' kW · max ' + fmt(sm.tempMax, 0) + ' °C' : (s.status || 'no data'), t);
   }
+  /* i3X: the edge flow posts { values: { "<alias>.<attribute>": v }, quality: { alias: q }, status } every poll */
+  var I3X = {};
+  function ingestI3x(m, t) {
+    var s = m && m.body && typeof m.body === 'object' ? m.body : m;
+    if (!s || typeof s !== 'object') { return; }
+    var vals = s.values || {};
+    Object.keys(vals).forEach(function (k) { put(k, vals[k], t); I3X[k] = 1; });
+    var ql = s.quality || {};
+    Object.keys(ql).forEach(function (a) { put('q:' + a, ql[a], t); });
+    var n = Object.keys(vals).length, bad = Object.keys(ql).filter(function (a) { return ql[a] !== 'Good'; });
+    put((C.streams && C.streams[0] && C.streams[0].subKey) || 'snapshot', s.status === 'ok' ? n + ' values · ' + (bad.length ? bad.length + ' not Good' : 'all Good') : (s.status || 'no data'), t);
+    dirty.__tree = 1;
+  }
   function onMessage(ev, bk, stream) {
     var t = Date.now();
     var m = ev && ev.body !== undefined ? ev.body : ev;
@@ -149,7 +166,7 @@
     var val = m && typeof m === 'object' && 'value' in m && Object.keys(m).length <= 4 ? m.value : (m && m.payload !== undefined ? m.payload : m);
     if (raw.length < 8) { raw.push({ bk: bk, ev: ev }); }
     var key = String(topic).split('.').pop();
-    if (stream && stream.kind === 'aidc') { key = stream.subKey; }
+    if (stream && (stream.kind === 'aidc' || stream.kind === 'i3x')) { key = stream.subKey; }
     if (!key || !(C.subs && C.subs[key])) {
       /* the routing key may be the bare subscription id: sims.<device>.<key> */
       var id = (m && (m.deviceSubscriptionId || m.subscriptionId)) || '';
@@ -159,6 +176,7 @@
     total++; rateWin.push(t); lastMsgAt = t;
     if (C.kind === 'mtc') { ingestMtc(m, t); return; }
     if (stream && stream.kind === 'aidc') { ingestAidc(m, t); return; }
+    if (stream && stream.kind === 'i3x') { ingestI3x(m, t); return; }
     var v = unwrap(val);
     put(key, C.kind === 'mqtt' ? (v && v.topic ? v.topic : v) : v, t);
     derive(key, val, t);
@@ -406,6 +424,12 @@
           : { value: ob.value == null ? 'UNAVAILABLE' : fmt(ob.value), caption: K.humanize(ob.type) };
         out.push({ path: [K.humanize(ob.category === 'CONDITION' ? 'Conditions' : ob.category === 'SAMPLE' ? 'Samples' : 'Events'), comp, item], leaf: leaf });
       });
+    } else if (w.source === 'i3x') {
+      /* the i3X object model: element (by w.names: ISA-95 path) / attribute / sub-attribute, quality on the element */
+      Object.keys(I3X).sort().forEach(function (k) {
+        var parts = k.split('.'), el = (w.names || {})[parts[0]] || parts[0], q = (S['q:' + parts[0]] || {}).v;
+        out.push({ path: el.split('/').concat(parts.slice(1).map(function (p) { return K.humanize(p); })), leaf: leafFor(k, q && q !== 'Good' ? { caption: q } : null) });
+      });
     } else if (w.source === 'items') {
       (w.items || []).forEach(function (it) { out.push({ path: it.path.split('/'), leaf: leafFor(it.key) }); });
       (w.bits || []).forEach(function (b) {
@@ -573,11 +597,19 @@
   applySeed(window.__SEED__);
   function loadSeed() {
     if (C.kind === 'mqtt' || C.kind === 'mtc') { return; }   /* nothing to read: these stream everything */
-    fetch(API + '/orchestration/executeFlow', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
-      body: JSON.stringify({ flowId: 'simsDeviceDashboard', payload: { device: C.device, seedOnly: true } }) })
-      .then(function (r) { return r.json(); })
-      .then(function (j) { var s = j && j.data && j.data.seed; if (typeof s === 'string') { s = JSON.parse(s); } applySeed(s); })
-      .catch(function () { /* the live stream fills in */ });
+    /* the page's device and every other device a register/tag stream reads (e.g. the energy dashboard's drive):
+       drivers that publish on change never send a value that doesn't change, so read each once */
+    var devs = [C.device];
+    streams().forEach(function (st) { if (st && st.device && !st.subKey && devs.indexOf(st.device) < 0) { devs.push(st.device); } });
+    /* retried: a dropped request (flaky link to the tenant) would leave values that never change blank */
+    function seedOf(dev, tries) {
+      fetch(API + '/orchestration/executeFlow', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
+        body: JSON.stringify({ flowId: 'simsDeviceDashboard', payload: { device: dev, seedOnly: true } }) })
+        .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
+        .then(function (j) { var s = j && j.data && j.data.seed; if (typeof s === 'string') { s = JSON.parse(s); } applySeed(s); })
+        .catch(function () { if (tries > 1) { setTimeout(function () { seedOf(dev, tries - 1); }, 3000); } });
+    }
+    devs.forEach(function (dev) { seedOf(dev, 3); });
   }
   connect(); loadHealth(); loadSeed();
   setInterval(loadHealth, 15000);

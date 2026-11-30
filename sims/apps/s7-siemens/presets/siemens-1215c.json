@@ -2847,6 +2847,7 @@
   ],
   "settings": {
     "family": "1200",
+    "opcua": true,
     "putGet": true,
     "putGetWriteError": "8104",
     "allowedSlots": [

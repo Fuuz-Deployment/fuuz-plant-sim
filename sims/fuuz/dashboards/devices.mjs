@@ -327,3 +327,7 @@ DEVICES.push({
 /* the four factory simulators (factories.mjs) */
 import { FACTORIES } from './factories.mjs';
 DEVICES.push(...FACTORIES);
+
+/* the energy, i3X and S7 simulators (extra.mjs) */
+import { EXTRA } from './extra.mjs';
+DEVICES.push(...EXTRA);

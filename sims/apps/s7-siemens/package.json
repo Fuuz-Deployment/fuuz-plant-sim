@@ -14,7 +14,8 @@
     "make-preset": "node tools/make-preset.mjs"
   },
   "dependencies": {
-    "@plant-sim/sim-core": "0.1.0"
+    "@plant-sim/sim-core": "0.1.0",
+    "node-opcua": "2.186.15"
   },
   "devDependencies": {
     "nodes7": "0.3.18"
