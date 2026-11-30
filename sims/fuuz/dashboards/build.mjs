@@ -231,7 +231,8 @@ export function screen(d) {
     return inlineFlow(`inline_${P}Feed${i}`, `Live ${f.subscription === '#' ? f.device : f.subscription}`,
       `Streams ${f.subscription === '#' ? 'every subscription of ' + f.device : f.subscription} on ${f.gateway} into the dashboard (field ${BRIDGE.feed}).`, [
         { id: 'sub', name: 'Device Subscription', type: 'deviceSubscription', logging: LOG,
-          data: { device: { id: f.device }, deviceGateway: { id: f.gateway }, deviceSubscription: { id: f.subscription }, nextNodes: ['set'] } },
+          /* no gateway filter: the device id is enough, and a device may sit on a different gateway in another tenant */
+          data: { device: { id: f.device }, deviceSubscription: { id: f.subscription }, nextNodes: ['set'] } },
         setField('set', feedForm, BRIDGE.feed, `$string({ "s": ${i}, "topic": $.topic, "value": $.value, "n": $millis() })`)
       ]);
   });
