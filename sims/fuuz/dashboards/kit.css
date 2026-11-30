@@ -230,6 +230,8 @@ svg text{font-family:var(--mes-font)}
 .amr-btn:focus-visible{outline:2px solid var(--mes-focus);outline-offset:2px}
 .amr-mine{min-width:0}
 .amr-mine-title{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mes-text-secondary);margin-bottom:6px}
+.amr-mine-title .fz-caption{text-transform:none;letter-spacing:normal;font-weight:400}
+.amr-mine-list{max-height:320px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}
 .amr-mine-row{border:1px solid var(--mes-divider);border-radius:var(--mes-radius-card);padding:10px 12px;margin-bottom:8px}
 .amr-mine-row.last{border-color:var(--mes-primary);box-shadow:inset 3px 0 0 var(--mes-primary)}
 .amr-mine-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

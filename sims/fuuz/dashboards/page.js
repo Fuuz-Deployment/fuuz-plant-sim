@@ -569,9 +569,12 @@
   }
   /* "your missions": a stepper per mission sent from this browser, from the fleet manager's missions topic */
   function reqTracker(R) {
-    var ids = Object.keys(AMR.mine).sort(function (a, b) { return AMR.mine[b].sentAt - AMR.mine[a].sentAt; }).slice(0, 4);
+    var ids = Object.keys(AMR.mine).sort(function (a, b) { return AMR.mine[b].sentAt - AMR.mine[a].sentAt; }).slice(0, 20);
     if (!ids.length) { R.mineEl.innerHTML = '<div class="fz-caption">Missions you send appear here and are highlighted on the map until they finish.</div>'; return; }
-    R.mineEl.innerHTML = '<div class="amr-mine-title">Your missions</div>' + ids.map(function (id) {
+    /* the list scrolls inside a fixed height (newest first); keep the user's scroll position across re-renders */
+    var old = R.mineEl.querySelector('.amr-mine-list'), top = old && R.shownLast === R.last ? old.scrollTop : 0; /* a newly sent mission scrolls back to the top */
+    R.shownLast = R.last;
+    R.mineEl.innerHTML = '<div class="amr-mine-title">Your missions <span class="fz-caption">(' + ids.length + ')</span></div><div class="amr-mine-list">' + ids.map(function (id) {
       var me = AMR.mine[id], seen = findMission(id), m = seen || me.mission || { id: id, phase: 'QUEUED', stops: [] };
       /* remember the last state seen, so a reload (or a mission gone from the recent list) shows where it got to */
       if (seen && (!me.mission || me.mission.phase !== seen.phase || me.mission.robot !== seen.robot)) { me.mission = seen; saveMine(); }
@@ -586,7 +589,8 @@
         return '<li class="' + st + '"><i></i><span>' + esc(STEP_LABEL[s]) + '</span><em>' + esc(tt) + '</em></li>';
       }).join('') + '</ol>';
       return '<div class="amr-mine-row' + (R.last === id ? ' last' : '') + '">' + head + bar + '</div>';
-    }).join('');
+    }).join('') + '</div>';
+    if (top) { R.mineEl.querySelector('.amr-mine-list').scrollTop = top; }
   }
 
   function onMessage(ev, bk, stream) {
