@@ -181,7 +181,10 @@ test('events: a concrete MesJobOrderStatusEventType on every state change, via t
   assert.equal(await withJo('Store', { id: 'T-400', item: 'GIFT-DUO', workCenter: 'WC-ASSY01', quantity: 5 }), RS.OK);
   assert.equal(await byId('Start', 'T-400'), RS.OK);
   assert.equal(await byId('Abort', 'T-400'), RS.OK);
-  for (let i = 0; i < 20 && got.length < 2; i++) { await sleep(150); }
+  /* wait for the events asserted below, not a count: a free work center auto-starts the job (Running) between
+     AllowedToStart and Aborted, so Aborted can be the third event */
+  const has = rx => got.some(e => rx.test(e[1].value?.text || ''));
+  for (let i = 0; i < 100 && !(has(/T-400 AllowedToStart/) && has(/T-400 Aborted/)); i++) { await sleep(100); }
   await sub.terminate();
   const msgs = got.map(e => e[1].value?.text);
   assert.ok(msgs.some(m => /T-400 AllowedToStart/.test(m)), JSON.stringify(msgs));
