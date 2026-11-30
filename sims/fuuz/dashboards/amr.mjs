@@ -4,8 +4,8 @@
  * kind 'amr': the page parses the five mqttTopics subscriptions itself (page.js ingestAmr): VDA 5050 state /
  * visualization / connection / factsheet per robot, and the fleet manager's kpi / missions / events / status.
  * Fleet KPIs become keys 'k:<field>' (tiles, trends), each robot's battery 'r:<serial>:battery'.
- * Widgets: amrmap (live site map, drawn from `amr.site`), amrrequest (the mission request form and the "your missions"
- * tracker, through the flow `amr.requestFlow`), amrrobots (one row per robot), amrmissions {which:
+ * Widgets: amrmap (live site map, drawn from `amr.site`), amrrequest (the "your missions" tracker; missions are sent with
+ * the screen's native request form, whose inline flow runs `amr.requestFlow`, see build.mjs), amrrobots (one row per robot), amrmissions {which:
  * queue|active}, amralerts (active robot errors, closed aisles, chargers), amrevents (fleet event log), tree source 'amr'.
  */
 import { SITE, ROBOTS, TYPES } from '../../apps/mqtt-amr-fleet/src/site.mjs';
@@ -51,7 +51,7 @@ export const AMR = {
       { type: 'kpi', key: 'k:avgBatteryPct', label: 'Avg battery', unit: '%', dp: 0 },
       { type: 'counter', key: 'k:missionsCompletedShift', label: 'Completed this shift' } ] },
     { title: 'Live fleet map', cols: 'g1', widgets: [{ type: 'amrmap', label: 'ACME Columbus DC · map COL-DC-L1', subtitle: 'Robots from VDA 5050 visualization / state · planned paths from the order · chargers and closed aisles from the fleet manager' }] },
-    { title: 'Send a mission', cols: 'g1', widgets: [{ type: 'amrrequest', label: 'Send mission request', subtitle: 'Pick from the fleet manager lists. The request goes through Fuuz (flow simsAmrMissionRequest, HTTP Client) to the fleet manager and runs live on the map.' }] },
+    { title: 'Your missions', cols: 'g1', widgets: [{ type: 'amrrequest', label: 'Your missions', subtitle: 'Missions you send with the native Send mission request form at the top of the screen, followed live from the fleet manager (queued to done), with their robot and path highlighted on the map' }] },
     { title: 'Robots', cols: 'g1', widgets: [{ type: 'amrrobots', label: 'Fleet status', subtitle: 'One row per robot: state, battery, mission and order, position, errors' }] },
     { title: 'Missions', cols: 'g2', widgets: [
       { type: 'amrmissions', which: 'active', label: 'Active and recent missions' },

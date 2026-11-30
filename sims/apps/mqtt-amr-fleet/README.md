@@ -89,9 +89,9 @@ Types, validation and the mission lifecycle: [PROTOCOL.md § 2.1](PROTOCOL.md).
 
 ## Mission requests from the Fuuz dashboard
 
-The dashboard's **Send mission request** panel lists the fleet manager's types, stations, robots, priorities and loads,
-and sends the request through the System flow `simsAmrMissionRequest`, which calls this REST API through the HTTP Client
-device `simsAmrFleetRest` on the gateway. It shows the accepted mission id or the rejection reason, and then follows
+The dashboard screen's native **Send mission request** form lists the fleet manager's types, stations, robots,
+priorities and loads; its Flow Button runs an inline web flow that sends the request through the System flow
+`simsAmrMissionRequest`, which calls this REST API through the HTTP Client device `simsAmrFleetRest` on the gateway. It shows the accepted mission id or the rejection reason, and then follows
 the mission (queued → assigned → driving to source → loading → driving to destination → unloading → done, with the
 time of each step). Until the mission finishes, its robot and path are highlighted on the map and its rows are marked
 "Yours".

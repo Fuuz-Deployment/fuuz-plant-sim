@@ -1,7 +1,8 @@
 /*
  * amr-flow.mjs: the System flow behind the AMR dashboard's "Send mission request" panel.
  *
- *   page (same-origin iframe) -- POST <API>/orchestration/executeFlow { flowId: simsAmrMissionRequest, payload } --> flow
+ *   screen: native request form -- Flow Button --> inline web flow -- Execute Flow { flowId: simsAmrMissionRequest, payload } --> flow
+ *   (the form's options load with $executeFlow(simsAmrMissionRequest, { action: 'options' }); the dashboard page makes no API calls)
  *   flow -- $executeDeviceFunction(simsAmrFleetRest, HTTPRequest) through plant-sim-gateway --> fleet manager REST (:8090)
  *
  *   payload { action: 'options' }                                   -> { ok, options: { types, stations, robots, priorities, loads } }

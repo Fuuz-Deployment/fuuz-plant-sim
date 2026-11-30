@@ -1,11 +1,14 @@
 /* page.js: the live device dashboard that runs inside a Fuuz screen.
  *
  * The screen is native (canvas): a Form runs the `simsDeviceDashboard` System flow, which returns this page
- * as the srcdoc of an iframe inside a DisplayText element. The srcdoc is same-origin with the Fuuz app, so the
- * page works as the signed-in user, with no data in the flow:
- *   - device health: GraphQL to MFGX_API_URL/application (Device, DeviceGatewayDevice, DeviceGateway), every 15 s;
- *   - live values: the platform's own Socket.IO subscription bus (MFGX_SUBSCRIPTION_URL, path /subscription),
- *     bound to the device's subscription key  mfgx.tenant.<tenant>.deviceSubscription.<type>.<driver>.<device>.<gateway>.<subType>.#
+ * as the srcdoc of an iframe inside a DisplayText element. The page makes no API calls of its own: every value
+ * reaches it through native screen elements that the screen's inline web flows and forms fill (build.mjs):
+ *   - live values: one inline web flow per stream (Device Subscription -> Set Field Value) writes each message
+ *     into the hidden field simsFeed;
+ *   - device health: the health form (simsDeviceDashboard {health}), reloaded every 15 s by an inline flow -> simsHealth;
+ *   - starting values: the seed form (simsDeviceDashboard {seedOnly}) -> simsSeed;
+ *   - AMR: the native mission request form; its inline flow writes the fleet manager's answer -> simsAmrReply.
+ * The srcdoc is same-origin, so the page watches those fields in the screen's DOM by their data-data-path.
  * window.__DASH__ is the device's layout (devices.mjs), window.__THEME__ the viewer's theme.
  * Plain DOM + SVG, no libraries, so it renders on a plant network with no internet access.
  */
@@ -13,11 +16,6 @@
   'use strict';
   var C = window.__DASH__ || {};
   var P = {}; try { P = parent; } catch (e) { P = {}; }
-  var env = {}; try { env = P.env || (P.window && P.window.env) || {}; } catch (e) { env = {}; }
-  var API = env.MFGX_API_URL || (function () { try { return P.location.origin.replace('://', '://api.'); } catch (e) { return ''; } })();
-  var SUB = env.MFGX_SUBSCRIPTION_URL || API;
-  function token() { try { return P.localStorage.getItem('token'); } catch (e) { return null; } }
-  function tenant() { try { return P.localStorage.getItem('tenantId'); } catch (e) { return null; } }
 
   /* theme */
   var mode = String(window.__THEME__ || '').toLowerCase();
@@ -382,22 +380,28 @@
     function route(x) { return esc((x.stops || [x.from, x.to]).join(' → ')); }
     if (w.which === 'queue') {
       var q = m.queued || [];
-      b.innerHTML = '<div class="fz-caption" style="margin-bottom:8px">' + (m.queueLength || 0) + ' queued' + (AMR.kpi ? ' · oldest ' + fmt(AMR.kpi.oldestQueuedS, 0) + ' s · avg wait ' + fmt(AMR.kpi.avgQueueWaitS, 0) + ' s' : '') + '</div>'
-        + (q.length ? '<table class="fz-table"><thead><tr><th>Mission</th><th>Route</th><th>Priority</th><th class="num">Age</th></tr></thead><tbody>' + q.slice(0, 12).map(function (x) {
+      amrSet(b, '<div class="fz-caption" style="margin-bottom:8px">' + (m.queueLength || 0) + ' queued' + (AMR.kpi ? ' · oldest ' + fmt(AMR.kpi.oldestQueuedS, 0) + ' s · avg wait ' + fmt(AMR.kpi.avgQueueWaitS, 0) + ' s' : '') + '</div>'
+        + (q.length ? '<div class="amr-scroll"><table class="fz-table"><thead><tr><th>Mission</th><th>Route</th><th>Priority</th><th class="num">Age</th></tr></thead><tbody>' + q.map(function (x) {
           return '<tr class="' + (isMine(x.id) ? 'amr-mine' : '') + '"><td><div style="font-weight:500">' + esc(x.id) + (isMine(x.id) ? ' ' + K.pill('Yours', { tone: 'primary', size: 'sm' }) : '') + '</div><div class="fz-caption">' + esc(x.name) + '</div></td><td>' + route(x) + '</td><td>' + K.pill('P' + x.priority, { tone: x.priority === 1 ? 'warning' : 'neutral', size: 'sm' }) + (x.late ? ' ' + K.pill('Late', { tone: 'error', size: 'sm' }) : '') + '</td><td class="num">' + fmt(x.ageS, 0) + ' s</td></tr>';
-        }).join('') + '</tbody></table>' : K.pill('Queue empty: every mission has a robot', { tone: 'ok', dot: true }));
+        }).join('') + '</tbody></table></div>' : K.pill('Queue empty: every mission has a robot', { tone: 'ok', dot: true })));
       return;
     }
     var a = m.active || [], rc = m.recent || [];
-    b.innerHTML = '<table class="fz-table"><thead><tr><th>Mission</th><th>Robot</th><th>Route</th><th class="num">Age</th></tr></thead><tbody>'
+    amrSet(b, '<div class="amr-scroll"><table class="fz-table"><thead><tr><th>Mission</th><th>Robot</th><th>Route</th><th class="num">Age</th></tr></thead><tbody>'
       + (a.length ? a.map(function (x) {
         var stops = (x.stops || []).map(function (s, i) { return i === x.leg ? '<b>' + esc(s) + '</b>' : esc(s); }).join(' → ');
         return '<tr class="' + (isMine(x.id) ? 'amr-mine' : '') + '"><td><div style="font-weight:500">' + esc(x.id) + (isMine(x.id) ? ' ' + K.pill('Yours', { tone: 'primary', size: 'sm' }) : '') + '</div><div class="fz-caption">' + esc(x.name) + (x.phase ? ' · ' + esc(K.humanize(x.phase)) : '') + '</div></td><td>' + esc(x.robot || '-') + '</td><td>' + stops + '</td><td class="num">' + fmt(x.ageS, 0) + ' s' + (x.late ? ' ' + K.pill('Late', { tone: 'error', size: 'sm' }) : '') + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="fz-caption">No active missions</td></tr>')
-      + '</tbody></table><div class="fz-caption" style="margin:12px 0 6px">Recently finished</div><table class="fz-table"><tbody>'
-      + rc.slice(0, 6).map(function (x) {
+      + '</tbody></table></div><div class="fz-caption" style="margin:12px 0 6px">Recently finished</div><div class="amr-scroll amr-scroll-sm"><table class="fz-table"><tbody>'
+      + rc.map(function (x) {
         return '<tr><td>' + esc(x.id) + '</td><td>' + esc(x.robot) + '</td><td>' + K.pill(x.result === 'COMPLETED' ? (x.onTime ? 'On time' : 'Late') : K.humanize(x.result), { tone: x.result !== 'COMPLETED' ? 'error' : x.onTime ? 'ok' : 'warning', size: 'sm', dot: true }) + '</td><td class="num">' + fmt(x.durationS, 0) + ' s</td></tr>';
-      }).join('') + '</tbody></table>';
+      }).join('') + '</tbody></table></div>');
+  }
+  /* AMR lists scroll inside a fixed height (.amr-scroll) instead of growing the page; keep each one's scroll position across the live re-renders */
+  function amrSet(b, html) {
+    var tops = [].map.call(b.querySelectorAll('.amr-scroll'), function (e) { return e.scrollTop; });
+    b.innerHTML = html;
+    [].forEach.call(b.querySelectorAll('.amr-scroll'), function (e, i) { if (tops[i]) { e.scrollTop = tops[i]; } });
   }
   function amrAlerts(b) {
     var rows = [];
@@ -410,15 +414,15 @@
     (k.blockedAisles || []).forEach(function (x) { rows.push([1, K.pill('Aisle closed', { tone: 'warning', dot: true, size: 'sm' }), x.edgeId.slice(2), x.reason + ' · ' + fmt(x.leftS / 60, 0) + ' min left']); });
     (k.chargers || []).forEach(function (c) { if (c.state === 'FAULT') { rows.push([1, K.pill('Charger fault', { tone: 'maintenance', dot: true, size: 'sm' }), c.id, 'Out of service']); } });
     rows.sort(function (x, y) { return x[0] - y[0]; });
-    b.innerHTML = rows.length ? '<table class="fz-table"><tbody>' + rows.map(function (x) { return '<tr><td>' + x[1] + '</td><td style="font-weight:500">' + esc(x[2]) + '</td><td class="fz-supporting">' + esc(x[3]) + '</td></tr>'; }).join('') + '</tbody></table>'
-      : K.pill('No active alerts', { tone: 'ok', dot: true, size: 'lg' }) + '<div class="fz-caption" style="margin-top:6px">' + Object.keys(AMR.robots).length + ' robots reporting</div>';
+    amrSet(b, rows.length ? '<div class="amr-scroll"><table class="fz-table"><tbody>' + rows.map(function (x) { return '<tr><td>' + x[1] + '</td><td style="font-weight:500">' + esc(x[2]) + '</td><td class="fz-supporting">' + esc(x[3]) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+      : K.pill('No active alerts', { tone: 'ok', dot: true, size: 'lg' }) + '<div class="fz-caption" style="margin-top:6px">' + Object.keys(AMR.robots).length + ' robots reporting</div>');
   }
   function amrEvents(b) {
     var ev = AMR.events;
-    b.innerHTML = ev.length ? '<div class="amr-events">' + ev.slice(0, 18).map(function (e) {
+    amrSet(b, ev.length ? '<div class="amr-events amr-scroll">' + ev.map(function (e) {
       var tone = e.level === 'ERROR' ? 'error' : e.level === 'WARNING' ? 'warning' : 'info';
       return '<div class="amr-ev">' + K.pill(K.humanize(e.type || e.level), { tone: tone, size: 'sm', dot: true }) + '<span class="amr-evtx">' + esc(e.text) + '</span><span class="fz-caption">' + esc(String(e.timestamp || '').slice(11, 19)) + '</span></div>';
-    }).join('') + '</div>' : '<div class="fz-empty">Fleet events appear here as they happen (missions, faults, charging, traffic)</div>';
+    }).join('') + '</div>' : '<div class="fz-empty">Fleet events appear here as they happen (missions, faults, charging, traffic)</div>');
   }
   function amrTree() {
     var out = [];
@@ -444,17 +448,14 @@
     return K.treeFromPaths(out);
   }
 
-  /* ---------- AMR mission request: form + "your missions" tracker ----------
-     The page runs the flow C.amr.requestFlow (same-origin, as the viewer): { action: 'options' } for the pick lists,
-     { action: 'request', ... } to send. The fleet manager's missions topic then shows the mission's phase live. */
+  /* ---------- AMR: "your missions" tracker ----------
+     Missions are sent with the screen's native "Send mission request" form; its inline flow runs simsAmrMissionRequest
+     and writes the answer into the bridge field simsAmrReply. Accepted missions are followed here, live, from the fleet
+     manager's missions topic (remembered in this browser). */
   var MINE_KEY = 'simsAmrMyMissions';
   AMR.mine = (function () { try { return JSON.parse(localStorage.getItem(MINE_KEY) || '{}') || {}; } catch (e) { return {}; } })();
   function saveMine() { try { localStorage.setItem(MINE_KEY, JSON.stringify(AMR.mine)); } catch (e) { /* storage off */ } }
   function isMine(id) { return !!(id && AMR.mine[id]); }
-  function runFlow(flowId, payload) {
-    return fetch(API + '/orchestration/executeFlow', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify({ flowId: flowId, payload: payload }) })
-      .then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error((j && (j.message || j.error)) || ('HTTP ' + r.status)); } return j && j.data !== undefined ? j.data : j; }); });
-  }
   var REQ_STEPS = { transport: ['QUEUED', 'ASSIGNED', 'TO_SOURCE', 'LOADING', 'TO_DESTINATION', 'UNLOADING', 'DONE'], charge: ['QUEUED', 'ASSIGNED', 'TO_CHARGER', 'DONE'], park: ['QUEUED', 'ASSIGNED', 'TO_PARKING', 'DONE'] };
   var STEP_LABEL = { QUEUED: 'Queued', ASSIGNED: 'Assigned', TO_SOURCE: 'Driving to source', LOADING: 'Loading', TO_DESTINATION: 'Driving to destination', UNLOADING: 'Unloading', TO_CHARGER: 'Driving to charger', TO_PARKING: 'Driving to parking', DONE: 'Done', FAILED: 'Failed', CANCELLED: 'Cancelled' };
   function findMission(id) {
@@ -462,110 +463,32 @@
     for (var i = 0; i < all.length; i++) { if (all[i].id === id) { return all[i]; } }
     return null;
   }
+  var REQ = { last: null, reply: null };
+  /* the native form's answer (bridge field simsAmrReply) */
+  function amrReply(r) {
+    REQ.reply = r;
+    if (r && r.accepted && r.missionId && !AMR.mine[r.missionId]) {
+      AMR.mine[r.missionId] = { sentAt: (r.at || Date.now()) - (r.ms || 0), acceptedAt: r.at || Date.now(), type: r.type || 'transport', requestId: r.requestId, mission: r.mission };
+      var ids = Object.keys(AMR.mine).sort(function (a, b) { return AMR.mine[b].sentAt - AMR.mine[a].sentAt; });
+      ids.slice(20).forEach(function (x) { delete AMR.mine[x]; });
+      saveMine();
+      REQ.last = r.missionId;
+    }
+    dirty.__amr = 1;
+  }
   function amrRequest(w, b, el) {
     var R = el.__req;
     if (!R) {
-      R = el.__req = { opts: null, err: null, busy: false, last: null };
-      b.innerHTML = '<div class="amr-req"><form class="amr-form" autocomplete="off">'
-        + '<label>Mission type<select name="type"></select></label>'
-        + '<label data-f="from">Source station<select name="from"></select></label>'
-        + '<label data-f="to">Destination<select name="to"></select></label>'
-        + '<label data-f="robot">Robot<select name="robot"></select></label>'
-        + '<label data-f="priority">Priority<select name="priority"></select></label>'
-        + '<label data-f="load">Load / part<select name="load"></select></label>'
-        + '<div class="amr-form-foot"><button type="button" class="amr-btn">Send mission request</button><span class="amr-req-msg fz-caption"></span></div></form>'
-        + '<div class="amr-mine"></div></div>';
-      R.form = b.querySelector('form'); R.msg = b.querySelector('.amr-req-msg'); R.mineEl = b.querySelector('.amr-mine'); R.btn = b.querySelector('.amr-btn');
-      R.form.type.onchange = function () { reqFields(R, true); };
-      /* a button, not a form submit: the dashboard iframe is sandboxed without allow-forms */
-      R.btn.onclick = function () { reqSubmit(R); };
-      R.form.onsubmit = function (ev) { ev.preventDefault(); };
-      reqLoad(R);
-      R.timer = setInterval(function () { reqLoad(R); }, 30000);
+      R = el.__req = { last: null };
+      b.innerHTML = '<div class="amr-req-note fz-caption"></div><div class="amr-mine"></div>';
+      R.note = b.querySelector('.amr-req-note'); R.mineEl = b.querySelector('.amr-mine');
     }
+    R.last = REQ.last;
+    var r = REQ.reply;
+    R.note.innerHTML = 'Send missions with the <b>Send mission request</b> form at the top of this screen (native Fuuz form; its inline flow calls the fleet manager).'
+      + (r ? '<div style="margin-top:6px">' + (r.accepted ? K.pill('Accepted: ' + r.missionId, { tone: 'ok', dot: true, size: 'sm' }) + ' <span>' + esc((r.ms || 0) + ' ms round trip') + '</span>'
+        : K.pill('Rejected', { tone: 'error', dot: true, size: 'sm' }) + ' ' + esc(r.reason || 'no answer')) + '</div>' : '');
     reqTracker(R);
-  }
-  function opt(v, label, sel, dis) { return '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + (dis ? ' disabled' : '') + '>' + esc(label) + '</option>'; }
-  function reqLoad(R) {
-    var flow = (C.amr || {}).requestFlow;
-    if (!flow) { R.msg.textContent = 'No request flow in this layout'; return; }
-    runFlow(flow, { action: 'options' }).then(function (d) {
-      if (!d || !d.ok || !d.options) { throw new Error((d && d.reason) || 'no options'); }
-      var first = !R.opts; R.opts = d.options; R.err = null;
-      reqFill(R, first);
-    }).catch(function (e) { R.err = e.message; if (!R.opts) { R.msg.innerHTML = K.pill('Fleet manager lists unavailable', { tone: 'error', dot: true, size: 'sm' }) + ' ' + esc(e.message); } });
-  }
-  /* fill the selects from the fleet manager's lists, keeping what the user already chose */
-  function reqFill(R, first) {
-    var o = R.opts, f = R.form, keep = {};
-    ['type', 'from', 'to', 'robot', 'priority', 'load'].forEach(function (k) { keep[k] = f[k].value; });
-    var manual = o.types.filter(function (t) { return !t.template; }), tpl = o.types.filter(function (t) { return t.template; });
-    f.type.innerHTML = '<optgroup label="Manual">' + manual.map(function (t) { return opt(t.id, t.name, keep.type ? keep.type === t.id : t.id === 'transport'); }).join('') + '</optgroup>'
-      + '<optgroup label="WMS templates (stations picked by the WMS)">' + tpl.map(function (t) { return opt(t.id, t.name, keep.type === t.id); }).join('') + '</optgroup>';
-    f.robot.innerHTML = opt('any', 'Any available robot', !keep.robot || keep.robot === 'any') + o.robots.map(function (r) {
-      return opt(r.serial, r.serial + ' · ' + r.model + ' · ' + K.humanize(r.state) + ' · ' + r.battery + ' %', keep.robot === r.serial, !r.available);
-    }).join('');
-    f.priority.innerHTML = opt('', 'Default for the type', !keep.priority) + o.priorities.map(function (p) { return opt(p.value, p.label, String(keep.priority) === String(p.value)); }).join('');
-    f.load.innerHTML = opt('', 'None', !keep.load) + o.loads.map(function (l) { return opt(l, l, keep.load === l); }).join('');
-    reqFields(R, false, keep);
-    if (first) { R.msg.textContent = o.stations.length + ' stations · ' + o.robots.filter(function (r) { return r.available; }).length + ' of ' + o.robots.length + ' robots available'; }
-  }
-  /* show the fields the chosen type needs; station lists by kind */
-  function reqFields(R, changed, keep) {
-    var o = R.opts; if (!o) { return; }
-    var f = R.form, t = o.types.filter(function (x) { return x.id === f.type.value; })[0] || o.types[0], k = keep || {};
-    var group = function (list) {
-      var kinds = {}; list.forEach(function (s) { (kinds[s.kind] = kinds[s.kind] || []).push(s); });
-      return Object.keys(kinds).map(function (kd) { return '<optgroup label="' + esc(K.humanize(kd)) + '">' + kinds[kd].map(function (s) { return opt(s.id, s.id + ' · ' + s.name + (s.out ? ' (out of service)' : ''), false, s.out); }).join('') + '</optgroup>'; }).join('');
-    };
-    var pd = o.stations.filter(function (s) { return s.pickDrop; });
-    var show = function (name, on) { R.form.querySelector('[data-f="' + name + '"]').style.display = on ? '' : 'none'; };
-    if (t.id === 'transport') {
-      f.from.innerHTML = opt('', 'Choose…', true) + group(pd); f.to.innerHTML = opt('', 'Choose…', true) + group(pd);
-      if (!changed) { f.from.value = k.from || ''; f.to.value = k.to || ''; }
-      show('from', true); show('to', true); R.form.querySelector('[data-f="to"]').firstChild.textContent = 'Destination';
-    } else if (t.id === 'charge' || t.id === 'park') {
-      var kind = t.id === 'charge' ? 'charger' : 'park';
-      f.to.innerHTML = opt('', 'Nearest free ' + (kind === 'charger' ? 'charger' : 'parking spot'), true) + group(o.stations.filter(function (s) { return s.kind === kind; }));
-      if (!changed) { f.to.value = k.to || ''; }
-      show('from', false); show('to', true); R.form.querySelector('[data-f="to"]').firstChild.textContent = kind === 'charger' ? 'Charger' : 'Parking spot';
-    } else { show('from', false); show('to', false); }
-    show('load', t.id !== 'charge' && t.id !== 'park');
-    /* robots that can run this type */
-    Array.prototype.forEach.call(f.robot.options, function (op) {
-      var r = o.robots.filter(function (x) { return x.serial === op.value; })[0];
-      if (r) { op.disabled = !r.available || (t.robotTypes || []).indexOf(r.type) < 0; }
-    });
-    if (f.robot.selectedOptions[0] && f.robot.selectedOptions[0].disabled) { f.robot.value = 'any'; }
-    f.robot.options[0].disabled = (t.needs || []).indexOf('robot') >= 0;
-    if (f.robot.options[0].disabled && f.robot.value === 'any') { var en = Array.prototype.filter.call(f.robot.options, function (op) { return !op.disabled; })[0]; if (en) { f.robot.value = en.value; } }
-  }
-  function reqSubmit(R) {
-    if (R.busy || !R.opts) { return; }
-    var f = R.form, t = f.type.value;
-    /* the same checks the fleet manager makes, so obvious mistakes never leave the page */
-    if (t === 'transport' && (!f.from.value || !f.to.value)) { R.msg.innerHTML = K.pill('Choose a source and a destination', { tone: 'warning', dot: true, size: 'sm' }); return; }
-    if (t === 'transport' && f.from.value === f.to.value) { R.msg.innerHTML = K.pill('Source and destination are the same station', { tone: 'warning', dot: true, size: 'sm' }); return; }
-    if ((t === 'charge' || t === 'park') && (!f.robot.value || f.robot.value === 'any')) { R.msg.innerHTML = K.pill('Choose the robot', { tone: 'warning', dot: true, size: 'sm' }); return; }
-    var payload = { action: 'request', type: t, robot: f.robot.value, priority: f.priority.value, requestId: 'dash-' + Date.now().toString(36) };
-    if (t === 'transport') { payload.from = f.from.value; payload.to = f.to.value; }
-    if (t === 'charge' || t === 'park') { payload.to = f.to.value; }
-    if (t !== 'charge' && t !== 'park') { payload.load = f.load.value; }
-    R.busy = true; R.btn.disabled = true; R.msg.innerHTML = K.pill('Sending…', { tone: 'info', dot: true, size: 'sm', pulse: true });
-    var t0 = Date.now();
-    runFlow(C.amr.requestFlow, payload).then(function (d) {
-      if (d && d.accepted) {
-        AMR.mine[d.missionId] = { sentAt: t0, acceptedAt: Date.now(), type: t, requestId: payload.requestId, mission: d.mission };
-        var ids = Object.keys(AMR.mine).sort(function (a, b) { return AMR.mine[b].sentAt - AMR.mine[a].sentAt; });
-        ids.slice(8).forEach(function (x) { delete AMR.mine[x]; });
-        saveMine();
-        R.msg.innerHTML = K.pill('Accepted: ' + d.missionId, { tone: 'ok', dot: true, size: 'sm' }) + ' <span>' + esc(Math.round((Date.now() - t0)) + ' ms round trip') + '</span>';
-        R.last = d.missionId; dirty.__amr = 1;
-      } else {
-        R.msg.innerHTML = K.pill('Rejected', { tone: 'error', dot: true, size: 'sm' }) + ' ' + esc((d && d.reason) || 'no answer');
-      }
-    }).catch(function (e) { R.msg.innerHTML = K.pill('Not sent', { tone: 'error', dot: true, size: 'sm' }) + ' ' + esc(e.message); })
-      .then(function () { R.busy = false; R.btn.disabled = false; reqLoad(R); });
   }
   /* "your missions": a stepper per mission sent from this browser, from the fleet manager's missions topic */
   function reqTracker(R) {
@@ -619,59 +542,61 @@
     if (C.kind === 'mqtt') { ingestMqtt(key, val, t); }
   }
 
-  /* ---------- live socket ---------- */
-  var socket = null;
-  function bindingKey(st) {
-    /* streamDevice/subKey: a device whose values arrive on another device's subscription (MTConnect via the HTTP Server) */
-    st = st || C;
-    var dev = st.streamDevice || st.device || C.device;
-    return ['mfgx', 'tenant', tenant(), 'deviceSubscription', st.driverType || C.driverType, st.driver || C.driver, dev, st.gateway || C.gateway, st.subType || C.subType, st.subKey ? 'sims.' + dev + '.' + st.subKey : '#'].join('.');
-  }
-  /* streams: C.streams (several subscriptions, e.g. Modbus + an HTTP snapshot) or the device's own */
+  /* ---------- the bridge: native screen fields that the screen's inline web flows and forms fill ----------
+     The page reads them in the screen's DOM (same-origin srcdoc) by data-data-path; it makes no API calls. */
   function streams() { return C.streams && C.streams.length ? C.streams : [null]; }
-  function loadIO() {
-    if (window.io) { return Promise.resolve(window.io); }
-    return fetch(SUB + '/subscription/socket.io.js').then(function (r) { return r.text(); }).then(function (src) {
-      var s = document.createElement('script'); s.textContent = src; document.head.appendChild(s); return window.io;
-    });
+  /* what a stream follows, in words (the inline flow's Device Subscription filter) */
+  function streamLabel(st) {
+    var s = st || C, dev = s.streamDevice || s.device || C.device;
+    return dev + (s.subKey ? ' subscription sims.' + dev + '.' + s.subKey : ' (every subscription)') + ' on ' + (s.gateway || C.gateway);
   }
-  function connect() {
-    loadIO().then(function (io) {
-      if (!io) { lastErr = 'socket client unavailable'; return; }
-      var sts = streams();
-      socket = io(SUB, { path: '/subscription', transports: ['websocket', 'polling'], query: { sessionId: 'dash' + Date.now().toString(16) + Math.random().toString(16).slice(2), authenticationToken: token() }, reconnection: true });
-      function fresh() { try { socket.io.opts.query.authenticationToken = token(); } catch (e) { /* ignore */ } }
-      socket.on('connect', function () { connected = true; lastErr = null; sts.forEach(function (st) { socket.emit('subscribe', { bindingKey: bindingKey(st), idleQueueTtl: 600000 }); }); });
-      socket.on('disconnect', function () { connected = false; });
-      socket.on('connect_error', function (e) { connected = false; fresh(); lastErr = (e && e.message) || 'connect error'; });
-      try { socket.io.on('reconnect_attempt', fresh); } catch (e) { /* ignore */ }
-      socket.on('reauthenticate', function () { fresh(); try { socket.disconnect(); socket.connect(); } catch (e) { /* ignore */ } });
-      sts.forEach(function (st) {
-        var bk = bindingKey(st);
-        socket.on('subscription:' + bk, function (ev) { onMessage(ev, bk, st); });
-        socket.on('error:' + bk, function (e) { lastErr = (e && (e.jse_shortmsg || e.message)) || 'subscribe error'; });
-      });
-    }).catch(function (e) { lastErr = (e && e.message) || 'socket load failed'; });
+  var PDOC = null; try { PDOC = P.document; } catch (e) { PDOC = null; }
+  function watchField(path, cb) {
+    var el = null, obs = null, last = null;
+    function read() {
+      if (!el) { return; }
+      /* a DisplayText renders its label and its value as paragraphs: the value is the last one */
+      var ps = el.querySelectorAll('p'), t = (ps.length ? ps[ps.length - 1] : el).textContent || '';
+      t = t.trim();
+      if (t && t !== last) {
+        last = t;
+        try { cb(t); if (lastErr && lastErr.indexOf('bridge ' + path) === 0) { lastErr = null; } } catch (e) { lastErr = 'bridge ' + path + ': ' + e.message; }
+      }
+    }
+    function attach() {
+      if (el && el.isConnected) { return true; }
+      el = PDOC ? PDOC.querySelector('[data-data-path="' + path + '"]') : null;
+      if (obs) { obs.disconnect(); obs = null; }
+      if (!el) { return false; }
+      obs = new MutationObserver(read); obs.observe(el, { subtree: true, childList: true, characterData: true });
+      read(); return true;
+    }
+    attach(); setInterval(attach, 1000);
+    return function () { return !!(el && el.isConnected); };
+  }
+  var feedOn = function () { return false; }, lastSeq = 0;
+  function startBridge() {
+    if (!PDOC) { lastErr = 'the screen is not reachable from the page'; return; }
+    feedOn = watchField('simsFeed', function (t) {
+      var m = JSON.parse(t);
+      if (m.n && m.n === lastSeq) { return; }
+      lastSeq = m.n;
+      onMessage({ topic: m.topic, value: m.value }, '', streams()[m.s || 0]);
+    });
+    watchField('simsHealth', function (t) { applyHealth(JSON.parse(t)); });
+    watchField('simsSeed', function (t) { applySeed(JSON.parse(t)); });
+    if (C.kind === 'amr') { watchField('simsAmrReply', function (t) { amrReply(JSON.parse(t)); }); }
+    setInterval(function () { connected = feedOn(); }, 1000);
   }
 
-  /* ---------- health (GraphQL as the viewer) ---------- */
+  /* ---------- health (the health form, via the bridge) ---------- */
   var HEALTH = null, SUBS = [], healthErr = null;
-  function gql(q) {
-    return fetch(API + '/application', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify({ query: q }) }).then(function (r) { return r.json(); });
-  }
-  function loadHealth() {
-    var d = JSON.stringify(C.device);
-    var q = 'query{ deviceGatewayDevice(where:{deviceId:{_eq:' + d + '}}){ edges{ node{ id statusOk statusMessage statusLastUpdatedAt deviceMetrics'
-      + ' deviceGateway{ id name statusOk statusMessage socketActive statusLastUpdatedAt applicationVersion }'
-      + ' device{ id name description active statusOk statusMessage statusLastUpdatedAt deviceDriver{ name } } } } }'
-      + ' deviceSubscription(where:{deviceGatewayDevice:{deviceId:{_eq:' + d + '}}}, first:200){ edges{ node{ id name description updateFrequencySeconds } } } }';
-    gql(q).then(function (r) {
-      if (r.errors) { healthErr = r.errors[0].message; return; }
-      healthErr = null;
-      var e = r.data.deviceGatewayDevice.edges; HEALTH = e.length ? e[0].node : null;
-      SUBS = r.data.deviceSubscription.edges.map(function (x) { return x.node; });
-      renderHealth(); buildTable();
-    }).catch(function (e) { healthErr = e.message; renderHealth(); });
+  function applyHealth(r) {
+    if (!r || r.error) { healthErr = (r && r.error) || 'no health data'; renderHealth(); return; }
+    healthErr = null;
+    var e = (r.deviceGatewayDevice || {}).edges || []; HEALTH = e.length ? e[0].node : null;
+    SUBS = ((r.deviceSubscription || {}).edges || []).map(function (x) { return x.node; });
+    renderHealth(); buildTable();
   }
 
   /* ---------- charts and components: the shared-ui kit ports in kit.js (window.FzKit) ---------- */
@@ -1022,10 +947,10 @@
   }
 
   buildHeader(); buildHealth(); buildSections(); buildTableShell();
-  root.appendChild(h('div', { class: 'foot', html: '<span>Binding ' + streams().map(function (st) { return esc(bindingKey(st)); }).join(' · ') + '</span><span>Fuuz native device subscription · ' + esc(C.device) + ' on ' + esc(C.gateway) + '</span>' }));
+  root.appendChild(h('div', { class: 'foot', html: '<span>Inline web flows: ' + streams().map(function (st) { return esc(streamLabel(st)); }).join(' · ') + '</span><span>Fuuz native device subscription · ' + esc(C.device) + ' on ' + esc(C.gateway) + '</span>' }));
   Object.keys(W).forEach(function (id) { renderWidget(W[id]); });
-  /* Starting values, read through the gateway by the same flow in seedOnly mode. Requested after the page is up so a
-     slow device can't hold the screen; values the live stream already delivered win. Not counted as updates. */
+  /* Starting values, read through the gateway by the same flow in seedOnly mode (the screen's seed form loads them
+     after the page is up, so a slow device can't hold the screen); values the live stream already delivered win. Not counted as updates. */
   function applySeed(seed) {
     var t = Date.now();
     Object.keys(seed || {}).forEach(function (k) {
@@ -1038,24 +963,8 @@
     });
   }
   applySeed(window.__SEED__);
-  function loadSeed() {
-    if (C.kind === 'mqtt' || C.kind === 'mtc' || C.kind === 'amr') { return; }   /* nothing to read: these stream everything */
-    /* the page's device and every other device a register/tag stream reads (e.g. the energy dashboard's drive):
-       drivers that publish on change never send a value that doesn't change, so read each once */
-    var devs = [C.device];
-    streams().forEach(function (st) { if (st && st.device && !st.subKey && devs.indexOf(st.device) < 0) { devs.push(st.device); } });
-    /* retried: a dropped request (flaky link to the tenant) would leave values that never change blank */
-    function seedOf(dev, tries) {
-      fetch(API + '/orchestration/executeFlow', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
-        body: JSON.stringify({ flowId: 'simsDeviceDashboard', payload: { device: dev, seedOnly: true } }) })
-        .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
-        .then(function (j) { var s = j && j.data && j.data.seed; if (typeof s === 'string') { s = JSON.parse(s); } applySeed(s); })
-        .catch(function () { if (tries > 1) { setTimeout(function () { seedOf(dev, tries - 1); }, 3000); } });
-    }
-    devs.forEach(function (dev) { seedOf(dev, 3); });
-  }
-  connect(); loadHealth(); loadSeed();
-  setInterval(loadHealth, 15000);
+  /* starting values (the seed form), health and live values all arrive through the bridge */
+  startBridge();
   setInterval(frame, 500);
   setInterval(fit, 700); fit();
 })();

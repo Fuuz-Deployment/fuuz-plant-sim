@@ -78,12 +78,30 @@ const SEED = `(
   ) : { "seedJson": "{}" }
 )`;
 
+/* Device health for the page's health cards (the screen's health form loads it, an inline flow reloads it every 15 s) */
+const KNOWN = JSON.stringify([...new Set(DEVICES.map(d => d.device))]);
+const HEALTH = `(
+  $d := $state.context.device;
+  $d in ${KNOWN} ? (
+    $q := "query{ deviceGatewayDevice(where:{deviceId:{_eq:\\"" & $d & "\\"}}){ edges{ node{ id statusOk statusMessage statusLastUpdatedAt deviceMetrics"
+      & " deviceGateway{ id name statusOk statusMessage socketActive statusLastUpdatedAt applicationVersion }"
+      & " device{ id name description active statusOk statusMessage statusLastUpdatedAt deviceDriver{ name } } } } }"
+      & " deviceSubscription(where:{deviceGatewayDevice:{deviceId:{_eq:\\"" & $d & "\\"}}}, first:200){ edges{ node{ id name description updateFrequencySeconds } } } }";
+    { "health": $string($merge([$query({ "statement": $q }), { "checkedAt": $now() }])) }
+  ) : { "health": $string({ "error": "Unknown simulator device: " & $d }) }
+)`;
+
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };
 export function flow() {
   return { nodes: [
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
     { id: 'ctx', name: 'Capture Device and Theme', type: 'setContext', logging: LOG,
-      data: { nextNodes: ['mode'], transform: '{ "device": $string($.device), "theme": $exists($.theme) ? $string($.theme) : "", "seedOnly": $.seedOnly = true }' } },
+      data: { nextNodes: ['hmode'], transform: '{ "device": $string($.device), "theme": $exists($.theme) ? $string($.theme) : "", "seedOnly": $.seedOnly = true, "health": $.health = true }' } },
+    { id: 'hmode', name: 'Device Health Only?', type: 'ifElse', logging: LOG, data: { transform: '$state.context.health = true', onTrueNextNodes: ['htry'], onFalseNextNodes: ['mode'] } },
+    { id: 'htry', name: 'Try Health Query', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['health'], catchNextNodes: ['hfail'] } },
+    { id: 'health', name: 'Read Device Health', type: 'transform', logging: LOG, data: { nextNodes: ['hresp'], transform: HEALTH } },
+    { id: 'hfail', name: 'Health Query Failed', type: 'transform', logging: LOG, data: { nextNodes: ['hresp'], transform: '{ "health": $string({ "error": "Health query failed" }) }' } },
+    { id: 'hresp', name: 'Health Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": { "health": $.health } }', nextNodes: [] } },
     /* The page renders without waiting on the device; it then calls this flow again with seedOnly for the starting
        values, so a slow or stuck device link can't keep the screen from opening. */
     { id: 'mode', name: 'Starting Values Only?', type: 'ifElse', logging: LOG, data: { transform: '$state.context.seedOnly = true', onTrueNextNodes: ['try'], onFalseNextNodes: ['noSeed'] } },
@@ -118,22 +136,125 @@ const box = (props, extra = {}) => ({ padding: 0, margin: 0, flexDirection: 'col
   display: 'flex', flexGrow: false, shadow: false, borderRadius: 0, gap: 0, background: 'default', ...props, ...extra });
 const node = (resolvedName, props, name, parent, nodes = [], isCanvas = true) => ({ type: { resolvedName }, isCanvas, props, displayName: resolvedName, custom: { elementName: name }, parent, hidden: false, nodes, linkedNodes: {} });
 
+/* ---------- the data bridge: inline web flows and native forms feed the page ----------
+   The page never calls an API. Everything it shows arrives through native screen elements:
+     - one inline web flow per stream: Device Subscription -> Set Field Value (feed form, field simsFeed);
+     - the health form (loads simsDeviceDashboard {health}) and an inline page-load flow that reloads it every 15 s;
+     - the seed form (simsDeviceDashboard {seedOnly}: the starting values of devices that publish on change);
+     - AMR: the native mission request form (Options inputs and a Flow Button) and its inline flow.
+   The fields sit in a hidden container; the page (same-origin iframe) watches them by their data-data-path. */
+export const BRIDGE = { feed: 'simsFeed', health: 'simsHealth', seed: 'simsSeed', amrReply: 'simsAmrReply' };
+/* the Container's own Hide: display none, with its forms still mounted (they load, and the page reads their text) */
+const HIDDEN = { hidden: true, padding: 0, margin: 0 };
+const NO_SEED = new Set(['mqtt', 'mtc', 'amr']);   /* these stream everything; nothing to read once */
+const streamsOf = d => d.streams && d.streams.length ? d.streams : [null];
+/* the device subscription(s) a stream follows: one subscription, or every subscription of the device ('#') */
+export function streamFilter(d, st) {
+  const s = st || d, dev = s.streamDevice || s.device || d.device;
+  return { device: dev, gateway: s.gateway || d.gateway, subscription: s.subKey ? `sims.${dev}.${s.subKey}` : '#' };
+}
+const seedDevices = d => [d.device, ...streamsOf(d).filter(st => st && st.device && !st.subKey).map(st => st.device)].filter((x, i, a) => a.indexOf(x) === i);
+const dyn = (transform, context, key) => ({ __transform: transform, __dynamicFields: { payload: null, context }, __cacheKey: key, __remote: false });
+const formProps = (transform, remote) => ({ query: { api: 'Application', query: null, dataPath: 'edges[0]', dataTransform: { transform, remote },
+  dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, dataChangeIndicatorSize: 'normal' },
+  blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' });
+const text = (name, form, dataPath, label = '', format = 'text') => node('DisplayText', { type: 'display', format, label, labelPosition: label ? { id: 'column', label: 'Top' } : { id: 'None', label: 'None' },
+  dataPath, formElement: form, query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, name, null, [], false);
+const setField = (id, form, field, value, next = []) => ({ id, name: 'Set ' + field, type: 'setFieldValue', logging: LOG,
+  data: { screenElementTransform: JSON.stringify(form), fieldTransform: JSON.stringify(field), valueTransform: value, nextNodes: next } });
+const inlineFlow = (id, name, description, nodes) => ({ name, description, flowDefinition: { id, name, type: 'Screen', nodes } });
+
+/* AMR: the native mission request card (Options inputs fed by the fleet manager's lists, a Flow Button, the reply) */
+function amrRequest(d, F, put) {
+  const P = d.package, o = `$components.${F}.data`, ctx = f => `components.${F}.data.${f}`;
+  const opt = (name, dataPath, label, options, deps, extra = {}) => put(name, node('OptionsInput', { padding: 8, width: '260px', height: 'auto', validation: { required: false }, uniqueValidationEnabled: false,
+    visible: true, type: 'options', label, multiselect: false, isClearable: true, selectAll: false, searchPredicate: 'contains', stateTracking: 'id', optionLimit: 60, optionLimitFlex: 10,
+    formElement: F, target: { dataPath: null }, dataPath, query: { fields: [] }, options: dyn(options, deps, `${P}${dataPath}Options`), ...extra }, name, null, [], false));
+  const shown = (expr, f) => ({ visible: dyn(expr, [ctx('type')], `${P}${f}Visible`) });
+  const fields = [
+    opt(P + 'ReqType', 'type', 'Mission type', `${o}.opts.types.{ "id": id, "label": name & (template ? " (WMS template)" : "") }`, [ctx('opts')]),
+    opt(P + 'ReqFrom', 'from', 'Source station', `${o}.opts.stations[pickDrop].{ "id": id, "label": id & " · " & name & (out ? " (out of service)" : "") }`, [ctx('opts')],
+      shown(`${o}.type = "transport"`, 'from')),
+    opt(P + 'ReqTo', 'to', 'Destination / charger / parking', `( $t := ${o}.type; $s := ${o}.opts.stations;
+      ($t = "charge" ? $s[kind = "charger"] : $t = "park" ? $s[kind = "park"] : $s[pickDrop]).{ "id": id, "label": id & " · " & name & (out ? " (out of service)" : "") } )`,
+      [ctx('opts'), ctx('type')], shown(`${o}.type in ["transport", "charge", "park"]`, 'to')),
+    opt(P + 'ReqRobot', 'robot', 'Robot', `$append([{ "id": "any", "label": "Any available robot" }], ${o}.opts.robots.{ "id": serial, "label": serial & " · " & model & " · " & state & " · " & $string(battery) & " %" & (available ? "" : " (busy)") })`, [ctx('opts')]),
+    opt(P + 'ReqPriority', 'priority', 'Priority (blank: default)', `${o}.opts.priorities.{ "id": $string(value), "label": label }`, [ctx('opts')]),
+    opt(P + 'ReqLoad', 'load', 'Load / part', `${o}.opts.loads.{ "id": $, "label": $ }`, [ctx('opts')], shown(`$not(${o}.type in ["charge", "park"])`, 'load'))
+  ];
+  const fieldsOf = ['type', 'from', 'to', 'robot', 'priority', 'load'];
+  const btn = put(P + 'ReqSend', node('FlowButton', { margin: 8, buttonColor: 'primary', text: 'Send mission request', width: 'auto', height: '40px', disabled: false, hidden: false, useIconButton: false,
+    dataFlowId: `inline_${P}SendMission`, payload: dyn(`{ ${fieldsOf.map(f => `"${f}": ${o}.${f}`).join(', ')} }`, fieldsOf.map(ctx), `${P}ReqPayload`) }, P + 'ReqSend', null, [], false));
+  const reply = put(P + 'ReqReply', text(P + 'ReqReply', F, 'reply'));
+  const hidden = put(P + 'ReqHidden', node('Container', box(HIDDEN), P + 'ReqHidden', null, [put(P + 'ReqReplyJson', text(P + 'ReqReplyJson', F, BRIDGE.amrReply))]));
+  const row = put(P + 'ReqRow', node('Container', box({ flexDirection: 'row', flexWrap: true, alignItems: 'flex-end', gap: 4 }), P + 'ReqRow', null, [...fields, btn]));
+  const card = put(P + 'ReqCard', node('Container', box({ padding: 12, margin: 0, background: 'paper', borderRadius: 8, label: 'Send mission request', collapsible: true,
+    style: { minWidth: 0, maxWidth: '100%' } }), P + 'ReqCard', null, [row, reply, hidden]));
+  const OPTIONS = `( $o := $executeFlow("simsAmrMissionRequest", { "action": "options" }).data;
+    { "opts": $o.ok ? $o.options : null, "type": "transport", "robot": "any",
+      "reply": $o.ok ? ($string($count($o.options.stations)) & " stations · " & $string($count($o.options.robots[available])) & " of " & $string($count($o.options.robots)) & " robots available")
+                     : "Fleet manager lists unavailable: " & $string($o.reason) } )`;
+  const form = put(F, node('Form', formProps(OPTIONS, true), F, null, [card]));
+  /* the request flow: the button's payload (the form's current values) -> simsAmrMissionRequest -> the reply fields */
+  const send = inlineFlow(`inline_${P}SendMission`, 'Send mission request', 'Sends the form to the fleet manager through the System flow simsAmrMissionRequest and shows its answer.', [
+    { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
+    { id: 'ctx', name: 'Request and Start Time', type: 'setContext', logging: LOG, data: { nextNodes: ['sending'], transform: '$merge([$, { "requestId": "dash-" & $string($millis()), "t0": $millis() }])' } },
+    setField('sending', F, 'reply', '"Sending…"', ['call']),
+    { id: 'call', name: 'Execute Flow: simsAmrMissionRequest', type: 'executeFlow', logging: LOG,
+      data: { flowId: 'simsAmrMissionRequest', payloadTransform: '$merge([$sift($state.context, function($v, $k) { $k != "t0" }), { "action": "request" }])', nextNodes: ['json'] } },
+    setField('json', F, BRIDGE.amrReply, '$string({ "accepted": $.data.accepted = true, "missionId": $.data.missionId, "mission": $.data.mission, "reason": $.data.reason, "type": $state.context.type, "requestId": $state.context.requestId, "ms": $millis() - $state.context.t0, "at": $millis() })', ['text']),
+    setField('text', F, 'reply', '$.data.accepted = true ? "Accepted: " & $.data.missionId & " (" & $string($millis() - $state.context.t0) & " ms round trip) · follow it under Your missions" : "Rejected: " & $string($.data.reason)', ['resp']),
+    { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '$', nextNodes: [] } }
+  ]);
+  return { form, flows: [send] };
+}
+
 export function screen(d) {
-  const form = d.package + 'DashboardForm';
+  const P = d.package, form = P + 'DashboardForm';
+  const design = {}, put = (name, n) => { design[name] = n; return name; };
+  const feedForm = P + 'Feed', healthForm = P + 'Health', seedForm = P + 'Seed';
+  /* the hidden bridge */
+  const bridgeForms = [
+    put(feedForm, node('Form', formProps('{}', false), feedForm, null, [put(P + 'FeedText', text(P + 'FeedText', feedForm, BRIDGE.feed))])),
+    put(healthForm, node('Form', formProps(`{ "${BRIDGE.health}": $executeFlow("${FLOW_ID}", { "device": "${d.device}", "health": true }).data.health }`, true), healthForm, null,
+      [put(P + 'HealthText', text(P + 'HealthText', healthForm, BRIDGE.health))]))
+  ];
+  if (!NO_SEED.has(d.kind)) {
+    const seed = `{ "${BRIDGE.seed}": $string($merge($append([{}], $map(${JSON.stringify(seedDevices(d))}, function($d) { (
+      $s := $executeFlow("${FLOW_ID}", { "device": $d, "seedOnly": true }).data.seed; $type($s) = "string" ? $eval($s) : {} ) })))) }`;
+    bridgeForms.push(put(seedForm, node('Form', formProps(seed, true), seedForm, null, [put(P + 'SeedText', text(P + 'SeedText', seedForm, BRIDGE.seed))])));
+  }
+  const bridge = put(P + 'Bridge', node('Container', box(HIDDEN), P + 'Bridge', null, bridgeForms));
+  /* inline web flows: one Device Subscription per stream into the feed field; the health reload loop */
+  const flows = streamsOf(d).map((st, i) => {
+    const f = streamFilter(d, st);
+    return inlineFlow(`inline_${P}Feed${i}`, `Live ${f.subscription === '#' ? f.device : f.subscription}`,
+      `Streams ${f.subscription === '#' ? 'every subscription of ' + f.device : f.subscription} on ${f.gateway} into the dashboard (field ${BRIDGE.feed}).`, [
+        { id: 'sub', name: 'Device Subscription', type: 'deviceSubscription', logging: LOG,
+          data: { device: { id: f.device }, deviceGateway: { id: f.gateway }, deviceSubscription: { id: f.subscription }, nextNodes: ['set'] } },
+        setField('set', feedForm, BRIDGE.feed, `$string({ "s": ${i}, "topic": $.topic, "value": $.value, "n": $millis() })`)
+      ]);
+  });
+  flows.push(inlineFlow(`inline_${P}HealthLoop`, 'Device health every 15 s', 'Reloads the health form (device, gateway link, gateway, subscriptions) every 15 s while the screen is open.', [
+    { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['wait'] } },
+    { id: 'wait', name: 'Wait 15 s', type: 'delay', logging: LOG, data: { delay: 15000, nextNodes: ['load'] } },
+    { id: 'load', name: 'Load Health Form', type: 'loadFormData', logging: LOG, data: { screenElementTransform: JSON.stringify(healthForm), nextNodes: ['wait'] } }
+  ]));
+  const top = [];
+  if (d.kind === 'amr') { const a = amrRequest(d, P + 'Request', put); top.push(a.form); flows.push(...a.flows); }
   const rootProps = { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false,
-    flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } };
+    flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' },
+    pageLoadDataFlowIds: [`inline_${P}HealthLoop`] };
+  put('dashForm', node('Form', formProps('$executeFlow("' + FLOW_ID + '", { "device": "' + d.device + '", "theme": $metadata.settings.ThemeMode })', true), form, null, ['dashInner']));
+  put('dashInner', node('Container', box({}), P + 'DashboardInner', 'dashForm', ['dashDisplay']));
+  put('dashDisplay', node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'None', label: 'None' }, dataPath: 'data.markdown', formElement: form,
+    query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, P + 'DashboardDisplay', 'dashInner', [], false));
+  put('ROOT', node('Screen', rootProps, 'Screen', null, [...top, 'dashForm', bridge]));
+  /* parents follow the tree */
+  (function link(id) { (design[id].nodes || []).forEach(c => { design[c].parent = id; link(c); }); })('ROOT');
   /* Two tabs. The native Event Console scrolls itself into view on every message (scrollIntoView), which
      dragged the page to the bottom when it sat under the dashboard; on its own tab it can't move the dashboard. */
-  return { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { design: {
-    ROOT: node('Screen', rootProps, 'Screen', null, ['dashForm']),
-    dashForm: node('Form', { query: { api: 'Application', query: null, dataPath: 'edges[0]',
-      dataTransform: { transform: '$executeFlow("' + FLOW_ID + '", { "device": "' + d.device + '", "theme": $metadata.settings.ThemeMode })', remote: true },
-      dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, dataChangeIndicatorSize: 'normal' },
-      blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' }, form, 'ROOT', ['dashInner']),
-    dashInner: node('Container', box({}), d.package + 'DashboardInner', 'dashForm', ['dashDisplay']),
-    dashDisplay: node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'None', label: 'None' }, dataPath: 'data.markdown', formElement: form,
-      query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, d.package + 'DashboardDisplay', 'dashInner', [], false)
-  } } }, { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
+  return { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { inlineWebFlows: flows, design } }, { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
     ROOT: node('Screen', { ...rootProps, padding: 0, removeOuterMargin: false }, 'Screen', null, ['consoleBox']),
     consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + consoleSource(d).name, collapsible: false,
       background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),

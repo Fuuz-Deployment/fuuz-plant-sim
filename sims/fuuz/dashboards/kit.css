@@ -214,7 +214,9 @@ svg text{font-family:var(--mes-font)}
 .amr-barbox i{display:block;height:100%;border-radius:4px;transition:width .6s}
 .amr-table tr[data-serial]{cursor:pointer}
 .amr-table tr.amr-selrow td{background:var(--mes-bg-selected)!important}
-.amr-events{max-height:420px;overflow:auto}
+.amr-scroll{max-height:360px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.amr-scroll-sm{max-height:220px}
+.amr-scroll .fz-table thead th{position:sticky;top:0;z-index:1}
 .amr-ev{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--mes-divider)}
 .amr-evtx{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* AMR mission request form and "your missions" tracker */

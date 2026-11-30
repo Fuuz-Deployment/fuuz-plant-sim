@@ -97,9 +97,11 @@ dashboard follows it. The two gateway options:
 
 The `mqttPublish` function has no reply, so a flow can't return the accepted id or the rejection reason to the page.
 The gateway's `HTTPRequest` returns the fleet manager's answer, which is also how an MES talks to MiR / OTTO fleet
-managers. So: page (same-origin iframe, as the signed-in user) → `POST <API>/orchestration/executeFlow`
-`{flowId: simsAmrMissionRequest}` → System flow (inputs whitelisted to bounded strings) → `$executeDeviceFunction`
-on the HTTP Client device `simsAmrFleetRest` (`http://172.30.0.53:8090`) through `plant-sim-gateway` → fleet manager.
+managers. So: the screen's **native** request form (Options inputs fed by `GET /api/v1/mission-options`, a Flow
+Button) → the screen's inline web flow → Execute Flow `simsAmrMissionRequest` (System flow, inputs whitelisted to
+bounded strings) → `$executeDeviceFunction` on the HTTP Client device `simsAmrFleetRest` (`http://172.30.0.53:8090`)
+through `plant-sim-gateway` → fleet manager; the answer goes back into the form (and the dashboard page's tracker).
+The dashboard page itself makes no API calls.
 The MQTT request / reply topics exist too, for MQTT-only clients.
 
 Request: `{ type, from, to, robot, priority, load, requestId }`. `type` is `transport` (pick at `from`, drop at `to`),
