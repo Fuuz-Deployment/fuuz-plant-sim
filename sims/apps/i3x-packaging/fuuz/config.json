@@ -10,20 +10,42 @@
     "icon": "sitemap",
     "description": "Equipment simulators from fuuz-plant-sim (sims/), installed by their Fuuz packages."
   },
-  "i3x": { "deviceId": "simsI3xLine3", "name": "sims: i3X packaging line (CESMII i3X 1.0, HTTP Client)", "baseUrl": "http://172.30.0.71:8000", "apiPath": "/v1" },
+  "i3x": {
+    "deviceId": "simsI3xLine3",
+    "name": "sims: i3X packaging line (CESMII i3X 1.0, HTTP Client)",
+    "baseUrl": "http://172.30.0.71:8000",
+    "apiPath": "/v1"
+  },
   "elements": {
-    "cbus-l3": "line", "cbus-air-b": "air", "cbus-l3-filler": "filler", "cbus-l3-capper": "capper", "cbus-l3-inspector": "inspector",
-    "cbus-l3-labeler": "labeler", "cbus-l3-casepacker": "casepacker", "cbus-l3-palletizer": "palletizer"
+    "cbus-l3": "line",
+    "cbus-air-b": "air",
+    "cbus-l3-filler": "filler",
+    "cbus-l3-capper": "capper",
+    "cbus-l3-inspector": "inspector",
+    "cbus-l3-labeler": "labeler",
+    "cbus-l3-casepacker": "casepacker",
+    "cbus-l3-palletizer": "palletizer"
   },
   "pollCron": "* * * * *",
   "pollEverySeconds": 5,
-  "ingest": { "port": 5743, "path": "/i3x/line3", "key": "line3" },
+  "ingest": {
+    "port": 5743,
+    "path": "/i3x/line3",
+    "key": "line3"
+  },
   "package": {
     "id": "simsI3x",
     "name": "Plant Sim i3X Packaging Line",
-    "version": "1.0.0",
-    "tags": ["i3x", "cesmii", "packaging", "http", "simulator", "edge"],
+    "version": "1.0.1",
+    "tags": [
+      "i3x",
+      "cesmii",
+      "packaging",
+      "http",
+      "simulator",
+      "edge"
+    ],
     "description": "A CESMII i3X 1.0 server (Riverbend Beverage, Line 3 PET 500 mL: filler, capper, inspector, labeler, case packer, palletizer and the compressed-air header) read by Fuuz. The gateway has no i3X driver, so an edge flow calls the i3X REST API (POST /objects/value) through an HTTP Client device every 5 s and posts a flat snapshot into an HTTP Server subscription.\nCompanion to the fuuz-plant-sim i3x-packaging simulator. Needs a device gateway with id plant-sim-gateway on the plant-floor network.",
-    "versionNotes": "1.0.0: i3X HTTP Client device, HTTP Server ingest (port 5743) + client, edge poll flow, live dashboard (line OEE, machine speeds and counts, drives, air header, i3X object tree) rendered by the shared simsDeviceDashboard flow, and the shared Plant Simulators role."
+    "versionNotes": "1.0.1: the Event Console streams the line3 snapshot (it was bound to the HTTP Client device, which has no subscriptions), and the edge flow requests /v1/objects/value against the server root. 1.0.0: i3X HTTP Client device, HTTP Server ingest (port 5743) + client, edge poll flow, live dashboard (line OEE, machine speeds and counts, drives, air header, i3X object tree) rendered by the shared simsDeviceDashboard flow, and the shared Plant Simulators role."
   }
 }
