@@ -98,7 +98,7 @@ export const DEVICES = [
     ]
   },
   {
-    package: 'simsLogix', module: 'simsLogix', screenId: 'plantSimControlLogixDashboard', device: 'simsLogixL83e', gateway: G, driverType: 'plc', driver: 'ethernetIpPlc', subType: 'tagValues',
+    package: 'simsLogix', module: 'simsLogix', screenId: 'plantSimControlLogixDashboard', device: 'simsLogixL83e', gateway: 'sims-logix-gateway', driverType: 'plc', driver: 'ethernetIpPlc', subType: 'tagValues',
     screen: 'Plant Sim ControlLogix Dashboard', route: 'ControlLogix Dashboard', icon: 'plc',
     title: 'Packaging Line · ControlLogix 1756-L83E', subtitle: 'EtherNet/IP CIP · Logix tags read by the gateway every second',
     chips: ['EtherNet/IP', 'ethernetIpPlc', 'Slot 0', '8 tags'],

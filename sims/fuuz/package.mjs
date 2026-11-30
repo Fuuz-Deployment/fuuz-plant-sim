@@ -56,20 +56,24 @@ const F = {
   RoleAccessControlPolicyGroup: ['id', 'accessControlPolicyGroupId', 'roleId']
 };
 
+/* --definition <package id>=<definition id>: a tenant where the definition came from an install has its own id */
+const DEF_ID = Object.fromEntries((process.argv.includes('--definition') ? process.argv[process.argv.indexOf('--definition') + 1].split(',') : []).map(x => x.split('=')));
+
 export function definitions(only = null) {
   return CFG.packages.filter(p => !only || only.includes(p.id)).map(p => {
     const vid = `${p.id}_pdv_${p.version.replace(/\./g, '_')}`;
     const dash = DEVICES.find(d => d.package === p.id);
     const devs = p.devices || [{ id: p.device, subscriptions: p.subscriptions }];
+    const gw = p.gateway || GW, pre = p.subscriptionPrefix || 'sims', nat = p.native || { flows: [], screens: [], routes: [] };
     const picks = {
       ModuleGroup: [['plantSimulators', 'Plant Simulators']],
       Module: [[p.id, p.id], ['simsShared', 'simsShared']],
-      DataFlow: [[FLOW_ID, FLOW_ID]],
-      Screen: dash ? [[dash.screenId, dash.screen]] : [],
-      Route: dash ? [[routeId(dash), dash.route]] : [],
+      DataFlow: [[FLOW_ID, FLOW_ID], ...nat.flows.map(f => [f, f])],
+      Screen: [...(dash ? [[dash.screenId, dash.screen]] : []), ...nat.screens],
+      Route: [...(dash ? [[routeId(dash), dash.route]] : []), ...nat.routes],
       Device: devs.map(d => [d.id, d.id]),
-      DeviceGatewayDevice: devs.map(d => [`${GW}.${d.id}`, `${GW}.${d.id}`]),
-      DeviceSubscription: devs.flatMap(d => d.subscriptions.map(k => [`sims.${d.id}.${k}`, k])),
+      DeviceGatewayDevice: devs.map(d => [`${gw}.${d.id}`, `${gw}.${d.id}`]),
+      DeviceSubscription: devs.flatMap(d => d.subscriptions.map(k => [`${pre}.${d.id}.${k}`, k])),
       AccessControlPolicy: [[POLICY, POLICY]],
       AccessControlPolicyGroup: [[GROUP, GROUP]],
       AccessControlPolicyGroupAccessControlPolicy: [[`${GROUP}.${POLICY}`, `${GROUP}.${POLICY}`]],
@@ -84,8 +88,8 @@ export function definitions(only = null) {
     }));
     return {
       definition: { id: p.id, name: p.name, tags: p.tags,
-        description: rich(`${p.description}\nIncludes a live dashboard (${dash ? dash.route : 'none'}) and the shared Plant Simulators role: assign it to yourself after installing.\nNeeds a device gateway with id ${GW} on the plant-floor network, and the simulator running there.`) },
-      version: { id: vid, version: p.version, description: rich(p.versionNotes || CFG.versionNotes || `${p.version}: ${p.description}`), packageDefinitionId: p.id, metadata: LINTER },
+        description: rich(`${p.description}\nIncludes a live dashboard (${dash ? dash.route : 'none'}) and the shared Plant Simulators role: assign it to yourself after installing.\nNeeds a device gateway with id ${gw} on the plant-floor network, and the simulator running there.`) },
+      version: { id: vid, version: p.version, description: rich(p.versionNotes || CFG.versionNotes || `${p.version}: ${p.description}`), packageDefinitionId: DEF_ID[p.id] || p.id, metadata: LINTER },
       selections
     };
   });
