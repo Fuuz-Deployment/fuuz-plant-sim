@@ -1,0 +1,28 @@
+(
+  /* input: the HTTPRequest function result for POST /objects/value (i3X 1.0 VQT, JSON);
+     output: one flat snapshot of Line 3, posted to the ingest subscription:
+       values   { "<alias>.<attribute>[.<sub-attribute>]": value }   e.g. "filler.mainDrive.current"
+       quality  { "<alias>": "Good" | "Bad" | "Uncertain" | ... }
+     The alias map below is filled in by build.mjs from config.json (elementId -> short alias). */
+  $raw := $exists(response.body) ? response.body : ($exists(response.data) ? response.data : $);
+  $doc := $type($raw) = "string" ? $eval($raw) : $raw;
+  $A := __ALIASES__;
+  $res := $doc.results[success = true];
+  $leaves := function($a, $v) {
+    $type($v) = "object"
+      ? $merge($append([{}], $keys($v).(
+          $k := $; $x := $lookup($v, $k);
+          $type($x) = "object"
+            ? $merge($append([{}], $keys($x).{ ($a & "." & $k & "." & $): $lookup($x, $) }))
+            : { ($a & "." & $k): $x }
+        )))
+      : { $a: $v }
+  };
+  {
+    "status": "ok",
+    "polledAt": $now(),
+    "values": $merge($append([{}], $res.$leaves($lookup($A, elementId), result.value))),
+    "quality": $merge($append([{}], $res.{ $lookup($A, elementId): result.quality })),
+    "timestamp": $merge($append([{}], $res.{ $lookup($A, elementId): result.timestamp }))
+  }
+)

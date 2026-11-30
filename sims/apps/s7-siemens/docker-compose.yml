@@ -1,13 +1,17 @@
-# Siemens S7 simulators (S7comm, ISO-on-TCP 102). Two CPUs by default:
-#   s7-1516   CPU 1516-3 PN/DP  172.30.0.41:102   host 102    UI 7041
-#   s7-1215c  CPU 1215C         172.30.0.42:102   host 10242  UI 7042
+# Siemens S7 simulators (S7comm, ISO-on-TCP 102, plus the CPU's built-in OPC UA server on 4840).
+# Two CPUs by default:
+#   s7-1516   CPU 1516-3 PN/DP  172.30.0.41:102 / :4840   host 102 / 4941     UI 7041
+#   s7-1215c  CPU 1215C         172.30.0.42:102 / :4840   host 10242 / 4942   UI 7042
 # Runs alone:      docker compose -f apps/s7-siemens/docker-compose.yml up -d --build   (from sims/)
 # With every app:  docker compose up -d --build                                         (from sims/)
 #
 # Clients on the plant-floor network (the Fuuz gateway) use the device IP and port 102, rack 0,
-# slot 1 (or 0). From this PC: localhost:102 is the 1516 (if nothing else holds 102, e.g. the
-# Step 7 / TIA service s7oiehsx) and localhost:10242 the 1215C. The image runs as `node`, so the
-# sysctl below lets it bind port 102 inside its own network namespace.
+# slot 1 (or 0) for S7comm, or opc.tcp://172.30.0.41:4840 (opc.tcp://s7-1516:4840) for OPC UA
+# (security None, anonymous; node ids ns=3;s="Line"."Speed", see README). From this PC:
+# localhost:102 is the 1516 (if nothing else holds 102, e.g. the Step 7 / TIA service s7oiehsx) and
+# localhost:10242 the 1215C; OPC UA on opc.tcp://localhost:4941 and :4942 (advertised by the server,
+# because OPC UA clients reconnect to the endpoint URL the server returns). The image runs as
+# `node`, so the sysctl below lets it bind port 102 inside its own network namespace.
 
 x-s7: &s7
   build: { context: ../.., dockerfile: apps/s7-siemens/Dockerfile }
@@ -24,9 +28,14 @@ services:
       DEVICE_NAME: ${S7_1516_DEVICE_NAME:-}
       ADVERTISE_HOST: ${S7_1516_ADVERTISE_HOST:-localhost}
       ADVERTISE_PORT: ${S7_1516_HOST_PORT:-102}
+      OPCUA_PORT: 4840
+      OPCUA_ADVERTISE_PORT: ${S7_1516_OPCUA_HOST_PORT:-4941}
+      OPCUA_ALT_HOSTS: s7-1516,172.30.0.41
+      OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${S7_1516_OPCUA_HOST_PORT:-4941},opc.tcp://${S7_1516_ADVERTISE_HOST:-localhost}:${S7_1516_OPCUA_HOST_PORT:-4941}
     ports:
       - "${S7_1516_UI_PORT:-7041}:8080"
       - "${S7_1516_HOST_PORT:-102}:102"
+      - "${S7_1516_OPCUA_HOST_PORT:-4941}:4840"   # OPC UA
     volumes: ["s7-1516-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.41 }
@@ -39,9 +48,14 @@ services:
       DEVICE_NAME: ${S7_1215C_DEVICE_NAME:-}
       ADVERTISE_HOST: ${S7_1215C_ADVERTISE_HOST:-localhost}
       ADVERTISE_PORT: ${S7_1215C_HOST_PORT:-10242}
+      OPCUA_PORT: 4840
+      OPCUA_ADVERTISE_PORT: ${S7_1215C_OPCUA_HOST_PORT:-4942}
+      OPCUA_ALT_HOSTS: s7-1215c,172.30.0.42
+      OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${S7_1215C_OPCUA_HOST_PORT:-4942},opc.tcp://${S7_1215C_ADVERTISE_HOST:-localhost}:${S7_1215C_OPCUA_HOST_PORT:-4942}
     ports:
       - "${S7_1215C_UI_PORT:-7042}:8080"
       - "${S7_1215C_HOST_PORT:-10242}:102"
+      - "${S7_1215C_OPCUA_HOST_PORT:-4942}:4840"  # OPC UA
     volumes: ["s7-1215c-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.42 }

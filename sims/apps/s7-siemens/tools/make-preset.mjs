@@ -215,21 +215,21 @@ const PRESETS = {
     description: 'Packaging line PLC. S7-1500 persona: SZL 0x0011 with 5 records (module, hardware, firmware V2.9.2, memory card, boot loader), PDU up to 960, slots 0 / 1, LTIME / ULINT / WSTRING / DTL.',
     family: '1500',
     device: { name: 'LINE1_PLC', description: 'Line 1 filling and packing, CPU 1516-3 PN/DP', identity: { orderNumber: '6ES7 516-3AN02-0AB0', firmware: 'V2.9.2', hwVersion: 2, serial: 'S V-C9TR31052021', asName: 'S71500/ET200MP station_1', moduleTypeName: 'CPU 1516-3 PN/DP', plantId: '', copyright: 'Original Siemens Equipment', bootLoader: 'V3.3.0', memoryCard: '6ES7 954-8LE03-0AA0', memoryCardSerial: 'SMC_0B7A61D9' } },
-    settings: { family: '1500', putGet: true, putGetWriteError: '8104', allowedSlots: [0, 1], wrongSlot: 'dr', maxPdu: 960, amq: 8, maxConnections: 64, optimizedDbError: 5, szlRefuse: [], areas: { M: 1024, I: 1024, Q: 1024 } }
+    settings: { family: '1500', opcua: true, putGet: true, putGetWriteError: '8104', allowedSlots: [0, 1], wrongSlot: 'dr', maxPdu: 960, amq: 8, maxConnections: 64, optimizedDbError: 5, szlRefuse: [], areas: { M: 1024, I: 1024, Q: 1024 } }
   },
   'siemens-1215c': {
     title: 'CPU 1215C DC/DC/DC (S7-1200)',
     description: 'Packaging line PLC. S7-1200 persona: SZL 0x0011 with 3 records (MLFB repeated in the firmware record, V4.6.0), PDU 240 (480 is a setting), slots 0 / 1, 0x0232 refused.',
     family: '1200',
     device: { name: 'CELL2_PLC', description: 'Cell 2 case packer, CPU 1215C DC/DC/DC', identity: { orderNumber: '6ES7 215-1AG40-0XB0', firmware: 'V4.6.0', hwVersion: 16, serial: 'S C-J4T81726', asName: 'S71200/ET200S station_1', moduleTypeName: 'CPU 1215C DC/DC/DC', plantId: '', copyright: 'Original Siemens Equipment' } },
-    settings: { family: '1200', putGet: true, putGetWriteError: '8104', allowedSlots: [0, 1], wrongSlot: 'dr', maxPdu: 240, amq: 3, maxConnections: 16, optimizedDbError: 5, szlRefuse: ['0x0232'], areas: { M: 1024, I: 1024, Q: 1024 } }
+    settings: { family: '1200', opcua: true, putGet: true, putGetWriteError: '8104', allowedSlots: [0, 1], wrongSlot: 'dr', maxPdu: 240, amq: 3, maxConnections: 16, optimizedDbError: 5, szlRefuse: ['0x0232'], areas: { M: 1024, I: 1024, Q: 1024 } }
   },
   'siemens-315-2dp': {
     title: 'CPU 315-2 PN/DP (S7-300)',
     description: 'Packaging line PLC. S7-300 persona: slot 2, PDU 240, timers and counters, PLC start / stop and clock read.',
     family: '300',
     device: { name: 'PLC_315', description: 'Legacy line PLC, CPU 315-2 PN/DP', identity: { orderNumber: '6ES7 315-2EH14-0AB0', firmware: 'V3.2.6', hwVersion: 1, serial: 'S C-D4XR17052014', asName: 'SIMATIC 300(1)', moduleTypeName: 'CPU 315-2 PN/DP', plantId: '', copyright: 'Original Siemens Equipment', bootLoader: 'V3.3.0', memoryCardSerial: 'MMC 267FF11F' } },
-    settings: { family: '300', putGet: true, putGetWriteError: '8104', allowedSlots: [2], wrongSlot: 'dr', maxPdu: 240, amq: 3, maxConnections: 16, optimizedDbError: 5, szlRefuse: [], areas: { M: 2048, I: 1024, Q: 1024, T: 256, C: 256 } }
+    settings: { family: '300', opcua: false, putGet: true, putGetWriteError: '8104', allowedSlots: [2], wrongSlot: 'dr', maxPdu: 240, amq: 3, maxConnections: 16, optimizedDbError: 5, szlRefuse: [], areas: { M: 2048, I: 1024, Q: 1024, T: 256, C: 256 } }
   }
 };
 

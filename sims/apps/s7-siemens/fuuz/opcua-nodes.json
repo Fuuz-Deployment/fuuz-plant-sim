@@ -1,0 +1,506 @@
+[
+  {
+    "key": "lineRunning",
+    "nodeId": "ns=3;s=\"Line\".\"Running\"",
+    "label": "Line running",
+    "unit": "",
+    "type": "Boolean",
+    "group": "line"
+  },
+  {
+    "key": "lineFaulted",
+    "nodeId": "ns=3;s=\"Line\".\"Faulted\"",
+    "label": "Line faulted",
+    "unit": "",
+    "type": "Boolean",
+    "group": "line"
+  },
+  {
+    "key": "lineState",
+    "nodeId": "ns=3;s=\"Line\".\"State\"",
+    "label": "Line state (1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Fault, 6 Stopped)",
+    "unit": "",
+    "type": "Int16",
+    "group": "line"
+  },
+  {
+    "key": "lineSpeed",
+    "nodeId": "ns=3;s=\"Line\".\"Speed\"",
+    "label": "Line speed",
+    "unit": "ppm",
+    "type": "Float",
+    "group": "line"
+  },
+  {
+    "key": "lineSpeedSetpoint",
+    "nodeId": "ns=3;s=\"Line\".\"SpeedSetpoint\"",
+    "label": "Line speed setpoint",
+    "unit": "ppm",
+    "type": "Float",
+    "group": "line"
+  },
+  {
+    "key": "goodCount",
+    "nodeId": "ns=3;s=\"Line\".\"GoodCount\"",
+    "label": "Good count",
+    "unit": "",
+    "type": "Int32",
+    "group": "line"
+  },
+  {
+    "key": "rejectCount",
+    "nodeId": "ns=3;s=\"Line\".\"RejectCount\"",
+    "label": "Reject count",
+    "unit": "",
+    "type": "Int32",
+    "group": "line"
+  },
+  {
+    "key": "totalCount",
+    "nodeId": "ns=3;s=\"Line\".\"TotalCount\"",
+    "label": "Total count",
+    "unit": "",
+    "type": "Int32",
+    "group": "line"
+  },
+  {
+    "key": "oee",
+    "nodeId": "ns=3;s=\"Line\".\"OEE\".\"OEE\"",
+    "label": "OEE",
+    "unit": "%",
+    "type": "Float",
+    "group": "oee"
+  },
+  {
+    "key": "availability",
+    "nodeId": "ns=3;s=\"Line\".\"OEE\".\"Availability\"",
+    "label": "OEE availability",
+    "unit": "%",
+    "type": "Float",
+    "group": "oee"
+  },
+  {
+    "key": "performance",
+    "nodeId": "ns=3;s=\"Line\".\"OEE\".\"Performance\"",
+    "label": "OEE performance",
+    "unit": "%",
+    "type": "Float",
+    "group": "oee"
+  },
+  {
+    "key": "quality",
+    "nodeId": "ns=3;s=\"Line\".\"OEE\".\"Quality\"",
+    "label": "OEE quality",
+    "unit": "%",
+    "type": "Float",
+    "group": "oee"
+  },
+  {
+    "key": "activePower",
+    "nodeId": "ns=3;s=\"Analog\".\"ActivePower\"",
+    "label": "Active power",
+    "unit": "kW",
+    "type": "Float",
+    "group": "energy"
+  },
+  {
+    "key": "energyTotal",
+    "nodeId": "ns=3;s=\"Line\".\"EnergyTotal\"",
+    "label": "Energy total",
+    "unit": "kWh",
+    "type": "Double",
+    "group": "energy"
+  },
+  {
+    "key": "tankLevel",
+    "nodeId": "ns=3;s=\"Analog\".\"TankLevel\"",
+    "label": "Tank level",
+    "unit": "%",
+    "type": "Float",
+    "group": "process"
+  },
+  {
+    "key": "tankTemperature",
+    "nodeId": "ns=3;s=\"Analog\".\"TankTemperature\"",
+    "label": "Tank temperature",
+    "unit": "degC",
+    "type": "Float",
+    "group": "process"
+  },
+  {
+    "key": "pressure",
+    "nodeId": "ns=3;s=\"Analog\".\"Pressure\"",
+    "label": "Process pressure",
+    "unit": "bar",
+    "type": "Float",
+    "group": "process"
+  },
+  {
+    "key": "flow",
+    "nodeId": "ns=3;s=\"Analog\".\"Flow\"",
+    "label": "Flow",
+    "unit": "l/min",
+    "type": "Float",
+    "group": "process"
+  },
+  {
+    "key": "vibration",
+    "nodeId": "ns=3;s=\"Analog\".\"VibrationRMS\"",
+    "label": "Vibration RMS",
+    "unit": "mm/s",
+    "type": "Float",
+    "group": "process"
+  },
+  {
+    "key": "m1Run",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[1].\"Run\"",
+    "label": "Motor 1 running",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m1Fault",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[1].\"Fault\"",
+    "label": "Motor 1 fault",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m1Speed",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[1].\"Speed\"",
+    "label": "Motor 1 speed",
+    "unit": "rpm",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m1Current",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[1].\"Current\"",
+    "label": "Motor 1 current",
+    "unit": "A",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m1Temp",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[1].\"Temperature\"",
+    "label": "Motor 1 temperature",
+    "unit": "degC",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m2Run",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[2].\"Run\"",
+    "label": "Motor 2 running",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m2Fault",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[2].\"Fault\"",
+    "label": "Motor 2 fault",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m2Speed",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[2].\"Speed\"",
+    "label": "Motor 2 speed",
+    "unit": "rpm",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m2Current",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[2].\"Current\"",
+    "label": "Motor 2 current",
+    "unit": "A",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m2Temp",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[2].\"Temperature\"",
+    "label": "Motor 2 temperature",
+    "unit": "degC",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m3Run",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[3].\"Run\"",
+    "label": "Motor 3 running",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m3Fault",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[3].\"Fault\"",
+    "label": "Motor 3 fault",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m3Speed",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[3].\"Speed\"",
+    "label": "Motor 3 speed",
+    "unit": "rpm",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m3Current",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[3].\"Current\"",
+    "label": "Motor 3 current",
+    "unit": "A",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m3Temp",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[3].\"Temperature\"",
+    "label": "Motor 3 temperature",
+    "unit": "degC",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m4Run",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[4].\"Run\"",
+    "label": "Motor 4 running",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m4Fault",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[4].\"Fault\"",
+    "label": "Motor 4 fault",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m4Speed",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[4].\"Speed\"",
+    "label": "Motor 4 speed",
+    "unit": "rpm",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m4Current",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[4].\"Current\"",
+    "label": "Motor 4 current",
+    "unit": "A",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m4Temp",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[4].\"Temperature\"",
+    "label": "Motor 4 temperature",
+    "unit": "degC",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m5Run",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[5].\"Run\"",
+    "label": "Motor 5 running",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m5Fault",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[5].\"Fault\"",
+    "label": "Motor 5 fault",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m5Speed",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[5].\"Speed\"",
+    "label": "Motor 5 speed",
+    "unit": "rpm",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m5Current",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[5].\"Current\"",
+    "label": "Motor 5 current",
+    "unit": "A",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m5Temp",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[5].\"Temperature\"",
+    "label": "Motor 5 temperature",
+    "unit": "degC",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m6Run",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[6].\"Run\"",
+    "label": "Motor 6 running",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m6Fault",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[6].\"Fault\"",
+    "label": "Motor 6 fault",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m6Speed",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[6].\"Speed\"",
+    "label": "Motor 6 speed",
+    "unit": "rpm",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m6Current",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[6].\"Current\"",
+    "label": "Motor 6 current",
+    "unit": "A",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m6Temp",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[6].\"Temperature\"",
+    "label": "Motor 6 temperature",
+    "unit": "degC",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m7Run",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[7].\"Run\"",
+    "label": "Motor 7 running",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m7Fault",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[7].\"Fault\"",
+    "label": "Motor 7 fault",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m7Speed",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[7].\"Speed\"",
+    "label": "Motor 7 speed",
+    "unit": "rpm",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m7Current",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[7].\"Current\"",
+    "label": "Motor 7 current",
+    "unit": "A",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m7Temp",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[7].\"Temperature\"",
+    "label": "Motor 7 temperature",
+    "unit": "degC",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m8Run",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[8].\"Run\"",
+    "label": "Motor 8 running",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m8Fault",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[8].\"Fault\"",
+    "label": "Motor 8 fault",
+    "unit": "",
+    "type": "Boolean",
+    "group": "motors"
+  },
+  {
+    "key": "m8Speed",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[8].\"Speed\"",
+    "label": "Motor 8 speed",
+    "unit": "rpm",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m8Current",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[8].\"Current\"",
+    "label": "Motor 8 current",
+    "unit": "A",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "m8Temp",
+    "nodeId": "ns=3;s=\"Motors\".\"Motor\"[8].\"Temperature\"",
+    "label": "Motor 8 temperature",
+    "unit": "degC",
+    "type": "Float",
+    "group": "motors"
+  },
+  {
+    "key": "alarmWord0",
+    "nodeId": "ns=3;s=\"Alarms\".\"Words\"[0]",
+    "label": "Active alarms word 0 (bit 0 drive -M3 fault, 1 E-stop, 2 guard open, 3 low air, 4 starved, 5 blocked, 6 PROFINET device failure, 7 HMI battery low)",
+    "unit": "",
+    "type": "UInt16",
+    "group": "alarms"
+  },
+  {
+    "key": "alarmWord1",
+    "nodeId": "ns=3;s=\"Alarms\".\"Words\"[1]",
+    "label": "Active alarms word 1 (spare, bits for catalog alarms 16..31)",
+    "unit": "",
+    "type": "UInt16",
+    "group": "alarms"
+  },
+  {
+    "key": "alarmWord2",
+    "nodeId": "ns=3;s=\"Alarms\".\"Words\"[2]",
+    "label": "Active alarms word 2 (spare, bits for catalog alarms 32..47)",
+    "unit": "",
+    "type": "UInt16",
+    "group": "alarms"
+  },
+  {
+    "key": "alarmWord3",
+    "nodeId": "ns=3;s=\"Alarms\".\"Words\"[3]",
+    "label": "Active alarms word 3 (spare, bits for catalog alarms 48..63)",
+    "unit": "",
+    "type": "UInt16",
+    "group": "alarms"
+  }
+]

@@ -1,9 +1,10 @@
-# Siemens S7 simulator (S7comm)
+# Siemens S7 simulator (S7comm + the CPU OPC UA server)
 
 A CPU 1516-3 PN/DP, 1215C DC/DC/DC or 315-2 PN/DP on **classic S7comm** (ISO-on-TCP, port 102), so
 Snap7 / python-snap7, nodeS7, S7.Net, PLC4X, Kepware "Siemens TCP/IP Ethernet", Ignition, FactoryTalk
 Optix S7 TCP and the Fuuz gateway connect to it as they would to a real CPU with **PUT/GET enabled and
-non-optimized DBs**. Research and every byte-level decision: [PROTOCOL.md](PROTOCOL.md). Hardware checks
+non-optimized DBs**. The 1516 and 1215C also run the CPU's **built-in OPC UA server** on 4840
+(`ns=3;s="Line"."Speed"`), for gateways with an OPC UA client and no S7 driver. Research and every byte-level decision: [PROTOCOL.md](PROTOCOL.md). Hardware checks
 to run: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 **Our own server in plain Node** (no Snap7): Snap7's identity is a compiled-in S7-315 and it cannot
@@ -11,20 +12,21 @@ refuse a slot, cap the PDU, answer STOP or return the PUT/GET-off error (PROTOCO
 
 ## Run
 ```
-node src/main.mjs                                  # UI http://localhost:8080, S7comm on :102 (PROTOCOL_PORT)
-PRESET=siemens-1215c PROTOCOL_PORT=10242 node src/main.mjs
-npm test                                           # nodeS7 + python-snap7 (sims/.venv-test) + raw frames
+node src/main.mjs                                  # UI http://localhost:8080, S7comm on :102 (PROTOCOL_PORT), OPC UA opc.tcp://localhost:4840 (OPCUA_PORT)
+PRESET=siemens-1215c PROTOCOL_PORT=10242 OPCUA_PORT=4942 node src/main.mjs
+npm test                                           # nodeS7 + python-snap7 (sims/.venv-test) + raw frames + node-opcua client
 npm run make-preset                                # regenerate presets/ from tools/make-preset.mjs
 ```
 Docker (from `sims/`): `docker compose -f apps/s7-siemens/docker-compose.yml up -d --build` starts
-`s7-1516` (172.30.0.41, host 102, UI 7041) and `s7-1215c` (172.30.0.42, host 10242, UI 7042).
+`s7-1516` (172.30.0.41, host 102, OPC UA 4941, UI 7041) and `s7-1215c` (172.30.0.42, host 10242, OPC UA 4942, UI 7042).
+On the plant-floor network the OPC UA endpoints are `opc.tcp://172.30.0.41:4840` and `opc.tcp://172.30.0.42:4840`.
 
 ## Presets
-| Preset | Persona | Slots | PDU / AmQ | Notes |
-|---|---|---|---|---|
-| `siemens-1516-3pn` | `6ES7 516-3AN02-0AB0` FW V2.9.2 | 0, 1 | 960 / 8 | SZL 0x0011 with 5 records (module, HW, firmware, memory card, boot loader); LTIME, ULINT, WSTRING, DTL, LREAL |
-| `siemens-1215c` | `6ES7 215-1AG40-0XB0` FW V4.6.0 | 0, 1 | 240 / 3 | 3 records, MLFB repeated in 0x0007; 0x0232 refused; 480 is a setting |
-| `siemens-315-2dp` | `6ES7 315-2EH14-0AB0` FW V3.2.6 | 2 | 240 / 3 | timers / counters, PLC stop / start (PI), clock read; DT instead of DTL |
+| Preset | Persona | Slots | PDU / AmQ | OPC UA | Notes |
+|---|---|---|---|---|---|
+| `siemens-1516-3pn` | `6ES7 516-3AN02-0AB0` FW V2.9.2 | 0, 1 | 960 / 8 | on, 4840 | SZL 0x0011 with 5 records (module, HW, firmware, memory card, boot loader); LTIME, ULINT, WSTRING, DTL, LREAL |
+| `siemens-1215c` | `6ES7 215-1AG40-0XB0` FW V4.6.0 | 0, 1 | 240 / 3 | on, 4840 | 3 records, MLFB repeated in 0x0007; 0x0232 refused; 480 is a setting |
+| `siemens-315-2dp` | `6ES7 315-2EH14-0AB0` FW V3.2.6 | 2 | 240 / 3 | off (a 315 has none) | timers / counters, PLC stop / start (PI), clock read; DT instead of DTL |
 
 One packaging-line program (121-124 tags) in standard DB layout, offsets computed by
 `tools/make-preset.mjs`: **DB1 "Line"** (state bits, HMI command bits, speed, counts, OEE, run time,
@@ -72,7 +74,58 @@ Faults: power off closes port 102, comm loss and flapping drop connections, refu
 error (header 0x8500). Scenarios: CPU STOP, PUT/GET off, client on the wrong slot, network flap, drive
 fault, E-stop.
 
+## OPC UA (the CPU's own server)
+On for the 1500 and 1200 presets (`settings.opcua`; off on the 315, which has no OPC UA server). Endpoint
+`opc.tcp://<host>:4840` (`OPCUA_PORT`), security None, anonymous. Values come from the same memory
+image as S7comm, so a PUT/GET write shows over OPC UA and an OPC UA write (writable tags: DB30 Recipe,
+HMI command bits, ...) shows over S7comm. Power off / comm loss close or cut the endpoint with port 102.
+
+TIA Portal layout: Objects > `<device name>` (`ns=3;s=PLC`) > `DataBlocksGlobal` > `"Line"` ..., and
+`Inputs` / `Outputs` / `Memory` for I / Q / M tags. Node ids in **ns=3**
+(`http://www.siemens.com/simatic-s7-opcua`), every name quoted, built from the TIA symbol:
+`"Line".OEE.OEE` → `ns=3;s="Line"."OEE"."OEE"`, `"Motors".Motor[3].Speed` → `ns=3;s="Motors"."Motor"[3]."Speed"`,
+array elements `ns=3;s="Alarms"."Words"[0]` (0-based), M / I / Q tags `ns=3;s="Clock_1Hz"`. Types: BOOL Boolean, INT
+Int16, DINT Int32, REAL Float, LREAL Double, WORD UInt16, DWORD UInt32, STRING String, TIME Int32 ms (full
+table: PROTOCOL.md §14).
+
+Recommended dashboard subscriptions (also machine-readable: [fuuz/opcua-nodes.json](fuuz/opcua-nodes.json),
+63 entries):
+
+| Key | Node id | Type | Unit |
+|---|---|---|---|
+| lineRunning | `ns=3;s="Line"."Running"` | Boolean |  |
+| lineFaulted | `ns=3;s="Line"."Faulted"` | Boolean |  |
+| lineState | `ns=3;s="Line"."State"` | Int16 |  |
+| lineSpeed | `ns=3;s="Line"."Speed"` | Float | ppm |
+| lineSpeedSetpoint | `ns=3;s="Line"."SpeedSetpoint"` | Float | ppm |
+| goodCount | `ns=3;s="Line"."GoodCount"` | Int32 |  |
+| rejectCount | `ns=3;s="Line"."RejectCount"` | Int32 |  |
+| totalCount | `ns=3;s="Line"."TotalCount"` | Int32 |  |
+| oee | `ns=3;s="Line"."OEE"."OEE"` | Float | % |
+| availability | `ns=3;s="Line"."OEE"."Availability"` | Float | % |
+| performance | `ns=3;s="Line"."OEE"."Performance"` | Float | % |
+| quality | `ns=3;s="Line"."OEE"."Quality"` | Float | % |
+| activePower | `ns=3;s="Analog"."ActivePower"` | Float | kW |
+| energyTotal | `ns=3;s="Line"."EnergyTotal"` | Double | kWh |
+| tankLevel | `ns=3;s="Analog"."TankLevel"` | Float | % |
+| tankTemperature | `ns=3;s="Analog"."TankTemperature"` | Float | degC |
+| pressure | `ns=3;s="Analog"."Pressure"` | Float | bar |
+| flow | `ns=3;s="Analog"."Flow"` | Float | l/min |
+| vibration | `ns=3;s="Analog"."VibrationRMS"` | Float | mm/s |
+| alarmWord0 | `ns=3;s="Alarms"."Words"[0]` | UInt16 |  |
+| alarmWord1 | `ns=3;s="Alarms"."Words"[1]` | UInt16 |  |
+| alarmWord2 | `ns=3;s="Alarms"."Words"[2]` | UInt16 |  |
+| alarmWord3 | `ns=3;s="Alarms"."Words"[3]` | UInt16 |  |
+
+Motors 1-8 (`m<n>Run`, `m<n>Fault`, `m<n>Speed`, `m<n>Current`, `m<n>Temp`): `ns=3;s="Motors"."Motor"[<n>]."Run"` (Boolean),
+`."Fault"` (Boolean), `."Speed"` (Float, rpm), `."Current"` (Float, A), `."Temperature"` (Float, degC).
+
+## Fuuz
+
+The Fuuz gateway has no S7comm driver, so the Fuuz package (`simsS7`, in `sims/fuuz/packages.json` and `sims/tools/fuuz-wire-extra.mjs`) reads the 1516 through this OPC UA server: an `opcuaClient` device at `opc.tcp://172.30.0.41:4840` with 24 of the [fuuz/opcua-nodes.json](fuuz/opcua-nodes.json) nodes (one OPC UA session per subscription on the gateway), and a live dashboard (`/simsS7/plantSimSiemensS7Dashboard`).
+
 ## Not simulated
 S7comm-Plus (symbolic / optimized access from TIA Portal, Kepware "S7 Plus", Ignition "Enhanced"
-symbolic mode), block upload / download, cyclic data, alarm (Alarm_S) messages, passwords, the
-S7-1500's own OPC UA server. Values not confirmed on real hardware are listed in PROTOCOL.md §12.
+symbolic mode), block upload / download, cyclic data, alarm (Alarm_S) messages, passwords,
+OPC UA security policies / user authentication, the DI and SIMATIC type nodesets, OPC UA methods
+and Alarms & Conditions. Values not confirmed on real hardware are listed in PROTOCOL.md §12.
