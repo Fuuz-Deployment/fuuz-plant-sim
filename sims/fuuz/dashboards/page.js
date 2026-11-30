@@ -355,7 +355,7 @@
   var tbody = null;
   function buildTableShell() {
     root.appendChild(h('div', { class: 'fz-section-title', text: 'All subscriptions' }));
-    var c = h('div', { class: 'fz-card', style: 'overflow:hidden' });
+    var c = h('div', { class: 'fz-card', style: 'overflow-x:auto;overflow-y:hidden' });
     var t = h('table', { class: 'fz-table' }, [h('thead', { html: '<tr><th>Subscription</th><th>Value</th><th>Trend</th><th class="num">Updates</th><th class="num">Last update</th></tr>' })]);
     tbody = h('tbody'); t.appendChild(tbody); c.appendChild(t); root.appendChild(c);
     buildTable();
