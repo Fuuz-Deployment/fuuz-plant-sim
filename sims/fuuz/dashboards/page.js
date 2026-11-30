@@ -49,6 +49,7 @@
     mqtt: '<path d="M4 11a8 8 0 0 1 8 8M4 6a13 13 0 0 1 13 13M5 18h.01"/>',
     mes: '<path d="M4 19V9l8-5 8 5v10M9 19v-6h6v6"/>',
     cnc: '<path d="M4 20h16M6 20V8h12v12M9 8V4h6v4M10 13h4"/>',
+    amr: '<rect x="4" y="8" width="16" height="9" rx="2"/><circle cx="8" cy="19" r="1.6"/><circle cx="16" cy="19" r="1.6"/><path d="M12 8V4M9 4h6"/>',
     gpu: '<rect x="3" y="6" width="18" height="12" rx="2"/><rect x="7" y="9" width="6" height="6"/><path d="M16 9h2M16 12h2M16 15h2M6 3v3M10 3v3M14 3v3M18 3v3M6 18v3M10 18v3M14 18v3M18 18v3"/>',
     ok: '<path d="M5 12l5 5 9-10"/>', bad: '<path d="M6 6l12 12M18 6L6 18"/>', unk: '<path d="M12 8v5M12 16h.01"/><circle cx="12" cy="12" r="9"/>'
   };
@@ -158,6 +159,290 @@
     put((C.streams && C.streams[0] && C.streams[0].subKey) || 'snapshot', s.status === 'ok' ? n + ' values · ' + (bad.length ? bad.length + ' not Good' : 'all Good') : (s.status || 'no data'), t);
     dirty.__tree = 1;
   }
+  /* ---------- AMR fleet (kind 'amr'): VDA 5050 per robot + the fleet manager's topics ---------- */
+  var AMR = { robots: {}, kpi: null, missions: null, events: [], status: null, sel: null };
+  var AMR_TONE = { MOVING: 'ok', IDLE: 'idle', PARKING: 'idle', WAITING: 'warning', PAUSED: 'warning', OBSTACLE: 'warning', PICKING: 'info', DROPPING: 'info',
+    TO_CHARGER: 'setup', CHARGING: 'setup', ESTOP: 'stopped', LOST: 'error', FAULT: 'error', OFFLINE: 'offline' };
+  var AMR_ORDER = ['MOVING', 'PICKING', 'DROPPING', 'WAITING', 'TO_CHARGER', 'CHARGING', 'PARKING', 'IDLE', 'PAUSED', 'OBSTACLE', 'ESTOP', 'LOST', 'FAULT', 'OFFLINE'];
+  function amrRobot(serial) {
+    var r = AMR.robots[serial];
+    if (!r) {
+      var def = ((C.amr || {}).robots || []).filter(function (x) { return x.serial === serial; })[0] || { serial: serial, type: 'cart', length: 1.2, width: 0.8 };
+      r = AMR.robots[serial] = { def: def, state: null, pos: null, v: 0, conn: null, fs: null, at: 0, rot: null };
+    }
+    return r;
+  }
+  function amrPayload(v) {
+    var pv = v && v.parsedValue;
+    if (pv && typeof pv === 'object') { return pv; }
+    if (v && typeof v.message === 'string') { try { return JSON.parse(v.message); } catch (e) { return null; } }
+    return v && typeof v === 'object' && !v.topic ? v : null;
+  }
+  function amrStateOf(r) {
+    if (!r) { return 'OFFLINE'; }
+    if (r.conn && r.conn !== 'ONLINE') { return 'OFFLINE'; }
+    var s = r.state, inf = (s && s.information) || [];
+    for (var i = 0; i < inf.length; i++) { if (inf[i].infoType === 'robotState') { return inf[i].infoDescription; } }
+    return s ? (s.driving ? 'MOVING' : 'IDLE') : r.pos ? 'IDLE' : 'OFFLINE';
+  }
+  function amrInfo(r, type) { var inf = (r && r.state && r.state.information) || []; for (var i = 0; i < inf.length; i++) { if (inf[i].infoType === type) { return inf[i].infoDescription; } } return ''; }
+  function ingestAmr(key, v, t) {
+    var topic = String((v && v.topic) || ''), j = amrPayload(v);
+    put(key, topic || '(message)', t);
+    if (!j) { return; }
+    var fp = (C.amr || {}).fleetPrefix || 'acme/columbus-dc/fleet';
+    if (topic.indexOf(fp + '/') === 0) {
+      var sub = topic.slice(fp.length + 1);
+      if (sub === 'kpi') {
+        AMR.kpi = j; AMR.kpiAt = t;
+        Object.keys(j).forEach(function (f) { if (typeof j[f] === 'number') { put('k:' + f, j[f], t); } });
+      } else if (sub === 'missions') { AMR.missions = j; AMR.missionsAt = t; }
+      else if (sub === 'events') { AMR.events.unshift(j); if (AMR.events.length > 40) { AMR.events.pop(); } }
+      else if (sub === 'status') { AMR.status = j; }
+      dirty.__amr = 1; return;
+    }
+    var p = topic.split('/');   /* <interfaceName>/<majorVersion>/<manufacturer>/<serialNumber>/<topic> */
+    if (p.length < 5) { return; }
+    var r = amrRobot(p[3]), kind = p[4];
+    if (kind === 'state') {
+      r.state = j; r.at = t; if (j.agvPosition) { r.pos = j.agvPosition; } if (j.velocity) { r.v = j.velocity.vx; }
+      if (j.batteryState) { put('r:' + p[3] + ':battery', j.batteryState.batteryCharge, t); }
+    } else if (kind === 'visualization') { if (j.agvPosition) { r.pos = j.agvPosition; r.at = t; } if (j.velocity) { r.v = j.velocity.vx; } }
+    else if (kind === 'connection') { r.conn = j.connectionState; }
+    else if (kind === 'factsheet') { r.fs = j; }
+    dirty.__amr = 1;
+  }
+
+  /* the live map: static site layer built once, robots as persistent groups moved by CSS transitions */
+  var MAP_SC = 10, MAP_M = 22;
+  function mx(x) { return MAP_M + x * MAP_SC; }
+  function my(y) { return MAP_M + ((C.amr.site.height || 64) - y) * MAP_SC; }
+  function amrColor(state) { return K.chartTheme().status[AMR_TONE[state] || 'neutral']; }
+  function amrStatic(site) {
+    var W = site.width * MAP_SC + 2 * MAP_M, H = site.height * MAP_SC + 2 * MAP_M, s = '', byId = {};
+    site.nodes.forEach(function (n) { byId[n.id] = n; });
+    s += '<defs><pattern id="amrHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="amr-rack-bg"/><line x1="0" y1="0" x2="0" y2="6" class="amr-rack-ln"/></pattern></defs>';
+    s += '<rect x="' + (MAP_M - 8) + '" y="' + (MAP_M - 8) + '" width="' + (W - 2 * MAP_M + 16) + '" height="' + (H - 2 * MAP_M + 16) + '" rx="6" class="amr-floor"/>';
+    for (var gx = 0; gx <= site.width; gx += 10) { s += '<line x1="' + mx(gx) + '" x2="' + mx(gx) + '" y1="' + my(0) + '" y2="' + my(site.height) + '" class="amr-grid"/>'; }
+    for (var gy = 0; gy <= site.height; gy += 8) { s += '<line y1="' + my(gy) + '" y2="' + my(gy) + '" x1="' + mx(0) + '" x2="' + mx(site.width) + '" class="amr-grid"/>'; }
+    site.zones.forEach(function (z) {
+      s += '<rect x="' + mx(z.x) + '" y="' + my(z.y + z.h) + '" width="' + z.w * MAP_SC + '" height="' + z.h * MAP_SC + '" rx="3" class="amr-z amr-z-' + z.kind + '"' + (z.kind === 'rack' ? ' fill="url(#amrHatch)"' : '') + '/>';
+      /* zone name inside, on the side away from the wall its stations sit on */
+      var north = z.y + z.h >= site.height - 0.5;
+      if (z.kind !== 'rack' || /[AE]$/.test(z.name)) { s += '<text x="' + (mx(z.x) + 4) + '" y="' + (north ? my(z.y) - 4 : my(z.y + z.h) + 11) + '" class="amr-zl">' + esc(z.kind === 'rack' ? 'Storage racks' : z.name) + '</text>'; }
+    });
+    site.edges.forEach(function (e) {
+      var a = byId[e.a], b = byId[e.b], spur = a.s || b.s;
+      s += '<line x1="' + mx(a.x) + '" y1="' + my(a.y) + '" x2="' + mx(b.x) + '" y2="' + my(b.y) + '" class="' + (spur ? 'amr-spur' : 'amr-aisle') + '"/>';
+    });
+    site.edges.forEach(function (e) {
+      var a = byId[e.a], b = byId[e.b];
+      if (!a.s && !b.s) { s += '<line x1="' + mx(a.x) + '" y1="' + my(a.y) + '" x2="' + mx(b.x) + '" y2="' + my(b.y) + '" class="amr-lane"/>'; }
+    });
+    site.nodes.forEach(function (n) { if (!n.s) { s += '<circle cx="' + mx(n.x) + '" cy="' + my(n.y) + '" r="2" class="amr-node"><title>' + esc(n.id) + '</title></circle>'; } });
+    site.stations.forEach(function (st) {
+      var w = 34, h = 22, x = mx(st.x) - w / 2, y = my(st.y) - h / 2;
+      if (st.kind === 'charger') { w = 26; x = mx(st.x) - 6; }
+      s += '<g class="amr-st amr-st-' + st.kind + '" id="st-' + esc(st.id) + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4"/>'
+        + (st.kind === 'charger' ? '<path d="M' + (x + 9) + ' ' + (y + 4) + 'l-4 8h5l-3 7 8-10h-5l3-5z" class="amr-bolt"/>' : '')
+        + '<text x="' + (st.kind === 'charger' ? x + w + 4 : x + w / 2) + '" y="' + (y + h / 2 + 3.5) + '"' + (st.kind === 'charger' ? '' : ' text-anchor="middle"') + '>' + esc(st.id) + '</text><title>' + esc(st.name) + '</title></g>';
+    });
+    s += '<g id="amrBlocked"></g><g id="amrPaths"></g><g id="amrBots"></g>';
+    return '<svg class="amr-map" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">' + s + '</svg>';
+  }
+  function amrBotSvg(r) {
+    var d = r.def, L = Math.max(2.2, d.length * 1.9) * MAP_SC, Wd = Math.max(1.6, d.width * 1.9) * MAP_SC, s = '<g class="amr-rot">';
+    if (d.type === 'tugger') {
+      for (var c = 0; c < 3; c++) { s += '<rect class="amr-cart" data-i="' + c + '" x="' + (-L / 2 - (c + 1) * (L * 0.62)) + '" y="' + (-Wd / 2 + 1.5) + '" width="' + (L * 0.52) + '" height="' + (Wd - 3) + '" rx="2"/>'; }
+    }
+    s += '<rect class="amr-body" x="' + (-L / 2) + '" y="' + (-Wd / 2) + '" width="' + L + '" height="' + Wd + '" rx="' + (d.type === 'cart' ? Wd / 2.4 : 3) + '"/>';
+    s += '<rect class="amr-load" x="' + (-L / 2 + 3) + '" y="' + (-Wd / 2 + 3) + '" width="' + (L - 9) + '" height="' + (Wd - 6) + '" rx="2"/>';
+    s += '<path class="amr-nose" d="M' + (L / 2 - 1) + ' 0l-6 -4.5v9z"/></g>';
+    s += '<g class="amr-tag"><rect class="amr-tagbg" x="-21" y="' + (-Wd / 2 - 20) + '" width="42" height="14" rx="7"/><text class="amr-tagtx" x="0" y="' + (-Wd / 2 - 9.5) + '" text-anchor="middle"></text>'
+      + '<rect class="amr-bat-bg" x="-14" y="' + (Wd / 2 + 5) + '" width="28" height="4" rx="2"/><rect class="amr-bat" x="-14" y="' + (Wd / 2 + 5) + '" width="28" height="4" rx="2"/>'
+      + '<circle class="amr-err" cx="17" cy="' + (-Wd / 2 - 13) + '" r="6"/><text class="amr-errtx" x="17" y="' + (-Wd / 2 - 9.5) + '" text-anchor="middle">!</text></g><title></title>';
+    return s;
+  }
+  function amrMap(w, b, el) {
+    var site = (C.amr || {}).site;
+    if (!site) { b.innerHTML = '<div class="fz-empty">No site map in the layout</div>'; return; }
+    var theme = document.documentElement.getAttribute('data-theme');
+    if (!el.__amr || el.__amr.theme !== theme) {
+      b.innerHTML = '<div class="amr-wrap"><div class="amr-mapbox">' + amrStatic(site) + '</div><div class="amr-side"></div></div><div class="fz-legend amr-legend"></div>';
+      el.__amr = { theme: theme, bots: {}, svg: b.querySelector('svg'), side: b.querySelector('.amr-side'), legend: b.querySelector('.amr-legend') };
+      el.__amr.svg.addEventListener('click', function (ev) { var g = ev.target.closest ? ev.target.closest('.amr-bot') : null; if (g) { AMR.sel = g.getAttribute('data-serial'); dirty.__amr = 1; frame(); } });
+    }
+    var M = el.__amr, botsG = M.svg.querySelector('#amrBots'), paths = '', counts = {};
+    var serials = Object.keys(AMR.robots).sort();
+    if (!AMR.sel && serials.length) { AMR.sel = serials[0]; }
+    serials.forEach(function (sn) {
+      var r = AMR.robots[sn], st = amrStateOf(r), col = amrColor(st);
+      counts[st] = (counts[st] || 0) + 1;
+      if (!r.pos) { return; }
+      var g = M.bots[sn];
+      if (!g) {
+        g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'amr-bot'); g.setAttribute('data-serial', sn); g.innerHTML = amrBotSvg(r);
+        g.style.transition = 'none';
+        botsG.appendChild(g); M.bots[sn] = g;
+        g.querySelector('.amr-tagtx').textContent = sn;
+        setTimeout(function () { g.style.transition = ''; }, 50);
+      }
+      var deg = -(r.pos.theta || 0) * 180 / Math.PI;
+      if (r.rot == null) { r.rot = deg; } else { var dd = ((deg - r.rot) % 360 + 540) % 360 - 180; r.rot += dd; }
+      g.style.transform = 'translate(' + mx(r.pos.x).toFixed(1) + 'px,' + my(r.pos.y).toFixed(1) + 'px)';
+      g.querySelector('.amr-rot').style.transform = 'rotate(' + r.rot.toFixed(1) + 'deg)';
+      g.querySelector('.amr-body').style.fill = col;
+      g.setAttribute('data-sel', AMR.sel === sn ? '1' : '0');
+      var s = r.state || {}, bs = s.batteryState || {}, bat = bs.batteryCharge, loads = (s.loads || []).length, errs = s.errors || [];
+      g.querySelector('.amr-load').style.display = loads && r.def.type !== 'tugger' ? '' : 'none';
+      Array.prototype.forEach.call(g.querySelectorAll('.amr-cart'), function (c) { c.style.display = +c.getAttribute('data-i') < loads ? '' : 'none'; });
+      var bw = bat == null ? 0 : Math.max(1, 28 * bat / 100), bt = bat == null ? 'neutral' : bat < 20 ? 'error' : bat < 35 ? 'warning' : 'ok';
+      var br = g.querySelector('.amr-bat'); br.setAttribute('width', bw.toFixed(1)); br.style.fill = bs.charging ? K.chartTheme().status.setup : K.chartTheme().status[bt];
+      var fatal = errs.some(function (e) { return e.errorLevel === 'FATAL'; });
+      g.querySelector('.amr-err').style.display = errs.length ? '' : 'none'; g.querySelector('.amr-errtx').style.display = errs.length ? '' : 'none';
+      g.querySelector('.amr-err').style.fill = K.chartTheme().status[fatal ? 'error' : 'warning'];
+      g.querySelector('title').textContent = sn + ' · ' + (r.def.manufacturer || '') + ' ' + (r.def.model || '') + '\n' + st + (bat != null ? ' · battery ' + fmt(bat, 0) + ' %' + (bs.charging ? ' (charging)' : '') : '')
+        + (amrInfo(r, 'mission') ? '\n' + amrInfo(r, 'mission') : '') + (errs.length ? '\n' + errs.map(function (e) { return e.errorLevel + ' ' + e.errorType + ': ' + e.errorDescription; }).join('\n') : '');
+      /* planned path: from the robot through the order's remaining nodes */
+      var ns = (s.nodeStates || []).filter(function (n) { return n.nodePosition; });
+      if (ns.length && st !== 'OFFLINE') {
+        var pts = [[mx(r.pos.x), my(r.pos.y)]].concat(ns.map(function (n) { return [mx(n.nodePosition.x), my(n.nodePosition.y)]; }));
+        var last = pts[pts.length - 1];
+        paths += '<polyline points="' + pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '" class="amr-path' + (AMR.sel === sn ? ' sel' : '') + '" style="stroke:' + col + '"/>'
+          + '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="7" class="amr-dest" style="stroke:' + col + '"/>';
+      }
+    });
+    M.svg.querySelector('#amrPaths').innerHTML = paths;
+    /* closed aisles and charger states from the fleet manager */
+    var k = AMR.kpi || {}, bl = '', byId = {};
+    site.nodes.forEach(function (n) { byId[n.id] = n; });
+    (k.blockedAisles || []).forEach(function (ba) {
+      var e = site.edges.filter(function (x) { return x.id === ba.edgeId; })[0]; if (!e) { return; }
+      var a = byId[e.a], z = byId[e.b], cx = (mx(a.x) + mx(z.x)) / 2, cy = (my(a.y) + my(z.y)) / 2;
+      bl += '<line x1="' + mx(a.x) + '" y1="' + my(a.y) + '" x2="' + mx(z.x) + '" y2="' + my(z.y) + '" class="amr-blocked"/><g class="amr-blk"><circle cx="' + cx + '" cy="' + cy + '" r="8"/><path d="M' + (cx - 3.5) + ' ' + (cy - 3.5) + 'l7 7M' + (cx + 3.5) + ' ' + (cy - 3.5) + 'l-7 7"/></g><title>' + esc('Aisle closed: ' + ba.reason) + '</title>';
+    });
+    M.svg.querySelector('#amrBlocked').innerHTML = bl;
+    (k.chargers || []).forEach(function (c) { var g = M.svg.querySelector('#st-' + c.id); if (g) { g.setAttribute('data-state', c.state); } });
+    /* legend: states with counts */
+    M.legend.innerHTML = AMR_ORDER.filter(function (x) { return counts[x]; }).map(function (x) { return K.pill(K.humanize(x), { tone: AMR_TONE[x], dot: true, size: 'sm', count: counts[x] }); }).join('')
+      + '<span>' + (Object.keys(AMR.robots).length ? serials.length + ' robots · click a robot for details' : 'Waiting for VDA 5050 messages') + '</span>';
+    amrSide(M.side);
+  }
+  function amrBar(v, tone) { return '<div class="amr-barbox"><i style="width:' + Math.max(0, Math.min(100, v || 0)).toFixed(0) + '%;background:var(--mes-status-' + tone + '-graphic)"></i></div>'; }
+  function amrSide(el) {
+    var r = AMR.robots[AMR.sel];
+    if (!r) { el.innerHTML = '<div class="fz-empty">Waiting for the robots</div>'; return; }
+    var s = r.state || {}, bs = s.batteryState || {}, st = amrStateOf(r), errs = s.errors || [], p = r.pos || {};
+    var next = (s.nodeStates || [])[0], dest = (s.nodeStates || [])[(s.nodeStates || []).length - 1];
+    var act = (s.actionStates || []).filter(function (a) { return a.actionStatus !== 'FINISHED'; })[0] || (s.actionStates || [])[0];
+    var bt = bs.batteryCharge == null ? 'neutral' : bs.batteryCharge < 20 ? 'error' : bs.batteryCharge < 35 ? 'warning' : 'ok';
+    el.innerHTML = '<div style="display:flex;align-items:center;gap:8px"><div style="font-size:20px;font-weight:500">' + esc(AMR.sel) + '</div>' + K.pill(K.humanize(st), { tone: AMR_TONE[st] || 'neutral', dot: true, size: 'md' }) + '</div>'
+      + '<div class="fz-caption">' + esc((r.def.manufacturer || '') + ' ' + (r.def.model || '') + ' · ' + K.humanize(r.def.type)) + '</div>'
+      + '<div class="amr-bat-row"><span>Battery</span>' + amrBar(bs.batteryCharge, bs.charging ? 'setup' : bt) + '<b>' + fmt(bs.batteryCharge, 0) + ' %</b></div>'
+      + '<dl class="fz-meta">'
+      + '<dt>Mission</dt><dd title="' + esc(amrInfo(r, 'mission')) + '">' + esc(amrInfo(r, 'mission').split(':')[0] || '-') + '</dd>'
+      + '<dt>Order</dt><dd>' + esc(s.orderId || '-') + (s.orderUpdateId ? ' · upd ' + s.orderUpdateId : '') + '</dd>'
+      + '<dt>Action</dt><dd>' + (act ? esc(act.actionType) + ' ' + esc(K.humanize(act.actionStatus)) : '-') + '</dd>'
+      + '<dt>Next / goal</dt><dd>' + esc((next ? next.nodeId : '-') + ' / ' + (dest ? dest.nodeId : '-')) + '</dd>'
+      + '<dt>Last node</dt><dd>' + esc(s.lastNodeId || '-') + '</dd>'
+      + '<dt>Speed</dt><dd>' + fmt(r.v, 2) + ' m/s</dd>'
+      + '<dt>Position</dt><dd>' + fmt(p.x, 1) + ', ' + fmt(p.y, 1) + ' m · ' + fmt((p.theta || 0) * 180 / Math.PI, 0) + '°</dd>'
+      + '<dt>Localization</dt><dd>' + (p.positionInitialized === false ? '<b style="color:var(--mes-status-error-fg)">lost</b>' : 'ok') + ' · ' + fmt(p.localizationScore, 2) + '</dd>'
+      + '<dt>Mode</dt><dd>' + esc(s.operatingMode || '-') + '</dd>'
+      + '<dt>Loads</dt><dd>' + esc((s.loads || []).map(function (l) { return l.loadId; }).join(', ') || 'none') + '</dd>'
+      + '<dt>Battery</dt><dd>' + fmt(bs.batteryVoltage, 1) + ' V · SOH ' + fmt(bs.batteryHealth, 0) + ' % · ' + fmt((bs.reach || 0) / 1000, 1) + ' km</dd>'
+      + '</dl>'
+      + (errs.length ? '<div style="margin-top:10px">' + errs.map(function (e) { return '<div style="margin:4px 0">' + K.pill(e.errorType, { tone: e.errorLevel === 'FATAL' ? 'error' : 'warning', dot: true, size: 'sm', title: e.errorDescription }) + '<div class="fz-caption">' + esc(e.errorDescription) + '</div></div>'; }).join('') + '</div>' : '')
+      + '<div class="fz-caption" style="margin-top:8px">' + (s.safetyState && s.safetyState.eStop !== 'NONE' ? 'E-stop ' + esc(s.safetyState.eStop) + ' · ' : '') + 'updated ' + ago(r.at) + '</div>';
+  }
+  function amrRobots(b) {
+    var serials = Object.keys(AMR.robots).sort();
+    if (!serials.length) { b.innerHTML = '<div class="fz-empty">Waiting for VDA 5050 messages</div>'; return; }
+    b.innerHTML = '<div style="overflow-x:auto"><table class="fz-table amr-table"><thead><tr><th>Robot</th><th>State</th><th>Battery</th><th>Mission</th><th>Order / next node</th><th class="num">Speed</th><th>Errors</th><th class="num">Updated</th></tr></thead><tbody>'
+      + serials.map(function (sn) {
+        var r = AMR.robots[sn], s = r.state || {}, bs = s.batteryState || {}, st = amrStateOf(r), errs = s.errors || [], next = (s.nodeStates || [])[0];
+        var bt = bs.batteryCharge == null ? 'neutral' : bs.batteryCharge < 20 ? 'error' : bs.batteryCharge < 35 ? 'warning' : 'ok';
+        var hs = S['r:' + sn + ':battery'], sl = hs && hs.hist.length > 1 ? K.sparkline(hs.hist.slice(-40).map(function (q) { return q[1]; }), { width: 64, height: 20 }) : '';
+        return '<tr class="' + (AMR.sel === sn ? 'amr-selrow' : '') + '" data-serial="' + esc(sn) + '"><td><div style="font-weight:500">' + esc(sn) + '</div><div class="fz-caption">' + esc((r.def.model || '') + ' · ' + K.humanize(r.def.type)) + '</div></td>'
+          + '<td>' + K.pill(K.humanize(st), { tone: AMR_TONE[st] || 'neutral', dot: true, size: 'sm' }) + '</td>'
+          + '<td><div class="amr-bat-row" style="margin:0">' + amrBar(bs.batteryCharge, bs.charging ? 'setup' : bt) + '<b>' + fmt(bs.batteryCharge, 0) + ' %</b>' + sl + '</div></td>'
+          + '<td><div>' + esc(amrInfo(r, 'mission').split(':')[0] || '-') + '</div><div class="fz-caption">' + esc((amrInfo(r, 'mission').split(': ')[1] || '').replace(/ > /g, ' → ')) + '</div></td>'
+          + '<td><div>' + esc(s.orderId || '-') + '</div><div class="fz-caption">' + esc(next ? 'next ' + next.nodeId : s.lastNodeId ? 'at ' + s.lastNodeId : '') + '</div></td>'
+          + '<td class="num">' + fmt(r.v, 2) + ' m/s</td>'
+          + '<td>' + (errs.length ? K.pillGroup(errs.map(function (e) { return K.pill(e.errorType, { tone: e.errorLevel === 'FATAL' ? 'error' : 'warning', size: 'sm', title: e.errorDescription }); })) : '<span class="fz-caption">none</span>') + '</td>'
+          + '<td class="num">' + ago(r.at) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    Array.prototype.forEach.call(b.querySelectorAll('tr[data-serial]'), function (tr) { tr.onclick = function () { AMR.sel = tr.getAttribute('data-serial'); dirty.__amr = 1; }; });
+  }
+  function amrMissions(w, b) {
+    var m = AMR.missions;
+    if (!m) { b.innerHTML = '<div class="fz-empty">Waiting for the fleet manager (missions every 5 s)</div>'; return; }
+    function route(x) { return esc((x.stops || [x.from, x.to]).join(' → ')); }
+    if (w.which === 'queue') {
+      var q = m.queued || [];
+      b.innerHTML = '<div class="fz-caption" style="margin-bottom:8px">' + (m.queueLength || 0) + ' queued' + (AMR.kpi ? ' · oldest ' + fmt(AMR.kpi.oldestQueuedS, 0) + ' s · avg wait ' + fmt(AMR.kpi.avgQueueWaitS, 0) + ' s' : '') + '</div>'
+        + (q.length ? '<table class="fz-table"><thead><tr><th>Mission</th><th>Route</th><th>Priority</th><th class="num">Age</th></tr></thead><tbody>' + q.slice(0, 12).map(function (x) {
+          return '<tr><td><div style="font-weight:500">' + esc(x.id) + '</div><div class="fz-caption">' + esc(x.name) + '</div></td><td>' + route(x) + '</td><td>' + K.pill('P' + x.priority, { tone: x.priority === 1 ? 'warning' : 'neutral', size: 'sm' }) + (x.late ? ' ' + K.pill('Late', { tone: 'error', size: 'sm' }) : '') + '</td><td class="num">' + fmt(x.ageS, 0) + ' s</td></tr>';
+        }).join('') + '</tbody></table>' : K.pill('Queue empty: every mission has a robot', { tone: 'ok', dot: true }));
+      return;
+    }
+    var a = m.active || [], rc = m.recent || [];
+    b.innerHTML = '<table class="fz-table"><thead><tr><th>Mission</th><th>Robot</th><th>Route</th><th class="num">Age</th></tr></thead><tbody>'
+      + (a.length ? a.map(function (x) {
+        var stops = (x.stops || []).map(function (s, i) { return i === x.leg ? '<b>' + esc(s) + '</b>' : esc(s); }).join(' → ');
+        return '<tr><td><div style="font-weight:500">' + esc(x.id) + '</div><div class="fz-caption">' + esc(x.name) + '</div></td><td>' + esc(x.robot || '-') + '</td><td>' + stops + '</td><td class="num">' + fmt(x.ageS, 0) + ' s' + (x.late ? ' ' + K.pill('Late', { tone: 'error', size: 'sm' }) : '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="4" class="fz-caption">No active missions</td></tr>')
+      + '</tbody></table><div class="fz-caption" style="margin:12px 0 6px">Recently finished</div><table class="fz-table"><tbody>'
+      + rc.slice(0, 6).map(function (x) {
+        return '<tr><td>' + esc(x.id) + '</td><td>' + esc(x.robot) + '</td><td>' + K.pill(x.result === 'COMPLETED' ? (x.onTime ? 'On time' : 'Late') : K.humanize(x.result), { tone: x.result !== 'COMPLETED' ? 'error' : x.onTime ? 'ok' : 'warning', size: 'sm', dot: true }) + '</td><td class="num">' + fmt(x.durationS, 0) + ' s</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function amrAlerts(b) {
+    var rows = [];
+    Object.keys(AMR.robots).sort().forEach(function (sn) {
+      var r = AMR.robots[sn];
+      if (r.conn && r.conn !== 'ONLINE') { rows.push([2, K.pill('Offline', { tone: 'offline', dot: true, size: 'sm' }), sn, 'Connection ' + r.conn]); }
+      ((r.state || {}).errors || []).forEach(function (e) { rows.push([e.errorLevel === 'FATAL' ? 0 : 1, K.pill(e.errorType, { tone: e.errorLevel === 'FATAL' ? 'error' : 'warning', dot: true, size: 'sm' }), sn, e.errorDescription]); });
+    });
+    var k = AMR.kpi || {};
+    (k.blockedAisles || []).forEach(function (x) { rows.push([1, K.pill('Aisle closed', { tone: 'warning', dot: true, size: 'sm' }), x.edgeId.slice(2), x.reason + ' · ' + fmt(x.leftS / 60, 0) + ' min left']); });
+    (k.chargers || []).forEach(function (c) { if (c.state === 'FAULT') { rows.push([1, K.pill('Charger fault', { tone: 'maintenance', dot: true, size: 'sm' }), c.id, 'Out of service']); } });
+    rows.sort(function (x, y) { return x[0] - y[0]; });
+    b.innerHTML = rows.length ? '<table class="fz-table"><tbody>' + rows.map(function (x) { return '<tr><td>' + x[1] + '</td><td style="font-weight:500">' + esc(x[2]) + '</td><td class="fz-supporting">' + esc(x[3]) + '</td></tr>'; }).join('') + '</tbody></table>'
+      : K.pill('No active alerts', { tone: 'ok', dot: true, size: 'lg' }) + '<div class="fz-caption" style="margin-top:6px">' + Object.keys(AMR.robots).length + ' robots reporting</div>';
+  }
+  function amrEvents(b) {
+    var ev = AMR.events;
+    b.innerHTML = ev.length ? '<div class="amr-events">' + ev.slice(0, 18).map(function (e) {
+      var tone = e.level === 'ERROR' ? 'error' : e.level === 'WARNING' ? 'warning' : 'info';
+      return '<div class="amr-ev">' + K.pill(K.humanize(e.type || e.level), { tone: tone, size: 'sm', dot: true }) + '<span class="amr-evtx">' + esc(e.text) + '</span><span class="fz-caption">' + esc(String(e.timestamp || '').slice(11, 19)) + '</span></div>';
+    }).join('') + '</div>' : '<div class="fz-empty">Fleet events appear here as they happen (missions, faults, charging, traffic)</div>';
+  }
+  function amrTree() {
+    var out = [];
+    Object.keys(AMR.robots).sort().forEach(function (sn) {
+      var r = AMR.robots[sn], s = r.state || {}, bs = s.batteryState || {}, p = r.pos || {}, st = amrStateOf(r), cap = ago(r.at);
+      function L(path, v, html) { out.push({ path: ['Robots', sn].concat(path), leaf: { value: v, valueHtml: html, caption: cap } }); }
+      L(['State'], null, K.pill(K.humanize(st), { tone: AMR_TONE[st] || 'neutral', dot: true, size: 'sm' }));
+      L(['Connection'], r.conn || '-'); L(['Operating mode'], s.operatingMode || '-');
+      L(['Battery', 'Charge'], fmt(bs.batteryCharge, 1) + ' %'); L(['Battery', 'Voltage'], fmt(bs.batteryVoltage, 1) + ' V'); L(['Battery', 'Health'], fmt(bs.batteryHealth, 0) + ' %'); L(['Battery', 'Charging'], fmt(bs.charging));
+      L(['Position', 'x'], fmt(p.x, 2) + ' m'); L(['Position', 'y'], fmt(p.y, 2) + ' m'); L(['Position', 'theta'], fmt(p.theta, 3) + ' rad'); L(['Position', 'Initialized'], fmt(p.positionInitialized)); L(['Position', 'Map'], p.mapId || '-');
+      L(['Velocity'], fmt(r.v, 2) + ' m/s'); L(['Order', 'orderId'], s.orderId || '-'); L(['Order', 'orderUpdateId'], fmt(s.orderUpdateId)); L(['Order', 'lastNodeId'], s.lastNodeId || '-');
+      L(['Order', 'Nodes to go'], fmt((s.nodeStates || []).length)); L(['Mission'], amrInfo(r, 'mission') || '-'); L(['Loads'], fmt((s.loads || []).length));
+      (s.errors || []).forEach(function (e, i) { L(['Errors', e.errorType + (i ? ' ' + (i + 1) : '')], null, K.pill(e.errorLevel, { tone: e.errorLevel === 'FATAL' ? 'error' : 'warning', size: 'sm' }) + ' ' + esc(e.errorDescription)); });
+      if (r.fs && r.fs.typeSpecification) { L(['Factsheet', 'Series'], r.fs.typeSpecification.seriesName); L(['Factsheet', 'Class'], r.fs.typeSpecification.agvClass); L(['Factsheet', 'Max load'], fmt(r.fs.typeSpecification.maxLoadMass) + ' kg'); L(['Factsheet', 'Max speed'], fmt(r.fs.physicalParameters && r.fs.physicalParameters.speedMax, 1) + ' m/s'); }
+    });
+    var k = AMR.kpi;
+    if (k) {
+      Object.keys(k).forEach(function (f) { if (typeof k[f] === 'number') { out.push({ path: ['Fleet manager', 'KPIs', K.humanize(f)], leaf: { value: fmt(k[f]), caption: ago(AMR.kpiAt) } }); } });
+      Object.keys(k.byState || {}).forEach(function (s) { if (k.byState[s]) { out.push({ path: ['Fleet manager', 'Robots by state', K.humanize(s)], leaf: { value: String(k.byState[s]) } }); } });
+      (k.chargers || []).forEach(function (c) { out.push({ path: ['Fleet manager', 'Chargers', c.id], leaf: { valueHtml: K.pill(K.humanize(c.state), { tone: c.state === 'FAULT' ? 'error' : c.state === 'CHARGING' ? 'setup' : c.state === 'FREE' ? 'ok' : 'idle', size: 'sm', dot: true }) + (c.robot ? ' ' + esc(c.robot) : '') } }); });
+    }
+    if (AMR.missions) { out.push({ path: ['Fleet manager', 'Missions', 'Queued'], leaf: { value: String(AMR.missions.queueLength) } }); out.push({ path: ['Fleet manager', 'Missions', 'Active'], leaf: { value: String((AMR.missions.active || []).length) } }); }
+    return K.treeFromPaths(out);
+  }
+
   function onMessage(ev, bk, stream) {
     var t = Date.now();
     var m = ev && ev.body !== undefined ? ev.body : ev;
@@ -177,6 +462,7 @@
     if (C.kind === 'mtc') { ingestMtc(m, t); return; }
     if (stream && stream.kind === 'aidc') { ingestAidc(m, t); return; }
     if (stream && stream.kind === 'i3x') { ingestI3x(m, t); return; }
+    if (C.kind === 'amr') { ingestAmr(key, val, t); return; }
     var v = unwrap(val);
     put(key, C.kind === 'mqtt' ? (v && v.topic ? v.topic : v) : v, t);
     derive(key, val, t);
@@ -357,7 +643,7 @@
   function card(w) {
     var label = w.label || sub(w.key).label || w.key, id = 'w' + Object.keys(W).length, o;
     if (TILE[w.type]) { var kt = K.kpiTile(label); o = { w: w, el: kt.el, set: kt.set }; }
-    else { var sc = K.surfaceCard(label, w.type === 'trend' ? (w.unit || '') : w.type === 'tree' ? (w.subtitle || 'Live values, updated as they stream in') : ''); o = { w: w, el: sc.el, body: sc.body };
+    else { var sc = K.surfaceCard(label, w.type === 'trend' ? (w.unit || '') : w.type === 'tree' ? (w.subtitle || 'Live values, updated as they stream in') : /^amr/.test(w.type) ? (w.subtitle || '') : ''); o = { w: w, el: sc.el, body: sc.body };
       if (w.type === 'tree') { sc.body.style.padding = '0'; o.tree = K.treeView(sc.body, { maxHeight: w.maxHeight || '520px', defaultDepth: w.depth == null ? 1 : w.depth }); } }
     W[id] = o; return o.el;
   }
@@ -414,6 +700,7 @@
   }
   function treeItems(w) {
     var out = [];
+    if (w.source === 'amr') { return amrTree(); }
     if (w.source === 'uns') {
       Object.keys(UNS).forEach(function (dn) { var d = UNS[dn]; Object.keys(d.m).forEach(function (mn) { var mv = d.m[mn]; out.push({ path: [K.humanize(d.area), dn].concat(mn.split('/')), leaf: { value: fmt(mv.v), caption: ago(mv.at), valueHtml: mv.q && mv.q !== 'GOOD' ? K.pill(String(mv.q), { tone: 'warning', size: 'sm' }) + ' ' + esc(fmt(mv.v)) : undefined } }); }); });
     } else if (w.source === 'mtc') {
@@ -502,6 +789,11 @@
       b.innerHTML = '<div style="font-size:28px;font-weight:400;line-height:1.2">' + esc(fmt(v, w.dp != null ? w.dp : meta.dp)) + ' <span class="fz-supporting">' + esc(w.unit || meta.unit || '') + '</span></div>'
         + '<div class="fz-bars"><div class="row"><span>' + esc(w.caption || '') + '</span><div><i style="width:' + pct.toFixed(1) + '%"></i></div><b>' + pct.toFixed(0) + '%</b></div></div><div class="fz-caption">' + ago(s.at) + '</div>';
     } else if (w.type === 'heatmap') { heatmap(w, b, o.el);
+    } else if (w.type === 'amrmap') { amrMap(w, b, o.el);
+    } else if (w.type === 'amrrobots') { amrRobots(b);
+    } else if (w.type === 'amrmissions') { amrMissions(w, b);
+    } else if (w.type === 'amralerts') { amrAlerts(b);
+    } else if (w.type === 'amrevents') { amrEvents(b);
     } else if (w.type === 'sparkplug') {
       var src = w.by === 'node' ? SPB.nodes : SPB.types, ks = Object.keys(src).sort(function (x, y) { return src[y] - src[x]; }).slice(0, 10), mx = ks.length ? src[ks[0]] : 1;
       b.innerHTML = ks.length ? '<div class="fz-bars">' + ks.map(function (k) { return '<div class="row"><span title="' + esc(k) + '">' + esc(k) + '</span><div><i style="width:' + (100 * src[k] / mx).toFixed(1) + '%"></i></div><b>' + src[k] + '</b></div>'; }).join('') + '</div>' : '<div class="fz-empty">Waiting for Sparkplug messages</div>';
@@ -544,7 +836,7 @@
   }
   function bindTabs(b, el, w) { Array.prototype.forEach.call(b.querySelectorAll('.hmtabs button'), function (bt) { bt.onclick = function () { el.__metric = bt.getAttribute('data-m'); heatmap(w, b, el); }; }); }
   function widgetKeys(w) {
-    if (w.type === 'heatmap') { return ['__hm']; } return w.type === 'trend' ? w.series.map(function (x) { return x.key; }) : w.type === 'uns' ? ['__uns'] : w.type === 'sparkplug' ? ['__spb'] : [w.key]; }
+    if (w.type === 'heatmap') { return ['__hm']; } if (/^amr/.test(w.type)) { return ['__amr']; } return w.type === 'trend' ? w.series.map(function (x) { return x.key; }) : w.type === 'uns' ? ['__uns'] : w.type === 'sparkplug' ? ['__spb'] : [w.key]; }
   function frame() {
     if (C.kind === 'mtc' && Object.keys(S).filter(function (k) { return k.indexOf('v:') === 0; }).length !== dynCount) { buildTable(); }
     var d = dirty; dirty = {};
@@ -596,7 +888,7 @@
   }
   applySeed(window.__SEED__);
   function loadSeed() {
-    if (C.kind === 'mqtt' || C.kind === 'mtc') { return; }   /* nothing to read: these stream everything */
+    if (C.kind === 'mqtt' || C.kind === 'mtc' || C.kind === 'amr') { return; }   /* nothing to read: these stream everything */
     /* the page's device and every other device a register/tag stream reads (e.g. the energy dashboard's drive):
        drivers that publish on change never send a value that doesn't change, so read each once */
     var devs = [C.device];

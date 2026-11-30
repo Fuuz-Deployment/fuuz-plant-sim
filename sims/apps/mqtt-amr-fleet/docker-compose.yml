@@ -1,0 +1,33 @@
+# AMR fleet: 10 robots speaking VDA 5050 2.0 + the fleet manager, publishing to the shared mqtt-broker
+# (apps/mqtt-factory/docker-compose.yml, 172.30.0.51:1883).
+# With the rest:  docker compose up -d --build                                                         (from sims/, root compose)
+# Alone:          docker compose -p plant-sims -f apps/mqtt-factory/docker-compose.yml -f apps/mqtt-amr-fleet/docker-compose.yml up -d --build mqtt-broker mqtt-amr-fleet
+#
+# On the plant-floor network: 172.30.0.53 (UI 8080, fleet REST 8090). From the PC: UI http://localhost:7053,
+# REST http://localhost:8053/api/v1/robots. The robots are MQTT clients; they reconnect until the broker is up.
+
+services:
+  mqtt-amr-fleet:
+    build: { context: ../.., dockerfile: apps/mqtt-amr-fleet/Dockerfile }
+    image: plant-sim/mqtt-amr-fleet:0.1.0
+    hostname: mqtt-amr-fleet
+    environment:
+      PRESET: ${MQTT_AMR_FLEET_PRESET:-acme-columbus-dc}
+      DEVICE_NAME: ${MQTT_AMR_FLEET_DEVICE_NAME:-}
+      BROKER_URL: ${MQTT_AMR_FLEET_BROKER_URL:-mqtt://mqtt-broker:1883}
+      REST_PORT: "8090"
+    ports:
+      - "${MQTT_AMR_FLEET_UI_PORT:-7053}:8080"       # config UI + control API
+      - "${MQTT_AMR_FLEET_REST_PORT:-8053}:8090"     # fleet manager REST API
+    volumes: ["mqtt-amr-fleet-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.53 }
+    restart: unless-stopped
+
+volumes:
+  mqtt-amr-fleet-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

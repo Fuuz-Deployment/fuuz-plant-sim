@@ -24,7 +24,8 @@
     "apps/opcua-aerospace",
     "apps/enip-cheese",
     "apps/modbus-distillery",
-    "apps/mqtt-auto-plant"
+    "apps/mqtt-auto-plant",
+    "apps/mqtt-amr-fleet"
   ],
   "scripts": {
     "build": "npm run build -w @plant-sim/sim-ui",

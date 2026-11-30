@@ -15,6 +15,7 @@ gateway starts reading it, with no other setup.
 | `simsCheese`: Plant Sim Cheese Plant | [enip-cheese](../apps/enip-cheese) | `simsCheeseLogix` (ethernetIpPlc, 172.30.0.92) | 18 tags |
 | `simsDistillery`: Plant Sim Distillery | [modbus-distillery](../apps/modbus-distillery) | `simsDistilleryModbus` (modbusTCP) | 8 register blocks |
 | `simsAutoPlant`: Plant Sim Auto Assembly Plant | [mqtt-auto-plant](../apps/mqtt-auto-plant) | `simsAutoPlantMqtt` (mqttClient, broker `auto-broker`) | 2 topics (UNS, Sparkplug B) |
+| `simsAmr`: Plant Sim AMR Fleet | [mqtt-amr-fleet](../apps/mqtt-amr-fleet) | `simsAmrFleetMqtt` (mqttClient, broker `mqtt-broker`) | 5 topics (VDA 5050 state, visualization, connection, factsheet; fleet manager) |
 
 The MTConnect CNCs have their own package with flows, because Fuuz has no MTConnect driver. See
 [apps/mtconnect-cnc/fuuz](../apps/mtconnect-cnc/fuuz/README.md). The AI data center pod also has its own package (`simsAidc`:
@@ -74,7 +75,7 @@ Their devices and subscriptions come from `tools/fuuz-wire-factories.mjs`; build
 `node package.mjs --only simsAerospace,simsCheese,simsDistillery,simsAutoPlant --emit ./out`.
 
 **Installer note per factory package** (see the known issue below): Aerospace shares `nodeValues` with Food Plant and MES,
-Cheese shares `tagValues` with Logix, Distillery shares `modbusValues` with Robot and the AI pod, Auto Plant shares
+Cheese shares `tagValues` with Logix, Distillery shares `modbusValues` with Robot and the AI pod, Auto Plant and AMR Fleet share
 `mqttTopics` with MQTT Factory. In a tenant that already has any of those, install the package and then create its
 subscriptions with `createDeviceSubscription` (`node ../tools/fuuz-wire.mjs --only <device> --emit <dir>`).
 

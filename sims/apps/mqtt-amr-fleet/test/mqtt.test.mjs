@@ -1,0 +1,214 @@
+/*
+ * The fleet end to end on an in-process aedes broker, read by an independent mqtt.js client (the way a fleet
+ * manager / MES / the Fuuz mqttClient reads it): VDA 5050 2.0 connection, factsheet, state and visualization per
+ * robot, the fleet manager's KPI / missions / events topics, an order and instant actions from a master control,
+ * e-stop, the Wills on a comm loss, and the REST API.
+ *
+ * Timing: every check waits for the message that carries the expected value (never "the next message after X"),
+ * with generous timeouts, so slow CI machines only make it slower, not flaky.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import mqtt from 'mqtt';
+import { Aedes } from 'aedes';
+import { main } from '../src/main.mjs';
+import { ROBOTS, TYPES } from '../src/site.mjs';
+
+const FLEET = 'acme/columbus-dc/fleet';
+const base = s => `uagv/v2/${TYPES[ROBOTS.find(r => r.serial === s).type].manufacturer}/${s}`;
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'amr-mqtt-'));
+let broker, server, url, client, ctx, sim, rest, ui;
+const msgs = [];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const json = m => JSON.parse(m.payload.toString());
+async function waitFor(pred, ms = 15000, from = 0) {
+  const t0 = Date.now();
+  for (;;) {
+    for (let i = from; i < msgs.length; i++) { let ok = false; try { ok = pred(msgs[i]); } catch { ok = false; } if (ok) { return { m: msgs[i], j: json(msgs[i]), i }; } }
+    if (Date.now() - t0 > ms) { throw new Error('timed out waiting'); }
+    await sleep(25);
+  }
+}
+const on = (topic, test_ = () => true) => m => m.topic === topic && test_(json(m));
+const api = (b, m, p, body) => fetch(b + p, { method: m, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).then(async r => ({ status: r.status, body: await r.json() }));
+
+before(async () => {
+  broker = await Aedes.createBroker();
+  server = net.createServer(broker.handle);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  url = `mqtt://127.0.0.1:${server.address().port}`;
+  client = mqtt.connect(url, { clientId: 'master-control', reconnectPeriod: 0 });
+  await new Promise(r => client.on('connect', r));
+  client.on('message', (topic, payload, packet) => msgs.push({ topic, payload, retain: packet.retain, at: Date.now() }));
+  await client.subscribeAsync(['uagv/v2/#', FLEET + '/#'], { qos: 1 });
+  const cfg = JSON.parse(fs.readFileSync(new URL('../presets/acme-columbus-dc.json', import.meta.url), 'utf8'));
+  Object.assign(cfg.settings, { stateIntervalMs: 1500, visualizationIntervalMs: 400, fleetIntervalMs: 1000, reconnectDelayMs: 200 });
+  cfg.settings.fleet = { startTime: '2026-11-30T14:00:00Z', estopMtbfS: 1e9, obstacleMtbfS: 1e9, locLossMtbfS: 1e9, driveFaultMtbfS: 1e9, aisleBlockMtbfS: 1e9, chargerFaultMtbfS: 1e9 };
+  cfg.randomFaults = [];
+  cfg.device.timeFactor = 5;   /* robots drive 5x faster: missions and orders finish within seconds */
+  fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg));
+  ctx = await main({ env: { STATE_FILE: path.join(tmp, 'config.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, brokerUrl: url, restPort: 0 });
+  sim = ctx.sim;
+  ui = `http://127.0.0.1:${ctx.port}`;
+  rest = `http://127.0.0.1:${ctx.server.restPort}`;
+});
+
+after(async () => {
+  await ctx.shutdown();
+  await client.endAsync();
+  await new Promise(r => broker.close(r));
+  server.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test('connection: every robot ONLINE (retained, QoS 1) with the VDA 5050 header; factsheet retained', async () => {
+  for (const r of ROBOTS) {
+    const { m, j } = await waitFor(on(base(r.serial) + '/connection', x => x.connectionState === 'ONLINE'));
+    assert.equal(j.version, '2.0.0');
+    assert.equal(j.serialNumber, r.serial);
+    assert.equal(j.manufacturer, TYPES[r.type].manufacturer);
+    assert.equal(typeof j.headerId, 'number');
+    assert.ok(!Number.isNaN(Date.parse(j.timestamp)) && j.timestamp.endsWith('Z'));
+    void m;
+    const fsMsg = await waitFor(on(base(r.serial) + '/factsheet'));
+    assert.equal(fsMsg.j.typeSpecification.seriesName, TYPES[r.type].seriesName);
+    assert.equal(fsMsg.j.physicalParameters.speedMax, TYPES[r.type].speedMax);
+  }
+  /* a late subscriber (the Fuuz gateway restarting) gets the retained connection and factsheet */
+  const late = mqtt.connect(url, { clientId: 'late', reconnectPeriod: 0 });
+  await new Promise(r => late.on('connect', r));
+  const got = new Map();
+  late.on('message', (t, p, pk) => { if (pk.retain) { got.set(t, JSON.parse(p.toString())); } });
+  await late.subscribeAsync(['uagv/v2/+/+/connection', 'uagv/v2/+/+/factsheet', FLEET + '/#']);
+  const t0 = Date.now();
+  while (got.size < 23 && Date.now() - t0 < 5000) { await sleep(50); }
+  await late.endAsync();
+  for (const r of ROBOTS) {
+    assert.equal(got.get(base(r.serial) + '/connection')?.connectionState, 'ONLINE', r.serial);
+    assert.ok(got.get(base(r.serial) + '/factsheet')?.agvGeometry, r.serial + ' factsheet');
+  }
+  assert.equal(got.get(FLEET + '/status')?.value, 'online');
+  assert.ok(got.get(FLEET + '/kpi')?.robotsTotal === 10);
+  assert.ok(Array.isArray(got.get(FLEET + '/missions')?.queued));
+});
+
+test('state: VDA 5050 2.0 fields, headerId +1 per message per topic, at least every stateIntervalMs', async () => {
+  const t = base('PM-01') + '/state';
+  const a = await waitFor(on(t));
+  const b = await waitFor(on(t), 15000, a.i + 1);
+  assert.equal(b.j.headerId, a.j.headerId + 1);
+  const s = b.j;
+  for (const k of ['orderId', 'orderUpdateId', 'lastNodeId', 'lastNodeSequenceId', 'driving', 'paused', 'operatingMode', 'nodeStates', 'edgeStates', 'agvPosition', 'velocity', 'loads', 'actionStates', 'batteryState', 'errors', 'information', 'safetyState']) {
+    assert.ok(k in s, 'state.' + k);
+  }
+  assert.equal(s.agvPosition.mapId, 'COL-DC-L1');
+  assert.equal(typeof s.agvPosition.positionInitialized, 'boolean');
+  assert.ok(s.batteryState.batteryCharge >= 0 && s.batteryState.batteryCharge <= 100);
+  assert.ok(['AUTOMATIC', 'SEMIAUTOMATIC', 'MANUAL', 'SERVICE', 'TEACHIN'].includes(s.operatingMode));
+  assert.ok(['AUTOACK', 'MANUAL', 'REMOTE', 'NONE'].includes(s.safetyState.eStop));
+  /* the interval: two states of one robot are never more than stateIntervalMs (+ slack) apart */
+  const from = msgs.length;
+  const c = await waitFor(on(t), 15000, from);
+  const d = await waitFor(on(t), 15000, c.i + 1);
+  assert.ok(d.m.at - c.m.at < 1500 + 1500, `${d.m.at - c.m.at} ms between states`);
+});
+
+test('visualization: position and velocity of every robot, several per second; robots move', async () => {
+  const from = msgs.length;
+  for (const r of ROBOTS) {
+    const { j } = await waitFor(on(base(r.serial) + '/visualization'), 15000, from);
+    assert.deepEqual(Object.keys(j).filter(k => !['headerId', 'timestamp', 'version', 'manufacturer', 'serialNumber'].includes(k)).sort(), ['agvPosition', 'velocity']);
+    assert.ok(Number.isFinite(j.agvPosition.x) && Number.isFinite(j.agvPosition.theta));
+  }
+  /* some robot is driving (vx > 0) at some point within a minute */
+  await waitFor(m => m.topic.endsWith('/visualization') && json(m).velocity.vx > 0.2, 60000, from);
+});
+
+test('fleet manager: KPIs, missions and status topics; events per fleet event', async () => {
+  const { j: k } = await waitFor(on(FLEET + '/kpi', x => x.robotsOnline === 10));
+  for (const f of ['availabilityPct', 'utilizationPct', 'missionsPerHour', 'onTimePct', 'avgMissionTimeS', 'queueLength', 'avgBatteryPct', 'chargersTotal', 'byState', 'robots', 'chargers']) { assert.ok(f in k, 'kpi.' + f); }
+  assert.equal(k.chargersTotal, 4);
+  assert.equal(k.robots.length, 10);
+  const { j: m } = await waitFor(on(FLEET + '/missions', x => x.active.length + x.queued.length > 0));
+  const one = [...m.active, ...m.queued][0];
+  assert.match(one.id, /^M-\d+$/);
+  assert.ok(one.from && one.to && one.dueAt);
+  await waitFor(on(FLEET + '/events', x => x.type === 'mission' && /assigned to/.test(x.text)), 60000);
+  const ev = msgs.filter(x => x.topic === FLEET + '/events');
+  assert.ok(ev.every(x => !x.retain), 'events are not retained');
+});
+
+test('order from a master control: accepted, driven, its drop action FINISHED; the order shows in state', async () => {
+  /* no new missions meanwhile, so TUG-03 becomes idle and stays free for the order */
+  await api(ui, 'POST', '/api/tags/Sim_DemandPct/write', { value: 0 });
+  const r = ctx.fleet.robots.find(x => x.serial === 'TUG-03');
+  const t0 = Date.now();
+  while ((r.mission || r.handling || r.task?.kind === 'mission') && Date.now() - t0 < 150000) { await sleep(100); }
+  /* to a rack P&D point nobody is heading for */
+  const dest = ['RK-01', 'RK-02', 'RK-03', 'RK-04', 'RK-05', 'RK-06', 'RK-07', 'RK-08'].find(s => !ctx.fleet.claims.get(s) && !ctx.fleet.robots.some(x => x.node === s));
+  const from = msgs.length;
+  const order = { headerId: 1, timestamp: new Date().toISOString(), version: '2.0.0', manufacturer: 'VectorMotion', serialNumber: 'TUG-03', orderId: 'MES-ORDER-1', orderUpdateId: 0,
+    nodes: [{ nodeId: r.node, sequenceId: 0, released: true, actions: [] }, { nodeId: dest, sequenceId: 2, released: true, actions: [{ actionId: 'drop-1', actionType: 'drop', blockingType: 'HARD' }] }], edges: [] };
+  await client.publishAsync(base('TUG-03') + '/order', JSON.stringify(order));
+  const acc = await waitFor(on(base('TUG-03') + '/state', x => x.orderId === 'MES-ORDER-1'), 15000, from);
+  assert.ok(acc.j.actionStates.some(a => a.actionId === 'drop-1'));
+  await waitFor(on(base('TUG-03') + '/state', x => x.orderId === 'MES-ORDER-1' && x.actionStates.some(a => a.actionId === 'drop-1' && a.actionStatus === 'FINISHED')), 180000, acc.i);
+  /* an order to a node that is not on the map is rejected with a validationError */
+  await client.publishAsync(base('TUG-03') + '/order', JSON.stringify({ ...order, orderId: 'MES-ORDER-2', nodes: [{ nodeId: 'NOWHERE', sequenceId: 0, released: true, actions: [] }] }));
+  await waitFor(on(base('TUG-03') + '/state', x => x.errors.some(e => e.errorType === 'validationError')), 15000, acc.i);
+  await api(ui, 'POST', '/api/tags/Sim_DemandPct/write', { value: 100 });
+});
+
+test('instant actions: startPause / stopPause, with their actionStates', async () => {
+  const t = base('CB-03');
+  const from = msgs.length;
+  await client.publishAsync(t + '/instantActions', JSON.stringify({ headerId: 1, timestamp: new Date().toISOString(), version: '2.0.0', manufacturer: 'ACME-Robotics', serialNumber: 'CB-03', actions: [{ actionId: 'ia-1', actionType: 'startPause', blockingType: 'HARD' }] }));
+  const p = await waitFor(on(t + '/state', x => x.paused === true), 15000, from);
+  assert.ok(p.j.actionStates.some(a => a.actionId === 'ia-1' && a.actionStatus === 'FINISHED'));
+  await client.publishAsync(t + '/instantActions', JSON.stringify({ headerId: 2, timestamp: new Date().toISOString(), version: '2.0.0', manufacturer: 'ACME-Robotics', serialNumber: 'CB-03', actions: [{ actionId: 'ia-2', actionType: 'stopPause', blockingType: 'HARD' }] }));
+  await waitFor(on(t + '/state', x => x.paused === false && x.actionStates.some(a => a.actionId === 'ia-2')), 15000, p.i);
+});
+
+test('e-stop (scenario control): FATAL emergencyStop and safetyState MANUAL on the robot, an event, the alarm', async () => {
+  const from = msgs.length;
+  await api(ui, 'POST', '/api/tags/Sim_EStop/write', { value: 'PM-04' });
+  const { j } = await waitFor(on(base('PM-04') + '/state', x => x.safetyState.eStop === 'MANUAL'), 15000, from);
+  assert.ok(j.errors.some(e => e.errorType === 'emergencyStop' && e.errorLevel === 'FATAL'));
+  assert.equal(j.driving, false);
+  await waitFor(on(FLEET + '/events', x => x.type === 'estop' && x.robot === 'PM-04'), 15000, from);
+  await waitFor(on(FLEET + '/kpi', x => x.robots.find(r => r.serial === 'PM-04').state === 'ESTOP'), 15000, from);
+  assert.ok(sim.alarms.list().some(a => a.active && a.id === 'AMR_ESTOP'));
+  ctx.fleet.clearAll();
+});
+
+test('REST: robots, kpi, map; POST a mission, it appears in the queue topic', async () => {
+  const robots = await api(rest, 'GET', '/api/v1/robots');
+  assert.equal(robots.status, 200);
+  assert.equal(robots.body.length, 10);
+  assert.ok(robots.body.every(r => r.position.mapId === 'COL-DC-L1'));
+  assert.equal((await api(rest, 'GET', '/api/v1/robots/TUG-01')).body.model, 'VM-T3');
+  assert.equal((await api(rest, 'GET', '/api/v1/map')).body.nodes.length > 60, true);
+  assert.equal((await api(rest, 'GET', '/api/v1/kpi')).body.robotsTotal, 10);
+  const from = msgs.length;
+  await api(ui, 'PUT', '/api/device', { run: 'stop' });            /* freeze dispatching so the mission stays queued */
+  const made = await api(rest, 'POST', '/api/v1/missions', { type: 'outbound', priority: 1 });
+  assert.equal(made.status, 201);
+  assert.match(made.body.id, /^M-\d+$/);
+  await waitFor(on(FLEET + '/missions', x => x.queued.some(q => q.id === made.body.id)), 15000, from);
+  assert.equal((await api(rest, 'POST', '/api/v1/missions', { type: 'nope' })).status, 400);
+  assert.equal((await api(rest, 'DELETE', '/api/v1/missions/' + made.body.id)).status, 200);
+  await api(ui, 'PUT', '/api/device', { run: 'run' });
+});
+
+test('comm loss: every robot Will fires (CONNECTIONBROKEN), fleet status offline; then ONLINE again', async () => {
+  const from = msgs.length;
+  await api(ui, 'POST', '/api/faults', { target: 'device', type: 'commLoss', durationS: 2 });
+  for (const r of ROBOTS) { await waitFor(on(base(r.serial) + '/connection', x => x.connectionState === 'CONNECTIONBROKEN'), 15000, from); }
+  const off = await waitFor(on(FLEET + '/status', x => x.value === 'offline'), 15000, from);
+  for (const r of ROBOTS) { await waitFor(on(base(r.serial) + '/connection', x => x.connectionState === 'ONLINE'), 20000, from); }
+  await waitFor(on(FLEET + '/status', x => x.value === 'online'), 20000, off.i);
+});

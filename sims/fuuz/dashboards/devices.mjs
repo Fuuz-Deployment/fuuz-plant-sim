@@ -331,3 +331,7 @@ DEVICES.push(...FACTORIES);
 /* the energy, i3X and S7 simulators (extra.mjs) */
 import { EXTRA } from './extra.mjs';
 DEVICES.push(...EXTRA);
+
+/* the AMR fleet (amr.mjs) */
+import { AMR } from './amr.mjs';
+DEVICES.push(AMR);

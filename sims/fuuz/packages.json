@@ -306,6 +306,29 @@
         "alarmWord0"
       ],
       "versionNotes": "1.0.0: first release. OPC UA device on the S7-1516 CPU server, 24 node subscriptions, live dashboard, route and the shared Plant Simulators role."
+    },
+    {
+      "id": "simsAmr",
+      "name": "Plant Sim AMR Fleet",
+      "version": "1.0.0",
+      "description": "Autonomous mobile robot fleet over MQTT (sims/apps/mqtt-amr-fleet): 10 AMRs (pallet movers, cart robots, tuggers) in the ACME Columbus distribution center speaking VDA 5050 2.0, plus their fleet manager. The mqttClient device on the shared broker (mqtt-broker) with 5 topic subscriptions: VDA 5050 state, visualization, connection and factsheet per robot, and the fleet manager's KPIs, missions and events; a live dashboard with the fleet map.",
+      "tags": [
+        "mqtt",
+        "vda5050",
+        "amr",
+        "agv",
+        "intralogistics",
+        "simulator"
+      ],
+      "device": "simsAmrFleetMqtt",
+      "subscriptions": [
+        "state",
+        "visualization",
+        "connection",
+        "factsheet",
+        "fleet"
+      ],
+      "versionNotes": "1.0.0: first release. Device, 5 VDA 5050 / fleet manager topic subscriptions, live dashboard with the fleet map, route and the shared Plant Simulators role."
     }
   ],
   "versionNotes": "1.1.0: a live dashboard screen for the device (route, module, the shared simsDeviceDashboard render flow), the shared Plant Simulators role with its policy group and policy, and subscriptions that publish every scan. 1.0.0: the device, its gateway link and its subscriptions."

@@ -26,6 +26,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { factoryDevices } from './fuuz-wire-factories.mjs';
 import { extraDevices } from './fuuz-wire-extra.mjs';
+import { amrDevices } from './fuuz-wire-amr.mjs';
 import { modbusDevice, MODBUS_BLOCKS, modbusSubscription } from '../apps/ai-datacenter/fuuz/build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -127,6 +128,9 @@ DEVICES.push(...factoryDevices(sub));
 
 /* the energy simulator (tools/fuuz-wire-extra.mjs) */
 DEVICES.push(...extraDevices(sub));
+
+/* the AMR fleet (tools/fuuz-wire-amr.mjs) */
+DEVICES.push(...amrDevices(sub));
 
 /* dry-run checks against the running sims (host ports) */
 async function checkOpcua(port, nodeIds, resourcePath) {

@@ -22,10 +22,16 @@ and UOP bits, the MQTT Unified Namespace, or the MTConnect device model.
 | Plant Sim Cheese Plant Dashboard | `/simsCheese/plantSimCheesePlantDashboard` | `simsCheeseLogix` (EtherNet/IP) |
 | Plant Sim Distillery Dashboard | `/simsDistillery/plantSimDistilleryDashboard` | `simsDistilleryModbus` (Modbus TCP, 8 decoded register blocks) |
 | Plant Sim Auto Assembly Plant Dashboard | `/simsAutoPlant/plantSimAutoAssemblyPlantDashboard` | `simsAutoPlantMqtt` (MQTT, gauges bound to UNS topics) |
+| Plant Sim AMR Fleet Dashboard | `/simsAmr/plantSimAmrFleetDashboard` | `simsAmrFleetMqtt` (MQTT, VDA 5050 + fleet manager: live fleet map, robots, missions, alerts) |
 
 The four factory layouts live in `factories.mjs` (appended to `DEVICES`). Extra widget and data options they use:
 `progress` {key,min,max,unit,caption}; MQTT pages put every UNS topic under the key `uns:<area>/<device>/<metric>`;
 `derive` takes `order: 'abcd'|'cdab'` and `i32` for 32-bit pairs. Role menu icons come from `menuIcon`.
+
+The AMR fleet layout lives in `amr.mjs` (`kind: 'amr'`): page.js parses the VDA 5050 and fleet-manager topics itself
+(`ingestAmr`), fleet KPIs become keys `k:<field>`, and the widgets `amrmap` (the site map from `amr.site`, robots moved
+by CSS transitions, planned paths, chargers, closed aisles, a details panel), `amrrobots`, `amrmissions`, `amralerts`,
+`amrevents` and the tree source `amr` render it.
 
 ## How it works
 
