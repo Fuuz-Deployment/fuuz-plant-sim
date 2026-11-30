@@ -256,7 +256,7 @@ export function screen(d) {
   /* Two tabs. The native Event Console scrolls itself into view on every message (scrollIntoView), which
      dragged the page to the bottom when it sat under the dashboard; on its own tab it can't move the dashboard. */
   return { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { inlineWebFlows: flows, design } }, { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
-    ROOT: node('Screen', { ...rootProps, padding: 0, removeOuterMargin: false }, 'Screen', null, ['consoleBox']),
+    ROOT: node('Screen', { ...rootProps, padding: 0, removeOuterMargin: false, pageLoadDataFlowIds: [] }, 'Screen', null, ['consoleBox']),
     consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + consoleSource(d).name, collapsible: false,
       background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
     console: node('EventConsoleAdapter', { label: 'Every message from ' + consoleSource(d).from + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
