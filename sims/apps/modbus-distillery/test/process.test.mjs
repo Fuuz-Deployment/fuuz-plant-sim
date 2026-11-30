@@ -96,11 +96,14 @@ test('bottling counts only while running; the shift reset coil zeroes the counte
     await c.writeCoil(4, true);
     await c.writeCoil(6, true);
     await until(async () => (await ir32(c, 512)) < g1, 3000);
-    await sleep(1500);
-    const w = (await c.readInputRegisters(504, 8)).data;
-    const [oee, A, P, Q] = [0, 2, 4, 6].map(i => f32(w, i));
+    /* right after the reset, performance comes from a handful of counts; give it time to settle instead of a fixed
+       sleep (a slow runner gets fewer sim ticks into the same 1.5 s) */
+    let oee, A, P, Q;
+    const read = async () => { const w = (await c.readInputRegisters(504, 8)).data; [oee, A, P, Q] = [0, 2, 4, 6].map(i => f32(w, i)); };
+    await until(async () => { await read(); return P > 90 && P <= 100 && Q > 97; }, 8000).catch(() => {});
+    await read();
     assert.ok(Math.abs(oee - A * P * Q / 10000) < 0.2, `OEE ${oee} = ${A} x ${P} x ${Q}`);
-    assert.ok(P > 90 && P <= 100 && Q > 97, 'performance and quality');
+    assert.ok(P > 90 && P <= 100 && Q > 97, `performance and quality: P ${P}, Q ${Q}`);
   } finally { await app.stop(); }
 });
 
