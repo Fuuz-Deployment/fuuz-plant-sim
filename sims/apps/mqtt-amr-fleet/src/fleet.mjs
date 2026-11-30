@@ -30,6 +30,17 @@ export const DEFAULT_FLEET = {
   trafficReplanS: 6, deadlockS: 40, obstacleReplanS: 15, maxQueue: 40, batteryStart: { min: 30, max: 95 }
 };
 export const CONTROLS = ['EStop', 'Obstacle', 'LocalizationLoss', 'DriveFault', 'LowBattery', 'BlockAisle', 'ChargerFault', 'ClearFaults', 'Mission', 'DemandPct'];
+/* mission types a user (dashboard, REST, MQTT) can request by hand, besides the WMS templates in MISSIONS */
+export const REQUEST_TYPES = {
+  transport: { name: 'Transport (pick up and drop)', types: ['pallet', 'cart', 'tugger'], priority: 2, slaS: 900, needs: ['from', 'to'] },
+  charge: { name: 'Send to charger', types: ['pallet', 'cart', 'tugger'], priority: 1, slaS: 900, needs: ['robot'] },
+  park: { name: 'Send to parking', types: ['pallet', 'cart', 'tugger'], priority: 3, slaS: 900, needs: ['robot'] }
+};
+/* stations a transport can pick up at or drop at */
+export const PICKDROP = ['receiving', 'shipping', 'rack', 'pack', 'kit', 'line'];
+export const LOADS = ['P-10422 Gearbox housing', 'P-20817 Wiring harness kit', 'P-31005 Seat frame', 'P-40233 Fastener bins', 'P-51190 Display module', 'P-60047 Packaging cartons', 'EPAL mixed SKU', 'Empty cart'];
+/* mission lifecycle (phase), as the fleet manager reports it */
+export const PHASES = ['QUEUED', 'ASSIGNED', 'TO_SOURCE', 'LOADING', 'TO_DESTINATION', 'UNLOADING', 'TO_CHARGER', 'TO_PARKING', 'DONE', 'FAILED', 'CANCELLED'];
 export const STATES = ['IDLE', 'MOVING', 'WAITING', 'PICKING', 'DROPPING', 'TO_CHARGER', 'CHARGING', 'PARKING', 'PAUSED', 'OBSTACLE', 'ESTOP', 'LOST', 'FAULT'];
 
 const DRIVE_FAULTS = ['Traction motor overcurrent (left wheel)', 'Drive controller CAN timeout', 'Lift actuator overload', 'Wheel encoder mismatch', 'Safety PLC watchdog', 'Bumper switch stuck'];
@@ -189,9 +200,90 @@ export class FleetRuntime {
     if (this.queue.length >= this.cfg.maxQueue) { return null; }
     const stops = t.stops.map(([opts_, action]) => ({ station: opts_[Math.floor(this.rng.next() * opts_.length)], action }));
     const m = { id: 'M-' + this.mSeq++, type: k, name: t.name, priority: opts.priority || t.priority, stops, created: this.now, due: this.now + t.slaS,
-      robot: null, leg: 0, state: 'QUEUED', assignedAt: null, startedAt: null, attempts: 0, source: opts.source || 'WMS' };
+      robot: null, leg: 0, state: 'QUEUED', assignedAt: null, startedAt: null, attempts: 0, source: opts.source || 'WMS', types: t.types, phase: 'QUEUED', times: { QUEUED: this.iso() } };
     this.queue.push(m);
     return m;
+  }
+
+  setPhase(m, phase) {
+    if (!m || m.phase === phase) { return; }
+    m.phase = phase; m.times ||= {}; m.times[phase] = this.iso();
+    this.emit('mission', m);
+  }
+
+  /* Pick lists for a mission request: what a user can choose on this site, and what each type needs. */
+  requestOptions() {
+    const all = { ...Object.fromEntries(Object.entries(REQUEST_TYPES).map(([id, t]) => [id, { ...t, manual: true }])), ...MISSIONS };
+    return {
+      types: Object.entries(all).map(([id, t]) => ({ id, name: t.name, robotTypes: t.types, priority: t.priority, slaS: t.slaS, needs: t.needs || [], template: !t.manual,
+        stops: t.stops ? t.stops.map(([o, a]) => ({ action: a, stations: o })) : undefined })),
+      stations: SITE.stations.map(x => ({ id: x.id, name: x.name, kind: x.kind, pickDrop: PICKDROP.includes(x.kind), out: x.kind === 'charger' && this.chargerDown.has(x.id) })),
+      robots: this.robots.map(r => ({ serial: r.serial, type: r.type, model: r.T.seriesName, state: r.state, battery: Math.round(r.battery), available: !r.fault && !r.estop && !r.lost })),
+      priorities: [{ value: 1, label: '1 · urgent' }, { value: 2, label: '2 · normal' }, { value: 3, label: '3 · low' }],
+      loads: LOADS
+    };
+  }
+
+  /* A mission request from a user (dashboard through Fuuz, REST, MQTT): validated, then queued for the dispatcher.
+     req { type, from, to, robot ('any' or a serial), priority 1-3, load, requestId }. Returns { accepted, missionId, mission }
+     or { accepted: false, reason }. */
+  requestMission(req = {}, source = 'REST') {
+    const c = this.cfg;
+    const reject = reason => { this.event('WARNING', 'request', `Mission request from ${source} rejected: ${reason}`); return { accepted: false, reason, requestId: req.requestId || null }; };
+    const str = v => (v === undefined || v === null ? '' : String(v).trim());
+    const type = str(req.type), def = REQUEST_TYPES[type] || MISSIONS[type];
+    if (!def) { return reject(`unknown mission type "${type}"; one of ${[...Object.keys(REQUEST_TYPES), ...Object.keys(MISSIONS)].join(', ')}`); }
+    let priority = def.priority;
+    if (str(req.priority)) { priority = +req.priority; if (![1, 2, 3].includes(priority)) { return reject('priority must be 1, 2 or 3'); } }
+    const load = str(req.load);
+    if (load && (load.length > 40 || !/^[A-Za-z0-9 ._/()-]+$/.test(load))) { return reject('load: up to 40 letters, digits, spaces and . _ / ( ) -'); }
+    if (this.queue.length >= c.maxQueue) { return reject(`the mission queue is full (${c.maxQueue})`); }
+    const rs = str(req.robot);
+    let robot = null;
+    if (rs && rs.toLowerCase() !== 'any') {
+      robot = this.robots.find(r => r.serial === rs.toUpperCase());
+      if (!robot) { return reject(`unknown robot ${rs}`); }
+      if (!def.types.includes(robot.type)) { return reject(`${robot.serial} is a ${robot.type} robot; a ${def.name} needs a ${def.types.join(' or ')} robot`); }
+      if (robot.fault || robot.estop || robot.lost) { return reject(`${robot.serial} is not available: ${robot.fault ? 'faulted (' + robot.fault.code + ')' : robot.estop ? 'emergency stop' : 'localization lost'}`); }
+      if (type !== 'charge' && robot.battery < c.lowBatteryPct + 3) { return reject(`${robot.serial} battery is low (${Math.round(robot.battery)} %); send it to a charger first`); }
+    } else if (def.needs?.includes('robot')) { return reject(`choose a robot to ${type === 'charge' ? 'charge' : 'park'}`); }
+    else if (!this.robots.some(r => def.types.includes(r.type) && !r.fault && !r.estop && !r.lost)) { return reject(`no ${def.types.join(' or ')} robot is available (all faulted, e-stopped or lost)`); }
+    const station = (v, kinds, what) => {
+      const id = str(v).toUpperCase(), st = stationById[id];
+      if (!id) { return { err: `choose a ${what}` }; }
+      if (!st) { return { err: `unknown station ${id}` }; }
+      if (!kinds.includes(st.kind)) { return { err: `${id} (${st.kind}) cannot be a ${what}` }; }
+      return { id };
+    };
+    let stops;
+    if (type === 'transport') {
+      const a = station(req.from, PICKDROP, 'source station'), b = station(req.to, PICKDROP, 'destination station');
+      if (a.err) { return reject(a.err); }
+      if (b.err) { return reject(b.err); }
+      if (a.id === b.id) { return reject('source and destination are the same station'); }
+      stops = [{ station: a.id, action: 'pick' }, { station: b.id, action: 'drop' }];
+    } else if (type === 'charge' || type === 'park') {
+      const kind = type === 'charge' ? 'charger' : 'park';
+      let to = str(req.to).toUpperCase();
+      if (to) {
+        const b = station(to, [kind], type === 'charge' ? 'charger' : 'parking spot');
+        if (b.err) { return reject(b.err); }
+        if (type === 'charge' && this.chargerDown.has(to)) { return reject(`${to} is out of service`); }
+      } else {
+        to = this.freeSpot(robot, kind);
+        if (!to) { return reject(`no free ${type === 'charge' ? 'charger' : 'parking spot'}`); }
+      }
+      stops = [{ station: to, action: type === 'charge' ? 'startCharging' : null }];
+    } else {
+      stops = def.stops.map(([o, action]) => ({ station: o[Math.floor(this.rng.next() * o.length)], action }));
+    }
+    const m = { id: 'M-' + this.mSeq++, type, name: def.name, priority, stops, created: this.now, due: this.now + def.slaS, robot: null, leg: 0, state: 'QUEUED',
+      assignedAt: null, startedAt: null, attempts: 0, source, types: def.types, pinned: robot?.serial || null, load: load || null, requestId: str(req.requestId) || null,
+      phase: 'QUEUED', times: { QUEUED: this.iso() } };
+    this.queue.push(m);
+    this.event('INFO', 'request', `${m.id} ${m.name} requested by ${source}: ${m.stops.map(x => x.station).join(' → ')}${m.pinned ? ' on ' + m.pinned : ''}${load ? ' · ' + load : ''}`, robot, m.id);
+    this.emit('mission', m);
+    return { accepted: true, missionId: m.id, requestId: m.requestId, mission: this.missionView(m) };
   }
 
   /* ── controls (scenarios, tests) ── */
@@ -274,6 +366,7 @@ export class FleetRuntime {
     const m = r.mission;
     if (!m) { return; }
     m.robot = null; m.state = 'QUEUED'; m.leg = 0; m.attempts++;
+    this.setPhase(m, 'QUEUED');
     this.active.delete(m.id);
     this.queue.unshift(m);
     this.event('WARNING', 'mission', `${m.id} re-queued: ${why}`, r, m.id);
@@ -390,6 +483,8 @@ export class FleetRuntime {
   reslot(r) {
     const m = r.mission, stop = m.stops[m.leg];
     r.wait.reslotted = true;
+    /* a requested mission keeps the stations the user chose */
+    if (!MISSIONS[m.type] || 'pinned' in m) { return false; }
     const opts = MISSIONS[m.type].stops[m.leg][0].filter(o => o !== stop.station && !this.claims.get(o) && !this.robots.some(x => x.node === o));
     if (!opts.length) { return false; }
     const was = stop.station;
@@ -400,20 +495,22 @@ export class FleetRuntime {
   }
 
   /* ── dispatcher ── */
-  available(r) {
+  available(r, m = null) {
     const c = this.cfg;
-    return !r.mission && !r.fault && !r.estop && !r.lost && !r.paused && r.mode === 'AUTOMATIC' && r.task?.kind !== 'order'
-      && r.battery >= c.lowBatteryPct + 3 && (!r.charging || r.battery >= c.releaseMinPct);
+    const ready = !r.mission && !r.fault && !r.estop && !r.lost && !r.paused && r.mode === 'AUTOMATIC' && r.task?.kind !== 'order';
+    /* a charge or park request takes its robot whatever its battery; a pinned request takes it off a charger */
+    if (m && (m.type === 'charge' || m.type === 'park')) { return ready; }
+    return ready && r.battery >= c.lowBatteryPct + 3 && (!r.charging || r.battery >= c.releaseMinPct || (m?.pinned === r.serial && r.battery >= c.lowBatteryPct + 10));
   }
   dispatch() {
     if (!this.queue.length) { return; }
     this.queue.sort((a, b) => a.priority - b.priority || a.created - b.created);
     for (const m of [...this.queue]) {
-      const types = MISSIONS[m.type].types;
+      const types = m.types || MISSIONS[m.type].types;
       const first = stationById[m.stops[0].station];
       let best = null, bd = Infinity;
       for (const r of this.robots) {
-        if (!types.includes(r.type) || !this.available(r)) { continue; }
+        if (!types.includes(r.type) || (m.pinned && r.serial !== m.pinned) || !this.available(r, m)) { continue; }
         const d = Math.abs(r.x - first.x) + Math.abs(r.y - first.y) + (r.charging ? 25 : 0);
         if (d < bd) { bd = d; best = r; }
       }
@@ -423,6 +520,7 @@ export class FleetRuntime {
       this.active.set(m.id, m);
       this.stats.queueS.add(this.now - m.created);
       best.mission = m; best.charging = false;
+      this.setPhase(m, 'ASSIGNED');
       this.event('INFO', 'mission', `${m.id} ${m.name} assigned to ${best.serial} (${m.stops.map(s => s.station).join(' → ')})`, best, m.id);
       this.startLeg(best);
     }
@@ -430,6 +528,7 @@ export class FleetRuntime {
   startLeg(r) {
     const m = r.mission, s = m.stops[m.leg];
     m.state = 'ACTIVE';
+    this.setPhase(m, s.action === 'pick' ? 'TO_SOURCE' : s.action === 'drop' ? 'TO_DESTINATION' : s.action === 'startCharging' ? 'TO_CHARGER' : 'TO_PARKING');
     this.setTask(r, { kind: 'mission', mission: m, dest: s.station, action: s.action });
   }
 
@@ -734,10 +833,12 @@ export class FleetRuntime {
       if (r.charging) { this.event('INFO', 'charge', `${r.serial}: charging at ${r.node} (${Math.round(r.battery)} %)`, r); }
       r.task = null; r.idleSince = this.now;
       if (r.order) { r.order.done = true; }
+      if (r.mission && t.kind === 'mission') { this.completeMission(r, r.mission, 'COMPLETED'); }
       return;
     }
     if (t.action === 'pick' || t.action === 'drop') {
       if (a) { a.status = 'RUNNING'; }
+      if (r.mission && t.kind === 'mission') { this.setPhase(r.mission, t.action === 'pick' ? 'LOADING' : 'UNLOADING'); }
       const dur = r.T.handleS[t.action] * this.uni(0.85, 1.3);
       r.handling = { action: t.action, left: dur, actionId: a?.actionId };
       this.emit('robot', r);
@@ -745,6 +846,7 @@ export class FleetRuntime {
     }
     r.task = null; r.idleSince = this.now;
     if (r.order) { r.order.done = true; }
+    if (r.mission && t.kind === 'mission') { this.completeMission(r, r.mission, 'COMPLETED'); }
   }
 
   finishHandling(r) {
@@ -755,7 +857,7 @@ export class FleetRuntime {
     if (h.action === 'pick') {
       const n = r.type === 'tugger' && m?.type === 'milkrun' ? 3 : 1;
       for (let k = 0; k < n; k++) {
-        r.loads.push({ loadId: `${r.T.loadType === 'EPAL' ? 'LPN' : r.T.loadType === 'CART' ? 'CRT' : 'TRN'}-${String(Math.floor(this.uni(100000, 999999)))}`, loadType: r.T.loadType,
+        r.loads.push({ loadId: k === 0 && m?.load ? m.load : `${r.T.loadType === 'EPAL' ? 'LPN' : r.T.loadType === 'CART' ? 'CRT' : 'TRN'}-${String(Math.floor(this.uni(100000, 999999)))}`, loadType: r.T.loadType,
           weight: Math.round(r.T.loadType === 'EPAL' ? this.uni(180, 950) : r.T.loadType === 'CART' ? this.uni(60, 320) : this.uni(150, 450)) });
       }
     } else if (h.action === 'drop') {
@@ -774,8 +876,10 @@ export class FleetRuntime {
   completeMission(r, m, result) {
     const durS = this.now - m.created, onTime = this.now <= m.due;
     m.state = result; m.doneAt = this.now;
+    this.setPhase(m, result === 'COMPLETED' ? 'DONE' : 'FAILED');
     this.active.delete(m.id);
-    this.done.unshift({ id: m.id, type: m.type, name: m.name, robot: r.serial, result, durationS: Math.round(durS), onTime, doneAt: this.iso(), stops: m.stops.map(s => s.station) });
+    this.done.unshift({ id: m.id, type: m.type, name: m.name, robot: r.serial, result, durationS: Math.round(durS), onTime, doneAt: this.iso(), stops: m.stops.map(s => s.station),
+      phase: m.phase, source: m.source, requestId: m.requestId || null, load: m.load || null, times: m.times });
     if (this.done.length > 20) { this.done.pop(); }
     r.mission = null; r.loads = []; r.missionsDone++; r.idleSince = this.now;
     if (result === 'COMPLETED') {
@@ -869,11 +973,12 @@ export class FleetRuntime {
   missionView(m) {
     const st = m.stops.map(s => s.station);
     return { id: m.id, type: m.type, name: m.name, priority: m.priority, state: m.state, robot: m.robot, from: st[0], to: st[st.length - 1], stops: st, leg: m.leg,
-      createdAt: this.iso(m.created), dueAt: this.iso(m.due), ageS: Math.round(this.now - m.created), late: this.now > m.due, source: m.source };
+      createdAt: this.iso(m.created), dueAt: this.iso(m.due), ageS: Math.round(this.now - m.created), late: this.now > m.due, source: m.source,
+      phase: m.phase, times: m.times, requestId: m.requestId || null, load: m.load || null, pinned: m.pinned || null };
   }
   missions() {
     return { timestamp: this.iso(), queued: this.queue.slice(0, 20).map(m => this.missionView(m)), queueLength: this.queue.length,
-      active: [...this.active.values()].map(m => this.missionView(m)), recent: this.done.slice(0, 10) };
+      active: [...this.active.values()].map(m => this.missionView(m)), recent: this.done.slice(0, 15) };
   }
 
   /* VDA 5050 errors of a robot (errorType / errorLevel per the standard; types are vendor-defined) */

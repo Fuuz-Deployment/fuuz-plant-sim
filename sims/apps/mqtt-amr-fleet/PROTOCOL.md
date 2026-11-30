@@ -84,6 +84,36 @@ manufacturers (`ACME-Robotics`, `VectorMotion`) instead of `uagv/#`.
 | `factsheet` | `…/+/factsheet` | on connect (retained) |
 | `fleet` | `acme/columbus-dc/fleet/#` | KPIs and missions every 5 s (and on change), events as they happen |
 
+### 2.1 Mission requests from Fuuz (dashboard → fleet manager)
+
+A user builds a mission on the dashboard from lists and sends it; the fleet manager queues and dispatches it, and the
+dashboard follows it. The two gateway options:
+
+| | (a) `mqttClient` `mqttPublish` | (b) `HTTPClient` `HTTPRequest` (chosen) |
+|---|---|---|
+| Request | publish `<fleetTopic>/missions/request` | `POST /api/v1/mission-requests` on the fleet manager REST API |
+| Reply | none from the function: the answer comes later on `<fleetTopic>/missions/reply` | in the function's response: `{accepted, missionId, mission}` or `{accepted: false, reason}` |
+| Pick lists | from the fleet topics | `GET /api/v1/mission-options` |
+
+The `mqttPublish` function has no reply, so a flow can't return the accepted id or the rejection reason to the page.
+The gateway's `HTTPRequest` returns the fleet manager's answer, which is also how an MES talks to MiR / OTTO fleet
+managers. So: page (same-origin iframe, as the signed-in user) → `POST <API>/orchestration/executeFlow`
+`{flowId: simsAmrMissionRequest}` → System flow (inputs whitelisted to bounded strings) → `$executeDeviceFunction`
+on the HTTP Client device `simsAmrFleetRest` (`http://172.30.0.53:8090`) through `plant-sim-gateway` → fleet manager.
+The MQTT request / reply topics exist too, for MQTT-only clients.
+
+Request: `{ type, from, to, robot, priority, load, requestId }`. `type` is `transport` (pick at `from`, drop at `to`),
+`charge` / `park` (a `robot`; `to` optional: the nearest free charger / spot), or a WMS template (`putaway`, `outbound`,
+`replenish`, `milkrun`, `empties`: the WMS picks the stations). `robot` is `any` or a serial: the mission then waits for
+that robot. The fleet manager rejects unknown types, stations or robots, a source equal to the destination, stations
+that can't pick or drop (chargers, parking), a robot of the wrong type, a faulted / e-stopped / lost robot, a low
+battery (except for `charge`), a bad priority or load, a full queue, or no robot of the type available.
+
+Lifecycle (`phase`, with an ISO time per phase in `times`, in `fleet/missions` and `GET /api/v1/missions/<id>`):
+`QUEUED → ASSIGNED → TO_SOURCE → LOADING → TO_DESTINATION → UNLOADING → DONE` (charge: `→ TO_CHARGER → DONE`,
+park: `→ TO_PARKING → DONE`; or `FAILED`, `CANCELLED`; a mission whose robot faults before loading goes back to
+`QUEUED`). The requested `load` becomes the robot's VDA 5050 `loads[].loadId`.
+
 ## 3. The simulated site and fleet
 
 **ACME Columbus Distribution Center** (fictional), 120 × 64 m, map `COL-DC-L1`

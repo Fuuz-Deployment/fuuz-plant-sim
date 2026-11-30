@@ -294,6 +294,7 @@
       g.querySelector('.amr-rot').style.transform = 'rotate(' + r.rot.toFixed(1) + 'deg)';
       g.querySelector('.amr-body').style.fill = col;
       g.setAttribute('data-sel', AMR.sel === sn ? '1' : '0');
+      var mine = isMine(amrInfo(r, 'mission').split(' ')[0]); g.setAttribute('data-mine', mine ? '1' : '0');
       var s = r.state || {}, bs = s.batteryState || {}, bat = bs.batteryCharge, loads = (s.loads || []).length, errs = s.errors || [];
       g.querySelector('.amr-load').style.display = loads && r.def.type !== 'tugger' ? '' : 'none';
       Array.prototype.forEach.call(g.querySelectorAll('.amr-cart'), function (c) { c.style.display = +c.getAttribute('data-i') < loads ? '' : 'none'; });
@@ -309,7 +310,7 @@
       if (ns.length && st !== 'OFFLINE') {
         var pts = [[mx(r.pos.x), my(r.pos.y)]].concat(ns.map(function (n) { return [mx(n.nodePosition.x), my(n.nodePosition.y)]; }));
         var last = pts[pts.length - 1];
-        paths += '<polyline points="' + pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '" class="amr-path' + (AMR.sel === sn ? ' sel' : '') + '" style="stroke:' + col + '"/>'
+        paths += '<polyline points="' + pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '" class="amr-path' + (AMR.sel === sn ? ' sel' : '') + (mine ? ' mine' : '') + '" style="stroke:' + (mine ? 'var(--mes-primary)' : col) + '"/>'
           + '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="7" class="amr-dest" style="stroke:' + col + '"/>';
       }
     });
@@ -364,7 +365,7 @@
         var r = AMR.robots[sn], s = r.state || {}, bs = s.batteryState || {}, st = amrStateOf(r), errs = s.errors || [], next = (s.nodeStates || [])[0];
         var bt = bs.batteryCharge == null ? 'neutral' : bs.batteryCharge < 20 ? 'error' : bs.batteryCharge < 35 ? 'warning' : 'ok';
         var hs = S['r:' + sn + ':battery'], sl = hs && hs.hist.length > 1 ? K.sparkline(hs.hist.slice(-40).map(function (q) { return q[1]; }), { width: 64, height: 20 }) : '';
-        return '<tr class="' + (AMR.sel === sn ? 'amr-selrow' : '') + '" data-serial="' + esc(sn) + '"><td><div style="font-weight:500">' + esc(sn) + '</div><div class="fz-caption">' + esc((r.def.model || '') + ' · ' + K.humanize(r.def.type)) + '</div></td>'
+        return '<tr class="' + (AMR.sel === sn ? 'amr-selrow' : '') + (isMine(amrInfo(r, 'mission').split(' ')[0]) ? ' amr-mine' : '') + '" data-serial="' + esc(sn) + '"><td><div style="font-weight:500">' + esc(sn) + '</div><div class="fz-caption">' + esc((r.def.model || '') + ' · ' + K.humanize(r.def.type)) + '</div></td>'
           + '<td>' + K.pill(K.humanize(st), { tone: AMR_TONE[st] || 'neutral', dot: true, size: 'sm' }) + '</td>'
           + '<td><div class="amr-bat-row" style="margin:0">' + amrBar(bs.batteryCharge, bs.charging ? 'setup' : bt) + '<b>' + fmt(bs.batteryCharge, 0) + ' %</b>' + sl + '</div></td>'
           + '<td><div>' + esc(amrInfo(r, 'mission').split(':')[0] || '-') + '</div><div class="fz-caption">' + esc((amrInfo(r, 'mission').split(': ')[1] || '').replace(/ > /g, ' → ')) + '</div></td>'
@@ -383,7 +384,7 @@
       var q = m.queued || [];
       b.innerHTML = '<div class="fz-caption" style="margin-bottom:8px">' + (m.queueLength || 0) + ' queued' + (AMR.kpi ? ' · oldest ' + fmt(AMR.kpi.oldestQueuedS, 0) + ' s · avg wait ' + fmt(AMR.kpi.avgQueueWaitS, 0) + ' s' : '') + '</div>'
         + (q.length ? '<table class="fz-table"><thead><tr><th>Mission</th><th>Route</th><th>Priority</th><th class="num">Age</th></tr></thead><tbody>' + q.slice(0, 12).map(function (x) {
-          return '<tr><td><div style="font-weight:500">' + esc(x.id) + '</div><div class="fz-caption">' + esc(x.name) + '</div></td><td>' + route(x) + '</td><td>' + K.pill('P' + x.priority, { tone: x.priority === 1 ? 'warning' : 'neutral', size: 'sm' }) + (x.late ? ' ' + K.pill('Late', { tone: 'error', size: 'sm' }) : '') + '</td><td class="num">' + fmt(x.ageS, 0) + ' s</td></tr>';
+          return '<tr class="' + (isMine(x.id) ? 'amr-mine' : '') + '"><td><div style="font-weight:500">' + esc(x.id) + (isMine(x.id) ? ' ' + K.pill('Yours', { tone: 'primary', size: 'sm' }) : '') + '</div><div class="fz-caption">' + esc(x.name) + '</div></td><td>' + route(x) + '</td><td>' + K.pill('P' + x.priority, { tone: x.priority === 1 ? 'warning' : 'neutral', size: 'sm' }) + (x.late ? ' ' + K.pill('Late', { tone: 'error', size: 'sm' }) : '') + '</td><td class="num">' + fmt(x.ageS, 0) + ' s</td></tr>';
         }).join('') + '</tbody></table>' : K.pill('Queue empty: every mission has a robot', { tone: 'ok', dot: true }));
       return;
     }
@@ -391,7 +392,7 @@
     b.innerHTML = '<table class="fz-table"><thead><tr><th>Mission</th><th>Robot</th><th>Route</th><th class="num">Age</th></tr></thead><tbody>'
       + (a.length ? a.map(function (x) {
         var stops = (x.stops || []).map(function (s, i) { return i === x.leg ? '<b>' + esc(s) + '</b>' : esc(s); }).join(' → ');
-        return '<tr><td><div style="font-weight:500">' + esc(x.id) + '</div><div class="fz-caption">' + esc(x.name) + '</div></td><td>' + esc(x.robot || '-') + '</td><td>' + stops + '</td><td class="num">' + fmt(x.ageS, 0) + ' s' + (x.late ? ' ' + K.pill('Late', { tone: 'error', size: 'sm' }) : '') + '</td></tr>';
+        return '<tr class="' + (isMine(x.id) ? 'amr-mine' : '') + '"><td><div style="font-weight:500">' + esc(x.id) + (isMine(x.id) ? ' ' + K.pill('Yours', { tone: 'primary', size: 'sm' }) : '') + '</div><div class="fz-caption">' + esc(x.name) + (x.phase ? ' · ' + esc(K.humanize(x.phase)) : '') + '</div></td><td>' + esc(x.robot || '-') + '</td><td>' + stops + '</td><td class="num">' + fmt(x.ageS, 0) + ' s' + (x.late ? ' ' + K.pill('Late', { tone: 'error', size: 'sm' }) : '') + '</td></tr>';
       }).join('') : '<tr><td colspan="4" class="fz-caption">No active missions</td></tr>')
       + '</tbody></table><div class="fz-caption" style="margin:12px 0 6px">Recently finished</div><table class="fz-table"><tbody>'
       + rc.slice(0, 6).map(function (x) {
@@ -441,6 +442,151 @@
     }
     if (AMR.missions) { out.push({ path: ['Fleet manager', 'Missions', 'Queued'], leaf: { value: String(AMR.missions.queueLength) } }); out.push({ path: ['Fleet manager', 'Missions', 'Active'], leaf: { value: String((AMR.missions.active || []).length) } }); }
     return K.treeFromPaths(out);
+  }
+
+  /* ---------- AMR mission request: form + "your missions" tracker ----------
+     The page runs the flow C.amr.requestFlow (same-origin, as the viewer): { action: 'options' } for the pick lists,
+     { action: 'request', ... } to send. The fleet manager's missions topic then shows the mission's phase live. */
+  var MINE_KEY = 'simsAmrMyMissions';
+  AMR.mine = (function () { try { return JSON.parse(localStorage.getItem(MINE_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+  function saveMine() { try { localStorage.setItem(MINE_KEY, JSON.stringify(AMR.mine)); } catch (e) { /* storage off */ } }
+  function isMine(id) { return !!(id && AMR.mine[id]); }
+  function runFlow(flowId, payload) {
+    return fetch(API + '/orchestration/executeFlow', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify({ flowId: flowId, payload: payload }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error((j && (j.message || j.error)) || ('HTTP ' + r.status)); } return j && j.data !== undefined ? j.data : j; }); });
+  }
+  var REQ_STEPS = { transport: ['QUEUED', 'ASSIGNED', 'TO_SOURCE', 'LOADING', 'TO_DESTINATION', 'UNLOADING', 'DONE'], charge: ['QUEUED', 'ASSIGNED', 'TO_CHARGER', 'DONE'], park: ['QUEUED', 'ASSIGNED', 'TO_PARKING', 'DONE'] };
+  var STEP_LABEL = { QUEUED: 'Queued', ASSIGNED: 'Assigned', TO_SOURCE: 'Driving to source', LOADING: 'Loading', TO_DESTINATION: 'Driving to destination', UNLOADING: 'Unloading', TO_CHARGER: 'Driving to charger', TO_PARKING: 'Driving to parking', DONE: 'Done', FAILED: 'Failed', CANCELLED: 'Cancelled' };
+  function findMission(id) {
+    var m = AMR.missions || {}, all = [].concat(m.queued || [], m.active || [], m.recent || []);
+    for (var i = 0; i < all.length; i++) { if (all[i].id === id) { return all[i]; } }
+    return null;
+  }
+  function amrRequest(w, b, el) {
+    var R = el.__req;
+    if (!R) {
+      R = el.__req = { opts: null, err: null, busy: false, last: null };
+      b.innerHTML = '<div class="amr-req"><form class="amr-form" autocomplete="off">'
+        + '<label>Mission type<select name="type"></select></label>'
+        + '<label data-f="from">Source station<select name="from"></select></label>'
+        + '<label data-f="to">Destination<select name="to"></select></label>'
+        + '<label data-f="robot">Robot<select name="robot"></select></label>'
+        + '<label data-f="priority">Priority<select name="priority"></select></label>'
+        + '<label data-f="load">Load / part<select name="load"></select></label>'
+        + '<div class="amr-form-foot"><button type="button" class="amr-btn">Send mission request</button><span class="amr-req-msg fz-caption"></span></div></form>'
+        + '<div class="amr-mine"></div></div>';
+      R.form = b.querySelector('form'); R.msg = b.querySelector('.amr-req-msg'); R.mineEl = b.querySelector('.amr-mine'); R.btn = b.querySelector('.amr-btn');
+      R.form.type.onchange = function () { reqFields(R, true); };
+      /* a button, not a form submit: the dashboard iframe is sandboxed without allow-forms */
+      R.btn.onclick = function () { reqSubmit(R); };
+      R.form.onsubmit = function (ev) { ev.preventDefault(); };
+      reqLoad(R);
+      R.timer = setInterval(function () { reqLoad(R); }, 30000);
+    }
+    reqTracker(R);
+  }
+  function opt(v, label, sel, dis) { return '<option value="' + esc(v) + '"' + (sel ? ' selected' : '') + (dis ? ' disabled' : '') + '>' + esc(label) + '</option>'; }
+  function reqLoad(R) {
+    var flow = (C.amr || {}).requestFlow;
+    if (!flow) { R.msg.textContent = 'No request flow in this layout'; return; }
+    runFlow(flow, { action: 'options' }).then(function (d) {
+      if (!d || !d.ok || !d.options) { throw new Error((d && d.reason) || 'no options'); }
+      var first = !R.opts; R.opts = d.options; R.err = null;
+      reqFill(R, first);
+    }).catch(function (e) { R.err = e.message; if (!R.opts) { R.msg.innerHTML = K.pill('Fleet manager lists unavailable', { tone: 'error', dot: true, size: 'sm' }) + ' ' + esc(e.message); } });
+  }
+  /* fill the selects from the fleet manager's lists, keeping what the user already chose */
+  function reqFill(R, first) {
+    var o = R.opts, f = R.form, keep = {};
+    ['type', 'from', 'to', 'robot', 'priority', 'load'].forEach(function (k) { keep[k] = f[k].value; });
+    var manual = o.types.filter(function (t) { return !t.template; }), tpl = o.types.filter(function (t) { return t.template; });
+    f.type.innerHTML = '<optgroup label="Manual">' + manual.map(function (t) { return opt(t.id, t.name, keep.type ? keep.type === t.id : t.id === 'transport'); }).join('') + '</optgroup>'
+      + '<optgroup label="WMS templates (stations picked by the WMS)">' + tpl.map(function (t) { return opt(t.id, t.name, keep.type === t.id); }).join('') + '</optgroup>';
+    f.robot.innerHTML = opt('any', 'Any available robot', !keep.robot || keep.robot === 'any') + o.robots.map(function (r) {
+      return opt(r.serial, r.serial + ' · ' + r.model + ' · ' + K.humanize(r.state) + ' · ' + r.battery + ' %', keep.robot === r.serial, !r.available);
+    }).join('');
+    f.priority.innerHTML = opt('', 'Default for the type', !keep.priority) + o.priorities.map(function (p) { return opt(p.value, p.label, String(keep.priority) === String(p.value)); }).join('');
+    f.load.innerHTML = opt('', 'None', !keep.load) + o.loads.map(function (l) { return opt(l, l, keep.load === l); }).join('');
+    reqFields(R, false, keep);
+    if (first) { R.msg.textContent = o.stations.length + ' stations · ' + o.robots.filter(function (r) { return r.available; }).length + ' of ' + o.robots.length + ' robots available'; }
+  }
+  /* show the fields the chosen type needs; station lists by kind */
+  function reqFields(R, changed, keep) {
+    var o = R.opts; if (!o) { return; }
+    var f = R.form, t = o.types.filter(function (x) { return x.id === f.type.value; })[0] || o.types[0], k = keep || {};
+    var group = function (list) {
+      var kinds = {}; list.forEach(function (s) { (kinds[s.kind] = kinds[s.kind] || []).push(s); });
+      return Object.keys(kinds).map(function (kd) { return '<optgroup label="' + esc(K.humanize(kd)) + '">' + kinds[kd].map(function (s) { return opt(s.id, s.id + ' · ' + s.name + (s.out ? ' (out of service)' : ''), false, s.out); }).join('') + '</optgroup>'; }).join('');
+    };
+    var pd = o.stations.filter(function (s) { return s.pickDrop; });
+    var show = function (name, on) { R.form.querySelector('[data-f="' + name + '"]').style.display = on ? '' : 'none'; };
+    if (t.id === 'transport') {
+      f.from.innerHTML = opt('', 'Choose…', true) + group(pd); f.to.innerHTML = opt('', 'Choose…', true) + group(pd);
+      if (!changed) { f.from.value = k.from || ''; f.to.value = k.to || ''; }
+      show('from', true); show('to', true); R.form.querySelector('[data-f="to"]').firstChild.textContent = 'Destination';
+    } else if (t.id === 'charge' || t.id === 'park') {
+      var kind = t.id === 'charge' ? 'charger' : 'park';
+      f.to.innerHTML = opt('', 'Nearest free ' + (kind === 'charger' ? 'charger' : 'parking spot'), true) + group(o.stations.filter(function (s) { return s.kind === kind; }));
+      if (!changed) { f.to.value = k.to || ''; }
+      show('from', false); show('to', true); R.form.querySelector('[data-f="to"]').firstChild.textContent = kind === 'charger' ? 'Charger' : 'Parking spot';
+    } else { show('from', false); show('to', false); }
+    show('load', t.id !== 'charge' && t.id !== 'park');
+    /* robots that can run this type */
+    Array.prototype.forEach.call(f.robot.options, function (op) {
+      var r = o.robots.filter(function (x) { return x.serial === op.value; })[0];
+      if (r) { op.disabled = !r.available || (t.robotTypes || []).indexOf(r.type) < 0; }
+    });
+    if (f.robot.selectedOptions[0] && f.robot.selectedOptions[0].disabled) { f.robot.value = 'any'; }
+    f.robot.options[0].disabled = (t.needs || []).indexOf('robot') >= 0;
+    if (f.robot.options[0].disabled && f.robot.value === 'any') { var en = Array.prototype.filter.call(f.robot.options, function (op) { return !op.disabled; })[0]; if (en) { f.robot.value = en.value; } }
+  }
+  function reqSubmit(R) {
+    if (R.busy || !R.opts) { return; }
+    var f = R.form, t = f.type.value;
+    /* the same checks the fleet manager makes, so obvious mistakes never leave the page */
+    if (t === 'transport' && (!f.from.value || !f.to.value)) { R.msg.innerHTML = K.pill('Choose a source and a destination', { tone: 'warning', dot: true, size: 'sm' }); return; }
+    if (t === 'transport' && f.from.value === f.to.value) { R.msg.innerHTML = K.pill('Source and destination are the same station', { tone: 'warning', dot: true, size: 'sm' }); return; }
+    if ((t === 'charge' || t === 'park') && (!f.robot.value || f.robot.value === 'any')) { R.msg.innerHTML = K.pill('Choose the robot', { tone: 'warning', dot: true, size: 'sm' }); return; }
+    var payload = { action: 'request', type: t, robot: f.robot.value, priority: f.priority.value, requestId: 'dash-' + Date.now().toString(36) };
+    if (t === 'transport') { payload.from = f.from.value; payload.to = f.to.value; }
+    if (t === 'charge' || t === 'park') { payload.to = f.to.value; }
+    if (t !== 'charge' && t !== 'park') { payload.load = f.load.value; }
+    R.busy = true; R.btn.disabled = true; R.msg.innerHTML = K.pill('Sending…', { tone: 'info', dot: true, size: 'sm', pulse: true });
+    var t0 = Date.now();
+    runFlow(C.amr.requestFlow, payload).then(function (d) {
+      if (d && d.accepted) {
+        AMR.mine[d.missionId] = { sentAt: t0, acceptedAt: Date.now(), type: t, requestId: payload.requestId, mission: d.mission };
+        var ids = Object.keys(AMR.mine).sort(function (a, b) { return AMR.mine[b].sentAt - AMR.mine[a].sentAt; });
+        ids.slice(8).forEach(function (x) { delete AMR.mine[x]; });
+        saveMine();
+        R.msg.innerHTML = K.pill('Accepted: ' + d.missionId, { tone: 'ok', dot: true, size: 'sm' }) + ' <span>' + esc(Math.round((Date.now() - t0)) + ' ms round trip') + '</span>';
+        R.last = d.missionId; dirty.__amr = 1;
+      } else {
+        R.msg.innerHTML = K.pill('Rejected', { tone: 'error', dot: true, size: 'sm' }) + ' ' + esc((d && d.reason) || 'no answer');
+      }
+    }).catch(function (e) { R.msg.innerHTML = K.pill('Not sent', { tone: 'error', dot: true, size: 'sm' }) + ' ' + esc(e.message); })
+      .then(function () { R.busy = false; R.btn.disabled = false; reqLoad(R); });
+  }
+  /* "your missions": a stepper per mission sent from this browser, from the fleet manager's missions topic */
+  function reqTracker(R) {
+    var ids = Object.keys(AMR.mine).sort(function (a, b) { return AMR.mine[b].sentAt - AMR.mine[a].sentAt; }).slice(0, 4);
+    if (!ids.length) { R.mineEl.innerHTML = '<div class="fz-caption">Missions you send appear here and are highlighted on the map until they finish.</div>'; return; }
+    R.mineEl.innerHTML = '<div class="amr-mine-title">Your missions</div>' + ids.map(function (id) {
+      var me = AMR.mine[id], seen = findMission(id), m = seen || me.mission || { id: id, phase: 'QUEUED', stops: [] };
+      /* remember the last state seen, so a reload (or a mission gone from the recent list) shows where it got to */
+      if (seen && (!me.mission || me.mission.phase !== seen.phase || me.mission.robot !== seen.robot)) { me.mission = seen; saveMine(); }
+      var steps = REQ_STEPS[me.type] || REQ_STEPS.transport, ph = m.phase || (m.result === 'COMPLETED' ? 'DONE' : 'QUEUED'), at = steps.indexOf(ph), times = m.times || {};
+      var t0 = times.QUEUED ? Date.parse(times.QUEUED) : me.sentAt;
+      var fin = ph === 'DONE' || ph === 'FAILED' || ph === 'CANCELLED';
+      var head = '<div class="amr-mine-head"><b>' + esc(id) + '</b> ' + K.pill(STEP_LABEL[ph] || K.humanize(ph), { tone: ph === 'DONE' ? 'ok' : fin ? 'error' : 'info', dot: true, size: 'sm', pulse: !fin })
+        + '<span class="fz-caption">' + esc((m.name || me.type) + ' · ' + (m.stops || []).join(' → ') + (m.robot ? ' · ' + m.robot : ph === 'QUEUED' && m.pinned ? ' · waiting for ' + m.pinned : '') + (m.load ? ' · ' + m.load : '')) + '</span></div>';
+      var bar = '<ol class="amr-steps">' + steps.map(function (s, i) {
+        var st = at < 0 ? '' : i < at || (i === at && s === 'DONE') ? 'done' : i === at ? 'now' : '';
+        var tt = times[s] ? '+' + Math.max(0, Math.round((Date.parse(times[s]) - t0) / 1000)) + ' s' : '';
+        return '<li class="' + st + '"><i></i><span>' + esc(STEP_LABEL[s]) + '</span><em>' + esc(tt) + '</em></li>';
+      }).join('') + '</ol>';
+      return '<div class="amr-mine-row' + (R.last === id ? ' last' : '') + '">' + head + bar + '</div>';
+    }).join('');
   }
 
   function onMessage(ev, bk, stream) {
@@ -790,6 +936,7 @@
         + '<div class="fz-bars"><div class="row"><span>' + esc(w.caption || '') + '</span><div><i style="width:' + pct.toFixed(1) + '%"></i></div><b>' + pct.toFixed(0) + '%</b></div></div><div class="fz-caption">' + ago(s.at) + '</div>';
     } else if (w.type === 'heatmap') { heatmap(w, b, o.el);
     } else if (w.type === 'amrmap') { amrMap(w, b, o.el);
+    } else if (w.type === 'amrrequest') { amrRequest(w, b, o.el);
     } else if (w.type === 'amrrobots') { amrRobots(b);
     } else if (w.type === 'amrmissions') { amrMissions(w, b);
     } else if (w.type === 'amralerts') { amrAlerts(b);

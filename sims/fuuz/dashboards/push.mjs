@@ -2,7 +2,7 @@
 /*
  * push.mjs: write the dashboards into the tenant the records are built in, through its Fuuz MCP server.
  *
- *   node push.mjs [mcpServer=fuuz-reactinfuuz-mesIsa95] [--only flow|screens] [--device <id>]
+ *   node push.mjs [mcpServer=fuuz-reactinfuuz-mesIsa95] [--only flow|flows|screens] [--device <id>]   (flows: the dashboards' own, amr-flow.mjs)
  *
  * Creates (or updates) the shared `simsDeviceDashboard` System flow in module simsShared and one canvas screen per
  * device in its package's module, then deploys each new version. Routes and access records are separate
@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DEVICES } from './devices.mjs';
 import { flow, screen, FLOW_ID } from './build.mjs';
+import { AMR_FLOWS } from './amr-flow.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -45,6 +46,19 @@ if (!only || only === 'flow') {
   }
   console.log('flow', FLOW_ID + ':', out.trim().split('\n')[0]);
   deploy('dataFlow', out, { forceStopPreviousVersions: true });
+}
+/* the dashboards' own flows (the AMR mission request, amr-flow.mjs) */
+if (!only || only === 'flows') {
+  for (const x of AMR_FLOWS) {
+    const version = { description: x.description.split('.')[0], flow: x.flow() };
+    let out = call('system_data_flow_mutations', { operation: 'create', header: { name: x.id, dataFlowTypeId: 'System', moduleId: x.moduleId, description: x.description, active: true }, version }, true);
+    if (out.startsWith('FAILED')) {
+      if (!/already exists|taken|exists/i.test(out)) { throw new Error(out); }
+      out = call('system_data_flow_mutations', { operation: 'update', where: { name: x.id }, version, versionBump: 'minor' });
+    }
+    console.log('flow', x.id + ':', out.trim().split('\n')[0]);
+    deploy('dataFlow', out, { forceStopPreviousVersions: true });
+  }
 }
 if (!only || only === 'screens') {
   for (const d of DEVICES.filter(x => !devOnly || x.device === devOnly)) {

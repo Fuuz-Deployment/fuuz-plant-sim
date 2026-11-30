@@ -176,6 +176,7 @@ export class FleetPublisher {
     for (const [ev, fn] of this.handlers) { sim.on(ev, fn); }
     this.off = fleet.on((kind, p) => {
       if (kind === 'robot') { const a = this.agvs.get(p.serial); if (a) { a.dirty = true; } this.missionsDirty = true; }
+      else if (kind === 'mission') { this.missionsDirty = true; }
       else if (kind === 'event') { this.missionsDirty = true; this.serial(() => this.fleetPub('events', p, false)); }
     });
   }
@@ -194,7 +195,9 @@ export class FleetPublisher {
       clientId: () => this.clientId('fleet-manager'),
       info: () => ({ base: this.fleetTopic() }),
       will: () => ({ topic: this.fleetTopic() + '/status', payload: this.status('offline'), qos: 1, retain: true }),
+      onMessage: (t, p) => this._onRequest(t, p),
       onConnect: async c => {
+        await c.subscribe([this.fleetTopic() + '/missions/request'], 1);
         await c.publish(this.fleetTopic() + '/status', this.status('online'), { qos: 1, retain: true });
         this.missionsDirty = true; await this.publishFleet();
       }
@@ -207,6 +210,16 @@ export class FleetPublisher {
     await Promise.all([...agvs.map(a => a.stop().catch(() => {})), fc ? fc.end(async c => { await c.publish(this.fleetTopic() + '/status', this.status('offline'), { qos: 1, retain: true }); }).catch(() => {}) : null]);
   }
   async rebuild(why) { this.sim.log.add({ dir: 'info', summary: 'reconnecting every session: ' + why }); await this.stopAll(); this.build(); }
+
+  /* <fleetTopic>/missions/request {type, from, to, robot, priority, load, requestId} → <fleetTopic>/missions/reply */
+  _onRequest(topic, payload) {
+    let req;
+    try { req = JSON.parse(payload.toString('utf8')); } catch { req = null; }
+    const res = req && typeof req === 'object' ? this.fleet.requestMission(req, 'MQTT') : { accepted: false, reason: 'invalid JSON', requestId: null };
+    this.fleetConn?.log('in', `mission request over MQTT: ${res.accepted ? 'accepted ' + res.missionId : 'rejected: ' + res.reason}`);
+    this.missionsDirty = true;
+    this.serial(() => this.fleetPub('missions/reply', { timestamp: new Date().toISOString(), ...res }, false));
+  }
 
   async fleetPub(sub, body, retain) {
     const c = this.fleetConn;
@@ -224,7 +237,7 @@ export class FleetPublisher {
   }
   async publishMissions(force) {
     const m = this.fleet.missions();
-    const sig = JSON.stringify([m.queued.map(x => x.id + x.state), m.active.map(x => x.id + x.leg + x.robot), m.recent.map(x => x.id)]);
+    const sig = JSON.stringify([m.queued.map(x => x.id + x.phase), m.active.map(x => x.id + x.phase + x.robot), m.recent.map(x => x.id)]);
     if (!force && sig === this.lastMissions) { this.missionsDirty = false; return; }
     this.lastMissions = sig; this.missionsDirty = false;
     await this.fleetPub('missions', m, true);
@@ -287,29 +300,37 @@ export class FleetPublisher {
         if (req.method === 'GET' && p === '/api/v1/missions') { return send(res, 200, f.missions()); }
         if (req.method === 'GET' && p === '/api/v1/map') { return send(res, 200, { ...SITE, blocked: [...f.blocked.keys()] }); }
         if (req.method === 'GET' && p === '/api/v1/events') { return send(res, 200, f.events.slice(-50).reverse()); }
-        if (req.method === 'POST' && p === '/api/v1/missions') {
+        if (req.method === 'GET' && p === '/api/v1/mission-options') { return send(res, 200, f.requestOptions()); }
+        if (req.method === 'GET' && p.startsWith('/api/v1/missions/')) {
+          const id = decodeURIComponent(p.split('/').pop());
+          const m = f.queue.find(x => x.id === id) || f.active.get(id);
+          const d = m ? f.missionView(m) : f.done.find(x => x.id === id);
+          return d ? send(res, 200, d) : send(res, 404, { error: 'no mission ' + id });
+        }
+        /* POST /api/v1/missions: 201 with the mission, or 400 with the reason. POST /api/v1/mission-requests: always 200
+           with { accepted, missionId, mission } or { accepted: false, reason } (for clients that treat 4xx as a failure). */
+        if (req.method === 'POST' && (p === '/api/v1/missions' || p === '/api/v1/mission-requests')) {
           let b = '';
           req.on('data', d => { b += d; if (b.length > 65536) { req.destroy(); } });
           req.on('end', () => {
             let body;
-            try { body = JSON.parse(b || '{}'); } catch { return send(res, 400, { error: 'invalid JSON' }); }
-            const m = f.newMission(String(body.type || ''), { priority: +body.priority || undefined, source: 'REST' });
-            if (!m) { return send(res, 400, { error: 'type must be one of putaway, outbound, replenish, milkrun, empties (or the queue is full)' }); }
-            f.event('INFO', 'mission', `${m.id} ${m.name} requested over REST`, null, m.id);
+            try { body = JSON.parse(b || '{}'); } catch { return send(res, p.endsWith('requests') ? 200 : 400, { accepted: false, reason: 'invalid JSON', error: 'invalid JSON' }); }
+            const r = f.requestMission(body && typeof body === 'object' ? body : {}, String(body?.source || '').slice(0, 24) || 'REST');
             this.missionsDirty = true;
-            return send(res, 201, f.missionView(m));
+            if (p.endsWith('requests')) { return send(res, 200, r); }
+            return r.accepted ? send(res, 201, r.mission) : send(res, 400, { error: r.reason });
           });
           return;
         }
         if (req.method === 'DELETE' && p.startsWith('/api/v1/missions/')) {
           const id = decodeURIComponent(p.split('/').pop()), i = f.queue.findIndex(m => m.id === id);
           if (i < 0) { return send(res, 404, { error: 'no queued mission ' + id }); }
-          const [m] = f.queue.splice(i, 1); m.state = 'CANCELLED';
+          const [m] = f.queue.splice(i, 1); m.state = 'CANCELLED'; f.setPhase(m, 'CANCELLED');
           f.event('INFO', 'mission', `${m.id} cancelled over REST`, null, m.id);
           this.missionsDirty = true;
           return send(res, 200, f.missionView(m));
         }
-        send(res, 404, { error: 'not found', endpoints: ['GET /api/v1/status', 'GET /api/v1/kpi', 'GET /api/v1/robots[/<serial>]', 'GET /api/v1/missions', 'POST /api/v1/missions {type, priority}', 'DELETE /api/v1/missions/<id>', 'GET /api/v1/map', 'GET /api/v1/events'] });
+        send(res, 404, { error: 'not found', endpoints: ['GET /api/v1/status', 'GET /api/v1/kpi', 'GET /api/v1/robots[/<serial>]', 'GET /api/v1/missions[/<id>]', 'GET /api/v1/mission-options', 'POST /api/v1/missions {type, from, to, robot, priority, load}', 'POST /api/v1/mission-requests', 'DELETE /api/v1/missions/<id>', 'GET /api/v1/map', 'GET /api/v1/events'] });
       } catch (e) { send(res, 500, { error: e.message }); }
     });
     await new Promise((resolve, reject) => { this.http.once('error', reject); this.http.listen(port, process.env.REST_HOST || '0.0.0.0', resolve); });

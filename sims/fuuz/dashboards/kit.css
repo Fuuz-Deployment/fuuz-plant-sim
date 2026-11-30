@@ -217,3 +217,35 @@ svg text{font-family:var(--mes-font)}
 .amr-events{max-height:420px;overflow:auto}
 .amr-ev{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--mes-divider)}
 .amr-evtx{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* AMR mission request form and "your missions" tracker */
+.amr-req{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px}
+@media (max-width:1000px){.amr-req{grid-template-columns:1fr}}
+.amr-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 16px;align-content:start}
+.amr-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mes-text-secondary);min-width:0}
+.amr-form select{font:400 14px/20px var(--mes-font);letter-spacing:normal;text-transform:none;color:var(--mes-text-primary);background:var(--mes-bg-card);border:1px solid var(--mes-border-control);border-radius:var(--mes-radius-chip);padding:7px 8px;min-width:0;width:100%}
+.amr-form select:focus{outline:2px solid var(--mes-focus);outline-offset:1px}
+.amr-form-foot{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px}
+.amr-btn{font:500 14px/20px var(--mes-font);letter-spacing:.03em;padding:8px 18px;border-radius:var(--mes-radius-chip);border:1px solid var(--mes-primary-dark);background:var(--mes-primary);color:var(--mes-primary-ink);cursor:pointer}
+.amr-btn:hover{filter:brightness(1.05)}.amr-btn:disabled{opacity:.55;cursor:progress}
+.amr-btn:focus-visible{outline:2px solid var(--mes-focus);outline-offset:2px}
+.amr-mine{min-width:0}
+.amr-mine-title{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mes-text-secondary);margin-bottom:6px}
+.amr-mine-row{border:1px solid var(--mes-divider);border-radius:var(--mes-radius-card);padding:10px 12px;margin-bottom:8px}
+.amr-mine-row.last{border-color:var(--mes-primary);box-shadow:inset 3px 0 0 var(--mes-primary)}
+.amr-mine-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.amr-mine-head .fz-caption{flex-basis:100%}
+.amr-steps{list-style:none;margin:8px 0 0;padding:0;display:flex;gap:2px}
+.amr-steps li{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mes-text-secondary)}
+.amr-steps li i{display:block;height:6px;border-radius:3px;background:var(--mes-bg-row-alt);border:1px solid var(--mes-divider)}
+.amr-steps li.done i{background:var(--mes-status-ok-graphic);border-color:var(--mes-status-ok-graphic)}
+.amr-steps li.now i{background:var(--mes-status-info-graphic);border-color:var(--mes-status-info-graphic);animation:amr-pulse 1.4s ease-in-out infinite}
+.amr-steps li.now span{color:var(--mes-text-primary);font-weight:600}
+.amr-steps li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amr-steps li em{font-style:normal;font-variant-numeric:tabular-nums}
+@keyframes amr-pulse{50%{opacity:.45}}
+.amr-bot[data-mine="1"] .amr-body{stroke:var(--mes-primary);stroke-width:3.5}
+.amr-bot[data-mine="1"] .amr-tagbg{fill:var(--mes-primary);stroke:var(--mes-primary-dark)}
+.amr-bot[data-mine="1"] .amr-tagtx{fill:var(--mes-primary-ink)}
+.amr-path.mine{stroke-width:4;opacity:1;stroke-dasharray:9 5}
+.amr-table tr.amr-mine td,.fz-table tr.amr-mine td{box-shadow:inset 0 0 0 9999px color-mix(in srgb,var(--mes-primary) 14%,transparent)}
+@media (prefers-reduced-motion:reduce){.amr-steps li.now i{animation:none}}

@@ -80,9 +80,21 @@ DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT`. 
 
 ## Fleet REST API (port 8090, host 8053)
 
-`GET /api/v1/status`, `/kpi`, `/robots`, `/robots/<serial>`, `/missions`, `/map`, `/events`;
-`POST /api/v1/missions {"type": "putaway|outbound|replenish|milkrun|empties", "priority": 1-3}`;
-`DELETE /api/v1/missions/<id>` (queued only).
+`GET /api/v1/status`, `/kpi`, `/robots`, `/robots/<serial>`, `/missions`, `/missions/<id>`, `/map`, `/events`,
+`/mission-options` (pick lists: types, stations, robots, priorities, loads);
+`POST /api/v1/missions {"type", "from", "to", "robot", "priority", "load", "requestId"}` (201 or 400 with the reason);
+`POST /api/v1/mission-requests` (the same, always 200 `{accepted, missionId, mission}` / `{accepted: false, reason}`);
+`DELETE /api/v1/missions/<id>` (queued only). Over MQTT: `acme/columbus-dc/fleet/missions/request` → `…/missions/reply`.
+Types, validation and the mission lifecycle: [PROTOCOL.md § 2.1](PROTOCOL.md).
+
+## Mission requests from the Fuuz dashboard
+
+The dashboard's **Send mission request** panel lists the fleet manager's types, stations, robots, priorities and loads,
+and sends the request through the System flow `simsAmrMissionRequest`, which calls this REST API through the HTTP Client
+device `simsAmrFleetRest` on the gateway. It shows the accepted mission id or the rejection reason, and then follows
+the mission (queued → assigned → driving to source → loading → driving to destination → unloading → done, with the
+time of each step). Until the mission finishes, its robot and path are highlighted on the map and its rows are marked
+"Yours".
 
 ## Scenarios and controls
 

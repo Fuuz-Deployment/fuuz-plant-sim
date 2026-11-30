@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Simulator } from '@plant-sim/sim-core';
 import { FleetRuntime } from '../src/fleet.mjs';
-import { SITE, ROBOTS, TYPES, MISSIONS, nodeById } from '../src/site.mjs';
+import { SITE, ROBOTS, TYPES, MISSIONS, nodeById, stationById as ST } from '../src/site.mjs';
+const stationById = id => ST[id]?.kind;
 import { stateBody, factsheetBody } from '../src/vda.mjs';
 import { validateAddress, validateSettings } from '../src/server/index.mjs';
 import { buildPreset } from '../scripts/make-preset.mjs';
@@ -255,4 +256,75 @@ test('controls validate: unknown fleet settings and addresses are refused', () =
   assert.deepEqual(validateAddress({ address: { robot: 'PM-01', field: 'Battery' } }), []);
   assert.ok(validateAddress({ address: { robot: 'XX-9', field: 'Battery' } }).length);
   assert.ok(validateAddress({ address: { fleetControl: 'Nope' } }).length);
+});
+
+test('mission request: a transport on a chosen robot runs queued → assigned → to source → loading → to destination → unloading → done', async () => {
+  const s = make(QUIET);
+  const r = s.robot('CB-02');
+  /* the request must wait for CB-02 to finish whatever it is doing, then run on CB-02 only */
+  const res = s.f.requestMission({ type: 'transport', from: 'RK-03', to: 'PACK-1', robot: 'CB-02', priority: 1, load: 'P-20817 Wiring harness kit', requestId: 'req-1' }, 'test');
+  assert.equal(res.accepted, true, res.reason);
+  assert.match(res.missionId, /^M-\d+$/);
+  assert.equal(res.mission.phase, 'QUEUED');
+  assert.equal(res.mission.requestId, 'req-1');
+  assert.ok(s.f.missions().queued.some(m => m.id === res.missionId), 'in the queue at once');
+  const phases = [];
+  let sawLoad = false;
+  const done = await s.run(3600, {
+    each: () => {
+      const m = s.f.queue.find(x => x.id === res.missionId) || s.f.active.get(res.missionId) || s.f.done.find(x => x.id === res.missionId);
+      if (m && phases[phases.length - 1] !== m.phase) { phases.push(m.phase); }
+      if (r.loads.some(l => l.loadId === 'P-20817 Wiring harness kit')) { sawLoad = true; }
+    },
+    until: () => s.f.done.some(x => x.id === res.missionId)
+  });
+  assert.ok(done, 'finished, phases ' + phases.join(' > '));
+  const d = s.f.done.find(x => x.id === res.missionId);
+  assert.equal(d.robot, 'CB-02');
+  assert.equal(d.result, 'COMPLETED');
+  assert.deepEqual(d.stops, ['RK-03', 'PACK-1']);
+  /* a phase may be shorter than one fake tick, so check the order of what was seen and that every step has a time */
+  const ORDER = ['QUEUED', 'ASSIGNED', 'TO_SOURCE', 'LOADING', 'TO_DESTINATION', 'UNLOADING', 'DONE'];
+  assert.deepEqual(phases, [...phases].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)), 'phases in order: ' + phases.join(' > '));
+  for (const p of ORDER) { assert.ok(d.times[p], 'time for ' + p); }
+  assert.ok(sawLoad, 'the requested load rode on the robot');
+  assert.ok(s.events.some(e => e.type === 'request' && e.missionId === res.missionId));
+});
+
+test('mission request: rejected with a reason for bad input or an unavailable robot', () => {
+  const s = make(QUIET);
+  const why = req => s.f.requestMission(req, 'test').reason || '';
+  assert.match(why({ type: 'teleport' }), /unknown mission type/);
+  assert.match(why({ type: 'transport', from: 'RK-03' }), /choose a destination/);
+  assert.match(why({ type: 'transport', from: 'XX-1', to: 'PACK-1' }), /unknown station XX-1/);
+  assert.match(why({ type: 'transport', from: 'RK-03', to: 'RK-03' }), /same station/);
+  assert.match(why({ type: 'transport', from: 'CHG-1', to: 'PACK-1' }), /cannot be a source/);
+  assert.match(why({ type: 'transport', from: 'RK-03', to: 'PACK-1', robot: 'ZZ-9' }), /unknown robot/);
+  assert.match(why({ type: 'transport', from: 'RK-03', to: 'PACK-1', priority: 7 }), /priority/);
+  assert.match(why({ type: 'transport', from: 'RK-03', to: 'PACK-1', load: '<script>' }), /load/);
+  assert.match(why({ type: 'milkrun', robot: 'PM-01' }), /pallet robot/);
+  assert.match(why({ type: 'charge' }), /choose a robot/);
+  s.f.doFault(s.robot('PM-03'));
+  assert.match(why({ type: 'transport', from: 'RCV-1', to: 'RK-01', robot: 'PM-03' }), /PM-03 is not available: faulted/);
+  s.robot('CB-01').battery = 10;
+  assert.match(why({ type: 'transport', from: 'RK-01', to: 'PACK-1', robot: 'CB-01' }), /battery is low/);
+  for (const r of s.f.robots) { s.f.doFault(r); }
+  assert.match(why({ type: 'transport', from: 'RK-01', to: 'PACK-1' }), /no .* robot is available/);
+  assert.ok(s.events.filter(e => e.type === 'request' && e.level === 'WARNING').length >= 12);
+});
+
+test('mission request: send a robot to charge; the options list the site', async () => {
+  const s = make(QUIET);
+  const o = s.f.requestOptions();
+  assert.ok(['transport', 'charge', 'park', 'putaway', 'milkrun'].every(t => o.types.some(x => x.id === t)));
+  assert.equal(o.robots.length, 10);
+  assert.ok(o.stations.filter(x => x.pickDrop).length >= 20);
+  assert.ok(o.stations.some(x => x.kind === 'charger'));
+  assert.ok(o.loads.length && o.priorities.length === 3);
+  const r = s.robot('PM-04');
+  const res = s.f.requestMission({ type: 'charge', robot: 'PM-04' }, 'test');
+  assert.equal(res.accepted, true, res.reason);
+  assert.ok(await s.run(3600, { until: () => s.f.done.some(x => x.id === res.missionId) }), 'done');
+  assert.equal(s.f.done.find(x => x.id === res.missionId).phase, 'DONE');
+  assert.equal(stationById(r.node), 'charger');
 });

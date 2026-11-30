@@ -35,7 +35,7 @@ export function records() {
     policy: { id: POLICY, name: 'Plant Simulators: view dashboards', description: 'Open the plant simulator dashboards, run their render flow, read device status and stream device subscriptions.',
       policy: { statements: [
         { effect: 'allow', actions: ['screen:*'], resources: DEVICES.map(d => 'screen:' + d.screenId), rules: [] },
-        { effect: 'allow', actions: ['orchestration:executeFlow'], resources: ['orchestration:dataFlow:' + FLOW_ID], rules: [] },
+        { effect: 'allow', actions: ['orchestration:executeFlow'], resources: ['orchestration:dataFlow:' + FLOW_ID, ...DEVICES.flatMap(d => d.flows || []).map(f => 'orchestration:dataFlow:' + f)], rules: [] },
         { effect: 'allow', actions: ['graphql:query'], resources: ['graphql:system:internetOfThings:*'], rules: [] },
         { effect: 'allow', actions: ['websocket:*'], resources: ['websocket:deviceSubscription:*'], rules: [] }
       ] } },

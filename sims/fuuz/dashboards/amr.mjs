@@ -4,10 +4,12 @@
  * kind 'amr': the page parses the five mqttTopics subscriptions itself (page.js ingestAmr): VDA 5050 state /
  * visualization / connection / factsheet per robot, and the fleet manager's kpi / missions / events / status.
  * Fleet KPIs become keys 'k:<field>' (tiles, trends), each robot's battery 'r:<serial>:battery'.
- * Widgets: amrmap (live site map, drawn from `amr.site`), amrrobots (one row per robot), amrmissions {which:
+ * Widgets: amrmap (live site map, drawn from `amr.site`), amrrequest (the mission request form and the "your missions"
+ * tracker, through the flow `amr.requestFlow`), amrrobots (one row per robot), amrmissions {which:
  * queue|active}, amralerts (active robot errors, closed aisles, chargers), amrevents (fleet event log), tree source 'amr'.
  */
 import { SITE, ROBOTS, TYPES } from '../../apps/mqtt-amr-fleet/src/site.mjs';
+import { REQUEST_FLOW } from './amr-flow.mjs';
 
 const G = 'plant-sim-gateway';
 const TEAL = '#00897b', BLUE = '#0288d1', AMBER = '#ed6c02', PURPLE = '#3949ab', GREEN = '#2e7d32';
@@ -28,7 +30,9 @@ export const AMR = {
   screen: 'Plant Sim AMR Fleet Dashboard', route: 'AMR Fleet Dashboard', icon: 'amr',
   title: 'ACME Columbus DC · AMR Fleet', subtitle: 'VDA 5050 2.0 over MQTT · 10 autonomous mobile robots (pallet movers, cart robots, tuggers) and their fleet manager',
   chips: ['MQTT', 'mqttClient', 'VDA 5050 2.0', '10 AMRs', 'Fleet manager KPIs'],
-  amr: { site, robots, fleetPrefix: 'acme/columbus-dc/fleet' },
+  amr: { site, robots, fleetPrefix: 'acme/columbus-dc/fleet', requestFlow: REQUEST_FLOW },
+  /* flows the dashboard runs besides the shared render flow (access.mjs allows them, package.mjs ships them) */
+  flows: [REQUEST_FLOW],
   subs: {
     state: { label: 'VDA 5050 state', note: 'uagv/v2/<manufacturer>/+/state: order, position, battery, loads, actions, errors' },
     visualization: { label: 'VDA 5050 visualization', note: 'uagv/v2/<manufacturer>/+/visualization: position and velocity, 1 Hz' },
@@ -47,6 +51,7 @@ export const AMR = {
       { type: 'kpi', key: 'k:avgBatteryPct', label: 'Avg battery', unit: '%', dp: 0 },
       { type: 'counter', key: 'k:missionsCompletedShift', label: 'Completed this shift' } ] },
     { title: 'Live fleet map', cols: 'g1', widgets: [{ type: 'amrmap', label: 'ACME Columbus DC · map COL-DC-L1', subtitle: 'Robots from VDA 5050 visualization / state · planned paths from the order · chargers and closed aisles from the fleet manager' }] },
+    { title: 'Send a mission', cols: 'g1', widgets: [{ type: 'amrrequest', label: 'Send mission request', subtitle: 'Pick from the fleet manager lists. The request goes through Fuuz (flow simsAmrMissionRequest, HTTP Client) to the fleet manager and runs live on the map.' }] },
     { title: 'Robots', cols: 'g1', widgets: [{ type: 'amrrobots', label: 'Fleet status', subtitle: 'One row per robot: state, battery, mission and order, position, errors' }] },
     { title: 'Missions', cols: 'g2', widgets: [
       { type: 'amrmissions', which: 'active', label: 'Active and recent missions' },

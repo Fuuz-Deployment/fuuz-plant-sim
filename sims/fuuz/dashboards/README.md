@@ -31,7 +31,10 @@ The four factory layouts live in `factories.mjs` (appended to `DEVICES`). Extra 
 The AMR fleet layout lives in `amr.mjs` (`kind: 'amr'`): page.js parses the VDA 5050 and fleet-manager topics itself
 (`ingestAmr`), fleet KPIs become keys `k:<field>`, and the widgets `amrmap` (the site map from `amr.site`, robots moved
 by CSS transitions, planned paths, chargers, closed aisles, a details panel), `amrrobots`, `amrmissions`, `amralerts`,
-`amrevents` and the tree source `amr` render it.
+`amrevents` and the tree source `amr` render it. `amrrequest` is the mission request form: it runs the dashboard's own
+System flow `simsAmrMissionRequest` (`amr-flow.mjs`, pushed with `node push.mjs --only flows`; layouts list such flows
+in `flows`, which `access.mjs` allows and `package.mjs` ships) and tracks the missions you sent. The form uses a
+button, not a form submit: the dashboard iframe is sandboxed without `allow-forms`.
 
 ## How it works
 

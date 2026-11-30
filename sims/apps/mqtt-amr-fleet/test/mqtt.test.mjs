@@ -204,6 +204,33 @@ test('REST: robots, kpi, map; POST a mission, it appears in the queue topic', as
   await api(ui, 'PUT', '/api/device', { run: 'run' });
 });
 
+test('mission request: REST (accepted / rejected) and MQTT request → reply; the request shows in the missions topic with its phase', async () => {
+  const opts = await api(rest, 'GET', '/api/v1/mission-options');
+  assert.equal(opts.status, 200);
+  assert.ok(opts.body.types.some(t => t.id === 'transport') && opts.body.stations.length > 20);
+  const from = msgs.length;
+  const ok = await api(rest, 'POST', '/api/v1/mission-requests', { type: 'transport', from: 'RK-02', to: 'PACK-2', priority: 1, load: 'P-31005 Seat frame', requestId: 'rest-1' });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.accepted, true, ok.body.reason);
+  const id = ok.body.missionId;
+  await waitFor(on(FLEET + '/missions', x => [...x.queued, ...x.active].some(m => m.id === id && m.requestId === 'rest-1') || x.recent.some(m => m.id === id)), 15000, from);
+  /* it is assigned and runs: wait for a later phase, whatever its exact timing */
+  await waitFor(on(FLEET + '/missions', x => x.active.some(m => m.id === id && m.phase !== 'QUEUED') || x.recent.some(m => m.id === id)), 60000, from);
+  const no = await api(rest, 'POST', '/api/v1/mission-requests', { type: 'transport', from: 'RK-02', to: 'NOWHERE' });
+  assert.equal(no.status, 200);
+  assert.equal(no.body.accepted, false);
+  assert.match(no.body.reason, /unknown station NOWHERE/);
+  assert.equal((await api(rest, 'POST', '/api/v1/missions', { type: 'transport', from: 'RK-02' })).status, 400);
+  await client.publishAsync(FLEET + '/missions/request', JSON.stringify({ type: 'park', robot: 'TUG-01', requestId: 'mqtt-1' }));
+  const rep = await waitFor(on(FLEET + '/missions/reply', x => x.requestId === 'mqtt-1'), 15000, from);
+  assert.equal(rep.j.accepted, true, rep.j.reason);
+  assert.match(rep.j.missionId, /^M-\d+$/);
+  await client.publishAsync(FLEET + '/missions/request', JSON.stringify({ type: 'charge', requestId: 'mqtt-2' }));
+  const rej = await waitFor(on(FLEET + '/missions/reply', x => x.requestId === 'mqtt-2'), 15000, from);
+  assert.equal(rej.j.accepted, false);
+  assert.match(rej.j.reason, /choose a robot/);
+});
+
 test('comm loss: every robot Will fires (CONNECTIONBROKEN), fleet status offline; then ONLINE again', async () => {
   const from = msgs.length;
   await api(ui, 'POST', '/api/faults', { target: 'device', type: 'commLoss', durationS: 2 });

@@ -310,8 +310,8 @@
     {
       "id": "simsAmr",
       "name": "Plant Sim AMR Fleet",
-      "version": "1.0.0",
-      "description": "Autonomous mobile robot fleet over MQTT (sims/apps/mqtt-amr-fleet): 10 AMRs (pallet movers, cart robots, tuggers) in the ACME Columbus distribution center speaking VDA 5050 2.0, plus their fleet manager. The mqttClient device on the shared broker (mqtt-broker) with 5 topic subscriptions: VDA 5050 state, visualization, connection and factsheet per robot, and the fleet manager's KPIs, missions and events; a live dashboard with the fleet map.",
+      "version": "1.1.0",
+      "description": "Autonomous mobile robot fleet over MQTT (sims/apps/mqtt-amr-fleet): 10 AMRs (pallet movers, cart robots, tuggers) in the ACME Columbus distribution center speaking VDA 5050 2.0, plus their fleet manager. The mqttClient device on the shared broker (mqtt-broker) with 5 topic subscriptions: VDA 5050 state, visualization, connection and factsheet per robot, and the fleet manager's KPIs, missions and events, and an HTTP Client on the fleet manager's REST API; a live dashboard with the fleet map and a mission request form (flow simsAmrMissionRequest).",
       "tags": [
         "mqtt",
         "vda5050",
@@ -320,15 +320,26 @@
         "intralogistics",
         "simulator"
       ],
-      "device": "simsAmrFleetMqtt",
-      "subscriptions": [
-        "state",
-        "visualization",
-        "connection",
-        "factsheet",
-        "fleet"
+      "versionNotes": "1.1.0: mission requests from the dashboard: the fleet manager REST device (HTTP Client), the simsAmrMissionRequest flow, the request form and live tracking of your missions; the policy allows the new flow. 1.0.0: first release. Device, 5 VDA 5050 / fleet manager topic subscriptions, live dashboard with the fleet map, route and the shared Plant Simulators role.",
+      "devices": [
+        {
+          "id": "simsAmrFleetMqtt",
+          "subscriptions": [
+            "state",
+            "visualization",
+            "connection",
+            "factsheet",
+            "fleet"
+          ]
+        },
+        {
+          "id": "simsAmrFleetRest",
+          "subscriptions": []
+        }
       ],
-      "versionNotes": "1.0.0: first release. Device, 5 VDA 5050 / fleet manager topic subscriptions, live dashboard with the fleet map, route and the shared Plant Simulators role."
+      "flows": [
+        "simsAmrMissionRequest"
+      ]
     }
   ],
   "versionNotes": "1.1.0: a live dashboard screen for the device (route, module, the shared simsDeviceDashboard render flow), the shared Plant Simulators role with its policy group and policy, and subscriptions that publish every scan. 1.0.0: the device, its gateway link and its subscriptions."
