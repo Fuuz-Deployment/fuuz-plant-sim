@@ -98,7 +98,19 @@ export function flow() {
   ] };
 }
 
+/* what the Event Console streams, in words: the device itself, or another device's subscription (MTConnect, i3X) */
+function consoleSource(d) {
+  const s = !d.streamDevice && d.streams && d.streams.length && d.streams.every(x => x.subKey) ? d.streams[0] : null;
+  if (s) { return { name: s.subKey, from: s.device + " subscription " + s.subKey }; }
+  return { name: d.subKey || d.device, from: d.streamDevice ? d.streamDevice + " subscription " + d.subKey : d.device };
+}
 export function bindingExpr(d) {
+  /* When every stream is another device's subscription (i3X: the HTTP Client device has none, the edge flow posts into
+     the ingest server's), the Event Console follows the first stream. */
+  if (!d.streamDevice && d.streams && d.streams.length && d.streams.every(s => s.subKey)) {
+    const s = d.streams[0];
+    d = { ...d, driverType: s.driverType || d.driverType, driver: s.driver || d.driver, streamDevice: s.device, subType: s.subType || d.subType, subKey: s.subKey };
+  }
   const dev = d.streamDevice || d.device;
   return '"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.' + [d.driverType, d.driver, dev, d.gateway, d.subType, d.subKey ? `sims.${dev}.${d.subKey}` : '#'].join('.') + '"';
 }
@@ -123,9 +135,9 @@ export function screen(d) {
       query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, d.package + 'DashboardDisplay', 'dashInner', [], false)
   } } }, { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
     ROOT: node('Screen', { ...rootProps, padding: 0, removeOuterMargin: false }, 'Screen', null, ['consoleBox']),
-    consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + (d.subKey || d.device), collapsible: false,
+    consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + consoleSource(d).name, collapsible: false,
       background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
-    console: node('EventConsoleAdapter', { label: 'Every message from ' + d.device + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
+    console: node('EventConsoleAdapter', { label: 'Every message from ' + consoleSource(d).from + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
       subscribeOnMount: true, padding: 8, width: '100%', height: '640px' }, d.package + 'EventConsole', 'consoleBox', [], false)
   } } }] };
 }
