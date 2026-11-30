@@ -42,11 +42,17 @@ test('reads: REAL member, DINT, STRING member, array element, program tag', asyn
   const hb = new Tag('Heartbeat');
   const amps = new Tag('Motor[1].Amps');
   const prog = new Tag('CycleCount', 'MainProgram');
+  /* the sim keeps ticking while the reads travel, so each value must lie between the sim's value just before and
+     just after the reads (a slow runner can tick between the read and the comparison) */
+  const ids = ['Line_Speed', 'M1_Amps', 'Main_CycleCount'];
+  const before = Object.fromEntries(ids.map(id => [id, ctx.sim.get(id).value]));
   for (const t of [speed, hb, amps, prog]) { await plc.readTag(t); }
-  assert.ok(Math.abs(speed.value - ctx.sim.get('Line_Speed').value) < 0.01);
+  const after = Object.fromEntries(ids.map(id => [id, ctx.sim.get(id).value]));
+  const within = (v, id, tol) => v >= Math.min(before[id], after[id]) - tol && v <= Math.max(before[id], after[id]) + tol;
+  assert.ok(within(speed.value, 'Line_Speed', 0.01), `Line.Speed ${speed.value} not within ${before.Line_Speed}..${after.Line_Speed}`);
   assert.equal(typeof hb.value, 'number');
-  assert.ok(Math.abs(amps.value - ctx.sim.get('M1_Amps').value) < 0.01);
-  assert.equal(prog.value, ctx.sim.get('Main_CycleCount').value);
+  assert.ok(within(amps.value, 'M1_Amps', 0.01), `Motor[1].Amps ${amps.value} not within ${before.M1_Amps}..${after.M1_Amps}`);
+  assert.ok(within(prog.value, 'Main_CycleCount', 0), `CycleCount ${prog.value} not within ${before.Main_CycleCount}..${after.Main_CycleCount}`);
 });
 
 test('writes reach the core: REAL setpoint, DINT, a bit of a DINT', async () => {
