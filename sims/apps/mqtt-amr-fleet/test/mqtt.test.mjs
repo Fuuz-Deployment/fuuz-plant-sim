@@ -191,6 +191,7 @@ test('REST: robots, kpi, map; POST a mission, it appears in the queue topic', as
   assert.equal(robots.body.length, 10);
   assert.ok(robots.body.every(r => r.position.mapId === 'COL-DC-L1'));
   assert.equal((await api(rest, 'GET', '/api/v1/robots/TUG-01')).body.model, 'VM-T3');
+  for (const p of ['/', '/api/v1', '/api/v1/status']) { const s = await api(rest, 'GET', p); assert.equal(s.status, 200, p); assert.equal(s.body.robots, 10, p); } /* a client's connection check on the base URL */
   assert.equal((await api(rest, 'GET', '/api/v1/map')).body.nodes.length > 60, true);
   assert.equal((await api(rest, 'GET', '/api/v1/kpi')).body.robotsTotal, 10);
   const from = msgs.length;

@@ -106,3 +106,7 @@ That's how the 1.2.0 native packages and MTConnect 1.1.0 installed cleanly over 
 All 14 dashboards stream live there, and the Plant Simulators role's menu links all of them:
 Food Plant, MES, Logix, Robot and MQTT 1.2.0, MTConnect 1.1.0, AI Data Center 1.0.0, and the Aerospace, Cheese,
 Distillery and Auto Assembly factories 1.0.0, and Energy, Siemens S7 (OPC UA) and i3X Packaging Line 1.0.0 (2026-11-30; 17 dashboards). The .fuuz files are exported from mesIsa95 and linter clean.
+
+AMR Fleet 1.1.0 (2026-11-30, 18 dashboards) installed with the workaround above (it shares `mqttTopics`): all 5
+subscriptions report, and a mission request from the isa88 dashboard (M-8051, RCV-1 → RK-03) was accepted in a 500 ms
+round trip, assigned to CB-01 at once and done after 237 s, with every step shown in the tracker.

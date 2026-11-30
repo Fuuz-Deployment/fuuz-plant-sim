@@ -293,7 +293,8 @@ export class FleetPublisher {
       if (!l.powered || !l.up || !l.accept) { req.socket.destroy(); return; }
       try {
         if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,DELETE' }); res.end(); return; }
-        if (req.method === 'GET' && p === '/api/v1/status') { return send(res, 200, { site: SITE.name, mapId: SITE.mapId, robots: ROBOTS.length, vda5050: VDA_VERSION, running: this.sim.isRunning() }); }
+        /* the root and /api/v1 answer like /status: an HTTP client's connection check (Fuuz HTTPClient) requests the base URL */
+        if ((req.method === 'GET' || req.method === 'HEAD') && (p === '' || p === '/api/v1' || p === '/api/v1/status')) { return send(res, 200, { site: SITE.name, mapId: SITE.mapId, robots: ROBOTS.length, vda5050: VDA_VERSION, running: this.sim.isRunning() }); }
         if (req.method === 'GET' && p === '/api/v1/kpi') { return send(res, 200, f.kpi()); }
         if (req.method === 'GET' && p === '/api/v1/robots') { return send(res, 200, f.robots.map(robotView)); }
         if (req.method === 'GET' && p.startsWith('/api/v1/robots/')) { const r = f.robots.find(x => x.serial === decodeURIComponent(p.split('/').pop())); return r ? send(res, 200, robotView(r)) : send(res, 404, { error: 'no such robot' }); }
