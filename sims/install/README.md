@@ -68,10 +68,13 @@ Gateways use 59xx because a developer box runs the main gateway on 5700–5750.
 
 ## Before customers can use it
 
-- **Public images.** The compose pulls `ghcr.io/fuuz-marketplace/plant-sim-enip-logix:0.1.0` (not published yet) and the
+- **Where it's hosted.** For now everything is on the csFuuz account, not Fuuz-Marketplace: the image is
+  `ghcr.io/csfuuz/plant-sim-enip-logix:0.1.0` and the release is `csFuuz/fuuz-simulators`. Moving to Fuuz-Marketplace
+  means changing those two names here, in `install.ps1`, `install.sh`, `build.mjs` and the app's install compose.
+- **Public images.** The compose pulls `ghcr.io/csfuuz/plant-sim-enip-logix:0.1.0` and the
   gateway from `public.ecr.aws/fuuz/build/native-app-device-gateway-server:2026.11.0.1016` (public, UI checked).
 - **Public download location.** The installers default to
-  `https://github.com/Fuuz-Marketplace/fuuz-simulators/releases/latest/download/` (repo not created yet). Upload
+  `https://github.com/csFuuz/fuuz-simulators/releases/latest/download/`. Upload
   `install/dist/*` as release assets, and the `.fuuz` package for the Marketplace listing.
 - **The package.** The Logix package must bind its devices to `sims-logix-gateway` (today: `plant-sim-gateway`) and
   carry the native dashboard (`/simsLogix/plantSimControlLogixNative`); planned as 1.3.0.

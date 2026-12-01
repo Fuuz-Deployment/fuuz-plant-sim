@@ -36,7 +36,7 @@ for (const s of sims) {
   const cmd = [
     '@echo off',
     `title Install the Fuuz ${s.title} simulator`,
-    `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm 'https://github.com/Fuuz-Marketplace/fuuz-simulators/releases/latest/download/install.ps1'))) -Sim ${s.id}"`,
+    `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm 'https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.ps1'))) -Sim ${s.id}"`,
     'if errorlevel 1 pause',
     ''
   ].join('\r\n');
