@@ -23,3 +23,9 @@ sims/.venv-test/
 
 # test gateway state (pairing keystore)
 sims/apps/mtconnect-cnc/fuuz/test-gateway/.gatewaydata/
+
+# vendor manuals, datasheets and function-block libraries: licensed, never commit (keep local copies outside git)
+*.pdf
+*.zip
+*.chm
+

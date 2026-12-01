@@ -86,23 +86,23 @@ test('exceptions: FC04 / FC02 01, beyond the DM / W area 02, bad quantity 03; an
   nx.sim.setSettings({ inputTables: 'none' });
 });
 
-test('CP2E-N30 + _CP2E003_ExecuteModTcpServer (Practices Guide Rev. A): D0-D14999, W0.00-W127.15, FC 01/03/06/0F/10, 02 vs 03, three sockets', async () => {
+test('CP2E server FB (serverFb CP2E003): D0-D14999, W0.00-W127.15, FC 01/03/06/0F/10, 02 vs 03, three connections', async () => {
   const c = await cp.mb();
   assert.equal((await c.readHoldingRegisters(14999, 1)).data.length, 1, 'D14999 is the last holding register');
-  let r = await raw(cp.modbus.port, [0x03, 0x3A, 0x98, 0, 1]);   /* 15000 = D15000: socket service area, not served */
+  let r = await raw(cp.modbus.port, [0x03, 0x3A, 0x98, 0, 1]);   /* D15000: outside the served range */
   assert.deepEqual([r.fc, r.data[0]], [0x83, 2], 'bad start address: 02');
   r = await raw(cp.modbus.port, [0x03, 0x3A, 0x97, 0, 2]);       /* D14999 x2: runs past the end */
-  assert.deepEqual([r.fc, r.data[0]], [0x83, 3], 'start + quantity past D14999: 03 ("exceed the valid range")');
+  assert.deepEqual([r.fc, r.data[0]], [0x83, 3], 'start + quantity past D14999: 03');
   r = await raw(cp.modbus.port, [0x06, 0x3A, 0x98, 0, 1]);
   assert.deepEqual([r.fc, r.data[0]], [0x86, 2]);
   r = await raw(cp.modbus.port, [0x01, 0x08, 0x00, 0, 1]);       /* coil 2048 = W128.00 */
   assert.deepEqual([r.fc, r.data[0]], [0x81, 2]);
   r = await raw(cp.modbus.port, [0x01, 0x07, 0xFF, 0, 2]);       /* W127.15 x2 */
   assert.deepEqual([r.fc, r.data[0]], [0x81, 3]);
-  r = await raw(cp.modbus.port, [0x05, 0, 0x10, 0xFF, 0]);       /* Write Single Coil is not in the FB's command list */
+  r = await raw(cp.modbus.port, [0x05, 0, 0x10, 0xFF, 0]);       /* Write Single Coil is not served */
   assert.deepEqual([r.fc, r.data[0]], [0x85, 1], 'FC05: 01');
   for (const fc of [0x02, 0x04]) { r = await raw(cp.modbus.port, [fc, 0, 0, 0, 1]); assert.deepEqual([r.fc, r.data[0]], [fc | 0x80, 1]); }
-  /* the guide's own examples: FC06 3AC5 to D2000, FC10 3AC5 9713 to D1000-D1001, FC01 W1.04-W2.07 */
+  /* writes: FC06 to D2000, FC10 to D1000-D1001, FC0F from W1.04 */
   r = await raw(cp.modbus.port, [0x06, 0x07, 0xD0, 0x3A, 0xC5]);
   assert.deepEqual([r.fc, ...r.data], [0x06, 0x07, 0xD0, 0x3A, 0xC5], 'FC06 echo');
   r = await raw(cp.modbus.port, [0x10, 0x03, 0xE8, 0, 2, 4, 0x3A, 0xC5, 0x97, 0x13]);

@@ -1,33 +1,25 @@
 /*
- * Modbus TCP server of the controller (PROTOCOL.md §4).
- *
- * Omron's NJ/NX CPUs and the CP2E have no Modbus TCP server in firmware: NJ/NX only have Modbus TCP
- * CLIENT instructions (ModbusTCPCmd / ModbusTCPRead / ModbusTCPWrite, W506-E1-37 §9), and the CP2E
- * gets a server from Omron's "Modbus TCP Server Function Block", which runs in the user program on the
- * CPU's socket services and answers "access to the Work Area or Data Memory Area" (Omron product page,
- * ia.omron.com). On NJ/NX the same is done by a user program on the socket instructions (W506 §8). So
- * this server behaves like a PLC program, not a protocol stack:
+ * Modbus TCP server of the controller (PROTOCOL.md §3). It behaves like a server written in the PLC
+ * program, not a protocol stack:
  *
  *   FC 03 / 06 / 16   holding register n   = D n (DM Area word)
  *   FC 01 / 05 / 15   coil n               = W (n div 16) bit (n mod 16) (Work Area bit)
  *   FC 02 / 04        exception 01, unless settings.inputTables = 'mirror' (then discrete = W bits,
- *                     input registers = D words, read-only)                                   [assumed]
- *   other FCs         exception 01 Illegal Function                                           [assumed]
- *   beyond the area   exception 02 Illegal Data Address (D / W area size from the CPU)        [assumed code]
- *   bad quantity      exception 03 Illegal Data Value (Modbus Application Protocol V1.1b3 §6)
- *   32-bit values     lower word at the lower register (Omron memory order, W614 App. A-1-13)
- *   unit id           any unit id is answered and echoed ('any'), or only settings.unitId     [assumed]
+ *                     input registers = D words, read-only)
+ *   other FCs         exception 01 Illegal Function
+ *   beyond the area   exception 02 Illegal Data Address (D / W area size from the persona)
+ *   bad quantity      exception 03 Illegal Data Value (Modbus protocol limits)
+ *   32-bit values     lower word at the lower register
+ *   unit id           any unit id is answered and echoed ('any'), or only settings.unitId
  *   connections       settings.maxConnections server instances; further connections are refused
- *                     (CP2E socket services: three ports total, W614-E1-03 §15-5-1)
- *   PROGRAM mode / major fault: the user program does not execute (W501-E1-49 §2-8-3), so
- *                     requests get NO reply (settings.whenStopped = 'silent'; 'serve' answers anyway)
- *   settings.modbus = false: no listener (the program has no server FB)
+ *   PROGRAM mode / major fault: the user program does not run, so requests get NO reply
+ *                     (settings.whenStopped = 'silent'; 'serve' answers anyway)
+ *   settings.modbus = false: no listener
  *
- * settings.serverFb = 'CP2E003' (the CP2E preset): Omron's _CP2E003_ExecuteModTcpServer function block exactly
- * as its Practices Guide (CP-series FB, Modbus TCP Server, Rev. A Oct 2019, FB v1.00 2019.11) describes it:
- *   only FC 01 / 03 / 06 / 0F / 10 (so FC 05 Write Single Coil gets exception 01), coils 0-2047 = W0.00-W127.15,
- *   holding registers 0-14999 = D0-D14999 (D15000 and up belong to the socket services), exception 02 for a bad
- *   start address and 03 when start + quantity runs past the end ("exceed the valid range"), quantities as M1.
+ * settings.serverFb = 'CP2E003' (the CP2E preset): a fixed server function block.
+ *   Only FC 01 / 03 / 06 / 0F / 10 (FC 05 gets exception 01), coils 0-2047 = W0.00-W127.15,
+ *   holding registers 0-14999 = D0-D14999, exception 02 for a bad start address and 03 when
+ *   start + quantity runs past the end.
  *
  * Faults like every app: power off closes the port, comm loss / flap drop connections, refuse,
  * latency per request, protocol error → exception 04.
@@ -39,7 +31,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FC_NAMES = { 1: 'Read Coils', 2: 'Read Discrete Inputs', 3: 'Read Holding Registers', 4: 'Read Input Registers', 5: 'Write Single Coil', 6: 'Write Single Register', 15: 'Write Multiple Coils', 16: 'Write Multiple Registers' };
 export const LIMITS = { readBits: 2000, readWords: 125, writeBits: 1968, writeWords: 123 };
 
-/* _CP2E003_ExecuteModTcpServer (Practices Guide "CP2E fixed allocations", "Supported Modbus command", "Exception response") */
+/* serverFb CP2E003: served function codes and address ranges */
 export const CP2E003 = { fcs: [1, 3, 6, 15, 16], coils: 2048, registers: 15000 };
 
 export const modbusEnabled = s => s?.modbus !== false && s?.modbus !== 'false';
@@ -79,7 +71,7 @@ export async function startModbus(sim, settings, { port = 502, host = '0.0.0.0' 
     const mirror = s.inputTables === 'mirror';
     const fb = s.serverFb === 'CP2E003' ? CP2E003 : null;
     if (fb) {
-      if (!fb.fcs.includes(fc)) { return exc(fc, 1, 'function code not supported by _CP2E003_ExecuteModTcpServer'); }
+      if (!fb.fcs.includes(fc)) { return exc(fc, 1, 'function code not served by the CP2E003 server FB'); }
       if (pdu.length >= 5) {
         const bits = fc === 1 || fc === 15, end = bits ? fb.coils : fb.registers;
         const start = pdu.readUInt16BE(1), qty = fc === 6 ? 1 : pdu.readUInt16BE(3);

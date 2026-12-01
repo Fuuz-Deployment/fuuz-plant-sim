@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Omron controller simulator: NX102 / NJ501 (built-in OPC UA server, W588) with a Modbus TCP server program, NX1P2 and CP2E (Modbus TCP only) personas running a flow wrapper with checkweigher.",
+  "description": "Omron controller simulator: NX102 / NJ501 (built-in OPC UA server) with a Modbus TCP server program, NX1P2 and CP2E (Modbus TCP only) personas running a flow wrapper with checkweigher.",
   "main": "src/main.mjs",
   "engines": {
     "node": ">=22"
