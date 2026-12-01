@@ -747,7 +747,7 @@
   }
   function buildHealth() {
     root.appendChild(h('div', { class: 'fz-section-title', text: 'Device health' }));
-    root.appendChild(h('div', { class: 'fz-grid' }, [healthCard('hDev', 'Device'), healthCard('hLink', 'Device on gateway'), healthCard('hGw', 'Gateway ' + C.gateway), healthCard('hStream', 'Live stream')]));
+    root.appendChild(h('div', { class: 'fz-grid' }, [healthCard('hDev', 'Device'), healthCard('hLink', 'Device on gateway'), healthCard('hGw', 'Gateway'), healthCard('hStream', 'Live stream')]));
   }
   function setHealth(id, ok, st, ms) {
     var el = document.getElementById(id); if (!el) { return; }
