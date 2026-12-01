@@ -86,13 +86,30 @@ test('exceptions: FC04 / FC02 01, beyond the DM / W area 02, bad quantity 03; an
   nx.sim.setSettings({ inputTables: 'none' });
 });
 
-test('CP2E-N30: D0-D16383 and W0-W127, three socket ports', async () => {
+test('CP2E server FB (serverFb CP2E003): D0-D14999, W0.00-W127.15, FC 01/03/06/0F/10, 02 vs 03, three connections', async () => {
   const c = await cp.mb();
-  assert.equal((await c.readHoldingRegisters(16383, 1)).data.length, 1);
-  let r = await raw(cp.modbus.port, [0x03, 0x40, 0x00, 0, 1]);   /* D16384 */
-  assert.deepEqual([r.fc, r.data[0]], [0x83, 2]);
+  assert.equal((await c.readHoldingRegisters(14999, 1)).data.length, 1, 'D14999 is the last holding register');
+  let r = await raw(cp.modbus.port, [0x03, 0x3A, 0x98, 0, 1]);   /* D15000: outside the served range */
+  assert.deepEqual([r.fc, r.data[0]], [0x83, 2], 'bad start address: 02');
+  r = await raw(cp.modbus.port, [0x03, 0x3A, 0x97, 0, 2]);       /* D14999 x2: runs past the end */
+  assert.deepEqual([r.fc, r.data[0]], [0x83, 3], 'start + quantity past D14999: 03');
+  r = await raw(cp.modbus.port, [0x06, 0x3A, 0x98, 0, 1]);
+  assert.deepEqual([r.fc, r.data[0]], [0x86, 2]);
   r = await raw(cp.modbus.port, [0x01, 0x08, 0x00, 0, 1]);       /* coil 2048 = W128.00 */
   assert.deepEqual([r.fc, r.data[0]], [0x81, 2]);
+  r = await raw(cp.modbus.port, [0x01, 0x07, 0xFF, 0, 2]);       /* W127.15 x2 */
+  assert.deepEqual([r.fc, r.data[0]], [0x81, 3]);
+  r = await raw(cp.modbus.port, [0x05, 0, 0x10, 0xFF, 0]);       /* Write Single Coil is not served */
+  assert.deepEqual([r.fc, r.data[0]], [0x85, 1], 'FC05: 01');
+  for (const fc of [0x02, 0x04]) { r = await raw(cp.modbus.port, [fc, 0, 0, 0, 1]); assert.deepEqual([r.fc, r.data[0]], [fc | 0x80, 1]); }
+  /* writes: FC06 to D2000, FC10 to D1000-D1001, FC0F from W1.04 */
+  r = await raw(cp.modbus.port, [0x06, 0x07, 0xD0, 0x3A, 0xC5]);
+  assert.deepEqual([r.fc, ...r.data], [0x06, 0x07, 0xD0, 0x3A, 0xC5], 'FC06 echo');
+  r = await raw(cp.modbus.port, [0x10, 0x03, 0xE8, 0, 2, 4, 0x3A, 0xC5, 0x97, 0x13]);
+  assert.deepEqual([r.fc, ...r.data], [0x10, 0x03, 0xE8, 0, 2]);
+  assert.deepEqual((await c.readHoldingRegisters(1000, 2)).data, [0x3AC5, 0x9713]);
+  r = await raw(cp.modbus.port, [0x0F, 0, 0x14, 0, 20, 3, 0x00, 0x00, 0x00]);
+  assert.equal(r.fc, 0x0F, 'FC0F W1.04 x20');
   assert.equal(cp.opcua.running, false, 'a CP2E has no OPC UA server');
   const c2 = await cp.mb(), c3 = await cp.mb();
   await c2.readHoldingRegisters(0, 1); await c3.readHoldingRegisters(0, 1);

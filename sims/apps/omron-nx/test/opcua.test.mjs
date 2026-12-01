@@ -1,6 +1,6 @@
 /*
  * The NJ/NX built-in OPC UA server, driven by node-opcua's client (what the Fuuz gateway's opcuaClient
- * driver bundles), checked against W588-E1-13 and cross-checked with the Modbus face.
+ * driver bundles), cross-checked with the Modbus face.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ test('endpoints: opc.tcp://host:port/ with Basic256Sha256 and both Aes policies,
     const tokens = new Set(eps.flatMap(e => e.userIdentityTokens.map(t => opcua.UserTokenType[t.tokenType])));
     assert.ok(tokens.has('UserName'));
     assert.ok(!tokens.has('Anonymous'), 'anonymous prohibited (default since unit 1.43)');
-    assert.ok(!tokens.has('Certificate'), 'no X.509 user tokens (W588 §5-1-2)');
+    assert.ok(!tokens.has('Certificate'), 'no X.509 user tokens');
   } finally { await c.close(); }
   await assert.rejects(ua(nx, { anonymous: true }), 'anonymous session refused');
   await assert.rejects(ua(nx, { user: { userName: 'fuuzgw', password: 'wrong-password' } }), 'bad password refused');
@@ -56,7 +56,7 @@ test('address space: Objects > DeviceSet > Configuration > Resources > <Controll
   } finally { await c.close(); }
 });
 
-test('data types follow the W588 §6-2-2 table; values match the Modbus face', async () => {
+test('data types follow the type map; values match the Modbus face', async () => {
   const c = await ua(nx);
   nx.sim.setDevice({ run: 'stop' }); nx.sim.setSettings({ whenStopped: 'serve' });
   try {
@@ -143,7 +143,7 @@ test('subscription delivers changing values (how the gateway monitors nodes)', a
   } finally { await c.close(); }
 });
 
-test('max 5 sessions (W588 p.1-4): the 6th CreateSession fails', async () => {
+test('max 5 sessions: the 6th CreateSession fails', async () => {
   const open = [];
   try {
     for (let i = 0; i < 5; i++) { open.push(await ua(nx)); }

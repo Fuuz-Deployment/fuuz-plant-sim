@@ -1,5 +1,5 @@
 /*
- * nodes.mjs — the NJ/NX controller's address space (W588-E1-13 §6-2-1, figure p.6-3/6-4):
+ * nodes.mjs — the simulated NJ/NX controller's address space (PROTOCOL.md §2.3):
  *
  *   Objects
  *     DeviceSet                                   ns=4;s=DeviceSet
@@ -9,21 +9,19 @@
  *           DeviceStatus                          ns=4;s=<Controller>/DeviceStatus
  *             ErrorStatus  String  NoError | MajorFault | ContinuousError
  *             Mode         String  RUN | PROGRAM
- *             UnpublishedVariablesStatus UInt16 (bit 0-3, W588 p.6-5)
+ *             UnpublishedVariablesStatus UInt16
  *           GlobalVars                            ns=4;s=<Controller>/GlobalVars
  *             <every published global variable>   ns=4;s=<VarName>   (array elements <VarName>[i])
  *           NumOfValues / NumOfVars   UInt32
  *           Programs                              (no published POUs in this persona)
  *
- * W588 does not state the namespace URI, the namespace index or the NodeId form; the vendor namespace
- * 'urn:OMRON:NxOpcUaServer:FactoryAutomation' at index 4 and string ids equal to the variable name are
- * ASSUMED (PROTOCOL.md §3.3). Clients should resolve the index from NamespaceArray.
+ * The namespace URI, its index and the string NodeIds are the simulator's choice. Clients should
+ * resolve the index from NamespaceArray.
  *
- * Variable rules from W588 §6-2-2: DisplayName = BrowseName = the variable name (p.6-9); Constant
- * ON → CurrentRead, otherwise CurrentRead|CurrentWrite, whatever the Network Publish attribute (p.6-9);
- * data types from the p.6-6 table (types.mjs); arrays one node, plus element nodes when "Expand nodes
- * for array elements" is set (p.6-6/6-7, settings.expandArrays). Writes: Operator role or above
- * (W588 §5-1-3); Observer and (from unit 1.62 / 1.63 / 1.34) Anonymous can only browse and read.
+ * Variables: DisplayName = BrowseName = the variable name; Constant → CurrentRead, otherwise
+ * CurrentRead|CurrentWrite; data types from types.mjs; arrays one node, plus element nodes when
+ * settings.expandArrays is set. Writes: Operator role or above; Observer and anonymous (unless
+ * settings.anonymousRole says otherwise) can only browse and read.
  */
 import * as opcua from 'node-opcua';
 import { OMRON_TYPES, defaultOmronType } from '../omron/types.mjs';

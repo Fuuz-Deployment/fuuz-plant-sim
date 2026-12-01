@@ -8,7 +8,7 @@
  *                                      NX102 at unit 1.68 requires (anonymous prohibited, None off)
  *   simsOmronCp2eModbus   modbusTCP    172.30.0.46:502   the CP2E persona (Modbus server FB, same map)
  *
- * The NX102's OPC UA server allows 5 sessions (W588 p.1-4) and the gateway opens one per subscription, so the OPC UA
+ * The NX102's OPC UA server allows 5 sessions and the gateway opens one per subscription, so the OPC UA
  * device gets 4 subscriptions; the process values come over Modbus in three block reads.
  */
 
@@ -23,7 +23,7 @@ export const OMRON_BLOCKS = [
 export const OMRON_NODES = [
   ['alarmText', 'ns=4;s=FW_AlarmText', 'Highest-severity active alarm text (String)'],
   ['alarmCode', 'ns=4;s=FW_AlarmCode', 'Highest-severity active alarm code (UInt16, 0 = none)'],
-  ['mode', 'ns=4;s=FlowWrap1/DeviceStatus/Mode', 'Controller mode RUN / PROGRAM (W588 §6-2-1)'],
+  ['mode', 'ns=4;s=FlowWrap1/DeviceStatus/Mode', 'Controller mode RUN / PROGRAM'],
   ['errorStatus', 'ns=4;s=FlowWrap1/DeviceStatus/ErrorStatus', 'NoError / MajorFault / ContinuousError']
 ];
 

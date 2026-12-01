@@ -26,7 +26,7 @@ export const FAMILIES = ['NX102', 'NJ501', 'NX1P2', 'CP2E'];
 export const SETTINGS_DEFAULTS = {
   family: 'NX102',
   opcua: true, modbus: true,
-  /* OPC UA (W588 §3-2-6, unit 1.64+ defaults) */
+  /* OPC UA */
   securityPolicies: ['Basic256Sha256', 'Aes128Sha256RsaOaep', 'Aes256Sha256RsaPss'],
   securityModes: ['Sign', 'SignAndEncrypt'],
   anonymous: false, anonymousRole: 'Observer', users: [], clientCertificates: 'auto', expandArrays: true,
@@ -53,7 +53,7 @@ export const meta = {
   ],
   settingsFields: [
     { key: 'family', label: 'CPU family', type: 'select', options: FAMILIES.map(f => ({ value: f, label: f })) },
-    { key: 'opcua', label: 'OPC UA server', type: 'bool', hint: 'NJ501 1.17+ / NX102 1.30+ only (W588 §1-2-1); NX1P2 and CP2E have none' },
+    { key: 'opcua', label: 'OPC UA server', type: 'bool', hint: 'NJ501 / NX102 personas only; NX1P2 and CP2E have none' },
     { key: 'anonymous', label: 'Anonymous login', type: 'bool', hint: 'Prohibit by default from unit 1.43' },
     { key: 'anonymousRole', label: 'Anonymous acts as', type: 'select', options: [{ value: 'Observer', label: 'Observer (read only, unit 1.62+)' }, { value: 'Administrator', label: 'Administrator (older units)' }] },
     { key: 'clientCertificates', label: 'Client certificates', type: 'select', options: [{ value: 'auto', label: 'Trust any (simulator default)' }, { value: 'trusted', label: 'Trusted list only (real CPU)' }] },
@@ -107,14 +107,14 @@ export function validateSettings(raw) {
   const s = { ...SETTINGS_DEFAULTS, ...raw };
   const e = [];
   if (!FAMILIES.includes(s.family)) { e.push('family must be one of ' + FAMILIES.join(', ')); }
-  if (opcuaEnabled(s) && ['NX1P2', 'CP2E'].includes(s.family)) { e.push(`an ${s.family} has no OPC UA server (W588 §1-2-1)`); }
+  if (opcuaEnabled(s) && ['NX1P2', 'CP2E'].includes(s.family)) { e.push(`an ${s.family} has no OPC UA server`); }
   for (const k of ['opcua', 'modbus', 'anonymous', 'expandArrays']) { if (typeof s[k] !== 'boolean') { e.push(k + ' must be true or false'); } }
   if (!Array.isArray(s.securityPolicies) || !s.securityPolicies.every(p => POLICIES[p])) { e.push('securityPolicies: any of ' + Object.keys(POLICIES).join(', ')); }
   if (!Array.isArray(s.securityModes) || !s.securityModes.every(m => ['Sign', 'SignAndEncrypt'].includes(m))) { e.push('securityModes: Sign and / or SignAndEncrypt'); }
   if (opcuaEnabled(s) && !(s.securityPolicies || []).includes('None') && !(s.securityModes || []).length) { e.push('enable None or at least one of Sign / SignAndEncrypt'); }
   if (!['Observer', 'Administrator'].includes(s.anonymousRole)) { e.push('anonymousRole must be Observer or Administrator'); }
   if (!['auto', 'trusted'].includes(s.clientCertificates)) { e.push('clientCertificates must be auto or trusted'); }
-  if (!Array.isArray(s.users) || s.users.length > 20) { e.push('users: a list of up to 20 (W588 p.3-27)'); } else {
+  if (!Array.isArray(s.users) || s.users.length > 20) { e.push('users: a list of up to 20'); } else {
     for (const u of s.users) {
       if (!/^[0-9A-Za-z]{4,32}$/.test(String(u?.name || ''))) { e.push(`user "${u?.name}": 4-32 characters 0-9 a-z A-Z`); }
       if (['Administrator', 'Designer', 'Maintainer', 'Operator', 'Observer', 'Anonymous'].includes(u?.name)) { e.push(`user name ${u.name} is reserved`); }
@@ -126,6 +126,7 @@ export function validateSettings(raw) {
     if (!(Number.isInteger(+s[k]) && +s[k] >= lo && +s[k] <= hi)) { e.push(`${k} must be ${lo}..${hi}`); }
   }
   if (!['any', 'strict'].includes(s.unitIdPolicy)) { e.push('unitIdPolicy must be any or strict'); }
+  if (s.serverFb != null && !['CP2E003', 'program'].includes(s.serverFb)) { e.push('serverFb must be CP2E003 or program'); }
   if (!['none', 'mirror'].includes(s.inputTables)) { e.push('inputTables must be none or mirror'); }
   if (!['silent', 'serve'].includes(s.whenStopped)) { e.push('whenStopped must be silent or serve'); }
   return e;
@@ -157,8 +158,8 @@ export async function main(overrides = {}) {
     ...overrides
   });
   simRef = ctx.sim;
-  /* Sysmac Studio "Anonymous login: Permit" (W588 §3-2-6), set by the deployment: OPCUA_ANONYMOUS=true|false.
-     The role stays what the unit version gives (Observer from NJ501 1.62 / NX102 1.63, §5-1-3) unless OPCUA_ANONYMOUS_ROLE says otherwise. */
+  /* Anonymous login, set by the deployment: OPCUA_ANONYMOUS=true|false.
+     The role stays settings.anonymousRole unless OPCUA_ANONYMOUS_ROLE says otherwise. */
   if (opcuaEnabled(ctx.sim.cfg.settings) && /^(true|false)$/.test(env.OPCUA_ANONYMOUS || '')) {
     ctx.sim.setSettings({ anonymous: env.OPCUA_ANONYMOUS === 'true', ...(env.OPCUA_ANONYMOUS_ROLE ? { anonymousRole: env.OPCUA_ANONYMOUS_ROLE } : {}) });
   }

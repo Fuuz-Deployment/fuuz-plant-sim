@@ -1,22 +1,19 @@
 /*
- * The NJ/NX CPU Unit's built-in OPC UA server (W588-E1-13), on node-opcua.
+ * The simulated NJ/NX OPC UA server, on node-opcua (PROTOCOL.md §2).
  *
- *   endpoint   opc.tcp://<host>:4840/  (W588 §3-2-2 p.3-7 / §6-1-1: "opc.tcp://[IP address]:[port No.]/",
- *              port 1025-65535, default 4840; port 1 only on NX102); OPCUA_PORT
- *   security   settings.securityPolicies × settings.securityModes (W588 §3-2-6 p.3-26/3-27): None,
- *              Basic128Rsa15, Basic256, Basic256Sha256, Aes128Sha256RsaOaep, Aes256Sha256RsaPss with
- *              Sign / SignAndEncrypt. Unit 1.64+ default: Basic256Sha256 + both Aes, Sign and
- *              SignAndEncrypt; None off.
- *   users      settings.anonymous (Prohibit by default since unit 1.43 / NX102-xx20 1.36),
- *              settings.users [{ name, password, role }] with the Sysmac roles Administrator, Designer,
- *              Maintainer, Operator, Observer (W588 §3-2-6 p.3-27, §5-1-3 p.5-7/5-8); anonymous acts
- *              as Observer (settings.anonymousRole, 'Administrator' before unit 1.62 / 1.63 / 1.34)
+ *   endpoint   opc.tcp://<host>:4840/ (OPCUA_PORT)
+ *   security   settings.securityPolicies × settings.securityModes: None, Basic128Rsa15, Basic256,
+ *              Basic256Sha256, Aes128Sha256RsaOaep, Aes256Sha256RsaPss with Sign / SignAndEncrypt.
+ *              Preset default: Basic256Sha256 + both Aes, Sign and SignAndEncrypt; None off.
+ *   users      settings.anonymous (off by default), settings.users [{ name, password, role }] with the
+ *              roles Administrator, Designer, Maintainer, Operator, Observer; anonymous sessions get
+ *              settings.anonymousRole (Observer by default)
  *   certs      self-signed server certificate made on first start (pki/own); client certificates:
  *              settings.clientCertificates 'trusted' rejects unknown ones into pki/rejected until moved
- *              to pki/trusted (W588 §5-1-1/5-1-2), 'auto' (default here) trusts any            [deviation]
- *   limits     settings.maxSessions (5), maxSubscriptions (100), maxMonitoredItems (2000) (W588 p.1-4)
- *   namespaces ns=1 the server's application URI, ns=2 DI, ns=3 PLCopen, ns=4 Omron    [assumed, PROTOCOL.md §3.3]
- *   modes      the server keeps serving in PROGRAM mode and on a major fault (W588 §4-1-4 p.4-3/4-4);
+ *              to pki/trusted, 'auto' (default here) trusts any
+ *   limits     settings.maxSessions (5), maxSubscriptions (100), maxMonitoredItems (2000)
+ *   namespaces ns=1 the server's application URI, ns=2 DI, ns=3 PLCopen, ns=4 Omron (PROTOCOL.md §2.3)
+ *   modes      the server keeps serving in PROGRAM mode and on a major fault;
  *              DeviceStatus shows it, values freeze because the program is not executing
  *   on / off   settings.opcua; a controller without an OPC UA server (NX1P2, CP2E) has it false
  *   faults     power off: endpoint closed; comm loss / flap: listener suspended, channels dropped,
@@ -164,7 +161,7 @@ export class NxOpcuaServer {
       onWrite: (t, err, r) => { if (this.sim.log.on) { this.sim.log.add({ dir: err ? 'error' : 'out', summary: `OPC UA write ${t.address.var}: ${err ? err.message : r === 'ignored' ? 'Good (program output, overwritten next scan)' : 'Good'}` }); } }
     });
     this.nodes.build(d.name);
-    /* no X.509 user tokens: the NJ/NX server authenticates users by name / password or anonymously only (W588 §5-1-2) */
+    /* no X.509 user tokens: the NJ/NX server authenticates users by name / password or anonymously only */
     for (const ep of server.endpoints) { for (const d of ep._endpoints || []) { d.userIdentityTokens = (d.userIdentityTokens || []).filter(t => t.tokenType !== UserTokenType.Certificate); } }
     this.hookServer(server);
     await server.start();
