@@ -29,7 +29,7 @@ test('a cook fills a fermenter and the batch ferments to completion: states, gra
       if (s === 3) { maxTemp = Math.max(maxTemp, await irF(c, 1102)); }
       if (s === 4 && fv1.includes(2)) { atComplete = { sg: await irF(c, 1104), abv: await irF(c, 1106), batch: await ir32(c, 1110), vol: await irF(c, 1108) }; return true; }
       return false;
-    }, 90000, 40);
+    }, 180000, 40);   /* a full fermenter cycle takes ~57 s here at 2400x; a slow Windows runner ran out at 90 s */
     const seq = fv1.join(',');
     assert.match(seq, /4,5,6,0,1,2,3,4$/, 'FV1: Complete → Dropping → CIP → Empty → Filling → Pitched → Fermenting → Complete: ' + seq);
     /* One full cook, in order: from the first Filling (1) the steps only go up until Transfer (8), then back to Idle (0).
