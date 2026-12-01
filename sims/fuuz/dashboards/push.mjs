@@ -80,12 +80,18 @@ function upsertFlow(f, note) {
   console.log('flow', f.header.name + ':', out.trim().split('\n')[0]);
   deploy('dataFlow', out, { forceStopPreviousVersions: true });
 }
+/* a package that isn't installed in this tenant (no module: the Omron NX in MES ISA 95) is skipped, not created */
+const MODULES = (() => {
+  const out = call('system_query_model', { service: 'application', modelName: 'Module', fields: ['id'], where: { id: { _in: [...new Set(DEVICES.map(d => d.module))] } } });
+  return new Set(JSON.parse(out.slice(out.indexOf('['))).map(m => m.id));
+})();
+const installed = d => { if (MODULES.has(d.module)) { return true; } console.log(`skip ${d.device}: module ${d.module} is not in this tenant`); return false; };
 if (!only || only === 'native') {
   if (!devOnly) { upsertFlow(seedFlow(DEVICES), 'Native tab starting values'); }
-  for (const d of DEVICES.filter(x => (!devOnly || x.device === devOnly) && x.device !== 'simsLogixL83e')) { upsertFlow(liveFlow(inTenant(d)), 'Native tab live values'); }
+  for (const d of DEVICES.filter(x => (!devOnly || x.device === devOnly) && x.device !== 'simsLogixL83e' && installed(x))) { upsertFlow(liveFlow(inTenant(d)), 'Native tab live values'); }
 }
 if (!only || only === 'screens') {
-  for (const d of DEVICES.filter(x => !devOnly || x.device === devOnly)) {
+  for (const d of DEVICES.filter(x => (!devOnly || x.device === devOnly) && installed(x))) {
     const design = screen(inTenant(d));
     let out = call('system_screen_design_mutations', { operation: 'create', header: { name: d.screen, moduleId: d.module, description: `Live dashboard for ${d.device}: device health, every metric, live streaming values and the native event console.` }, version: { description: 'Live device dashboard', design } }, true);
     if (out.startsWith('FAILED')) {

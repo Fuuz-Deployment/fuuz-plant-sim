@@ -12,11 +12,14 @@ import { DECODE_JS, nativeCfg, liveFlow, nativeTab } from '../generic.mjs';
 
 const jsonata = createRequire(import.meta.url)('jsonata');
 const dev = id => DEVICES.find(d => d.device === id);
-/* the Decode node's script, run as Fuuz does: a function body over $state, in a context without Date */
+/* the Decode node's script, run as the browser's flow sandbox does (Fuuz main.js sandboxFn): a function body over $state
+   whose only globals are String, Number, Array, Symbol, Math, RegExp, Object, JSON and Error; every other name is
+   undefined ("TypeError: isFinite is not a function"), so those are shadowed here */
+const GLOBALS = ['Date', 'isNaN', 'isFinite', 'parseFloat', 'parseInt', 'Infinity', 'NaN', 'Boolean', 'Buffer', 'console'];
 function decodeNode(d, payload) {
   const body = liveFlow(d).nodes.find(n => n.id === 'decode').data.transform;
-  const ctx = vm.createContext({ $state: { context: { msg: payload } }, JSON, Math, Object, Array, String, Number, isNaN, isFinite, parseFloat });
-  return vm.runInContext('(function(){' + body + '\n})()', ctx);
+  const ctx = vm.createContext({ $state: { context: { msg: payload } } });
+  return JSON.parse(JSON.stringify(vm.runInContext('(function(' + GLOBALS.join(',') + '){' + body + '\n})()', ctx)));
 }
 const H = { headers: { tenantId: 't' } };
 

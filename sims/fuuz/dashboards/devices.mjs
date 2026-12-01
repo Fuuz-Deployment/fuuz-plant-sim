@@ -102,7 +102,7 @@ export const DEVICES = [
     /* two scan groups on one PLC: simsLogixL83e (1 s) and simsLogixL83eSlow (10 s, set point and recipe); both publish on change */
     streams: [{ device: 'simsLogixL83e' }, { device: 'simsLogixL83eSlow' }],
     screen: 'Plant Sim ControlLogix Dashboard', route: 'ControlLogix Dashboard', icon: 'plc',
-    title: 'Packaging Line · ControlLogix 1756-L83E', subtitle: 'EtherNet/IP CIP · Logix tags read by the gateway every second',
+    title: 'Packaging Line · ControlLogix 1756-L83E', subtitle: 'EtherNet/IP CIP · Logix tags in two scan groups (1 s and 10 s), published on change',
     chips: ['EtherNet/IP', 'ethernetIpPlc', 'Slot 0', '8 tags'],
     subs: {
       Line_Speed: { label: 'Line.Speed', unit: 'ppm', dp: 1 }, Line_SpeedSP: { label: 'Line.SpeedSP', unit: 'ppm', dp: 1 }, Line_GoodCount: { label: 'Line.GoodCount' },

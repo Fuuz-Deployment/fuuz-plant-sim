@@ -3,6 +3,8 @@
  *
  * ES5 only (var, no arrows, no template literals, no DataView): it runs inside Fuuz flow JavaScript nodes, in the
  * browser (the Screen flow that streams values) and on the server (the starting-value read in simsDeviceDashboard).
+ * Globals: the browser flow sandbox (Fuuz main.js sandboxFn) exposes only String, Number, Array, Symbol, Math, RegExp,
+ * Object, JSON and Error; isFinite, isNaN, parseFloat, Date and Infinity are undefined there, so none is used here.
  * The logic mirrors dashboards/page.js (unwrap, derive, MQTT UNS, MTConnect, AI data center, i3X), so the native tab
  * and the HTML tab read the same keys from the same messages.
  *
@@ -12,14 +14,26 @@
  */
 var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
 (function () {
-  function isArr(x) { return Object.prototype.toString.call(x) === '[object Array]'; }
-  function num(v) { if (typeof v === 'number') { return isFinite(v) ? v : null; } if (typeof v === 'boolean') { return v ? 1 : 0; } if (typeof v === 'string' && v.replace(/\s/g, '') !== '' && !isNaN(+v)) { return +v; } return null; }
+  var HAS_JSON = typeof JSON !== 'undefined' && JSON && typeof JSON.parse === 'function';
+  function isArr(x) { return !!x && typeof x === 'object' && typeof x.length === 'number' && typeof x.splice === 'function'; }
+  function fin(n) { return n === n && n !== 1 / 0 && n !== -1 / 0; }
+  function str(v) { return '' + v; }
+  function floor(n) { return n - (n % 1 + 1) % 1; }
+  function abs(n) { return n < 0 ? -n : n; }
+  function pow2(e) { var r = 1, i; if (e >= 0) { for (i = 0; i < e; i++) { r *= 2; } } else { for (i = 0; i > e; i--) { r /= 2; } } return r; }
+  function enc(v) {
+    if (HAS_JSON) { return enc(v); }
+    if (v === null || typeof v !== 'object') { return typeof v === 'string' ? '"' + v + '"' : str(v); }
+    var a = [], k; if (isArr(v)) { for (k = 0; k < v.length; k++) { a.push(enc(v[k])); } return '[' + a.join(',') + ']'; }
+    for (k in v) { if (v.hasOwnProperty(k)) { a.push('"' + k + '":' + enc(v[k])); } } return '{' + a.join(',') + '}';
+  }
+  function num(v) { if (typeof v === 'number') { return fin(v) ? v : null; } if (typeof v === 'boolean') { return v ? 1 : 0; } if (typeof v === 'string' && v.replace(/\s/g, '') !== '' && fin(+v)) { return +v; } return null; }
   function parse(v) {
     if (typeof v !== 'string') { return v; }
     var s = v.replace(/^\s+|\s+$/g, '');
     if (s === 'true') { return true; }
     if (s === 'false') { return false; }
-    if (s.charAt(0) === '{' || s.charAt(0) === '[') { try { return JSON.parse(s); } catch (e) { return v; } }
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') { if (!HAS_JSON) { return v; } try { return JSON.parse(s); } catch (e) { return v; } }
     var n = num(s); return n === null ? v : n;
   }
   function unwrap(v) {
@@ -32,9 +46,9 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
   }
   /* IEEE 754 single from two 16-bit words (hi first), without DataView */
   function f32(hi, lo) {
-    var b = hi * 65536 + lo, sign = b >= 2147483648 ? -1 : 1, e = Math.floor(b / 8388608) % 256, m = b % 8388608;
+    var b = hi * 65536 + lo, sign = b >= 2147483648 ? -1 : 1, e = floor(b / 8388608) % 256, m = b % 8388608;
     if (e === 255) { return null; }
-    return e === 0 ? sign * m * Math.pow(2, -149) : sign * (1 + m / 8388608) * Math.pow(2, e - 127);
+    return e === 0 ? sign * m * pow2(-149) : sign * (1 + m / 8388608) * pow2(e - 127);
   }
   function derive(C, key, v, out) {
     var ds = (C.derive || {})[key]; if (!ds) { return; }
@@ -55,7 +69,7 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
       else if (d.u32) { x = (arr[d.i] & 0xFFFF) * 65536 + (arr[d.i + 1] & 0xFFFF); }
       else if (d.bits) { x = []; for (var bi = 0; bi < d.bits; bi++) { x.push(!!(((arr[d.i] & 0xFFFF) >> bi) & 1)); } }
       else { x = arr[d.i]; if (d.invalid != null && (x & 0xFFFF) === d.invalid) { x = null; } else { if (d.signed && x > 32767) { x -= 65536; } if (d.scale) { x = +(x * d.scale).toFixed(4); } } }
-      if (d.map) { x = d.map[String(x)] != null ? d.map[String(x)] : x; }
+      if (d.map) { x = d.map[str(x)] != null ? d.map[str(x)] : x; }
       if (d.noneIf) { var all0 = true; for (var z = 0; z < d.noneIf.length; z++) { if (arr[d.noneIf[z]]) { all0 = false; } } if (all0) { x = d.none != null ? d.none : null; } }
       out.push({ key: d.key, value: x });
     }
@@ -63,7 +77,7 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
   function mqtt(C, key, v, out) {
     if (!v || !v.topic) { return; }
     if (C.uns && key === C.uns.key) {
-      var parts = String(v.topic).split('/'), base = (C.uns.prefix || 'acme/detroit').split('/').length;
+      var parts = str(v.topic).split('/'), base = (C.uns.prefix || 'acme/detroit').split('/').length;
       var pv = v.parsedValue; if (pv === undefined && typeof v.message === 'string') { pv = parse(v.message); }
       var val = pv && typeof pv === 'object' && 'value' in pv ? pv.value : pv;
       out.push({ key: 'uns:' + parts.slice(base).join('/'), value: val });
@@ -104,7 +118,7 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
     var out = [];
     var m = ev && ev.body !== undefined && ev.topic === undefined ? ev.body : ev;
     if (typeof m === 'string') { m = parse(m); }
-    var topic = String((m && (m.routingKey || m.topic)) || (ev && (ev.routingKey || ev.topic)) || '');
+    var topic = str((m && (m.routingKey || m.topic)) || (ev && (ev.routingKey || ev.topic)) || '');
     var val = m && typeof m === 'object' && 'value' in m ? parse(m.value) : (m && m.payload !== undefined ? m.payload : m);
     var key = topic.split('.').pop();
     var st = streamOf(C, topic);
@@ -142,14 +156,14 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
 
   function show(meta, v) {
     if (v === null || v === undefined) { return '—'; }
-    if (meta && meta.map && meta.map[String(v)] != null) { return meta.map[String(v)]; }
+    if (meta && meta.map && meta.map[str(v)] != null) { return meta.map[str(v)]; }
     if (typeof v === 'boolean') { return v ? 'TRUE' : 'FALSE'; }
     if (isArr(v)) { return v.length > 12 ? v.length + ' values' : v.join(', '); }
     if (typeof v === 'object' && isArr(v.values)) { return v.values.length + ' registers'; }
-    if (typeof v === 'object') { var s = JSON.stringify(v); return s.length > 120 ? s.slice(0, 117) + '…' : s; }
+    if (typeof v === 'object') { var s = enc(v); return s.length > 120 ? s.slice(0, 117) + '…' : s; }
     var n = num(v);
-    if (n === null) { return String(v); }
-    var dp = meta && meta.dp != null ? meta.dp : (Math.abs(n) >= 1000 || n % 1 === 0 ? 0 : Math.abs(n) >= 100 ? 1 : 2);
+    if (n === null) { return str(v); }
+    var dp = meta && meta.dp != null ? meta.dp : (abs(n) >= 1000 || n % 1 === 0 ? 0 : abs(n) >= 100 ? 1 : 2);
     return n.toFixed(dp) + (meta && meta.unit ? ' ' + meta.unit : '');
   }
   /* no Date in the flow sandbox: the JSONata node after this one stamps rows (updated) and samples (id slot, ms) */
@@ -158,8 +172,8 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
     for (var i = pairs.length - 1; i >= 0; i--) {
       var p = pairs[i]; if (seen[p.key]) { continue; } seen[p.key] = 1;
       var meta = (C.labels || {})[p.key] || {}, n = typeof p.value === 'boolean' ? (p.value ? 1 : 0) : num(p.value);
-      rows.push({ id: p.key, key: p.key, tag: meta.label || p.key, value: show(meta, p.value), state: meta.map && meta.map[String(p.value)] != null ? meta.map[String(p.value)] : (typeof p.value === 'object' ? show(meta, p.value) : String(p.value)), num: n });
-      if ((C.trend || {})[p.key]) { hist.push({ k: p.key, v: n, s: meta.map && meta.map[String(p.value)] != null ? meta.map[String(p.value)] : String(p.value) }); }
+      rows.push({ id: p.key, key: p.key, tag: meta.label || p.key, value: show(meta, p.value), state: meta.map && meta.map[str(p.value)] != null ? meta.map[str(p.value)] : (typeof p.value === 'object' ? show(meta, p.value) : str(p.value)), num: n });
+      if ((C.trend || {})[p.key]) { hist.push({ k: p.key, v: n, s: meta.map && meta.map[str(p.value)] != null ? meta.map[str(p.value)] : str(p.value) }); }
     }
     return { rows: rows, hist: hist };
   };

@@ -252,7 +252,12 @@ export function screen(d) {
   put('dashInner', node('Container', box({}), P + 'DashboardInner', 'dashForm', ['dashDisplay']));
   put('dashDisplay', node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'None', label: 'None' }, dataPath: 'data.markdown', formElement: form,
     query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, P + 'DashboardDisplay', 'dashInner', [], false));
-  put('ROOT', node('Screen', rootProps, 'Screen', null, [...top, 'dashForm', bridge]));
+  /* the platform wraps every Form in flex 1 1 0% (its flexGrow prop doesn't change that), so two forms in one column
+     share its height equally: the AMR request form beside a 5000 px dashboard got 2700 px of empty space. Each form
+     sits in its own Container, which keeps its content height. */
+  const wrapped = [...top, 'dashForm'].map(f => put(f + 'Wrap', node('Container', box({}), f + 'Wrap', null, [f])));
+  put('stack', node('Container', box({}), P + 'Stack', null, wrapped));
+  put('ROOT', node('Screen', rootProps, 'Screen', null, ['stack', bridge]));
   /* parents follow the tree */
   (function link(id) { (design[id].nodes || []).forEach(c => { design[c].parent = id; link(c); }); })('ROOT');
   /* Three tabs: the HTML dashboard, the Native tab (native/generic.mjs; the ControlLogix one is native/logix.mjs), and the
