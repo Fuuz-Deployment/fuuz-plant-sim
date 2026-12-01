@@ -532,11 +532,24 @@
     }
     if (!key) { return; }
     total++; rateWin.push(t); lastMsgAt = t;
-    if (C.kind === 'mtc') { ingestMtc(m, t); return; }
-    if (stream && stream.kind === 'aidc') { ingestAidc(m, t); return; }
-    if (stream && stream.kind === 'i3x') { ingestI3x(m, t); return; }
+    /* HTTP ingest snapshots: the bridge delivers { topic, value: { body, query, ... } }, so the snapshot is the value */
+    var snap = val && typeof val === 'object' ? val : m;
+    if (C.kind === 'mtc') { ingestMtc(snap, t); return; }
+    if (stream && stream.kind === 'aidc') { ingestAidc(snap, t); return; }
+    if (stream && stream.kind === 'i3x') { ingestI3x(snap, t); return; }
     if (C.kind === 'amr') { ingestAmr(key, val, t); return; }
     var v = unwrap(val);
+    /* a JSON message (Open Protocol results): every field as <prefix><field>, the message itself as a short summary */
+    var fp = (C.flatten || {})[key];
+    if (fp !== undefined) {
+      if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { /* keep string */ } }
+      var o = v && typeof v === 'object' && v.data && typeof v.data === 'object' && !Array.isArray(v.data) ? v.data : v;
+      if (o && typeof o === 'object' && !Array.isArray(o)) {
+        Object.keys(o).forEach(function (f) { put(fp + f, o[f], t); });
+        put(key, o.mid ? 'MID ' + o.mid + (o.tighteningId ? ' · #' + o.tighteningId : '') : 'message', t);
+        return;
+      }
+    }
     put(key, C.kind === 'mqtt' ? (v && v.topic ? v.topic : v) : v, t);
     derive(key, val, t);
     if (C.kind === 'mqtt') { ingestMqtt(key, val, t); }

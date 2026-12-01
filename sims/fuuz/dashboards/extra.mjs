@@ -220,13 +220,12 @@ labelTree(ENERGY);
 
 /* Open Protocol torque controller (apps/openprotocol-torque) through the plant-sim Open Protocol driver (drivers/open-protocol):
    one TCP Socket device whose results subscription carries each tightening (MID 0061) as JSON; `flatten` turns its fields
-   into keys r:<field>. The HTML tab waits for simsDeviceDashboard to learn flatten (pushed with the other branches), so
-   this screen has the Native and Event Console tabs only (noHtml). */
+   into keys r:<field> (the HTML tab's page.js and the Native tab's decode.js both flatten it). */
 const TORQUE_OK = { OK: ['OK', GREEN], NOK: ['NOK', RED] };
 const LIMIT = { Low: ['Low', AMBER], OK: ['OK', GREEN], High: ['High', RED] };
 const TORQUE = {
   package: 'simsTorque', module: 'simsTorque', screenId: 'plantSimTorqueStationDashboard', device: 'simsTorqueSt10', gateway: G, driverType: 'tcp', driver: 'tcpSocket', subType: 'tcpSocketReceiveData',
-  kind: 'json', noHtml: true, streams: [{ device: 'simsTorqueSt10', subscription: 'sims.simsTorqueSt10.results' }], flatten: { results: 'r:' },
+  kind: 'json', streams: [{ device: 'simsTorqueSt10', subscription: 'sims.simsTorqueSt10.results' }], flatten: { results: 'r:' },
   screen: 'Plant Sim Torque Station Dashboard', route: 'Torque Station Dashboard', icon: 'tool',
   title: 'Wheel Hub Fastening · Torque Station ST-10', subtitle: 'Open Protocol (TCP 4545) · DC nutrunner controller TQ-ST10 · every tightening result (MID 0061)',
   chips: ['Open Protocol', 'tcpSocket + openProtocol', 'MID 0061'],

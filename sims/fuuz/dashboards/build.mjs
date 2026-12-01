@@ -81,10 +81,11 @@ const SEED = `(
 )`;
 
 /* Device health for the page's health cards (the screen's health form loads it, an inline flow reloads it every 15 s) */
-const KNOWN = JSON.stringify([...new Set(DEVICES.map(d => d.device))]);
-const HEALTH = `(
+/* extra: device ids a tenant gave a simulator device (the torque station's TCP Socket device in MES ISA 95, see push.mjs) */
+const known = (extra = []) => JSON.stringify([...new Set([...DEVICES.map(d => d.device), ...extra])]);
+const health = extra => `(
   $d := $state.context.device;
-  $d in ${KNOWN} ? (
+  $d in ${known(extra)} ? (
     $q := "query{ deviceGatewayDevice(where:{deviceId:{_eq:\\"" & $d & "\\"}}){ edges{ node{ id statusOk statusMessage statusLastUpdatedAt deviceMetrics"
       & " deviceGateway{ id name statusOk statusMessage socketActive statusLastUpdatedAt applicationVersion }"
       & " device{ id name description active statusOk statusMessage statusLastUpdatedAt deviceDriver{ name } } } } }"
@@ -94,7 +95,8 @@ const HEALTH = `(
 )`;
 
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };
-export function flow() {
+export function flow(extra = []) {
+  const HEALTH = health(extra);
   return { nodes: [
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
     { id: 'ctx', name: 'Capture Device and Theme', type: 'setContext', logging: LOG,
@@ -125,6 +127,10 @@ function consoleSource(d) {
   return { name: d.subKey || d.device, from: d.streamDevice ? d.streamDevice + " subscription " + d.subKey : d.device };
 }
 export function bindingExpr(d) {
+  /* The key must differ from the Native tab's live flow's key (the same device subscription, '#' or the exact id): the
+     platform shares one websocket subscription per key, and when the Native tab unmounts it unsubscribes it, which
+     left the Event Console with nothing. "sims.#" and "<id>.#" match the same topics (every subscription id starts
+     with "sims.", and # also matches zero words) under a key of their own. */
   /* When every stream is another device's subscription (i3X: the HTTP Client device has none, the edge flow posts into
      the ingest server's), the Event Console follows the first stream. */
   if (!d.streamDevice && d.streams && d.streams.length && d.streams.every(s => s.subKey)) {
@@ -132,7 +138,7 @@ export function bindingExpr(d) {
     d = { ...d, driverType: s.driverType || d.driverType, driver: s.driver || d.driver, streamDevice: s.device, subType: s.subType || d.subType, subKey: s.subKey };
   }
   const dev = d.streamDevice || d.device;
-  return '"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.' + [d.driverType, d.driver, dev, d.gateway, d.subType, d.subKey ? `sims.${dev}.${d.subKey}` : '#'].join('.') + '"';
+  return '"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.' + [d.driverType, d.driver, dev, d.gateway, d.subType, d.subKey ? `sims.${dev}.${d.subKey}.#` : 'sims.#'].join('.') + '"';
 }
 const box = (props, extra = {}) => ({ padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto',
   display: 'flex', flexGrow: false, shadow: false, borderRadius: 0, gap: 0, background: 'default', ...props, ...extra });
@@ -218,7 +224,7 @@ export function screen(d) {
   /* the hidden bridge */
   const bridgeForms = [
     put(feedForm, node('Form', formProps('{}', false), feedForm, null, [put(P + 'FeedText', text(P + 'FeedText', feedForm, BRIDGE.feed))])),
-    put(healthForm, node('Form', formProps(`{ "${BRIDGE.health}": $executeFlow("${FLOW_ID}", { "device": "${d.device}", "health": true }).data.health }`, true), healthForm, null,
+    put(healthForm, node('Form', formProps(`{ "${BRIDGE.health}": $executeFlow("${FLOW_ID}", { "device": "${d.healthDevice || d.device}", "health": true }).data.health }`, true), healthForm, null,
       [put(P + 'HealthText', text(P + 'HealthText', healthForm, BRIDGE.health))]))
   ];
   if (!NO_SEED.has(d.kind)) {

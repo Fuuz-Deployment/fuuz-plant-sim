@@ -200,7 +200,7 @@ export function design(gateway = DEV.gateway) {
     consoleBox: node('Container', { padding: 16, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', display: 'flex', flexGrow: false, shadow: false, borderRadius: 8, gap: 0, background: 'paper',
       label: `Live events · ${DEV.id}`, collapsible: false, overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }, 'simsLogixEventConsoleBox', 'ROOT', ['console'], true),
     console: node('EventConsoleAdapter', { label: `Every message from ${DEV.id} on ${gateway}`,
-      bindingKey: { __transform: `"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.plc.ethernetIpPlc.${DEV.id}.${gateway}.tagValues.#"`, __remote: false },
+      bindingKey: { __transform: `"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.plc.ethernetIpPlc.${DEV.id}.${gateway}.tagValues.sims.#"`, __remote: false },
       subscribeOnMount: true, padding: 8, width: '100%', height: '640px' }, 'simsLogixEventConsole', 'consoleBox') };
   /* tab 1: the HTML-rendered dashboard (shared simsDeviceDashboard flow, shared-ui kit look); tab 2 native; tab 3 events */
   const htmlTab = {

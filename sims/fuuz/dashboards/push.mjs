@@ -29,7 +29,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sims-push-'));
    sims-logix-gateway in the build tenant */
 const TORQUE_95 = 'cmx3xxm7x1ccd013pdxfm4slw';
 const OVERRIDE = /mesIsa95/.test(SERVER)
-  ? { simsLogixL83e: { gateway: 'plant-sim-gateway' }, simsTorqueSt10: { streamDevice: TORQUE_95, streams: [{ device: TORQUE_95, subscription: 'sims.simsTorqueSt10.results' }] } }
+  ? { simsLogixL83e: { gateway: 'plant-sim-gateway' }, simsTorqueSt10: { healthDevice: TORQUE_95, streamDevice: TORQUE_95, streams: [{ device: TORQUE_95, subscription: 'sims.simsTorqueSt10.results' }] } }
   : { simsTorqueSt10: { gateway: 'sims-logix-gateway' } };
 const inTenant = d => (OVERRIDE[d.device] ? { ...d, ...OVERRIDE[d.device] } : d);
 let n = 0;
@@ -49,10 +49,10 @@ const deploy = (componentType, out, extra = {}) => {
 /* simsDeviceDashboard is shared with devices built on other branches (the AMR fleet): push it only with --only flow */
 if (only === 'flow') {
   const desc = 'Renders the live dashboard page for a plant simulator device (sims/fuuz/dashboards). Request {device, theme}; returns {data:{markdown}}, an iframe srcdoc the screen shows in a DisplayText.';
-  let out = call('system_data_flow_mutations', { operation: 'create', header: { name: FLOW_ID, dataFlowTypeId: 'System', moduleId: 'simsShared', description: desc, active: true }, version: { description: 'Device dashboard renderer', flow: flow() } }, true);
+  let out = call('system_data_flow_mutations', { operation: 'create', header: { name: FLOW_ID, dataFlowTypeId: 'System', moduleId: 'simsShared', description: desc, active: true }, version: { description: 'Device dashboard renderer', flow: flow(Object.values(OVERRIDE).map(o => o.healthDevice).filter(Boolean)) } }, true);
   if (out.startsWith('FAILED')) {
     if (!/already exists|taken|exists/i.test(out)) { throw new Error(out); }
-    out = call('system_data_flow_mutations', { operation: 'update', where: { name: FLOW_ID }, version: { description: 'Device dashboard renderer', flow: flow() }, versionBump: 'minor' });
+    out = call('system_data_flow_mutations', { operation: 'update', where: { name: FLOW_ID }, version: { description: 'Device dashboard renderer', flow: flow(Object.values(OVERRIDE).map(o => o.healthDevice).filter(Boolean)) }, versionBump: 'minor' });
   }
   console.log('flow', FLOW_ID + ':', out.trim().split('\n')[0]);
   deploy('dataFlow', out, { forceStopPreviousVersions: true });
