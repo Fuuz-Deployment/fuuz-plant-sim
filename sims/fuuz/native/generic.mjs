@@ -152,19 +152,19 @@ export function nativeTab(d) {
       const meta = cfg.labels[w.key] || {};
       const lbl = (w.label || meta.label || w.key || '').toUpperCase() + (w.unit && !['gauge', 'trend'].includes(w.type) ? '' : '');
       if (['kpi', 'counter', 'text', 'state', 'lamp', 'progress'].includes(w.type) && w.key) {
-        const c = add(id, node('Container', card({ width: '170px', flexGrow: true, gap: '4px' }), 'N' + id, 'sec' + si, [id + 't'], true));
+        const c = add(id, node('Container', card({ width: 'calc(25% - 16px)', flexGrow: false, gap: '4px', style: { minWidth: '170px' } }), 'N' + id, 'sec' + si, [id + 't'], true));
         const field = w.type === 'state' || w.type === 'lamp' ? 'state' : 'value';
         const extra = w.type === 'lamp' ? { data: { __transform: `( $n := ${row(w.key, 'num')}; $exists($n) ? ($n != 0 ? ${q(w.on || 'On')} : ${q(w.off || 'Off')}) : "—" )`, __dynamicFields: { payload: null, context: [T_CTX] }, __cacheKey: 'v' + id, __remote: false } } : {};
         add(id + 't', node('DisplayText', { ...fromRow(lbl, id, w.key, field, w.type === 'text' ? { fontSize: 'h6' } : {}), ...extra }, 'N' + id + 'Text', c));
         kids.push(c);
       } else if (w.type === 'gauge' && w.key) {
         const bands = (w.bands || []).map((b, i, a) => ({ from: Math.max(w.min ?? 0, b[0]), to: i + 1 < a.length ? a[i + 1][0] : (w.max ?? 100), tone: TONE[b[1]] || 'info' })).filter(b => b.to > b.from);
-        const c = add(id, node('Container', card({ width: '280px', flexGrow: true }), 'N' + id, 'sec' + si, [id + 'h', id + 'g'], true));
+        const c = add(id, node('Container', card({ width: 'calc(25% - 16px)', flexGrow: false, style: { minWidth: '260px' } }), 'N' + id, 'sec' + si, [id + 'h', id + 'g'], true));
         add(id + 'h', node('DisplayText', fixed(id + 'h', '**' + esc(w.label || meta.label) + '**', { fontSize: 'subtitle1' }), 'N' + id + 'Title', c));
         add(id + 'g', node('SVGInput', svg(id + 'g', gaugeTransform({ value: row(w.key, 'num'), min: w.min ?? 0, max: w.max ?? 100, unit: w.unit || meta.unit || '', label: '', ranges: bands, decimals: w.dp ?? 1 }), '210px', T_CTX), 'N' + id + 'Gauge', c));
         kids.push(c);
       } else if (w.type === 'trend' && (w.series || []).length) {
-        const c = add(id, node('Container', card({ width: '420px', flexGrow: true }), 'N' + id, 'sec' + si, [id + 'h', id + 'g'], true));
+        const c = add(id, node('Container', card({ width: 'calc(50% - 16px)', flexGrow: true, style: { minWidth: '420px' } }), 'N' + id, 'sec' + si, [id + 'h', id + 'g'], true));
         add(id + 'h', node('DisplayText', fixed(id + 'h', '**' + esc(w.label) + '**' + (w.unit ? ' · ' + esc(w.unit) : '') + ' · last 2 minutes', { fontSize: 'subtitle1' }), 'N' + id + 'Title', c));
         add(id + 'g', node('SVGInput', svg(id + 'g', multiTrendTransform({ rows: H_ROWS, spanS: 120, H: 220, min: w.min ?? null, max: w.max ?? null,
           series: w.series.map((s, i) => ({ key: s.key, label: s.label || s.key, color: SERIES[s.color] || s.color || ['#0072B2', '#CC7824', '#056130'][i % 3], step: !!s.step, area: i === 0 && w.series.length === 1 })) }), '220px', H_CTX), 'N' + id + 'Trend', c));
@@ -173,7 +173,8 @@ export function nativeTab(d) {
     }
     if (!kids.length) { continue; }
     add('secT' + si, node('DisplayText', fixed('secT' + si, '### ' + esc(s.title), { fontSize: 'h6' }), 'NSectionTitle' + si, 'page'));
-    add('sec' + si, node('Container', box({ gap: '0px' }), 'NSection' + si, 'page', kids, true));
+    /* a 4-column grid like the HTML tab (a row of 8 tiles was 7 + 1), and tiles keep their own height beside a gauge */
+    add('sec' + si, node('Container', box({ gap: '0px', alignItems: 'flex-start' }), 'NSection' + si, 'page', kids, true));
     sections.push('secT' + si, 'sec' + si);
   }
 

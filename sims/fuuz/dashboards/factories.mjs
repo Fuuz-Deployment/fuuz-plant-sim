@@ -159,7 +159,7 @@ const DISTILLERY = {
       { type: 'gauge', key: 'rickTemp', label: 'Rickhouse', unit: '°C', min: -5, max: 45, dp: 1, bands: [[-5, BLUE], [5, TEAL], [35, AMBER], [40, RED]] } ] },
     { title: 'Bottling and plant', cols: 'g4', widgets: [
       { type: 'state', key: 'btState', label: 'Bottling line', map: BT_STATE },
-      { type: 'gauge', key: 'btBpm', label: 'Bottling speed', unit: 'bpm', min: 0, max: 80, dp: 1 },
+      { type: 'gauge', key: 'btBpm', label: 'Bottling speed', unit: 'bpm', min: 0, max: 80, dp: 1, bands: [[0, AMBER], [40, TEAL], [75, AMBER]] },
       { type: 'gauge', key: 'btOee', label: 'Bottling OEE', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, RED], [60, AMBER], [75, TEAL]] },
       { type: 'state', key: 'alarmCode', label: 'Active alarm', map: DIST_ALARM } ] },
     { title: 'Status', cols: 'g1', widgets: [
@@ -201,7 +201,7 @@ const CHEESE = {
       { type: 'state', key: 'vat1_phase', label: 'Vat 1 phase', map: VAT_PHASE },
       { type: 'text', key: 'vat1_batch', label: 'Batch (lot)' },
       { type: 'gauge', key: 'vat1_temp', label: 'Vat 1 temperature', unit: '°C', min: 10, max: 55, dp: 1, bands: [[10, BLUE], [30, TEAL], [41, AMBER]] },
-      { type: 'gauge', key: 'vat1_ph', label: 'Vat 1 pH', unit: 'pH', min: 5.8, max: 7.2, dp: 2 } ] },
+      { type: 'gauge', key: 'vat1_ph', label: 'Vat 1 pH', unit: 'pH', min: 5.8, max: 7.2, dp: 2, bands: [[5.8, AMBER], [6.4, TEAL], [6.8, AMBER]] } ] },
     { title: 'Cheddaring, brine and ripening', cols: 'g4', widgets: [
       { type: 'kpi', key: 'mill_ph', label: 'Curd pH at mill', dp: 2 },
       { type: 'counter', key: 'blocks_formed', label: '40 lb blocks formed', unit: 'blk' },

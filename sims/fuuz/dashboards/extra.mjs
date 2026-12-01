@@ -58,7 +58,7 @@ const ENERGY = {
       { type: 'kpi', key: 'kwPeak', label: 'Demand (peak)', unit: 'kW', dp: 0 } ] },
     { title: 'Voltage, current and power quality', cols: 'g4', widgets: [
       { type: 'gauge', key: 'vll', label: 'Voltage L-L', unit: 'V', min: 430, max: 530, dp: 1, bands: [[430, AMBER], [456, TEAL], [504, AMBER]] },
-      { type: 'gauge', key: 'iavg', label: 'Current avg', unit: 'A', min: 0, max: 1600, dp: 0 },
+      { type: 'gauge', key: 'iavg', label: 'Current avg', unit: 'A', min: 0, max: 1600, dp: 0, bands: [[0, TEAL], [1200, AMBER], [1440, RED]] },
       { type: 'gauge', key: 'hz', label: 'Frequency', unit: 'Hz', min: 59.5, max: 60.5, dp: 2, bands: [[59.5, AMBER], [59.9, TEAL], [60.1, AMBER]] },
       { type: 'kpi', key: 'thdI', label: 'THD current A', unit: '%', dp: 2 } ] },
     { title: 'Energy', cols: 'g4', widgets: [
@@ -145,7 +145,7 @@ const I3X_LINE = {
       { type: 'text', key: 'line.orderNumber', label: 'Order' } ] },
     { title: 'Machines (PackML state)', cols: 'g3', widgets: MACHINES.map(([a, n]) => ({ type: 'state', key: a + '.state', label: n, map: PACKML })) },
     { title: 'Filling and capping', cols: 'g4', widgets: [
-      { type: 'gauge', key: 'filler.speed', label: 'Filler speed', unit: 'bpm', min: 0, max: 700, dp: 0 },
+      { type: 'gauge', key: 'filler.speed', label: 'Filler speed', unit: 'bpm', min: 0, max: 700, dp: 0, bands: [[0, AMBER], [400, TEAL], [650, AMBER]] },
       { type: 'gauge', key: 'filler.bowlLevel', label: 'Filler bowl level', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, RED], [30, AMBER], [45, TEAL], [85, AMBER]] },
       { type: 'kpi', key: 'filler.fillVolume', label: 'Fill volume', unit: 'mL', dp: 2 },
       { type: 'kpi', key: 'capper.capTorque', label: 'Cap torque', unit: 'N·m', dp: 2 } ] },

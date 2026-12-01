@@ -211,8 +211,8 @@ function mtc(key, deviceId, screenId, screen, route, title, subtitle, chips, gau
   };
 }
 const HAAS = (max) => [
-  { type: 'gauge', key: 'v:SpindleSpeed', label: 'Spindle speed', unit: 'rpm', min: 0, max, dp: 0 }, { type: 'gauge', key: 'v:SpindleSpeedOverride', label: 'Spindle override', unit: '%', min: 0, max: 200, dp: 0 },
-  { type: 'gauge', key: 'v:FeedrateOverride', label: 'Feed override', unit: '%', min: 0, max: 200, dp: 0 }, { type: 'kpi', key: 'v:ThisCycle', label: 'This cycle', unit: 's' }];
+  { type: 'gauge', key: 'v:SpindleSpeed', label: 'Spindle speed', unit: 'rpm', min: 0, max, dp: 0, bands: [[0, TEAL], [Math.round(max * 0.85), AMBER], [Math.round(max * 0.95), RED]] }, { type: 'gauge', key: 'v:SpindleSpeedOverride', label: 'Spindle override', unit: '%', min: 0, max: 200, dp: 0, bands: [[0, AMBER], [80, TEAL], [120, AMBER], [150, RED]] },
+  { type: 'gauge', key: 'v:FeedrateOverride', label: 'Feed override', unit: '%', min: 0, max: 200, dp: 0, bands: [[0, AMBER], [80, TEAL], [120, AMBER], [150, RED]] }, { type: 'kpi', key: 'v:ThisCycle', label: 'This cycle', unit: 's' }];
 const HAAS_TRENDS = [
   { type: 'trend', label: 'Spindle', series: [{ key: 'v:SpindleSpeed', label: 'Speed rpm', color: TEAL }] },
   { type: 'trend', label: 'Cycle time', unit: 's', series: [{ key: 'v:ThisCycle', label: 'This cycle', color: PURPLE }, { key: 'v:LastCycle', label: 'Last cycle', color: AMBER, step: true }] },
@@ -221,7 +221,7 @@ const HAAS_TRENDS = [
 DEVICES.push(
   mtc('cnc-fanuc-lathe', 'simsMtcFanucLathe', 'plantSimFanucLatheDashboard', 'Plant Sim FANUC Lathe Dashboard', 'FANUC Lathe Dashboard', 'FANUC 0i-TF · CNC Lathe',
     'MTConnect agent · polled by the gateway edge flow every 5 s', ['MTConnect', 'HTTP poll', 'FANUC 0i-TF', '2-axis lathe'],
-    [{ type: 'gauge', key: 'v:S1speed', label: 'Spindle speed', unit: 'rpm', min: 0, max: 4000, dp: 0 }, { type: 'gauge', key: 'v:S1load', label: 'Spindle load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD },
+    [{ type: 'gauge', key: 'v:S1speed', label: 'Spindle speed', unit: 'rpm', min: 0, max: 4000, dp: 0, bands: [[0, TEAL], [3400, AMBER], [3800, RED]] }, { type: 'gauge', key: 'v:S1load', label: 'Spindle load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD },
       { type: 'gauge', key: 'v:Xload', label: 'X axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }, { type: 'gauge', key: 'v:Zload', label: 'Z axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }],
     [{ type: 'trend', label: 'Spindle', series: [{ key: 'v:S1speed', label: 'Speed rpm', color: TEAL }] },
       { type: 'trend', label: 'Loads', unit: '%', series: [{ key: 'v:S1load', label: 'Spindle', color: PURPLE }, { key: 'v:Xload', label: 'X', color: AMBER }, { key: 'v:Zload', label: 'Z', color: BLUE }] },
@@ -236,7 +236,7 @@ DEVICES.push(
     [{ type: 'kpi', key: 'v:ToolNumberLathe', label: 'Tool' }, { type: 'text', key: 'v:WorkMaterial', label: 'Material' }, { type: 'text', key: 'v:EventLog', label: 'Last event' }]),
   mtc('cnc-mori-nhx5000', 'simsMtcMoriNhx5000', 'plantSimMoriNhx5000Dashboard', 'Plant Sim Mori NHX 5000 Dashboard', 'Mori NHX 5000 Dashboard', 'DMG MORI NHX 5000 · Horizontal Machining Center',
     'MTConnect agent (MAPPS) · polled by the gateway edge flow every 5 s', ['MTConnect', 'HTTP poll', 'DMG MORI MAPPS', '4-axis HMC'],
-    [{ type: 'gauge', key: 'v:DMGC5speed', label: 'Spindle speed', unit: 'rpm', min: 0, max: 14000, dp: 0 }, { type: 'gauge', key: 'v:DMGC5load', label: 'Spindle load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD },
+    [{ type: 'gauge', key: 'v:DMGC5speed', label: 'Spindle speed', unit: 'rpm', min: 0, max: 14000, dp: 0, bands: [[0, TEAL], [12000, AMBER], [13300, RED]] }, { type: 'gauge', key: 'v:DMGC5load', label: 'Spindle load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD },
       { type: 'gauge', key: 'v:DMGXload', label: 'X axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }, { type: 'gauge', key: 'v:DMGZload', label: 'Z axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }],
     [{ type: 'trend', label: 'Spindle', series: [{ key: 'v:DMGC5speed', label: 'Speed rpm', color: TEAL }] },
       { type: 'trend', label: 'Loads', unit: '%', series: [{ key: 'v:DMGC5load', label: 'Spindle', color: PURPLE }, { key: 'v:DMGXload', label: 'X', color: AMBER }, { key: 'v:DMGYload', label: 'Y', color: BLUE }, { key: 'v:DMGZload', label: 'Z', color: TEAL }] },
