@@ -21,6 +21,8 @@ import { DEVICES } from './devices.mjs';
 import { FLOW_ID } from './build.mjs';
 
 export const ROLE = 'plantSimulators', GROUP = 'plantSimulatorsViewers', POLICY = 'plantSimulatorsView';
+/* native canvas dashboards (fuuz/native): their screens and the System flows they call */
+export const NATIVE = { screens: ['plantSimControlLogixNative'], flows: ['simsLogixRead'] };
 export const routeId = d => d.routeId || d.package + 'Dashboard';
 export const routePath = d => `/${d.module}/${d.screenId}`;
 /* MTConnect has its own package (apps/mtconnect-cnc/fuuz); its menu entry is listed when it ships a dashboard */
@@ -34,8 +36,8 @@ export function records() {
       menu: { items: [{ text: 'Plant Simulators', type: 'group', icon: 'industry', children: [...links, ...EXTRA_LINKS] }] } },
     policy: { id: POLICY, name: 'Plant Simulators: view dashboards', description: 'Open the plant simulator dashboards, run their render flow, read device status and stream device subscriptions.',
       policy: { statements: [
-        { effect: 'allow', actions: ['screen:*'], resources: DEVICES.map(d => 'screen:' + d.screenId), rules: [] },
-        { effect: 'allow', actions: ['orchestration:executeFlow'], resources: ['orchestration:dataFlow:' + FLOW_ID], rules: [] },
+        { effect: 'allow', actions: ['screen:*'], resources: [...DEVICES.map(d => 'screen:' + d.screenId), ...NATIVE.screens.map(id => 'screen:' + id)], rules: [] },
+        { effect: 'allow', actions: ['orchestration:executeFlow'], resources: ['orchestration:dataFlow:' + FLOW_ID, ...NATIVE.flows.map(id => 'orchestration:dataFlow:' + id)], rules: [] },
         { effect: 'allow', actions: ['graphql:query'], resources: ['graphql:system:internetOfThings:*'], rules: [] },
         { effect: 'allow', actions: ['websocket:*'], resources: ['websocket:deviceSubscription:*'], rules: [] }
       ] } },

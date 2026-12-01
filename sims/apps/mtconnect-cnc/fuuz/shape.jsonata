@@ -23,7 +23,8 @@
           "component": $cs.component, "componentId": $cs.componentId, "componentName": $cs.name,
           "category": "EVENT", "type": $k, "dataItemId": `@`.dataItemId, "name": `@`.name, "subType": `@`.subType,
           "timestamp": `@`.timestamp, "sequence": $number(`@`.sequence),
-          "value": $exists(`_`) ? `_` : ($type($) = "string" ? $ : null)
+          /* override types are EVENTs since MTConnect 1.3 but carry a percentage: keep them numeric */
+          "value": ($ev := $exists(`_`) ? `_` : ($type($) = "string" ? $ : null); $contains($k, /Override$/) ? $num($ev) : $ev)
         } }) })
       ),
       $arr($c.Condition) ~> $map(function($grp) { $each($grp, function($v, $k) { $arr($v).{

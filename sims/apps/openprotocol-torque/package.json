@@ -1,0 +1,16 @@
+{
+  "name": "@plant-sim/openprotocol-torque",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Open Protocol torque controller simulator: a fastening station that pushes tightening results (MID 0061) to subscribed clients.",
+  "main": "src/main.mjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0"
+  }
+}

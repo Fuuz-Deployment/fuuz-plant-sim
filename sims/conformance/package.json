@@ -1,0 +1,8 @@
+{
+  "name": "plant-sim-conformance",
+  "private": true,
+  "description": "Internal conformance suite: checks the simulators against authoritative specs, schemas and official test kits. Not a workspace and never shipped. Run `node setup.mjs` once, then `npm test` (or `npm run conformance` from sims/).",
+  "type": "module",
+  "scripts": { "setup": "node setup.mjs", "test": "node run.mjs" },
+  "devDependencies": { "ajv": "8.20.0", "ajv-formats": "3.0.1" }
+}

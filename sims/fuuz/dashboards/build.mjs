@@ -17,6 +17,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEVICES } from './devices.mjs';
+import { nativeTab } from '../native/generic.mjs';
+import { design as logixDesign } from '../native/logix.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const rd = f => fs.readFileSync(path.join(HERE, f), 'utf8');
@@ -122,9 +124,10 @@ export function screen(d) {
   const form = d.package + 'DashboardForm';
   const rootProps = { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false,
     flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } };
-  /* Two tabs. The native Event Console scrolls itself into view on every message (scrollIntoView), which
+  /* Three tabs: the HTML dashboard, the Native tab (native/generic.mjs; the ControlLogix one is native/logix.mjs), and the
+     Event Console. The native Event Console scrolls itself into view on every message (scrollIntoView), which
      dragged the page to the bottom when it sat under the dashboard; on its own tab it can't move the dashboard. */
-  return { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { design: {
+  const tabs = { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { design: {
     ROOT: node('Screen', rootProps, 'Screen', null, ['dashForm']),
     dashForm: node('Form', { query: { api: 'Application', query: null, dataPath: 'edges[0]',
       dataTransform: { transform: '$executeFlow("' + FLOW_ID + '", { "device": "' + d.device + '", "theme": $metadata.settings.ThemeMode })', remote: true },
@@ -133,13 +136,16 @@ export function screen(d) {
     dashInner: node('Container', box({}), d.package + 'DashboardInner', 'dashForm', ['dashDisplay']),
     dashDisplay: node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'None', label: 'None' }, dataPath: 'data.markdown', formElement: form,
       query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, d.package + 'DashboardDisplay', 'dashInner', [], false)
-  } } }, { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
+  } } }, d.device === 'simsLogixL83e' ? logixDesign(d.gateway).components[1] : nativeTab(d), { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
     ROOT: node('Screen', { ...rootProps, padding: 0, removeOuterMargin: false }, 'Screen', null, ['consoleBox']),
     consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + consoleSource(d).name, collapsible: false,
       background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
     console: node('EventConsoleAdapter', { label: 'Every message from ' + consoleSource(d).from + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
       subscribeOnMount: true, padding: 8, width: '100%', height: '640px' }, d.package + 'EventConsole', 'consoleBox', [], false)
   } } }] };
+  /* noHtml: a device simsDeviceDashboard does not render yet (the torque station) gets the Native and Event Console tabs */
+  if (d.noHtml) { tabs.components = tabs.components.slice(1); }
+  return tabs;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

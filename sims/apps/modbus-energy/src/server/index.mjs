@@ -175,14 +175,16 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
     }
   }
 
-  /* FC43 / MEI 14: basic (1: objects 0-2), regular (2: 0-6), specific (4: one object) */
+  /* FC43 / MEI 14: basic (1: objects 0-2), regular (2: 0-6), extended (3: no private objects here, so answered at
+     the regular level, as Application Protocol V1.1b3 §6.21 requires for a level above the device's conformity),
+     specific (4: one object) */
   function deviceId(unit, pdu) {
     const code = pdu[2], first = pdu[3];
     const id = unit.cfg.identity || {};
     const objs = DEVICE_ID_OBJECTS.map((k, i) => [i, String(id[k] ?? '')]).filter(([, v]) => v !== '');
     let pick;
     if (code === 1) { pick = objs.filter(([i]) => i <= 2); }
-    else if (code === 2) { pick = objs.filter(([i]) => i <= 6); }
+    else if (code === 2 || code === 3) { pick = objs.filter(([i]) => i <= 6); }
     else if (code === 4) { pick = objs.filter(([i]) => i === first); if (!pick.length) { throw new ModbusError(2, 'object ' + first + ' not available'); } }
     else { throw new ModbusError(3, 'read device id code ' + code); }
     if (code !== 4) { pick = pick.filter(([i]) => i >= first); if (!pick.length) { pick = objs.filter(([i]) => i <= (code === 1 ? 2 : 6)); } }

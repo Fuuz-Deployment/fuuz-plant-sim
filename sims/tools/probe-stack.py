@@ -73,6 +73,40 @@ def mtc(name, port, prefix=''):
     except Exception as e:
         bad(name, f'{type(e).__name__}: {e}')
 
+def omron_modbus(name, port):
+    # Omron NJ/NX / CP2E Modbus server program: holding = D, coils = W bits, 32-bit lower word first
+    try:
+        from pymodbus.client import ModbusTcpClient
+        c = ModbusTcpClient('127.0.0.1', port=port); c.connect()
+        r = c.read_holding_registers(0, count=28, device_id=1).registers
+        b = c.read_coils(16, count=8, device_id=1).bits[:8]
+        rate = struct.unpack('<f', struct.pack('<HH', r[4], r[5]))[0]
+        ok(name, f'FW_State={r[0]} AlarmCode={r[1]} PackRate={rate:.1f}ppm Total={r[24] | (r[25] << 16)} W1={["1" if x else "0" for x in b]}')
+        c.close()
+    except Exception as e:
+        bad(name, f'{type(e).__name__}: {e}')
+
+async def omron_opcua(name, url):
+    # NJ/NX built-in OPC UA server: Basic256Sha256 SignAndEncrypt + user name (anonymous prohibited); preset test user
+    import tempfile, pathlib
+    from asyncua import Client, ua
+    from asyncua.crypto.security_policies import SecurityPolicyBasic256Sha256
+    try:
+        c = Client(url=url, timeout=10)
+        c.application_uri = 'urn:plant-sims:probe-stack'
+        d = pathlib.Path(tempfile.gettempdir()) / 'plant-sims-probe-pki'
+        await c.setup_self_signed_certificate(d / 'key.pem', d / 'cert.der')
+        await c.set_security(SecurityPolicyBasic256Sha256, str(d / 'cert.der'), str(d / 'key.pem'), mode=ua.MessageSecurityMode.SignAndEncrypt)
+        c.set_user('fuuzgw'); c.set_password('PlantSim2026')
+        async with c:
+            ns = (await c.get_namespace_array()).index('urn:OMRON:NxOpcUaServer:FactoryAutomation')
+            prod = await (await c.nodes.server.get_child(['0:ServerStatus', '0:BuildInfo', '0:ProductName'])).read_value()
+            rate = await c.get_node(ua.NodeId('FW_PackRate', ns)).read_value()
+            oee = await c.get_node(ua.NodeId('FW_OEE', ns)).read_value()
+            ok(name, f'{prod} ns={ns} FW_PackRate={rate:.1f} FW_OEE={oee}')
+    except Exception as e:
+        bad(name, f'{type(e).__name__}: {e}')
+
 async def main():
     await opcua('opcua-food-plant :4841', 'opc.tcp://127.0.0.1:4841/UA/FoodPlant', 'ENT-ACME')
     await opcua('opcua-mes        :4842', 'opc.tcp://127.0.0.1:4842/UA/MES', 'JobManagement')
@@ -85,5 +119,8 @@ async def main():
     mtc('cnc-haas-vf2     :5022 ', 5022)
     mtc('cnc-haas-st20    :5023 ', 5023)
     mtc('cnc-mori-nhx5000 :5024 ', 5024)
+    await omron_opcua('omron-nx102 ua   :4945 ', 'opc.tcp://127.0.0.1:4945/')
+    omron_modbus('omron-nx102 mb   :5545 ', 5545)
+    omron_modbus('omron-cp2e  mb   :5546 ', 5546)
 asyncio.run(main())
 for r in results: print(*r, sep='  ')

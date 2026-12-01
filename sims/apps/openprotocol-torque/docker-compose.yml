@@ -1,0 +1,31 @@
+# Template app. Runs alone:   docker compose -f apps/openprotocol-torque/docker-compose.yml up -d --build   (from sims/)
+# or with every app:          docker compose --profile template up -d --build                    (from sims/, root compose)
+#
+# Every app's compose file declares the same `plant-floor` network (identical definitions merge
+# when the root compose includes them). Each device gets a static IP and listens on its REAL
+# protocol port there, like a machine on an OT subnet; host ports are only for tools on the PC.
+
+services:
+  openprotocol-torque:
+    build: { context: ../.., dockerfile: apps/openprotocol-torque/Dockerfile }
+    image: plant-sim/openprotocol-torque:0.1.0
+    hostname: openprotocol-torque
+    environment:
+      PRESET: ${OPENPROTOCOL_TORQUE_PRESET:-fastening-station}
+      DEVICE_NAME: ${OPENPROTOCOL_TORQUE_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${OPENPROTOCOL_TORQUE_ADVERTISE_HOST:-localhost}
+    ports:
+      - "${OPENPROTOCOL_TORQUE_UI_PORT:-7101}:8080"        # config UI + control API
+      - "${OPENPROTOCOL_TORQUE_PROTOCOL_PORT:-4545}:4545"  # Open Protocol (MID 0001 / 0060 / 0061 …)
+    volumes: ["openprotocol-torque-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.101 }
+    restart: unless-stopped
+
+volumes:
+  openprotocol-torque-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

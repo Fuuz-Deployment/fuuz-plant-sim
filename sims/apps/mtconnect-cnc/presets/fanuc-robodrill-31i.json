@@ -616,7 +616,7 @@
       "address": {
         "component": "c",
         "dataItemId": "SspeedOvr",
-        "category": "SAMPLE",
+        "category": "EVENT",
         "type": "ROTARY_VELOCITY_OVERRIDE",
         "units": "PERCENT"
       },
@@ -1076,7 +1076,7 @@
       "address": {
         "component": "pth",
         "dataItemId": "Fovr",
-        "category": "SAMPLE",
+        "category": "EVENT",
         "type": "PATH_FEEDRATE_OVERRIDE",
         "subType": "PROGRAMMED",
         "units": "PERCENT"
@@ -1097,7 +1097,7 @@
       "address": {
         "component": "pth",
         "dataItemId": "Frapidovr",
-        "category": "SAMPLE",
+        "category": "EVENT",
         "type": "PATH_FEEDRATE_OVERRIDE",
         "subType": "RAPID",
         "units": "PERCENT"

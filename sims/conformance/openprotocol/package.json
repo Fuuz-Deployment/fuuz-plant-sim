@@ -1,0 +1,8 @@
+{
+  "name": "conformance-openprotocol",
+  "private": true,
+  "description": "Open Protocol conformance: the torque simulator and its shared codec against the Atlas Copco Open Protocol documents (spec.test.mjs) and an independent client library (node-open-protocol, GPL-3.0, crosscheck.test.mjs). Not a workspace and never shipped: run `npm install` here, then `npm test`.",
+  "type": "module",
+  "scripts": { "test": "node --test spec.test.mjs crosscheck.test.mjs" },
+  "devDependencies": { "node-open-protocol": "1.1.1" }
+}

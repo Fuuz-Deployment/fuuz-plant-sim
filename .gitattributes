@@ -1,2 +1,4 @@
 # Generated preset files: always LF, so the "up to date with the generator" tests compare like with like on every OS.
 sims/apps/*/presets/*.json text eol=lf
+# Shell scripts run on macOS and Linux (curl | bash): always LF.
+*.sh text eol=lf

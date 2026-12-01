@@ -1,0 +1,7 @@
+# Python clients and validators the conformance suite uses, installed into sims/.venv-test by `node setup.mjs`.
+asyncua==2.1.0
+pycomm3==1.2.16
+pylogix==1.1.7
+pymodbus==3.16.2
+python-snap7==3.6.0
+xmlschema==4.3.2

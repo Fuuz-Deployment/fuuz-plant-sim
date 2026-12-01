@@ -20,6 +20,12 @@ export function elementName(type) {
 
 const ns = (doc, v) => `urn:mtconnect.org:MTConnect${doc}:${v}`;
 
+/* "1.7" >= "1.7": schema versions compared as major.minor numbers */
+export const atLeast = (v, want) => { const [a, b] = String(v).split('.').map(Number); const [c, d] = want.split('.').map(Number); return a > c || (a === c && (b || 0) >= d); };
+/* Devices / Streams / Assets headers carry deviceModelChangeTime from 1.7 on (required by the 2.x XSDs, HeaderType;
+   the Error header has none). */
+const modelTime = (hdr, v) => (atLeast(v, '1.7') ? hdr.deviceModelChangeTime || hdr.creationTime : undefined);
+
 function rootAttrs(doc, v, extNs) {
   const schemaUrl = `http://schemas.mtconnect.org/schemas/MTConnect${doc}_${v}.xsd`;
   const a = {
@@ -52,7 +58,7 @@ function componentXml(c, ind) {
 export function devicesDoc(model, hdr, schemaVersion, extNs) {
   const d = model.device;
   let s = `<?xml version="1.0" encoding="UTF-8"?>\n<MTConnectDevices${attrs(rootAttrs('Devices', schemaVersion, extNs))}>\n`;
-  s += `  <Header${attrs({ creationTime: hdr.creationTime, sender: hdr.sender, instanceId: hdr.instanceId, version: hdr.version, assetBufferSize: hdr.assetBufferSize, assetCount: hdr.assetCount, bufferSize: hdr.bufferSize })}/>\n`;
+  s += `  <Header${attrs({ creationTime: hdr.creationTime, sender: hdr.sender, instanceId: hdr.instanceId, version: hdr.version, assetBufferSize: hdr.assetBufferSize, assetCount: hdr.assetCount, bufferSize: hdr.bufferSize, deviceModelChangeTime: modelTime(hdr, schemaVersion) })}/>\n`;
   s += '  <Devices>\n';
   s += `    <Device${attrs({ id: d.id, name: d.name, uuid: d.uuid, sampleInterval: d.sampleInterval })}>\n`;
   s += `      <Description${attrs(d.description)}>${esc(d.descriptionText || '')}</Description>\n`;
@@ -90,7 +96,7 @@ export function streamsDoc(model, hdr, schemaVersion, observations, extNs) {
     byComp.get(c)[o.di.category].push(o);
   }
   let s = `<?xml version="1.0" encoding="UTF-8"?>\n<MTConnectStreams${attrs(rootAttrs('Streams', schemaVersion, extNs))}>\n`;
-  s += `  <Header${attrs({ creationTime: hdr.creationTime, sender: hdr.sender, instanceId: hdr.instanceId, version: hdr.version, bufferSize: hdr.bufferSize, nextSequence: hdr.nextSequence, firstSequence: hdr.firstSequence, lastSequence: hdr.lastSequence })}/>\n`;
+  s += `  <Header${attrs({ creationTime: hdr.creationTime, sender: hdr.sender, instanceId: hdr.instanceId, version: hdr.version, bufferSize: hdr.bufferSize, nextSequence: hdr.nextSequence, firstSequence: hdr.firstSequence, lastSequence: hdr.lastSequence, deviceModelChangeTime: modelTime(hdr, schemaVersion) })}/>\n`;
   s += '  <Streams>\n';
   s += `    <DeviceStream${attrs({ name: d.name, uuid: d.uuid })}>\n`;
   /* components in model order so documents are stable */
@@ -108,7 +114,7 @@ export function streamsDoc(model, hdr, schemaVersion, observations, extNs) {
 }
 
 export function assetsDoc(hdr, schemaVersion) {
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<MTConnectAssets${attrs(rootAttrs('Assets', schemaVersion))}>\n  <Header${attrs({ creationTime: hdr.creationTime, sender: hdr.sender, instanceId: hdr.instanceId, version: hdr.version, assetBufferSize: hdr.assetBufferSize, assetCount: 0 })}/>\n  <Assets/>\n</MTConnectAssets>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<MTConnectAssets${attrs(rootAttrs('Assets', schemaVersion))}>\n  <Header${attrs({ creationTime: hdr.creationTime, sender: hdr.sender, instanceId: hdr.instanceId, version: hdr.version, assetBufferSize: hdr.assetBufferSize, assetCount: 0, deviceModelChangeTime: modelTime(hdr, schemaVersion) })}/>\n  <Assets/>\n</MTConnectAssets>\n`;
 }
 
 export function errorDoc(hdr, schemaVersion, errorCode, message) {
