@@ -16,8 +16,8 @@
  *            major fault), one with category minorFault is a minor fault
  *   commands Cmd_Start / Cmd_Stop / Cmd_Reset / Cmd_AlarmAck are taken and reset, as a rung does
  *
- * The controller status the OPC UA server shows (DeviceStatus/Mode and ErrorStatus, W588-E1-13
- * §6-2-1) comes from status(). The program only runs while the core says the controller runs:
+ * The controller status the OPC UA server shows (DeviceStatus/Mode and ErrorStatus) comes from
+ * status(). The program only runs while the core says the controller runs:
  * PROGRAM mode (device run = stop, or the notRunning fault) and a major fault freeze everything.
  */
 
@@ -71,7 +71,7 @@ export class FlowWrapper {
   }
   active(id) { return this.sim.alarms.list().some(a => a.kind === 'catalog' && a.id === id && a.active); }
 
-  /* ── controller status (W588 §6-2-1 DeviceStatus) ──────────────────────────────────────── */
+  /* ── controller status (DeviceStatus) ──────────────────────────────────────── */
   status() {
     const cats = this.sim.alarms.list().filter(a => a.kind === 'catalog' && a.active).map(a => a.category);
     const errorStatus = cats.includes('majorFault') ? 'MajorFault' : cats.includes('minorFault') ? 'ContinuousError' : 'NoError';

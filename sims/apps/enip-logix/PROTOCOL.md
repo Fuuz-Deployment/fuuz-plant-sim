@@ -860,5 +860,4 @@ browsing:
     needed only for libplctag-style browsing clients, and it is out of scope.
 - Estimate: a few hundred lines (persona config, type table, STRING codec, name-based tag store
   with Omron types). Most of the effort is confirming the wire details (STRING read layout, struct
-  read type bytes, whether `CpuSlot` is routed via Unconnected Send) with a real NJ or with the
-  Omron W506 manual's "CIP message" chapter (not read: PDFs do not decode here).
+  read type bytes, whether `CpuSlot` is routed via Unconnected Send) with a real NJ controller.

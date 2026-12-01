@@ -2,9 +2,8 @@
  * memory.mjs — the controller's memory used for CJ-series Units (DM and Work areas) as the Modbus
  * TCP server sees it, built from the tags' AT addresses (address.at).
  *
- *   D area   words D0 .. settings.dmWords-1   (NJ/NX102: D0-D32767, NX1P2: D0-D15999, W501-E1-49
- *            §6-3-8 p.6-61; CP2E N-type: D0-D16383, W614-E1-03 §5-1-3)
- *   W area   words W0 .. settings.wrWords-1   (NJ/NX: W0-W511, W501 §6-3-8; CP2E: W0-W127, W614 §5-1-3)
+ *   D area   words D0 .. settings.dmWords-1   (NJ/NX102: D0-D32767, NX1P2: D0-D15999, CP2E: D0-D16383)
+ *   W area   words W0 .. settings.wrWords-1   (NJ/NX: W0-W511, CP2E: W0-W127)
  *
  * A word is composed from the word tag that covers it (lower word first for 32/64-bit types) and any
  * BOOL tags AT one of its bits; words no tag covers are plain memory: a write is kept and read back.

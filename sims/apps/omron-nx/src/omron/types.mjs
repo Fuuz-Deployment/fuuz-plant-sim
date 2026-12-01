@@ -1,14 +1,9 @@
 /*
  * types.mjs — Omron controller data types (IEC 61131-3 as Sysmac Studio / CX-Programmer name them).
  *
- *   ua      the OPC UA built-in type the NJ/NX OPC UA server publishes the type as:
- *           W588-E1-13 §6-2-2 "Data Type of Variables Published to the OPC UA Client" (p.6-6),
- *           "conforms to PLCopen OPC UA Information Model 1.00". Note TIME → Double (ms, assumed unit)
- *           and enumerations → Int32.
- *   words   16-bit words the type occupies in memory used for CJ-series Units (an AT specification,
- *           W501-E1-49 §6-3-8 "AT Specification", p.6-61/6-62): data "stored in increments of the
- *           data size from bit 0 of the specified CJ-series address", lower word at the lower address
- *           (W614-E1-03 App. A-1-13: 32-bit operands drawn "S+1 | S", upper word at S+1).
+ *   ua      the OPC UA built-in type the simulator publishes the type as. TIME → Double (ms) and
+ *           enumerations → Int32.
+ *   words   16-bit words the type occupies at an AT address, lower word at the lower address.
  *   core    the core dataTypes a tag of this Omron type may have.
  */
 

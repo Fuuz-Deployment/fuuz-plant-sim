@@ -3,10 +3,10 @@
 An Omron controller running a **horizontal flow wrapper (HFFS) cell** that packs 45 g snack bars, with an in-line checkweigher and reject gate. Omron NJ/NX controllers commonly run this kind of motion packaging machine.
 
 The controller has two faces:
-- **OPC UA**: the NJ/NX CPU Unit's built-in server, modelled on the NJ/NX-series CPU Unit OPC UA User's Manual **W588-E1-13**.
-- **Modbus TCP**: the controller's DM and Work areas, served by a server program. NJ/NX CPUs have no Modbus TCP server in firmware, and the CP2E uses Omron's Modbus TCP Server function block.
+- **OPC UA**: the NJ/NX CPU Unit's built-in server.
+- **Modbus TCP**: the controller's DM and Work areas, served by a server program. On the CP2E persona it behaves like a fixed server function block.
 
-[PROTOCOL.md](PROTOCOL.md) explains how each Omron document maps to the simulator, with the source of every decision and a mark on every assumption.
+[PROTOCOL.md](PROTOCOL.md) describes what the simulator does on each face. Vendor manuals and function-block libraries are not kept in this repository.
 
 ## Run
 
@@ -48,7 +48,7 @@ All four run the same program, with the same variables and AT addresses.
 | `omron-nx102-9000` (default) | NX102-9000 | 1.68 | yes: Basic256Sha256 / Aes128 / Aes256, Sign and SignAndEncrypt, user name, anonymous prohibited (the plant-sim compose permits it, see Connecting Fuuz) | server program, D0-D32767, W0-W511, 4 connections |
 | `omron-nj501-1500` | NJ501-1500 | 1.67 | yes (same) | server program, same areas |
 | `omron-nx1p2-9024dt` | NX1P2-9024DT | 1.64 | **none** (the NX1P2 has no OPC UA server) | server program, D0-**D15999** |
-| `omron-cp2e-n30dt` | CP2E-N30DT-D | — | **none** | Omron Modbus TCP Server FB `_CP2E003_ExecuteModTcpServer`: holding D0-**D14999**, coils W0.00-**W127.15**, FC 01/03/06/0F/10 only (no FC 05), **3** connections |
+| `omron-cp2e-n30dt` | CP2E-N30DT-D | — | **none** | server FB (`serverFb: 'CP2E003'`): holding D0-**D14999**, coils W0.00-**W127.15**, FC 01/03/06/0F/10 only (no FC 05), **3** connections |
 
 OPC UA test users, defined in the preset; change them in Device → Protocol settings → JSON:
 
@@ -207,8 +207,7 @@ The stock gateway drivers are **opcuaClient** and **modbusTCP**. Generated wirin
 
 Fuuz connects **anonymously**, so no password is stored in Fuuz. The plant-sim compose starts the NX102 with Sysmac's
 "Anonymous login: Permit" (`OPCUA_ANONYMOUS=true`) and the anonymous role `Administrator` (read and write), as on units
-before NX102 1.63 / NJ501 1.62. On a real NX102 at 1.68 an anonymous session is an **Observer** and cannot write (W588
-§5-1-3): set `OMRON_NX102_ANONYMOUS_ROLE=Observer` to get that, or `OMRON_NX102_ANONYMOUS=false` for the factory default
+before NX102 1.63 / NJ501 1.62. On a real NX102 at 1.68 an anonymous session is an **Observer** and cannot write: set `OMRON_NX102_ANONYMOUS_ROLE=Observer` to get that, or `OMRON_NX102_ANONYMOUS=false` for the factory default
 (anonymous prohibited, user name only). The presets themselves keep the factory default; the tests run against it.
 
 ```json
@@ -264,7 +263,7 @@ Writes from Fuuz go to the set points D100-D117 (FC16, lower word first) and the
 
 | File | Client | What it checks |
 |---|---|---|
-| `manual.test.mjs` | — | the persona facts against W588 / W501 / W614 tables |
+| `personas.test.mjs` | — | the persona settings, type map and memory areas |
 | `modbus.test.mjs` | modbus-serial and raw frames | the Modbus face |
 | `pymodbus.test.mjs` | pymodbus 3.x | the Modbus face, independently |
 | `opcua.test.mjs` | node-opcua client | the OPC UA face, as the Fuuz driver uses it |
@@ -274,4 +273,4 @@ The Python tests use `sims/.venv-test` (or `SIMS_PYTHON`) and are skipped when t
 
 ## Not simulated
 
-See PROTOCOL.md §5: FINS, EtherNet/IP and CIP, OPC UA methods and events, structure expansion, the exact server certificate, and the per-combination security checkboxes.
+See PROTOCOL.md §4 (Not simulated): FINS, EtherNet/IP and CIP, OPC UA methods and events, structure expansion, the exact server certificate, and the per-combination security checkboxes.
