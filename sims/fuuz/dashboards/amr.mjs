@@ -36,8 +36,8 @@ export const AMR = {
   subs: {
     state: { label: 'VDA 5050 state', note: 'uagv/v2/<manufacturer>/+/state: order, position, battery, loads, actions, errors' },
     visualization: { label: 'VDA 5050 visualization', note: 'uagv/v2/<manufacturer>/+/visualization: position and velocity, 1 Hz' },
-    connection: { label: 'VDA 5050 connection', note: 'ONLINE / OFFLINE / CONNECTIONBROKEN (Last Will), retained' },
-    factsheet: { label: 'VDA 5050 factsheet', note: 'type, physical parameters, supported actions, retained' },
+    connection: { label: 'VDA 5050 connection', note: 'ONLINE / OFFLINE / CONNECTIONBROKEN (Last Will), retained: sent when a robot connects', retained: true },
+    factsheet: { label: 'VDA 5050 factsheet', note: 'type, physical parameters, supported actions, retained: sent when a robot connects', retained: true },
     fleet: { label: 'Fleet manager', note: 'acme/columbus-dc/fleet/#: kpi, missions, events, status' }
   },
   sections: [
@@ -64,6 +64,6 @@ export const AMR = {
       { type: 'trend', label: 'Throughput', series: [{ key: 'k:missionsPerHour', label: 'Missions / h', color: GREEN }, { key: 'k:onTimePct', label: 'On time %', color: PURPLE }] },
       { type: 'trend', label: 'Battery', unit: '%', series: [{ key: 'k:avgBatteryPct', label: 'Average', color: TEAL }, { key: 'k:minBatteryPct', label: 'Lowest robot', color: AMBER }] },
       { type: 'trend', label: 'Queue and traffic', series: [{ key: 'k:queueLength', label: 'Queued', color: AMBER, step: true }, { key: 'k:activeMissions', label: 'Active', color: BLUE, step: true }, { key: 'k:trafficWaitsPerHour', label: 'Traffic waits / h', color: PURPLE }] } ] },
-    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Fleet', subtitle: 'Robots (VDA 5050 state) and the fleet manager, live', source: 'amr', depth: 1 }] }
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Fleet', subtitle: 'Robots (VDA 5050 state) and the fleet manager, live', source: 'amr' }] }
   ]
 };

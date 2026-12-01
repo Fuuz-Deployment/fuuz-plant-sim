@@ -136,8 +136,9 @@ export function nativeTab(d) {
   const H_ROWS = `$components.${n.hist}.data`, H_CTX = `components.${n.hist}.data`, T_CTX = `components.${n.table}.data`;
 
   /* header */
-  add('hdr', node('Container', box({ alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: false, margin: 8, width: 'auto' }), 'NHeader', 'page', ['hdrText', 'updated'], true));
-  add('hdrText', node('Container', box({ flexDirection: 'column', flexWrap: false, gap: '2px', flexGrow: true, width: 'auto' }), 'NHeaderText', 'hdr', ['title', 'sub'], true));
+  /* wraps, so a long subtitle (AI data center) moves LAST UPDATE to its own line instead of running into it */
+  add('hdr', node('Container', box({ alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: true, margin: 8, width: 'auto' }), 'NHeader', 'page', ['hdrText', 'updated'], true));
+  add('hdrText', node('Container', box({ flexDirection: 'column', flexWrap: false, gap: '2px', flexGrow: true, width: '520px', style: { minWidth: 0 } }), 'NHeaderText', 'hdr', ['title', 'sub'], true));
   add('title', node('DisplayText', fixed('title', '## ' + esc(d.title)), 'NTitle', 'hdrText'));
   add('sub', node('DisplayText', fixed('sub', esc([d.subtitle, ...(d.chips || [])].filter(Boolean).join(' · ') + ` · ${d.device} on ${d.gateway}`), { fontSize: 'body2' }), 'NSubtitle', 'hdrText'));
   add('updated', node('DisplayText', text('LAST UPDATE', 'lastUpdate', { width: '120px', fontSize: 'body1' }), 'NLastUpdate', 'hdr'));
@@ -180,7 +181,9 @@ export function nativeTab(d) {
   const seed = seedDevices(d);
   const seedTx = seed.length ? '$append([], [' + seed.map(dev => `$executeFlow("${SEED_FLOW}", { "device": ${q(dev)}, "dash": ${q(d.device)} }).data.rows`).join(', ') + '])' : '[]';
   add('tableCard', node('Container', card({ width: 'auto' }), 'NTableCard', 'page', [n.table, 'histBox'], true));
-  add(n.table, node('Table', { margin: 0, width: '100%', height: '420', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: seedTx, remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+  /* tall enough for every row, so the grid doesn't scroll itself and cut off its last row (Robot) */
+  const tableH = String(Math.min(1200, 64 + (Object.keys(cfg.labels).length + 4) * 42));
+  add(n.table, node('Table', { margin: 0, width: '100%', height: tableH, flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: seedTx, remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
     selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: 'All values' }, n.table, 'tableCard', ['cTag', 'cKey', 'cVal', 'cUpd'], true));
   add('cTag', node('TableColumn', { label: 'Value', format: 'text', sortable: true, dataPath: 'tag', field: 'tag', width: '300px', query: {} }, 'NColName', n.table));
   add('cKey', node('TableColumn', { label: 'Key', format: 'text', sortable: true, dataPath: 'key', field: 'key', width: '260px', query: {} }, 'NColKey', n.table));

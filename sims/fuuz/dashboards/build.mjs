@@ -275,7 +275,7 @@ export function screen(d) {
     consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + consoleSource(d).name, collapsible: false,
       background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
     console: node('EventConsoleAdapter', { label: 'Every message from ' + consoleSource(d).from + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
-      subscribeOnMount: true, padding: 8, width: '100%', height: '640px' }, d.package + 'EventConsole', 'consoleBox', [], false)
+      subscribeOnMount: true, padding: 8, width: '100%', height: 'calc(100vh - 260px)' }, d.package + 'EventConsole', 'consoleBox', [], false)
   } } }] };
   /* noHtml: a device simsDeviceDashboard does not render yet (the torque station) gets the Native and Event Console tabs */
   if (d.noHtml) { tabs.components = tabs.components.slice(1); }

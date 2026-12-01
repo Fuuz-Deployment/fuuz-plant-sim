@@ -79,11 +79,15 @@ const ENERGY = {
     { title: 'Drive status word', cols: 'g1', widgets: [
       { type: 'bits', key: 'sw', label: 'Status word (holding 50)', names: ['RDY_ON', 'RDY_RUN', 'RDY_REF', 'TRIPPED', 'OFF_2_STA', 'OFF_3_STA', 'SWC_ON_INHIB', 'ALARM', 'AT_SETPOINT', 'REMOTE', 'ABOVE_LIMIT', 'USER_0', 'USER_1', 'USER_2', 'USER_3', 'EXT_RUN_ENABLE'], alarm: ['TRIPPED', 'ALARM'] } ] },
     { title: 'Trends', cols: 'g2', widgets: [
-      { type: 'trend', label: 'Main incomer', unit: 'kW', series: [{ key: 'kw', label: 'kW' }, { key: 'kwA', label: 'A' }, { key: 'kwB', label: 'B' }, { key: 'kwC', label: 'C' }] },
+      /* the total and the phases on their own axes (the phases sit close together; on the total's axis they draw as one line),
+         and the drive's speed (~1650 rpm) apart from its torque (~35 %) */
+      { type: 'trend', label: 'Main incomer', unit: 'kW', series: [{ key: 'kw', label: 'total' }, { key: 'kwDem', label: 'demand', step: true }] },
+      { type: 'trend', label: 'Power per phase', unit: 'kW', series: [{ key: 'kwA', label: 'A' }, { key: 'kwB', label: 'B' }, { key: 'kwC', label: 'C' }] },
       { type: 'trend', label: 'Voltage L-L', unit: 'V', series: [{ key: 'vab', label: 'A-B' }, { key: 'vbc', label: 'B-C' }, { key: 'vca', label: 'C-A' }] },
-      { type: 'trend', label: 'Filler drive', series: [{ key: 'speed', label: 'rpm' }, { key: 'torque', label: 'torque %' }] },
+      { type: 'trend', label: 'Filler drive speed', unit: 'rpm', series: [{ key: 'speed', label: 'speed' }, { key: 'ref1', label: 'reference', step: true }] },
+      { type: 'trend', label: 'Filler drive torque', unit: '%', series: [{ key: 'torque', label: 'torque' }] },
       { type: 'trend', label: 'Drive power', unit: 'kW', series: [{ key: 'dPower', label: 'kW' }] } ] },
-    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Meter and drive registers', subtitle: 'Decoded values by device', source: 'items', depth: 1,
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Meter and drive registers', subtitle: 'Decoded values by device', source: 'items',
       items: [
         ...['kw', 'kvar', 'kva', 'pf', 'kwA', 'kwB', 'kwC'].map(k => ({ path: 'MSB-1 main incomer/Power/' + k, key: k })),
         ...['vll', 'vln', 'vab', 'vbc', 'vca'].map(k => ({ path: 'MSB-1 main incomer/Voltage/' + k, key: k })),
@@ -136,8 +140,8 @@ const I3X_LINE = {
       { type: 'counter', key: 'line.goodCount', label: 'Good bottles' } ] },
     { title: 'OEE factors and order', cols: 'g4', widgets: [
       { type: 'progress', key: 'line.availability', label: 'Availability', unit: '%', min: 0, max: 100, dp: 1 },
-      { type: 'progress', key: 'line.performance', label: 'Performance', unit: '%', min: 0, max: 110, dp: 1 },
-      { type: 'progress', key: 'line.quality', label: 'Quality', unit: '%', min: 90, max: 100, dp: 2 },
+      { type: 'progress', key: 'line.performance', label: 'Performance', unit: '%', min: 0, max: 100, dp: 1 },
+      { type: 'progress', key: 'line.quality', label: 'Quality', unit: '%', min: 0, max: 100, dp: 2 },
       { type: 'text', key: 'line.orderNumber', label: 'Order' } ] },
     { title: 'Machines (PackML state)', cols: 'g3', widgets: MACHINES.map(([a, n]) => ({ type: 'state', key: a + '.state', label: n, map: PACKML })) },
     { title: 'Filling and capping', cols: 'g4', widgets: [
@@ -156,7 +160,7 @@ const I3X_LINE = {
       { type: 'trend', label: 'OEE', unit: '%', series: [{ key: 'line.oee', label: 'OEE' }, { key: 'line.availability', label: 'A' }, { key: 'line.performance', label: 'P' }] },
       { type: 'trend', label: 'Drive temperatures', unit: '°C', series: MACHINES.filter(([a]) => !['inspector', 'palletizer'].includes(a)).map(([a, n]) => ({ key: a + '.mainDrive.temperature', label: n.split(' ')[0] })) },
       { type: 'trend', label: 'Air header', unit: 'bar', series: [{ key: 'air.pressure', label: 'pressure' }] } ] },
-    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'i3X object model', subtitle: 'ISA-95 hierarchy / element / attribute, as the i3X server returns it', source: 'i3x', depth: 3,
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'i3X object model', subtitle: 'ISA-95 hierarchy / element / attribute, as the i3X server returns it', source: 'i3x',
       names: { line: 'Columbus Plant/Packaging Hall B/Line 3', air: 'Columbus Plant/Packaging Hall B/Compressed Air Header B',
         filler: 'Columbus Plant/Packaging Hall B/Line 3/Filling Cell/Filler FL-301', capper: 'Columbus Plant/Packaging Hall B/Line 3/Filling Cell/Capper CP-301',
         inspector: 'Columbus Plant/Packaging Hall B/Line 3/Inspection & Labeling/Inspector IN-301', labeler: 'Columbus Plant/Packaging Hall B/Line 3/Inspection & Labeling/Labeler LB-301',
@@ -192,9 +196,10 @@ const S7 = {
       { type: 'gauge', key: 'oee', label: 'OEE', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, RED], [60, AMBER], [80, TEAL]] },
       { type: 'counter', key: 'goodCount', label: 'Good count' } ] },
     { title: 'OEE factors', cols: 'g4', widgets: [
+      /* OEE factors on a 0-100 % bar, so the bar is the number beside it */
       { type: 'progress', key: 'availability', label: 'Availability', unit: '%', min: 0, max: 100, dp: 1 },
-      { type: 'progress', key: 'performance', label: 'Performance', unit: '%', min: 0, max: 110, dp: 1 },
-      { type: 'progress', key: 'quality', label: 'Quality', unit: '%', min: 90, max: 100, dp: 1 },
+      { type: 'progress', key: 'performance', label: 'Performance', unit: '%', min: 0, max: 100, dp: 1 },
+      { type: 'progress', key: 'quality', label: 'Quality', unit: '%', min: 0, max: 100, dp: 1 },
       { type: 'counter', key: 'rejectCount', label: 'Reject count' } ] },
     { title: 'Process and energy', cols: 'g4', widgets: [
       { type: 'gauge', key: 'tankLevel', label: 'Tank level', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, RED], [15, AMBER], [30, TEAL], [90, AMBER]] },
@@ -208,7 +213,7 @@ const S7 = {
       { type: 'trend', label: 'OEE', unit: '%', series: [{ key: 'oee', label: 'OEE' }, { key: 'availability', label: 'A' }, { key: 'performance', label: 'P' }] },
       { type: 'trend', label: 'Process', series: [{ key: 'pressure', label: 'bar' }, { key: 'vibration', label: 'mm/s' }] },
       { type: 'trend', label: 'Motor currents', unit: 'A', series: [1, 2, 3, 4].map(m => ({ key: `m${m}Current`, label: `M${m}` })) } ] },
-    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'PLC tags (DataBlocksGlobal)', subtitle: 'TIA symbol: "DB"."member"', source: 'subs', sep: '.', depth: 2 }] }
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'PLC tags (DataBlocksGlobal)', subtitle: 'TIA symbol: "DB"."member"', source: 'subs', sep: '.' }] }
   ]
 };
 
@@ -305,8 +310,8 @@ const OMRON = {
       { type: 'counter', key: 'good', label: 'Good packs' } ] },
     { title: 'OEE factors and rejects', cols: 'g4', widgets: [
       { type: 'progress', key: 'availability', label: 'Availability', unit: '%', min: 0, max: 100, dp: 1 },
-      { type: 'progress', key: 'performance', label: 'Performance', unit: '%', min: 0, max: 110, dp: 1 },
-      { type: 'progress', key: 'quality', label: 'Quality', unit: '%', min: 90, max: 100, dp: 1 },
+      { type: 'progress', key: 'performance', label: 'Performance', unit: '%', min: 0, max: 100, dp: 1 },
+      { type: 'progress', key: 'quality', label: 'Quality', unit: '%', min: 0, max: 100, dp: 1 },
       { type: 'counter', key: 'under', label: 'Underweight rejects' } ] },
     { title: 'Interlocks', cols: 'g4', widgets: [
       { type: 'lamp', key: 'running', label: 'Running', color: GREEN }, { type: 'lamp', key: 'estopOk', label: 'E-stop OK', color: GREEN },

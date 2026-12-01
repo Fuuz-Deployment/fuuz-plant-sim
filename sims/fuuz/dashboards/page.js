@@ -66,20 +66,34 @@
     if (n != null) { s.hist.push([t, n]); if (s.hist.length > HIST) { s.hist.shift(); } }
     dirty[key] = 1;
   }
+  /* a value the gateway hands over as text (a register block as "[1200,…]", "true", "42") decodes like the Native
+     tab's decoder (native/decode.js parse) does, so both tabs show the same values */
+  function parseText(v) {
+    if (typeof v !== 'string') { return v; }
+    var s = v.trim();
+    if (s === 'true') { return true; }
+    if (s === 'false') { return false; }
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') { try { return JSON.parse(s); } catch (e) { return v; } }
+    var n = num(s); return n == null ? v : n;
+  }
   function unwrap(v) {
     if (v && typeof v === 'object' && !Array.isArray(v)) {
       if ('parsedValue' in v || 'values' in v || 'message' in v) { return v; }
-      if ('value' in v) { return v.value; }
-      if ('tagValue' in v) { return v.tagValue; }
+      if ('value' in v) { return parseText(v.value); }
+      if ('tagValue' in v) { return parseText(v.tagValue); }
     }
     return v;
   }
+  /* a value for a key-value row: never an empty string (an empty cell collapses the row) */
+  function kv(v, dp) { var s = fmt(v, dp); return s === '' ? '—' : s; }
+  /* a long key (imm-03/InjectionUnit_1/TemperatureZone_1/Actual) may break after each '/' instead of overflowing */
+  function breakAtSlash(k) { return esc(k).split('/').join('/<wbr>'); }
   /* Derived keys: words / float pairs / bits pulled out of register blocks (devices.mjs `derive`). */
   function derive(key, v, t) {
     var ds = (C.derive || {})[key]; if (!ds) { return; }
     var arr = v && !Array.isArray(v) && v.values ? v.values : v;
     /* a single word (an OPC UA UInt16 alarm word, say) decodes like a one-register block */
-    if (arr && typeof arr === 'object' && !Array.isArray(arr) && 'value' in arr) { arr = arr.value; }
+    if (arr && typeof arr === 'object' && !Array.isArray(arr) && 'value' in arr) { arr = parseText(arr.value); }
     if (typeof arr === 'number') { arr = [arr]; }
     if (!Array.isArray(arr)) { return; }
     ds.forEach(function (d) {
@@ -183,7 +197,16 @@
     for (var i = 0; i < inf.length; i++) { if (inf[i].infoType === 'robotState') { return inf[i].infoDescription; } }
     return s ? (s.driving ? 'MOVING' : 'IDLE') : r.pos ? 'IDLE' : 'OFFLINE';
   }
-  function amrInfo(r, type) { var inf = (r && r.state && r.state.information) || []; for (var i = 0; i < inf.length; i++) { if (inf[i].infoType === type) { return inf[i].infoDescription; } } return ''; }
+  function amrInfo(r, type) {
+    var inf = (r && r.state && r.state.information) || []; for (var i = 0; i < inf.length; i++) { if (inf[i].infoType === type) { return inf[i].infoDescription; } }
+    /* no mission in the robot's state yet (state comes every few seconds, the missions topic sooner after an assignment):
+       the fleet manager's active list names the robot, in the same "<id> <name>: stop n/m A > B" form */
+    if (type === 'mission' && r && AMR.missions) {
+      var m = (AMR.missions.active || []).filter(function (x) { return x.robot === r.def.serial; })[0];
+      if (m) { var st = m.stops || [m.from, m.to]; return m.id + ' ' + (m.name || '') + ': stop ' + ((m.leg || 0) + 1) + '/' + st.length + ' ' + st.join(' > '); }
+    }
+    return '';
+  }
   function ingestAmr(key, v, t) {
     var topic = String((v && v.topic) || ''), j = amrPayload(v);
     put(key, topic || '(message)', t);
@@ -223,11 +246,17 @@
     s += '<rect x="' + (MAP_M - 8) + '" y="' + (MAP_M - 8) + '" width="' + (W - 2 * MAP_M + 16) + '" height="' + (H - 2 * MAP_M + 16) + '" rx="6" class="amr-floor"/>';
     for (var gx = 0; gx <= site.width; gx += 10) { s += '<line x1="' + mx(gx) + '" x2="' + mx(gx) + '" y1="' + my(0) + '" y2="' + my(site.height) + '" class="amr-grid"/>'; }
     for (var gy = 0; gy <= site.height; gy += 8) { s += '<line y1="' + my(gy) + '" y2="' + my(gy) + '" x1="' + mx(0) + '" x2="' + mx(site.width) + '" class="amr-grid"/>'; }
+    /* station boxes, so a zone's name goes in a corner none of them covers */
+    var boxes = site.stations.map(function (st) { var bw = st.kind === 'charger' ? 26 + 4 + st.id.length * 5.5 : 34, bx = st.kind === 'charger' ? mx(st.x) - 6 : mx(st.x) - 17; return [bx, my(st.y) - 11, bx + bw, my(st.y) + 11]; });
+    var zl = '';
     site.zones.forEach(function (z) {
       s += '<rect x="' + mx(z.x) + '" y="' + my(z.y + z.h) + '" width="' + z.w * MAP_SC + '" height="' + z.h * MAP_SC + '" rx="3" class="amr-z amr-z-' + z.kind + '"' + (z.kind === 'rack' ? ' fill="url(#amrHatch)"' : '') + '/>';
-      /* zone name inside, on the side away from the wall its stations sit on */
-      var north = z.y + z.h >= site.height - 0.5;
-      if (z.kind !== 'rack' || /[AE]$/.test(z.name)) { s += '<text x="' + (mx(z.x) + 4) + '" y="' + (north ? my(z.y) - 4 : my(z.y + z.h) + 11) + '" class="amr-zl">' + esc(z.kind === 'rack' ? 'Storage racks' : z.name) + '</text>'; }
+      if (z.kind === 'rack' && !/[AE]$/.test(z.name)) { return; }
+      /* zone name inside: first the side away from the wall its stations sit on, then any corner clear of the stations */
+      var txt = z.kind === 'rack' ? 'Storage racks' : z.name, tw = txt.length * 6.3, x0 = mx(z.x) + 4, x1 = mx(z.x + z.w) - 4 - tw, top = my(z.y + z.h) + 11, bot = my(z.y) - 4;
+      var north = z.y + z.h >= site.height - 0.5, cand = north ? [[x0, bot], [x1, bot], [x0, top], [x1, top]] : [[x0, top], [x1, top], [x0, bot], [x1, bot]];
+      var pick = cand.filter(function (c) { return !boxes.some(function (q) { return c[0] < q[2] && c[0] + tw > q[0] && c[1] - 9 < q[3] && c[1] + 1 > q[1]; }); })[0] || cand[0];
+      zl += '<text x="' + pick[0].toFixed(1) + '" y="' + pick[1] + '" class="amr-zl">' + esc(txt) + '</text>';
     });
     site.edges.forEach(function (e) {
       var a = byId[e.a], b = byId[e.b], spur = a.s || b.s;
@@ -238,6 +267,7 @@
       if (!a.s && !b.s) { s += '<line x1="' + mx(a.x) + '" y1="' + my(a.y) + '" x2="' + mx(b.x) + '" y2="' + my(b.y) + '" class="amr-lane"/>'; }
     });
     site.nodes.forEach(function (n) { if (!n.s) { s += '<circle cx="' + mx(n.x) + '" cy="' + my(n.y) + '" r="2" class="amr-node"><title>' + esc(n.id) + '</title></circle>'; } });
+    s += zl;
     site.stations.forEach(function (st) {
       var w = 34, h = 22, x = mx(st.x) - w / 2, y = my(st.y) - h / 2;
       if (st.kind === 'charger') { w = 26; x = mx(st.x) - 6; }
@@ -246,12 +276,12 @@
         + '<text x="' + (st.kind === 'charger' ? x + w + 4 : x + w / 2) + '" y="' + (y + h / 2 + 3.5) + '"' + (st.kind === 'charger' ? '' : ' text-anchor="middle"') + '>' + esc(st.id) + '</text><title>' + esc(st.name) + '</title></g>';
     });
     s += '<g id="amrBlocked"></g><g id="amrPaths"></g><g id="amrBots"></g>';
-    return '<svg class="amr-map" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">' + s + '</svg>';
+    return '<svg class="amr-map" viewBox="-12 -12 ' + (W + 24) + ' ' + (H + 24) + '" preserveAspectRatio="xMidYMid meet">' + s + '</svg>';
   }
   function amrBotSvg(r) {
     var d = r.def, L = Math.max(2.2, d.length * 1.9) * MAP_SC, Wd = Math.max(1.6, d.width * 1.9) * MAP_SC, s = '<g class="amr-rot">';
     if (d.type === 'tugger') {
-      for (var c = 0; c < 3; c++) { s += '<rect class="amr-cart" data-i="' + c + '" x="' + (-L / 2 - (c + 1) * (L * 0.62)) + '" y="' + (-Wd / 2 + 1.5) + '" width="' + (L * 0.52) + '" height="' + (Wd - 3) + '" rx="2"/>'; }
+      for (var c = 0; c < 3; c++) { s += '<rect class="amr-cart" data-i="' + c + '" data-l="' + L.toFixed(1) + '" x="' + (-L / 2 - (c + 1) * (L * 0.62)) + '" y="' + (-Wd / 2 + 1.5) + '" width="' + (L * 0.52) + '" height="' + (Wd - 3) + '" rx="2"/>'; }
     }
     s += '<rect class="amr-body" x="' + (-L / 2) + '" y="' + (-Wd / 2) + '" width="' + L + '" height="' + Wd + '" rx="' + (d.type === 'cart' ? Wd / 2.4 : 3) + '"/>';
     s += '<rect class="amr-load" x="' + (-L / 2 + 3) + '" y="' + (-Wd / 2 + 3) + '" width="' + (L - 9) + '" height="' + (Wd - 6) + '" rx="2"/>';
@@ -284,18 +314,33 @@
         g.style.transition = 'none';
         botsG.appendChild(g); M.bots[sn] = g;
         g.querySelector('.amr-tagtx').textContent = sn;
+        /* the tag fits its serial (TUG-01 is wider than PM-01) */
+        var tl = 6.2 * sn.length; try { tl = g.querySelector('.amr-tagtx').getComputedTextLength() || tl; } catch (e) { /* not laid out yet */ }
+        var tb = g.querySelector('.amr-tagbg'); tb.setAttribute('width', (tl + 12).toFixed(1)); tb.setAttribute('x', (-(tl + 12) / 2).toFixed(1));
         setTimeout(function () { g.style.transition = ''; }, 50);
       }
       var deg = -(r.pos.theta || 0) * 180 / Math.PI;
       if (r.rot == null) { r.rot = deg; } else { var dd = ((deg - r.rot) % 360 + 540) % 360 - 180; r.rot += dd; }
-      g.style.transform = 'translate(' + mx(r.pos.x).toFixed(1) + 'px,' + my(r.pos.y).toFixed(1) + 'px)';
+      /* on the floor: a position off the map (localization lost, a bad message) is drawn at the map's edge */
+      var px = Math.max(0, Math.min(site.width, +r.pos.x || 0)), py = Math.max(0, Math.min(site.height, +r.pos.y || 0));
+      g.style.transform = 'translate(' + mx(px).toFixed(1) + 'px,' + my(py).toFixed(1) + 'px)';
       g.querySelector('.amr-rot').style.transform = 'rotate(' + r.rot.toFixed(1) + 'deg)';
       g.querySelector('.amr-body').style.fill = col;
       g.setAttribute('data-sel', AMR.sel === sn ? '1' : '0');
       var mine = isMine(amrInfo(r, 'mission').split(' ')[0]); g.setAttribute('data-mine', mine ? '1' : '0');
       var s = r.state || {}, bs = s.batteryState || {}, bat = bs.batteryCharge, loads = (s.loads || []).length, errs = s.errors || [];
       g.querySelector('.amr-load').style.display = loads && r.def.type !== 'tugger' ? '' : 'none';
-      Array.prototype.forEach.call(g.querySelectorAll('.amr-cart'), function (c) { c.style.display = +c.getAttribute('data-i') < loads ? '' : 'none'; });
+      /* a tugger leaving a north-wall station trails its carts towards the wall: close the train up (down to half spacing)
+         and leave out the carts that still don't fit on the floor (the tooltip and the table still list every load) */
+      var carts = g.querySelectorAll('.amr-cart');
+      if (carts.length) {
+        var th = r.pos.theta || 0, bx = -Math.cos(th), by = -Math.sin(th), room = Infinity, CL = +carts[0].getAttribute('data-l');
+        if (bx < -1e-6) { room = Math.min(room, (px + 0.8) / -bx); } if (bx > 1e-6) { room = Math.min(room, (site.width + 0.8 - px) / bx); }
+        if (by < -1e-6) { room = Math.min(room, (py + 0.8) / -by); } if (by > 1e-6) { room = Math.min(room, (site.height + 0.8 - py) / by); }
+        var avail = room * MAP_SC - CL / 2, need = Math.max(1, Math.min(3, loads)) * 0.62 * CL, kk = Math.max(0.5, Math.min(1, avail / need));
+        var fit = Math.max(0, Math.floor(avail / (0.62 * CL * kk) + 0.05));
+        Array.prototype.forEach.call(carts, function (c) { var ci = +c.getAttribute('data-i'); c.style.display = ci < loads && ci < fit ? '' : 'none'; c.setAttribute('x', (-CL / 2 - (ci + 1) * CL * 0.62 * kk).toFixed(1)); c.setAttribute('width', (CL * 0.52 * kk).toFixed(1)); });
+      }
       var bw = bat == null ? 0 : Math.max(1, 28 * bat / 100), bt = bat == null ? 'neutral' : bat < 20 ? 'error' : bat < 35 ? 'warning' : 'ok';
       var br = g.querySelector('.amr-bat'); br.setAttribute('width', bw.toFixed(1)); br.style.fill = bs.charging ? K.chartTheme().status.setup : K.chartTheme().status[bt];
       var fatal = errs.some(function (e) { return e.errorLevel === 'FATAL'; });
@@ -430,7 +475,8 @@
       var r = AMR.robots[sn], s = r.state || {}, bs = s.batteryState || {}, p = r.pos || {}, st = amrStateOf(r), cap = ago(r.at);
       function L(path, v, html) { out.push({ path: ['Robots', sn].concat(path), leaf: { value: v, valueHtml: html, caption: cap } }); }
       L(['State'], null, K.pill(K.humanize(st), { tone: AMR_TONE[st] || 'neutral', dot: true, size: 'sm' }));
-      L(['Connection'], r.conn || '-'); L(['Operating mode'], s.operatingMode || '-');
+      /* connection is retained, sent once when the robot connects: a page opened later sees it only if the robot reconnects */
+      L(['Connection'], r.conn || (r.at ? 'not seen (retained, sent on connect)' : '-')); L(['Operating mode'], s.operatingMode || '-');
       L(['Battery', 'Charge'], fmt(bs.batteryCharge, 1) + ' %'); L(['Battery', 'Voltage'], fmt(bs.batteryVoltage, 1) + ' V'); L(['Battery', 'Health'], fmt(bs.batteryHealth, 0) + ' %'); L(['Battery', 'Charging'], fmt(bs.charging));
       L(['Position', 'x'], fmt(p.x, 2) + ' m'); L(['Position', 'y'], fmt(p.y, 2) + ' m'); L(['Position', 'theta'], fmt(p.theta, 3) + ' rad'); L(['Position', 'Initialized'], fmt(p.positionInitialized)); L(['Position', 'Map'], p.mapId || '-');
       L(['Velocity'], fmt(r.v, 2) + ' m/s'); L(['Order', 'orderId'], s.orderId || '-'); L(['Order', 'orderUpdateId'], fmt(s.orderUpdateId)); L(['Order', 'lastNodeId'], s.lastNodeId || '-');
@@ -521,7 +567,7 @@
     var m = ev && ev.body !== undefined ? ev.body : ev;
     if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { /* keep string */ } }
     var topic = (ev && (ev.routingKey || ev.topic)) || (m && (m.routingKey || m.topic)) || '';
-    var val = m && typeof m === 'object' && 'value' in m && Object.keys(m).length <= 4 ? m.value : (m && m.payload !== undefined ? m.payload : m);
+    var val = m && typeof m === 'object' && 'value' in m && Object.keys(m).length <= 4 ? parseText(m.value) : (m && m.payload !== undefined ? m.payload : m);
     if (raw.length < 8) { raw.push({ bk: bk, ev: ev }); }
     var key = String(topic).split('.').pop();
     if (stream && (stream.kind === 'aidc' || stream.kind === 'i3x')) { key = stream.subKey; }
@@ -643,21 +689,28 @@
     }
     return d;
   }
-  /* TagTrend look: kit chart theme (series palette, grid, axis, label), 12px ticks */
+  /* TagTrend look: kit chart theme (series palette, grid, axis, label), 12px ticks. Drawn at the card's real pixel width
+     (opts.w), so text is never stretched and every chart has the same tick size whatever its card width. */
+  var DASH = ['', '6 3', '2 3', '10 3 2 3'];
   function trendSvg(series, opts) {
-    var t = K.chartTheme(), W = 640, H = opts.h || 220, L = 52, R = 12, T = 12, B = 26, now = Date.now(), span = (opts.span || 180) * 1000;
+    var t = K.chartTheme(), W = Math.max(240, Math.round(opts.w || 640)), H = opts.h || 220, L = 52, R = 12, T = 12, B = 26, now = Date.now(), span = (opts.span || 180) * 1000;
     var first = Infinity; series.forEach(function (s) { var hs = S[s.key] ? S[s.key].hist : []; if (hs.length) { first = Math.min(first, hs[0][0]); } });
     if (isFinite(first)) { span = Math.max(20000, Math.min(span, (now - first) * 1.05)); }
     var lo = Infinity, hi = -Infinity;
     series.forEach(function (s) { s.pts = (S[s.key] ? S[s.key].hist : []).filter(function (p) { return p[0] >= now - span; }).sort(function (a, b) { return a[0] - b[0]; }); s.pts.forEach(function (p) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }); });
     if (opts.min != null) { lo = Math.min(lo, opts.min); } if (opts.max != null) { hi = Math.max(hi, opts.max); }
+    /* values that are never negative (counts, quantities, or a widget whose min is 0) keep the axis at or above 0 */
+    var floor0 = opts.min === 0 || (isFinite(lo) && lo >= 0);
     if (!isFinite(lo)) { lo = 0; hi = 1; } if (hi - lo < 1e-9) { hi = lo + Math.max(1, Math.abs(lo) * 0.1); lo -= (hi - lo) * 0.5; }
     var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    if (floor0 && lo < 0) { lo = 0; }
+    /* tick labels: enough decimals to tell neighbouring ticks apart (PUE 1.205 / 1.210 / 1.215, not 1.21 three times) */
+    var tstep = (hi - lo) / 4, tdp = Math.max(0, Math.min(4, Math.ceil(-Math.log10(tstep) + 0.3)));
     function X(x) { return L + (W - L - R) * (1 - (now - x) / span); } function Y(v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); }
-    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%;height:' + H + 'px;display:block">';
-    for (var g = 0; g <= 4; g++) { var gv = lo + (hi - lo) * g / 4, gy = Y(gv); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="' + t.grid + '" stroke-width="1" vector-effect="non-scaling-stroke"/><text x="' + (L - 8) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="end" font-size="12" fill="' + t.label + '">' + esc(fmt(gv)) + '</text>'; }
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" style="width:100%;height:' + H + 'px;display:block">';
+    for (var g = 0; g <= 4; g++) { var gv = lo + (hi - lo) * g / 4, gy = Y(gv); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="' + t.grid + '" stroke-width="1" vector-effect="non-scaling-stroke"/><text x="' + (L - 8) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="end" font-size="12" fill="' + t.label + '">' + esc(fmt(gv, tdp)) + '</text>'; }
     s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="' + t.axis + '" stroke-width="1" vector-effect="non-scaling-stroke"/>';
-    for (var k = 0; k <= 3; k++) { var tx = L + (W - L - R) * k / 3; s += '<text x="' + tx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="' + t.label + '">' + (k === 3 ? 'now' : '-' + Math.round((span / 1000) * (1 - k / 3)) + 's') + '</text>'; }
+    for (var k = 0; k <= 3; k++) { var tx = L + (W - L - R) * k / 3; s += '<text x="' + tx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (k === 3 ? 'end' : 'middle') + '" font-size="12" fill="' + t.label + '">' + (k === 3 ? 'now' : '-' + Math.round((span / 1000) * (1 - k / 3)) + 's') + '</text>'; }
     series.forEach(function (sr, i) {
       sr.c = t.series[i % t.series.length];
       if (!sr.pts.length) { return; }
@@ -665,7 +718,8 @@
       if (sr.step) { var st = []; pts.forEach(function (p, j) { if (j) { st.push([p[0], pts[j - 1][1]]); } st.push(p); }); st.push([W - R, pts[pts.length - 1][1]]); pts = st; } else { pts.push([W - R, pts[pts.length - 1][1]]); }
       var line = sr.step ? pts.map(function (p, j) { return (j ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('') : smooth(pts);
       if (series.length === 1) { s += '<path d="' + line + 'L' + pts[pts.length - 1][0].toFixed(1) + ' ' + (H - B) + 'L' + pts[0][0].toFixed(1) + ' ' + (H - B) + 'Z" fill="' + sr.c + '" opacity="0.14"/>'; }
-      s += '<path d="' + line + '" fill="none" stroke="' + sr.c + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"' + (i % 4 === 1 ? ' stroke-dasharray="6 3"' : i % 4 === 2 ? ' stroke-dasharray="2 3"' : '') + '/>';
+      /* each series its own colour and dash, so lines that sit on top of each other (phases A / B / C) stay apart */
+      s += '<path d="' + line + '" fill="none" stroke="' + sr.c + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"' + (DASH[i % 4] ? ' stroke-dasharray="' + DASH[i % 4] + '"' : '') + '/>';
     });
     gid++;
     return s + '</svg>';
@@ -732,14 +786,15 @@
     var label = w.label || sub(w.key).label || w.key, id = 'w' + Object.keys(W).length, o;
     if (TILE[w.type]) { var kt = K.kpiTile(label); o = { w: w, el: kt.el, set: kt.set }; }
     else { var sc = K.surfaceCard(label, w.type === 'trend' ? (w.unit || '') : w.type === 'tree' ? (w.subtitle || 'Live values, updated as they stream in') : /^amr/.test(w.type) ? (w.subtitle || '') : ''); o = { w: w, el: sc.el, body: sc.body };
-      if (w.type === 'tree') { sc.body.style.padding = '0'; o.tree = K.treeView(sc.body, { maxHeight: w.maxHeight || '520px', defaultDepth: w.depth == null ? 1 : w.depth }); } }
+      if (w.type === 'tree') { sc.body.style.padding = '0'; o.tree = K.treeView(sc.body, { maxHeight: w.maxHeight || '520px', defaultDepth: w.depth == null ? 'auto' : w.depth }); } }
     W[id] = o; return o.el;
   }
   function buildSections() {
     (C.sections || []).forEach(function (sec) {
       root.appendChild(h('div', { class: 'fz-section-title', text: sec.title }));
-      var min = { g4: 220, g3: 280, g2: 440, g1: 9999 }[sec.cols || 'g4'] || 220;
-      var grid = h('div', { class: 'fz-grid', style: '--fz-min:' + (min === 9999 ? '100%' : min + 'px') });
+      /* gN: at most N columns (a section of 8 tiles is two rows of 4, as the reference dashboards), fewer when narrow */
+      var cols = sec.cols || 'g4', min = { g4: 220, g3: 280, g2: 440, g1: 9999 }[cols] || 220, ncol = +cols.slice(1) || 4;
+      var grid = h('div', { class: 'fz-grid', style: '--fz-min:' + (min === 9999 ? '100%' : min + 'px') + ';--fz-cols:' + ncol });
       sec.widgets.forEach(function (w) { grid.appendChild(card(w)); });
       root.appendChild(grid);
     });
@@ -816,7 +871,10 @@
       Object.keys(C.subs || {}).forEach(function (k) {
         var srv = SUBS.filter(function (x) { return String(x.id).split('.').pop() === k; })[0];
         var name = (srv && srv.name) || sub(k).label || k;
-        out.push({ path: String(name).split(w.sep || '/').filter(Boolean), leaf: leafFor(k, { title: sub(k).label || name }) });
+        /* S7 symbolic names quote each part ("OEE"."Line"): the tree shows the bare names; w.rename relabels a folder
+           (the Food Plant's PackML "Mirror" folder) */
+        var segs = String(name).split(w.sep || '/').map(function (x) { x = x.replace(/"/g, '').trim(); return (w.rename || {})[x] || x; }).filter(Boolean);
+        out.push({ path: segs, leaf: leafFor(k, { title: sub(k).label || name }) });
       });
     }
     return K.treeFromPaths(out);
@@ -831,7 +889,8 @@
         if (w.type === 'counter' && s.hist && s.hist.length > 1) { var a = s.hist[0], z = s.hist[s.hist.length - 1]; if (z[0] > a[0]) { cap = fmt((z[1] - a[1]) / ((z[0] - a[0]) / 60000), 1) + ' / min · ' + cap; } }
         o.set({ value: fmt(v, w.dp != null ? w.dp : meta.dp), unit: w.unit || meta.unit, caption: esc(cap), sparkline: s.hist && s.hist.length > 1 ? K.sparkline(s.hist.slice(-40).map(function (p) { return p[1]; })) : '' });
       } else if (w.type === 'text') {
-        o.set({ value: v == null ? '-' : String(v), size: 'sm', caption: esc(cap) });
+        /* text (MES time, VIN, alarm text): wraps to two lines, then ellipsizes with the full text as a tooltip */
+        o.set({ value: v == null || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v), size: 'sm', wrap: true, caption: esc(cap) });
       } else if (w.type === 'state') {
         var mp = (w.map || meta.map || {})[String(v)], label = mp ? mp[0] : v == null ? 'No data' : K.humanize(v), tone = v == null ? 'neutral' : toneOf(label, mp && mp[1]);
         o.set({ valueHtml: K.pill(label, { tone: tone, dot: true, size: 'lg' }), status: v == null ? null : tone, caption: esc((v == null ? '' : 'code ' + v + ' · ') + cap) });
@@ -848,8 +907,13 @@
       b.innerHTML = K.angularGauge({ value: n, min: w.min, max: w.max, unit: w.unit, ranges: gaugeRanges(w), format: function (x) { return fmt(x, w.dp); } });
     } else if (w.type === 'trend') {
       var t = K.chartTheme();
-      b.innerHTML = trendSvg(w.series.map(function (x) { return { key: x.key, step: x.step }; }), w)
-        + '<div class="fz-legend">' + w.series.map(function (x, i) { var ss = S[x.key] || {}; return '<span><i style="background:' + t.series[i % t.series.length] + '"></i>' + esc(x.label || sub(x.key).label || x.key) + ' <b>' + esc(fmt(ss.v, x.dp)) + '</b></span>'; }).join('') + '</div>';
+      /* the body's content width (16 px padding each side); the first render, before layout, falls back to 640 */
+      var bw = b.clientWidth ? b.clientWidth - 32 : 0;
+      b.innerHTML = trendSvg(w.series.map(function (x) { return { key: x.key, step: x.step }; }), { h: w.h, span: w.span, min: w.min, max: w.max, w: bw || 640 })
+        + '<div class="fz-legend">' + w.series.map(function (x, i) { var ss = S[x.key] || {}, c = t.series[i % t.series.length], dsh = DASH[i % 4];
+          /* the legend swatch shows the line's dash too */
+          var sw = dsh ? '<svg width="18" height="4" style="margin-right:6px;vertical-align:middle"><line x1="0" y1="2" x2="18" y2="2" stroke="' + c + '" stroke-width="2.5" stroke-dasharray="' + dsh + '"/></svg>' : '<i style="background:' + c + '"></i>';
+          return '<span>' + sw + esc(x.label || sub(x.key).label || x.key) + ' <b>' + esc(fmt(ss.v, x.dp != null ? x.dp : sub(x.key).dp)) + '</b></span>'; }).join('') + '</div>';
     } else if (w.type === 'bits') {
       var arr = v && !Array.isArray(v) && v.values ? v.values : v;
       b.innerHTML = Array.isArray(arr) ? K.pillGroup(w.names.map(function (nm, i) {
@@ -860,11 +924,11 @@
     } else if (w.type === 'uns') {
       var devs = Object.keys(UNS).sort();
       /* EntityCard per UNS device: title, area subtitle, message count pill, metric rows */
-      b.innerHTML = devs.length ? '<div class="fz-grid" style="--fz-min:240px">' + devs.map(function (dn) {
+      b.innerHTML = devs.length ? '<div class="fz-grid" style="--fz-min:240px;--fz-cols:24">' + devs.map(function (dn) {
         var d = UNS[dn], ms = Object.keys(d.m).sort().slice(0, w.max || 7);
         return '<div class="fz-card" style="padding:16px"><div style="display:flex;align-items:flex-start;gap:12px"><div style="min-width:0;flex:1"><div style="font-size:16px;font-weight:500;line-height:1.3">' + esc(dn) + '</div><div class="fz-supporting">' + esc(K.humanize(d.area)) + ' · ' + ago(d.at) + '</div></div>'
           + K.pill(String(d.count), { tone: 'info', size: 'sm', title: d.count + ' messages' }) + '</div>'
-          + '<dl class="fz-meta">' + ms.map(function (mn) { return '<dt title="' + esc(mn) + '">' + esc(mn) + '</dt><dd>' + esc(fmt(d.m[mn].v)) + '</dd>'; }).join('') + '</dl></div>';
+          + '<dl class="fz-meta">' + ms.map(function (mn) { var mv = kv(d.m[mn].v); return '<dt title="' + esc(mn) + '">' + breakAtSlash(mn) + '</dt><dd title="' + esc(mv) + '">' + esc(mv) + '</dd>'; }).join('') + '</dl></div>';
       }).join('') + '</div>' : '<div class="fz-empty">Waiting for UNS messages</div>';
     } else if (w.type === 'conditions') {
       var cs = Array.isArray(v) ? v : [];
@@ -873,9 +937,14 @@
         : K.pill('All conditions normal', { tone: 'ok', dot: true, size: 'lg' }) + '<div class="fz-caption" style="margin-top:6px">' + ago(s.at) + '</div>';
     } else if (w.type === 'progress') {
       /* a value against a range, as a bar: batch / cycle progress, fill level, utilisation */
+      /* the bar runs the full card width; a "nn %" beside it only when it is the value itself (a 0-100 % scale), otherwise
+         the scale goes in the caption, so the bar and the number never disagree (ABV 5.75 % on a 0-9 % scale) */
       var plo = w.min || 0, phi = w.max != null ? w.max : 100, pct = n == null ? 0 : Math.max(0, Math.min(100, 100 * (n - plo) / ((phi - plo) || 1)));
-      b.innerHTML = '<div style="font-size:28px;font-weight:400;line-height:1.2">' + esc(fmt(v, w.dp != null ? w.dp : meta.dp)) + ' <span class="fz-supporting">' + esc(w.unit || meta.unit || '') + '</span></div>'
-        + '<div class="fz-bars"><div class="row"><span>' + esc(w.caption || '') + '</span><div><i style="width:' + pct.toFixed(1) + '%"></i></div><b>' + pct.toFixed(0) + '%</b></div></div><div class="fz-caption">' + ago(s.at) + '</div>';
+      var pu = w.unit || meta.unit || '', pdp = w.dp != null ? w.dp : meta.dp, isPct = pu === '%' && plo === 0 && phi === 100;
+      var scale = isPct ? '' : 'scale ' + fmt(plo, pdp) + '–' + fmt(phi, pdp) + (pu ? ' ' + pu : '');
+      b.innerHTML = '<div style="font-size:28px;font-weight:400;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(fmt(v, pdp) + (pu ? ' ' + pu : '')) + '">' + esc(fmt(v, pdp)) + ' <span class="fz-supporting">' + esc(pu) + '</span></div>'
+        + '<div class="fz-bars"><div class="row" title="' + esc(fmt(v, pdp) + (pu ? ' ' + pu : '') + (scale ? ' on ' + scale : '')) + '"><div><i style="width:' + pct.toFixed(1) + '%"></i></div>' + (isPct ? '<b>' + esc(fmt(n == null ? null : Math.max(0, Math.min(100, n)), 0)) + ' %</b>' : '') + '</div></div>'
+        + '<div class="fz-caption">' + esc([w.caption, scale, ago(s.at)].filter(Boolean).join(' · ')) + '</div>';
     } else if (w.type === 'heatmap') { heatmap(w, b, o.el);
     } else if (w.type === 'amrmap') { amrMap(w, b, o.el);
     } else if (w.type === 'amrrequest') { amrRequest(w, b, o.el);
@@ -937,7 +1006,8 @@
     Object.keys(rowEls).forEach(function (k) {
       var tr = rowEls[k], s = S[k];
       if (d[k]) { tr.children[1].textContent = shortVal(k); tr.children[2].innerHTML = spark(k); tr.children[3].textContent = s ? s.count.toLocaleString() : '0'; }
-      tr.children[4].textContent = s ? ago(s.at) : 'never';
+      /* a retained topic (VDA 5050 connection, factsheet) is sent once when the publisher connects, not again while the page is open */
+      tr.children[4].textContent = s ? ago(s.at) : sub(k).retained ? 'retained, not resent' : 'never';
     });
     renderStream();
   }

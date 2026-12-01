@@ -52,7 +52,8 @@ html,body{margin:0;overflow:hidden;background:var(--mes-bg-page);color:var(--mes
 .fz-card{border-radius:var(--mes-radius-card);border:1px solid var(--mes-divider);background:var(--mes-bg-card);color:var(--mes-text-primary);box-shadow:var(--mes-elev-1);min-width:0}
 
 /* MetricGrid */
-.fz-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(var(--fz-min,220px),100%),1fr))}
+/* --fz-cols caps the column count (a g4 section never runs to 5 or 6 columns on a wide screen) */
+.fz-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(var(--fz-min,220px),calc((100% - (var(--fz-cols,24) - 1) * 16px) / var(--fz-cols,24)))),1fr))}
 
 /* SurfaceCard */
 .fz-sc{display:flex;flex-direction:column}
@@ -67,15 +68,18 @@ html,body{margin:0;overflow:hidden;background:var(--mes-bg-page);color:var(--mes
 .fz-kpi[data-rail]{padding-left:22px}
 .fz-kpi-label{font-size:12px;line-height:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mes-text-secondary);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fz-kpi-value{display:flex;align-items:baseline;gap:6px;min-width:0}
-.fz-kpi-value .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fz-kpi-value .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fz-kpi-value .v.wrap{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .fz-kpi-unit{font-size:16px;color:var(--mes-text-secondary)}
 .fz-kpi-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;min-height:24px}
 .fz-kpi-foot .fz-caption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* EntityCard meta list */
-.fz-meta{margin:8px 0 0;display:grid;grid-template-columns:auto 1fr;column-gap:16px;row-gap:4px}
-.fz-meta dt{font-size:12px;line-height:16px;color:var(--mes-text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fz-meta dd{margin:0;text-align:right;font-size:14px;line-height:20px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* keys wrap (UNS keys break after '/', page.js adds the break points); values take what they need up to 60 % and
+   wrap beyond that, so neither side collapses to 0 px; an empty row keeps its height */
+.fz-meta{margin:8px 0 0;display:grid;grid-template-columns:minmax(0,1fr) fit-content(60%);column-gap:16px;row-gap:4px;align-items:baseline}
+.fz-meta dt{font-size:12px;line-height:16px;color:var(--mes-text-secondary);overflow-wrap:anywhere;min-width:0}
+.fz-meta dd{margin:0;text-align:right;font-size:14px;line-height:20px;min-height:20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0;max-height:40px;overflow:hidden}
 
 /* DenseTable look (compact density: 30px rows, tableHead 12/600 uppercase) */
 .fz-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums lining-nums}

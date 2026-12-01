@@ -106,8 +106,14 @@ const svg = (key, transform, height, ctx) => ({ padding: 0, width: '100%', heigh
   inputSVG: { __transform: transform, __dynamicFields: { payload: null, context: [ctx] }, __cacheKey: key, __remote: false, __fallbackValue: null } });
 /* a value from the tags table (rows upserted live by the flow, starting rows from the read flow) */
 const tagRow = (key, field) => `$components.${TABLE}.data[id = "${key}"].${field}`;
-const fromTable = (label, key, field, extra = {}) => text(label, 'kpi_' + key, { ...extra,
-  data: { __transform: tagRow(key, field), __dynamicFields: { payload: null, context: [`components.${TABLE}.data`] }, __cacheKey: 'kpi' + key, __remote: false } });
+/* numbers are formatted in the transform (as the generic Native tabs do): with the DisplayText's own number format the
+   numeric tiles stayed empty while the string tiles (state, recipe) showed */
+const fromTable = (label, key, field, extra = {}) => {
+  const { format, decimals, ...rest } = extra;
+  const pic = format === 'integer' ? '#,##0' : decimals ? '#,##0.' + '0'.repeat(decimals) : '#,##0.##';
+  const tx = field === 'num' ? `( $n := ${tagRow(key, 'num')}; $type($n) = "number" ? $formatNumber($n, ${q(pic)}) : "—" )` : `( $v := ${tagRow(key, field)}; $exists($v) ? $v : "—" )`;
+  return text(label, 'kpi_' + key, { ...rest, data: { __transform: tx, __dynamicFields: { payload: null, context: [`components.${TABLE}.data`] }, __cacheKey: 'kpi' + key, __remote: false } });
+};
 
 const KPIS = [
   ['LINE STATE', 'Line_StateText', 'value', {}],
@@ -115,7 +121,7 @@ const KPIS = [
   ['SET POINT · PPM', 'Line_SpeedSP', 'num', { format: 'number', decimals: 1 }],
   ['GOOD COUNT', 'Line_GoodCount', 'num', { format: 'integer' }],
   ['ALARM CODE', 'AlarmCode', 'num', { format: 'integer' }],
-  ['RECIPE', 'Recipe_Name', 'value', { fontSize: 'h5' }]
+  ['RECIPE', 'Recipe_Name', 'value', { fontSize: 'h6' }]
 ];
 
 export function design(gateway = DEV.gateway) {
@@ -133,7 +139,7 @@ export function design(gateway = DEV.gateway) {
 
   /* KPI tiles: equal width, wrap on narrow screens */
   const kpiIds = KPIS.map(([label, key, field, extra], i) => {
-    const c = add('k' + i, node('Container', card({ width: '140px', flexGrow: true, gap: '4px' }), 'Kpi' + i, 'kpis', ['kt' + i], true));
+    const c = add('k' + i, node('Container', card({ width: '170px', flexGrow: true, gap: '4px' }), 'Kpi' + i, 'kpis', ['kt' + i], true));
     add('kt' + i, node('DisplayText', fromTable(label, key, field, extra), 'KpiText' + i, c));
     return c;
   });
@@ -201,7 +207,7 @@ export function design(gateway = DEV.gateway) {
       label: `Live events · ${DEV.id}`, collapsible: false, overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }, 'simsLogixEventConsoleBox', 'ROOT', ['console'], true),
     console: node('EventConsoleAdapter', { label: `Every message from ${DEV.id} on ${gateway}`,
       bindingKey: { __transform: `"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.plc.ethernetIpPlc.${DEV.id}.${gateway}.tagValues.sims.#"`, __remote: false },
-      subscribeOnMount: true, padding: 8, width: '100%', height: '640px' }, 'simsLogixEventConsole', 'consoleBox') };
+      subscribeOnMount: true, padding: 8, width: '100%', height: 'calc(100vh - 260px)' }, 'simsLogixEventConsole', 'consoleBox') };
   /* tab 1: the HTML-rendered dashboard (shared simsDeviceDashboard flow, shared-ui kit look); tab 2 native; tab 3 events */
   const htmlTab = {
     ROOT: node('Screen', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } }, 'Screen', null, ['dashForm'], true),
