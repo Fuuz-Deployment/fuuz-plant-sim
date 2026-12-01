@@ -48,7 +48,7 @@ All four run the same program, with the same variables and AT addresses.
 | `omron-nx102-9000` (default) | NX102-9000 | 1.68 | yes: Basic256Sha256 / Aes128 / Aes256, Sign and SignAndEncrypt, user name, anonymous prohibited (the plant-sim compose permits it, see Connecting Fuuz) | server program, D0-D32767, W0-W511, 4 connections |
 | `omron-nj501-1500` | NJ501-1500 | 1.67 | yes (same) | server program, same areas |
 | `omron-nx1p2-9024dt` | NX1P2-9024DT | 1.64 | **none** (the NX1P2 has no OPC UA server) | server program, D0-**D15999** |
-| `omron-cp2e-n30dt` | CP2E-N30DT-D | — | **none** | Omron Modbus TCP Server FB, D0-**D16383**, W0-**W127**, **3** connections |
+| `omron-cp2e-n30dt` | CP2E-N30DT-D | — | **none** | Omron Modbus TCP Server FB `_CP2E003_ExecuteModTcpServer`: holding D0-**D14999**, coils W0.00-**W127.15**, FC 01/03/06/0F/10 only (no FC 05), **3** connections |
 
 OPC UA test users, defined in the preset; change them in Device → Protocol settings → JSON:
 
@@ -234,6 +234,8 @@ Each data change arrives as `{ topic, value: { value, nodeId } }`. For example:
 ### modbusTCP (any persona)
 
 Device configuration: `{ "host": "172.30.0.45", "port": 502, "scanRateSeconds": 1 }`. Use `172.30.0.46` for the CP2E. The driver has no unit-id setting, and the controller answers any unit id.
+
+The CP2E's Modbus function block has no Write Single Coil (FC 05 gets exception 01), so a coil write to the CP2E must go out as Write Multiple Coils (FC 0F), even for one bit. Its holding registers stop at D14999.
 
 Subscriptions are of type `modbusValues`:
 

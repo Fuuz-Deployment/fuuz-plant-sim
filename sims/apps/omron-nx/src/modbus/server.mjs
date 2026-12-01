@@ -23,6 +23,12 @@
  *                     requests get NO reply (settings.whenStopped = 'silent'; 'serve' answers anyway)
  *   settings.modbus = false: no listener (the program has no server FB)
  *
+ * settings.serverFb = 'CP2E003' (the CP2E preset): Omron's _CP2E003_ExecuteModTcpServer function block exactly
+ * as its Practices Guide (CP-series FB, Modbus TCP Server, Rev. A Oct 2019, FB v1.00 2019.11) describes it:
+ *   only FC 01 / 03 / 06 / 0F / 10 (so FC 05 Write Single Coil gets exception 01), coils 0-2047 = W0.00-W127.15,
+ *   holding registers 0-14999 = D0-D14999 (D15000 and up belong to the socket services), exception 02 for a bad
+ *   start address and 03 when start + quantity runs past the end ("exceed the valid range"), quantities as M1.
+ *
  * Faults like every app: power off closes the port, comm loss / flap drop connections, refuse,
  * latency per request, protocol error → exception 04.
  */
@@ -32,6 +38,9 @@ import { CjMemory, ModbusError } from '../omron/memory.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FC_NAMES = { 1: 'Read Coils', 2: 'Read Discrete Inputs', 3: 'Read Holding Registers', 4: 'Read Input Registers', 5: 'Write Single Coil', 6: 'Write Single Register', 15: 'Write Multiple Coils', 16: 'Write Multiple Registers' };
 export const LIMITS = { readBits: 2000, readWords: 125, writeBits: 1968, writeWords: 123 };
+
+/* _CP2E003_ExecuteModTcpServer (Practices Guide "CP2E fixed allocations", "Supported Modbus command", "Exception response") */
+export const CP2E003 = { fcs: [1, 3, 6, 15, 16], coils: 2048, registers: 15000 };
 
 export const modbusEnabled = s => s?.modbus !== false && s?.modbus !== 'false';
 
@@ -68,6 +77,17 @@ export async function startModbus(sim, settings, { port = 502, host = '0.0.0.0' 
     }
     if (l.error) { return exc(fc, 4, 'injected device failure'); }
     const mirror = s.inputTables === 'mirror';
+    const fb = s.serverFb === 'CP2E003' ? CP2E003 : null;
+    if (fb) {
+      if (!fb.fcs.includes(fc)) { return exc(fc, 1, 'function code not supported by _CP2E003_ExecuteModTcpServer'); }
+      if (pdu.length >= 5) {
+        const bits = fc === 1 || fc === 15, end = bits ? fb.coils : fb.registers;
+        const start = pdu.readUInt16BE(1), qty = fc === 6 ? 1 : pdu.readUInt16BE(3);
+        const lim = { 1: LIMITS.readBits, 3: LIMITS.readWords, 6: 1, 15: LIMITS.writeBits, 16: LIMITS.writeWords }[fc];
+        if (start >= end) { return exc(fc, 2, `start ${start} beyond ${bits ? 'W127.15' : 'D14999'}`); }
+        if (qty >= 1 && qty <= lim && start + qty > end) { return exc(fc, 3, `start + quantity past ${bits ? 'W127.15' : 'D14999'}`); }
+      }
+    }
     try {
       switch (fc) {
         case 1: case 2: {
