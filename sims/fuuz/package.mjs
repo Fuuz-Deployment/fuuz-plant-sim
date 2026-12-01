@@ -14,6 +14,7 @@
  * Each package selects, by id, records in the tenant you build it in:
  *   ModuleGroup plantSimulators, Module <package> + simsShared                       (shared group and modules)
  *   DataFlow simsDeviceDashboard (shared), Screen + Route for the device dashboard   (dashboards/)
+ *   DataFlow simsNativeSeed (shared) and <device>Live per dashboard device          (native/generic.mjs: the Native tab)
  *   Device, DeviceGatewayDevice, DeviceSubscription                                  (tools/fuuz-wire.mjs)
  *   AccessControlPolicy, AccessControlPolicyGroup + join, Role + join                (dashboards/access.mjs, shared)
  * Shared records have the same ids and content in every package, so installing several leaves one copy. The
@@ -21,6 +22,7 @@
  * the linter ignores the gateway dependency checks, and every other check stays on. Then open each in Fuuz
  * (Package Builder), lint, and Download as .fuuz File.
  */
+import { SEED_FLOW, names } from './native/generic.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,20 +58,25 @@ const F = {
   RoleAccessControlPolicyGroup: ['id', 'accessControlPolicyGroupId', 'roleId']
 };
 
+/* --definition <package id>=<definition id>: a tenant where the definition came from an install has its own id */
+const DEF_ID = Object.fromEntries((process.argv.includes('--definition') ? process.argv[process.argv.indexOf('--definition') + 1].split(',') : []).map(x => x.split('=')));
+
 export function definitions(only = null) {
   return CFG.packages.filter(p => !only || only.includes(p.id)).map(p => {
     const vid = `${p.id}_pdv_${p.version.replace(/\./g, '_')}`;
     const dash = DEVICES.find(d => d.package === p.id);
     const devs = p.devices || [{ id: p.device, subscriptions: p.subscriptions }];
+    const gw = p.gateway || GW, pre = p.subscriptionPrefix || 'sims', nat = p.native || { flows: [], screens: [], routes: [] };
     const picks = {
       ModuleGroup: [['plantSimulators', 'Plant Simulators']],
       Module: [[p.id, p.id], ['simsShared', 'simsShared']],
-      DataFlow: [[FLOW_ID, FLOW_ID], ...(p.flows || []).map(f => [f, f])],
-      Screen: dash ? [[dash.screenId, dash.screen]] : [],
-      Route: dash ? [[routeId(dash), dash.route]] : [],
+      /* the Native tab: the shared starting-value reader and each dashboard device's live Screen flow (ControlLogix: its own, in native.flows) */
+      DataFlow: [[FLOW_ID, FLOW_ID], [SEED_FLOW, SEED_FLOW], ...DEVICES.filter(d => d.package === p.id && d.device !== 'simsLogixL83e').map(d => [names(d).flow, names(d).flowName]), ...nat.flows.map(f => [f, f]), ...(p.flows || []).map(f => [f, f])],
+      Screen: [...(dash ? [[dash.screenId, dash.screen]] : []), ...nat.screens],
+      Route: [...(dash ? [[routeId(dash), dash.route]] : []), ...nat.routes],
       Device: devs.map(d => [d.id, d.id]),
-      DeviceGatewayDevice: devs.map(d => [`${GW}.${d.id}`, `${GW}.${d.id}`]),
-      DeviceSubscription: devs.flatMap(d => (d.subscriptions || []).map(k => [`sims.${d.id}.${k}`, k])),
+      DeviceGatewayDevice: devs.map(d => [`${gw}.${d.id}`, `${gw}.${d.id}`]),
+      DeviceSubscription: devs.flatMap(d => (d.subscriptions || []).map(k => [`${pre}.${d.id}.${k}`, k])),
       AccessControlPolicy: [[POLICY, POLICY]],
       AccessControlPolicyGroup: [[GROUP, GROUP]],
       AccessControlPolicyGroupAccessControlPolicy: [[`${GROUP}.${POLICY}`, `${GROUP}.${POLICY}`]],
@@ -84,8 +91,8 @@ export function definitions(only = null) {
     }));
     return {
       definition: { id: p.id, name: p.name, tags: p.tags,
-        description: rich(`${p.description}\nIncludes a live dashboard (${dash ? dash.route : 'none'}) and the shared Plant Simulators role: assign it to yourself after installing.\nNeeds a device gateway with id ${GW} on the plant-floor network, and the simulator running there.`) },
-      version: { id: vid, version: p.version, description: rich(p.versionNotes || CFG.versionNotes || `${p.version}: ${p.description}`), packageDefinitionId: p.id, metadata: LINTER },
+        description: rich(`${p.description}\nIncludes a live dashboard (${dash ? dash.route : 'none'}) and the shared Plant Simulators role: assign it to yourself after installing.\nNeeds a device gateway with id ${gw} on the plant-floor network, and the simulator running there.`) },
+      version: { id: vid, version: p.version, description: rich(p.versionNotes || CFG.versionNotes || `${p.version}: ${p.description}`), packageDefinitionId: DEF_ID[p.id] || p.id, metadata: LINTER },
       selections
     };
   });

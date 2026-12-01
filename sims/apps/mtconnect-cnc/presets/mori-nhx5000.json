@@ -694,7 +694,7 @@
     {
       "id": "DMGdryrun1",
       "name": "DMGdryrun1",
-      "description": "",
+      "description": "MAPPS custom-schema item (S31); CONTROLLER_MODE_OVERRIDE / DRY_RUN only exists from MTConnect 1.4",
       "dataType": "string",
       "unit": "",
       "writable": false,
@@ -706,8 +706,7 @@
         "component": "ctl1",
         "dataItemId": "DMGdryrun1",
         "category": "EVENT",
-        "type": "CONTROLLER_MODE_OVERRIDE",
-        "subType": "DRY_RUN"
+        "type": "x:DRY_RUN"
       }
     },
     {
@@ -968,7 +967,7 @@
     {
       "id": "DMGline1",
       "name": "DMGline1",
-      "description": "MAPPS line label (N number)",
+      "description": "MAPPS program line (N number); LINE is the 1.3 type (LINE_LABEL replaces it from 1.4)",
       "dataType": "string",
       "unit": "",
       "writable": false,
@@ -990,7 +989,7 @@
         "component": "path1",
         "dataItemId": "DMGline1",
         "category": "EVENT",
-        "type": "LINE_LABEL"
+        "type": "LINE"
       }
     }
   ],

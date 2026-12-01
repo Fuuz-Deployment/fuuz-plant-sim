@@ -107,7 +107,7 @@ function fanuc({ lathe }) {
     ]),
     T('S1speed', 'c', 'SAMPLE', 'ROTARY_VELOCITY', { sub: 'ACTUAL', units: 'REVOLUTION/MINUTE', unit: 'rpm', dec: 0, group: 'motion', gen: spindle(lathe ? 2200 : 12000, 'SspeedOvr') }),
     T('S1load', 'c', 'SAMPLE', 'LOAD', { units: 'PERCENT', unit: '%', dec: 0, group: 'motion', gen: load(10, 70, 35), alarms: [{ type: 'hi', limit: 110, deadband: 5, delayS: 3, severity: 500, code: 'SP-LOAD', text: 'SPINDLE LOAD HIGH', condition: 'S1servo', level: 'WARNING' }] }),
-    T('SspeedOvr', 'c', 'SAMPLE', 'ROTARY_VELOCITY_OVERRIDE', { units: 'PERCENT', unit: '%', dec: 0, w: true, gen: manual(100) }),
+    T('SspeedOvr', 'c', 'EVENT', 'ROTARY_VELOCITY_OVERRIDE', { dt: 'float64', units: 'PERCENT', unit: '%', dec: 0, w: true, gen: manual(100) }),
     T('S1temp', 'c', 'SAMPLE', 'TEMPERATURE', { units: 'CELSIUS', unit: 'degC', dec: 1, unavail: true, desc: 'Not reported by this FOCAS adapter (left UNAVAILABLE, as on many real machines)', gen: manual(0) }),
     T('Smode', 'c', 'EVENT', 'ROTARY_MODE', { v: 'SPINDLE' }),
     T('S1servo', 'c', 'CONDITION', 'LOAD'),
@@ -132,8 +132,8 @@ function fanuc({ lathe }) {
     T('active_axes', 'pth', 'EVENT', 'ACTIVE_AXES', { v: lathe ? 'X Z' : 'X Y Z A' }),
     T('path_feedrate', 'pth', 'SAMPLE', 'PATH_FEEDRATE', { sub: 'ACTUAL', units: 'MILLIMETER/SECOND', unit: 'mm/s', dec: 2, group: 'motion', gen: feed(lathe ? 2 : 8, lathe ? 6 : 40) }),
     T('path_position', 'pth', 'SAMPLE', 'PATH_POSITION', { sub: 'ACTUAL', units: 'MILLIMETER_3D', unit: 'mm', dec: 3, group: 'motion', arr: 3, gen: { type: 'expr', expr: lathe ? `index == 0 ? Xact : (index == 2 ? Zact : 0)` : `index == 0 ? Xact : (index == 1 ? Yact : Zact)` } }),
-    T('Fovr', 'pth', 'SAMPLE', 'PATH_FEEDRATE_OVERRIDE', { sub: 'PROGRAMMED', units: 'PERCENT', unit: '%', dec: 0, w: true, gen: manual(100) }),
-    T('Frapidovr', 'pth', 'SAMPLE', 'PATH_FEEDRATE_OVERRIDE', { sub: 'RAPID', units: 'PERCENT', unit: '%', dec: 0, w: true, gen: manual(100) }),
+    T('Fovr', 'pth', 'EVENT', 'PATH_FEEDRATE_OVERRIDE', { dt: 'float64', sub: 'PROGRAMMED', units: 'PERCENT', unit: '%', dec: 0, w: true, gen: manual(100) }),
+    T('Frapidovr', 'pth', 'EVENT', 'PATH_FEEDRATE_OVERRIDE', { dt: 'float64', sub: 'RAPID', units: 'PERCENT', unit: '%', dec: 0, w: true, gen: manual(100) }),
     T('doorstate', 'dr', 'EVENT', 'DOOR_STATE', { gen: byState({ Setup: 'OPEN', Idle: 'CLOSED' }, 'CLOSED') }),
     T('coolant_cond', 'cool', 'CONDITION', 'LEVEL'),
     T('coolant_level', 'cool', 'SAMPLE', 'FILL_LEVEL', { units: 'PERCENT', unit: '%', dec: 0, group: 'slow', gen: { type: 'walk', min: 55, max: 95, mean: 80, stepSigma: 0.05, revert: 0.01 },
@@ -311,7 +311,7 @@ function moriPreset(file, o) {
     T('DMGtoolnumber1', 'ctl1', 'EVENT', 'TOOL_NUMBER', { dt: 'int32', gen: steps(lathe ? [1, 3, 5, 8, 11] : [2, 6, 14, 22, 37, 41], lathe ? 45 : 90) }),
     T('DMGreset1', 'ctl1', 'EVENT', 'x:RESET', { v: 'OFF' }),
     T('DMGoptionalstop1', 'ctl1', 'EVENT', 'x:OPTIONAL_STOP', { v: 'OFF' }),
-    T('DMGdryrun1', 'ctl1', 'EVENT', 'CONTROLLER_MODE_OVERRIDE', { sub: 'DRY_RUN', v: 'OFF' }),
+    T('DMGdryrun1', 'ctl1', 'EVENT', 'x:DRY_RUN', { v: 'OFF', desc: 'MAPPS custom-schema item (S31); CONTROLLER_MODE_OVERRIDE / DRY_RUN only exists from MTConnect 1.4' }),
     T('DMGblockdelete1', 'ctl1', 'EVENT', 'x:BLOCK_DELETE', { v: 'OFF' }),
     T('DMGjogoverride1', 'ctl1', 'EVENT', 'x:JOG_OVERRIDE', { v: '100' }),
     T('DMGrapidoverride1', 'ctl1', 'EVENT', 'x:RAPID_OVERRIDE', { v: '100', w: true }),
@@ -319,7 +319,7 @@ function moriPreset(file, o) {
     ...[1, 2, 3, 4].map(n => T(`DMGmotion${n}`, 'ctl1', 'CONDITION', 'MOTION_PROGRAM')),
     T('DMGpath_feedrate1', 'path1', 'SAMPLE', 'PATH_FEEDRATE', { sub: 'ACTUAL', units: 'MILLIMETER/SECOND', unit: 'mm/s', dec: 2, group: 'motion', gen: feed(lathe ? 2 : 10, lathe ? 8 : 60) }),
     T('DMGblock1', 'path1', 'EVENT', 'BLOCK', { gen: steps(lathe ? ['G00X52.Z2.', 'G71U2.R.5', 'G01Z-45.F.25', 'G00X150.Z150.'] : ['G00G90G54X0Y0', 'G43H14Z100.', 'G01Z-5.F800', 'G02X50.Y0R25.', 'G00Z200.'], 3) }),
-    T('DMGline1', 'path1', 'EVENT', 'LINE_LABEL', { gen: steps(['N10', 'N20', 'N30', 'N40', 'N50', 'N60', 'N70', 'N80'], 3), desc: 'MAPPS line label (N number)' })
+    T('DMGline1', 'path1', 'EVENT', 'LINE', { gen: steps(['N10', 'N20', 'N30', 'N40', 'N50', 'N60', 'N70', 'N80'], 3), desc: 'MAPPS program line (N number); LINE is the 1.3 type (LINE_LABEL replaces it from 1.4)' })
   ];
   const alarms = [
     { id: 'EMG', code: 'EMG', text: 'EMERGENCY STOP', severity: 1000, category: 'safety', estop: true, condition: 'none' },

@@ -1,0 +1,42 @@
+# A Fuuz Device Gateway for the Open Protocol torque simulator, with the plant-sim Open Protocol driver
+# (sims/fuuz/drivers/open-protocol) loaded through FUUZ_DRIVER_PATHS. Pair it to a tenant in its UI
+# (http://localhost:5941) as sims-torque-gateway.
+#
+#   docker compose -f apps/openprotocol-torque/gateway/docker-compose.yml up -d        (from sims/, after the simulator is up)
+#
+# The driver registers as tcpSocket and builds on the gateway's own Device class, taken from an installed official
+# driver, so the gateway needs one official driver: the setup adds an HTTP Client device (simsTorqueSt10Ui) for that.
+name: sims-torque-gateway
+
+services:
+  gateway-init:
+    image: busybox:1.37
+    command: ["sh", "-c", "test -s /cfg/config.json || printf '{\"port\":%s,\"listenAddress\":\"0.0.0.0\",\"autoUpdate\":false,\"logLevel\":\"info\",\"logRetentionInDays\":7}\n' \"$$GATEWAY_PORT\" > /cfg/config.json"]
+    environment: { GATEWAY_PORT: "${GATEWAY_PORT:-5941}" }
+    volumes: ["gateway-data:/cfg"]
+    restart: "no"
+
+  gateway:
+    image: ${GATEWAY_IMAGE:-public.ecr.aws/fuuz/build/native-app-device-gateway-server:2026.11.0.1016}
+    pull_policy: missing
+    hostname: sims-torque-gateway
+    command: /fuuzdevicegateway/fuuzdevicegateway
+    stop_grace_period: 60s
+    ports: ["${GATEWAY_PORT:-5941}:${GATEWAY_PORT:-5941}"]
+    environment:
+      NODE_ENV: production
+      FUUZ_DRIVER_PATHS: /opt/plant-sim-drivers
+    volumes:
+      - gateway-data:/root/.fuuzdevicegateway/
+      - gateway-drivers:/fuuzdevicegateway/drivers/
+      - ../../../fuuz/drivers/open-protocol:/opt/plant-sim-drivers/tcpSocket:ro
+    depends_on: { gateway-init: { condition: service_completed_successfully } }
+    networks: [plant-floor, default]
+    restart: unless-stopped
+
+volumes:
+  gateway-data:
+  gateway-drivers:
+
+networks:
+  plant-floor: { external: true }

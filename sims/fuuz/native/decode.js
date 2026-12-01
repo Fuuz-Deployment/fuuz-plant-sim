@@ -1,0 +1,166 @@
+/*
+ * decode.js: one subscription message (or a device's starting values) -> rows for the native dashboard tab.
+ *
+ * ES5 only (var, no arrows, no template literals, no DataView): it runs inside Fuuz flow JavaScript nodes, in the
+ * browser (the Screen flow that streams values) and on the server (the starting-value read in simsDeviceDashboard).
+ * The logic mirrors dashboards/page.js (unwrap, derive, MQTT UNS, MTConnect, AI data center, i3X), so the native tab
+ * and the HTML tab read the same keys from the same messages.
+ *
+ *   NATIVE_DECODE(C, msg, stream)  -> [{ key, value }]      C: the device's native config (generic.mjs nativeCfg)
+ *   NATIVE_SEED(C, seed)           -> [{ key, value }]      seed: { subscriptionKey: raw value read through the gateway }
+ *   NATIVE_ROWS(C, pairs)          -> { rows, hist }        table rows (label, display value, number) and trend samples
+ */
+var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
+(function () {
+  function isArr(x) { return Object.prototype.toString.call(x) === '[object Array]'; }
+  function num(v) { if (typeof v === 'number') { return isFinite(v) ? v : null; } if (typeof v === 'boolean') { return v ? 1 : 0; } if (typeof v === 'string' && v.replace(/\s/g, '') !== '' && !isNaN(+v)) { return +v; } return null; }
+  function parse(v) {
+    if (typeof v !== 'string') { return v; }
+    var s = v.replace(/^\s+|\s+$/g, '');
+    if (s === 'true') { return true; }
+    if (s === 'false') { return false; }
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') { try { return JSON.parse(s); } catch (e) { return v; } }
+    var n = num(s); return n === null ? v : n;
+  }
+  function unwrap(v) {
+    if (v && typeof v === 'object' && !(isArr(v))) {
+      if ('parsedValue' in v || 'values' in v || 'message' in v) { return v; }
+      if ('value' in v) { return parse(v.value); }
+      if ('tagValue' in v) { return parse(v.tagValue); }
+    }
+    return v;
+  }
+  /* IEEE 754 single from two 16-bit words (hi first), without DataView */
+  function f32(hi, lo) {
+    var b = hi * 65536 + lo, sign = b >= 2147483648 ? -1 : 1, e = Math.floor(b / 8388608) % 256, m = b % 8388608;
+    if (e === 255) { return null; }
+    return e === 0 ? sign * m * Math.pow(2, -149) : sign * (1 + m / 8388608) * Math.pow(2, e - 127);
+  }
+  function derive(C, key, v, out) {
+    var ds = (C.derive || {})[key]; if (!ds) { return; }
+    var arr = v && !(isArr(v)) && v.values ? v.values : v;
+    if (arr && typeof arr === 'object' && !(isArr(arr)) && 'value' in arr) { arr = arr.value; }
+    if (typeof arr === 'number') { arr = [arr]; }
+    if (!(isArr(arr))) { return; }
+    for (var j = 0; j < ds.length; j++) {
+      var d = ds[j], x;
+      if (d.float || d.i32 || (d.u32 && d.order)) {
+        var cd = d.order ? d.order === 'cdab' : !!d.float, w0 = arr[d.i] & 0xFFFF, w1 = arr[d.i + 1] & 0xFFFF;
+        var hi = cd ? w1 : w0, lo = cd ? w0 : w1;
+        if (d.float) { x = f32(hi, lo); if (x !== null) { x = +x.toPrecision(7); } }
+        else { x = hi * 65536 + lo; if (d.i32 && x >= 2147483648) { x -= 4294967296; } }
+        if (d.scale && x !== null) { x = +(x * d.scale).toFixed(4); }
+      }
+      else if (d.bit != null) { x = !!arr[d.bit]; }
+      else if (d.u32) { x = (arr[d.i] & 0xFFFF) * 65536 + (arr[d.i + 1] & 0xFFFF); }
+      else if (d.bits) { x = []; for (var bi = 0; bi < d.bits; bi++) { x.push(!!(((arr[d.i] & 0xFFFF) >> bi) & 1)); } }
+      else { x = arr[d.i]; if (d.invalid != null && (x & 0xFFFF) === d.invalid) { x = null; } else { if (d.signed && x > 32767) { x -= 65536; } if (d.scale) { x = +(x * d.scale).toFixed(4); } } }
+      if (d.map) { x = d.map[String(x)] != null ? d.map[String(x)] : x; }
+      if (d.noneIf) { var all0 = true; for (var z = 0; z < d.noneIf.length; z++) { if (arr[d.noneIf[z]]) { all0 = false; } } if (all0) { x = d.none != null ? d.none : null; } }
+      out.push({ key: d.key, value: x });
+    }
+  }
+  function mqtt(C, key, v, out) {
+    if (!v || !v.topic) { return; }
+    if (C.uns && key === C.uns.key) {
+      var parts = String(v.topic).split('/'), base = (C.uns.prefix || 'acme/detroit').split('/').length;
+      var pv = v.parsedValue; if (pv === undefined && typeof v.message === 'string') { pv = parse(v.message); }
+      var val = pv && typeof pv === 'object' && 'value' in pv ? pv.value : pv;
+      out.push({ key: 'uns:' + parts.slice(base).join('/'), value: val });
+    }
+  }
+  function body(m) { return m && m.body && typeof m.body === 'object' ? m.body : m; }
+  function mtc(m, out) {
+    var s = body(m); if (!s || typeof s !== 'object') { return; }
+    var ks = ['availability', 'execution', 'controllerMode', 'emergencyStop', 'program', 'partCount', 'device', 'agentVersion'];
+    for (var i = 0; i < ks.length; i++) { if (s[ks[i]] !== undefined) { out.push({ key: ks[i], value: s[ks[i]] }); } }
+    var c = s.conditions || []; out.push({ key: 'conditions', value: c.length ? c.length + ' active' : 'Normal' });
+    var vals = s.values || {}; for (var k in vals) { if (vals.hasOwnProperty(k)) { out.push({ key: 'v:' + k, value: vals[k] }); } }
+  }
+  function aidc(C, sub, m, out) {
+    var s = body(m); if (!s || typeof s !== 'object') { return; }
+    var sm = s.summary || {}; for (var k in sm) { if (sm.hasOwnProperty(k)) { out.push({ key: 'g:' + k, value: sm[k] }); } }
+    out.push({ key: 'g:status', value: s.status || (s.error ? 'unreachable' : '?') });
+    out.push({ key: sub || 'gpu', value: sm.gpusReporting != null ? sm.gpusReporting + ' GPUs · ' + sm.powerKw + ' kW · max ' + sm.tempMax + ' °C' : (s.status || 'no data') });
+  }
+  function i3x(sub, m, out) {
+    var s = body(m); if (!s || typeof s !== 'object') { return; }
+    var vals = s.values || {}, n = 0; for (var k in vals) { if (vals.hasOwnProperty(k)) { out.push({ key: k, value: vals[k] }); n++; } }
+    var ql = s.quality || {}, bad = 0; for (var a in ql) { if (ql.hasOwnProperty(a)) { out.push({ key: 'q:' + a, value: ql[a] }); if (ql[a] !== 'Good') { bad++; } } }
+    out.push({ key: sub || 'snapshot', value: s.status === 'ok' ? n + ' values · ' + (bad ? bad + ' not Good' : 'all Good') : (s.status || 'no data') });
+  }
+  /* which stream a message came from: its topic names the device and, for HTTP endpoints, the subscription */
+  function streamOf(C, topic) {
+    var ss = C.streams || [];
+    for (var i = 0; i < ss.length; i++) {
+      var st = ss[i];
+      if (st.subKey && topic.indexOf('.sims.' + st.device + '.' + st.subKey) >= 0) { return st; }
+      if (!st.subKey && topic.indexOf('.' + st.device + '.') >= 0) { return st; }
+    }
+    return null;
+  }
+
+  NATIVE_DECODE = function (C, ev) {
+    var out = [];
+    var m = ev && ev.body !== undefined && ev.topic === undefined ? ev.body : ev;
+    if (typeof m === 'string') { m = parse(m); }
+    var topic = String((m && (m.routingKey || m.topic)) || (ev && (ev.routingKey || ev.topic)) || '');
+    var val = m && typeof m === 'object' && 'value' in m ? parse(m.value) : (m && m.payload !== undefined ? m.payload : m);
+    var key = topic.split('.').pop();
+    var st = streamOf(C, topic);
+    var kind = (st && st.kind) || C.kind;
+    if (kind === 'mtc') { mtc(val, out); return out; }
+    if (kind === 'aidc') { aidc(C, st && st.subKey, val, out); return out; }
+    if (kind === 'i3x') { i3x(st && st.subKey, val, out); return out; }
+    if (!key) { return out; }
+    var v = unwrap(val);
+    /* a JSON message (Open Protocol results): every field as <prefix><field> */
+    var fp = (C.flatten || {})[key];
+    if (fp !== undefined) {
+      var o = v && typeof v === 'object' && v.data && typeof v.data === 'object' && !isArr(v.data) ? v.data : v;
+      if (o && typeof o === 'object' && !isArr(o)) { for (var f in o) { if (o.hasOwnProperty(f)) { out.push({ key: fp + f, value: o[f] }); } } out.push({ key: key, value: o.mid ? 'MID ' + o.mid + (o.tighteningId ? ' · #' + o.tighteningId : '') : 'message' }); return out; }
+    }
+    out.push({ key: key, value: kind === 'mqtt' ? (v && v.topic ? v.topic : v) : v });
+    derive(C, key, val, out);
+    if (kind === 'mqtt') { mqtt(C, key, val, out); }
+    return out;
+  };
+
+  NATIVE_SEED = function (C, seed) {
+    var out = [];
+    for (var k in seed || {}) {
+      if (!seed.hasOwnProperty(k)) { continue; }
+      var raw0 = seed[k];
+      if (raw0 && typeof raw0 === 'object') { var arr = raw0.registerValues || raw0.discreteInputs || raw0.coils; if (isArr(arr)) { raw0 = { values: arr }; } }
+      var v = unwrap(raw0);
+      if (v && typeof v === 'object' && !(isArr(v)) && 'value' in v) { v = v.value; }
+      out.push({ key: k, value: v });
+      derive(C, k, raw0 && raw0.values ? raw0 : v, out);
+    }
+    return out;
+  };
+
+  function show(meta, v) {
+    if (v === null || v === undefined) { return '—'; }
+    if (meta && meta.map && meta.map[String(v)] != null) { return meta.map[String(v)]; }
+    if (typeof v === 'boolean') { return v ? 'TRUE' : 'FALSE'; }
+    if (isArr(v)) { return v.length > 12 ? v.length + ' values' : v.join(', '); }
+    if (typeof v === 'object' && isArr(v.values)) { return v.values.length + ' registers'; }
+    if (typeof v === 'object') { var s = JSON.stringify(v); return s.length > 120 ? s.slice(0, 117) + '…' : s; }
+    var n = num(v);
+    if (n === null) { return String(v); }
+    var dp = meta && meta.dp != null ? meta.dp : (Math.abs(n) >= 1000 || n % 1 === 0 ? 0 : Math.abs(n) >= 100 ? 1 : 2);
+    return n.toFixed(dp) + (meta && meta.unit ? ' ' + meta.unit : '');
+  }
+  /* no Date in the flow sandbox: the JSONata node after this one stamps rows (updated) and samples (id slot, ms) */
+  NATIVE_ROWS = function (C, pairs) {
+    var rows = [], hist = [], seen = {};
+    for (var i = pairs.length - 1; i >= 0; i--) {
+      var p = pairs[i]; if (seen[p.key]) { continue; } seen[p.key] = 1;
+      var meta = (C.labels || {})[p.key] || {}, n = typeof p.value === 'boolean' ? (p.value ? 1 : 0) : num(p.value);
+      rows.push({ id: p.key, key: p.key, tag: meta.label || p.key, value: show(meta, p.value), state: meta.map && meta.map[String(p.value)] != null ? meta.map[String(p.value)] : (typeof p.value === 'object' ? show(meta, p.value) : String(p.value)), num: n });
+      if ((C.trend || {})[p.key]) { hist.push({ k: p.key, v: n, s: meta.map && meta.map[String(p.value)] != null ? meta.map[String(p.value)] : String(p.value) }); }
+    }
+    return { rows: rows, hist: hist };
+  };
+})();

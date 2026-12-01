@@ -1076,10 +1076,10 @@
     {
       "id": "L3KwDemPeak",
       "name": "active power demand peak",
-      "description": "Writable so a demand reset can be simulated",
+      "description": "Read-only (register list access R); a real meter resets it with command 2015 / 2016 through the command interface, which is not modelled",
       "dataType": "float32",
       "unit": "kW",
-      "writable": true,
+      "writable": false,
       "generator": {
         "type": "expr",
         "expr": "max(L3KwDemPeak, L3KwDem)"
@@ -1949,10 +1949,10 @@
     {
       "id": "CmpKwDemPeak",
       "name": "active power demand peak",
-      "description": "Writable so a demand reset can be simulated",
+      "description": "Read-only (register list access R); a real meter resets it with command 2015 / 2016 through the command interface, which is not modelled",
       "dataType": "float32",
       "unit": "kW",
-      "writable": true,
+      "writable": false,
       "generator": {
         "type": "expr",
         "expr": "max(CmpKwDemPeak, CmpKwDem)"
@@ -2822,10 +2822,10 @@
     {
       "id": "ChKwDemPeak",
       "name": "active power demand peak",
-      "description": "Writable so a demand reset can be simulated",
+      "description": "Read-only (register list access R); a real meter resets it with command 2015 / 2016 through the command interface, which is not modelled",
       "dataType": "float32",
       "unit": "kW",
-      "writable": true,
+      "writable": false,
       "generator": {
         "type": "expr",
         "expr": "max(ChKwDemPeak, ChKwDem)"
@@ -3695,10 +3695,10 @@
     {
       "id": "MainKwDemPeak",
       "name": "active power demand peak",
-      "description": "Writable so a demand reset can be simulated",
+      "description": "Read-only (register list access R); a real meter resets it with command 2015 / 2016 through the command interface, which is not modelled",
       "dataType": "float32",
       "unit": "kW",
-      "writable": true,
+      "writable": false,
       "generator": {
         "type": "expr",
         "expr": "max(MainKwDemPeak, MainKwDem)"

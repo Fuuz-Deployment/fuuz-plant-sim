@@ -1,0 +1,1365 @@
+{
+  "title": "Omron NJ501-1500 flow wrapper (OPC UA + Modbus TCP)",
+  "description": "NJ-series CPU Unit NJ501-1500, unit version 1.67: built-in OPC UA server and a Modbus TCP server program.",
+  "device": {
+    "name": "FlowWrap2",
+    "description": "HFFS flow wrapper + checkweigher, Line 5",
+    "identity": {
+      "model": "NJ501-1500",
+      "unitVersion": "1.67",
+      "serial": "1A93D07E",
+      "ip": "192.168.250.1",
+      "project": "FW2_HFFS_v3.2"
+    },
+    "updateMs": 500,
+    "timeFactor": 1,
+    "seed": "20261201",
+    "run": "run"
+  },
+  "settings": {
+    "family": "NJ501",
+    "opcua": true,
+    "modbus": true,
+    "dmWords": 32768,
+    "wrWords": 512,
+    "maxSessions": 5,
+    "maxSubscriptions": 100,
+    "maxMonitoredItems": 2000,
+    "maxConnections": 4,
+    "securityPolicies": [
+      "Basic256Sha256",
+      "Aes128Sha256RsaOaep",
+      "Aes256Sha256RsaPss"
+    ],
+    "securityModes": [
+      "Sign",
+      "SignAndEncrypt"
+    ],
+    "anonymous": false,
+    "anonymousRole": "Observer",
+    "users": [
+      {
+        "name": "fuuzgw",
+        "password": "PlantSim2026",
+        "role": "Operator"
+      },
+      {
+        "name": "viewer",
+        "password": "ViewOnly2026",
+        "role": "Observer"
+      }
+    ],
+    "clientCertificates": "auto",
+    "expandArrays": true,
+    "unitIdPolicy": "any",
+    "unitId": 1,
+    "inputTables": "none",
+    "whenStopped": "silent"
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {
+        "dwellS": {
+          "min": 240,
+          "max": 900
+        },
+        "next": {
+          "Starved": 4,
+          "Blocked": 3,
+          "Jam": 1,
+          "RegFault": 1
+        }
+      },
+      "Starved": {
+        "dwellS": {
+          "min": 15,
+          "max": 90
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Blocked": {
+        "dwellS": {
+          "min": 20,
+          "max": 120
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Jam": {
+        "dwellS": {
+          "min": 60,
+          "max": 240
+        },
+        "next": {
+          "Running": 1
+        },
+        "alarm": "INFEED_JAM"
+      },
+      "RegFault": {
+        "dwellS": {
+          "min": 30,
+          "max": 120
+        },
+        "next": {
+          "Running": 1
+        },
+        "alarm": "REG_MARK_LOST"
+      },
+      "FilmSplice": {
+        "dwellS": {
+          "min": 60,
+          "max": 150
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Stopped": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "Cmd_Start",
+      "name": "Cmd_Start",
+      "dataType": "bool",
+      "writable": true,
+      "description": "HMI start (taken and reset by the program)",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "var": "Cmd_Start",
+        "type": "BOOL",
+        "at": "W0.00"
+      }
+    },
+    {
+      "id": "Cmd_Stop",
+      "name": "Cmd_Stop",
+      "dataType": "bool",
+      "writable": true,
+      "description": "HMI stop",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "var": "Cmd_Stop",
+        "type": "BOOL",
+        "at": "W0.01"
+      }
+    },
+    {
+      "id": "Cmd_Reset",
+      "name": "Cmd_Reset",
+      "dataType": "bool",
+      "writable": true,
+      "description": "Fault reset",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "var": "Cmd_Reset",
+        "type": "BOOL",
+        "at": "W0.02"
+      }
+    },
+    {
+      "id": "Cmd_AlarmAck",
+      "name": "Cmd_AlarmAck",
+      "dataType": "bool",
+      "writable": true,
+      "description": "Alarm acknowledge",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "var": "Cmd_AlarmAck",
+        "type": "BOOL",
+        "at": "W0.03"
+      }
+    },
+    {
+      "id": "Sts_Running",
+      "name": "Sts_Running",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running'"
+      },
+      "address": {
+        "var": "Sts_Running",
+        "type": "BOOL",
+        "at": "W1.00"
+      }
+    },
+    {
+      "id": "Sts_Faulted",
+      "name": "Sts_Faulted",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Jam' || state == 'RegFault'"
+      },
+      "address": {
+        "var": "Sts_Faulted",
+        "type": "BOOL",
+        "at": "W1.01"
+      }
+    },
+    {
+      "id": "Sts_Starved",
+      "name": "Sts_Starved",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Starved'"
+      },
+      "address": {
+        "var": "Sts_Starved",
+        "type": "BOOL",
+        "at": "W1.02"
+      }
+    },
+    {
+      "id": "Sts_Blocked",
+      "name": "Sts_Blocked",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Blocked'"
+      },
+      "address": {
+        "var": "Sts_Blocked",
+        "type": "BOOL",
+        "at": "W1.03"
+      }
+    },
+    {
+      "id": "Sts_Splice",
+      "name": "Sts_Splice",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'FilmSplice'"
+      },
+      "address": {
+        "var": "Sts_Splice",
+        "type": "BOOL",
+        "at": "W1.04"
+      }
+    },
+    {
+      "id": "Sts_EStopOK",
+      "name": "Sts_EStopOK",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "var": "Sts_EStopOK",
+        "type": "BOOL",
+        "at": "W1.05"
+      }
+    },
+    {
+      "id": "Sts_GuardClosed",
+      "name": "Sts_GuardClosed",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "var": "Sts_GuardClosed",
+        "type": "BOOL",
+        "at": "W1.06"
+      }
+    },
+    {
+      "id": "Sts_FilmLow",
+      "name": "Sts_FilmLow",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "var": "Sts_FilmLow",
+        "type": "BOOL",
+        "at": "W1.07"
+      }
+    },
+    {
+      "id": "Sts_HeatersAtTemp",
+      "name": "Sts_HeatersAtTemp",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "var": "Sts_HeatersAtTemp",
+        "type": "BOOL",
+        "at": "W1.08"
+      }
+    },
+    {
+      "id": "Cfg_RejectEnable",
+      "name": "Cfg_RejectEnable",
+      "dataType": "bool",
+      "writable": true,
+      "description": "Checkweigher reject gate enabled",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "var": "Cfg_RejectEnable",
+        "type": "BOOL",
+        "at": "W2.00"
+      }
+    },
+    {
+      "id": "FW_State",
+      "name": "FW_State",
+      "dataType": "int16",
+      "description": "0 Stopped, 1 Running, 2 Starved, 3 Blocked, 4 Faulted, 5 Film splice",
+      "generator": {
+        "type": "state",
+        "values": {
+          "Stopped": 0,
+          "Running": 1,
+          "Starved": 2,
+          "Blocked": 3,
+          "Jam": 4,
+          "RegFault": 4,
+          "FilmSplice": 5
+        },
+        "default": 0
+      },
+      "address": {
+        "var": "FW_State",
+        "type": "INT",
+        "at": "D0"
+      }
+    },
+    {
+      "id": "FW_AlarmCode",
+      "name": "FW_AlarmCode",
+      "dataType": "uint16",
+      "description": "Code of the highest-severity active alarm, 0 = none",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_AlarmCode",
+        "type": "UINT",
+        "at": "D1"
+      }
+    },
+    {
+      "id": "FW_ActiveAlarms",
+      "name": "FW_ActiveAlarms",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_ActiveAlarms",
+        "type": "UINT",
+        "at": "D2"
+      }
+    },
+    {
+      "id": "FW_LastStopReason",
+      "name": "FW_LastStopReason",
+      "dataType": "int16",
+      "description": "1 Stopped, 2 Starved, 3 Blocked, 4 Jam, 5 Registration, 6 Splice",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_LastStopReason",
+        "type": "INT",
+        "at": "D3"
+      }
+    },
+    {
+      "id": "FW_PackRate",
+      "name": "FW_PackRate",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "ppm",
+      "range": {
+        "min": 0,
+        "max": 150
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_PackRate",
+        "type": "REAL",
+        "at": "D4"
+      }
+    },
+    {
+      "id": "FW_FilmSpeed",
+      "name": "FW_FilmSpeed",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "m/min",
+      "range": {
+        "min": 0,
+        "max": 45
+      },
+      "generator": {
+        "type": "expr",
+        "expr": "FW_PackRate * SP_CutLength / 1000"
+      },
+      "address": {
+        "var": "FW_FilmSpeed",
+        "type": "REAL",
+        "at": "D6"
+      }
+    },
+    {
+      "id": "FW_JawTempTop",
+      "name": "FW_JawTempTop",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 250
+      },
+      "generator": {
+        "type": "manual",
+        "value": 164
+      },
+      "address": {
+        "var": "FW_JawTempTop",
+        "type": "REAL",
+        "at": "D8"
+      }
+    },
+    {
+      "id": "FW_JawTempBottom",
+      "name": "FW_JawTempBottom",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 250
+      },
+      "generator": {
+        "type": "manual",
+        "value": 163
+      },
+      "address": {
+        "var": "FW_JawTempBottom",
+        "type": "REAL",
+        "at": "D10"
+      }
+    },
+    {
+      "id": "FW_FinSealTemp",
+      "name": "FW_FinSealTemp",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "degC",
+      "range": {
+        "min": 0,
+        "max": 250
+      },
+      "generator": {
+        "type": "manual",
+        "value": 149
+      },
+      "address": {
+        "var": "FW_FinSealTemp",
+        "type": "REAL",
+        "at": "D12"
+      }
+    },
+    {
+      "id": "FW_RollDiameter",
+      "name": "FW_RollDiameter",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "mm",
+      "range": {
+        "min": 0,
+        "max": 450
+      },
+      "generator": {
+        "type": "manual",
+        "value": 330
+      },
+      "address": {
+        "var": "FW_RollDiameter",
+        "type": "REAL",
+        "at": "D14"
+      }
+    },
+    {
+      "id": "FW_RegError",
+      "name": "FW_RegError",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "mm",
+      "range": {
+        "min": -5,
+        "max": 5
+      },
+      "description": "Print registration error (eye mark vs cut)",
+      "generator": {
+        "type": "walk",
+        "min": -3,
+        "max": 3,
+        "mean": 0,
+        "stepSigma": 0.08,
+        "revert": 0.08
+      },
+      "address": {
+        "var": "FW_RegError",
+        "type": "REAL",
+        "at": "D16"
+      }
+    },
+    {
+      "id": "CW_LastWeight",
+      "name": "CW_LastWeight",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "g",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "generator": {
+        "type": "manual",
+        "value": 45.5
+      },
+      "address": {
+        "var": "CW_LastWeight",
+        "type": "REAL",
+        "at": "D18"
+      }
+    },
+    {
+      "id": "CW_AvgWeight",
+      "name": "CW_AvgWeight",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "g",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "generator": {
+        "type": "manual",
+        "value": 45.5
+      },
+      "address": {
+        "var": "CW_AvgWeight",
+        "type": "REAL",
+        "at": "D20"
+      }
+    },
+    {
+      "id": "CW_StdDev",
+      "name": "CW_StdDev",
+      "dataType": "float32",
+      "decimals": 3,
+      "unit": "g",
+      "range": {
+        "min": 0,
+        "max": 10
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "CW_StdDev",
+        "type": "REAL",
+        "at": "D22"
+      }
+    },
+    {
+      "id": "FW_TotalCount",
+      "name": "FW_TotalCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_TotalCount",
+        "type": "UDINT",
+        "at": "D24"
+      }
+    },
+    {
+      "id": "FW_GoodCount",
+      "name": "FW_GoodCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_GoodCount",
+        "type": "UDINT",
+        "at": "D26"
+      }
+    },
+    {
+      "id": "CW_RejectUnder",
+      "name": "CW_RejectUnder",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "CW_RejectUnder",
+        "type": "UDINT",
+        "at": "D28"
+      }
+    },
+    {
+      "id": "CW_RejectOver",
+      "name": "CW_RejectOver",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "CW_RejectOver",
+        "type": "UDINT",
+        "at": "D30"
+      }
+    },
+    {
+      "id": "FW_RejectSeal",
+      "name": "FW_RejectSeal",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_RejectSeal",
+        "type": "UDINT",
+        "at": "D32"
+      }
+    },
+    {
+      "id": "FW_OEE",
+      "name": "FW_OEE",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_OEE",
+        "type": "REAL",
+        "at": "D34"
+      }
+    },
+    {
+      "id": "FW_Availability",
+      "name": "FW_Availability",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_Availability",
+        "type": "REAL",
+        "at": "D36"
+      }
+    },
+    {
+      "id": "FW_Performance",
+      "name": "FW_Performance",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_Performance",
+        "type": "REAL",
+        "at": "D38"
+      }
+    },
+    {
+      "id": "FW_Quality",
+      "name": "FW_Quality",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_Quality",
+        "type": "REAL",
+        "at": "D40"
+      }
+    },
+    {
+      "id": "FW_MainAxisCurrent",
+      "name": "FW_MainAxisCurrent",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "A",
+      "range": {
+        "min": 0,
+        "max": 20
+      },
+      "noise": {
+        "sigma": 0.05
+      },
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 1.1 + FW_PackRate * 0.042 : 0.35"
+      },
+      "address": {
+        "var": "FW_MainAxisCurrent",
+        "type": "REAL",
+        "at": "D42"
+      }
+    },
+    {
+      "id": "FW_RunTimeS",
+      "name": "FW_RunTimeS",
+      "dataType": "uint32",
+      "unit": "s",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_RunTimeS",
+        "type": "UDINT",
+        "at": "D44"
+      }
+    },
+    {
+      "id": "FW_AlarmWords",
+      "name": "FW_AlarmWords",
+      "dataType": "uint16",
+      "arrayLength": 4,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "One bit per alarm (catalog bit)",
+      "address": {
+        "var": "FW_AlarmWords",
+        "type": "WORD",
+        "at": "D46"
+      }
+    },
+    {
+      "id": "FW_ConsecRejects",
+      "name": "FW_ConsecRejects",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_ConsecRejects",
+        "type": "UINT",
+        "at": "D50"
+      }
+    },
+    {
+      "id": "FW_EnergyTotal",
+      "name": "FW_EnergyTotal",
+      "dataType": "float64",
+      "unit": "kWh",
+      "decimals": 3,
+      "generator": {
+        "type": "manual",
+        "value": 18342.5
+      },
+      "address": {
+        "var": "FW_EnergyTotal",
+        "type": "LREAL",
+        "at": "D52"
+      }
+    },
+    {
+      "id": "FW_HeaterOutput",
+      "name": "FW_HeaterOutput",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "%",
+      "arrayLength": 4,
+      "description": "Heater PID outputs: top jaw, bottom jaw, fin seal L, fin seal R",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_HeaterOutput",
+        "type": "REAL",
+        "at": "D60"
+      }
+    },
+    {
+      "id": "SP_PackRate",
+      "name": "SP_PackRate",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "ppm",
+      "writable": true,
+      "range": {
+        "min": 20,
+        "max": 150
+      },
+      "generator": {
+        "type": "manual",
+        "value": 110
+      },
+      "address": {
+        "var": "SP_PackRate",
+        "type": "REAL",
+        "at": "D100"
+      }
+    },
+    {
+      "id": "SP_JawTemp",
+      "name": "SP_JawTemp",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "degC",
+      "writable": true,
+      "range": {
+        "min": 120,
+        "max": 200
+      },
+      "generator": {
+        "type": "manual",
+        "value": 165
+      },
+      "address": {
+        "var": "SP_JawTemp",
+        "type": "REAL",
+        "at": "D102"
+      }
+    },
+    {
+      "id": "SP_FinSealTemp",
+      "name": "SP_FinSealTemp",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "degC",
+      "writable": true,
+      "range": {
+        "min": 100,
+        "max": 190
+      },
+      "generator": {
+        "type": "manual",
+        "value": 150
+      },
+      "address": {
+        "var": "SP_FinSealTemp",
+        "type": "REAL",
+        "at": "D104"
+      }
+    },
+    {
+      "id": "SP_CutLength",
+      "name": "SP_CutLength",
+      "dataType": "float32",
+      "decimals": 1,
+      "unit": "mm",
+      "writable": true,
+      "range": {
+        "min": 80,
+        "max": 300
+      },
+      "generator": {
+        "type": "manual",
+        "value": 160
+      },
+      "address": {
+        "var": "SP_CutLength",
+        "type": "REAL",
+        "at": "D106"
+      }
+    },
+    {
+      "id": "CW_TargetWeight",
+      "name": "CW_TargetWeight",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "g",
+      "writable": true,
+      "range": {
+        "min": 10,
+        "max": 100
+      },
+      "generator": {
+        "type": "manual",
+        "value": 45
+      },
+      "address": {
+        "var": "CW_TargetWeight",
+        "type": "REAL",
+        "at": "D108"
+      }
+    },
+    {
+      "id": "CW_LowLimit",
+      "name": "CW_LowLimit",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "g",
+      "writable": true,
+      "range": {
+        "min": 5,
+        "max": 100
+      },
+      "description": "TU1-style lower reject limit",
+      "generator": {
+        "type": "manual",
+        "value": 43.2
+      },
+      "address": {
+        "var": "CW_LowLimit",
+        "type": "REAL",
+        "at": "D110"
+      }
+    },
+    {
+      "id": "CW_HighLimit",
+      "name": "CW_HighLimit",
+      "dataType": "float32",
+      "decimals": 2,
+      "unit": "g",
+      "writable": true,
+      "range": {
+        "min": 10,
+        "max": 120
+      },
+      "generator": {
+        "type": "manual",
+        "value": 48.5
+      },
+      "address": {
+        "var": "CW_HighLimit",
+        "type": "REAL",
+        "at": "D112"
+      }
+    },
+    {
+      "id": "FW_RecipeNo",
+      "name": "FW_RecipeNo",
+      "dataType": "uint16",
+      "writable": true,
+      "range": {
+        "min": 1,
+        "max": 99
+      },
+      "generator": {
+        "type": "manual",
+        "value": 3
+      },
+      "address": {
+        "var": "FW_RecipeNo",
+        "type": "UINT",
+        "at": "D114"
+      }
+    },
+    {
+      "id": "FW_BatchNo",
+      "name": "FW_BatchNo",
+      "dataType": "uint32",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 260451
+      },
+      "address": {
+        "var": "FW_BatchNo",
+        "type": "UDINT",
+        "at": "D116"
+      }
+    },
+    {
+      "id": "FW_AlarmText",
+      "name": "FW_AlarmText",
+      "dataType": "string",
+      "maxLength": 80,
+      "description": "Text of the highest-severity active alarm",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "var": "FW_AlarmText",
+        "type": "STRING"
+      }
+    },
+    {
+      "id": "FW_ProductName",
+      "name": "FW_ProductName",
+      "dataType": "string",
+      "maxLength": 32,
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": "OAT-BAR 45G HONEY"
+      },
+      "address": {
+        "var": "FW_ProductName",
+        "type": "STRING"
+      }
+    },
+    {
+      "id": "FW_ShiftStart",
+      "name": "FW_ShiftStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "var": "FW_ShiftStart",
+        "type": "DATE_AND_TIME"
+      }
+    },
+    {
+      "id": "FW_CycleTime",
+      "name": "FW_CycleTime",
+      "dataType": "float64",
+      "unit": "ms",
+      "decimals": 1,
+      "generator": {
+        "type": "expr",
+        "expr": "FW_PackRate > 0 ? 60000 / FW_PackRate : 0"
+      },
+      "address": {
+        "var": "FW_CycleTime",
+        "type": "TIME"
+      }
+    },
+    {
+      "id": "FW_MachineId",
+      "name": "FW_MachineId",
+      "dataType": "string",
+      "maxLength": 16,
+      "generator": {
+        "type": "constant",
+        "value": "HFFS-01"
+      },
+      "address": {
+        "var": "FW_MachineId",
+        "type": "STRING",
+        "constant": true
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "ESTOP",
+      "code": "1",
+      "bit": 0,
+      "text": "Emergency stop pressed",
+      "severity": 1000,
+      "category": "safety"
+    },
+    {
+      "id": "GUARD_OPEN",
+      "code": "2",
+      "bit": 1,
+      "text": "Guard door open (jaw area)",
+      "severity": 900,
+      "category": "safety"
+    },
+    {
+      "id": "INFEED_JAM",
+      "code": "101",
+      "bit": 2,
+      "text": "Product jam at infeed",
+      "severity": 800,
+      "category": "equipment"
+    },
+    {
+      "id": "REG_MARK_LOST",
+      "code": "102",
+      "bit": 3,
+      "text": "Registration mark lost (print eye)",
+      "severity": 700,
+      "category": "process"
+    },
+    {
+      "id": "JAW_TEMP_LOW",
+      "code": "103",
+      "bit": 4,
+      "text": "Seal jaw temperature low",
+      "severity": 600,
+      "category": "process"
+    },
+    {
+      "id": "CW_CONSEC_REJECTS",
+      "code": "104",
+      "bit": 5,
+      "text": "Checkweigher: 5 consecutive rejects",
+      "severity": 700,
+      "category": "quality"
+    },
+    {
+      "id": "FILM_LOW",
+      "code": "201",
+      "bit": 6,
+      "text": "Film reel low, splice soon",
+      "severity": 300,
+      "category": "material"
+    },
+    {
+      "id": "AIR_LOW",
+      "code": "203",
+      "bit": 7,
+      "text": "Compressed air pressure low",
+      "severity": 400,
+      "category": "utility"
+    },
+    {
+      "id": "CTRL_MINOR",
+      "code": "901",
+      "bit": 14,
+      "text": "Controller minor fault: EtherNet/IP tag data link timeout",
+      "severity": 300,
+      "category": "minorFault"
+    },
+    {
+      "id": "CTRL_MAJOR",
+      "code": "900",
+      "bit": 15,
+      "text": "Controller major fault: user program execution error",
+      "severity": 1000,
+      "category": "majorFault"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "estop",
+      "name": "E-stop and restart",
+      "description": "E-stop at the jaws; heaters go off; reset and start after 60 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "ESTOP"
+        },
+        {
+          "atS": 60,
+          "action": "clearAlarm",
+          "id": "ESTOP"
+        },
+        {
+          "atS": 65,
+          "action": "write",
+          "tag": "Cmd_Reset",
+          "value": true
+        },
+        {
+          "atS": 70,
+          "action": "write",
+          "tag": "Cmd_Start",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "guard-door",
+      "name": "Guard door opened",
+      "description": "Operator opens the jaw guard for 45 s, then restarts.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "GUARD_OPEN"
+        },
+        {
+          "atS": 45,
+          "action": "clearAlarm",
+          "id": "GUARD_OPEN"
+        },
+        {
+          "atS": 50,
+          "action": "write",
+          "tag": "Cmd_Start",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "major-fault",
+      "name": "Controller major fault",
+      "description": "User program execution error: the program stops (Modbus silent, OPC UA DeviceStatus/ErrorStatus = MajorFault) for 2 minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "CTRL_MAJOR"
+        },
+        {
+          "atS": 120,
+          "action": "clearAlarm",
+          "id": "CTRL_MAJOR"
+        }
+      ]
+    },
+    {
+      "id": "program-mode",
+      "name": "PROGRAM mode (download)",
+      "description": "An engineer switches the CPU to PROGRAM mode for 90 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "stop"
+        },
+        {
+          "atS": 90,
+          "action": "run"
+        }
+      ]
+    },
+    {
+      "id": "network-drop",
+      "name": "Ethernet cable pulled",
+      "description": "30 s comm loss on port 1.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "commLoss",
+            "durationS": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "slow-replies",
+      "name": "Overloaded controller",
+      "description": "Two minutes of 400 ± 200 ms replies (heavy tag data links).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 400,
+              "jitterMs": 200
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "jaw-cold",
+      "name": "Heater contactor trips",
+      "description": "Jaw setpoint drops to 130 °C for 3 minutes (seal temperature low).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "SP_JawTemp",
+          "value": 130
+        },
+        {
+          "atS": 180,
+          "action": "write",
+          "tag": "SP_JawTemp",
+          "value": 165
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "device",
+      "type": "latency",
+      "params": {
+        "ms": 250,
+        "jitterMs": 100
+      },
+      "mtbfS": 7200,
+      "durationS": {
+        "min": 30,
+        "max": 90
+      },
+      "enabled": false
+    },
+    {
+      "target": "FW_JawTempTop",
+      "type": "quality",
+      "params": {
+        "quality": "bad"
+      },
+      "mtbfS": 14400,
+      "durationS": {
+        "min": 20,
+        "max": 60
+      },
+      "enabled": false
+    }
+  ]
+}

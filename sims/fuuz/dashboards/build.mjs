@@ -17,6 +17,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEVICES } from './devices.mjs';
+import { nativeTab } from '../native/generic.mjs';
+import { design as logixDesign } from '../native/logix.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const rd = f => fs.readFileSync(path.join(HERE, f), 'utf8');
@@ -253,15 +255,20 @@ export function screen(d) {
   put('ROOT', node('Screen', rootProps, 'Screen', null, [...top, 'dashForm', bridge]));
   /* parents follow the tree */
   (function link(id) { (design[id].nodes || []).forEach(c => { design[c].parent = id; link(c); }); })('ROOT');
-  /* Two tabs. The native Event Console scrolls itself into view on every message (scrollIntoView), which
+  /* Three tabs: the HTML dashboard, the Native tab (native/generic.mjs; the ControlLogix one is native/logix.mjs), and the
+     Event Console. The native Event Console scrolls itself into view on every message (scrollIntoView), which
      dragged the page to the bottom when it sat under the dashboard; on its own tab it can't move the dashboard. */
-  return { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { inlineWebFlows: flows, design } }, { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
+  const tabs = { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { inlineWebFlows: flows, design } },
+    d.device === 'simsLogixL83e' ? logixDesign(d.gateway).components[1] : nativeTab(d), { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
     ROOT: node('Screen', { ...rootProps, padding: 0, removeOuterMargin: false, pageLoadDataFlowIds: [] }, 'Screen', null, ['consoleBox']),
     consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + consoleSource(d).name, collapsible: false,
       background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
     console: node('EventConsoleAdapter', { label: 'Every message from ' + consoleSource(d).from + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
       subscribeOnMount: true, padding: 8, width: '100%', height: '640px' }, d.package + 'EventConsole', 'consoleBox', [], false)
   } } }] };
+  /* noHtml: a device simsDeviceDashboard does not render yet (the torque station) gets the Native and Event Console tabs */
+  if (d.noHtml) { tabs.components = tabs.components.slice(1); }
+  return tabs;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {

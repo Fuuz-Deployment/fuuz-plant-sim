@@ -12,16 +12,26 @@
  */
 import net from 'node:net';
 
-/* Escape a value: wrap in quotes and backslash the pipe if it contains one (SHDR 2). */
+/*
+ * Escape a value (SHDR 2): wrap in quotes and backslash `\`, `"` and `|` when it contains a pipe, or when it starts
+ * with a quote (cppagent's ShdrTokenizer would otherwise read a leading quote as the start of a quoted token and drop
+ * the quotes of a value such as "ABC").
+ */
 export const shdrValue = v => {
   const s = String(v ?? '').replace(/[\r\n]+/g, ' ');
-  return s.includes('|') ? '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\|/g, '\\|') + '"' : s;
+  return s.includes('|') || s.trimStart().startsWith('"') ? '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\|/g, '\\|') + '"' : s;
 };
 const clean = s => String(s ?? '').replace(/[|\r\n]/g, ' ');
 
-export function shdrLine(o) {
+/*
+ * One observation as an SHDR line. di (the data item, optional) selects the token layout cppagent expects:
+ * MESSAGE events take two tokens, `<nativeCode>|<text>` (cppagent ShdrTokenMapper s_message; SHDR "Messages"),
+ * so a MESSAGE value goes out as `ts|id||text`, not `ts|id|text` (which cppagent reads as a nativeCode with no value).
+ */
+export function shdrLine(o, di) {
   const ts = new Date(o.ts || Date.now()).toISOString();
   if (o.kind === 'condition') { return `${ts}|${o.id}|${o.level}|${clean(o.nativeCode)}|${clean(o.nativeSeverity)}|${clean(o.qualifier)}|${clean(o.text)}`; }
+  if (di && di.category === 'EVENT' && di.type === 'MESSAGE') { return `${ts}|${o.id}|${shdrValue(o.nativeCode ?? '')}|${shdrValue(o.value)}`; }
   return `${ts}|${o.id}|${shdrValue(o.value)}`;
 }
 
@@ -36,11 +46,14 @@ export class ShdrAdapter {
     this.log = opts.log || (() => {});
     this.sockets = new Set();
     this.server = null;
-    this.onObs = o => { if (!this.feed.linkUp) { return; } const l = shdrLine(o) + '\n'; for (const s of this.sockets) { s.write(l); } };
+    this.onObs = o => { if (!this.feed.linkUp) { return; } const l = this.line(o) + '\n'; for (const s of this.sockets) { s.write(l); } };
     this.onLink = up => { if (!up) { this.dropAll('adapter link down'); } };
     feed.on('obs', this.onObs);
     feed.on('link', this.onLink);
   }
+
+  /* the line for one observation, laid out for its data item (feed.model is current after every model change) */
+  line(o) { return shdrLine(o, this.feed.model.byId.get(o.id)); }
 
   start() {
     return new Promise((res, rej) => {
@@ -69,7 +82,7 @@ export class ShdrAdapter {
     sock.on('close', gone);
     sock.on('error', gone);
     for (const h of this.header()) { sock.write(`* ${h}\n`); }
-    for (const o of this.feed.snapshot()) { sock.write(shdrLine(o) + '\n'); }
+    for (const o of this.feed.snapshot()) { sock.write(this.line(o) + '\n'); }
   }
 
   dropAll(why) {
@@ -79,7 +92,7 @@ export class ShdrAdapter {
   }
 
   /* Re-send the snapshot to every connected agent (after a model change the agent was restarted anyway). */
-  resend() { for (const s of this.sockets) { for (const o of this.feed.snapshot()) { s.write(shdrLine(o) + '\n'); } } }
+  resend() { for (const s of this.sockets) { for (const o of this.feed.snapshot()) { s.write(this.line(o) + '\n'); } } }
 
   close() {
     this.feed.off('obs', this.onObs);

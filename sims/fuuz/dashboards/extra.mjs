@@ -217,4 +217,108 @@ const labelTree = d => d.sections.flatMap(s => s.widgets).filter(w => w.type ===
   .forEach(w => w.items.forEach(it => { it.path = it.path.replace(/[^/]+$/, (d.subs[it.key] || {}).label || it.key); }));
 labelTree(ENERGY);
 
-export const EXTRA = [ENERGY, I3X_LINE, S7];
+
+/* Open Protocol torque controller (apps/openprotocol-torque) through the plant-sim Open Protocol driver (drivers/open-protocol):
+   one TCP Socket device whose results subscription carries each tightening (MID 0061) as JSON; `flatten` turns its fields
+   into keys r:<field>. The HTML tab waits for simsDeviceDashboard to learn flatten (pushed with the other branches), so
+   this screen has the Native and Event Console tabs only (noHtml). */
+const TORQUE_OK = { OK: ['OK', GREEN], NOK: ['NOK', RED] };
+const LIMIT = { Low: ['Low', AMBER], OK: ['OK', GREEN], High: ['High', RED] };
+const TORQUE = {
+  package: 'simsTorque', module: 'simsTorque', screenId: 'plantSimTorqueStationDashboard', device: 'simsTorqueSt10', gateway: G, driverType: 'tcp', driver: 'tcpSocket', subType: 'tcpSocketReceiveData',
+  kind: 'json', noHtml: true, streams: [{ device: 'simsTorqueSt10', subscription: 'sims.simsTorqueSt10.results' }], flatten: { results: 'r:' },
+  screen: 'Plant Sim Torque Station Dashboard', route: 'Torque Station Dashboard', icon: 'tool',
+  title: 'Wheel Hub Fastening · Torque Station ST-10', subtitle: 'Open Protocol (TCP 4545) · DC nutrunner controller TQ-ST10 · every tightening result (MID 0061)',
+  chips: ['Open Protocol', 'tcpSocket + openProtocol', 'MID 0061'],
+  subs: { results: { label: 'Tightening results (MID 0061)' },
+    'r:tighteningId': { label: 'Tightening id' }, 'r:status': { label: 'Result', map: TORQUE_OK }, 'r:torque': { label: 'Final torque', unit: 'Nm', dp: 2 }, 'r:angle': { label: 'Final angle', unit: '°' },
+    'r:torqueResult': { label: 'Torque', map: LIMIT }, 'r:angleResult': { label: 'Angle', map: LIMIT }, 'r:pset': { label: 'Parameter set' }, 'r:vin': { label: 'VIN' },
+    'r:batchCounter': { label: 'Batch counter' }, 'r:batchSize': { label: 'Batch size' }, 'r:batch': { label: 'Batch', map: TORQUE_OK },
+    'r:torqueMin': { label: 'Torque min', unit: 'Nm', dp: 2 }, 'r:torqueMax': { label: 'Torque max', unit: 'Nm', dp: 2 }, 'r:torqueTarget': { label: 'Torque target', unit: 'Nm', dp: 2 },
+    'r:controllerName': { label: 'Controller' }, 'r:timestamp': { label: 'Controller time' } },
+  sections: [
+    { title: 'Last tightening', cols: 'g4', widgets: [
+      { type: 'state', key: 'r:status', label: 'Result', map: TORQUE_OK },
+      { type: 'gauge', key: 'r:torque', label: 'Final torque', unit: 'Nm', min: 15, max: 25, dp: 2, bands: [[15, AMBER], [18, GREEN], [22, RED]] },
+      { type: 'kpi', key: 'r:angle', label: 'Final angle', unit: '°' },
+      { type: 'counter', key: 'r:tighteningId', label: 'Tightening id' } ] },
+    { title: 'Part and program', cols: 'g4', widgets: [
+      { type: 'text', key: 'r:vin', label: 'VIN' },
+      { type: 'kpi', key: 'r:pset', label: 'Parameter set' },
+      { type: 'kpi', key: 'r:batchCounter', label: 'Bolt in batch' },
+      { type: 'state', key: 'r:torqueResult', label: 'Torque vs limits', map: LIMIT } ] },
+    { title: 'Trends', cols: 'g2', widgets: [
+      { type: 'trend', label: 'Final torque', unit: 'Nm', series: [{ key: 'r:torque', label: 'Torque', color: TEAL }, { key: 'r:torqueTarget', label: 'Target', color: GREY, step: true }] },
+      { type: 'trend', label: 'Final angle', unit: '°', series: [{ key: 'r:angle', label: 'Angle', color: BLUE }] } ] }
+  ]
+};
+/* ── Omron NX102-9000 flow wrapper (apps/omron-nx) over its Modbus TCP server program: holding n = D n, coils = W bits,
+   REAL / UDINT lower word first (CDAB). Blocks: tools/fuuz-wire-omron.mjs (OMRON_BLOCKS). ───────────────────────── */
+const OMRON_STATE = { 0: ['Stopped', GREY], 1: ['Running', GREEN], 2: ['Starved', AMBER], 3: ['Blocked', AMBER], 4: ['Faulted', RED], 5: ['Film splice', BLUE] };
+const OMRON_ALARMS = ['E-stop', 'Guard door open', 'Infeed jam', 'Registration mark lost', 'Jaw temperature low', 'Consecutive rejects', 'Film reel low', 'Air pressure low',
+  'bit 8', 'bit 9', 'bit 10', 'bit 11', 'bit 12', 'bit 13', 'Controller minor fault', 'Controller major fault'];
+const OMRON_CODES = { 0: ['No alarm', GREEN], 1: ['E-stop', RED], 2: ['Guard door open', RED], 101: ['Infeed jam', RED], 102: ['Registration mark lost', RED], 103: ['Jaw temperature low', AMBER],
+  104: ['Consecutive rejects', AMBER], 201: ['Film reel low', AMBER], 203: ['Air pressure low', AMBER], 900: ['Controller major fault', RED], 901: ['Controller minor fault', AMBER] };
+const ONOFF = { true: ['On', GREEN], false: ['Off', GREY] };
+const OF = (key, i) => ({ key, i, float: true });                         /* REAL, lower word first */
+const OU = (key, i) => ({ key, i, u32: true, order: 'cdab' });            /* UDINT, lower word first */
+const OMRON = {
+  package: 'simsOmron', module: 'simsOmron', screenId: 'plantSimOmronFlowWrapperDashboard', menuIcon: 'server', device: 'simsOmronNx102Modbus', gateway: G,
+  driverType: 'modbus', driver: 'modbusTCP', subType: 'modbusValues',
+  screen: 'Plant Sim Omron Flow Wrapper Dashboard', route: 'Omron Flow Wrapper Dashboard', icon: 'plc',
+  title: 'Flow Wrapper FW1 · Omron NX102-9000', subtitle: 'HFFS flow wrapper with checkweigher; Modbus TCP server program on the DM / Work areas (the CPU\'s OPC UA server on 4840 serves the same variables)',
+  chips: ['Modbus TCP', 'modbusTCP', 'Omron NX102', 'D = holding, W = coils', 'CDAB'],
+  subs: {
+    STATUS: { label: 'Status block', note: 'Holding 0+56 (D0-D55)' }, SETPOINTS: { label: 'Setpoints', note: 'Holding 100+18 (D100-D117)' }, BITS: { label: 'Command / status bits', note: 'Coils 0+48 (W0-W2)' },
+    state: { label: 'Machine state', map: OMRON_STATE }, alarmCode: { label: 'Active alarm', map: OMRON_CODES }, packRate: { label: 'Pack rate', unit: 'ppm', dp: 1 }, filmSpeed: { label: 'Film speed', unit: 'm/min', dp: 2 },
+    jawTop: { label: 'Top jaw temperature', unit: '°C', dp: 1 }, jawBottom: { label: 'Bottom jaw temperature', unit: '°C', dp: 1 }, finSeal: { label: 'Fin seal temperature', unit: '°C', dp: 1 },
+    reel: { label: 'Film reel diameter', unit: 'mm', dp: 0 }, regError: { label: 'Registration error', unit: 'mm', dp: 2 },
+    lastWeight: { label: 'Last weight', unit: 'g', dp: 2 }, avgWeight: { label: 'Average weight (50)', unit: 'g', dp: 2 }, sdWeight: { label: 'Weight std dev', unit: 'g', dp: 3 },
+    total: { label: 'Total packs' }, good: { label: 'Good packs' }, under: { label: 'Rejects underweight' }, over: { label: 'Rejects overweight' }, seal: { label: 'Rejects seal / registration' },
+    oee: { label: 'OEE', unit: '%', dp: 1 }, availability: { label: 'Availability', unit: '%', dp: 1 }, performance: { label: 'Performance', unit: '%', dp: 1 }, quality: { label: 'Quality', unit: '%', dp: 1 },
+    axisCurrent: { label: 'Main axis current', unit: 'A', dp: 2 }, alarmBits: { label: 'Active alarm bits' },
+    spRate: { label: 'Pack rate set point', unit: 'ppm', dp: 1 }, spJaw: { label: 'Jaw temperature set point', unit: '°C', dp: 1 }, spCut: { label: 'Cut length', unit: 'mm', dp: 1 },
+    target: { label: 'Target weight', unit: 'g', dp: 2 }, low: { label: 'Low reject limit', unit: 'g', dp: 2 }, high: { label: 'High reject limit', unit: 'g', dp: 2 }, recipe: { label: 'Recipe' },
+    running: { label: 'Running (W1.00)', map: ONOFF }, estopOk: { label: 'E-stop OK (W1.05)', map: ONOFF }, guardClosed: { label: 'Guard closed (W1.06)', map: ONOFF }, heatersOk: { label: 'Heaters at temperature (W1.08)', map: ONOFF }
+  },
+  derive: {
+    STATUS: [{ key: 'state', i: 0, map: OMRON_STATE }, { key: 'alarmCode', i: 1 }, OF('packRate', 4), OF('filmSpeed', 6), OF('jawTop', 8), OF('jawBottom', 10), OF('finSeal', 12), OF('reel', 14),
+      OF('regError', 16), OF('lastWeight', 18), OF('avgWeight', 20), OF('sdWeight', 22), OU('total', 24), OU('good', 26), OU('under', 28), OU('over', 30), OU('seal', 32),
+      OF('oee', 34), OF('availability', 36), OF('performance', 38), OF('quality', 40), OF('axisCurrent', 42), { key: 'alarmBits', i: 46, bits: 16 }],
+    SETPOINTS: [OF('spRate', 0), OF('spJaw', 2), OF('spCut', 6), OF('target', 8), OF('low', 10), OF('high', 12), { key: 'recipe', i: 14 }],
+    BITS: [{ key: 'running', i: 16 }, { key: 'estopOk', i: 21 }, { key: 'guardClosed', i: 22 }, { key: 'heatersOk', i: 24 }]
+  },
+  sections: [
+    { title: 'Machine', cols: 'g4', widgets: [
+      { type: 'state', key: 'state', label: 'Machine state', map: OMRON_STATE },
+      { type: 'gauge', key: 'packRate', label: 'Pack rate', unit: 'ppm', min: 0, max: 150, dp: 1, bands: [[0, AMBER], [90, TEAL], [130, AMBER]] },
+      { type: 'gauge', key: 'oee', label: 'OEE', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, RED], [60, AMBER], [80, TEAL]] },
+      { type: 'state', key: 'alarmCode', label: 'Active alarm', map: OMRON_CODES } ] },
+    { title: 'Sealing', cols: 'g4', widgets: [
+      { type: 'gauge', key: 'jawTop', label: 'Top jaw', unit: '°C', min: 20, max: 220, dp: 1, bands: [[20, BLUE], [150, TEAL], [185, AMBER]] },
+      { type: 'gauge', key: 'jawBottom', label: 'Bottom jaw', unit: '°C', min: 20, max: 220, dp: 1, bands: [[20, BLUE], [150, TEAL], [185, AMBER]] },
+      { type: 'gauge', key: 'finSeal', label: 'Fin seal', unit: '°C', min: 20, max: 220, dp: 1, bands: [[20, BLUE], [135, TEAL], [175, AMBER]] },
+      { type: 'gauge', key: 'reel', label: 'Film reel', unit: 'mm', min: 70, max: 420, dp: 0, bands: [[70, RED], [120, AMBER], [160, TEAL]] } ] },
+    { title: 'Checkweigher', cols: 'g4', widgets: [
+      { type: 'gauge', key: 'lastWeight', label: 'Last weight', unit: 'g', min: 40, max: 50, dp: 2, bands: [[40, RED], [43.2, TEAL], [48.5, RED]] },
+      { type: 'kpi', key: 'avgWeight', label: 'Average weight', unit: 'g', dp: 2 },
+      { type: 'kpi', key: 'sdWeight', label: 'Std dev', unit: 'g', dp: 3 },
+      { type: 'counter', key: 'good', label: 'Good packs' } ] },
+    { title: 'OEE factors and rejects', cols: 'g4', widgets: [
+      { type: 'progress', key: 'availability', label: 'Availability', unit: '%', min: 0, max: 100, dp: 1 },
+      { type: 'progress', key: 'performance', label: 'Performance', unit: '%', min: 0, max: 110, dp: 1 },
+      { type: 'progress', key: 'quality', label: 'Quality', unit: '%', min: 90, max: 100, dp: 1 },
+      { type: 'counter', key: 'under', label: 'Underweight rejects' } ] },
+    { title: 'Interlocks', cols: 'g4', widgets: [
+      { type: 'lamp', key: 'running', label: 'Running', color: GREEN }, { type: 'lamp', key: 'estopOk', label: 'E-stop OK', color: GREEN },
+      { type: 'lamp', key: 'guardClosed', label: 'Guard closed', color: GREEN }, { type: 'lamp', key: 'heatersOk', label: 'Heaters at temperature', color: GREEN } ] },
+    { title: 'Alarms (D46 FW_AlarmWords[0])', cols: 'g1', widgets: [{ type: 'bits', key: 'alarmBits', label: 'Active alarm bits', names: OMRON_ALARMS, alarm: OMRON_ALARMS }] },
+    { title: 'Trends', cols: 'g2', widgets: [
+      { type: 'trend', label: 'Pack rate', unit: 'ppm', series: [{ key: 'packRate', label: 'rate', color: TEAL }, { key: 'spRate', label: 'set point', color: GREY, step: true }] },
+      { type: 'trend', label: 'Seal temperatures', unit: '°C', series: [{ key: 'jawTop', label: 'top' }, { key: 'jawBottom', label: 'bottom' }, { key: 'finSeal', label: 'fin' }] },
+      { type: 'trend', label: 'Weight', unit: 'g', series: [{ key: 'lastWeight', label: 'last', color: BLUE }, { key: 'avgWeight', label: 'avg', color: TEAL }, { key: 'low', label: 'low limit', color: RED, step: true }, { key: 'high', label: 'high limit', color: RED, step: true }] },
+      { type: 'trend', label: 'OEE', unit: '%', series: [{ key: 'oee', label: 'OEE' }, { key: 'availability', label: 'A' }, { key: 'performance', label: 'P' }, { key: 'quality', label: 'Q' }] } ] }
+  ]
+};
+
+export const EXTRA = [ENERGY, I3X_LINE, S7, TORQUE, OMRON];

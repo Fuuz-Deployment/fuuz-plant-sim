@@ -48,7 +48,8 @@ Screen ─ (AMR) Form: native mission request (Options inputs, Flow Button)
   inline web flows: one per stream  Device Subscription ── Set Field Value (simsFeed)
                     page load       Request ── Delay 15 s ── Load Form Data (health form) ── (loop)
                     AMR             Request (Flow Button) ── Execute Flow simsAmrMissionRequest ── Set Field Value (reply)
-  tab 2: Container ── Event Console (bindingKey = the device's subscriptions)
+  tab 2: Native ── canvas tiles, gauges, trends and a value table, fed by the <device>Live Screen flow
+  tab 3: Container ── Event Console (bindingKey = the device's subscriptions)
 ```
 
 - **`simsDeviceDashboard`** (System flow, module `simsShared`) renders the page for any device (*Render* returns it as
@@ -63,6 +64,44 @@ Screen ─ (AMR) Form: native mission request (Options inputs, Flow Button)
   socket, no token). It watches the hidden bridge fields in the screen's DOM (the iframe is same-origin) by their
   `data-data-path` and renders from them.
 - **Layouts** are data, in `devices.mjs`: labels, units, gauges, state colours, trends, Modbus register decoding.
+
+## The Native tab
+
+Every dashboard screen has three tabs: **Dashboard** (the HTML page above), **Native** and **Event Console**. The Native tab is
+built only from platform elements (no iframe, no page-side API calls), from the same layout data (`../native/generic.mjs`):
+
+- one row per layout section: KPI / counter / state / lamp tiles, gauges (SVG transforms) and 2-minute trends; widgets with
+  no native equivalent (data tree, UNS and Sparkplug browsers, bit grids, the GPU heat map) are covered by the **All values** table;
+- **`<device>Live`** (Screen flow, the device's module): its device subscriptions -> *Message into context* -> *Decode*
+  (`../native/decode.js`, the HTML page's decoding in ES5: register blocks, 32-bit floats, bits, UNS topics, MTConnect,
+  AI data center and i3X snapshots) -> *Stamp time* -> upsert the value and history tables, set *last update*;
+- **`simsNativeSeed`** (System flow, `simsShared`): the starting values, from `simsDeviceDashboard` in seedOnly mode, decoded the
+  same way, so a value that never changes is not blank on a driver that publishes on change.
+
+Platform conventions this relies on: a JavaScript node sees `$state.context` (not the payload) and returns the next payload;
+a flow's id is its name with a letter after a digit capitalised (`simsI3xLine3Live` -> `simsI3XLine3Live`).
+The ControlLogix Native tab is its own design (`../native/logix.mjs`, flows `simsLogixLive` / `simsLogixRead`).
+
+`node --test ../native/test/decode.test.mjs` runs the decoder against message shapes captured from the platform.
+
+## Alarm notifications
+
+Five simulators report their active alarm in data Fuuz already reads, and each has a notification channel
+(`../native/alarms.mjs`, pushed with `node ../native/push-alarms.mjs <mcpServer> [--records]`):
+
+| Channel | Simulator | Alarm source |
+|---|---|---|
+| `simsLogixAlarms` | ControlLogix packaging line | `AlarmCode` tag |
+| `simsCheeseAlarms` | Cheese plant (Logix) | `alarm_text` tag |
+| `simsAerospaceAlarms` | Composite aerostructures (OPC UA) | `alarm_text` node |
+| `simsDistilleryAlarms` | Bourbon distillery (Modbus) | `alarmCode`, word 0 of the PLANT block |
+| `simsS7Alarms` | Siemens S7 packaging line (OPC UA) | `alarmWord0` bits (DB40) |
+
+Raise an alarm in the simulator (Alarms page, a scenario, a fault): `<device>AlarmNotify` (Integration flow) decodes the
+subscription, and when the active alarm is raised, changes or clears it sends a notification to the channel and emails the
+channel's recipients (system email). OPC UA repeats unchanged values every scan, so the flow compares with the channel's last
+notification and stays quiet on repeats. Every channel's recipient is the **Plant Simulators** role (`plantSimulatorsRecipient`):
+users with that role get the emails; add users, other roles or plain addresses on the channel in Fuuz.
 
 ## Access
 
@@ -81,7 +120,8 @@ After installing, assign yourself the **Plant Simulators** role (Access Control 
 ```powershell
 node build.mjs          # dist/: the flow and each screen design, with a sandbox lint and a parse check
 node preview.mjs        # dist/preview/<device>.html: each page fed with fake data, to check layout offline
-node push.mjs           # create or update the flow and screens through the tenant's MCP server, then deploy
+node push.mjs           # create or update the native flows and the screens through the tenant's MCP server, then deploy
+                        # (--only flow pushes simsDeviceDashboard: it is shared with devices on other branches)
 node access.mjs         # prints the GraphQL that creates routes, role, policy and policy group
 ```
 

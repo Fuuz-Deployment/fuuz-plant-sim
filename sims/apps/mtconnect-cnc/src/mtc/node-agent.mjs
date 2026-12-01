@@ -116,6 +116,7 @@ export class NodeAgent {
     let id = Math.floor(Date.now() / 1000);
     if (id <= this.lastInstance) { id = this.lastInstance + 1; }
     this.instanceId = this.lastInstance = id;
+    this.modelChangeTime = new Date().toISOString();
     this.seq = 1;
     this.ring = [];
     this.current = new Map();
@@ -168,7 +169,7 @@ export class NodeAgent {
     return {
       creationTime: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), sender: s.sender || os.hostname(), instanceId: this.instanceId,
       version: s.headerVersion || `${this.schemaVersion}.0.0`, bufferSize: this.capacity,
-      assetBufferSize: s.assetBufferSize ?? 1024, assetCount: 0, ...extra
+      assetBufferSize: s.assetBufferSize ?? 1024, assetCount: 0, deviceModelChangeTime: this.modelChangeTime, ...extra
     };
   }
 

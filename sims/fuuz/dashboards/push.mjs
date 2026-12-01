@@ -2,7 +2,7 @@
 /*
  * push.mjs: write the dashboards into the tenant the records are built in, through its Fuuz MCP server.
  *
- *   node push.mjs [mcpServer=fuuz-reactinfuuz-mesIsa95] [--only flow|flows|screens] [--device <id>]   (flows: the dashboards' own, amr-flow.mjs)
+ *   node push.mjs [mcpServer=fuuz-reactinfuuz-mesIsa95] [--only flow|native|flows|screens] [--device <id>]   (flows: the dashboards' own, amr-flow.mjs)
  *
  * Creates (or updates) the shared `simsDeviceDashboard` System flow in module simsShared and one canvas screen per
  * device in its package's module, then deploys each new version. Routes and access records are separate
@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { DEVICES } from './devices.mjs';
 import { flow, screen, FLOW_ID } from './build.mjs';
 import { AMR_FLOWS } from './amr-flow.mjs';
+import { liveFlow, seedFlow } from '../native/generic.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -23,6 +24,14 @@ const SERVER = argv[0] && !argv[0].startsWith('--') ? argv[0] : 'fuuz-reactinfuu
 const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
 const devOnly = argv.includes('--device') ? argv[argv.indexOf('--device') + 1] : null;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sims-push-'));
+/* per tenant: the ControlLogix has its own gateway (sims-logix-gateway) in the build tenant, but sits on plant-sim-gateway in MES ISA 95 */
+/* the torque station's TCP Socket device was created from the gateway UI in MES ISA 95 (a generated id), and sits on
+   sims-logix-gateway in the build tenant */
+const TORQUE_95 = 'cmx3xxm7x1ccd013pdxfm4slw';
+const OVERRIDE = /mesIsa95/.test(SERVER)
+  ? { simsLogixL83e: { gateway: 'plant-sim-gateway' }, simsTorqueSt10: { streamDevice: TORQUE_95, streams: [{ device: TORQUE_95, subscription: 'sims.simsTorqueSt10.results' }] } }
+  : { simsTorqueSt10: { gateway: 'sims-logix-gateway' } };
+const inTenant = d => (OVERRIDE[d.device] ? { ...d, ...OVERRIDE[d.device] } : d);
 let n = 0;
 function call(tool, args, allowFail = false) {
   const f = path.join(tmp, `a${n++}.json`);
@@ -37,7 +46,8 @@ const deploy = (componentType, out, extra = {}) => {
   console.log('  deploy', componentType, id, '->', call('system_deploy_app_component_version', { componentType, versionId: id, ...extra }).trim().split('\n')[0]);
 };
 
-if (!only || only === 'flow') {
+/* simsDeviceDashboard is shared with devices built on other branches (the AMR fleet): push it only with --only flow */
+if (only === 'flow') {
   const desc = 'Renders the live dashboard page for a plant simulator device (sims/fuuz/dashboards). Request {device, theme}; returns {data:{markdown}}, an iframe srcdoc the screen shows in a DisplayText.';
   let out = call('system_data_flow_mutations', { operation: 'create', header: { name: FLOW_ID, dataFlowTypeId: 'System', moduleId: 'simsShared', description: desc, active: true }, version: { description: 'Device dashboard renderer', flow: flow() } }, true);
   if (out.startsWith('FAILED')) {
@@ -60,9 +70,23 @@ if (!only || only === 'flows') {
     deploy('dataFlow', out, { forceStopPreviousVersions: true });
   }
 }
+/* the Native tabs' flows: the shared starting-value reader and one live Screen flow per device */
+function upsertFlow(f, note) {
+  let out = call('system_data_flow_mutations', { operation: 'create', header: f.header, version: { description: note, flow: { nodes: f.nodes } } }, true);
+  if (out.startsWith('FAILED')) {
+    if (!/already exists|taken|exists/i.test(out)) { throw new Error(out); }
+    out = call('system_data_flow_mutations', { operation: 'update', where: { name: f.header.name }, header: { description: f.header.description, active: true }, version: { description: note, flow: { nodes: f.nodes } }, versionBump: 'minor' });
+  }
+  console.log('flow', f.header.name + ':', out.trim().split('\n')[0]);
+  deploy('dataFlow', out, { forceStopPreviousVersions: true });
+}
+if (!only || only === 'native') {
+  if (!devOnly) { upsertFlow(seedFlow(DEVICES), 'Native tab starting values'); }
+  for (const d of DEVICES.filter(x => (!devOnly || x.device === devOnly) && x.device !== 'simsLogixL83e')) { upsertFlow(liveFlow(inTenant(d)), 'Native tab live values'); }
+}
 if (!only || only === 'screens') {
   for (const d of DEVICES.filter(x => !devOnly || x.device === devOnly)) {
-    const design = screen(d);
+    const design = screen(inTenant(d));
     let out = call('system_screen_design_mutations', { operation: 'create', header: { name: d.screen, moduleId: d.module, description: `Live dashboard for ${d.device}: device health, every metric, live streaming values and the native event console.` }, version: { description: 'Live device dashboard', design } }, true);
     if (out.startsWith('FAILED')) {
       if (!/already exists|taken|exists/i.test(out)) { throw new Error(out); }

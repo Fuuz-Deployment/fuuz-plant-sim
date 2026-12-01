@@ -28,7 +28,7 @@ real device can correct it). Researched 2026-11-29.
 | N/A values | INT16 0x8000, INT16U 0xFFFF, INT32 0x80000000, INT32U 0xFFFFFFFF, INT64 0x8000…, FLOAT32 0xFFC00000 | C [PM-XLSX Data Types] |
 | Power factor | "4Q FP PF" float −2..2; the sim's loads are lagging, so the register holds 0..1 (quadrant 1) | encoding C [PM-XLSX]; values ours |
 | Energy | float32 kWh at 2700… (delivered, received), INT64 Wh at 3204… (delivered, received), reactive / apparent | C [PM-XLSX] |
-| Demand | active power present 3766, peak 3770 (float32 kW) | C [PM-XLSX]; the 15-min block is approximated by a 300 s lag |
+| Demand | active power present 3766, peak 3770 (float32 kW), both read-only (access R; a real meter resets the peak with command 2015 / 2016, not modelled, so a write gets 02) | C [PM-XLSX]; the 15-min block is approximated by a 300 s lag |
 | THD | current A 21300, voltage A-N 21330 (float32 %) | C [PM-XLSX] |
 | Identity | name 30, model 50, manufacturer 70 (20 registers UTF8 each), product ID 90 = **15235**, serial 130 (uint32), firmware 1637-1640 | C [PM-XLSX]; UTF8 packing 2 chars a register, high byte first: U |
 | System | phases 2014, wires 2015, power system type 2016 (11) | C [PM-XLSX] |
@@ -59,7 +59,7 @@ on RS-485 behind a Link150, which is the other common installation and the one t
 |---|---|---|
 | Profile ABB Drives Enhanced (51.02 = 1): CW 400001, REF1 400002, REF2 400003, SW 400051, ACT1 400052, ACT2 400053, DATA IN 400054… | yes | C [FENA] |
 | Wire address = 6-digit register − 400001 | yes | U (standard convention) |
-| Control word bits (OFF1, OFF2, OFF3, INHIBIT_OPERATION, RAMP_*, RESET bit 7, REMOTE_CMD bit 10) and the 0x047E → 0x047F start | yes; the sim runs when bits 0-3 and 10 are set and no fault is active | C [FENA] |
+| Control word bits (OFF1, OFF2, OFF3, INHIBIT_OPERATION, RAMP_*, RESET bit 7, REMOTE_CMD bit 10) and the 0x047E → 0x047F start | yes; the sim runs when bits 0-3 and 10 are set and no fault is active; RAMP_OUT_ZERO (bit 4) = 0 ramps to zero, RAMP_HOLD (bit 5) = 0 holds, RAMP_IN_ZERO (bit 6) = 0 zeroes the ramp input | C [FENA pp.91-95] |
 | Status word bits (0 RDY_ON … 12 EXT_RUN_ENABLE, 15 FBA_ERROR) | bits 0-5, 7-10, 12 modelled; running at setpoint reads 0x1337 | bit meanings C [FENA]; derived values U |
 | Fault reset on a rising edge of bit 7 | yes | C [FENA] |
 | REF1 / ACT1 20000 = 46.01 speed scaling (1800 rpm here); torque 10000 = 46.03 (100 %); power 10000 = 46.04 (30 kW here); current 10000 = 46.05 (45 A here) | yes | scaling rules C [FENA, ACS]; the 46.xx values are this preset's |
@@ -68,8 +68,9 @@ on RS-485 behind a Link150, which is the other common installation and the one t
 | DATA IN 1-3 mapped (52.01-52.03) to 01.14, 01.07, 01.11 | yes | C as an example [FENA]; mapping is this preset's |
 | Function codes 03, 06, 16, 23, 43/14 | yes; anything else → 01 | list C [FENA]; the 01 reply U |
 | Unmapped register → 02 | yes | U |
+| Write to a read-only register → 04 | yes (`readOnlyWrite: exception04`) | C [FENA pp.114-115: internal error 0x70 "Read-only" is reported with exception 04]; a zero write is also refused here |
 | Two Modbus/TCP connections | yes, a third is refused | count C [FENA]; refusal U |
-| FC43 strings "ABB", "FENA-21", "3.10", "www.abb.com" | yes | object ids C [FENA]; strings U |
+| FC43 strings "ABB", "FENA-21", "3.10", "www.abb.com" | yes; read device id code 03 (extended) is answered at the regular level | object ids C [FENA]; strings U; code 03 per Modbus Application Protocol V1.1b3 §6.21 |
 | Ramp | linear, 4 s 0 → 1800 rpm (23.12 / 23.13 set to 4 s in this preset) | our model |
 | Unit id ignored | `unitIdPolicy: any` | U |
 | Fault codes (2310 overcurrent, 4210 IGBT overtemperature, 3220 DC undervoltage), warning A4290 | catalog | codes from [ACS] fault list |

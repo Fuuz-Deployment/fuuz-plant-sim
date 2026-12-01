@@ -93,7 +93,7 @@ function meter(p, unit, o) {
   T('VarhDel', 3220, 'float64', expr(`${p}KvarhDel * 1000`), { fmt: 'int64', scale: 1, name: 'reactive energy delivered (INT64)', unit: 'VARh', dec: 0 });
   /* demand (15 min block): present follows the load slowly; peak holds the maximum */
   T('KwDem', 3766, 'float32', { type: 'follow', tag: p + 'Kw', gain: 1, offset: 0, tauS: 300 }, { name: 'active power demand present', unit: 'kW', dec: 2 });
-  T('KwDemPeak', 3770, 'float32', expr(`max(${p}KwDemPeak, ${p}KwDem)`), { name: 'active power demand peak', unit: 'kW', dec: 2, w: true, desc: 'Writable so a demand reset can be simulated' });
+  T('KwDemPeak', 3770, 'float32', expr(`max(${p}KwDemPeak, ${p}KwDem)`), { name: 'active power demand peak', unit: 'kW', dec: 2, desc: 'Read-only (register list access R); a real meter resets it with command 2015 / 2016 through the command interface, which is not modelled' });
   /* harmonics */
   T('ThdIa', 21300, 'float32', walk(o.thdI * 0.7, o.thdI * 1.3, o.thdI, o.thdI / 80), { name: 'THD current A', unit: '%', dec: 2 });
   T('ThdVan', 21330, 'float32', walk(1.2, 3.8, 2.2, 0.02), { name: 'THD voltage A-N', unit: '%', dec: 2, alarms: [{ type: 'hi', limit: 5, deadband: 0.2, delayS: 30, text: `${o.label} voltage THD above 5 % (IEEE 519)` }] });
@@ -172,9 +172,11 @@ const drvTags = [
   drv('DriveFault', 400401, expr(`${bit(7)} == 1 ? 0 : (DriveFault > 0 ? DriveFault : 0)`), { dt: 'uint16', fmt: 'uint16', name: '04.01 tripping fault', desc: 'ACS880 fault code, e.g. 0x2310 overcurrent; write it to trip the drive' }),
   internal('DriveRunning', expr(RUNNING), { dt: 'bool', name: 'running (derived from the control word and faults)' }),
   /* actual values (01.xx), 16-bit fieldbus scaling */
-  internal('DriveSpeedTarget', expr(`DriveRunning ? DriveRef1 / 20000 * ${SPD} : 0`), { name: 'speed target (ramp input)', unit: 'rpm' }),
+  /* ramp function generator (FENA manual, ABB Drives control word): bit 6 RAMP_IN_ZERO = 0 forces its input to zero,
+     bit 4 RAMP_OUT_ZERO = 0 forces its output to zero (the drive ramps to a stop), bit 5 RAMP_HOLD = 0 holds the output */
+  internal('DriveSpeedTarget', expr(`DriveRunning && ${bit(4)} == 1 && ${bit(6)} == 1 ? DriveRef1 / 20000 * ${SPD} : 0`), { name: 'speed target (ramp input)', unit: 'rpm' }),
   /* linear ramp, 23.12 / 23.13 acceleration and deceleration time 4 s (0 → 1800 rpm) */
-  drv('DriveSpeed', 400101, expr(`DriveSpeed + clamp(DriveSpeedTarget - DriveSpeed, -${SPD / 4} * dt, ${SPD / 4} * dt)`), { dt: 'float32', scale: 20000 / SPD, unit: 'rpm', dec: 1, name: '01.01 motor speed used', desc: '20000 = 46.01' }),
+  drv('DriveSpeed', 400101, expr(`DriveRunning && ${bit(4)} == 1 && ${bit(5)} == 0 ? DriveSpeed : DriveSpeed + clamp(DriveSpeedTarget - DriveSpeed, -${SPD / 4} * dt, ${SPD / 4} * dt)`), { dt: 'float32', scale: 20000 / SPD, unit: 'rpm', dec: 1, name: '01.01 motor speed used', desc: '20000 = 46.01' }),
   drv('DriveFreq', 400106, expr(`DriveSpeed / ${SPD} * ${HZ}`), { dt: 'float32', scale: 20000 / HZ, unit: 'Hz', dec: 2, name: '01.06 output frequency' }),
   drv('DriveTorque', 400110, expr(`DriveRunning ? 38 + 6 * sin(t / 47) + gauss(0, 1.5) : 0`), { dt: 'float32', scale: 100, unit: '%', dec: 1, name: '01.10 motor torque', desc: '10000 = 46.03 (100 %)' }),
   drv('DrivePower', 400114, expr(`DriveTorque / 100 * 30 * DriveSpeed / 1775`), { dt: 'float32', scale: 10000 / KW, unit: 'kW', dec: 2, name: '01.14 output power', desc: '10000 = 46.04 (30 kW)' }),
@@ -220,7 +222,7 @@ const drvPreset = {
   device: { name: 'ACS880-L3-FILLER', description: 'Line 3 filler main drive', identity: { vendor: 'ABB', model: 'ACS880-01-045A-5 + FENA-21', serial: '1182600471', firmware: 'AINFX 3.51' }, updateMs: 500, timeFactor: 1, seed: '20261129', run: 'run' },
   settings: {
     mode: 'device', unitIdPolicy: 'any', maxConnections: 2, connectionLimit: 'refuse', idleTimeoutS: 0, fc43: true,
-    units: [{ unit: 1, name: 'FENA-21', model: 'ACS880 + FENA-21', wordOrder: 'highFirst', unmapped: 'exception', functions: [3, 6, 16, 23, 43],
+    units: [{ unit: 1, name: 'FENA-21', model: 'ACS880 + FENA-21', wordOrder: 'highFirst', unmapped: 'exception', readOnlyWrite: 'exception04', functions: [3, 6, 16, 23, 43],
       identity: { vendorName: 'ABB', productCode: 'FENA-21', revision: '3.10', vendorUrl: 'www.abb.com', productName: 'FENA-21 Ethernet adapter' } }]
   },
   model: { initial: 'Normal', states: { Normal: {} } },
