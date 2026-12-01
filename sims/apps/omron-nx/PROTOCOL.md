@@ -26,6 +26,7 @@ Download them again from the URLs below.
 | O8 | NJ/NX-series datasheet | CSM_NJ_NX-series_DS_E_4_9 | https://assets.omron.eu/downloads/latest/datasheet/en/nj_nx-series_machine_automation_controller_datasheet_en.pdf |
 | O9 | CP2E datasheet | P145-E1-06 | https://files.omron.eu/downloads/latest/datasheet/en/p145_cp2e_datasheet_en.pdf |
 | O10 | CP2E "Modbus TCP Server Function Block" product page (ia.omron.com) | web page | https://www.ia.omron.com/product/special/automation-systems/cp2e/fb/modbus-tcp-server.html |
+| O11 | CP-series Function Block Practices Guide, **Modbus TCP Server** (`_CP2E003_ExecuteModTcpServer`, FB v1.00 2019.11), in Omron's CP2E FB library `ModbusTCP_Server.zip` | Rev. A, October 2019 | Omron FB library download (licence click-through); not redistributed, kept in `sims/conformance/.cache/omron/fb/` (zip SHA-256 af17cebf348c9049b113cc8c09766fe8f0d5ae1bd6b33e0844cd9983ef659466) |
 | M1 | Modbus Application Protocol Specification V1.1b3 (modbus.org): the protocol limits only | 2012 | https://modbus.org/docs/Modbus_Application_Protocol_V1_1b3.pdf |
 
 The CP2E FB itself (O10's download) sits behind a licence agreement with a confidentiality clause, so
@@ -195,15 +196,15 @@ O1 gives no BuildInfo, ApplicationUri or ApplicationName values. The simulator u
 ### 4.1 What Omron actually offers [C]
 - **NJ/NX CPUs have no Modbus TCP server in firmware.** W506 has only Modbus TCP **client** instructions: ModbusTCPCmd, ModbusTCPRead and ModbusTCPWrite (O3 §9 p.9-2 to 9-4; "the default connection port is 502"). O6 lists "Modbus TCP protocol instructions", and O7 lists Modbus-RTU master for the NX1P.
 - **The CP2E has no built-in Modbus TCP either.** Its Ethernet functions are FINS/UDP, FINS/TCP, socket services, SNTP and Auto IP (O4 §15-1 p.15-3). Modbus appears only as Modbus-RTU Easy Master and Slave on serial ports.
-- Omron publishes a **"Modbus TCP Server Function Block"** for the CP2E, built on socket services. It "automatically respond[s] to access to the Work Area or Data Memory Area of the CP2E CPU Unit from a Modbus TCP client" (O10).
+- Omron publishes a **"Modbus TCP Server Function Block"** for the CP2E, built on socket services (O10). Its Practices Guide (O11) gives the full behaviour: FC 01/03/06/0F/10, coils = W0.00-W127.15, holding registers = D0-D14999, one TCP connection per FB instance on socket 1, 2 or 3 (so at most three), any client IP accepted, local port settable (502 in the examples). **[C]**
 - **[D]** On an NJ/NX, a Modbus TCP server is therefore a user program on the socket instructions (SktTcpAccept / SktTcpRcv / SktTcpSend, O3 §8), in practice the same pattern as the CP2E FB.
 - The simulator models both the CP2E FB and such an NJ/NX program with **one register map** built on the "memory used for CJ-series Units", which NJ, NX102, NX502 and NX1P2 CPUs support (O2 §6-3-8 p.6-61) and where AT specifications place variables.
 
 ### 4.2 Register map
 | Modbus | Omron memory | FC | Source |
 |---|---|---|---|
-| holding register n | DM word **D n** | 03, 06, 16 | O10 (DM Area) **[C]**; the n = D n identity is **[A]** |
-| coil n | Work Area bit **W(n div 16).(n mod 16)** | 01, 05, 15 | O10 (Work Area) **[C]**; the bit numbering is **[A]** |
+| holding register n | DM word **D n** | 03, 06, 16 | CP2E FB: **[C]** O11 "CP2E fixed allocations" (0-14999 = D0-D14999); NJ/NX program: **[D]** same map |
+| coil n | Work Area bit **W(n div 16).(n mod 16)** | 01, 15 (and 05 on NJ/NX) | CP2E FB: **[C]** O11 (0-2047 = W0.00-W127.15, worked example W1.04 = coil 20); NJ/NX: **[D]** |
 | discrete input / input register | — | 02 / 04 → exception 01 | **[A]**; with `settings.inputTables: 'mirror'`, FC02 reads W bits and FC04 reads D words |
 
 - Variables reach the map through their AT address (`address.at`, e.g. `D100`, `W0.03`), as an AT specification places them (O2 §6-3-8).
@@ -222,10 +223,14 @@ O1 gives no BuildInfo, ApplicationUri or ApplicationName values. The simulator u
 ### 4.4 Function codes and exceptions
 | Case | Reply | Status |
 |---|---|---|
-| FC 01, 03, 05, 06, 15, 16 | served | **[A]** that the CP2E FB serves exactly these; O10 says "Work Area or Data Memory Area" only |
-| FC 02, 04 and any other FC | exception 01 Illegal Function | **[A]** |
-| beyond the DM area (D32767 on NJ/NX102, D15999 on NX1P2, D16383 on CP2E) or the Work Area (W511 / W127) | exception 02 Illegal Data Address | sizes **[C]** (O2 §6-3-8, O4 §5-1-3); code **[A]** |
-| quantity out of the M1 limits (read 1-125 registers / 1-2000 bits, write 1-123 / 1-1968), bad byte count, coil value not FF00/0000 | exception 03 Illegal Data Value | M1 §6 **[C]** |
+| **CP2E** (`settings.serverFb: 'CP2E003'`): FC 01, 03, 06, 0F, 10 | served | **[C]** O11 "Supported Modbus command" |
+| **CP2E**: FC 05 (Write Single Coil), 02, 04 and any other FC | exception 01 Illegal Function | **[C]** O11 "Exception response" |
+| **CP2E**: start address past D14999 / W127.15 (D15000 and up are the socket services' work and DM areas, O11 "Shared Resources") | exception 02 Illegal Data Address | **[C]** O11 |
+| **CP2E**: start valid, start + quantity past the end | exception **03** Illegal Data Value ("the specified start address and data length exceed the valid range") | **[C]** O11. O11 writes the limit as "start + quantity < 15000" (and < 2048); the sim allows a read ending exactly at D14999 / W127.15, since the stated address range includes them **[D]** |
+| **NJ/NX** server program: FC 01, 03, 05, 06, 15, 16 | served | **[A]**: a user program; the sim follows the CP2E FB but also serves FC 05 |
+| **NJ/NX**: FC 02, 04 and any other FC | exception 01 Illegal Function | **[A]** |
+| **NJ/NX**: beyond the DM area (D32767 on NJ/NX102, D15999 on NX1P2) or the Work Area (W511) | exception 02 Illegal Data Address | sizes **[C]** (O2 §6-3-8); code **[A]** |
+| quantity out of the M1 limits (read 1-125 registers / 1-2000 bits, write 1-123 / 1-1968), bad byte count, coil value not FF00/0000 | exception 03 Illegal Data Value | M1 §6 **[C]**; the CP2E FB states the same limits (O11 command tables) **[C]** |
 | injected protocol-error fault | exception 04 Server Device Failure | simulator fault |
 
 ### 4.5 Unit id and connections [A]

@@ -126,6 +126,7 @@ export function validateSettings(raw) {
     if (!(Number.isInteger(+s[k]) && +s[k] >= lo && +s[k] <= hi)) { e.push(`${k} must be ${lo}..${hi}`); }
   }
   if (!['any', 'strict'].includes(s.unitIdPolicy)) { e.push('unitIdPolicy must be any or strict'); }
+  if (s.serverFb != null && !['CP2E003', 'program'].includes(s.serverFb)) { e.push('serverFb must be CP2E003 or program'); }
   if (!['none', 'mirror'].includes(s.inputTables)) { e.push('inputTables must be none or mirror'); }
   if (!['silent', 'serve'].includes(s.whenStopped)) { e.push('whenStopped must be silent or serve'); }
   return e;

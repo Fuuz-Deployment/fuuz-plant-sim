@@ -145,9 +145,9 @@ const PERSONAS = {
   },
   'omron-cp2e-n30dt': {
     title: 'Omron CP2E-N30DT-D flow wrapper (Modbus TCP server FB)',
-    description: 'CP2E N-type CPU Unit with Omron\'s Modbus TCP Server function block on socket services: Work Area and DM Area over Modbus. DM D0-D16383, W0-W127, three socket ports.',
+    description: 'CP2E N-type CPU Unit with Omron\'s Modbus TCP Server function block on socket services: Work Area and DM Area over Modbus: coils W0.00-W127.15, holding registers D0-D14999 (FC 01/03/06/0F/10), three socket ports.',
     device: { name: 'FLOWWRAP4', description: 'HFFS flow wrapper + checkweigher, Line 7', identity: { model: 'CP2E-N30DT-D', unitVersion: '', serial: '4D07E2A8', ip: '192.168.250.1', project: 'FW4_CP2E_v1.4' } },
-    settings: { family: 'CP2E', opcua: false, modbus: true, dmWords: 16384, wrWords: 128, maxConnections: 3 }
+    settings: { family: 'CP2E', opcua: false, modbus: true, dmWords: 16384, wrWords: 128, maxConnections: 3, serverFb: 'CP2E003' }
   }
 };
 
