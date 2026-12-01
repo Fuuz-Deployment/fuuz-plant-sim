@@ -76,7 +76,7 @@ test('adapter behaviour: FC4 → 01, unmapped → 02, any unit id, FC23, FC43 AB
   const other = await app.client(7);
   assert.ok((await read(other, 400051))[0] & SW.RDY_ON, 'unit 7 answers too (unit id ignored)');
   await new Promise(r => other.close(r));
-  await assert.rejects(c.writeRegister(H(400101), 1), e => e.modbusCode === 2, 'actual values are read-only');
+  await assert.rejects(c.writeRegister(H(400101), 1), e => e.modbusCode === 4, 'actual values are read-only: 04 (FENA internal error 0x70 Read-only)');
 });
 
 test('two connections at most: a third is refused', async () => {

@@ -1,0 +1,23 @@
+{
+  "name": "@plant-sim/omron-nx",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Omron controller simulator: NX102 / NJ501 (built-in OPC UA server, W588) with a Modbus TCP server program, NX1P2 and CP2E (Modbus TCP only) personas running a flow wrapper with checkweigher.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-force-exit --test-timeout=180000 --test-reporter=spec --test-concurrency=1 \"test/*.test.mjs\"",
+    "make-preset": "node tools/make-preset.mjs"
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0",
+    "node-opcua": "2.186.15"
+  },
+  "devDependencies": {
+    "modbus-serial": "8.0.25"
+  }
+}

@@ -26,6 +26,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { factoryDevices } from './fuuz-wire-factories.mjs';
 import { extraDevices } from './fuuz-wire-extra.mjs';
+import { omronDevices } from './fuuz-wire-omron.mjs';
 import { modbusDevice, MODBUS_BLOCKS, modbusSubscription } from '../apps/ai-datacenter/fuuz/build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -81,13 +82,24 @@ export const DEVICES = [
     configuration: { ip: '172.30.0.31', slot: 0, scanRateSeconds: 1 },  /* the field is an IP address: the static plant-floor IP */
     async subscriptions(tags) {
       const ok = tags.filter(t => LOGIX_TYPE[t.dataType] && !t.arrayLength && t.address?.tagPath && !/\[/.test(t.address.tagPath));
-      const chosen = pick(ok, [/^Line_State$/, /^Line_Speed$/, /^Line_SpeedSP/, /^Line_.*Count/, /^Line_StateText/, /Motor.*Amps|^M\d.*Amps/i, /Motor.*Running|^M\d.*Run/i, /^Recipe_/i, /^AlarmCode/i, /^HMI_Start/i, /^Program_|^Prog/i, /^AI_Eng/]);
+      /* the fast scan group (1 s); the set point and recipe are on simsLogixL83eSlow (10 s) */
+      const chosen = pick(ok, [/^Line_State$/, /^Line_Speed$/, /^Line_.*Count/, /^Line_StateText/, /Motor.*Amps|^M\d.*Amps/i, /Motor.*Running|^M\d.*Run/i, /^AlarmCode/i, /^HMI_Start/i, /^Program_|^Prog/i, /^AI_Eng/]);
       return chosen.map(t => {
         const m = /^Program:([^.]+)\.(.+)$/.exec(t.address.tagPath);
         const configuration = { tag: m ? m[2] : t.address.tagPath, type: LOGIX_TYPE[t.dataType], storeAndForward: false, continuousValues: true };
         if (m) { configuration.scope = m[1]; }
         return { t, row: sub(this.id, t.id, t.address.tagPath, 'tagValues', configuration, `Logix ${t.address.tagPath} (${LOGIX_TYPE[t.dataType]})`) };
       });
+    }
+  },
+  {
+    /* The same PLC as a second device. The driver reads every tag of a device as one group at the device's scanRateSeconds
+       and publishes only changes, so a separate device is how tags get a different scan rate. */
+    id: 'simsLogixL83eSlow', name: 'sims: ControlLogix 1756-L83E (slow scan)', driver: 'ethernetIpPlc', uiPort: 7031,
+    configuration: { ip: '172.30.0.31', slot: 0, scanRateSeconds: 10 },
+    async subscriptions(tags) {
+      const chosen = pick(tags.filter(t => LOGIX_TYPE[t.dataType] && !t.arrayLength && t.address?.tagPath), [/^Line_SpeedSP$/, /^Recipe_Name$/]);
+      return chosen.map(t => ({ t, row: { ...sub(this.id, t.id, t.address.tagPath, 'tagValues', { tag: t.address.tagPath, type: LOGIX_TYPE[t.dataType], storeAndForward: false, continuousValues: true }, `Logix ${t.address.tagPath} (${LOGIX_TYPE[t.dataType]}), slow scan group`), updateFrequencySeconds: 10 } }));
     }
   },
   {
@@ -127,6 +139,9 @@ DEVICES.push(...factoryDevices(sub));
 
 /* the energy simulator (tools/fuuz-wire-extra.mjs) */
 DEVICES.push(...extraDevices(sub));
+
+/* the Omron controller simulator (tools/fuuz-wire-omron.mjs) */
+DEVICES.push(...omronDevices(sub));
 
 /* dry-run checks against the running sims (host ports) */
 async function checkOpcua(port, nodeIds, resourcePath) {

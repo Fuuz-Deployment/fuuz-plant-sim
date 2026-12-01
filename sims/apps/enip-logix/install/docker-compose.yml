@@ -25,7 +25,7 @@ x-fuuz: &fuuz
   FUUZ_PACKAGE_URL: ${FUUZ_PACKAGE_URL:-}
   FUUZ_DASHBOARD_ROUTE: /simsLogix/plantSimControlLogixNative
   FUUZ_ROLE: Plant Simulators
-  FUUZ_DEVICES: simsLogixL83e=172.30.0.31:44818
+  FUUZ_DEVICES: simsLogixL83e=172.30.0.31:44818,simsLogixL83eSlow=172.30.0.31:44818
 
 services:
   logix-l83e:

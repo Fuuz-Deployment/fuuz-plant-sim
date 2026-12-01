@@ -34,7 +34,7 @@ Main registers (FC3, float32 high word first, wire address = register − 1):
 | Power factor total (4-quadrant encoding) | 3084 | 3083 |
 | Frequency | 3110 | 3109 |
 | Active energy delivered, float32 kWh / INT64 Wh | 2700 / 3204 | 2699 / 3203 |
-| Demand present / peak (peak writable for a reset) | 3766 / 3770 | 3765 / 3769 |
+| Demand present / peak (read-only, as on the meter) | 3766 / 3770 | 3765 / 3769 |
 | THD current A / voltage A-N | 21300 / 21330 | 21299 / 21329 |
 | Meter name / model / manufacturer (20 registers each) | 30 / 50 / 70 | 29 / 49 / 69 |
 | Product ID (15235) / serial (uint32) | 90 / 130 | 89 / 129 |
@@ -57,7 +57,7 @@ Gateway behaviour:
 
 The control word drives the state machine:
 - `0x047E` stops the drive with a 4 s linear ramp.
-- `0x047F` runs it.
+- `0x047F` runs it. Bits 4-6 drive the ramp as the ABB Drives profile defines: bit 4 = 0 ramps the output to zero, bit 5 = 0 holds it, bit 6 = 0 zeroes the ramp input.
 - A trip sets TRIPPED and the fault code in 04.01.
 - A rising edge on bit 7 resets the fault, e.g. `0x04FE` → `0x047E` → `0x047F`.
 
@@ -65,7 +65,7 @@ The status word builds from the real bit meanings: RDY_ON, RDY_RUN, RDY_REF, TRI
 
 Adapter behaviour:
 - **Function codes:** FC 03, 06, 16, 23 and 43 only. Anything else, FC4 included, gets exception `01`.
-- **Unmapped registers:** exception `02`.
+- **Unmapped registers:** exception `02`. A write to a read-only register (status, actual values, parameters) gets exception `04`, as the FENA reports a failed parameter write.
 - **Connections:** two at most; a third is refused.
 - **Unit id:** any unit id answers.
 

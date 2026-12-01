@@ -21,7 +21,9 @@ import { gaugeTransform, LIGHT } from './svg.mjs';
 import { multiTrendTransform, timelineTransform, rateTransform } from './charts.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const DEV = { id: 'simsLogixL83e', gateway: 'plant-sim-gateway', driverType: 'plc', driver: 'ethernetIpPlc', subType: 'tagValues' };
+/* The PLC is two Fuuz devices: the gateway scans each device's tags as one group at that device's scan rate and publishes
+   only changes. simsLogixL83e (1 s): speed, counts, state, alarm, HMI; simsLogixL83eSlow (10 s): set point and recipe. */
+export const DEV = { id: 'simsLogixL83e', slow: 'simsLogixL83eSlow', gateway: 'plant-sim-gateway', driverType: 'plc', driver: 'ethernetIpPlc', subType: 'tagValues' };
 export const FLOW_ID = 'simsLogixLive', FORM = 'logixForm', TABLE = 'logixTags', HIST = 'speedHist';
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false };
 const q = s => JSON.stringify(s);
@@ -41,6 +43,9 @@ export function flow(gateway = DEV.gateway) {
     nodes: [
       { id: 'ds', name: 'ControlLogix tags', type: 'deviceSubscription', logging: LOG, data: {
         deviceDriverType: ref(DEV.driverType), driver: ref(DEV.driver), device: ref(DEV.id), deviceGateway: ref(gateway),
+        deviceSubscriptionType: { id: DEV.subType, label: DEV.subType }, deviceSubscription: ref('#'), nextNodes: ['shape'] } },
+      { id: 'dsSlow', name: 'ControlLogix tags (slow scan)', type: 'deviceSubscription', logging: LOG, data: {
+        deviceDriverType: ref(DEV.driverType), driver: ref(DEV.driver), device: ref(DEV.slow), deviceGateway: ref(gateway),
         deviceSubscriptionType: { id: DEV.subType, label: DEV.subType }, deviceSubscription: ref('#'), nextNodes: ['shape'] } },
       { id: 'shape', name: 'Shape tag value', type: 'transform', logging: LOG, data: { transform: shape, nextNodes: ['setAt', 'row', 'hist'] } },
       { id: 'setAt', name: 'Set last update', type: 'setFieldValue', logging: LOG, data: {

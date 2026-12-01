@@ -28,7 +28,8 @@ export class Subscriptions {
 
   create(clientId, displayName) {
     const subscriptionId = crypto.randomUUID();
-    const sub = { subscriptionId, clientId, displayName: displayName ?? null, monitored: new Map(), staged: [], batches: [], nextSeq: 1, highest: 0, dropped: 0, stream: null, lastSeen: Date.now() };
+    /* the guide's POST /subscriptions response table makes displayName a required string: default to the id */
+    const sub = { subscriptionId, clientId, displayName: displayName ?? subscriptionId, monitored: new Map(), staged: [], batches: [], nextSeq: 1, highest: 0, dropped: 0, stream: null, lastSeen: Date.now() };
     this.subs.set(subscriptionId, sub);
     this.log?.(`subscription ${subscriptionId} created for ${clientId}`);
     return sub;

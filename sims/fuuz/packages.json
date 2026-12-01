@@ -59,24 +59,13 @@
       "id": "simsLogix",
       "name": "Plant Sim ControlLogix EtherNet-IP",
       "version": "1.3.0",
-      "versionNotes": "1.3.0: its own gateway, sims-logix-gateway (one simulator, one gateway, as the installer sets it up), and a native dashboard screen (route /simsLogix/plantSimControlLogixNative) with three tabs: the HTML dashboard, a native canvas tab (KPI tiles, speed and performance gauges, speed vs set point and good count trends with throughput, line state timeline, tag table; fed by the simsLogixLive screen flow, no page-side tokens) and the Event Console. The Plant Simulators policy covers the new screen and its simsLogixRead flow. 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
-      "description": "Allen-Bradley ControlLogix 1756-L83E (sims/apps/enip-logix): the ethernetIpPlc device (static plant-floor IP 172.30.0.31, slot 0) and 8 tag subscriptions.",
+      "versionNotes": "1.3.0: two scan groups on the PLC (simsLogixL83e at 1 s, simsLogixL83eSlow at 10 s for Line.SpeedSP and Recipe.Name); its own gateway, sims-logix-gateway (one simulator, one gateway, as the installer sets it up), and a native dashboard screen (route /simsLogix/plantSimControlLogixNative) with three tabs: the HTML dashboard, a native canvas tab (KPI tiles, speed and performance gauges, speed vs set point and good count trends with throughput, line state timeline, tag table; fed by the simsLogixLive screen flow, no page-side tokens) and the Event Console. The Plant Simulators policy covers the new screen and its simsLogixRead flow. 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
+      "description": "Allen-Bradley ControlLogix 1756-L83E (sims/apps/enip-logix) as two ethernetIpPlc devices on one PLC (static plant-floor IP 172.30.0.31, slot 0): simsLogixL83e scans 6 tags every 1 s, simsLogixL83eSlow scans the set point and recipe every 10 s. The gateway reads each device’s tags as one group per scan and publishes only changes.",
       "tags": [
         "ethernet-ip",
         "logix",
         "plc",
         "simulator"
-      ],
-      "device": "simsLogixL83e",
-      "subscriptions": [
-        "AlarmCode",
-        "HMI_Start",
-        "Line_GoodCount",
-        "Line_Speed",
-        "Line_SpeedSP",
-        "Line_State",
-        "Line_StateText",
-        "Recipe_Name"
       ],
       "gateway": "sims-logix-gateway",
       "subscriptionPrefix": "sims.logix",
@@ -97,7 +86,27 @@
             "ControlLogix (native)"
           ]
         ]
-      }
+      },
+      "devices": [
+        {
+          "id": "simsLogixL83e",
+          "subscriptions": [
+            "AlarmCode",
+            "HMI_Start",
+            "Line_GoodCount",
+            "Line_Speed",
+            "Line_State",
+            "Line_StateText"
+          ]
+        },
+        {
+          "id": "simsLogixL83eSlow",
+          "subscriptions": [
+            "Line_SpeedSP",
+            "Recipe_Name"
+          ]
+        }
+      ]
     },
     {
       "id": "simsRobot",

@@ -1,0 +1,68 @@
+# Omron controllers running a flow wrapper with checkweigher (OPC UA + Modbus TCP). Two by default:
+#   omron-nx102  NX102-9000 unit 1.68  172.30.0.45:4840 (OPC UA) / :502 (Modbus)   host 4945 / 5545   UI 7045
+#   omron-cp2e   CP2E-N30DT-D          172.30.0.46:502 (Modbus only)                host 5546          UI 7046
+# Other presets: omron-nj501-1500 (OPC UA + Modbus), omron-nx1p2-9024dt (Modbus only), via OMRON_NX102_PRESET / OMRON_CP2E_PRESET.
+# Runs alone:      docker compose -p plant-sims -f apps/omron-nx/docker-compose.yml up -d --build   (from sims/)
+# With every app:  docker compose up -d --build                                                   (from sims/)
+#
+# On the plant-floor network: opc.tcp://172.30.0.45:4840/ (Basic256Sha256 or Aes, Sign / SignAndEncrypt,
+# user name login; anonymous prohibited as on a real CPU at unit 1.68) and Modbus TCP 172.30.0.45:502 /
+# 172.30.0.46:502, any unit id. From this PC: opc.tcp://localhost:4945/ (advertised by the server, because
+# OPC UA clients reconnect to the endpoint URL the server returns), localhost:5545 and localhost:5546.
+
+x-omron: &omron
+  build: { context: ../.., dockerfile: apps/omron-nx/Dockerfile }
+  image: plant-sim/omron-nx:0.1.0
+  # the image runs as the non-root `node` user; this lets it bind port 502 inside its own network namespace
+  sysctls: { net.ipv4.ip_unprivileged_port_start: 0 }
+  restart: unless-stopped
+
+services:
+  omron-nx102:
+    <<: *omron
+    hostname: omron-nx102
+    environment:
+      PRESET: ${OMRON_NX102_PRESET:-omron-nx102-9000}
+      DEVICE_NAME: ${OMRON_NX102_DEVICE_NAME:-}
+      TIME_FACTOR: ${OMRON_NX102_TIME_FACTOR:-}
+      ADVERTISE_HOST: ${OMRON_NX102_ADVERTISE_HOST:-localhost}
+      ADVERTISE_MODBUS_PORT: ${OMRON_NX102_MODBUS_PORT:-5545}
+      OPCUA_ADVERTISE_PORT: ${OMRON_NX102_OPCUA_PORT:-4945}
+      # Fuuz connects anonymously (Sysmac "Anonymous login: Permit"); Administrator = read/write, as units before NX102 1.63.
+      # A real NX102 1.68 gives anonymous Observer (read only): set OMRON_NX102_ANONYMOUS_ROLE=Observer for that; =false to prohibit.
+      OPCUA_ANONYMOUS: ${OMRON_NX102_ANONYMOUS:-true}
+      OPCUA_ANONYMOUS_ROLE: ${OMRON_NX102_ANONYMOUS_ROLE:-Administrator}
+      OPCUA_ALT_HOSTS: omron-nx102,172.30.0.45
+      OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${OMRON_NX102_OPCUA_PORT:-4945}/,opc.tcp://${OMRON_NX102_ADVERTISE_HOST:-localhost}:${OMRON_NX102_OPCUA_PORT:-4945}/
+    ports:
+      - "${OMRON_NX102_UI_PORT:-7045}:8080"       # config UI + control API
+      - "${OMRON_NX102_MODBUS_PORT:-5545}:502"    # Modbus TCP
+      - "${OMRON_NX102_OPCUA_PORT:-4945}:4840"    # OPC UA
+    volumes: ["omron-nx102-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.45 }
+
+  omron-cp2e:
+    <<: *omron
+    hostname: omron-cp2e
+    environment:
+      PRESET: ${OMRON_CP2E_PRESET:-omron-cp2e-n30dt}
+      DEVICE_NAME: ${OMRON_CP2E_DEVICE_NAME:-}
+      TIME_FACTOR: ${OMRON_CP2E_TIME_FACTOR:-}
+      ADVERTISE_HOST: ${OMRON_CP2E_ADVERTISE_HOST:-localhost}
+      ADVERTISE_MODBUS_PORT: ${OMRON_CP2E_MODBUS_PORT:-5546}
+    ports:
+      - "${OMRON_CP2E_UI_PORT:-7046}:8080"        # config UI + control API
+      - "${OMRON_CP2E_MODBUS_PORT:-5546}:502"     # Modbus TCP
+    volumes: ["omron-cp2e-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.46 }
+
+volumes:
+  omron-nx102-data:
+  omron-cp2e-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

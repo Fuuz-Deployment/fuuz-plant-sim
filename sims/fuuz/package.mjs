@@ -14,6 +14,7 @@
  * Each package selects, by id, records in the tenant you build it in:
  *   ModuleGroup plantSimulators, Module <package> + simsShared                       (shared group and modules)
  *   DataFlow simsDeviceDashboard (shared), Screen + Route for the device dashboard   (dashboards/)
+ *   DataFlow simsNativeSeed (shared) and <device>Live per dashboard device          (native/generic.mjs: the Native tab)
  *   Device, DeviceGatewayDevice, DeviceSubscription                                  (tools/fuuz-wire.mjs)
  *   AccessControlPolicy, AccessControlPolicyGroup + join, Role + join                (dashboards/access.mjs, shared)
  * Shared records have the same ids and content in every package, so installing several leaves one copy. The
@@ -21,6 +22,7 @@
  * the linter ignores the gateway dependency checks, and every other check stays on. Then open each in Fuuz
  * (Package Builder), lint, and Download as .fuuz File.
  */
+import { SEED_FLOW, names } from './native/generic.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -68,7 +70,8 @@ export function definitions(only = null) {
     const picks = {
       ModuleGroup: [['plantSimulators', 'Plant Simulators']],
       Module: [[p.id, p.id], ['simsShared', 'simsShared']],
-      DataFlow: [[FLOW_ID, FLOW_ID], ...nat.flows.map(f => [f, f])],
+      /* the Native tab: the shared starting-value reader and each dashboard device's live Screen flow (ControlLogix: its own, in native.flows) */
+      DataFlow: [[FLOW_ID, FLOW_ID], [SEED_FLOW, SEED_FLOW], ...DEVICES.filter(d => d.package === p.id && d.device !== 'simsLogixL83e').map(d => [names(d).flow, names(d).flowName]), ...nat.flows.map(f => [f, f])],
       Screen: [...(dash ? [[dash.screenId, dash.screen]] : []), ...nat.screens],
       Route: [...(dash ? [[routeId(dash), dash.route]] : []), ...nat.routes],
       Device: devs.map(d => [d.id, d.id]),

@@ -104,7 +104,7 @@ answer one `GoodNoData` point for the range, as the guide asks of a server with 
 | Rule (guide) | Here |
 |---|---|
 | `clientId` required on every call (400); another client's subscription is a 404, per item in bulk calls | yes |
-| `POST /subscriptions` → `{ clientId, subscriptionId, displayName }` | UUID ids |
+| `POST /subscriptions` → `{ clientId, subscriptionId, displayName }` | UUID ids; `displayName` defaults to the subscriptionId (the guide's response table makes it a required string) |
 | register: twice is fine, partial failure allowed; `maxDepth` kept per object | yes, listed in `monitoredObjects`; the current value is staged once on first register |
 | updates | staged on every change of the object's own VQT (a composition changes when any component does) and carry `components` to the registered `maxDepth` |
 | sync: drop batches ≤ `lastSequenceNumber`, `-1` clears everything, invalid values clear nothing; staged updates become ONE new batch with the next `sequenceNumber` (from 1); unacknowledged batches re-sent; `[]` when nothing | yes; "invalid" = anything but -1 or 0…highest issued (the vNext demo's rule) |

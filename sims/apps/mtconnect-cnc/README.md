@@ -87,8 +87,14 @@ Install it with `node apps/mtconnect-cnc/fuuz/install.mjs --apply` (or `--emit <
 ## Known differences from real machines
 - cppagent's header `version` is its own build (`2.8.0.6`) whatever `SchemaVersion` is set, and it
   adds an Agent device (FANUC preset; hidden for MAPPS with `disableAgentDevice`) and
-  `ASSET_CHANGED` / `ASSET_REMOVED` items. It publishes `x:` extension items without the prefix in
-  streams (`<Coolant>`), while our Node agent keeps `x:Coolant`.
+  `ASSET_CHANGED` / `ASSET_REMOVED` items. The generated `agent.cfg` declares the `x:` prefix
+  (`DevicesNamespaces` / `StreamsNamespaces`), so both agents publish `<x:Coolant>`.
+- Schema conformance (sims/conformance/mtconnect): documents validate against the official XSDs except
+  where we copy a vendor on purpose: the Haas NGC's own component names, Description attributes,
+  `assetBufferSize="0"` and its STATION / DPRINT / WORK_OFFSET / MATERIAL / EVENT-category
+  PATH_FEEDRATE items (captured probe), MAPPS `x:` items (DMG MORI's extension schema is not public),
+  MAPPS `PROGRAM`/`MAIN` and `manufacturer="DMG MORI"` (1.4+/1.5+ in a 1.3 document). MAPPS dry run
+  is `x:DRY_RUN` and its program line `LINE`, as 1.3 and DMG MORI's sheet have them.
 - Haas `/current` values (rstat vocabulary, `mcond` nativeCode form, `m30c1` text) are not from a
   capture yet; standard EXECUTION values are used. Haas streaming is allowed by default.
 - MAPPS ids follow DMG MORI's sheet and a vendor-style Devices.xml whose provenance is unproven; the

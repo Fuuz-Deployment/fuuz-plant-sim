@@ -32,6 +32,10 @@ include:
   - apps/enip-cheese/docker-compose.yml
   - apps/modbus-distillery/docker-compose.yml
   - apps/mqtt-auto-plant/docker-compose.yml
+  # assembly:
+  - apps/openprotocol-torque/docker-compose.yml
+  # Omron (OPC UA + Modbus TCP):
+  - apps/omron-nx/docker-compose.yml
 
 networks:
   plant-floor:

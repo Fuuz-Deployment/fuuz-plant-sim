@@ -24,11 +24,14 @@
     "apps/opcua-aerospace",
     "apps/enip-cheese",
     "apps/modbus-distillery",
-    "apps/mqtt-auto-plant"
+    "apps/mqtt-auto-plant",
+    "apps/openprotocol-torque",
+    "apps/omron-nx"
   ],
   "scripts": {
     "build": "npm run build -w @plant-sim/sim-ui",
     "test": "npm test --workspaces --if-present",
-    "new-app": "node tools/new-app.mjs"
+    "new-app": "node tools/new-app.mjs",
+    "conformance": "node conformance/run.mjs"
   }
 }
