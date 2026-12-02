@@ -116,6 +116,23 @@ sits on `plant-sim-gateway`, so the same selections don't exist there. In mesIsa
 `node package.mjs --only simsLogix --definition simsLogix=plantSimControlLogixEtherNetIp --emit <dir> --versions-only`.
 Its screens pass the newer (2026.12) screen validator there.
 
+## Installed in mesIsa88Development (2026-12-02)
+
+All 14 releases above installed as upgrades and completed: Food Plant, MES, Robot, MQTT 1.3.1; Aerospace, Cheese,
+Distillery, Auto Assembly, Energy, S7, AI Data Center, i3X 1.1.1; MTConnect 1.2.1; AMR Fleet 1.2.2. ControlLogix 1.3.0 was
+built there. Two first attempts errored, and both are fixed:
+- Food Plant: "already has a draft version saved (1.9.0)". The installer refuses to create a screen version over an
+  undeployed draft, so deploy or delete drafts before installing.
+- AMR 1.2.1: "A record already exists in the DataFlowVersion model … simsAmrMissionRequest, number 1.1.0". The tenant
+  had its own 1.1.0 of that flow, pushed directly, with a different id. AMR 1.2.2 ships the flow's 1.2.0.
+
+Every dashboard (19 with packages, plus ControlLogix) renders all three tabs from the installed records. The HTML and
+Native health cards report the tenant's real state (device Fault, gateway Offline). Live values weren't testable: both
+gateways there have been offline since 2026-12-01, and the environment's message bus rejected every subscription
+(RabbitMQ "PRECONDITION_FAILED – inequivalent arg 'x-expires'", including the platform's own data-change keys;
+correlation ids cmx6acan200hy01a27ljv2pul, cmx6acan200i401a2erl8hu5y) after its 2026.12.0 upgrade. The Torque
+station has no package or route there.
+
 ## Installed in mesIsa88Development (2026-11-29)
 
 All 14 dashboards stream live there, and the Plant Simulators role's menu links all of them:

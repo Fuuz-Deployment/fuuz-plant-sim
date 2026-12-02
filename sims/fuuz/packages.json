@@ -339,7 +339,7 @@
     {
       "id": "simsAmr",
       "name": "Plant Sim AMR Fleet",
-      "version": "1.2.1",
+      "version": "1.2.2",
       "description": "Autonomous mobile robot fleet over MQTT (sims/apps/mqtt-amr-fleet): 10 AMRs (pallet movers, cart robots, tuggers) in the ACME Columbus distribution center speaking VDA 5050 2.0, plus their fleet manager. The mqttClient device on the shared broker (mqtt-broker) with 5 topic subscriptions: VDA 5050 state, visualization, connection and factsheet per robot, and the fleet manager's KPIs, missions and events, and an HTTP Client on the fleet manager's REST API; a live dashboard with the fleet map and a mission request form (flow simsAmrMissionRequest).",
       "tags": [
         "mqtt",
@@ -349,7 +349,7 @@
         "intralogistics",
         "simulator"
       ],
-      "versionNotes": "1.2.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.2.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges colour-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.1.0: mission requests from the dashboard: the fleet manager REST device (HTTP Client), the simsAmrMissionRequest flow, the request form and live tracking of your missions; the policy allows the new flow. 1.0.0: first release. Device, 5 VDA 5050 / fleet manager topic subscriptions, live dashboard with the fleet map, route and the shared Plant Simulators role.",
+      "versionNotes": "1.2.2: ships simsAmrMissionRequest 1.2.0, so it installs over a tenant whose 1.1.0 of that flow was deployed directly (\"A record already exists in the DataFlowVersion model … number 1.1.0\"). 1.2.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.2.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges colour-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.1.0: mission requests from the dashboard: the fleet manager REST device (HTTP Client), the simsAmrMissionRequest flow, the request form and live tracking of your missions; the policy allows the new flow. 1.0.0: first release. Device, 5 VDA 5050 / fleet manager topic subscriptions, live dashboard with the fleet map, route and the shared Plant Simulators role.",
       "devices": [
         {
           "id": "simsAmrFleetMqtt",
