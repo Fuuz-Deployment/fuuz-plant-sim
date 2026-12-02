@@ -51,7 +51,7 @@ const AUTO = {
       { type: 'sparkplug', label: 'Messages by type', by: 'type' },
       { type: 'sparkplug', label: 'Messages by edge node / device', by: 'node' } ] },
     { title: 'Unified Namespace', cols: 'g1', widgets: [{ type: 'uns', label: 'Devices (latest values)', max: 8 }] },
-    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Unified Namespace', subtitle: 'acme / spartanburg: area / device / metric', source: 'uns', depth: 1 }] }
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Unified Namespace', subtitle: 'acme / spartanburg: area / device / metric', source: 'uns' }] }
   ]
 };
 
@@ -99,7 +99,7 @@ const AEROSPACE = {
       { type: 'trend', label: 'CNC01 spindle load', unit: '%', series: [{ key: 'cnc1_spindle_load', label: 'Load' }] },
       { type: 'trend', label: 'Quality', series: [{ key: 'fpy', label: 'FPY %' }, { key: 'ncr_open', label: 'Open NCRs', step: true }] },
       { type: 'trend', label: 'Cleanroom', unit: '°C', series: [{ key: 'cr_temp', label: 'Temperature' }] } ] },
-    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'OPC UA namespace (ISA-95)', subtitle: 'Enterprise ACME / site Wichita: area / line / unit / node', source: 'subs', sep: '/', depth: 3 }] }
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'OPC UA namespace (ISA-95)', subtitle: 'Enterprise ACME / site Wichita: area / line / unit / node', source: 'subs', sep: '/' }] }
   ]
 };
 
@@ -159,7 +159,7 @@ const DISTILLERY = {
       { type: 'gauge', key: 'rickTemp', label: 'Rickhouse', unit: '°C', min: -5, max: 45, dp: 1, bands: [[-5, BLUE], [5, TEAL], [35, AMBER], [40, RED]] } ] },
     { title: 'Bottling and plant', cols: 'g4', widgets: [
       { type: 'state', key: 'btState', label: 'Bottling line', map: BT_STATE },
-      { type: 'gauge', key: 'btBpm', label: 'Bottling speed', unit: 'bpm', min: 0, max: 80, dp: 1 },
+      { type: 'gauge', key: 'btBpm', label: 'Bottling speed', unit: 'bpm', min: 0, max: 80, dp: 1, bands: [[0, AMBER], [40, TEAL], [75, AMBER]] },
       { type: 'gauge', key: 'btOee', label: 'Bottling OEE', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, RED], [60, AMBER], [75, TEAL]] },
       { type: 'state', key: 'alarmCode', label: 'Active alarm', map: DIST_ALARM } ] },
     { title: 'Status', cols: 'g1', widgets: [
@@ -169,7 +169,7 @@ const DISTILLERY = {
       { type: 'trend', label: 'Spirit safe', unit: '%', series: [{ key: 'safeAbv', label: 'ABV' }] },
       { type: 'trend', label: 'Mash cooker', unit: '°C', series: [{ key: 'mashTemp', label: 'Mash temp' }] },
       { type: 'trend', label: 'Bottling', series: [{ key: 'btBpm', label: 'bpm' }, { key: 'btOee', label: 'OEE %' }] } ] },
-    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'PLC register map', subtitle: 'Decoded values by area', source: 'items', depth: 1, items: DIST_ITEMS }] }
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'PLC register map', subtitle: 'Decoded values by area', source: 'items', items: DIST_ITEMS }] }
   ]
 };
 
@@ -201,7 +201,7 @@ const CHEESE = {
       { type: 'state', key: 'vat1_phase', label: 'Vat 1 phase', map: VAT_PHASE },
       { type: 'text', key: 'vat1_batch', label: 'Batch (lot)' },
       { type: 'gauge', key: 'vat1_temp', label: 'Vat 1 temperature', unit: '°C', min: 10, max: 55, dp: 1, bands: [[10, BLUE], [30, TEAL], [41, AMBER]] },
-      { type: 'gauge', key: 'vat1_ph', label: 'Vat 1 pH', unit: 'pH', min: 5.8, max: 7.2, dp: 2 } ] },
+      { type: 'gauge', key: 'vat1_ph', label: 'Vat 1 pH', unit: 'pH', min: 5.8, max: 7.2, dp: 2, bands: [[5.8, AMBER], [6.4, TEAL], [6.8, AMBER]] } ] },
     { title: 'Cheddaring, brine and ripening', cols: 'g4', widgets: [
       { type: 'kpi', key: 'mill_ph', label: 'Curd pH at mill', dp: 2 },
       { type: 'counter', key: 'blocks_formed', label: '40 lb blocks formed', unit: 'blk' },
@@ -217,7 +217,7 @@ const CHEESE = {
       { type: 'trend', label: 'HTST hold tube', unit: '°C', series: [{ key: 'htst_hold_temp', label: 'Hold temp' }] },
       { type: 'trend', label: 'Raw milk in silos', unit: 'L', series: [{ key: 'rcv_raw_milk', label: 'Silos' }] },
       { type: 'trend', label: 'Blocks formed', series: [{ key: 'blocks_formed', label: 'Blocks' }] } ] },
-    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Controller tags', subtitle: 'Logix tag structure: program / UDT / member', source: 'subs', sep: '.', depth: 2 }] }
+    { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Controller tags', subtitle: 'Logix tag structure: program / UDT / member', source: 'subs', sep: '.' }] }
   ]
 };
 

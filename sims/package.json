@@ -25,6 +25,7 @@
     "apps/enip-cheese",
     "apps/modbus-distillery",
     "apps/mqtt-auto-plant",
+    "apps/mqtt-amr-fleet",
     "apps/openprotocol-torque",
     "apps/omron-nx",
     "apps/bms-building",

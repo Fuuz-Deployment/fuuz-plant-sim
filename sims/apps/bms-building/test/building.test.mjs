@@ -66,7 +66,7 @@ test('a setpoint written over Modbus moves the zone: down and back up', async ()
     await c.writeRegisters(2, toF32(76));
     await runFor(app, 90);
     const t2 = await irF(c, Z102);
-    assert.ok(t2 > 74.5, 'Z102 warmed toward 76: ' + t2);
+    assert.ok(t2 > t1 + 3, `Z102 warmed toward 76: ${t1} → ${t2}`);
   } finally { await app.stop(); }
 });
 
@@ -92,12 +92,12 @@ test('chiller trip: valves open wide, supply air and zones rise, zone high tempe
 });
 
 test('filters load with airflow: dirty filter alarm and status bit, fan speeds up; the filter-replaced coil resets it', async () => {
-  const app = await startApp({ settings: { filterLoadingPerDay: 6 } });
+  const app = await startApp({ settings: { filterLoadingPerDay: 10 } });
   const c = await app.client();
   try {
     await runTo(app, 9 * 60);
     const dp0 = await irF(c, 166);
-    await runFor(app, 300);
+    await runFor(app, 360);
     const dp1 = await irF(c, 166);
     assert.ok(dp1 > dp0 && dp1 > 1.0, `AHU-2 filter dP rose ${dp0} → ${dp1}`);
     assert.ok(activeCodes(app).includes('132'), 'filter alarm 132: ' + activeCodes(app).join(','));

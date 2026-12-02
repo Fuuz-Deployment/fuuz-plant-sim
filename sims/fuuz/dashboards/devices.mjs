@@ -46,7 +46,8 @@ export const DEVICES = [
       { title: 'Process', cols: 'g4', widgets: [
         { type: 'gauge', key: 'RCV_MilkTemp', label: 'Raw milk temperature', unit: '°C', min: 0, max: 10, dp: 2, bands: [[0, TEAL], [5, AMBER], [7, RED]] },
         { type: 'gauge', key: 'SILO1_Level', label: 'Silo 1 level', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, RED], [15, TEAL], [90, AMBER]] },
-        { type: 'gauge', key: 'CIP_ReturnConductivity', label: 'CIP return conductivity', unit: 'mS/cm', min: -1, max: 5, dp: 2 },
+        /* caustic wash returns ~68 mS/cm, the acid wash ~26, rinse water < 1; the sim alarms below 40 during the caustic phase */
+        { type: 'gauge', key: 'CIP_ReturnConductivity', label: 'CIP return conductivity', unit: 'mS/cm', min: 0, max: 100, dp: 2, bands: [[0, TEAL], [80, AMBER], [90, RED]] },
         { type: 'gauge', key: 'COLD_RoomTemp', label: 'Cold room', unit: '°C', min: -2, max: 10, dp: 2, bands: [[-2, TEAL], [4.5, AMBER], [6, RED]] } ] },
       { title: 'Packaging line FILL1', cols: 'g4', widgets: [
         { type: 'state', key: 'Filler_StateCurrent', label: 'Filler state', map: PACKML },
@@ -63,7 +64,7 @@ export const DEVICES = [
         { type: 'trend', label: 'Checkweigher', unit: 'g', series: [{ key: 'CW_ActualWeight', label: 'Actual weight', color: PURPLE }] },
         { type: 'trend', label: 'Filler output', series: [{ key: 'Filler_ProdProcessedCount', label: 'Bottles filled', color: TEAL }] },
         { type: 'trend', label: 'Silo 1 and CIP', series: [{ key: 'SILO1_Level', label: 'Silo level %', color: AMBER }, { key: 'CIP_ReturnConductivity', label: 'CIP conductivity', color: PURPLE }] } ] },
-      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'OPC UA namespace (ISA-95)', subtitle: 'Enterprise ACME / site Detroit: area / line / unit / node', source: 'subs', sep: '/', depth: 3 }] }
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'OPC UA namespace (ISA-95)', subtitle: 'Enterprise ACME / site Detroit: area / line / unit / node', source: 'subs', sep: '/', rename: { Mirror: 'PackML mirror' } }] }
     ]
   },
   {
@@ -94,7 +95,7 @@ export const DEVICES = [
       { title: 'Trends', cols: 'g2', widgets: [
         { type: 'trend', label: 'OEE', unit: '%', series: [{ key: 'MIX01_OEE', label: 'WC-MIX01', color: TEAL }, { key: 'FILL01_OEE', label: 'WC-FILL01', color: PURPLE }] },
         { type: 'trend', label: 'Good quantity', series: [{ key: 'MIX01_QtyGood', label: 'WC-MIX01', color: TEAL }, { key: 'FILL01_QtyGood', label: 'WC-FILL01', color: PURPLE }, { key: 'MIX01_QtyScrap', label: 'WC-MIX01 scrap', color: RED }] } ] },
-      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'MES namespace', subtitle: 'MES / folder / object / node', source: 'subs', sep: '/', depth: 2 }] }
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'MES namespace', subtitle: 'MES / folder / object / node', source: 'subs', sep: '/' }] }
     ]
   },
   {
@@ -102,7 +103,7 @@ export const DEVICES = [
     /* two scan groups on one PLC: simsLogixL83e (1 s) and simsLogixL83eSlow (10 s, set point and recipe); both publish on change */
     streams: [{ device: 'simsLogixL83e' }, { device: 'simsLogixL83eSlow' }],
     screen: 'Plant Sim ControlLogix Dashboard', route: 'ControlLogix Dashboard', icon: 'plc',
-    title: 'Packaging Line · ControlLogix 1756-L83E', subtitle: 'EtherNet/IP CIP · Logix tags read by the gateway every second',
+    title: 'Packaging Line · ControlLogix 1756-L83E', subtitle: 'EtherNet/IP CIP · Logix tags in two scan groups (1 s and 10 s), published on change',
     chips: ['EtherNet/IP', 'ethernetIpPlc', 'Slot 0', '8 tags'],
     subs: {
       Line_Speed: { label: 'Line.Speed', unit: 'ppm', dp: 1 }, Line_SpeedSP: { label: 'Line.SpeedSP', unit: 'ppm', dp: 1 }, Line_GoodCount: { label: 'Line.GoodCount' },
@@ -123,7 +124,7 @@ export const DEVICES = [
       { title: 'Trends', cols: 'g2', widgets: [
         { type: 'trend', label: 'Speed vs setpoint', unit: 'ppm', series: [{ key: 'Line_Speed', label: 'Speed', color: TEAL }, { key: 'Line_SpeedSP', label: 'Setpoint', color: PURPLE, step: true }] },
         { type: 'trend', label: 'Good count', series: [{ key: 'Line_GoodCount', label: 'Line.GoodCount', color: TEAL }] } ] },
-      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Controller tags', subtitle: 'Logix tag structure: UDT / member', source: 'subs', sep: '.', depth: 2 }] }
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Controller tags', subtitle: 'Logix tag structure: UDT / member', source: 'subs', sep: '.' }] }
     ]
   },
   {
@@ -148,7 +149,7 @@ export const DEVICES = [
         { type: 'counter', key: 'goodParts', label: 'Good parts' },
         { type: 'counter', key: 'rejectParts', label: 'Rejected parts' } ] },
       { title: 'Robot', cols: 'g4', widgets: [
-        { type: 'gauge', key: 'speedPct', label: 'Speed override', unit: '%', min: 0, max: 100, dp: 0 },
+        { type: 'gauge', key: 'speedPct', label: 'Speed override', unit: '%', min: 0, max: 100, dp: 0, bands: [[0, RED], [10, AMBER], [50, TEAL]] },
         { type: 'kpi', key: 'partType', label: 'Requested part type' },
         { type: 'state', key: 'almSeverity', label: 'Active alarm severity', map: { NONE: ['No alarm', GREEN], WARN: ['Warning', AMBER], 'PAUSE.L': ['Pause', AMBER], 'PAUSE.G': ['Pause', AMBER], 'STOP.L': ['Stop', RED], 'STOP.G': ['Stop', RED], SERVO: ['Servo', RED], 'ABORT.L': ['Abort', RED], 'ABORT.G': ['Abort', RED], SERVO2: ['Servo', RED], SYSTEM: ['System', RED], 0: ['No alarm', GREEN] } } ] },
       { title: 'UOP signals', cols: 'g2', widgets: [
@@ -157,7 +158,7 @@ export const DEVICES = [
       { title: 'Trends', cols: 'g2', widgets: [
         { type: 'trend', label: 'Cycle time', unit: 'ms', series: [{ key: 'cycleTimeMs', label: 'Last cycle time', color: TEAL, step: true }] },
         { type: 'trend', label: 'Parts', series: [{ key: 'goodParts', label: 'Good', color: TEAL }, { key: 'rejectParts', label: 'Rejected', color: RED }] } ] },
-      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Robot controller', subtitle: 'Decoded registers and UOP signals', source: 'items', depth: 1,
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Robot controller', subtitle: 'Decoded registers and UOP signals', source: 'items',
         items: [{ path: 'Numeric registers/R[1] Cycle count', key: 'cycleCount' }, { path: 'Numeric registers/R[2] Last cycle time', key: 'cycleTimeMs' }, { path: 'Numeric registers/R[3] Good parts', key: 'goodParts' },
           { path: 'Numeric registers/R[4] Rejected parts', key: 'rejectParts' }, { path: 'Numeric registers/R[5] Requested part type', key: 'partType' }, { path: 'Numeric registers/R[10] Speed override', key: 'speedPct' },
           { path: 'Alarm/ALM[1] Severity', key: 'almSeverity' }, { path: 'Raw blocks/R[1..10] int16', key: 'R_int' }, { path: 'Raw blocks/R[1..10] float32', key: 'R_float' }, { path: 'Raw blocks/GI[1..4]', key: 'GI' }, { path: 'Raw blocks/ALM[1] record', key: 'ALM1' }],
@@ -178,7 +179,7 @@ export const DEVICES = [
         { type: 'sparkplug', label: 'Messages by edge node / device', by: 'node' } ] },
       { title: 'Throughput', cols: 'g1', widgets: [{ type: 'trend', label: 'Messages per second (both subscriptions)', h: 160, series: [{ key: '__rate', label: 'msg/s', color: TEAL }] }] },
       { title: 'Unified Namespace', cols: 'g1', widgets: [{ type: 'uns', label: 'Devices (latest values)', max: 8 }] },
-      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Unified Namespace', subtitle: 'acme / detroit: area / device / metric', source: 'uns', depth: 1 }] }
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'Unified Namespace', subtitle: 'acme / detroit: area / device / metric', source: 'uns' }] }
     ]
   }
 ];
@@ -205,13 +206,13 @@ function mtc(key, deviceId, screenId, screen, route, title, subtitle, chips, gau
         { type: 'text', key: 'program', label: 'Program' }, { type: 'text', key: 'controllerMode', label: 'Controller mode' }, { type: 'conditions', key: 'conditions', label: 'Active conditions' }, ...extra] },
       { title: 'Spindle and axes', cols: 'g4', widgets: gauges },
       { title: 'Trends', cols: 'g2', widgets: trends },
-      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'MTConnect device model', subtitle: 'Category / component / data item, from the agent', source: 'mtc', depth: 1 }] }
+      { title: 'Data tree', cols: 'g1', widgets: [{ type: 'tree', label: 'MTConnect device model', subtitle: 'Category / component / data item, from the agent', source: 'mtc' }] }
     ]
   };
 }
 const HAAS = (max) => [
-  { type: 'gauge', key: 'v:SpindleSpeed', label: 'Spindle speed', unit: 'rpm', min: 0, max, dp: 0 }, { type: 'gauge', key: 'v:SpindleSpeedOverride', label: 'Spindle override', unit: '%', min: 0, max: 200, dp: 0 },
-  { type: 'gauge', key: 'v:FeedrateOverride', label: 'Feed override', unit: '%', min: 0, max: 200, dp: 0 }, { type: 'kpi', key: 'v:ThisCycle', label: 'This cycle', unit: 's' }];
+  { type: 'gauge', key: 'v:SpindleSpeed', label: 'Spindle speed', unit: 'rpm', min: 0, max, dp: 0, bands: [[0, TEAL], [Math.round(max * 0.85), AMBER], [Math.round(max * 0.95), RED]] }, { type: 'gauge', key: 'v:SpindleSpeedOverride', label: 'Spindle override', unit: '%', min: 0, max: 200, dp: 0, bands: [[0, AMBER], [80, TEAL], [120, AMBER], [150, RED]] },
+  { type: 'gauge', key: 'v:FeedrateOverride', label: 'Feed override', unit: '%', min: 0, max: 200, dp: 0, bands: [[0, AMBER], [80, TEAL], [120, AMBER], [150, RED]] }, { type: 'kpi', key: 'v:ThisCycle', label: 'This cycle', unit: 's' }];
 const HAAS_TRENDS = [
   { type: 'trend', label: 'Spindle', series: [{ key: 'v:SpindleSpeed', label: 'Speed rpm', color: TEAL }] },
   { type: 'trend', label: 'Cycle time', unit: 's', series: [{ key: 'v:ThisCycle', label: 'This cycle', color: PURPLE }, { key: 'v:LastCycle', label: 'Last cycle', color: AMBER, step: true }] },
@@ -220,7 +221,7 @@ const HAAS_TRENDS = [
 DEVICES.push(
   mtc('cnc-fanuc-lathe', 'simsMtcFanucLathe', 'plantSimFanucLatheDashboard', 'Plant Sim FANUC Lathe Dashboard', 'FANUC Lathe Dashboard', 'FANUC 0i-TF · CNC Lathe',
     'MTConnect agent · polled by the gateway edge flow every 5 s', ['MTConnect', 'HTTP poll', 'FANUC 0i-TF', '2-axis lathe'],
-    [{ type: 'gauge', key: 'v:S1speed', label: 'Spindle speed', unit: 'rpm', min: 0, max: 4000, dp: 0 }, { type: 'gauge', key: 'v:S1load', label: 'Spindle load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD },
+    [{ type: 'gauge', key: 'v:S1speed', label: 'Spindle speed', unit: 'rpm', min: 0, max: 4000, dp: 0, bands: [[0, TEAL], [3400, AMBER], [3800, RED]] }, { type: 'gauge', key: 'v:S1load', label: 'Spindle load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD },
       { type: 'gauge', key: 'v:Xload', label: 'X axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }, { type: 'gauge', key: 'v:Zload', label: 'Z axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }],
     [{ type: 'trend', label: 'Spindle', series: [{ key: 'v:S1speed', label: 'Speed rpm', color: TEAL }] },
       { type: 'trend', label: 'Loads', unit: '%', series: [{ key: 'v:S1load', label: 'Spindle', color: PURPLE }, { key: 'v:Xload', label: 'X', color: AMBER }, { key: 'v:Zload', label: 'Z', color: BLUE }] },
@@ -235,7 +236,7 @@ DEVICES.push(
     [{ type: 'kpi', key: 'v:ToolNumberLathe', label: 'Tool' }, { type: 'text', key: 'v:WorkMaterial', label: 'Material' }, { type: 'text', key: 'v:EventLog', label: 'Last event' }]),
   mtc('cnc-mori-nhx5000', 'simsMtcMoriNhx5000', 'plantSimMoriNhx5000Dashboard', 'Plant Sim Mori NHX 5000 Dashboard', 'Mori NHX 5000 Dashboard', 'DMG MORI NHX 5000 · Horizontal Machining Center',
     'MTConnect agent (MAPPS) · polled by the gateway edge flow every 5 s', ['MTConnect', 'HTTP poll', 'DMG MORI MAPPS', '4-axis HMC'],
-    [{ type: 'gauge', key: 'v:DMGC5speed', label: 'Spindle speed', unit: 'rpm', min: 0, max: 14000, dp: 0 }, { type: 'gauge', key: 'v:DMGC5load', label: 'Spindle load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD },
+    [{ type: 'gauge', key: 'v:DMGC5speed', label: 'Spindle speed', unit: 'rpm', min: 0, max: 14000, dp: 0, bands: [[0, TEAL], [12000, AMBER], [13300, RED]] }, { type: 'gauge', key: 'v:DMGC5load', label: 'Spindle load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD },
       { type: 'gauge', key: 'v:DMGXload', label: 'X axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }, { type: 'gauge', key: 'v:DMGZload', label: 'Z axis load', unit: '%', min: 0, max: 120, dp: 0, bands: LOAD }],
     [{ type: 'trend', label: 'Spindle', series: [{ key: 'v:DMGC5speed', label: 'Speed rpm', color: TEAL }] },
       { type: 'trend', label: 'Loads', unit: '%', series: [{ key: 'v:DMGC5load', label: 'Spindle', color: PURPLE }, { key: 'v:DMGXload', label: 'X', color: AMBER }, { key: 'v:DMGYload', label: 'Y', color: BLUE }, { key: 'v:DMGZload', label: 'Z', color: TEAL }] },
@@ -287,7 +288,7 @@ DEVICES.push({
       { type: 'gauge', key: 'SITE_PUE', label: 'PUE', unit: '', min: 1, max: 1.6, dp: 3, bands: [[1, TEAL], [1.3, AMBER], [1.45, RED]] },
       { type: 'kpi', key: 'SITE_ItKw', label: 'IT power', unit: 'kW', dp: 1 },
       { type: 'kpi', key: 'SITE_FacilityKw', label: 'Facility power', unit: 'kW', dp: 1 },
-      { type: 'gauge', key: 'SITE_GpuUtil', label: 'Cluster GPU utilisation', unit: '%', min: 0, max: 100, dp: 1 } ] },
+      { type: 'gauge', key: 'SITE_GpuUtil', label: 'Cluster GPU utilisation', unit: '%', min: 0, max: 100, dp: 1, bands: [[0, RED], [40, AMBER], [70, TEAL]] } ] },
     { title: 'GPU fleet · Prometheus (dcgm-exporter) every 5 s', cols: 'g1', widgets: [{ type: 'heatmap', label: 'GPU heat map (rack × tray × GPU)', metric: 'temp', every: 5 }] },
     { title: 'Compute and jobs', cols: 'g4', widgets: [
       { type: 'kpi', key: 'g:tempMax', label: 'Hottest GPU', unit: '°C', dp: 0 }, { type: 'kpi', key: 'g:powerKw', label: 'GPU power (DCGM)', unit: 'kW', dp: 1 },
@@ -333,3 +334,7 @@ DEVICES.push(...FACTORIES);
 /* the energy, i3X and S7 simulators (extra.mjs) */
 import { EXTRA } from './extra.mjs';
 DEVICES.push(...EXTRA);
+
+/* the AMR fleet (amr.mjs) */
+import { AMR } from './amr.mjs';
+DEVICES.push(AMR);

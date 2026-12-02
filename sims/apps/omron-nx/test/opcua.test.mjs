@@ -5,7 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import * as opcua from 'node-opcua';
-import { start, ua, until, sleep, portOpen, f32, OPERATOR, OBSERVER, disposeClients } from './lib.mjs';
+import { start, ua, until, sleep, settled, portOpen, f32, OPERATOR, OBSERVER, disposeClients } from './lib.mjs';
 
 const { StatusCodes, DataType, AttributeIds, TimestampsToReturn, MessageSecurityMode } = opcua;
 let nx, nj;
@@ -93,7 +93,8 @@ test('writes: Operator writes a setpoint (seen on Modbus); Observer gets BadUser
 
 test('anonymous permitted as Observer can read but not write; as Administrator (old units) can write', async () => {
   nx.sim.setSettings({ anonymous: true });
-  await until(async () => { try { const c = await ua(nx, { anonymous: true }); await c.close(); return true; } catch { return false; } }, 8000, 300);
+  await settled(nx);
+  await until(async () => { try { const c = await ua(nx, { anonymous: true }); await c.close(); return true; } catch { return false; } }, 15000, 300);
   let c = await ua(nx, { anonymous: true });
   try {
     assert.equal(typeof await c.value(N('FW_PackRate')), 'number');

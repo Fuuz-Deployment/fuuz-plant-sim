@@ -32,6 +32,8 @@ include:
   - apps/enip-cheese/docker-compose.yml
   - apps/modbus-distillery/docker-compose.yml
   - apps/mqtt-auto-plant/docker-compose.yml
+  # AMR fleet (VDA 5050 on the shared mqtt-broker):
+  - apps/mqtt-amr-fleet/docker-compose.yml
   # assembly:
   - apps/openprotocol-torque/docker-compose.yml
   # Omron (OPC UA + Modbus TCP):

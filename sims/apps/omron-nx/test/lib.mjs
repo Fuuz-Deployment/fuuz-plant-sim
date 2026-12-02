@@ -13,6 +13,9 @@ const { OPCUAClient, OPCUACertificateManager, MessageSecurityMode, SecurityPolic
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const until = async (fn, ms = 8000, step = 100) => { const t0 = Date.now(); for (;;) { const v = await fn(); if (v || Date.now() - t0 > ms) { return v; } await sleep(step); } };
+/* after setSettings: wait out the OPC UA server's restart debounce (300 ms), then its queued stop/start, so the next
+   connection reaches the restarted server, not the old one about to close (a fixed sleep was too short on Windows CI) */
+export const settled = async p => { await sleep(500); let q; do { q = p.opcua.queue; await q; } while (q !== p.opcua.queue); };
 export const portOpen = port => new Promise(r => { const c = net.connect(port, '127.0.0.1'); c.once('connect', () => { c.destroy(); r(true); }); c.once('error', () => r(false)); });
 
 /* the simulator test users of the presets (tools/make-preset.mjs) */
