@@ -72,10 +72,18 @@ compose() { $DOCKER compose -p "$PROJECT" -f "$DIR/docker-compose.yml" "$@"; }
 # ── uninstall ──────────────────────────────────────────────────────────────────────────────────
 if [ "$UNINSTALL" = 1 ]; then
   step "Removing $TITLE"
-  if command -v docker >/dev/null && { engine_up || { [ "$OS" = Linux ] && DOCKER="sudo docker" && engine_up; }; } && [ -f "$DIR/docker-compose.yml" ]; then
-    if [ "$REMOVE_DATA" = 1 ]; then compose down --remove-orphans -v; else compose down --remove-orphans; say '    The gateway pairing and simulator settings are kept (Docker volumes). --remove-data deletes them.'; fi
+  if command -v docker >/dev/null && { engine_up || { [ "$OS" = Linux ] && DOCKER="sudo docker" && engine_up; }; }; then
+    [ -f "$DIR/docker-compose.yml" ] && compose down --remove-orphans
+    # by the compose project label too, so this works when the install folder is already gone (an earlier uninstall)
+    LEFT="$($DOCKER ps -aq --filter "label=com.docker.compose.project=$PROJECT")"
+    [ -n "$LEFT" ] && $DOCKER rm -f $LEFT >/dev/null
     ok 'containers removed'
-  else warn 'Docker is not running or the simulator is not installed: nothing to stop'; fi
+    if [ "$REMOVE_DATA" = 1 ]; then
+      VOLS="$($DOCKER volume ls -q --filter "label=com.docker.compose.project=$PROJECT")"
+      [ -n "$VOLS" ] && $DOCKER volume rm $VOLS >/dev/null
+      ok 'gateway pairing and simulator settings deleted'
+    else say '    The gateway pairing and simulator settings are kept (Docker volumes). --remove-data deletes them.'; fi
+  else warn 'Docker is not running: nothing to stop'; fi
   rm -rf "$DIR"; ok 'removed'; exit 0
 fi
 

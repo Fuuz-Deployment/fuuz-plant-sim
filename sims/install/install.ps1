@@ -35,9 +35,10 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 # ── the simulators ─────────────────────────────────────────────────────────────────────────────
-# ui: the simulator UI port (the Connect page); ports: every host port the compose publishes
+# ui: the simulator UI port (the Connect page); ports: every host port the compose publishes;
+# short: the name in its Windows launcher, Install-<short>.cmd
 $Sims = [ordered]@{
-  'enip-logix' = @{ Title = 'Allen-Bradley ControlLogix (EtherNet/IP)'; Ui = 7031; Ports = @(7031, 7032, 44818, 44819, 5931) }
+  'enip-logix' = @{ Title = 'Allen-Bradley ControlLogix (EtherNet/IP)'; Ui = 7031; Ports = @(7031, 7032, 44818, 44819, 5931); Short = 'ControlLogix' }
 }
 
 $Root = Join-Path $env:LOCALAPPDATA 'FuuzSims'
@@ -113,12 +114,19 @@ function Invoke-Compose([string[]]$a) {
 # ── uninstall ──────────────────────────────────────────────────────────────────────────────────
 if ($Uninstall) {
   Step "Removing $($Info.Title)"
-  if ((Test-DockerEngine) -and (Test-Path (Join-Path $Dir 'docker-compose.yml'))) {
-    $a = @('down', '--remove-orphans'); if ($RemoveData) { $a += '-v' }
-    Invoke-Compose $a
+  if (Test-DockerEngine) {
+    if (Test-Path (Join-Path $Dir 'docker-compose.yml')) { Invoke-Compose @('down', '--remove-orphans') }
+    # by the compose project label too, so this works when the install folder is already gone (an earlier uninstall)
+    $label = "label=com.docker.compose.project=$Project"
+    $left = @(& docker ps -aq --filter $label)
+    if ($left.Count) { & docker rm -f @left | Out-Null }
     Ok 'containers removed'
-    if (-not $RemoveData) { Say '    The gateway pairing and simulator settings are kept (Docker volumes). -RemoveData deletes them.' }
-  } else { Warn 'Docker is not running or the simulator is not installed: nothing to stop' }
+    if ($RemoveData) {
+      $vols = @(& docker volume ls -q --filter $label)
+      if ($vols.Count) { & docker volume rm @vols | Out-Null }
+      Ok 'gateway pairing and simulator settings deleted'
+    } else { Say '    The gateway pairing and simulator settings are kept (Docker volumes). -RemoveData deletes them.' }
+  } else { Warn 'Docker is not running: nothing to stop' }
   Remove-Item -Recurse -Force $Dir -ErrorAction SilentlyContinue
   Remove-Item -Force $Shortcut -ErrorAction SilentlyContinue
   if (-not (Get-ChildItem (Split-Path $Shortcut) -ErrorAction SilentlyContinue)) { Remove-Item (Split-Path $Shortcut) -ErrorAction SilentlyContinue }
