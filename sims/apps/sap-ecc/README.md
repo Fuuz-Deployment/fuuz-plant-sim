@@ -36,13 +36,16 @@ Two things block that path today, independent of this simulator:
 2. **The RFC protocol cannot be emulated without SAP's library** (and should not be
    reverse-engineered).
 
-So the simulator speaks the driver's **call contract** over JSON/HTTP instead of RFC: a request is the
-driver's `call()` argument plus the connection settings, the response is what node-rfc returns. Fuuz
-reaches it today with the **HTTP Client** driver. When the `sapRfc` driver is fixed, the same flows
-point at a real ECC by swapping the device: function names, parameters and result handling stay.
+So for now the simulator speaks the driver's **call contract** over JSON/HTTP instead of RFC: a request
+is the driver's `call()` argument plus the connection settings, the response is what node-rfc returns.
+The integration target is the real `sapRfc` driver: the Fuuz package in [fuuz/](fuuz/README.md) uses it,
+and becomes runnable once the driver is rebuilt with the SAP NW RFC SDK and the simulator gets an RFC
+server front end on the same engine (an SDK-based WebSocket RFC server; both need the SDK, a licensed
+SAP download).
 
 Driver issues to report to the gateway team: the missing binding; the host setting is named `ahost`
-where node-rfc / the SDK expect `ashost`; and a connection per `call()` means a BAPI and
+where node-rfc / the SDK expect `ashost`; the tenant's `call` schema requires `remoteFunctionModuleName`
+while the driver reads `functionName`; and a connection per `call()` means a BAPI and
 `BAPI_TRANSACTION_COMMIT` sent as two calls can never share a LUW (see below), so the driver needs a
 way to run several calls on one connection.
 
@@ -199,27 +202,14 @@ KPI tags (for the generic tag tools and Fuuz dashboards): `OrdersCreated`, `Orde
 
 ## Using it from Fuuz
 
-With the gateway on `plant-floor`, create an **HTTP Client** device with base URL
-`http://172.30.0.121:8000` and call it from a flow:
+[fuuz/](fuuz/README.md) is the Fuuz package: a **SAP RFC** device (`simsSapEcc`, driver `sapRfc`) and six System
+flows (order list and detail, stock, generic call, operation confirmation, goods receipt) that send real BAPI calls
+through the gateway. It targets the real `sapRfc` driver, so it is **not runnable until that driver loads and the
+simulator speaks RFC** (needs the SAP NW RFC SDK and a rebuilt driver; see fuuz/README.md). Its flow logic is tested
+against this simulator's engine in `test/fuuz.test.mjs`.
 
-```json
-POST /rfc/v1/batch
-{
-  "connection": { "user": "RFC_FUUZ", "passwd": "…", "client": "100", "lang": "EN" },
-  "calls": [
-    { "functionName": "BAPI_PRODORDCONF_CREATE_TT",
-      "parameters": { "TIMETICKETS": [ { "ORDERID": "000001000003", "OPERATION": "0010", "YIELD": 25, "FIN_CONF": "" } ] } },
-    { "functionName": "BAPI_TRANSACTION_COMMIT", "parameters": { "WAIT": "X" } }
-  ]
-}
-```
-
-Reads need no commit: `POST /rfc/v1/call` with `BAPI_PRODORD_GET_LIST`, `BAPI_PRODORD_GET_DETAIL` or
-`RFC_READ_TABLE`. Keep the `{ functionName, parameters }` objects as they are: they are what the
-`sapRfc` driver's `call` takes.
-
-No Fuuz package (device, flows, screens) ships with this app yet: `sims/fuuz` belongs to the open AMR
-pull request, so the package is a follow-up once that merges.
+The JSON endpoint above stays for testing and for the Live View's console; the payloads are the same
+`{ functionName, parameters }` objects, so anything tried there carries over to the device.
 
 ## Tests
 
@@ -227,7 +217,8 @@ pull request, so the package is a follow-up once that merges.
 cd sims; npm test -w @plant-sim/sap-ecc
 ```
 
-`test/rfc.test.mjs` covers logon, errors, parameter checks, `RFC_READ_TABLE`, material, BOM, order
+`test/fuuz.test.mjs` runs the Fuuz package's flow transforms against the engine (connection kept, and per call as
+sapRfc 2026.9.1 does it); `test/rfc.test.mjs` covers logon, errors, parameter checks, `RFC_READ_TABLE`, material, BOM, order
 and sales reads; `test/luw.test.mjs` covers commit and rollback across calls, batches and sessions,
 number range gaps, enqueue locks, the create → release → confirm (backflush) → receive → TECO →
 cancel cycle, goods movement checks, transfers and reversals, display users, update failures,
