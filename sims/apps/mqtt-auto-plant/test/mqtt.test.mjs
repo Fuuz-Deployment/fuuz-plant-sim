@@ -162,7 +162,8 @@ test('publish on change: an andon pull reaches UNS and Sparkplug at once, not at
   await api('POST', '/api/tags/Sim_AndonPull/write', { value: 7 });
   const { m } = await waitFor(x => x.topic === 'acme/spartanburg/assembly/andon/Latest/Station' && JSON.parse(x.payload).value === 'T1-07', 2000, from);
   assert.ok(m.at - t0 < INTERVAL * 0.6, `on change after ${m.at - t0} ms`);
-  const reason = await waitFor(x => x.topic === 'acme/spartanburg/assembly/andon/Latest/Reason', 2000, from);
+  /* wait for our reason: the sim's own random andons publish theirs too ("Help needed" got here first on CI) */
+  const reason = await waitFor(x => x.topic === 'acme/spartanburg/assembly/andon/Latest/Reason' && JSON.parse(x.payload).value === 'Quality concern', 2000, from);
   assert.equal(JSON.parse(reason.m.payload).value, 'Quality concern');
   const { m: dd } = await waitFor(x => x.topic === 'spBv1.0/ACME-Spartanburg/DDATA/Assembly-GW/ANDON' && x.at - t0 < INTERVAL * 0.6, 2000, from);
   assert.ok(dec(dd.payload).metrics.some(x => x.string_value === 'T1-07'));

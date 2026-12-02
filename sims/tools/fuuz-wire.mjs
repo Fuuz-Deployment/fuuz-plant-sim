@@ -26,6 +26,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { factoryDevices } from './fuuz-wire-factories.mjs';
 import { extraDevices } from './fuuz-wire-extra.mjs';
+import { amrDevices } from './fuuz-wire-amr.mjs';
 import { omronDevices } from './fuuz-wire-omron.mjs';
 import { modbusDevice, MODBUS_BLOCKS, modbusSubscription } from '../apps/ai-datacenter/fuuz/build.mjs';
 
@@ -140,6 +141,8 @@ DEVICES.push(...factoryDevices(sub));
 /* the energy simulator (tools/fuuz-wire-extra.mjs) */
 DEVICES.push(...extraDevices(sub));
 
+/* the AMR fleet (tools/fuuz-wire-amr.mjs) */
+DEVICES.push(...amrDevices(sub));
 /* the Omron controller simulator (tools/fuuz-wire-omron.mjs) */
 DEVICES.push(...omronDevices(sub));
 

@@ -11,14 +11,16 @@
  * Starting values come from simsNativeSeed (seedFlow below): it asks simsDeviceDashboard for the same gateway read the
  * HTML tab uses and decodes it with the same decode.js, so a value that never changes is not blank on a driver that
  * publishes on change. (simsDeviceDashboard itself is shared with other branches' devices and is not changed here.)
- * Widgets with no native equivalent (data tree, UNS / Sparkplug browsers, bit grids, GPU heat map) are covered by the
- * "All values" table; the HTML tab keeps them.
+ * Health cards, state pills, progress bars, bit grids, MTConnect conditions, UNS device cards and the GPU heat map are
+ * drawn as SVG from the value rows (widgets.mjs). Widgets that need the page's own memory (data tree, Sparkplug message
+ * counts, the AMR map, robot and mission tables) stay on the HTML tab; the "All values" table lists the same values.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gaugeTransform } from './svg.mjs';
 import { multiTrendTransform } from './charts.mjs';
+import { TONES, toneOf, statusPill, statePill, lampPill, progressBar, bitGrid, conditionList, unsCards, heatMap } from './widgets.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DECODE_JS = fs.readFileSync(path.join(HERE, 'decode.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.trim()).filter(Boolean).join('\n');
@@ -34,7 +36,7 @@ export function streamsOf(d) {
 }
 /* Fuuz derives a flow's id from its name and capitalises a letter that follows a digit (simsLogixL83eLive -> simsLogixL83ELive) */
 export const idOfName = name => name.replace(/(\d)([a-z])/g, (m, a, b) => a + b.toUpperCase());
-export const names = d => ({ flowName: d.device + 'Live', flow: idOfName(d.device + 'Live'), form: d.device + 'NativeForm', table: d.device + 'Values', hist: d.device + 'History' });
+export const names = d => ({ flowName: d.device + 'Live', flow: idOfName(d.device + 'Live'), form: d.device + 'NativeForm', table: d.device + 'Values', hist: d.device + 'History', health: d.device + 'Health' });
 
 const label = m => (m == null ? m : Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])));
 const widgets = d => (d.sections || []).flatMap(s => s.widgets || []);
@@ -86,7 +88,8 @@ const STAMP = `(
   $slot := $string($floor($ms / 1000) % 120);
   {
     "at": $at,
-    "rows": $append([], $map($append([], rows), function($r) { $merge([$r, { "updated": $at }]) })),
+    /* plus one heartbeat row (__stream, "Last message") the Live stream card reads */
+    "rows": $append($map($append([], rows), function($r) { $merge([$r, { "updated": $at }]) }), [{ "id": "__stream", "key": "__stream", "tag": "Last message", "value": $at, "state": $at, "ms": $ms, "updated": $at }]),
     "hist": $append([], $map($append([], hist), function($h) { $merge([$h, { "id": $h.k & "_" & $slot, "ms": $ms }]) }))
   }
 )`;
@@ -109,6 +112,46 @@ export function liveFlow(d) {
   return { header: { name: n.flowName, dataFlowTypeId: 'Screen', moduleId: d.module, active: true, logLevelId: 'Info',
     description: `Native dashboard tab for ${d.device}: streams its device subscriptions into the screen (value table, trend history, last update).` }, nodes };
 }
+
+/* ── device health: simsDeviceDashboard {health} (the HTML tab's health form) as three rows ──────────────────────
+   The HTML tab's renderHealth(): the gateway link carries the status (a device record's own status is often never set). */
+const STATUS_COLOR = `function($ok) { $ok = true ? ${q(TONES.ok)} : ($ok = false ? ${q(TONES.error)} : ${q(TONES.neutral)}) }`;
+export function healthTransform(device) {
+  return `(
+  $h := $executeFlow("simsDeviceDashboard", { "device": ${q(device)}, "health": true }).data.health;
+  $h := $type($h) = "string" ? $eval($h) : $h;
+  $n := $h.deviceGatewayDevice.edges[0].node;
+  $d := $n.device; $g := $n.deviceGateway;
+  $col := ${STATUS_COLOR};
+  $t := function($s) { $type($s) = "string" ? $fromMillis($toMillis($s), "[H01]:[m01]:[s01]") : "never" };
+  $hum := function($k) { ( $s := $replace($k, /([a-z])([A-Z])/, "$1 $2"); $uppercase($substring($s, 0, 1)) & $lowercase($substring($s, 1)) ) };
+  $m := $n.deviceMetrics;
+  $mk := $type($m) = "object" ? $join($map($keys($m)[[0..3]], function($k) { $hum($k) & ": **" & $formatNumber($lookup($m, $k), "#,##0") & "**" }), "  \\n") : "";
+  $subs := $count($h.deviceSubscription.edges);
+  $dok := $type($d.statusOk) = "boolean" ? $d.statusOk : $n.statusOk;
+  $exists($h.error) or $not($exists($n)) ? [
+    { "id": "dev", "status": $exists($h.error) ? "Unavailable" : "Not linked", "color": ${q(TONES.error)}, "text": $exists($h.error) ? $h.error : "This device is not linked to a gateway in this tenant." },
+    { "id": "link", "status": "Unknown", "color": ${q(TONES.neutral)}, "text": "—" },
+    { "id": "gw", "status": "Unknown", "color": ${q(TONES.neutral)}, "text": "—" }
+  ] : [
+    { "id": "dev",
+      "status": $d.active = false ? "Inactive" : ($dok = false ? "Fault" : ($dok ? "Healthy" : "Unknown")),
+      "color": $d.active = false ? ${q(TONES.error)} : $col($dok),
+      "text": $join([$d.name & " · " & $d.deviceDriver.name & ($d.active = false ? "" : " · active"), $d.statusMessage, "checked " & $t($type($d.statusLastUpdatedAt) = "string" ? $d.statusLastUpdatedAt : $n.statusLastUpdatedAt)][$type($) = "string" and $ != ""], "  \\n") },
+    { "id": "link",
+      "status": $n.statusOk = false ? "Fault" : ($n.statusOk ? "Connected" : "Unknown"),
+      "color": $col($n.statusOk),
+      "text": $join([$n.statusMessage, $mk != "" ? $mk : $string($subs) & " subscriptions", "checked " & $t($n.statusLastUpdatedAt)][$type($) = "string" and $ != ""], "  \\n") },
+    { "id": "gw",
+      "status": $g.socketActive ? "Online" : ($g.socketActive = false ? "Offline" : "Unknown"),
+      "color": $g.socketActive = false ? ${q(TONES.error)} : $col($g.statusOk),
+      "text": $join([$g.name & ($type($g.applicationVersion) = "string" ? " · v" & $g.applicationVersion : ""), $g.statusMessage, "socket " & ($g.socketActive ? "active" : "inactive")][$type($) = "string" and $ != ""], "  \\n") }
+  ]
+)`;
+}
+
+/* a Table's data transform receives the connection ({ total, edges: [{ node }] }) and returns { edges: <rows> } */
+const tableRows = rowsExpr => `( $rows := ${rowsExpr}; { "edges": $append($append([], edges.node), $rows) } )`;
 
 /* ── the canvas tab ───────────────────────────────────────────────────────────────────────────────────────────── */
 const node = (resolvedName, props, name, parent, nodes = [], isCanvas = false) => ({ type: { resolvedName }, isCanvas, props, displayName: resolvedName, custom: { elementName: name }, parent, hidden: false, nodes, linkedNodes: {} });
@@ -136,60 +179,136 @@ export function nativeTab(d) {
   const H_ROWS = `$components.${n.hist}.data`, H_CTX = `components.${n.hist}.data`, T_CTX = `components.${n.table}.data`;
 
   /* header */
-  add('hdr', node('Container', box({ alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: false, margin: 8, width: 'auto' }), 'NHeader', 'page', ['hdrText', 'updated'], true));
-  add('hdrText', node('Container', box({ flexDirection: 'column', flexWrap: false, gap: '2px', flexGrow: true, width: 'auto' }), 'NHeaderText', 'hdr', ['title', 'sub'], true));
+  /* wraps, so a long subtitle (AI data center) moves LAST UPDATE to its own line instead of running into it */
+  add('hdr', node('Container', box({ alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: true, margin: 8, width: 'auto' }), 'NHeader', 'page', ['hdrText', 'updated'], true));
+  add('hdrText', node('Container', box({ flexDirection: 'column', flexWrap: false, gap: '2px', flexGrow: true, width: '520px', style: { minWidth: 0 } }), 'NHeaderText', 'hdr', ['title', 'sub'], true));
   add('title', node('DisplayText', fixed('title', '## ' + esc(d.title)), 'NTitle', 'hdrText'));
   add('sub', node('DisplayText', fixed('sub', esc([d.subtitle, ...(d.chips || [])].filter(Boolean).join(' · ') + ` · ${d.device} on ${d.gateway}`), { fontSize: 'body2' }), 'NSubtitle', 'hdrText'));
   add('updated', node('DisplayText', text('LAST UPDATE', 'lastUpdate', { width: '120px', fontSize: 'body1' }), 'NLastUpdate', 'hdr'));
 
-  const sections = [];
+  /* a value from a row, or a fixed caption: DisplayText bound to the value table */
+  const dyn = (lbl, id, tx, ctx, extra = {}) => text(lbl, 'v_' + id, { ...extra, data: { __transform: tx, __dynamicFields: { payload: null, context: ctx }, __cacheKey: 'v' + id, __remote: false } });
+  const caption = (id, tx, ctx = [T_CTX]) => dyn(' ', id, tx, ctx, { labelPosition: { id: 'null', label: 'None' }, fontSize: 'caption' });
+  const rowOf = key => `$components.${n.table}.data[id = ${q(key)}]`;
+  const updated = (key, code) => `( $r := ${rowOf(key)}; $exists($r) ? (${code ? `($exists($r.raw) and $r.raw != $r.state ? "code " & $r.raw & " · " : "") & ` : ''}"updated " & $r.updated) : "waiting for data" )`;
+  /* the layout map's colours by label: { Running: '#188B3F', ... } */
+  const colorsOf = key => {
+    const m = (d.sections || []).flatMap(s => s.widgets || []).find(w => w.key === key && w.map)?.map || (d.subs || {})[key]?.map || {};
+    return Object.fromEntries(Object.values(m).filter(Array.isArray).map(([lb, c]) => [lb, toneOf(c)]));
+  };
+  const HL_CTX = `components.${n.health}.data`;
+
+  /* device health: the HTML tab's four cards, from a hidden table the screen reloads every 15 s */
+  const healthCard = (key, title, pillTx, textTx, ctx) => {
+    const c = add('h_' + key, node('Container', card({ width: 'calc(25% - 16px)', flexGrow: false, gap: '6px', style: { minWidth: '220px' } }), 'NHealth' + key, 'healthSec', ['h_' + key + 't', 'h_' + key + 'p', 'h_' + key + 'x'], true));
+    add('h_' + key + 't', node('DisplayText', fixed('h_' + key + 't', '**' + title + '**', { fontSize: 'subtitle1' }), 'NHealth' + key + 'Title', c));
+    add('h_' + key + 'p', node('SVGInput', { ...svg('h_' + key + 'p', pillTx, '44px', ctx[0]), inputSVG: { ...svg('h_' + key + 'p', pillTx, '44px', ctx[0]).inputSVG, __dynamicFields: { payload: null, context: ctx } } }, 'NHealth' + key + 'Pill', c));
+    add('h_' + key + 'x', node('DisplayText', dyn(' ', 'h_' + key + 'x', textTx, ctx, { labelPosition: { id: 'null', label: 'None' }, format: 'markdown', fontSize: 'body2' }), 'NHealth' + key + 'Text', c));
+    return c;
+  };
+  const hRow = id => `$components.${n.health}.data[id = ${q(id)}]`;
+  const hCards = ['dev', 'link', 'gw'].map((k, i) => healthCard(k, ['Device', 'Device on gateway', 'Gateway'][i],
+    statusPill({ text: `( $h := ${hRow(k)}; $exists($h) ? $h.status : "Checking" )`, color: `( $h := ${hRow(k)}; $exists($h) ? $h.color : ${q(TONES.neutral)} )` }),
+    `( $h := ${hRow(k)}; $exists($h) ? $h.text : "Checking…" )`, [HL_CTX]));
+  /* live stream: the heartbeat row the live flow writes with every message; the health reload re-evaluates it every 15 s */
+  const subsKeys = Object.keys(d.subs || {});
+  const SROW = `$components.${n.table}.data[id = "__stream"]`;
+  const fresh = `( $s := ${SROW}; $exists($s) and $millis() - $s.ms < 30000 )`;
+  const reporting = subsKeys.length
+    ? `$count($filter($components.${n.table}.data, function($e) { $e.id in ${q(subsKeys)} }))`
+    : `$count($components.${n.table}.data[id != "__stream"])`;
+  hCards.push(healthCard('stream', 'Live stream',
+    statusPill({ text: `( $s := ${SROW}; $not($exists($s)) ? "Waiting" : (${fresh} ? "Streaming" : "Quiet") )`, color: `( ${fresh} ? ${q(TONES.ok)} : ${q(TONES.warning)} )` }),
+    `( $s := ${SROW}; $k := ${reporting}; $k & ${q(subsKeys.length ? ` of ${subsKeys.length} subscriptions reporting` : ' values')} & "  \\n" & ($exists($s) ? "last message " & $s.updated : "no message yet since the tab opened") )`,
+    [T_CTX, HL_CTX]));
+  add('healthT', node('DisplayText', fixed('healthT', '### Device health', { fontSize: 'h6' }), 'NHealthTitle', 'page'));
+  add('healthSec', node('Container', box({ gap: '0px', alignItems: 'flex-start' }), 'NHealthSection', 'page', hCards, true));
+
+  const sections = ['healthT', 'healthSec'];
   let wi = 0;
   for (const [si, s] of (d.sections || []).entries()) {
     const kids = [];
+    const cardOf = (id, width, minWidth, nodes) => add(id, node('Container', card({ width, flexGrow: false, gap: '4px', style: { minWidth } }), 'N' + id, 'sec' + si, nodes, true));
+    const title = (id, lbl) => add(id + 'h', node('DisplayText', fixed(id + 'h', '**' + esc(lbl) + '**', { fontSize: 'subtitle1' }), 'N' + id + 'Title', id));
     for (const w of s.widgets || []) {
       const id = 'w' + (wi++);
       const meta = cfg.labels[w.key] || {};
-      const lbl = (w.label || meta.label || w.key || '').toUpperCase() + (w.unit && !['gauge', 'trend'].includes(w.type) ? '' : '');
-      if (['kpi', 'counter', 'text', 'state', 'lamp', 'progress'].includes(w.type) && w.key) {
-        const c = add(id, node('Container', card({ width: '170px', flexGrow: true, gap: '4px' }), 'N' + id, 'sec' + si, [id + 't'], true));
-        const field = w.type === 'state' || w.type === 'lamp' ? 'state' : 'value';
-        const extra = w.type === 'lamp' ? { data: { __transform: `( $n := ${row(w.key, 'num')}; $exists($n) ? ($n != 0 ? ${q(w.on || 'On')} : ${q(w.off || 'Off')}) : "—" )`, __dynamicFields: { payload: null, context: [T_CTX] }, __cacheKey: 'v' + id, __remote: false } } : {};
-        add(id + 't', node('DisplayText', { ...fromRow(lbl, id, w.key, field, w.type === 'text' ? { fontSize: 'h6' } : {}), ...extra }, 'N' + id + 'Text', c));
-        kids.push(c);
+      const lbl = (w.label || meta.label || w.key || '').toUpperCase();
+      if (['kpi', 'counter', 'text'].includes(w.type) && w.key) {
+        kids.push(cardOf(id, 'calc(25% - 16px)', '170px', [id + 't', id + 'c']));
+        add(id + 't', node('DisplayText', fromRow(lbl, id, w.key, 'value', w.type === 'text' ? { fontSize: 'h6' } : {}), 'N' + id + 'Text', id));
+        add(id + 'c', node('DisplayText', caption(id + 'c', updated(w.key)), 'N' + id + 'Caption', id));
+      } else if ((w.type === 'state' || w.type === 'lamp') && w.key) {
+        /* the kit's StatusPill: the layout's colour for the state, or its words (Running, Fault, Idle) */
+        kids.push(cardOf(id, 'calc(25% - 16px)', '170px', [id + 'h', id + 'p', id + 'c']));
+        add(id + 'h', node('DisplayText', fixed(id + 'h', esc(lbl), { fontSize: 'caption' }), 'N' + id + 'Label', id));
+        const tx = w.type === 'lamp' ? lampPill(rowOf(w.key), { on: w.on, off: w.off, color: w.color }) : statePill(rowOf(w.key), colorsOf(w.key));
+        add(id + 'p', node('SVGInput', svg(id + 'p', tx, '44px', T_CTX), 'N' + id + 'Pill', id));
+        add(id + 'c', node('DisplayText', caption(id + 'c', updated(w.key, w.type === 'state')), 'N' + id + 'Caption', id));
+      } else if (w.type === 'progress' && w.key) {
+        kids.push(cardOf(id, 'calc(25% - 16px)', '220px', [id + 'h', id + 'g']));
+        title(id, w.label || meta.label);
+        add(id + 'g', node('SVGInput', svg(id + 'g', progressBar(rowOf(w.key), { min: w.min ?? 0, max: w.max ?? 100, unit: w.unit || meta.unit || '', dp: w.dp ?? meta.dp ?? 1 }), '80px', T_CTX), 'N' + id + 'Bar', id));
+      } else if (w.type === 'bits' && w.key) {
+        const g = bitGrid(rowOf(w.key), { names: w.names || [], alarm: w.alarm || [] });
+        kids.push(cardOf(id, 'calc(50% - 16px)', '420px', [id + 'h', id + 'g', id + 'c']));
+        title(id, w.label || meta.label);
+        add(id + 'g', node('SVGInput', svg(id + 'g', g.transform, g.height + 6 + 'px', T_CTX), 'N' + id + 'Bits', id));
+        add(id + 'c', node('DisplayText', caption(id + 'c', updated(w.key)), 'N' + id + 'Caption', id));
+      } else if (w.type === 'conditions') {
+        kids.push(cardOf(id, 'calc(50% - 16px)', '420px', [id + 'h', id + 'g']));
+        title(id, w.label || 'Active conditions');
+        add(id + 'g', node('SVGInput', svg(id + 'g', conditionList(rowOf('condList')), '150px', T_CTX), 'N' + id + 'Conditions', id));
+      } else if (w.type === 'uns') {
+        kids.push(cardOf(id, 'calc(100% - 16px)', '420px', [id + 'h', id + 'g']));
+        title(id, w.label || 'Unified Namespace');
+        add(id + 'g', node('SVGInput', svg(id + 'g', unsCards(`$components.${n.table}.data`, { max: w.max || 8 }), '640px', T_CTX), 'N' + id + 'Uns', id));
+      } else if (w.type === 'heatmap') {
+        const hm = heatMap(rowOf('g:temps'), rowOf('g:thr'), { racks: w.racks, trays: w.trays, perTray: w.perTray });
+        kids.push(cardOf(id, 'calc(100% - 16px)', '420px', [id + 'h', id + 'g']));
+        title(id, (w.label || 'GPU heat map') + ' · temperature');
+        add(id + 'g', node('SVGInput', svg(id + 'g', hm.transform, hm.height + 'px', T_CTX), 'N' + id + 'Heat', id));
       } else if (w.type === 'gauge' && w.key) {
         const bands = (w.bands || []).map((b, i, a) => ({ from: Math.max(w.min ?? 0, b[0]), to: i + 1 < a.length ? a[i + 1][0] : (w.max ?? 100), tone: TONE[b[1]] || 'info' })).filter(b => b.to > b.from);
-        const c = add(id, node('Container', card({ width: '280px', flexGrow: true }), 'N' + id, 'sec' + si, [id + 'h', id + 'g'], true));
-        add(id + 'h', node('DisplayText', fixed(id + 'h', '**' + esc(w.label || meta.label) + '**', { fontSize: 'subtitle1' }), 'N' + id + 'Title', c));
-        add(id + 'g', node('SVGInput', svg(id + 'g', gaugeTransform({ value: row(w.key, 'num'), min: w.min ?? 0, max: w.max ?? 100, unit: w.unit || meta.unit || '', label: '', ranges: bands, decimals: w.dp ?? 1 }), '210px', T_CTX), 'N' + id + 'Gauge', c));
-        kids.push(c);
+        kids.push(cardOf(id, 'calc(25% - 16px)', '260px', [id + 'h', id + 'g']));
+        title(id, w.label || meta.label);
+        add(id + 'g', node('SVGInput', svg(id + 'g', gaugeTransform({ value: row(w.key, 'num'), min: w.min ?? 0, max: w.max ?? 100, unit: w.unit || meta.unit || '', label: '', ranges: bands, decimals: w.dp ?? 1 }), '210px', T_CTX), 'N' + id + 'Gauge', id));
       } else if (w.type === 'trend' && (w.series || []).length) {
-        const c = add(id, node('Container', card({ width: '420px', flexGrow: true }), 'N' + id, 'sec' + si, [id + 'h', id + 'g'], true));
-        add(id + 'h', node('DisplayText', fixed(id + 'h', '**' + esc(w.label) + '**' + (w.unit ? ' · ' + esc(w.unit) : '') + ' · last 2 minutes', { fontSize: 'subtitle1' }), 'N' + id + 'Title', c));
+        kids.push(cardOf(id, 'calc(50% - 16px)', '420px', [id + 'h', id + 'g']));
+        add(id + 'h', node('DisplayText', fixed(id + 'h', '**' + esc(w.label) + '**' + (w.unit ? ' · ' + esc(w.unit) : '') + ' · last 2 minutes', { fontSize: 'subtitle1' }), 'N' + id + 'Title', id));
         add(id + 'g', node('SVGInput', svg(id + 'g', multiTrendTransform({ rows: H_ROWS, spanS: 120, H: 220, min: w.min ?? null, max: w.max ?? null,
-          series: w.series.map((s, i) => ({ key: s.key, label: s.label || s.key, color: SERIES[s.color] || s.color || ['#0072B2', '#CC7824', '#056130'][i % 3], step: !!s.step, area: i === 0 && w.series.length === 1 })) }), '220px', H_CTX), 'N' + id + 'Trend', c));
-        kids.push(c);
+          series: w.series.map((s, i) => ({ key: s.key, label: s.label || s.key, color: SERIES[s.color] || s.color || ['#0072B2', '#CC7824', '#056130'][i % 3], step: !!s.step, area: i === 0 && w.series.length === 1 })) }), '220px', H_CTX), 'N' + id + 'Trend', id));
       }
     }
     if (!kids.length) { continue; }
     add('secT' + si, node('DisplayText', fixed('secT' + si, '### ' + esc(s.title), { fontSize: 'h6' }), 'NSectionTitle' + si, 'page'));
-    add('sec' + si, node('Container', box({ gap: '0px' }), 'NSection' + si, 'page', kids, true));
+    /* a 4-column grid like the HTML tab (a row of 8 tiles was 7 + 1), and tiles keep their own height beside a gauge */
+    add('sec' + si, node('Container', box({ gap: '0px', alignItems: 'flex-start' }), 'NSection' + si, 'page', kids, true));
     sections.push('secT' + si, 'sec' + si);
   }
+
+  /* device health, every 15 s while the tab is open (the Screen's interval reloads the hidden health table) */
+  const hdev = d.healthDevice || d.device;
+  add(n.health, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: tableRows(healthTransform(hdev)), remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: ' ' }, n.health, 'histBox', ['hlId'], true));
+  add('hlId', node('TableColumn', { label: 'id', format: 'text', sortable: false, dataPath: 'id', field: 'id', query: {} }, 'NHealthId', n.health));
 
   /* every value: the starting read, then upserted live */
   const seed = seedDevices(d);
   const seedTx = seed.length ? '$append([], [' + seed.map(dev => `$executeFlow("${SEED_FLOW}", { "device": ${q(dev)}, "dash": ${q(d.device)} }).data.rows`).join(', ') + '])' : '[]';
   add('tableCard', node('Container', card({ width: 'auto' }), 'NTableCard', 'page', [n.table, 'histBox'], true));
-  add(n.table, node('Table', { margin: 0, width: '100%', height: '420', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: seedTx, remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+  /* tall enough for every row, so the grid doesn't scroll itself and cut off its last row (Robot) */
+  const tableH = String(Math.min(1200, 64 + (Object.keys(cfg.labels).length + 4) * 42));
+  add(n.table, node('Table', { margin: 0, width: '100%', height: tableH, flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: tableRows(seedTx), remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
     selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: 'All values' }, n.table, 'tableCard', ['cTag', 'cKey', 'cVal', 'cUpd'], true));
   add('cTag', node('TableColumn', { label: 'Value', format: 'text', sortable: true, dataPath: 'tag', field: 'tag', width: '300px', query: {} }, 'NColName', n.table));
   add('cKey', node('TableColumn', { label: 'Key', format: 'text', sortable: true, dataPath: 'key', field: 'key', width: '260px', query: {} }, 'NColKey', n.table));
   add('cVal', node('TableColumn', { label: 'Current', format: 'text', sortable: false, dataPath: 'value', field: 'value', width: '260px', query: {} }, 'NColValue', n.table));
   add('cUpd', node('TableColumn', { label: 'Updated', format: 'text', sortable: true, dataPath: 'updated', field: 'updated', width: '120px', query: {} }, 'NColUpdated', n.table));
   /* the history table is never shown (a 1px box): it only holds the samples the trends draw */
-  add('histBox', node('Container', box({ height: '1px', overflow: 'hidden', margin: 0 }), 'NHistoryBox', 'tableCard', [n.hist], true));
-  add(n.hist, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: '[]', remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
-    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: true, tableName: ' ' }, n.hist, 'histBox', ['hMs', 'hV'], true));
+  add('histBox', node('Container', box({ height: '1px', overflow: 'hidden', margin: 0 }), 'NHistoryBox', 'tableCard', [n.hist, n.health], true));
+  add(n.hist, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: tableRows('[]'), remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: ' ' }, n.hist, 'histBox', ['hMs', 'hV'], true));
   add('hMs', node('TableColumn', { label: 'ms', format: 'text', sortable: false, dataPath: 'ms', field: 'ms', query: {} }, 'NHistMs', n.hist));
   add('hV', node('TableColumn', { label: 'v', format: 'text', sortable: false, dataPath: 'v', field: 'v', query: {} }, 'NHistV', n.hist));
 
@@ -197,6 +316,6 @@ export function nativeTab(d) {
   des.form = node('Form', { query: { api: 'Application', query: null, dataPath: 'edges[0]', dataTransform: { transform: '{ "lastUpdate": "—" }', remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, dataChangeIndicatorSize: 'normal' },
     blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' }, n.form, 'ROOT', ['page'], true);
   des.ROOT = node('Screen', { padding: 8, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true,
-    shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', intervals: [], screenDataFlowIds: [n.flow], pageLoadDataFlowIds: [] }, 'Screen', null, ['form'], true);
+    shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', intervals: [{ action: `$components.${n.health}.fn.search()`, interval: 15 }], screenDataFlowIds: [n.flow], pageLoadDataFlowIds: [] }, 'NativeScreen', null, ['form'], true);
   return { type: 'canvas', name: 'Native', tabTitle: 'Native', props: { design: des } };
 }

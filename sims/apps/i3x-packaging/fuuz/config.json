@@ -36,7 +36,7 @@
   "package": {
     "id": "simsI3x",
     "name": "Plant Sim i3X Packaging Line",
-    "version": "1.0.2",
+    "version": "1.1.2",
     "tags": [
       "i3x",
       "cesmii",
@@ -46,6 +46,6 @@
       "edge"
     ],
     "description": "A CESMII i3X 1.0 server (Riverbend Beverage, Line 3 PET 500 mL: filler, capper, inspector, labeler, case packer, palletizer and the compressed-air header) read by Fuuz. The gateway has no i3X driver, so an edge flow calls the i3X REST API (POST /objects/value) through an HTTP Client device every 5 s and posts a flat snapshot into an HTTP Server subscription.\nCompanion to the fuuz-plant-sim i3x-packaging simulator. Needs a device gateway with id plant-sim-gateway on the plant-floor network.",
-    "versionNotes": "1.0.2: the ingest HTTP Server answers GET / with 200 (a / relay endpoint backed by the shared Edge flow simsIngestHealth, bound to the gateway), so the ingest HTTP Client no longer reports 404; the snapshot paths are unchanged. 1.0.1: the Event Console streams the line3 snapshot (it was bound to the HTTP Client device, which has no subscriptions), and the edge flow requests /v1/objects/value against the server root. 1.0.0: i3X HTTP Client device, HTTP Server ingest (port 5743) + client, edge poll flow, live dashboard (line OEE, machine speeds and counts, drives, air header, i3X object tree) rendered by the shared simsDeviceDashboard flow, and the shared Plant Simulators role."
+    "versionNotes": "1.1.2: the ingest HTTP Server answers GET / with 200 (a / relay endpoint backed by the shared Edge flow simsIngestHealth, bound to the gateway), so the ingest HTTP Client no longer reports 404; the snapshot paths are unchanged. 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges colour-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.1: the Event Console streams the line3 snapshot (it was bound to the HTTP Client device, which has no subscriptions), and the edge flow requests /v1/objects/value against the server root. 1.0.0: i3X HTTP Client device, HTTP Server ingest (port 5743) + client, edge poll flow, live dashboard (line OEE, machine speeds and counts, drives, air header, i3X object tree) rendered by the shared simsDeviceDashboard flow, and the shared Plant Simulators role."
   }
 }

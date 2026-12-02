@@ -15,6 +15,7 @@ gateway starts reading it, with no other setup.
 | `simsCheese`: Plant Sim Cheese Plant | [enip-cheese](../apps/enip-cheese) | `simsCheeseLogix` (ethernetIpPlc, 172.30.0.92) | 18 tags |
 | `simsDistillery`: Plant Sim Distillery | [modbus-distillery](../apps/modbus-distillery) | `simsDistilleryModbus` (modbusTCP) | 8 register blocks |
 | `simsAutoPlant`: Plant Sim Auto Assembly Plant | [mqtt-auto-plant](../apps/mqtt-auto-plant) | `simsAutoPlantMqtt` (mqttClient, broker `auto-broker`) | 2 topics (UNS, Sparkplug B) |
+| `simsAmr`: Plant Sim AMR Fleet | [mqtt-amr-fleet](../apps/mqtt-amr-fleet) | `simsAmrFleetMqtt` (mqttClient, broker `mqtt-broker`) + `simsAmrFleetRest` (HTTPClient, mission requests via flow `simsAmrMissionRequest`) | 5 topics (VDA 5050 state, visualization, connection, factsheet; fleet manager) |
 
 The MTConnect CNCs have their own package with flows, because Fuuz has no MTConnect driver. See
 [apps/mtconnect-cnc/fuuz](../apps/mtconnect-cnc/fuuz/README.md). The AI data center pod also has its own package (`simsAidc`:
@@ -59,11 +60,12 @@ path: "An error occurred while exporting the package file", and nothing is expor
 To change what a package selects, edit `packages.json`. The subscription keys are the suffixes of the ids
 `fuuz-wire.mjs` creates (`sims.<device>.<key>`).
 
-## What each package installs (1.2.0; MTConnect 1.1.0)
+## What each package installs
 
 - The device, its link to `plant-sim-gateway` and its subscriptions (which publish every scan).
-- A live dashboard (Dashboard and Event Console tabs): screen, route and module, plus the shared `simsDeviceDashboard` render flow
-  (module `simsShared`). See [dashboards/](dashboards/README.md).
+- A live dashboard with three tabs (Dashboard, Native, Event Console): screen, route and module, plus the shared
+  `simsDeviceDashboard` render flow and the Native tab's flows (`simsNativeSeed` and `<device>Live`), all in module
+  `simsShared` or the package's own. See [dashboards/](dashboards/README.md) and [native/](native/).
 - The shared **Plant Simulators** role, its policy group and policy. Every package ships the same records with
   the same ids, and the role's menu links every dashboard. After installing, assign yourself the role
   (Access Control → Users) and switch to it.
@@ -74,7 +76,7 @@ Their devices and subscriptions come from `tools/fuuz-wire-factories.mjs`; build
 `node package.mjs --only simsAerospace,simsCheese,simsDistillery,simsAutoPlant --emit ./out`.
 
 **Installer note per factory package** (see the known issue below): Aerospace shares `nodeValues` with Food Plant and MES,
-Cheese shares `tagValues` with Logix, Distillery shares `modbusValues` with Robot and the AI pod, Auto Plant shares
+Cheese shares `tagValues` with Logix, Distillery shares `modbusValues` with Robot and the AI pod, Auto Plant and AMR Fleet share
 `mqttTopics` with MQTT Factory. In a tenant that already has any of those, install the package and then create its
 subscriptions with `createDeviceSubscription` (`node ../tools/fuuz-wire.mjs --only <device> --emit <dir>`).
 
@@ -100,8 +102,43 @@ Workaround, used for every package in mesIsa88Development on 2026-11-29:
 Upgrades never hit the bug: once the subscriptions exist, a newer version of the package only updates them.
 That's how the 1.2.0 native packages and MTConnect 1.1.0 installed cleanly over 1.1.0 in mesIsa88Development.
 
+## Releases 2026-12-02 (exported from mesIsa95, each linter clean)
+
+Food Plant, MES, Robot and MQTT 1.3.1; Aerospace, Cheese, Distillery, Auto Assembly, Energy and Siemens S7 1.1.1; AMR Fleet
+1.2.1; AI Data Center and i3X Packaging Line 1.1.1 (`apps/<app>/fuuz`); MTConnect 1.2.1 (`apps/mtconnect-cnc/fuuz`). They
+ship the three-tab dashboards, the Native flows and the scrolling Event Console. The AI data center, i3X and MTConnect
+packages now include the Native flows too (before, their Native tab had no live flow after a fresh install).
+
+ControlLogix 1.3.0 is built and exported from mesIsa88Development (2026-12-02, linter clean): it describes that
+tenant's setup (its own `sims-logix-gateway` and the 10 s `simsLogixL83eSlow` scan group); in mesIsa95 the ControlLogix
+sits on `plant-sim-gateway`, so the same selections don't exist there. In mesIsa88Development the definition is
+`plantSimControlLogixEtherNetIp` (it came from an install), so build with
+`node package.mjs --only simsLogix --definition simsLogix=plantSimControlLogixEtherNetIp --emit <dir> --versions-only`.
+Its screens pass the newer (2026.12) screen validator there.
+
+## Installed in mesIsa88Development (2026-12-02)
+
+All 14 releases above installed as upgrades and completed: Food Plant, MES, Robot, MQTT 1.3.1; Aerospace, Cheese,
+Distillery, Auto Assembly, Energy, S7, AI Data Center, i3X 1.1.1; MTConnect 1.2.1; AMR Fleet 1.2.2. ControlLogix 1.3.0 was
+built there. Two first attempts errored, and both are fixed:
+- Food Plant: "already has a draft version saved (1.9.0)". The installer refuses to create a screen version over an
+  undeployed draft, so deploy or delete drafts before installing.
+- AMR 1.2.1: "A record already exists in the DataFlowVersion model … simsAmrMissionRequest, number 1.1.0". The tenant
+  had its own 1.1.0 of that flow, pushed directly, with a different id. AMR 1.2.2 ships the flow's 1.2.0.
+
+Every dashboard (19 with packages, plus ControlLogix) renders all three tabs from the installed records. The HTML and
+Native health cards report the tenant's real state (device Fault, gateway Offline). Live values weren't testable: both
+gateways there have been offline since 2026-12-01, and the environment's message bus rejected every subscription
+(RabbitMQ "PRECONDITION_FAILED – inequivalent arg 'x-expires'", including the platform's own data-change keys;
+correlation ids cmx6acan200hy01a27ljv2pul, cmx6acan200i401a2erl8hu5y) after its 2026.12.0 upgrade. The Torque
+station has no package or route there.
+
 ## Installed in mesIsa88Development (2026-11-29)
 
 All 14 dashboards stream live there, and the Plant Simulators role's menu links all of them:
 Food Plant, MES, Logix, Robot and MQTT 1.2.0, MTConnect 1.1.0, AI Data Center 1.0.0, and the Aerospace, Cheese,
 Distillery and Auto Assembly factories 1.0.0, and Energy, Siemens S7 (OPC UA) and i3X Packaging Line 1.0.0 (2026-11-30; 17 dashboards). The .fuuz files are exported from mesIsa95 and linter clean.
+
+AMR Fleet 1.1.0 (2026-11-30, 18 dashboards) installed with the workaround above (it shares `mqttTopics`): all 5
+subscriptions report, and a mission request from the isa88 dashboard (M-8051, RCV-1 → RK-03) was accepted in a 500 ms
+round trip, assigned to CB-01 at once and done after 237 s, with every step shown in the tracker.

@@ -1,0 +1,1773 @@
+{
+  "title": "ACME Columbus DC AMR fleet",
+  "description": "10 AMRs (4 pallet movers, 3 cart robots, 3 tuggers) in a 120 x 64 m distribution center: VDA 5050 2.0 per robot plus the fleet manager (KPIs, missions, events, REST).",
+  "device": {
+    "name": "ACME-Columbus-AMR-Fleet",
+    "description": "ACME Columbus distribution center AMR fleet and fleet manager",
+    "identity": {
+      "vendor": "ACME Robotics",
+      "model": "FleetHub fleet manager",
+      "softwareVersion": "4.2.1"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261130",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Operating",
+    "states": {
+      "Operating": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "PM_01_State",
+      "name": "PM-01/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "IDLE"
+      },
+      "address": {
+        "robot": "PM-01",
+        "field": "State"
+      },
+      "description": "ACME-Robotics PM-1500: IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT"
+    },
+    {
+      "id": "PM_01_Battery",
+      "name": "PM-01/Battery",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-01",
+        "field": "Battery"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "PM_01_X",
+      "name": "PM-01/X",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-01",
+        "field": "X"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "PM_01_Y",
+      "name": "PM-01/Y",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-01",
+        "field": "Y"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "PM_01_Speed",
+      "name": "PM-01/Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-01",
+        "field": "Speed"
+      },
+      "unit": "m/s",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 1.5
+      }
+    },
+    {
+      "id": "PM_01_Mission",
+      "name": "PM-01/Mission",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "PM-01",
+        "field": "Mission"
+      }
+    },
+    {
+      "id": "PM_01_Charging",
+      "name": "PM-01/Charging",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "robot": "PM-01",
+        "field": "Charging"
+      }
+    },
+    {
+      "id": "PM_01_Errors",
+      "name": "PM-01/Errors",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "PM-01",
+        "field": "Errors"
+      },
+      "description": "Active VDA 5050 errorTypes, comma separated"
+    },
+    {
+      "id": "PM_02_State",
+      "name": "PM-02/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "IDLE"
+      },
+      "address": {
+        "robot": "PM-02",
+        "field": "State"
+      },
+      "description": "ACME-Robotics PM-1500: IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT"
+    },
+    {
+      "id": "PM_02_Battery",
+      "name": "PM-02/Battery",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-02",
+        "field": "Battery"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "PM_02_X",
+      "name": "PM-02/X",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-02",
+        "field": "X"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "PM_02_Y",
+      "name": "PM-02/Y",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-02",
+        "field": "Y"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "PM_02_Speed",
+      "name": "PM-02/Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-02",
+        "field": "Speed"
+      },
+      "unit": "m/s",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 1.5
+      }
+    },
+    {
+      "id": "PM_02_Mission",
+      "name": "PM-02/Mission",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "PM-02",
+        "field": "Mission"
+      }
+    },
+    {
+      "id": "PM_02_Charging",
+      "name": "PM-02/Charging",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "robot": "PM-02",
+        "field": "Charging"
+      }
+    },
+    {
+      "id": "PM_02_Errors",
+      "name": "PM-02/Errors",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "PM-02",
+        "field": "Errors"
+      },
+      "description": "Active VDA 5050 errorTypes, comma separated"
+    },
+    {
+      "id": "PM_03_State",
+      "name": "PM-03/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "IDLE"
+      },
+      "address": {
+        "robot": "PM-03",
+        "field": "State"
+      },
+      "description": "ACME-Robotics PM-1500: IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT"
+    },
+    {
+      "id": "PM_03_Battery",
+      "name": "PM-03/Battery",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-03",
+        "field": "Battery"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "PM_03_X",
+      "name": "PM-03/X",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-03",
+        "field": "X"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "PM_03_Y",
+      "name": "PM-03/Y",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-03",
+        "field": "Y"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "PM_03_Speed",
+      "name": "PM-03/Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-03",
+        "field": "Speed"
+      },
+      "unit": "m/s",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 1.5
+      }
+    },
+    {
+      "id": "PM_03_Mission",
+      "name": "PM-03/Mission",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "PM-03",
+        "field": "Mission"
+      }
+    },
+    {
+      "id": "PM_03_Charging",
+      "name": "PM-03/Charging",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "robot": "PM-03",
+        "field": "Charging"
+      }
+    },
+    {
+      "id": "PM_03_Errors",
+      "name": "PM-03/Errors",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "PM-03",
+        "field": "Errors"
+      },
+      "description": "Active VDA 5050 errorTypes, comma separated"
+    },
+    {
+      "id": "PM_04_State",
+      "name": "PM-04/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "IDLE"
+      },
+      "address": {
+        "robot": "PM-04",
+        "field": "State"
+      },
+      "description": "ACME-Robotics PM-1500: IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT"
+    },
+    {
+      "id": "PM_04_Battery",
+      "name": "PM-04/Battery",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-04",
+        "field": "Battery"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "PM_04_X",
+      "name": "PM-04/X",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-04",
+        "field": "X"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "PM_04_Y",
+      "name": "PM-04/Y",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-04",
+        "field": "Y"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "PM_04_Speed",
+      "name": "PM-04/Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "PM-04",
+        "field": "Speed"
+      },
+      "unit": "m/s",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 1.5
+      }
+    },
+    {
+      "id": "PM_04_Mission",
+      "name": "PM-04/Mission",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "PM-04",
+        "field": "Mission"
+      }
+    },
+    {
+      "id": "PM_04_Charging",
+      "name": "PM-04/Charging",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "robot": "PM-04",
+        "field": "Charging"
+      }
+    },
+    {
+      "id": "PM_04_Errors",
+      "name": "PM-04/Errors",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "PM-04",
+        "field": "Errors"
+      },
+      "description": "Active VDA 5050 errorTypes, comma separated"
+    },
+    {
+      "id": "CB_01_State",
+      "name": "CB-01/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "IDLE"
+      },
+      "address": {
+        "robot": "CB-01",
+        "field": "State"
+      },
+      "description": "ACME-Robotics CB-600: IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT"
+    },
+    {
+      "id": "CB_01_Battery",
+      "name": "CB-01/Battery",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-01",
+        "field": "Battery"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "CB_01_X",
+      "name": "CB-01/X",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-01",
+        "field": "X"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "CB_01_Y",
+      "name": "CB-01/Y",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-01",
+        "field": "Y"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "CB_01_Speed",
+      "name": "CB-01/Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-01",
+        "field": "Speed"
+      },
+      "unit": "m/s",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 1.8
+      }
+    },
+    {
+      "id": "CB_01_Mission",
+      "name": "CB-01/Mission",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "CB-01",
+        "field": "Mission"
+      }
+    },
+    {
+      "id": "CB_01_Charging",
+      "name": "CB-01/Charging",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "robot": "CB-01",
+        "field": "Charging"
+      }
+    },
+    {
+      "id": "CB_01_Errors",
+      "name": "CB-01/Errors",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "CB-01",
+        "field": "Errors"
+      },
+      "description": "Active VDA 5050 errorTypes, comma separated"
+    },
+    {
+      "id": "CB_02_State",
+      "name": "CB-02/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "IDLE"
+      },
+      "address": {
+        "robot": "CB-02",
+        "field": "State"
+      },
+      "description": "ACME-Robotics CB-600: IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT"
+    },
+    {
+      "id": "CB_02_Battery",
+      "name": "CB-02/Battery",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-02",
+        "field": "Battery"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "CB_02_X",
+      "name": "CB-02/X",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-02",
+        "field": "X"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "CB_02_Y",
+      "name": "CB-02/Y",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-02",
+        "field": "Y"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "CB_02_Speed",
+      "name": "CB-02/Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-02",
+        "field": "Speed"
+      },
+      "unit": "m/s",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 1.8
+      }
+    },
+    {
+      "id": "CB_02_Mission",
+      "name": "CB-02/Mission",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "CB-02",
+        "field": "Mission"
+      }
+    },
+    {
+      "id": "CB_02_Charging",
+      "name": "CB-02/Charging",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "robot": "CB-02",
+        "field": "Charging"
+      }
+    },
+    {
+      "id": "CB_02_Errors",
+      "name": "CB-02/Errors",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "CB-02",
+        "field": "Errors"
+      },
+      "description": "Active VDA 5050 errorTypes, comma separated"
+    },
+    {
+      "id": "CB_03_State",
+      "name": "CB-03/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "IDLE"
+      },
+      "address": {
+        "robot": "CB-03",
+        "field": "State"
+      },
+      "description": "ACME-Robotics CB-600: IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT"
+    },
+    {
+      "id": "CB_03_Battery",
+      "name": "CB-03/Battery",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-03",
+        "field": "Battery"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "CB_03_X",
+      "name": "CB-03/X",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-03",
+        "field": "X"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "CB_03_Y",
+      "name": "CB-03/Y",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-03",
+        "field": "Y"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "CB_03_Speed",
+      "name": "CB-03/Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "CB-03",
+        "field": "Speed"
+      },
+      "unit": "m/s",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 1.8
+      }
+    },
+    {
+      "id": "CB_03_Mission",
+      "name": "CB-03/Mission",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "CB-03",
+        "field": "Mission"
+      }
+    },
+    {
+      "id": "CB_03_Charging",
+      "name": "CB-03/Charging",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "robot": "CB-03",
+        "field": "Charging"
+      }
+    },
+    {
+      "id": "CB_03_Errors",
+      "name": "CB-03/Errors",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "CB-03",
+        "field": "Errors"
+      },
+      "description": "Active VDA 5050 errorTypes, comma separated"
+    },
+    {
+      "id": "TUG_01_State",
+      "name": "TUG-01/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "IDLE"
+      },
+      "address": {
+        "robot": "TUG-01",
+        "field": "State"
+      },
+      "description": "VectorMotion VM-T3: IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT"
+    },
+    {
+      "id": "TUG_01_Battery",
+      "name": "TUG-01/Battery",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-01",
+        "field": "Battery"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "TUG_01_X",
+      "name": "TUG-01/X",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-01",
+        "field": "X"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "TUG_01_Y",
+      "name": "TUG-01/Y",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-01",
+        "field": "Y"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "TUG_01_Speed",
+      "name": "TUG-01/Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-01",
+        "field": "Speed"
+      },
+      "unit": "m/s",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 1.6
+      }
+    },
+    {
+      "id": "TUG_01_Mission",
+      "name": "TUG-01/Mission",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "TUG-01",
+        "field": "Mission"
+      }
+    },
+    {
+      "id": "TUG_01_Charging",
+      "name": "TUG-01/Charging",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "robot": "TUG-01",
+        "field": "Charging"
+      }
+    },
+    {
+      "id": "TUG_01_Errors",
+      "name": "TUG-01/Errors",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "TUG-01",
+        "field": "Errors"
+      },
+      "description": "Active VDA 5050 errorTypes, comma separated"
+    },
+    {
+      "id": "TUG_02_State",
+      "name": "TUG-02/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "IDLE"
+      },
+      "address": {
+        "robot": "TUG-02",
+        "field": "State"
+      },
+      "description": "VectorMotion VM-T3: IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT"
+    },
+    {
+      "id": "TUG_02_Battery",
+      "name": "TUG-02/Battery",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-02",
+        "field": "Battery"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "TUG_02_X",
+      "name": "TUG-02/X",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-02",
+        "field": "X"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "TUG_02_Y",
+      "name": "TUG-02/Y",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-02",
+        "field": "Y"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "TUG_02_Speed",
+      "name": "TUG-02/Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-02",
+        "field": "Speed"
+      },
+      "unit": "m/s",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 1.6
+      }
+    },
+    {
+      "id": "TUG_02_Mission",
+      "name": "TUG-02/Mission",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "TUG-02",
+        "field": "Mission"
+      }
+    },
+    {
+      "id": "TUG_02_Charging",
+      "name": "TUG-02/Charging",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "robot": "TUG-02",
+        "field": "Charging"
+      }
+    },
+    {
+      "id": "TUG_02_Errors",
+      "name": "TUG-02/Errors",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "TUG-02",
+        "field": "Errors"
+      },
+      "description": "Active VDA 5050 errorTypes, comma separated"
+    },
+    {
+      "id": "TUG_03_State",
+      "name": "TUG-03/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "IDLE"
+      },
+      "address": {
+        "robot": "TUG-03",
+        "field": "State"
+      },
+      "description": "VectorMotion VM-T3: IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT"
+    },
+    {
+      "id": "TUG_03_Battery",
+      "name": "TUG-03/Battery",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-03",
+        "field": "Battery"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "TUG_03_X",
+      "name": "TUG-03/X",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-03",
+        "field": "X"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "TUG_03_Y",
+      "name": "TUG-03/Y",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-03",
+        "field": "Y"
+      },
+      "unit": "m",
+      "decimals": 1
+    },
+    {
+      "id": "TUG_03_Speed",
+      "name": "TUG-03/Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "robot": "TUG-03",
+        "field": "Speed"
+      },
+      "unit": "m/s",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 1.6
+      }
+    },
+    {
+      "id": "TUG_03_Mission",
+      "name": "TUG-03/Mission",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "TUG-03",
+        "field": "Mission"
+      }
+    },
+    {
+      "id": "TUG_03_Charging",
+      "name": "TUG-03/Charging",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "robot": "TUG-03",
+        "field": "Charging"
+      }
+    },
+    {
+      "id": "TUG_03_Errors",
+      "name": "TUG-03/Errors",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "robot": "TUG-03",
+        "field": "Errors"
+      },
+      "description": "Active VDA 5050 errorTypes, comma separated"
+    },
+    {
+      "id": "Fleet_available",
+      "name": "Fleet/available",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "available"
+      },
+      "description": "Robots without an e-stop, localization loss or fault"
+    },
+    {
+      "id": "Fleet_availabilityPct",
+      "name": "Fleet/availabilityPct",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "availabilityPct"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "description": "Fleet availability"
+    },
+    {
+      "id": "Fleet_busy",
+      "name": "Fleet/busy",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "busy"
+      },
+      "description": "Robots on a mission"
+    },
+    {
+      "id": "Fleet_charging",
+      "name": "Fleet/charging",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "charging"
+      },
+      "description": "Robots charging"
+    },
+    {
+      "id": "Fleet_utilizationPct",
+      "name": "Fleet/utilizationPct",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "utilizationPct"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "description": "Share of robot time on missions, rolling 30 min"
+    },
+    {
+      "id": "Fleet_missionsPerHour",
+      "name": "Fleet/missionsPerHour",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "missionsPerHour"
+      },
+      "unit": "/h",
+      "decimals": 1,
+      "description": "Missions completed per hour, rolling 1 h"
+    },
+    {
+      "id": "Fleet_missionsCompletedShift",
+      "name": "Fleet/missionsCompletedShift",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "missionsCompletedShift"
+      },
+      "description": "Missions completed this shift"
+    },
+    {
+      "id": "Fleet_onTimePct",
+      "name": "Fleet/onTimePct",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "onTimePct"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "description": "Missions completed before their due time (SLA)"
+    },
+    {
+      "id": "Fleet_avgMissionTimeS",
+      "name": "Fleet/avgMissionTimeS",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "avgMissionTimeS"
+      },
+      "unit": "s",
+      "description": "Average mission time, request to completion"
+    },
+    {
+      "id": "Fleet_queueLength",
+      "name": "Fleet/queueLength",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "queueLength"
+      },
+      "description": "Missions waiting for a robot"
+    },
+    {
+      "id": "Fleet_activeMissions",
+      "name": "Fleet/activeMissions",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "activeMissions"
+      },
+      "description": "Missions being executed"
+    },
+    {
+      "id": "Fleet_avgBatteryPct",
+      "name": "Fleet/avgBatteryPct",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "avgBatteryPct"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "description": "Average state of charge"
+    },
+    {
+      "id": "Fleet_trafficWaitsPerHour",
+      "name": "Fleet/trafficWaitsPerHour",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "trafficWaitsPerHour"
+      },
+      "unit": "/h",
+      "decimals": 1,
+      "description": "Traffic waits per hour (node held by another robot)"
+    },
+    {
+      "id": "Fleet_distanceKmShift",
+      "name": "Fleet/distanceKmShift",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "kpi": "distanceKmShift"
+      },
+      "unit": "km",
+      "decimals": 1,
+      "description": "Distance driven by the fleet this shift"
+    },
+    {
+      "id": "Sim_EStop",
+      "name": "Sim_EStop",
+      "dataType": "string",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "fleetControl": "EStop"
+      },
+      "description": "Write a robot (PM-02, 2 or random): e-stop, reset after 40-150 s"
+    },
+    {
+      "id": "Sim_Obstacle",
+      "name": "Sim_Obstacle",
+      "dataType": "string",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "fleetControl": "Obstacle"
+      },
+      "description": "Write a robot: obstacle in its protective field (it must be driving)"
+    },
+    {
+      "id": "Sim_LocalizationLoss",
+      "name": "Sim_LocalizationLoss",
+      "dataType": "string",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "fleetControl": "LocalizationLoss"
+      },
+      "description": "Write a robot: localization lost until re-initialized (initPosition instant action, or 1-4 min)"
+    },
+    {
+      "id": "Sim_DriveFault",
+      "name": "Sim_DriveFault",
+      "dataType": "string",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "fleetControl": "DriveFault"
+      },
+      "description": "Write a robot: drive fault, out of service 10-25 min; an unloaded mission is re-queued"
+    },
+    {
+      "id": "Sim_LowBattery",
+      "name": "Sim_LowBattery",
+      "dataType": "string",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "fleetControl": "LowBattery"
+      },
+      "description": "Write a robot: battery drops to 14 %, it goes to charge after its mission"
+    },
+    {
+      "id": "Sim_BlockAisle",
+      "name": "Sim_BlockAisle",
+      "dataType": "string",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "fleetControl": "BlockAisle"
+      },
+      "description": "Write an aisle edge (S040-S050) or random: closed 5-15 min, robots re-route"
+    },
+    {
+      "id": "Sim_ChargerFault",
+      "name": "Sim_ChargerFault",
+      "dataType": "string",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "fleetControl": "ChargerFault"
+      },
+      "description": "Write a charger (CHG-2 or 2): out of service 10-30 min"
+    },
+    {
+      "id": "Sim_ClearFaults",
+      "name": "Sim_ClearFaults",
+      "dataType": "uint8",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "fleetControl": "ClearFaults"
+      },
+      "description": "Write 1: clear every robot fault, aisle and charger"
+    },
+    {
+      "id": "Sim_Mission",
+      "name": "Sim_Mission",
+      "dataType": "string",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "fleetControl": "Mission"
+      },
+      "description": "Write a mission type (putaway, outbound, replenish, milkrun, empties): request it now, priority 1"
+    },
+    {
+      "id": "Sim_DemandPct",
+      "name": "Sim_DemandPct",
+      "dataType": "float32",
+      "unit": "%",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "fleetControl": "DemandPct"
+      },
+      "range": {
+        "min": 0,
+        "max": 300
+      },
+      "description": "Mission demand, % of the default rates (100 = ~114 missions/h)"
+    }
+  ],
+  "alarms": [
+    {
+      "id": "AMR_ESTOP",
+      "code": "AMR-E001",
+      "text": "AMR emergency stop active",
+      "severity": 900,
+      "category": "safety"
+    },
+    {
+      "id": "AMR_LOCALIZATION",
+      "code": "AMR-E010",
+      "text": "AMR localization lost",
+      "severity": 800,
+      "category": "navigation"
+    },
+    {
+      "id": "AMR_DRIVE_FAULT",
+      "code": "AMR-E020",
+      "text": "AMR out of service (fault)",
+      "severity": 800,
+      "category": "equipment"
+    },
+    {
+      "id": "AMR_LOW_BATTERY",
+      "code": "AMR-W030",
+      "text": "AMR battery low",
+      "severity": 500,
+      "category": "energy"
+    },
+    {
+      "id": "AISLE_BLOCKED",
+      "code": "SITE-W100",
+      "text": "Aisle closed",
+      "severity": 400,
+      "category": "traffic"
+    },
+    {
+      "id": "CHARGER_FAULT",
+      "code": "SITE-W110",
+      "text": "Charger out of service",
+      "severity": 500,
+      "category": "energy"
+    },
+    {
+      "id": "TRAFFIC_DEADLOCK",
+      "code": "FLT-E200",
+      "text": "Traffic deadlock",
+      "severity": 700,
+      "category": "traffic"
+    },
+    {
+      "id": "MISSION_QUEUE_LATE",
+      "code": "FLT-W210",
+      "text": "Queued missions past due",
+      "severity": 600,
+      "category": "service level"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "peak-wave",
+      "name": "Outbound peak wave",
+      "description": "Demand at 220 % for 20 min: the queue grows, utilization and missions/h climb, on-time drops; then back to normal.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_DemandPct",
+          "value": 220
+        },
+        {
+          "atS": 1200,
+          "action": "write",
+          "tag": "Sim_DemandPct",
+          "value": 100
+        }
+      ]
+    },
+    {
+      "id": "estop-chain",
+      "name": "E-stops in the pack area",
+      "description": "Three robots e-stopped one after another (operators crossing).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_EStop",
+          "value": "PM-01"
+        },
+        {
+          "atS": 20,
+          "action": "write",
+          "tag": "Sim_EStop",
+          "value": "CB-02"
+        },
+        {
+          "atS": 45,
+          "action": "write",
+          "tag": "Sim_EStop",
+          "value": "PM-03"
+        }
+      ]
+    },
+    {
+      "id": "aisle-closure",
+      "name": "Main aisle closed",
+      "description": "The middle cross aisle closes between M050 and M070: robots re-route via the south and north aisles.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_BlockAisle",
+          "value": "M050-M060"
+        },
+        {
+          "atS": 1,
+          "action": "write",
+          "tag": "Sim_BlockAisle",
+          "value": "M060-M070"
+        }
+      ]
+    },
+    {
+      "id": "charger-outage",
+      "name": "Charging bank outage",
+      "description": "Chargers 1 and 2 fail: robots queue for the remaining two, battery levels sag.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_ChargerFault",
+          "value": "CHG-1"
+        },
+        {
+          "atS": 5,
+          "action": "write",
+          "tag": "Sim_ChargerFault",
+          "value": "CHG-2"
+        }
+      ]
+    },
+    {
+      "id": "lost-tugger",
+      "name": "Tugger loses localization",
+      "description": "TUG-02 loses localization; it waits for an initPosition (or the operator after 1-4 min).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_LocalizationLoss",
+          "value": "TUG-02"
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "device",
+      "type": "commLoss",
+      "params": {},
+      "mtbfS": 43200,
+      "durationS": {
+        "min": 10,
+        "max": 45
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "brokerUrl": "",
+    "username": "",
+    "password": "",
+    "mqttVersion": 4,
+    "keepaliveS": 30,
+    "reconnectDelayMs": 2000,
+    "clientIdPrefix": "amr-fleet",
+    "interfaceName": "uagv",
+    "majorVersion": "v2",
+    "stateIntervalMs": 5000,
+    "visualizationIntervalMs": 1000,
+    "fleetIntervalMs": 5000,
+    "fleetTopic": "acme/columbus-dc/fleet",
+    "restPort": 8090,
+    "fleet": {}
+  }
+}

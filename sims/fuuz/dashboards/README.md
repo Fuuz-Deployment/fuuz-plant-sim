@@ -7,7 +7,7 @@ kit (`kit.js`, `kit.css`: Pill, KpiTile, SurfaceCard, AngularGauge, TreeViewPro)
 
 The native Data Tree element can't be used for the tree: it browses records of one data model over GraphQL and
 has no subscription, so it can't show streaming values. The tree is the kit's TreeViewPro, rebuilt in HTML and fed
-from the same Socket.IO stream as the rest of the page: OPC UA node paths, Logix tag paths, decoded robot registers
+from the same live stream as the rest of the page: OPC UA node paths, Logix tag paths, decoded robot registers
 and UOP bits, the MQTT Unified Namespace, or the MTConnect device model.
 
 | Screen | Route | Device |
@@ -22,29 +22,47 @@ and UOP bits, the MQTT Unified Namespace, or the MTConnect device model.
 | Plant Sim Cheese Plant Dashboard | `/simsCheese/plantSimCheesePlantDashboard` | `simsCheeseLogix` (EtherNet/IP) |
 | Plant Sim Distillery Dashboard | `/simsDistillery/plantSimDistilleryDashboard` | `simsDistilleryModbus` (Modbus TCP, 8 decoded register blocks) |
 | Plant Sim Auto Assembly Plant Dashboard | `/simsAutoPlant/plantSimAutoAssemblyPlantDashboard` | `simsAutoPlantMqtt` (MQTT, gauges bound to UNS topics) |
+| Plant Sim AMR Fleet Dashboard | `/simsAmr/plantSimAmrFleetDashboard` | `simsAmrFleetMqtt` (MQTT, VDA 5050 + fleet manager: live fleet map, robots, missions, alerts) |
 
 The four factory layouts live in `factories.mjs` (appended to `DEVICES`). Extra widget and data options they use:
 `progress` {key,min,max,unit,caption}; MQTT pages put every UNS topic under the key `uns:<area>/<device>/<metric>`;
 `derive` takes `order: 'abcd'|'cdab'` and `i32` for 32-bit pairs. Role menu icons come from `menuIcon`.
+
+The AMR fleet layout lives in `amr.mjs` (`kind: 'amr'`): page.js parses the VDA 5050 and fleet-manager topics itself
+(`ingestAmr`), fleet KPIs become keys `k:<field>`, and the widgets `amrmap` (the site map from `amr.site`, robots moved
+by CSS transitions, planned paths, chargers, closed aisles, a details panel), `amrrobots`, `amrmissions`, `amralerts`,
+`amrevents` and the tree source `amr` render it (each list scrolls inside a fixed height). Missions are sent with a
+**native** form at the top of the screen (Options inputs fed by the fleet manager's lists and a Flow Button); its inline
+web flow runs the System flow `simsAmrMissionRequest` (`amr-flow.mjs`, pushed with `node push.mjs --only flows`; layouts
+list such flows in `flows`, which `access.mjs` allows and `package.mjs` ships). `amrrequest` is the "your missions"
+tracker: it follows the missions you sent, from the form's answer to done.
 
 ## How it works
 
 The screens are canvas (native) screens using the flow-generated HTML pattern:
 
 ```
-Screen ─ Form ── $executeFlow("simsDeviceDashboard", { device, theme }) ── DisplayText (markdown: <iframe srcdoc>)
+Screen ─ (AMR) Form: native mission request (Options inputs, Flow Button)
+       ─ Form ── $executeFlow("simsDeviceDashboard", { device, theme }) ── DisplayText (markdown: <iframe srcdoc>)
+       ─ hidden bridge: Form simsFeed · Form simsHealth ($executeFlow … {health}) · Form simsSeed ($executeFlow … {seedOnly})
+  inline web flows: one per stream  Device Subscription ── Set Field Value (simsFeed)
+                    page load       Request ── Delay 15 s ── Load Form Data (health form) ── (loop)
+                    AMR             Request (Flow Button) ── Execute Flow simsAmrMissionRequest ── Set Field Value (reply)
   tab 2: Native ── canvas tiles, gauges, trends and a value table, fed by the <device>Live Screen flow
   tab 3: Container ── Event Console (bindingKey = the device's subscriptions)
 ```
 
-- **`simsDeviceDashboard`** (System flow, module `simsShared`) renders the page for any device:
-  request, then *Read Current Values* (one `$executeDeviceFunction` read through the gateway, inside a try/catch),
-  then *Render*, which returns the page as the `srcdoc` of an iframe.
-- **The page** (`kit.js`, `kit.css`, `page.js`; plain DOM + SVG, no libraries) runs same-origin with Fuuz, as the signed-in
-  user. It starts from the values the flow read, then:
-  - streams live values from the platform's Socket.IO subscription bus, bound to
-    `mfgx.tenant.<tenant>.deviceSubscription.<type>.<driver>.<device>.<gateway>.<subType>.#`;
-  - polls device health (Device, DeviceGatewayDevice, DeviceGateway) over GraphQL every 15 s.
+- **`simsDeviceDashboard`** (System flow, module `simsShared`) renders the page for any device (*Render* returns it as
+  the `srcdoc` of an iframe); with `seedOnly` it reads the current values through the gateway (`$executeDeviceFunction`,
+  inside a try/catch), with `health` it returns the device's health (Device, DeviceGatewayDevice, DeviceGateway,
+  subscriptions).
+- **All data access is native**: the screen's inline web flows and forms (`build.mjs`, `screen()`). One inline flow per
+  stream subscribes to the device's subscriptions (Device Subscription node: one subscription, or `#` for all of the
+  device) and writes each message into the hidden field `simsFeed`; a page-load inline flow reloads the health form every
+  15 s; the seed form loads the starting values once.
+- **The page** (`kit.js`, `kit.css`, `page.js`; plain DOM + SVG, no libraries) makes **no API calls** (no fetch, no
+  socket, no token). It watches the hidden bridge fields in the screen's DOM (the iframe is same-origin) by their
+  `data-data-path` and renders from them.
 - **Layouts** are data, in `devices.mjs`: labels, units, gauges, state colours, trends, Modbus register decoding.
 
 ## The Native tab

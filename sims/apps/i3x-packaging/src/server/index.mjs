@@ -310,6 +310,8 @@ export async function startServer(sim, opts = {}) {
     const b = base();
     const route = url.pathname === b || url.pathname.startsWith(b + '/') ? `${req.method} ${url.pathname.slice(b.length) || '/'}`.replace(/\/+$/, '') : null;
     try {
+      /* the root answers with where the API is: HTTP clients (the Fuuz HTTP Client driver's status check) GET the base URL */
+      if (!route && url.pathname === '/' && (req.method === 'GET' || req.method === 'HEAD')) { return send(req, res, 200, { service: 'i3X', api: b, info: b + '/info' }); }
       if (!route) { throw new HttpError(404, `Unknown path ${url.pathname}: endpoints are under ${b}`); }
       const fn = routes[route];
       if (!fn) { throw new HttpError(404, `No such endpoint: ${route}`); }

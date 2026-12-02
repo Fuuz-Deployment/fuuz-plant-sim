@@ -1,11 +1,14 @@
 /* page.js: the live device dashboard that runs inside a Fuuz screen.
  *
  * The screen is native (canvas): a Form runs the `simsDeviceDashboard` System flow, which returns this page
- * as the srcdoc of an iframe inside a DisplayText element. The srcdoc is same-origin with the Fuuz app, so the
- * page works as the signed-in user, with no data in the flow:
- *   - device health: GraphQL to MFGX_API_URL/application (Device, DeviceGatewayDevice, DeviceGateway), every 15 s;
- *   - live values: the platform's own Socket.IO subscription bus (MFGX_SUBSCRIPTION_URL, path /subscription),
- *     bound to the device's subscription key  mfgx.tenant.<tenant>.deviceSubscription.<type>.<driver>.<device>.<gateway>.<subType>.#
+ * as the srcdoc of an iframe inside a DisplayText element. The page makes no API calls of its own: every value
+ * reaches it through native screen elements that the screen's inline web flows and forms fill (build.mjs):
+ *   - live values: one inline web flow per stream (Device Subscription -> Set Field Value) writes each message
+ *     into the hidden field simsFeed;
+ *   - device health: the health form (simsDeviceDashboard {health}), reloaded every 15 s by an inline flow -> simsHealth;
+ *   - starting values: the seed form (simsDeviceDashboard {seedOnly}) -> simsSeed;
+ *   - AMR: the native mission request form; its inline flow writes the fleet manager's answer -> simsAmrReply.
+ * The srcdoc is same-origin, so the page watches those fields in the screen's DOM by their data-data-path.
  * window.__DASH__ is the device's layout (devices.mjs), window.__THEME__ the viewer's theme.
  * Plain DOM + SVG, no libraries, so it renders on a plant network with no internet access.
  */
@@ -13,11 +16,6 @@
   'use strict';
   var C = window.__DASH__ || {};
   var P = {}; try { P = parent; } catch (e) { P = {}; }
-  var env = {}; try { env = P.env || (P.window && P.window.env) || {}; } catch (e) { env = {}; }
-  var API = env.MFGX_API_URL || (function () { try { return P.location.origin.replace('://', '://api.'); } catch (e) { return ''; } })();
-  var SUB = env.MFGX_SUBSCRIPTION_URL || API;
-  function token() { try { return P.localStorage.getItem('token'); } catch (e) { return null; } }
-  function tenant() { try { return P.localStorage.getItem('tenantId'); } catch (e) { return null; } }
 
   /* theme */
   var mode = String(window.__THEME__ || '').toLowerCase();
@@ -49,6 +47,7 @@
     mqtt: '<path d="M4 11a8 8 0 0 1 8 8M4 6a13 13 0 0 1 13 13M5 18h.01"/>',
     mes: '<path d="M4 19V9l8-5 8 5v10M9 19v-6h6v6"/>',
     cnc: '<path d="M4 20h16M6 20V8h12v12M9 8V4h6v4M10 13h4"/>',
+    amr: '<rect x="4" y="8" width="16" height="9" rx="2"/><circle cx="8" cy="19" r="1.6"/><circle cx="16" cy="19" r="1.6"/><path d="M12 8V4M9 4h6"/>',
     gpu: '<rect x="3" y="6" width="18" height="12" rx="2"/><rect x="7" y="9" width="6" height="6"/><path d="M16 9h2M16 12h2M16 15h2M6 3v3M10 3v3M14 3v3M18 3v3M6 18v3M10 18v3M14 18v3M18 18v3"/>',
     ok: '<path d="M5 12l5 5 9-10"/>', bad: '<path d="M6 6l12 12M18 6L6 18"/>', unk: '<path d="M12 8v5M12 16h.01"/><circle cx="12" cy="12" r="9"/>'
   };
@@ -67,20 +66,34 @@
     if (n != null) { s.hist.push([t, n]); if (s.hist.length > HIST) { s.hist.shift(); } }
     dirty[key] = 1;
   }
+  /* a value the gateway hands over as text (a register block as "[1200,…]", "true", "42") decodes like the Native
+     tab's decoder (native/decode.js parse) does, so both tabs show the same values */
+  function parseText(v) {
+    if (typeof v !== 'string') { return v; }
+    var s = v.trim();
+    if (s === 'true') { return true; }
+    if (s === 'false') { return false; }
+    if (s.charAt(0) === '{' || s.charAt(0) === '[') { try { return JSON.parse(s); } catch (e) { return v; } }
+    var n = num(s); return n == null ? v : n;
+  }
   function unwrap(v) {
     if (v && typeof v === 'object' && !Array.isArray(v)) {
       if ('parsedValue' in v || 'values' in v || 'message' in v) { return v; }
-      if ('value' in v) { return v.value; }
-      if ('tagValue' in v) { return v.tagValue; }
+      if ('value' in v) { return parseText(v.value); }
+      if ('tagValue' in v) { return parseText(v.tagValue); }
     }
     return v;
   }
+  /* a value for a key-value row: never an empty string (an empty cell collapses the row) */
+  function kv(v, dp) { var s = fmt(v, dp); return s === '' ? '—' : s; }
+  /* a long key (imm-03/InjectionUnit_1/TemperatureZone_1/Actual) may break after each '/' instead of overflowing */
+  function breakAtSlash(k) { return esc(k).split('/').join('/<wbr>'); }
   /* Derived keys: words / float pairs / bits pulled out of register blocks (devices.mjs `derive`). */
   function derive(key, v, t) {
     var ds = (C.derive || {})[key]; if (!ds) { return; }
     var arr = v && !Array.isArray(v) && v.values ? v.values : v;
     /* a single word (an OPC UA UInt16 alarm word, say) decodes like a one-register block */
-    if (arr && typeof arr === 'object' && !Array.isArray(arr) && 'value' in arr) { arr = arr.value; }
+    if (arr && typeof arr === 'object' && !Array.isArray(arr) && 'value' in arr) { arr = parseText(arr.value); }
     if (typeof arr === 'number') { arr = [arr]; }
     if (!Array.isArray(arr)) { return; }
     ds.forEach(function (d) {
@@ -158,12 +171,403 @@
     put((C.streams && C.streams[0] && C.streams[0].subKey) || 'snapshot', s.status === 'ok' ? n + ' values · ' + (bad.length ? bad.length + ' not Good' : 'all Good') : (s.status || 'no data'), t);
     dirty.__tree = 1;
   }
+  /* ---------- AMR fleet (kind 'amr'): VDA 5050 per robot + the fleet manager's topics ---------- */
+  var AMR = { robots: {}, kpi: null, missions: null, events: [], status: null, sel: null };
+  var AMR_TONE = { MOVING: 'ok', IDLE: 'idle', PARKING: 'idle', WAITING: 'warning', PAUSED: 'warning', OBSTACLE: 'warning', PICKING: 'info', DROPPING: 'info',
+    TO_CHARGER: 'setup', CHARGING: 'setup', ESTOP: 'stopped', LOST: 'error', FAULT: 'error', OFFLINE: 'offline' };
+  var AMR_ORDER = ['MOVING', 'PICKING', 'DROPPING', 'WAITING', 'TO_CHARGER', 'CHARGING', 'PARKING', 'IDLE', 'PAUSED', 'OBSTACLE', 'ESTOP', 'LOST', 'FAULT', 'OFFLINE'];
+  function amrRobot(serial) {
+    var r = AMR.robots[serial];
+    if (!r) {
+      var def = ((C.amr || {}).robots || []).filter(function (x) { return x.serial === serial; })[0] || { serial: serial, type: 'cart', length: 1.2, width: 0.8 };
+      r = AMR.robots[serial] = { def: def, state: null, pos: null, v: 0, conn: null, fs: null, at: 0, rot: null };
+    }
+    return r;
+  }
+  function amrPayload(v) {
+    var pv = v && v.parsedValue;
+    if (pv && typeof pv === 'object') { return pv; }
+    if (v && typeof v.message === 'string') { try { return JSON.parse(v.message); } catch (e) { return null; } }
+    return v && typeof v === 'object' && !v.topic ? v : null;
+  }
+  function amrStateOf(r) {
+    if (!r) { return 'OFFLINE'; }
+    if (r.conn && r.conn !== 'ONLINE') { return 'OFFLINE'; }
+    var s = r.state, inf = (s && s.information) || [];
+    for (var i = 0; i < inf.length; i++) { if (inf[i].infoType === 'robotState') { return inf[i].infoDescription; } }
+    return s ? (s.driving ? 'MOVING' : 'IDLE') : r.pos ? 'IDLE' : 'OFFLINE';
+  }
+  function amrInfo(r, type) {
+    var inf = (r && r.state && r.state.information) || []; for (var i = 0; i < inf.length; i++) { if (inf[i].infoType === type) { return inf[i].infoDescription; } }
+    /* no mission in the robot's state yet (state comes every few seconds, the missions topic sooner after an assignment):
+       the fleet manager's active list names the robot, in the same "<id> <name>: stop n/m A > B" form */
+    if (type === 'mission' && r && AMR.missions) {
+      var m = (AMR.missions.active || []).filter(function (x) { return x.robot === r.def.serial; })[0];
+      if (m) { var st = m.stops || [m.from, m.to]; return m.id + ' ' + (m.name || '') + ': stop ' + ((m.leg || 0) + 1) + '/' + st.length + ' ' + st.join(' > '); }
+    }
+    return '';
+  }
+  function ingestAmr(key, v, t) {
+    var topic = String((v && v.topic) || ''), j = amrPayload(v);
+    put(key, topic || '(message)', t);
+    if (!j) { return; }
+    var fp = (C.amr || {}).fleetPrefix || 'acme/columbus-dc/fleet';
+    if (topic.indexOf(fp + '/') === 0) {
+      var sub = topic.slice(fp.length + 1);
+      if (sub === 'kpi') {
+        AMR.kpi = j; AMR.kpiAt = t;
+        Object.keys(j).forEach(function (f) { if (typeof j[f] === 'number') { put('k:' + f, j[f], t); } });
+      } else if (sub === 'missions') { AMR.missions = j; AMR.missionsAt = t; }
+      else if (sub === 'events') { AMR.events.unshift(j); if (AMR.events.length > 40) { AMR.events.pop(); } }
+      else if (sub === 'status') { AMR.status = j; }
+      dirty.__amr = 1; return;
+    }
+    var p = topic.split('/');   /* <interfaceName>/<majorVersion>/<manufacturer>/<serialNumber>/<topic> */
+    if (p.length < 5) { return; }
+    var r = amrRobot(p[3]), kind = p[4];
+    if (kind === 'state') {
+      r.state = j; r.at = t; if (j.agvPosition) { r.pos = j.agvPosition; } if (j.velocity) { r.v = j.velocity.vx; }
+      if (j.batteryState) { put('r:' + p[3] + ':battery', j.batteryState.batteryCharge, t); }
+    } else if (kind === 'visualization') { if (j.agvPosition) { r.pos = j.agvPosition; r.at = t; } if (j.velocity) { r.v = j.velocity.vx; } }
+    else if (kind === 'connection') { r.conn = j.connectionState; }
+    else if (kind === 'factsheet') { r.fs = j; }
+    dirty.__amr = 1;
+  }
+
+  /* the live map: static site layer built once, robots as persistent groups moved by CSS transitions */
+  var MAP_SC = 10, MAP_M = 22;
+  function mx(x) { return MAP_M + x * MAP_SC; }
+  function my(y) { return MAP_M + ((C.amr.site.height || 64) - y) * MAP_SC; }
+  function amrColor(state) { return K.chartTheme().status[AMR_TONE[state] || 'neutral']; }
+  function amrStatic(site) {
+    var W = site.width * MAP_SC + 2 * MAP_M, H = site.height * MAP_SC + 2 * MAP_M, s = '', byId = {};
+    site.nodes.forEach(function (n) { byId[n.id] = n; });
+    s += '<defs><pattern id="amrHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="amr-rack-bg"/><line x1="0" y1="0" x2="0" y2="6" class="amr-rack-ln"/></pattern></defs>';
+    s += '<rect x="' + (MAP_M - 8) + '" y="' + (MAP_M - 8) + '" width="' + (W - 2 * MAP_M + 16) + '" height="' + (H - 2 * MAP_M + 16) + '" rx="6" class="amr-floor"/>';
+    for (var gx = 0; gx <= site.width; gx += 10) { s += '<line x1="' + mx(gx) + '" x2="' + mx(gx) + '" y1="' + my(0) + '" y2="' + my(site.height) + '" class="amr-grid"/>'; }
+    for (var gy = 0; gy <= site.height; gy += 8) { s += '<line y1="' + my(gy) + '" y2="' + my(gy) + '" x1="' + mx(0) + '" x2="' + mx(site.width) + '" class="amr-grid"/>'; }
+    /* station boxes, so a zone's name goes in a corner none of them covers */
+    var boxes = site.stations.map(function (st) { var bw = st.kind === 'charger' ? 26 + 4 + st.id.length * 5.5 : 34, bx = st.kind === 'charger' ? mx(st.x) - 6 : mx(st.x) - 17; return [bx, my(st.y) - 11, bx + bw, my(st.y) + 11]; });
+    var zl = '';
+    site.zones.forEach(function (z) {
+      s += '<rect x="' + mx(z.x) + '" y="' + my(z.y + z.h) + '" width="' + z.w * MAP_SC + '" height="' + z.h * MAP_SC + '" rx="3" class="amr-z amr-z-' + z.kind + '"' + (z.kind === 'rack' ? ' fill="url(#amrHatch)"' : '') + '/>';
+      if (z.kind === 'rack' && !/[AE]$/.test(z.name)) { return; }
+      /* zone name inside: first the side away from the wall its stations sit on, then any corner clear of the stations */
+      var txt = z.kind === 'rack' ? 'Storage racks' : z.name, tw = txt.length * 6.3, x0 = mx(z.x) + 4, x1 = mx(z.x + z.w) - 4 - tw, top = my(z.y + z.h) + 11, bot = my(z.y) - 4;
+      var north = z.y + z.h >= site.height - 0.5, cand = north ? [[x0, bot], [x1, bot], [x0, top], [x1, top]] : [[x0, top], [x1, top], [x0, bot], [x1, bot]];
+      var pick = cand.filter(function (c) { return !boxes.some(function (q) { return c[0] < q[2] && c[0] + tw > q[0] && c[1] - 9 < q[3] && c[1] + 1 > q[1]; }); })[0] || cand[0];
+      zl += '<text x="' + pick[0].toFixed(1) + '" y="' + pick[1] + '" class="amr-zl">' + esc(txt) + '</text>';
+    });
+    site.edges.forEach(function (e) {
+      var a = byId[e.a], b = byId[e.b], spur = a.s || b.s;
+      s += '<line x1="' + mx(a.x) + '" y1="' + my(a.y) + '" x2="' + mx(b.x) + '" y2="' + my(b.y) + '" class="' + (spur ? 'amr-spur' : 'amr-aisle') + '"/>';
+    });
+    site.edges.forEach(function (e) {
+      var a = byId[e.a], b = byId[e.b];
+      if (!a.s && !b.s) { s += '<line x1="' + mx(a.x) + '" y1="' + my(a.y) + '" x2="' + mx(b.x) + '" y2="' + my(b.y) + '" class="amr-lane"/>'; }
+    });
+    site.nodes.forEach(function (n) { if (!n.s) { s += '<circle cx="' + mx(n.x) + '" cy="' + my(n.y) + '" r="2" class="amr-node"><title>' + esc(n.id) + '</title></circle>'; } });
+    s += zl;
+    site.stations.forEach(function (st) {
+      var w = 34, h = 22, x = mx(st.x) - w / 2, y = my(st.y) - h / 2;
+      if (st.kind === 'charger') { w = 26; x = mx(st.x) - 6; }
+      s += '<g class="amr-st amr-st-' + st.kind + '" id="st-' + esc(st.id) + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4"/>'
+        + (st.kind === 'charger' ? '<path d="M' + (x + 9) + ' ' + (y + 4) + 'l-4 8h5l-3 7 8-10h-5l3-5z" class="amr-bolt"/>' : '')
+        + '<text x="' + (st.kind === 'charger' ? x + w + 4 : x + w / 2) + '" y="' + (y + h / 2 + 3.5) + '"' + (st.kind === 'charger' ? '' : ' text-anchor="middle"') + '>' + esc(st.id) + '</text><title>' + esc(st.name) + '</title></g>';
+    });
+    s += '<g id="amrBlocked"></g><g id="amrPaths"></g><g id="amrBots"></g>';
+    return '<svg class="amr-map" viewBox="-12 -12 ' + (W + 24) + ' ' + (H + 24) + '" preserveAspectRatio="xMidYMid meet">' + s + '</svg>';
+  }
+  function amrBotSvg(r) {
+    var d = r.def, L = Math.max(2.2, d.length * 1.9) * MAP_SC, Wd = Math.max(1.6, d.width * 1.9) * MAP_SC, s = '<g class="amr-rot">';
+    if (d.type === 'tugger') {
+      for (var c = 0; c < 3; c++) { s += '<rect class="amr-cart" data-i="' + c + '" data-l="' + L.toFixed(1) + '" x="' + (-L / 2 - (c + 1) * (L * 0.62)) + '" y="' + (-Wd / 2 + 1.5) + '" width="' + (L * 0.52) + '" height="' + (Wd - 3) + '" rx="2"/>'; }
+    }
+    s += '<rect class="amr-body" x="' + (-L / 2) + '" y="' + (-Wd / 2) + '" width="' + L + '" height="' + Wd + '" rx="' + (d.type === 'cart' ? Wd / 2.4 : 3) + '"/>';
+    s += '<rect class="amr-load" x="' + (-L / 2 + 3) + '" y="' + (-Wd / 2 + 3) + '" width="' + (L - 9) + '" height="' + (Wd - 6) + '" rx="2"/>';
+    s += '<path class="amr-nose" d="M' + (L / 2 - 1) + ' 0l-6 -4.5v9z"/></g>';
+    s += '<g class="amr-tag"><rect class="amr-tagbg" x="-21" y="' + (-Wd / 2 - 20) + '" width="42" height="14" rx="7"/><text class="amr-tagtx" x="0" y="' + (-Wd / 2 - 9.5) + '" text-anchor="middle"></text>'
+      + '<rect class="amr-bat-bg" x="-14" y="' + (Wd / 2 + 5) + '" width="28" height="4" rx="2"/><rect class="amr-bat" x="-14" y="' + (Wd / 2 + 5) + '" width="28" height="4" rx="2"/>'
+      + '<circle class="amr-err" cx="17" cy="' + (-Wd / 2 - 13) + '" r="6"/><text class="amr-errtx" x="17" y="' + (-Wd / 2 - 9.5) + '" text-anchor="middle">!</text></g><title></title>';
+    return s;
+  }
+  function amrMap(w, b, el) {
+    var site = (C.amr || {}).site;
+    if (!site) { b.innerHTML = '<div class="fz-empty">No site map in the layout</div>'; return; }
+    var theme = document.documentElement.getAttribute('data-theme');
+    if (!el.__amr || el.__amr.theme !== theme) {
+      b.innerHTML = '<div class="amr-wrap"><div class="amr-mapbox">' + amrStatic(site) + '</div><div class="amr-side"></div></div><div class="fz-legend amr-legend"></div>';
+      el.__amr = { theme: theme, bots: {}, svg: b.querySelector('svg'), side: b.querySelector('.amr-side'), legend: b.querySelector('.amr-legend') };
+      el.__amr.svg.addEventListener('click', function (ev) { var g = ev.target.closest ? ev.target.closest('.amr-bot') : null; if (g) { AMR.sel = g.getAttribute('data-serial'); dirty.__amr = 1; frame(); } });
+    }
+    var M = el.__amr, botsG = M.svg.querySelector('#amrBots'), paths = '', counts = {};
+    var serials = Object.keys(AMR.robots).sort();
+    if (!AMR.sel && serials.length) { AMR.sel = serials[0]; }
+    serials.forEach(function (sn) {
+      var r = AMR.robots[sn], st = amrStateOf(r), col = amrColor(st);
+      counts[st] = (counts[st] || 0) + 1;
+      if (!r.pos) { return; }
+      var g = M.bots[sn];
+      if (!g) {
+        g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'amr-bot'); g.setAttribute('data-serial', sn); g.innerHTML = amrBotSvg(r);
+        g.style.transition = 'none';
+        botsG.appendChild(g); M.bots[sn] = g;
+        g.querySelector('.amr-tagtx').textContent = sn;
+        /* the tag fits its serial (TUG-01 is wider than PM-01) */
+        var tl = 6.2 * sn.length; try { tl = g.querySelector('.amr-tagtx').getComputedTextLength() || tl; } catch (e) { /* not laid out yet */ }
+        var tb = g.querySelector('.amr-tagbg'); tb.setAttribute('width', (tl + 12).toFixed(1)); tb.setAttribute('x', (-(tl + 12) / 2).toFixed(1));
+        setTimeout(function () { g.style.transition = ''; }, 50);
+      }
+      var deg = -(r.pos.theta || 0) * 180 / Math.PI;
+      if (r.rot == null) { r.rot = deg; } else { var dd = ((deg - r.rot) % 360 + 540) % 360 - 180; r.rot += dd; }
+      /* on the floor: a position off the map (localization lost, a bad message) is drawn at the map's edge */
+      var px = Math.max(0, Math.min(site.width, +r.pos.x || 0)), py = Math.max(0, Math.min(site.height, +r.pos.y || 0));
+      g.style.transform = 'translate(' + mx(px).toFixed(1) + 'px,' + my(py).toFixed(1) + 'px)';
+      g.querySelector('.amr-rot').style.transform = 'rotate(' + r.rot.toFixed(1) + 'deg)';
+      g.querySelector('.amr-body').style.fill = col;
+      g.setAttribute('data-sel', AMR.sel === sn ? '1' : '0');
+      var mine = isMine(amrInfo(r, 'mission').split(' ')[0]); g.setAttribute('data-mine', mine ? '1' : '0');
+      var s = r.state || {}, bs = s.batteryState || {}, bat = bs.batteryCharge, loads = (s.loads || []).length, errs = s.errors || [];
+      g.querySelector('.amr-load').style.display = loads && r.def.type !== 'tugger' ? '' : 'none';
+      /* a tugger leaving a north-wall station trails its carts towards the wall: close the train up (down to half spacing)
+         and leave out the carts that still don't fit on the floor (the tooltip and the table still list every load) */
+      var carts = g.querySelectorAll('.amr-cart');
+      if (carts.length) {
+        var th = r.pos.theta || 0, bx = -Math.cos(th), by = -Math.sin(th), room = Infinity, CL = +carts[0].getAttribute('data-l');
+        if (bx < -1e-6) { room = Math.min(room, (px + 0.8) / -bx); } if (bx > 1e-6) { room = Math.min(room, (site.width + 0.8 - px) / bx); }
+        if (by < -1e-6) { room = Math.min(room, (py + 0.8) / -by); } if (by > 1e-6) { room = Math.min(room, (site.height + 0.8 - py) / by); }
+        var avail = room * MAP_SC - CL / 2, need = Math.max(1, Math.min(3, loads)) * 0.62 * CL, kk = Math.max(0.5, Math.min(1, avail / need));
+        var fit = Math.max(0, Math.floor(avail / (0.62 * CL * kk) + 0.05));
+        Array.prototype.forEach.call(carts, function (c) { var ci = +c.getAttribute('data-i'); c.style.display = ci < loads && ci < fit ? '' : 'none'; c.setAttribute('x', (-CL / 2 - (ci + 1) * CL * 0.62 * kk).toFixed(1)); c.setAttribute('width', (CL * 0.52 * kk).toFixed(1)); });
+      }
+      var bw = bat == null ? 0 : Math.max(1, 28 * bat / 100), bt = bat == null ? 'neutral' : bat < 20 ? 'error' : bat < 35 ? 'warning' : 'ok';
+      var br = g.querySelector('.amr-bat'); br.setAttribute('width', bw.toFixed(1)); br.style.fill = bs.charging ? K.chartTheme().status.setup : K.chartTheme().status[bt];
+      var fatal = errs.some(function (e) { return e.errorLevel === 'FATAL'; });
+      g.querySelector('.amr-err').style.display = errs.length ? '' : 'none'; g.querySelector('.amr-errtx').style.display = errs.length ? '' : 'none';
+      g.querySelector('.amr-err').style.fill = K.chartTheme().status[fatal ? 'error' : 'warning'];
+      g.querySelector('title').textContent = sn + ' · ' + (r.def.manufacturer || '') + ' ' + (r.def.model || '') + '\n' + st + (bat != null ? ' · battery ' + fmt(bat, 0) + ' %' + (bs.charging ? ' (charging)' : '') : '')
+        + (amrInfo(r, 'mission') ? '\n' + amrInfo(r, 'mission') : '') + (errs.length ? '\n' + errs.map(function (e) { return e.errorLevel + ' ' + e.errorType + ': ' + e.errorDescription; }).join('\n') : '');
+      /* planned path: from the robot through the order's remaining nodes */
+      var ns = (s.nodeStates || []).filter(function (n) { return n.nodePosition; });
+      if (ns.length && st !== 'OFFLINE') {
+        var pts = [[mx(r.pos.x), my(r.pos.y)]].concat(ns.map(function (n) { return [mx(n.nodePosition.x), my(n.nodePosition.y)]; }));
+        var last = pts[pts.length - 1];
+        paths += '<polyline points="' + pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ') + '" class="amr-path' + (AMR.sel === sn ? ' sel' : '') + (mine ? ' mine' : '') + '" style="stroke:' + (mine ? 'var(--mes-primary)' : col) + '"/>'
+          + '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="7" class="amr-dest" style="stroke:' + col + '"/>';
+      }
+    });
+    M.svg.querySelector('#amrPaths').innerHTML = paths;
+    /* closed aisles and charger states from the fleet manager */
+    var k = AMR.kpi || {}, bl = '', byId = {};
+    site.nodes.forEach(function (n) { byId[n.id] = n; });
+    (k.blockedAisles || []).forEach(function (ba) {
+      var e = site.edges.filter(function (x) { return x.id === ba.edgeId; })[0]; if (!e) { return; }
+      var a = byId[e.a], z = byId[e.b], cx = (mx(a.x) + mx(z.x)) / 2, cy = (my(a.y) + my(z.y)) / 2;
+      bl += '<line x1="' + mx(a.x) + '" y1="' + my(a.y) + '" x2="' + mx(z.x) + '" y2="' + my(z.y) + '" class="amr-blocked"/><g class="amr-blk"><circle cx="' + cx + '" cy="' + cy + '" r="8"/><path d="M' + (cx - 3.5) + ' ' + (cy - 3.5) + 'l7 7M' + (cx + 3.5) + ' ' + (cy - 3.5) + 'l-7 7"/></g><title>' + esc('Aisle closed: ' + ba.reason) + '</title>';
+    });
+    M.svg.querySelector('#amrBlocked').innerHTML = bl;
+    (k.chargers || []).forEach(function (c) { var g = M.svg.querySelector('#st-' + c.id); if (g) { g.setAttribute('data-state', c.state); } });
+    /* legend: states with counts */
+    M.legend.innerHTML = AMR_ORDER.filter(function (x) { return counts[x]; }).map(function (x) { return K.pill(K.humanize(x), { tone: AMR_TONE[x], dot: true, size: 'sm', count: counts[x] }); }).join('')
+      + '<span>' + (Object.keys(AMR.robots).length ? serials.length + ' robots · click a robot for details' : 'Waiting for VDA 5050 messages') + '</span>';
+    amrSide(M.side);
+  }
+  function amrBar(v, tone) { return '<div class="amr-barbox"><i style="width:' + Math.max(0, Math.min(100, v || 0)).toFixed(0) + '%;background:var(--mes-status-' + tone + '-graphic)"></i></div>'; }
+  function amrSide(el) {
+    var r = AMR.robots[AMR.sel];
+    if (!r) { el.innerHTML = '<div class="fz-empty">Waiting for the robots</div>'; return; }
+    var s = r.state || {}, bs = s.batteryState || {}, st = amrStateOf(r), errs = s.errors || [], p = r.pos || {};
+    var next = (s.nodeStates || [])[0], dest = (s.nodeStates || [])[(s.nodeStates || []).length - 1];
+    var act = (s.actionStates || []).filter(function (a) { return a.actionStatus !== 'FINISHED'; })[0] || (s.actionStates || [])[0];
+    var bt = bs.batteryCharge == null ? 'neutral' : bs.batteryCharge < 20 ? 'error' : bs.batteryCharge < 35 ? 'warning' : 'ok';
+    el.innerHTML = '<div style="display:flex;align-items:center;gap:8px"><div style="font-size:20px;font-weight:500">' + esc(AMR.sel) + '</div>' + K.pill(K.humanize(st), { tone: AMR_TONE[st] || 'neutral', dot: true, size: 'md' }) + '</div>'
+      + '<div class="fz-caption">' + esc((r.def.manufacturer || '') + ' ' + (r.def.model || '') + ' · ' + K.humanize(r.def.type)) + '</div>'
+      + '<div class="amr-bat-row"><span>Battery</span>' + amrBar(bs.batteryCharge, bs.charging ? 'setup' : bt) + '<b>' + fmt(bs.batteryCharge, 0) + ' %</b></div>'
+      + '<dl class="fz-meta">'
+      + '<dt>Mission</dt><dd title="' + esc(amrInfo(r, 'mission')) + '">' + esc(amrInfo(r, 'mission').split(':')[0] || '-') + '</dd>'
+      + '<dt>Order</dt><dd>' + esc(s.orderId || '-') + (s.orderUpdateId ? ' · upd ' + s.orderUpdateId : '') + '</dd>'
+      + '<dt>Action</dt><dd>' + (act ? esc(act.actionType) + ' ' + esc(K.humanize(act.actionStatus)) : '-') + '</dd>'
+      + '<dt>Next / goal</dt><dd>' + esc((next ? next.nodeId : '-') + ' / ' + (dest ? dest.nodeId : '-')) + '</dd>'
+      + '<dt>Last node</dt><dd>' + esc(s.lastNodeId || '-') + '</dd>'
+      + '<dt>Speed</dt><dd>' + fmt(r.v, 2) + ' m/s</dd>'
+      + '<dt>Position</dt><dd>' + fmt(p.x, 1) + ', ' + fmt(p.y, 1) + ' m · ' + fmt((p.theta || 0) * 180 / Math.PI, 0) + '°</dd>'
+      + '<dt>Localization</dt><dd>' + (p.positionInitialized === false ? '<b style="color:var(--mes-status-error-fg)">lost</b>' : 'ok') + ' · ' + fmt(p.localizationScore, 2) + '</dd>'
+      + '<dt>Mode</dt><dd>' + esc(s.operatingMode || '-') + '</dd>'
+      + '<dt>Loads</dt><dd>' + esc((s.loads || []).map(function (l) { return l.loadId; }).join(', ') || 'none') + '</dd>'
+      + '<dt>Battery</dt><dd>' + fmt(bs.batteryVoltage, 1) + ' V · SOH ' + fmt(bs.batteryHealth, 0) + ' % · ' + fmt((bs.reach || 0) / 1000, 1) + ' km</dd>'
+      + '</dl>'
+      + (errs.length ? '<div style="margin-top:10px">' + errs.map(function (e) { return '<div style="margin:4px 0">' + K.pill(e.errorType, { tone: e.errorLevel === 'FATAL' ? 'error' : 'warning', dot: true, size: 'sm', title: e.errorDescription }) + '<div class="fz-caption">' + esc(e.errorDescription) + '</div></div>'; }).join('') + '</div>' : '')
+      + '<div class="fz-caption" style="margin-top:8px">' + (s.safetyState && s.safetyState.eStop !== 'NONE' ? 'E-stop ' + esc(s.safetyState.eStop) + ' · ' : '') + 'updated ' + ago(r.at) + '</div>';
+  }
+  function amrRobots(b) {
+    var serials = Object.keys(AMR.robots).sort();
+    if (!serials.length) { b.innerHTML = '<div class="fz-empty">Waiting for VDA 5050 messages</div>'; return; }
+    b.innerHTML = '<div style="overflow-x:auto"><table class="fz-table amr-table"><thead><tr><th>Robot</th><th>State</th><th>Battery</th><th>Mission</th><th>Order / next node</th><th class="num">Speed</th><th>Errors</th><th class="num">Updated</th></tr></thead><tbody>'
+      + serials.map(function (sn) {
+        var r = AMR.robots[sn], s = r.state || {}, bs = s.batteryState || {}, st = amrStateOf(r), errs = s.errors || [], next = (s.nodeStates || [])[0];
+        var bt = bs.batteryCharge == null ? 'neutral' : bs.batteryCharge < 20 ? 'error' : bs.batteryCharge < 35 ? 'warning' : 'ok';
+        var hs = S['r:' + sn + ':battery'], sl = hs && hs.hist.length > 1 ? K.sparkline(hs.hist.slice(-40).map(function (q) { return q[1]; }), { width: 64, height: 20 }) : '';
+        return '<tr class="' + (AMR.sel === sn ? 'amr-selrow' : '') + (isMine(amrInfo(r, 'mission').split(' ')[0]) ? ' amr-mine' : '') + '" data-serial="' + esc(sn) + '"><td><div style="font-weight:500">' + esc(sn) + '</div><div class="fz-caption">' + esc((r.def.model || '') + ' · ' + K.humanize(r.def.type)) + '</div></td>'
+          + '<td>' + K.pill(K.humanize(st), { tone: AMR_TONE[st] || 'neutral', dot: true, size: 'sm' }) + '</td>'
+          + '<td><div class="amr-bat-row" style="margin:0">' + amrBar(bs.batteryCharge, bs.charging ? 'setup' : bt) + '<b>' + fmt(bs.batteryCharge, 0) + ' %</b>' + sl + '</div></td>'
+          + '<td><div>' + esc(amrInfo(r, 'mission').split(':')[0] || '-') + '</div><div class="fz-caption">' + esc((amrInfo(r, 'mission').split(': ')[1] || '').replace(/ > /g, ' → ')) + '</div></td>'
+          + '<td><div>' + esc(s.orderId || '-') + '</div><div class="fz-caption">' + esc(next ? 'next ' + next.nodeId : s.lastNodeId ? 'at ' + s.lastNodeId : '') + '</div></td>'
+          + '<td class="num">' + fmt(r.v, 2) + ' m/s</td>'
+          + '<td>' + (errs.length ? K.pillGroup(errs.map(function (e) { return K.pill(e.errorType, { tone: e.errorLevel === 'FATAL' ? 'error' : 'warning', size: 'sm', title: e.errorDescription }); })) : '<span class="fz-caption">none</span>') + '</td>'
+          + '<td class="num">' + ago(r.at) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    Array.prototype.forEach.call(b.querySelectorAll('tr[data-serial]'), function (tr) { tr.onclick = function () { AMR.sel = tr.getAttribute('data-serial'); dirty.__amr = 1; }; });
+  }
+  function amrMissions(w, b) {
+    var m = AMR.missions;
+    if (!m) { b.innerHTML = '<div class="fz-empty">Waiting for the fleet manager (missions every 5 s)</div>'; return; }
+    function route(x) { return esc((x.stops || [x.from, x.to]).join(' → ')); }
+    if (w.which === 'queue') {
+      var q = m.queued || [];
+      amrSet(b, '<div class="fz-caption" style="margin-bottom:8px">' + (m.queueLength || 0) + ' queued' + (AMR.kpi ? ' · oldest ' + fmt(AMR.kpi.oldestQueuedS, 0) + ' s · avg wait ' + fmt(AMR.kpi.avgQueueWaitS, 0) + ' s' : '') + '</div>'
+        + (q.length ? '<div class="amr-scroll"><table class="fz-table"><thead><tr><th>Mission</th><th>Route</th><th>Priority</th><th class="num">Age</th></tr></thead><tbody>' + q.map(function (x) {
+          return '<tr class="' + (isMine(x.id) ? 'amr-mine' : '') + '"><td><div style="font-weight:500">' + esc(x.id) + (isMine(x.id) ? ' ' + K.pill('Yours', { tone: 'primary', size: 'sm' }) : '') + '</div><div class="fz-caption">' + esc(x.name) + '</div></td><td>' + route(x) + '</td><td>' + K.pill('P' + x.priority, { tone: x.priority === 1 ? 'warning' : 'neutral', size: 'sm' }) + (x.late ? ' ' + K.pill('Late', { tone: 'error', size: 'sm' }) : '') + '</td><td class="num">' + fmt(x.ageS, 0) + ' s</td></tr>';
+        }).join('') + '</tbody></table></div>' : K.pill('Queue empty: every mission has a robot', { tone: 'ok', dot: true })));
+      return;
+    }
+    var a = m.active || [], rc = m.recent || [];
+    amrSet(b, '<div class="amr-scroll"><table class="fz-table"><thead><tr><th>Mission</th><th>Robot</th><th>Route</th><th class="num">Age</th></tr></thead><tbody>'
+      + (a.length ? a.map(function (x) {
+        var stops = (x.stops || []).map(function (s, i) { return i === x.leg ? '<b>' + esc(s) + '</b>' : esc(s); }).join(' → ');
+        return '<tr class="' + (isMine(x.id) ? 'amr-mine' : '') + '"><td><div style="font-weight:500">' + esc(x.id) + (isMine(x.id) ? ' ' + K.pill('Yours', { tone: 'primary', size: 'sm' }) : '') + '</div><div class="fz-caption">' + esc(x.name) + (x.phase ? ' · ' + esc(K.humanize(x.phase)) : '') + '</div></td><td>' + esc(x.robot || '-') + '</td><td>' + stops + '</td><td class="num">' + fmt(x.ageS, 0) + ' s' + (x.late ? ' ' + K.pill('Late', { tone: 'error', size: 'sm' }) : '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="4" class="fz-caption">No active missions</td></tr>')
+      + '</tbody></table></div><div class="fz-caption" style="margin:12px 0 6px">Recently finished</div><div class="amr-scroll amr-scroll-sm"><table class="fz-table"><tbody>'
+      + rc.map(function (x) {
+        return '<tr><td>' + esc(x.id) + '</td><td>' + esc(x.robot) + '</td><td>' + K.pill(x.result === 'COMPLETED' ? (x.onTime ? 'On time' : 'Late') : K.humanize(x.result), { tone: x.result !== 'COMPLETED' ? 'error' : x.onTime ? 'ok' : 'warning', size: 'sm', dot: true }) + '</td><td class="num">' + fmt(x.durationS, 0) + ' s</td></tr>';
+      }).join('') + '</tbody></table></div>');
+  }
+  /* AMR lists scroll inside a fixed height (.amr-scroll) instead of growing the page; keep each one's scroll position across the live re-renders */
+  function amrSet(b, html) {
+    var tops = [].map.call(b.querySelectorAll('.amr-scroll'), function (e) { return e.scrollTop; });
+    b.innerHTML = html;
+    [].forEach.call(b.querySelectorAll('.amr-scroll'), function (e, i) { if (tops[i]) { e.scrollTop = tops[i]; } });
+  }
+  function amrAlerts(b) {
+    var rows = [];
+    Object.keys(AMR.robots).sort().forEach(function (sn) {
+      var r = AMR.robots[sn];
+      if (r.conn && r.conn !== 'ONLINE') { rows.push([2, K.pill('Offline', { tone: 'offline', dot: true, size: 'sm' }), sn, 'Connection ' + r.conn]); }
+      ((r.state || {}).errors || []).forEach(function (e) { rows.push([e.errorLevel === 'FATAL' ? 0 : 1, K.pill(e.errorType, { tone: e.errorLevel === 'FATAL' ? 'error' : 'warning', dot: true, size: 'sm' }), sn, e.errorDescription]); });
+    });
+    var k = AMR.kpi || {};
+    (k.blockedAisles || []).forEach(function (x) { rows.push([1, K.pill('Aisle closed', { tone: 'warning', dot: true, size: 'sm' }), x.edgeId.slice(2), x.reason + ' · ' + fmt(x.leftS / 60, 0) + ' min left']); });
+    (k.chargers || []).forEach(function (c) { if (c.state === 'FAULT') { rows.push([1, K.pill('Charger fault', { tone: 'maintenance', dot: true, size: 'sm' }), c.id, 'Out of service']); } });
+    rows.sort(function (x, y) { return x[0] - y[0]; });
+    amrSet(b, rows.length ? '<div class="amr-scroll"><table class="fz-table"><tbody>' + rows.map(function (x) { return '<tr><td>' + x[1] + '</td><td style="font-weight:500">' + esc(x[2]) + '</td><td class="fz-supporting">' + esc(x[3]) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+      : K.pill('No active alerts', { tone: 'ok', dot: true, size: 'lg' }) + '<div class="fz-caption" style="margin-top:6px">' + Object.keys(AMR.robots).length + ' robots reporting</div>');
+  }
+  function amrEvents(b) {
+    var ev = AMR.events;
+    amrSet(b, ev.length ? '<div class="amr-events amr-scroll">' + ev.map(function (e) {
+      var tone = e.level === 'ERROR' ? 'error' : e.level === 'WARNING' ? 'warning' : 'info';
+      return '<div class="amr-ev">' + K.pill(K.humanize(e.type || e.level), { tone: tone, size: 'sm', dot: true }) + '<span class="amr-evtx">' + esc(e.text) + '</span><span class="fz-caption">' + esc(String(e.timestamp || '').slice(11, 19)) + '</span></div>';
+    }).join('') + '</div>' : '<div class="fz-empty">Fleet events appear here as they happen (missions, faults, charging, traffic)</div>');
+  }
+  function amrTree() {
+    var out = [];
+    Object.keys(AMR.robots).sort().forEach(function (sn) {
+      var r = AMR.robots[sn], s = r.state || {}, bs = s.batteryState || {}, p = r.pos || {}, st = amrStateOf(r), cap = ago(r.at);
+      function L(path, v, html) { out.push({ path: ['Robots', sn].concat(path), leaf: { value: v, valueHtml: html, caption: cap } }); }
+      L(['State'], null, K.pill(K.humanize(st), { tone: AMR_TONE[st] || 'neutral', dot: true, size: 'sm' }));
+      /* connection is retained, sent once when the robot connects: a page opened later sees it only if the robot reconnects */
+      L(['Connection'], r.conn || (r.at ? 'not seen (retained, sent on connect)' : '-')); L(['Operating mode'], s.operatingMode || '-');
+      L(['Battery', 'Charge'], fmt(bs.batteryCharge, 1) + ' %'); L(['Battery', 'Voltage'], fmt(bs.batteryVoltage, 1) + ' V'); L(['Battery', 'Health'], fmt(bs.batteryHealth, 0) + ' %'); L(['Battery', 'Charging'], fmt(bs.charging));
+      L(['Position', 'x'], fmt(p.x, 2) + ' m'); L(['Position', 'y'], fmt(p.y, 2) + ' m'); L(['Position', 'theta'], fmt(p.theta, 3) + ' rad'); L(['Position', 'Initialized'], fmt(p.positionInitialized)); L(['Position', 'Map'], p.mapId || '-');
+      L(['Velocity'], fmt(r.v, 2) + ' m/s'); L(['Order', 'orderId'], s.orderId || '-'); L(['Order', 'orderUpdateId'], fmt(s.orderUpdateId)); L(['Order', 'lastNodeId'], s.lastNodeId || '-');
+      L(['Order', 'Nodes to go'], fmt((s.nodeStates || []).length)); L(['Mission'], amrInfo(r, 'mission') || '-'); L(['Loads'], fmt((s.loads || []).length));
+      (s.errors || []).forEach(function (e, i) { L(['Errors', e.errorType + (i ? ' ' + (i + 1) : '')], null, K.pill(e.errorLevel, { tone: e.errorLevel === 'FATAL' ? 'error' : 'warning', size: 'sm' }) + ' ' + esc(e.errorDescription)); });
+      if (r.fs && r.fs.typeSpecification) { L(['Factsheet', 'Series'], r.fs.typeSpecification.seriesName); L(['Factsheet', 'Class'], r.fs.typeSpecification.agvClass); L(['Factsheet', 'Max load'], fmt(r.fs.typeSpecification.maxLoadMass) + ' kg'); L(['Factsheet', 'Max speed'], fmt(r.fs.physicalParameters && r.fs.physicalParameters.speedMax, 1) + ' m/s'); }
+    });
+    var k = AMR.kpi;
+    if (k) {
+      Object.keys(k).forEach(function (f) { if (typeof k[f] === 'number') { out.push({ path: ['Fleet manager', 'KPIs', K.humanize(f)], leaf: { value: fmt(k[f]), caption: ago(AMR.kpiAt) } }); } });
+      Object.keys(k.byState || {}).forEach(function (s) { if (k.byState[s]) { out.push({ path: ['Fleet manager', 'Robots by state', K.humanize(s)], leaf: { value: String(k.byState[s]) } }); } });
+      (k.chargers || []).forEach(function (c) { out.push({ path: ['Fleet manager', 'Chargers', c.id], leaf: { valueHtml: K.pill(K.humanize(c.state), { tone: c.state === 'FAULT' ? 'error' : c.state === 'CHARGING' ? 'setup' : c.state === 'FREE' ? 'ok' : 'idle', size: 'sm', dot: true }) + (c.robot ? ' ' + esc(c.robot) : '') } }); });
+    }
+    if (AMR.missions) { out.push({ path: ['Fleet manager', 'Missions', 'Queued'], leaf: { value: String(AMR.missions.queueLength) } }); out.push({ path: ['Fleet manager', 'Missions', 'Active'], leaf: { value: String((AMR.missions.active || []).length) } }); }
+    return K.treeFromPaths(out);
+  }
+
+  /* ---------- AMR: "your missions" tracker ----------
+     Missions are sent with the screen's native "Send mission request" form; its inline flow runs simsAmrMissionRequest
+     and writes the answer into the bridge field simsAmrReply. Accepted missions are followed here, live, from the fleet
+     manager's missions topic (remembered in this browser). */
+  var MINE_KEY = 'simsAmrMyMissions';
+  AMR.mine = (function () { try { return JSON.parse(localStorage.getItem(MINE_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+  function saveMine() { try { localStorage.setItem(MINE_KEY, JSON.stringify(AMR.mine)); } catch (e) { /* storage off */ } }
+  function isMine(id) { return !!(id && AMR.mine[id]); }
+  var REQ_STEPS = { transport: ['QUEUED', 'ASSIGNED', 'TO_SOURCE', 'LOADING', 'TO_DESTINATION', 'UNLOADING', 'DONE'], charge: ['QUEUED', 'ASSIGNED', 'TO_CHARGER', 'DONE'], park: ['QUEUED', 'ASSIGNED', 'TO_PARKING', 'DONE'] };
+  var STEP_LABEL = { QUEUED: 'Queued', ASSIGNED: 'Assigned', TO_SOURCE: 'Driving to source', LOADING: 'Loading', TO_DESTINATION: 'Driving to destination', UNLOADING: 'Unloading', TO_CHARGER: 'Driving to charger', TO_PARKING: 'Driving to parking', DONE: 'Done', FAILED: 'Failed', CANCELLED: 'Cancelled' };
+  function findMission(id) {
+    var m = AMR.missions || {}, all = [].concat(m.queued || [], m.active || [], m.recent || []);
+    for (var i = 0; i < all.length; i++) { if (all[i].id === id) { return all[i]; } }
+    return null;
+  }
+  var REQ = { last: null, reply: null };
+  /* the native form's answer (bridge field simsAmrReply) */
+  function amrReply(r) {
+    REQ.reply = r;
+    if (r && r.accepted && r.missionId && !AMR.mine[r.missionId]) {
+      AMR.mine[r.missionId] = { sentAt: (r.at || Date.now()) - (r.ms || 0), acceptedAt: r.at || Date.now(), type: r.type || 'transport', requestId: r.requestId, mission: r.mission };
+      var ids = Object.keys(AMR.mine).sort(function (a, b) { return AMR.mine[b].sentAt - AMR.mine[a].sentAt; });
+      ids.slice(20).forEach(function (x) { delete AMR.mine[x]; });
+      saveMine();
+      REQ.last = r.missionId;
+    }
+    dirty.__amr = 1;
+  }
+  function amrRequest(w, b, el) {
+    var R = el.__req;
+    if (!R) {
+      R = el.__req = { last: null };
+      b.innerHTML = '<div class="amr-req-note fz-caption"></div><div class="amr-mine"></div>';
+      R.note = b.querySelector('.amr-req-note'); R.mineEl = b.querySelector('.amr-mine');
+    }
+    R.last = REQ.last;
+    var r = REQ.reply;
+    R.note.innerHTML = 'Send missions with the <b>Send mission request</b> form at the top of this screen (native Fuuz form; its inline flow calls the fleet manager).'
+      + (r ? '<div style="margin-top:6px">' + (r.accepted ? K.pill('Accepted: ' + r.missionId, { tone: 'ok', dot: true, size: 'sm' }) + ' <span>' + esc((r.ms || 0) + ' ms round trip') + '</span>'
+        : K.pill('Rejected', { tone: 'error', dot: true, size: 'sm' }) + ' ' + esc(r.reason || 'no answer')) + '</div>' : '');
+    reqTracker(R);
+  }
+  /* "your missions": a stepper per mission sent from this browser, from the fleet manager's missions topic */
+  function reqTracker(R) {
+    var ids = Object.keys(AMR.mine).sort(function (a, b) { return AMR.mine[b].sentAt - AMR.mine[a].sentAt; }).slice(0, 20);
+    if (!ids.length) { R.mineEl.innerHTML = '<div class="fz-caption">Missions you send appear here and are highlighted on the map until they finish.</div>'; return; }
+    /* the list scrolls inside a fixed height (newest first); keep the user's scroll position across re-renders */
+    var old = R.mineEl.querySelector('.amr-mine-list'), top = old && R.shownLast === R.last ? old.scrollTop : 0; /* a newly sent mission scrolls back to the top */
+    R.shownLast = R.last;
+    R.mineEl.innerHTML = '<div class="amr-mine-title">Your missions <span class="fz-caption">(' + ids.length + ')</span></div><div class="amr-mine-list">' + ids.map(function (id) {
+      var me = AMR.mine[id], seen = findMission(id), m = seen || me.mission || { id: id, phase: 'QUEUED', stops: [] };
+      /* remember the last state seen, so a reload (or a mission gone from the recent list) shows where it got to */
+      if (seen && (!me.mission || me.mission.phase !== seen.phase || me.mission.robot !== seen.robot)) { me.mission = seen; saveMine(); }
+      var steps = REQ_STEPS[me.type] || REQ_STEPS.transport, ph = m.phase || (m.result === 'COMPLETED' ? 'DONE' : 'QUEUED'), at = steps.indexOf(ph), times = m.times || {};
+      var t0 = times.QUEUED ? Date.parse(times.QUEUED) : me.sentAt;
+      var fin = ph === 'DONE' || ph === 'FAILED' || ph === 'CANCELLED';
+      var head = '<div class="amr-mine-head"><b>' + esc(id) + '</b> ' + K.pill(STEP_LABEL[ph] || K.humanize(ph), { tone: ph === 'DONE' ? 'ok' : fin ? 'error' : 'info', dot: true, size: 'sm', pulse: !fin })
+        + '<span class="fz-caption">' + esc((m.name || me.type) + ' · ' + (m.stops || []).join(' → ') + (m.robot ? ' · ' + m.robot : ph === 'QUEUED' && m.pinned ? ' · waiting for ' + m.pinned : '') + (m.load ? ' · ' + m.load : '')) + '</span></div>';
+      var bar = '<ol class="amr-steps">' + steps.map(function (s, i) {
+        var st = at < 0 ? '' : i < at || (i === at && s === 'DONE') ? 'done' : i === at ? 'now' : '';
+        var tt = times[s] ? '+' + Math.max(0, Math.round((Date.parse(times[s]) - t0) / 1000)) + ' s' : '';
+        return '<li class="' + st + '"><i></i><span>' + esc(STEP_LABEL[s]) + '</span><em>' + esc(tt) + '</em></li>';
+      }).join('') + '</ol>';
+      return '<div class="amr-mine-row' + (R.last === id ? ' last' : '') + '">' + head + bar + '</div>';
+    }).join('') + '</div>';
+    if (top) { R.mineEl.querySelector('.amr-mine-list').scrollTop = top; }
+  }
+
   function onMessage(ev, bk, stream) {
     var t = Date.now();
     var m = ev && ev.body !== undefined ? ev.body : ev;
     if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { /* keep string */ } }
     var topic = (ev && (ev.routingKey || ev.topic)) || (m && (m.routingKey || m.topic)) || '';
-    var val = m && typeof m === 'object' && 'value' in m && Object.keys(m).length <= 4 ? m.value : (m && m.payload !== undefined ? m.payload : m);
+    var val = m && typeof m === 'object' && 'value' in m && Object.keys(m).length <= 4 ? parseText(m.value) : (m && m.payload !== undefined ? m.payload : m);
     if (raw.length < 8) { raw.push({ bk: bk, ev: ev }); }
     var key = String(topic).split('.').pop();
     if (stream && (stream.kind === 'aidc' || stream.kind === 'i3x')) { key = stream.subKey; }
@@ -174,68 +578,84 @@
     }
     if (!key) { return; }
     total++; rateWin.push(t); lastMsgAt = t;
-    if (C.kind === 'mtc') { ingestMtc(m, t); return; }
-    if (stream && stream.kind === 'aidc') { ingestAidc(m, t); return; }
-    if (stream && stream.kind === 'i3x') { ingestI3x(m, t); return; }
+    /* HTTP ingest snapshots: the bridge delivers { topic, value: { body, query, ... } }, so the snapshot is the value */
+    var snap = val && typeof val === 'object' ? val : m;
+    if (C.kind === 'mtc') { ingestMtc(snap, t); return; }
+    if (stream && stream.kind === 'aidc') { ingestAidc(snap, t); return; }
+    if (stream && stream.kind === 'i3x') { ingestI3x(snap, t); return; }
+    if (C.kind === 'amr') { ingestAmr(key, val, t); return; }
     var v = unwrap(val);
+    /* a JSON message (Open Protocol results): every field as <prefix><field>, the message itself as a short summary */
+    var fp = (C.flatten || {})[key];
+    if (fp !== undefined) {
+      if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { /* keep string */ } }
+      var o = v && typeof v === 'object' && v.data && typeof v.data === 'object' && !Array.isArray(v.data) ? v.data : v;
+      if (o && typeof o === 'object' && !Array.isArray(o)) {
+        Object.keys(o).forEach(function (f) { put(fp + f, o[f], t); });
+        put(key, o.mid ? 'MID ' + o.mid + (o.tighteningId ? ' · #' + o.tighteningId : '') : 'message', t);
+        return;
+      }
+    }
     put(key, C.kind === 'mqtt' ? (v && v.topic ? v.topic : v) : v, t);
     derive(key, val, t);
     if (C.kind === 'mqtt') { ingestMqtt(key, val, t); }
   }
 
-  /* ---------- live socket ---------- */
-  var socket = null;
-  function bindingKey(st) {
-    /* streamDevice/subKey: a device whose values arrive on another device's subscription (MTConnect via the HTTP Server) */
-    st = st || C;
-    var dev = st.streamDevice || st.device || C.device;
-    return ['mfgx', 'tenant', tenant(), 'deviceSubscription', st.driverType || C.driverType, st.driver || C.driver, dev, st.gateway || C.gateway, st.subType || C.subType, st.subKey ? 'sims.' + dev + '.' + st.subKey : '#'].join('.');
-  }
-  /* streams: C.streams (several subscriptions, e.g. Modbus + an HTTP snapshot) or the device's own */
+  /* ---------- the bridge: native screen fields that the screen's inline web flows and forms fill ----------
+     The page reads them in the screen's DOM (same-origin srcdoc) by data-data-path; it makes no API calls. */
   function streams() { return C.streams && C.streams.length ? C.streams : [null]; }
-  function loadIO() {
-    if (window.io) { return Promise.resolve(window.io); }
-    return fetch(SUB + '/subscription/socket.io.js').then(function (r) { return r.text(); }).then(function (src) {
-      var s = document.createElement('script'); s.textContent = src; document.head.appendChild(s); return window.io;
-    });
+  /* what a stream follows, in words (the inline flow's Device Subscription filter) */
+  function streamLabel(st) {
+    var s = st || C, dev = s.streamDevice || s.device || C.device;
+    return dev + (s.subKey ? ' subscription sims.' + dev + '.' + s.subKey : ' (every subscription)') + ' on ' + (s.gateway || C.gateway);
   }
-  function connect() {
-    loadIO().then(function (io) {
-      if (!io) { lastErr = 'socket client unavailable'; return; }
-      var sts = streams();
-      socket = io(SUB, { path: '/subscription', transports: ['websocket', 'polling'], query: { sessionId: 'dash' + Date.now().toString(16) + Math.random().toString(16).slice(2), authenticationToken: token() }, reconnection: true });
-      function fresh() { try { socket.io.opts.query.authenticationToken = token(); } catch (e) { /* ignore */ } }
-      socket.on('connect', function () { connected = true; lastErr = null; sts.forEach(function (st) { socket.emit('subscribe', { bindingKey: bindingKey(st), idleQueueTtl: 600000 }); }); });
-      socket.on('disconnect', function () { connected = false; });
-      socket.on('connect_error', function (e) { connected = false; fresh(); lastErr = (e && e.message) || 'connect error'; });
-      try { socket.io.on('reconnect_attempt', fresh); } catch (e) { /* ignore */ }
-      socket.on('reauthenticate', function () { fresh(); try { socket.disconnect(); socket.connect(); } catch (e) { /* ignore */ } });
-      sts.forEach(function (st) {
-        var bk = bindingKey(st);
-        socket.on('subscription:' + bk, function (ev) { onMessage(ev, bk, st); });
-        socket.on('error:' + bk, function (e) { lastErr = (e && (e.jse_shortmsg || e.message)) || 'subscribe error'; });
-      });
-    }).catch(function (e) { lastErr = (e && e.message) || 'socket load failed'; });
+  var PDOC = null; try { PDOC = P.document; } catch (e) { PDOC = null; }
+  function watchField(path, cb) {
+    var el = null, obs = null, last = null;
+    function read() {
+      if (!el) { return; }
+      /* a DisplayText renders its label and its value as paragraphs: the value is the last one */
+      var ps = el.querySelectorAll('p'), t = (ps.length ? ps[ps.length - 1] : el).textContent || '';
+      t = t.trim();
+      if (t && t !== last) {
+        last = t;
+        try { cb(t); if (lastErr && lastErr.indexOf('bridge ' + path) === 0) { lastErr = null; } } catch (e) { lastErr = 'bridge ' + path + ': ' + e.message; }
+      }
+    }
+    function attach() {
+      if (el && el.isConnected) { return true; }
+      el = PDOC ? PDOC.querySelector('[data-data-path="' + path + '"]') : null;
+      if (obs) { obs.disconnect(); obs = null; }
+      if (!el) { return false; }
+      obs = new MutationObserver(read); obs.observe(el, { subtree: true, childList: true, characterData: true });
+      read(); return true;
+    }
+    attach(); setInterval(attach, 1000);
+    return function () { return !!(el && el.isConnected); };
+  }
+  var feedOn = function () { return false; }, lastSeq = 0;
+  function startBridge() {
+    if (!PDOC) { lastErr = 'the screen is not reachable from the page'; return; }
+    feedOn = watchField('simsFeed', function (t) {
+      var m = JSON.parse(t);
+      if (m.n && m.n === lastSeq) { return; }
+      lastSeq = m.n;
+      onMessage({ topic: m.topic, value: m.value }, '', streams()[m.s || 0]);
+    });
+    watchField('simsHealth', function (t) { applyHealth(JSON.parse(t)); });
+    watchField('simsSeed', function (t) { applySeed(JSON.parse(t)); });
+    if (C.kind === 'amr') { watchField('simsAmrReply', function (t) { amrReply(JSON.parse(t)); }); }
+    setInterval(function () { connected = feedOn(); }, 1000);
   }
 
-  /* ---------- health (GraphQL as the viewer) ---------- */
+  /* ---------- health (the health form, via the bridge) ---------- */
   var HEALTH = null, SUBS = [], healthErr = null;
-  function gql(q) {
-    return fetch(API + '/application', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify({ query: q }) }).then(function (r) { return r.json(); });
-  }
-  function loadHealth() {
-    var d = JSON.stringify(C.device);
-    var q = 'query{ deviceGatewayDevice(where:{deviceId:{_eq:' + d + '}}){ edges{ node{ id statusOk statusMessage statusLastUpdatedAt deviceMetrics'
-      + ' deviceGateway{ id name statusOk statusMessage socketActive statusLastUpdatedAt applicationVersion }'
-      + ' device{ id name description active statusOk statusMessage statusLastUpdatedAt deviceDriver{ name } } } } }'
-      + ' deviceSubscription(where:{deviceGatewayDevice:{deviceId:{_eq:' + d + '}}}, first:200){ edges{ node{ id name description updateFrequencySeconds } } } }';
-    gql(q).then(function (r) {
-      if (r.errors) { healthErr = r.errors[0].message; return; }
-      healthErr = null;
-      var e = r.data.deviceGatewayDevice.edges; HEALTH = e.length ? e[0].node : null;
-      SUBS = r.data.deviceSubscription.edges.map(function (x) { return x.node; });
-      renderHealth(); buildTable();
-    }).catch(function (e) { healthErr = e.message; renderHealth(); });
+  function applyHealth(r) {
+    if (!r || r.error) { healthErr = (r && r.error) || 'no health data'; renderHealth(); return; }
+    healthErr = null;
+    var e = (r.deviceGatewayDevice || {}).edges || []; HEALTH = e.length ? e[0].node : null;
+    SUBS = ((r.deviceSubscription || {}).edges || []).map(function (x) { return x.node; });
+    renderHealth(); buildTable();
   }
 
   /* ---------- charts and components: the shared-ui kit ports in kit.js (window.FzKit) ---------- */
@@ -269,21 +689,28 @@
     }
     return d;
   }
-  /* TagTrend look: kit chart theme (series palette, grid, axis, label), 12px ticks */
+  /* TagTrend look: kit chart theme (series palette, grid, axis, label), 12px ticks. Drawn at the card's real pixel width
+     (opts.w), so text is never stretched and every chart has the same tick size whatever its card width. */
+  var DASH = ['', '6 3', '2 3', '10 3 2 3'];
   function trendSvg(series, opts) {
-    var t = K.chartTheme(), W = 640, H = opts.h || 220, L = 52, R = 12, T = 12, B = 26, now = Date.now(), span = (opts.span || 180) * 1000;
+    var t = K.chartTheme(), W = Math.max(240, Math.round(opts.w || 640)), H = opts.h || 220, L = 52, R = 12, T = 12, B = 26, now = Date.now(), span = (opts.span || 180) * 1000;
     var first = Infinity; series.forEach(function (s) { var hs = S[s.key] ? S[s.key].hist : []; if (hs.length) { first = Math.min(first, hs[0][0]); } });
     if (isFinite(first)) { span = Math.max(20000, Math.min(span, (now - first) * 1.05)); }
     var lo = Infinity, hi = -Infinity;
     series.forEach(function (s) { s.pts = (S[s.key] ? S[s.key].hist : []).filter(function (p) { return p[0] >= now - span; }).sort(function (a, b) { return a[0] - b[0]; }); s.pts.forEach(function (p) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }); });
     if (opts.min != null) { lo = Math.min(lo, opts.min); } if (opts.max != null) { hi = Math.max(hi, opts.max); }
+    /* values that are never negative (counts, quantities, or a widget whose min is 0) keep the axis at or above 0 */
+    var floor0 = opts.min === 0 || (isFinite(lo) && lo >= 0);
     if (!isFinite(lo)) { lo = 0; hi = 1; } if (hi - lo < 1e-9) { hi = lo + Math.max(1, Math.abs(lo) * 0.1); lo -= (hi - lo) * 0.5; }
     var pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+    if (floor0 && lo < 0) { lo = 0; }
+    /* tick labels: enough decimals to tell neighbouring ticks apart (PUE 1.205 / 1.210 / 1.215, not 1.21 three times) */
+    var tstep = (hi - lo) / 4, tdp = Math.max(0, Math.min(4, Math.ceil(-Math.log10(tstep) + 0.3)));
     function X(x) { return L + (W - L - R) * (1 - (now - x) / span); } function Y(v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); }
-    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" style="width:100%;height:' + H + 'px;display:block">';
-    for (var g = 0; g <= 4; g++) { var gv = lo + (hi - lo) * g / 4, gy = Y(gv); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="' + t.grid + '" stroke-width="1" vector-effect="non-scaling-stroke"/><text x="' + (L - 8) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="end" font-size="12" fill="' + t.label + '">' + esc(fmt(gv)) + '</text>'; }
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" style="width:100%;height:' + H + 'px;display:block">';
+    for (var g = 0; g <= 4; g++) { var gv = lo + (hi - lo) * g / 4, gy = Y(gv); s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="' + t.grid + '" stroke-width="1" vector-effect="non-scaling-stroke"/><text x="' + (L - 8) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="end" font-size="12" fill="' + t.label + '">' + esc(fmt(gv, tdp)) + '</text>'; }
     s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="' + t.axis + '" stroke-width="1" vector-effect="non-scaling-stroke"/>';
-    for (var k = 0; k <= 3; k++) { var tx = L + (W - L - R) * k / 3; s += '<text x="' + tx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="' + t.label + '">' + (k === 3 ? 'now' : '-' + Math.round((span / 1000) * (1 - k / 3)) + 's') + '</text>'; }
+    for (var k = 0; k <= 3; k++) { var tx = L + (W - L - R) * k / 3; s += '<text x="' + tx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (k === 3 ? 'end' : 'middle') + '" font-size="12" fill="' + t.label + '">' + (k === 3 ? 'now' : '-' + Math.round((span / 1000) * (1 - k / 3)) + 's') + '</text>'; }
     series.forEach(function (sr, i) {
       sr.c = t.series[i % t.series.length];
       if (!sr.pts.length) { return; }
@@ -291,7 +718,8 @@
       if (sr.step) { var st = []; pts.forEach(function (p, j) { if (j) { st.push([p[0], pts[j - 1][1]]); } st.push(p); }); st.push([W - R, pts[pts.length - 1][1]]); pts = st; } else { pts.push([W - R, pts[pts.length - 1][1]]); }
       var line = sr.step ? pts.map(function (p, j) { return (j ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('') : smooth(pts);
       if (series.length === 1) { s += '<path d="' + line + 'L' + pts[pts.length - 1][0].toFixed(1) + ' ' + (H - B) + 'L' + pts[0][0].toFixed(1) + ' ' + (H - B) + 'Z" fill="' + sr.c + '" opacity="0.14"/>'; }
-      s += '<path d="' + line + '" fill="none" stroke="' + sr.c + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"' + (i % 4 === 1 ? ' stroke-dasharray="6 3"' : i % 4 === 2 ? ' stroke-dasharray="2 3"' : '') + '/>';
+      /* each series its own colour and dash, so lines that sit on top of each other (phases A / B / C) stay apart */
+      s += '<path d="' + line + '" fill="none" stroke="' + sr.c + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"' + (DASH[i % 4] ? ' stroke-dasharray="' + DASH[i % 4] + '"' : '') + '/>';
     });
     gid++;
     return s + '</svg>';
@@ -319,7 +747,7 @@
   }
   function buildHealth() {
     root.appendChild(h('div', { class: 'fz-section-title', text: 'Device health' }));
-    root.appendChild(h('div', { class: 'fz-grid' }, [healthCard('hDev', 'Device'), healthCard('hLink', 'Device on gateway'), healthCard('hGw', 'Gateway ' + C.gateway), healthCard('hStream', 'Live stream')]));
+    root.appendChild(h('div', { class: 'fz-grid' }, [healthCard('hDev', 'Device'), healthCard('hLink', 'Device on gateway'), healthCard('hGw', 'Gateway'), healthCard('hStream', 'Live stream')]));
   }
   function setHealth(id, ok, st, ms) {
     var el = document.getElementById(id); if (!el) { return; }
@@ -357,15 +785,16 @@
   function card(w) {
     var label = w.label || sub(w.key).label || w.key, id = 'w' + Object.keys(W).length, o;
     if (TILE[w.type]) { var kt = K.kpiTile(label); o = { w: w, el: kt.el, set: kt.set }; }
-    else { var sc = K.surfaceCard(label, w.type === 'trend' ? (w.unit || '') : w.type === 'tree' ? (w.subtitle || 'Live values, updated as they stream in') : ''); o = { w: w, el: sc.el, body: sc.body };
-      if (w.type === 'tree') { sc.body.style.padding = '0'; o.tree = K.treeView(sc.body, { maxHeight: w.maxHeight || '520px', defaultDepth: w.depth == null ? 1 : w.depth }); } }
+    else { var sc = K.surfaceCard(label, w.type === 'trend' ? (w.unit || '') : w.type === 'tree' ? (w.subtitle || 'Live values, updated as they stream in') : /^amr/.test(w.type) ? (w.subtitle || '') : ''); o = { w: w, el: sc.el, body: sc.body };
+      if (w.type === 'tree') { sc.body.style.padding = '0'; o.tree = K.treeView(sc.body, { maxHeight: w.maxHeight || '520px', defaultDepth: w.depth == null ? 'auto' : w.depth }); } }
     W[id] = o; return o.el;
   }
   function buildSections() {
     (C.sections || []).forEach(function (sec) {
       root.appendChild(h('div', { class: 'fz-section-title', text: sec.title }));
-      var min = { g4: 220, g3: 280, g2: 440, g1: 9999 }[sec.cols || 'g4'] || 220;
-      var grid = h('div', { class: 'fz-grid', style: '--fz-min:' + (min === 9999 ? '100%' : min + 'px') });
+      /* gN: at most N columns (a section of 8 tiles is two rows of 4, as the reference dashboards), fewer when narrow */
+      var cols = sec.cols || 'g4', min = { g4: 220, g3: 280, g2: 440, g1: 9999 }[cols] || 220, ncol = +cols.slice(1) || 4;
+      var grid = h('div', { class: 'fz-grid', style: '--fz-min:' + (min === 9999 ? '100%' : min + 'px') + ';--fz-cols:' + ncol });
       sec.widgets.forEach(function (w) { grid.appendChild(card(w)); });
       root.appendChild(grid);
     });
@@ -414,6 +843,7 @@
   }
   function treeItems(w) {
     var out = [];
+    if (w.source === 'amr') { return amrTree(); }
     if (w.source === 'uns') {
       Object.keys(UNS).forEach(function (dn) { var d = UNS[dn]; Object.keys(d.m).forEach(function (mn) { var mv = d.m[mn]; out.push({ path: [K.humanize(d.area), dn].concat(mn.split('/')), leaf: { value: fmt(mv.v), caption: ago(mv.at), valueHtml: mv.q && mv.q !== 'GOOD' ? K.pill(String(mv.q), { tone: 'warning', size: 'sm' }) + ' ' + esc(fmt(mv.v)) : undefined } }); }); });
     } else if (w.source === 'mtc') {
@@ -441,7 +871,10 @@
       Object.keys(C.subs || {}).forEach(function (k) {
         var srv = SUBS.filter(function (x) { return String(x.id).split('.').pop() === k; })[0];
         var name = (srv && srv.name) || sub(k).label || k;
-        out.push({ path: String(name).split(w.sep || '/').filter(Boolean), leaf: leafFor(k, { title: sub(k).label || name }) });
+        /* S7 symbolic names quote each part ("OEE"."Line"): the tree shows the bare names; w.rename relabels a folder
+           (the Food Plant's PackML "Mirror" folder) */
+        var segs = String(name).split(w.sep || '/').map(function (x) { x = x.replace(/"/g, '').trim(); return (w.rename || {})[x] || x; }).filter(Boolean);
+        out.push({ path: segs, leaf: leafFor(k, { title: sub(k).label || name }) });
       });
     }
     return K.treeFromPaths(out);
@@ -456,7 +889,8 @@
         if (w.type === 'counter' && s.hist && s.hist.length > 1) { var a = s.hist[0], z = s.hist[s.hist.length - 1]; if (z[0] > a[0]) { cap = fmt((z[1] - a[1]) / ((z[0] - a[0]) / 60000), 1) + ' / min · ' + cap; } }
         o.set({ value: fmt(v, w.dp != null ? w.dp : meta.dp), unit: w.unit || meta.unit, caption: esc(cap), sparkline: s.hist && s.hist.length > 1 ? K.sparkline(s.hist.slice(-40).map(function (p) { return p[1]; })) : '' });
       } else if (w.type === 'text') {
-        o.set({ value: v == null ? '-' : String(v), size: 'sm', caption: esc(cap) });
+        /* text (MES time, VIN, alarm text): wraps to two lines, then ellipsizes with the full text as a tooltip */
+        o.set({ value: v == null || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v), size: 'sm', wrap: true, caption: esc(cap) });
       } else if (w.type === 'state') {
         var mp = (w.map || meta.map || {})[String(v)], label = mp ? mp[0] : v == null ? 'No data' : K.humanize(v), tone = v == null ? 'neutral' : toneOf(label, mp && mp[1]);
         o.set({ valueHtml: K.pill(label, { tone: tone, dot: true, size: 'lg' }), status: v == null ? null : tone, caption: esc((v == null ? '' : 'code ' + v + ' · ') + cap) });
@@ -473,8 +907,13 @@
       b.innerHTML = K.angularGauge({ value: n, min: w.min, max: w.max, unit: w.unit, ranges: gaugeRanges(w), format: function (x) { return fmt(x, w.dp); } });
     } else if (w.type === 'trend') {
       var t = K.chartTheme();
-      b.innerHTML = trendSvg(w.series.map(function (x) { return { key: x.key, step: x.step }; }), w)
-        + '<div class="fz-legend">' + w.series.map(function (x, i) { var ss = S[x.key] || {}; return '<span><i style="background:' + t.series[i % t.series.length] + '"></i>' + esc(x.label || sub(x.key).label || x.key) + ' <b>' + esc(fmt(ss.v, x.dp)) + '</b></span>'; }).join('') + '</div>';
+      /* the body's content width (16 px padding each side); the first render, before layout, falls back to 640 */
+      var bw = b.clientWidth ? b.clientWidth - 32 : 0;
+      b.innerHTML = trendSvg(w.series.map(function (x) { return { key: x.key, step: x.step }; }), { h: w.h, span: w.span, min: w.min, max: w.max, w: bw || 640 })
+        + '<div class="fz-legend">' + w.series.map(function (x, i) { var ss = S[x.key] || {}, c = t.series[i % t.series.length], dsh = DASH[i % 4];
+          /* the legend swatch shows the line's dash too */
+          var sw = dsh ? '<svg width="18" height="4" style="margin-right:6px;vertical-align:middle"><line x1="0" y1="2" x2="18" y2="2" stroke="' + c + '" stroke-width="2.5" stroke-dasharray="' + dsh + '"/></svg>' : '<i style="background:' + c + '"></i>';
+          return '<span>' + sw + esc(x.label || sub(x.key).label || x.key) + ' <b>' + esc(fmt(ss.v, x.dp != null ? x.dp : sub(x.key).dp)) + '</b></span>'; }).join('') + '</div>';
     } else if (w.type === 'bits') {
       var arr = v && !Array.isArray(v) && v.values ? v.values : v;
       b.innerHTML = Array.isArray(arr) ? K.pillGroup(w.names.map(function (nm, i) {
@@ -485,11 +924,11 @@
     } else if (w.type === 'uns') {
       var devs = Object.keys(UNS).sort();
       /* EntityCard per UNS device: title, area subtitle, message count pill, metric rows */
-      b.innerHTML = devs.length ? '<div class="fz-grid" style="--fz-min:240px">' + devs.map(function (dn) {
+      b.innerHTML = devs.length ? '<div class="fz-grid" style="--fz-min:240px;--fz-cols:24">' + devs.map(function (dn) {
         var d = UNS[dn], ms = Object.keys(d.m).sort().slice(0, w.max || 7);
         return '<div class="fz-card" style="padding:16px"><div style="display:flex;align-items:flex-start;gap:12px"><div style="min-width:0;flex:1"><div style="font-size:16px;font-weight:500;line-height:1.3">' + esc(dn) + '</div><div class="fz-supporting">' + esc(K.humanize(d.area)) + ' · ' + ago(d.at) + '</div></div>'
           + K.pill(String(d.count), { tone: 'info', size: 'sm', title: d.count + ' messages' }) + '</div>'
-          + '<dl class="fz-meta">' + ms.map(function (mn) { return '<dt title="' + esc(mn) + '">' + esc(mn) + '</dt><dd>' + esc(fmt(d.m[mn].v)) + '</dd>'; }).join('') + '</dl></div>';
+          + '<dl class="fz-meta">' + ms.map(function (mn) { var mv = kv(d.m[mn].v); return '<dt title="' + esc(mn) + '">' + breakAtSlash(mn) + '</dt><dd title="' + esc(mv) + '">' + esc(mv) + '</dd>'; }).join('') + '</dl></div>';
       }).join('') + '</div>' : '<div class="fz-empty">Waiting for UNS messages</div>';
     } else if (w.type === 'conditions') {
       var cs = Array.isArray(v) ? v : [];
@@ -498,10 +937,21 @@
         : K.pill('All conditions normal', { tone: 'ok', dot: true, size: 'lg' }) + '<div class="fz-caption" style="margin-top:6px">' + ago(s.at) + '</div>';
     } else if (w.type === 'progress') {
       /* a value against a range, as a bar: batch / cycle progress, fill level, utilisation */
+      /* the bar runs the full card width; a "nn %" beside it only when it is the value itself (a 0-100 % scale), otherwise
+         the scale goes in the caption, so the bar and the number never disagree (ABV 5.75 % on a 0-9 % scale) */
       var plo = w.min || 0, phi = w.max != null ? w.max : 100, pct = n == null ? 0 : Math.max(0, Math.min(100, 100 * (n - plo) / ((phi - plo) || 1)));
-      b.innerHTML = '<div style="font-size:28px;font-weight:400;line-height:1.2">' + esc(fmt(v, w.dp != null ? w.dp : meta.dp)) + ' <span class="fz-supporting">' + esc(w.unit || meta.unit || '') + '</span></div>'
-        + '<div class="fz-bars"><div class="row"><span>' + esc(w.caption || '') + '</span><div><i style="width:' + pct.toFixed(1) + '%"></i></div><b>' + pct.toFixed(0) + '%</b></div></div><div class="fz-caption">' + ago(s.at) + '</div>';
+      var pu = w.unit || meta.unit || '', pdp = w.dp != null ? w.dp : meta.dp, isPct = pu === '%' && plo === 0 && phi === 100;
+      var scale = isPct ? '' : 'scale ' + fmt(plo, pdp) + '–' + fmt(phi, pdp) + (pu ? ' ' + pu : '');
+      b.innerHTML = '<div style="font-size:28px;font-weight:400;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(fmt(v, pdp) + (pu ? ' ' + pu : '')) + '">' + esc(fmt(v, pdp)) + ' <span class="fz-supporting">' + esc(pu) + '</span></div>'
+        + '<div class="fz-bars"><div class="row" title="' + esc(fmt(v, pdp) + (pu ? ' ' + pu : '') + (scale ? ' on ' + scale : '')) + '"><div><i style="width:' + pct.toFixed(1) + '%"></i></div>' + (isPct ? '<b>' + esc(fmt(n == null ? null : Math.max(0, Math.min(100, n)), 0)) + ' %</b>' : '') + '</div></div>'
+        + '<div class="fz-caption">' + esc([w.caption, scale, ago(s.at)].filter(Boolean).join(' · ')) + '</div>';
     } else if (w.type === 'heatmap') { heatmap(w, b, o.el);
+    } else if (w.type === 'amrmap') { amrMap(w, b, o.el);
+    } else if (w.type === 'amrrequest') { amrRequest(w, b, o.el);
+    } else if (w.type === 'amrrobots') { amrRobots(b);
+    } else if (w.type === 'amrmissions') { amrMissions(w, b);
+    } else if (w.type === 'amralerts') { amrAlerts(b);
+    } else if (w.type === 'amrevents') { amrEvents(b);
     } else if (w.type === 'sparkplug') {
       var src = w.by === 'node' ? SPB.nodes : SPB.types, ks = Object.keys(src).sort(function (x, y) { return src[y] - src[x]; }).slice(0, 10), mx = ks.length ? src[ks[0]] : 1;
       b.innerHTML = ks.length ? '<div class="fz-bars">' + ks.map(function (k) { return '<div class="row"><span title="' + esc(k) + '">' + esc(k) + '</span><div><i style="width:' + (100 * src[k] / mx).toFixed(1) + '%"></i></div><b>' + src[k] + '</b></div>'; }).join('') + '</div>' : '<div class="fz-empty">Waiting for Sparkplug messages</div>';
@@ -544,7 +994,7 @@
   }
   function bindTabs(b, el, w) { Array.prototype.forEach.call(b.querySelectorAll('.hmtabs button'), function (bt) { bt.onclick = function () { el.__metric = bt.getAttribute('data-m'); heatmap(w, b, el); }; }); }
   function widgetKeys(w) {
-    if (w.type === 'heatmap') { return ['__hm']; } return w.type === 'trend' ? w.series.map(function (x) { return x.key; }) : w.type === 'uns' ? ['__uns'] : w.type === 'sparkplug' ? ['__spb'] : [w.key]; }
+    if (w.type === 'heatmap') { return ['__hm']; } if (/^amr/.test(w.type)) { return ['__amr']; } return w.type === 'trend' ? w.series.map(function (x) { return x.key; }) : w.type === 'uns' ? ['__uns'] : w.type === 'sparkplug' ? ['__spb'] : [w.key]; }
   function frame() {
     if (C.kind === 'mtc' && Object.keys(S).filter(function (k) { return k.indexOf('v:') === 0; }).length !== dynCount) { buildTable(); }
     var d = dirty; dirty = {};
@@ -556,7 +1006,8 @@
     Object.keys(rowEls).forEach(function (k) {
       var tr = rowEls[k], s = S[k];
       if (d[k]) { tr.children[1].textContent = shortVal(k); tr.children[2].innerHTML = spark(k); tr.children[3].textContent = s ? s.count.toLocaleString() : '0'; }
-      tr.children[4].textContent = s ? ago(s.at) : 'never';
+      /* a retained topic (VDA 5050 connection, factsheet) is sent once when the publisher connects, not again while the page is open */
+      tr.children[4].textContent = s ? ago(s.at) : sub(k).retained ? 'retained, not resent' : 'never';
     });
     renderStream();
   }
@@ -579,10 +1030,10 @@
   }
 
   buildHeader(); buildHealth(); buildSections(); buildTableShell();
-  root.appendChild(h('div', { class: 'foot', html: '<span>Binding ' + streams().map(function (st) { return esc(bindingKey(st)); }).join(' · ') + '</span><span>Fuuz native device subscription · ' + esc(C.device) + ' on ' + esc(C.gateway) + '</span>' }));
+  root.appendChild(h('div', { class: 'foot', html: '<span>Inline web flows: ' + streams().map(function (st) { return esc(streamLabel(st)); }).join(' · ') + '</span><span>Fuuz native device subscription · ' + esc(C.device) + ' on ' + esc(C.gateway) + '</span>' }));
   Object.keys(W).forEach(function (id) { renderWidget(W[id]); });
-  /* Starting values, read through the gateway by the same flow in seedOnly mode. Requested after the page is up so a
-     slow device can't hold the screen; values the live stream already delivered win. Not counted as updates. */
+  /* Starting values, read through the gateway by the same flow in seedOnly mode (the screen's seed form loads them
+     after the page is up, so a slow device can't hold the screen); values the live stream already delivered win. Not counted as updates. */
   function applySeed(seed) {
     var t = Date.now();
     Object.keys(seed || {}).forEach(function (k) {
@@ -595,24 +1046,8 @@
     });
   }
   applySeed(window.__SEED__);
-  function loadSeed() {
-    if (C.kind === 'mqtt' || C.kind === 'mtc') { return; }   /* nothing to read: these stream everything */
-    /* the page's device and every other device a register/tag stream reads (e.g. the energy dashboard's drive):
-       drivers that publish on change never send a value that doesn't change, so read each once */
-    var devs = [C.device];
-    streams().forEach(function (st) { if (st && st.device && !st.subKey && devs.indexOf(st.device) < 0) { devs.push(st.device); } });
-    /* retried: a dropped request (flaky link to the tenant) would leave values that never change blank */
-    function seedOf(dev, tries) {
-      fetch(API + '/orchestration/executeFlow', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() },
-        body: JSON.stringify({ flowId: 'simsDeviceDashboard', payload: { device: dev, seedOnly: true } }) })
-        .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
-        .then(function (j) { var s = j && j.data && j.data.seed; if (typeof s === 'string') { s = JSON.parse(s); } applySeed(s); })
-        .catch(function () { if (tries > 1) { setTimeout(function () { seedOf(dev, tries - 1); }, 3000); } });
-    }
-    devs.forEach(function (dev) { seedOf(dev, 3); });
-  }
-  connect(); loadHealth(); loadSeed();
-  setInterval(loadHealth, 15000);
+  /* starting values (the seed form), health and live values all arrive through the bridge */
+  startBridge();
   setInterval(frame, 500);
   setInterval(fit, 700); fit();
 })();
