@@ -1,0 +1,39 @@
+# One landing page for every running simulator, reachable from your tailnet.
+#
+#   node gen.mjs                    # discover the running sims -> site/services.json + Caddyfile
+#   docker compose up -d
+#   docker compose logs tailscale   # first run only: open the "To authenticate, visit" link and approve
+#
+# Then browse to http://fuuz-sims/ from any device on your tailnet (MagicDNS), or http://localhost:8099/ here.
+# Each sim keeps its own port: http://fuuz-sims:7011/ reaches the sim on this machine's localhost:7011.
+# Rerun gen.mjs and `docker compose restart portal` after adding or removing simulators.
+name: fuuz-sims-portal
+
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    hostname: ${TS_HOSTNAME:-fuuz-sims}
+    environment:
+      TS_HOSTNAME: ${TS_HOSTNAME:-fuuz-sims}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+      TS_AUTHKEY: ${TS_AUTHKEY:-}          # optional; without it, sign in once with the link in the logs
+      TS_EXTRA_ARGS: ${TS_EXTRA_ARGS:-}
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun:/dev/net/tun]
+    volumes: [tailscale-state:/var/lib/tailscale]
+    ports: ["${PORTAL_PORT:-8099}:80"]     # the landing page on this machine too
+    extra_hosts: ["host.docker.internal:host-gateway"]   # Linux hosts; Docker Desktop resolves it already
+    restart: unless-stopped
+
+  portal:
+    image: caddy:2-alpine
+    network_mode: service:tailscale        # listens on the tailnet address
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv:ro
+    depends_on: [tailscale]
+    restart: unless-stopped
+
+volumes:
+  tailscale-state:

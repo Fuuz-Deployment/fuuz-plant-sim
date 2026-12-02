@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Fuuz simulators</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171b21; --line: #262c35; --text: #e6e9ee; --muted: #8b95a3;
+    --accent: #4ea1ff; --up: #3fb950; --down: #f85149; --wait: #6e7681;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f6f7f9; --panel: #fff; --line: #e1e4e8; --text: #1f2328; --muted: #636c76; --accent: #0969da; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line);
+           padding: 14px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  .summary { color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=search] { margin-left: auto; width: min(320px, 100%); padding: 7px 10px; border-radius: 6px;
+           border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; }
+  main { padding: 8px 24px 40px; max-width: 1400px; margin: 0 auto; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 24px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+          display: flex; flex-direction: column; gap: 8px; }
+  .card:has(a.main:hover) { border-color: var(--accent); }
+  .top { display: flex; gap: 10px; align-items: flex-start; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--wait); margin-top: 6px; flex: none; }
+  .dot.up { background: var(--up); } .dot.down { background: var(--down); }
+  a.main { color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; }
+  a.main:hover { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 12px; }
+  .sub code { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px; }
+  .links a { font-size: 12px; color: var(--accent); text-decoration: none; border: 1px solid var(--line);
+             border-radius: 4px; padding: 2px 7px; font-variant-numeric: tabular-nums; }
+  .links a:hover { border-color: var(--accent); }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; padding: 0 24px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fuuz simulators</h1>
+  <span class="summary" id="summary">loading…</span>
+  <input type="search" id="q" placeholder="Filter by name, protocol or port" autocomplete="off">
+</header>
+<main id="main"></main>
+<footer id="foot"></footer>
+<script>
+const host = location.hostname, proto = location.protocol;
+const url = (port) => `${proto}//${host}:${port}/`;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let services = [];
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const shown = services.filter(s => !q || [s.title, s.service, s.protocol, s.group, ...s.links.map(l => l.port)].join(' ').toLowerCase().includes(q));
+  const groups = [...new Set(shown.map(s => s.group))];
+  document.getElementById('main').innerHTML = shown.length ? groups.map(g => `
+    <h2>${esc(g)}</h2>
+    <div class="grid">${shown.filter(s => s.group === g).map(s => {
+      const main = s.links[0];
+      return `<div class="card" data-id="${esc(s.id)}">
+        <div class="top"><span class="dot" data-port="${main.port}" title="checking"></span>
+          <div><a class="main" href="${url(main.port)}" target="_blank" rel="noopener">${esc(s.title)}</a>
+          <div class="sub"><code>${esc(s.service)}</code>${s.version ? ' · v' + esc(s.version) : ''}</div></div></div>
+        <div class="links">${s.links.map(l => `<a href="${url(l.port)}" target="_blank" rel="noopener" title="${esc(l.role)}">${esc(l.role)} :${l.port}</a>`).join('')}</div>
+      </div>`; }).join('')}</div>`).join('') : '<div class="empty">Nothing matches.</div>';
+  paint();
+}
+
+const state = {};
+function paint() {
+  document.querySelectorAll('.dot').forEach(d => {
+    const v = state[d.dataset.port];
+    d.className = 'dot' + (v === true ? ' up' : v === false ? ' down' : '');
+    d.title = v === true ? 'responding' : v === false ? 'not responding' : 'checking';
+  });
+  const vals = services.map(s => state[s.links[0].port]);
+  const up = vals.filter(v => v === true).length, down = vals.filter(v => v === false).length;
+  document.getElementById('summary').textContent = `${services.length} services · ${up} up` + (down ? ` · ${down} down` : '');
+}
+
+async function check() {
+  await Promise.all(services.map(async s => {
+    const p = s.links[0].port;
+    try { const r = await fetch(`/probe/${p}/`, { cache: 'no-store', signal: AbortSignal.timeout(4000) }); state[p] = r.status < 500; }
+    catch { state[p] = false; }
+  }));
+  paint();
+}
+
+fetch('services.json', { cache: 'no-store' }).then(r => r.json()).then(j => {
+  services = j.services;
+  document.getElementById('foot').textContent = `Service list generated ${new Date(j.generated).toLocaleString()} · status refreshes every 15 s`;
+  render(); check(); setInterval(check, 15000);
+});
+document.getElementById('q').addEventListener('input', render);
+</script>
+</body>
+</html>
