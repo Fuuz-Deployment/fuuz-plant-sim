@@ -6,7 +6,8 @@
 #
 # Then browse to http://fuuz-sims/ from any device on your tailnet (MagicDNS), or http://localhost:8099/ here.
 # Each sim keeps its own port: http://fuuz-sims:7011/ reaches the sim on this machine's localhost:7011.
-# Rerun gen.mjs and `docker compose restart portal` after adding or removing simulators.
+# After adding or removing simulators: node gen.mjs && docker compose exec portal caddy reload --config /etc/caddy/Caddyfile
+# (a reload, not a restart). If you restart or recreate the tailscale service by hand, restart portal too.
 name: fuuz-sims-portal
 
 services:
@@ -15,10 +16,18 @@ services:
     hostname: ${TS_HOSTNAME:-fuuz-sims}
     environment:
       TS_HOSTNAME: ${TS_HOSTNAME:-fuuz-sims}
-      TS_STATE_DIR: /var/lib/tailscale
-      TS_USERSPACE: "false"
       TS_AUTHKEY: ${TS_AUTHKEY:-}          # optional; without it, sign in once with the link in the logs
       TS_EXTRA_ARGS: ${TS_EXTRA_ARGS:-}
+    # Run tailscaled and `tailscale up` directly rather than the image's containerboot: containerboot gives
+    # interactive sign-in 60 s, then exits and the restart issues a new link, so a link is stale before you
+    # can approve it. `tailscale up` here waits as long as it takes; the state volume keeps the sign-in.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        tailscaled --statedir=/var/lib/tailscale &
+        until [ -S /var/run/tailscale/tailscaled.sock ]; do sleep 0.5; done
+        tailscale up --hostname="$${TS_HOSTNAME}" $${TS_AUTHKEY:+--authkey="$${TS_AUTHKEY}"} $${TS_EXTRA_ARGS} || exit 1
+        wait
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun:/dev/net/tun]
     volumes: [tailscale-state:/var/lib/tailscale]
@@ -32,7 +41,10 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./site:/srv:ro
-    depends_on: [tailscale]
+    # sharing tailscale's network namespace means a recreated/restarted tailscale container leaves this one
+    # on a dead namespace (nothing answers); restart: true makes compose restart it alongside
+    depends_on:
+      tailscale: { condition: service_started, restart: true }
     restart: unless-stopped
 
 volumes:
