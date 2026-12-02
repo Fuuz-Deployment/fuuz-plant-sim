@@ -27,6 +27,7 @@
     "apps/mqtt-auto-plant",
     "apps/openprotocol-torque",
     "apps/omron-nx",
+    "apps/bms-building",
     "apps/sap-ecc"
   ],
   "scripts": {
