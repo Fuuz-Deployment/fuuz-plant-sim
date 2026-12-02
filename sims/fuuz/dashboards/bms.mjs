@@ -60,7 +60,7 @@ const ITEMS = [
 ].map(([p, key]) => ({ path: p, key }));
 
 export const BMS = {
-  package: 'simsBms', module: 'simsBms', screenId: 'plantSimBmsDashboard', menuIcon: 'building', device: 'simsBmsModbus', gateway: G,
+  package: 'simsBms', module: 'simsBms', screenId: 'plantSimBuildingManagementDashboard', menuIcon: 'building', device: 'simsBmsModbus', gateway: G,
   driverType: 'modbus', driver: 'modbusTCP', subType: 'modbusValues',
   screen: 'Plant Sim Building Management Dashboard', route: 'Building Management Dashboard', icon: 'plc',
   title: 'ACME Columbus · Building 1 BMS', subtitle: 'Building automation controller on Modbus TCP · air handlers, VAV zones, chiller, tower, boiler, lighting and metering',
