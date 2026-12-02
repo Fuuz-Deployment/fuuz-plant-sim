@@ -152,7 +152,7 @@ const node = (resolvedName, props, name, parent, nodes = [], isCanvas = true) =>
      - the seed form (simsDeviceDashboard {seedOnly}: the starting values of devices that publish on change);
      - AMR: the native mission request form (Options inputs and a Flow Button) and its inline flow.
    The fields sit in a hidden container; the page (same-origin iframe) watches them by their data-data-path. */
-export const BRIDGE = { feed: 'simsFeed', health: 'simsHealth', seed: 'simsSeed', amrReply: 'simsAmrReply' };
+export const BRIDGE = { feed: 'simsFeed', health: 'simsHealth', seed: 'simsSeed', amrReply: 'simsAmrReply', site: 'simsSite' };
 /* the Container's own Hide: display none, with its forms still mounted (they load, and the page reads their text) */
 const HIDDEN = { hidden: true, padding: 0, margin: 0 };
 const NO_SEED = new Set(['mqtt', 'mtc', 'amr']);   /* these stream everything; nothing to read once */
@@ -235,6 +235,12 @@ export function screen(d) {
       $s := $executeFlow("${FLOW_ID}", { "device": $d, "seedOnly": true }).data.seed; $type($s) = "string" ? $eval($s) : {} ) })))) }`;
     bridgeForms.push(put(seedForm, node('Form', formProps(seed, true), seedForm, null, [inBox(P + 'SeedBox', put(P + 'SeedText', text(P + 'SeedText', seedForm, BRIDGE.seed)))])));
   }
+  /* site context (d.site): its flow fetches map, weather and news through HTTP connections; reloaded every everyS */
+  const siteForm = P + 'Site';
+  if (d.site) {
+    bridgeForms.push(put(siteForm, node('Form', formProps(`{ "${BRIDGE.site}": $executeFlow("${d.site.flow}", ${JSON.stringify(d.site.payload)}).data.site }`, true), siteForm, null,
+      [inBox(P + 'SiteBox', put(P + 'SiteText', text(P + 'SiteText', siteForm, BRIDGE.site)))])));
+  }
   const bridge = put(P + 'Bridge', node('Container', box(HIDDEN), P + 'Bridge', null, bridgeForms));
   /* inline web flows: one Device Subscription per stream into the feed field; the health reload loop */
   const flows = streamsOf(d).map((st, i) => {
@@ -255,11 +261,19 @@ export function screen(d) {
     { id: 'wait', name: 'Wait 15 s', type: 'delay', logging: LOG, data: { delay: 15000, nextNodes: ['load'] } },
     { id: 'load', name: 'Load Health Form', type: 'loadFormData', logging: LOG, data: { screenElementTransform: JSON.stringify(healthForm), nextNodes: ['wait'] } }
   ]));
+  if (d.site) {
+    const ms = Math.max(60, d.site.everyS || 600) * 1000;
+    flows.push(inlineFlow(`inline_${P}SiteLoop`, `Site context every ${ms / 60000} min`, `Reloads the site form (${d.site.flow}: map, weather, forecast, news) every ${ms / 60000} min while the screen is open.`, [
+      { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['wait'] } },
+      { id: 'wait', name: 'Wait', type: 'delay', logging: LOG, data: { delay: ms, nextNodes: ['load'] } },
+      { id: 'load', name: 'Load Site Form', type: 'loadFormData', logging: LOG, data: { screenElementTransform: JSON.stringify(siteForm), nextNodes: ['wait'] } }
+    ]));
+  }
   const top = [];
   if (d.kind === 'amr') { const a = amrRequest(d, P + 'Request', put); top.push(a.form); flows.push(...a.flows); }
   const rootProps = { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false,
     flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' },
-    pageLoadDataFlowIds: [`inline_${P}HealthLoop`] };
+    pageLoadDataFlowIds: [`inline_${P}HealthLoop`, ...(d.site ? [`inline_${P}SiteLoop`] : [])] };
   put('dashForm', node('Form', formProps('$executeFlow("' + FLOW_ID + '", { "device": "' + d.device + '", "theme": $metadata.settings.ThemeMode })', true), form, null, ['dashInner']));
   put('dashInner', node('Container', box({}), P + 'DashboardInner', 'dashForm', ['dashDisplay']));
   put('dashDisplay', node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'null', label: 'None' }, dataPath: 'data.markdown', formElement: form,

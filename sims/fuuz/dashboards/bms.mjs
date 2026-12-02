@@ -3,6 +3,7 @@
  * devices.mjs. The device is a modbusTCP read of the README's register blocks (tools/fuuz-wire-bms.mjs); every 32-bit
  * value is high word first, so each float derive carries order 'abcd'.
  */
+import { SITE_FLOW, BMS_SITE, sitePayload } from './bms-site.mjs';
 const G = 'plant-sim-gateway';
 const GREEN = '#2e7d32', AMBER = '#ed6c02', RED = '#d32f2f', BLUE = '#0288d1', GREY = '#757575', PURPLE = '#3949ab', TEAL = '#00897b';
 
@@ -64,7 +65,10 @@ export const BMS = {
   driverType: 'modbus', driver: 'modbusTCP', subType: 'modbusValues',
   screen: 'Plant Sim Building Management Dashboard', route: 'Building Management Dashboard', icon: 'plc',
   title: 'ACME Columbus · Building 1 BMS', subtitle: 'Building automation controller on Modbus TCP · air handlers, VAV zones, chiller, tower, boiler, lighting and metering',
-  chips: ['Modbus TCP', 'modbusTCP', 'Unit 1', '11 blocks', 'ABCD floats'],
+  chips: ['Modbus TCP', 'modbusTCP', 'Unit 1', '11 blocks', 'ABCD floats', 'NWS + Google News + OSM'],
+  /* the Site section: fetched in the cloud through HTTP connections (bms-site.mjs) */
+  site: { flow: SITE_FLOW, payload: sitePayload(), everyS: 600, name: BMS_SITE.name, news: BMS_SITE.news },
+  flows: [SITE_FLOW],
   subs: {
     BLD: { label: 'Building block', note: 'Input 0+46' }, AHU1: { label: 'AHU-1 block', note: 'Input 100+42' }, AHU2: { label: 'AHU-2 block', note: 'Input 150+42' },
     ZONES1: { label: 'Zones Z101-Z104', note: 'Input 200+80' }, ZONES2: { label: 'Zones Z201-Z204', note: 'Input 280+80' }, PLANT: { label: 'Central plant block', note: 'Input 400+60' },
@@ -90,6 +94,11 @@ export const BMS = {
     METER: [F('kw', 0), { key: 'kwh', i: 2, u32: true, order: 'abcd' }, F('demand', 4), F('peak', 6), F('pf', 8), F('hvacKw', 14), F('lightKw', 16), F('plugKw', 18), F('kwhToday', 20), F('waterGpm', 22), F('gasMeterCfh', 30), F('thermsToday', 34)]
   },
   sections: [
+    { title: 'Site: ' + BMS_SITE.name + ', ' + BMS_SITE.address, cols: 'g4', widgets: [
+      { type: 'sitemap', label: 'Location', subtitle: 'OpenStreetMap' },
+      { type: 'siteweather', label: 'Weather now', subtitle: 'US National Weather Service' },
+      { type: 'siteforecast', label: 'Forecast', subtitle: 'NWS 7-day' },
+      { type: 'sitenews', label: 'News', subtitle: 'Google News' } ] },
     { title: 'Building and weather', cols: 'g4', widgets: [
       { type: 'state', key: 'bldMode', label: 'Building mode', map: BLD_MODE },
       { type: 'gauge', key: 'oat', label: 'Outside air', unit: '°F', min: -10, max: 110, dp: 1, bands: [[-10, BLUE], [32, TEAL], [85, AMBER], [95, RED]] },
@@ -103,7 +112,7 @@ export const BMS = {
       { type: 'state', key: 'chState', label: 'Chiller-1', map: CH_STATE },
       { type: 'gauge', key: 'chws', label: 'Chilled water supply', unit: '°F', min: 36, max: 70, dp: 1, bands: [[36, BLUE], [40, TEAL], [48, AMBER], [55, RED]] },
       { type: 'progress', key: 'tons', label: 'Chiller load', unit: 'tons', min: 0, max: 150, dp: 1, caption: '150-ton water-cooled' },
-      { type: 'gauge', key: 'cws', label: 'Condenser water supply', unit: '°F', min: 55, max: 105, dp: 1, bands: [[55, BLUE], [65, TEAL], [90, AMBER], [95, RED]] },
+      { type: 'gauge', key: 'cws', label: 'Condenser water supply', unit: '°F', min: 40, max: 105, dp: 1, bands: [[55, BLUE], [65, TEAL], [90, AMBER], [95, RED]] },
       { type: 'state', key: 'blrState', label: 'Boiler-1', map: BLR_STATE },
       { type: 'gauge', key: 'hws', label: 'Hot water supply', unit: '°F', min: 60, max: 200, dp: 1, bands: [[60, GREY], [120, TEAL], [190, AMBER]] },
       { type: 'progress', key: 'fire', label: 'Boiler firing rate', unit: '%', min: 0, max: 100, dp: 0 },

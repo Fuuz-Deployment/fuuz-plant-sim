@@ -644,6 +644,7 @@
     });
     watchField('simsHealth', function (t) { applyHealth(JSON.parse(t)); });
     watchField('simsSeed', function (t) { applySeed(JSON.parse(t)); });
+    if (C.site) { watchField('simsSite', function (t) { var v = JSON.parse(t); SITE = typeof v === 'string' ? JSON.parse(v) : v; SITE.__at = Date.now(); dirty.__site = 1; }); }
     if (C.kind === 'amr') { watchField('simsAmrReply', function (t) { amrReply(JSON.parse(t)); }); }
     setInterval(function () { connected = feedOn(); }, 1000);
   }
@@ -778,6 +779,39 @@
       + '<div class="fz-caption">' + (lastErr ? esc(lastErr) : rt + ' msg/s · ' + total.toLocaleString() + ' messages') + '</div>';
     setHealth('hStream', lastErr ? false : connected && fresh ? true : null, lastErr ? 'Error' : connected ? (fresh ? 'Streaming' : 'Waiting') : 'Connecting',
       total.toLocaleString() + ' messages · ' + Object.keys(S).filter(function (k) { return C.subs && C.subs[k]; }).length + ' of ' + Object.keys(C.subs || {}).length + ' subscriptions reporting<br><span class="fz-caption">last message ' + ago(lastMsgAt) + '</span>');
+  }
+
+  /* ── site context (C.site): map, observed weather, forecast and news, fetched in the cloud by the layout's site flow
+     through HTTP connections and handed over in the hidden field simsSite. Map tiles arrive as base64 PNGs. ── */
+  var SITE = null;
+  function siteWidget(w, b) {
+    var x = SITE;
+    if (!x) { b.innerHTML = '<div class="fz-caption">Waiting for the site context (' + esc(C.site.flow) + ')…</div>'; return; }
+    var errs = (x.errors || []).length ? '<div class="fz-caption" style="color:var(--mes-error, #d32f2f)">' + esc(x.errors.join(' · ')) + '</div>' : '';
+    var when = '<div class="fz-caption">fetched ' + ago(x.__at) + (x.fetchedAt ? ' · ' + esc(String(x.fetchedAt).slice(11, 16)) + ' UTC' : '') + '</div>';
+    if (w.type === 'sitemap') {
+      var m = x.map || {}, L = x.location || {}, tl = (m.tiles || []).filter(function (t) { return t.png; });
+      var mk = m.marker || { x: 256, y: 256 };
+      b.innerHTML = (tl.length ? '<div style="position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;border-radius:6px;background:#dfe3e6">'
+        + tl.map(function (t) { return '<img alt="" src="data:image/png;base64,' + t.png + '" style="position:absolute;left:' + (t.dx * 50) + '%;top:' + (t.dy * 50) + '%;width:50%;height:50%">'; }).join('')
+        + '<div title="' + esc(C.site.name || '') + '" style="position:absolute;left:' + (mk.x / 5.12) + '%;top:' + (mk.y / 5.12) + '%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#d32f2f;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)"></div>'
+        + '<div style="position:absolute;right:0;bottom:0;background:rgba(255,255,255,.8);color:#333;font-size:10px;padding:1px 4px">' + esc(m.attribution || '') + '</div></div>'
+        : '<div class="fz-caption">No map tiles</div>')
+        + '<div style="margin-top:6px;font-weight:500">' + esc(C.site.name || '') + '</div><div class="fz-caption">' + esc([L.city, L.state].filter(Boolean).join(', ')) + ' · ' + fmt(L.lat, 4) + ', ' + fmt(L.lon, 4) + (L.office ? ' · NWS ' + esc(L.office) : '') + '</div>' + errs;
+    } else if (w.type === 'siteweather') {
+      var o = x.observation || {}, bo = S.oat ? S.oat.n : null, d = bo != null && o.tempF != null ? bo - o.tempF : null;
+      var row = function (k, v) { return '<tr><td class="fz-supporting">' + k + '</td><td style="text-align:right;font-weight:500">' + v + '</td></tr>'; };
+      b.innerHTML = '<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:32px;font-weight:600">' + fmt(o.tempF, 1) + '</span><span>°F</span><span class="fz-supporting">' + esc(o.text || '') + '</span></div>'
+        + '<table class="fz-table"><tbody>' + row('Humidity', fmt(o.rh, 0) + ' %') + row('Dew point', fmt(o.dewpointF, 1) + ' °F') + row('Wind', fmt(o.windMph, 0) + ' mph' + (o.windDir != null ? ' from ' + fmt(o.windDir, 0) + '°' : ''))
+        + row('Pressure', fmt(o.pressureInHg, 2) + ' inHg') + row('Building OAT sensor', fmt(bo, 1) + ' °F' + (d != null ? ' (' + (d >= 0 ? '+' : '') + fmt(d, 1) + ')' : '')) + '</tbody></table>'
+        + '<div class="fz-caption">NWS station ' + esc(o.station || '-') + (o.time ? ' · observed ' + esc(String(o.time).slice(11, 16)) + ' UTC' : '') + '</div>' + when;
+    } else if (w.type === 'siteforecast') {
+      var f = x.forecast || [];
+      b.innerHTML = f.length ? '<table class="fz-table"><tbody>' + f.map(function (p) { return '<tr><td style="font-weight:500">' + esc(p.name) + '</td><td style="text-align:right">' + fmt(p.tempF, 0) + ' °F</td><td class="fz-supporting">' + esc(p.short) + (p.rain ? ' · ' + fmt(p.rain, 0) + '% rain' : '') + '</td></tr>'; }).join('') + '</tbody></table>' + when : '<div class="fz-caption">No forecast</div>' + errs;
+    } else if (w.type === 'sitenews') {
+      var n = x.news || [];
+      b.innerHTML = n.length ? '<div class="amr-scroll"><table class="fz-table"><tbody>' + n.map(function (a) { return '<tr><td><a href="' + esc(a.link) + '" target="_blank" rel="noopener noreferrer" style="color:inherit;font-weight:500;text-decoration:none">' + esc(a.title) + '</a><div class="fz-caption">' + esc(a.source || '') + (a.time ? ' · ' + esc(String(a.time).slice(0, 16)) : '') + '</div></td></tr>'; }).join('') + '</tbody></table></div><div class="fz-caption">Google News RSS · ' + esc(C.site.news || '') + '</div>' : '<div class="fz-caption">No news</div>' + errs;
+    }
   }
 
   /* one kit component per widget: KpiTile for values, SurfaceCard for gauges, trends and lists */
@@ -952,6 +986,7 @@
     } else if (w.type === 'amrmissions') { amrMissions(w, b);
     } else if (w.type === 'amralerts') { amrAlerts(b);
     } else if (w.type === 'amrevents') { amrEvents(b);
+    } else if (/^site/.test(w.type)) { siteWidget(w, b);
     } else if (w.type === 'sparkplug') {
       var src = w.by === 'node' ? SPB.nodes : SPB.types, ks = Object.keys(src).sort(function (x, y) { return src[y] - src[x]; }).slice(0, 10), mx = ks.length ? src[ks[0]] : 1;
       b.innerHTML = ks.length ? '<div class="fz-bars">' + ks.map(function (k) { return '<div class="row"><span title="' + esc(k) + '">' + esc(k) + '</span><div><i style="width:' + (100 * src[k] / mx).toFixed(1) + '%"></i></div><b>' + src[k] + '</b></div>'; }).join('') + '</div>' : '<div class="fz-empty">Waiting for Sparkplug messages</div>';
@@ -994,7 +1029,7 @@
   }
   function bindTabs(b, el, w) { Array.prototype.forEach.call(b.querySelectorAll('.hmtabs button'), function (bt) { bt.onclick = function () { el.__metric = bt.getAttribute('data-m'); heatmap(w, b, el); }; }); }
   function widgetKeys(w) {
-    if (w.type === 'heatmap') { return ['__hm']; } if (/^amr/.test(w.type)) { return ['__amr']; } return w.type === 'trend' ? w.series.map(function (x) { return x.key; }) : w.type === 'uns' ? ['__uns'] : w.type === 'sparkplug' ? ['__spb'] : [w.key]; }
+    if (w.type === 'heatmap') { return ['__hm']; } if (/^amr/.test(w.type)) { return ['__amr']; } if (/^site/.test(w.type)) { return ['__site', 'oat']; } return w.type === 'trend' ? w.series.map(function (x) { return x.key; }) : w.type === 'uns' ? ['__uns'] : w.type === 'sparkplug' ? ['__spb'] : [w.key]; }
   function frame() {
     if (C.kind === 'mtc' && Object.keys(S).filter(function (k) { return k.indexOf('v:') === 0; }).length !== dynCount) { buildTable(); }
     var d = dirty; dirty = {};

@@ -396,7 +396,10 @@
         "ZONES1",
         "ZONES2"
       ],
-      "versionNotes": "1.0.0: first release. Device, 11 Modbus register-block subscriptions, the live dashboard (Dashboard, Native and Event Console tabs), route, the alarm notification channel and the shared Plant Simulators role."
+      "versionNotes": "1.0.0: first release. Device, 11 Modbus register-block subscriptions, the live dashboard (Dashboard, Native and Event Console tabs) with a Site section (OpenStreetMap location, US National Weather Service observation and 7-day forecast beside the building's own outside-air sensor, Google News headlines), fetched in the cloud through HTTP connections (simsBmsNws, simsBmsGoogleNews, simsBmsOsmTiles) by the simsBmsSiteContext flow, route, the alarm notification channel and the shared Plant Simulators role.",
+      "flows": [
+        "simsBmsSiteContext"
+      ]
     }
   ],
   "versionNotes": "1.1.0: a live dashboard screen for the device (route, module, the shared simsDeviceDashboard render flow), the shared Plant Simulators role with its policy group and policy, and subscriptions that publish every scan. 1.0.0: the device, its gateway link and its subscriptions."
