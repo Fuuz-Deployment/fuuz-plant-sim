@@ -1,0 +1,35 @@
+# SAP ECC 6.0 simulator. Runs alone:  docker compose -f apps/sap-ecc/docker-compose.yml up -d --build   (from sims/)
+# or with every app:                  docker compose up -d --build                                     (from sims/, root compose)
+#
+# On plant-floor at 172.30.0.121, like an on-premise application server the gateway reaches across
+# the plant network: RFC endpoint on :8000 (instance 00's ICM HTTP port), config UI on :8080.
+# The ECC database (SQLite, ECC table names) lives in the sap-ecc-data volume and survives restarts;
+# ECC_RESEED=1 (or the UI's Reset) wipes it back to the seeded plant 1000.
+
+services:
+  sap-ecc:
+    build: { context: ../.., dockerfile: apps/sap-ecc/Dockerfile }
+    image: plant-sim/sap-ecc:0.1.0
+    hostname: sap-ecc
+    environment:
+      PRESET: ${SAP_ECC_PRESET:-ecc-plant-1000}
+      DEVICE_NAME: ${SAP_ECC_DEVICE_NAME:-}
+      ADVERTISE_HOST: ${SAP_ECC_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${SAP_ECC_RFC_PORT:-8121}
+      ECC_RESEED: ${SAP_ECC_RESEED:-0}
+      ECC_RFC_PASSWORD: ${SAP_ECC_RFC_PASSWORD:-}
+    ports:
+      - "${SAP_ECC_UI_PORT:-7121}:8080"        # config UI + control API + object browser
+      - "${SAP_ECC_RFC_PORT:-8121}:8000"       # RFC endpoint (JSON, node-rfc shaped)
+    volumes: ["sap-ecc-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.121 }
+    restart: unless-stopped
+
+volumes:
+  sap-ecc-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

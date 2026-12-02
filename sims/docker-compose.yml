@@ -36,6 +36,8 @@ include:
   - apps/openprotocol-torque/docker-compose.yml
   # Omron (OPC UA + Modbus TCP):
   - apps/omron-nx/docker-compose.yml
+  # business systems:
+  - apps/sap-ecc/docker-compose.yml
 
 networks:
   plant-floor:
