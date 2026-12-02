@@ -109,9 +109,12 @@ Food Plant, MES, Robot and MQTT 1.3.1; Aerospace, Cheese, Distillery, Auto Assem
 ship the three-tab dashboards, the Native flows and the scrolling Event Console. The AI data center, i3X and MTConnect
 packages now include the Native flows too (before, their Native tab had no live flow after a fresh install).
 
-ControlLogix 1.3.0 isn't exported: it describes the build tenant's setup (its own `sims-logix-gateway` and the 10 s
-`simsLogixL83eSlow` scan group), which only mesIsa88Development has; in mesIsa95 the ControlLogix sits on
-`plant-sim-gateway`, so the linter finds 11 selections that don't exist there. Build it in mesIsa88Development.
+ControlLogix 1.3.0 is built and exported from mesIsa88Development (2026-12-02, linter clean): it describes that
+tenant's setup (its own `sims-logix-gateway` and the 10 s `simsLogixL83eSlow` scan group); in mesIsa95 the ControlLogix
+sits on `plant-sim-gateway`, so the same selections don't exist there. In mesIsa88Development the definition is
+`plantSimControlLogixEtherNetIp` (it came from an install), so build with
+`node package.mjs --only simsLogix --definition simsLogix=plantSimControlLogixEtherNetIp --emit <dir> --versions-only`.
+Its screens pass the newer (2026.12) screen validator there.
 
 ## Installed in mesIsa88Development (2026-11-29)
 
