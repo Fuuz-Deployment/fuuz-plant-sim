@@ -9,14 +9,14 @@
 #   install.sh --list                      the simulators you can install
 #
 # One-liner (what the Fuuz Marketplace shows):
-#   curl -fsSL https://github.com/Fuuz-Marketplace/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix
+#   curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix
 #
 # Docker: uses whatever Docker engine is already there (Docker Desktop, OrbStack, Colima, Rancher Desktop,
 # Docker Engine). If there is none it installs Docker Desktop on macOS (asks first) and Docker Engine on
 # Linux (the free, open-source engine; asks first, needs sudo).
 set -euo pipefail
 
-BASE_URL="${FUUZ_SIMS_BASE_URL:-https://github.com/Fuuz-Marketplace/fuuz-simulators/releases/latest/download}"
+BASE_URL="${FUUZ_SIMS_BASE_URL:-https://github.com/csFuuz/fuuz-simulators/releases/latest/download}"
 ROOT="${FUUZ_SIMS_HOME:-$HOME/.fuuz-sims}"
 SIM="" UNINSTALL=0 REMOVE_DATA=0 YES=0 NO_BROWSER=0 COMPOSE_FILE=""
 
@@ -72,10 +72,18 @@ compose() { $DOCKER compose -p "$PROJECT" -f "$DIR/docker-compose.yml" "$@"; }
 # ── uninstall ──────────────────────────────────────────────────────────────────────────────────
 if [ "$UNINSTALL" = 1 ]; then
   step "Removing $TITLE"
-  if command -v docker >/dev/null && { engine_up || { [ "$OS" = Linux ] && DOCKER="sudo docker" && engine_up; }; } && [ -f "$DIR/docker-compose.yml" ]; then
-    if [ "$REMOVE_DATA" = 1 ]; then compose down --remove-orphans -v; else compose down --remove-orphans; say '    The gateway pairing and simulator settings are kept (Docker volumes). --remove-data deletes them.'; fi
+  if command -v docker >/dev/null && { engine_up || { [ "$OS" = Linux ] && DOCKER="sudo docker" && engine_up; }; }; then
+    [ -f "$DIR/docker-compose.yml" ] && compose down --remove-orphans
+    # by the compose project label too, so this works when the install folder is already gone (an earlier uninstall)
+    LEFT="$($DOCKER ps -aq --filter "label=com.docker.compose.project=$PROJECT")"
+    [ -n "$LEFT" ] && $DOCKER rm -f $LEFT >/dev/null
     ok 'containers removed'
-  else warn 'Docker is not running or the simulator is not installed: nothing to stop'; fi
+    if [ "$REMOVE_DATA" = 1 ]; then
+      VOLS="$($DOCKER volume ls -q --filter "label=com.docker.compose.project=$PROJECT")"
+      [ -n "$VOLS" ] && $DOCKER volume rm $VOLS >/dev/null
+      ok 'gateway pairing and simulator settings deleted'
+    else say '    The gateway pairing and simulator settings are kept (Docker volumes). --remove-data deletes them.'; fi
+  else warn 'Docker is not running: nothing to stop'; fi
   rm -rf "$DIR"; ok 'removed'; exit 0
 fi
 
