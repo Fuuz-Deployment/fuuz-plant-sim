@@ -99,13 +99,18 @@ test('anonymous permitted as Observer can read but not write; as Administrator (
     assert.equal(typeof await c.value(N('FW_PackRate')), 'number');
     assert.equal(await c.write(N('SP_PackRate'), DataType.Float, 99), StatusCodes.BadUserAccessDenied);
   } finally { await c.close(); }
+  /* each settings change restarts the OPC UA server; a slow runner (Windows CI) takes well over a second, so wait
+     for the new behaviour itself rather than a fixed time */
   nx.sim.setSettings({ anonymousRole: 'Administrator' });
-  await sleep(1200);
-  c = await ua(nx, { anonymous: true });
-  try { assert.equal(await c.write(N('SP_PackRate'), DataType.Float, 99), StatusCodes.Good); } finally { await c.close(); }
+  const adminWrite = async () => { try { const a = await ua(nx, { anonymous: true }); try { return await a.write(N('SP_PackRate'), DataType.Float, 99); } finally { await a.close(); } } catch { return null; } };
+  assert.equal(await until(async () => (await adminWrite()) === StatusCodes.Good, 15000, 300), true, 'anonymous as Administrator can write');
   nx.sim.write('SP_PackRate', 110, 'ui');
   nx.sim.setSettings({ anonymous: false, anonymousRole: 'Observer' });
-  await sleep(1200);
+  /* back to the default: the operator connects again and anonymous is refused, so the next tests find it up */
+  assert.ok(await until(async () => {
+    try { const o = await ua(nx); await o.close(); } catch { return false; }
+    try { const a = await ua(nx, { anonymous: true }); await a.close(); return false; } catch { return true; }
+  }, 15000, 300), 'server back with anonymous prohibited');
 });
 
 test('PROGRAM mode and major fault: the server keeps answering, DeviceStatus shows it, values freeze', async () => {
