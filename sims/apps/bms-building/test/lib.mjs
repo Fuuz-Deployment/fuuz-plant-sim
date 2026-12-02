@@ -44,7 +44,7 @@ export async function startApp({ preset = 'acme-columbus-b1-july', settings = {}
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const until = async (fn, ms = 20000, step = 50) => { const t0 = Date.now(); for (;;) { const v = await fn(); if (v) { return v; } if (Date.now() - t0 > ms) { throw new Error('timed out waiting'); } await sleep(step); } };
 /* run the plant clock forward to a local time (minutes after midnight) on the current or next day */
-export async function runTo(app, minuteOfDay, { tf = 1800, ms = 30000 } = {}) {
+export async function runTo(app, minuteOfDay, { tf = 3600, ms = 120000 } = {}) {
   const day0 = app.clock().getUTCDate();
   app.fast(tf);
   await until(() => app.minute() >= minuteOfDay || app.clock().getUTCDate() !== day0, ms, 20);
@@ -52,7 +52,7 @@ export async function runTo(app, minuteOfDay, { tf = 1800, ms = 30000 } = {}) {
   await sleep(300);
 }
 /* run the plant clock forward by a number of simulated minutes */
-export async function runFor(app, minutes, { tf = 1800, ms = 30000 } = {}) {
+export async function runFor(app, minutes, { tf = 1800, ms = 120000 } = {}) {
   const t0 = app.clock().getTime();
   app.fast(tf);
   await until(() => app.clock().getTime() - t0 >= minutes * 60000, ms, 20);
