@@ -56,7 +56,12 @@ if (SPEC) {
 }
 
 // ---- the server
-const server = new OPCUAServer({ port: PORT, alternateHostname: (process.env.ECOAT_HOSTS || "ecoat-sim,localhost").split(","), maxAllowedSessionNumber: 500, maxConnectionsPerEndpoint: 500, resourcePath: PATH, buildInfo: { productName: 'EcoatPlantSim', buildNumber: '0.1.0' }, securityPolicies: [SecurityPolicy.None], securityModes: [MessageSecurityMode.None], allowAnonymous: true });
+const server = new OPCUAServer({ port: PORT, alternateHostname: (process.env.ECOAT_HOSTS || "ecoat-sim,localhost").split(","), maxAllowedSessionNumber: 500, maxConnectionsPerEndpoint: 500,
+  // the Fuuz gateway opens one OPC UA subscription per device subscription (130 dip + 31 oven tags), and node-opcua's
+  // default caps the whole server at 100: the 101st never completes, so the device never finishes initializing and
+  // the gateway retries it every sync ("Logger ecoatSimOpcua already exists")
+  serverCapabilities: { maxSubscriptions: 2000, maxSubscriptionsPerSession: 1000, maxMonitoredItems: 100000, maxMonitoredItemsPerSubscription: 10000 },
+resourcePath: PATH, buildInfo: { productName: 'EcoatPlantSim', buildNumber: '0.1.0' }, securityPolicies: [SecurityPolicy.None], securityModes: [MessageSecurityMode.None], allowAnonymous: true });
 await server.initialize();
 const as = server.engine.addressSpace, ns = as.getOwnNamespace();
 const objs = new Map();
