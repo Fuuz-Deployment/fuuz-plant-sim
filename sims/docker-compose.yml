@@ -40,6 +40,8 @@ include:
   - apps/omron-nx/docker-compose.yml
   # buildings (Modbus TCP + OPC UA):
   - apps/bms-building/docker-compose.yml
+  # business systems:
+  - apps/sap-ecc/docker-compose.yml
 
 networks:
   plant-floor:

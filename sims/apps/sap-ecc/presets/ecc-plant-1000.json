@@ -1,0 +1,265 @@
+{
+  "title": "ECC production (EC1/100)",
+  "description": "SAP ECC 6.0 production system EC1, client 100: plant 1000 Toledo brake plant (calipers, housings, pistons, brackets) with material master, BOMs, routings, work centres, production orders in every status, stock, confirmations, goods movements and sales orders. Users RFC_FUUZ (full) and RFC_READ (display only).",
+  "device": {
+    "name": "ECC-EC1",
+    "description": "SAP ECC 6.0 EC1, client 100, plant 1000",
+    "identity": {
+      "vendor": "SAP (simulated)",
+      "product": "SAP ECC 6.0",
+      "release": "701 / EHP4",
+      "database": "SQLite (simulated Oracle)"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261202",
+    "run": "run"
+  },
+  "settings": {
+    "sid": "EC1",
+    "client": "100",
+    "sysnr": "00",
+    "host": "sap-ecc",
+    "httpPort": 8000,
+    "sessionIdleS": 600,
+    "failedLogonLimit": 5,
+    "updateFailureRate": 0,
+    "users": [
+      {
+        "user": "RFC_FUUZ",
+        "password": "Fuuz-Sim-1",
+        "role": "full"
+      },
+      {
+        "user": "RFC_READ",
+        "password": "Fuuz-Sim-1",
+        "role": "display"
+      }
+    ]
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {}
+    }
+  },
+  "tags": [
+    {
+      "id": "OrdersCreated",
+      "name": "Orders.Created",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Orders/Created"
+      }
+    },
+    {
+      "id": "OrdersReleased",
+      "name": "Orders.Released",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Orders/Released"
+      }
+    },
+    {
+      "id": "OrdersTeco",
+      "name": "Orders.TechnicallyCompleted",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Orders/TECO"
+      }
+    },
+    {
+      "id": "LastOrderNumber",
+      "name": "Orders.LastNumber",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "Orders/LastNumber"
+      }
+    },
+    {
+      "id": "LastMaterialDocument",
+      "name": "Inventory.LastMaterialDocument",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "Inventory/LastMaterialDocument"
+      }
+    },
+    {
+      "id": "FinishedGoodsStock",
+      "name": "Inventory.FinishedGoodsStock",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Inventory/FinishedGoods"
+      },
+      "unit": "EA"
+    },
+    {
+      "id": "OpenConnections",
+      "name": "Rfc.OpenConnections",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Rfc/OpenConnections"
+      }
+    },
+    {
+      "id": "OpenLuwRows",
+      "name": "Rfc.UncommittedRows",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Rfc/UncommittedRows"
+      }
+    },
+    {
+      "id": "EnqueueLocks",
+      "name": "Rfc.EnqueueLocks",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Rfc/EnqueueLocks"
+      }
+    },
+    {
+      "id": "RfcCalls",
+      "name": "Rfc.Calls",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Rfc/Calls"
+      }
+    },
+    {
+      "id": "RfcErrors",
+      "name": "Rfc.Errors",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Rfc/Errors"
+      }
+    },
+    {
+      "id": "Commits",
+      "name": "Rfc.Commits",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Rfc/Commits"
+      }
+    },
+    {
+      "id": "Rollbacks",
+      "name": "Rfc.Rollbacks",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Rfc/Rollbacks"
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "UPDATE_TERMINATED",
+      "code": "SM13",
+      "text": "Update terminated",
+      "severity": 700,
+      "category": "system"
+    },
+    {
+      "id": "USER_LOCKED",
+      "code": "SU01",
+      "text": "RFC user locked after failed logons",
+      "severity": 500,
+      "category": "security"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "app-server-down",
+      "name": "Application server down for 2 minutes",
+      "description": "Callers get RFC_COMMUNICATION_FAILURE (partner not reached), then the system comes back.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "notRunning"
+          }
+        },
+        {
+          "atS": 120,
+          "action": "clearFaults"
+        }
+      ]
+    },
+    {
+      "id": "slow-system",
+      "name": "Slow dialog response (1.5 s)",
+      "description": "Every RFC call takes 1.5 s plus jitter for 5 minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 1500,
+              "jitterMs": 500
+            }
+          }
+        },
+        {
+          "atS": 300,
+          "action": "clearFaults"
+        }
+      ]
+    }
+  ]
+}

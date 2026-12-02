@@ -1,0 +1,47 @@
+{
+  "$comment": "The SAP ECC package: one SAP RFC device on the gateway's sapRfc driver and System flows that read and write ECC objects through it. Edit (tenant, gateway, logon), then `node build.mjs`.",
+  "tenant": "mesIsa95",
+  "gateway": "plant-sim-gateway",
+  "module": "simsSapEcc",
+  "moduleName": "Plant Sim SAP ECC",
+  "moduleGroup": {
+    "id": "plantSimulators",
+    "name": "Plant Simulators",
+    "icon": "sitemap",
+    "description": "Equipment simulators from fuuz-plant-sim (sims/), installed by their Fuuz packages."
+  },
+  "device": {
+    "id": "simsSapEcc",
+    "name": "sims: SAP ECC 6.0 EC1/100 (SAP RFC)",
+    "$comment": "The logon a real ECC needs. ahost is the driver form's field; ashost is what node-rfc and the SAP NW RFC SDK read (the driver passes the whole configuration through), so both are set. passwd: SAP_ECC_RFC_PASSWORD at install time, else the simulator preset's.",
+    "ashost": "172.30.0.121",
+    "sysnr": "00",
+    "client": "100",
+    "user": "RFC_FUUZ",
+    "lang": "EN",
+    "plant": "1000"
+  },
+  "timeoutSeconds": 30,
+  "package": {
+    "id": "simsSapEcc",
+    "name": "Plant Sim SAP ECC",
+    "version": "0.2.0",
+    "tags": [
+      "sap",
+      "ecc",
+      "rfc",
+      "bapi",
+      "erp",
+      "simulator"
+    ],
+    "description": "SAP ECC 6.0 from Fuuz in two variants over the same BAPI calls (BAPI_PRODORD_GET_LIST, BAPI_PRODORD_GET_DETAIL, RFC_READ_TABLE, BAPI_PRODORDCONF_CREATE_TT, BAPI_GOODSMVT_CREATE, BAPI_TRANSACTION_COMMIT): RFC over SOAP to the ICF service /sap/bc/soap/rfc through an HTTP Client device (runs today), and the device gateway's SAP RFC driver (needs the SAP NW RFC SDK and a rebuilt driver). System flows list and read production orders, read stock, confirm operations and post goods receipts.\nCompanion to the fuuz-plant-sim sap-ecc simulator; the same flows work against a real ECC by changing the device's address and logon.",
+    "versionNotes": "0.2.0: HTTP variant (device simsSapEccSoap, flows simsSapEccSoap*), RFC over SOAP with the commit in the same SAP session. 0.1.0: SAP RFC device and flows (not runnable with sapRfc 2026.9.1)."
+  },
+  "soap": {
+    "$comment": "HTTP variant: RFC over SOAP through an HTTP Client device. baseUrl is the ECC's ICM HTTP(S) port; the Basic auth header is built at install from device.user and SAP_ECC_RFC_PASSWORD.",
+    "deviceId": "simsSapEccSoap",
+    "name": "sims: SAP ECC 6.0 EC1/100 (RFC over SOAP, HTTP Client)",
+    "baseUrl": "http://172.30.0.121:8000",
+    "path": "/sap/bc/soap/rfc"
+  }
+}

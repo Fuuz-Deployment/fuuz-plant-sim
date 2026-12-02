@@ -1,0 +1,69 @@
+# SAP ECC → Fuuz package (`simsSapEcc`)
+
+Six System flows that read and write ECC objects with real BAPI calls, in two variants over the same calls:
+
+```
+HTTP variant (runs today)
+  Fuuz System flow ── HTTPRequest ──▶ HTTP Client simsSapEccSoap ──▶ ECC ICF /sap/bc/soap/rfc   (RFC over SOAP)
+                                       http://172.30.0.121:8000         Basic auth, sap-client=100
+
+SAP RFC variant (later)
+  Fuuz System flow ── remoteSystemCallCall ──▶ SAP RFC simsSapEcc (gateway sapRfc driver) ──▶ ECC, RFC
+```
+
+Both point at the simulator; for a real ECC change the device's address and logon. The HTTP variant needs only
+the ECC's `/sap/bc/soap/rfc` service active in SICF and an RFC user with the BAPI authorizations.
+
+| Record | Ids |
+|---|---|
+| Devices | `simsSapEccSoap` (HTTP Client, base URL `http://172.30.0.121:8000`, default headers `Authorization: Basic …`, `Content-Type: text/xml`), `simsSapEcc` (SAP RFC, user `RFC_FUUZ`, client `100`, system number `00`, host `172.30.0.121`, language `EN`) |
+| Gateway links | `plant-sim-gateway.simsSapEccSoap`, `plant-sim-gateway.simsSapEcc` |
+| Module | `simsSapEcc` (group `plantSimulators`) |
+| Flows (System), HTTP | `simsSapEccSoapCall`, `simsSapEccSoapOrderList`, `simsSapEccSoapOrderDetail`, `simsSapEccSoapStock`, `simsSapEccSoapConfirm`, `simsSapEccSoapGoodsReceipt` |
+| Flows (System), SAP RFC | `simsSapEccCall`, `simsSapEccOrderList`, `simsSapEccOrderDetail`, `simsSapEccStock`, `simsSapEccConfirm`, `simsSapEccGoodsReceipt` |
+
+## The flows
+
+Call them from a screen, another flow or the API with a request payload; each answers `{ data: … }`. An error the
+flow cannot turn into BAPI messages (logon, unknown function, SAP not reachable) comes back as
+`{ ok: false, error }`.
+
+| Flow (HTTP / SAP RFC) | Input | Calls | Returns |
+|---|---|---|---|
+| `…Call` | `{ functionName, parameters, commit? }` | any function module (+ `BAPI_TRANSACTION_COMMIT` in the same session) | the result (SOAP: the response as JSON, `fault` for exceptions) |
+| `…OrderList` | `{ plant?, material?, status? }` | `BAPI_PRODORD_GET_LIST` | orders with quantities, dates, status list |
+| `…OrderDetail` | `{ order }` | `BAPI_PRODORD_GET_DETAIL` (header, item, operations, components) | the order |
+| `…Stock` | `{ plant?, material?, storageLocation? }` | `RFC_READ_TABLE` on `MARD` | stock per storage location |
+| `…Confirm` | `{ order, operation, yield, scrap?, final?, text?, testRun? }` | `BAPI_PRODORDCONF_CREATE_TT`, then `BAPI_TRANSACTION_COMMIT` or `_ROLLBACK` | confirmation number and counter, messages, `committed` |
+| `…GoodsReceipt` | `{ order, quantity, storageLocation?, final?, reference? }` | `BAPI_PRODORD_GET_DETAIL`, `BAPI_GOODSMVT_CREATE` (101, `MVT_IND F`), then commit or rollback | material document, messages, `committed` |
+
+Order, material and operation numbers get their leading zeros (`1000003` → `000001000003`, operation `10` →
+`0010`). BAPI messages come back as `messages: [{ type, id, number, message }]`; `ok` is false when any is `E`
+or `A`.
+
+**How the HTTP flows work.** One transform builds the SOAP envelopes and calls the device once per function
+module; for a write it sends `BAPI_TRANSACTION_COMMIT` (or `_ROLLBACK` when the BAPI reported an error) with the
+`sap-contextid` cookie from the BAPI's reply, so both run in one SAP session and LUW. It wraps the raw replies into
+one XML document, which an `xmlToJson` node (same xml2js options as `apps/mtconnect-cnc/fuuz`) parses and whose
+output transform shapes the answer. The tests emulate that node with fast-xml-parser; xml2js should give the same
+shape for these documents, but that is not proven until the flows run in a tenant.
+
+**The SAP RFC variant needs a driver that keeps its connection** for the write flows. `sapRfc` 2026.9.1 opens a
+connection per call, so the commit runs in an empty session and the confirmation or goods movement is lost
+(the production order BAPIs commit themselves and are not affected). Each call sends `functionName` (what the
+driver reads) and `remoteFunctionModuleName` (what the tenant's function schema requires); the device
+configuration sets both `ahost` (the form's field) and `ashost` (what node-rfc reads).
+
+## Install
+
+```powershell
+node build.mjs                      # dist/fuuz-sap-ecc.json (password left as a placeholder)
+node package.mjs [--emit <dir>]     # the Package Builder definition
+node install.mjs                    # dry run
+$env:SAP_ECC_RFC_PASSWORD="…"; node install.mjs --apply      # needs FUUZ_API_URL + FUUZ_API_KEY
+node install.mjs --emit <dir>       # GraphQL documents for the API Explorer; fill in the password placeholders
+```
+
+The HTTP device's `Authorization` header is built from `device.user` and `SAP_ECC_RFC_PASSWORD` at install;
+`--emit` leaves `Basic <base64 of RFC_FUUZ:SAP_ECC_RFC_PASSWORD>` for you to replace. The mutations were checked
+against the mesIsa95 schema. Nothing is installed in a tenant yet.

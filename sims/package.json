@@ -28,7 +28,8 @@
     "apps/mqtt-amr-fleet",
     "apps/openprotocol-torque",
     "apps/omron-nx",
-    "apps/bms-building"
+    "apps/bms-building",
+    "apps/sap-ecc"
   ],
   "scripts": {
     "build": "npm run build -w @plant-sim/sim-ui",
