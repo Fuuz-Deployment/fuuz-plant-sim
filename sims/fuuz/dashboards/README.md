@@ -23,6 +23,7 @@ and UOP bits, the MQTT Unified Namespace, or the MTConnect device model.
 | Plant Sim Distillery Dashboard | `/simsDistillery/plantSimDistilleryDashboard` | `simsDistilleryModbus` (Modbus TCP, 8 decoded register blocks) |
 | Plant Sim Auto Assembly Plant Dashboard | `/simsAutoPlant/plantSimAutoAssemblyPlantDashboard` | `simsAutoPlantMqtt` (MQTT, gauges bound to UNS topics) |
 | Plant Sim AMR Fleet Dashboard | `/simsAmr/plantSimAmrFleetDashboard` | `simsAmrFleetMqtt` (MQTT, VDA 5050 + fleet manager: live fleet map, robots, missions, alerts) |
+| Plant Sim Building Management Dashboard | `/simsBms/plantSimBuildingManagementDashboard` | `simsBmsModbus` (Modbus TCP, 11 register blocks, floats high word first) |
 
 The four factory layouts live in `factories.mjs` (appended to `DEVICES`). Extra widget and data options they use:
 `progress` {key,min,max,unit,caption}; MQTT pages put every UNS topic under the key `uns:<area>/<device>/<metric>`;
@@ -95,6 +96,7 @@ Five simulators report their active alarm in data Fuuz already reads, and each h
 | `simsCheeseAlarms` | Cheese plant (Logix) | `alarm_text` tag |
 | `simsAerospaceAlarms` | Composite aerostructures (OPC UA) | `alarm_text` node |
 | `simsDistilleryAlarms` | Bourbon distillery (Modbus) | `alarmCode`, word 0 of the PLANT block |
+| `simsBmsAlarms` | Building management system (Modbus) | `alarmCode`, word 2 of the BLD block |
 | `simsS7Alarms` | Siemens S7 packaging line (OPC UA) | `alarmWord0` bits (DB40) |
 
 Raise an alarm in the simulator (Alarms page, a scenario, a fault): `<device>AlarmNotify` (Integration flow) decodes the
