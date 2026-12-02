@@ -19,7 +19,7 @@
   "package": {
     "id": "simsMtconnect",
     "name": "Plant Sim MTConnect CNCs",
-    "version": "1.1.0",
+    "version": "1.2.1",
     "tags": [
       "mtconnect",
       "cnc",
@@ -28,7 +28,7 @@
       "edge"
     ],
     "description": "MTConnect for Fuuz over the standard HTTP drivers. An edge flow polls each CNC agent (GET /current) every 5 s, shapes the XML into a snapshot and posts it into a device subscription on the gateway HTTP Server, one per machine; a backend flow listens to them.\nCompanion to the fuuz-plant-sim mtconnect-cnc simulators (FANUC lathe, Haas VF-2 and ST-20, Mori NHX 5000). Needs a device gateway with id plant-sim-gateway on the plant-floor network, and the MES app (module equipment).",
-    "versionNotes": "1.1.0: a live dashboard per CNC (4 screens and routes) rendered by the shared simsDeviceDashboard flow (module simsShared), and the shared Plant Simulators role with its policy group and policy. 1.0.2: the flows live in the package's own module (Plant Sim MTConnect, group Plant Simulators), so it installs in any tenant. 1.0.1: subscription descriptions name the flow that posts them (simsMtconnectPoll). 1.0.0: 6 HTTP devices, 4 httpEndpoint subscriptions, edge poll flow (bound to plant-sim-gateway) and the example listener flow."
+    "versionNotes": "1.2.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.2.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges colour-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.1.0: a live dashboard per CNC (4 screens and routes) rendered by the shared simsDeviceDashboard flow (module simsShared), and the shared Plant Simulators role with its policy group and policy. 1.0.2: the flows live in the package's own module (Plant Sim MTConnect, group Plant Simulators), so it installs in any tenant. 1.0.1: subscription descriptions name the flow that posts them (simsMtconnectPoll). 1.0.0: 6 HTTP devices, 4 httpEndpoint subscriptions, edge poll flow (bound to plant-sim-gateway) and the example listener flow."
   },
   "machines": [
     {

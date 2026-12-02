@@ -57,16 +57,17 @@
     var sub = el.querySelector('.fz-sc-sub'); if (subtitle) { sub.textContent = subtitle; } else { sub.remove(); }
     return { el: el, body: el.querySelector('.fz-sc-body'), actions: el.querySelector('.fz-sc-actions') };
   }
-  /* KpiTile shell: returns { el, set({ value, unit, size, status, caption, sparkline, valueHtml }) } */
+  /* KpiTile shell: returns { el, set({ value, unit, size, wrap, status, caption, sparkline, valueHtml }) }
+     A value that doesn't fit ellipsizes (wrap: up to two lines first) and carries its full text as a tooltip. */
   function kpiTile(label) {
     var el = document.createElement('div'); el.className = 'fz-card fz-kpi'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', label);
     el.innerHTML = '<div class="fz-kpi-label"></div><div class="fz-kpi-value"></div><div class="fz-kpi-foot"><div style="min-width:0"><div class="fz-caption"></div></div><div class="sl" style="flex:none"></div></div>';
-    el.querySelector('.fz-kpi-label').textContent = label;
+    el.querySelector('.fz-kpi-label').textContent = label; el.querySelector('.fz-kpi-label').title = label;
     var val = el.querySelector('.fz-kpi-value'), cap = el.querySelector('.fz-caption'), sl = el.querySelector('.sl');
     return { el: el, set: function (p) {
-      var size = p.size || 'md';
-      val.innerHTML = p.valueHtml != null ? p.valueHtml : '<div class="v fz-kpi-' + size + '">' + esc(p.value == null ? '-' : p.value) + '</div>' + (p.unit ? '<span class="fz-kpi-unit">' + esc(p.unit) + '</span>' : '');
-      cap.innerHTML = p.caption || '';
+      var size = p.size || 'md', txt = p.value == null || p.value === '' ? '—' : String(p.value);
+      val.innerHTML = p.valueHtml != null ? p.valueHtml : '<div class="v fz-kpi-' + size + (p.wrap ? ' wrap' : '') + '" title="' + esc(txt + (p.unit ? ' ' + p.unit : '')) + '">' + esc(txt) + '</div>' + (p.unit ? '<span class="fz-kpi-unit">' + esc(p.unit) + '</span>' : '');
+      cap.innerHTML = p.caption || ''; cap.title = cap.textContent;
       sl.innerHTML = p.sparkline || '';
       /* status rail: inset 5px of the tone's graphic colour */
       if (p.status) { el.setAttribute('data-rail', p.status); el.style.boxShadow = 'inset 5px 0 0 var(--mes-status-' + p.status + '-graphic), var(--mes-elev-1)'; }
@@ -141,34 +142,52 @@
   /* ---- components/TreeViewPro.tsx look: role=tree, 32px rows, 18px indent, rotating chevron, hover, selection rail ----
      treeView(el, { maxHeight, defaultDepth }) -> { set(nodes) } ; node: { id, label, value, valueHtml, caption, children } */
   var CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 6l6 6-6 6"/></svg>';
+  /* defaultDepth: folders above this depth open the first time they appear. 'auto' (the default) is one rule for every
+     tree: open level after level while the open tree stays within AUTO_ROWS rows (at least the first level). The depth
+     and the folders are decided once the data has settled (2 s after the first non-empty set), so a tree that fills in
+     message by message doesn't end up half open; a folder the user toggles keeps the user's choice. */
+  var AUTO_ROWS = 60;
   function treeView(el, o) {
     o = o || {};
-    var open = {}, seen = {}, sel = null, nodes = [];
+    var open = {}, seen = {}, sel = null, nodes = [], firstAt = 0, depthNow = 1, frozen = false;
     var box = document.createElement('div');
     box.className = 'fz-tree'; box.setAttribute('role', 'tree'); box.tabIndex = 0; box.style.maxHeight = o.maxHeight || '480px';
     el.appendChild(box);
     function leaves(n) { return n.children && n.children.length ? n.children.reduce(function (a, c) { return a + leaves(c); }, 0) : 1; }
+    function autoDepth(list) {
+      var perDepth = [];
+      (function walk(l, d) { l.forEach(function (n) { perDepth[d] = (perDepth[d] || 0) + 1; if (n.children && n.children.length) { walk(n.children, d + 1); } }); })(list, 0);
+      var total = 0, d = 0;
+      for (var i = 0; i < perDepth.length; i++) { total += perDepth[i]; if (total > AUTO_ROWS) { break; } d = i; }
+      return Math.max(1, d);
+    }
     function rows(list, depth, out) {
+      var settled = firstAt && Date.now() - firstAt > 2000;
       list.forEach(function (n) {
         var kids = n.children && n.children.length;
-        if (kids && !seen[n.id]) { seen[n.id] = 1; if (depth < (o.defaultDepth == null ? 1 : o.defaultDepth)) { open[n.id] = 1; } }
+        if (kids && !seen[n.id]) { if (settled) { seen[n.id] = 1; } if (depth < depthNow) { open[n.id] = 1; } else { delete open[n.id]; } }
         var ex = !!open[n.id];
         out.push('<div class="fz-tree-row' + (sel === n.id ? ' sel' : '') + '" role="treeitem" data-id="' + esc(n.id) + '" aria-level="' + (depth + 1) + '"' + (kids ? ' aria-expanded="' + ex + '"' : '')
           + ' style="padding-inline-start:' + (8 + depth * 18) + 'px">'
           + '<span class="fz-tree-chev' + (kids ? '' : ' leaf') + (ex ? ' open' : '') + '">' + (kids ? CHEV : '') + '</span>'
           + '<span class="fz-tree-label" title="' + esc(n.title || n.label) + '">' + esc(n.label) + '</span>'
           + (kids ? pill(String(leaves(n)), { size: 'sm', tone: 'neutral', title: leaves(n) + ' items' })
-            : '<span class="fz-tree-val">' + (n.valueHtml != null ? n.valueHtml : esc(n.value == null ? '-' : n.value)) + '</span>' + (n.caption ? '<span class="fz-tree-cap">' + esc(n.caption) + '</span>' : ''))
+            : '<span class="fz-tree-val"' + (n.valueHtml != null ? '' : ' title="' + esc(n.value == null || n.value === '' ? '' : n.value) + '"') + '>' + (n.valueHtml != null ? n.valueHtml : esc(n.value == null || n.value === '' ? '—' : n.value)) + '</span>' + (n.caption ? '<span class="fz-tree-cap">' + esc(n.caption) + '</span>' : ''))
           + '</div>');
         if (kids && ex) { rows(n.children, depth + 1, out); }
       });
       return out;
     }
-    function render() { var st = box.scrollTop; box.innerHTML = nodes.length ? rows(nodes, 0, []).join('') : '<div class="fz-empty">Waiting for data</div>'; box.scrollTop = st; }
+    function render() {
+      if (nodes.length && !firstAt) { firstAt = Date.now(); }
+      /* the depth is fixed once the data has settled, so folders that appear later follow the same rule as their siblings */
+      if (!frozen) { depthNow = o.defaultDepth == null || o.defaultDepth === 'auto' ? autoDepth(nodes) : o.defaultDepth; frozen = firstAt && Date.now() - firstAt > 2000; }
+      var st = box.scrollTop; box.innerHTML = nodes.length ? rows(nodes, 0, []).join('') : '<div class="fz-empty">Waiting for data</div>'; box.scrollTop = st;
+    }
     box.addEventListener('click', function (e) {
       var r = e.target.closest('.fz-tree-row'); if (!r) { return; }
       var id = r.getAttribute('data-id');
-      if (r.hasAttribute('aria-expanded')) { if (open[id]) { delete open[id]; } else { open[id] = 1; } }
+      if (r.hasAttribute('aria-expanded')) { seen[id] = 1; if (open[id]) { delete open[id]; } else { open[id] = 1; } }
       sel = id; render();
     });
     return { set: function (n) { nodes = n || []; render(); } };

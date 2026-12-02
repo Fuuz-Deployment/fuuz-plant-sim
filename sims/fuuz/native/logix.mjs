@@ -106,8 +106,14 @@ const svg = (key, transform, height, ctx) => ({ padding: 0, width: '100%', heigh
   inputSVG: { __transform: transform, __dynamicFields: { payload: null, context: [ctx] }, __cacheKey: key, __remote: false, __fallbackValue: null } });
 /* a value from the tags table (rows upserted live by the flow, starting rows from the read flow) */
 const tagRow = (key, field) => `$components.${TABLE}.data[id = "${key}"].${field}`;
-const fromTable = (label, key, field, extra = {}) => text(label, 'kpi_' + key, { ...extra,
-  data: { __transform: tagRow(key, field), __dynamicFields: { payload: null, context: [`components.${TABLE}.data`] }, __cacheKey: 'kpi' + key, __remote: false } });
+/* numbers are formatted in the transform (as the generic Native tabs do): with the DisplayText's own number format the
+   numeric tiles stayed empty while the string tiles (state, recipe) showed */
+const fromTable = (label, key, field, extra = {}) => {
+  const { format, decimals, ...rest } = extra;
+  const pic = format === 'integer' ? '#,##0' : decimals ? '#,##0.' + '0'.repeat(decimals) : '#,##0.##';
+  const tx = field === 'num' ? `( $n := ${tagRow(key, 'num')}; $type($n) = "number" ? $formatNumber($n, ${q(pic)}) : "—" )` : `( $v := ${tagRow(key, field)}; $exists($v) ? $v : "—" )`;
+  return text(label, 'kpi_' + key, { ...rest, data: { __transform: tx, __dynamicFields: { payload: null, context: [`components.${TABLE}.data`] }, __cacheKey: 'kpi' + key, __remote: false } });
+};
 
 const KPIS = [
   ['LINE STATE', 'Line_StateText', 'value', {}],
@@ -115,7 +121,7 @@ const KPIS = [
   ['SET POINT · PPM', 'Line_SpeedSP', 'num', { format: 'number', decimals: 1 }],
   ['GOOD COUNT', 'Line_GoodCount', 'num', { format: 'integer' }],
   ['ALARM CODE', 'AlarmCode', 'num', { format: 'integer' }],
-  ['RECIPE', 'Recipe_Name', 'value', { fontSize: 'h5' }]
+  ['RECIPE', 'Recipe_Name', 'value', { fontSize: 'h6' }]
 ];
 
 export function design(gateway = DEV.gateway) {
@@ -133,7 +139,7 @@ export function design(gateway = DEV.gateway) {
 
   /* KPI tiles: equal width, wrap on narrow screens */
   const kpiIds = KPIS.map(([label, key, field, extra], i) => {
-    const c = add('k' + i, node('Container', card({ width: '140px', flexGrow: true, gap: '4px' }), 'Kpi' + i, 'kpis', ['kt' + i], true));
+    const c = add('k' + i, node('Container', card({ width: '170px', flexGrow: true, gap: '4px' }), 'Kpi' + i, 'kpis', ['kt' + i], true));
     add('kt' + i, node('DisplayText', fromTable(label, key, field, extra), 'KpiText' + i, c));
     return c;
   });
@@ -174,15 +180,15 @@ export function design(gateway = DEV.gateway) {
   add('charts3', node('Container', box(), 'Charts3', 'page', ['stateCard'], true));
   cardTitle('stateTitle', '**Line state** · last 2 minutes', 'stateCard');
   add('timeline', node('SVGInput', svg('timeline', timelineTransform({ rows: H_ROWS, key: 'Line_StateText', current: tagRow('Line_StateText', 'value'), spanS: 120 }), '92px', H_CTX), 'StateTimeline', 'stateCard'));
-  add(HIST, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: '[]', remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
-    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: true, tableName: ' ' }, HIST, 'histBox', ['hMs', 'hV'], true));
+  add(HIST, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: '{ "edges": $append([], edges.node) }', remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: ' ' }, HIST, 'histBox', ['hMs', 'hV'], true));
   add('hMs', node('TableColumn', { label: 'ms', format: 'text', sortable: false, dataPath: 'ms', field: 'ms', query: {} }, 'HistMs', HIST));
   add('hV', node('TableColumn', { label: 'v', format: 'text', sortable: false, dataPath: 'v', field: 'v', query: {} }, 'HistV', HIST));
   add('charts', node('Container', box(), 'Charts', 'page', ['gaugeCard', 'trendCard'], true));
 
   /* tag table: starting rows from the read flow, then upserted live by the screen flow */
   add('tableCard', node('Container', card({ width: 'auto' }), 'TableCard', 'page', [TABLE], true));
-  add(TABLE, node('Table', { margin: 0, width: '100%', height: '340', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: `$executeFlow("${READ_FLOW_ID}", {}).rows`, remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+  add(TABLE, node('Table', { margin: 0, width: '100%', height: '340', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: `( $rows := $executeFlow("${READ_FLOW_ID}", {}).rows; { "edges": $append($append([], edges.node), $rows) } )`, remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
     selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: 'Controller tags' }, TABLE, 'tableCard', ['cTag', 'cVal', 'cUpd'], true));
   add('cTag', node('TableColumn', { label: 'Tag', format: 'text', sortable: true, dataPath: 'tag', field: 'tag', width: '320px', query: {} }, 'ColTag', TABLE));
   add('cVal', node('TableColumn', { label: 'Value', format: 'text', sortable: false, dataPath: 'value', field: 'value', width: '320px', query: {} }, 'ColValue', TABLE));
@@ -192,23 +198,24 @@ export function design(gateway = DEV.gateway) {
   add('page', node('Container', box({ flexDirection: 'column', flexWrap: false }), 'Page', 'form', ['hdr', 'kpis', 'charts', 'charts2', 'charts3', 'tableCard'], true));
   d.form = node('Form', { query: formQuery, blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' }, FORM, 'ROOT', ['page'], true);
   d.ROOT = node('Screen', { padding: 8, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true,
-    shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', intervals: [], screenDataFlowIds: [FLOW_ID], pageLoadDataFlowIds: [] }, 'Screen', null, ['form'], true);
+    shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', intervals: [], screenDataFlowIds: [FLOW_ID], pageLoadDataFlowIds: [] }, 'LogixNativeScreen', null, ['form'], true);
 
   /* the event console tab as the working dashboards have it (a DisplayText bound to a form on another tab broke it:
      "ce is not a function"); the container's label is the title */
-  const consoleTab = { ROOT: node('Screen', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } }, 'Screen', null, ['consoleBox'], true),
-    consoleBox: node('Container', { padding: 16, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', display: 'flex', flexGrow: false, shadow: false, borderRadius: 8, gap: 0, background: 'paper',
-      label: `Live events · ${DEV.id}`, collapsible: false, overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }, 'simsLogixEventConsoleBox', 'ROOT', ['console'], true),
+  const consoleTab = { ROOT: node('Screen', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } }, 'LogixConsoleScreen', null, ['consoleBox'], true),
+    consoleBox: node('Container', { padding: 16, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', display: 'flex', flexGrow: false, shadow: false, borderRadius: 8, gap: '0px', background: 'paper',
+      /* one screen high and scrolling itself: the console grows with every message and would scroll the page endlessly */
+      label: `Live events · ${DEV.id}`, collapsible: false, height: 'calc(100vh - 230px)', overflow: 'auto', style: { minWidth: 0, maxWidth: '100%', height: 'calc(100vh - 230px)', overflowX: 'hidden', overflowY: 'auto' } }, 'simsLogixEventConsoleBox', 'ROOT', ['console'], true),
     console: node('EventConsoleAdapter', { label: `Every message from ${DEV.id} on ${gateway}`,
-      bindingKey: { __transform: `"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.plc.ethernetIpPlc.${DEV.id}.${gateway}.tagValues.#"`, __remote: false },
-      subscribeOnMount: true, padding: 8, width: '100%', height: '640px' }, 'simsLogixEventConsole', 'consoleBox') };
+      bindingKey: { __transform: `"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.plc.ethernetIpPlc.${DEV.id}.${gateway}.tagValues.sims.#"`, __remote: false },
+      subscribeOnMount: true, padding: 8, width: '100%', height: 'auto' }, 'simsLogixEventConsole', 'consoleBox') };
   /* tab 1: the HTML-rendered dashboard (shared simsDeviceDashboard flow, shared-ui kit look); tab 2 native; tab 3 events */
   const htmlTab = {
-    ROOT: node('Screen', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } }, 'Screen', null, ['dashForm'], true),
+    ROOT: node('Screen', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } }, 'LogixDashboardScreen', null, ['dashForm'], true),
     dashForm: node('Form', { query: { api: 'Application', query: null, dataPath: 'edges[0]', dataTransform: { transform: `$executeFlow("simsDeviceDashboard", { "device": "${DEV.id}", "theme": $metadata.settings.ThemeMode })`, remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, dataChangeIndicatorSize: 'normal' },
       blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' }, 'simsLogixDashboardForm', 'ROOT', ['dashInner'], true),
-    dashInner: node('Container', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', display: 'flex', flexGrow: false, shadow: false, borderRadius: 0, gap: 0, background: 'default' }, 'simsLogixDashboardInner', 'dashForm', ['dashDisplay'], true),
-    dashDisplay: node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'None', label: 'None' }, dataPath: 'data.markdown', formElement: 'simsLogixDashboardForm', query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, 'simsLogixDashboardDisplay', 'dashInner')
+    dashInner: node('Container', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', display: 'flex', flexGrow: false, shadow: false, borderRadius: 0, gap: '0px', background: 'default' }, 'simsLogixDashboardInner', 'dashForm', ['dashDisplay'], true),
+    dashDisplay: node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'null', label: 'None' }, dataPath: 'data.markdown', formElement: 'simsLogixDashboardForm', query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, 'simsLogixDashboardDisplay', 'dashInner')
   };
   return { components: [
     { type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { design: htmlTab } },
