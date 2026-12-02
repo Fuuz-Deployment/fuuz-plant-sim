@@ -26,7 +26,8 @@
     "apps/modbus-distillery",
     "apps/mqtt-auto-plant",
     "apps/openprotocol-torque",
-    "apps/omron-nx"
+    "apps/omron-nx",
+    "apps/bms-building"
   ],
   "scripts": {
     "build": "npm run build -w @plant-sim/sim-ui",

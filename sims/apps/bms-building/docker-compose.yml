@@ -1,0 +1,45 @@
+# ACME Columbus, Building 1: a building automation controller on Modbus TCP and OPC UA.
+# Runs alone:      docker compose -p plant-sims -f apps/bms-building/docker-compose.yml up -d --build   (from sims/)
+# or with every app: docker compose up -d --build                                                    (from sims/)
+#
+# On the plant-floor network: Modbus TCP 172.30.0.111:502 (unit 1, any unit id answered by default) and
+# opc.tcp://172.30.0.111:4840/UA/BMS (None, anonymous).
+# From this PC: localhost:5611 (Modbus), opc.tcp://localhost:4911/UA/BMS (OPC UA), http://localhost:7111 (config UI).
+
+services:
+  bms-building:
+    build: { context: ../.., dockerfile: apps/bms-building/Dockerfile }
+    image: plant-sim/bms-building:0.1.0
+    hostname: acme-cmh-b1-bas01
+    environment:
+      PRESET: ${BMS_BUILDING_PRESET:-acme-columbus-b1}
+      DEVICE_NAME: ${BMS_BUILDING_DEVICE_NAME:-}
+      TIME_FACTOR: ${BMS_BUILDING_TIME_FACTOR:-}
+      PROTOCOL_PORT: 502
+      OPCUA_PORT: 4840
+      OPCUA_ALT_HOSTS: acme-cmh-b1-bas01,bms-building,172.30.0.111
+      # Docker port mapping: also advertise the URL host-side clients use
+      OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${BMS_BUILDING_OPCUA_PORT:-4911}/UA/BMS
+      # what the Device page shows clients to use
+      ADVERTISE_HOST: ${BMS_BUILDING_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${BMS_BUILDING_MODBUS_PORT:-5611}
+      ADVERTISE_OPCUA_PORT: ${BMS_BUILDING_OPCUA_PORT:-4911}
+    # the image runs as the non-root `node` user; this lets it bind port 502 inside its own network namespace
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    ports:
+      - "${BMS_BUILDING_UI_PORT:-7111}:8080"          # config UI + control API
+      - "${BMS_BUILDING_MODBUS_PORT:-5611}:502"       # Modbus TCP
+      - "${BMS_BUILDING_OPCUA_PORT:-4911}:4840"       # OPC UA
+    volumes: ["bms-building-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.111 }
+    restart: unless-stopped
+
+volumes:
+  bms-building-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }
