@@ -87,8 +87,11 @@ test('the JSONata stamp step: rows get the time, samples get a 2-minute slot id,
   const out = await jsonata(stamp).evaluate({ rows: [{ id: 'a', num: 1 }], hist: [{ k: 'a', v: 1 }] });
   assert.ok(Array.isArray(out.rows) && out.rows[0].updated.match(/^\d\d:\d\d:\d\d$/));
   assert.match(out.hist[0].id, /^a_\d+$/);
+  /* plus the heartbeat row the Live stream card reads */
+  assert.ok(out.rows.some(r => r.id === '__stream' && typeof r.ms === 'number' && r.tag === 'Last message'));
   const empty = await jsonata(stamp).evaluate({ rows: [], hist: [] });
   assert.deepEqual(empty.hist, []);
+  assert.deepEqual(empty.rows.map(r => r.id), ['__stream']);
 });
 
 test('every dashboard device gets a native tab and a live flow', () => {

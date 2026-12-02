@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from './build.mjs';
 import { DEVICES } from '../../../fuuz/dashboards/devices.mjs';
 import { FLOW_ID } from '../../../fuuz/dashboards/build.mjs';
+import { SEED_FLOW, names } from '../../../fuuz/native/generic.mjs';
 import { ROLE, GROUP, POLICY, routeId } from '../../../fuuz/dashboards/access.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -50,7 +51,8 @@ export function packageDefinition() {
     ['Device', p.devices, ['id', 'name', 'description', 'deviceDriverId', 'configuration', 'active', 'statusSyncIntervalSeconds'], r => r.name],
     ['DeviceGatewayDevice', p.links, ['id', 'deviceGatewayId', 'deviceId'], r => r.id],
     ['DeviceSubscription', p.subscriptions, ['id', 'name', 'description', 'configuration', 'deviceGatewayDeviceId', 'deviceSubscriptionTypeId', 'updateFrequencySeconds', 'publishLocalOnly'], r => r.name],
-    ['DataFlow', [...p.flows, { id: FLOW_ID }], FLOW_FIELDS, r => r.id],
+    /* the dashboards' Native tab: the shared starting-value reader and each dashboard device's live Screen flow */
+    ['DataFlow', [...p.flows, { id: FLOW_ID }, { id: SEED_FLOW }, ...dash.map(d => ({ id: names(d).flow }))], FLOW_FIELDS, r => r.id],
     ['Screen', dash.map(d => ({ id: d.screenId, name: d.screen })), ['id', 'name', 'description', 'active', 'edgeScreen', 'forceFullscreen', 'moduleId', 'substitutesScreenId', 'isWidget'], r => r.name],
     ['Route', dash.map(d => ({ id: routeId(d), name: d.route })), ['id', 'title', 'path', 'moduleId', 'screenId', 'isMenuAccessible', 'submenu', 'isFullscreen', 'navigateOnQuerystring', 'ignoreQuerystringKeys'], r => r.name],
     ['DeviceGatewayDataFlow', edge.map(x => ({ id: `${p.gateway}.${x.id}` })), ['id', 'deviceGatewayId', 'dataFlowId'], r => r.id],

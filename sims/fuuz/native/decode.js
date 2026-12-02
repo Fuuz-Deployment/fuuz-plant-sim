@@ -22,7 +22,7 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
   function abs(n) { return n < 0 ? -n : n; }
   function pow2(e) { var r = 1, i; if (e >= 0) { for (i = 0; i < e; i++) { r *= 2; } } else { for (i = 0; i > e; i--) { r /= 2; } } return r; }
   function enc(v) {
-    if (HAS_JSON) { return enc(v); }
+    if (HAS_JSON) { return JSON.stringify(v); }
     if (v === null || typeof v !== 'object') { return typeof v === 'string' ? '"' + v + '"' : str(v); }
     var a = [], k; if (isArr(v)) { for (k = 0; k < v.length; k++) { a.push(enc(v[k])); } return '[' + a.join(',') + ']'; }
     for (k in v) { if (v.hasOwnProperty(k)) { a.push('"' + k + '":' + enc(v[k])); } } return '{' + a.join(',') + '}';
@@ -89,11 +89,14 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
     var ks = ['availability', 'execution', 'controllerMode', 'emergencyStop', 'program', 'partCount', 'device', 'agentVersion'];
     for (var i = 0; i < ks.length; i++) { if (s[ks[i]] !== undefined) { out.push({ key: ks[i], value: s[ks[i]] }); } }
     var c = s.conditions || []; out.push({ key: 'conditions', value: c.length ? c.length + ' active' : 'Normal' });
+    out.push({ key: 'condList', value: c });
     var vals = s.values || {}; for (var k in vals) { if (vals.hasOwnProperty(k)) { out.push({ key: 'v:' + k, value: vals[k] }); } }
   }
   function aidc(C, sub, m, out) {
     var s = body(m); if (!s || typeof s !== 'object') { return; }
     var sm = s.summary || {}; for (var k in sm) { if (sm.hasOwnProperty(k)) { out.push({ key: 'g:' + k, value: sm[k] }); } }
+    /* the heat map: one temperature and one throttle state per GPU */
+    if (s.gpus && isArr(s.gpus.temp)) { out.push({ key: 'g:temps', value: s.gpus.temp }); out.push({ key: 'g:thr', value: isArr(s.gpus.thr) ? s.gpus.thr : [] }); }
     out.push({ key: 'g:status', value: s.status || (s.error ? 'unreachable' : '?') });
     out.push({ key: sub || 'gpu', value: sm.gpusReporting != null ? sm.gpusReporting + ' GPUs · ' + sm.powerKw + ' kW · max ' + sm.tempMax + ' °C' : (s.status || 'no data') });
   }
@@ -158,7 +161,7 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
     if (v === null || v === undefined) { return '—'; }
     if (meta && meta.map && meta.map[str(v)] != null) { return meta.map[str(v)]; }
     if (typeof v === 'boolean') { return v ? 'TRUE' : 'FALSE'; }
-    if (isArr(v)) { return v.length > 12 ? v.length + ' values' : v.join(', '); }
+    if (isArr(v)) { for (var oi = 0; oi < v.length; oi++) { if (v[oi] && typeof v[oi] === 'object') { return v.length + (v.length === 1 ? ' item' : ' items'); } } return v.length > 12 ? v.length + ' values' : v.join(', '); }
     if (typeof v === 'object' && isArr(v.values)) { return v.values.length + ' registers'; }
     if (typeof v === 'object') { var s = enc(v); return s.length > 120 ? s.slice(0, 117) + '…' : s; }
     var n = num(v);
@@ -172,7 +175,12 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
     for (var i = pairs.length - 1; i >= 0; i--) {
       var p = pairs[i]; if (seen[p.key]) { continue; } seen[p.key] = 1;
       var meta = (C.labels || {})[p.key] || {}, n = typeof p.value === 'boolean' ? (p.value ? 1 : 0) : num(p.value);
-      rows.push({ id: p.key, key: p.key, tag: meta.label || p.key, value: show(meta, p.value), state: meta.map && meta.map[str(p.value)] != null ? meta.map[str(p.value)] : (typeof p.value === 'object' ? show(meta, p.value) : str(p.value)), num: n });
+      var row = { id: p.key, key: p.key, tag: meta.label || p.key, value: show(meta, p.value), state: meta.map && meta.map[str(p.value)] != null ? meta.map[str(p.value)] : (typeof p.value === 'object' ? show(meta, p.value) : str(p.value)), num: n };
+      /* the code behind a mapped state (the tiles' "code 3" caption), and lists as JSON (bit grids, conditions, heat map) */
+      if (p.value !== null && p.value !== undefined && typeof p.value !== 'object') { row.raw = str(p.value); }
+      var lst = isArr(p.value) ? p.value : (p.value && typeof p.value === 'object' && isArr(p.value.values) ? p.value.values : null);
+      if (lst) { row.list = enc(lst); }
+      rows.push(row);
       if ((C.trend || {})[p.key]) { hist.push({ k: p.key, v: n, s: meta.map && meta.map[str(p.value)] != null ? meta.map[str(p.value)] : str(p.value) }); }
     }
     return { rows: rows, hist: hist };

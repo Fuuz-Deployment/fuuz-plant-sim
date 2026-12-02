@@ -60,11 +60,12 @@ path: "An error occurred while exporting the package file", and nothing is expor
 To change what a package selects, edit `packages.json`. The subscription keys are the suffixes of the ids
 `fuuz-wire.mjs` creates (`sims.<device>.<key>`).
 
-## What each package installs (1.2.0; MTConnect 1.1.0)
+## What each package installs
 
 - The device, its link to `plant-sim-gateway` and its subscriptions (which publish every scan).
-- A live dashboard (Dashboard and Event Console tabs): screen, route and module, plus the shared `simsDeviceDashboard` render flow
-  (module `simsShared`). See [dashboards/](dashboards/README.md).
+- A live dashboard with three tabs (Dashboard, Native, Event Console): screen, route and module, plus the shared
+  `simsDeviceDashboard` render flow and the Native tab's flows (`simsNativeSeed` and `<device>Live`), all in module
+  `simsShared` or the package's own. See [dashboards/](dashboards/README.md) and [native/](native/).
 - The shared **Plant Simulators** role, its policy group and policy. Every package ships the same records with
   the same ids, and the role's menu links every dashboard. After installing, assign yourself the role
   (Access Control → Users) and switch to it.
@@ -100,6 +101,17 @@ Workaround, used for every package in mesIsa88Development on 2026-11-29:
 
 Upgrades never hit the bug: once the subscriptions exist, a newer version of the package only updates them.
 That's how the 1.2.0 native packages and MTConnect 1.1.0 installed cleanly over 1.1.0 in mesIsa88Development.
+
+## Releases 2026-12-02 (exported from mesIsa95, each linter clean)
+
+Food Plant, MES, Robot and MQTT 1.3.1; Aerospace, Cheese, Distillery, Auto Assembly, Energy and Siemens S7 1.1.1; AMR Fleet
+1.2.1; AI Data Center and i3X Packaging Line 1.1.1 (`apps/<app>/fuuz`); MTConnect 1.2.1 (`apps/mtconnect-cnc/fuuz`). They
+ship the three-tab dashboards, the Native flows and the scrolling Event Console. The AI data center, i3X and MTConnect
+packages now include the Native flows too (before, their Native tab had no live flow after a fresh install).
+
+ControlLogix 1.3.0 isn't exported: it describes the build tenant's setup (its own `sims-logix-gateway` and the 10 s
+`simsLogixL83eSlow` scan group), which only mesIsa88Development has; in mesIsa95 the ControlLogix sits on
+`plant-sim-gateway`, so the linter finds 11 selections that don't exist there. Build it in mesIsa88Development.
 
 ## Installed in mesIsa88Development (2026-11-29)
 

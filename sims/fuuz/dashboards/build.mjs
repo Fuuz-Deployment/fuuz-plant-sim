@@ -273,9 +273,12 @@ export function screen(d) {
     d.device === 'simsLogixL83e' ? logixDesign(d.gateway).components[1] : nativeTab(d), { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
     ROOT: node('Screen', { ...rootProps, padding: 0, removeOuterMargin: false, pageLoadDataFlowIds: [] }, 'Screen', null, ['consoleBox']),
     consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + consoleSource(d).name, collapsible: false,
-      background: 'paper', borderRadius: 8, width: '100%', overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
+      /* the console ignores its own height and grows with every message (100 logs were ~8,000 px of page): the box is
+         one screen high and scrolls itself, so the page never does */
+      background: 'paper', borderRadius: 8, width: '100%', height: 'calc(100vh - 230px)', overflow: 'auto',
+      style: { minWidth: 0, maxWidth: '100%', height: 'calc(100vh - 230px)', overflowX: 'hidden', overflowY: 'auto' } }), d.package + 'EventConsoleBox', 'ROOT', ['console']),
     console: node('EventConsoleAdapter', { label: 'Every message from ' + consoleSource(d).from + ' on ' + d.gateway, bindingKey: { __transform: bindingExpr(d), __remote: false },
-      subscribeOnMount: true, padding: 8, width: '100%', height: 'calc(100vh - 260px)' }, d.package + 'EventConsole', 'consoleBox', [], false)
+      subscribeOnMount: true, padding: 8, width: '100%', height: 'auto' }, d.package + 'EventConsole', 'consoleBox', [], false)
   } } }] };
   /* noHtml: a device simsDeviceDashboard does not render yet (the torque station) gets the Native and Event Console tabs */
   if (d.noHtml) { tabs.components = tabs.components.slice(1); }

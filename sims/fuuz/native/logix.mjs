@@ -204,10 +204,11 @@ export function design(gateway = DEV.gateway) {
      "ce is not a function"); the container's label is the title */
   const consoleTab = { ROOT: node('Screen', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } }, 'Screen', null, ['consoleBox'], true),
     consoleBox: node('Container', { padding: 16, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', display: 'flex', flexGrow: false, shadow: false, borderRadius: 8, gap: 0, background: 'paper',
-      label: `Live events · ${DEV.id}`, collapsible: false, overflow: 'hidden', style: { minWidth: 0, maxWidth: '100%', overflow: 'hidden' } }, 'simsLogixEventConsoleBox', 'ROOT', ['console'], true),
+      /* one screen high and scrolling itself: the console grows with every message and would scroll the page endlessly */
+      label: `Live events · ${DEV.id}`, collapsible: false, height: 'calc(100vh - 230px)', overflow: 'auto', style: { minWidth: 0, maxWidth: '100%', height: 'calc(100vh - 230px)', overflowX: 'hidden', overflowY: 'auto' } }, 'simsLogixEventConsoleBox', 'ROOT', ['console'], true),
     console: node('EventConsoleAdapter', { label: `Every message from ${DEV.id} on ${gateway}`,
       bindingKey: { __transform: `"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.plc.ethernetIpPlc.${DEV.id}.${gateway}.tagValues.sims.#"`, __remote: false },
-      subscribeOnMount: true, padding: 8, width: '100%', height: 'calc(100vh - 260px)' }, 'simsLogixEventConsole', 'consoleBox') };
+      subscribeOnMount: true, padding: 8, width: '100%', height: 'auto' }, 'simsLogixEventConsole', 'consoleBox') };
   /* tab 1: the HTML-rendered dashboard (shared simsDeviceDashboard flow, shared-ui kit look); tab 2 native; tab 3 events */
   const htmlTab = {
     ROOT: node('Screen', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' } }, 'Screen', null, ['dashForm'], true),
