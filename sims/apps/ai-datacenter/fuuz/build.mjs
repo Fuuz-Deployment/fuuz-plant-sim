@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ingestHealthFlow, ingestHealthEndpoints } from '../../../tools/fuuz-ingest-health.mjs';
 import { BLOCKS, SETPOINTS, HOLDING_BASE, blockLength } from '../src/points.mjs';
 import { RACKS, TRAYS, GPUS_PER_TRAY, hostName } from '../src/model.mjs';
 
@@ -54,7 +55,7 @@ export function build() {
   const devices = [
     { id: MODBUS, name: md.name, deviceDriverId: 'modbusTCP', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: md.configuration },
     { id: PROM, name: cfg.prometheus.name, deviceDriverId: 'HTTPClient', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { baseUrl: cfg.prometheus.baseUrl, headers: { Accept: 'application/json' } } },
-    { id: INGEST_SERVER, name: 'sims: AI pod ingest (HTTP Server on the gateway)', deviceDriverId: 'HTTPServer', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { port: cfg.ingest.port, endpoints: [], requestSizeLimit: '1mb' } },
+    { id: INGEST_SERVER, name: 'sims: AI pod ingest (HTTP Server on the gateway)', deviceDriverId: 'HTTPServer', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { port: cfg.ingest.port, endpoints: ingestHealthEndpoints(), requestSizeLimit: '1mb' } },
     { id: INGEST_CLIENT, name: 'sims: AI pod ingest client (posts into the HTTP Server)', deviceDriverId: 'HTTPClient', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { baseUrl: `http://127.0.0.1:${cfg.ingest.port}`, headers: { 'Content-Type': 'application/json' } } }
   ];
   const links = devices.map(d => ({ id: `${GW}.${d.id}`, deviceGatewayId: GW, deviceId: d.id }));
@@ -86,6 +87,7 @@ export function build() {
   );
   const flows = [{ id: FLOW_POLL, header: { name: FLOW_POLL, dataFlowTypeId: 'Edge', moduleId: cfg.module, active: true, logLevelId: 'Info',
     description: `Polls the AI pod's Prometheus (HTTP Client ${PROM}, one instant query for every GPU and the Slurm exporter) every ${every} s, shapes a per-GPU snapshot and posts it into ${INGEST_SERVER}'s subscription ${cfg.ingest.path}.` }, nodes, bindToGateway: true }];
+  flows.push(ingestHealthFlow(LOG));   /* GET / on the ingest server answers 200 (sims/tools/fuuz-ingest-health.mjs) */
   const moduleGroups = [{ ...cfg.moduleGroup }];
   const modules = [{ id: cfg.module, name: cfg.moduleName, description: 'AI data center simulator: the Prometheus edge poll flow and the live dashboard (sims/apps/ai-datacenter/fuuz).', moduleGroupId: cfg.moduleGroup.id }];
   return { gateway: GW, moduleGroups, modules, devices, links, subscriptions, flows };

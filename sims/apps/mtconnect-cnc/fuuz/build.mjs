@@ -23,6 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ingestHealthFlow, ingestHealthEndpoints } from '../../../tools/fuuz-ingest-health.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'machines.json'), 'utf8'));
@@ -40,7 +41,7 @@ const DESC = 'Equipment simulator MTConnect package (sims/apps/mtconnect-cnc/fuu
 export function build() {
   const devices = [
     ...cfg.machines.map(m => ({ id: m.deviceId, name: m.name, deviceDriverId: 'HTTPClient', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { baseUrl: m.baseUrl, headers: { Accept: 'application/xml' } } })),
-    { id: INGEST_SERVER, name: 'sims: MTConnect ingest (HTTP Server on the gateway)', deviceDriverId: 'HTTPServer', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { port: cfg.ingest.port, endpoints: [], requestSizeLimit: '1mb' } },
+    { id: INGEST_SERVER, name: 'sims: MTConnect ingest (HTTP Server on the gateway)', deviceDriverId: 'HTTPServer', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { port: cfg.ingest.port, endpoints: ingestHealthEndpoints(), requestSizeLimit: '1mb' } },
     { id: INGEST_CLIENT, name: 'sims: MTConnect ingest client (posts into the HTTP Server)', deviceDriverId: 'HTTPClient', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { baseUrl: `http://127.0.0.1:${cfg.ingest.port}`, headers: { 'Content-Type': 'application/json' } } }
   ];
   const links = devices.map(d => ({ id: `${GW}.${d.id}`, deviceGatewayId: GW, deviceId: d.id }));
@@ -113,6 +114,7 @@ export function build() {
     { id: FLOW_LISTEN, header: { name: FLOW_LISTEN, dataFlowTypeId: 'Integration', moduleId: cfg.module, active: true, logLevelId: 'Info', description: 'Example consumer: listens to the CNC device subscriptions and logs each machine state.' }, nodes: listen }
   ];
   /* the flows live in a module the package owns (and its group), so installing never depends on, or overwrites, another app's module */
+  flows.push(ingestHealthFlow(LOG));   /* GET / on the ingest server answers 200 (sims/tools/fuuz-ingest-health.mjs) */
   const moduleGroups = [{ id: cfg.moduleGroup.id, name: cfg.moduleGroup.name, icon: cfg.moduleGroup.icon, description: cfg.moduleGroup.description }];
   const modules = [{ id: cfg.module, name: cfg.moduleName, description: 'MTConnect CNC simulators: HTTP polling edge flow and the example listener (sims/apps/mtconnect-cnc/fuuz).', moduleGroupId: cfg.moduleGroup.id }];
   return { gateway: GW, machines: cfg.machines, moduleGroups, modules, devices, links, subscriptions, flows };
