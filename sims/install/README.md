@@ -8,7 +8,7 @@ through pairing the gateway, installing the Fuuz package and opening the dashboa
 
 | | Windows 10 / 11 | macOS | Linux |
 |---|---|---|---|
-| Easiest | double-click `Install <simulator>.cmd` | paste the one-liner in Terminal | paste the one-liner |
+| Easiest | double-click `Install-<simulator>.cmd` (e.g. `Install-ControlLogix.cmd`) | paste the one-liner in Terminal | paste the one-liner |
 | One-liner | `& ([scriptblock]::Create((irm <base>/install.ps1))) -Sim enip-logix` (PowerShell) | `curl -fsSL <base>/install.sh \| bash -s -- enip-logix` | same as macOS |
 
 Then the browser opens `http://localhost:<ui port>/#connect`:
@@ -43,7 +43,7 @@ and every host port the simulator publishes (unless it is already this simulator
 |---|---|
 | `install.ps1` | Windows installer; `-Uninstall [-RemoveData]`, `-List`, `-Yes`, `-NoBrowser`, `-ComposeFile` (test with a local compose) |
 | `install.sh` | macOS / Linux installer; same options as `--uninstall`, `--remove-data`, `--list`, `--yes`, `--no-browser`, `--compose-file` |
-| `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `<sim>.compose.yml` per simulator, `Install <title>.cmd` per simulator. Checks the two simulator tables agree. |
+| `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `<sim>.compose.yml` per simulator, `Install-<short>.cmd` per simulator. Checks the two simulator tables agree. `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
 | `../apps/<sim>/install/docker-compose.yml` | the customer compose: images only, the gateway with a fixed name and its own port, `FUUZ_*` env for the Connect page |
 
 Installed to `%LOCALAPPDATA%\FuuzSims\<sim>` (Windows) or `~/.fuuz-sims/<sim>`; compose project `fuuz-sim-<sim>`; a Start
@@ -55,7 +55,8 @@ menu shortcut on Windows. Settings and the gateway pairing live in Docker volume
 1. `apps/<sim>/install/docker-compose.yml`: copy the Logix one. Images only, fixed plant-floor IPs the package's
    devices use, a gateway named `sims-<x>-gateway` on its own port (59xx; container port = host port), `FUUZ_*` env
    on the simulator service.
-2. Add the simulator to `$Sims` in `install.ps1` and `SIMS` in `install.sh` (id, title, UI port, every host port).
+2. Add the simulator to `$Sims` in `install.ps1` (id, title, UI port, every host port, and the short name for its
+   `Install-<short>.cmd`) and to `SIMS` in `install.sh` (the same id, title and ports).
 3. Bind the Fuuz package's devices to that gateway name and recut it.
 
 ## Ports
@@ -66,16 +67,34 @@ menu shortcut on Windows. Settings and the gateway pairing live in Docker volume
 
 Gateways use 59xx because a developer box runs the main gateway on 5700–5750.
 
+## Releasing
+
+`.github/workflows/sims-installer-release.yml` publishes everything from a tag:
+
+```
+git tag sims-installer-v0.2.0 && git push origin sims-installer-v0.2.0
+```
+
+It builds one image per simulator in `$Sims` for linux/amd64 and linux/arm64 (Apple-silicon Macs run the simulator
+natively; the Fuuz gateway image is amd64 only, so Docker emulates that one), tags it `0.2.0`, `0.2` and `latest`,
+runs `build.mjs` with the composes pinned to `0.2.0`, and creates release `v0.2.0` in the public repo with the files.
+
+It needs the secret `SIMS_RELEASE_TOKEN`: a classic token with `write:packages` and `repo` that belongs to the image
+owner. A simulator's first image package starts private on ghcr.io: set it to Public once, in the package's settings.
+
+**Where it's hosted.** For now everything is on the csFuuz account (`csFuuz/fuuz-simulators`, `ghcr.io/csfuuz`).
+To move to Fuuz-Marketplace, set the repository's Actions variables `SIMS_RELEASE_REPO` and `SIMS_IMAGE_OWNER`, and
+change the defaults in `install.ps1`, `install.sh` and each app's install compose so a local build agrees.
+
 ## Before customers can use it
 
-- **Where it's hosted.** For now everything is on the csFuuz account, not Fuuz-Marketplace: the image is
-  `ghcr.io/csfuuz/plant-sim-enip-logix:0.1.0` and the release is `csFuuz/fuuz-simulators`. Moving to Fuuz-Marketplace
-  means changing those two names here, in `install.ps1`, `install.sh`, `build.mjs` and the app's install compose.
 - **Public images.** The compose pulls `ghcr.io/csfuuz/plant-sim-enip-logix:0.1.0` and the
   gateway from `public.ecr.aws/fuuz/build/native-app-device-gateway-server:2026.11.0.1016` (public, UI checked).
-- **Public download location.** The installers default to
-  `https://github.com/csFuuz/fuuz-simulators/releases/latest/download/`. Upload
-  `install/dist/*` as release assets, and the `.fuuz` package for the Marketplace listing.
+- **The Fuuz package download.** The Connect page's package step has no download link yet (`FUUZ_PACKAGE_URL` is
+  empty): add the `.fuuz` export to the release and set it in the app's install compose.
+- **Next to the dev stack.** The install compose joins `plant-floor` at the fixed addresses the package's devices use,
+  and publishes the dev stack's host ports, so it can't run on a PC that runs the plant-sims stack. Running it
+  alongside would need the package's devices to use host names instead of addresses.
 - **The package.** The Logix package must bind its devices to `sims-logix-gateway` (today: `plant-sim-gateway`) and
   carry the native dashboard (`/simsLogix/plantSimControlLogixNative`); planned as 1.3.0.
 - **Not yet tested:** the Docker-install branches on a clean Windows, macOS and Linux machine (this was tested on a PC

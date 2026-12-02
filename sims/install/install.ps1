@@ -35,9 +35,10 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 # ── the simulators ─────────────────────────────────────────────────────────────────────────────
-# ui: the simulator UI port (the Connect page); ports: every host port the compose publishes
+# ui: the simulator UI port (the Connect page); ports: every host port the compose publishes;
+# short: the name in its Windows launcher, Install-<short>.cmd
 $Sims = [ordered]@{
-  'enip-logix' = @{ Title = 'Allen-Bradley ControlLogix (EtherNet/IP)'; Ui = 7031; Ports = @(7031, 7032, 44818, 44819, 5931) }
+  'enip-logix' = @{ Title = 'Allen-Bradley ControlLogix (EtherNet/IP)'; Ui = 7031; Ports = @(7031, 7032, 44818, 44819, 5931); Short = 'ControlLogix' }
 }
 
 $Root = Join-Path $env:LOCALAPPDATA 'FuuzSims'
