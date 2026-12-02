@@ -1,0 +1,23 @@
+{
+  "name": "@plant-sim/bms-building",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Building management system simulator (ACME Columbus, Building 1): air handlers, VAV zones, chiller, cooling tower, boiler, lighting and metering behind one building automation controller on Modbus TCP and OPC UA.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 --test-timeout=600000 \"test/*.test.mjs\"",
+    "make-preset": "node scripts/make-preset.mjs"
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0",
+    "node-opcua": "2.186.15"
+  },
+  "devDependencies": {
+    "modbus-serial": "8.0.25"
+  }
+}

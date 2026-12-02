@@ -17,7 +17,7 @@
  *   (Handing off to a second flow needs tenant permissions the gateway's service user does not have:
  *   executeFlow needs orchestration:executeFlow, and topic publish/subscribe is refused with "User is
  *   not authorized". A device function call needs neither, so the POST lives in the edge flow.)
- *                  simsMtconnectListener (Integration, backend): listens to the four subscriptions and
+ *                  simsMtconnectListener (Integration, backend): one subscription to all four (the ingest server's #) and
  *                  logs each machine's state — the "another flow" that consumes the data
  */
 import fs from 'node:fs';
@@ -52,7 +52,6 @@ export function build() {
     configuration: { path: `${cfg.ingest.pathPrefix}${m.key}`, storeAndForward: false, continuousValues: false }
   }));
   /* the platform names a subscription's topic deterministically (verified against the tenant) */
-  const topicOf = s => `mfgx.tenant.${cfg.tenant}.deviceSubscription.server.HTTPServer.${INGEST_SERVER}.${GW}.httpEndpoint.${s.id}`;
 
   /* ── edge flow: poll ── */
   /* Fuuz cron has minute resolution: one tick a minute, then a chain of fixed delays fires the poll every
@@ -91,18 +90,20 @@ export function build() {
   );
 
 
-  /* ── backend flow: listen to the subscriptions (the consumer) ── */
-  const listen = [];
-  subscriptions.forEach((s, i) => {
-    listen.push({ id: `sub${i}`, name: s.id, type: 'deviceSubscription', logging: LOG, data: {
-      deviceDriverType: { id: 'server', name: 'Server', label: 'Server' },
-      deviceSubscriptionType: { id: 'httpEndpoint', label: 'HTTP POST Endpoint' },
-      driver: { name: 'HTTP Server', label: 'HTTP Server', id: 'HTTPServer' },
-      device: { id: INGEST_SERVER, name: devices.find(d => d.id === INGEST_SERVER).name, label: devices.find(d => d.id === INGEST_SERVER).name },
-      deviceGateway: { id: GW, name: GW, label: GW },
-      deviceSubscription: { id: s.id, name: s.name, label: s.name, fullyQualifiedTopicName: topicOf(s) },
-      nextNodes: ['log'] } });
-  });
+  /* ── backend flow: listen to the subscriptions (the consumer) ──
+     One subscription to every machine ('#' on the ingest server), not one per machine: the per-machine keys are the
+     ones the dashboards' browser flows bind, and a backend (server-side) subscriber on the very same binding key as a
+     browser one is how two same-named queues with different arguments can be declared on the message bus. The
+     log line takes the machine from the message, so one subscription logs all four. */
+  const ingest = devices.find(d => d.id === INGEST_SERVER);
+  const listen = [{ id: 'sub', name: 'Every CNC snapshot', type: 'deviceSubscription', logging: LOG, data: {
+    deviceDriverType: { id: 'server', name: 'Server', label: 'Server' },
+    deviceSubscriptionType: { id: 'httpEndpoint', label: 'HTTP POST Endpoint' },
+    driver: { name: 'HTTP Server', label: 'HTTP Server', id: 'HTTPServer' },
+    device: { id: INGEST_SERVER, name: ingest.name, label: ingest.name },
+    deviceGateway: { id: GW, name: GW, label: GW },
+    deviceSubscription: { id: '#', name: '#', label: '#' },
+    nextNodes: ['log'] } }];
   listen.push({ id: 'log', name: 'Log machine state', type: 'log', logging: LOG, data: {
     messageTransform: "( $v := $type(value) = 'string' ? $eval(value) : value; $v := $exists($v.body) ? $v.body : $v; $v.machine & ': ' & $string($v.execution) & ' / ' & $string($v.controllerMode) & ' / program ' & $string($v.program) & ' / parts ' & $string($v.partCount) & ' / alarms ' & $string($count($v.conditions)) )",
     level: 'Info', includeContext: false, includePayload: true, nextNodes: [] } });

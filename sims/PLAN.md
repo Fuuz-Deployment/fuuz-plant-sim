@@ -443,6 +443,7 @@ Detail: [apps/modbus-fanuc-robot/PROTOCOL.md](apps/modbus-fanuc-robot/PROTOCOL.m
 | modbus-distillery (`apps/modbus-distillery`) | 172.30.0.93 | 502 | 5593 | 7093 |
 | mqtt-auto-plant publisher (`apps/mqtt-auto-plant`) | 172.30.0.94 | — | — | 7094 |
 | auto-broker (Mosquitto for the auto plant) | 172.30.0.95 | 1883 | 1885 | — |
+| bms-building (`apps/bms-building`, building automation controller) | 172.30.0.111 | 502 · 4840 | 5611 · 4911 | 7111 |
 
 No clash with the existing stack (4850–4853, 4860, 5700–5750, 8085, 9000, 8812).
 
