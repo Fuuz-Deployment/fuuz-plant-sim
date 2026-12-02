@@ -30,7 +30,7 @@ export function tilesFor(lat, lon, z = 15) {
 }
 
 /* the dashboard's site: fixed for the simulated building (ACME Columbus, Building 1) */
-export const BMS_SITE = { name: 'ACME Columbus · Building 1', address: 'Columbus, Ohio', lat: 39.9612, lon: -82.9988, news: 'Columbus Ohio', topics: 'HVAC energy efficiency' };
+export const BMS_SITE = { name: 'ACME Columbus · Building 1', address: 'Columbus, Ohio', lat: 39.9612, lon: -82.9988, news: 'Columbus Ohio energy', topics: 'AEP Ohio' };
 export const sitePayload = (s = BMS_SITE) => ({ lat: s.lat, lon: s.lon, news: s.news, topics: s.topics, map: tilesFor(s.lat, s.lon, 15) });
 
 /* inputs: numbers clamped, the search terms reduced to letters, digits and spaces, tile paths matched exactly */
@@ -82,7 +82,7 @@ export function siteFlow() {
     )`, 'obsSave'),
     save('obsSave', 'Keep Observation', keep('obs', `(${first})($)`), 'news'),
     integrate('news', 'Google News RSS', 'simsBmsGoogleNews', `(
-      $q := $state.context.news & ($state.context.topics ? " OR " & $state.context.topics : "");
+      $q := "(" & $state.context.news & ($state.context.topics ? " OR " & $state.context.topics : "") & ") when:7d";
       [{ "method": "get", "path": "/rss/search?q=" & $encodeUrlComponent($q) & "&hl=en-US&gl=US&ceid=US:en", "responseType": "text" }]
     )`, 'xml'),
     { id: 'xml', name: 'News RSS to JSON', type: 'xmlToJson', logging: LOG,
@@ -95,7 +95,7 @@ export function siteFlow() {
   ] };
 }
 
-/* the one object the dashboard reads (field simsSite); raw keeps the response shapes while this is being proven */
+/* the one object the dashboard reads (field simsSite) */
 const SHAPE = `(
   $c := $state.context;
   $p := $c.points.properties;
@@ -104,6 +104,9 @@ const SHAPE = `(
   $items := $c.rss.rss.channel.item;
   $items := $type($items) = "array" ? $items : ($items ? [$items] : []);
   $cToF := function($v) { $type($v) = "number" ? $round($v * 1.8 + 32, 1) : null };
+  /* xmlToJson gives each RSS field as an array of one; text with attributes as { "_": text, "$": attrs } */
+  $one := function($v) { $type($v) = "array" ? $v[0] : $v };
+  $text := function($v) { ($x := $one($v); $type($x) = "object" ? $x._ : $x) };
   $tiles := $type($) = "array" ? $ : [$];
   {
     "fetchedAt": $now(),
@@ -115,10 +118,9 @@ const SHAPE = `(
       "pressureInHg": $type($o.barometricPressure.value) = "number" ? $round($o.barometricPressure.value / 3386.39, 2) : null
     } : null,
     "forecast": [$f[[0..6]].{ "name": name, "day": isDaytime, "tempF": temperature, "wind": windSpeed & " " & windDirection, "short": shortForecast, "rain": probabilityOfPrecipitation.value }],
-    "news": [$items[[0..7]].{ "title": $type(title) = "string" ? title : title._, "link": link, "time": pubDate, "source": $type(source) = "string" ? source : source._ }],
+    "news": [$items[[0..7]].{ "title": $text(title), "link": $text(link), "time": $text(pubDate), "source": $text(source) }],
     "map": { "z": $c.map.z, "marker": $c.map.marker, "attribution": "© OpenStreetMap contributors",
       "tiles": [$map($c.map.tiles, function($t, $i) { { "dx": $t.dx, "dy": $t.dy, "png": $type($tiles[$i]) = "string" ? $tiles[$i] : null } })] },
-    "errors": $append($append($c.points.error ? ["NWS point: " & $string($c.points.error.message)] : [], $c.obs.error ? ["NWS observation: " & $string($c.obs.error.message)] : []), $type($c.rss) = "object" and $not($exists($c.rss.rss)) ? ["News: no RSS channel"] : []),
-    "raw": { "points": $type($c.points), "wx": $type($c.wx), "obs": $type($c.obs), "rss": $keys($c.rss), "tiles": $type($), "tile0": $type($tiles[0]) = "string" ? $substring($tiles[0], 0, 40) : $tiles[0] }
+    "errors": $append($append($c.points.error ? ["NWS point: " & $string($c.points.error.message)] : [], $c.obs.error ? ["NWS observation: " & $string($c.obs.error.message)] : []), $type($c.rss) = "object" and $not($exists($c.rss.rss)) ? ["News: no RSS channel"] : [])
   }
 )`;
