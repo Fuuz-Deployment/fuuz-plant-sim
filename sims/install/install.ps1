@@ -10,7 +10,7 @@
     install.ps1 -List                           the simulators you can install
 
   One-liner (what the Fuuz Marketplace shows), from a normal PowerShell window:
-    & ([scriptblock]::Create((irm https://github.com/Fuuz-Marketplace/fuuz-simulators/releases/latest/download/install.ps1))) -Sim enip-logix
+    & ([scriptblock]::Create((irm https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.ps1))) -Sim enip-logix
 
   What it does, in order: checks Windows, virtualization, memory, disk and ports; installs WSL 2 and
   Docker Desktop only if no Docker engine is found (asks first; may need one restart, after which it
@@ -26,7 +26,7 @@ param(
   [switch]$List,
   [switch]$Yes,                    # do not ask (unattended); Docker Desktop's licence is still shown
   [switch]$NoBrowser,
-  [string]$BaseUrl = 'https://github.com/Fuuz-Marketplace/fuuz-simulators/releases/latest/download',
+  [string]$BaseUrl = 'https://github.com/csFuuz/fuuz-simulators/releases/latest/download',
   [string]$ComposeFile             # use a local compose file instead of downloading one (testing)
 )
 
