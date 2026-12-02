@@ -11,43 +11,61 @@ const stockOf = async (t, matnr, lgort) => {
 };
 const exists = async (t, aufnr) => (await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: aufnr, ORDER_OBJECTS: { HEADER: 'X' } })).HEADER.length === 1;
 
-test('a BAPI without a commit in the same connection is lost (stateless call), and its number is not reused', async () => {
+const SCRAP = (qty = 1, mat = '300008') => ({ GOODSMVT_HEADER: { HEADER_TXT: 'test' }, GOODSMVT_CODE: { GM_CODE: '03' }, GOODSMVT_ITEM: [{ MATERIAL: mat, PLANT: '1000', STGE_LOC: '0002', MOVE_TYPE: '551', ENTRY_QNT: qty, COSTCENTER: '4100' }] });
+const docExists = async (t, mblnr, year) => (await t.call('BAPI_GOODSMVT_GETDETAIL', { MATERIALDOCUMENT: mblnr, MATDOCUMENTYEAR: year })).GOODSMVT_ITEMS.length > 0;
+
+test('production order BAPIs commit themselves, even on a connection per call', async () => {
   const t = await start();
   try {
     const a = await t.call('BAPI_PRODORD_CREATE', ORDER());
     assert.match(a.ORDER_NUMBER, /^0000010000\d\d$/);
     assert.equal(a.RETURN.TYPE, '');
+    assert.equal(await exists(t, a.ORDER_NUMBER), true);
+    const r = await t.call('BAPI_PRODORD_RELEASE', { ORDERS: [{ ORDER_NUMBER: a.ORDER_NUMBER }] });
+    assert.equal(r.DETAIL_RETURN[0].TYPE, 'S');
+    const d = await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: a.ORDER_NUMBER, ORDER_OBJECTS: { HEADER: 'X' } });
+    assert.match(d.HEADER[0].SYSTEM_STATUS, /^REL/);
+  } finally { await t.stop(); }
+});
+
+test('a goods movement without a commit in the same connection is lost, and its number is not reused', async () => {
+  const t = await start();
+  try {
+    const a = await t.call('BAPI_GOODSMVT_CREATE', SCRAP());
+    assert.match(a.MATERIALDOCUMENT, /^49\d{8}$/);
     /* a separate BAPI_TRANSACTION_COMMIT is a new connection: nothing to commit */
     await t.call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
-    assert.equal(await exists(t, a.ORDER_NUMBER), false);
-    const b = await t.batch([fc('BAPI_PRODORD_CREATE', ORDER()), fc('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' })]);
-    const nb = b.results[0].result.ORDER_NUMBER;
-    assert.equal(+nb, +a.ORDER_NUMBER + 1, 'number range gap: the rolled-back number is gone');
+    assert.equal(await docExists(t, a.MATERIALDOCUMENT, a.MATDOCUMENTYEAR), false);
+    const b = await t.batch([fc('BAPI_GOODSMVT_CREATE', SCRAP()), fc('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' })]);
+    const nb = b.results[0].result.MATERIALDOCUMENT;
+    assert.equal(+nb, +a.MATERIALDOCUMENT + 1, 'number range gap: the rolled-back number is gone');
     assert.equal(b.rolledBackRows, 0);
-    assert.equal(await exists(t, nb), true);
+    assert.equal(await docExists(t, nb, a.MATDOCUMENTYEAR), true);
   } finally { await t.stop(); }
 });
 
 test('batch without commit and explicit rollback both discard; sessions keep a LUW across calls', async () => {
   const t = await start();
   try {
-    const b = await t.batch([fc('BAPI_PRODORD_CREATE', ORDER())]);
-    assert.ok(b.rolledBackRows > 10);
-    assert.equal(await exists(t, b.results[0].result.ORDER_NUMBER), false);
-    const rb = await t.batch([fc('BAPI_PRODORD_CREATE', ORDER()), fc('BAPI_TRANSACTION_ROLLBACK'), fc('BAPI_TRANSACTION_COMMIT')]);
-    assert.equal(await exists(t, rb.results[0].result.ORDER_NUMBER), false);
+    const b = await t.batch([fc('BAPI_GOODSMVT_CREATE', SCRAP())]);
+    assert.ok(b.rolledBackRows > 2);
+    const r0 = b.results[0].result;
+    assert.equal(await docExists(t, r0.MATERIALDOCUMENT, r0.MATDOCUMENTYEAR), false);
+    const rb = await t.batch([fc('BAPI_GOODSMVT_CREATE', SCRAP()), fc('BAPI_TRANSACTION_ROLLBACK'), fc('BAPI_TRANSACTION_COMMIT')]);
+    const r1 = rb.results[0].result;
+    assert.equal(await docExists(t, r1.MATERIALDOCUMENT, r1.MATDOCUMENTYEAR), false);
 
     const s = await t.post('/rfc/v1/sessions', { connection: CONN });
     assert.equal(s.status, 201);
     const h = { 'x-rfc-session': s.body.sessionId };
-    const c1 = await t.post('/rfc/v1/call', { functionName: 'BAPI_PRODORD_CREATE', parameters: ORDER() }, h);
-    const num = c1.body.ORDER_NUMBER;
-    /* inside the LUW the new order is visible; outside it is not */
-    const inside = await t.post('/rfc/v1/call', { functionName: 'BAPI_PRODORD_GET_DETAIL', parameters: { NUMBER: num, ORDER_OBJECTS: { HEADER: 'X' } } }, h);
-    assert.equal(inside.body.HEADER.length, 1);
-    assert.equal(await exists(t, num), false);
+    const c1 = await t.post('/rfc/v1/call', { functionName: 'BAPI_GOODSMVT_CREATE', parameters: SCRAP() }, h);
+    const doc = c1.body.MATERIALDOCUMENT, yr = c1.body.MATDOCUMENTYEAR;
+    /* inside the LUW the new document is visible; outside it is not */
+    const inside = await t.post('/rfc/v1/call', { functionName: 'BAPI_GOODSMVT_GETDETAIL', parameters: { MATERIALDOCUMENT: doc, MATDOCUMENTYEAR: yr } }, h);
+    assert.equal(inside.body.GOODSMVT_ITEMS.length, 1);
+    assert.equal(await docExists(t, doc, yr), false);
     await t.post('/rfc/v1/call', { functionName: 'BAPI_TRANSACTION_COMMIT', parameters: { WAIT: 'X' } }, h);
-    assert.equal(await exists(t, num), true);
+    assert.equal(await docExists(t, doc, yr), true);
     const del = await fetch(`${t.base}/rfc/v1/sessions/${s.body.sessionId}`, { method: 'DELETE' });
     assert.equal((await del.json()).closed, true);
     const gone = await t.post('/rfc/v1/call', { functionName: 'RFC_PING' }, h);
@@ -55,34 +73,35 @@ test('batch without commit and explicit rollback both discard; sessions keep a L
   } finally { await t.stop(); }
 });
 
-test('enqueue: an order changed in one open LUW is locked for every other connection until commit', async () => {
+test('enqueue: an order confirmed in one open LUW is locked for every other connection until commit', async () => {
   const t = await start();
   try {
     const l = await t.call('BAPI_PRODORD_GET_LIST', {});
-    const crtd = l.ORDER_HEADER.find(h => h.SYSTEM_STATUS.startsWith('CRTD') && !/DLFL/.test(h.SYSTEM_STATUS)).ORDER_NUMBER;
+    const rel = l.ORDER_HEADER.find(h => /^REL/.test(h.SYSTEM_STATUS) && !/TECO|CNF|PCNF/.test(h.SYSTEM_STATUS)).ORDER_NUMBER;
     const s = (await t.post('/rfc/v1/sessions', { connection: CONN })).body.sessionId;
     const h = { 'x-rfc-session': s };
-    const ch = await t.post('/rfc/v1/call', { functionName: 'BAPI_PRODORD_CHANGE', parameters: { NUMBER: crtd, ORDERDATA: { QUANTITY: 120 }, ORDERDATAX: { QUANTITY: 'X' } } }, h);
-    assert.equal(ch.body.RETURN.TYPE, 'S');
-    const other = await t.call('BAPI_PRODORD_CHANGE', { NUMBER: crtd, ORDERDATA: { PRIORITY: '1' }, ORDERDATAX: { PRIORITY: 'X' } });
+    const cf = await t.post('/rfc/v1/call', { functionName: 'BAPI_PRODORDCONF_CREATE_TT', parameters: { TIMETICKETS: [{ ORDERID: rel, OPERATION: '0010', YIELD: 4 }] } }, h);
+    assert.equal(cf.body.DETAIL_RETURN.at(-1).NUMBER, '100');
+    const other = await t.call('BAPI_PRODORD_CHANGE', { NUMBER: rel, ORDERDATA: { PRIORITY: '1' }, ORDERDATAX: { PRIORITY: 'X' } });
     assert.equal(other.RETURN.TYPE, 'E');
     assert.match(other.RETURN.MESSAGE, /already being processed by RFC_FUUZ/);
-    const rel = await t.call('BAPI_PRODORD_RELEASE', { ORDERS: [{ ORDER_NUMBER: crtd }] });
-    assert.equal(rel.DETAIL_RETURN[0].TYPE, 'E');
-    assert.equal(rel.RETURN.TYPE, 'E');
+    const teco0 = await t.call('BAPI_PRODORD_COMPLETE_TECH', { ORDERS: [{ ORDER_NUMBER: rel }] });
+    assert.equal(teco0.DETAIL_RETURN[0].TYPE, 'E');
+    assert.equal(teco0.RETURN.TYPE, 'E');
     const sum = await t.api('GET', '/api/ecc/summary');
-    assert.ok(sum.locks.find(x => x.object === 'ESORDER' && x.arg === crtd));
+    assert.ok(sum.locks.find(x => x.object === 'ESORDER' && x.arg === rel));
     await t.post('/rfc/v1/call', { functionName: 'BAPI_TRANSACTION_COMMIT', parameters: {} }, h);
-    const d = await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: crtd, ORDER_OBJECTS: OBJ });
-    assert.equal(d.HEADER[0].TARGET_QUANTITY, '120.000');
-    assert.equal(d.OPERATION[0].QUANTITY, '120.000');
-    const rel2 = await t.batch([fc('BAPI_PRODORD_RELEASE', { ORDERS: [{ ORDER_NUMBER: crtd }] }), fc('BAPI_TRANSACTION_COMMIT')]);
-    assert.equal(rel2.results[0].result.DETAIL_RETURN[0].TYPE, 'S');
+    const ch = await t.call('BAPI_PRODORD_CHANGE', { NUMBER: rel, ORDERDATA: { QUANTITY: 320 }, ORDERDATAX: { QUANTITY: 'X' } });
+    assert.equal(ch.RETURN.TYPE, 'S');
+    const d = await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: rel, ORDER_OBJECTS: OBJ });
+    assert.equal(d.HEADER[0].TARGET_QUANTITY, '320.000');
+    assert.equal(d.OPERATION[0].QUANTITY, '320.000');
+    assert.equal(d.OPERATION[0].CONFIRMED_YIELD, '4.000');
     /* a SAP GUI user holding the order (CO02) */
-    await t.api('POST', '/api/ecc/locks', { object: 'ESORDER', arg: crtd, user: 'PLANNER01' });
-    const teco = await t.call('BAPI_PRODORD_COMPLETE_TECH', { ORDERS: [{ ORDER_NUMBER: crtd }] });
+    await t.api('POST', '/api/ecc/locks', { object: 'ESORDER', arg: rel, user: 'PLANNER01' });
+    const teco = await t.call('BAPI_PRODORD_COMPLETE_TECH', { ORDERS: [{ ORDER_NUMBER: rel }] });
     assert.match(teco.DETAIL_RETURN[0].MESSAGE, /PLANNER01/);
-    await fetch(`${t.ui}/api/ecc/locks?object=ESORDER&arg=${crtd}`, { method: 'DELETE' });
+    await fetch(`${t.ui}/api/ecc/locks?object=ESORDER&arg=${rel}`, { method: 'DELETE' });
   } finally { await t.stop(); }
 });
 
@@ -193,10 +212,10 @@ test('display-only user, update failure, and persistence across a restart', asyn
     assert.ok((await t.call('BAPI_MATERIAL_GET_DETAIL', { MATERIAL: '100001' }, READ)).MATERIAL_GENERAL_DATA.MATL_DESC);
 
     await t.api('PUT', '/api/settings', { updateFailureRate: 1 });
-    const f = await t.batch([fc('BAPI_PRODORD_CREATE', ORDER()), fc('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' })]);
+    const f = await t.batch([fc('BAPI_GOODSMVT_CREATE', SCRAP()), fc('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' })]);
     assert.equal(f.results[1].result.RETURN.TYPE, 'E');
     assert.match(f.results[1].result.RETURN.MESSAGE, /Update was terminated/);
-    assert.equal(await exists(t, f.results[0].result.ORDER_NUMBER), false);
+    assert.equal(await docExists(t, f.results[0].result.MATERIALDOCUMENT, f.results[0].result.MATDOCUMENTYEAR), false);
     await t.api('PUT', '/api/settings', { updateFailureRate: 0 });
 
     const ok = await t.batch([fc('BAPI_PRODORD_CREATE', ORDER(77)), fc('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' })]);

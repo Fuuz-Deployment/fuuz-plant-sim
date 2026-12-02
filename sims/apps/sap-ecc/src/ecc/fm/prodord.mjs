@@ -11,7 +11,7 @@ const catchBapi = (fn, onErr) => { try { return fn(); } catch (e) { if (e instan
 
 /* the mass status BAPIs share one shape: ORDERS in, DETAIL_RETURN per order, RETURN overall */
 const massStatus = (name, text, action, extra = []) => ({
-  name, text, write: true,
+  name, text, write: true, commits: true,
   params: [
     ...extra,
     { name: 'WORK_PROCESS_GROUP', dir: 'I', type: 'C 20', optional: true },
@@ -91,8 +91,8 @@ export default [
     }
   },
   {
-    name: 'BAPI_PRODORD_CREATE', text: 'Create a production order (BOM and routing exploded); needs BAPI_TRANSACTION_COMMIT',
-    write: true,
+    name: 'BAPI_PRODORD_CREATE', text: 'Create a production order (BOM and routing exploded); commits itself',
+    write: true, commits: true,
     params: [
       { name: 'ORDERDATA', dir: 'I', struct: 'BAPI_PP_ORDER_CREATE' },
       { name: 'RETURN', dir: 'E', struct: 'BAPIRET2' },
@@ -105,8 +105,8 @@ export default [
     }, e => ({ RETURN: ret2(e.m, { PARAMETER: 'ORDERDATA' }) }))
   },
   {
-    name: 'BAPI_PRODORD_CHANGE', text: 'Change dates, quantity, priority of a production order (fields flagged in ORDERDATAX)',
-    write: true,
+    name: 'BAPI_PRODORD_CHANGE', text: 'Change dates, quantity, priority of a production order (fields flagged in ORDERDATAX); commits itself',
+    write: true, commits: true,
     params: [
       { name: 'NUMBER', dir: 'I', type: 'C 12' },
       { name: 'ORDERDATA', dir: 'I', struct: 'BAPI_PP_ORDER_CHANGE' },
@@ -121,9 +121,9 @@ export default [
       return { ORDER_TYPE: o.aufk.AUART, ORDER_STATUS: statusLine(o.status), RETURN: ret2(msg('S', 'CO', '100', 'Order &1 changed', alphaOut(o.aufnr))) };
     }, e => ({ RETURN: ret2(e.m) }))
   },
-  massStatus('BAPI_PRODORD_RELEASE', 'Release production orders (CRTD -> REL)', releaseOrder, [{ name: 'RELEASE_CONTROL', dir: 'I', type: 'C 1', optional: true }]),
-  massStatus('BAPI_PRODORD_COMPLETE_TECH', 'Technically complete production orders (TECO)', completeTech, [{ name: 'SCOPE_COMPL_TECH', dir: 'I', type: 'C 1', optional: true }]),
-  massStatus('BAPI_PRODORD_SET_DELETION_FLAG', 'Set the deletion flag (DLFL) on production orders', setDeletionFlag),
+  massStatus('BAPI_PRODORD_RELEASE', 'Release production orders (CRTD -> REL); commits itself', releaseOrder, [{ name: 'RELEASE_CONTROL', dir: 'I', type: 'C 1', optional: true }]),
+  massStatus('BAPI_PRODORD_COMPLETE_TECH', 'Technically complete production orders (TECO); commits itself', completeTech, [{ name: 'SCOPE_COMPL_TECH', dir: 'I', type: 'C 1', optional: true }]),
+  massStatus('BAPI_PRODORD_SET_DELETION_FLAG', 'Set the deletion flag (DLFL) on production orders; commits itself', setDeletionFlag),
   {
     name: 'BAPI_PRODORDCONF_CREATE_TT', text: 'Operation confirmations (time tickets) with backflush and linked goods movements',
     write: true,

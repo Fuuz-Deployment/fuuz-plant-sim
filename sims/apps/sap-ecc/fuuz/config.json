@@ -25,9 +25,23 @@
   "package": {
     "id": "simsSapEcc",
     "name": "Plant Sim SAP ECC",
-    "version": "0.1.0",
-    "tags": ["sap", "ecc", "rfc", "bapi", "erp", "simulator"],
-    "description": "SAP ECC 6.0 through the device gateway's SAP RFC driver: a device for system EC1, client 100, and System flows that list and read production orders, read stock, confirm operations and post goods receipts with real BAPI calls (BAPI_PRODORD_GET_LIST, BAPI_PRODORD_GET_DETAIL, RFC_READ_TABLE, BAPI_PRODORDCONF_CREATE_TT, BAPI_GOODSMVT_CREATE, BAPI_TRANSACTION_COMMIT).\nCompanion to the fuuz-plant-sim sap-ecc simulator; the same flows work against a real ECC by changing the device's logon. Needs a gateway whose sapRfc driver loads (SAP NW RFC SDK installed) and keeps a connection across calls for the write flows.",
-    "versionNotes": "0.1.0: SAP RFC device, generic call flow, order list / detail, stock, confirmation and goods receipt flows. Not runnable with sapRfc 2026.9.1 (driver does not load)."
+    "version": "0.2.0",
+    "tags": [
+      "sap",
+      "ecc",
+      "rfc",
+      "bapi",
+      "erp",
+      "simulator"
+    ],
+    "description": "SAP ECC 6.0 from Fuuz in two variants over the same BAPI calls (BAPI_PRODORD_GET_LIST, BAPI_PRODORD_GET_DETAIL, RFC_READ_TABLE, BAPI_PRODORDCONF_CREATE_TT, BAPI_GOODSMVT_CREATE, BAPI_TRANSACTION_COMMIT): RFC over SOAP to the ICF service /sap/bc/soap/rfc through an HTTP Client device (runs today), and the device gateway's SAP RFC driver (needs the SAP NW RFC SDK and a rebuilt driver). System flows list and read production orders, read stock, confirm operations and post goods receipts.\nCompanion to the fuuz-plant-sim sap-ecc simulator; the same flows work against a real ECC by changing the device's address and logon.",
+    "versionNotes": "0.2.0: HTTP variant (device simsSapEccSoap, flows simsSapEccSoap*), RFC over SOAP with the commit in the same SAP session. 0.1.0: SAP RFC device and flows (not runnable with sapRfc 2026.9.1)."
+  },
+  "soap": {
+    "$comment": "HTTP variant: RFC over SOAP through an HTTP Client device. baseUrl is the ECC's ICM HTTP(S) port; the Basic auth header is built at install from device.user and SAP_ECC_RFC_PASSWORD.",
+    "deviceId": "simsSapEccSoap",
+    "name": "sims: SAP ECC 6.0 EC1/100 (RFC over SOAP, HTTP Client)",
+    "baseUrl": "http://172.30.0.121:8000",
+    "path": "/sap/bc/soap/rfc"
   }
 }

@@ -49,7 +49,9 @@ export const meta = {
     const p = env.ADVERTISE_PORT || env.PROTOCOL_PORT || s.httpPort || 8000;
     const base = `http://${ADVERTISE}:${p}`;
     return [
-      { label: 'RFC call (POST)', url: `${base}/rfc/v1/call` },
+      { label: 'RFC over SOAP (POST, ICF)', url: `${base}/sap/bc/soap/rfc?sap-client=${s.client || '100'}` },
+      { label: 'WSDL (example)', url: `${base}/sap/bc/soap/wsdl11?services=BAPI_PRODORD_GET_DETAIL` },
+      { label: 'RFC call, JSON (POST)', url: `${base}/rfc/v1/call` },
       { label: 'RFC batch / one LUW (POST)', url: `${base}/rfc/v1/batch` },
       { label: 'Function modules', url: `${base}/rfc/v1/functions` },
       { label: 'Ping', url: `${base}/sap/public/ping` }
@@ -94,7 +96,7 @@ export async function main(overrides = {}) {
   };
   const sys = new EccSystem({ store, settings });
   const ctx = await startSim({
-    app: { id: 'sap-ecc', title: 'SAP ECC 6.0 simulator', protocol: 'SAP RFC (BAPI) over HTTP', version: pkg.version },
+    app: { id: 'sap-ecc', title: 'SAP ECC 6.0 simulator', protocol: 'SAP BAPI: RFC over SOAP (HTTP)', version: pkg.version },
     appDir: new URL('..', import.meta.url),
     defaultPreset: 'ecc-plant-1000',
     validateAddress: () => [],

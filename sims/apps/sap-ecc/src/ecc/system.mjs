@@ -166,6 +166,8 @@ export class EccSystem extends EventEmitter {
         return res;
       }
       const out = def.fn(ctx) || {};
+      /* BAPIs that end with their own COMMIT WORK (the production order BAPIs): everything in the LUW is posted */
+      if (def.commits && conn.luw.dirty) { this.commit(conn, false); }
       const res = this._exports(def, out, options);
       this.emit('call', { conn, name: fname, ok: true, result: res });
       return res;

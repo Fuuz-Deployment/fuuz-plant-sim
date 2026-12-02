@@ -9,7 +9,9 @@
  *   DELETE /rfc/v1/sessions/:id                                            -> { closed, rolledBackRows }
  *   GET  /rfc/v1/functions · /rfc/v1/functions/:name                        -> the function interfaces
  *   GET  /sap/public/ping                                                  -> 'Server reached.'
- *   GET  /  � /rfc/v1                                                      -> system banner (SID, client)
+ *   GET  /  · /rfc/v1                                                      -> system banner (SID, client)
+ *   POST /sap/bc/soap/rfc?sap-client=100                                  RFC over SOAP, as an ECC ICF service answers it (soap.mjs)
+ *   GET  /sap/bc/soap/wsdl11?services=<FM>                                 its WSDL
  *
  * connection = the driver's configuration { user, passwd, client, lang } (ashost / sysnr are this
  * address). Or HTTP Basic auth plus a sap-client header or ?sap-client= query, sap-language optional.
@@ -22,6 +24,7 @@
  */
 import http from 'node:http';
 import { RfcError, commFailure } from '../ecc/abap.mjs';
+import { soapRfc, wsdl } from './soap.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization, x-rfc-session, sap-client, sap-language', 'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS' };
@@ -48,6 +51,14 @@ export async function startServer(sim, sys, { port = 8000, host = '0.0.0.0', idl
     req.setEncoding('utf8');
     req.on('data', d => { b += d; if (b.length > 8e6) { reject(Object.assign(new Error('request too large'), { status: 413 })); req.destroy(); } });
     req.on('end', () => { if (!b) { return resolve({}); } try { resolve(JSON.parse(b)); } catch { reject(Object.assign(new Error('body is not JSON'), { status: 400 })); } });
+    req.on('error', reject);
+  });
+
+  const readText = req => new Promise((resolve, reject) => {
+    let b = '';
+    req.setEncoding('utf8');
+    req.on('data', d => { b += d; if (b.length > 8e6) { reject(Object.assign(new Error('request too large'), { status: 413 })); req.destroy(); } });
+    req.on('end', () => resolve(b));
     req.on('error', reject);
   });
 
@@ -114,6 +125,29 @@ export async function startServer(sim, sys, { port = 8000, host = '0.0.0.0', idl
       const lost = s.conn.luw.dirty;
       closeSession(p.split('/').pop());
       return send(res, 200, { closed: true, rolledBackRows: lost });
+    }
+    /* RFC over SOAP (ICF /sap/bc/soap/rfc) and its WSDL */
+    if (req.method === 'GET' && (p === '/sap/bc/soap/wsdl11' || p === '/sap/bc/soap/wsdl')) {
+      const names = String(url.searchParams.get('services') || '').split(',').map(x => x.trim()).filter(Boolean);
+      if (!names.length || names.some(n => !sys.functions[n.toUpperCase()])) { return send(res, 404, 'unknown or missing ?services=<function module>', 'text/plain'); }
+      return send(res, 200, wsdl(sys, names, `http://${req.headers.host || 'sap-ecc:8000'}/sap/bc/soap/rfc?sap-client=${sys.cfg().client}`), 'text/xml; charset=utf-8');
+    }
+    if (p === '/sap/bc/soap/rfc') {
+      if (req.method !== 'POST') { return send(res, 405, 'POST a SOAP envelope', 'text/plain'); }
+      const text = await readText(req);
+      try { if ((await gate()) === 'drop') { req.socket.destroy(); return null; } } catch (e) {
+        if (e instanceof RfcError) { return send(res, 503, `<html><body><h1>503 Service Unavailable</h1>${e.message}</body></html>`, 'text/html; charset=utf-8'); }
+        throw e;
+      }
+      const out = soapRfc({
+        sys, sessions,
+        newClient: (r, user) => sim.clients.add({ protocol: 'soap-rfc', remote: `${r.socket.remoteAddress} ${user}`, kick: () => r.socket.destroy() }),
+        close: id => closeSession(id),
+        log: (dir, client, line) => { if (sim.log.on) { sim.log.add({ dir, client, summary: line }); } }
+      }, req, url, text);
+      res.writeHead(out.status, { ...out.headers, ...CORS });
+      res.end(out.body);
+      return null;
     }
     if (req.method !== 'POST' || !p.startsWith('/rfc/v1/')) { return send(res, 404, { error: { message: `no route ${req.method} ${url.pathname}` } }); }
 

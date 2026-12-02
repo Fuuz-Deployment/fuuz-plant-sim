@@ -4,13 +4,13 @@ The first business-system simulator in the set. Instead of generating signals it
 transactional data** (an ECC-style database that survives restarts) and exposes it through the real
 **BAPI and RFC function module interfaces**: the same names, IMPORT / EXPORT / TABLES parameters,
 structures, RETURN messages, LUW commit / rollback, enqueue locks and number ranges an integration
-meets on a production ECC 6.0 system. Results come back exactly as node-rfc (the library under the
-Fuuz gateway's `sapRfc` driver) returns them.
+meets on a production ECC 6.0 system.
 
 | | |
 |---|---|
 | Compose service | `sap-ecc`, `plant-floor` 172.30.0.121, hostname `sap-ecc` |
-| RFC endpoint | `http://172.30.0.121:8000/rfc/v1` (host `:8121`) |
+| **RFC over SOAP** (the HTTP path) | `http://172.30.0.121:8000/sap/bc/soap/rfc?sap-client=100` (host `:8121`), as an ECC's ICF service |
+| JSON test endpoint | `http://172.30.0.121:8000/rfc/v1` (node-rfc-shaped; used by the Live View console and tests) |
 | Config UI, object browser | `http://localhost:7121` → **Live View** |
 | System | SID `EC1`, client `100`, system number `00`, plant `1000` (Toledo brake plant) |
 | RFC users | `RFC_FUUZ` (full) and `RFC_READ` (display only), password `Fuuz-Sim-1` (preset; `SAP_ECC_RFC_PASSWORD` overrides) |
@@ -20,36 +20,66 @@ Fuuz gateway's `sapRfc` driver) returns them.
 cd sims; docker compose -p plant-sims up -d --build sap-ecc
 ```
 
-## Why HTTP, and how it maps to the gateway's SAP driver
+## How Fuuz reaches it: RFC over SOAP now, the SAP RFC driver later
 
-The Fuuz gateway's `sapRfc` driver (2026.9.1) is a thin wrapper around SAP's node-rfc:
+**Now: RFC over SOAP.** Every ECC 6.0 has the ICF service `/sap/bc/soap/rfc` (activate it in SICF): any
+RFC-enabled function module, BAPIs included, called with a SOAP envelope over HTTP(S), Basic auth and
+`sap-client`. It needs no add-on or development on the SAP side, reaches exactly the BAPIs the RFC path
+does, and Fuuz's **HTTP Client** driver can send it. The simulator answers it the same way, so the
+HTTP variant of the Fuuz package ([fuuz/](fuuz/README.md)) runs today and moves to a real ECC by
+changing the device's URL and logon. (Other open interfaces were weighed: SOAP services in SOAMANAGER
+and OData through SAP Gateway need customer development or add-ons on ECC; S/4HANA's released OData
+APIs would be a separate facade.)
+
+**Later: the gateway's `sapRfc` driver.** It is a thin wrapper around SAP's node-rfc:
 `call({ functionName, parameters, options })` opens a connection with the device configuration
-(`user`, `passwd`, `ahost`, `sysnr`, `client`, `lang`), calls the function module, closes the
-connection; `status()` opens and pings. There are no subscriptions. On the wire that is SAP's
-proprietary RFC protocol through the SAP NetWeaver RFC SDK.
-
-Two things block that path today, independent of this simulator:
+(`user`, `passwd`, `ahost`, `sysnr`, `client`, `lang`), calls, closes; `status()` opens and pings. Two
+things block it today:
 
 1. **The shipped driver cannot load.** Its bundle replaced node-rfc's native binding
    (`../binding/sapnwrfc`) with a missing-module stub, and the image has no SAP NW RFC SDK, so
    requiring the driver throws `MODULE_NOT_FOUND`. It reaches no SAP system, real or simulated.
 2. **The RFC protocol cannot be emulated without SAP's library** (and should not be
-   reverse-engineered).
+   reverse-engineered). Once the SDK (a licensed SAP download) is available, the simulator gets an
+   SDK-based RFC server front end on the same engine.
 
-So for now the simulator speaks the driver's **call contract** over JSON/HTTP instead of RFC: a request
-is the driver's `call()` argument plus the connection settings, the response is what node-rfc returns.
-The integration target is the real `sapRfc` driver: the Fuuz package in [fuuz/](fuuz/README.md) uses it,
-and becomes runnable once the driver is rebuilt with the SAP NW RFC SDK and the simulator gets an RFC
-server front end on the same engine (an SDK-based WebSocket RFC server; both need the SDK, a licensed
-SAP download).
+The SAP RFC variant of the Fuuz package is ready for that. Driver issues to report to the gateway team:
+the missing binding; the host setting is named `ahost` where node-rfc / the SDK expect `ashost`; the
+tenant's `call` schema requires `remoteFunctionModuleName` while the driver reads `functionName`; and a
+connection per `call()` means a confirmation or goods movement and its `BAPI_TRANSACTION_COMMIT` sent
+as two calls can never share a LUW (see below).
 
-Driver issues to report to the gateway team: the missing binding; the host setting is named `ahost`
-where node-rfc / the SDK expect `ashost`; the tenant's `call` schema requires `remoteFunctionModuleName`
-while the driver reads `functionName`; and a connection per `call()` means a BAPI and
-`BAPI_TRANSACTION_COMMIT` sent as two calls can never share a LUW (see below), so the driver needs a
-way to run several calls on one connection.
+## RFC over SOAP
 
-## Endpoint
+```
+POST /sap/bc/soap/rfc?sap-client=100        Authorization: Basic …        Content-Type: text/xml
+<soap-env:Envelope xmlns:soap-env="http://schemas.xmlsoap.org/soap/envelope/"><soap-env:Body>
+  <urn:BAPI_PRODORD_GET_DETAIL xmlns:urn="urn:sap-com:document:sap:rfc:functions">
+    <NUMBER>000001000003</NUMBER>
+    <ORDER_OBJECTS><HEADER>X</HEADER><OPERATIONS>X</OPERATIONS></ORDER_OBJECTS>
+    <OPERATION/>
+  </urn:BAPI_PRODORD_GET_DETAIL>
+</soap-env:Body></soap-env:Envelope>
+```
+
+- The reply is `<rfc:BAPI_PRODORD_GET_DETAIL.Response>` with every EXPORT, CHANGING and TABLES parameter:
+  structures as child elements, table rows as `<item>`. Values: CHAR as text, NUMC with leading zeros,
+  dates `YYYY-MM-DD` (`0000-00-00` initial; requests may also use `YYYYMMDD`), times `HH:MM:SS`, packed
+  numbers as decimal text.
+- ABAP exceptions and call errors are SOAP faults (HTTP 500): `faultstring` is the exception name
+  (`TABLE_NOT_AVAILABLE`, `FU_NOT_FOUND`, `RFC_CONVERSION_FAILURE` …) and `detail` carries
+  `<rfc:FM.Exception><Name/><Text/></…>`. Logon errors are HTTP 401 with a Basic challenge; a stopped
+  application server is HTTP 503.
+- **Sessions:** a call that leaves uncommitted work (a confirmation or goods movement waiting for
+  `BAPI_TRANSACTION_COMMIT`) keeps its SAP session and sets the `sap-contextid` cookie. Send the cookie
+  with the next request and the commit runs in the same LUW. A client that drops it gets a fresh,
+  empty session: the commit does nothing and the abandoned session keeps its locks until it times out.
+  A call with nothing open ends its session. `?sap-sessioncmd=logoff` ends one explicitly.
+- `GET /sap/bc/soap/wsdl11?services=<FM>[,<FM>…]` returns a WSDL for SOAP tooling.
+
+## JSON test endpoint
+
+The same calls in node-rfc's JSON shape, for the Live View console, the tests and quick experiments.
 
 | | |
 |---|---|
@@ -90,23 +120,31 @@ saved); treat them as informative and key on `TYPE`, as robust integrations do o
 
 ## LUWs: commit, rollback and what is lost
 
-Every BAPI writes into its connection's **logical unit of work**. Nothing reaches the database until
-`BAPI_TRANSACTION_COMMIT` runs **on the same connection**; `BAPI_TRANSACTION_ROLLBACK`, closing the
-connection, or an idle session timing out discards it. Exactly as on ECC:
+Every BAPI writes into its session's **logical unit of work**. Two kinds, as on ECC:
 
-- `/rfc/v1/call` without a session is one connection per call, as the `sapRfc` driver does it. A
-  `BAPI_PRODORD_CREATE` sent that way returns an order number and then **disappears**; a following
-  `BAPI_TRANSACTION_COMMIT` call commits an empty LUW on a new connection. Use `/batch` or a session.
+- **The production order BAPIs commit themselves** (`BAPI_PRODORD_CREATE`, `_CHANGE`, `_RELEASE`,
+  `_COMPLETE_TECH`, `_SET_DELETION_FLAG`): their work is posted when they return, together with
+  anything else open in the session.
+- **Everything else waits for `BAPI_TRANSACTION_COMMIT` in the same session** (confirmations,
+  confirmation cancellations, goods movements and their reversals). `BAPI_TRANSACTION_ROLLBACK`, the
+  session ending (closed connection, dropped cookie, idle timeout) or an update failure discards it.
+
+Consequences an integration meets:
+
+- One request (or one `sapRfc` call) per function module means a confirmation or goods movement
+  returns its confirmation / document number and then **disappears**; the following commit runs in a
+  new, empty session. Keep the session: the `sap-contextid` cookie over SOAP, `/batch` or a session on
+  the JSON endpoint.
 - Numbers are drawn when the BAPI runs (order `AUFTRAG`, material document `MATBELEG` per year,
   reservations, confirmations, routing numbers). A rolled-back LUW leaves a **gap**.
 - `BAPI_TRANSACTION_COMMIT` with `WAIT = 'X'` reports an update termination in its RETURN; without
   `WAIT` the failure is silent and the data is gone (the *update failure rate* setting, preset
   `ecc-qas-unreliable` = 5%).
-- Inside a LUW the caller sees its own changes (create, then release, in one batch); other
-  connections see only committed data.
+- Inside a LUW the caller sees its own changes; other sessions see only committed data.
 
-**Enqueue locks**: a BAPI that changes an order locks it (`ESORDER`) and a goods movement locks the
-material's plant data (`EMMARCE`) until the LUW ends. Another connection then gets
+**Enqueue locks**: an open confirmation locks its order (`ESORDER`) and a goods movement locks the
+material's plant data (`EMMARCE`) until the LUW ends; the self-committing order BAPIs hold the order lock
+only while they run. Another connection then gets
 `CO 469 Order … is already being processed by RFC_FUUZ` or `M3 897 The plant data of the material …
 is locked by the user …`. The Live View can hold an order lock as a SAP GUI user (`PLANNER01` in CO02)
 to test this from Fuuz.
@@ -124,9 +162,9 @@ to test this from Fuuz.
 | `CS_BOM_EXPL_MAT_V2` | single / multi-level (`MEHRS = 'X'`) explosion for `EMENG`: `TOPMAT`, `STB` (level, path, quantities), `MATCAT` | |
 | `BAPI_PRODORD_GET_LIST` | order headers by order, material, plant, order type, MRP controller, scheduler ranges | |
 | `BAPI_PRODORD_GET_DETAIL` | `HEADER`, `POSITION`, `SEQUENCE`, `OPERATION`, `COMPONENT`, **only those flagged in `ORDER_OBJECTS`** | |
-| `BAPI_PRODORD_CREATE` | `ORDERDATA` → `ORDER_NUMBER`: routing and BOM exploded, operations scheduled, reservations, confirmation numbers, status `CRTD` | ✔ |
+| `BAPI_PRODORD_CREATE` | `ORDERDATA` → `ORDER_NUMBER`: routing and BOM exploded, operations scheduled, reservations, confirmation numbers, status `CRTD`; commits itself | ✔ |
 | `BAPI_PRODORD_CHANGE` | `ORDERDATA` + `ORDERDATAX` flags: dates, quantity (operations and components follow), scrap, priority, MRP controller, scheduler, storage location | ✔ |
-| `BAPI_PRODORD_RELEASE`, `BAPI_PRODORD_COMPLETE_TECH`, `BAPI_PRODORD_SET_DELETION_FLAG` | `ORDERS` → `DETAIL_RETURN` per order: `REL`, `TECO`, `DLFL` | ✔ |
+| `BAPI_PRODORD_RELEASE`, `BAPI_PRODORD_COMPLETE_TECH`, `BAPI_PRODORD_SET_DELETION_FLAG` | `ORDERS` → `DETAIL_RETURN` per order: `REL`, `TECO`, `DLFL`; commit themselves | ✔ |
 | `BAPI_PRODORDCONF_CREATE_TT` | `TIMETICKETS` (order + operation or confirmation number; yield, scrap, rework, activities, `FIN_CONF`), `GOODSMOVEMENTS` + `LINK_CONF_GOODSMOV`, `TESTRUN`, `POST_WRONG_ENTRIES` (`1` = failed movements to postprocessing, table `AFFW`) → `DETAIL_RETURN` with `CONF_NO` / `CONF_CNT`. **Backflushes** the components allocated to the operation | ✔ |
 | `BAPI_PRODORDCONF_CANCEL` | reverse a confirmation and its goods movements | ✔ |
 | `BAPI_GOODSMVT_CREATE` | `GOODSMVT_CODE` `02` (101/102 for order, `MVT_IND F`), `03` (201 cost center, 261/262 order, 551 scrap), `04` (311/312 transfer), `05` (501, 561 initial entry); stock checked (`M7 021`), order quantities and statuses updated → `MATERIALDOCUMENT` | ✔ |
@@ -202,14 +240,13 @@ KPI tags (for the generic tag tools and Fuuz dashboards): `OrdersCreated`, `Orde
 
 ## Using it from Fuuz
 
-[fuuz/](fuuz/README.md) is the Fuuz package: a **SAP RFC** device (`simsSapEcc`, driver `sapRfc`) and six System
-flows (order list and detail, stock, generic call, operation confirmation, goods receipt) that send real BAPI calls
-through the gateway. It targets the real `sapRfc` driver, so it is **not runnable until that driver loads and the
-simulator speaks RFC** (needs the SAP NW RFC SDK and a rebuilt driver; see fuuz/README.md). Its flow logic is tested
-against this simulator's engine in `test/fuuz.test.mjs`.
+[fuuz/](fuuz/README.md) is the Fuuz package, with the same six System flows (order list and detail, stock,
+generic call, operation confirmation, goods receipt) in two variants:
 
-The JSON endpoint above stays for testing and for the Live View's console; the payloads are the same
-`{ functionName, parameters }` objects, so anything tried there carries over to the device.
+- **HTTP (runs today):** device `simsSapEccSoap` (HTTP Client, `http://172.30.0.121:8000`) and flows
+  `simsSapEccSoap*`, RFC over SOAP with the commit in the same SAP session.
+- **SAP RFC (later):** device `simsSapEcc` (driver `sapRfc`) and flows `simsSapEcc*`, for when the driver
+  loads and the simulator speaks RFC.
 
 ## Tests
 
@@ -217,9 +254,11 @@ The JSON endpoint above stays for testing and for the Live View's console; the p
 cd sims; npm test -w @plant-sim/sap-ecc
 ```
 
-`test/fuuz.test.mjs` runs the Fuuz package's flow transforms against the engine (connection kept, and per call as
-sapRfc 2026.9.1 does it); `test/rfc.test.mjs` covers logon, errors, parameter checks, `RFC_READ_TABLE`, material, BOM, order
+`test/soap.test.mjs` covers RFC over SOAP (envelopes, value formats, faults, logon, WSDL, the LUW across
+requests with and without the session cookie); `test/fuuz.test.mjs` runs both variants of the Fuuz
+package's flows (the SOAP ones over HTTP against the running simulator, the SAP RFC ones with the device
+call bound per connection and per call); `test/rfc.test.mjs` covers logon, errors, parameter checks, `RFC_READ_TABLE`, material, BOM, order
 and sales reads; `test/luw.test.mjs` covers commit and rollback across calls, batches and sessions,
 number range gaps, enqueue locks, the create → release → confirm (backflush) → receive → TECO →
-cancel cycle, goods movement checks, transfers and reversals, display users, update failures,
+cancel cycle, self-committing order BAPIs, goods movement checks, transfers and reversals, display users, update failures,
 persistence across a restart and device faults.

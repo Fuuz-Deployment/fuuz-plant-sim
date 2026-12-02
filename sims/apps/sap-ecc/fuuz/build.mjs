@@ -4,6 +4,8 @@
  *
  *   node build.mjs            writes dist/fuuz-sap-ecc.json
  *
+ *   HTTP variant (soap.mjs, runs today): device simsSapEccSoap (HTTP Client, RFC over SOAP to /sap/bc/soap/rfc) and
+ *            flows simsSapEccSoapCall / OrderList / OrderDetail / Stock / Confirm / GoodsReceipt.
  *   device   simsSapEcc: SAP RFC (driver sapRfc, type remoteSystemCall), bound to the gateway. Its functions are
  *            remoteSystemCallCall { functionName, parameters, options } and remoteSystemCallStatus.
  *   flows    System flows (request -> response), callable from screens, other flows or the API:
@@ -21,6 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { soapDevice, soapFlow, SOAP_WORK } from './soap.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'));
@@ -201,9 +204,12 @@ function flow(id) {
 
 export function build({ passwd = process.env.SAP_ECC_RFC_PASSWORD || 'Fuuz-Sim-1' } = {}) {
   const configuration = { user: D.user, passwd, ahost: D.ashost, ashost: D.ashost, sysnr: D.sysnr, client: D.client, lang: D.lang, options: {} };
-  const devices = [{ id: DEVICE, name: D.name, deviceDriverId: 'sapRfc', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration }];
+  const devices = [
+    soapDevice(passwd),
+    { id: DEVICE, name: D.name, deviceDriverId: 'sapRfc', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration }
+  ];
   const links = devices.map(d => ({ id: `${GW}.${d.id}`, deviceGatewayId: GW, deviceId: d.id }));
-  const flows = Object.keys(WORK).map(flow);
+  const flows = [...Object.keys(SOAP_WORK).map(id => soapFlow(id, cfg.module)), ...Object.keys(WORK).map(flow)];
   const moduleGroups = [{ ...cfg.moduleGroup }];
   const modules = [{ id: cfg.module, name: cfg.moduleName, description: 'SAP ECC simulator: SAP RFC device flows (sims/apps/sap-ecc/fuuz).', moduleGroupId: cfg.moduleGroup.id }];
   return { gateway: GW, moduleGroups, modules, devices, links, subscriptions: [], flows };
@@ -213,5 +219,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const pkg = build({ passwd: '<set SAP_ECC_RFC_PASSWORD at install>' });
   fs.mkdirSync(path.join(HERE, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(HERE, 'dist', 'fuuz-sap-ecc.json'), JSON.stringify(pkg, null, 2) + '\n');
-  console.log(`dist/fuuz-sap-ecc.json: device ${DEVICE} [sapRfc], ${pkg.flows.length} System flows: ${pkg.flows.map(f => f.id).join(', ')}`);
+  console.log(`dist/fuuz-sap-ecc.json: devices ${pkg.devices.map(d => `${d.id} [${d.deviceDriverId}]`).join(', ')}; ${pkg.flows.length} System flows: ${pkg.flows.map(f => f.id).join(', ')}`);
 }
