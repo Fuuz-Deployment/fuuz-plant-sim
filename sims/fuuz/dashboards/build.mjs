@@ -140,8 +140,9 @@ export function bindingExpr(d) {
   const dev = d.streamDevice || d.device;
   return '"mfgx.tenant." & $metadata.tenant.id & ".deviceSubscription.' + [d.driverType, d.driver, dev, d.gateway, d.subType, d.subKey ? `sims.${dev}.${d.subKey}.#` : 'sims.#'].join('.') + '"';
 }
-const box = (props, extra = {}) => ({ padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto',
-  display: 'flex', flexGrow: false, shadow: false, borderRadius: 0, gap: 0, background: 'default', ...props, ...extra });
+const px = g => (typeof g === 'number' ? g + 'px' : g);
+const box = (props, extra = {}) => { const b = { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto',
+  display: 'flex', flexGrow: false, shadow: false, borderRadius: 0, gap: '0px', background: 'default', ...props, ...extra }; b.gap = px(b.gap); return b; };
 const node = (resolvedName, props, name, parent, nodes = [], isCanvas = true) => ({ type: { resolvedName }, isCanvas, props, displayName: resolvedName, custom: { elementName: name }, parent, hidden: false, nodes, linkedNodes: {} });
 
 /* ---------- the data bridge: inline web flows and native forms feed the page ----------
@@ -166,7 +167,7 @@ const dyn = (transform, context, key) => ({ __transform: transform, __dynamicFie
 const formProps = (transform, remote) => ({ query: { api: 'Application', query: null, dataPath: 'edges[0]', dataTransform: { transform, remote },
   dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, dataChangeIndicatorSize: 'normal' },
   blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' });
-const text = (name, form, dataPath, label = '', format = 'text') => node('DisplayText', { type: 'display', format, label, labelPosition: label ? { id: 'column', label: 'Top' } : { id: 'None', label: 'None' },
+const text = (name, form, dataPath, label = '', format = null) => node('DisplayText', { type: 'display', format, label, labelPosition: label ? { id: 'column', label: 'Top' } : { id: 'null', label: 'None' },
   dataPath, formElement: form, query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, name, null, [], false);
 const setField = (id, form, field, value, next = []) => ({ id, name: 'Set ' + field, type: 'setFieldValue', logging: LOG,
   data: { screenElementTransform: JSON.stringify(form), fieldTransform: JSON.stringify(field), valueTransform: value, nextNodes: next } });
@@ -222,15 +223,17 @@ export function screen(d) {
   const design = {}, put = (name, n) => { design[name] = n; return name; };
   const feedForm = P + 'Feed', healthForm = P + 'Health', seedForm = P + 'Seed';
   /* the hidden bridge */
+  /* a Form takes layout containers only (a field dropped straight into it doesn't render): each text sits in a Container */
+  const inBox = (name, child) => put(name, node('Container', box({}), name, null, [child]));
   const bridgeForms = [
-    put(feedForm, node('Form', formProps('{}', false), feedForm, null, [put(P + 'FeedText', text(P + 'FeedText', feedForm, BRIDGE.feed))])),
+    put(feedForm, node('Form', formProps('{}', false), feedForm, null, [inBox(P + 'FeedBox', put(P + 'FeedText', text(P + 'FeedText', feedForm, BRIDGE.feed)))])),
     put(healthForm, node('Form', formProps(`{ "${BRIDGE.health}": $executeFlow("${FLOW_ID}", { "device": "${d.healthDevice || d.device}", "health": true }).data.health }`, true), healthForm, null,
-      [put(P + 'HealthText', text(P + 'HealthText', healthForm, BRIDGE.health))]))
+      [inBox(P + 'HealthBox', put(P + 'HealthText', text(P + 'HealthText', healthForm, BRIDGE.health)))]))
   ];
   if (!NO_SEED.has(d.kind)) {
     const seed = `{ "${BRIDGE.seed}": $string($merge($append([{}], $map(${JSON.stringify(seedDevices(d))}, function($d) { (
       $s := $executeFlow("${FLOW_ID}", { "device": $d, "seedOnly": true }).data.seed; $type($s) = "string" ? $eval($s) : {} ) })))) }`;
-    bridgeForms.push(put(seedForm, node('Form', formProps(seed, true), seedForm, null, [put(P + 'SeedText', text(P + 'SeedText', seedForm, BRIDGE.seed))])));
+    bridgeForms.push(put(seedForm, node('Form', formProps(seed, true), seedForm, null, [inBox(P + 'SeedBox', put(P + 'SeedText', text(P + 'SeedText', seedForm, BRIDGE.seed)))])));
   }
   const bridge = put(P + 'Bridge', node('Container', box(HIDDEN), P + 'Bridge', null, bridgeForms));
   /* inline web flows: one Device Subscription per stream into the feed field; the health reload loop */
@@ -241,7 +244,10 @@ export function screen(d) {
         { id: 'sub', name: 'Device Subscription', type: 'deviceSubscription', logging: LOG,
           /* no gateway filter: the device id is enough, and a device may sit on a different gateway in another tenant */
           data: { device: { id: f.device }, deviceSubscription: { id: f.subscription }, nextNodes: ['set'] } },
-        setField('set', feedForm, BRIDGE.feed, `$string({ "s": ${i}, "topic": $.topic, "value": $.value, "n": $millis() })`)
+        setField('set', feedForm, BRIDGE.feed, `$string({ "s": ${i}, "topic": $.topic, "value": $.value, "n": $millis() })`),
+        /* every Screen flow needs a request node; this one only answers a direct call, the subscription drives the flow */
+        { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['resp'] } },
+        { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "stream": ' + i + ' }', nextNodes: [] } }
       ]);
   });
   flows.push(inlineFlow(`inline_${P}HealthLoop`, 'Device health every 15 s', 'Reloads the health form (device, gateway link, gateway, subscriptions) every 15 s while the screen is open.', [
@@ -256,14 +262,14 @@ export function screen(d) {
     pageLoadDataFlowIds: [`inline_${P}HealthLoop`] };
   put('dashForm', node('Form', formProps('$executeFlow("' + FLOW_ID + '", { "device": "' + d.device + '", "theme": $metadata.settings.ThemeMode })', true), form, null, ['dashInner']));
   put('dashInner', node('Container', box({}), P + 'DashboardInner', 'dashForm', ['dashDisplay']));
-  put('dashDisplay', node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'None', label: 'None' }, dataPath: 'data.markdown', formElement: form,
+  put('dashDisplay', node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'null', label: 'None' }, dataPath: 'data.markdown', formElement: form,
     query: { fields: [] }, width: '100%', height: 'auto', validation: { required: false }, visible: true }, P + 'DashboardDisplay', 'dashInner', [], false));
   /* the platform wraps every Form in flex 1 1 0% (its flexGrow prop doesn't change that), so two forms in one column
      share its height equally: the AMR request form beside a 5000 px dashboard got 2700 px of empty space. Each form
      sits in its own Container, which keeps its content height. */
   const wrapped = [...top, 'dashForm'].map(f => put(f + 'Wrap', node('Container', box({}), f + 'Wrap', null, [f])));
   put('stack', node('Container', box({}), P + 'Stack', null, wrapped));
-  put('ROOT', node('Screen', rootProps, 'Screen', null, ['stack', bridge]));
+  put('ROOT', node('Screen', rootProps, 'DashboardScreen', null, ['stack', bridge]));
   /* parents follow the tree */
   (function link(id) { (design[id].nodes || []).forEach(c => { design[c].parent = id; link(c); }); })('ROOT');
   /* Three tabs: the HTML dashboard, the Native tab (native/generic.mjs; the ControlLogix one is native/logix.mjs), and the
@@ -271,7 +277,7 @@ export function screen(d) {
      dragged the page to the bottom when it sat under the dashboard; on its own tab it can't move the dashboard. */
   const tabs = { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { inlineWebFlows: flows, design } },
     d.device === 'simsLogixL83e' ? logixDesign(d.gateway).components[1] : nativeTab(d), { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
-    ROOT: node('Screen', { ...rootProps, padding: 0, removeOuterMargin: false, pageLoadDataFlowIds: [] }, 'Screen', null, ['consoleBox']),
+    ROOT: node('Screen', { ...rootProps, padding: 0, removeOuterMargin: false, pageLoadDataFlowIds: [] }, 'ConsoleScreen', null, ['consoleBox']),
     consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + consoleSource(d).name, collapsible: false,
       /* the console ignores its own height and grows with every message (100 logs were ~8,000 px of page): the box is
          one screen high and scrolls itself, so the page never does */

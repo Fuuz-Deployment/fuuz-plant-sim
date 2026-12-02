@@ -150,6 +150,9 @@ export function healthTransform(device) {
 )`;
 }
 
+/* a Table's data transform receives the connection ({ total, edges: [{ node }] }) and returns { edges: <rows> } */
+const tableRows = rowsExpr => `( $rows := ${rowsExpr}; { "edges": $append($append([], edges.node), $rows) } )`;
+
 /* ── the canvas tab ───────────────────────────────────────────────────────────────────────────────────────────── */
 const node = (resolvedName, props, name, parent, nodes = [], isCanvas = false) => ({ type: { resolvedName }, isCanvas, props, displayName: resolvedName, custom: { elementName: name }, parent, hidden: false, nodes, linkedNodes: {} });
 const box = (extra = {}) => ({ padding: 0, margin: 0, flexDirection: 'row', flexWrap: true, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto',
@@ -286,8 +289,8 @@ export function nativeTab(d) {
 
   /* device health, every 15 s while the tab is open (the Screen's interval reloads the hidden health table) */
   const hdev = d.healthDevice || d.device;
-  add(n.health, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: healthTransform(hdev), remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
-    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: true, tableName: ' ' }, n.health, 'histBox', ['hlId'], true));
+  add(n.health, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: tableRows(healthTransform(hdev)), remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: ' ' }, n.health, 'histBox', ['hlId'], true));
   add('hlId', node('TableColumn', { label: 'id', format: 'text', sortable: false, dataPath: 'id', field: 'id', query: {} }, 'NHealthId', n.health));
 
   /* every value: the starting read, then upserted live */
@@ -296,7 +299,7 @@ export function nativeTab(d) {
   add('tableCard', node('Container', card({ width: 'auto' }), 'NTableCard', 'page', [n.table, 'histBox'], true));
   /* tall enough for every row, so the grid doesn't scroll itself and cut off its last row (Robot) */
   const tableH = String(Math.min(1200, 64 + (Object.keys(cfg.labels).length + 4) * 42));
-  add(n.table, node('Table', { margin: 0, width: '100%', height: tableH, flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: seedTx, remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+  add(n.table, node('Table', { margin: 0, width: '100%', height: tableH, flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: tableRows(seedTx), remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
     selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: 'All values' }, n.table, 'tableCard', ['cTag', 'cKey', 'cVal', 'cUpd'], true));
   add('cTag', node('TableColumn', { label: 'Value', format: 'text', sortable: true, dataPath: 'tag', field: 'tag', width: '300px', query: {} }, 'NColName', n.table));
   add('cKey', node('TableColumn', { label: 'Key', format: 'text', sortable: true, dataPath: 'key', field: 'key', width: '260px', query: {} }, 'NColKey', n.table));
@@ -304,8 +307,8 @@ export function nativeTab(d) {
   add('cUpd', node('TableColumn', { label: 'Updated', format: 'text', sortable: true, dataPath: 'updated', field: 'updated', width: '120px', query: {} }, 'NColUpdated', n.table));
   /* the history table is never shown (a 1px box): it only holds the samples the trends draw */
   add('histBox', node('Container', box({ height: '1px', overflow: 'hidden', margin: 0 }), 'NHistoryBox', 'tableCard', [n.hist, n.health], true));
-  add(n.hist, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: '[]', remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
-    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: true, tableName: ' ' }, n.hist, 'histBox', ['hMs', 'hV'], true));
+  add(n.hist, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: tableRows('[]'), remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: ' ' }, n.hist, 'histBox', ['hMs', 'hV'], true));
   add('hMs', node('TableColumn', { label: 'ms', format: 'text', sortable: false, dataPath: 'ms', field: 'ms', query: {} }, 'NHistMs', n.hist));
   add('hV', node('TableColumn', { label: 'v', format: 'text', sortable: false, dataPath: 'v', field: 'v', query: {} }, 'NHistV', n.hist));
 
@@ -313,6 +316,6 @@ export function nativeTab(d) {
   des.form = node('Form', { query: { api: 'Application', query: null, dataPath: 'edges[0]', dataTransform: { transform: '{ "lastUpdate": "—" }', remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, dataChangeIndicatorSize: 'normal' },
     blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' }, n.form, 'ROOT', ['page'], true);
   des.ROOT = node('Screen', { padding: 8, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true,
-    shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', intervals: [{ action: `$components.${n.health}.fn.search()`, interval: 15 }], screenDataFlowIds: [n.flow], pageLoadDataFlowIds: [] }, 'Screen', null, ['form'], true);
+    shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', intervals: [{ action: `$components.${n.health}.fn.search()`, interval: 15 }], screenDataFlowIds: [n.flow], pageLoadDataFlowIds: [] }, 'NativeScreen', null, ['form'], true);
   return { type: 'canvas', name: 'Native', tabTitle: 'Native', props: { design: des } };
 }
