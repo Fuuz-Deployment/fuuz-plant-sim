@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ingestHealthFlow, ingestHealthEndpoints } from '../../../tools/fuuz-ingest-health.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'));
@@ -29,7 +30,7 @@ export const INGEST_SERVER = 'simsI3xIngestServer', INGEST_CLIENT = 'simsI3xInge
 export function build() {
   const devices = [
     { id: I3X, name: cfg.i3x.name, deviceDriverId: 'HTTPClient', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { baseUrl: cfg.i3x.baseUrl, headers: { Accept: 'application/json', 'Content-Type': 'application/json' } } },
-    { id: INGEST_SERVER, name: 'sims: i3X line ingest (HTTP Server on the gateway)', deviceDriverId: 'HTTPServer', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { port: cfg.ingest.port, endpoints: [], requestSizeLimit: '1mb' } },
+    { id: INGEST_SERVER, name: 'sims: i3X line ingest (HTTP Server on the gateway)', deviceDriverId: 'HTTPServer', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { port: cfg.ingest.port, endpoints: ingestHealthEndpoints(), requestSizeLimit: '1mb' } },
     { id: INGEST_CLIENT, name: 'sims: i3X line ingest client (posts into the HTTP Server)', deviceDriverId: 'HTTPClient', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration: { baseUrl: `http://127.0.0.1:${cfg.ingest.port}`, headers: { 'Content-Type': 'application/json' } } }
   ];
   const links = devices.map(d => ({ id: `${GW}.${d.id}`, deviceGatewayId: GW, deviceId: d.id }));
@@ -60,6 +61,7 @@ export function build() {
   );
   const flows = [{ id: FLOW_POLL, header: { name: FLOW_POLL, dataFlowTypeId: 'Edge', moduleId: cfg.module, active: true, logLevelId: 'Info',
     description: `Polls the i3X server (HTTP Client ${I3X}, POST /objects/value for Line 3, the air header and the six machines) every ${every} s, flattens the VQT reply and posts it into ${INGEST_SERVER}'s subscription ${cfg.ingest.path}.` }, nodes, bindToGateway: true }];
+  flows.push(ingestHealthFlow(LOG));   /* GET / on the ingest server answers 200 (sims/tools/fuuz-ingest-health.mjs) */
   const moduleGroups = [{ ...cfg.moduleGroup }];
   const modules = [{ id: cfg.module, name: cfg.moduleName, description: 'i3X packaging line simulator: the i3X edge poll flow and the live dashboard (sims/apps/i3x-packaging/fuuz).', moduleGroupId: cfg.moduleGroup.id }];
   return { gateway: GW, moduleGroups, modules, devices, links, subscriptions, flows };
