@@ -29,6 +29,7 @@ export const ALARMS = [
   { device: 'simsCheeseLogix', name: 'Cheese Plant', sub: 'alarm_text', key: 'alarm_text', mode: 'text', severity: 'Warning' },
   { device: 'simsAerospaceOpcua', name: 'Composite Aerostructures', sub: 'alarm_text', key: 'alarm_text', mode: 'text', severity: 'Warning' },
   { device: 'simsDistilleryModbus', name: 'Bourbon Distillery', sub: 'PLANT', key: 'alarmCode', mode: 'code', severity: 'Critical' },
+  { device: 'simsBmsModbus', name: 'Building Management (ACME Columbus B1)', sub: 'BLD', key: 'alarmCode', mode: 'code', severity: 'Warning' },
   { device: 'simsS7Opcua', name: 'Siemens S7 Packaging Line', sub: 'alarmWord0', key: 'alarmBits', mode: 'bits', names: S7_ALARMS, severity: 'Warning' }
 ];
 export const channelId = a => dev(a.device).package + 'Alarms';
