@@ -1,0 +1,811 @@
+{
+ "meta": {
+  "fixture": "distillery",
+  "capturedAt": "2026-12-03T02:48:24.112Z",
+  "source": "http://localhost:7093/api/snapshot",
+  "scenario": null,
+  "chars": 9977,
+  "approxTokens": 3118
+ },
+ "data": {
+  "simulator": "Bourbon distillery (Modbus TCP) simulator",
+  "protocol": "Modbus TCP",
+  "device": {
+   "name": "ACME-BDS-PLC01",
+   "description": "ACME Distilling, Bardstown KY: distillery process PLC",
+   "state": "Production",
+   "possibleStates": [
+    "Production",
+    "Standby"
+   ],
+   "running": true
+  },
+  "activeAlarms": [
+   {
+    "code": "501",
+    "text": "Bottling labeler jam",
+    "severity": 450,
+    "category": "bottling",
+    "since": "2026-12-03T02:47:14.867Z",
+    "acked": false
+   }
+  ],
+  "tags": [
+   {
+    "id": "COOK_State",
+    "name": "Cooker.State",
+    "desc": "0 Idle, 1 Filling, 2 Heating, 3 Corn cook, 4 Cool to rye, 5 Rye rest,…",
+    "value": 0
+   },
+   {
+    "id": "COOK_StateTimeMin",
+    "name": "Cooker.StepTime",
+    "value": 0,
+    "unit": "min"
+   },
+   {
+    "id": "COOK_MashTemp",
+    "name": "Cooker.MashTemp",
+    "value": 43.86,
+    "unit": "degC",
+    "limits": {
+     "hi": 102
+    },
+    "range": [
+     0,
+     110
+    ]
+   },
+   {
+    "id": "COOK_Batch",
+    "name": "Cooker.BatchNumber",
+    "desc": "Cook (mash) batch number; the fermenter it fills carries it as its ba…",
+    "value": 26047
+   },
+   {
+    "id": "COOK_TempSP",
+    "name": "Cooker.TempSetpoint",
+    "value": 0,
+    "unit": "degC"
+   },
+   {
+    "id": "COOK_Volume",
+    "name": "Cooker.Volume",
+    "value": 0,
+    "unit": "L"
+   },
+   {
+    "id": "COOK_GrainCharged",
+    "name": "Cooker.GrainCharged",
+    "value": 0,
+    "unit": "kg"
+   },
+   {
+    "id": "COOK_MashOG",
+    "name": "Cooker.MashGravity",
+    "desc": "Specific gravity after conversion (original gravity of the fermenter)",
+    "value": 1,
+    "unit": "SG"
+   },
+   {
+    "id": "COOK_AgitatorAmps",
+    "name": "Cooker.AgitatorCurrent",
+    "value": 0,
+    "unit": "A"
+   },
+   {
+    "id": "COOK_SteamFlow",
+    "name": "Cooker.SteamFlow",
+    "value": 0,
+    "unit": "kg/h"
+   },
+   {
+    "id": "COOK_DestFV",
+    "name": "Cooker.DestinationFermenter",
+    "value": 0
+   },
+   {
+    "id": "COOK_BatchesToday",
+    "name": "Cooker.BatchesToday",
+    "value": 1
+   },
+   {
+    "id": "MILL_State",
+    "name": "Mill.State",
+    "desc": "0 Stopped, 1 Running, 2 Choked",
+    "value": 0
+   },
+   {
+    "id": "MILL_Rate",
+    "name": "Mill.GrindRate",
+    "value": 0,
+    "unit": "kg/h"
+   },
+   {
+    "id": "MILL_MotorAmps",
+    "name": "Mill.MotorCurrent",
+    "value": 0,
+    "unit": "A"
+   },
+   {
+    "id": "MILL_GrindTotal",
+    "name": "Mill.GrindTotal",
+    "value": 48218700,
+    "unit": "kg"
+   },
+   {
+    "id": "COOK_CornKg",
+    "name": "Cooker.CornKg",
+    "value": 9000,
+    "unit": "kg"
+   },
+   {
+    "id": "COOK_RyeKg",
+    "name": "Cooker.RyeKg",
+    "value": 1560,
+    "unit": "kg"
+   },
+   {
+    "id": "COOK_MaltKg",
+    "name": "Cooker.MaltKg",
+    "value": 1440,
+    "unit": "kg"
+   },
+   {
+    "id": "COOK_pH",
+    "name": "Cooker.pH",
+    "value": 7,
+    "unit": "pH"
+   },
+   {
+    "id": "MILL_HopperKg",
+    "name": "Mill.MealHopper",
+    "value": 14700,
+    "unit": "kg"
+   },
+   {
+    "id": "FV_Lead",
+    "name": "Fermentation.LeadFermenter",
+    "desc": "The most active fermenter (highest CO2 rate) among Pitched / Fermenti…",
+    "value": 5
+   },
+   {
+    "id": "FV_LeadState",
+    "name": "Fermentation.LeadState",
+    "desc": "Fermenter state of FV_Lead (codes as FVn_State)",
+    "value": 3
+   },
+   {
+    "id": "FV_LeadTemp",
+    "name": "Fermentation.LeadTemp",
+    "value": 28.77,
+    "unit": "degC"
+   },
+   {
+    "id": "FV_LeadABV",
+    "name": "Fermentation.LeadABV",
+    "value": 1.88,
+    "unit": "%ABV"
+   },
+   {
+    "id": "FV_LeadSG",
+    "name": "Fermentation.LeadSG",
+    "value": 1.047,
+    "unit": "SG"
+   },
+   {
+    "id": "FV_LeadHours",
+    "name": "Fermentation.LeadHours",
+    "value": 15.1,
+    "unit": "h"
+   },
+   {
+    "id": "FV_ActiveCount",
+    "name": "Fermentation.ActiveCount",
+    "value": 6
+   },
+   {
+    "id": "FV_ReadyCount",
+    "name": "Fermentation.ReadyCount",
+    "value": 0
+   },
+   {
+    "id": "FV1_State",
+    "name": "FV1.State",
+    "desc": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete…",
+    "value": 3
+   },
+   {
+    "id": "FV1_CoolValve",
+    "name": "FV1.CoolingValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "FV1_Temp",
+    "name": "FV1.Temperature",
+    "value": 29.75,
+    "unit": "degC",
+    "limits": {
+     "hi": 34
+    },
+    "range": [
+     0,
+     60
+    ]
+   },
+   {
+    "id": "FV1_SG",
+    "name": "FV1.SpecificGravity",
+    "value": 0.998,
+    "unit": "SG"
+   },
+   {
+    "id": "FV1_ABV",
+    "name": "FV1.ABV",
+    "value": 8.28,
+    "unit": "%ABV"
+   },
+   {
+    "id": "FV1_Volume",
+    "name": "FV1.Volume",
+    "value": 50160,
+    "unit": "L"
+   },
+   {
+    "id": "FV1_Batch",
+    "name": "FV1.BatchNumber",
+    "value": 26041
+   },
+   {
+    "id": "FV1_CO2",
+    "name": "FV1.CO2Rate",
+    "value": 0.3,
+    "unit": "kg/h"
+   },
+   {
+    "id": "FV1_Hours",
+    "name": "FV1.FermentHours",
+    "value": 65.1,
+    "unit": "h"
+   },
+   {
+    "id": "FV1_pH",
+    "name": "FV1.pH",
+    "value": 4.3,
+    "unit": "pH"
+   },
+   {
+    "id": "FV2_State",
+    "name": "FV2.State",
+    "desc": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete…",
+    "value": 3
+   },
+   {
+    "id": "FV2_CoolValve",
+    "name": "FV2.CoolingValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "FV2_Temp",
+    "name": "FV2.Temperature",
+    "value": 30.88,
+    "unit": "degC",
+    "limits": {
+     "hi": 34
+    },
+    "range": [
+     0,
+     60
+    ]
+   },
+   {
+    "id": "FV2_SG",
+    "name": "FV2.SpecificGravity",
+    "value": 1,
+    "unit": "SG"
+   },
+   {
+    "id": "FV2_ABV",
+    "name": "FV2.ABV",
+    "value": 8.34,
+    "unit": "%ABV"
+   },
+   {
+    "id": "FV2_Volume",
+    "name": "FV2.Volume",
+    "value": 50236,
+    "unit": "L"
+   },
+   {
+    "id": "FV2_Batch",
+    "name": "FV2.BatchNumber",
+    "value": 26042
+   },
+   {
+    "id": "FV2_CO2",
+    "name": "FV2.CO2Rate",
+    "value": 2.3,
+    "unit": "kg/h"
+   },
+   {
+    "id": "FV2_Hours",
+    "name": "FV2.FermentHours",
+    "value": 53.1,
+    "unit": "h"
+   },
+   {
+    "id": "FV2_pH",
+    "name": "FV2.pH",
+    "value": 4.3,
+    "unit": "pH"
+   },
+   {
+    "id": "FV3_State",
+    "name": "FV3.State",
+    "desc": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete…",
+    "value": 3
+   },
+   {
+    "id": "FV3_CoolValve",
+    "name": "FV3.CoolingValve",
+    "value": 1,
+    "unit": "%"
+   },
+   {
+    "id": "FV3_Temp",
+    "name": "FV3.Temperature",
+    "value": 31.74,
+    "unit": "degC",
+    "limits": {
+     "hi": 34
+    },
+    "range": [
+     0,
+     60
+    ]
+   },
+   {
+    "id": "FV3_SG",
+    "name": "FV3.SpecificGravity",
+    "value": 1.001,
+    "unit": "SG"
+   },
+   {
+    "id": "FV3_ABV",
+    "name": "FV3.ABV",
+    "value": 7.9,
+    "unit": "%ABV"
+   },
+   {
+    "id": "FV3_Volume",
+    "name": "FV3.Volume",
+    "value": 50206,
+    "unit": "L"
+   },
+   {
+    "id": "FV3_Batch",
+    "name": "FV3.BatchNumber",
+    "value": 26043
+   },
+   {
+    "id": "FV3_CO2",
+    "name": "FV3.CO2Rate",
+    "value": 17.3,
+    "unit": "kg/h"
+   },
+   {
+    "id": "FV3_Hours",
+    "name": "FV3.FermentHours",
+    "value": 41.1,
+    "unit": "h"
+   },
+   {
+    "id": "FV3_pH",
+    "name": "FV3.pH",
+    "value": 4.33,
+    "unit": "pH"
+   },
+   {
+    "id": "FV4_State",
+    "name": "FV4.State",
+    "desc": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete…",
+    "value": 3
+   },
+   {
+    "id": "FV4_CoolValve",
+    "name": "FV4.CoolingValve",
+    "value": 35,
+    "unit": "%"
+   },
+   {
+    "id": "FV4_Temp",
+    "name": "FV4.Temperature",
+    "value": 32.3,
+    "unit": "degC",
+    "limits": {
+     "hi": 34
+    },
+    "range": [
+     0,
+     60
+    ]
+   },
+   {
+    "id": "FV4_SG",
+    "name": "FV4.SpecificGravity",
+    "value": 1.012,
+    "unit": "SG"
+   },
+   {
+    "id": "FV4_ABV",
+    "name": "FV4.ABV",
+    "value": 6.38,
+    "unit": "%ABV"
+   },
+   {
+    "id": "FV4_Volume",
+    "name": "FV4.Volume",
+    "value": 50648,
+    "unit": "L"
+   },
+   {
+    "id": "FV4_Batch",
+    "name": "FV4.BatchNumber",
+    "value": 26044
+   },
+   {
+    "id": "FV4_CO2",
+    "name": "FV4.CO2Rate",
+    "value": 92.6,
+    "unit": "kg/h"
+   },
+   {
+    "id": "FV4_Hours",
+    "name": "FV4.FermentHours",
+    "value": 29.1,
+    "unit": "h"
+   },
+   {
+    "id": "FV4_pH",
+    "name": "FV4.pH",
+    "value": 4.52,
+    "unit": "pH"
+   },
+   {
+    "id": "FV5_State",
+    "name": "FV5.State",
+    "desc": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete…",
+    "value": 3
+   },
+   {
+    "id": "FV5_CoolValve",
+    "name": "FV5.CoolingValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "FV5_Temp",
+    "name": "FV5.Temperature",
+    "value": 28.74,
+    "unit": "degC",
+    "limits": {
+     "hi": 34
+    },
+    "range": [
+     0,
+     60
+    ]
+   },
+   {
+    "id": "FV5_SG",
+    "name": "FV5.SpecificGravity",
+    "value": 1.047,
+    "unit": "SG"
+   },
+   {
+    "id": "FV5_ABV",
+    "name": "FV5.ABV",
+    "value": 1.88,
+    "unit": "%ABV"
+   },
+   {
+    "id": "FV5_Volume",
+    "name": "FV5.Volume",
+    "value": 50419,
+    "unit": "L"
+   },
+   {
+    "id": "FV5_Batch",
+    "name": "FV5.BatchNumber",
+    "value": 26045
+   },
+   {
+    "id": "FV5_CO2",
+    "name": "FV5.CO2Rate",
+    "value": 103.1,
+    "unit": "kg/h"
+   },
+   {
+    "id": "FV5_Hours",
+    "name": "FV5.FermentHours",
+    "value": 15.1,
+    "unit": "h"
+   },
+   {
+    "id": "FV5_pH",
+    "name": "FV5.pH",
+    "value": 5.07,
+    "unit": "pH"
+   },
+   {
+    "id": "FV6_State",
+    "name": "FV6.State",
+    "desc": "0 Empty (clean), 1 Filling, 2 Pitched (lag), 3 Fermenting, 4 Complete…",
+    "value": 2
+   },
+   {
+    "id": "FV6_CoolValve",
+    "name": "FV6.CoolingValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "FV6_Temp",
+    "name": "FV6.Temperature",
+    "value": 25.08,
+    "unit": "degC",
+    "limits": {
+     "hi": 34
+    },
+    "range": [
+     0,
+     60
+    ]
+   },
+   {
+    "id": "FV6_SG",
+    "name": "FV6.SpecificGravity",
+    "value": 1.061,
+    "unit": "SG"
+   },
+   {
+    "id": "FV6_ABV",
+    "name": "FV6.ABV",
+    "value": 0.1,
+    "unit": "%ABV"
+   },
+   {
+    "id": "FV6_Volume",
+    "name": "FV6.Volume",
+    "value": 50174,
+    "unit": "L"
+   },
+   {
+    "id": "FV6_Batch",
+    "name": "FV6.BatchNumber",
+    "value": 26047
+   },
+   {
+    "id": "FV6_CO2",
+    "name": "FV6.CO2Rate",
+    "value": 18.6,
+    "unit": "kg/h"
+   },
+   {
+    "id": "FV6_Hours",
+    "name": "FV6.FermentHours",
+    "value": 2.4,
+    "unit": "h"
+   },
+   {
+    "id": "FV6_pH",
+    "name": "FV6.pH",
+    "value": 5.29,
+    "unit": "pH"
+   },
+   {
+    "id": "BS_State",
+    "name": "BeerStill.State",
+    "desc": "0 Stopped, 1 Warming, 2 Running, 3 Tripped",
+    "value": 2
+   },
+   {
+    "id": "DBL_Cut",
+    "name": "Doubler.State",
+    "desc": "0 Idle, 1 Charging, 2 Heating, 3 Heads, 4 Hearts, 5 Tails, 6 Discharg…",
+    "value": 2
+   },
+   {
+    "id": "BS_LowWinesProof",
+    "name": "BeerStill.LowWinesProof",
+    "value": 124.5,
+    "unit": "proof"
+   },
+   {
+    "id": "DBL_SafeABV",
+    "name": "Doubler.SpiritSafeABV",
+    "value": 0,
+    "unit": "%ABV"
+   },
+   {
+    "id": "BS_FeedRate",
+    "name": "BeerStill.BeerFeed",
+    "value": 64,
+    "unit": "L/min"
+   },
+   {
+    "id": "BS_SteamFlow",
+    "name": "BeerStill.SteamFlow",
+    "value": 1256,
+    "unit": "kg/h"
+   },
+   {
+    "id": "BS_TopTemp",
+    "name": "BeerStill.TopTemp",
+    "value": 83.9,
+    "unit": "degC"
+   },
+   {
+    "id": "BS_BaseTemp",
+    "name": "BeerStill.BaseTemp",
+    "value": 102,
+    "unit": "degC"
+   },
+   {
+    "id": "BS_ColumnDP",
+    "name": "BeerStill.ColumnDP",
+    "value": 17.04,
+    "unit": "kPa"
+   },
+   {
+    "id": "BW_Level",
+    "name": "BeerWell.Level",
+    "value": 44.9,
+    "unit": "%",
+    "limits": {
+     "hi": 95
+    }
+   },
+   {
+    "id": "BW_Volume",
+    "name": "BeerWell.Volume",
+    "value": 35905,
+    "unit": "L"
+   },
+   {
+    "id": "LW_Volume",
+    "name": "LowWines.Volume",
+    "value": 2015,
+    "unit": "L"
+   },
+   {
+    "id": "LW_ABV",
+    "name": "LowWines.ABV",
+    "value": 54.37,
+    "unit": "%ABV"
+   },
+   {
+    "id": "DBL_PotTemp",
+    "name": "Doubler.PotTemp",
+    "value": 74.81,
+    "unit": "degC"
+   },
+   {
+    "id": "DBL_SafeTemp",
+    "name": "Doubler.SpiritSafeTemp",
+    "value": 22.41,
+    "unit": "degC",
+    "limits": {
+     "hi": 30
+    }
+   },
+   {
+    "id": "DBL_SafeFlow",
+    "name": "Doubler.SpiritSafeFlow",
+    "value": 0,
+    "unit": "L/min"
+   },
+   {
+    "id": "DBL_SafeProof",
+    "name": "Doubler.SpiritSafeProof",
+    "value": 0,
+    "unit": "proof"
+   },
+   {
+    "id": "DBL_PotVolume",
+    "name": "Doubler.PotVolume",
+    "value": 5499,
+    "unit": "L"
+   },
+   {
+    "id": "DBL_SteamPressure",
+    "name": "Doubler.SteamPressure",
+    "value": 0.72,
+    "unit": "bar"
+   },
+   {
+    "id": "DBL_RunNumber",
+    "name": "Doubler.RunNumber",
+    "value": 3113
+   },
+   {
+    "id": "DBL_RunMinutes",
+    "name": "Doubler.RunMinutes",
+    "value": 0,
+    "unit": "min"
+   },
+   {
+    "id": "DBL_HeartsLPA",
+    "name": "Doubler.HeartsLPA",
+    "value": 0,
+    "unit": "LPA"
+   },
+   {
+    "id": "BW_ABV",
+    "name": "BeerWell.ABV",
+    "value": 8.3,
+    "unit": "%ABV"
+   },
+   {
+    "id": "BS_LowWinesFlow",
+    "name": "BeerStill.LowWinesFlow",
+    "value": 8.52,
+    "unit": "L/min"
+   },
+   {
+    "id": "SR_PGToday",
+    "name": "SpiritReceiver.ProofGallonsToday",
+    "desc": "Proof gallons of hearts produced since midnight (plant clock)",
+    "value": 2752.9,
+    "unit": "PG"
+   },
+   {
+    "id": "SR_Volume",
+    "name": "SpiritReceiver.Volume",
+    "value": 161,
+    "unit": "L"
+   },
+   {
+    "id": "SR_ABV",
+    "name": "SpiritReceiver.ABV",
+    "value": 68.21,
+    "unit": "%ABV"
+   },
+   {
+    "id": "SR_LPA",
+    "name": "SpiritReceiver.LPA",
+    "value": 110,
+    "unit": "LPA"
+   },
+   {
+    "id": "WH_RickhouseTemp",
+    "name": "Warehouse.RickhouseTemp",
+    "value": 5.24,
+    "unit": "degC",
+    "limits": {
+     "hi": 40
+    }
+   },
+   {
+    "id": "FILL_EntryProof",
+    "name": "Filling.EntryProof",
+    "value": 120,
+    "unit": "proof",
+    "limits": {
+     "hi": 125
+    }
+   },
+   {
+    "id": "BLR_SteamPressure",
+    "name": "Boiler.SteamHeaderPressure",
+    "value": 9.84,
+    "unit": "bar",
+    "limits": {
+     "lo": 7
+    }
+   }
+  ]
+ }
+}

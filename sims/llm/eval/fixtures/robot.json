@@ -1,0 +1,290 @@
+{
+ "meta": {
+  "fixture": "robot",
+  "capturedAt": "2026-12-03T02:48:24.103Z",
+  "source": "http://localhost:7061/api/snapshot",
+  "scenario": null,
+  "chars": 4559,
+  "approxTokens": 1425
+ },
+ "data": {
+  "simulator": "FANUC robot (Modbus TCP) simulator",
+  "protocol": "Modbus TCP",
+  "device": {
+   "name": "ROBOT-01",
+   "description": "Pick-and-place cell robot",
+   "state": "Running",
+   "possibleStates": [
+    "Idle",
+    "Running",
+    "Paused",
+    "Faulted"
+   ],
+   "running": true
+  },
+  "activeAlarms": [],
+  "tags": [
+   {
+    "id": "UI_IMSTP",
+    "name": "*IMSTP (UI[1])",
+    "desc": "Immediate stop, active low: must be ON to run. Read-only over Modbus:…",
+    "value": true
+   },
+   {
+    "id": "UI_HOLD",
+    "name": "*HOLD (UI[2])",
+    "desc": "Hold, active low. Read-only over Modbus: driven by F[2] (uopSource fl…",
+    "value": true
+   },
+   {
+    "id": "UI_SFSPD",
+    "name": "*SFSPD (UI[3])",
+    "desc": "Safety speed / fence, active low. Read-only over Modbus: driven by F[…",
+    "value": true
+   },
+   {
+    "id": "UI_CSTOPI",
+    "name": "CSTOPI (UI[4])",
+    "desc": "Cycle stop: aborts the program. Read-only over Modbus: driven by F[4]…",
+    "value": false
+   },
+   {
+    "id": "UI_RESET",
+    "name": "FAULT RESET (UI[5])",
+    "desc": "Rising edge clears alarms. Read-only over Modbus: driven by F[5] (uop…",
+    "value": false
+   },
+   {
+    "id": "UI_START",
+    "name": "START (UI[6])",
+    "desc": "Falling edge resumes a paused program (or starts the selected one). R…",
+    "value": false
+   },
+   {
+    "id": "UI_HOME",
+    "name": "HOME (UI[7])",
+    "desc": "Runs the home macro. Read-only over Modbus: driven by F[7] (uopSource…",
+    "value": false
+   },
+   {
+    "id": "UI_ENBL",
+    "name": "ENBL (UI[8])",
+    "desc": "Enable: must be ON for remote start. Read-only over Modbus: driven by…",
+    "value": true
+   },
+   {
+    "id": "UI_PNSTROBE",
+    "name": "PNSTROBE (UI[17])",
+    "desc": "Rising edge latches PNS1-8",
+    "value": false
+   },
+   {
+    "id": "UI_PROD_START",
+    "name": "PROD_START (UI[18])",
+    "desc": "Falling edge starts the PNS-selected program",
+    "value": false
+   },
+   {
+    "id": "UO_CMDENBL",
+    "name": "CMDENBL (UO[1])",
+    "desc": "Remote commands accepted",
+    "value": true
+   },
+   {
+    "id": "UO_SYSRDY",
+    "name": "SYSRDY (UO[2])",
+    "desc": "Servo power on",
+    "value": true
+   },
+   {
+    "id": "UO_PROGRUN",
+    "name": "PROGRUN (UO[3])",
+    "desc": "A program is running",
+    "value": true
+   },
+   {
+    "id": "UO_PAUSED",
+    "name": "PAUSED (UO[4])",
+    "desc": "A program is paused",
+    "value": false
+   },
+   {
+    "id": "UO_HELD",
+    "name": "HELD (UO[5])",
+    "desc": "Hold active",
+    "value": false
+   },
+   {
+    "id": "UO_FAULT",
+    "name": "FAULT (UO[6])",
+    "desc": "An alarm is active",
+    "value": false
+   },
+   {
+    "id": "UO_ATPERCH",
+    "name": "ATPERCH (UO[7])",
+    "desc": "At the home / perch position",
+    "value": false
+   },
+   {
+    "id": "UO_TPENBL",
+    "name": "TPENBL (UO[8])",
+    "desc": "Teach pendant enabled",
+    "value": false
+   },
+   {
+    "id": "UO_BATALM",
+    "name": "BATALM (UO[9])",
+    "desc": "Encoder battery low",
+    "value": false
+   },
+   {
+    "id": "UO_BUSY",
+    "name": "BUSY (UO[10])",
+    "desc": "Robot busy",
+    "value": true
+   },
+   {
+    "id": "UO_SNACK",
+    "name": "SNACK (UO[19])",
+    "desc": "PNS acknowledge pulse",
+    "value": false
+   },
+   {
+    "id": "Pos_X",
+    "name": "POS[0].X",
+    "desc": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+    "value": 650,
+    "unit": "mm"
+   },
+   {
+    "id": "Pos_Y",
+    "name": "POS[0].Y",
+    "desc": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+    "value": -350,
+    "unit": "mm"
+   },
+   {
+    "id": "Pos_Z",
+    "name": "POS[0].Z",
+    "desc": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+    "value": 296.703,
+    "unit": "mm"
+   },
+   {
+    "id": "Pos_W",
+    "name": "POS[0].W",
+    "desc": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+    "value": 180,
+    "unit": "deg"
+   },
+   {
+    "id": "Pos_P",
+    "name": "POS[0].P",
+    "desc": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+    "value": 0,
+    "unit": "deg"
+   },
+   {
+    "id": "Pos_R",
+    "name": "POS[0].R",
+    "desc": "Current position (world). Holding registers 1000+ ($SNPX_ASG POS[0])",
+    "value": 0,
+    "unit": "deg"
+   },
+   {
+    "id": "Pos_J1",
+    "name": "POS[0].J1",
+    "desc": "Joint 1",
+    "value": -28.301,
+    "unit": "deg"
+   },
+   {
+    "id": "Pos_J2",
+    "name": "POS[0].J2",
+    "desc": "Joint 2",
+    "value": 44.945,
+    "unit": "deg"
+   },
+   {
+    "id": "Pos_J3",
+    "name": "POS[0].J3",
+    "desc": "Joint 3",
+    "value": 38.637,
+    "unit": "deg"
+   },
+   {
+    "id": "Pos_J4",
+    "name": "POS[0].J4",
+    "desc": "Joint 4",
+    "value": 0,
+    "unit": "deg"
+   },
+   {
+    "id": "Pos_J5",
+    "name": "POS[0].J5",
+    "desc": "Joint 5",
+    "value": -173.582,
+    "unit": "deg"
+   },
+   {
+    "id": "Pos_J6",
+    "name": "POS[0].J6",
+    "desc": "Joint 6",
+    "value": 28.301,
+    "unit": "deg"
+   },
+   {
+    "id": "Pos_UF",
+    "name": "POS[0].UF",
+    "desc": "User frame (-1 = current)",
+    "value": -1
+   },
+   {
+    "id": "Pos_UT",
+    "name": "POS[0].UT",
+    "desc": "Tool frame (-1 = current)",
+    "value": -1
+   },
+   {
+    "id": "Prg_Name",
+    "name": "PRG[1] program",
+    "desc": "Running program (task 1). Holding registers 2000+",
+    "value": "PNS0001"
+   },
+   {
+    "id": "Prg_Line",
+    "name": "PRG[1] line",
+    "value": 5
+   },
+   {
+    "id": "Prg_Status",
+    "name": "PRG[1] status",
+    "desc": "0 ABORTED, 1 PAUSED, 2 RUNNING",
+    "value": 2
+   },
+   {
+    "id": "Prg_Parent",
+    "name": "PRG[1] parent",
+    "value": ""
+   },
+   {
+    "id": "Override",
+    "name": "$MCR.$GENOVERRIDE",
+    "desc": "General speed override. Holding registers 4000-4001 (int32, low word …",
+    "value": 100,
+    "unit": "%",
+    "range": [
+     1,
+     100
+    ]
+   },
+   {
+    "id": "Alm_Active",
+    "name": "Active alarm",
+    "desc": "Newest active alarm (the full records are ALM[1] at holding register …",
+    "value": ""
+   }
+  ]
+ }
+}
