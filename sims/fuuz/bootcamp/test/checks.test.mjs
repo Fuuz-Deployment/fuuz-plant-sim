@@ -223,12 +223,12 @@ test('enterprise meets plant floor: models, flows then evidence, completion then
   assert.equal((await run('floor.confirmFlow', { flows: [flow('bootcampFloorAutoConfirm', 'Integration')] })).status, 'pass');
 
   const done = ev('floor', 'orderComplete', { order: '1000003', produced: 31, target: 30 }, NOW - 5000);
-  const conf = ev('floor', 'autoConfirm', { order: '1000003', yield: 31, confirmation: '00000014' }, NOW - 4000);
+  const conf = ev('floor', 'autoConfirm', { order: '1000003', yield: 31, confirmation: '0000000014' }, NOW - 4000);
   assert.match((await run('floor.confirmed', { evidence: [conf] })).detail, /No order completed/);
   assert.match((await run('floor.confirmed', { evidence: [{ ...done, data: { order: '1000003', produced: 12, target: 30 } }] })).detail, /completion test/);
   assert.match((await run('floor.confirmed', { evidence: [done] })).detail, /No automatic confirmation/);
   assert.match((await run('floor.confirmed', { evidence: [{ ...conf, ok: false, data: { order: '1000003', error: { message: 'Order 1000003 is not released' } } }, done] })).detail, /not released/);
-  assert.match((await run('floor.confirmed', { evidence: [conf, done] })).detail, /SAP confirmation 00000014 for order 1000003 \(yield 31\)/);
+  assert.match((await run('floor.confirmed', { evidence: [conf, done] })).detail, /SAP confirmation 0000000014 for order 1000003 \(yield 31\)/);
 });
 
 test('FACTS_TRANSFORM flattens the GraphQL answer; FACTS_QUERY names every id list', async () => {

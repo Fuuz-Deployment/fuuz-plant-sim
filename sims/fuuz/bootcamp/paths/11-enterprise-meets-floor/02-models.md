@@ -22,6 +22,7 @@ from those changes (step 6).
    1. BootcampOrderTracker, transactional. One row per SAP production order. Fields:
       id (ID!, unique, the SAP order number), material (String), plant (String), unit (String),
       targetQty (Float), producedQty (Float), status (String: open, running, complete, confirmed or confirmFailed),
+      startCounter (Float, the filler counter when the order started counting),
       lastCounter (Float, the filler counter at the last count), sapFinish (String, the due date from SAP),
       confirmation (String, SAP's confirmation number), confirmError (String), confirmedAt (DateTime).
       Label field: id. Index on status. Turn data change capture on, so a flow can be triggered by changes to its rows.
@@ -59,4 +60,7 @@ from those changes (step 6).
 
 - **"one or more fields that have a reserved name"**: a field is called `createdAt`, `updatedAt`, `dataChanges` or
   similar. Those exist on every model already. Ask Claude to rename it.
-- **Created but not deployed**: ask Claude to deploy the latest version of each model.
+- **The model definition is refused because of `unique`**: on a field, `unique` belongs under the field's
+  `metadata` (`{ "name": "id", "type": "ID!", "metadata": { "unique": true } }`). Ask Claude to move it there.
+- **Created but not deployed**: ask Claude to deploy the latest version of each model. Model deploys run in the
+  background: Claude has to wait until the deployment's status is `deployed`.

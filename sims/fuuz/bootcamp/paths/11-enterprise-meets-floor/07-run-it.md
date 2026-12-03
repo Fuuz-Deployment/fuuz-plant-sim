@@ -26,11 +26,15 @@ clicking.
 
 ## You should see
 
-**Passed**: "SAP confirmation 00000014 for order 1000003 (yield 31), posted when the floor finished it."
+**Passed**: "SAP confirmation 0000000014 for order 1000003 (yield 31), posted when the floor finished it."
 The status went `running` → `complete` → `confirmed` within seconds of the last count.
 
 ## If it does not work
 
 - **Status stays `complete`**: `bootcampFloorAutoConfirm` did not run. See step 6.
-- **Status is `confirmFailed`**: read `confirmError`. If SAP says the order is not released, pull again (step 3) and
-  start an order that is still REL.
+- **Status is `confirmFailed`**: read `confirmError`. If SAP says the order is not released, or "System status TECO
+  is active", SAP no longer takes confirmations for it. Check that the pull skips TECO orders (step 3), pull again and
+  start an order that is only REL.
+- **producedQty on the row is one or two below the yield**: a late count update landed after the order completed.
+  SAP got the right yield from the completing change. Ask Claude to have `bootcampFloorAutoConfirm` write the yield
+  back to producedQty (step 6).

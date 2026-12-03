@@ -227,9 +227,9 @@ test('enterprise meets plant floor: the evidence each step shows passes its chec
   const start = JSON.parse(block('11-enterprise-meets-floor/04-start-flow.md', '"target": 30'));
   assert.equal((await run('floor.started', [asEvidence({ course: 'floor', kind: 'orderStart', ok: true, data: start })])).status, 'pass');
   const done = json('11-enterprise-meets-floor/05-count-flow.md', '"produced": 31');
-  const conf = json('11-enterprise-meets-floor/06-confirm-flow.md', '"confirmation": "00000014"');
+  const conf = json('11-enterprise-meets-floor/06-confirm-flow.md', '"confirmation": "0000000014"');
   for (const p of [pull, done, conf]) { assert.equal(p.course, 'floor'); }
   const r = await run('floor.confirmed', [asEvidence(conf, NOW), asEvidence(done, NOW - 1000)]);
   assert.equal(r.status, 'pass', r.detail);
-  assert.equal(r.detail, 'SAP confirmation 00000014 for order 1000003 (yield 31), posted when the floor finished it.');
+  assert.equal(r.detail, 'SAP confirmation 0000000014 for order 1000003 (yield 31), posted when the floor finished it.');
 });
