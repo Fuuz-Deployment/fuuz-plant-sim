@@ -12,16 +12,22 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
-const PROJECTS = (process.env.PORTAL_PROJECTS || 'plant-sims,plant-sim').split(',');
+const PROJECTS = (process.env.PORTAL_PROJECTS || 'plant-sims,plant-sim,sap-s4hana,sims-historian,sims-zpl-printer').split(',');
 const UPSTREAM = process.env.PORTAL_UPSTREAM || 'host.docker.internal';
 const here = new URL('.', import.meta.url);
 
 // what a published port is, by the container port behind it (the sims' web UI is always 8080)
 const ROLE = {
   8080: 'Simulator UI', 8082: 'MTConnect agent', 5000: 'MTConnect agent', 8000: 'HTTP API', 8090: 'Fleet manager API',
-  5700: 'Gateway UI', 4851: 'Status API', 4860: 'Network control API', 9000: 'QuestDB console', 9003: 'QuestDB health', 80: 'HTTP', 9090: 'Prometheus',
+  5700: 'Gateway UI', 4851: 'Status API', 4860: 'Network control API', 9000: 'QuestDB console', 8812: 'Postgres wire', 9009: 'ILP', 9003: 'QuestDB health', 80: 'HTTP', 9090: 'Prometheus',
 };
 // platform pieces that are not equipment, with a friendlier name
+// sims without a /api/meta UI, by container name
+const NAMED = {
+  'sap-s4hana-sap-s4hana-1': { title: 'SAP S/4HANA (Production + EWM)', group: 'SAP OData V2' },
+  'sims-historian-historian-1': { title: 'Plant historian (QuestDB)', group: 'Historian' },
+  'sims-historian-historian-feeder-1': { title: 'Historian feeder', group: 'Historian' },
+};
 const PLATFORM = { 'plant-sim-gateway-1': 'Fuuz device gateway', 'plant-sim-netctl-1': 'Network control (netctl)', 'plant-sim-questdb-1': 'QuestDB', 'plant-sim-plant-sim-1': 'Coil line (OPC UA)', 'plant-sim-ecoat-sim-1': 'E-coat line (OPC UA)' };
 
 const ps = execFileSync('docker', ['ps', '--format', '{{json .}}'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
@@ -30,6 +36,8 @@ const label = (c, k) => (c.Labels.split(',').find(s => s.startsWith(k + '=')) ||
 async function probe(port, path = '/') {
   try {
     const r = await fetch(`http://localhost:${port}${path}`, { signal: AbortSignal.timeout(2500), redirect: 'manual' });
+    // a redirect (QuestDB's console answers / with 301) can hold its body open: don't wait for it
+    if (r.status >= 300 && r.status < 400) { r.body?.cancel().catch(() => {}); return { status: r.status, body: null }; }
     const body = r.headers.get('content-type')?.includes('json') ? await r.json().catch(() => null) : (await r.text(), null);
     return { status: r.status, body };
   } catch { return null; }
@@ -57,8 +65,8 @@ for (const c of ps) {
   const meta = ui ? (await probe(ui.port, '/api/meta'))?.body?.app : null;
   services.push({
     id: c.Names, service: label(c, 'com.docker.compose.service'), project,
-    group: (PLATFORM[c.Names] || project === 'plant-sim') ? 'Platform' : (meta?.protocol || 'Other'),
-    title: PLATFORM[c.Names] || (meta?.title || label(c, 'com.docker.compose.service')).replace(/ simulator$/i, ''),
+    group: (PLATFORM[c.Names] || project === 'plant-sim') ? 'Platform' : (NAMED[c.Names]?.group || meta?.protocol || 'Other'),
+    title: PLATFORM[c.Names] || NAMED[c.Names]?.title || (meta?.title || label(c, 'com.docker.compose.service')).replace(/ simulator$/i, ''),
     protocol: meta?.protocol || null, version: meta?.version || null,
     metaPort: ui ? ui.port : null, links,
   });
