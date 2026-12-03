@@ -28,6 +28,7 @@ import { factoryDevices } from './fuuz-wire-factories.mjs';
 import { extraDevices } from './fuuz-wire-extra.mjs';
 import { amrDevices } from './fuuz-wire-amr.mjs';
 import { omronDevices } from './fuuz-wire-omron.mjs';
+import { bmsDevices } from './fuuz-wire-bms.mjs';
 import { modbusDevice, MODBUS_BLOCKS, modbusSubscription } from '../apps/ai-datacenter/fuuz/build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -145,6 +146,8 @@ DEVICES.push(...extraDevices(sub));
 DEVICES.push(...amrDevices(sub));
 /* the Omron controller simulator (tools/fuuz-wire-omron.mjs) */
 DEVICES.push(...omronDevices(sub));
+/* the building management system simulator (tools/fuuz-wire-bms.mjs) */
+DEVICES.push(...bmsDevices(sub));
 
 /* dry-run checks against the running sims (host ports) */
 async function checkOpcua(port, nodeIds, resourcePath) {

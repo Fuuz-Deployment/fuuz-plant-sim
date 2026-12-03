@@ -338,3 +338,7 @@ DEVICES.push(...EXTRA);
 /* the AMR fleet (amr.mjs) */
 import { AMR } from './amr.mjs';
 DEVICES.push(AMR);
+
+/* the building management system (bms.mjs) */
+import { BMS } from './bms.mjs';
+DEVICES.push(BMS);

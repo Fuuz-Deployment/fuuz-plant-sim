@@ -369,6 +369,42 @@
       "flows": [
         "simsAmrMissionRequest"
       ]
+    },
+    {
+      "id": "simsBms",
+      "name": "Plant Sim Building Management",
+      "version": "1.0.0",
+      "description": "Building management system for a two-floor office and light-assembly building behind one building automation controller on Modbus TCP (sims/apps/bms-building): the modbusTCP device and 11 register-block subscriptions across the building and weather, two VAV air handlers, eight zones, the chiller / tower / boiler plant, lighting, metering, status bits, setpoints and commands.",
+      "tags": [
+        "modbus",
+        "bms",
+        "building",
+        "hvac",
+        "simulator"
+      ],
+      "device": "simsBmsModbus",
+      "subscriptions": [
+        "AHU1",
+        "AHU2",
+        "BLD",
+        "CMD",
+        "LIGHT",
+        "METER",
+        "PLANT",
+        "SP",
+        "STATUS",
+        "ZONES1",
+        "ZONES2"
+      ],
+      "versionNotes": "1.0.0: first release. Device, 11 Modbus register-block subscriptions, the live dashboard (Dashboard, Native and Event Console tabs) with a Site section (OpenStreetMap location, US National Weather Service observation and 7-day forecast beside the building's own outside-air sensor, Google News headlines), fetched in the cloud through HTTP connections (simsBmsNws, simsBmsGoogleNews, simsBmsOsmTiles) by the simsBmsSiteContext flow, route, the alarm notification channel and the shared Plant Simulators role.",
+      "flows": [
+        "simsBmsSiteContext"
+      ],
+      "connections": [
+        "simsBmsNws",
+        "simsBmsGoogleNews",
+        "simsBmsOsmTiles"
+      ]
     }
   ],
   "versionNotes": "1.1.0: a live dashboard screen for the device (route, module, the shared simsDeviceDashboard render flow), the shared Plant Simulators role with its policy group and policy, and subscriptions that publish every scan. 1.0.0: the device, its gateway link and its subscriptions."

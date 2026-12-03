@@ -44,6 +44,8 @@ const LINTER = { linterOptions: { lintOnSave: true, failOnError: true, ignoreSys
 const F = {
   ModuleGroup: ['id', 'name', 'icon', 'description'],
   Module: ['id', 'name', 'description', 'moduleGroupId'],
+  /* HTTP connections a package's flows call (no credentials in these: keyless public APIs) */
+  Connection: ['id', 'name', 'active', 'connectorId', 'url', 'options', 'credentials', 'requestPayloadLogging', 'responsePayloadLogging'],
   DataFlow: ['id', 'name', 'description', 'active', 'substitutesDataFlowId', 'dataFlowTypeId', 'logLevelId', 'mcpToolConfiguration.enabled', 'mcpToolConfiguration.inputSchema',
     'mcpToolConfiguration.outputSchema', 'mcpToolConfiguration.readOnly', 'mcpToolConfiguration.destructive', 'mcpToolConfiguration.idempotent', 'moduleId'],
   Screen: ['id', 'name', 'description', 'active', 'edgeScreen', 'forceFullscreen', 'moduleId', 'substitutesScreenId', 'isWidget'],
@@ -70,6 +72,7 @@ export function definitions(only = null) {
     const picks = {
       ModuleGroup: [['plantSimulators', 'Plant Simulators']],
       Module: [[p.id, p.id], ['simsShared', 'simsShared']],
+      Connection: (p.connections || []).map(c => [c, c]),
       /* the Native tab: the shared starting-value reader and each dashboard device's live Screen flow (ControlLogix: its own, in native.flows) */
       DataFlow: [[FLOW_ID, FLOW_ID], [SEED_FLOW, SEED_FLOW], ...DEVICES.filter(d => d.package === p.id && d.device !== 'simsLogixL83e').map(d => [names(d).flow, names(d).flowName]), ...nat.flows.map(f => [f, f]), ...(p.flows || []).map(f => [f, f])],
       Screen: [...(dash ? [[dash.screenId, dash.screen]] : []), ...nat.screens],

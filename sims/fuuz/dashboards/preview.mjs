@@ -59,6 +59,14 @@ const DEMO = String(function demo(C) {
       }
       return;
     }
+    if (C.driver === 'modbusTCP' && window.__BLOCKS__) {
+      /* a Modbus device with a live register snapshot (the building simulator): every block, as the gateway sends it */
+      Object.keys(window.__BLOCKS__).forEach(function (k) {
+        var v = window.__BLOCKS__[k];
+        window.__DASH_DEBUG__.feed({ topic: 'mfgx.tenant.demo.deviceSubscription.modbus.modbusTCP.' + C.device + '.g.modbusValues.sims.' + C.device + '.' + k, value: { address: 0, length: v.length, values: v } });
+      });
+      return;
+    }
     if (C.kind === 'mqtt') {
       for (var i = 0; i < 6; i++) {
         var d = DEVS[Math.floor(Math.random() * DEVS.length)], a = AREAS[DEVS.indexOf(d) % AREAS.length];
@@ -95,10 +103,27 @@ try {
   AIDC = { blocks, gpu };
 } catch (e) { console.log('AI pod preview without live data (' + e.message + ')'); }
 
+/* the building simulator (sims/apps/bms-building on Modbus :5611), when it runs: one read per register block */
+let BMS = null;
+try {
+  const { BMS_BLOCKS } = await import('../../tools/fuuz-wire-bms.mjs');
+  const { default: ModbusRTU } = await import('modbus-serial');
+  const c = new ModbusRTU();
+  await c.connectTCP('127.0.0.1', { port: 5611 });
+  c.setTimeout(2000);
+  BMS = {};
+  for (const [k, type, a, n] of BMS_BLOCKS) {
+    const r = type === 'Input Register' ? await c.readInputRegisters(a, n) : type === 'Holding Register' ? await c.readHoldingRegisters(a, n)
+      : type === 'Discrete Input' ? await c.readDiscreteInputs(a, n) : await c.readCoils(a, n);
+    BMS[k] = Array.isArray(r.data) ? r.data.slice(0, n) : r.data;
+  }
+  c.close(() => {});
+} catch (e) { BMS = null; console.log('BMS preview without live data (' + e.message + ')'); }
+
 for (const d of DEVICES) {
   const { package: _p, module: _m, screen: _s, route: _r, ...cfg } = d;
   const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + d.title + '</title><style>' + rd('kit.css') + '</style></head><body><div class="wrap" id="root"></div>'
-    + '<script>window.__THEME__=' + JSON.stringify(process.argv[2] || 'dark') + ';window.__DASH__=' + JSON.stringify(cfg) + ';' + (d.streams && AIDC ? 'window.__AIDC__=' + JSON.stringify(AIDC) + ';' : '') + '</script>'
+    + '<script>window.__THEME__=' + JSON.stringify(process.argv[2] || 'dark') + ';window.__DASH__=' + JSON.stringify(cfg) + ';' + (d.streams && AIDC ? 'window.__AIDC__=' + JSON.stringify(AIDC) + ';' : '') + (d.device === 'simsBmsModbus' && BMS ? 'window.__BLOCKS__=' + JSON.stringify(BMS) + ';' : '') + '</script>'
     + '<script>' + rd('kit.js') + '</script><script>' + rd('page.js') + '</script><script>(' + DEMO + ')(window.__DASH__);</script></body></html>';
   fs.writeFileSync(path.join(out, d.device + '.html'), html);
 }
