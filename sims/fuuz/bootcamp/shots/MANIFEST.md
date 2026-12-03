@@ -90,4 +90,14 @@ build.mjs` embeds every PNG it finds.
 | 37 | `shots/09-cut-the-cord/04-recorder-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampCordRecorder (Integration) with Device Subscription on bootcamp.simsMesOpcua.MesTimeBuffered, Transform "Tick" and Execute Flow "Record"; Active on. | The Transform expression with sourceTime. |
 | 38 | `shots/09-cut-the-cord/06-cut.png` | a simulator page (see the step) | Device Gateways with plant-sim-gateway shown offline; a terminal beside it with the netctl POST answer {"state":"down","mode":"drop",...}. | The gateway's offline status. |
 
-38 screenshots.
+## 10. Extra credit: EDI mapping (X12 and EDIFACT)
+
+| # | File | Page (open this) | What is on screen | Highlight |
+|---|---|---|---|---|
+| 39 | `shots/10-edi-mapping/03-x12-mapping.png` | `/system/orchestration/dataMappings` | Data Mapper for bootcampEdiX12850ToOrder with the parsed 850 as the input schema, the For Each "Each line" node, the unit of measure lookup, the formulas and the date nodes, and the order row as the output schema. | The For Each node and the Lookup "Unit of measure". |
+| 40 | `shots/10-edi-mapping/04-ack-mapping.png` | `/system/orchestration/dataMappings` | Data Mapper for bootcampEdiOrderToAck with the stored order and now as the input, the two lookups, the three Date nodes and the constant, and the acknowledgement fields as the output. | The Lookup "Acknowledgement type" and the Date node "control". |
+| 41 | `shots/10-edi-mapping/05-ack-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampEdiAck (System) with Request, Set Context, Query "Order", Transform "Ack input", the Data Mapping node, Transform "Write the acknowledgement", Merge Context, Mutate "Save the ack" and Response. | The Query node and the Data Mapping node. |
+| 42 | `shots/10-edi-mapping/06-x12-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampEdiX12Inbound (System) with Request, Transform "Parse EDI", Set Context, the Data Mapping node, Transform "Order and lines", Merge Context, Mutate "Save", Execute Flow "Acknowledge" and Response. | The Data Mapping node and the Mutate "Save". |
+| 43 | `shots/10-edi-mapping/08-edifact-mapping.png` | `/system/orchestration/dataMappings` | Data Mapper for bootcampEdiOrdersToOrder with the parsed ORDERS as the input schema and the same output schema and nodes as the X12 mapping. | The For Each node on LIN. |
+
+43 screenshots.
