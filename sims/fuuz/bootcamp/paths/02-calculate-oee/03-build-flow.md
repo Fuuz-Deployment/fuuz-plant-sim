@@ -3,7 +3,7 @@ title: Build the OEE flow
 minutes: 12
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/02-calculate-oee/03-build-flow.png
 shot:
   show: Flow designer for bootcampOeeCalculator with four nodes in a row (Request, Transform "Read and calculate", Execute Flow "Record", Response); the Transform node's expression open.

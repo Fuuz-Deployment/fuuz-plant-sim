@@ -2,8 +2,8 @@
 title: Create the notification channel
 minutes: 4
 page: notificationChannels
-deepLink: /system/notifications/notificationChannels
-routeConfirmed: false
+deepLink: /system/internetOfThings/notificationChannels
+routeConfirmed: true
 screenshot: shots/08-notifications/02-channel.png
 shot:
   show: New notification channel form with id bootcampCheeseAlarms, name Bootcamp Cheese Plant Alarms, Send email off.

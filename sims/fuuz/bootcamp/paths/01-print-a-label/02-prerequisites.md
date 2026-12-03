@@ -3,7 +3,7 @@ title: Check the prerequisites
 minutes: 2
 page: installedPackages
 deepLink: /system/configuration/installedPackages
-routeConfirmed: false
+routeConfirmed: true
 check: labels.prereqs
 ---
 This course needs the gateway online, the Plant Sim Labels package, the OPC UA Food Plant package with its device,

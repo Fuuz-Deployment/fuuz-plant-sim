@@ -6,7 +6,7 @@ import jsonata from 'jsonata';
 import { CHECKS, FACTS_TRANSFORM, FACTS_QUERY, FACT_IDS, LANDING_PREREQS, cfg } from '../src/checks.mjs';
 
 const NOW = Date.parse('2026-12-03T14:05:00.000Z');
-const EMPTY = { gateways: [], devices: [], subscriptions: [], flows: [], screens: [], packages: [], drivers: [], channels: [], connections: [], mappings: [], designs: [], renders: [], evidence: [] };
+const EMPTY = { gateways: [], devices: [], subscriptions: [], flows: [], screens: [], packages: [], drivers: [], channels: [], connections: [], mappings: [], ediModels: [], ediOrders: [], ediLines: [], designs: [], renders: [], evidence: [] };
 const CFG = { gateways: cfg.gateways, maxAge: cfg.maxGatewayStatusAgeSeconds };
 async function run(id, f = {}, p = {}, now = NOW) {
   const c = CHECKS[id];
@@ -16,8 +16,8 @@ const ev = (course, kind, data, at, extra = {}) => ({ course, kind, ok: true, da
 const flow = (id, type, more = {}) => ({ id, name: id, type, active: true, deployed: true, schedules: [], ...more });
 const device = (id, more = {}) => ({ id, name: id, active: true, deviceDriverId: 'x', configuration: {}, links: [{ gateway: 'plant-sim-gateway', statusOk: true }], ...more });
 
-test('94 checks; every auto check compiles and answers a status on empty facts', async () => {
-  assert.equal(Object.keys(CHECKS).length, 94);
+test('105 checks; every auto check compiles and answers a status on empty facts', async () => {
+  assert.equal(Object.keys(CHECKS).length, 105);
   for (const c of Object.values(CHECKS)) {
     assert.ok(['auto', 'attest', 'all'].includes(c.kind), c.id);
     assert.ok(c.title && c.fix, c.id);

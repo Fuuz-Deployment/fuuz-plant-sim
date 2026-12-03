@@ -3,7 +3,7 @@ title: Build the MES status flow
 minutes: 8
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/07-web-apis/07-sim-flow.png
 shot:
   show: Flow designer for bootcampMesStatusFetch with Request, Transform "Ask the MES", Execute Flow "Record" and Response; the HTTPRequest call visible.

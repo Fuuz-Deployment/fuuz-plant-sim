@@ -3,7 +3,7 @@ title: Build the set point flow
 minutes: 10
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/05-two-way-controller/05-write-flow.png
 shot:
   show: Flow designer for bootcampPlcWriteSetpoint with Request, If/Else "Speed in range?", on true a Transform "Write and read back", Execute Flow "Record" and Response; on false a Response "Refuse".

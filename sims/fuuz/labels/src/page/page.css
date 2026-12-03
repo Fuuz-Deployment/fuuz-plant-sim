@@ -1,0 +1,45 @@
+/* Label Designs page, on the shared-ui kit (../../dashboards/kit.css comes first): --mes-* tokens, .fz-card, .fz-pill */
+:root { --paper: var(--mes-bg-card); --text: var(--mes-text-primary); --muted: var(--mes-text-secondary); --line: var(--mes-divider); --primary: var(--mes-primary); --link: var(--mes-status-info-fg); --ok: var(--mes-status-ok-graphic); --err: var(--mes-status-error-fg); --warn: var(--mes-status-warning-graphic); --info: var(--mes-status-info-graphic); --sel: var(--mes-bg-selected); --hover: var(--mes-bg-hover); --field: var(--mes-bg-card); }
+html, body { overflow: visible; }
+h2 { font-size: 18px; line-height: 26px; font-weight: 500; margin: 0 0 6px; }
+.layout { display: grid; grid-template-columns: 300px minmax(420px, 1fr) 540px; gap: 16px; padding: 31px 15px 16px; align-items: start; }
+@media (max-width: 1400px) { .layout { grid-template-columns: 280px 1fr; } .preview { grid-column: 2; } }
+.span2 { grid-column: 2 / -1; }
+@media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .preview, .span2 { grid-column: 1; } }
+.card { background: var(--paper); color: var(--text); border: 1px solid var(--line); border-radius: var(--mes-radius-card); box-shadow: var(--mes-elev-1); padding: 8px; min-width: 0; }
+.list, .editor { padding: 0; } .pad8 { padding: 8px; } .pad16 { padding: 16px; } .top-line { border-top: 1px solid var(--line); } .mx { margin: 0 8px 8px; }
+.row { display: flex; align-items: center; gap: 8px; } .row.wr { flex-wrap: wrap; } .grow { flex: 1; min-width: 0; } .grow2 { flex: 2; min-width: 0; }
+.row2 { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; } .row2 > .fld { flex: 1; min-width: 160px; } .row2 > .fld.wide { min-width: 300px; }
+.stack { display: flex; flex-direction: column; gap: 12px; } .narrow { max-width: 660px; }
+.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.muted { color: var(--muted); } .small { font-size: 13px; } .tiny { font-size: 12px; line-height: 16px; } .sub { font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); } .faded { opacity: .55; } .brk { word-break: break-all; }
+.err-text { color: var(--err); }
+.rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.rows li { display: flex; align-items: center; gap: 8px; padding: 8px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.rows li:nth-child(even) { background: var(--mes-bg-row-alt); }
+.rows li:hover { background: var(--hover); } .rows li.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--mes-indicator); }
+.fld { display: flex; flex-direction: column; gap: 4px; } .fld > span { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); } .fld > em { font-size: 12px; color: var(--muted); font-style: normal; }
+.in { font: 400 14px/20px var(--mes-font); color: var(--text); background: var(--field); border: 1px solid var(--mes-border-control); border-radius: var(--mes-radius-chip); padding: 6px 8px; width: 100%; min-width: 0; }
+.in:focus { outline: 2px solid var(--mes-focus); outline-offset: 1px; } .in.err { border-color: var(--mes-status-error-border); }
+.mono { font-family: var(--mes-font-mono); font-size: 12.5px; line-height: 1.45; } textarea.in { resize: vertical; } .big { min-height: 380px; }
+.w150 { width: 150px; flex: none; } .w100 { width: 100px; flex: none; } .bind { gap: 6px; }
+.btn { font: 500 13px/20px var(--mes-font); letter-spacing: .03em; padding: 5px 14px; border-radius: var(--mes-radius-chip); border: 1px solid var(--mes-primary-dark); background: var(--mes-primary); color: var(--mes-primary-ink); cursor: pointer; white-space: nowrap; }
+.btn:hover { filter: brightness(1.05); } .btn:focus-visible { outline: 2px solid var(--mes-focus); outline-offset: 2px; }
+.btn.small { font-size: 12px; padding: 3px 10px; } .btn:disabled { opacity: .55; cursor: default; filter: none; }
+.btn.outline { background: transparent; color: var(--mes-text-primary); border-color: var(--mes-border-control); } .btn.text { background: transparent; border-color: transparent; color: var(--link); }
+.btn.sec { background: var(--mes-status-info-bg); border-color: var(--mes-status-info-border); color: var(--mes-status-info-ink); }
+.tabs { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs button, .seg button { font: 500 13px/20px var(--mes-font); letter-spacing: .03em; background: none; border: 0; padding: 10px 14px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--mes-text-primary); border-bottom-color: var(--mes-indicator); }
+.body { padding: 16px; }
+.seg { display: inline-flex; border: 1px solid var(--mes-border-control); border-radius: var(--mes-radius-chip); overflow: hidden; } .seg button { padding: 3px 10px; border: 0; font-size: 12px; } .seg button.on { background: var(--sel); color: var(--mes-text-primary); } .seg button:disabled { opacity: .4; cursor: default; }
+.preview { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.label { width: 100%; max-width: 520px; border: 1px solid var(--line); background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); line-height: 0; } .label svg { width: 100%; height: auto; }
+.alert { border-radius: var(--mes-radius-card); padding: 8px 12px; border: 1px solid var(--mes-status-info-border); background: var(--mes-status-info-soft); color: var(--text); display: flex; gap: 8px; align-items: center; }
+.alert.error { border-color: var(--mes-status-error-border); background: var(--mes-status-error-soft); } .alert.warning { border-color: var(--mes-status-warning-border); background: var(--mes-status-warning-soft); } .alert.success { border-color: var(--mes-status-ok-border); background: var(--mes-status-ok-soft); }
+#toast .alert { margin: 8px 15px 0; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+.switch { position: relative; display: inline-block; width: 34px; height: 18px; flex: none; } .switch input { opacity: 0; width: 0; height: 0; }
+.switch span { position: absolute; inset: 0; background: var(--mes-border-control); border-radius: 9px; transition: .15s; cursor: pointer; }
+.switch span:before { content: ""; position: absolute; width: 14px; height: 14px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .15s; }
+.switch input:checked + span { background: var(--mes-status-ok-bg); } .switch input:checked + span:before { transform: translateX(16px); }

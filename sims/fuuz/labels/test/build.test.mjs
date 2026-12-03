@@ -1,12 +1,10 @@
 /* build.mjs and package.mjs: deterministic output, the flow sandbox rules, the screen files */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
-import { build, screenFiles, CUSTOM_FIELDS } from '../build.mjs';
+import { build, screenPage, CUSTOM_FIELDS } from '../build.mjs';
 import { packageDefinition, setupVars, subscriptionVars } from '../package.mjs';
 import { CORE } from '../src/flows.mjs';
 
-const require = createRequire(import.meta.url);
 
 test('build and package output are deterministic', () => {
   assert.equal(JSON.stringify(build()), JSON.stringify(build()));
@@ -26,6 +24,7 @@ test('flows: ids, types, every nextNodes target exists, Integration flows ship i
       }
       for (const b of d.branches || []) { for (const t of b.nextNodes) { assert.ok(ids.has(t), `${f.id}.${n.id} branch ${b.name}`); } }
       if (n.type === 'executeFlow') { assert.ok(p.flows.some(x => x.id === d.flowId), `${f.id}.${n.id} calls ${d.flowId}`); }
+      if (n.type === 'dataMapping') { assert.ok(p.dataMappings.some(x => x.id === d.dataMappingId.id), `${f.id}.${n.id} runs data mapping ${d.dataMappingId.id}`); }
     }
     assert.equal(f.header.moduleId, 'simsLabels');
     /* ids: the platform capitalises the letter after a digit; keep ids free of digits */
@@ -60,38 +59,33 @@ test('custom fields: the 13 DocumentDesign fields match what customFields(design
 
 test('package: selections in dependency order, labels by name', () => {
   const d = packageDefinition();
-  assert.deepEqual(d.selections.map(s => s.modelName), ['ModuleGroup', 'Module', 'DataFlow', 'Screen', 'Route']);
-  assert.equal(d.selections.find(s => s.modelName === 'DataFlow').selected.length, 9);
-  assert.equal(d.version.version, '0.1.0');
+  assert.deepEqual(d.selections.map(s => s.modelName), ['ModuleGroup', 'Module', 'DataMapping', 'DataFlow', 'Screen', 'Route']);
+  assert.equal(d.selections.find(s => s.modelName === 'DataFlow').selected.length, 14);
+  assert.equal(d.selections.find(s => s.modelName === 'DataMapping').selected.length, 5);
+  assert.equal(d.version.version, '0.2.0');
 });
 
-test('screen: sandbox component, deep MUI imports, the shared core and renderer, relative imports resolve', () => {
+test('screen: canvas page over the screen bridge, with the flows\' core and the ZPL renderer', () => {
   const p = build();
   const s = p.screens[0];
   const comp = s.version.design.components[0];
-  assert.equal(comp.type, 'sandbox');
-  const files = comp.props.files;
-  assert.deepEqual(Object.keys(files).sort(), ['/App.tsx', '/LabelPreview.tsx', '/api.ts', '/labelCore.js', '/package.json', '/zplRender.js']);
+  assert.equal(comp.type, 'canvas');
   assert.equal(p.routes[0].screenId, s.id);
-  for (const [name, src] of Object.entries(files)) {
-    for (const m of src.matchAll(/from '(\.\/[^']+)'/g)) {
-      const target = m[1].slice(1);
-      assert.ok(['', '.ts', '.tsx', '.js'].some(ext => files[target + ext] !== undefined), `${name} imports ${m[1]}`);
-    }
-  }
-  assert.match(files['/labelCore.js'], /export default LABEL_CORE;\n$/);
-  /* the screen's copy of the core is the flows' core */
-  const screenCore = new Function(files['/labelCore.js'].replace(/export default LABEL_CORE;\n$/, '') + '\nreturn LABEL_CORE;')();
-  assert.deepEqual(Object.keys(screenCore), Object.keys(CORE));
-  assert.deepEqual(screenFiles(), files);
-});
-
-test('screen sources compile (esbuild, when installed in sims/node_modules)', async (t) => {
-  let esbuild;
-  try { esbuild = require('esbuild'); } catch { t.skip('esbuild not installed'); return; }
-  const files = build().screens[0].version.design.components[0].props.files;
-  for (const [name, src] of Object.entries(files)) {
-    if (!/\.(tsx?|js)$/.test(name)) { continue; }
-    await esbuild.transform(src, { loader: name.endsWith('.tsx') ? 'tsx' : name.endsWith('.ts') ? 'ts' : 'js', format: 'esm', jsx: 'automatic' });
-  }
+  const d = comp.props.design, flow = comp.props.inlineWebFlows[0].flowDefinition;
+  assert.equal(d.lblCallButton.props.dataFlowId, flow.id);
+  assert.equal(flow.nodes.find(n => n.type === 'executeFlow').data.flowId, 'labelsDesignApi');
+  /* the bridge's request id must not take a name the API uses (get, save and setActive send their own id) */
+  assert.match(flow.nodes.find(n => n.type === 'setContext').data.transform, /\$k != "__rid"/);
+  const html = screenPage();
+  assert.doesNotMatch(html.replace(/var LABEL_CORE[\s\S]*?\n\}\)\(\);/, ''), /\bmutation\s+[A-Z]/);
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  /* config, the shared-ui kit (as the device dashboards use it), the bridge, the page */
+  assert.equal(scripts.length, 4);
+  for (const js of scripts) { new Function(js); }
+  assert.match(scripts[1], /window\.FzKit\s*=/);
+  assert.match(html, /--mes-bg-card/);
+  /* the page's copy of the core is the flows' core, and the renderer draws a label */
+  const lib = new Function('var window = {}, document = {};' + scripts[3].split('(function () {\n\'use strict\';')[0] + '\nreturn { core: LABEL_CORE, zpl: ZPL };')();
+  assert.deepEqual(Object.keys(lib.core), Object.keys(CORE));
+  assert.match(lib.zpl.renderZpl('^XA^FO10,10^A0N,30,30^FDHi^FS^XZ', { widthDots: 400, heightDots: 200, dpmm: 8, dpi: 203 }).svg, /^<svg/);
 });

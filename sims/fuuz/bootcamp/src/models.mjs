@@ -1,5 +1,5 @@
 /*
- * models.mjs: the four Bootcamp data models, as DataModel + DataModelVersion.modelDefinition (the shape the platform
+ * models.mjs: the Bootcamp data models, as DataModel + DataModelVersion.modelDefinition (the shape the platform
  * stores, read from a deployed model in mesIsa88Development on 2026-12-03).
  *
  *   BootcampCourse    one row per course; seeded by bootcampSeed from paths/ (contentVersion tells the landing page to reseed)
@@ -7,16 +7,18 @@
  *                     deep link, screenshot (data URI when shots/ has it), the check id, the Name it exactly rows
  *   BootcampProgress  one row per learner and step, id <userId>__<course>__<step>, so a re-check updates the row
  *   BootcampEvidence  what the learner's flows recorded through bootcampRecord (the checks read it)
+ *   BootcampEdiOrder, BootcampEdiOrderLine   the EDI course's order records (its flows upsert them, its checks read them)
  *
  * To confirm on the tenant: the JSON field type name ("JSON" here) and that the package installer creates and deploys
  * models from DataModel + DataModelVersion selections.
  */
 import fs from 'node:fs';
+import { readConfig } from '../../gateway.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const cfg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'config.json'), 'utf8'));
+const cfg = readConfig(path.join(HERE, '..', 'config.json'));
 
 const fld = (name, type, extra = {}) => ({ name, type, metadata: extra });
 const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
@@ -38,7 +40,19 @@ const SPECS = [
   { name: cfg.models.evidence, type: 'transactional', label: 'id', description: 'Bootcamp 301 evidence: what a learner flow recorded through bootcampRecord (course, kind, data), read by the checks.',
     fields: [fld('id', 'ID!', { unique: true }), fld('course', 'String!'), fld('kind', 'String!'), fld('key', 'String'), fld('ok', 'Boolean'), fld('data', 'JSON'),
       fld('sourceTime', 'DateTime'), fld('receivedAt', 'DateTime!')],
-    indices: [['receivedAt', false], ['course', false]] }
+    indices: [['receivedAt', false], ['course', false]] },
+  /* the EDI course's "Fuuz schema": what a purchase order (X12 850 or EDIFACT ORDERS) becomes. Upsert is on so a file
+     sent twice updates the same order (id <standard>_<partner>_<PO number>) instead of failing or duplicating it. */
+  { name: cfg.models.ediOrder, type: 'transactional', label: 'poNumber', upsert: true, description: 'Bootcamp 301 EDI course: a customer purchase order received by EDI (X12 850 or EDIFACT ORDERS), with the envelope it came in and the acknowledgement sent back.',
+    fields: [fld('id', 'ID!', { unique: true }), fld('standard', 'String!'), fld('partnerId', 'String!'), fld('poNumber', 'String!'), fld('orderDate', 'String'),
+      fld('requestedDate', 'String'), fld('shipTo', 'String'), fld('lineCount', 'Int'), fld('totalAmount', 'Float'), fld('senderId', 'String'), fld('receiverId', 'String'),
+      fld('interchangeControl', 'String'), fld('groupControl', 'String'), fld('messageControl', 'String'), fld('messageType', 'String'), fld('status', 'String'),
+      fld('ack', 'String'), fld('ackSentAt', 'DateTime'), fld('receivedAt', 'DateTime')],
+    indices: [['poNumber', false], ['receivedAt', false]] },
+  { name: cfg.models.ediOrderLine, type: 'transactional', label: 'partNumber', upsert: true, description: 'Bootcamp 301 EDI course: one line of a BootcampEdiOrder (id <order id>_<line number>).',
+    fields: [fld('id', 'ID!', { unique: true }), fld('orderId', 'String!'), fld('lineNo', 'Int!'), fld('partNumber', 'String'), fld('description', 'String'),
+      fld('quantity', 'Float'), fld('uom', 'String'), fld('unitPrice', 'Float'), fld('amount', 'Float')],
+    indices: [['orderId', false]] }
 ];
 
 export const MODELS = SPECS.map(s => {
@@ -47,8 +61,8 @@ export const MODELS = SPECS.map(s => {
     dataModel: { id, name: s.name, description: s.description, dataModelKindId: 'reference', dataModelTypeId: s.type, moduleId: cfg.module },
     version: { number: '1', description: `${cfg.package.version}: ${s.description}`, dataModelTypeId: s.type, modelDefinition: {
       name: s.name, description: s.description, kind: 'Reference', fields: s.fields,
-      metadata: { mfgx: { module: { id: cfg.module, group: { id: cfg.moduleGroup.id } }, exposed: true, labelField: s.label, idField: 'id',
-        mutations: { create: true, update: true, del: true },
+      metadata: { mfgx: { module: { id: cfg.module, group: { id: cfg.moduleGroup.id } }, exposed: true, labelField: s.label,
+        mutations: { create: true, update: true, del: true, ...(s.upsert ? { upsert: true } : {}) },
         indices: s.indices.map(([f, unique]) => ({ name: `${id}${f[0].toUpperCase()}${f.slice(1)}`, fields: [f], unique })) },
         mongo: { collection: id }, graphql: { type: 'Object' } } } }
   };

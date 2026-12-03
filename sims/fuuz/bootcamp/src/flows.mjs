@@ -164,7 +164,7 @@ export function bootcampRecord(courseIds) {
 
 /* ---------------------------------------------------------------------------------------------------- bootcampSeed */
 
-export const SEED_QUERY = 'query BootcampSeedState($c: [ID!], $s: [ID!]) { courses: bootcampCourse(where: { id: { _in: $c } }, first: 100) { edges { node { id } } } steps: bootcampStep(where: { id: { _in: $s } }, first: 1000) { edges { node { id } } } }';
+export const SEED_QUERY = 'query BootcampSeedState($c: [String!], $s: [String!]) { courses: bootcampCourse(where: { id: { _in: $c } }, first: 100) { edges { node { id } } } steps: bootcampStep(where: { id: { _in: $s } }, first: 1000) { edges { node { id } } } }';
 const mutation = (verb, model) => `mutation Bootcamp${verb}${model}($p: [${model}${verb}PayloadInput!]!) { ${verb.toLowerCase()}${model}(payload: $p) { id } }`;
 export function bootcampSeed(content) {
   const upd = list => `{ "p": [$state.context.${list}.{ "where": { "id": id }, "update": $sift($, function($v, $k) { $k != "id" }) }] }`;
@@ -199,9 +199,9 @@ export const USER_EXPR = '( $u := [$state.metadata.userId, $state.metadata.user.
 
 export const HOME_QUERY = 'query BootcampHome($u: String!) { courses: bootcampCourse(where: {}, first: 100, orderBy: [{ field: number, direction: asc }]) { edges { node { id number title summary minutes sims packages prereqs stepCount contentVersion } } } progress: bootcampProgress(where: { userId: { _eq: $u } }, first: 2000) { edges { node { id courseId stepId checkId status checkedAt } } } }';
 export const ATTESTED_QUERY = 'query BootcampAttested($u: String!) { progress: bootcampProgress(where: { userId: { _eq: $u }, status: { _eq: "attested" } }, first: 1000) { edges { node { checkId } } } }';
-export const COURSE_QUERY = 'query BootcampCourse($c: ID!, $cs: String!, $u: String!) { course: bootcampCourse(where: { id: { _eq: $c } }, first: 1) { edges { node { id number title summary minutes sims packages prereqs stepCount contentVersion } } } steps: bootcampStep(where: { courseId: { _eq: $cs } }, first: 100, orderBy: [{ field: number, direction: asc }]) { edges { node { id courseId key number title minutes page deepLink routeConfirmed screenshot image shot checkId checkKind actions nameIt html } } } progress: bootcampProgress(where: { userId: { _eq: $u }, courseId: { _eq: $cs } }, first: 200) { edges { node { id stepId checkId status detail checkedAt } } } }';
-export const STEP_QUERY = 'query BootcampStepForCheck($s: ID!, $u: String!) { step: bootcampStep(where: { id: { _eq: $s } }, first: 1) { edges { node { id courseId key checkId } } } progress: bootcampProgress(where: { userId: { _eq: $u }, status: { _eq: "attested" } }, first: 1000) { edges { node { checkId } } } }';
-export const PROGRESS_QUERY = 'query BootcampProgressRow($id: ID!) { row: bootcampProgress(where: { id: { _eq: $id } }, first: 1) { edges { node { id } } } }';
+export const COURSE_QUERY = 'query BootcampCourse($c: String!, $cs: String!, $u: String!) { course: bootcampCourse(where: { id: { _eq: $c } }, first: 1) { edges { node { id number title summary minutes sims packages prereqs stepCount contentVersion } } } steps: bootcampStep(where: { courseId: { _eq: $cs } }, first: 100, orderBy: [{ field: number, direction: asc }]) { edges { node { id courseId key number title minutes page deepLink routeConfirmed screenshot image shot checkId checkKind actions nameIt html } } } progress: bootcampProgress(where: { userId: { _eq: $u }, courseId: { _eq: $cs } }, first: 200) { edges { node { id stepId checkId status detail checkedAt } } } }';
+export const STEP_QUERY = 'query BootcampStepForCheck($s: String!, $u: String!) { step: bootcampStep(where: { id: { _eq: $s } }, first: 1) { edges { node { id courseId key checkId } } } progress: bootcampProgress(where: { userId: { _eq: $u }, status: { _eq: "attested" } }, first: 1000) { edges { node { checkId } } } }';
+export const PROGRESS_QUERY = 'query BootcampProgressRow($id: String!) { row: bootcampProgress(where: { id: { _eq: $id } }, first: 1) { edges { node { id } } } }';
 export const EVIDENCE_QUERY = 'query BootcampEvidenceList($c: String!) { evidence: bootcampEvidence(where: { course: { _eq: $c } }, first: 25, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id kind key ok data sourceTime receivedAt } } } }';
 
 export function bootcampApi(content) {

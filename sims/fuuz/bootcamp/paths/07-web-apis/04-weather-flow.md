@@ -3,7 +3,7 @@ title: Build the weather flow
 minutes: 8
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/07-web-apis/04-weather-flow.png
 shot:
   show: Flow designer for bootcampWeatherFetch with Request, HTTP node "Open-Meteo" set to connection bootcampOpenMeteo, Transform "Shape", Execute Flow "Record" and Response.

@@ -1,6 +1,6 @@
 /*
  * engine.mjs: runs a flow's node list locally, the way the Fuuz flow engine does for the node types this app uses
- * (request, setContext, mergeContext, transform, javascriptTransform, query, mutate, ifElse, switch, tryCatch,
+ * (request, setContext, mergeContext, transform, javascriptTransform, query, mutate, ifElse, switch, tryCatch, dataMapping,
  * executeFlow, executeDeviceFunction V2, response). JSONata is the real library; the tenant is a mock:
  *
  *   tenant = { now, query(statement, variables), mutate(statement, variables), device(deviceId, functionId, request), flows: { id: flow } }
@@ -8,6 +8,7 @@
  * JavaScript nodes run with Map, Set, Date, WeakMap and structuredClone shadowed (the Fuuz flow sandbox has no Map, Set or Date).
  */
 import jsonata from 'jsonata';
+import { runMapping } from '../lib/mapping.mjs';
 
 class Respond { constructor(value) { this.value = value; } }
 const SHADOW = ['Map', 'Set', 'Date', 'WeakMap', 'structuredClone'];
@@ -55,6 +56,11 @@ export async function runFlow(flow, input, tenant, trace = []) {
         const req = {};
         for (const [k, x] of Object.entries(d.requestTransform || {})) { req[k] = await ev(x, payload); }
         return next(d.nextNodes, await tenant.device(await ev(d.deviceIdTransform, payload), await ev(d.functionIdTransform, payload), req));
+      }
+      case 'dataMapping': {
+        const m = tenant.dataMappings && tenant.dataMappings[d.dataMappingId.id];
+        if (!m) { throw new Error(`Data mapping ${d.dataMappingId.id} not found`); }
+        return next(d.nextNodes, await ev(d.responseTransform || '$', runMapping(m, await ev(d.requestTransform || '$', payload))));
       }
       case 'response': throw new Respond(await ev(d.responseTransform, payload));
       default: throw new Error(`${flow.id}: node type ${node.type} is not simulated`);

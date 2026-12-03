@@ -1,11 +1,18 @@
 # Bootcamp 301: integration courses on the plant simulators
 
-Nine hands-on courses that teach Fuuz integration on the fuuz-plant-sim simulators. Learners get a landing page with
+Nine hands-on courses that teach Fuuz integration on the fuuz-plant-sim simulators, plus an extra-credit EDI course. Learners get a landing page with
 their progress and a prerequisite panel, and a course viewer. The viewer walks each step with a screenshot, the exact
 names to use, a link to the right page and a **Check my work** button.
 
-Target tenant: `bootcamp301Sandbox` on `https://build.mfgx.fuuz.app` (enterprise mfgx). Everything here is built and
-tested offline; nothing has been installed on a tenant yet (see [To confirm on the tenant](#to-confirm-on-the-tenant)).
+Target tenant: `bootcamp301Sandbox` on `https://build.mfgx.fuuz.app` (enterprise mfgx). Installed there on 2026-12-03
+(see [Installed in bootcamp301Sandbox](#installed-in-bootcamp301sandbox-2026-12-03)). The landing page shows the
+courses with live prerequisite status, and Check my work runs.
+
+The two screens are standard canvas screens. Each shows one HTML page (`src/page/*`) in a frame, and the page talks to
+`bootcampApi` through a hidden bridge on the screen: a Text input, a Flow Button and its inline flow, and a reply
+field (`../lib/canvas-page.mjs`). This is the HTML-element pattern of the device dashboards (`../dashboards`), and the
+pages use the same shared-ui kit (`kit.css`, `kit.js`). build.mfgx does not run React sandbox screens, which the
+first version used.
 
 | # | Course | Simulators | The learner builds |
 |---|---|---|---|
@@ -18,6 +25,7 @@ tested offline; nothing has been installed on a tenant yet (see [To confirm on t
 | 7 | Keyless web APIs | opcua-mes (+ internet) | Connection `bootcampOpenMeteo`, flow `bootcampWeatherFetch`; HTTP Client device `bootcampMesRestApi`, flow `bootcampMesStatusFetch` |
 | 8 | Event-driven notifications | enip-cheese | Channel `bootcampCheeseAlarms`, a recipient, Integration flow `bootcampAlarmNotifier` |
 | 9 | Cut the cord | opcua-mes, netctl | Store-and-forward subscription `bootcamp.simsMesOpcua.MesTimeBuffered`, Integration flow `bootcampCordRecorder` |
+| 12 | Extra credit: EDI mapping | none (the file is the flow payload) | Data mappings `bootcampEdiX12850ToOrder`, `bootcampEdiOrdersToOrder`, `bootcampEdiOrderToAck` with test cases; System flows `bootcampEdiAck`, `bootcampEdiX12Inbound`, `bootcampEdiEdifactInbound` |
 
 `config.json` `learner[]` is the single list of every record a learner creates by hand. The tests hold each step's
 **Name it exactly** table to it, in both directions.
@@ -28,16 +36,18 @@ tested offline; nothing has been installed on a tenant yet (see [To confirm on t
 |---|---|
 | `config.json` | Tenant, module, gateways, the simulator packages and their markers, probes, the learner's names, package id and version |
 | `paths/<nn>-<course>/<nn>-<step>.md` | The courses. YAML front matter (title, minutes, page, deepLink, routeConfirmed, screenshot, shot, check, actions) and Markdown. `00-overview.md` also carries the course fields |
-| `src/checks.mjs` | Every check by id (94): JSONata over the tenant's facts, device probes and the learner's evidence |
+| `src/checks.mjs` | Every check by id (105): JSONata over the tenant's facts, device probes and the learner's evidence |
 | `src/flows.mjs` | The flows `bootcampCheck`, `bootcampRecord`, `bootcampSeed`, `bootcampApi` |
-| `src/models.mjs` | `BootcampCourse`, `BootcampStep`, `BootcampProgress`, `BootcampEvidence` |
+| `src/models.mjs` | `BootcampCourse`, `BootcampStep`, `BootcampProgress`, `BootcampEvidence`, and the EDI course's `BootcampEdiOrder`, `BootcampEdiOrderLine` (upsert on) |
+| `solutions/edi/` | The EDI course's sample files (made up for the course), what the EDI Translation node read from each (`*.read.json`), and its reference Data Mappings as the Data Mapper built them (`mapping`, laid-out `diagram`, `testCase` { name, payload, result }). The tests hold the steps to them |
 | `src/pages.mjs` | Every page a step links to, with `confirmed` |
-| `src/screen/*` | The React sandbox screen (landing and course viewer share it; `config.ts` is generated per screen) |
+| `src/page/page.js`, `page.css` | The page both screens show (landing and course viewer); the build adds a config that says which view a screen opens on |
+| `../lib/canvas-page.mjs` | The canvas screen around the page: the frame, the hidden bridge (input, Flow Button, reply) and its inline flow to `bootcampApi`. Label Designs uses it too |
 | `lib/content.mjs`, `lib/markdown.mjs` | Reads `paths/`, renders the Markdown to HTML at build time, writes `shots/MANIFEST.md` |
 | `build.mjs` | `node build.mjs` writes `dist/fuuz-bootcamp.json` and `shots/MANIFEST.md` (deterministic) |
 | `package.mjs` | `node package.mjs` writes `dist/package-definition.json`; `--emit <dir>` adds GraphQL for the API Explorer |
-| `shots/` | Screenshots (PNG) and `MANIFEST.md`, the list of the 38 to capture |
-| `test/` | `npm test` (node:test; jsonata, yaml and esbuild resolve from `sims/node_modules`) |
+| `shots/` | Screenshots (PNG) and `MANIFEST.md`, the list of the 43 to capture |
+| `test/` | `npm test` (node:test; jsonata and yaml resolve from `sims/node_modules`) |
 
 ## How it works
 
@@ -84,45 +94,76 @@ To build the package in a source tenant:
 
 ## Routes
 
-| Page | Path | Confirmed |
+Every path was opened on bootcamp301Sandbox (platform 2026.12.0, 2026-12-03) and showed its page; `src/pages.mjs` has
+`confirmed: true` for all of them. Several platform pages are not where the `/system/<module>/<pluralModel>` pattern
+puts them.
+
+| Page | Path |
+|---|---|
+| Bootcamp 301 (landing), Course | `/bootcamp301/bootcampLanding`, `/bootcamp301/bootcampCourseViewer` (this package's routes) |
+| Label Designs | `/simsLabels/plantSimLabelDesigns` (Plant Sim Labels' route) |
+| Device Gateways, Devices | `/system/internetOfThings/deviceGateways`, `/system/internetOfThings/devices` |
+| Device Subscriptions | no list page: the Subscriptions tab of a device. Course 9 links `/system/internetOfThings/devices/simsMesOpcua?component=DeviceSubscriptionNestedTable` |
+| Event Explorer | `/system/orchestration/eventExplorer` |
+| Data Flows, Data Mappings | `/system/orchestration/dataFlows`, `/system/orchestration/dataMappings` (a flow's designer is `/system/orchestration/flowDesigner/<versionId>`) |
+| Data Flow Schedules | `/system/orchestration/dataFlowSchedulesEditor` |
+| Connections | `/system/integration/connections` |
+| Notification Channels, Recipients | `/system/internetOfThings/notificationChannels`, `/system/internetOfThings/Recipient` |
+| Installed Packages, Roles | `/system/configuration/installedPackages`, `/system/configuration/roles` |
+
+To change a link: correct the path in `src/pages.mjs`, update `deepLink` and `routeConfirmed` in the steps that use it
+(the tests list each one), and rebuild.
+
+## Installed in bootcamp301Sandbox (2026-12-03)
+
+The tenant's gateway was paired as `bootcamp-gw` (a second gateway container, compose project `bootcamp-gw`, on the
+plant-floor network), not `plant-sim-gateway`. Everything was built for it with `SIMS_GATEWAY=bootcamp-gw` (see
+[../README.md](../README.md#another-gateway-id)).
+
+| Step | How | Result |
 |---|---|---|
-| Bootcamp 301 (landing) | `/bootcamp301/bootcampLanding` | yes (this package's route) |
-| Bootcamp 301 Course | `/bootcamp301/bootcampCourseViewer` | yes (this package's route) |
-| Label Designs | `/simsLabels/plantSimLabelDesigns` | yes (Plant Sim Labels' route) |
-| Device Gateways, Devices, Device Subscriptions, Event Explorer | `/system/internetOfThings/...` | **no**, guessed from the platform's `/system/<module>/<pluralModel>` pattern |
-| Data Flows, Data Flow Schedules, Data Mappings | `/system/orchestration/...` | **no** |
-| Connections | `/system/integration/connections` | **no** |
-| Notification Channels, Recipients | `/system/notifications/...` | **no** |
-| Installed Packages, Roles | `/system/configuration/installedPackages`, `/system/accessControl/roles` | **no** |
+| Food Plant, MES, MQTT Factory 1.3.1, Cheese 1.1.1, ControlLogix 1.3.0 | `.fuuz` copies from `retarget-gateway.mjs` (MES, MQTT, Cheese and Logix also with `--drop-models` for the access records), Manual Installation | completed. MES and Logix needed the subscription workaround (see ../README.md) |
+| Plant Sim Labels | `setup.graphql` (13 custom fields, `Zpl`), then `tenant-emit.mjs` in the API Explorer | 9 flows and the screen deployed |
+| Plant Sim Historian, Plant Sim SAP S/4HANA | `tenant-emit.mjs` in the API Explorer | 6 and 24 flows deployed |
+| Bootcamp 301 | `tenant-emit.mjs` in the API Explorer; the four models with the MCP data model tool, then deployed | 4 flows, 2 screens, routes, role `bootcampLearner`, 4 models deployed |
 
-Unconfirmed links still open; the viewer shows "(path not yet confirmed)" under the button. To fix one:
+Every device reports OK through `bootcamp-gw` (OPC UA "connected", Logix and Cheese status 12384, MQTT "Connected to
+broker.", HTTP "working").
 
-1. Correct the path in `src/pages.mjs` and set `confirmed: true`.
-2. Update `deepLink` and `routeConfirmed` in the steps that use it. The tests list each one.
-3. Rebuild.
+Answers from the tenant:
+
+- **Sandbox screens are not supported on build.mfgx**: the first (React) versions of both Bootcamp screens and Label
+  Designs answered "The component type sandbox is not supported." They are canvas screens now (see the top of this
+  file), and all three open and work there.
+- **The screen bridge**: a Flow Button's payload can read `$metadata.user.id`, so every call carries the signed-in
+  user's id and progress is per learner. An Execute Flow node's output is the called flow's answer itself (no `data`
+  wrapper). A Text input renders `data-data-path` and `name` set to its data path.
+- **ids filter as `String`**: `where: { id: { _in: $x } }` takes `[String!]`, not `[ID!]` (the first install of
+  `bootcampSeed` failed on it), and there is no `_neq` (use `_not: { field: { _eq: ... } }`). Every query in
+  `src/flows.mjs` and `src/checks.mjs` now validates against the tenant's schema.
+- **Data models**: `JSON` is a valid field type. `idField: 'id'` is refused ("must be a required, unique string field";
+  `id` is `ID!`), so the models no longer set it: the flows write the ids themselves. `DataModelCreateInput` takes no
+  `moduleId`, data model type or nested `versions`, so models are created with the MCP tool, not GraphQL.
+- **GraphQL filters**: `_startsWith` and `_in` work in queries.
+- **Shared access records**: a package that updates the Plant Simulators policy fails with "Cannot query field \"newDate\"
+  on type \"AccessControlPolicy_CustomFieldsNode\"" (a custom field in the schema with no DataModelCustomField record). A
+  platform issue to report; installing the later packages without their access records avoids it.
+- **TCP Printer driver**: `tcpPrinter` is in the tenant's driver list.
 
 ## To confirm on the tenant
 
-- **Routes**: the twelve platform paths above.
-- **Model field type** `JSON` (`src/models.mjs`). Also confirm that a package install creates and deploys models from
-  DataModel and DataModelVersion selections.
-- **The user id a Screen flow sees**: `USER_EXPR` in `src/flows.mjs` tries `$state.metadata`, then
-  `$state.request`, then the `userId` the screen sends. Without any of them, progress is shared as `anonymous`.
+Confirmed by running the screens as an administrator: the user id (from the screen), the live probes inside
+`bootcampCheck`, and the `FACTS_QUERY` edges. Not checked yet:
+
 - **Policy actions** `graphql:create` / `graphql:update`, and whether `$executeDeviceFunction` from a learner's
-  session needs another permission. The probes run inside `bootcampCheck`.
-- **GraphQL filters**:
-  - `_neq` on `bootcampEvidence.kind`
-  - `_startsWith` on `documentDesign` and `documentRender`
-  - the `recipients`, `testCases` and `schedules` edges in `FACTS_QUERY`
-- **Answer shapes**:
-  - `opcuaRead`: a list or an object. The OEE expression accepts both.
-  - Execute Flow output: the `data` wrapper. The steps accept both.
-  - Data Mapping node output (course 6, step 6 troubleshooting).
+  session needs another permission: run the screens as a user who has only the Bootcamp 301 Learner role.
+- **Answer shapes**: `opcuaRead` (a list or an object; the OEE expression accepts both), the Execute Flow `data`
+  wrapper (the steps accept both), the Data Mapping node output.
 - **Designer names**: the Send Notification, Data Mapping and Set Context nodes, the schedule's frequency field,
   and the channel's e-mail switch.
-- **TCP Printer driver** on `plant-sim-gateway`. It is not on the current gateway; course 1, step 3 has the learner
-  add it.
-- **Screenshots**: none are captured yet. `shots/MANIFEST.md` lists all 38. The build embeds each PNG in its step
+- **Course 9 (netctl)** cuts the network of `plant-sim-gateway`'s container. On a tenant with another gateway, netctl
+  must target that gateway's container.
+- **Screenshots**: none are captured yet. `shots/MANIFEST.md` lists all 43. The build embeds each PNG in its step
   (data URI, 6 MB in total at most).
 
 ## Tests
@@ -137,5 +178,5 @@ node build.mjs && node package.mjs
 | `test/content.test.mjs` | The courses and their structure. Front matter, checks, pages and deep links. Name it exactly matches `config.json` in both directions, and the packages (labels printer, `packages.json` devices and subscriptions, historian and S/4 flow ids). No digit before a lowercase letter in learner names. |
 | `test/checks.test.mjs` | Every check compiles and answers on empty facts. Pass and fail fixtures for each course. `FACTS_TRANSFORM` on a GraphQL-shaped answer. |
 | `test/flows.test.mjs` | The four flows run node by node against an in-memory tenant (`test/engine.mjs`). Covers seed twice; home, course, check, attest, prereqs, mark and evidence; probes and probe failure. Also the JavaScript node rules and the flow ids. |
-| `test/snippets.test.mjs` | The JSONata each step tells the learner to paste. It runs against answers shaped like the simulators and the packages' flows, and the result goes into that course's checks. |
-| `test/build.test.mjs` | Covers several build outputs:<ul><li>deterministic output</li><li>the screens: deep MUI imports, no GraphQL, TSX that parses</li><li>role, menu and policy</li><li>models and Package Builder selections</li><li>screenshot manifest</li></ul> |
+| `test/snippets.test.mjs` | The JSONata each step tells the learner to paste. It runs against answers shaped like the simulators and the packages' flows, and the result goes into that course's checks. For EDI: the EDI Translation node's read of each sample file (captured in `solutions/edi/*.read.json`) gives, through The order, the reference mappings' test input; every field the mappings read is there; and Order and lines, the upsert variables, the ack document and the acknowledgement text the node wrote feed the order checks. |
+| `test/build.test.mjs` | Covers several build outputs:<ul><li>deterministic output</li><li>the screens: canvas design, the bridge and its inline flow, no GraphQL, page scripts that parse</li><li>role, menu and policy</li><li>models and Package Builder selections</li><li>screenshot manifest</li></ul> |

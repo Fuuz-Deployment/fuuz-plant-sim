@@ -27,12 +27,13 @@
  * of a successful change (the sap-message header) come back as messages.
  */
 import fs from 'node:fs';
+import { readConfig } from '../../../fuuz/gateway.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SAMPLES, sampleFlow, suiteFlow } from './samples.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'));
+export const cfg = readConfig(path.join(HERE, 'config.json'));
 const GW = cfg.gateway;
 const D = cfg.device;
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };

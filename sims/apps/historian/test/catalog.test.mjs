@@ -13,7 +13,7 @@ import { catalog } from './lib.mjs';
 const presetsHere = SITES.every(s => fs.existsSync(path.join(APPS, s.app, 'presets', `${s.preset}.json`)));
 
 test('catalog/tags.json is up to date with the presets (node tools/make-catalog.mjs)', { skip: presetsHere ? false : 'the simulators\' presets are not next to this app' }, () => {
-  assert.equal(fs.readFileSync(CATALOG_FILE, 'utf8'), catalogText());
+  assert.equal(fs.readFileSync(CATALOG_FILE, 'utf8').replace(/\r\n/g, '\n'), catalogText()); // a Windows checkout (core.autocrlf) has CRLF
 });
 
 test('three sites, 41 tags, every one modelled, names as the simulators show them', () => {

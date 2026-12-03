@@ -3,7 +3,7 @@ title: Build the read flow
 minutes: 8
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/05-two-way-controller/03-read-flow.png
 shot:
   show: Flow designer for bootcampPlcRead with Request, Transform "Read tags", Execute Flow "Record" and Response; the Transform expression visible.

@@ -3,7 +3,7 @@ title: Read the line
 minutes: 2
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 check: controller.read
 ---
 ## Steps

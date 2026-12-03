@@ -3,7 +3,7 @@ title: Build the mapper flow
 minutes: 12
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/06-data-mapping/05-flow.png
 shot:
   show: Flow designer for bootcampPostingMapper (Integration) with Device Subscription on sims.simsMqttFactory.uns, Transform "Decode", If/Else "PostProduction?", Data Mapping node, Transform "Evidence" and Execute Flow "Record".

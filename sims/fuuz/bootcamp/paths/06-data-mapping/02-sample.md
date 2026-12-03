@@ -2,8 +2,8 @@
 title: Capture a real message
 minutes: 6
 page: eventExplorer
-deepLink: /system/internetOfThings/eventExplorer
-routeConfirmed: false
+deepLink: /system/orchestration/eventExplorer
+routeConfirmed: true
 screenshot: shots/06-data-mapping/02-sample.png
 shot:
   show: Event Explorer on sims.simsMqttFactory.uns with a message from acme/detroit/assembly/line1/asm-01/PostProduction expanded.

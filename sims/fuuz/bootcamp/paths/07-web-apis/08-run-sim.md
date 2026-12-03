@@ -3,7 +3,7 @@ title: Fetch the MES status
 minutes: 2
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 check: webApi.simStatus
 ---
 ## Steps

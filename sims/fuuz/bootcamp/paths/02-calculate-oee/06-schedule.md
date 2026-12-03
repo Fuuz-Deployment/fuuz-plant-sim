@@ -2,8 +2,8 @@
 title: Schedule it every minute
 minutes: 5
 page: dataFlowSchedules
-deepLink: /system/orchestration/dataFlowSchedules
-routeConfirmed: false
+deepLink: /system/orchestration/dataFlowSchedulesEditor
+routeConfirmed: true
 screenshot: shots/02-calculate-oee/06-schedule.png
 shot:
   show: New data flow schedule form with name bootcampOeeEveryMinute, flow bootcampOeeCalculator, frequency every 1 minute, Active on.

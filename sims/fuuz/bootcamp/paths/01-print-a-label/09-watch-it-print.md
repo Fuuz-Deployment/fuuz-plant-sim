@@ -2,8 +2,8 @@
 title: Watch the filler print by itself
 minutes: 5
 page: eventExplorer
-deepLink: /system/internetOfThings/eventExplorer
-routeConfirmed: false
+deepLink: /system/orchestration/eventExplorer
+routeConfirmed: true
 screenshot: shots/01-print-a-label/09-watch-it-print.png
 shot:
   show: Event Explorer on sims.simsFoodPlantOpcua.Filler_ProdProcessedCount with count values arriving; the printer simulator tab beside it with several case labels.

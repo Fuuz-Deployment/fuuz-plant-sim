@@ -1,4 +1,4 @@
-/* content.test.mjs: the nine courses in paths/ against the checks, the pages, config.json and the packages they rely on. */
+/* content.test.mjs: the courses in paths/ (nine, plus the extra-credit EDI course as number 12) against the checks, the pages, config.json and the packages they rely on. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { loadCourses, nameItOf, withoutNameIt, splitFrontMatter } from '../lib/content.mjs';
 import { markdownToHtml } from '../lib/markdown.mjs';
 import { CHECKS, cfg } from '../src/checks.mjs';
+import { build as buildHistorian } from '../../../apps/historian/fuuz/build.mjs';
+import { build as buildS4 } from '../../../apps/sap-s4hana/fuuz/build.mjs';
 import { PAGES, DEEP_LINK } from '../src/pages.mjs';
 import { content } from '../build.mjs';
 
@@ -17,10 +19,10 @@ const courses = loadCourses(path.join(ROOT, 'paths'));
 const byId = Object.fromEntries(courses.map(c => [c.id, c]));
 const json = p => JSON.parse(fs.readFileSync(path.join(SIMS, p), 'utf8'));
 
-test('nine courses, numbered 1 to 9, each with its own check prefix', () => {
-  assert.equal(courses.length, 9);
-  assert.deepEqual(courses.map(c => c.number), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  assert.deepEqual(courses.map(c => c.id), ['labels', 'oee', 'erp', 'historian', 'controller', 'mapping', 'webApi', 'notify', 'cord']);
+test('ten courses, numbered 1 to 9 and 12 (EDI), each with its own check prefix', () => {
+  assert.equal(courses.length, 10);
+  assert.deepEqual(courses.map(c => c.number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 12]);
+  assert.deepEqual(courses.map(c => c.id), ['labels', 'oee', 'erp', 'historian', 'controller', 'mapping', 'webApi', 'notify', 'cord', 'edi']);
   for (const c of courses) {
     assert.ok(c.title && c.summary, c.folder);
     assert.ok(CHECKS[`${c.id}.prereqs`] && CHECKS[`${c.id}.all`], c.id);
@@ -100,7 +102,7 @@ test('Name it exactly agrees with the checks and the other packages', () => {
   assert.deepEqual(v('labels', 'Device', 'Name'), [cfg.printer.name]);
   assert.deepEqual(JSON.parse(v('labels', 'Device', 'Configuration')[0]), { host: cfg.printer.host, port: cfg.printer.port });
   /* every data flow name the learner types is one the checks look for (flowExpr) */
-  const checkFlows = new Set(Object.values(CHECKS).flatMap(c => [...(c.expr || '').matchAll(/f\.flows\[id = "([A-Za-z]+)"/g)].map(m => m[1])));
+  const checkFlows = new Set(Object.values(CHECKS).flatMap(c => [...(c.expr || '').matchAll(/f\.flows\[id = "([A-Za-z0-9]+)"/g)].map(m => m[1])));
   for (const l of cfg.learner.filter(x => x.kind === 'Data flow' && x.field === 'Name')) {
     /* the reset flow is judged by what it recorded (controller.reset), not by its existence */
     if (l.value === 'bootcampPlcResetAlarms') { continue; }
@@ -141,8 +143,9 @@ test('the simulator packages, devices, subscriptions and flows the courses name 
     assert.ok(byDevice[device], `${id}: no package for ${device}`);
     assert.ok(byDevice[device].subscriptions.includes(key), `${id}: ${byDevice[device].pkg.id} has no subscription ${key}`);
   }
-  const historian = json('apps/historian/fuuz/dist/fuuz-historian.json');
-  const s4 = json('apps/sap-s4hana/fuuz/dist/fuuz-sap-s4hana.json');
+  /* built in memory: dist/ is not committed, so a fresh checkout has no fuuz-historian.json or fuuz-sap-s4hana.json */
+  const historian = buildHistorian();
+  const s4 = buildS4();
   const flowIds = new Set([...historian.flows, ...s4.flows].map(f => f.id));
   for (const sp of cfg.simPackages.filter(x => x.key === 'historian' || x.key === 'sapS4')) {
     for (const f of sp.flows) { assert.ok(flowIds.has(f), `${sp.id}: no flow ${f}`); }
@@ -184,7 +187,7 @@ test('every step renders to HTML, every fenced block is closed, and no step leak
 
 test('content(): rows for the seed flow, one contentVersion, step ids unique', () => {
   const c = content();
-  assert.equal(c.courseRows.length, 9);
+  assert.equal(c.courseRows.length, 10);
   assert.equal(new Set(c.stepRows.map(s => s.id)).size, c.stepRows.length);
   assert.ok(c.courseRows.every(r => r.contentVersion === c.version));
   for (const s of c.stepRows) {
@@ -192,4 +195,13 @@ test('content(): rows for the seed flow, one contentVersion, step ids unique', (
     assert.ok(!('file' in s));
   }
   assert.equal(content().version, c.version, 'contentVersion is deterministic');
+});
+
+test('markdown: a list keeps going across a blank line, an indented fence is a code block in the item, numbering holds', () => {
+  const html = markdownToHtml([
+    '1. One', '2. Two:', '', '   ```', '   ( $a := 1 )', '   ```', '', '3. Three', '', '- a list item', '  wrapped on the next line', ''
+  ].join('\n'));
+  assert.equal(html, '<ol><li>One</li><li>Two:<pre><code>( $a := 1 )</code></pre></li><li>Three</li></ol>\n<ul><li>a list item wrapped on the next line</li></ul>');
+  /* no step renders a fence as text */
+  for (const c of content().courses) { for (const s of c.steps) { assert.doesNotMatch(s.html, /<p>[^<]*```/, s.id); } }
 });

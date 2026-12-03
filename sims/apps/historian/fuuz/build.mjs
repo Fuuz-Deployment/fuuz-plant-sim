@@ -20,11 +20,12 @@
  * ("2026-12-01T06:00:00Z"), epoch milliseconds, or relative to now ("-8h", "-30m", "-7d").
  */
 import fs from 'node:fs';
+import { readConfig } from '../../../fuuz/gateway.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'));
+export const cfg = readConfig(path.join(HERE, 'config.json'));
 const GW = cfg.gateway;
 const D = cfg.device;
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };

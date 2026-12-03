@@ -3,7 +3,7 @@ title: Fetch the weather
 minutes: 2
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 check: webApi.weather
 ---
 ## Steps

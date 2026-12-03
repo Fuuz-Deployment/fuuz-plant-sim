@@ -3,7 +3,7 @@ title: Make sure the gateway has the TCP Printer driver
 minutes: 4
 page: deviceGateways
 deepLink: /system/internetOfThings/deviceGateways
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/01-print-a-label/03-add-driver.png
 shot:
   show: Device Gateways list with plant-sim-gateway selected, its Drivers tab open, TCP Printer in the list of installed drivers.

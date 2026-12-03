@@ -3,7 +3,7 @@ title: Run it once
 minutes: 4
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/02-calculate-oee/04-test-run.png
 shot:
   show: Flow designer of bootcampOeeCalculator after a run, with the Transform node's output showing availability, performance, quality, oee and mesOee.

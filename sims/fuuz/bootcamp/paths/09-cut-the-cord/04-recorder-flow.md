@@ -3,7 +3,7 @@ title: Build the recorder flow
 minutes: 8
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/09-cut-the-cord/04-recorder-flow.png
 shot:
   show: Flow designer for bootcampCordRecorder (Integration) with Device Subscription on bootcamp.simsMesOpcua.MesTimeBuffered, Transform "Tick" and Execute Flow "Record"; Active on.

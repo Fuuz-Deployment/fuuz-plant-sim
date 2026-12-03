@@ -3,7 +3,7 @@ title: Build the notifier flow
 minutes: 12
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/08-notifications/04-flow.png
 shot:
   show: Flow designer for bootcampAlarmNotifier (Integration) with Device Subscription on sims.simsCheeseLogix.alarm_text, Transform "Alarm", Set Context "Keep alarm", Send Notification "Notify" and Execute Flow "Record".

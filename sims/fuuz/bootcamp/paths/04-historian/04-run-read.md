@@ -3,7 +3,7 @@ title: Read the trend
 minutes: 3
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 check: historian.read
 ---
 ## Steps

@@ -31,20 +31,40 @@ function renderList(lines, start) {
   const first = LIST.exec(lines[start]);
   const indent = first[1].length, ordered = /\d/.test(first[2]);
   const items = [];
+  const deeper = l => l.trim() !== '' && /^\s*/.exec(l)[0].length > indent;
   let i = start;
   while (i < lines.length) {
     const m = LIST.exec(lines[i]);
     if (m && m[1].length === indent && /\d/.test(m[2]) === ordered) { items.push({ text: [m[3]], children: [] }); i++; continue; }
-    if (m && m[1].length > indent && items.length) {
-      const sub = renderList(lines, i);
-      items[items.length - 1].children.push(sub.html);
-      i = sub.end; continue;
+    if (!items.length) { break; }
+    const it = items[items.length - 1];
+    /* a blank line inside the list: the list goes on when the next line is indented under the item or is the next item */
+    if (lines[i].trim() === '') {
+      let j = i; while (j < lines.length && lines[j].trim() === '') { j++; }
+      const n = j < lines.length ? LIST.exec(lines[j]) : null;
+      if (j < lines.length && (deeper(lines[j]) || (n && n[1].length === indent && /\d/.test(n[2]) === ordered))) { i = j; continue; }
+      break;
     }
-    if (!m && lines[i].trim() !== '' && /^\s{3,}/.test(lines[i]) && items.length) { items[items.length - 1].text.push(lines[i].trim()); i++; continue; }
+    if (m && m[1].length > indent) { const sub = renderList(lines, i); it.children.push(sub.html); i = sub.end; continue; }
+    /* a fenced code block indented under the item */
+    const fence = /^(\s+)```\s*([\w-]*)\s*$/.exec(lines[i]);
+    if (fence && fence[1].length > indent) {
+      const pad = fence[1].length, body = [];
+      i++;
+      while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) { body.push(lines[i].slice(Math.min(pad, /^\s*/.exec(lines[i])[0].length))); i++; }
+      i++;
+      it.children.push(`<pre${fence[2] ? ` data-lang="${fence[2]}"` : ''}><code>${esc(body.join('\n'))}</code></pre>`);
+      continue;
+    }
+    if (!m && deeper(lines[i])) {
+      /* text after a code block or nested list is a new paragraph in the item; otherwise it continues the item's text */
+      if (it.children.length) { it.children.push(`<p>${inline(lines[i].trim())}</p>`); } else { it.text.push(lines[i].trim()); }
+      i++; continue;
+    }
     break;
   }
-  const tag = ordered ? 'ol' : 'ul';
-  return { end: i, html: `<${tag}>${items.map(it => `<li>${inline(it.text.join(' '))}${it.children.join('')}</li>`).join('')}</${tag}>` };
+  const tag = ordered ? 'ol' : 'ul', n0 = ordered ? parseInt(first[2], 10) : 1;
+  return { end: i, html: `<${tag}${ordered && n0 !== 1 ? ` start="${n0}"` : ''}>${items.map(it => `<li>${inline(it.text.join(' '))}${it.children.join('')}</li>`).join('')}</${tag}>` };
 }
 
 const cells = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));

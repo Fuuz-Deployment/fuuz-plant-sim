@@ -2,8 +2,8 @@
 title: Add yourself as a recipient
 minutes: 4
 page: recipients
-deepLink: /system/notifications/recipients
-routeConfirmed: false
+deepLink: /system/internetOfThings/Recipient
+routeConfirmed: true
 screenshot: shots/08-notifications/03-recipient.png
 shot:
   show: "New recipient form named Bootcamp: Pat Example, linked to the signed-in user, channel bootcampCheeseAlarms selected."

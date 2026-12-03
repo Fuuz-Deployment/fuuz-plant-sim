@@ -3,7 +3,7 @@ title: Look at the tag catalog
 minutes: 5
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/04-historian/02-explore.png
 shot:
   show: simsHistorianLatest run with payload site DETROIT; the output lists the latest values per tag, SILO01.Level among them.

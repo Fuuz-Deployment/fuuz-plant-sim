@@ -3,7 +3,7 @@ title: Check the prerequisites
 minutes: 2
 page: installedPackages
 deepLink: /system/configuration/installedPackages
-routeConfirmed: false
+routeConfirmed: true
 check: historian.prereqs
 ---
 This course needs the gateway online, the Plant Sim Historian package with its device `simsHistorian`, the historian

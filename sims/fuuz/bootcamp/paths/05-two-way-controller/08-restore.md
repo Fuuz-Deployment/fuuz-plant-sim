@@ -3,7 +3,7 @@ title: Put the line back to normal
 minutes: 2
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 check: controller.restored
 ---
 Leave equipment the way you found it.

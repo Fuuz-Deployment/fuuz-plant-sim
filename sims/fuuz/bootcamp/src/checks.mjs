@@ -17,11 +17,12 @@
  * BootcampEvidence row { course, kind, key, ok, data, sourceTime, receivedAt } that the checks read.
  */
 import fs from 'node:fs';
+import { readConfig } from '../../gateway.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'config.json'), 'utf8'));
+export const cfg = readConfig(path.join(HERE, '..', 'config.json'));
 const Q = JSON.stringify;
 const P = cfg.printer;
 const S = cfg.subscriptions;
@@ -310,7 +311,7 @@ def('webApi.weather', { title: 'Weather fetched', fix: 'Run bootcampWeatherFetch
   expr: `( $e := ${ev('webApi', 'webWeather')}[ok = true and $type(data.temperatureC) = "number"][0];
   $exists($e) ? ${pass('"Bardstown: " & $string($e.data.temperatureC) & " °C, " & $string($e.data.humidity) & " % RH at " & $string($e.data.observedAt) & "."')} :
   ${fail('"No weather recorded yet."')} )` });
-def('webApi.device', { title: 'Device bootcampMesRestApi', fix: 'Create the HTTP Client device bootcampMesRestApi, base URL http://172.30.0.12:8080, on plant-sim-gateway.',
+def('webApi.device', { title: 'Device bootcampMesRestApi', fix: `Create the HTTP Client device bootcampMesRestApi, base URL http://172.30.0.12:8080, on ${cfg.gateway}.`,
   expr: `( $d := f.devices[id = "bootcampMesRestApi"][0];
   $not($exists($d)) ? ${fail('"There is no device bootcampMesRestApi yet."', Q(['Device bootcampMesRestApi']))} :
   $not($d.deviceDriverId = "HTTPClient") ? ${fail('"bootcampMesRestApi uses the driver " & $string($d.deviceDriverId) & ", not HTTP Client."')} :
@@ -397,6 +398,57 @@ def('cord.noLoss', { title: 'Nothing was lost', fix: 'If values are missing, sto
 def('cord.prereqs', { kind: 'all', title: 'Prerequisites: cut the cord', members: ['gateway.online', 'pkg.mes', 'device.mes', 'cord.netctl'], fix: 'Fix each item that does not pass.' });
 def('cord.all', { kind: 'all', title: 'Cut the cord: everything works', members: ['cord.subscription', 'cord.flow', 'cord.baseline', 'cord.cut', 'cord.noLoss'], fix: 'Go back to the step of each item that does not pass.' });
 
+/* ---------------------------------------------------------------------------------------------- 10 EDI (extra credit) */
+/* a learner data mapping: exists, deployed, has a test case */
+const mappingExpr = name => `( $m := f.mappings[id = ${Q(name)} or name = ${Q(name)}][0];
+  $not($exists($m)) ? ${fail(`"There is no data mapping named ${name} yet."`, Q([`Data mapping ${name}`]))} :
+  $m.deployed != true ? ${fail(`"${name} exists but is not deployed. Save it, then Deploy."`)} :
+  $m.testCases < 1 ? ${warn(`"${name} is deployed but has no test case."`)} :
+  ${pass(`"${name} is deployed with " & $string($m.testCases) & " test case(s)."`)} )`;
+const EDI = {
+  x12: { id: 'x12_ACMEBUYER_4500012345', po: '4500012345', flow: 'bootcampEdiX12Inbound', total: 6828, ackType: '997',
+    lines: [[120, 'EA', 'BRK-4410-A'], [48, 'CS', 'BRK-5520-C']], ack: ['ST*997*', 'AK1*PO*905', 'AK2*850*0001', 'AK5*A'], ackOf: 'group 905' },
+  edifact: { id: 'edifact_ACMEBUYER_4500012346', po: '4500012346', flow: 'bootcampEdiEdifactInbound', total: 3414, ackType: 'CONTRL',
+    lines: [[60, 'EA', 'BRK-4410-A'], [24, 'CS', 'BRK-5520-C']], ack: ['UNH+1+CONTRL', 'UCI+000000906+', 'UCM+1+ORDERS:D:96A:UN+7'], ackOf: 'interchange 000000906',
+    description: 'BRAKE PAD SET + SHIMS' }
+};
+/* the sample order: stored with its two lines (quantities, units, total) and acknowledged */
+const ediOrderExpr = x => `(
+  $o := f.ediOrders[id = ${Q(x.id)}][0];
+  $l := $sort(f.ediLines[orderId = ${Q(x.id)}], function($a, $b) { $a.lineNo > $b.lineNo });
+  $want := ${Q(x.lines)};
+  $bad := [$map($want, function($w, $i) { (
+    $g := $l[lineNo = $i + 1][0];
+    $g.quantity = $w[0] and $g.uom = $w[1] and $g.partNumber = $w[2] ? null :
+      "line " & $string($i + 1) & " is " & ($exists($g) ? $string($g.quantity) & " " & $string($g.uom) & " " & $string($g.partNumber) : "missing") & ", not " & $join($map($w, $string), " ")
+  ) })[$type($) = "string"]];
+  ${x.description ? `$d2 := $l[lineNo = 2][0].description;` : ''}
+  $missAck := ${Q(x.ack)}[$not($contains($string($o.ack), $))];
+  $not($exists($o)) ? ${fail(`"There is no BootcampEdiOrder ${x.id} yet. Run ${x.flow} with the sample file."`, Q([`BootcampEdiOrder ${x.id}`]))} :
+  $count($l) != 2 ? ${fail(`"Order ${x.id} has " & $string($count($l)) & " line(s), not 2."`)} :
+  $count($bad) > 0 ? ${fail(`"Order ${x.id}: " & $join($bad, "; ") & "."`)} :
+  ${x.description ? `$d2 != ${Q(x.description)} ? ${fail(`"Line 2 is described as " & $string($d2) & ", not ${x.description}: the release character ? was not applied."`)} :` : ''}
+  $round($o.totalAmount, 2) != ${x.total} ? ${fail(`"Order ${x.id} totals " & $string($o.totalAmount) & ", not ${x.total}."`)} :
+  $type($o.ack) != "string" ? ${fail(`"Order ${x.id} is stored but has no acknowledgement. Check the Acknowledge node and bootcampEdiAck."`)} :
+  $count($missAck) > 0 ? ${fail(`"The acknowledgement of ${x.id} lacks " & $join($missAck, ", ") & "."`)} :
+  ${pass(`"PO ${x.po}: 2 lines (" & $join($l.($string(quantity) & " " & uom & " " & partNumber), ", ") & "), total " & $string($o.totalAmount) & ", ${x.ackType} sent for ${x.ackOf}."`)}
+)`;
+const EDI_MODELS = [cfg.models.ediOrder, cfg.models.ediOrderLine].map(n => n[0].toLowerCase() + n.slice(1));
+def('edi.models', { title: 'EDI order models deployed', fix: 'Install the latest Bootcamp 301 package (0.2.0 or later): it creates and deploys BootcampEdiOrder and BootcampEdiOrderLine.',
+  expr: `( $miss := ${Q(EDI_MODELS)}[$not($ in f.ediModels[deployed = true].id)];
+  $count($miss) = 0 ? ${pass('"BootcampEdiOrder and BootcampEdiOrderLine are deployed."')} : ${fail('$join($miss, " and ") & " is not deployed."', '$miss')} )` });
+def('edi.x12Mapping', { title: 'Mapping bootcampEdiX12850ToOrder', fix: 'Create bootcampEdiX12850ToOrder with the schemas and nodes of the step, add the test case acmeSample, run it, then deploy.', expr: mappingExpr('bootcampEdiX12850ToOrder') });
+def('edi.ackMapping', { title: 'Mapping bootcampEdiOrderToAck', fix: 'Create bootcampEdiOrderToAck with the schemas and nodes of the step, add the test case acmeOrderAck, run it, then deploy.', expr: mappingExpr('bootcampEdiOrderToAck') });
+def('edi.ackFlow', { title: 'Flow bootcampEdiAck', fix: 'Create the System flow bootcampEdiAck as the step says, save and deploy it.', expr: flowExpr('bootcampEdiAck', 'System') });
+def('edi.x12Flow', { title: 'Flow bootcampEdiX12Inbound', fix: 'Create the System flow bootcampEdiX12Inbound as the step says, save and deploy it.', expr: flowExpr('bootcampEdiX12Inbound', 'System') });
+def('edi.x12Order', { title: 'The 850 is stored and acknowledged', fix: 'Run bootcampEdiX12Inbound in the debugger with the sample payload of the step.', expr: ediOrderExpr(EDI.x12) });
+def('edi.edifactMapping', { title: 'Mapping bootcampEdiOrdersToOrder', fix: 'Create bootcampEdiOrdersToOrder with the fields of the step, add the test case acmeSample, run it, then deploy.', expr: mappingExpr('bootcampEdiOrdersToOrder') });
+def('edi.edifactFlow', { title: 'Flow bootcampEdiEdifactInbound', fix: 'Copy bootcampEdiX12Inbound as the System flow bootcampEdiEdifactInbound, point its Data Mapping node at bootcampEdiOrdersToOrder, save and deploy.', expr: flowExpr('bootcampEdiEdifactInbound', 'System') });
+def('edi.edifactOrder', { title: 'The ORDERS is stored and acknowledged', fix: 'Run bootcampEdiEdifactInbound in the debugger with the sample payload of the step.', expr: ediOrderExpr(EDI.edifact) });
+def('edi.prereqs', { kind: 'all', title: 'Prerequisites: EDI mapping', members: ['edi.models'], fix: 'Fix each item that does not pass.' });
+def('edi.all', { kind: 'all', title: 'EDI mapping: everything works', members: ['edi.x12Mapping', 'edi.ackMapping', 'edi.ackFlow', 'edi.x12Flow', 'edi.x12Order', 'edi.edifactMapping', 'edi.edifactFlow', 'edi.edifactOrder'], fix: 'Go back to the step of each item that does not pass.' });
+export const EDI_ORDER_IDS = [EDI.x12.id, EDI.edifact.id];
+
 export const CHECKS = D;
 
 /* the probes each check needs (by the probe ids it reads as p.<id>) */
@@ -413,7 +465,7 @@ export const LANDING_PREREQS = ['gateway.registered', 'gateway.online',
 
 /* ---------------------------------------------------------------------------------------------- facts */
 
-const learnerFlows = [...new Set(Object.values(CHECKS).flatMap(c => [...(c.expr || '').matchAll(/f\.flows\[id = "([A-Za-z]+)"/g)].map(m => m[1])))];
+const learnerFlows = [...new Set(Object.values(CHECKS).flatMap(c => [...(c.expr || '').matchAll(/f\.flows\[id = "([A-Za-z0-9]+)"/g)].map(m => m[1])))];
 export const FACT_IDS = {
   gateways: cfg.gateways,
   devices: [...new Set([...cfg.simPackages.flatMap(p => p.devices || []), P.id, 'bootcampMesRestApi'])],
@@ -425,10 +477,12 @@ export const FACT_IDS = {
   drivers: ['tcpPrinter', 'HTTPClient', 'opcuaClient', 'ethernetIpPlc', 'mqttClient'],
   channels: ['bootcampCheeseAlarms', 'Bootcamp Cheese Plant Alarms'],
   connections: ['bootcampOpenMeteo'],
-  mappings: [MAP]
+  mappings: [MAP, 'bootcampEdiX12850ToOrder', 'bootcampEdiOrderToAck', 'bootcampEdiOrdersToOrder'],
+  ediOrders: EDI_ORDER_IDS,
+  ediModels: EDI_MODELS
 };
 
-export const FACTS_QUERY = `query BootcampFacts($gw: [ID!], $dev: [ID!], $fl: [String!], $sc: [ID!], $sub: [ID!], $subn: [String!], $pk: [String!], $drv: [ID!], $ch: [String!], $cn: [String!], $mp: [String!]) {
+export const FACTS_QUERY = `query BootcampFacts($gw: [String!], $dev: [String!], $fl: [String!], $sc: [String!], $sub: [String!], $subn: [String!], $pk: [String!], $drv: [String!], $ch: [String!], $cn: [String!], $mp: [String!], $edi: [String!], $edm: [String!]) {
   gateways: deviceGateway(where: { id: { _in: $gw } }, first: 20) { edges { node { id name statusOk statusMessage statusLastUpdatedAt statusSyncIntervalSeconds socketActive applicationVersion } } }
   devices: device(where: { id: { _in: $dev } }, first: 100) { edges { node { id name active deviceDriverId configuration statusOk statusMessage deviceGatewayDevices { edges { node { deviceGatewayId statusOk statusMessage statusLastUpdatedAt } } } } } }
   subscriptions: deviceSubscription(where: { _or: [{ id: { _in: $sub } }, { name: { _in: $subn } }] }, first: 20) { edges { node { id name configuration updateFrequencySeconds deviceSubscriptionTypeId deviceGatewayDevice { deviceId deviceGatewayId } } } }
@@ -441,12 +495,16 @@ export const FACTS_QUERY = `query BootcampFacts($gw: [ID!], $dev: [ID!], $fl: [S
   mappings: dataMapping(where: { _or: [{ id: { _in: $mp } }, { name: { _in: $mp } }] }, first: 20) { edges { node { id name active effectiveDeploymentId testCases { edges { node { id } } } } } }
   designs: documentDesign(where: { id: { _startsWith: "zplLabel_" } }, first: 50) { edges { node { id active effectiveDeployment { design } } } }
   renders: documentRender(where: { documentDesignId: { _startsWith: "zplLabel_" } }, first: 50, orderBy: [{ field: createdAt, direction: desc }]) { edges { node { id documentDesignId metadata createdAt } } }
-  evidence: bootcampEvidence(where: { kind: { _neq: "tick" } }, first: 1000, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id course kind key ok data sourceTime receivedAt } } }
+  ediModels: dataModel(where: { id: { _in: $edm } }, first: 10) { edges { node { id currentDataModelDeploymentId } } }
+  ediOrders: bootcampEdiOrder(where: { id: { _in: $edi } }, first: 20) { edges { node { id standard poNumber lineCount totalAmount status ack ackSentAt } } }
+  ediLines: bootcampEdiOrderLine(where: { orderId: { _in: $edi } }, first: 100) { edges { node { id orderId lineNo partNumber description quantity uom unitPrice amount } } }
+  evidence: bootcampEvidence(where: { _not: { kind: { _eq: "tick" } } }, first: 1000, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id course kind key ok data sourceTime receivedAt } } }
   ticks: bootcampEvidence(where: { kind: { _eq: "tick" } }, first: 1500, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id course kind key ok data sourceTime receivedAt } } }
 }`;
 
 export const FACTS_VARIABLES = { gw: FACT_IDS.gateways, dev: FACT_IDS.devices, fl: FACT_IDS.flows, sc: FACT_IDS.screens, sub: FACT_IDS.subscriptions,
-  subn: FACT_IDS.subscriptionNames, pk: FACT_IDS.packages, drv: FACT_IDS.drivers, ch: FACT_IDS.channels, cn: FACT_IDS.connections, mp: FACT_IDS.mappings };
+  subn: FACT_IDS.subscriptionNames, pk: FACT_IDS.packages, drv: FACT_IDS.drivers, ch: FACT_IDS.channels, cn: FACT_IDS.connections, mp: FACT_IDS.mappings,
+  edi: FACT_IDS.ediOrders, edm: FACT_IDS.ediModels };
 
 /* the query answer -> f (flat arrays, design JSON parsed, times in epoch ms) */
 export const FACTS_TRANSFORM = `(
@@ -471,6 +529,9 @@ export const FACTS_TRANSFORM = `(
     "designs": [designs.edges.node.( $d := $obj(effectiveDeployment.design); { "id": id, "active": active, "printerDeviceId": $d.printerDeviceId } )],
     "renders": [renders.edges.node.( $m := $obj(metadata); { "id": id, "designId": documentDesignId, "createdAt": createdAt, "printed": $m.printed = true,
       "printError": $m.printError, "printerDeviceId": $m.printerDeviceId, "source": $m.source } )],
+    "ediModels": [ediModels.edges.node.{ "id": id, "deployed": $type(currentDataModelDeploymentId) = "string" }],
+    "ediOrders": [ediOrders.edges.node.{ "id": id, "standard": standard, "poNumber": poNumber, "lineCount": lineCount, "totalAmount": totalAmount, "status": status, "ack": ack, "ackSentAt": ackSentAt }],
+    "ediLines": [ediLines.edges.node.{ "id": id, "orderId": orderId, "lineNo": lineNo, "partNumber": partNumber, "description": description, "quantity": quantity, "uom": uom, "unitPrice": unitPrice, "amount": amount }],
     "evidence": [$append([evidence.edges.node], [ticks.edges.node]).{ "course": course, "kind": kind, "key": key, "ok": $not(ok = false), "data": $obj(data), "sourceTime": $ms(sourceTime), "receivedAt": $ms(receivedAt) }]
   } }
 )`;

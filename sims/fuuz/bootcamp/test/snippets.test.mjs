@@ -11,7 +11,7 @@ import { CHECKS, cfg } from '../src/checks.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NOW = Date.parse('2026-12-03T14:05:00.000Z');
-const EMPTY = { gateways: [], devices: [], subscriptions: [], flows: [], screens: [], packages: [], drivers: [], channels: [], connections: [], mappings: [], designs: [], renders: [], evidence: [] };
+const EMPTY = { gateways: [], devices: [], subscriptions: [], flows: [], screens: [], packages: [], drivers: [], channels: [], connections: [], mappings: [], ediModels: [], ediOrders: [], ediLines: [], designs: [], renders: [], evidence: [] };
 
 /* the fenced block of a step that contains `marker` */
 function block(file, marker) {
@@ -199,4 +199,129 @@ test('netctl commands in the cut and restore steps are well-formed JSON', () => 
     assert.equal(bodies.length, 2, file);
     for (const b of bodies) { assert.equal(b.state, state); }
   }
+});
+
+test('EDI: the read interchange, the mappings, Order and lines, the upsert, the acknowledgement, and the course checks', async () => {
+  const D = '12-edi-mapping/';
+  const SOL = path.join(HERE, '..', 'solutions', 'edi');
+  const sol = n => JSON.parse(fs.readFileSync(path.join(SOL, n + '.json'), 'utf8'));
+  const file = n => fs.readFileSync(path.join(SOL, n), 'utf8').replace(/\r\n/g, '\n');
+  /* what the EDI Translation node (action Read) returned for each sample file, captured on a tenant */
+  const read = { x12: sol('acme-850.read'), edifact: sol('acme-orders.read') };
+  const format = block(D + '06-x12-flow.md', '"ISA"');
+  const pick = block(D + '06-x12-flow.md', 'did not read cleanly');
+  const shape = block(D + '06-x12-flow.md', '$state.context.edi');
+  const saveVars = block(D + '06-x12-flow.md', '$noId');
+  const response = block(D + '06-x12-flow.md', '"orderId": $o.id');
+  const ackIn = block(D + '05-ack-flow.md', '"now": $now()');
+  const ackDoc = block(D + '05-ack-flow.md', '"AK9"');
+  const keepAck = block(D + '05-ack-flow.md', '\\uFEFF');
+  const ackVars = block(D + '05-ack-flow.md', '"Acknowledged"');
+  const NOWS = '2026-12-03T14:06:00.000Z';
+  const ev2 = async (expr, input, context) => plain(await jsonata(expr).evaluate(input, { state: { context }, now: () => NOWS }));
+  /* the step 2 files are the sample files, and the run payloads carry them */
+  assert.ok(block(D + '02-read-edi.md', 'BEG*00*SA*4500012345').trim() === file('acme-850.x12').trim());
+  assert.ok(block(D + '02-read-edi.md', 'BGM+220+4500012346').trim() === file('acme-orders.edi').trim());
+  assert.equal(JSON.parse(block(D + '07-send-x12.md', '"file"')).file.trim(), file('acme-850.x12').trim());
+  assert.equal(JSON.parse(block(D + '10-send-edifact.md', '"file"')).file.trim(), file('acme-orders.edi').trim());
+  /* the read fixtures are of the sample files: valid, one transaction each */
+  for (const [x, sample] of [['x12', 'acme-850.x12'], ['edifact', 'acme-orders.edi']]) {
+    assert.equal(await ev2(format, { file: file(sample) }), x);
+    assert.equal(read[x].length, 1);
+    assert.equal(read[x][0].Result.Status, 'success');
+  }
+  assert.equal(read.x12[0].ISA.InterchangeControlNumber_13, file('acme-850.x12').match(/U\*00401\*(\d{9})\*/)[1]);
+  assert.equal(read.edifact[0].Groups[0].Transactions[0].UNT.NumberofSegmentsinaMessage_01,
+    String(file('acme-orders.edi').trim().split('\n').filter(s => !/^UN[ABZ]/.test(s)).length), 'UNT counts UNH to UNT');
+  assert.deepEqual(JSON.parse(block(D + '02-read-edi.md', '"PurchaseOrderNumber_03"')), read.x12[0].Groups[0].Transactions[0]);
+  /* The order stops on a bad read and on more than one transaction */
+  await assert.rejects(ev2(pick, [{ ...read.x12[0], Result: { Status: 'error', Details: ['SE01'] } }]), e => /did not read cleanly/.test(e.message));
+  const two = { ...read.x12[0], Groups: [{ ...read.x12[0].Groups[0], Transactions: [read.x12[0].Groups[0].Transactions[0], read.x12[0].Groups[0].Transactions[0]] }] };
+  await assert.rejects(ev2(pick, [two]), e => /one transaction per file/.test(e.message));
+
+  const db = { orders: {}, lines: {} };
+  for (const [name, x] of [['bootcampEdiX12850ToOrder', 'x12'], ['bootcampEdiOrdersToOrder', 'edifact']]) {
+    const m = sol(name);
+    /* The order gives the mapping's test case input; the steps' test cases are the solution's */
+    const tx = await ev2(pick, read[x]);
+    assert.deepEqual(tx, m.testCase.payload, name);
+    const step = x === 'x12' ? '03-x12-mapping.md' : '08-edifact-mapping.md';
+    assert.deepEqual(JSON.parse(block(D + step, x === 'x12' ? '"ST": {"TransactionSetIdentifierCode_01"' : '"UNH": {"MessageReferenceNumber_01"')), m.testCase.payload);
+    assert.deepEqual(JSON.parse(block(D + step, '"lineNo":1')), m.testCase.result);
+    if (x === 'x12') { assert.deepEqual(JSON.parse(block(D + step, '"PO1Loop":{"type":"array"')), m.mapping.inputSchema); }
+    /* every input field the compiled mapping reads is in the transaction */
+    for (const n of Object.values(m.mapping.nodes)) {
+      for (const e of n.data.mappings || []) {
+        if (m.mapping.nodes[e.sourceNode].type !== 'inputSchema') { continue; }
+        const at = e.sourceDataPath.reduce((o, k) => (o === undefined ? o : Array.isArray(o) ? o[0][k] : o[k]), tx);
+        assert.notEqual(at, undefined, `${name}: ${e.sourceDataPath.join('.')}`);
+      }
+    }
+    /* the Data Mapping node may wrap its answer in { output } */
+    for (const rows of [m.testCase.result, { output: m.testCase.result }]) {
+      const saved = await ev2(shape, rows, { edi: read[x][0] });
+      assert.equal(saved.order.id, x === 'x12' ? 'x12_ACMEBUYER_4500012345' : 'edifact_ACMEBUYER_4500012346');
+      assert.equal(saved.lines.length, 2);
+      assert.equal(saved.order.messageType, x === 'x12' ? '850' : 'ORDERS:D:96A:UN');
+      assert.equal(saved.order.interchangeControl, x === 'x12' ? '000000905' : '000000906');
+      const vars = await ev2(saveVars, {}, { saved });
+      assert.ok(!('id' in vars.o[0].update));
+      assert.deepEqual(vars.l.map(l => l.where.id), saved.lines.map(l => l.id));
+      db.orders[saved.order.id] = { ...vars.o[0].create };
+      for (const l of vars.l) { db.lines[l.where.id] = l.create; }
+    }
+  }
+  /* the ack flow on each stored order: the ack document for the Write action, then the text it wrote (the step 7 and 10 answers, captured on a tenant) */
+  const am = sol('bootcampEdiOrderToAck');
+  assert.deepEqual(JSON.parse(block(D + '04-ack-mapping.md', '"now":"')), am.testCase.payload);
+  const written = { X12: block(D + '07-send-x12.md', 'AK1*PO*905').trim(), EDIFACT: block(D + '10-send-edifact.md', 'UCI+').trim() };
+  for (const o of Object.values(db.orders)) {
+    const input = await ev2(ackIn, { data: { bootcampEdiOrder: { edges: [{ node: o }] } } }, { input: { orderId: o.id } });
+    assert.equal(input.order.id, o.id);
+    assert.equal(input.now, NOWS);
+    const fields = { ...am.testCase.result, standard: o.standard, ackType: o.standard === 'X12' ? '997' : 'CONTRL', from: o.receiverId, to: o.senderId,
+      ackedInterchange: o.interchangeControl, ackedGroup: o.groupControl, ackedMessage: o.messageControl, ackedType: o.messageType };
+    const doc = await ev2(ackDoc, { output: fields });
+    assert.deepEqual(await ev2(ackDoc, fields), doc);
+    assert.equal(doc.control.length, 9);
+    if (o.standard === 'X12') {
+      const t = doc.document.Groups[0].Transactions[0];
+      assert.equal(doc.document.ISA.InterchangeSenderID_6.length, 15);
+      assert.equal(doc.document.ISA.InterchangeSenderID_6.trim(), 'ACMEDETROIT');
+      assert.deepEqual([t.ST.TransactionSetIdentifierCode_01, t.AK1.GroupControlNumber_02, t.AK2Loop1[0].AK2.TransactionSetControlNumber_02], ['997', '905', '0001']);
+    } else {
+      const t = doc.document.Groups[0].Transactions[0];
+      assert.equal(t.UCI.Interchangecontrolreference_01, '000000906');
+      assert.deepEqual(t.UCMLoop[0].UCM.MESSAGEIDENTIFIER_02, { MessageType_01: 'ORDERS', MessageVersionNumber_02: 'D', MessageReleaseNumber_03: '96A', ControllingAgencyCoded_04: 'UN' });
+    }
+    /* Write EDI answers { response } with a byte order mark; Keep the ack drops it */
+    const kept = await ev2(keepAck, { response: '\uFEFF' + written[o.standard] }, { doc });
+    const ack = kept.ack;
+    assert.equal(ack.ack, written[o.standard]);
+    assert.deepEqual([ack.standard, ack.type, ack.control], [doc.standard, doc.type, doc.control]);
+    const upd = await ev2(ackVars, {}, { input: { orderId: o.id }, ack });
+    Object.assign(db.orders[o.id], upd.p[0].update);
+    const res = await ev2(response, ack, { saved: { order: o } });
+    assert.equal(res.ack, ack.ack);
+    if (o.standard === 'X12') { assert.equal(ack.ack.indexOf('~GS'), 105, 'ISA is 106 characters'); }
+  }
+  const f = { ...EMPTY, ediOrders: Object.values(db.orders), ediLines: Object.values(db.lines) };
+  const run = id => jsonata(CHECKS[id].expr).evaluate({ f, p: {}, now: NOW, cfg: { gateways: cfg.gateways, maxAge: 600 } });
+  const x12 = await run('edi.x12Order');
+  assert.equal(x12.status, 'pass', x12.detail);
+  assert.equal(x12.detail, 'PO 4500012345: 2 lines (120 EA BRK-4410-A, 48 CS BRK-5520-C), total 6828, 997 sent for group 905.');
+  const ed = await run('edi.edifactOrder');
+  assert.equal(ed.status, 'pass', ed.detail);
+  assert.equal(ed.detail, 'PO 4500012346: 2 lines (60 EA BRK-4410-A, 24 CS BRK-5520-C), total 3414, CONTRL sent for interchange 000000906.');
+  /* what goes wrong: no ack, the release character ignored, a missing line */
+  const noAck = { ...f, ediOrders: f.ediOrders.map(o => ({ ...o, ack: null })) };
+  assert.match((await jsonata(CHECKS['edi.x12Order'].expr).evaluate({ f: noAck, p: {}, now: NOW, cfg: {} })).detail, /no acknowledgement/);
+  const raw = { ...f, ediLines: f.ediLines.map(l => (l.description === 'BRAKE PAD SET + SHIMS' ? { ...l, description: 'BRAKE PAD SET ?' } : l)) };
+  assert.match((await jsonata(CHECKS['edi.edifactOrder'].expr).evaluate({ f: raw, p: {}, now: NOW, cfg: {} })).detail, /release character/);
+  const one = { ...f, ediLines: f.ediLines.filter(l => l.lineNo === 1) };
+  assert.match((await jsonata(CHECKS['edi.x12Order'].expr).evaluate({ f: one, p: {}, now: NOW, cfg: {} })).detail, /1 line\(s\)/);
+  /* the models check */
+  const models = await jsonata(CHECKS['edi.models'].expr).evaluate({ f: { ...EMPTY, ediModels: [{ id: 'bootcampEdiOrder', deployed: true }] }, p: {}, now: NOW, cfg: {} });
+  assert.equal(models.status, 'fail');
+  assert.match(models.detail, /bootcampEdiOrderLine/);
 });

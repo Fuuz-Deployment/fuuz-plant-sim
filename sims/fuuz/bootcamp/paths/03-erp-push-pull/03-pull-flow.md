@@ -3,7 +3,7 @@ title: Build the pull flow
 minutes: 10
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/03-erp-push-pull/03-pull-flow.png
 shot:
   show: Flow designer for bootcampErpPullOrders with Request, Execute Flow "Order list", Transform "Shape", Execute Flow "Record" and Response.
