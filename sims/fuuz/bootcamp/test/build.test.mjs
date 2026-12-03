@@ -2,7 +2,7 @@
  * Package Builder definition. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, screenFiles, access, content } from '../build.mjs';
+import { build, screenPage, access, content } from '../build.mjs';
 import { packageDefinition, recordsVars } from '../package.mjs';
 import { shotManifest } from '../lib/content.mjs';
 import { PAGES } from '../src/pages.mjs';
@@ -27,21 +27,33 @@ test('the package holds the module, four models, four flows, two screens with ro
   assert.equal(p.learner.length, cfg.learner.length);
 });
 
-test('screens: sandbox React, deep MUI imports, no GraphQL, one config.ts per view', () => {
-  const a = screenFiles('landing'), b = screenFiles('course');
-  for (const f of ['/App.tsx', '/Landing.tsx', '/Course.tsx', '/api.ts', '/ui.tsx', '/config.ts', '/package.json']) { assert.ok(a[f], f); }
-  assert.match(a['/config.ts'], /"startView": "landing"/);
-  assert.match(b['/config.ts'], /"startView": "course"/);
-  assert.match(a['/config.ts'], new RegExp(cfg.tenant.url.replace(/[./]/g, '\\$&')));
-  for (const [f, s] of Object.entries(a)) {
-    assert.doesNotMatch(s, /from '@mui\/material'/, f);
-    assert.doesNotMatch(s, /\bquery\s+[A-Z]\w*\s*[({]|mutation\s+[A-Z]/, f);
+test('screens: canvas page over the screen bridge, no GraphQL, one start view per screen', () => {
+  const p = build();
+  for (const [sc, view] of [[p.screens[0], 'landing'], [p.screens[1], 'course']]) {
+    const comp = sc.version.design.components[0];
+    assert.equal(comp.type, 'canvas');
+    const d = comp.props.design;
+    assert.equal(d.ROOT.type.resolvedName, 'Screen');
+    assert.equal(d.bcReq.type.resolvedName, 'TextInput');
+    assert.equal(d.bcReq.props.dataPath, 'bcReq');
+    assert.equal(d.bcCallButton.type.resolvedName, 'FlowButton');
+    assert.equal(d.bcHidden.props.hidden, true);
+    assert.match(d.bcCallButton.props.payload.__transform, /\$metadata\.user\.id/);
+    const flow = comp.props.inlineWebFlows[0].flowDefinition;
+    assert.equal(d.bcCallButton.props.dataFlowId, flow.id);
+    assert.equal(flow.type, 'Screen');
+    assert.equal(flow.nodes.find(n => n.type === 'executeFlow').data.flowId, 'bootcampApi');
+    /* every parent lists its children */
+    for (const [id, n] of Object.entries(d)) { if (id !== 'ROOT') { assert.ok(d[n.parent].nodes.includes(id), id); } }
+    const html = screenPage(view);
+    assert.match(html, new RegExp('"startView":"' + view + '"'));
+    assert.doesNotMatch(html, /\bquery\s+[A-Z]\w*\s*[({]|mutation\s+[A-Z]/);
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    assert.equal(scripts.length, 3);
+    for (const js of scripts) { new Function(js); }
+    assert.match(d.bcPageForm.props.query.dataTransform.transform, /srcdoc=/);
+    assert.deepEqual(sc.flowIds, ['bootcampApi']);
   }
-  assert.match(a['/api.ts'], /flowId: FLOW_API/);
-  assert.match(a['/api.ts'], /'bootcampApi'/);
-  const sc = build().screens[0];
-  assert.equal(sc.version.design.components[0].type, 'sandbox');
-  assert.deepEqual(sc.flowIds, ['bootcampApi']);
 });
 
 test('role, menu and policy', () => {
@@ -93,12 +105,4 @@ test('shots/MANIFEST.md lists every screenshot step', () => {
   assert.ok(n >= 30, `${n} screenshots`);
   assert.match(m.text, new RegExp(`${n} screenshots\\.`));
   assert.ok(!m.text.includes('`undefined`'));
-});
-
-test('screen sources parse as TypeScript / TSX (esbuild from sims/node_modules)', async () => {
-  const esbuild = await import('esbuild');
-  for (const [p, s] of Object.entries(screenFiles('course'))) {
-    if (!/\.tsx?$/.test(p)) { continue; }
-    await esbuild.transform(s, { loader: p.endsWith('x') ? 'tsx' : 'ts' });
-  }
 });

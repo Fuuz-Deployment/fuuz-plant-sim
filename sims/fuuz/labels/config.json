@@ -1,5 +1,5 @@
 {
-  "$comment": "The Plant Sim Labels app: label designs on the platform's DocumentDesign model (with custom fields), a React screen to manage them with a live ZPL preview, and event-driven flows that print a label when a simulator posts production. `node build.mjs` writes dist/fuuz-labels.json; `node package.mjs` writes dist/package-definition.json.",
+  "$comment": "The Plant Sim Labels app: label designs on the platform's DocumentDesign model (with custom fields), a canvas screen to manage them with a live ZPL preview, and event-driven flows that print a label when a simulator posts production. `node build.mjs` writes dist/fuuz-labels.json; `node package.mjs` writes dist/package-definition.json.",
   "module": "simsLabels",
   "moduleName": "Plant Sim Labels",
   "moduleGroup": {

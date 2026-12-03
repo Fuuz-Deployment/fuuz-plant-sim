@@ -7,8 +7,9 @@
  *   moduleGroups / modules    plantSimulators / simsLabels
  *   flows                     labelsPrint, labelsOnSignal, labelsSeed, labelsDesignApi (src/flows.mjs) and one inactive
  *                             Integration flow per simulator source, labelsSignal<Simulator>
- *   screens                   Plant Sim Label Designs: a React sandbox screen (src/screen/*, plus lib/core.js as
- *                             /labelCore.js and lib/render.mjs as /zplRender.js), and its route
+ *   screens                   Plant Sim Label Designs: a canvas screen showing one HTML page (src/page/*, with
+ *                             lib/core.js and lib/render.mjs inlined) through the screen bridge of ../lib/canvas-page.mjs
+ *                             (build.mfgx runs no React sandbox screens), and its route
  *   customFields              the DocumentDesign custom field definitions (createDataModelCustomField), provisioned once
  *                             per tenant by setup.graphql (node package.mjs --emit <dir>)
  *   seeds                     the sample label formats labelsSeed creates (for reference; the flow carries them)
@@ -21,6 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allFlows, SEEDS, signalFlowId, CORE_SRC } from './src/flows.mjs';
 import { SOURCES, subscriptionId, GATEWAY } from './formats/index.mjs';
+import { canvasPageDesign, pageHtml } from '../lib/canvas-page.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const cfg = readConfig(path.join(HERE, 'config.json'));
@@ -46,28 +48,23 @@ export const CUSTOM_FIELDS = [
   cf('labelPrinterDeviceId', 'Printer Device', 'text', 'Printer device the label prints on (empty: recorded, not printed).', 'Label')
 ];
 
-/* the sandbox screen's files, keyed by their path in the screen */
-export function screenFiles() {
-  const dir = path.join(HERE, 'src', 'screen');
-  const files = {};
-  for (const name of fs.readdirSync(dir).sort()) { files['/' + name] = read(path.join('src', 'screen', name)); }
-  files['/labelCore.js'] = `/* GENERATED COPY of sims/fuuz/labels/lib/core.js (build.mjs): the same code the flows run */\n${CORE_SRC}\nexport default LABEL_CORE;\n`;
-  files['/zplRender.js'] = `/* GENERATED COPY of sims/fuuz/labels/lib/render.mjs (build.mjs) */\n${read('lib/render.mjs')}`;
-  files['/package.json'] = JSON.stringify({ name: 'plant-sim-label-designs', dependencies: { '@mui/material': '5.18.0' } }, null, 2) + '\n';
-  for (const [p, s] of Object.entries(files)) {
-    if (/from '@mui\/material'/.test(s)) { throw new Error(`${p}: barrel @mui/material import (use deep imports)`); }
-    if (/\bquery\s+[A-Z]\w*\s*[({]|mutation\s+[A-Z]/.test(s) && p !== '/labelCore.js') { throw new Error(`${p}: GraphQL in the screen (go through labelsDesignApi)`); }
-  }
-  if (!files['/App.tsx']) { throw new Error('src/screen/App.tsx missing'); }
-  return files;
+/* the screen's page: src/page/page.js with lib/core.js (LABEL_CORE, the same code the flows run) and lib/render.mjs
+   (ZPL, the offline preview) inlined ahead of it, behind the screen bridge of ../lib/canvas-page.mjs */
+export function screenPage() {
+  const js = read('src/page/page.js');
+  if (/\bquery\s+[A-Z]\w*\s*[({]|mutation\s+[A-Z]/.test(js)) { throw new Error('src/page/page.js: GraphQL in the page (go through labelsDesignApi)'); }
+  const render = read('lib/render.mjs').replace(/^export /gm, '');
+  const lib = CORE_SRC + '\nvar ZPL = (function () {\n' + render + '\nreturn { renderZpl: renderZpl };\n})();\n';
+  return pageHtml({ title: 'Label Designs', css: read('src/page/page.css'), js: lib + js, config: {}, configVar: '__LABELS__', prefix: 'lbl' });
 }
+export const screenDesign = () => canvasPageDesign({ prefix: 'lbl', title: 'Label Designs', html: screenPage(), apiFlow: cfg.flows.api });
 
 export function build() {
   const S = cfg.screen;
   const flows = allFlows();
   const screen = {
     id: S.id, name: S.name, description: S.description, active: true, moduleId: cfg.module, edgeScreen: false, forceFullscreen: false, isWidget: false,
-    version: { description: `${cfg.package.version}: ${S.description}`, design: { components: [{ name: 'React', tabTitle: 'Label Designs', type: 'sandbox', props: { files: screenFiles() } }] } },
+    version: { description: `${cfg.package.version}: ${S.description}`, design: screenDesign() },
     flowIds: [cfg.flows.api]
   };
   const route = { id: S.route.id, title: S.route.title, path: S.route.path, moduleId: cfg.module, screenId: S.id, isMenuAccessible: true, submenu: '', isFullscreen: false };
@@ -95,5 +92,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const pkg = build();
   fs.mkdirSync(path.join(HERE, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(HERE, 'dist', 'fuuz-labels.json'), JSON.stringify(pkg, null, 2) + '\n');
-  console.log(`dist/fuuz-labels.json: ${pkg.flows.length} flows (${pkg.flows.map(f => f.id).join(', ')}), screen ${pkg.screens[0].id} (${Object.keys(pkg.screens[0].version.design.components[0].props.files).length} files), ${pkg.customFields.length} custom fields, ${pkg.seeds.length} sample formats`);
+  console.log(`dist/fuuz-labels.json: ${pkg.flows.length} flows (${pkg.flows.map(f => f.id).join(', ')}), screen ${pkg.screens[0].id} (canvas page ${(pkg.screens[0].version.design.components[0].props.inlineWebFlows[0] ? 'with its bridge flow' : '')}), ${pkg.customFields.length} custom fields, ${pkg.seeds.length} sample formats`);
 }

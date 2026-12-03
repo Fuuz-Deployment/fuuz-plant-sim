@@ -193,3 +193,12 @@ test('content(): rows for the seed flow, one contentVersion, step ids unique', (
   }
   assert.equal(content().version, c.version, 'contentVersion is deterministic');
 });
+
+test('markdown: a list keeps going across a blank line, an indented fence is a code block in the item, numbering holds', () => {
+  const html = markdownToHtml([
+    '1. One', '2. Two:', '', '   ```', '   ( $a := 1 )', '   ```', '', '3. Three', '', '- a list item', '  wrapped on the next line', ''
+  ].join('\n'));
+  assert.equal(html, '<ol><li>One</li><li>Two:<pre><code>( $a := 1 )</code></pre></li><li>Three</li></ol>\n<ul><li>a list item wrapped on the next line</li></ul>');
+  /* no step renders a fence as text */
+  for (const c of content().courses) { for (const s of c.steps) { assert.doesNotMatch(s.html, /<p>[^<]*```/, s.id); } }
+});

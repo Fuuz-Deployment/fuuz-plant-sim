@@ -3,7 +3,7 @@
 This Fuuz app supports the training scenario **"Set up an integration to print a label"**. Its parts:
 
 - ZPL label designs stored on the platform's document design models, with custom fields.
-- A React screen to manage the designs, with a live label preview.
+- A screen to manage the designs, with a live label preview.
 - Event-driven flows that print a label when a simulator posts production.
 
 The design storage is the same one the MES ISA-95 Label Designer uses: engine `zpl-handlebars` and the id prefix `zplLabel_`. As a result, each screen lists the other's designs.
@@ -63,12 +63,15 @@ The flows also use this history to decide whether a new message should print.
 
 ## Screen: Plant Sim Label Designs (`/simsLabels/plantSimLabelDesigns`)
 
-The screen is a React sandbox screen (`src/screen`). The build embeds two generated copies in it:
+The screen is a standard canvas screen that shows one HTML page (`src/page/*`) in a frame. The build inlines two
+generated copies in the page:
 
-- `lib/core.js` as `/labelCore.js`. This is the same merge and validation code the flows run.
-- `lib/render.mjs` as `/zplRender.js`.
+- `lib/core.js` as `LABEL_CORE`. This is the same merge and validation code the flows run.
+- `lib/render.mjs` as `ZPL.renderZpl`.
 
-All data goes through the `labelsDesignApi` flow. The screen has no GraphQL of its own.
+All data goes through the `labelsDesignApi` flow, by way of a hidden bridge on the screen (a Text input, a Flow Button
+and its inline flow, and a reply field; see `../lib/canvas-page.mjs`). The page has no GraphQL of its own. The first
+version was a React sandbox screen, which build.mfgx does not run.
 
 What the screen does:
 
@@ -179,7 +182,7 @@ To print from a new source, give a design a trigger on that device and add a `la
 | `test/core.test.mjs` | The Code 128 table; round trips with checksums; merge and escaping; formats (GS1 check digits); MQTT wildcards; `planJobs`; design validation; the renderer. |
 | `test/formats.test.mjs` | Each format renders with no warnings. Each simulator's sample message goes through normalize, match, plan and the real JSONata bindings and gives the expected values. A repeated message does not print. The VIN sample is valid per `apps/mqtt-auto-plant/src/vin.mjs`. |
 | `test/flows.test.mjs` | `test/engine.mjs` runs the node graphs: real JSONata, JS nodes without Map/Set/Date, and an in-memory tenant. It covers every signal end to end (print, record, read, acknowledge, no duplicates), the no-printer and printer-error cases, inactive designs, preview, missing values, and the screen API (seed twice, list, save 1.0.0 then 1.0.1, setActive, print now, get, lookups). |
-| `test/build.test.mjs` | Deterministic output; flow graph integrity; the JS sandbox rules; custom fields; package selections; screen files and imports. It also compiles the screen with esbuild when that is installed. |
+| `test/build.test.mjs` | Deterministic output; flow graph integrity; the JS sandbox rules; custom fields; package selections; the canvas screen, its bridge flow and page scripts, and that the page's core and renderer are the flows' own. |
 
 ## Assumed, to confirm on a tenant
 
@@ -190,7 +193,4 @@ To print from a new source, give a design a trigger on that device and add a `la
   - The `plcReadTags` answer shape. `readFields` accepts `[{ tag, value }]`, a plain array in request order, or `{ tag: value }`.
   - The routing-key layout `…<subscriptionType>.sims.<device>.<key>`. Only the last segment is used.
 - **Install:** a Device Subscription node deploying before its subscription exists. The flows ship inactive for this reason.
-- **Screen:**
-  - Sandbox (React) screens being enabled on the target environment.
-  - The `fuuz.executeFlow` answer wrapping, which the screen unwraps.
 - **Concurrency:** two messages arriving within the same second for the same key can each print. Deduplication reads the last recorded label.

@@ -5,8 +5,12 @@ their progress and a prerequisite panel, and a course viewer. The viewer walks e
 names to use, a link to the right page and a **Check my work** button.
 
 Target tenant: `bootcamp301Sandbox` on `https://build.mfgx.fuuz.app` (enterprise mfgx). Installed there on 2026-12-03
-(see [Installed in bootcamp301Sandbox](#installed-in-bootcamp301sandbox-2026-12-03)): every record and flow is in, but
-the two screens do not open, because build.mfgx does not support sandbox (React) screens.
+(see [Installed in bootcamp301Sandbox](#installed-in-bootcamp301sandbox-2026-12-03)). The landing page shows the nine
+courses with live prerequisite status, and Check my work runs.
+
+The two screens are standard canvas screens. Each shows one HTML page (`src/page/*`) in a frame, and the page talks to
+`bootcampApi` through a hidden bridge on the screen: a Text input, a Flow Button and its inline flow, and a reply
+field (`../lib/canvas-page.mjs`). build.mfgx does not run React sandbox screens, which the first version used.
 
 | # | Course | Simulators | The learner builds |
 |---|---|---|---|
@@ -33,12 +37,13 @@ the two screens do not open, because build.mfgx does not support sandbox (React)
 | `src/flows.mjs` | The flows `bootcampCheck`, `bootcampRecord`, `bootcampSeed`, `bootcampApi` |
 | `src/models.mjs` | `BootcampCourse`, `BootcampStep`, `BootcampProgress`, `BootcampEvidence` |
 | `src/pages.mjs` | Every page a step links to, with `confirmed` |
-| `src/screen/*` | The React sandbox screen (landing and course viewer share it; `config.ts` is generated per screen) |
+| `src/page/page.js`, `page.css` | The page both screens show (landing and course viewer); the build adds a config that says which view a screen opens on |
+| `../lib/canvas-page.mjs` | The canvas screen around the page: the frame, the hidden bridge (input, Flow Button, reply) and its inline flow to `bootcampApi`. Label Designs uses it too |
 | `lib/content.mjs`, `lib/markdown.mjs` | Reads `paths/`, renders the Markdown to HTML at build time, writes `shots/MANIFEST.md` |
 | `build.mjs` | `node build.mjs` writes `dist/fuuz-bootcamp.json` and `shots/MANIFEST.md` (deterministic) |
 | `package.mjs` | `node package.mjs` writes `dist/package-definition.json`; `--emit <dir>` adds GraphQL for the API Explorer |
 | `shots/` | Screenshots (PNG) and `MANIFEST.md`, the list of the 38 to capture |
-| `test/` | `npm test` (node:test; jsonata, yaml and esbuild resolve from `sims/node_modules`) |
+| `test/` | `npm test` (node:test; jsonata and yaml resolve from `sims/node_modules`) |
 
 ## How it works
 
@@ -123,8 +128,15 @@ broker.", HTTP "working").
 
 Answers from the tenant:
 
-- **Sandbox screens are not supported on build.mfgx**: both Bootcamp screens and Label Designs answer "The component
-  type sandbox is not supported." The records deploy; only the page fails.
+- **Sandbox screens are not supported on build.mfgx**: the first (React) versions of both Bootcamp screens and Label
+  Designs answered "The component type sandbox is not supported." They are canvas screens now (see the top of this
+  file), and all three open and work there.
+- **The screen bridge**: a Flow Button's payload can read `$metadata.user.id`, so every call carries the signed-in
+  user's id and progress is per learner. An Execute Flow node's output is the called flow's answer itself (no `data`
+  wrapper). A Text input renders `data-data-path` and `name` set to its data path.
+- **ids filter as `String`**: `where: { id: { _in: $x } }` takes `[String!]`, not `[ID!]` (the first install of
+  `bootcampSeed` failed on it), and there is no `_neq` (use `_not: { field: { _eq: ... } }`). Every query in
+  `src/flows.mjs` and `src/checks.mjs` now validates against the tenant's schema.
 - **Data models**: `JSON` is a valid field type. `idField: 'id'` is refused ("must be a required, unique string field";
   `id` is `ID!`), so the models no longer set it: the flows write the ids themselves. `DataModelCreateInput` takes no
   `moduleId`, data model type or nested `versions`, so models are created with the MCP tool, not GraphQL.
@@ -136,15 +148,11 @@ Answers from the tenant:
 
 ## To confirm on the tenant
 
-Not checked yet, because the flows could not be run from the install session (the screens do not open, and the API
-has no mutation that runs a flow):
+Confirmed by running the screens as an administrator: the user id (from the screen), the live probes inside
+`bootcampCheck`, and the `FACTS_QUERY` edges. Not checked yet:
 
-- **The user id a Screen flow sees**: `USER_EXPR` in `src/flows.mjs` tries `$state.metadata`, then
-  `$state.request`, then the `userId` the screen sends. Without any of them, progress is shared as `anonymous`.
 - **Policy actions** `graphql:create` / `graphql:update`, and whether `$executeDeviceFunction` from a learner's
-  session needs another permission. The probes run inside `bootcampCheck`.
-- **GraphQL filters**: `_neq` on `bootcampEvidence.kind`; the `recipients`, `testCases` and `schedules` edges in
-  `FACTS_QUERY`.
+  session needs another permission: run the screens as a user who has only the Bootcamp 301 Learner role.
 - **Answer shapes**: `opcuaRead` (a list or an object; the OEE expression accepts both), the Execute Flow `data`
   wrapper (the steps accept both), the Data Mapping node output.
 - **Designer names**: the Send Notification, Data Mapping and Set Context nodes, the schedule's frequency field,
@@ -167,4 +175,4 @@ node build.mjs && node package.mjs
 | `test/checks.test.mjs` | Every check compiles and answers on empty facts. Pass and fail fixtures for each course. `FACTS_TRANSFORM` on a GraphQL-shaped answer. |
 | `test/flows.test.mjs` | The four flows run node by node against an in-memory tenant (`test/engine.mjs`). Covers seed twice; home, course, check, attest, prereqs, mark and evidence; probes and probe failure. Also the JavaScript node rules and the flow ids. |
 | `test/snippets.test.mjs` | The JSONata each step tells the learner to paste. It runs against answers shaped like the simulators and the packages' flows, and the result goes into that course's checks. |
-| `test/build.test.mjs` | Covers several build outputs:<ul><li>deterministic output</li><li>the screens: deep MUI imports, no GraphQL, TSX that parses</li><li>role, menu and policy</li><li>models and Package Builder selections</li><li>screenshot manifest</li></ul> |
+| `test/build.test.mjs` | Covers several build outputs:<ul><li>deterministic output</li><li>the screens: canvas design, the bridge and its inline flow, no GraphQL, page scripts that parse</li><li>role, menu and policy</li><li>models and Package Builder selections</li><li>screenshot manifest</li></ul> |

@@ -429,7 +429,7 @@ export const FACT_IDS = {
   mappings: [MAP]
 };
 
-export const FACTS_QUERY = `query BootcampFacts($gw: [ID!], $dev: [ID!], $fl: [String!], $sc: [ID!], $sub: [ID!], $subn: [String!], $pk: [String!], $drv: [ID!], $ch: [String!], $cn: [String!], $mp: [String!]) {
+export const FACTS_QUERY = `query BootcampFacts($gw: [String!], $dev: [String!], $fl: [String!], $sc: [String!], $sub: [String!], $subn: [String!], $pk: [String!], $drv: [String!], $ch: [String!], $cn: [String!], $mp: [String!]) {
   gateways: deviceGateway(where: { id: { _in: $gw } }, first: 20) { edges { node { id name statusOk statusMessage statusLastUpdatedAt statusSyncIntervalSeconds socketActive applicationVersion } } }
   devices: device(where: { id: { _in: $dev } }, first: 100) { edges { node { id name active deviceDriverId configuration statusOk statusMessage deviceGatewayDevices { edges { node { deviceGatewayId statusOk statusMessage statusLastUpdatedAt } } } } } }
   subscriptions: deviceSubscription(where: { _or: [{ id: { _in: $sub } }, { name: { _in: $subn } }] }, first: 20) { edges { node { id name configuration updateFrequencySeconds deviceSubscriptionTypeId deviceGatewayDevice { deviceId deviceGatewayId } } } }
@@ -442,7 +442,7 @@ export const FACTS_QUERY = `query BootcampFacts($gw: [ID!], $dev: [ID!], $fl: [S
   mappings: dataMapping(where: { _or: [{ id: { _in: $mp } }, { name: { _in: $mp } }] }, first: 20) { edges { node { id name active effectiveDeploymentId testCases { edges { node { id } } } } } }
   designs: documentDesign(where: { id: { _startsWith: "zplLabel_" } }, first: 50) { edges { node { id active effectiveDeployment { design } } } }
   renders: documentRender(where: { documentDesignId: { _startsWith: "zplLabel_" } }, first: 50, orderBy: [{ field: createdAt, direction: desc }]) { edges { node { id documentDesignId metadata createdAt } } }
-  evidence: bootcampEvidence(where: { kind: { _neq: "tick" } }, first: 1000, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id course kind key ok data sourceTime receivedAt } } }
+  evidence: bootcampEvidence(where: { _not: { kind: { _eq: "tick" } } }, first: 1000, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id course kind key ok data sourceTime receivedAt } } }
   ticks: bootcampEvidence(where: { kind: { _eq: "tick" } }, first: 1500, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id course kind key ok data sourceTime receivedAt } } }
 }`;
 
