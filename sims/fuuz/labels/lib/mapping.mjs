@@ -4,7 +4,9 @@
  *   specGraph(spec, inputSchema)   -> { inputSchema, outputSchema, nodes, edges }   what tools/data-mapper.browser.js builds in the editor
  *   runMapping(mapping, payload)   -> { placeholder: value }                        a compiled DataMappingVersion.mapping, run locally
  *   schemaOf(value)                -> JSON schema                                    the input schema of a sample event
- *   mappingFlow(spec, moduleId)    -> flow    Request -> [try] Prepare? -> Data Mapping -> { values } | [catch] { values: {}, error }
+ *   fitToSchema(value, schema)     -> value                                          a live event made to pass the input schema
+ *   mappingFlow(spec, moduleId, inputSchema)
+ *                                  -> flow    Request -> [try] Prepare? -> Fit -> Data Mapping -> { values } | [catch] { values: {}, error }
  *
  * spec (formats/mappings.mjs): { designId, dataMappingId, flowId, name, prepare?, tables?, outputs: { placeholder: source } }
  *   source: { from: 'fields.sku' } | { constant: 'X' } | { lookup: '<table>', from } | { date: { from, format, addDays? } }
@@ -33,6 +35,49 @@ export function schemaOf(v) {
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) { return { type: 'string', format: 'date-time' }; }
   return { type: 'string' };
 }
+/*
+ * The input schema comes from a sample event, but live gateway events vary: a value the sample had as a number can come
+ * as text (or the other way round), the routing key is null when the message has no topic, and a payload can be an
+ * object. The Data Mapping node validates its input against the schema and fails the whole label on any mismatch, so
+ * the mapping flow first fits the event to the schema: matching values pass, numbers and booleans become text where the
+ * schema wants text, numeric text becomes a number where it wants a number, and anything else (null, another shape) is
+ * left out. A placeholder whose source was left out is then reported missing by labelsPrint, instead of no label at all.
+ * fitToSchema is also the source of the flow's JavaScript node (FIT_JS), so keep it plain ES5 with no outside names.
+ */
+export function fitToSchema(v, s) {
+  if (v === null || v === undefined) { return undefined; }
+  if (!s || typeof s !== 'object' || !s.type) { return v; }
+  var t = s.type, k;
+  if (t === 'object') {
+    if (typeof v !== 'object' || Array.isArray(v)) { return undefined; }
+    var o = {}, props = s.properties || {};
+    for (k in v) {
+      if (!Object.prototype.hasOwnProperty.call(v, k)) { continue; }
+      var x = Object.prototype.hasOwnProperty.call(props, k) ? fitToSchema(v[k], props[k]) : v[k];
+      if (x !== undefined) { o[k] = x; }
+    }
+    return o;
+  }
+  if (t === 'array') {
+    if (!Array.isArray(v)) { return undefined; }
+    var a = [];
+    for (k = 0; k < v.length; k++) { var y = fitToSchema(v[k], s.items); if (y !== undefined) { a.push(y); } }
+    return a;
+  }
+  if (t === 'string') { return typeof v === 'string' ? v : (typeof v === 'number' || typeof v === 'boolean') ? String(v) : undefined; }
+  if (t === 'number' || t === 'integer') {
+    var n = typeof v === 'number' ? v : (typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v)) ? Number(v) : NaN;
+    if (n !== n) { return undefined; }
+    return t === 'integer' && Math.floor(n) !== n ? undefined : n;
+  }
+  if (t === 'boolean') { return typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : undefined; }
+  return v;
+}
+const FIT_JS = schema => `${fitToSchema.toString()}
+var out = fitToSchema($state.context.ev, ${JSON.stringify(schema)});
+return out === undefined ? {} : out;
+`;
+
 const schemaAt = (s, p) => path(p).reduce((x, k) => (x && x.properties ? x.properties[k] : undefined), s);
 
 /* the editor graph: schema nodes 'in' and 'out', helper nodes keyed by a readable name, edges between data paths */
@@ -160,15 +205,18 @@ export function runMapping(mapping, payload) {
 /* ------------------------------------------------------------------ the mapping flow of a design */
 
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };
-export function mappingFlow(spec, moduleId) {
+export function mappingFlow(spec, moduleId, inputSchema) {
   const n = (id, name, type, data, note) => ({ id, name, type, logging: LOG, data, ...(note ? { note } : {}) });
   const nodes = [
     n('req', 'Request', 'request', { nextNodes: ['try'] }),
-    n('try', 'Try the mapping', 'tryCatch', { tryNextNodes: [spec.prepare ? 'prep' : 'map'], catchNextNodes: ['fail'] },
+    n('try', 'Try the mapping', 'tryCatch', { tryNextNodes: [spec.prepare ? 'prep' : 'keep'], catchNextNodes: ['fail'] },
       'An event the mapping cannot take (no event for a manual print, a field of another type than the input schema) gives no values and the reason.'),
     n('fail', 'Respond: no values', 'response', { responseTransform: '{ "values": {}, "error": $state.lastError.message ? $state.lastError.message : "The Data Mapping failed." }', nextNodes: [] }),
-    ...(spec.prepare ? [n('prep', 'Prepare (string work)', 'transform', { transform: spec.prepare, nextNodes: ['map'] },
+    ...(spec.prepare ? [n('prep', 'Prepare (string work)', 'transform', { transform: spec.prepare, nextNodes: ['keep'] },
       'The Data Mapper has no string functions: this adds a "prep" object (substrings, padded serials, joined text) to the event.')] : []),
+    n('keep', 'Keep the event', 'setContext', { transform: '{ "ev": $ }', nextNodes: ['fit'] }),
+    n('fit', 'Fit the event to the input schema', 'javascriptTransform', { transform: FIT_JS(inputSchema || {}), nextNodes: ['map'] },
+      'Live events differ from the sample the schema came from (text vs number, a null routing key, an object payload): values that cannot be made to match are left out, so the Data Mapping does not reject the event.'),
     n('map', spec.name, 'dataMapping', { dataMappingId: { id: spec.dataMappingId, name: spec.name }, transformScriptLanguage: 'JSONata',
       requestTransform: '$', responseTransform: '$', enableAdvancedConfiguration: false, nextNodes: ['res'] },
     'Edit the mapping in the Data Mapper (Orchestration > Data Mapping): event fields -> label placeholders.'),
