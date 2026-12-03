@@ -6,20 +6,20 @@ deepLink: /system/orchestration/dataMappings
 routeConfirmed: true
 screenshot: shots/10-edi-mapping/03-x12-mapping.png
 shot:
-  show: Data Mapper for bootcampEdiX12850ToOrder with the parsed 850 as the input schema, the For Each "Each line" node, the unit of measure lookup, the formulas and the date nodes, and the order row as the output schema.
-  highlight: The For Each node and the Lookup "Unit of measure".
+  show: Data Mapper for bootcampEdiX12850ToOrder with the 850 transaction as the input schema, the For Each "Each line" node, the For Each and Filter pairs for the ship-to party and the requested date, the unit of measure lookup, the formulas and the date nodes, and the order row as the output schema.
+  highlight: The For Each node "Each line" and the Filter "Ship-to party (N1 ST)".
 check: edi.x12Mapping
 ---
-The output is one row per order line, with the order header repeated on every row. The flow (step 6) turns the rows
-into one order and its lines.
+The input is one 850 transaction as the EDI Translation node reads it (step 2). The output is one row per order line,
+with the order header repeated on every row. The flow (step 6) turns the rows into one order and its lines.
 
 ## Steps
 
 1. Click **Open Data Mappings**, then **New**. Use the values in **Name it exactly**.
-2. Input schema: the parts of the parsed 850 this mapping reads (the rest of the file can stay out of the schema):
+2. Input schema: the parts of the 850 this mapping reads (the rest of the transaction can stay out of the schema):
 
    ```
-   {"type":"object","properties":{"standard":{"type":"string"},"BEG":{"type":"object","properties":{"BEG03":{"type":"string"},"BEG05":{"type":"string"}}},"DTM_002":{"type":"object","properties":{"DTM02":{"type":"string"}}},"N1_ST":{"type":"object","properties":{"N104":{"type":"string"}}},"PO1":{"type":"array","items":{"type":"object","properties":{"PO101":{"type":"string"},"PO102":{"type":"string"},"PO103":{"type":"string"},"PO104":{"type":"string"},"PO107":{"type":"string"},"PID":{"type":"object","properties":{"PID05":{"type":"string"}}}}}}}}
+   {"type":"object","properties":{"ST":{"type":"object","properties":{"TransactionSetIdentifierCode_01":{"type":"string"},"TransactionSetControlNumber_02":{"type":"string"}}},"BEG":{"type":"object","properties":{"TransactionSetPurposeCode_01":{"type":"string"},"PurchaseOrderTypeCode_02":{"type":"string"},"PurchaseOrderNumber_03":{"type":"string"},"Date_05":{"type":"string"}}},"DTM":{"type":"array","items":{"type":"object","properties":{"DateTimeQualifier_01":{"type":"string"},"Date_02":{"type":"string"}}}},"N1Loop":{"type":"array","items":{"type":"object","properties":{"N1":{"type":"object","properties":{"EntityIdentifierCode_01":{"type":"string"},"Name_02":{"type":"string"},"IdentificationCodeQualifier_03":{"type":"string"},"IdentificationCode_04":{"type":"string"}}},"N3":{"type":"array","items":{"type":"object","properties":{"AddressInformation_01":{"type":"string"}}}}}}},"PO1Loop":{"type":"array","items":{"type":"object","properties":{"PO1":{"type":"object","properties":{"AssignedIdentification_01":{"type":"string"},"QuantityOrdered_02":{"type":"string"},"UnitorBasisforMeasurementCode_03":{"type":"string"},"UnitPrice_04":{"type":"string"},"ProductServiceIDQualifier_06":{"type":"string"},"ProductServiceID_07":{"type":"string"}}},"PIDLoop":{"type":"array","items":{"type":"object","properties":{"PID":{"type":"object","properties":{"ItemDescriptionType_01":{"type":"string"},"Description_05":{"type":"string"}}}}}}}}},"CTTLoop":{"type":"object","properties":{"CTT":{"type":"object","properties":{"NumberofLineItems_01":{"type":"string"}}}}},"SE":{"type":"object","properties":{"NumberofIncludedSegments_01":{"type":"string"},"TransactionSetControlNumber_02":{"type":"string"}}},"Model":{"type":"string"}}}
    ```
 
 3. Output schema, a list of rows:
@@ -29,32 +29,39 @@ into one order and its lines.
    ```
 
 4. Draw the mapping in the Data Mapper:
-   - `BEG.BEG03` to `poNumber`, `N1_ST.N104` to `shipTo`.
-   - The dates are CCYYMMDD. For `orderDate`: a **Date** node, mode Parse, custom format `YYYYMMDD`, from `BEG.BEG05`,
-     then a **Date** node, mode Format, format Date, to `orderDate`. The same for `requestedDate` from `DTM_002.DTM02`.
-   - A **For Each** node named `Each line` on `PO1`. Everything below comes from it, so you get one output row per line.
-   - **Formula** nodes `number(n)` from `PO101` to `lineNo`, from `PO102` to `quantity` and from `PO104` to
-     `unitPrice`. EDI elements are text; the formulas make them numbers.
-   - `PO107` to `partNumber`, `PID.PID05` to `description`.
+   - `BEG.PurchaseOrderNumber_03` to `poNumber`.
+   - The ship-to party is the `N1Loop` entry whose `N1.EntityIdentifierCode_01` is `ST`. A **For Each** node named
+     `Each N1Loop` on `N1Loop`, then a **Filter** node named `Ship-to party (N1 ST)` on it with the condition
+     `{ "N1": { "EntityIdentifierCode_01": { "_eq": "ST" } } }`, then `N1.IdentificationCode_04` from the filter to
+     `shipTo`.
+   - The dates are CCYYMMDD. For `orderDate`: a **Date** node, mode Parse, custom format `YYYYMMDD`, from
+     `BEG.Date_05`, then a **Date** node, mode Format, format Date, to `orderDate`.
+   - For `requestedDate`: a **For Each** `Each DTM` on `DTM`, a **Filter** `Requested date (DTM 002)` with
+     `{ "DateTimeQualifier_01": { "_eq": "002" } }`, then `Date_02` from the filter through the same two Date nodes to
+     `requestedDate`.
+   - A **For Each** node named `Each line` on `PO1Loop`. Everything below comes from it, so you get one output row per
+     line.
+   - **Formula** nodes `number(n)` from `PO1.AssignedIdentification_01` to `lineNo`, from `PO1.QuantityOrdered_02`
+     to `quantity` and from `PO1.UnitPrice_04` to `unitPrice`. EDI elements are text; the formulas make them numbers.
+   - `PO1.ProductServiceID_07` to `partNumber`.
+   - The description is in the line's `PIDLoop`: a **For Each** `Each PIDLoop` on the `PIDLoop` of `Each line`, then
+     `PID.Description_05` to `description`.
    - A **Lookup Table** named `Unit of measure` with `EA` = `EA`, `PCE` = `EA`, `CA` = `CS`, `CT` = `CS`, and a
-     **Lookup** on it from `PO103` to `uom`. Partners send their own codes; the table turns them into yours.
-5. Add a test case with the name in **Name it exactly**. Input: the parsed 850 below. Expected output: the two rows
-   below. Run it: it passes.
+     **Lookup** on it from `PO1.UnitorBasisforMeasurementCode_03` to `uom`. Partners send their own codes; the table
+     turns them into yours.
+5. Add a test case with the name in **Name it exactly**. Input: the 850 transaction below (step 2). Expected output:
+   the two rows below. Run it: it passes.
 
    ```
    {
-     "standard": "X12",
-     "ISA": {"ISA01":"00","ISA02":"          ","ISA03":"00","ISA04":"          ","ISA05":"ZZ","ISA06":"ACMEBUYER      ","ISA07":"ZZ","ISA08":"ACMEDETROIT    ","ISA09":"261203","ISA10":"1405","ISA11":"U","ISA12":"00401","ISA13":"000000905","ISA14":"0","ISA15":"T","ISA16":">"},
-     "GS": {"GS01":"PO","GS02":"ACMEBUYER","GS03":"ACMEDETROIT","GS04":"20261203","GS05":"1405","GS06":"905","GS07":"X","GS08":"004010"},
-     "ST": {"ST01":"850","ST02":"0001"},
-     "BEG": {"BEG01":"00","BEG02":"SA","BEG03":"4500012345","BEG04":"","BEG05":"20261203"},
-     "DTM_002": {"DTM01":"002","DTM02":"20261210"},
-     "N1_ST": {"N101":"ST","N102":"ACME DETROIT DC","N103":"92","N104":"DET01","N3":{"N301":"1200 RIVERSIDE DR"}},
-     "PO1": [{"PO101":"1","PO102":"120","PO103":"EA","PO104":"18.50","PO105":"","PO106":"BP","PO107":"BRK-4410-A","PID":{"PID01":"F","PID02":"","PID03":"","PID04":"","PID05":"BRAKE ASSEMBLY, FRONT"}},{"PO101":"2","PO102":"48","PO103":"CA","PO104":"96.00","PO105":"","PO106":"BP","PO107":"BRK-5520-C","PID":{"PID01":"F","PID02":"","PID03":"","PID04":"","PID05":"BRAKE PAD SET, REAR"}}],
-     "CTT": {"CTT01":"2"},
-     "SE": {"SE01":"11","SE02":"0001"},
-     "GE": {"GE01":"1","GE02":"905"},
-     "IEA": {"IEA01":"1","IEA02":"000000905"}
+     "ST": {"TransactionSetIdentifierCode_01":"850","TransactionSetControlNumber_02":"0001"},
+     "BEG": {"TransactionSetPurposeCode_01":"00","PurchaseOrderTypeCode_02":"SA","PurchaseOrderNumber_03":"4500012345","Date_05":"20261203"},
+     "DTM": [{"DateTimeQualifier_01":"002","Date_02":"20261210"}],
+     "N1Loop": [{"N1":{"EntityIdentifierCode_01":"ST","Name_02":"ACME DETROIT DC","IdentificationCodeQualifier_03":"92","IdentificationCode_04":"DET01"},"N3":[{"AddressInformation_01":"1200 RIVERSIDE DR"}]}],
+     "PO1Loop": [{"PO1":{"AssignedIdentification_01":"1","QuantityOrdered_02":"120","UnitorBasisforMeasurementCode_03":"EA","UnitPrice_04":"18.50","ProductServiceIDQualifier_06":"BP","ProductServiceID_07":"BRK-4410-A"},"PIDLoop":[{"PID":{"ItemDescriptionType_01":"F","Description_05":"BRAKE ASSEMBLY, FRONT"}}]},{"PO1":{"AssignedIdentification_01":"2","QuantityOrdered_02":"48","UnitorBasisforMeasurementCode_03":"CA","UnitPrice_04":"96.00","ProductServiceIDQualifier_06":"BP","ProductServiceID_07":"BRK-5520-C"},"PIDLoop":[{"PID":{"ItemDescriptionType_01":"F","Description_05":"BRAKE PAD SET, REAR"}}]}],
+     "CTTLoop": {"CTT":{"NumberofLineItems_01":"2"}},
+     "SE": {"NumberofIncludedSegments_01":"11","TransactionSetControlNumber_02":"0001"},
+     "Model": "EdiNation.X12.ASC.004010"
    }
    ```
 
@@ -82,6 +89,9 @@ into one order and its lines.
 
 ## If it does not work
 
-- The test gives one row: the line fields come from the input schema node, not from the For Each node.
+- The test gives one row: the line fields come from the input schema node, not from the For Each node `Each line`.
+- `shipTo` or `requestedDate` is empty: a path through a list (`N1Loop`, `DTM`) does not resolve by itself. Link the
+  list to a For Each node, the For Each node to the Filter, and take the field from the Filter.
+- The Filter passes nothing: its condition names the fields inside one entry (`DateTimeQualifier_01`), not the list.
 - `quantity` is `"120"`: link through the Formula node, not straight to the output.
 - `uom` is empty for line 2: the lookup table has no `CA`.

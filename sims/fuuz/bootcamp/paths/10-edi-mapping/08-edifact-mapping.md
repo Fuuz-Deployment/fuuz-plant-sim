@@ -6,11 +6,11 @@ deepLink: /system/orchestration/dataMappings
 routeConfirmed: true
 screenshot: shots/10-edi-mapping/08-edifact-mapping.png
 shot:
-  show: Data Mapper for bootcampEdiOrdersToOrder with the parsed ORDERS as the input schema and the same output schema and nodes as the X12 mapping.
-  highlight: The For Each node on LIN.
+  show: Data Mapper for bootcampEdiOrdersToOrder with the ORDERS message as the input schema, the same output schema and nodes as the X12 mapping, and the For Each and Filter pairs for QTY 21 and PRI AAA.
+  highlight: The For Each node on LINLoop and the Filter "Ordered quantity (QTY 21)".
 check: edi.edifactMapping
 ---
-Same output, same nodes; only the input side changes. That is the point of mapping to your own schema: every new
+Same output, the same kind of nodes; only the input side changes. That is the point of mapping to your own schema: every new
 partner or standard is one more mapping, and nothing after it changes.
 
 ## Steps
@@ -19,43 +19,41 @@ partner or standard is one more mapping, and nothing after it changes.
 2. Input schema:
 
    ```
-   {"type":"object","properties":{"standard":{"type":"string"},"BGM":{"type":"object","properties":{"BGM02":{"type":"string"}}},"DTM_137":{"type":"object","properties":{"DTM01_2":{"type":"string"}}},"DTM_2":{"type":"object","properties":{"DTM01_2":{"type":"string"}}},"NAD_ST":{"type":"object","properties":{"NAD02_1":{"type":"string"}}},"LIN":{"type":"array","items":{"type":"object","properties":{"LIN01":{"type":"string"},"LIN03_1":{"type":"string"},"IMD":{"type":"object","properties":{"IMD03_4":{"type":"string"}}},"QTY_21":{"type":"object","properties":{"QTY01_2":{"type":"string"},"QTY01_3":{"type":"string"}}},"PRI_AAA":{"type":"object","properties":{"PRI01_2":{"type":"string"}}}}}}}}
+   {"type":"object","properties":{"UNH":{"type":"object","properties":{"MessageReferenceNumber_01":{"type":"string"},"MessageIdentifier_02":{"type":"object","properties":{"MessageType_01":{"type":"string"},"MessageVersionNumber_02":{"type":"string"},"MessageReleaseNumber_03":{"type":"string"},"ControllingAgencyCoded_04":{"type":"string"}}}}},"BGM":{"type":"object","properties":{"DOCUMENTMESSAGENAME_01":{"type":"object","properties":{"Documentmessagenamecoded_01":{"type":"string"}}},"Documentmessagenumber_02":{"type":"string"},"Messagefunctioncoded_03":{"type":"string"}}},"DTM":{"type":"array","items":{"type":"object","properties":{"DATETIMEPERIOD_01":{"type":"object","properties":{"Datetimeperiodqualifier_01":{"type":"string"},"Datetimeperiod_02":{"type":"string"},"Datetimeperiodformatqualifier_03":{"type":"string"}}}}}},"NADLoop":{"type":"array","items":{"type":"object","properties":{"NAD":{"type":"object","properties":{"Partyqualifier_01":{"type":"string"},"PARTYIDENTIFICATIONDETAILS_02":{"type":"object","properties":{"Partyididentification_01":{"type":"string"},"Codelistresponsibleagencycoded_03":{"type":"string"}}},"PARTYNAME_04":{"type":"object","properties":{"Partyname_01":{"type":"string"}}}}}}}},"CUXLoop":{"type":"array","items":{"type":"object","properties":{"CUX":{"type":"object","properties":{"CURRENCYDETAILS_01":{"type":"object","properties":{"Currencydetailsqualifier_01":{"type":"string"},"Currencycoded_02":{"type":"string"},"Currencyqualifier_03":{"type":"string"}}}}}}}},"LINLoop":{"type":"array","items":{"type":"object","properties":{"LIN":{"type":"object","properties":{"Lineitemnumber_01":{"type":"string"},"ITEMNUMBERIDENTIFICATION_03":{"type":"object","properties":{"Itemnumber_01":{"type":"string"},"Itemnumbertypecoded_02":{"type":"string"}}}}},"IMD":{"type":"array","items":{"type":"object","properties":{"Itemdescriptiontypecoded_01":{"type":"string"},"ITEMDESCRIPTION_03":{"type":"object","properties":{"Itemdescription_04":{"type":"string"}}}}}},"QTY":{"type":"array","items":{"type":"object","properties":{"QUANTITYDETAILS_01":{"type":"object","properties":{"Quantityqualifier_01":{"type":"string"},"Quantity_02":{"type":"string"},"Measureunitqualifier_03":{"type":"string"}}}}}},"PRILoop":{"type":"array","items":{"type":"object","properties":{"PRI":{"type":"object","properties":{"PRICEINFORMATION_01":{"type":"object","properties":{"Pricequalifier_01":{"type":"string"},"Price_02":{"type":"string"}}}}}}}}}}},"UNS":{"type":"object","properties":{"Sectionidentification_01":{"type":"string"}}},"CNT":{"type":"array","items":{"type":"object","properties":{"CONTROL_01":{"type":"object","properties":{"Controlqualifier_01":{"type":"string"},"Controlvalue_02":{"type":"string"}}}}}},"UNT":{"type":"object","properties":{"NumberofSegmentsinaMessage_01":{"type":"string"},"MessageReferenceNumber_02":{"type":"string"}}},"Model":{"type":"string"}}}
    ```
 
 3. Output schema: the same as `bootcampEdiX12850ToOrder` (step 3).
-4. Draw the mapping with the same nodes as in step 3, from these fields:
+4. Draw the mapping with the same nodes as in step 3, from these fields. "For Each + Filter" means a For Each node on
+   the list, a Filter node after it with the condition shown, and the field taken from the Filter:
 
    | Output | X12 850 | EDIFACT ORDERS |
    |---|---|---|
-   | `poNumber` | `BEG.BEG03` | `BGM.BGM02` |
-   | `shipTo` | `N1_ST.N104` | `NAD_ST.NAD02_1` |
-   | `orderDate` (Date parse `YYYYMMDD`, format Date) | `BEG.BEG05` | `DTM_137.DTM01_2` |
-   | `requestedDate` (the same) | `DTM_002.DTM02` | `DTM_2.DTM01_2` |
-   | For Each `Each line` | `PO1` | `LIN` |
-   | `lineNo` (Formula `number(n)`) | `PO101` | `LIN01` |
-   | `partNumber` | `PO107` | `LIN03_1` |
-   | `description` | `PID.PID05` | `IMD.IMD03_4` |
-   | `quantity` (Formula `number(q)`) | `PO102` | `QTY_21.QTY01_2` |
-   | `uom` (Lookup `Unit of measure`) | `PO103` | `QTY_21.QTY01_3` |
-   | `unitPrice` (Formula `number(p)`) | `PO104` | `PRI_AAA.PRI01_2` |
+   | `poNumber` | `BEG.PurchaseOrderNumber_03` | `BGM.Documentmessagenumber_02` |
+   | `shipTo` | For Each + Filter on `N1Loop`, `N1.IdentificationCode_04` | For Each + Filter on `NADLoop` (`{ "NAD": { "Partyqualifier_01": { "_eq": "ST" } } }`), `NAD.PARTYIDENTIFICATIONDETAILS_02.Partyididentification_01` |
+   | `orderDate` (Date parse `YYYYMMDD`, format Date) | `BEG.Date_05` | For Each + Filter on `DTM` (`{ "DATETIMEPERIOD_01": { "Datetimeperiodqualifier_01": { "_eq": "137" } } }`), `DATETIMEPERIOD_01.Datetimeperiod_02` |
+   | `requestedDate` (the same) | For Each + Filter on `DTM`, `Date_02` | For Each + Filter on `DTM` (qualifier `2`), `DATETIMEPERIOD_01.Datetimeperiod_02` |
+   | For Each `Each line` | `PO1Loop` | `LINLoop` |
+   | `lineNo` (Formula `number(n)`) | `PO1.AssignedIdentification_01` | `LIN.Lineitemnumber_01` |
+   | `partNumber` | `PO1.ProductServiceID_07` | `LIN.ITEMNUMBERIDENTIFICATION_03.Itemnumber_01` |
+   | `description` | For Each on `PIDLoop`, `PID.Description_05` | For Each on `IMD`, `ITEMDESCRIPTION_03.Itemdescription_04` |
+   | `quantity` (Formula `number(q)`) | `PO1.QuantityOrdered_02` | For Each on the line's `QTY` + Filter `Ordered quantity (QTY 21)` (`{ "QUANTITYDETAILS_01": { "Quantityqualifier_01": { "_eq": "21" } } }`), `QUANTITYDETAILS_01.Quantity_02` |
+   | `uom` (Lookup `Unit of measure`) | `PO1.UnitorBasisforMeasurementCode_03` | The same Filter, `QUANTITYDETAILS_01.Measureunitqualifier_03` |
+   | `unitPrice` (Formula `number(p)`) | `PO1.UnitPrice_04` | For Each on the line's `PRILoop` + Filter `Net price (PRI AAA)` (`{ "PRI": { "PRICEINFORMATION_01": { "Pricequalifier_01": { "_eq": "AAA" } } } }`), `PRI.PRICEINFORMATION_01.Price_02` |
 
 5. Add the test case `acmeSample`. Input and expected output:
 
    ```
    {
-     "standard": "EDIFACT",
-     "UNB": {"UNB01":"UNOC:3","UNB01_1":"UNOC","UNB01_2":"3","UNB02":"ACMEBUYER:ZZ","UNB02_1":"ACMEBUYER","UNB02_2":"ZZ","UNB03":"ACMEDETROIT:ZZ","UNB03_1":"ACMEDETROIT","UNB03_2":"ZZ","UNB04":"261203:1410","UNB04_1":"261203","UNB04_2":"1410","UNB05":"000000906"},
-     "UNH": {"UNH01":"1","UNH02":"ORDERS:D:96A:UN","UNH02_1":"ORDERS","UNH02_2":"D","UNH02_3":"96A","UNH02_4":"UN"},
-     "BGM": {"BGM01":"220","BGM02":"4500012346","BGM03":"9"},
-     "DTM_137": {"DTM01":"137:20261203:102","DTM01_1":"137","DTM01_2":"20261203","DTM01_3":"102"},
-     "DTM_2": {"DTM01":"2:20261210:102","DTM01_1":"2","DTM01_2":"20261210","DTM01_3":"102"},
-     "NAD_ST": {"NAD01":"ST","NAD02":"DET01::92","NAD02_1":"DET01","NAD02_2":"","NAD02_3":"92","NAD03":"","NAD04":"ACME DETROIT DC"},
-     "CUX_2": {"CUX01":"2:USD:9","CUX01_1":"2","CUX01_2":"USD","CUX01_3":"9"},
-     "LIN": [{"LIN01":"1","LIN02":"","LIN03":"BRK-4410-A:BP","LIN03_1":"BRK-4410-A","LIN03_2":"BP","IMD":{"IMD01":"F","IMD02":"","IMD03":":::BRAKE ASSEMBLY, FRONT","IMD03_1":"","IMD03_2":"","IMD03_3":"","IMD03_4":"BRAKE ASSEMBLY, FRONT"},"QTY_21":{"QTY01":"21:60:PCE","QTY01_1":"21","QTY01_2":"60","QTY01_3":"PCE"},"PRI_AAA":{"PRI01":"AAA:18.50","PRI01_1":"AAA","PRI01_2":"18.50"}},{"LIN01":"2","LIN02":"","LIN03":"BRK-5520-C:BP","LIN03_1":"BRK-5520-C","LIN03_2":"BP","IMD":{"IMD01":"F","IMD02":"","IMD03":":::BRAKE PAD SET + SHIMS","IMD03_1":"","IMD03_2":"","IMD03_3":"","IMD03_4":"BRAKE PAD SET + SHIMS"},"QTY_21":{"QTY01":"21:24:CT","QTY01_1":"21","QTY01_2":"24","QTY01_3":"CT"},"PRI_AAA":{"PRI01":"AAA:96.00","PRI01_1":"AAA","PRI01_2":"96.00"}}],
-     "UNS": {"UNS01":"S"},
-     "CNT": {"CNT01":"2:2","CNT01_1":"2","CNT01_2":"2"},
-     "UNT": {"UNT01":"18","UNT02":"1"},
-     "UNZ": {"UNZ01":"1","UNZ02":"000000906"}
+     "UNH": {"MessageReferenceNumber_01":"1","MessageIdentifier_02":{"MessageType_01":"ORDERS","MessageVersionNumber_02":"D","MessageReleaseNumber_03":"96A","ControllingAgencyCoded_04":"UN"}},
+     "BGM": {"DOCUMENTMESSAGENAME_01":{"Documentmessagenamecoded_01":"220"},"Documentmessagenumber_02":"4500012346","Messagefunctioncoded_03":"9"},
+     "DTM": [{"DATETIMEPERIOD_01":{"Datetimeperiodqualifier_01":"137","Datetimeperiod_02":"20261203","Datetimeperiodformatqualifier_03":"102"}},{"DATETIMEPERIOD_01":{"Datetimeperiodqualifier_01":"2","Datetimeperiod_02":"20261210","Datetimeperiodformatqualifier_03":"102"}}],
+     "NADLoop": [{"NAD":{"Partyqualifier_01":"ST","PARTYIDENTIFICATIONDETAILS_02":{"Partyididentification_01":"DET01","Codelistresponsibleagencycoded_03":"92"},"PARTYNAME_04":{"Partyname_01":"ACME DETROIT DC"}}}],
+     "CUXLoop": [{"CUX":{"CURRENCYDETAILS_01":{"Currencydetailsqualifier_01":"2","Currencycoded_02":"USD","Currencyqualifier_03":"9"}}}],
+     "LINLoop": [{"LIN":{"Lineitemnumber_01":"1","ITEMNUMBERIDENTIFICATION_03":{"Itemnumber_01":"BRK-4410-A","Itemnumbertypecoded_02":"BP"}},"IMD":[{"Itemdescriptiontypecoded_01":"F","ITEMDESCRIPTION_03":{"Itemdescription_04":"BRAKE ASSEMBLY, FRONT"}}],"QTY":[{"QUANTITYDETAILS_01":{"Quantityqualifier_01":"21","Quantity_02":"60","Measureunitqualifier_03":"PCE"}}],"PRILoop":[{"PRI":{"PRICEINFORMATION_01":{"Pricequalifier_01":"AAA","Price_02":"18.50"}}}]},{"LIN":{"Lineitemnumber_01":"2","ITEMNUMBERIDENTIFICATION_03":{"Itemnumber_01":"BRK-5520-C","Itemnumbertypecoded_02":"BP"}},"IMD":[{"Itemdescriptiontypecoded_01":"F","ITEMDESCRIPTION_03":{"Itemdescription_04":"BRAKE PAD SET + SHIMS"}}],"QTY":[{"QUANTITYDETAILS_01":{"Quantityqualifier_01":"21","Quantity_02":"24","Measureunitqualifier_03":"CT"}}],"PRILoop":[{"PRI":{"PRICEINFORMATION_01":{"Pricequalifier_01":"AAA","Price_02":"96.00"}}}]}],
+     "UNS": {"Sectionidentification_01":"S"},
+     "CNT": [{"CONTROL_01":{"Controlqualifier_01":"2","Controlvalue_02":"2"}}],
+     "UNT": {"NumberofSegmentsinaMessage_01":"17","MessageReferenceNumber_02":"1"},
+     "Model": "EdiNation.Edifact.UN.D96A"
    }
    ```
 

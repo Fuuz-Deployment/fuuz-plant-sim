@@ -19,23 +19,23 @@ customer wants an acknowledgement for every file.
 
 The work splits into four moves, which is how most EDI integrations are built:
 
-1. **Raw to structure.** An EDI file is text: segments, elements and separators. A provided transform, **Parse EDI**,
-   turns it into JSON so the Data Mapper can read it.
-2. **Structure to Fuuz schema.** A Data Mapping turns the parsed 850 (or ORDERS) into order rows.
+1. **Raw to structure.** An EDI file is text: segments, elements and separators. The Fuuz **EDI Translation** node,
+   action Read, validates it and turns it into JSON, every segment and element named by the standard.
+2. **Structure to Fuuz schema.** A Data Mapping turns that 850 (or ORDERS) JSON into order rows.
 3. **ETL.** A data flow runs both and upserts the order and its lines into `BootcampEdiOrder` and
    `BootcampEdiOrderLine` (the Bootcamp 301 package installs those two models).
 4. **Response.** A second flow queries the stored order, maps it to the acknowledgement's fields with a second
-   Data Mapping, writes the 997 or CONTRL text, and saves it on the order.
+   Data Mapping, has the EDI Translation node (action Write) turn it into a 997 or CONTRL, and saves it on the order.
 
 You build:
 
 | Record | What it is |
 |---|---|
-| Data mapping `bootcampEdiX12850ToOrder` | Parsed X12 850 to order rows, with the test case `acmeSample` |
+| Data mapping `bootcampEdiX12850ToOrder` | X12 850 JSON to order rows, with the test case `acmeSample` |
 | Data mapping `bootcampEdiOrderToAck` | Stored order to acknowledgement fields, with the test case `acmeOrderAck` |
 | System flow `bootcampEdiAck` | Order id in, 997 or CONTRL out, saved on the order |
 | System flow `bootcampEdiX12Inbound` | X12 file in, order and lines stored, acknowledgement out |
-| Data mapping `bootcampEdiOrdersToOrder` | Parsed EDIFACT ORDERS to the same order rows |
+| Data mapping `bootcampEdiOrdersToOrder` | EDIFACT ORDERS JSON to the same order rows |
 | System flow `bootcampEdiEdifactInbound` | A copy of the X12 flow with the EDIFACT mapping |
 
 Lab B (EDIFACT) is short on purpose: the Fuuz side stays the same, only the input mapping changes.

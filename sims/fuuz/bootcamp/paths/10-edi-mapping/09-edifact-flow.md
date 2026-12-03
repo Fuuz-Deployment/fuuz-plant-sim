@@ -6,8 +6,8 @@ deepLink: /system/orchestration/dataFlows
 routeConfirmed: true
 check: edi.edifactFlow
 ---
-`Parse EDI`, `Order and lines`, the upsert and the acknowledgement flow already handle both standards. Only the
-mapping differs.
+`Read EDI` picks the format from the file, and `The order`, `Order and lines`, the upsert and the acknowledgement
+flow already handle both standards. Only the mapping differs.
 
 ## Steps
 

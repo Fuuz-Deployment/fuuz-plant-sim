@@ -45,7 +45,7 @@ QTY+21:24:CT'
 PRI+AAA:96.00'
 UNS+S'
 CNT+2:2'
-UNT+18+1'
+UNT+17+1'
 UNZ+1+000000906'
 ```
 
@@ -64,13 +64,104 @@ UNZ+1+000000906'
 - **Loops.** `PO1` (EDIFACT `LIN`) starts a line; the segments after it (`PID`, or `IMD`, `QTY`, `PRI`) belong to that
   line until the next one starts.
 
-## What Parse EDI makes of it
+## What the EDI Translation node makes of it
 
-The provided **Parse EDI** transform (step 6) reads the separators, splits the file and builds JSON:
+In step 6 an **EDI Translation** node, action **Read**, takes the file. It finds the separators, checks the file
+against the standard (the 850 of X12 4010, ORDERS of EDIFACT D.96A) and returns a list of interchanges, one per file.
+Each interchange has its envelope (`ISA` and `GS`, or `UNB`), a `Result` (`"Status": "success"` when the file is
+valid) and `Groups[].Transactions[]`, the transactions. This is the 850 transaction of the sample:
 
-- One-off segments become objects named by tag, elements numbered: `"BEG": { "BEG03": "4500012345", ... }`.
-- Qualified segments get the qualifier in the name: `DTM_002`, `N1_ST`, `DTM_137`, `QTY_21`.
-- Components are numbered too: EDIFACT `DTM+137:20261203:102` gives `DTM01_1` `137`, `DTM01_2` `20261203`.
-- Lines become a list, each line with the segments that belong to it: `"PO1": [{ "PO101": "1", ..., "PID": { ... } }]`.
+```json
+{
+  "ST": {
+    "TransactionSetIdentifierCode_01": "850",
+    "TransactionSetControlNumber_02": "0001"
+  },
+  "BEG": {
+    "TransactionSetPurposeCode_01": "00",
+    "PurchaseOrderTypeCode_02": "SA",
+    "PurchaseOrderNumber_03": "4500012345",
+    "Date_05": "20261203"
+  },
+  "DTM": [
+    {
+      "DateTimeQualifier_01": "002",
+      "Date_02": "20261210"
+    }
+  ],
+  "N1Loop": [
+    {
+      "N1": {
+        "EntityIdentifierCode_01": "ST",
+        "Name_02": "ACME DETROIT DC",
+        "IdentificationCodeQualifier_03": "92",
+        "IdentificationCode_04": "DET01"
+      },
+      "N3": [
+        {
+          "AddressInformation_01": "1200 RIVERSIDE DR"
+        }
+      ]
+    }
+  ],
+  "PO1Loop": [
+    {
+      "PO1": {
+        "AssignedIdentification_01": "1",
+        "QuantityOrdered_02": "120",
+        "UnitorBasisforMeasurementCode_03": "EA",
+        "UnitPrice_04": "18.50",
+        "ProductServiceIDQualifier_06": "BP",
+        "ProductServiceID_07": "BRK-4410-A"
+      },
+      "PIDLoop": [
+        {
+          "PID": {
+            "ItemDescriptionType_01": "F",
+            "Description_05": "BRAKE ASSEMBLY, FRONT"
+          }
+        }
+      ]
+    },
+    {
+      "PO1": {
+        "AssignedIdentification_01": "2",
+        "QuantityOrdered_02": "48",
+        "UnitorBasisforMeasurementCode_03": "CA",
+        "UnitPrice_04": "96.00",
+        "ProductServiceIDQualifier_06": "BP",
+        "ProductServiceID_07": "BRK-5520-C"
+      },
+      "PIDLoop": [
+        {
+          "PID": {
+            "ItemDescriptionType_01": "F",
+            "Description_05": "BRAKE PAD SET, REAR"
+          }
+        }
+      ]
+    }
+  ],
+  "CTTLoop": {
+    "CTT": {
+      "NumberofLineItems_01": "2"
+    }
+  },
+  "SE": {
+    "NumberofIncludedSegments_01": "11",
+    "TransactionSetControlNumber_02": "0001"
+  },
+  "Model": "EdiNation.X12.ASC.004010"
+}
+```
 
-That JSON is the "raw file schema" you map in the next step. Mark this step as done when you have read it.
+- Every element is named by the standard and numbered by its position: `BEG.PurchaseOrderNumber_03` is BEG03.
+- Segments that can repeat are lists, even with one entry: `DTM`, and in EDIFACT `IMD` and `QTY`. The qualifier stays
+  a field (`DateTimeQualifier_01` `002`), so the mapping picks the entry it wants with a filter.
+- Loops (a segment and the ones that belong to it) are lists of objects named `...Loop`: `PO1Loop`, each with its
+  `PO1` and `PIDLoop`; EDIFACT `LINLoop` with `LIN`, `IMD`, `QTY` and `PRILoop`.
+- EDIFACT components are objects: `DTM+137:20261203:102` is
+  `{ "DATETIMEPERIOD_01": { "Datetimeperiodqualifier_01": "137", "Datetimeperiod_02": "20261203", ... } }`.
+- The release character is applied: the ORDERS description reads `BRAKE PAD SET + SHIMS`.
+
+That transaction is the "raw file schema" you map in the next step. Mark this step as done when you have read it.
