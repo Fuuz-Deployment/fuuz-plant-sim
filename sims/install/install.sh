@@ -21,7 +21,8 @@ ROOT="${FUUZ_SIMS_HOME:-$HOME/.fuuz-sims}"
 SIM="" UNINSTALL=0 REMOVE_DATA=0 YES=0 NO_BROWSER=0 COMPOSE_FILE=""
 
 # ── the simulators: id|title|ui port|host ports ───────────────────────────────────────────────
-SIMS="enip-logix|Allen-Bradley ControlLogix (EtherNet/IP)|7031|7031 7032 44818 44819 5931"
+SIMS="enip-logix|Allen-Bradley ControlLogix (EtherNet/IP)|7031|7031 7032 44818 44819 5931
+bms-building|Building management system (Modbus TCP + OPC UA)|7111|7111 5611 4911 5911"
 
 say()  { printf '%s\n' "$*"; }
 step() { printf '\n\033[36m==> %s\033[0m\n' "$*"; }

@@ -64,6 +64,7 @@ menu shortcut on Windows. Settings and the gateway pairing live in Docker volume
 | Simulator | UI | Protocol | Gateway |
 |---|---|---|---|
 | enip-logix | 7031, 7032 | 44818, 44819 | 5931 |
+| bms-building | 7111 | 5611 (Modbus TCP), 4911 (OPC UA) | 5911 |
 
 Gateways use 59xx because a developer box runs the main gateway on 5700–5750.
 

@@ -39,6 +39,7 @@ $ProgressPreference = 'SilentlyContinue'
 # short: the name in its Windows launcher, Install-<short>.cmd
 $Sims = [ordered]@{
   'enip-logix' = @{ Title = 'Allen-Bradley ControlLogix (EtherNet/IP)'; Ui = 7031; Ports = @(7031, 7032, 44818, 44819, 5931); Short = 'ControlLogix' }
+  'bms-building' = @{ Title = 'Building management system (Modbus TCP + OPC UA)'; Ui = 7111; Ports = @(7111, 5611, 4911, 5911); Short = 'BMS' }
 }
 
 $Root = Join-Path $env:LOCALAPPDATA 'FuuzSims'
