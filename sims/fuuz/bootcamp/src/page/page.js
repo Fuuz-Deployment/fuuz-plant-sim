@@ -1,4 +1,4 @@
-/* Bootcamp 301 page: the landing view (the eleven courses with progress, and the prerequisite panel) and the course view
+/* Bootcamp 301 page: the landing view (the courses with progress, and the prerequisite panel) and the course view
  * (steps on the left; the step on the right with its page link, screenshot, walkthrough, Name it exactly and Check my
  * work). It runs in the canvas screen's iframe (sims/fuuz/lib/canvas-page.mjs); its only server is the bootcampApi flow,
  * through FZ.call. window.__BC__ (build.mjs) says which view the screen opens on. */
@@ -61,7 +61,7 @@
     (S.checks || []).forEach(function (c) { byId[c.id] = c; });
     var shared = (home.prereqs.landing || []).map(function (id) { return byId[id]; }).filter(Boolean);
     var failing = shared.filter(function (c) { return c.status !== 'pass'; });
-    var out = '<div class="page"><h1>Bootcamp 301</h1><p class="muted">Eleven integrations on the plant simulators. Each course walks you through the build step by step, tells you exactly what to name things, and checks your work.</p>';
+    var out = '<div class="page"><h1>Bootcamp 301</h1><p class="muted">Eleven integrations on the plant simulators, and an extra-credit EDI course. Each course walks you through the build step by step, tells you exactly what to name things, and checks your work.</p>';
     /* collapsed by default; open by itself when a check fails or is missing (a "confirm" item alone keeps it closed),
        until the learner opens or closes it */
     var problems = failing.filter(function (c) { return c.status === 'fail' || c.status === 'warn'; });

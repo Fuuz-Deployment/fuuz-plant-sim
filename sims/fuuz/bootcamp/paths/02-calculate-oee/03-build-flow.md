@@ -30,7 +30,7 @@ has no trigger of its own.
      $get := function($i) { $number($val($type($r.response) = "array" ? $r.response[$i] : $lookup($r.response, $wc & $names[$i]))) };
      $a := $get(0) / 100; $p := $get(1) / 100; $q := $get(2) / 100;
      {
-       "course": "oee", "kind": "oeeResult", "ok": $not($exists($r.error)),
+       "course": "oee", "kind": "oeeResult", "ok": ($r.error = null or $not($exists($r.error))),
        "data": { "availability": $a, "performance": $p, "quality": $q, "oee": $a * $p * $q, "mesOee": $get(3), "error": $r.error }
      }
    )

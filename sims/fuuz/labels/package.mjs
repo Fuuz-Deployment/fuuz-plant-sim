@@ -13,7 +13,8 @@
  *                                                                                 learner would otherwise create by hand
  *
  * Selections (records that must exist in the source tenant when the package is exported): the module group and
- * module, the flows, the screen and its route. Not shipped: custom field definitions (setup.graphql), the sample label
+ * module, the data mappings (one per sample design: they must be in the source tenant, deployed), the flows, the screen
+ * and its route. Not shipped: custom field definitions (setup.graphql), the sample label
  * designs (labelsSeed creates them on the target), the printer device and the subscriptions (the learner's exercise).
  */
 import fs from 'node:fs';
@@ -44,6 +45,7 @@ export function packageDefinition() {
   const order = [
     ['ModuleGroup', p.moduleGroups, ['id', 'name', 'icon', 'description'], r => r.name],
     ['Module', p.modules, ['id', 'name', 'description', 'moduleGroupId'], r => r.name],
+    ['DataMapping', p.dataMappings, ['id', 'name', 'description', 'active', 'moduleId'], r => r.name],
     ['DataFlow', p.flows, FLOW_FIELDS, r => r.id],
     ['Screen', p.screens, ['id', 'name', 'description', 'active', 'edgeScreen', 'forceFullscreen', 'moduleId', 'substitutesScreenId', 'isWidget'], r => r.name],
     ['Route', p.routes, ['id', 'title', 'path', 'moduleId', 'screenId', 'isMenuAccessible', 'submenu', 'isFullscreen', 'navigateOnQuerystring', 'ignoreQuerystringKeys'], r => r.title]

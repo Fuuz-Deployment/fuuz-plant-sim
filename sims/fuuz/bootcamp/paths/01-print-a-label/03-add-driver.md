@@ -1,28 +1,27 @@
 ---
 title: Make sure the gateway has the TCP Printer driver
 minutes: 4
-page: deviceGateways
-deepLink: /system/internetOfThings/deviceGateways
+page: deviceDrivers
+deepLink: /system/internetOfThings/deviceDrivers
 routeConfirmed: true
 screenshot: shots/01-print-a-label/03-add-driver.png
 shot:
-  show: Device Gateways list with plant-sim-gateway selected, its Drivers tab open, TCP Printer in the list of installed drivers.
-  highlight: The TCP Printer row in the Drivers tab.
+  show: Device Drivers list filtered on the name TCP Printer, with the tcpPrinter row (type Printer).
+  highlight: The TCP Printer row.
 check: labels.driver
 ---
 A gateway runs one driver per kind of equipment: OPC UA, EtherNet/IP, Modbus, MQTT, HTTP. A network label printer
 needs the **TCP Printer** driver (`tcpPrinter`). It opens a TCP connection to port 9100 and sends the ZPL as is.
 
-The plant-sim gateway does not always have this driver. Check it before you create the printer.
+Drivers belong to the tenant, not to one gateway: a gateway downloads a driver when a device that uses it is linked
+to the gateway. Check that the tenant offers the driver before you create the printer.
 
 ## Steps
 
-1. Click **Open Device Gateways**.
-2. Open `plant-sim-gateway`.
-3. Open the drivers list of the gateway. Look for **TCP Printer**.
-4. If it is missing, add the **TCP Printer** driver to the gateway and save. The gateway downloads it the next time it
-   syncs. Restart the gateway container if it does not show up within two minutes.
-5. Click **Check my work**.
+1. Click **Open Device Drivers**.
+2. Type `TCP Printer` in the **Name** filter and click the magnifier. The row `tcpPrinter`, type **Printer**, is listed.
+3. There is nothing to add on the gateway. It downloads the driver when you link the printer device to it (next step).
+4. Click **Check my work**.
 
 ## You should see
 
@@ -32,5 +31,5 @@ say that the tenant offers the driver. It shows **Check** (warn) until then. Tha
 ## If it does not work
 
 - **This tenant offers no TCP Printer driver**: ask your Fuuz administrator to enable the driver for the tenant.
-- **The gateway has no TCP Printer driver**: the device exists but the gateway cannot load the driver. Add it to the
-  gateway (step 4) and restart the gateway.
+- **The gateway has no TCP Printer driver**: the device exists but the gateway has not loaded the driver yet. Wait two
+  minutes for the gateway to sync, then restart the gateway container if it still does not answer.

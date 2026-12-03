@@ -164,10 +164,19 @@ describe('mqtt-factory (factory-10, MQTT 3.1.1, aedes)', () => {
     const sim = app.ctx.sim;
     const ctl = sim.tags().find(t => t.address?.control === 'Sim_HistoricalBurst');
     sim.write(ctl.id, 70, 'client');   /* 70 back-filled DDATA per device: > 256 messages on Molding-GW */
+    /* decode each publish once: re-decoding the whole log every poll starves the sim on a slow CI runner */
+    const re = /^spBv1\.0\/ACME-Detroit\/(DDATA|DBIRTH|NDATA|DDEATH)\/Molding-GW/;
+    let seen = 0, prev = null, wrapped = false;
     await waitFor(rec.events, () => {
-      const s = pubs(rec.events, /^spBv1\.0\/ACME-Detroit\/(DDATA|DBIRTH|NDATA|DDEATH)\/Molding-GW/).map(dec).map(p => p.seq);
-      return s.some((v, i) => i && v === 0 && s[i - 1] === 255);
-    }, 15000, 'seq 255 → 0 on Molding-GW');
+      for (; seen < rec.events.length; seen++) {
+        const e = rec.events[seen];
+        if (e.kind !== 'publish' || !re.test(e.topic)) { continue; }
+        const v = dec(e).seq;
+        if (v === 0 && prev === 255) { wrapped = true; }
+        prev = v;
+      }
+      return wrapped;
+    }, 30000, 'seq 255 → 0 on Molding-GW');
     await sleep(300);
     const { ck } = verify(rec.events, GROUP, HOSTS);
     claim('tck-id-payloads-sequence-num-incrementing', ck.results.get('tck-id-payloads-sequence-num-incrementing').pass > 256, 'seq checked across a wrap');

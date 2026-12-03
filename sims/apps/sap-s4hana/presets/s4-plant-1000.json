@@ -1,0 +1,282 @@
+{
+  "title": "S/4HANA production (S4H/100)",
+  "description": "SAP S/4HANA (on-premise style) system S4H, client 100: plant 1000 brake plant (same master data, orders and stock as the sap-ecc simulator) behind the released OData V2 APIs, with embedded EWM warehouse 1010 managing storage location 0003. Live activity: planners, operators, warehouse and shipping users keep the orders, stock, bins and deliveries moving. Users RFC_FUUZ (full) and RFC_READ (read only).",
+  "device": {
+    "name": "S4-S4H",
+    "description": "SAP S/4HANA S4H, client 100, plant 1000, EWM warehouse 1010",
+    "identity": {
+      "vendor": "SAP (simulated)",
+      "product": "SAP S/4HANA",
+      "release": "2023 (simulated)",
+      "database": "In memory (simulated SAP HANA)"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261203",
+    "run": "run"
+  },
+  "settings": {
+    "sid": "S4H",
+    "client": "100",
+    "host": "sap-s4hana",
+    "users": [
+      {
+        "user": "RFC_FUUZ",
+        "password": "Fuuz-Sim-1",
+        "role": "full"
+      },
+      {
+        "user": "RFC_READ",
+        "password": "Fuuz-Sim-1",
+        "role": "read"
+      }
+    ],
+    "activity": true,
+    "activityIntervalS": 20,
+    "activityMaxOpenOrders": 6,
+    "activityMaxOpenDeliveries": 3,
+    "activityKeepDone": 100
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "OrdersCreated",
+      "name": "Orders.Created",
+      "description": "Production orders in status CRTD (not released, not flagged for deletion)",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Orders/Created"
+      }
+    },
+    {
+      "id": "OrdersReleased",
+      "name": "Orders.Released",
+      "description": "Released production orders not yet technically completed",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Orders/Released"
+      }
+    },
+    {
+      "id": "OrdersTeco",
+      "name": "Orders.TechnicallyCompleted",
+      "description": "Technically completed production orders",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Orders/TECO"
+      }
+    },
+    {
+      "id": "Confirmations",
+      "name": "Orders.Confirmations",
+      "description": "Production order confirmations posted (including reversals)",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Orders/Confirmations"
+      }
+    },
+    {
+      "id": "LastMaterialDocument",
+      "name": "Inventory.LastMaterialDocument",
+      "description": "Newest material document number",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "Inventory/LastMaterialDocument"
+      }
+    },
+    {
+      "id": "FinishedGoodsStock",
+      "name": "Inventory.FinishedGoodsStock",
+      "description": "Unrestricted stock in storage location 0003 (EWM-managed finished goods)",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Inventory/FG0003"
+      }
+    },
+    {
+      "id": "EwmBinStock",
+      "name": "Ewm.BinStock",
+      "description": "Quantity on all bins of EWM warehouse 1010",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Ewm/BinStock"
+      }
+    },
+    {
+      "id": "OpenWarehouseTasks",
+      "name": "Ewm.OpenTasks",
+      "description": "Warehouse tasks not yet confirmed",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Ewm/OpenTasks"
+      }
+    },
+    {
+      "id": "ConfirmedWarehouseTasks",
+      "name": "Ewm.ConfirmedTasks",
+      "description": "Warehouse tasks confirmed",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Ewm/ConfirmedTasks"
+      }
+    },
+    {
+      "id": "OpenDeliveries",
+      "name": "Shipping.OpenDeliveries",
+      "description": "Outbound deliveries without goods issue",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "Shipping/OpenDeliveries"
+      }
+    },
+    {
+      "id": "ODataRequests",
+      "name": "OData.Requests",
+      "description": "OData requests answered since start",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "OData/Requests"
+      }
+    },
+    {
+      "id": "ODataErrors",
+      "name": "OData.Errors",
+      "description": "OData requests answered with 4xx/5xx",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "OData/Errors"
+      }
+    },
+    {
+      "id": "ODataChanges",
+      "name": "OData.Changes",
+      "description": "Successful POST / PATCH / MERGE / PUT / DELETE requests",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "OData/Changes"
+      }
+    }
+  ],
+  "alarms": [],
+  "scenarios": [
+    {
+      "id": "app-server-down",
+      "name": "Application server down for 2 minutes",
+      "description": "Every OData call gets 503 from the ICM (no server available), then the system comes back.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "notRunning"
+          }
+        },
+        {
+          "atS": 120,
+          "action": "clearFaults"
+        }
+      ]
+    },
+    {
+      "id": "slow-system",
+      "name": "Slow Gateway response (1.5 s)",
+      "description": "Every OData call takes 1.5 s plus jitter for 5 minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 1500,
+              "jitterMs": 500
+            }
+          }
+        },
+        {
+          "atS": 300,
+          "action": "clearFaults"
+        }
+      ]
+    },
+    {
+      "id": "network-outage",
+      "name": "Network outage for 1 minute",
+      "description": "Connections are dropped for 60 s: callers see timeouts and resets, not SAP errors.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "commLoss"
+          }
+        },
+        {
+          "atS": 60,
+          "action": "clearFaults"
+        }
+      ]
+    }
+  ]
+}

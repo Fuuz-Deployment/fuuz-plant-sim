@@ -33,7 +33,7 @@ Copy each prompt into Claude Code.
 - Tenant `bootcamp301Sandbox` on the `build` environment, and tools such as `system_query_model`,
   `system_list_models` and `system_validate_graphql_statement`.
 - The four Bootcamp models (and any your colleagues built).
-- Eleven courses, from **Print a label** to **Enterprise meets plant floor**.
+- Twelve courses: eleven from **Print a label** to **Enterprise meets plant floor**, and the extra-credit EDI course.
 
 ## If it does not work
 
