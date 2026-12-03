@@ -10,7 +10,9 @@ courses with live prerequisite status, and Check my work runs.
 
 The two screens are standard canvas screens. Each shows one HTML page (`src/page/*`) in a frame, and the page talks to
 `bootcampApi` through a hidden bridge on the screen: a Text input, a Flow Button and its inline flow, and a reply
-field (`../lib/canvas-page.mjs`). build.mfgx does not run React sandbox screens, which the first version used.
+field (`../lib/canvas-page.mjs`). This is the HTML-element pattern of the device dashboards (`../dashboards`), and the
+pages use the same shared-ui kit (`kit.css`, `kit.js`). build.mfgx does not run React sandbox screens, which the
+first version used.
 
 | # | Course | Simulators | The learner builds |
 |---|---|---|---|

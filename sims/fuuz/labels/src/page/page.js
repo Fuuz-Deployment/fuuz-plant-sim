@@ -77,7 +77,7 @@
     var rows = S.rows.map(function (r) {
       var sub = [r.site, r.productFamily, r.stock ? (r.stock.widthDots / r.stock.dpi).toFixed(1) + ' x ' + (r.stock.heightDots / r.stock.dpi).toFixed(1) + ' in ' + r.stock.dpi + ' dpi' : '', r.source ? 'on ' + r.source : ''].filter(Boolean).join(' | ');
       return '<li class="' + (S.form && S.form.id === r.id ? 'sel' : '') + '" data-act="open" data-id="' + esc(r.id) + '"><div class="grow"><div class="' + (r.active ? '' : 'faded') + '">' + esc(r.name)
-        + (r.active ? '' : ' <span class="chip">inactive</span>') + '</div><div class="tiny muted">' + esc(sub) + '</div></div>'
+        + (r.active ? '' : ' ' + window.FzKit.pill('Inactive', { tone: 'offline', size: 'sm' })) + '</div><div class="tiny muted">' + esc(sub) + '</div></div>'
         + '<label class="switch" title="' + (r.active ? 'Deactivate (signals stop printing it)' : 'Activate') + '"><input type="checkbox" data-act="toggle" data-id="' + esc(r.id) + '"' + (r.active ? ' checked' : '') + '><span></span></label></li>';
     }).join('');
     return '<div class="card list"><div class="row pad8"><input class="in grow" id="search" placeholder="Search designs" value="' + esc(S.search) + '"><button class="btn small" data-act="add">Add</button></div>'
@@ -114,7 +114,7 @@
         + '<label class="row"><input type="checkbox" data-f="active"' + (f.active ? ' checked' : '') + '> Active (production signals print it)</label>' + vers + '</div>';
     }
     if (S.tab === 1) {
-      return '<div class="stack"><div class="row wrap" id="chips">' + chips(D) + '</div>'
+      return '<div class="stack"><div class="row wr" id="chips">' + chips(D) + '</div>'
         + '<textarea class="in mono big" rows="22" data-f="template" spellcheck="false">' + esc(f.template) + '</textarea>'
         + '<div class="tiny muted">ZPL with {{placeholder}} values. Values are escaped (^FH) so ^, ~ and _ in data cannot break the label. Formats on the Mapping tab: upper, digits:N, max:N, fixed:N, int, gs1 (adds the GS1 check digit).</div></div>';
     }
@@ -152,7 +152,7 @@
         + '<textarea class="in mono big' + (D.sampleOk ? '' : ' err') + '" rows="18" data-f="sampleText" spellcheck="false">' + esc(f.sampleText) + '</textarea><div class="tiny err-text" id="sampleErr">' + (D.sampleOk ? '' : 'Not valid JSON') + '</div></div>';
     }
     return '<div class="stack">' + (S.renders.length ? '' : '<div class="small muted">No labels printed from this design yet.</div>') + S.renders.map(function (r, i) {
-      var chip = r.printed ? '<span class="chip ok">printed on ' + esc(r.printerDeviceId) + '</span>' : r.printError ? '<span class="chip bad">print failed</span>' : '<span class="chip">not printed</span>';
+      var K = window.FzKit, chip = r.printed ? K.pill('Printed on ' + r.printerDeviceId, { tone: 'ok', dot: true }) : r.printError ? K.pill('Print failed', { tone: 'error', dot: true, title: r.printError }) : K.pill('Not printed', { tone: 'neutral' });
       return '<div class="card"><div class="row"><span class="small grow">' + esc((r.createdAt || '').slice(0, 19).replace('T', ' ')) + ' - v' + esc(r.version) + ' - ' + esc(r.source) + '</span>' + chip
         + '<button class="btn text small" data-act="showRender" data-i="' + i + '">Show</button></div>'
         + (r.printError ? '<div class="tiny err-text">' + esc(r.printError) + '</div>' : '')
@@ -163,7 +163,8 @@
   function chips(D) {
     var f = S.form;
     return '<span class="tiny">Placeholders:</span>' + (D.placeholders.length ? D.placeholders.map(function (p) {
-      return '<span class="chip ' + (f.bindings.some(function (b) { return b.name === p; }) ? 'outline' : 'warn') + '">{{' + esc(p) + '}}</span>';
+      var bound = f.bindings.some(function (b) { return b.name === p; });
+      return window.FzKit.pill('{{' + p + '}}', { tone: bound ? 'info' : 'warning', variant: 'outline', title: bound ? 'Bound' : 'Not bound to a field' });
     }).join('') : '<span class="tiny muted">none - write {{name}} inside a ^FD field</span>');
   }
 
@@ -177,7 +178,7 @@
   function renderPreview(D) {
     var n = D.norm, out = '<div class="row"><b class="grow">Preview</b><div class="seg"><button class="' + (S.previewMode === 'sample' ? 'on' : '') + '" data-act="mode" data-m="sample">Sample values</button>'
       + '<button class="' + (S.previewMode === 'event' ? 'on' : '') + '" data-act="mode" data-m="event"' + (S.eventZpl ? '' : ' disabled') + '>Event</button></div></div>'
-      + '<div class="row wrap"><button class="btn outline small" data-act="test" data-w="sample"' + (S.busy || !n.ok ? ' disabled' : '') + '>Test with sample</button>'
+      + '<div class="row wr"><button class="btn outline small" data-act="test" data-w="sample"' + (S.busy || !n.ok ? ' disabled' : '') + '>Test with sample</button>'
       + '<button class="btn outline small" data-act="test" data-w="last"' + (S.busy || !n.ok || !S.renders.some(function (r) { return r.event; }) ? ' disabled' : '') + '>Test with last event</button>'
       + '<button class="btn small sec" data-act="print"' + (S.busy || !S.form.id ? ' disabled' : '') + '>Print now</button></div>';
     if (S.previewMode === 'event' && S.eventZpl) { out += '<div class="tiny muted">' + esc(S.eventZpl.note) + '</div>'; }

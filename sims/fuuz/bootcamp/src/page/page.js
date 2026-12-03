@@ -17,7 +17,8 @@
     });
   }
   function msg(e) { return (e && e.message) || String(e); }
-  function chip(status, label) { var s = status || 'open'; return '<span class="chip s-' + esc(s) + '">' + esc(label || STATUS_LABEL[s] || s) + '</span>'; }
+  var TONE = { pass: 'ok', attested: 'ok', fail: 'error', warn: 'warning', attest: 'info', open: 'neutral' };
+  function chip(status, label) { var s = status || 'open'; return window.FzKit.pill(label || STATUS_LABEL[s] || s, { tone: TONE[s] || 'neutral', variant: s === 'open' ? 'outline' : 'soft', dot: s !== 'open', size: 'sm' }); }
   function bar(pct) { return '<div class="bar"><div style="width:' + Math.max(0, Math.min(100, pct)) + '%"></div></div>'; }
   function resultBox(r) {
     var out = '<div class="card result"><div class="row">' + chip(r.status) + '<b>' + esc(r.title) + '</b></div>';
@@ -61,12 +62,17 @@
     var shared = (home.prereqs.landing || []).map(function (id) { return byId[id]; }).filter(Boolean);
     var failing = shared.filter(function (c) { return c.status !== 'pass'; });
     var out = '<div class="page"><h1>Bootcamp 301</h1><p class="muted">Nine integrations on the plant simulators. Each course walks you through the build step by step, tells you exactly what to name things, and checks your work.</p>';
-    out += '<div class="card"><div class="row"><h2 class="grow">Prerequisites</h2>'
-      + (S.checks ? '<span class="small muted">' + (shared.length - failing.length) + ' of ' + shared.length + ' ready</span>' : '')
+    /* collapsed by default; open by itself when a check fails or is missing (a "confirm" item alone keeps it closed),
+       until the learner opens or closes it */
+    var problems = failing.filter(function (c) { return c.status === 'fail' || c.status === 'warn'; });
+    var open = S.preOpen != null ? S.preOpen : !!(problems.length || S.checkError);
+    out += '<div class="card prereqs' + (open ? ' open' : '') + '"><div class="row">'
+      + '<button class="pre-toggle grow" data-act="togglePre" aria-expanded="' + open + '"><span class="chev" aria-hidden="true">▸</span><h2>Prerequisites</h2></button>'
+      + (S.checks ? (problems.length ? chip('fail', problems.length + ' missing') : '') + '<span class="small muted">' + (shared.length - failing.length) + ' of ' + shared.length + ' ready</span>' : '')
       + '<button class="btn outline small" data-act="recheck"' + (S.checking ? ' disabled' : '') + '>' + (S.checking ? 'Checking…' : 'Check again') + '</button></div>';
-    if (S.checking && !S.checks) { out += '<div class="bar busy"><div></div></div>'; }
+    if (S.checking) { out += '<div class="bar busy"><div></div></div>'; }
     out += alertBox(S.checkError);
-    if (S.checks) { out += '<div class="grid">' + failing.concat(shared.filter(function (c) { return c.status === 'pass'; })).map(resultBox).join('') + '</div>'; }
+    if (S.checks && open) { out += '<div class="grid">' + failing.concat(shared.filter(function (c) { return c.status === 'pass'; })).map(resultBox).join('') + '</div>'; }
     out += '</div><div class="grid courses">';
     out += home.courses.map(function (c) {
       var pre = byId[home.prereqs.courses[c.id]];
@@ -165,7 +171,7 @@
       out += '<div class="card"><div class="row">' + step.actions.map(function (k) { return '<button class="btn outline warn" data-act="mark" data-kind="' + esc(k) + '"' + (K.busy ? ' disabled' : '') + '>' + esc(MARK_LABEL[k] || k) + '</button>'; }).join('')
         + '</div>' + (K.note ? '<div class="small">' + esc(K.note) + '</div>' : '') + '</div>';
     }
-    out += '<div class="card"><div class="row wrap"><button class="btn ok" data-act="check"' + (K.busy ? ' disabled' : '') + '>' + (K.busy ? 'Checking…' : 'Check my work') + '</button>';
+    out += '<div class="card"><div class="row wr"><button class="btn ok" data-act="check"' + (K.busy ? ' disabled' : '') + '>' + (K.busy ? 'Checking…' : 'Check my work') + '</button>';
     if (isAttest) { out += '<label class="row"><input type="checkbox" data-act="attest"' + (prog && prog.status === 'attested' ? ' checked' : '') + (K.busy ? ' disabled' : '') + '> Mark as done</label>'; }
     out += '<span class="grow"></span><button class="btn text small" data-act="evidence">What my flows recorded</button>'
       + '<button class="btn text small" data-act="prev"' + (K.sel === 0 ? ' disabled' : '') + '>Previous</button>'
@@ -193,6 +199,7 @@
     var act = t.getAttribute('data-act');
     if (act === 'retry') { start(); }
     else if (act === 'recheck') { runPrereqs(); }
+    else if (act === 'togglePre') { S.preOpen = !t.closest('.prereqs').classList.contains('open'); render(); }
     else if (act === 'open') { S.view = { course: t.getAttribute('data-course') }; loadCourse(S.view.course); }
     else if (act === 'back') { S.view = {}; K = null; render(); start(); }
     else if (act === 'step') { select(Number(t.getAttribute('data-i'))); }

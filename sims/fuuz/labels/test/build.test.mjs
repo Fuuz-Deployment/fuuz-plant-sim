@@ -77,10 +77,13 @@ test('screen: canvas page over the screen bridge, with the flows\' core and the 
   const html = screenPage();
   assert.doesNotMatch(html.replace(/var LABEL_CORE[\s\S]*?\n\}\)\(\);/, ''), /\bmutation\s+[A-Z]/);
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-  assert.equal(scripts.length, 3);
+  /* config, the shared-ui kit (as the device dashboards use it), the bridge, the page */
+  assert.equal(scripts.length, 4);
   for (const js of scripts) { new Function(js); }
+  assert.match(scripts[1], /window\.FzKit\s*=/);
+  assert.match(html, /--mes-bg-card/);
   /* the page's copy of the core is the flows' core, and the renderer draws a label */
-  const lib = new Function('var window = {}, document = {};' + scripts[2].split('(function () {\n\'use strict\';')[0] + '\nreturn { core: LABEL_CORE, zpl: ZPL };')();
+  const lib = new Function('var window = {}, document = {};' + scripts[3].split('(function () {\n\'use strict\';')[0] + '\nreturn { core: LABEL_CORE, zpl: ZPL };')();
   assert.deepEqual(Object.keys(lib.core), Object.keys(CORE));
   assert.match(lib.zpl.renderZpl('^XA^FO10,10^A0N,30,30^FDHi^FS^XZ', { widthDots: 400, heightDots: 200, dpmm: 8, dpi: 203 }).svg, /^<svg/);
 });

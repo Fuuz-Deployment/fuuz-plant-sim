@@ -15,7 +15,13 @@
  * (native value setter and an input event), clicks the Flow Button, and reads the reply field until the reply with its
  * request id appears. Calls run one at a time. The Flow Button adds the signed-in user's id ($metadata.user.id) to every
  * payload as userId. The page makes no API calls of its own.
+ * Every page carries the shared-ui kit's HTML port from ../dashboards (kit.css tokens and components, kit.js as
+ * window.FzKit), so it looks like the device dashboards, and picks light or dark the same way they do.
  */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };
 const node = (resolvedName, props, name, parent, nodes = [], isCanvas = true) => ({ type: { resolvedName }, isCanvas, props, displayName: resolvedName, custom: { elementName: name }, parent, hidden: false, nodes, linkedNodes: {} });
@@ -74,12 +80,22 @@ export function bridgeJs(prefix) {
     el.dispatchEvent(new P.Event('change', { bubbles: true }));
   }
   var seq = 0, chain = Promise.resolve();
-  function once(payload, timeoutMs) {
-    var id = 'r' + Date.now().toString(36) + '-' + (++seq);
+  /* type the request and make sure it is still there: the bridge form can finish loading after the page starts and
+     clear the input, and then the button would send an empty request */
+  function settle(text, tries) {
+    var el = input();
+    if (el.value !== text) { type(el, text); }
+    return wait(350).then(function () {
+      if (input().value === text || tries <= 0) { return; }
+      return settle(text, tries - 1);
+    });
+  }
+  function once(payload, timeoutMs, retries) {
+    var id = 'r' + Date.now().toString(36) + '-' + (++seq), text = JSON.stringify(Object.assign({}, payload, { __rid: id })), before = '';
     return ready(Date.now() + 20000).then(function () {
-      type(input(), JSON.stringify(Object.assign({}, payload, { __rid: id })));
-      return wait(350);
+      return settle(text, 5);
     }).then(function () {
+      before = replyText();
       var b = button(); if (b.disabled) { return wait(500).then(function () { button().click(); }); }
       b.click();
     }).then(function () {
@@ -87,6 +103,8 @@ export function bridgeJs(prefix) {
       function poll() {
         var t = replyText(), m = null;
         if (t && t.charAt(0) === '{') { try { m = JSON.parse(t); } catch (e) { m = null; } }
+        /* an answer with no request id: the button sent an empty request (the input was cleared); send it again */
+        if (m && !m.__rid && t !== before && (retries || 0) < 2) { return wait(300).then(function () { return once(payload, timeoutMs, (retries || 0) + 1); }); }
         if (m && m.__rid === id) {
           var r = m.res;
           for (var k = 0; k < 2; k++) { if (r && typeof r === 'object' && !Array.isArray(r) && r.data && typeof r.data === 'object' && Object.keys(r).length <= 2) { r = r.data; } }
@@ -118,11 +136,14 @@ export function bridgeJs(prefix) {
     } catch (e) { /* not same-origin */ }
   }
   setInterval(fit, 500);
-  /* dark when the screen behind the frame is dark */
-  try {
-    var bg = P.getComputedStyle(D.body).backgroundColor.match(/\\d+/g);
-    if (bg && (Number(bg[0]) + Number(bg[1]) + Number(bg[2])) / 3 < 100) { document.documentElement.className += ' dark'; }
-  } catch (e) { /* default light */ }
+  /* theme, as the device dashboards pick it: the app's ThemeMode setting, else dark when the screen behind is dark */
+  var mode = '';
+  try { mode = String(JSON.parse(P.localStorage.getItem('settings') || '{}').ThemeMode || '').toLowerCase(); } catch (e) { mode = ''; }
+  if (mode !== 'light' && mode !== 'dark') {
+    try { var bg = P.getComputedStyle(D.body).backgroundColor.match(/\\d+/g); mode = bg && (Number(bg[0]) + Number(bg[1]) + Number(bg[2])) / 3 < 100 ? 'dark' : 'light'; } catch (e) { mode = 'light'; }
+  }
+  document.documentElement.setAttribute('data-theme', mode);
+  if (mode === 'dark') { document.documentElement.className += ' dark'; }
   /* a link that opens in a new tab of the app (from the screen's document: the frame's sandbox has no popups) */
   function open(url) {
     try { var a = D.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; D.body.appendChild(a); a.click(); a.remove(); }
@@ -143,11 +164,17 @@ export function bridgeJs(prefix) {
 })();`;
 }
 
-/* the page document: <head> with css, the config, the bridge and the page script */
+/* the shared-ui kit's HTML port, as the device dashboards use it (tokens, cards, pills, tables; window.FzKit) */
+const KIT = p => fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dashboards', p), 'utf8');
+export const kitCss = () => KIT('kit.css');
+export const kitJs = () => KIT('kit.js');
+
+/* the page document: <head> with the kit's css and the page's, then the config, the kit, the bridge and the page script */
 export function pageHtml({ title, css, config, configVar, js, prefix }) {
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title>'
-    + '<style>' + css.split('\n').map(l => l.trim()).join('') + '</style></head><body><div id="root"></div>'
+    + '<style>' + (kitCss() + '\n' + css).split('\n').map(l => l.trim()).join('') + '</style></head><body><div id="root"></div>'
     + '<script>window.' + configVar + '=' + escScript(JSON.stringify(config)) + ';</script>'
+    + '<script>' + escScript(slim(kitJs())) + '</script>'
     + '<script>' + escScript(slim(bridgeJs(prefix))) + '</script>'
     + '<script>' + escScript(slim(js)) + '</script></body></html>';
 }

@@ -88,7 +88,7 @@ rebuilt for its id. Three tools, all in this folder:
 | Tool | What it does |
 |---|---|
 | `gateway.mjs` | `SIMS_GATEWAY=<id>` makes every build that reads its `config.json` through it (Labels, Historian, S/4HANA, Bootcamp 301) and the Bootcamp course text name that gateway. Unset, nothing changes. |
-| `lib/canvas-page.mjs` | A canvas screen that shows one HTML page in a frame and lets it call an API flow through a hidden bridge (Text input, Flow Button with its inline flow, reply field). Used by Label Designs and both Bootcamp screens, because build.mfgx does not run React sandbox screens. |
+| `lib/canvas-page.mjs` | A canvas screen that shows one HTML page in a frame and lets it call an API flow through a hidden bridge (Text input, Flow Button with its inline flow, reply field), styled with the dashboards' shared-ui kit. Used by Label Designs and both Bootcamp screens, because build.mfgx does not run React sandbox screens. |
 | `retarget-gateway.mjs` | Copies exported `.fuuz` files with `plant-sim-gateway` and `sims-logix-gateway` replaced by the new id. Same name and version, so later upgrades apply. `--drop-models` leaves out records another package already installed. |
 | `tenant-emit.mjs` | For packages with no `.fuuz` export yet: one GraphQL document per build (`<name>.graphql` + `.variables.json`) to run in the tenant's API Explorer, plus `<name>.datamodels.json` for the MCP data model tool. Keep its output outside the repository: device headers carry the simulators' passwords. |
 

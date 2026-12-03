@@ -70,7 +70,9 @@ generated copies in the page:
 - `lib/render.mjs` as `ZPL.renderZpl`.
 
 All data goes through the `labelsDesignApi` flow, by way of a hidden bridge on the screen (a Text input, a Flow Button
-and its inline flow, and a reply field; see `../lib/canvas-page.mjs`). The page has no GraphQL of its own. The first
+and its inline flow, and a reply field; see `../lib/canvas-page.mjs`), the HTML-element pattern of the device
+dashboards, styled with their shared-ui kit (`../dashboards/kit.css`, `kit.js`). The page has no GraphQL of its own,
+and the label preview is drawn in the page (`lib/render.mjs`), with no call to a printer or the platform. The first
 version was a React sandbox screen, which build.mfgx does not run.
 
 What the screen does:

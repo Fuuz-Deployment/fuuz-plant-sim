@@ -49,8 +49,11 @@ test('screens: canvas page over the screen bridge, no GraphQL, one start view pe
     assert.match(html, new RegExp('"startView":"' + view + '"'));
     assert.doesNotMatch(html, /\bquery\s+[A-Z]\w*\s*[({]|mutation\s+[A-Z]/);
     const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-    assert.equal(scripts.length, 3);
+    /* config, the shared-ui kit (as the device dashboards use it), the bridge, the page */
+    assert.equal(scripts.length, 4);
     for (const js of scripts) { new Function(js); }
+    assert.match(scripts[1], /window\.FzKit\s*=/);
+    assert.match(html, /--mes-bg-card/);
     assert.match(d.bcPageForm.props.query.dataTransform.transform, /srcdoc=/);
     assert.deepEqual(sc.flowIds, ['bootcampApi']);
   }
