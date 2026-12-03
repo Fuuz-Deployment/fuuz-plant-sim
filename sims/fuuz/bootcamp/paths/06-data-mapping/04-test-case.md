@@ -6,8 +6,8 @@ deepLink: /system/orchestration/dataMappings
 routeConfirmed: true
 screenshot: shots/06-data-mapping/04-test-case.png
 shot:
-  show: The Test Cases tab of bootcampPostingToProductionRecord with asmZeroOneSample passing (green), and the Deploy button.
-  highlight: The passing test case and the Deploy button.
+  show: The Data Mapper for bootcampPostingToProductionRecord with the test case asmZeroOneSample open (input payload and expected output), its Mapping Result in the console, and the Deploy button.
+  highlight: The test case, its expected output, the Mapping Result output and the Deploy button.
 check: mapping.deployed
 ---
 A test case pins down what the mapping must do. When someone changes the mapping later, the test case tells them if
@@ -15,8 +15,8 @@ they broke it.
 
 ## Steps
 
-1. In the mapping, open **Test Cases** and add one with the name in **Name it exactly**.
-2. Input:
+1. In the mapping's **Test Cases** panel, click **+** (Add a new test case) and use the name in **Name it exactly**.
+2. Input Payload:
 
    ```
    { "topic": "acme/detroit/assembly/line1/asm-01/PostProduction",
@@ -24,15 +24,16 @@ they broke it.
        "context": { "Quantity": 50, "Cases": 5, "PartNumber": "BRK-4410-A", "WorkOrder": "WO-260412", "Station": "ASM-01", "TotalCount": 600 } } }
    ```
 
-3. Expected output:
+3. Expected Output:
 
    ```
    { "site": "DETROIT", "workOrder": "WO-260412", "partNumber": "BRK-4410-A", "quantity": 50, "station": "ASM-01",
-     "postedAt": "2026-12-03T14:05:00.000Z", "posting": "ASM01_Label #12" }
+     "postedAt": "2026-12-03T14:05:00.000Z", "posting": "ASM01_Label" }
    ```
 
-4. Run the test case. It passes.
-5. Click **Deploy**.
+4. Save the test case, then run it (the play button of the Test Cases panel). The console shows the **Mapping
+   Result**: its `output` is the expected output.
+5. Click **Deploy** (the upload button at the right of the Data Mapper's toolbar).
 6. Click **Check my work**.
 
 ## Name it exactly

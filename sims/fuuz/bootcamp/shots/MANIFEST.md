@@ -60,8 +60,8 @@ build.mjs` embeds every PNG it finds.
 | # | File | Page (open this) | What is on screen | Highlight |
 |---|---|---|---|---|
 | 24 | `shots/06-data-mapping/02-sample.png` | `/system/orchestration/eventExplorer` | Event Explorer on sims.simsMqttFactory.uns with a message from acme/detroit/assembly/line1/asm-01/PostProduction expanded. | The topic and the context object of the PostProduction message. |
-| 25 | `shots/06-data-mapping/03-create-mapping.png` | `/system/orchestration/dataMappings` | Data mapping editor for bootcampPostingToProductionRecord with the input schema, the output schema and the mapping expression. | The mapping expression. |
-| 26 | `shots/06-data-mapping/04-test-case.png` | `/system/orchestration/dataMappings` | The Test Cases tab of bootcampPostingToProductionRecord with asmZeroOneSample passing (green), and the Deploy button. | The passing test case and the Deploy button. |
+| 25 | `shots/06-data-mapping/03-create-mapping.png` | `/system/orchestration/dataMappings` | Data Mapper for bootcampPostingToProductionRecord with the input schema, the Constant "site: DETROIT", the Formula "quantity" and the output schema, every field linked. | The Constant "site: DETROIT" and the Formula "quantity". |
+| 26 | `shots/06-data-mapping/04-test-case.png` | `/system/orchestration/dataMappings` | The Data Mapper for bootcampPostingToProductionRecord with the test case asmZeroOneSample open (input payload and expected output), its Mapping Result in the console, and the Deploy button. | The test case, its expected output, the Mapping Result output and the Deploy button. |
 | 27 | `shots/06-data-mapping/05-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampPostingMapper (Integration) with Device Subscription on sims.simsMqttFactory.uns, Transform "Decode", If/Else "PostProduction?", Data Mapping node, Transform "Evidence" and Execute Flow "Record". | The If/Else condition and the Data Mapping node. |
 
 ## 7. Keyless web APIs
