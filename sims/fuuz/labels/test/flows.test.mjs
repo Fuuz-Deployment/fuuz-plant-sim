@@ -1,0 +1,171 @@
+/* the flows' node graphs run end to end (test/engine.mjs: real JSONata, the JS nodes without Map/Set/Date, a mock tenant) */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { labelsPrint, labelsOnSignal, labelsSeed, labelsDesignApi, signalFlow, SEEDS, ID } from '../src/flows.mjs';
+import { FORMATS, SOURCES, designInput } from '../formats/index.mjs';
+import { runFlow, memoryTenant } from './engine.mjs';
+
+const PRINTER = 'labelsZebraLine1';
+function tenant(opts = {}) {
+  const t = memoryTenant({ designs: SEEDS.map(s => ({ ...s, design: { ...s.design, printerDeviceId: opts.printer === false ? null : PRINTER } })), printers: [{ id: PRINTER, name: 'Zebra', deviceDriverId: 'tcpPrinter', active: true }], ...opts });
+  for (const f of [labelsPrint(), labelsOnSignal(), labelsSeed(), labelsDesignApi(), ...SOURCES.map(signalFlow)]) { t.flows[f.id] = f; }
+  const cheese = FORMATS.find(f => f.sample.read);
+  t.deviceAnswers.plcReadTags = () => cheese.sample.read;
+  return t;
+}
+const byId = id => FORMATS.find(f => f.id === id);
+
+for (const f of FORMATS) {
+  test(`signal: ${f.trigger.device} -> labelsSignal flow -> one label printed, recorded${f.trigger.ack ? ', acknowledged' : ''}`, async () => {
+    const t = tenant();
+    const s = SOURCES.find(x => x.device === f.trigger.device);
+    const sig = signalFlow(s);
+    const r = await runFlow({ ...sig, nodes: [{ id: 'req', type: 'request', data: { nextNodes: ['call'] } }, ...sig.nodes.filter(n => n.type !== 'deviceSubscription')] }, f.sample.message, t);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.printed, 1, JSON.stringify(r));
+    const prints = t.calls.device.filter(c => c.functionId === 'printerPrintRaw');
+    assert.equal(prints.length, 1);
+    assert.equal(prints[0].deviceId, PRINTER);
+    assert.match(prints[0].request.filename, /\.zpl$/);
+    assert.match(prints[0].request.data, /^\^XA[\s\S]*\^XZ\s*$/);
+    for (const want of Object.values(f.sample.expect)) { assert.ok(prints[0].request.data.includes(want.replace(/[_^~]/g, c => '_' + c.charCodeAt(0).toString(16).toUpperCase())), `ZPL holds ${want}`); }
+    assert.equal(t.db.renders.length, 1);
+    const rec = t.db.renders[0];
+    assert.equal(rec.documentDesignId, f.id);
+    assert.equal(rec.documentRenderFormatId, 'Zpl');
+    assert.equal(rec.metadata.printed, true);
+    assert.equal(rec.metadata.source, 'signal');
+    const acks = t.calls.device.filter(c => c.functionId === f.trigger.ack?.functionId);
+    assert.equal(acks.length, f.trigger.ack ? 1 : 0);
+    if (f.trigger.read) { assert.equal(t.calls.device.filter(c => c.functionId === f.trigger.read.functionId).length, 1); }
+
+    /* the same message again: nothing new (change) / counter not moved on (everyN) */
+    const again = await runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: f.sample.message }, t);
+    assert.equal(again.printed, 0);
+    assert.equal(t.db.renders.length, 1);
+  });
+}
+
+test('signal: no printer configured -> recorded, not printed, PLC not acknowledged wrongly', async () => {
+  const t = tenant({ printer: false });
+  const f = byId('zplLabel_BourbonPalletBardstown');
+  const r = await runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: f.sample.message }, t);
+  assert.equal(r.ok, true);
+  assert.equal(r.printed, 0);
+  assert.equal(r.labels, 1);
+  assert.equal(t.db.renders[0].metadata.printed, false);
+  assert.equal(t.calls.device.filter(c => c.functionId === 'printerPrintRaw').length, 0);
+  assert.equal(t.calls.device.filter(c => c.functionId === 'modbusWriteCoils').length, 1, 'recorded without a printer still releases the posting');
+});
+
+test('signal: printer error -> recorded with the error, PLC not acknowledged', async () => {
+  const t = tenant();
+  t.deviceAnswers.printerPrintRaw = () => ({ error: { message: 'ECONNREFUSED 10.0.0.5:9100' } });
+  const f = byId('zplLabel_BourbonPalletBardstown');
+  const r = await runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: f.sample.message }, t);
+  assert.equal(r.ok, false);
+  assert.equal(r.results[0].printError, 'ECONNREFUSED 10.0.0.5:9100');
+  assert.equal(t.db.renders[0].metadata.printError, 'ECONNREFUSED 10.0.0.5:9100');
+  assert.equal(t.calls.device.filter(c => c.functionId === 'modbusWriteCoils').length, 0);
+});
+
+test('signal: inactive design does not print; unknown device answers nothing listens', async () => {
+  const t = tenant();
+  const f = byId('zplLabel_VinTagSpartanburg');
+  t.db.designs.get(f.id).active = false;
+  const r = await runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: f.sample.message }, t);
+  assert.equal(r.printed, 0);
+  assert.match(r.reason, /No active label design/);
+  const r2 = await runFlow(t.flows[ID.onSignal], { device: 'simsOther', message: { topic: 'x.y', value: 1 } }, t);
+  assert.equal(r2.printed, 0);
+});
+
+test('labelsPrint: dry run of an unsaved design (screen preview) prints and records nothing', async () => {
+  const t = tenant();
+  const f = byId('zplLabel_CheddarPalletSscc');
+  const r = await runFlow(t.flows[ID.print], { designId: '__unsaved__', design: SEEDS.find(s => s.id === f.id).design, message: f.sample.message, read: f.sample.read, dryRun: true }, t);
+  assert.equal(r.ok, true);
+  assert.equal(r.dryRun, true);
+  assert.deepEqual(r.missing, []);
+  assert.match(r.zpl, /006141410000000128/);
+  assert.equal(t.calls.device.length, 0);
+  assert.equal(t.db.renders.length, 0);
+});
+
+test('labelsPrint: values missing -> refused, unless allowMissing', async () => {
+  const t = tenant();
+  const vin = SEEDS.find(s => s.id === 'zplLabel_VinTagSpartanburg').design;
+  const given = Object.fromEntries(vin.bindings.filter(b => b.name !== 'vin').map(b => [b.name, b.sample]));
+  const r = await runFlow(t.flows[ID.print], { designId: 'zplLabel_VinTagSpartanburg', values: given }, t);
+  assert.equal(r.ok, false);
+  assert.equal(r.stage, 'values');
+  assert.deepEqual(r.missing, ['vin']);
+  const r2 = await runFlow(t.flows[ID.print], { designId: 'zplLabel_VinTagSpartanburg', values: given, allowMissing: true }, t);
+  assert.equal(r2.ok, true);
+  assert.equal(r2.printed, true);
+});
+
+test('labelsDesignApi: seed (idempotent), list, get, save new (1.0.0) and again (1.0.1), setActive, print now', async () => {
+  const t = memoryTenant({ printers: [{ id: PRINTER, name: 'Zebra', deviceDriverId: 'tcpPrinter', active: true }] });
+  for (const f of [labelsPrint(), labelsOnSignal(), labelsSeed(), labelsDesignApi()]) { t.flows[f.id] = f; }
+  t.db.formats.clear();
+  t.customFieldsMissing = true;
+  const api = (action, x = {}) => runFlow(t.flows[ID.api], { action, ...x }, t);
+
+  const s1 = await api('seed');
+  assert.equal(s1.created.length, 5);
+  assert.ok(t.db.formats.has('Zpl'), 'the Zpl render format was created');
+  assert.match(s1.warnings.join(' '), /custom fields were not written/);
+  const s2 = await api('seed');
+  assert.equal(s2.created.length, 0);
+  assert.equal(s2.existing.length, 5);
+
+  t.customFieldsMissing = false;
+  const list = await api('list');
+  assert.equal(list.rows.length, 5);
+  assert.ok(list.rows.every(r => r.deployed && r.site && r.stock && r.source));
+  assert.equal((await api('list', { search: 'Cheddar' })).rows.length, 1);
+
+  const input = { ...designInput(byId('zplLabel_AsmCaseLabel') || FORMATS[4]), name: 'Detroit case label B', active: true };
+  const saved = await api('save', { id: null, design: input });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  assert.equal(saved.created, true);
+  assert.equal(saved.number, '1.0.0');
+  assert.match(saved.id, /^zplLabel_Detroit_case_label_B/);
+  assert.equal(t.db.designs.get(saved.id).customFields.labelSourceDevice, 'simsMqttFactory');
+  const again = await api('save', { id: saved.id, design: { ...input, notes: 'bigger part number' } });
+  assert.equal(again.number, '1.0.1');
+
+  const bad = await api('save', { id: null, design: { name: '', template: 'x' } });
+  assert.equal(bad.ok, false);
+  assert.ok(bad.errors.length > 0);
+
+  const off = await api('setActive', { id: saved.id, active: false });
+  assert.equal(off.active, false);
+
+  const pr = await api('print', { designId: 'zplLabel_VinTagSpartanburg', message: byId('zplLabel_VinTagSpartanburg').sample.message, printerDeviceId: PRINTER });
+  assert.equal(pr.ok, true, JSON.stringify(pr));
+  assert.equal(pr.printed, true);
+  const got = await api('get', { id: 'zplLabel_VinTagSpartanburg' });
+  assert.equal(got.ok, true);
+  assert.equal(got.renders.length, 1);
+  assert.equal(got.renders[0].source, 'manual');
+  assert.match(got.renders[0].zpl, /5ACR5S2A8VS104233/);
+  assert.equal(got.renders[0].event.value, '5ACR5S2A8VS104233');
+  assert.equal(got.versions[0].live, true);
+
+  const lk = await api('lookups');
+  assert.equal(lk.printers[0].id, PRINTER);
+  assert.equal((await api('nope')).ok, false);
+});
+
+test('labelsDesignApi preview: the server result for the last event from the history', async () => {
+  const t = tenant();
+  const f = byId('zplLabel_MilkCaseDetroit');
+  await runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: f.sample.message }, t);
+  const got = await runFlow(t.flows[ID.api], { action: 'get', id: f.id }, t);
+  const pv = await runFlow(t.flows[ID.api], { action: 'preview', designId: f.id, design: got.design, event: got.renders[0].event }, t);
+  assert.equal(pv.ok, true);
+  assert.equal(pv.dryRun, true);
+  for (const want of Object.values(f.sample.expect)) { assert.ok(pv.zpl.includes(want)); }
+});

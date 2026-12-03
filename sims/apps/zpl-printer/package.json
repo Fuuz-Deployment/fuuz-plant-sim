@@ -1,0 +1,16 @@
+{
+  "name": "@plant-sim/zpl-printer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ZPL label printer simulator: raw TCP 9100, renders and keeps every label, answers ~HS, can go paper out / ribbon out / head open / paused / offline.",
+  "main": "src/main.mjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0"
+  }
+}

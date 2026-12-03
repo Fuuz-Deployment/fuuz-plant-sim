@@ -1,0 +1,10 @@
+{
+  "name": "@fuuz-plant-sim/labels",
+  "private": true,
+  "type": "module",
+  "description": "Plant Sim Labels: ZPL label designs on DocumentDesign, a React screen with a live preview, event-driven print flows. jsonata resolves from sims/node_modules.",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "build": "node build.mjs && node package.mjs"
+  }
+}
