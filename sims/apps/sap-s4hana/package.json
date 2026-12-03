@@ -5,12 +5,19 @@
   "description": "SAP S/4HANA (on-premise style) simulator with embedded EWM: the released OData V2 APIs (API_PRODUCTION_ORDER_2_SRV, API_PROD_ORDER_CONFIRMATION_2_SRV, API_MATERIAL_DOCUMENT_SRV, API_WAREHOUSE_ORDER_TASK …) with production, goods movement and warehouse logic behind them, on the sap-ecc simulator's plant 1000.",
   "type": "module",
   "license": "Apache-2.0",
-  "engines": { "node": ">=22" },
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "metadata": "node tools/make-metadata.mjs",
     "seed": "node tools/make-seed.mjs",
-    "start": "node src/server.mjs",
-    "test": "node tools/make-seed.mjs --if-missing && node --test --test-reporter=spec \"test/*.test.mjs\""
+    "start": "node src/main.mjs",
+    "test": "node tools/make-seed.mjs --if-missing && node --test --test-reporter=spec \"test/*.test.mjs\"",
+    "start:odata-only": "node src/server.mjs"
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0"
   },
   "devDependencies": {
     "jsonata": "2.3.0"

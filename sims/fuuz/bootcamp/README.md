@@ -1,7 +1,8 @@
 # Bootcamp 301: integration courses on the plant simulators
 
-Eleven hands-on courses that teach Fuuz integration on the fuuz-plant-sim simulators. In courses 1 to 9 learners build
-by hand. In courses 10 and 11 Claude builds over MCP and the learner writes the prompts, reviews and verifies. Learners get a landing page with
+Eleven hands-on courses that teach Fuuz integration on the fuuz-plant-sim simulators, plus an extra-credit EDI course
+(12). In courses 1 to 9 and 12 learners build by hand. In courses 10 and 11 Claude builds over MCP and the learner
+writes the prompts, reviews and verifies. Learners get a landing page with
 their progress and a prerequisite panel, and a course viewer. The viewer walks each step with a screenshot, the exact
 names to use, a link to the right page and a **Check my work** button.
 
@@ -28,6 +29,7 @@ first version used.
 | 9 | Cut the cord | opcua-mes, netctl | Store-and-forward subscription `bootcamp.simsMesOpcua.MesTimeBuffered`, Integration flow `bootcampCordRecorder` |
 | 10 | Connect Claude to your tenant | none | Fuuz for VS Code with an API key, Claude Code registered through the local auth proxy, prompts on their own `BootcampProgress` (progress, minutes per course), saved script `bootcampCourseTimes` (by Claude) |
 | 11 | Enterprise meets plant floor | sap-s4hana, opcua-food-plant | By Claude over MCP: models `BootcampOrderTracker`, `BootcampProductionCount`; System flows `bootcampFloorOrderPull`, `bootcampFloorOrderStart`; Integration flows `bootcampFloorCount` (filler counter) and `bootcampFloorAutoConfirm` (data change, posts to SAP) |
+| 12 | Extra credit: EDI mapping | none (the file is the flow payload) | Data mappings `bootcampEdiX12850ToOrder`, `bootcampEdiOrdersToOrder`, `bootcampEdiOrderToAck` with test cases; System flows `bootcampEdiAck`, `bootcampEdiX12Inbound`, `bootcampEdiEdifactInbound` |
 
 Courses 10 and 11 need what Fuuz cannot see on the learner's PC (VS Code, the extension, Claude), so course 10 is
 mostly attest checks; its last step leaves the saved script, which a check reads. Course 11's checks read the models,
@@ -44,16 +46,17 @@ progress prompts name the learner by email.
 |---|---|
 | `config.json` | Tenant, module, gateways, the simulator packages and their markers, probes, the learner's names, package id and version |
 | `paths/<nn>-<course>/<nn>-<step>.md` | The courses. YAML front matter (title, minutes, page, deepLink, routeConfirmed, screenshot, shot, check, actions) and Markdown. `00-overview.md` also carries the course fields |
-| `src/checks.mjs` | Every check by id (94): JSONata over the tenant's facts, device probes and the learner's evidence |
+| `src/checks.mjs` | Every check by id (105): JSONata over the tenant's facts, device probes and the learner's evidence |
 | `src/flows.mjs` | The flows `bootcampCheck`, `bootcampRecord`, `bootcampSeed`, `bootcampApi` |
-| `src/models.mjs` | `BootcampCourse`, `BootcampStep`, `BootcampProgress`, `BootcampEvidence` |
+| `src/models.mjs` | `BootcampCourse`, `BootcampStep`, `BootcampProgress`, `BootcampEvidence`, and the EDI course's `BootcampEdiOrder`, `BootcampEdiOrderLine` (upsert on) |
+| `solutions/edi/` | The EDI course's sample files (made up for the course), what the EDI Translation node read from each (`*.read.json`), and its reference Data Mappings as the Data Mapper built them (`mapping`, laid-out `diagram`, `testCase` { name, payload, result }). The tests hold the steps to them |
 | `src/pages.mjs` | Every page a step links to, with `confirmed` |
 | `src/page/page.js`, `page.css` | The page both screens show (landing and course viewer); the build adds a config that says which view a screen opens on |
 | `../lib/canvas-page.mjs` | The canvas screen around the page: the frame, the hidden bridge (input, Flow Button, reply) and its inline flow to `bootcampApi`. Label Designs uses it too |
 | `lib/content.mjs`, `lib/markdown.mjs` | Reads `paths/`, renders the Markdown to HTML at build time, writes `shots/MANIFEST.md` |
 | `build.mjs` | `node build.mjs` writes `dist/fuuz-bootcamp.json` and `shots/MANIFEST.md` (deterministic) |
 | `package.mjs` | `node package.mjs` writes `dist/package-definition.json`; `--emit <dir>` adds GraphQL for the API Explorer |
-| `shots/` | Screenshots (PNG) and `MANIFEST.md`, the list of the 38 to capture |
+| `shots/` | Screenshots (PNG) and `MANIFEST.md`, the list of the 43 to capture |
 | `test/` | `npm test` (node:test; jsonata and yaml resolve from `sims/node_modules`) |
 
 ## How it works
@@ -170,7 +173,7 @@ Confirmed by running the screens as an administrator: the user id (from the scre
   and the channel's e-mail switch.
 - **Course 9 (netctl)** cuts the network of `plant-sim-gateway`'s container. On a tenant with another gateway, netctl
   must target that gateway's container.
-- **Screenshots**: none are captured yet. `shots/MANIFEST.md` lists all 38. The build embeds each PNG in its step
+- **Screenshots**: none are captured yet. `shots/MANIFEST.md` lists all 43. The build embeds each PNG in its step
   (data URI, 6 MB in total at most).
 
 ## Tests
@@ -185,5 +188,5 @@ node build.mjs && node package.mjs
 | `test/content.test.mjs` | The courses and their structure. Front matter, checks, pages and deep links. Name it exactly matches `config.json` in both directions, and the packages (labels printer, `packages.json` devices and subscriptions, historian and S/4 flow ids). No digit before a lowercase letter in learner names. |
 | `test/checks.test.mjs` | Every check compiles and answers on empty facts. Pass and fail fixtures for each course. `FACTS_TRANSFORM` on a GraphQL-shaped answer. |
 | `test/flows.test.mjs` | The four flows run node by node against an in-memory tenant (`test/engine.mjs`). Covers seed twice; home, course, check, attest, prereqs, mark and evidence; probes and probe failure. Also the JavaScript node rules and the flow ids. |
-| `test/snippets.test.mjs` | The JSONata each step tells the learner to paste. It runs against answers shaped like the simulators and the packages' flows, and the result goes into that course's checks. |
+| `test/snippets.test.mjs` | The JSONata each step tells the learner to paste. It runs against answers shaped like the simulators and the packages' flows, and the result goes into that course's checks. For EDI: the EDI Translation node's read of each sample file (captured in `solutions/edi/*.read.json`) gives, through The order, the reference mappings' test input; every field the mappings read is there; and Order and lines, the upsert variables, the ack document and the acknowledgement text the node wrote feed the order checks. |
 | `test/build.test.mjs` | Covers several build outputs:<ul><li>deterministic output</li><li>the screens: canvas design, the bridge and its inline flow, no GraphQL, page scripts that parse</li><li>role, menu and policy</li><li>models and Package Builder selections</li><li>screenshot manifest</li></ul> |

@@ -5,8 +5,11 @@
  *   node build.mjs            writes dist/fuuz-labels.json (deterministic: same sources, same bytes)
  *
  *   moduleGroups / modules    plantSimulators / simsLabels
- *   flows                     labelsPrint, labelsOnSignal, labelsSeed, labelsDesignApi (src/flows.mjs) and one inactive
- *                             Integration flow per simulator source, labelsSignal<Simulator>
+ *   flows                     labelsPrint, labelsOnSignal, labelsSeed, labelsDesignApi (src/flows.mjs), one inactive
+ *                             Integration flow per simulator source, labelsSignal<Simulator>, and one mapping flow per
+ *                             sample design, labelMap<Design>
+ *   dataMappings              one native Fuuz Data Mapping per sample design (mappings/*.json: what the Data Mapper saved,
+ *                             tools/mappings.mjs), run by the design's labelMap<Design> flow
  *   screens                   Plant Sim Label Designs: a canvas screen showing one HTML page (src/page/*, with
  *                             lib/core.js and lib/render.mjs inlined) through the screen bridge of ../lib/canvas-page.mjs
  *                             (build.mfgx runs no React sandbox screens), and its route
@@ -22,6 +25,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allFlows, SEEDS, signalFlowId, CORE_SRC } from './src/flows.mjs';
 import { SOURCES, subscriptionId, GATEWAY } from './formats/index.mjs';
+import { MAPPINGS } from './formats/mappings.mjs';
 import { canvasPageDesign, pageHtml } from '../lib/canvas-page.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -59,6 +63,18 @@ export function screenPage() {
 }
 export const screenDesign = () => canvasPageDesign({ prefix: 'lbl', title: 'Label Designs', html: screenPage(), apiFlow: cfg.flows.api });
 
+/* the Data Mappings as the Data Mapper saved them (tools/mappings.mjs import), one version 1.0.0 each, with the
+ * sample message as a test case */
+export function dataMappings() {
+  return MAPPINGS.map(m => {
+    const doc = JSON.parse(read(`mappings/${m.flowId}.json`));
+    if (doc.id !== m.dataMappingId) { throw new Error(`mappings/${m.flowId}.json is for ${doc.id}, not ${m.dataMappingId}: run tools/mappings.mjs again`); }
+    return { id: m.dataMappingId, name: m.name, description: `Labels: the placeholder values of ${m.designId} from its label event (flow ${m.flowId}).`,
+      active: true, moduleId: cfg.module, version: { number: '1.0.0', description: '1.0.0: built by the Plant Sim Labels app', mapping: doc.mapping, diagram: doc.diagram },
+      testCases: [{ name: doc.testCase.name, description: 'The sample message of the design, as labelsPrint shapes it', active: true, payload: doc.testCase.payload, result: doc.testCase.result }] };
+  });
+}
+
 export function build() {
   const S = cfg.screen;
   const flows = allFlows();
@@ -74,6 +90,7 @@ export function build() {
     gateway: GATEWAY,
     moduleGroups: [{ id: cfg.moduleGroup.id, name: cfg.moduleGroup.name, icon: cfg.moduleGroup.icon, description: cfg.moduleGroup.description }],
     modules: [{ id: cfg.module, name: cfg.moduleName, description: 'Label designs (DocumentDesign, ZPL), the Label Designs screen and the flows that print a label on a production signal.', moduleGroupId: cfg.moduleGroup.id }],
+    dataMappings: dataMappings(),
     flows,
     screens: [screen],
     routes: [route],
@@ -92,5 +109,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const pkg = build();
   fs.mkdirSync(path.join(HERE, 'dist'), { recursive: true });
   fs.writeFileSync(path.join(HERE, 'dist', 'fuuz-labels.json'), JSON.stringify(pkg, null, 2) + '\n');
-  console.log(`dist/fuuz-labels.json: ${pkg.flows.length} flows (${pkg.flows.map(f => f.id).join(', ')}), screen ${pkg.screens[0].id} (canvas page ${(pkg.screens[0].version.design.components[0].props.inlineWebFlows[0] ? 'with its bridge flow' : '')}), ${pkg.customFields.length} custom fields, ${pkg.seeds.length} sample formats`);
+  console.log(`dist/fuuz-labels.json: ${pkg.dataMappings.length} data mappings, ${pkg.flows.length} flows (${pkg.flows.map(f => f.id).join(', ')}), screen ${pkg.screens[0].id} (canvas page ${(pkg.screens[0].version.design.components[0].props.inlineWebFlows[0] ? 'with its bridge flow' : '')}), ${pkg.customFields.length} custom fields, ${pkg.seeds.length} sample formats`);
 }

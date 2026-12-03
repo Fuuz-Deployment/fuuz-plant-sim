@@ -11,8 +11,8 @@ build.mjs` embeds every PNG it finds.
 
 | # | File | Page (open this) | What is on screen | Highlight |
 |---|---|---|---|---|
-| 1 | `shots/01-print-a-label/03-add-driver.png` | `/system/internetOfThings/deviceGateways` | Device Gateways list with plant-sim-gateway selected, its Drivers tab open, TCP Printer in the list of installed drivers. | The TCP Printer row in the Drivers tab. |
-| 2 | `shots/01-print-a-label/04-printer-device.png` | `/system/internetOfThings/devices` | The new device form filled in with id labelsZebraLine1, the name, driver TCP Printer, the configuration JSON and the gateway plant-sim-gateway. | The Configuration field. |
+| 1 | `shots/01-print-a-label/03-add-driver.png` | `/system/internetOfThings/deviceDrivers` | Device Drivers list filtered on the name TCP Printer, with the tcpPrinter row (type Printer). | The TCP Printer row. |
+| 2 | `shots/01-print-a-label/04-printer-device.png` | `/system/internetOfThings/devices` | The new device form filled in with id labelsZebraLine1, the name, driver TCP Printer, the configuration JSON and the gateway bootcamp-gw. | The Configuration field. |
 | 3 | `shots/01-print-a-label/05-sample-formats.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs screen after Load sample formats, with the list of designs on the left and zplLabel_MilkCaseDetroit in the list. | The Load sample formats button. |
 | 4 | `shots/01-print-a-label/06-map-printer.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs with zplLabel_MilkCaseDetroit selected and its Mapping tab open; the printer drop-down set to labelsZebraLine1. | The printer drop-down and the Save button. |
 | 5 | `shots/01-print-a-label/07-print-now.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs with the Print now dialog open for zplLabel_MilkCaseDetroit, printer labelsZebraLine1 selected; the printer simulator tab beside it shows the new label. | The Print now button. |
@@ -70,7 +70,7 @@ build.mjs` embeds every PNG it finds.
 |---|---|---|---|---|
 | 28 | `shots/07-web-apis/03-connection.png` | `/system/integration/connections` | New connection form with name bootcampOpenMeteo, the HTTP connector, URL https://api.open-meteo.com and no authentication. | The URL field. |
 | 29 | `shots/07-web-apis/04-weather-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampWeatherFetch with Request, HTTP node "Open-Meteo" set to connection bootcampOpenMeteo, Transform "Shape", Execute Flow "Record" and Response. | The HTTP node's connection, method and path. |
-| 30 | `shots/07-web-apis/06-device.png` | `/system/internetOfThings/devices` | New device form with id bootcampMesRestApi, driver HTTP Client, configuration with baseUrl http://172.30.0.12:8080, gateway plant-sim-gateway. | The Configuration field. |
+| 30 | `shots/07-web-apis/06-device.png` | `/system/internetOfThings/devices` | New device form with id bootcampMesRestApi, driver HTTP Client, configuration with baseUrl http://172.30.0.12:8080, gateway bootcamp-gw. | The Configuration field. |
 | 31 | `shots/07-web-apis/07-sim-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampMesStatusFetch with Request, Transform "Ask the MES", Execute Flow "Record" and Response; the HTTPRequest call visible. | The HTTPRequest call in the expression. |
 
 ## 8. Event-driven notifications
@@ -86,9 +86,9 @@ build.mjs` embeds every PNG it finds.
 
 | # | File | Page (open this) | What is on screen | Highlight |
 |---|---|---|---|---|
-| 36 | `shots/09-cut-the-cord/03-sf-subscription.png` | `/system/internetOfThings/devices/simsMesOpcua?component=DeviceSubscriptionNestedTable` | New device subscription form with id bootcamp.simsMesOpcua.MesTimeBuffered, device simsMesOpcua on plant-sim-gateway, type Node Values, the configuration JSON with storeAndForward true, update frequency 1. | The configuration field with storeAndForward. |
+| 36 | `shots/09-cut-the-cord/03-sf-subscription.png` | `/system/internetOfThings/devices/simsMesOpcua?component=DeviceSubscriptionNestedTable` | New device subscription form with id bootcamp.simsMesOpcua.MesTimeBuffered, device simsMesOpcua on bootcamp-gw, type Node Values, the configuration JSON with storeAndForward true, update frequency 1. | The configuration field with storeAndForward. |
 | 37 | `shots/09-cut-the-cord/04-recorder-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampCordRecorder (Integration) with Device Subscription on bootcamp.simsMesOpcua.MesTimeBuffered, Transform "Tick" and Execute Flow "Record"; Active on. | The Transform expression with sourceTime. |
-| 38 | `shots/09-cut-the-cord/06-cut.png` | a simulator page (see the step) | Device Gateways with plant-sim-gateway shown offline; a terminal beside it with the netctl POST answer {"state":"down","mode":"drop",...}. | The gateway's offline status. |
+| 38 | `shots/09-cut-the-cord/06-cut.png` | a simulator page (see the step) | Device Gateways with bootcamp-gw shown offline; a terminal beside it with the netctl POST answer {"state":"down","mode":"drop",...}. | The gateway's offline status. |
 
 ## 10. Connect Claude to your tenant
 
@@ -100,4 +100,14 @@ build.mjs` embeds every PNG it finds.
 | # | File | Page (open this) | What is on screen | Highlight |
 |---|---|---|---|---|
 
-38 screenshots.
+## 12. Extra credit: EDI mapping (X12 and EDIFACT)
+
+| # | File | Page (open this) | What is on screen | Highlight |
+|---|---|---|---|---|
+| 39 | `shots/12-edi-mapping/03-x12-mapping.png` | `/system/orchestration/dataMappings` | Data Mapper for bootcampEdiX12850ToOrder with the 850 transaction as the input schema, the For Each "Each line" node, the For Each and Filter pairs for the ship-to party and the requested date, the unit of measure lookup, the formulas and the date nodes, and the order row as the output schema. | The For Each node "Each line" and the Filter "Ship-to party (N1 ST)". |
+| 40 | `shots/12-edi-mapping/04-ack-mapping.png` | `/system/orchestration/dataMappings` | Data Mapper for bootcampEdiOrderToAck with the stored order and now as the input, the two lookups, the three Date nodes and the constant, and the acknowledgement fields as the output. | The Lookup "Acknowledgement type" and the Date node "control". |
+| 41 | `shots/12-edi-mapping/05-ack-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampEdiAck (System) with Request, Set Context, Query "Order", Transform "Ack input", the Data Mapping node, Transform "Ack document", Merge Context "Keep the ack details", EDI Translation "Write EDI", Merge Context "Keep the ack", Mutate "Save the ack" and Response. | The Data Mapping node and the EDI Translation node "Write EDI". |
+| 42 | `shots/12-edi-mapping/06-x12-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampEdiX12Inbound (System) with Request, EDI Translation "Read EDI", Set Context "Keep the interchange", Transform "The order", the Data Mapping node, Transform "Order and lines", Merge Context, Mutate "Save", Execute Flow "Acknowledge" and Response. | The EDI Translation node "Read EDI" and the Data Mapping node. |
+| 43 | `shots/12-edi-mapping/08-edifact-mapping.png` | `/system/orchestration/dataMappings` | Data Mapper for bootcampEdiOrdersToOrder with the ORDERS message as the input schema, the same output schema and nodes as the X12 mapping, and the For Each and Filter pairs for QTY 21 and PRI AAA. | The For Each node on LINLoop and the Filter "Ordered quantity (QTY 21)". |
+
+43 screenshots.

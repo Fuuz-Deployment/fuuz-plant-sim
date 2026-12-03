@@ -15,10 +15,13 @@ Run the flow by hand and read each node's output. This is how you debug any flow
 ## Steps
 
 1. Open `bootcampOeeCalculator` in the designer.
-2. Run it with an empty payload `{}`.
-3. Click the **Read and calculate** node and look at its output. `data.oee` is a ratio near `0.8`, and `data.mesOee`
+2. Run it with an empty payload `{}`: drag a **Source** node (Toolbox, **Debugging**) onto the canvas, connect its
+   output to the input of the node after **Request** (here **Read and calculate**), and click the play button above
+   it. Its payload is `{}` unless you set one. The **Console** on the right lists every node's input and output.
+   You do not need to save the Source node; it only runs in the designer.
+3. In the Console, expand the output of **Read and calculate**. `data.oee` is a ratio near `0.8`, and `data.mesOee`
    a percentage near `80`.
-4. Click the **Record** node. Its output is `{ "ok": true, "id": "..." }` from `bootcampRecord`.
+4. Expand the output of **Record**. It is `{ "ok": true, "id": "..." }` from `bootcampRecord`.
 5. Click **Check my work**.
 
 ## You should see

@@ -10,9 +10,10 @@ and plant 1000's storage location 0003 is managed by the embedded EWM warehouse 
 |---|---|
 | Container | `sap-s4hana`, `plant-floor` 172.30.0.123, hostname `sap-s4hana` |
 | Services | `http://172.30.0.123:8000/sap/opu/odata/sap/<SERVICE>/` (host `:8123`), list at `/` |
+| Simulator UI | `http://localhost:7123/`: orders, stock, documents, EWM bins and tasks, deliveries, OData console, faults, KPI tags |
 | Metadata | `…/<SERVICE>/$metadata` |
 | System | SID `S4H`, client `100` (`?sap-client=100` optional) |
-| Users | `RFC_FUUZ` (read and change), `RFC_READ` (read only), password `Fuuz-Sim-1` (`SAP_S4_PASSWORD` overrides) |
+| Users | `RFC_FUUZ` (read and change), `RFC_READ` (read only), password `Fuuz-Sim-1`; edit them in the UI's Protocol settings (`SAP_S4_USERS` / `SAP_S4_PASSWORD` override) |
 | Fuuz | [fuuz/](fuuz/README.md): HTTP Client device `simsSapS4`, 9 flows, 14 sample flows and a suite |
 
 ```powershell
@@ -120,27 +121,29 @@ production order components, sales orders. Bin stock is visible through the simu
   (`ZSIM_EWM`, `ZSIM_SHP`); Gateway framework codes (`/IWBEP/CM_MGW_RT/…`) are close approximations.
 - **Creating a warehouse task by POST** is an approximation: the real API creates tasks through its own actions.
 - No sales orders, batches, handling units, serial numbers, special stock, costing, or Atom XML.
-- **Changes live in memory**; `POST /sim/reset` (user with change rights) or a restart goes back to the seed.
+- **Changes live in memory**; Reset data in the UI, `POST /sim/reset` (user with change rights) or a restart goes back to
+  the seed. The UI's settings (users, faults, tags) are kept in the `sap-s4hana-data` volume.
   Dates in the seed are relative to the build day.
 
 ## Settings (environment)
 
 | Variable (compose) | Default | |
 |---|---|---|
-| `SAP_S4_PORT` | `8123` | host port |
-| `SAP_S4_CLIENT` / `SAP_S4_SID` | `100` / `S4H` | client and system id |
-| `SAP_S4_USERS` | `RFC_FUUZ:Fuuz-Sim-1:full,RFC_READ:Fuuz-Sim-1:read` | `USER:password:full\|read`, comma separated |
+| `SAP_S4_PORT` | `8123` | host port of the OData services |
+| `SAP_S4_UI_PORT` | `7123` | host port of the simulator UI |
+| `SAP_S4_CLIENT` / `SAP_S4_SID` | from settings (`100` / `S4H`) | client and system id |
+| `SAP_S4_USERS` | from settings | `USER:password:full\|read`, comma separated; replaces the settings' users |
 | `SAP_S4_PASSWORD` | | replaces every user's password |
 | `SAP_S4_APIKEY` / `SAP_S4_APIKEY_ROLE` | off / `read` | accept `APIKey: <key>` as user `APIKEY` |
 | `SAP_S4_LOG_REQUESTS` | `0` | `1` logs each request |
 
 ## Tests
 
-`npm test` (in this folder, after `npm ci`) runs the server in-process: protocol (logon, CSRF, queries, ETags,
-`$batch`, errors), production, goods movements, EWM, and the Fuuz package's flows and samples against it. The tests
+`npm test` runs the server in-process: protocol (logon, CSRF, queries, ETags, `$batch`, errors), production, goods
+movements, EWM, the simulator UI's API and device faults, and the Fuuz package's flows and samples against it. The tests
 make the seed first if `data/` is missing (`npm run seed`). From `sims/`: `npm run test:s4`.
 
 ## Licenses
 
-This app's code is the project's own and has no runtime npm dependencies; jsonata (MIT) is used by the tests. See
+This app's code is the project's own and runs on the shared simulator core (ws, MIT); jsonata (MIT) is used by the tests. See
 [NOTICE](NOTICE). SAP and S/4HANA are trademarks of SAP SE.

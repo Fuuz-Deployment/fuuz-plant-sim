@@ -30,7 +30,7 @@ code again.
        "request": { "tag": "HMI_Reset", "type": "BOOL", "value": true } });
      $first := $code();
      $after := $first = 0 ? 0 : $code();
-     { "course": "controller", "kind": "plcReset", "ok": $not($exists($w.error)), "data": { "before": $before, "after": $after, "error": $w.error } }
+     { "course": "controller", "kind": "plcReset", "ok": ($w.error = null or $not($exists($w.error))), "data": { "before": $before, "after": $after, "error": $w.error } }
    )
    ```
 

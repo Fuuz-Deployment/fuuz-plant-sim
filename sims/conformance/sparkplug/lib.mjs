@@ -532,7 +532,8 @@ function checkPublish(s, e, ck, { group, skew, tol, ncmdAt }) {
       const bd = ms.find(m => m.name === 'bdSeq');
       ck.check('tck-id-topics-ndeath-payload', ms.length === 1 && !!bd, `${where}: ${ms.map(m => m.name)}`);
       ck.check('tck-id-payloads-ndeath-bdseq', bd?.long_value === s.bdSeq, `${where}: bdSeq ${bd?.long_value}, session ${s.bdSeq}`);
-      s.ndeath = { at: e.at, qos: e.qos, retain: e.retain };
+      /* keep the first: after DISCONNECT 0x04 the broker also publishes the Will (a second NDEATH, a moment later) */
+      if (!s.ndeath) { s.ndeath = { at: e.at, qos: e.qos, retain: e.retain }; }
       break;
     }
     default: break;

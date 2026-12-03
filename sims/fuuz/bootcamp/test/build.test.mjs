@@ -14,16 +14,16 @@ test('build() is deterministic', () => {
   assert.equal(JSON.stringify(packageDefinition()), JSON.stringify(packageDefinition()));
 });
 
-test('the package holds the module, four models, four flows, two screens with routes, and the access records', () => {
+test('the package holds the module, six models, four flows, two screens with routes, and the access records', () => {
   const p = build();
   assert.deepEqual(p.modules.map(m => m.id), ['bootcamp301']);
-  assert.deepEqual(p.dataModels.map(m => m.dataModel.name), ['BootcampCourse', 'BootcampStep', 'BootcampProgress', 'BootcampEvidence']);
+  assert.deepEqual(p.dataModels.map(m => m.dataModel.name), ['BootcampCourse', 'BootcampStep', 'BootcampProgress', 'BootcampEvidence', 'BootcampEdiOrder', 'BootcampEdiOrderLine']);
   assert.deepEqual(p.flows.map(f => f.id), ['bootcampCheck', 'bootcampRecord', 'bootcampSeed', 'bootcampApi']);
   assert.deepEqual(p.screens.map(s => s.id), ['bootcampLanding', 'bootcampCourseViewer']);
   assert.deepEqual(p.routes.map(r => r.path), [PAGES.bootcampLanding.path, PAGES.bootcampCourseViewer.path]);
   for (const r of p.routes) { assert.equal(r.path, `/${r.moduleId}/${r.screenId}`); }
-  assert.equal(p.courses.length, 11);
-  assert.equal(p.checks.length, 112);
+  assert.equal(p.courses.length, 12);
+  assert.equal(p.checks.length, 123);
   assert.equal(p.learner.length, cfg.learner.length);
 });
 
@@ -96,7 +96,7 @@ test('Package Builder definition: every selection, in dependency order, chained 
   for (let i = 0; i < d.selections.length - 1; i++) { assert.equal(d.selections[i].metadata.insertBefore[0].modelName, names[i + 1]); }
   assert.equal(d.selections.find(s => s.modelName === 'DataFlow').selected.length, 4);
   const v = recordsVars(build());
-  assert.equal(v.dm.length, 4);
+  assert.equal(v.dm.length, 6);
   assert.ok(v.dm[0].create.versions[0].modelDefinition);
 });
 

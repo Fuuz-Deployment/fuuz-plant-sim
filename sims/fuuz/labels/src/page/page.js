@@ -26,13 +26,14 @@
   var emptyTrigger = function () { return { device: '', mode: 'change', enabled: true, subscription: '', topicFilter: '', keyPath: 'value' }; };
   function blankForm() {
     return { id: null, name: '', description: '', notes: '', site: '', productFamily: '', widthIn: 4, heightIn: 2, dpi: 203,
-      template: BLANK_ZPL, bindings: [], trigger: emptyTrigger(), printerDeviceId: '', copies: 1, active: true, sampleText: '{}' };
+      template: BLANK_ZPL, bindings: [], mapping: { flowId: '', dataMappingId: '' }, trigger: emptyTrigger(), printerDeviceId: '', copies: 1, active: true, sampleText: '{}' };
   }
   function formOf(id, name, description, active, d, notes) {
     var s = d.stock;
     return { id: id, name: name, description: description || '', notes: notes || '', site: d.site || '', productFamily: d.productFamily || '',
       widthIn: Math.round((s.widthDots / s.dpi) * 1000) / 1000, heightIn: Math.round((s.heightDots / s.dpi) * 1000) / 1000, dpi: s.dpi,
-      template: d.template, bindings: (d.bindings || []).map(function (b) { return Object.assign({}, b); }), trigger: Object.assign(emptyTrigger(), d.trigger || {}),
+      template: d.template, bindings: (d.bindings || []).map(function (b) { return Object.assign({}, b); }),
+      mapping: { flowId: (d.mapping && d.mapping.flowId) || '', dataMappingId: (d.mapping && d.mapping.dataMappingId) || '' }, trigger: Object.assign(emptyTrigger(), d.trigger || {}),
       printerDeviceId: d.printerDeviceId || '', copies: d.copies || 1, active: active, sampleText: pretty(d.samplePayload) };
   }
   /* the save input lib/core.js normalizeDesign takes (the same the seeds use) */
@@ -44,6 +45,7 @@
       everyN: t.mode === 'everyN' ? Number(t.everyN || 1) : undefined }) : null;
     return { name: f.name, description: f.description, notes: f.notes, site: f.site, productFamily: f.productFamily,
       widthIn: Number(f.widthIn), heightIn: Number(f.heightIn), dpi: Number(f.dpi), template: f.template, bindings: f.bindings,
+      mapping: f.mapping && f.mapping.flowId ? { flowId: f.mapping.flowId, dataMappingId: f.mapping.dataMappingId || null } : null,
       trigger: trigger, printerDeviceId: f.printerDeviceId || null, copies: Number(f.copies) || 1, samplePayload: samplePayload, active: f.active };
   }
 
@@ -136,11 +138,21 @@
         out += '<div class="alert info">' + (t.decode ? 'Decodes ' + t.decode.length + ' fields from the Modbus words. ' : '') + (t.read ? 'Reads the posting with ' + esc(t.read.functionId) + '. ' : '')
           + (t.ack ? 'Acknowledges with ' + esc(t.ack.functionId) + ' after printing.' : '') + '</div>';
       }
-      out += '<hr><div class="row"><div class="sub grow">Placeholder mapping (JSONata over the event: value, payload, fields, topic, receivedAt ...)</div><button class="btn text small" data-act="sync">Add missing placeholders</button></div>';
+      var m = f.mapping || {}, native = !!m.flowId;
+      out += '<hr><div class="sub">Placeholder mapping: a Fuuz Data Mapping</div>'
+        + '<div class="small muted">The event (value, payload, fields, topic, receivedAt ...) becomes the placeholder values in the Data Mapper, the mapping tool of the platform. '
+        + 'A mapping flow runs it: Request, an optional Prepare transform for string work, a Data Mapping node, Response { values }. labelsPrint calls that flow for every label.</div>'
+        + '<div class="row2">' + field('Mapping flow', 'm.flowId', m.flowId, { help: 'e.g. labelMapBourbonPallet' }) + field('Data Mapping', 'm.dataMappingId', m.dataMappingId, { help: 'e.g. labelMap_BourbonPallet' }) + '</div>'
+        + (native ? '<div class="row wr">'
+          + (m.dataMappingId ? '<button class="btn outline small" data-act="openUrl" data-url="' + esc('/system/orchestration/dataMappings/' + encodeURIComponent(m.dataMappingId)) + '">Open in the Data Mapper</button>' : '')
+          + '<button class="btn outline small" data-act="openUrl" data-url="' + esc('/system/orchestration/dataFlows/' + encodeURIComponent(m.flowId)) + '">Open the mapping flow</button>'
+          + '<span class="tiny muted">Change the mapping there, deploy it, then Test with sample here.</span></div>'
+          : '<div class="alert info">No Data Mapping yet: each placeholder reads the path below (JSONata over the event). Course 1 builds the Data Mapping and its flow; then enter the flow here and Save.</div>');
+      out += '<div class="row"><div class="sub grow">Placeholders' + (native ? ' (format and sample; the values come from the Data Mapping)' : '') + '</div><button class="btn text small" data-act="sync">Add missing placeholders</button></div>';
       out += f.bindings.map(function (b, i) {
         var bad = D.placeholders.indexOf(b.name) < 0;
         return '<div class="row bind"><input class="in w150' + (bad ? ' err' : '') + '" placeholder="Placeholder" data-b="' + i + ':name" value="' + esc(b.name) + '">'
-          + '<input class="in mono grow2" placeholder="Path / expression" data-b="' + i + ':path" value="' + esc(b.path) + '">'
+          + (native ? '<span class="tiny muted grow2">' + esc(b.description || '') + '</span>' : '<input class="in mono grow2" placeholder="Path / expression" data-b="' + i + ':path" value="' + esc(b.path) + '">')
           + '<input class="in w100" placeholder="Format" data-b="' + i + ':format" value="' + esc(b.format || '') + '">'
           + '<input class="in grow" placeholder="Sample" data-b="' + i + ':sample" value="' + esc(b.sample) + '">'
           + '<button class="btn text small" title="Remove mapping" data-act="unbind" data-i="' + i + '">x</button></div>';
@@ -270,7 +282,7 @@
       return refresh();
     }));
   }
-  /* server preview: the JSONata bindings over a real event (the sample message, or the last label's event) */
+  /* server preview: the design's mapping (its Data Mapping flow) over a real event (the sample message, or the last label's event) */
   function testWith(which) {
     var D = derived(), f = S.form, source;
     if (which === 'last') {
@@ -331,6 +343,7 @@
       var r = S.renders[Number(t.getAttribute('data-i'))];
       if (r && r.zpl) { S.eventZpl = { zpl: r.zpl, values: r.values, note: 'Label ' + r.name }; S.previewMode = 'event'; refreshDerived(); }
     }
+    else if (act === 'openUrl') { window.FZ.open(t.getAttribute('data-url')); }
     else if (act === 'toastClose') { S.toast = null; renderToast(); }
   });
   function onEdit(ev) {
@@ -338,6 +351,7 @@
     if (t.id === 'search') { S.search = t.value; return; }
     if (!f || (!k && !b)) { return; }
     if (b) { var p = b.split(':'); f.bindings[Number(p[0])][p[1]] = t.value; }
+    else if (k.indexOf('m.') === 0) { f.mapping = Object.assign({ flowId: '', dataMappingId: '' }, f.mapping); f.mapping[k.slice(2)] = t.value.trim(); }
     else if (k.indexOf('t.') === 0) { f.trigger[k.slice(2)] = t.type === 'number' ? Number(t.value) : t.value; }
     else if (t.type === 'checkbox') { f[k] = t.checked; }
     else { f[k] = t.type === 'number' || k === 'dpi' ? Number(t.value) : t.value; }

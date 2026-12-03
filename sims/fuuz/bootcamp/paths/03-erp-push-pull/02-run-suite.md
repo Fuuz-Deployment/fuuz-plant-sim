@@ -17,8 +17,8 @@ own flow.
 ## Steps
 
 1. Click **Open Data Flows**. Open `simsSapS4SampleSuite`.
-2. Run it with an empty payload `{}`.
-3. Read the Response output: `passed` 14, `failed` 0.
+2. Run it with an empty payload `{}` from a **Source** node, as in Calculate OEE.
+3. Read the Response output in the Console: `passed` 14, `failed` 0.
 4. Look at one positive case (`P01`, the order list) and one negative case (`N01`) in `results`. Note how an SAP
    error looks: `{ ok: false, status, error: { code, message } }`.
 5. Click **Check my work**, then check **Mark as done**.
