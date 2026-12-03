@@ -83,6 +83,7 @@ jobs:
         shell: bash
         run: |
           git status --porcelain
+          git --no-pager diff -- . | head -60
           test -z "$(git status --porcelain -- .)"
 
   conformance:
@@ -120,4 +121,5 @@ jobs:
         shell: bash
         run: |
           git status --porcelain
+          git --no-pager diff -- . | head -60
           test -z "$(git status --porcelain -- .)"
