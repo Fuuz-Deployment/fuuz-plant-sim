@@ -46,7 +46,9 @@ export const meta = {
     { key: 'rfcPort', label: 'Classic RFC gateway port', type: 'number', hint: 'Default 33<sysnr>; RFC_PORT overrides; applies on restart' },
     { key: 'sessionIdleS', label: 'Session idle timeout (s)', type: 'number', hint: 'Idle sessions close and roll back' },
     { key: 'failedLogonLimit', label: 'Failed logons before the user locks', type: 'number' },
-    { key: 'updateFailureRate', label: 'Update task failure rate (0-1)', type: 'number', hint: 'Fraction of commits whose update terminates' }
+    { key: 'updateFailureRate', label: 'Update task failure rate (0-1)', type: 'number', hint: 'Fraction of commits whose update terminates' },
+    { key: 'abapMessageRate', label: 'ABAP message error rate (0-1)', type: 'number', hint: 'Fraction of posting BAPI calls that end in MESSAGE type E/A/X (RFC_ABAP_MESSAGE): session ended, LUW rolled back' },
+    { key: 'abapMessageType', label: 'ABAP message type', type: 'text', mono: true, hint: 'E, A or X' }
   ],
   endpoints: sim => {
     const s = sim.cfg.settings || {};
@@ -74,6 +76,8 @@ export function validateSettings(s) {
   if (s.httpPort !== undefined && !(Number.isInteger(+s.httpPort) && +s.httpPort > 0 && +s.httpPort < 65536)) { errs.push('httpPort must be 1..65535'); }
   if (s.rfcPort !== undefined && !(Number.isInteger(+s.rfcPort) && +s.rfcPort > 0 && +s.rfcPort < 65536)) { errs.push('rfcPort must be 1..65535'); }
   if (s.updateFailureRate !== undefined && !(+s.updateFailureRate >= 0 && +s.updateFailureRate <= 1)) { errs.push('updateFailureRate must be 0..1'); }
+  if (s.abapMessageRate !== undefined && !(+s.abapMessageRate >= 0 && +s.abapMessageRate <= 1)) { errs.push('abapMessageRate must be 0..1'); }
+  if (s.abapMessageType !== undefined && s.abapMessageType !== '' && !['E', 'A', 'X'].includes(String(s.abapMessageType).toUpperCase())) { errs.push('abapMessageType must be E, A or X'); }
   if (s.sessionIdleS !== undefined && !(+s.sessionIdleS > 0)) { errs.push('sessionIdleS must be > 0'); }
   if (s.users !== undefined) {
     if (!Array.isArray(s.users)) { errs.push('users must be a list'); } else {

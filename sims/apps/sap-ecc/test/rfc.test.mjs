@@ -152,3 +152,35 @@ test('the gateway driver pattern: a node-rfc Client per call', async () => {
   assert.ok(l.ORDER_HEADER.length > 0);
   assert.equal(c.alive, false);
 });
+
+test('an ABAP message (MESSAGE type E/A/X without RAISING) ends the session: RFC_ABAP_MESSAGE, LUW rolled back, connection closed', async () => {
+  const c = await open(CONN);
+  let doc, yr;
+  try {
+    const a = await c.call('BAPI_GOODSMVT_CREATE', SCRAP());
+    doc = a.MATERIALDOCUMENT; yr = a.MATDOCUMENTYEAR;
+    const mine = (await t.api('GET', '/api/ecc/summary')).sessions.find(s => /^RFC /.test(s.remote) && s.openRows > 0);
+    assert.ok(mine, 'the session holds the uncommitted document');
+    await t.api('PUT', '/api/settings', { abapMessageRate: 1, abapMessageType: 'A' });
+    let err;
+    try { await c.call('BAPI_GOODSMVT_CREATE', SCRAP()); } catch (e) { err = e; } finally { await t.api('PUT', '/api/settings', { abapMessageRate: 0 }); }
+    assert.ok(err, 'the call fails');
+    assert.equal(err.name, 'ABAPError');
+    assert.equal(err.codeString ?? err.code, err.codeString !== undefined ? 'RFC_ABAP_MESSAGE' : 4, JSON.stringify(err));
+    assert.equal(err.abapMsgClass, 'ZSIM');
+    assert.equal(err.abapMsgType, 'A');
+    assert.equal(err.abapMsgNumber, '001');
+    assert.equal(err.abapMsgV2, 'BAPI_GOODSMVT_CREATE');
+    assert.match(err.message, /Simulated MESSAGE type A/);
+    /* the server ended that session; open-rfc, like node-rfc, logs on again for the next call */
+    const rfcIds = async () => (await t.api('GET', '/api/ecc/summary')).sessions.filter(s => /^RFC /.test(s.remote)).map(s => s.id);
+    await new Promise(r => setTimeout(r, 400));
+    assert.ok(!(await rfcIds()).includes(mine.id), 'the session is closed on the SAP side');
+    const msgs = (await t.api('GET', '/api/ecc/summary')).stats.abapMessages;
+    assert.ok(msgs >= 1);
+    assert.deepEqual(await c.call('RFC_PING', {}), {});
+  } finally { await c.close().catch(() => {}); await t.api('PUT', '/api/settings', { abapMessageRate: 0 }); }
+  assert.equal(await docExists(doc, yr), false, 'the open LUW was rolled back');
+  const sum = await t.api('GET', '/api/ecc/summary');
+  assert.equal(sum.locks?.length ?? 0, 0, 'no locks left');
+});

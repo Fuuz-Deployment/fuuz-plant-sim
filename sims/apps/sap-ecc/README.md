@@ -91,6 +91,14 @@ relying on `sysnr`.
 - **Errors:** classic exceptions (`TABLE_NOT_AVAILABLE`, `FU_NOT_FOUND` from the interface lookup …)
   come back as `ABAPError` with the exception key and the connection stays open. A runtime error
   (unknown parameter, a value the ABAP side cannot take) ends the conversation, as a short dump does.
+  An **ABAP message** (`MESSAGE` type E, A or X without `RAISING`) comes back as `ABAPError` with
+  `RFC_ABAP_MESSAGE` and the message class, type, number and variables. The SAP session ends: the open
+  LUW is rolled back, its locks are released and the conversation is closed. open-rfc, like node-rfc,
+  logs on again for the next call. The *ABAP message error rate* setting makes posting BAPIs end this
+  way (message class `ZSIM` 001, the type from *ABAP message type*). Over JSON the error has
+  `codeString: "RFC_ABAP_MESSAGE"`, a session handle is closed (`sessionClosed: true`, then 410) and a
+  batch stops there whatever `stopOnError` says. Over SOAP it is a `Client` fault and the `sap-contextid`
+  context is dropped.
   A stopped application server refuses the connection; power off, comm loss and flap drop it.
 - **Messages over 28 000 bytes** are fragmented in both directions; open-rfc only sends requests that
   large with `cpic_streaming: 'enabled'` in its connection parameters.
@@ -286,7 +294,7 @@ Device faults map to what an RFC caller sees: **power off** closes the port; **n
 slows every call; **comm loss** and **flap** drop connections. Scenarios: *application server down
 for 2 minutes*, *slow dialog response*. Protocol settings: SID, client, system number, port, users
 (`[{ user, password, role: full | display }]`, edit as JSON), session idle timeout, failed-logon
-limit, update failure rate.
+limit, update failure rate, ABAP message error rate and type.
 
 KPI tags (for the generic tag tools and Fuuz dashboards): `OrdersCreated`, `OrdersReleased`,
 `OrdersTeco`, `LastOrderNumber`, `LastMaterialDocument`, `FinishedGoodsStock`, `OpenConnections`,

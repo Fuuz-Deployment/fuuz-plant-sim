@@ -140,3 +140,30 @@ test('function interfaces are published', async () => {
   const r = await t.call('RFC_GET_FUNCTION_INTERFACE', { FUNCNAME: 'BAPI_TRANSACTION_COMMIT' });
   assert.deepEqual(r.PARAMS.map(p => [p.PARAMCLASS, p.PARAMETER]), [['I', 'WAIT'], ['E', 'RETURN']]);
 });
+
+test('an ABAP message over JSON: the error has RFC_ABAP_MESSAGE, a session is closed and a batch stops', async () => {
+  try {
+    const SCRAP = { GOODSMVT_HEADER: { HEADER_TXT: 'msg' }, GOODSMVT_CODE: { GM_CODE: '03' }, GOODSMVT_ITEM: [{ MATERIAL: '300008', PLANT: '1000', STGE_LOC: '0002', MOVE_TYPE: '551', ENTRY_QNT: '1', COSTCENTER: '4100' }] };
+    await t.api('PUT', '/api/settings', { abapMessageRate: 1, abapMessageType: 'E' });
+    const e = await t.call('BAPI_GOODSMVT_CREATE', SCRAP).then(() => null, x => x);
+    assert.ok(e);
+    assert.equal(e.rfc.codeString, 'RFC_ABAP_MESSAGE');
+    assert.equal(e.rfc.group, 2);
+    assert.equal(e.rfc.abapMsgType, 'E');
+    assert.equal(e.rfc.abapMsgClass, 'ZSIM');
+    /* reads are not affected */
+    assert.ok((await t.call('BAPI_MATERIAL_GET_DETAIL', { MATERIAL: '100001' })).MATERIAL_GENERAL_DATA.MATL_DESC);
+
+    const s = await t.post('/rfc/v1/sessions', { connection: CONN });
+    const sid = s.body.sessionId;
+    const r = await t.post('/rfc/v1/call', { functionName: 'BAPI_GOODSMVT_CREATE', parameters: SCRAP }, { 'x-rfc-session': sid });
+    assert.equal(r.status, 500);
+    assert.equal(r.body.error.sessionClosed, true);
+    const gone = await t.post('/rfc/v1/call', { functionName: 'RFC_PING', parameters: {} }, { 'x-rfc-session': sid });
+    assert.equal(gone.status, 410);
+
+    const b = await t.batch([{ functionName: 'RFC_PING', parameters: {} }, { functionName: 'BAPI_GOODSMVT_CREATE', parameters: SCRAP }, { functionName: 'RFC_PING', parameters: {} }], CONN, { stopOnError: false });
+    assert.equal(b.results.length, 2, 'nothing runs after the message');
+    assert.equal(b.results[1].error.codeString, 'RFC_ABAP_MESSAGE');
+  } finally { await t.api('PUT', '/api/settings', { abapMessageRate: 0 }); }
+});

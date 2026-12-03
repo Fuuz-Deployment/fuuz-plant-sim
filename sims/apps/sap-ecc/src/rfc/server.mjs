@@ -58,6 +58,15 @@ const runtimeResponse = (id, message) => Buffer.concat([RESPONSE_PREFIX, encodeC
   text(TAG.ERR_MESSAGE, message || id), text(TAG.RUNTIME_ID, id), { tag: TAG.END }
 ]), FFFF]);
 
+/* MESSAGE type E/A/X without RAISING (RFC_ABAP_MESSAGE): the T100 message, no exception key, no runtime id;
+   the work process ends the session, so the conversation is closed after the reply */
+const messageResponse = (rfc = {}) => Buffer.concat([RESPONSE_PREFIX, encodeChain(TAG.RESPONSE_START, [
+  text(TAG.MSG_CLASS, rfc.abapMsgClass || ''), text(TAG.MSG_TYPE, rfc.abapMsgType || 'E'), text(TAG.MSG_NUMBER, rfc.abapMsgNumber || '000'),
+  ...[['abapMsgV1', TAG.MSG_V1], ['abapMsgV2', TAG.MSG_V2], ['abapMsgV3', TAG.MSG_V3], ['abapMsgV4', TAG.MSG_V4]].filter(([k]) => rfc[k]).map(([k, t]) => text(t, rfc[k])),
+  text(TAG.T100_TEXT, rfc.message || ''), text(TAG.ERR_MESSAGE, rfc.message || ''),
+  { tag: TAG.END }
+]), FFFF]);
+
 export async function startRfcServer(sim, sys, { port = 3300, host = '0.0.0.0', idleS = () => 600 } = {}) {
   let server = null;
   const sockets = new Set();
@@ -237,6 +246,11 @@ export async function startRfcServer(sim, sys, { port = 3300, host = '0.0.0.0', 
         client.error(e.message);
         log('error', client.id, `${fname} ${r.key} ${r.message}`);
         if (r.code === RFC_RC.RFC_ABAP_EXCEPTION) { reply(exceptionResponse(r.key, r)); return; }
+        if (r.code === RFC_RC.RFC_ABAP_MESSAGE) {
+          reply(messageResponse(r), true);
+          setTimeout(() => hangUp(`ABAP message ${r.abapMsgType} ${r.abapMsgClass} ${r.abapMsgNumber}`), 200).unref?.();
+          return;
+        }
         /* short dump or a value the ABAP side cannot take: the work process ends the conversation */
         reply(runtimeResponse(r.key || 'RFC_ERROR_SYSTEM_FAILURE', r.message), true);
         setTimeout(() => hangUp(`runtime error ${r.key}`), 200).unref?.();

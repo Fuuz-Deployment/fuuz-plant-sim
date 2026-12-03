@@ -23,7 +23,7 @@
  * Errors: HTTP 4xx/5xx with { error: { name, group, code, codeString, key, message, abapMsg… } }.
  */
 import http from 'node:http';
-import { RfcError, commFailure } from '../ecc/abap.mjs';
+import { RfcError, RFC_RC, commFailure } from '../ecc/abap.mjs';
 import { soapRfc, wsdl } from './soap.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -162,7 +162,11 @@ export async function startServer(sim, sys, { port = 8000, host = '0.0.0.0', idl
         if (!s) { throw new RfcError({ group: 4, code: 13, key: 'RFC_INVALID_HANDLE', message: 'An invalid handle was passed to the API call (session closed or timed out)', http: 410 }); }
         s.lastAt = Date.now();
         s.client.request();
-        return send(res, 200, doCall(s.conn, s.client, body));
+        try { return send(res, 200, doCall(s.conn, s.client, body)); } catch (e) {
+          /* an ABAP message ends the session on the SAP side; the handle is gone */
+          if (e instanceof RfcError && e.rfc.code === RFC_RC.RFC_ABAP_MESSAGE) { closeSession(String(sid)); e.rfc.sessionClosed = true; }
+          throw e;
+        }
       }
       const client = touchRemote(req);
       const conn = sys.open({ ...logonData(req, url, body), remote: remoteOf(req) });
@@ -193,7 +197,8 @@ export async function startServer(sim, sys, { port = 8000, host = '0.0.0.0', idl
           try { results.push({ functionName: String(c.functionName || '').toUpperCase(), result: doCall(conn, client, c) }); } catch (e) {
             if (!(e instanceof RfcError)) { throw e; }
             results.push({ functionName: String(c.functionName || '').toUpperCase(), error: e.rfc });
-            if (body.stopOnError !== false) { break; }
+            /* an ABAP message ends the session, so nothing after it can run on this connection */
+            if (body.stopOnError !== false || e.rfc.code === RFC_RC.RFC_ABAP_MESSAGE) { break; }
           }
         }
       } finally {
