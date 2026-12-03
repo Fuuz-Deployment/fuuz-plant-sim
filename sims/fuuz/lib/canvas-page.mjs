@@ -121,6 +121,15 @@ export function bridgeJs(prefix) {
     chain = p.catch(function () { return null; });
     return p;
   }
+  /* the height from the frame's top to the bottom of the screen's scrolling area, so a short page still fills it */
+  function room(fe) {
+    var s = fe.parentElement, cs;
+    while (s && s !== P.document.body) { cs = P.getComputedStyle(s); if (/(auto|scroll)/.test(cs.overflowY) && s.clientHeight > 0) { break; } s = s.parentElement; }
+    var top = fe.getBoundingClientRect().top, view = s && s !== P.document.body ? s.getBoundingClientRect() : { top: 0, bottom: P.innerHeight };
+    var offset = top - view.top + (s && s !== P.document.body ? s.scrollTop : 0);
+    var h = (s && s !== P.document.body ? s.clientHeight : P.innerHeight) - offset;
+    return h > 0 ? Math.floor(h) : 0;
+  }
   /* size the hosting iframe to the page (the markdown host shrink-wraps it and strips its style) */
   function fit() {
     try {
@@ -131,7 +140,10 @@ export function bridgeJs(prefix) {
         for (var i = 0; i < 4 && p; i++) { if (i < 2) { p.style.width = '100%'; p.style.flex = '1 1 auto'; } p.style.margin = '0'; p.style.padding = '0'; p = p.parentElement; }
       }
       /* the body's own height: the document's scrollHeight is never less than the frame, so it would never shrink */
-      var hgt = Math.max(Math.ceil(document.body.getBoundingClientRect().height) + 2, 400);
+      /* --fill: the visible height, for page layouts that stretch to it (min-height: var(--fill)) */
+      var r = room(fe), fill = Math.max(r - 2, 400) + 'px';
+      if (document.documentElement.style.getPropertyValue('--fill') !== fill) { document.documentElement.style.setProperty('--fill', fill); }
+      var hgt = Math.max(Math.ceil(document.body.getBoundingClientRect().height) + 2, 400, r);
       if (Math.abs(fe.offsetHeight - hgt) > 4) { fe.style.height = hgt + 'px'; }
     } catch (e) { /* not same-origin */ }
   }

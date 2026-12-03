@@ -2,7 +2,7 @@
 :root { --paper: var(--mes-bg-card); --text: var(--mes-text-primary); --muted: var(--mes-text-secondary); --line: var(--mes-divider); --primary: var(--mes-primary); --link: var(--mes-status-info-fg); --ok: var(--mes-status-ok-graphic); --err: var(--mes-status-error-fg); --warn: var(--mes-status-warning-graphic); --info: var(--mes-status-info-graphic); --sel: var(--mes-bg-selected); --hover: var(--mes-bg-hover); --field: var(--mes-bg-card); }
 html, body { overflow: visible; }
 h2 { font-size: 18px; line-height: 26px; font-weight: 500; margin: 0 0 6px; }
-.layout { display: grid; grid-template-columns: 300px minmax(420px, 1fr) 540px; gap: 16px; padding: 31px 15px 16px; align-items: start; }
+.layout { display: grid; grid-template-columns: 300px minmax(420px, 1fr) 540px; gap: 16px; padding: 31px 15px 16px; align-items: stretch; min-height: var(--fill, 0); box-sizing: border-box; }
 @media (max-width: 1400px) { .layout { grid-template-columns: 280px 1fr; } .preview { grid-column: 2; } }
 .span2 { grid-column: 2 / -1; }
 @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .preview, .span2 { grid-column: 1; } }
