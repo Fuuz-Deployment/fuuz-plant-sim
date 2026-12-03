@@ -12,7 +12,7 @@ export async function start({ dir = null, preset = 'ecc-plant-1000' } = {}) {
   const ctx = await main({
     env: { PRESET: preset, STATE_FILE: path.join(d, 'config.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' },
     dbFile: path.join(d, 'ecc.sqlite'),
-    protocolPort: 0, protocolHost: '127.0.0.1',
+    protocolPort: 0, rfcPort: 0, protocolHost: '127.0.0.1',
     handleSignals: false
   });
   const base = `http://127.0.0.1:${ctx.server.port}`;

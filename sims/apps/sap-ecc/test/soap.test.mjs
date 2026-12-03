@@ -102,3 +102,20 @@ test('production order BAPIs commit themselves over SOAP too', async () => {
   assert.equal(rows(d.res.HEADER)[0].START_DATE, '2026-12-15');
   assert.equal(rows(d.res.HEADER)[0].TARGET_QUANTITY, '12.000');
 });
+
+test('an ABAP message over SOAP: a Client fault with the T100 message, and the context is dropped', async () => {
+  const SCRAP = { GOODSMVT_HEADER: { HEADER_TXT: 'soap msg' }, GOODSMVT_CODE: { GM_CODE: '03' }, GOODSMVT_ITEM: [{ MATERIAL: '300008', PLANT: '1000', STGE_LOC: '0002', MOVE_TYPE: '551', ENTRY_QNT: '1', COSTCENTER: '4100' }] };
+  const a = await soap('BAPI_GOODSMVT_CREATE', SCRAP);
+  assert.equal(a.status, 200);
+  assert.ok(a.cookie, 'an open LUW keeps the context');
+  await t.api('PUT', '/api/settings', { abapMessageRate: 1, abapMessageType: 'X' });
+  try {
+    const b = await soap('BAPI_GOODSMVT_CREATE', SCRAP, { cookie: a.cookie });
+    assert.equal(b.status, 500);
+    assert.match(String(b.fault.faultcode), /Client/);
+    assert.match(b.text, /Simulated MESSAGE type X/);
+    assert.equal(b.cookie, null, 'no context offered back');
+  } finally { await t.api('PUT', '/api/settings', { abapMessageRate: 0 }); }
+  const sum = await t.api('GET', '/api/ecc/summary');
+  assert.ok(!sum.sessions.some(s => s.openRows > 0 && /SOAP|soap/.test(s.remote || '')), 'the open LUW is gone');
+});

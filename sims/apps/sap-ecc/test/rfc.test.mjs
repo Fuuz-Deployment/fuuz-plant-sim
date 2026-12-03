@@ -1,142 +1,186 @@
-/* The RFC endpoint as the gateway driver sees it: logon, errors, parameter handling, table reads, master data. */
+/*
+ * Classic RFC (the gateway port, 33<sysnr>) over real TCP, driven by open-rfc's node-rfc compatible
+ * Client: logon, STFC_CONNECTION, reads, a LUW held across calls on one connection, rollback,
+ * enqueue locks between connections, ABAP exceptions and failed logons.
+ */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, CONN } from './lib.mjs';
+import { Client } from 'open-rfc';
+import { start, CONN, READ } from './lib.mjs';
 
 let t;
 before(async () => { t = await start(); });
 after(async () => { await t.stop(); });
 
-test('ping, status and STFC_CONNECTION', async () => {
-  assert.deepEqual(await t.call('RFC_PING'), {});
-  const s = await t.post('/rfc/v1/status', { connection: CONN });
-  assert.equal(s.body.ok, true);
-  assert.equal(s.body.message, 'Connected to SAP.');
-  const e = await t.call('STFC_CONNECTION', { REQUTEXT: 'hello' });
-  assert.equal(e.ECHOTEXT, 'hello');
-  assert.match(e.RESPTEXT, /Sysid: EC1/);
-  const ping = await fetch(t.base + '/sap/public/ping');
-  assert.equal(await ping.text(), 'Server reached.');
-});
+const params = (who = CONN, extra = {}) => ({ ashost: '127.0.0.1', sysnr: '00', gwserv: String(t.rfc.port), client: who.client, user: who.user, passwd: who.passwd, lang: who.lang, ...extra });
+async function open(who, extra) { const c = new Client(params(who, extra), { timeout: 15 }); await c.open(); return c; }
+async function withClient(fn, who = CONN) { const c = await open(who); try { return await fn(c); } finally { await c.close().catch(() => {}); } }
 
-test('logon failures look like the RFC library', async () => {
-  await assert.rejects(t.call('RFC_PING', {}, { ...CONN, passwd: 'wrong' }), e => e.status === 401 && e.rfc.key === 'RFC_LOGON_FAILURE' && /Name or password is incorrect/.test(e.rfc.message));
-  await assert.rejects(t.call('RFC_PING', {}, { ...CONN, client: '800' }), e => e.rfc.key === 'RFC_LOGON_FAILURE' && /Client 800 is not available/.test(e.rfc.message));
-  const s = await t.post('/rfc/v1/status', { connection: { ...CONN, passwd: 'nope' } });
-  assert.equal(s.body.ok, false);
-  /* Basic auth + sap-client header is the same logon */
-  const r = await t.post('/rfc/v1/call', { functionName: 'RFC_PING' }, { authorization: 'Basic ' + Buffer.from('RFC_FUUZ:Fuuz-Sim-1').toString('base64'), 'sap-client': '100' });
-  assert.equal(r.status, 200);
-});
+const SCRAP = () => ({ GOODSMVT_HEADER: { HEADER_TXT: 'rfc' }, GOODSMVT_CODE: { GM_CODE: '03' }, GOODSMVT_ITEM: [{ MATERIAL: '300008', PLANT: '1000', STGE_LOC: '0002', MOVE_TYPE: '551', ENTRY_QNT: '1', COSTCENTER: '4100' }] });
+/* checked over the JSON endpoint: a separate connection, so only committed data shows */
+const docExists = async (mblnr, year) => (await t.call('BAPI_GOODSMVT_GETDETAIL', { MATERIALDOCUMENT: mblnr, MATDOCUMENTYEAR: year })).GOODSMVT_ITEMS.length > 0;
+const releasedOrder = async () => (await t.call('BAPI_PRODORD_GET_LIST', {})).ORDER_HEADER.filter(h => /^REL/.test(h.SYSTEM_STATUS) && !/TECO|CNF|PCNF/.test(h.SYSTEM_STATUS)).map(h => h.ORDER_NUMBER);
 
-test('a user locks after too many failed logons and can be unlocked', async () => {
-  const bad = { ...CONN, user: 'RFC_READ', passwd: 'x' };
-  for (let i = 0; i < 5; i++) { await assert.rejects(t.call('RFC_PING', {}, bad)); }
-  await assert.rejects(t.call('RFC_PING', {}, { ...bad, passwd: 'Fuuz-Sim-1' }), e => /User is locked/.test(e.rfc.message));
-  await t.api('POST', '/api/ecc/users/RFC_READ/unlock');
-  assert.deepEqual(await t.call('RFC_PING', {}, { ...bad, passwd: 'Fuuz-Sim-1' }), {});
-});
-
-test('unknown functions, parameters and bad values are refused before the call', async () => {
-  await assert.rejects(t.call('Z_DOES_NOT_EXIST'), e => e.rfc.key === 'FU_NOT_FOUND' && e.rfc.name === 'ABAPError');
-  await assert.rejects(t.call('BAPI_MATERIAL_GET_DETAIL', { MATERIAL: '100001', PLANTX: '1000' }), e => e.rfc.key === 'RFC_INVALID_PARAMETER');
-  await assert.rejects(t.call('BAPI_MATERIAL_GET_DETAIL', { MATERIAL: 100001 }), e => e.rfc.key === 'RFC_CONVERSION_FAILURE');
-  await assert.rejects(t.call('BAPI_MATERIAL_GET_DETAIL', {}), e => e.rfc.key === 'CALL_FUNCTION_PARM_MISSING');
-  await assert.rejects(t.call('BAPI_PRODORD_CREATE', { ORDERDATA: { MATERIAL: 'X'.repeat(19) } }), e => e.rfc.key === 'RFC_CONVERSION_FAILURE');
-});
-
-test('BAPI_MATERIAL_GET_DETAIL converts the material number and returns BAPIRETURN', async () => {
-  const r = await t.call('BAPI_MATERIAL_GET_DETAIL', { MATERIAL: '100001', PLANT: '1000', VALUATIONAREA: '1000' });
-  assert.equal(r.MATERIAL_GENERAL_DATA.MATL_TYPE, 'FERT');
-  assert.equal(r.MATERIAL_GENERAL_DATA.BASE_UOM, 'EA');
-  assert.equal(r.MATERIALPLANTDATA.PROC_TYPE, 'E');
-  assert.equal(r.MATERIALVALUATIONDATA.PRICE_CTRL, 'S');
-  assert.equal(r.MATERIALVALUATIONDATA.STD_PRICE, '86.40');
-  assert.equal(typeof r.MATERIAL_GENERAL_DATA.NET_WEIGHT, 'string');   /* BCD comes back as a string */
-  const nf = await t.call('BAPI_MATERIAL_GET_DETAIL', { MATERIAL: '999999' });
-  assert.equal(nf.RETURN.TYPE, 'E');
-  assert.equal(nf.RETURN.CODE, 'M3305');
-});
-
-test('BAPI_MATERIAL_GETLIST with ranges', async () => {
-  const r = await t.call('BAPI_MATERIAL_GETLIST', { MATNRSELECTION: [{ SIGN: 'I', OPTION: 'BT', MATNR_LOW: '100001', MATNR_HIGH: '200003' }], PLANTSELECTION: [{ SIGN: 'I', OPTION: 'EQ', PLANT_LOW: '1000' }] });
-  assert.deepEqual(r.MATNRLIST.map(m => m.MATERIAL.replace(/^0+/, '')), ['100001', '100002', '200001', '200002', '200003']);
-});
-
-test('RFC_READ_TABLE: fields, offsets, delimiter, WHERE, paging and exceptions', async () => {
-  const r = await t.call('RFC_READ_TABLE', {
-    QUERY_TABLE: 'MARA', DELIMITER: '|', FIELDS: [{ FIELDNAME: 'MATNR' }, { FIELDNAME: 'MTART' }, { FIELDNAME: 'NTGEW' }],
-    OPTIONS: [{ TEXT: "MTART = 'HALB'" }, { TEXT: " OR MATNR = '000000000000100001'" }]
+test('logon, STFC_CONNECTION, RFC_PING and the session in the Live View', async () => {
+  await withClient(async c => {
+    assert.equal(c.alive, true);
+    const r = await c.call('STFC_CONNECTION', { REQUTEXT: 'hello from open-rfc' });
+    assert.equal(r.ECHOTEXT, 'hello from open-rfc');
+    assert.match(r.RESPTEXT, /EC1/);
+    assert.deepEqual(await c.call('RFC_PING', {}), {});
+    const sum = await t.api('GET', '/api/ecc/summary');
+    assert.ok(sum.sessions.some(s => /^RFC /.test(s.remote) && s.user === 'RFC_FUUZ'), 'RFC session listed');
   });
-  assert.deepEqual(r.FIELDS.map(f => [f.FIELDNAME, f.OFFSET, f.LENGTH, f.TYPE]), [['MATNR', '000000', '000018', 'C'], ['MTART', '000019', '000004', 'C'], ['NTGEW', '000024', '000015', 'P']]);
-  assert.equal(r.DATA.length, 4);
-  const [matnr, mtart, ntgew] = r.DATA[0].WA.split('|');
-  assert.equal(matnr, '000000000000100001');
-  assert.equal(mtart, 'FERT');
-  assert.equal(ntgew.trim(), '4.800');
-  const page = await t.call('RFC_READ_TABLE', { QUERY_TABLE: 'MARA', ROWSKIPS: 2, ROWCOUNT: 3, FIELDS: [{ FIELDNAME: 'MATNR' }] });
-  assert.equal(page.DATA.length, 3);
-  assert.equal(page.DATA[0].WA, '000000000000200001');
-  const like = await t.call('RFC_READ_TABLE', { QUERY_TABLE: 'MAKT', FIELDS: [{ FIELDNAME: 'MAKTX' }], OPTIONS: [{ TEXT: "MAKTX LIKE '%caliper%' AND SPRAS EQ 'E'" }] });
-  assert.ok(like.DATA.length >= 3);
-  /* NUMC and material numbers need their leading zeros, as in the database */
-  const none = await t.call('RFC_READ_TABLE', { QUERY_TABLE: 'MARA', OPTIONS: [{ TEXT: "MATNR = '100001'" }] });
-  assert.equal(none.DATA.length, 0);
-  const meta = await t.call('RFC_READ_TABLE', { QUERY_TABLE: 'AFKO', NO_DATA: 'X' });
-  assert.ok(meta.FIELDS.length > 20);
-  assert.equal(meta.DATA.length, 0);
-  await assert.rejects(t.call('RFC_READ_TABLE', { QUERY_TABLE: 'ZZTAB' }), e => e.rfc.key === 'TABLE_NOT_AVAILABLE');
-  await assert.rejects(t.call('RFC_READ_TABLE', { QUERY_TABLE: 'MARA', FIELDS: [{ FIELDNAME: 'NOPE' }] }), e => e.rfc.key === 'FIELD_NOT_VALID');
-  await assert.rejects(t.call('RFC_READ_TABLE', { QUERY_TABLE: 'MARA', OPTIONS: [{ TEXT: 'MATNR = ' }] }), e => e.rfc.key === 'OPTION_NOT_VALID');
 });
 
-test('CSAP_MAT_BOM_READ and CS_BOM_EXPL_MAT_V2 (multi-level)', async () => {
-  const b = await t.call('CSAP_MAT_BOM_READ', { MATERIAL: '100001', PLANT: '1000', BOM_USAGE: '1' });
-  assert.equal(b.T_STKO[0].BASE_QUAN, '1.000');
-  assert.equal(b.T_STPO.length, 8);
-  assert.equal(b.T_STPO[0].COMPONENT, '200001');
-  await assert.rejects(t.call('CSAP_MAT_BOM_READ', { MATERIAL: '300001', PLANT: '1000', BOM_USAGE: '1' }), e => e.rfc.key === 'ERROR');
-
-  const x = await t.call('CS_BOM_EXPL_MAT_V2', { CAPID: 'PP01', MTNRV: '000000000000100001', WERKS: '1000', STLAN: '1', EMENG: 10, MEHRS: 'X', DATUV: '20991231' });
-  assert.equal(x.TOPMAT.EMENG, '10.000');
-  const lvl2 = x.STB.filter(s => s.STUFE === 2);
-  assert.equal(lvl2.length, 3);                                     /* casting, piston blank, forging */
-  const blank = x.STB.find(s => s.IDNRK === '000000000000300002');
-  assert.equal(blank.MNGKO, '20.000');                              /* 2 pistons per caliper x 10 */
-  assert.ok(x.MATCAT.length >= 4);
-  await assert.rejects(t.call('CS_BOM_EXPL_MAT_V2', { CAPID: 'PP01', MTNRV: '100001', WERKS: '1000' }), e => e.rfc.key === 'MATERIAL_NOT_FOUND');
+test('reads: a production order, a material and RFC_READ_TABLE', async () => {
+  await withClient(async c => {
+    const [num] = await releasedOrder();
+    const d = await c.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: num, ORDER_OBJECTS: { HEADER: 'X', OPERATIONS: 'X' } });
+    assert.equal(d.HEADER.length, 1);
+    assert.equal(d.HEADER[0].ORDER_NUMBER, num);
+    assert.match(d.HEADER[0].SYSTEM_STATUS, /^REL/);
+    assert.ok(d.OPERATION.length > 0);
+    assert.match(d.HEADER[0].TARGET_QUANTITY, /^\d+\.\d{3}$/);
+    const json = await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: num, ORDER_OBJECTS: { HEADER: 'X' } });
+    assert.equal(d.HEADER[0].TARGET_QUANTITY, json.HEADER[0].TARGET_QUANTITY, 'same value as the JSON path');
+    const m = await c.call('BAPI_MATERIAL_GET_DETAIL', { MATERIAL: '100001' });
+    assert.ok(m.MATERIAL_GENERAL_DATA.MATL_DESC);
+    const rt = await c.call('RFC_READ_TABLE', { QUERY_TABLE: 'T001W', DELIMITER: '|', FIELDS: [{ FIELDNAME: 'WERKS' }] });
+    assert.ok(rt.DATA.some(r => r.WA.trim() === '1000'));
+  }, READ);
 });
 
-test('BAPI_PRODORD_GET_LIST and GET_DETAIL (internal number, ORDER_OBJECTS)', async () => {
-  const l = await t.call('BAPI_PRODORD_GET_LIST', { PRODUCTION_PLANT_RANGE: [{ SIGN: 'I', OPTION: 'EQ', LOW: '1000' }], MATERIAL_RANGE: [{ SIGN: 'I', OPTION: 'EQ', LOW: '000000000000100001' }] });
-  assert.ok(l.ORDER_HEADER.length >= 4);
-  const rel = l.ORDER_HEADER.find(h => /^REL/.test(h.SYSTEM_STATUS) && !/TECO|CNF|PCNF/.test(h.SYSTEM_STATUS));
-  assert.ok(rel, 'a released, unconfirmed order');
-  const bare = await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: rel.ORDER_NUMBER });
-  assert.equal(bare.HEADER.length, 0);                              /* nothing unless ORDER_OBJECTS asks */
-  const d = await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: rel.ORDER_NUMBER, ORDER_OBJECTS: { HEADER: 'X', OPERATIONS: 'X', COMPONENTS: 'X', POSITIONS: 'X' } });
-  assert.equal(d.HEADER[0].ORDER_NUMBER, rel.ORDER_NUMBER);
-  assert.equal(d.OPERATION.length, 3);
-  assert.equal(d.OPERATION[0].WORK_CENTER, 'ASSY-01');
-  assert.equal(d.COMPONENT.length, 8);
-  assert.equal(d.POSITION[0].STORAGE_LOCATION, '0003');
-  const short = await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: rel.ORDER_NUMBER.replace(/^0+/, ''), ORDER_OBJECTS: { HEADER: 'X' } });
-  assert.equal(short.RETURN.TYPE, 'E');
+test('a confirmation and BAPI_TRANSACTION_COMMIT on one connection land in AFRU', async () => {
+  const [num] = await releasedOrder();
+  const before = await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: num, ORDER_OBJECTS: { OPERATIONS: 'X' } });
+  const y0 = +before.OPERATION[0].CONFIRMED_YIELD;
+  await withClient(async c => {
+    const cf = await c.call('BAPI_PRODORDCONF_CREATE_TT', { TIMETICKETS: [{ ORDERID: num, OPERATION: '0010', YIELD: '3' }] });
+    assert.equal(cf.DETAIL_RETURN.at(-1).NUMBER, '100');
+    const mid = await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: num, ORDER_OBJECTS: { OPERATIONS: 'X' } });
+    assert.equal(+mid.OPERATION[0].CONFIRMED_YIELD, y0, 'not visible before the commit');
+    const cm = await c.call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+    assert.equal(cm.RETURN.TYPE, '');
+  });
+  const after = await t.call('BAPI_PRODORD_GET_DETAIL', { NUMBER: num, ORDER_OBJECTS: { OPERATIONS: 'X' } });
+  assert.equal(+after.OPERATION[0].CONFIRMED_YIELD, y0 + 3);
+  /* the confirmation row in AFRU, read back over a new RFC connection */
+  const afru = await withClient(c => c.call('RFC_READ_TABLE', { QUERY_TABLE: 'AFRU', DELIMITER: '|', FIELDS: [{ FIELDNAME: 'AUFNR' }, { FIELDNAME: 'LMNGA' }], OPTIONS: [{ TEXT: `AUFNR = '${num}'` }] }), READ);
+  const rows = afru.DATA.map(r => r.WA.split('|').map(s => s.trim()));
+  assert.ok(rows.some(([a, q]) => a === num && +q === 3), `AFRU row with yield 3: ${JSON.stringify(rows)}`);
 });
 
-test('BAPI_SALESORDER_GETLIST', async () => {
-  const r = await t.call('BAPI_SALESORDER_GETLIST', { CUSTOMER_NUMBER: '100003', SALES_ORGANIZATION: '1000' });
-  assert.ok(r.SALES_ORDERS.length >= 3);
-  const delivered = r.SALES_ORDERS.find(s => s.DLV_QTY !== '0.000');
-  assert.equal(delivered.DLV_QTY, '150.000');
-  assert.equal(r.SALES_ORDERS[0].DOC_TYPE, 'TA');
-  const nf = await t.call('BAPI_SALESORDER_GETLIST', { CUSTOMER_NUMBER: '999', SALES_ORGANIZATION: '1000' });
-  assert.equal(nf.RETURN.TYPE, 'E');
+test('BAPI_TRANSACTION_ROLLBACK and a close without commit both leave nothing', async () => {
+  let doc, yr;
+  await withClient(async c => {
+    const a = await c.call('BAPI_GOODSMVT_CREATE', SCRAP());
+    assert.match(a.MATERIALDOCUMENT, /^49\d{8}$/);
+    const inside = await c.call('BAPI_GOODSMVT_GETDETAIL', { MATERIALDOCUMENT: a.MATERIALDOCUMENT, MATDOCUMENTYEAR: a.MATDOCUMENTYEAR });
+    assert.equal(inside.GOODSMVT_ITEMS.length, 1, 'visible inside its own LUW');
+    await c.call('BAPI_TRANSACTION_ROLLBACK', {});
+    await c.call('BAPI_TRANSACTION_COMMIT', {});
+    assert.equal(await docExists(a.MATERIALDOCUMENT, a.MATDOCUMENTYEAR), false);
+    const b = await c.call('BAPI_GOODSMVT_CREATE', SCRAP());
+    doc = b.MATERIALDOCUMENT; yr = b.MATDOCUMENTYEAR;
+  });
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(await docExists(doc, yr), false, 'closed without a commit');
 });
 
-test('function interfaces are published', async () => {
-  const list = await (await fetch(t.base + '/rfc/v1/functions')).json();
-  assert.ok(list.find(f => f.name === 'BAPI_GOODSMVT_CREATE').write);
-  const r = await t.call('RFC_GET_FUNCTION_INTERFACE', { FUNCNAME: 'BAPI_TRANSACTION_COMMIT' });
-  assert.deepEqual(r.PARAMS.map(p => [p.PARAMCLASS, p.PARAMETER]), [['I', 'WAIT'], ['E', 'RETURN']]);
+test('an enqueue lock held by one RFC connection blocks another until commit', async () => {
+  const [num] = await releasedOrder();
+  const a = await open(CONN), b = await open(CONN);
+  try {
+    await a.call('BAPI_PRODORDCONF_CREATE_TT', { TIMETICKETS: [{ ORDERID: num, OPERATION: '0010', YIELD: '1' }] });
+    const blocked = await b.call('BAPI_PRODORD_CHANGE', { NUMBER: num, ORDERDATA: { PRIORITY: '1' }, ORDERDATAX: { PRIORITY: 'X' } });
+    assert.equal(blocked.RETURN.TYPE, 'E');
+    assert.match(blocked.RETURN.MESSAGE, /already being processed by RFC_FUUZ/);
+    await a.call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });
+    const ok = await b.call('BAPI_PRODORD_CHANGE', { NUMBER: num, ORDERDATA: { PRIORITY: '1' }, ORDERDATAX: { PRIORITY: 'X' } });
+    assert.equal(ok.RETURN.TYPE, 'S');
+  } finally { await a.close().catch(() => {}); await b.close().catch(() => {}); }
+});
+
+test('ABAP exceptions come back as ABAPError and the connection stays usable', async () => {
+  await withClient(async c => {
+    await assert.rejects(c.call('RFC_READ_TABLE', { QUERY_TABLE: 'ZZNOPE' }), e => e.name === 'ABAPError' && e.key === 'TABLE_NOT_AVAILABLE');
+    await assert.rejects(c.call('Z_DOES_NOT_EXIST', {}), e => /FU_NOT_FOUND/.test(e.key || e.message));
+    assert.deepEqual(await c.call('RFC_PING', {}), {});
+    const r = await c.call('STFC_CONNECTION', { REQUTEXT: 'still here' });
+    assert.equal(r.ECHOTEXT, 'still here');
+  });
+});
+
+test('failed logons: wrong password, unknown client, locked user', async () => {
+  const bad = (e, re) => e.key === 'RFC_LOGON_FAILURE' && re.test(e.message);
+  await assert.rejects(open({ ...CONN, passwd: 'wrong' }), e => bad(e, /Name or password is incorrect/));
+  await assert.rejects(open({ ...CONN, client: '800' }), e => bad(e, /Client 800 is not available/));
+  for (let i = 0; i < 5; i++) { await assert.rejects(open({ ...READ, passwd: 'x' })); }
+  await assert.rejects(open(READ), e => bad(e, /User is locked/));
+  await t.api('POST', '/api/ecc/users/RFC_READ/unlock');
+  await withClient(async c => assert.deepEqual(await c.call('RFC_PING', {}), {}), READ);
+});
+
+test('messages over 28000 bytes: a fragmented response and a streamed request', async () => {
+  const c = await open(CONN, { cpic_streaming: 'enabled' });
+  try {
+    const resb = await c.call('RFC_READ_TABLE', { QUERY_TABLE: 'RESB' });
+    assert.ok(resb.DATA.length * 1024 > 28000 && resb.DATA.length > 30, `RESB rows ${resb.DATA.length}`);
+    const options = Array.from({ length: 400 }, (_, i) => ({ TEXT: i ? `OR MATNR = '${String(900000 + i).padStart(18, '0')}'` : `MATNR = '000000000000100001'` }));
+    const r = await c.call('RFC_READ_TABLE', { QUERY_TABLE: 'MARD', FIELDS: [{ FIELDNAME: 'MATNR' }], OPTIONS: options });
+    assert.ok(r.DATA.length >= 1 && r.DATA.every(x => x.WA.includes('100001')));
+    assert.deepEqual(await c.call('RFC_PING', {}), {});
+  } finally { await c.close().catch(() => {}); }
+});
+
+test('a stopped application server refuses the connection; an open one is dropped', async () => {
+  const c = await open(CONN);
+  await t.api('POST', '/api/faults', { target: 'device', type: 'notRunning' });
+  try {
+    await assert.rejects(c.call('RFC_PING', {}));
+    await assert.rejects(open(CONN), e => e.name !== 'ABAPError');
+  } finally { await t.api('DELETE', '/api/faults'); await c.close().catch(() => {}); }
+  await withClient(async x => assert.deepEqual(await x.call('RFC_PING', {}), {}));
+});
+
+test('the gateway driver pattern: a node-rfc Client per call', async () => {
+  const c = new Client(params(), { timeout: 15 });
+  await c.open();
+  const l = await c.call('BAPI_PRODORD_GET_LIST', {});
+  await c.close();
+  assert.ok(l.ORDER_HEADER.length > 0);
+  assert.equal(c.alive, false);
+});
+
+test('an ABAP message (MESSAGE type E/A/X without RAISING) ends the session: RFC_ABAP_MESSAGE, LUW rolled back, connection closed', async () => {
+  const c = await open(CONN);
+  let doc, yr;
+  try {
+    const a = await c.call('BAPI_GOODSMVT_CREATE', SCRAP());
+    doc = a.MATERIALDOCUMENT; yr = a.MATDOCUMENTYEAR;
+    const mine = (await t.api('GET', '/api/ecc/summary')).sessions.find(s => /^RFC /.test(s.remote) && s.openRows > 0);
+    assert.ok(mine, 'the session holds the uncommitted document');
+    await t.api('PUT', '/api/settings', { abapMessageRate: 1, abapMessageType: 'A' });
+    let err;
+    try { await c.call('BAPI_GOODSMVT_CREATE', SCRAP()); } catch (e) { err = e; } finally { await t.api('PUT', '/api/settings', { abapMessageRate: 0 }); }
+    assert.ok(err, 'the call fails');
+    assert.equal(err.name, 'ABAPError');
+    assert.equal(err.codeString ?? err.code, err.codeString !== undefined ? 'RFC_ABAP_MESSAGE' : 4, JSON.stringify(err));
+    assert.equal(err.abapMsgClass, 'ZSIM');
+    assert.equal(err.abapMsgType, 'A');
+    assert.equal(err.abapMsgNumber, '001');
+    assert.equal(err.abapMsgV2, 'BAPI_GOODSMVT_CREATE');
+    assert.match(err.message, /Simulated MESSAGE type A/);
+    /* the server ended that session; open-rfc, like node-rfc, logs on again for the next call */
+    const rfcIds = async () => (await t.api('GET', '/api/ecc/summary')).sessions.filter(s => /^RFC /.test(s.remote)).map(s => s.id);
+    await new Promise(r => setTimeout(r, 400));
+    assert.ok(!(await rfcIds()).includes(mine.id), 'the session is closed on the SAP side');
+    const msgs = (await t.api('GET', '/api/ecc/summary')).stats.abapMessages;
+    assert.ok(msgs >= 1);
+    assert.deepEqual(await c.call('RFC_PING', {}), {});
+  } finally { await c.close().catch(() => {}); await t.api('PUT', '/api/settings', { abapMessageRate: 0 }); }
+  assert.equal(await docExists(doc, yr), false, 'the open LUW was rolled back');
+  const sum = await t.api('GET', '/api/ecc/summary');
+  assert.equal(sum.locks?.length ?? 0, 0, 'no locks left');
 });

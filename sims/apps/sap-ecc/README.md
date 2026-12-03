@@ -9,6 +9,7 @@ meets on a production ECC 6.0 system.
 | | |
 |---|---|
 | Compose service | `sap-ecc`, `plant-floor` 172.30.0.121, hostname `sap-ecc` |
+| **Classic RFC** (gateway `sapgw00`) | `ashost 172.30.0.121`, `sysnr 00` → TCP `3300` (host `:3321`), what node-rfc / open-rfc dial |
 | **RFC over SOAP** (the HTTP path) | `http://172.30.0.121:8000/sap/bc/soap/rfc?sap-client=100` (host `:8121`), as an ECC's ICF service |
 | JSON test endpoint | `http://172.30.0.121:8000/rfc/v1` (node-rfc-shaped; used by the Live View console and tests) |
 | Config UI, object browser | `http://localhost:7121` → **Live View** |
@@ -20,7 +21,7 @@ meets on a production ECC 6.0 system.
 cd sims; docker compose -p plant-sims up -d --build sap-ecc
 ```
 
-## How Fuuz reaches it: RFC over SOAP now, the SAP RFC driver later
+## How Fuuz reaches it: RFC over SOAP now, classic RFC once the driver loads
 
 **Now: RFC over SOAP.** Every ECC 6.0 has the ICF service `/sap/bc/soap/rfc` (activate it in SICF): any
 RFC-enabled function module, BAPIs included, called with a SOAP envelope over HTTP(S), Basic auth and
@@ -31,23 +32,84 @@ changing the device's URL and logon. (Other open interfaces were weighed: SOAP s
 and OData through SAP Gateway need customer development or add-ons on ECC; S/4HANA's released OData
 APIs would be a separate facade.)
 
-**Later: the gateway's `sapRfc` driver.** It is a thin wrapper around SAP's node-rfc:
-`call({ functionName, parameters, options })` opens a connection with the device configuration
-(`user`, `passwd`, `ahost`, `sysnr`, `client`, `lang`), calls, closes; `status()` opens and pings. Two
-things block it today:
+**Next: the gateway's `sapRfc` driver over classic RFC.** The driver is a thin wrapper around SAP's
+node-rfc: `call({ functionName, parameters, options })` opens a connection with the device
+configuration (`user`, `passwd`, `ahost`, `sysnr`, `client`, `lang`), calls, closes; `status()` opens
+and pings. The shipped driver cannot load: its bundle replaced node-rfc's native binding
+(`../binding/sapnwrfc`) with a missing-module stub and the image has no SAP NW RFC SDK, so requiring it
+throws `MODULE_NOT_FOUND`. It reaches no SAP system, real or simulated.
 
-1. **The shipped driver cannot load.** Its bundle replaced node-rfc's native binding
-   (`../binding/sapnwrfc`) with a missing-module stub, and the image has no SAP NW RFC SDK, so
-   requiring the driver throws `MODULE_NOT_FOUND`. It reaches no SAP system, real or simulated.
-2. **The RFC protocol cannot be emulated without SAP's library** (and should not be
-   reverse-engineered). Once the SDK (a licensed SAP download) is available, the simulator gets an
-   SDK-based RFC server front end on the same engine.
+The simulator now speaks classic RFC itself (next section), tested with
+[open-rfc](https://github.com/marianfoo/open-rfc), an open-source (Apache-2.0) pure-TypeScript RFC
+client with a node-rfc compatible `Client`. The plan for the gateway team:
 
-The SAP RFC variant of the Fuuz package is ready for that. Driver issues to report to the gateway team:
-the missing binding; the host setting is named `ahost` where node-rfc / the SDK expect `ashost`; the
-tenant's `call` schema requires `remoteFunctionModuleName` while the driver reads `functionName`; and a
-connection per `call()` means a confirmation or goods movement and its `BAPI_TRANSACTION_COMMIT` sent
-as two calls can never share a LUW (see below).
+1. **Alias node-rfc to open-rfc in the `sapRfc` driver**, e.g. `"node-rfc": "npm:open-rfc@0.2.6"` in
+   its package.json (or `require('open-rfc')` where it requires `node-rfc`). No native binding and no
+   SAP SDK are needed; `new Client(params)`, `open()`, `call(fm, params)`, `close()`, `ping()` and
+   `alive` behave as node-rfc's. Pin the exact version.
+2. **Fix the host setting:** the device field is `ahost`; node-rfc and open-rfc expect `ashost`
+   (a client without it has no address).
+3. **Fix the call schema:** the tenant's `call` schema requires `remoteFunctionModuleName` while the
+   driver reads `functionName`.
+4. **Keep the connection across calls** (or add a batch call): a connection per `call()` means a
+   confirmation or goods movement and its `BAPI_TRANSACTION_COMMIT` sent as two calls never share a
+   LUW (see below). One `Client` per device, reopened when `alive` is false, is what node-rfc
+   integrations do.
+
+The SAP RFC variant of the Fuuz package is ready for that and can be pointed at `172.30.0.121`,
+`sysnr 00`.
+
+## Classic RFC (gateway port 33&lt;sysnr&gt;)
+
+The application server's gateway port: a direct connection (`ashost` + `sysnr`, TCP `3300` for
+instance `00`; `RFC_PORT` or the *Classic RFC gateway port* setting moves it). Every call goes to the
+same engine as SOAP and JSON, so RETURN messages, number ranges and locks are the same.
+
+```js
+import { Client } from 'open-rfc';          // node-rfc's Client API
+const c = new Client({ ashost: '172.30.0.121', sysnr: '00', client: '100', user: 'RFC_FUUZ', passwd: 'Fuuz-Sim-1', lang: 'EN' });
+await c.open();
+const conf = await c.call('BAPI_PRODORDCONF_CREATE_TT', { TIMETICKETS: [{ ORDERID: '000001000003', OPERATION: '0010', YIELD: '5' }] });
+await c.call('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' });  // same connection, same LUW
+await c.close();
+```
+
+From the host use `ashost: 'localhost'` and `gwserv: '3321'` (a port number or `sapgwNN`) instead of
+relying on `sysnr`.
+
+- **One connection is one SAP session.** Its LUW lives across calls until `BAPI_TRANSACTION_COMMIT`
+  / `_ROLLBACK`; closing the connection (or the idle timeout) rolls back what is open and releases its
+  enqueue locks. The Live View lists each RFC connection with its remote address, calls, uncommitted
+  rows and locks.
+- **Logon:** password logon for the configured users (`RFC_FUUZ`, `RFC_READ`), the configured client
+  (`100`) and language `EN`. Wrong password, unknown client and locked user fail as
+  `RFC_LOGON_FAILURE` with the system's message; failed logons count toward the user lock as they do
+  over HTTP.
+- **Metadata:** `RFC_GET_FUNCTION_INTERFACE` and `DDIF_FIELDINFO_GET` describe every function module
+  and structure from the simulator's dictionary. `RFC_METADATA_GET` answers `FU_NOT_FOUND`, as on an
+  ECC without it, and clients fall back to the two classic lookups.
+- **Errors:** classic exceptions (`TABLE_NOT_AVAILABLE`, `FU_NOT_FOUND` from the interface lookup …)
+  come back as `ABAPError` with the exception key and the connection stays open. A runtime error
+  (unknown parameter, a value the ABAP side cannot take) ends the conversation, as a short dump does.
+  An **ABAP message** (`MESSAGE` type E, A or X without `RAISING`) comes back as `ABAPError` with
+  `RFC_ABAP_MESSAGE` and the message class, type, number and variables. The SAP session ends: the open
+  LUW is rolled back, its locks are released and the conversation is closed. open-rfc, like node-rfc,
+  logs on again for the next call. The *ABAP message error rate* setting makes posting BAPIs end this
+  way (message class `ZSIM` 001, the type from *ABAP message type*). Over JSON the error has
+  `codeString: "RFC_ABAP_MESSAGE"`, a session handle is closed (`sessionClosed: true`, then 410) and a
+  batch stops there whatever `stopOnError` says. Over SOAP it is a `Client` fault and the `sap-contextid`
+  context is dropped.
+  A stopped application server refuses the connection; power off, comm loss and flap drop it.
+- **Messages over 28 000 bytes** are fragmented in both directions; open-rfc only sends requests that
+  large with `cpic_streaming: 'enabled'` in its connection parameters.
+- **Not supported** (each is refused or simply not answered, as a system without it would be):
+  SAProuter strings, SNC, logon tickets (`RFC_LOGON_FAILURE`), load balancing through a message server,
+  registered (outbound) servers, callbacks, basXML / xRFC (STRING, XSTRING, deep tables), tRFC / qRFC
+  and bgRFC. The simulator's function modules use none of them.
+
+The protocol layer (`src/rfc/`) is an independent server-side implementation of what open-rfc's
+open-source client code and tests show (see [NOTICE](NOTICE)); no SAP SDK files, SAP documentation or
+captured SAP traffic were used.
 
 ## RFC over SOAP
 
@@ -232,7 +294,7 @@ Device faults map to what an RFC caller sees: **power off** closes the port; **n
 slows every call; **comm loss** and **flap** drop connections. Scenarios: *application server down
 for 2 minutes*, *slow dialog response*. Protocol settings: SID, client, system number, port, users
 (`[{ user, password, role: full | display }]`, edit as JSON), session idle timeout, failed-logon
-limit, update failure rate.
+limit, update failure rate, ABAP message error rate and type.
 
 KPI tags (for the generic tag tools and Fuuz dashboards): `OrdersCreated`, `OrdersReleased`,
 `OrdersTeco`, `LastOrderNumber`, `LastMaterialDocument`, `FinishedGoodsStock`, `OpenConnections`,
@@ -245,8 +307,8 @@ generic call, operation confirmation, goods receipt) in two variants:
 
 - **HTTP (runs today):** device `simsSapEccSoap` (HTTP Client, `http://172.30.0.121:8000`) and flows
   `simsSapEccSoap*`, RFC over SOAP with the commit in the same SAP session.
-- **SAP RFC (later):** device `simsSapEcc` (driver `sapRfc`) and flows `simsSapEcc*`, for when the driver
-  loads and the simulator speaks RFC.
+- **SAP RFC (once the driver loads):** device `simsSapEcc` (driver `sapRfc`, `172.30.0.121`, sysnr
+  `00`) and flows `simsSapEcc*`, over the simulator's classic RFC port; see the driver plan above.
 
 ## Tests
 
@@ -257,8 +319,11 @@ cd sims; npm test -w @plant-sim/sap-ecc
 `test/soap.test.mjs` covers RFC over SOAP (envelopes, value formats, faults, logon, WSDL, the LUW across
 requests with and without the session cookie); `test/fuuz.test.mjs` runs both variants of the Fuuz
 package's flows (the SOAP ones over HTTP against the running simulator, the SAP RFC ones with the device
-call bound per connection and per call); `test/rfc.test.mjs` covers logon, errors, parameter checks, `RFC_READ_TABLE`, material, BOM, order
-and sales reads; `test/luw.test.mjs` covers commit and rollback across calls, batches and sessions,
+call bound per connection and per call); `test/rfc.test.mjs` drives classic RFC over TCP with open-rfc's
+node-rfc compatible `Client` (logon, `STFC_CONNECTION`, reads, a confirmation and commit on one
+connection, rollback, a lock between two connections, ABAP exceptions, failed logons, messages over
+28 000 bytes, a client per call); `test/json.test.mjs` covers the JSON endpoint: logon, errors,
+parameter checks, `RFC_READ_TABLE`, material, BOM, order and sales reads; `test/luw.test.mjs` covers commit and rollback across calls, batches and sessions,
 number range gaps, enqueue locks, the create → release → confirm (backflush) → receive → TECO →
 cancel cycle, self-committing order BAPIs, goods movement checks, transfers and reversals, display users, update failures,
 persistence across a restart and device faults.

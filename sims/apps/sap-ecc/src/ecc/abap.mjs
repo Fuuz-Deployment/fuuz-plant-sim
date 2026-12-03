@@ -33,6 +33,13 @@ export const abapException = (key, msg = null) => new RfcError({
   abapMsgClass: msg?.id || '', abapMsgType: msg?.type || '', abapMsgNumber: msg?.number || '000',
   abapMsgV1: msg?.v?.[0] ?? '', abapMsgV2: msg?.v?.[1] ?? '', abapMsgV3: msg?.v?.[2] ?? '', abapMsgV4: msg?.v?.[3] ?? ''
 });
+/* MESSAGE type E, A or X without RAISING inside a remote-enabled function: the session ends (LUW rolled back,
+   locks released, connection closed) and the caller gets the T100 message, RFC_ABAP_MESSAGE */
+export const abapMessage = m => new RfcError({
+  name: 'ABAPError', group: RFC_GROUP.ABAP_RUNTIME_FAILURE, code: RFC_RC.RFC_ABAP_MESSAGE, key: m.text, message: m.text,
+  abapMsgClass: m.id || '', abapMsgType: m.type || 'E', abapMsgNumber: String(m.number ?? '000').padStart(3, '0'),
+  abapMsgV1: m.v?.[0] ?? '', abapMsgV2: m.v?.[1] ?? '', abapMsgV3: m.v?.[2] ?? '', abapMsgV4: m.v?.[3] ?? ''
+});
 /* a short dump in the called function (the caller sees SYSTEM_FAILURE) */
 export const abapRuntime = (key, message) => new RfcError({ name: 'ABAPError', group: RFC_GROUP.ABAP_RUNTIME_FAILURE, code: RFC_RC.RFC_ABAP_RUNTIME_FAILURE, key, message });
 export const logonFailure = message => new RfcError({ group: RFC_GROUP.LOGON_FAILURE, code: RFC_RC.RFC_LOGON_FAILURE, key: 'RFC_LOGON_FAILURE', message, http: 401 });

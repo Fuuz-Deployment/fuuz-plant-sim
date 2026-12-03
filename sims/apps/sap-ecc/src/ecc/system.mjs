@@ -10,7 +10,7 @@
 import { EventEmitter } from 'node:events';
 import { STRUCTS } from './ddic.mjs';
 import { Luw } from './store.mjs';
-import { RfcError, RFC_RC, RFC_GROUP, toRfc, fromRfc, initial, invalidParameter, logonFailure, abapRuntime, abapException, msg, ret1, ret2, retOld } from './abap.mjs';
+import { RfcError, RFC_RC, RFC_GROUP, toRfc, fromRfc, initial, invalidParameter, logonFailure, abapRuntime, abapException, abapMessage, msg, ret1, ret2, retOld } from './abap.mjs';
 import { FUNCTIONS } from './fm/index.mjs';
 
 const LANGS = { EN: 'E', E: 'E', DE: 'D', D: 'D' };
@@ -48,7 +48,7 @@ export class EccSystem extends EventEmitter {
     this.locks = new Map();          /* lock key -> { conn, user, object, arg, at } */
     this.failedLogons = new Map();   /* user -> count */
     this.lockedUsers = new Set();
-    this.stats = { calls: 0, errors: 0, commits: 0, rollbacks: 0, updateFailures: 0, logons: 0, logonFailures: 0 };
+    this.stats = { calls: 0, errors: 0, commits: 0, rollbacks: 0, updateFailures: 0, abapMessages: 0, logons: 0, logonFailures: 0 };
   }
 
   get functions() { return REGISTRY; }
@@ -165,6 +165,12 @@ export class EccSystem extends EventEmitter {
         this.emit('call', { conn, name: fname, ok: true, result: res });
         return res;
       }
+      /* simulated MESSAGE type E/A/X without RAISING in a posting BAPI (the "abapMessageRate" setting) */
+      const am = +ctx.settings.abapMessageRate;
+      if (def.write && am > 0 && Math.random() < am) {
+        const type = ['E', 'A', 'X'].includes(String(ctx.settings.abapMessageType || '').toUpperCase()) ? String(ctx.settings.abapMessageType).toUpperCase() : 'A';
+        throw abapMessage(msg(type, 'ZSIM', '001', 'Simulated MESSAGE type &1 in &2: the session was ended', type, fname));
+      }
       const out = def.fn(ctx) || {};
       /* BAPIs that end with their own COMMIT WORK (the production order BAPIs): everything in the LUW is posted */
       if (def.commits && conn.luw.dirty) { this.commit(conn, false); }
@@ -175,6 +181,8 @@ export class EccSystem extends EventEmitter {
       this.stats.errors++;
       const err = e instanceof RfcError ? e : abapRuntime('RFC_ERROR_SYSTEM_FAILURE', `${e.message}`);
       if (!(e instanceof RfcError)) { console.error(`[sap-ecc] ${fname}: ${e.stack}`); }
+      /* an ABAP message ends the session: the open LUW is rolled back and the locks go with it */
+      if (err.rfc.code === RFC_RC.RFC_ABAP_MESSAGE) { this.stats.abapMessages++; conn.ended = true; this.rollback(conn); }
       this.emit('call', { conn, name: fname, ok: false, error: err.rfc });
       throw err;
     }
