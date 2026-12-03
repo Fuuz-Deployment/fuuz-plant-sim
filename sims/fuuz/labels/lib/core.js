@@ -358,11 +358,18 @@ var LABEL_CORE = (function () {
       if (isObj(tr.ack) && trim(tr.ack.functionId)) { trigger.ack = tr.ack; }
       if (!trigger.subscription && !trigger.topicFilter) { warnings.push('the trigger names no subscription or topic: every message of ' + trigger.device + ' is a candidate'); }
     }
+    /* the native mapping: a Fuuz Data Mapping run by a System flow (event -> { values }); without one, each placeholder
+       reads its path (JSONata over the event) */
+    var mp = isObj(d.mapping) ? d.mapping : null, mapping = null;
+    if (mp && trim(mp.flowId)) {
+      if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(trim(mp.flowId))) { errors.push('the mapping flow id must be letters, digits and _'); }
+      mapping = { flowId: trim(mp.flowId), dataMappingId: trim(mp.dataMappingId) || null };
+    }
     var dpmm = DPMM[dpi];
     var design = {
       engine: ENGINE, formatVersion: 1,
       stock: { widthDots: Math.round(wIn * dpi), heightDots: Math.round(hIn * dpi), dpmm: dpmm, dpi: dpi, displayUnit: 'in' },
-      template: tpl, bindings: bindings,
+      template: tpl, bindings: bindings, mapping: mapping,
       samplePayload: isObj(d.samplePayload) ? d.samplePayload : {},
       site: trim(d.site), productFamily: trim(d.productFamily),
       trigger: trigger, printerDeviceId: trim(d.printerDeviceId) || null,

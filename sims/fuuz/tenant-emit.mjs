@@ -9,6 +9,7 @@
  * Calls build() of each package's build.mjs (or reads the dist JSON it writes) (labels, historian, sap-s4hana, bootcamp) and writes, per
  * file, <out>/<name>.graphql + <name>.variables.json:
  *   upsert:  module groups, modules, routes, render formats, role, policy and policy group
+ *   create:  data mappings with version 1.0.0 and their test cases, then deploy them (before the flows that use them)
  *   create:  devices and their gateway links, the role's and the policy group's link records
  *   create:  flows with version 1.0.0, screens with version 1.0.0
  *   deploy:  every flow and screen version (deployDataFlowVersion, deployScreenVersion)
@@ -48,6 +49,14 @@ export function emit(p) {
   add('dev', 'DeviceCreatePayloadInput', 'createDevice', (p.devices || []).map(create => ({ create })));
   add('lnk', 'DeviceGatewayDeviceCreatePayloadInput', 'createDeviceGatewayDevice', (p.links || []).map(create => ({ create })));
   add('fmt', 'DocumentRenderFormatUpsertPayloadInput', 'upsertDocumentRenderFormat', (p.renderFormats || []).map(up));
+  /* Data Mappings before the flows whose Data Mapping nodes name them: header, version (mapping + editor diagram),
+     test cases, deploy (the deployment is what a flow runs) */
+  const maps = p.dataMappings || [];
+  add('dm', 'DataMappingCreatePayloadInput', 'createDataMapping', maps.map(({ version, testCases, ...m }) => ({ create: m })));
+  add('dmv', 'DataMappingVersionCreatePayloadInput', 'createDataMappingVersion', maps.map(m => ({ create: {
+    id: vid(m.id), dataMappingId: m.id, number: m.version.number || VERSION, description: m.version.description, mapping: m.version.mapping, diagram: m.version.diagram } })), 'id number');
+  add('dmt', 'DataMappingTestCaseCreatePayloadInput', 'createDataMappingTestCase', maps.flatMap(m => (m.testCases || []).map(t => ({ create: { dataMappingId: m.id, ...t } }))));
+  add('dmd', 'DeployDataMappingVersionPayloadInput', 'deployDataMappingVersion', maps.map(m => ({ dataMappingVersionId: vid(m.id) })));
   const flows = p.flows || [];
   add('f', 'DataFlowCreatePayloadInput', 'createDataFlow', flows.map(f => ({ create: { id: f.id, ...f.header } })));
   add('fv', 'DataFlowVersionCreatePayloadInput', 'createDataFlowVersion', flows.map(f => ({ create: {

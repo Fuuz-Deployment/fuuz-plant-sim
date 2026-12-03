@@ -1,9 +1,11 @@
 /* every sample format: renders cleanly, and each simulator's sample message maps to the expected label values
- * (normalizeSignal -> matchTrigger -> planJobs -> the JSONata bindings, the same steps labelsOnSignal and labelsPrint run) */
+ * (normalizeSignal -> matchTrigger -> planJobs -> the design's Data Mapping flow, the same steps labelsOnSignal and labelsPrint run) */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
-import { CORE, SEEDS, EVALUATE } from '../src/flows.mjs';
+import { CORE, SEEDS, EVALUATE, allFlows } from '../src/flows.mjs';
+import { dataMappings } from '../build.mjs';
+import { runFlow } from './engine.mjs';
 import { FORMATS, SOURCES, subscriptionId } from '../formats/index.mjs';
 import { renderZpl } from '../lib/render.mjs';
 import { validVin } from '../../../apps/mqtt-auto-plant/src/vin.mjs';
@@ -45,7 +47,12 @@ for (const f of FORMATS) {
     if (f.sample.read) {
       Object.assign(event.fields, CORE.readFields(f.sample.read, seed.design.trigger.read));
     }
-    const { values } = await jsonata(EVALUATE).evaluate({}, { state: { context: { event, d: seed.design, input: {} } } });
+    const flows = Object.fromEntries(allFlows().map(x => [x.id, x]));
+    const tenant = { flows, dataMappings: Object.fromEntries(dataMappings().map(m => [m.id, m.version.mapping])) };
+    assert.ok(seed.design.mapping && seed.design.mapping.flowId, 'a sample design has a native Data Mapping');
+    const { values, mappingError } = await jsonata(EVALUATE).evaluate({}, { state: { context: { event, d: seed.design, input: {} } },
+      executeFlow: (id, payload) => runFlow(flows[id], payload, tenant) });
+    assert.equal(mappingError, undefined, mappingError);
     for (const [k, want] of Object.entries(f.sample.expect)) {
       const b = seed.design.bindings.find(x => x.name === k);
       assert.ok(b, `binding ${k}`);

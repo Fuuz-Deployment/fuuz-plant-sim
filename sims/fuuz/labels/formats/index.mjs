@@ -5,9 +5,10 @@
  *   FORMATS[i] = { id, name, description, notes, site, productFamily, widthIn, heightIn, dpi, template, bindings, trigger,
  *                  printerDeviceId, copies, sample: { message, read?, expect } }
  *
- * bindings: placeholder -> JSONata over the event (see lib/core.js normalizeSignal + matchTrigger):
+ * bindings: the label's placeholders { name, format?, sample, description }. Their values come from the design's native
+ * Fuuz Data Mapping (formats/mappings.mjs, mappings/*.json), run by its mapping flow over the event
  *   { device, subscription, routingKey, topic, value, payload, words, fields, key, count, receivedAt }
- * format (optional): upper | digits:N | max:N | gs1 | fixed:N | int (lib/core.js formatValue).
+ * format (optional, applied after the mapping): upper | digits:N | max:N | gs1 | fixed:N | int (lib/core.js formatValue).
  * sample.message is the raw message the gateway delivers for that subscription (the shapes fuuz/native/decode.js reads),
  * built from the simulator presets' own values; sample.read is a device function answer (cheese: plcReadTags).
  */
@@ -18,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const zpl = f => fs.readFileSync(path.join(HERE, f), 'utf8').replace(/\r\n/g, '\n');
 import { GATEWAY } from '../../gateway.mjs';
+import { mappingOf } from './mappings.mjs';
 export { GATEWAY };
 export const TENANT = 'tenant';
 /* the routing key a gateway message carries (fuuz/native/logix.mjs bindingKey; the last segment is the subscription key) */
@@ -34,11 +36,6 @@ export function modbusWords(layout, length) {
   return w;
 }
 
-const DATE = '"[Y0001]-[M01]-[D01]"';
-const DATETIME = '"[Y0001]-[M01]-[D01] [H01]:[m01]"';
-/* GS1 company prefix used by every GS1 key here: 0614141 is the example prefix of the GS1 General Specifications (not a real company's) */
-const GS1_PREFIX = '0614141';
-
 /* ---- 1. ACME Distilling, Bardstown (modbus-distillery): posting BT_CaseLabel, IR 550-570, handshake coil 16 ---- */
 const DIST_DECODE = [
   { name: 'seq', at: 0, type: 'u32' }, { name: 'bottles', at: 2, type: 'u32' }, { name: 'cases', at: 4, type: 'u16' },
@@ -49,10 +46,6 @@ const distWords = modbusWords([
   { at: 7, type: 'string', length: 16, value: 'ACME BIB 750ML' }, { at: 15, type: 'string', length: 12, value: 'L26336-BIB' }
 ], 21);
 
-/* ---- 5. VIN decode tables (apps/mqtt-auto-plant/src/vin.mjs) ---- */
-const VIN_MODELS = '{"R5S": "ACME RX5", "R7S": "ACME RX7", "C6C": "ACME RC6 COUPE", "R5E": "ACME RX5e (BEV)"}';
-const VIN_TRIMS = '{"1": "BASE", "2": "SPORT", "3": "PREMIUM", "4": "PERFORMANCE"}';
-
 export const FORMATS = [
   {
     id: 'zplLabel_BourbonPalletBardstown',
@@ -62,16 +55,16 @@ export const FORMATS = [
     site: 'ACME Distilling - Bardstown, KY', productFamily: 'Bourbon whiskey (750 ml, cases of 12)',
     widthIn: 4, heightIn: 6, dpi: 203, template: zpl('bourbonPallet.zpl'),
     bindings: [
-      { name: 'plant', path: '"BARDSTOWN, KENTUCKY"', sample: 'BARDSTOWN, KENTUCKY', description: 'Constant: the distillery' },
-      { name: 'productName', path: '( $n := $lookup({"ACME BIB 750ML": "KENTUCKY STRAIGHT BOURBON WHISKEY, BOTTLED IN BOND"}, fields.sku); $exists($n) ? $n : fields.sku )', sample: 'KENTUCKY STRAIGHT BOURBON WHISKEY, BOTTLED IN BOND', description: 'Product name looked up from the SKU' },
-      { name: 'sku', path: 'fields.sku', sample: 'ACME BIB 750ML', description: 'BT_Post_SKU (IR 557, 16 characters)' },
-      { name: 'bottles', path: 'fields.bottles', sample: '120', description: 'BT_Post_Bottles (IR 552, uint32)' },
-      { name: 'cases', path: 'fields.cases', sample: '10', description: 'BT_Post_Cases (IR 554)' },
-      { name: 'palletNo', path: 'fields.seq', format: 'digits:5', sample: '00007', description: 'BT_Post_Seq (IR 550, uint32), the posting number' },
-      { name: 'postingNo', path: 'fields.seq', sample: '7', description: 'BT_Post_Seq again, unpadded' },
-      { name: 'lot', path: 'fields.lot', sample: 'L26336-BIB', description: 'BT_Post_Lot (IR 565, 12 characters)' },
-      { name: 'bottledAt', path: `$fromMillis($toMillis(receivedAt), ${DATETIME})`, sample: '2026-12-03 14:05', description: 'When the posting arrived (UTC)' },
-      { name: 'proof', path: '"100 PROOF (50% ALC/VOL)"', sample: '100 PROOF (50% ALC/VOL)', description: 'Constant: bottled-in-bond proof' }
+      { name: 'plant', sample: 'BARDSTOWN, KENTUCKY', description: 'Constant: the distillery' },
+      { name: 'productName', sample: 'KENTUCKY STRAIGHT BOURBON WHISKEY, BOTTLED IN BOND', description: 'Product name looked up from the SKU' },
+      { name: 'sku', sample: 'ACME BIB 750ML', description: 'BT_Post_SKU (IR 557, 16 characters)' },
+      { name: 'bottles', sample: '120', description: 'BT_Post_Bottles (IR 552, uint32)' },
+      { name: 'cases', sample: '10', description: 'BT_Post_Cases (IR 554)' },
+      { name: 'palletNo', format: 'digits:5', sample: '00007', description: 'BT_Post_Seq (IR 550, uint32), the posting number' },
+      { name: 'postingNo', sample: '7', description: 'BT_Post_Seq again, unpadded' },
+      { name: 'lot', sample: 'L26336-BIB', description: 'BT_Post_Lot (IR 565, 12 characters)' },
+      { name: 'bottledAt', sample: '2026-12-03 14:05', description: 'When the posting arrived (UTC)' },
+      { name: 'proof', sample: '100 PROOF (50% ALC/VOL)', description: 'Constant: bottled-in-bond proof' }
     ],
     trigger: { device: 'simsDistilleryModbus', subscription: 'POST', mode: 'change', keyPath: 'fields.seq', decode: DIST_DECODE,
       ack: { functionId: 'modbusWriteCoils', request: { address: 16, values: [true] }, description: 'BT_Post_Ack: coil 16 = 1 after printing' } },
@@ -89,18 +82,18 @@ export const FORMATS = [
     site: 'ACME Creamery - Green Bay, WI', productFamily: 'Cheddar 40 lb blocks',
     widthIn: 4, heightIn: 6, dpi: 203, template: zpl('cheddarPalletSscc.zpl'),
     bindings: [
-      { name: 'site', path: '"GREEN BAY, WISCONSIN"', sample: 'GREEN BAY, WISCONSIN', description: 'Constant: the plant' },
-      { name: 'palletNo', path: 'fields.seq', sample: '12', description: 'PkgPost.Seq, the posting number' },
-      { name: 'sscc', path: `"0${GS1_PREFIX}" & $formatInteger(fields.seq, "000000000")`, format: 'gs1', sample: '00614141000000012', description: 'SSCC: extension 0, company prefix, 9-digit serial (the posting number), GS1 check digit' },
-      { name: 'ssccText', path: `"(00) 0${GS1_PREFIX}" & $formatInteger(fields.seq, "000000000")`, format: 'gs1', sample: '(00) 00614141000000012', description: 'SSCC as people read it' },
-      { name: 'gtin', path: `"1${GS1_PREFIX}00040"`, format: 'gs1', sample: '1061414100040', description: 'GTIN-14 of the 40 lb block case (constant per product)' },
-      { name: 'product', path: 'fields.product', sample: 'CHEDDAR 40LB BLOCK', description: 'PkgPost.Product' },
-      { name: 'blocks', path: 'fields.blocks', sample: '40', description: 'PkgPost.Blocks' },
-      { name: 'blocks4', path: 'fields.blocks', format: 'digits:4', sample: '0040', description: 'PkgPost.Blocks for AI (37), 4 digits so the Code 128 C pairs come out even' },
-      { name: 'netWeight', path: '$formatInteger($round(fields.netWeight * 100), "000000")', sample: '073200', description: 'AI (3102): kg with 2 decimals, 6 digits' },
-      { name: 'netWeightText', path: '$formatNumber(fields.netWeight, "#,##0.0") & " KG"', sample: '732.0 KG', description: 'PkgPost.NetWeight' },
-      { name: 'lot', path: 'fields.lot', format: 'upper', sample: 'CH261203-04', description: 'PkgPost.Lot, the cheddaring lot' },
-      { name: 'packedAt', path: `$fromMillis($toMillis(receivedAt), ${DATETIME})`, sample: '2026-12-03 14:05', description: 'When the posting arrived (UTC)' }
+      { name: 'site', sample: 'GREEN BAY, WISCONSIN', description: 'Constant: the plant' },
+      { name: 'palletNo', sample: '12', description: 'PkgPost.Seq, the posting number' },
+      { name: 'sscc', format: 'gs1', sample: '00614141000000012', description: 'SSCC: extension 0, company prefix, 9-digit serial (the posting number), GS1 check digit' },
+      { name: 'ssccText', format: 'gs1', sample: '(00) 00614141000000012', description: 'SSCC as people read it' },
+      { name: 'gtin', format: 'gs1', sample: '1061414100040', description: 'GTIN-14 of the 40 lb block case (constant per product)' },
+      { name: 'product', sample: 'CHEDDAR 40LB BLOCK', description: 'PkgPost.Product' },
+      { name: 'blocks', sample: '40', description: 'PkgPost.Blocks' },
+      { name: 'blocks4', format: 'digits:4', sample: '0040', description: 'PkgPost.Blocks for AI (37), 4 digits so the Code 128 C pairs come out even' },
+      { name: 'netWeight', format: 'digits:6', sample: '073200', description: 'AI (3102): kg with 2 decimals, 6 digits' },
+      { name: 'netWeightText', sample: '732.0 KG', description: 'PkgPost.NetWeight' },
+      { name: 'lot', format: 'upper', sample: 'CH261203-04', description: 'PkgPost.Lot, the cheddaring lot' },
+      { name: 'packedAt', sample: '2026-12-03 14:05', description: 'When the posting arrived (UTC)' }
     ],
     trigger: { device: 'simsCheeseLogix', subscription: 'pkgpost_seq', mode: 'change', keyPath: 'value',
       read: { functionId: 'plcReadTags', request: [
@@ -125,16 +118,16 @@ export const FORMATS = [
     site: 'ACME Detroit Dairy - Detroit, MI', productFamily: 'Fluid milk (half gallon, cases of 12)',
     widthIn: 4, heightIn: 3, dpi: 203, template: zpl('milkCase.zpl'),
     bindings: [
-      { name: 'product', path: '"2% REDUCED FAT MILK"', sample: '2% REDUCED FAT MILK', description: 'Constant (the filler has no product node subscribed)' },
-      { name: 'pack', path: '"12 x 1/2 GAL (1.89 L)"', sample: '12 x 1/2 GAL (1.89 L)', description: 'Constant: pack' },
-      { name: 'bestBy', path: '$fromMillis($toMillis(receivedAt) + 21 * 86400000, "[MNn,3-3] [D01] [Y0001]")', format: 'upper', sample: 'DEC 24 2026', description: 'Filled + 21 days' },
-      { name: 'bestByYmd', path: '$fromMillis($toMillis(receivedAt) + 21 * 86400000, "[Y01][M01][D01]")', sample: '261224', description: 'AI (17) YYMMDD' },
-      { name: 'lot', path: '"D" & $fromMillis($toMillis(receivedAt), "[Y01][d001]") & "F1"', sample: 'D26337F1', description: 'D + year + day of year + filler line' },
-      { name: 'caseNo', path: '$floor(count / 12)', sample: '121', description: 'Bottle count / 12' },
-      { name: 'line', path: '"FILL1"', sample: 'FILL1', description: 'Constant: the packaging line' },
-      { name: 'gtin', path: `"1${GS1_PREFIX}00512"`, format: 'gs1', sample: '1061414100512', description: 'GTIN-14 of the case (constant per product)' },
-      { name: 'filledAt', path: `$fromMillis($toMillis(receivedAt), ${DATETIME})`, sample: '2026-12-03 14:05', description: 'When the count arrived (UTC)' },
-      { name: 'bottleCount', path: 'count', sample: '1452', description: 'Filler_ProdProcessedCount' }
+      { name: 'product', sample: '2% REDUCED FAT MILK', description: 'Constant (the filler has no product node subscribed)' },
+      { name: 'pack', sample: '12 x 1/2 GAL (1.89 L)', description: 'Constant: pack' },
+      { name: 'bestBy', format: 'upper', sample: 'DEC 24 2026', description: 'Filled + 21 days' },
+      { name: 'bestByYmd', sample: '261224', description: 'AI (17) YYMMDD' },
+      { name: 'lot', sample: 'D26337F1', description: 'D + year + day of year + filler line' },
+      { name: 'caseNo', sample: '121', description: 'Bottle count / 12' },
+      { name: 'line', sample: 'FILL1', description: 'Constant: the packaging line' },
+      { name: 'gtin', format: 'gs1', sample: '1061414100512', description: 'GTIN-14 of the case (constant per product)' },
+      { name: 'filledAt', sample: '2026-12-03 14:05', description: 'When the count arrived (UTC)' },
+      { name: 'bottleCount', sample: '1452', description: 'Filler_ProdProcessedCount' }
     ],
     trigger: { device: 'simsFoodPlantOpcua', subscription: 'Filler_ProdProcessedCount', mode: 'everyN', countPath: 'value', everyN: 12 },
     printerDeviceId: null, copies: 1,
@@ -151,13 +144,13 @@ export const FORMATS = [
     site: 'ACME Motors - Spartanburg, SC', productFamily: 'Vehicles (RX5, RX7, RC6, RX5e)',
     widthIn: 4, heightIn: 2, dpi: 300, template: zpl('vinTag.zpl'),
     bindings: [
-      { name: 'plant', path: '"SPARTANBURG SC"', sample: 'SPARTANBURG SC', description: 'Constant: the plant' },
-      { name: 'vin', path: 'value', format: 'upper', sample: '5ACR5S2A8VS104233', description: 'The UNS value of LastOff/VIN' },
-      { name: 'model', path: `$lookup(${VIN_MODELS}, $substring(value, 3, 3))`, sample: 'ACME RX5', description: 'VIN positions 4-6' },
-      { name: 'trim', path: `$lookup(${VIN_TRIMS}, $substring(value, 6, 1))`, sample: 'SPORT', description: 'VIN position 7' },
-      { name: 'modelYear', path: '$string(2010 + $length($substringBefore("ABCDEFGHJKLMNPRSTVWXY123456789", $substring(value, 9, 1))))', sample: '2027', description: 'VIN position 10' },
-      { name: 'serial', path: '$substring(value, 11)', sample: '104233', description: 'VIN positions 12-17' },
-      { name: 'builtAt', path: `$fromMillis($exists(payload.timestamp) ? payload.timestamp : $toMillis(receivedAt), ${DATETIME})`, sample: '2026-12-03 14:05', description: 'The UNS message timestamp' }
+      { name: 'plant', sample: 'SPARTANBURG SC', description: 'Constant: the plant' },
+      { name: 'vin', format: 'upper', sample: '5ACR5S2A8VS104233', description: 'The UNS value of LastOff/VIN' },
+      { name: 'model', sample: 'ACME RX5', description: 'VIN positions 4-6' },
+      { name: 'trim', sample: 'SPORT', description: 'VIN position 7' },
+      { name: 'modelYear', sample: '2027', description: 'VIN position 10' },
+      { name: 'serial', sample: '104233', description: 'VIN positions 12-17' },
+      { name: 'builtAt', sample: '2026-12-03 14:05', description: 'The UNS message timestamp' }
     ],
     trigger: { device: 'simsAutoPlantMqtt', subscription: 'lastoff_vin', topicFilter: 'acme/spartanburg/assembly/ga-line/LastOff/VIN', mode: 'change', keyPath: 'value' },
     printerDeviceId: null, copies: 1,
@@ -175,14 +168,14 @@ export const FORMATS = [
     site: 'ACME Detroit Assembly - Detroit, MI', productFamily: 'Brake assemblies',
     widthIn: 4, heightIn: 3, dpi: 203, template: zpl('asmCase.zpl'),
     bindings: [
-      { name: 'partNumber', path: 'payload.context.PartNumber', sample: 'BRK-4410-A', description: 'context.PartNumber (ASMn_Job_PartNumber)' },
-      { name: 'quantity', path: 'payload.context.Quantity', sample: '50', description: 'context.Quantity (parts in this posting)' },
-      { name: 'cases', path: 'payload.context.Cases', sample: '5', description: 'context.Cases' },
-      { name: 'workOrder', path: 'payload.context.WorkOrder', sample: 'WO-260412', description: 'context.WorkOrder' },
-      { name: 'station', path: 'payload.context.Station', sample: 'ASM-01', description: 'context.Station' },
-      { name: 'containerSerial', path: '$join([$replace(payload.context.Station, "-", ""), $formatInteger(payload.seq, "000000")], "-")', sample: 'ASM01-000012', description: 'Station + posting number' },
-      { name: 'posting', path: 'payload.posting & " #" & $string(payload.seq)', sample: 'ASM01_Label #12', description: 'Posting id and number' },
-      { name: 'packedAt', path: `$fromMillis($toMillis(payload.timestamp), ${DATETIME})`, sample: '2026-12-03 14:05', description: 'Posting timestamp (UTC)' }
+      { name: 'partNumber', sample: 'BRK-4410-A', description: 'context.PartNumber (ASMn_Job_PartNumber)' },
+      { name: 'quantity', sample: '50', description: 'context.Quantity (parts in this posting)' },
+      { name: 'cases', sample: '5', description: 'context.Cases' },
+      { name: 'workOrder', sample: 'WO-260412', description: 'context.WorkOrder' },
+      { name: 'station', sample: 'ASM-01', description: 'context.Station' },
+      { name: 'containerSerial', sample: 'ASM01-000012', description: 'Station + posting number' },
+      { name: 'posting', sample: 'ASM01_Label #12', description: 'Posting id and number' },
+      { name: 'packedAt', sample: '2026-12-03 14:05', description: 'Posting timestamp (UTC)' }
     ],
     trigger: { device: 'simsMqttFactory', subscription: 'postproduction', topicFilter: 'acme/detroit/assembly/line1/+/PostProduction', mode: 'change', keyPath: 'payload.posting,payload.seq' },
     printerDeviceId: null, copies: 1,
@@ -197,9 +190,10 @@ export const FORMATS = [
   }
 ];
 
-/* the save/seed input of a format (what lib/core.js normalizeDesign takes) */
+/* the save/seed input of a format (what lib/core.js normalizeDesign takes), with its native Data Mapping */
 export const designInput = f => ({ name: f.name, description: f.description, notes: f.notes, site: f.site, productFamily: f.productFamily, widthIn: f.widthIn, heightIn: f.heightIn,
   dpi: f.dpi, template: f.template, bindings: f.bindings, trigger: f.trigger, printerDeviceId: f.printerDeviceId, copies: f.copies,
+  mapping: mappingOf(f.id) ? { flowId: mappingOf(f.id).flowId, dataMappingId: mappingOf(f.id).dataMappingId } : null,
   samplePayload: { message: f.sample.message, ...(f.sample.read ? { read: f.sample.read } : {}) } });
 
 /* the subscriptions the triggers listen to: existing ones (from the simulator packages) and the ones the learner adds */

@@ -9,6 +9,9 @@
  *                                   activate it once the subscription exists (README "Wire a simulator").
  *   labelsDesignApi    Screen       the screen's only server: list, get, save, setActive, preview, print, seed.
  *   labelsSeed         System       creates the sample formats (and the Zpl render format) when they are missing.
+ *   labelMap<Design>   System       one per sample design: Request -> Prepare (string work, optional) -> Data Mapping node
+ *                                   (the design's native Fuuz Data Mapping, mappings/*.json) -> { values }. labelsPrint
+ *                                   runs it with $executeFlow (lib/mapping.mjs, formats/mappings.mjs).
  *
  * Every JavaScript node starts with lib/core.js (ES5, no Map / Set / Date): $state.context in, the return value out.
  */
@@ -16,6 +19,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FORMATS, SOURCES, designInput, subscriptionId, GATEWAY } from '../formats/index.mjs';
+import { MAPPINGS } from '../formats/mappings.mjs';
+import { mappingFlow } from '../lib/mapping.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const CORE_SRC = fs.readFileSync(path.join(HERE, '..', 'lib', 'core.js'), 'utf8').replace(/\r\n/g, '\n');
@@ -43,14 +48,20 @@ export const SEEDS = FORMATS.map(f => {
 export const PRINT_DESIGN_QUERY = 'query LabelsPrintDesign($where: DocumentDesignWhereInput!) { designs: documentDesign(where: $where, first: 1) { edges { node { id name active effectiveDeployment { id documentDesignVersionId design } } } } }';
 export const RENDER_MUTATION = 'mutation LabelsArchive($payload: [DocumentRenderCreatePayloadInput!]!) { createDocumentRender(payload: $payload) { id } }';
 
-/* JSONata: each binding path evaluated against the event ($eval), except the ones the caller gives a value for
- * (Print now with typed values), then the caller's values on top */
+/* JSONata: the placeholder values. A design with a native mapping runs its mapping flow (Data Mapping node, see
+ * lib/mapping.mjs) over the event; a design without one (drafts from the screen) reads each binding path ($eval).
+ * The caller's values (Print now with typed values) go on top. */
 export const EVALUATE = `(
   $e := $state.context.event;
+  $m := $state.context.d.mapping;
   $given := $type($state.context.input.values) = "object" ? $state.context.input.values : {};
-  $b := $filter($state.context.d.bindings, function($x) { $not($x.name in $keys($given)) });
-  $vals := $merge($append([{}], $map($b, function($x) { { $x.name: $eval($x.path, $e) } })));
-  { "values": $merge([$vals, $given]) }
+  $native := $type($m.flowId) = "string" and $m.flowId != "";
+  $r := $native ? ( $x := $executeFlow($m.flowId, $e); $type($x.values) = "object" ? $x : ($type($x.data) = "object" ? $x.data : {}) ) : {};
+  $vals := $native ? ($type($r.values) = "object" ? $r.values : {}) : (
+    $b := $filter($state.context.d.bindings, function($x) { $not($x.name in $keys($given)) });
+    $merge($append([{}], $map($b, function($x) { { $x.name: $eval($x.path, $e) } })))
+  );
+  { "values": $merge([$vals, $given]), "mappingError": $r.error }
 )`;
 
 const PRINT_EVENT_JS = js(`
@@ -100,16 +111,16 @@ export function labelsPrint() {
     n('noDesign', 'Respond: no design', 'response', { responseTransform: '{ "ok": false, "stage": "design", "error": "No deployed label design " & $string($state.context.input.designId) & " (save it in the Label Designs screen first)." }', nextNodes: [] }),
     n('ev', 'Shape the event', 'javascriptTransform', { transform: PRINT_EVENT_JS, nextNodes: ['evk'] }, 'A raw gateway message (sample, last event) is normalized and decoded like labelsOnSignal does; a read answer (plcReadTags) fills event.fields.'),
     n('evk', 'Keep the event', 'mergeContext', { transform: '{ "event": event }', nextNodes: ['tryB'] }),
-    n('tryB', 'Try the bindings', 'tryCatch', { tryNextNodes: ['bind'], catchNextNodes: ['bindFail'] }),
-    n('bind', 'Evaluate the bindings', 'transform', { transform: EVALUATE, nextNodes: ['bindk'] }, 'Each binding path is JSONata over the event.'),
-    n('bindFail', 'Respond: a binding failed', 'response', { responseTransform: '{ "ok": false, "stage": "bindings", "error": $state.lastError.message ? $state.lastError.message : "A binding expression failed.", "event": $state.context.event }', nextNodes: [] }),
-    n('bindk', 'Keep the values', 'mergeContext', { transform: '{ "values": values }', nextNodes: ['merge'] }),
+    n('tryB', 'Try the mapping', 'tryCatch', { tryNextNodes: ['bind'], catchNextNodes: ['bindFail'] }),
+    n('bind', 'Map the event to the placeholders', 'transform', { transform: EVALUATE, nextNodes: ['bindk'] }, 'The mapping flow of the design (labelMap...: a native Fuuz Data Mapping) turns the event into placeholder values; a design without one reads each binding path.'),
+    n('bindFail', 'Respond: the mapping failed', 'response', { responseTransform: '{ "ok": false, "stage": "mapping", "error": $state.lastError.message ? $state.lastError.message : "The placeholder mapping failed.", "mappingFlowId": $state.context.d.mapping.flowId, "event": $state.context.event }', nextNodes: [] }),
+    n('bindk', 'Keep the values', 'mergeContext', { transform: '{ "values": values, "mappingError": mappingError }', nextNodes: ['merge'] }),
     n('merge', 'Merge the ZPL', 'javascriptTransform', { transform: PRINT_MERGE_JS, nextNodes: ['mergek'] }, 'Each {{placeholder}} filled; values in ^FD fields are hex-escaped under ^FH.'),
     n('mergek', 'Keep the ZPL', 'mergeContext', { transform: '$', nextNodes: ['dry'] }),
     n('dry', 'Preview only?', 'ifElse', { transform: '$state.context.input.dryRun = true', onTrueNextNodes: ['preview'], onFalseNextNodes: ['complete'] }),
-    n('preview', 'Respond: preview', 'response', { responseTransform: '( $c := $state.context; { "ok": true, "dryRun": true, "designId": $c.designId, "zpl": $c.zpl, "values": $c.values, "missing": $c.missing, "event": $c.event, "stock": $c.d.stock } )', nextNodes: [] }),
+    n('preview', 'Respond: preview', 'response', { responseTransform: '( $c := $state.context; { "ok": true, "dryRun": true, "designId": $c.designId, "zpl": $c.zpl, "values": $c.values, "missing": $c.missing, "mappingError": $c.mappingError, "event": $c.event, "stock": $c.d.stock } )', nextNodes: [] }),
     n('complete', 'Every value present?', 'ifElse', { transform: '$count($state.context.missing) = 0 or $state.context.input.allowMissing = true', onTrueNextNodes: ['prn'], onFalseNextNodes: ['missing'] }),
-    n('missing', 'Respond: values missing', 'response', { responseTransform: '( $c := $state.context; { "ok": false, "stage": "values", "error": "No value for " & $join($c.missing, ", ") & ": nothing was printed.", "missing": $c.missing, "values": $c.values, "event": $c.event, "zpl": $c.zpl } )', nextNodes: [] }),
+    n('missing', 'Respond: values missing', 'response', { responseTransform: '( $c := $state.context; { "ok": false, "stage": "values", "error": "No value for " & $join($c.missing, ", ") & ": nothing was printed." & ($c.mappingError ? " The Data Mapping did not run: " & $c.mappingError : ""), "missing": $c.missing, "mappingError": $c.mappingError, "values": $c.values, "event": $c.event, "zpl": $c.zpl } )', nextNodes: [] }),
     n('prn', 'Which printer', 'mergeContext', { transform: '( $p := $state.context.input.printerDeviceId; { "printer": $type($p) = "string" and $p != "" ? $p : $state.context.d.printerDeviceId } )', nextNodes: ['hasPrn'] }),
     n('hasPrn', 'Printer configured?', 'ifElse', { transform: '$type($state.context.printer) = "string" and $state.context.printer != ""', onTrueNextNodes: ['tryP'], onFalseNextNodes: ['canArchive'] }),
     n('tryP', 'Try printing', 'tryCatch', { tryNextNodes: ['print'], catchNextNodes: ['printErr'] }),
@@ -152,7 +163,7 @@ export function labelsPrint() {
     "zpl": $c.zpl, "values": $c.values, "missing": $c.missing, "event": $c.event }
 )` })
   ];
-  return { id: ID.print, header: header(ID.print, 'System', 'Labels: one ZPL label from a label design (DocumentDesign, engine zpl-handlebars) and an event. Input { designId, event | message (+ device, read), values?, printerDeviceId?, copies?, dryRun?, allowMissing?, ack?, source?, design? (unsaved, preview only) }. Binds (JSONata), merges, prints with printerPrintRaw, records a DocumentRender, acknowledges the PLC posting.'), nodes };
+  return { id: ID.print, header: header(ID.print, 'System', 'Labels: one ZPL label from a label design (DocumentDesign, engine zpl-handlebars) and an event. Input { designId, event | message (+ device, read), values?, printerDeviceId?, copies?, dryRun?, allowMissing?, ack?, source?, design? (unsaved, preview only) }. Maps the event to the placeholders (the Data Mapping flow of the design), merges, prints with printerPrintRaw, records a DocumentRender, acknowledges the PLC posting.'), nodes };
 }
 
 /* ---------------------------------------------------------------------------------------------------- labelsOnSignal */
@@ -435,5 +446,5 @@ export function labelsDesignApi() {
 }
 
 export function allFlows() {
-  return [labelsPrint(), labelsOnSignal(), labelsSeed(), labelsDesignApi(), ...SOURCES.map(signalFlow)];
+  return [labelsPrint(), labelsOnSignal(), labelsSeed(), labelsDesignApi(), ...SOURCES.map(signalFlow), ...MAPPINGS.map(m => mappingFlow(m, MODULE))];
 }
