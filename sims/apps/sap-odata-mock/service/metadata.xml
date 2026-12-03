@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ZPP_PRODORD_SRV: a customer SAP Gateway (SEGW) service of the kind an ECC 6.0 plant builds for its MES,
+  written for this simulator. Our own definition, not copied from any SAP-delivered service: production
+  orders with their operations, materials, storage-location stock, and operation confirmations (create).
+-->
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+  <edmx:DataServices m:DataServiceVersion="2.0">
+    <Schema Namespace="ZPP_PRODORD_SRV" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+      <EntityType Name="ProductionOrder" sap:content-version="1">
+        <Key><PropertyRef Name="OrderNumber"/></Key>
+        <Property Name="OrderNumber" Type="Edm.String" Nullable="false" MaxLength="12" sap:label="Order"/>
+        <Property Name="OrderType" Type="Edm.String" MaxLength="4" sap:label="Order type"/>
+        <Property Name="Plant" Type="Edm.String" MaxLength="4" sap:label="Plant"/>
+        <Property Name="MrpController" Type="Edm.String" MaxLength="3" sap:label="MRP controller"/>
+        <Property Name="Material" Type="Edm.String" MaxLength="18" sap:label="Material"/>
+        <Property Name="MaterialText" Type="Edm.String" MaxLength="40" sap:label="Material description"/>
+        <Property Name="TargetQuantity" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="Unit" sap:label="Target quantity"/>
+        <Property Name="ConfirmedQuantity" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="Unit" sap:label="Confirmed yield"/>
+        <Property Name="ScrapQuantity" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="Unit" sap:label="Confirmed scrap"/>
+        <Property Name="DeliveredQuantity" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="Unit" sap:label="Delivered"/>
+        <Property Name="Unit" Type="Edm.String" MaxLength="3" sap:label="Unit" sap:semantics="unit-of-measure"/>
+        <Property Name="StartDate" Type="Edm.DateTime" Precision="0" sap:display-format="Date" sap:label="Basic start"/>
+        <Property Name="FinishDate" Type="Edm.DateTime" Precision="0" sap:display-format="Date" sap:label="Basic finish"/>
+        <Property Name="SystemStatus" Type="Edm.String" MaxLength="40" sap:label="System status"/>
+        <Property Name="DeletionFlag" Type="Edm.Boolean" sap:label="Deletion flag"/>
+        <NavigationProperty Name="Operations" Relationship="ZPP_PRODORD_SRV.OrderOperations" FromRole="FromRole_OrderOperations" ToRole="ToRole_OrderOperations"/>
+      </EntityType>
+      <EntityType Name="Operation" sap:content-version="1">
+        <Key><PropertyRef Name="OrderNumber"/><PropertyRef Name="OperationNumber"/></Key>
+        <Property Name="OrderNumber" Type="Edm.String" Nullable="false" MaxLength="12" sap:label="Order"/>
+        <Property Name="OperationNumber" Type="Edm.String" Nullable="false" MaxLength="4" sap:label="Operation"/>
+        <Property Name="WorkCenter" Type="Edm.String" MaxLength="8" sap:label="Work center"/>
+        <Property Name="Plant" Type="Edm.String" MaxLength="4" sap:label="Plant"/>
+        <Property Name="Description" Type="Edm.String" MaxLength="40" sap:label="Operation text"/>
+        <Property Name="ControlKey" Type="Edm.String" MaxLength="4" sap:label="Control key"/>
+        <Property Name="Quantity" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="Unit" sap:label="Operation quantity"/>
+        <Property Name="Unit" Type="Edm.String" MaxLength="3" sap:label="Unit" sap:semantics="unit-of-measure"/>
+        <Property Name="ConfirmedYield" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="Unit" sap:label="Confirmed yield"/>
+        <Property Name="ConfirmedScrap" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="Unit" sap:label="Confirmed scrap"/>
+        <Property Name="ScheduledStart" Type="Edm.DateTime" Precision="0" sap:display-format="Date" sap:label="Earliest start"/>
+        <Property Name="ScheduledFinish" Type="Edm.DateTime" Precision="0" sap:display-format="Date" sap:label="Earliest finish"/>
+        <NavigationProperty Name="Order" Relationship="ZPP_PRODORD_SRV.OrderOperations" FromRole="ToRole_OrderOperations" ToRole="FromRole_OrderOperations"/>
+      </EntityType>
+      <EntityType Name="Material" sap:content-version="1">
+        <Key><PropertyRef Name="Material"/></Key>
+        <Property Name="Material" Type="Edm.String" Nullable="false" MaxLength="18" sap:label="Material"/>
+        <Property Name="Description" Type="Edm.String" MaxLength="40" sap:label="Description"/>
+        <Property Name="MaterialType" Type="Edm.String" MaxLength="4" sap:label="Material type"/>
+        <Property Name="MaterialGroup" Type="Edm.String" MaxLength="9" sap:label="Material group"/>
+        <Property Name="BaseUnit" Type="Edm.String" MaxLength="3" sap:label="Base unit" sap:semantics="unit-of-measure"/>
+      </EntityType>
+      <EntityType Name="Stock" sap:content-version="1" sap:creatable="false" sap:updatable="false" sap:deletable="false">
+        <Key><PropertyRef Name="Material"/><PropertyRef Name="Plant"/><PropertyRef Name="StorageLocation"/></Key>
+        <Property Name="Material" Type="Edm.String" Nullable="false" MaxLength="18" sap:label="Material"/>
+        <Property Name="Plant" Type="Edm.String" Nullable="false" MaxLength="4" sap:label="Plant"/>
+        <Property Name="StorageLocation" Type="Edm.String" Nullable="false" MaxLength="4" sap:label="Storage location"/>
+        <Property Name="Unrestricted" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="Unit" sap:label="Unrestricted"/>
+        <Property Name="QualityInspection" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="Unit" sap:label="In quality inspection"/>
+        <Property Name="Blocked" Type="Edm.Decimal" Precision="13" Scale="3" sap:unit="Unit" sap:label="Blocked"/>
+        <Property Name="Unit" Type="Edm.String" MaxLength="3" sap:label="Unit" sap:semantics="unit-of-measure"/>
+      </EntityType>
+      <EntityType Name="Confirmation" sap:content-version="1">
+        <Key><PropertyRef Name="ConfirmationId"/></Key>
+        <Property Name="ConfirmationId" Type="Edm.String" Nullable="false" MaxLength="32" sap:label="Confirmation (client reference)"/>
+        <Property Name="OrderNumber" Type="Edm.String" MaxLength="12" sap:label="Order"/>
+        <Property Name="OperationNumber" Type="Edm.String" MaxLength="4" sap:label="Operation"/>
+        <Property Name="Yield" Type="Edm.Decimal" Precision="13" Scale="3" sap:label="Yield"/>
+        <Property Name="Scrap" Type="Edm.Decimal" Precision="13" Scale="3" sap:label="Scrap"/>
+        <Property Name="FinalConfirmation" Type="Edm.Boolean" sap:label="Final confirmation"/>
+        <Property Name="PostingDate" Type="Edm.DateTime" Precision="0" sap:display-format="Date" sap:label="Posting date"/>
+        <Property Name="Text" Type="Edm.String" MaxLength="40" sap:label="Confirmation text"/>
+      </EntityType>
+      <Association Name="OrderOperations" sap:content-version="1">
+        <End Type="ZPP_PRODORD_SRV.ProductionOrder" Multiplicity="1" Role="FromRole_OrderOperations"/>
+        <End Type="ZPP_PRODORD_SRV.Operation" Multiplicity="*" Role="ToRole_OrderOperations"/>
+        <ReferentialConstraint>
+          <Principal Role="FromRole_OrderOperations"><PropertyRef Name="OrderNumber"/></Principal>
+          <Dependent Role="ToRole_OrderOperations"><PropertyRef Name="OrderNumber"/></Dependent>
+        </ReferentialConstraint>
+      </Association>
+      <EntityContainer Name="ZPP_PRODORD_SRV_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="atom json xlsx">
+        <EntitySet Name="ProductionOrderSet" EntityType="ZPP_PRODORD_SRV.ProductionOrder" sap:content-version="1"/>
+        <EntitySet Name="OperationSet" EntityType="ZPP_PRODORD_SRV.Operation" sap:content-version="1"/>
+        <EntitySet Name="MaterialSet" EntityType="ZPP_PRODORD_SRV.Material" sap:content-version="1"/>
+        <EntitySet Name="StockSet" EntityType="ZPP_PRODORD_SRV.Stock" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1"/>
+        <EntitySet Name="ConfirmationSet" EntityType="ZPP_PRODORD_SRV.Confirmation" sap:content-version="1"/>
+        <AssociationSet Name="OrderOperationsSet" Association="ZPP_PRODORD_SRV.OrderOperations" sap:creatable="false" sap:updatable="false" sap:deletable="false" sap:content-version="1">
+          <End EntitySet="ProductionOrderSet" Role="FromRole_OrderOperations"/>
+          <End EntitySet="OperationSet" Role="ToRole_OrderOperations"/>
+        </AssociationSet>
+      </EntityContainer>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>
