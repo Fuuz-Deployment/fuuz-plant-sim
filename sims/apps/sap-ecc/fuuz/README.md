@@ -20,6 +20,7 @@ the ECC's `/sap/bc/soap/rfc` service active in SICF and an RFC user with the BAP
 | Gateway links | `plant-sim-gateway.simsSapEccSoap`, `plant-sim-gateway.simsSapEcc` |
 | Module | `simsSapEcc` (group `plantSimulators`) |
 | Flows (System), HTTP | `simsSapEccSoapCall`, `simsSapEccSoapOrderList`, `simsSapEccSoapOrderDetail`, `simsSapEccSoapStock`, `simsSapEccSoapConfirm`, `simsSapEccSoapGoodsReceipt` |
+| Flows (System), samples | `simsSapEccSampleP01…P07`, `simsSapEccSampleN01…N07`, `simsSapEccSampleSuite` (see below) |
 | Flows (System), SAP RFC | `simsSapEccCall`, `simsSapEccOrderList`, `simsSapEccOrderDetail`, `simsSapEccStock`, `simsSapEccConfirm`, `simsSapEccGoodsReceipt` |
 
 ## The flows
@@ -53,6 +54,35 @@ connection per call, so the commit runs in an empty session and the confirmation
 (the production order BAPIs commit themselves and are not affected). Each call sends `functionName` (what the
 driver reads) and `remoteFunctionModuleName` (what the tenant's function schema requires); the device
 configuration sets both `ahost` (the form's field) and `ashost` (what node-rfc reads).
+
+## Sample BAPI flows (positive and negative tests)
+
+Fourteen System flows show real BAPI calls over the HTTP variant, each with built-in sample input and an expected
+outcome. Each answers `{ data: { case, kind, title, calls, expect, pass, result } }`, where `pass` says whether SAP
+behaved as expected. A request payload overrides the sample input, so the same cases run against a real ECC with
+that system's order and material numbers. `simsSapEccSampleSuite` runs all of them (an `executeFlow` node per
+case) and answers `{ ok, passed, failed, total, failures, results }`.
+
+| Flow | Calls | Expected |
+|---|---|---|
+| `simsSapEccSampleP01OrderList` | `BAPI_PRODORD_GET_LIST` | released orders of plant 1000 |
+| `simsSapEccSampleP02OrderDetail` | `BAPI_PRODORD_GET_DETAIL` | order 1000003 with operations |
+| `simsSapEccSampleP03MaterialDetail` | `BAPI_MATERIAL_GET_DETAIL` (generic call flow) | material 100001, no fault |
+| `simsSapEccSampleP04Stock` | `RFC_READ_TABLE` on `MARD` | stock rows for 300007 |
+| `simsSapEccSampleP05ConfirmTestRun` | `BAPI_PRODORDCONF_CREATE_TT` with `TESTRUN` | ok, nothing posted |
+| `simsSapEccSampleP06Confirm` | `BAPI_PRODORDCONF_CREATE_TT`, `BAPI_TRANSACTION_COMMIT` | **posts** a confirmation |
+| `simsSapEccSampleP07GoodsReceipt` | `BAPI_PRODORD_GET_DETAIL`, `BAPI_GOODSMVT_CREATE`, commit | **posts** a material document |
+| `simsSapEccSampleN01OrderNotFound` | `BAPI_PRODORD_GET_DETAIL` | E message in RETURN |
+| `simsSapEccSampleN02ConfirmNotReleased` | `BAPI_PRODORDCONF_CREATE_TT`, `BAPI_TRANSACTION_ROLLBACK` | order in CRTD refused, rolled back |
+| `simsSapEccSampleN03UnknownFunction` | `Z_FUUZ_DOES_NOT_EXIST` | SOAP fault `FU_NOT_FOUND` |
+| `simsSapEccSampleN04UnknownTable` | `RFC_READ_TABLE` | SOAP fault `TABLE_NOT_AVAILABLE` |
+| `simsSapEccSampleN05ValueTooLong` | `BAPI_MATERIAL_GET_DETAIL` | SOAP fault (conversion error) |
+| `simsSapEccSampleN06MissingParameter` | `BAPI_PRODORD_GET_DETAIL` without `NUMBER` | SOAP fault |
+| `simsSapEccSampleN07GoodsReceiptNoOrder` | `BAPI_PRODORD_GET_DETAIL` only | not ok, no goods movement |
+
+`test/samples.test.mjs` runs every sample flow against the simulator, checks that a broken expectation reports
+`pass: false` and that an unreachable SAP goes down the catch path, and walks the suite flow node by node. The
+`executeFlow` and `setContext` steps are emulated there; they are not proven until the suite runs in a tenant.
 
 ## Install
 

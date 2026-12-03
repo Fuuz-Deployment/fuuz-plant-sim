@@ -25,7 +25,7 @@
   "package": {
     "id": "simsSapEcc",
     "name": "Plant Sim SAP ECC",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "tags": [
       "sap",
       "ecc",
@@ -35,7 +35,7 @@
       "simulator"
     ],
     "description": "SAP ECC 6.0 from Fuuz in two variants over the same BAPI calls (BAPI_PRODORD_GET_LIST, BAPI_PRODORD_GET_DETAIL, RFC_READ_TABLE, BAPI_PRODORDCONF_CREATE_TT, BAPI_GOODSMVT_CREATE, BAPI_TRANSACTION_COMMIT): RFC over SOAP to the ICF service /sap/bc/soap/rfc through an HTTP Client device (runs today), and the device gateway's SAP RFC driver (needs the SAP NW RFC SDK and a rebuilt driver). System flows list and read production orders, read stock, confirm operations and post goods receipts.\nCompanion to the fuuz-plant-sim sap-ecc simulator; the same flows work against a real ECC by changing the device's address and logon.",
-    "versionNotes": "0.2.0: HTTP variant (device simsSapEccSoap, flows simsSapEccSoap*), RFC over SOAP with the commit in the same SAP session. 0.1.0: SAP RFC device and flows (not runnable with sapRfc 2026.9.1)."
+    "versionNotes": "0.3.0: 14 sample BAPI flows (simsSapEccSampleP01-P07 positive, N01-N07 negative), each checking its own expected outcome, and simsSapEccSampleSuite that runs them all; fixes: the generic call flow answered ok undefined instead of true, and a goods receipt for an unknown order answered ok true. 0.2.0: HTTP variant (device simsSapEccSoap, flows simsSapEccSoap*), RFC over SOAP with the commit in the same SAP session. 0.1.0: SAP RFC device and flows (not runnable with sapRfc 2026.9.1)."
   },
   "soap": {
     "$comment": "HTTP variant: RFC over SOAP through an HTTP Client device. baseUrl is the ECC's ICM HTTP(S) port; the Basic auth header is built at install from device.user and SAP_ECC_RFC_PASSWORD.",

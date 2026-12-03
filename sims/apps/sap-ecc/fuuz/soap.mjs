@@ -90,7 +90,7 @@ export const SOAP_WORK = {
   )`,
     parse: `
   $a := $cs[0]; $b := $get("BAPI_TRANSACTION_COMMIT");
-  { "ok": $not($fault($a)), "functionName": $a.fn, "result": $out($a), "fault": $fault($a), "commit": $b ? $out($b).RETURN : undefined }`
+  { "ok": $not($exists($fault($a))), "functionName": $a.fn, "result": $out($a), "fault": $fault($a), "commit": $b ? $out($b).RETURN : undefined }`
   },
   simsSapEccSoapOrderList: {
     text: 'Production orders of a plant from SAP ECC over RFC-SOAP (BAPI_PRODORD_GET_LIST). Input { plant?, material?, status? }.',
@@ -122,7 +122,7 @@ export const SOAP_WORK = {
     "HEADER": [], "POSITION": [], "OPERATION": [], "COMPONENT": [] }, undefined)], $merge([$, { "order": $n }]))`,
     parse: `
   $c := $cs[0]; $r := $out($c); $h := $rows($r.HEADER)[0];
-  $fault($c) or $bad($r.RETURN) or $not($h) ? { "ok": false, "order": $in.order, "messages": $append($faultMsg($c), $msgs([$r.RETURN])) } : {
+  $fault($c) or $bad($r.RETURN) or $not($exists($h)) ? { "ok": false, "order": $in.order, "messages": $append($faultMsg($c), $msgs([$r.RETURN])) } : {
     "ok": true, "order": $in.order, "header": $h, "status": $status($h.SYSTEM_STATUS), "item": $rows($r.POSITION)[0],
     "operations": [$rows($r.OPERATION).{
       "operation": OPERATION_NUMBER, "workCenter": WORK_CENTER, "text": DESCRIPTION, "quantity": $num(QUANTITY), "unit": UNIT,
@@ -209,7 +209,7 @@ export const SOAP_WORK = {
     parse: `
   $d := $get("BAPI_PRODORD_GET_DETAIL"); $a := $get("BAPI_GOODSMVT_CREATE"); $e := $cs[2];
   $it := $rows($out($d).POSITION)[0];
-  $not($a) ? { "ok": false, "order": $in.orderId, "messages": $append($faultMsg($d), $msgs([$out($d).RETURN])) } : (
+  $not($exists($a)) ? { "ok": false, "order": $in.orderId, "messages": $append($faultMsg($d), $msgs([$out($d).RETURN])) } : (
     $r := $out($a); $er := $out($e);
     $failedA := $exists($fault($a)) or $count($rows($r.RETURN)[TYPE = "E" or TYPE = "A"]) > 0 or $r.MATERIALDOCUMENT = "";
     $ok := $not($failedA) and $not($exists($fault($e)) or $bad($er.RETURN));

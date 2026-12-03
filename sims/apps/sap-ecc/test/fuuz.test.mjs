@@ -32,11 +32,11 @@ async function run(flowId, input, mode = 'kept') {
   try { return { out: await expr.evaluate(input), calls }; } catch (e) { return { thrown: e.message, calls }; } finally { if (conn) { sys.close(conn); } }
 }
 
-test('the package: an HTTP Client (SOAP) and a SAP RFC device, twelve System flows', () => {
+test('the package: an HTTP Client (SOAP) and a SAP RFC device, twelve work flows, 14 samples and their suite', () => {
   const p = build({ passwd: 'x' });
   assert.deepEqual(p.devices.map(d => d.deviceDriverId), ['HTTPClient', 'sapRfc']);
   assert.deepEqual(Object.keys(p.devices[1].configuration).sort(), ['ahost', 'ashost', 'client', 'lang', 'options', 'passwd', 'sysnr', 'user']);
-  assert.equal(p.flows.length, 12);
+  assert.equal(p.flows.length, 12 + 14 + 1);
   for (const f of p.flows) { assert.equal(f.header.dataFlowTypeId, 'System'); }
   assert.deepEqual(p.flows[0].nodes.map(n => n.type), ['request', 'tryCatch', 'transform', 'xmlToJson', 'transform', 'response']);
   assert.deepEqual(p.flows[6].nodes.map(n => n.type), ['request', 'tryCatch', 'transform', 'transform', 'response']);
@@ -82,6 +82,9 @@ test('HTTP flows: reads over RFC-SOAP', async () => {
   assert.deepEqual(s.stock.map(x => x.storageLocation).sort(), ['0001', '0002']);
   const g = (await runSoap('simsSapEccSoapCall', { functionName: 'BAPI_MATERIAL_GET_DETAIL', parameters: { MATERIAL: '100001' } })).out;
   assert.equal(g.result.MATERIAL_GENERAL_DATA.MATL_TYPE, 'FERT');
+  assert.equal(g.ok, true, 'ok is true, not undefined, when there is no fault');
+  const nogr = (await runSoap('simsSapEccSoapGoodsReceipt', { order: '999999', quantity: 1 })).out;
+  assert.equal(nogr.ok, false, 'a goods receipt for an order that does not exist is not ok');
   const f = (await runSoap('simsSapEccSoapCall', { functionName: 'RFC_READ_TABLE', parameters: { QUERY_TABLE: 'NOPE' } })).out;
   assert.equal(f.ok, false);
   assert.equal(f.fault.faultstring, 'TABLE_NOT_AVAILABLE');
