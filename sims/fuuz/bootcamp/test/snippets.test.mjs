@@ -1,0 +1,202 @@
+/* snippets.test.mjs: the JSONata the courses tell the learner to paste, run against answers shaped like the
+ * simulators' and the packages' flows, and fed to the course's own checks. If a step's code and its check drift
+ * apart, this fails. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import jsonata from 'jsonata';
+import { CHECKS, cfg } from '../src/checks.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const NOW = Date.parse('2026-12-03T14:05:00.000Z');
+const EMPTY = { gateways: [], devices: [], subscriptions: [], flows: [], screens: [], packages: [], drivers: [], channels: [], connections: [], mappings: [], designs: [], renders: [], evidence: [] };
+
+/* the fenced block of a step that contains `marker` */
+function block(file, marker) {
+  const md = fs.readFileSync(path.join(HERE, '..', 'paths', file), 'utf8').replace(/\r\n/g, '\n');
+  const blocks = [...md.matchAll(/^( *)```[a-z]*\n([\s\S]*?)^\1```/gm)].map(m => m[2].split('\n').map(l => l.slice(m[1].length)).join('\n'));
+  const hit = blocks.filter(b => b.includes(marker));
+  assert.equal(hit.length, 1, `${file}: ${hit.length} blocks contain ${marker}`);
+  return hit[0];
+}
+const plain = x => JSON.parse(JSON.stringify(x === undefined ? null : x));
+async function evaluate(expr, input, { device, state } = {}) {
+  const b = { state: state || { context: {} } };
+  if (device) { b.executeDeviceFunction = async o => device(o.deviceId, o.functionId, o.request); }
+  return plain(await jsonata(expr).evaluate(input, b));
+}
+/* what bootcampRecord + FACTS_TRANSFORM make of a payload the learner's flow sends */
+const asEvidence = (p, at = NOW) => ({ course: p.course, kind: p.kind, key: p.key, ok: p.ok !== false, data: p.data,
+  sourceTime: typeof p.sourceTime === 'string' ? Date.parse(p.sourceTime) : p.sourceTime ?? null, receivedAt: at });
+async function check(id, evidence) {
+  return jsonata(CHECKS[id].expr).evaluate({ f: { ...EMPTY, evidence }, p: {}, now: NOW, cfg: { gateways: cfg.gateways, maxAge: 600 } });
+}
+
+test('OEE: the calculator reads four nodes, accepts both answer shapes, and agrees with the MES', async () => {
+  const expr = block('02-calculate-oee/03-build-flow.md', 'opcuaRead');
+  const vals = { Availability: 87.5, Performance: 92.1, Quality: 98, OEE: 79 };
+  const asList = async (dev, fn, req) => { assert.equal(fn, 'opcuaRead'); assert.equal(dev, 'simsMesOpcua'); return { response: req.map(r => ({ value: vals[r.nodeId.split('/').pop()] })) }; };
+  const asObject = async (dev, fn, req) => ({ response: Object.fromEntries(req.map(r => [r.nodeId, vals[r.nodeId.split('/').pop()]])) });
+  for (const device of [asList, asObject]) {
+    const out = await evaluate(expr, {}, { device });
+    assert.equal(out.kind, 'oeeResult');
+    assert.ok(Math.abs(out.data.oee - 0.7897) < 0.001, JSON.stringify(out.data));
+    assert.equal((await check('oee.firstResult', [asEvidence(out)])).status, 'pass');
+    assert.equal((await check('oee.matches', [asEvidence(out)])).status, 'pass');
+  }
+  const offline = await evaluate(expr, {}, { device: async () => ({ error: 'device not connected' }) });
+  assert.equal(offline.ok, false);
+  assert.equal(offline.data.error, 'device not connected');
+});
+
+test('ERP: pull shape, push payload and shape, the refused push', async () => {
+  const shape = block('03-erp-push-pull/03-pull-flow.md', '"erpPull"');
+  const orders = [1, 2, 3, 4, 5, 6].map(i => ({ order: `100000${i}`, material: 'FG-100', quantity: 100, unit: 'EA', finish: '2026-12-10', status: ['REL'] }));
+  for (const answer of [{ data: { ok: true, plant: '1000', count: 6, orders } }, { ok: true, plant: '1000', count: 6, orders }]) {
+    const out = await evaluate(shape, answer);
+    assert.equal(out.data.orders.length, 5);
+    assert.equal((await check('erp.pulled', [asEvidence(out)])).status, 'pass');
+  }
+  assert.deepEqual(await evaluate(block('03-erp-push-pull/03-pull-flow.md', '"plant"'), {}), { plant: '1000', status: 'REL' });
+
+  const payload = block('03-erp-push-pull/05-push-flow.md', '"operation"');
+  assert.deepEqual(await evaluate(payload, { order: 1000003, yield: '5' }), { order: '1000003', operation: '0010', yield: 5 });
+  const push = block('03-erp-push-pull/05-push-flow.md', '"erpPush"');
+  const okOut = await evaluate(push, { data: { ok: true, order: '1000003', operation: '0010', confirmation: '00000012', counter: '00000001' } });
+  assert.equal((await check('erp.pushed', [asEvidence(okOut)])).status, 'pass');
+  const bad = await evaluate(push, { data: { ok: false, status: 404, error: { code: 'CO/017', message: 'Order 9999999 does not exist' } } });
+  assert.equal(bad.ok, false);
+  assert.equal((await check('erp.negative', [asEvidence(bad)])).status, 'pass');
+});
+
+test('historian: trend summary and the write-back row', async () => {
+  const sum = block('04-historian/03-read-flow.md', '"historianRead"');
+  const out = await evaluate(sum, { data: { ok: true, tag: 'SILO01.Level', unit: '%', count: 3, points: [{ value: 41.2 }, { value: 63.8 }, { value: 50 }] } });
+  assert.deepEqual([out.data.count, out.data.min, out.data.max], [3, 41.2, 63.8]);
+  assert.equal((await check('historian.read', [asEvidence(out)])).status, 'pass');
+  const row = block('04-historian/05-write-flow.md', 'SILO01.LevelFromFuuz');
+  for (const msg of [{ topic: 'k', value: 52.3 }, { topic: 'k', value: { value: '52.3' } }, { topic: 'k', value: { tagValue: 52.3 } }]) {
+    assert.deepEqual(await evaluate(row, msg), { site: 'DETROIT', tag: 'SILO01.LevelFromFuuz', value: 52.3, unit: '%' });
+  }
+});
+
+test('controller: read, guarded write with read-back, reset with a momentary button', async () => {
+  const plc = { 'Line.Speed': 239.4, 'Line.SpeedSP': 240, 'Line.State': 3, AlarmCode: 0, HMI_Reset: false };
+  const device = async (dev, fn, req) => {
+    assert.equal(dev, 'simsLogixL83e');
+    if (fn === 'plcReadTags') { return { response: req.map(r => ({ tagName: r.tag, tagValue: plc[r.tag] })) }; }
+    if (fn === 'plcWriteTag') {
+      plc[req.tag] = req.value;
+      if (req.tag === 'HMI_Reset' && req.value) { plc.AlarmCode = 0; plc.HMI_Reset = false; }
+      return { response: { ok: true } };
+    }
+    throw new Error(fn);
+  };
+  const read = await evaluate(block('05-two-way-controller/03-read-flow.md', 'plcReadTags'), {}, { device });
+  assert.deepEqual(read.data, { speed: 239.4, speedSetpoint: 240, state: 3, alarmCode: 0 });
+  assert.equal((await check('controller.read', [asEvidence(read)])).status, 'pass');
+
+  const guard = block('05-two-way-controller/05-write-flow.md', 'speed <= 400');
+  assert.equal(await evaluate(guard, { speed: 300 }), true);
+  assert.equal(await evaluate(guard, { speed: 900 }), false);
+  assert.equal(await evaluate(guard, { speed: '300' }), false);
+  assert.equal(await evaluate(guard, {}), false);
+  const write = block('05-two-way-controller/05-write-flow.md', 'plcWriteTag');
+  const w = await evaluate(write, { speed: 300 }, { device });
+  assert.deepEqual(w.data, { requested: 300, readBack: 300 });
+  assert.equal((await check('controller.wrote', [asEvidence(w)])).status, 'pass');
+  const back = await evaluate(write, { speed: 240 }, { device });
+  assert.equal((await check('controller.restored', [asEvidence(back, NOW), asEvidence(w, NOW - 1000)])).status, 'pass');
+
+  plc.AlarmCode = 120;
+  const reset = await evaluate(block('05-two-way-controller/07-alarm-reset.md', 'HMI_Reset'), {}, { device });
+  assert.deepEqual(reset.data, { before: 120, after: 0 });
+  assert.equal((await check('controller.reset', [asEvidence(reset)])).status, 'pass');
+});
+
+test('data mapping: decode the gateway envelope, filter, map, and the test case agrees', async () => {
+  const inner = { type: 'PostProduction', posting: 'ASM01_Label', name: 'ASM-01 case label', device: 'MQTT-FACTORY', seq: 12, timestamp: '2026-12-03T14:05:00.000Z',
+    context: { Quantity: 50, Cases: 5, PartNumber: 'BRK-4410-A', WorkOrder: 'WO-260412', Station: 'ASM-01', TotalCount: 600 } };
+  const decode = block('06-data-mapping/05-flow.md', 'parsedValue');
+  const filter = block('06-data-mapping/05-flow.md', 'PostProduction$');
+  const mapping = block('06-data-mapping/03-create-mapping.md', 'message.context.WorkOrder');
+  const evidence = block('06-data-mapping/05-flow.md', '"mapped"');
+  const envelopes = [
+    { topic: 'routing.key', value: { topic: 'acme/detroit/assembly/line1/asm-01/PostProduction', message: JSON.stringify(inner) } },
+    { topic: 'routing.key', value: { topic: 'acme/detroit/assembly/line1/asm-01/PostProduction', parsedValue: inner } },
+    { topic: 'routing.key', value: JSON.stringify({ topic: 'acme/detroit/assembly/line1/asm-01/PostProduction', message: JSON.stringify(inner) }) }
+  ];
+  for (const env of envelopes) {
+    const d = await evaluate(decode, env);
+    assert.equal(await evaluate(filter, d), true);
+    const rec = await evaluate(mapping, d);
+    const out = await evaluate(evidence, rec);
+    assert.equal((await check('mapping.mapped', [asEvidence(out)])).status, 'pass', JSON.stringify(rec));
+  }
+  const other = await evaluate(decode, { topic: 'k', value: { topic: 'acme/detroit/assembly/line1/asm-01/Temperature', message: '21.5' } });
+  assert.equal(await evaluate(filter, other), false);
+
+  const input = JSON.parse(block('06-data-mapping/04-test-case.md', '"topic"'));
+  const expected = JSON.parse(block('06-data-mapping/04-test-case.md', '"site"'));
+  assert.deepEqual(await evaluate(mapping, input), expected);
+  JSON.parse(block('06-data-mapping/03-create-mapping.md', '"required": ["topic"'));
+  JSON.parse(block('06-data-mapping/03-create-mapping.md', '"required": ["site"'));
+});
+
+test('web APIs: the weather shape and the MES status over HTTPRequest', async () => {
+  const pathExpr = block('07-web-apis/04-weather-flow.md', '/v1/forecast');
+  assert.match(await evaluate(pathExpr, {}), /^\/v1\/forecast\?latitude=37\.81&longitude=-85\.47&current=temperature_2m,relative_humidity_2m$/);
+  const shape = block('07-web-apis/04-weather-flow.md', '"webWeather"');
+  const body = { latitude: 37.8, longitude: -85.5, current: { time: '2026-12-03T14:00', interval: 900, temperature_2m: 4.2, relative_humidity_2m: 81 } };
+  for (const answer of [body, { statusCode: 200, body }, { body: JSON.stringify(body) }]) {
+    const out = await evaluate(shape, answer);
+    assert.deepEqual(out.data, { temperatureC: 4.2, humidity: 81, observedAt: '2026-12-03T14:00' });
+    assert.equal((await check('webApi.weather', [asEvidence(out)])).status, 'pass');
+  }
+  const status = block('07-web-apis/07-sim-flow.md', 'HTTPRequest');
+  const device = async (dev, fn, req) => {
+    assert.deepEqual([dev, fn, req.path], ['bootcampMesRestApi', 'HTTPRequest', '/api/device']);
+    return { response: { statusCode: 200, body: JSON.stringify({ name: 'MES-SIM', state: 'Running', running: true, uptimeS: 5231.4 }) } };
+  };
+  const out = await evaluate(status, {}, { device });
+  assert.deepEqual(out.data, { state: 'Running', running: true, uptimeS: 5231, name: 'MES-SIM' });
+  assert.equal((await check('webApi.simStatus', [asEvidence(out)])).status, 'pass');
+  assert.equal(cfg.probes.find(p => p.id === 'mesRest').device, 'bootcampMesRestApi');
+});
+
+test('notifications: alarm text to active / all clear, subject line, evidence', async () => {
+  const alarm = block('08-notifications/04-flow.md', 'No active alarms');
+  const on = await evaluate(alarm, { topic: 'k', value: 'Receiving pump fault' });
+  assert.deepEqual(on, { alarm: 'Receiving pump fault', active: true });
+  assert.deepEqual(await evaluate(alarm, { topic: 'k', value: { value: 'No active alarms' } }), { alarm: 'No active alarms', active: false });
+  assert.deepEqual(await evaluate(alarm, { topic: 'k', value: { tagValue: '' } }), { alarm: '', active: false });
+  const subject = block('08-notifications/04-flow.md', 'Cheese plant: all clear');
+  assert.equal(await evaluate(subject, {}, { state: { context: { alarm: on } } }), 'Cheese plant alarm: Receiving pump fault');
+  const rec = block('08-notifications/04-flow.md', '"alarmNotified"');
+  const evOn = await evaluate(rec, {}, { state: { context: { alarm: on } } });
+  const evOff = await evaluate(rec, {}, { state: { context: { alarm: { alarm: 'No active alarms', active: false } } } });
+  assert.equal((await check('notify.sent', [asEvidence(evOn)])).status, 'pass');
+  assert.equal((await check('notify.cleared', [asEvidence(evOff, NOW), asEvidence(evOn, NOW - 30000)])).status, 'pass');
+});
+
+test('cut the cord: the tick carries the MES time as its source time', async () => {
+  const tick = block('09-cut-the-cord/04-recorder-flow.md', '"tick"');
+  for (const msg of [{ topic: 'k', value: '2026-12-03T14:04:59.000Z' }, { topic: 'k', value: { value: '2026-12-03T14:04:59.000Z' } }]) {
+    const out = await evaluate(tick, msg);
+    assert.equal(out.sourceTime, '2026-12-03T14:04:59.000Z');
+    assert.equal(asEvidence(out).sourceTime, Date.parse('2026-12-03T14:04:59.000Z'));
+  }
+  const cfgJson = JSON.parse(cfg.learner.find(l => l.course === 'cord' && l.field === 'Configuration').value);
+  assert.deepEqual(cfgJson, { nodes: ['ns=1;s=MES/Info/MesTime'], storeAndForward: true, continuousValues: true });
+});
+
+test('netctl commands in the cut and restore steps are well-formed JSON', () => {
+  for (const [file, state] of [['09-cut-the-cord/06-cut.md', 'down'], ['09-cut-the-cord/07-restore.md', 'up']]) {
+    const md = fs.readFileSync(path.join(HERE, '..', 'paths', file), 'utf8');
+    const bodies = [...md.matchAll(/(?:-Body|-d) '([^']+)'/g)].map(m => JSON.parse(m[1]));
+    assert.equal(bodies.length, 2, file);
+    for (const b of bodies) { assert.equal(b.state, state); }
+  }
+});

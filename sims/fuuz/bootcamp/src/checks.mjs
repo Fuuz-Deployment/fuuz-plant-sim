@@ -1,0 +1,476 @@
+/*
+ * checks.mjs: every check the landing page and "Check my work" run, by id.
+ *
+ * A check is one of:
+ *   auto     `expr`: JSONata evaluated (with $eval) over { f, p, now, cfg } and answering { status, detail, missing? }
+ *              f    the facts: one GraphQL query of the tenant (FACTS_QUERY), flattened by FACTS_TRANSFORM
+ *              p    the probes: device functions run through the gateway (config.json probes), { ran, ok, status?, body?, error? }
+ *              now  epoch milliseconds; cfg { gateways, maxAge }
+ *   attest   the platform cannot see it (a page on the learner's PC, something they looked at): the step shows
+ *            `attest` as the instruction and a "Mark as done" box; it passes once marked
+ *   all      every check in `members` (those in `optional` may fail): the course's "Check my work" and its prerequisites
+ * status: pass | fail | warn (cannot tell yet, or works with a caveat) | attest (waiting for "Mark as done").
+ * `fix` is what to do when it does not pass.
+ *
+ * Learner-created flows, channels, connections and mappings are matched by id or by name, because the platform derives
+ * the id from the name. Their evidence: the learner's flows end with Execute Flow bootcampRecord, which writes a
+ * BootcampEvidence row { course, kind, key, ok, data, sourceTime, receivedAt } that the checks read.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'config.json'), 'utf8'));
+const Q = JSON.stringify;
+const P = cfg.printer;
+const S = cfg.subscriptions;
+
+const pass = d => `{ "status": "pass", "detail": ${d} }`;
+const fail = (d, missing) => `{ "status": "fail", "detail": ${d}${missing ? `, "missing": ${missing}` : ''} }`;
+const warn = d => `{ "status": "warn", "detail": ${d} }`;
+
+/* ---------------------------------------------------------------------------------------------- building blocks */
+
+/* a device: exists, active, linked to one of cfg.gateways, its link not reporting a problem */
+const deviceExpr = id => `(
+  $gws := cfg.gateways;
+  $d := f.devices[id = ${Q(id)}][0];
+  $l := $d.links[gateway in $gws][0];
+  $not($exists($d)) ? ${fail(`"Device ${id} does not exist in this tenant."`, Q([`Device ${id}`]))} :
+  $d.active != true ? ${fail(`"Device ${id} exists but is not active."`, Q([`Device ${id} active`]))} :
+  $not($exists($l)) ? ${fail(`"Device ${id} is not linked to " & $join($gws, " or ") & ($count($d.links) > 0 ? " (it is on " & $join([$d.links.gateway], ", ") & ")" : "") & "."`, Q(['Gateway link']))} :
+  $l.statusOk = false ? ${warn(`"Device ${id} is on " & $l.gateway & ", which reports: " & $string($l.statusMessage)`)} :
+  ${pass(`"Device ${id} is on " & $l.gateway & ($type($l.statusMessage) = "string" ? " (" & $l.statusMessage & ")" : "") & "."`)}
+)`;
+
+/* a simulator package: its marker records exist (devices, flows, screens); the installed version when the platform lists it */
+const packageExpr = pk => {
+  const parts = [];
+  if (pk.devices) { parts.push(`${Q(pk.devices)}[$not($ in $devs)]`); }
+  if (pk.flows) { parts.push(`${Q(pk.flows)}[$not($ in $fls)]`); }
+  if (pk.screens) { parts.push(`${Q(pk.screens)}[$not($ in $scs)]`); }
+  const miss = parts.reduce((a, b) => `$append(${a}, ${b})`, '[]');
+  return `(
+  $devs := [f.devices.id]; $fls := [f.flows.id]; $scs := [f.screens];
+  $miss := [${miss}];
+  $pkg := f.packages[name = ${Q(pk.name)}][0];
+  $count($miss) = 0 ? ${pass(`${Q(pk.name)} & " is installed" & ($exists($pkg) ? " (version " & $pkg.version & ")" : "") & "."`)} :
+  ${fail(`${Q(pk.name)} & " is not installed: missing " & $join($miss, ", ") & "."`, '$miss')}
+)`;
+};
+
+/* a learner flow: exists (id or name), of the right type, deployed; Integration flows also active */
+const flowExpr = (name, type) => `(
+  $fl := f.flows[id = ${Q(name)} or name = ${Q(name)}][0];
+  $not($exists($fl)) ? ${fail(`"There is no data flow named ${name} yet."`, Q([`Data flow ${name}`]))} :
+  $not($fl.type = ${Q(type)}) ? ${fail(`"${name} is a " & $string($fl.type) & " flow. It must be a ${type} flow: create it again with type ${type}."`)} :
+  $fl.deployed != true ? ${fail(`"${name} exists but has never been deployed. Save it, then Deploy."`)} :
+  ${type === 'Integration' ? `$fl.active != true ? ${fail(`"${name} is deployed but not active. Switch Active on."`)} :` : ''}
+  ${pass(`"${name} is deployed" & ($fl.active = true ? " and active." : ".")`)}
+)`;
+
+/* evidence rows the learner's flow recorded (newest first) */
+const ev = (course, kind) => `f.evidence[course = ${Q(course)} and kind = ${Q(kind)}]`;
+
+/* ---------------------------------------------------------------------------------------------- the checks */
+
+const D = {};
+const def = (id, o) => { if (D[id]) { throw new Error('duplicate check ' + id); } D[id] = { id, kind: 'auto', ...o }; };
+
+def('self.read', { kind: 'attest', title: 'Read this page', attest: 'Read the page, then mark it as done.', fix: 'Mark it as done when you have read it.' });
+
+/* gateway */
+def('gateway.registered', { title: `Gateway ${cfg.gateway} is registered`, fix: `Pair the gateway with this tenant and name it exactly ${cfg.gateway} (Device Gateways). The simulator packages bind their devices to that id.`,
+  expr: `( $g := f.gateways[id = ${Q(cfg.gateway)}][0]; $exists($g) ? ${pass(`"Gateway ${cfg.gateway} is registered (version " & $string($g.version) & ")."`)} : ${fail(`"No device gateway with id ${cfg.gateway}."`, Q([`Device gateway ${cfg.gateway}`]))} )` });
+def('gateway.online', { title: `Gateway ${cfg.gateway} is online`, fix: `Start the gateway container (docker compose --profile gateway up -d in docker/, or the installer's gateway) and wait a minute. In Device Gateways, ${cfg.gateway} should show a recent status.`,
+  expr: `(
+  $g := f.gateways[id = ${Q(cfg.gateway)}][0];
+  $age := $type($g.statusLastUpdatedAt) = "string" ? $round((now - $toMillis($g.statusLastUpdatedAt)) / 1000) : null;
+  $max := $max([cfg.maxAge, 3 * ($type($g.statusSyncIntervalSeconds) = "number" ? $g.statusSyncIntervalSeconds : 0)]);
+  $not($exists($g)) ? ${fail(`"No device gateway with id ${cfg.gateway}."`, Q([`Device gateway ${cfg.gateway}`]))} :
+  $g.socketActive = true ? ${pass(`"Gateway ${cfg.gateway} is connected (live socket)."`)} :
+  $g.statusOk = true and $type($age) = "number" and $age <= $max ? ${pass(`"Gateway ${cfg.gateway} reported OK " & $string($age) & " s ago."`)} :
+  $g.statusOk = false ? ${fail(`"Gateway ${cfg.gateway} reports a problem: " & $string($g.statusMessage)`)} :
+  ${fail(`"Gateway ${cfg.gateway} has not reported " & ($type($age) = "number" ? "for " & $string($round($age / 60)) & " min" : "yet") & ". It is offline or not paired."`)}
+)` });
+
+/* simulator packages and their devices */
+for (const pk of cfg.simPackages) {
+  def(`pkg.${pk.key}`, { title: `${pk.name} package installed`, fix: `Install the ${pk.name} package (Fuuz Packages, Manual Installation, drop the .fuuz file). Its build lives in ${pk.source}.`, expr: packageExpr(pk) });
+  for (const dv of pk.devices || []) {
+    def(`device.${pk.key}`, { title: `Device ${dv} on the gateway`, fix: `Install ${pk.name}, which creates ${dv} on ${cfg.gateway}. If the device exists but is not linked, open it in Devices and add the gateway ${cfg.gateway}. Then start the simulator (${pk.sim}).`, expr: deviceExpr(dv) });
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------- 1 labels */
+def('labels.printerRunning', { kind: 'attest', title: 'Printer simulator running', attest: `Open ${cfg.simPackages.find(x => x.key === 'labels').ui} on the PC that runs the simulators. The printer drawing shows "READY".`, fix: 'Start it: docker compose -f apps/zpl-printer/docker-compose.yml up -d --build (from sims/).' });
+def('labels.driver', { kind: 'auto', title: 'TCP Printer driver on the gateway', fix: `Add the TCP Printer driver (tcpPrinter) to ${cfg.gateway}: open the gateway in Device Gateways and install the driver, or ask your Fuuz administrator. Then restart the gateway container.`,
+  expr: `(
+  $has := "tcpPrinter" in f.drivers;
+  $d := f.devices[id = ${Q(P.id)}][0];
+  $l := $d.links[0];
+  $pr := p.printer;
+  $not($has) ? ${fail('"This tenant offers no TCP Printer driver (tcpPrinter)."', Q(['Driver tcpPrinter']))} :
+  $pr.ok = true ? ${pass(`"The TCP Printer driver answers through the gateway (printerStatus on ${P.id})."`)} :
+  $pr.ran = true and $contains($lowercase($string($pr.error)), "driver") ? ${fail(`"The gateway has no TCP Printer driver: " & $string($pr.error)`)} :
+  $pr.ran = true ? ${warn(`"printerStatus on ${P.id} failed: " & $string($pr.error) & ". Check the printer simulator is running and the device configuration."`)} :
+  $l.statusOk = false and $contains($lowercase($string($l.statusMessage)), "driver") ? ${fail(`"The gateway cannot load the driver: " & $string($l.statusMessage)`)} :
+  ${warn(`"The tenant offers the TCP Printer driver. Whether ${cfg.gateway} has it installed shows once the printer device ${P.id} exists (step 4)."`)}
+)` });
+def('labels.printerDevice', { title: `Printer device ${P.id}`, fix: `Create the device exactly as the Name it exactly table says: id ${P.id}, driver TCP Printer, configuration { "host": "${P.host}", "port": ${P.port} }, gateway ${cfg.gateway}.`,
+  expr: `(
+  $d := f.devices[id = ${Q(P.id)}][0];
+  $c := $d.configuration;
+  $issues := [
+    $not($d.deviceDriverId = ${Q(P.driver)}) ? "its driver is " & $string($d.deviceDriverId) & ", not TCP Printer (${P.driver})" : null,
+    $not($c.host = ${Q(P.host)}) ? "configuration host is " & $string($c.host) & ", not ${P.host}" : null,
+    $not($number($string($c.port)) = ${P.port}) ? "configuration port is " & $string($c.port) & ", not ${P.port}" : null,
+    $not(${Q(cfg.gateway)} in $d.links.gateway) ? "it is not linked to ${cfg.gateway}" : null,
+    $d.active != true ? "it is not active" : null
+  ][$type($) = "string"];
+  $not($exists($d)) ? ${fail(`"There is no device ${P.id} yet."`, Q([`Device ${P.id}`]))} :
+  $count($issues) > 0 ? ${fail(`"Device ${P.id}: " & $join($issues, "; ") & "."`)} :
+  ${pass(`"Device ${P.id} is a TCP Printer on ${cfg.gateway} at ${P.host}:${P.port}."`)}
+)` });
+def('labels.samples', { title: 'Sample label formats loaded', fix: 'Open Label Designs and click Load sample formats.',
+  expr: `( $exists(f.designs[id = ${Q(P.design)}]) ? ${pass(`"The sample formats are loaded (${P.design} is there)."`)} : ${fail(`"Label design ${P.design} does not exist."`, Q([P.design]))} )` });
+def('labels.designPrinter', { title: `Milk case label prints on ${P.id}`, fix: `Open ${P.design} in Label Designs, Mapping tab: pick the printer ${P.id}, then Save.`,
+  expr: `( $d := f.designs[id = ${Q(P.design)}][0];
+  $not($exists($d)) ? ${fail(`"Label design ${P.design} does not exist."`)} :
+  $d.printerDeviceId = ${Q(P.id)} ? ${pass(`"${P.design} prints on ${P.id}."`)} :
+  ${fail(`"${P.design} prints on " & ($type($d.printerDeviceId) = "string" ? $d.printerDeviceId : "no printer") & ", not ${P.id}."`)} )` });
+def('labels.printed', { title: 'A label printed on the printer', fix: `In Label Designs, select ${P.design}, click Print now with the printer ${P.id}. If it reports an error, check the driver (step 3) and the printer simulator.`,
+  expr: `( $r := f.renders[printerDeviceId = ${Q(P.id)}];
+  $ok := $r[printed = true][0];
+  $bad := $r[printed != true][0];
+  $exists($ok) ? ${pass(`"Label " & $ok.designId & " printed on ${P.id} at " & $ok.createdAt & "."`)} :
+  $exists($bad) ? ${fail(`"The last label for ${P.id} did not print: " & $string($bad.printError)`)} :
+  ${fail(`"No label has been sent to ${P.id} yet."`)} )` });
+def('labels.signalFlow', { title: `Integration flow ${P.signalFlow} active`, fix: `Open Data Flows, find ${P.signalFlow}, switch Active on and deploy it.`,
+  expr: `( $fl := f.flows[id = ${Q(P.signalFlow)}][0];
+  $not($exists($fl)) ? ${fail(`"Flow ${P.signalFlow} is missing: install Plant Sim Labels."`)} :
+  $fl.active = true and $fl.deployed = true ? ${pass(`"${P.signalFlow} is active."`)} :
+  ${fail(`"${P.signalFlow} is installed but not active."`)} )` });
+def('labels.signalPrinted', { title: 'The filler printed a case label by itself', fix: `Keep the Food Plant filler running (it counts bottles). Every 12 bottles a label prints. Check ${P.signalFlow} is active and ${S.fillerCount} receives values in Event Explorer.`,
+  expr: `( $r := f.renders[source = "signal" and designId = ${Q(P.design)}];
+  $ok := $r[printed = true][0];
+  $exists($ok) ? ${pass(`"The filler printed a case label at " & $ok.createdAt & "."`)} :
+  $exists($r[0]) ? ${fail(`"The filler signal produced a label that did not print: " & $string($r[0].printError)`)} :
+  ${fail('"No label from the filler signal yet."')} )` });
+def('labels.prereqs', { kind: 'all', title: 'Prerequisites: print a label', members: ['gateway.online', 'pkg.labels', 'pkg.foodPlant', 'device.foodPlant', 'labels.printerRunning'], fix: 'Fix each item that does not pass.' });
+def('labels.all', { kind: 'all', title: 'Print a label: everything works', members: ['labels.printerDevice', 'labels.driver', 'labels.designPrinter', 'labels.printed', 'labels.signalFlow', 'labels.signalPrinted'], fix: 'Go back to the step of each item that does not pass.' });
+
+/* ---------------------------------------------------------------------------------------------- 2 OEE */
+def('oee.explored', { kind: 'attest', title: 'You found the MIX01 OEE inputs', attest: 'In the MES simulator (http://localhost:7012, Tags) you found the WC-MIX01 nodes Availability, Performance, Quality and OEE.', fix: 'Open the MES simulator and filter the tags on MIX01.' });
+def('oee.flow', { title: 'Flow bootcampOeeCalculator', fix: 'Create the System flow bootcampOeeCalculator as the step shows, save and deploy it.', expr: flowExpr('bootcampOeeCalculator', 'System') });
+def('oee.firstResult', { title: 'The flow recorded an OEE result', fix: 'Run bootcampOeeCalculator once from the flow designer. Its last node must be Execute Flow bootcampRecord with course "oee" and kind "oeeResult".',
+  expr: `( $e := ${ev('oee', 'oeeResult')};
+  $good := $e[$type(data.oee) = "number" and data.oee >= 0 and data.oee <= 1.5][0];
+  $exists($good) ? ${pass(`"OEE " & $string($round($good.data.oee * 100, 1)) & " % (A " & $string($round($good.data.availability * 100, 1)) & ", P " & $string($round($good.data.performance * 100, 1)) & ", Q " & $string($round($good.data.quality * 100, 1)) & ")."`)} :
+  $exists($e[0]) ? ${fail('"An OEE result was recorded but data.oee is not a ratio between 0 and 1.5: " & $string($e[0].data)')} :
+  ${fail('"No OEE result recorded yet."')} )` });
+def('oee.schedule', { title: 'Schedule bootcampOeeEveryMinute', fix: 'Create the data flow schedule bootcampOeeEveryMinute for bootcampOeeCalculator with a frequency of every 1 minute, and switch it Active.',
+  expr: `( $fl := f.flows[id = "bootcampOeeCalculator" or name = "bootcampOeeCalculator"][0];
+  $s := $fl.schedules[active = true];
+  $not($exists($fl)) ? ${fail('"Create the flow bootcampOeeCalculator first."')} :
+  $exists($s[name = "bootcampOeeEveryMinute"]) ? ${pass('"bootcampOeeEveryMinute runs bootcampOeeCalculator."')} :
+  $exists($s[0]) ? ${warn('"bootcampOeeCalculator has an active schedule named " & $s[0].name & ", not bootcampOeeEveryMinute."')} :
+  ${fail('"bootcampOeeCalculator has no active schedule."')} )` });
+def('oee.matches', { title: 'Your OEE agrees with the MES', fix: 'Divide each MES percentage by 100 before you multiply: oee = (Availability / 100) x (Performance / 100) x (Quality / 100). The MES publishes OEE in percent, yours is a ratio; record the MES OEE unchanged as mesOee.',
+  expr: `( $r := ${ev('oee', 'oeeResult')}[$type(data.oee) = "number" and $type(data.mesOee) = "number"][0];
+  $diff := $exists($r) ? $abs($r.data.oee * 100 - $r.data.mesOee) : null;
+  $not($exists($r)) ? ${fail('"No result with both oee and mesOee recorded yet."')} :
+  $diff <= 2 ? ${pass('"Yours " & $string($round($r.data.oee * 100, 1)) & " %, the MES " & $string($round($r.data.mesOee, 1)) & " %."')} :
+  $diff <= 10 ? ${warn('"Yours " & $string($round($r.data.oee * 100, 1)) & " %, the MES " & $string($round($r.data.mesOee, 1)) & " %: close, but more than 2 points apart. Check you divided each percentage by 100 and read all four nodes in one call."')} :
+  ${fail('"Yours " & $string($round($r.data.oee * 100, 1)) & " %, the MES " & $string($round($r.data.mesOee, 1)) & " %."')} )` });
+def('oee.running', { title: 'OEE is calculated every minute', fix: 'Check that bootcampOeeEveryMinute is active and that the flow does not fail (flow logs).',
+  expr: `( $since := now - 600000; $e := ${ev('oee', 'oeeResult')}[receivedAt >= $since];
+  $count($e) >= 3 ? ${pass('$string($count($e)) & " results in the last 10 minutes."')} :
+  ${fail('"Only " & $string($count($e)) & " results in the last 10 minutes; at least 3 expected."')} )` });
+def('oee.prereqs', { kind: 'all', title: 'Prerequisites: OEE', members: ['gateway.online', 'pkg.mes', 'device.mes'], fix: 'Fix each item that does not pass.' });
+def('oee.all', { kind: 'all', title: 'OEE: everything works', members: ['oee.flow', 'oee.firstResult', 'oee.schedule', 'oee.matches', 'oee.running'], fix: 'Go back to the step of each item that does not pass.' });
+
+/* ---------------------------------------------------------------------------------------------- 3 ERP */
+const probeOk = (id, label) => `( $r := p.${id};
+  $r.ok = true ? ${pass(`"${label} answers (HTTP " & $string($r.status) & ")."`)} :
+  $r.ran = true ? ${fail(`"${label} does not answer through the gateway: " & $string($exists($r.error) ? $r.error : "HTTP " & $string($r.status))`)} :
+  ${warn(`"${label} was not asked: its device does not exist yet or the gateway could not be reached."`)} )`;
+def('erp.reachable', { title: 'SAP S/4HANA simulator answers', fix: 'Start the simulator (docker compose -f apps/sap-s4hana/docker-compose.yml up -d from sims/) and check device simsSapS4 has the right base URL and Authorization header.', expr: probeOk('sapS4', 'SAP S/4HANA') });
+def('erp.suite', { kind: 'attest', title: 'The sample suite passes', attest: 'Run simsSapS4SampleSuite from the flow designer with an empty payload: passed 14, failed 0.', fix: 'If cases fail, restart the S/4HANA simulator (it resets its data) and run the suite again.' });
+def('erp.pullFlow', { title: 'Flow bootcampErpPullOrders', fix: 'Create the System flow bootcampErpPullOrders as the step shows, save and deploy it.', expr: flowExpr('bootcampErpPullOrders', 'System') });
+def('erp.pulled', { title: 'Orders pulled from SAP', fix: 'Run bootcampErpPullOrders once. It must end with Execute Flow bootcampRecord, course "erp", kind "erpPull", data { count, orders }.',
+  expr: `( $e := ${ev('erp', 'erpPull')}[ok = true and data.count > 0][0];
+  $exists($e) ? ${pass('"Pulled " & $string($e.data.count) & " released orders (first: " & $string($e.data.orders[0].order) & ")."')} :
+  $exists(${ev('erp', 'erpPull')}[0]) ? ${fail('"A pull was recorded but with no orders or ok false."')} :
+  ${fail('"No pull recorded yet."')} )` });
+def('erp.pushFlow', { title: 'Flow bootcampErpPushConfirmation', fix: 'Create the System flow bootcampErpPushConfirmation as the step shows, save and deploy it.', expr: flowExpr('bootcampErpPushConfirmation', 'System') });
+def('erp.pushed', { title: 'A confirmation posted to SAP', fix: 'Run bootcampErpPushConfirmation with { "order": "1000003", "operation": "0010", "yield": 5 }. It must record kind "erpPush" with the answer of simsSapS4Confirm as data.',
+  expr: `( $e := ${ev('erp', 'erpPush')}[ok = true and $type(data.confirmation) = "string"][0];
+  $exists($e) ? ${pass('"SAP confirmation " & $e.data.confirmation & " (counter " & $string($e.data.counter) & ") on order " & $string($e.data.order) & "."')} :
+  ${fail('"No successful confirmation recorded yet."')} )` });
+def('erp.negative', { title: 'An SAP error is handled', fix: 'Run bootcampErpPushConfirmation with { "order": "9999999", "operation": "0010", "yield": 1 }. The flow must still record kind "erpPush", with ok false and the SAP error in data.',
+  expr: `( $e := ${ev('erp', 'erpPush')}[ok = false][0];
+  $exists($e) ? ${pass('"SAP refused it and your flow recorded why: " & $substring($string($exists($e.data.error.message) ? $e.data.error.message : $e.data.error), 0, 160)')} :
+  ${fail('"No failed confirmation recorded yet."')} )` });
+def('erp.prereqs', { kind: 'all', title: 'Prerequisites: ERP', members: ['gateway.online', 'pkg.sapS4', 'device.sapS4', 'erp.reachable'], fix: 'Fix each item that does not pass.' });
+def('erp.all', { kind: 'all', title: 'ERP push and pull: everything works', members: ['erp.pullFlow', 'erp.pulled', 'erp.pushFlow', 'erp.pushed', 'erp.negative'], fix: 'Go back to the step of each item that does not pass.' });
+
+/* ---------------------------------------------------------------------------------------------- 4 historian */
+def('historian.reachable', { title: 'Historian answers', fix: 'Start it (docker compose -f apps/historian/docker-compose.yml up -d --build from sims/) and check device simsHistorian: base URL http://172.30.0.124:9000 and the Authorization header.', expr: probeOk('historian', 'The historian (QuestDB)') });
+def('historian.explored', { kind: 'attest', title: 'You read the tag catalog', attest: 'You ran simsHistorianTags with { "site": "BARDSTOWN" } and simsHistorianLatest with { "site": "DETROIT" } and saw tags and values.', fix: 'Open Data Flows, open simsHistorianTags, and run it with the payload from the step.' });
+def('historian.readFlow', { title: 'Flow bootcampHistorianTrend', fix: 'Create the System flow bootcampHistorianTrend as the step shows, save and deploy it.', expr: flowExpr('bootcampHistorianTrend', 'System') });
+def('historian.read', { title: 'History read from the historian', fix: 'Run bootcampHistorianTrend. It must record kind "historianRead" with data { tag, count, min, max }.',
+  expr: `( $e := ${ev('historian', 'historianRead')}[ok = true and data.count > 0][0];
+  $exists($e) ? ${pass('"Read " & $string($e.data.count) & " points of " & $string($e.data.tag) & " (" & $string($e.data.min) & " to " & $string($e.data.max) & ")."')} :
+  ${fail('"No history read recorded yet."')} )` });
+def('historian.writeFlow', { title: 'Flow bootcampHistorianWriteback', fix: 'Create the Integration flow bootcampHistorianWriteback on the subscription ' + S.foodSiloLevel + ', deploy it and switch it Active.', expr: flowExpr('bootcampHistorianWriteback', 'Integration') });
+def('historian.written', { title: 'Fuuz wrote values into the historian', fix: 'Check bootcampHistorianWriteback is active and that its Execute Flow node calls simsHistorianWrite with site DETROIT and tag SILO01.LevelFromFuuz. Look at its flow logs for errors.',
+  expr: `( $r := p.historianWritten;
+  $b := $type($r.body) = "string" and $substring($trim($r.body), 0, 1) = "{" ? $eval($r.body) : $r.body;
+  $n := $b.dataset[0][0];
+  $r.ok = true and $type($n) = "number" and $n > 0 ? ${pass('"The historian holds " & $string($n) & " values of SILO01.LevelFromFuuz written by Fuuz (last " & $string($b.dataset[0][1]) & ")."')} :
+  $r.ok = true ? ${fail('"The historian has no SILO01.LevelFromFuuz values from Fuuz yet."')} :
+  ${warn('"Could not ask the historian: " & $string($exists($r.error) ? $r.error : "device simsHistorian missing")')} )` });
+def('historian.prereqs', { kind: 'all', title: 'Prerequisites: historian', members: ['gateway.online', 'pkg.historian', 'device.historian', 'historian.reachable', 'pkg.foodPlant'], fix: 'Fix each item that does not pass.' });
+def('historian.all', { kind: 'all', title: 'Historian: everything works', members: ['historian.readFlow', 'historian.read', 'historian.writeFlow', 'historian.written'], fix: 'Go back to the step of each item that does not pass.' });
+
+/* ---------------------------------------------------------------------------------------------- 5 controller */
+def('controller.reachable', { title: 'ControlLogix answers', fix: 'Start the simulator (docker compose -f apps/enip-logix/docker-compose.yml up -d --build from sims/). The device simsLogixL83e reads the PLC at 172.30.0.31, slot 0.',
+  expr: `( $r := p.logix;
+  $r.ok = true ? ${pass('"The PLC answers plcStatus through the gateway."')} :
+  $r.ran = true ? ${fail('"plcStatus failed: " & $string($r.error)')} :
+  ${warn('"The PLC was not asked: device simsLogixL83e does not exist yet."')} )` });
+def('controller.explored', { kind: 'attest', title: 'You found the line tags', attest: 'In the ControlLogix simulator (http://localhost:7031, Tags) you found Line.Speed, Line.SpeedSP, Line.State, AlarmCode and HMI_Reset.', fix: 'Open the simulator and filter the tags on Line.' });
+def('controller.readFlow', { title: 'Flow bootcampPlcRead', fix: 'Create the System flow bootcampPlcRead as the step shows, save and deploy it.', expr: flowExpr('bootcampPlcRead', 'System') });
+def('controller.read', { title: 'Tags read from the PLC', fix: 'Run bootcampPlcRead. It must record kind "plcRead" with data { speed, speedSetpoint, state, alarmCode }.',
+  expr: `( $e := ${ev('controller', 'plcRead')}[ok = true and $type(data.speedSetpoint) = "number"][0];
+  $exists($e) ? ${pass('"Line speed " & $string($e.data.speed) & " of " & $string($e.data.speedSetpoint) & " bpm, state " & $string($e.data.state) & ", alarm " & $string($e.data.alarmCode) & "."')} :
+  ${fail('"No PLC read recorded yet."')} )` });
+def('controller.writeFlow', { title: 'Flow bootcampPlcWriteSetpoint', fix: 'Create the System flow bootcampPlcWriteSetpoint as the step shows, save and deploy it.', expr: flowExpr('bootcampPlcWriteSetpoint', 'System') });
+def('controller.wrote', { title: 'Set point written and read back', fix: 'Run bootcampPlcWriteSetpoint with { "speed": 300 }. It must write Line.SpeedSP, read it back and record kind "plcWrite" with data { requested, readBack }.',
+  expr: `( $e := ${ev('controller', 'plcWrite')}[ok = true and $type(data.requested) = "number" and $type(data.readBack) = "number" and data.requested != 240][0];
+  $exists($e) and $abs($e.data.requested - $e.data.readBack) < 0.5 ? ${pass('"Wrote " & $string($e.data.requested) & " bpm; the PLC reads back " & $string($e.data.readBack) & "."')} :
+  $exists($e) ? ${fail('"Wrote " & $string($e.data.requested) & " but the PLC reads back " & $string($e.data.readBack) & "."')} :
+  ${fail('"No set point write (other than 240) recorded yet."')} )` });
+def('controller.reset', { title: 'Alarm reset from Fuuz', fix: 'Raise Infeed conveyor jam in the simulator (Alarms), then run bootcampPlcResetAlarms. It must record kind "plcReset" with data { before, after }: before 120, after 0.',
+  expr: `( $e := ${ev('controller', 'plcReset')}[$type(data.before) = "number"];
+  $ok := $e[data.before != 0 and data.after = 0][0];
+  $exists($ok) ? ${pass('"AlarmCode " & $string($ok.data.before) & " was reset to 0 from Fuuz."')} :
+  $exists($e[data.before = 0][0]) ? ${fail('"Your reset ran while no alarm was active (before = 0). Raise the alarm in the simulator first."')} :
+  $exists($e[0]) ? ${fail('"The alarm was still active after the reset (after = " & $string($e[0].data.after) & "). A safety alarm (E-stop, guard door) cannot be reset remotely."')} :
+  ${fail('"No alarm reset recorded yet."')} )` });
+def('controller.restored', { title: 'Set point back to 240', fix: 'Run bootcampPlcWriteSetpoint with { "speed": 240 }.',
+  expr: `( $e := ${ev('controller', 'plcWrite')}[ok = true][0];
+  $exists($e) and $e.data.requested = 240 and $abs($e.data.readBack - 240) < 0.5 ? ${pass('"The line runs at its normal set point, 240 bpm."')} :
+  ${fail('"The last set point you wrote is " & $string($e.data.requested) & ", not 240."')} )` });
+def('controller.prereqs', { kind: 'all', title: 'Prerequisites: two-way controller', members: ['gateway.online', 'pkg.logix', 'device.logix', 'controller.reachable'], fix: 'Fix each item that does not pass.' });
+def('controller.all', { kind: 'all', title: 'Two-way controller: everything works', members: ['controller.readFlow', 'controller.read', 'controller.writeFlow', 'controller.wrote', 'controller.reset', 'controller.restored'], fix: 'Go back to the step of each item that does not pass.' });
+
+/* ---------------------------------------------------------------------------------------------- 6 mapping */
+const MAP = 'bootcampPostingToProductionRecord';
+def('mapping.sample', { kind: 'attest', title: 'You captured a PostProduction message', attest: `In Event Explorer you watched ${S.mqttUns} and found a message whose topic ends in /PostProduction.`, fix: 'Open Event Explorer, pick the subscription and wait for a PostProduction message (one every few minutes per cell).' });
+def('mapping.created', { title: `Data mapping ${MAP}`, fix: `Create the data mapping ${MAP} in Data Mappings with the input and output schemas from the step.`,
+  expr: `( $m := f.mappings[id = ${Q(MAP)} or name = ${Q(MAP)}][0];
+  $exists($m) ? ${pass(`"Data mapping ${MAP} exists."`)} : ${fail(`"There is no data mapping named ${MAP} yet."`, Q([`Data mapping ${MAP}`]))} )` });
+def('mapping.deployed', { title: 'Mapping tested and deployed', fix: `Add the test case asmZeroOneSample to ${MAP}, run it, then deploy the mapping.`,
+  expr: `( $m := f.mappings[id = ${Q(MAP)} or name = ${Q(MAP)}][0];
+  $not($exists($m)) ? ${fail('"Create the data mapping first."')} :
+  $m.deployed != true ? ${fail(`"${MAP} is not deployed."`)} :
+  $m.testCases < 1 ? ${warn(`"${MAP} is deployed but has no test case."`)} :
+  ${pass(`"${MAP} is deployed with " & $string($m.testCases) & " test case(s)."`)} )` });
+def('mapping.flow', { title: 'Flow bootcampPostingMapper', fix: `Create the Integration flow bootcampPostingMapper on ${S.mqttUns}, deploy it and switch it Active.`, expr: flowExpr('bootcampPostingMapper', 'Integration') });
+def('mapping.mapped', { title: 'Postings mapped to production records', fix: 'Wait for a PostProduction message (watch Event Explorer). The flow must record kind "mapped" with the mapping output as data.',
+  expr: `( $e := ${ev('mapping', 'mapped')}[0];
+  $d := $e.data;
+  $issues := [
+    $type($d.workOrder) = "string" ? null : "workOrder (text)",
+    $type($d.partNumber) = "string" ? null : "partNumber (text)",
+    $type($d.quantity) = "number" ? null : "quantity (a number)",
+    $type($d.station) = "string" ? null : "station (text)",
+    $type($d.postedAt) = "string" ? null : "postedAt (date-time text)",
+    $d.site = "DETROIT" ? null : "site (DETROIT)"
+  ][$type($) = "string"];
+  $not($exists($e)) ? ${fail('"No mapped posting recorded yet."')} :
+  $count($issues) > 0 ? ${fail('"The last mapped record lacks or has the wrong type for: " & $join($issues, ", ") & "."')} :
+  ${pass('"Work order " & $d.workOrder & ", " & $string($d.quantity) & " x " & $d.partNumber & " at " & $d.station & "."')} )` });
+def('mapping.prereqs', { kind: 'all', title: 'Prerequisites: data mapping', members: ['gateway.online', 'pkg.mqtt', 'device.mqtt'], fix: 'Fix each item that does not pass.' });
+def('mapping.all', { kind: 'all', title: 'Data mapping: everything works', members: ['mapping.created', 'mapping.deployed', 'mapping.flow', 'mapping.mapped'], fix: 'Go back to the step of each item that does not pass.' });
+
+/* ---------------------------------------------------------------------------------------------- 7 web APIs */
+def('webApi.internet', { kind: 'attest', title: 'Fuuz can reach the internet', attest: 'Open https://api.open-meteo.com/v1/forecast?latitude=37.81&longitude=-85.47&current=temperature_2m in a browser: it answers JSON. (Fuuz calls it from the cloud, not from your PC.)', fix: 'If Open-Meteo is down or blocked, do steps 6 to 8 only (the simulator REST API); steps 3 to 5 are then optional.' });
+def('webApi.connection', { title: 'Connection bootcampOpenMeteo', fix: 'Create the connection bootcampOpenMeteo with the URL https://api.open-meteo.com and no credentials.',
+  expr: `( $c := f.connections[id = "bootcampOpenMeteo" or name = "bootcampOpenMeteo"][0];
+  $not($exists($c)) ? ${fail('"There is no connection named bootcampOpenMeteo yet."', Q(['Connection bootcampOpenMeteo']))} :
+  $not($contains($string($c.url), "api.open-meteo.com")) ? ${fail('"bootcampOpenMeteo points at " & $string($c.url) & ", not https://api.open-meteo.com."')} :
+  $c.active != true ? ${fail('"bootcampOpenMeteo is not active."')} :
+  ${pass('"bootcampOpenMeteo points at " & $c.url & "."')} )` });
+def('webApi.weatherFlow', { title: 'Flow bootcampWeatherFetch', fix: 'Create the System flow bootcampWeatherFetch as the step shows, save and deploy it.', expr: flowExpr('bootcampWeatherFetch', 'System') });
+def('webApi.weather', { title: 'Weather fetched', fix: 'Run bootcampWeatherFetch. It must record kind "webWeather" with data { temperatureC, humidity, observedAt }.',
+  expr: `( $e := ${ev('webApi', 'webWeather')}[ok = true and $type(data.temperatureC) = "number"][0];
+  $exists($e) ? ${pass('"Bardstown: " & $string($e.data.temperatureC) & " °C, " & $string($e.data.humidity) & " % RH at " & $string($e.data.observedAt) & "."')} :
+  ${fail('"No weather recorded yet."')} )` });
+def('webApi.device', { title: 'Device bootcampMesRestApi', fix: 'Create the HTTP Client device bootcampMesRestApi, base URL http://172.30.0.12:8080, on plant-sim-gateway.',
+  expr: `( $d := f.devices[id = "bootcampMesRestApi"][0];
+  $not($exists($d)) ? ${fail('"There is no device bootcampMesRestApi yet."', Q(['Device bootcampMesRestApi']))} :
+  $not($d.deviceDriverId = "HTTPClient") ? ${fail('"bootcampMesRestApi uses the driver " & $string($d.deviceDriverId) & ", not HTTP Client."')} :
+  $not($contains($string($d.configuration.baseUrl), "172.30.0.12:8080")) ? ${fail('"bootcampMesRestApi has base URL " & $string($d.configuration.baseUrl) & ", not http://172.30.0.12:8080."')} :
+  $not(${Q(cfg.gateway)} in $d.links.gateway) ? ${fail(`"bootcampMesRestApi is not linked to ${cfg.gateway}."`)} :
+  p.mesRest.ran = true and p.mesRest.ok != true ? ${warn('"bootcampMesRestApi exists, but GET /api/health failed: " & $string($exists(p.mesRest.error) ? p.mesRest.error : "HTTP " & $string(p.mesRest.status))')} :
+  ${pass('"bootcampMesRestApi is an HTTP Client on the gateway" & (p.mesRest.ok = true ? " and the MES simulator answers." : ".")')} )` });
+def('webApi.simFlow', { title: 'Flow bootcampMesStatusFetch', fix: 'Create the System flow bootcampMesStatusFetch as the step shows, save and deploy it.', expr: flowExpr('bootcampMesStatusFetch', 'System') });
+def('webApi.simStatus', { title: 'MES status fetched over REST', fix: 'Run bootcampMesStatusFetch. It must record kind "webSim" with data { state, running, uptimeS }.',
+  expr: `( $e := ${ev('webApi', 'webSim')}[ok = true and $type(data.state) = "string"][0];
+  $exists($e) ? ${pass('"The MES simulator is " & $e.data.state & " (up " & $string($e.data.uptimeS) & " s)."')} :
+  ${fail('"No MES status recorded yet."')} )` });
+def('webApi.prereqs', { kind: 'all', title: 'Prerequisites: web APIs', members: ['gateway.online', 'pkg.mes', 'device.mes', 'webApi.internet'], optional: ['webApi.internet'], fix: 'Fix each item that does not pass.' });
+def('webApi.all', { kind: 'all', title: 'Web APIs: everything works', members: ['webApi.connection', 'webApi.weatherFlow', 'webApi.weather', 'webApi.device', 'webApi.simFlow', 'webApi.simStatus'], optional: ['webApi.connection', 'webApi.weatherFlow', 'webApi.weather'], fix: 'Go back to the step of each item that does not pass. Without internet, the Open-Meteo items are optional.' });
+
+/* ---------------------------------------------------------------------------------------------- 8 notifications */
+def('notify.channel', { title: 'Channel bootcampCheeseAlarms', fix: 'Create the notification channel with id bootcampCheeseAlarms and name Bootcamp Cheese Plant Alarms.',
+  expr: `( $c := f.channels[id = "bootcampCheeseAlarms" or name = "Bootcamp Cheese Plant Alarms"][0];
+  $exists($c) ? ${pass('"Channel " & $c.name & " exists."')} : ${fail('"There is no notification channel bootcampCheeseAlarms yet."', Q(['Notification channel bootcampCheeseAlarms']))} )` });
+def('notify.recipient', { title: 'You receive the channel', fix: 'Create a recipient for yourself and add it to the channel bootcampCheeseAlarms.',
+  expr: `( $c := f.channels[id = "bootcampCheeseAlarms" or name = "Bootcamp Cheese Plant Alarms"][0];
+  $not($exists($c)) ? ${fail('"Create the channel first."')} :
+  $c.recipients > 0 ? ${pass('$string($c.recipients) & " recipient(s) on the channel."')} : ${fail('"The channel has no recipients."')} )` });
+def('notify.flow', { title: 'Flow bootcampAlarmNotifier', fix: `Create the Integration flow bootcampAlarmNotifier on ${S.cheeseAlarmText}, deploy it and switch it Active.`, expr: flowExpr('bootcampAlarmNotifier', 'Integration') });
+def('notify.sent', { title: 'An alarm notification was sent', fix: 'Raise Receiving pump fault in the cheese plant simulator (Alarms). The flow must send the notification and record kind "alarmNotified" with data { alarm, active: true }.',
+  expr: `( $e := ${ev('notify', 'alarmNotified')}[data.active = true][0];
+  $exists($e) ? ${pass('"Notified: " & $string($e.data.alarm) & " at " & $fromMillis($e.receivedAt) & "."')} : ${fail('"No alarm notification recorded yet."')} )` });
+def('notify.cleared', { title: 'The all-clear was sent', fix: 'Clear the alarm in the simulator. The flow must notify again and record kind "alarmNotified" with data { active: false }.',
+  expr: `( $on := ${ev('notify', 'alarmNotified')}[data.active = true][0];
+  $off := ${ev('notify', 'alarmNotified')}[data.active = false and receivedAt > $on.receivedAt][0];
+  $not($exists($on)) ? ${fail('"Raise an alarm first."')} :
+  $exists($off) ? ${pass('"The all-clear went out " & $string($round(($off.receivedAt - $on.receivedAt) / 1000)) & " s after the alarm."')} :
+  ${fail('"No all-clear recorded after the last alarm."')} )` });
+def('notify.prereqs', { kind: 'all', title: 'Prerequisites: notifications', members: ['gateway.online', 'pkg.cheese', 'device.cheese'], fix: 'Fix each item that does not pass.' });
+def('notify.all', { kind: 'all', title: 'Notifications: everything works', members: ['notify.channel', 'notify.recipient', 'notify.flow', 'notify.sent', 'notify.cleared'], fix: 'Go back to the step of each item that does not pass.' });
+
+/* ---------------------------------------------------------------------------------------------- 9 cut the cord */
+const CORD_SUB = 'bootcamp.simsMesOpcua.MesTimeBuffered';
+def('cord.netctl', { kind: 'attest', title: 'You can cut the uplink', attest: 'On the PC that runs the gateway, http://localhost:4860/wan answers {"state":"up", ...}.', fix: 'Start the gateway with its netctl sidecar: in docker/, docker compose --profile gateway up -d gateway netctl.' });
+def('cord.subscription', { title: `Subscription ${CORD_SUB}`, fix: 'Create the subscription exactly as the Name it exactly table says. Store and forward must be on.',
+  expr: `( $s := f.subscriptions[id = ${Q(CORD_SUB)} or name = "bootcampMesTimeBuffered"][0];
+  $c := $s.configuration;
+  $issues := [
+    $s.device = "simsMesOpcua" ? null : "it is on device " & $string($s.device) & ", not simsMesOpcua",
+    $c.storeAndForward = true ? null : "store and forward is off",
+    "ns=1;s=MES/Info/MesTime" in $c.nodes ? null : "it does not read ns=1;s=MES/Info/MesTime",
+    $s.updateFrequencySeconds = 1 ? null : "update frequency is " & $string($s.updateFrequencySeconds) & " s, not 1"
+  ][$type($) = "string"];
+  $not($exists($s)) ? ${fail(`"There is no subscription ${CORD_SUB} yet."`, Q([`Device subscription ${CORD_SUB}`]))} :
+  $count($issues) > 0 ? ${fail(`"${CORD_SUB}: " & $join($issues, "; ") & "."`)} :
+  ${pass('"Store and forward is on, one value a second."')} )` });
+def('cord.flow', { title: 'Flow bootcampCordRecorder', fix: `Create the Integration flow bootcampCordRecorder on ${CORD_SUB}, deploy it and switch it Active.`, expr: flowExpr('bootcampCordRecorder', 'Integration') });
+const TICKS = ev('cord', 'tick');
+def('cord.baseline', { title: 'Values arrive every second', fix: 'Check bootcampCordRecorder is active, records kind "tick" with sourceTime set to the MES time, and the gateway is online.',
+  expr: `( $since := now - 120000; $t := ${TICKS}[receivedAt >= $since and $type(sourceTime) = "number"];
+  $ts := $sort($t.sourceTime);
+  $gaps := $count($ts) > 1 ? [$map([1..$count($ts) - 1], function($i) { $ts[$i] - $ts[$i - 1] })] : [];
+  $count($t) = 0 ? ${fail('"No ticks in the last 2 minutes."')} :
+  $count($t) < 60 ? ${warn('$string($count($t)) & " ticks in the last 2 minutes; about 120 expected. Wait a little and check again."')} :
+  $max($gaps) > 3000 ? ${warn('"Values arrive, but with a gap of " & $string($round($max($gaps) / 1000, 1)) & " s."')} :
+  ${pass('$string($count($t)) & " ticks in the last 2 minutes, none missing."')} )` });
+def('cord.cut', { title: 'You cut the uplink and restored it', fix: 'Click "I cut the uplink" just before you cut it and "I restored the uplink" just after you restore it. Keep it cut for at least 2 minutes.',
+  expr: `( $start := $max([${ev('cord', 'cutStart')}.receivedAt]);
+  $end := $min([${ev('cord', 'cutEnd')}[receivedAt > $start].receivedAt]);
+  $not($exists($start)) ? ${fail('"No cut started yet."')} :
+  $not($exists($end)) ? ${fail('"The cut started at " & $fromMillis($start) & " has not been marked as restored."')} :
+  ($end - $start) < 60000 ? ${fail('"The cut lasted " & $string($round(($end - $start) / 1000)) & " s. Cut for at least 2 minutes."')} :
+  ${pass('"Cut for " & $string($round(($end - $start) / 1000)) & " s."')} )` });
+def('cord.noLoss', { title: 'Nothing was lost', fix: 'If values are missing, store and forward was off on the subscription, or the cut was not marked around the outage. Repeat steps 6 and 7.',
+  expr: `( $start := $max([${ev('cord', 'cutStart')}.receivedAt]);
+  $end := $min([${ev('cord', 'cutEnd')}[receivedAt > $start].receivedAt]);
+  $t := ${TICKS}[$type(sourceTime) = "number"];
+  $win := $t[sourceTime >= $start - 30000 and sourceTime <= $end + 30000];
+  $ts := $sort($distinct($win.sourceTime));
+  $in := [$ts[$ >= $start and $ <= $end]];
+  $late := [$win[sourceTime >= $start + 5000 and sourceTime <= $end - 5000 and receivedAt >= $end - 2000]];
+  $gaps := $count($ts) > 1 ? [$map([1..$count($ts) - 1], function($i) { { "gap": $ts[$i] - $ts[$i - 1], "at": $ts[$i - 1] } })] : [];
+  $big := $gaps[gap > 3000];
+  $not($exists($start)) or $not($exists($end)) ? ${fail('"Mark the cut first (steps 6 and 7)."')} :
+  $count($in) = 0 ? ${fail('"No value from inside the cut arrived. Store and forward was off, or the recorder was not running."')} :
+  $count($big) > 0 ? ${fail('"Values were lost: " & $string($count($big)) & " gap(s), the largest " & $string($round($max($big.gap) / 1000, 1)) & " s after " & $fromMillis($big[0].at) & "."')} :
+  $count($late) = 0 ? ${warn('"Every second is there, but none arrived late: the uplink was probably not cut. Check the gateway showed offline."')} :
+  ${pass('$string($count($in)) & " values from the " & $string($round(($end - $start) / 1000)) & " s cut, no gap over 3 s; " & $string($count($late)) & " arrived after you restored the link."')} )` });
+def('cord.prereqs', { kind: 'all', title: 'Prerequisites: cut the cord', members: ['gateway.online', 'pkg.mes', 'device.mes', 'cord.netctl'], fix: 'Fix each item that does not pass.' });
+def('cord.all', { kind: 'all', title: 'Cut the cord: everything works', members: ['cord.subscription', 'cord.flow', 'cord.baseline', 'cord.cut', 'cord.noLoss'], fix: 'Go back to the step of each item that does not pass.' });
+
+export const CHECKS = D;
+
+/* the probes each check needs (by the probe ids it reads as p.<id>) */
+for (const c of Object.values(CHECKS)) {
+  c.probes = c.expr ? [...new Set([...c.expr.matchAll(/\bp\.([A-Za-z0-9]+)/g)].map(m => m[1]))] : [];
+  for (const id of c.probes) { if (!cfg.probes.some(p => p.id === id)) { throw new Error(`check ${c.id}: unknown probe ${id}`); } }
+  for (const m of c.members || []) { if (!CHECKS[m]) { throw new Error(`check ${c.id}: unknown member ${m}`); } }
+}
+
+/* the landing page's prerequisite panel: shared checks first, then per course */
+export const LANDING_PREREQS = ['gateway.registered', 'gateway.online',
+  ...cfg.simPackages.flatMap(pk => [`pkg.${pk.key}`, ...(pk.devices || []).map(() => `device.${pk.key}`)]),
+  'labels.driver', 'erp.reachable', 'historian.reachable', 'controller.reachable'];
+
+/* ---------------------------------------------------------------------------------------------- facts */
+
+const learnerFlows = [...new Set(Object.values(CHECKS).flatMap(c => [...(c.expr || '').matchAll(/f\.flows\[id = "([A-Za-z]+)"/g)].map(m => m[1])))];
+export const FACT_IDS = {
+  gateways: cfg.gateways,
+  devices: [...new Set([...cfg.simPackages.flatMap(p => p.devices || []), P.id, 'bootcampMesRestApi'])],
+  flows: [...new Set([...cfg.simPackages.flatMap(p => p.flows || []), ...learnerFlows])],
+  screens: [...new Set(cfg.simPackages.flatMap(p => p.screens || []))],
+  subscriptions: [CORD_SUB],
+  subscriptionNames: ['bootcampMesTimeBuffered'],
+  packages: cfg.simPackages.map(p => p.name),
+  drivers: ['tcpPrinter', 'HTTPClient', 'opcuaClient', 'ethernetIpPlc', 'mqttClient'],
+  channels: ['bootcampCheeseAlarms', 'Bootcamp Cheese Plant Alarms'],
+  connections: ['bootcampOpenMeteo'],
+  mappings: [MAP]
+};
+
+export const FACTS_QUERY = `query BootcampFacts($gw: [ID!], $dev: [ID!], $fl: [String!], $sc: [ID!], $sub: [ID!], $subn: [String!], $pk: [String!], $drv: [ID!], $ch: [String!], $cn: [String!], $mp: [String!]) {
+  gateways: deviceGateway(where: { id: { _in: $gw } }, first: 20) { edges { node { id name statusOk statusMessage statusLastUpdatedAt statusSyncIntervalSeconds socketActive applicationVersion } } }
+  devices: device(where: { id: { _in: $dev } }, first: 100) { edges { node { id name active deviceDriverId configuration statusOk statusMessage deviceGatewayDevices { edges { node { deviceGatewayId statusOk statusMessage statusLastUpdatedAt } } } } } }
+  subscriptions: deviceSubscription(where: { _or: [{ id: { _in: $sub } }, { name: { _in: $subn } }] }, first: 20) { edges { node { id name configuration updateFrequencySeconds deviceSubscriptionTypeId deviceGatewayDevice { deviceId deviceGatewayId } } } }
+  flows: dataFlow(where: { _or: [{ id: { _in: $fl } }, { name: { _in: $fl } }] }, first: 200) { edges { node { id name active dataFlowTypeId effectiveDeploymentId schedules { edges { node { id name active } } } } } }
+  screens: screen(where: { id: { _in: $sc } }, first: 50) { edges { node { id } } }
+  packages: installedPackage(where: { name: { _in: $pk } }, first: 50) { edges { node { id name version } } }
+  drivers: deviceDriver(where: { id: { _in: $drv } }, first: 50) { edges { node { id } } }
+  channels: notificationChannel(where: { _or: [{ id: { _in: $ch } }, { name: { _in: $ch } }] }, first: 20) { edges { node { id name recipients { edges { node { id } } } } } }
+  connections: connection(where: { _or: [{ id: { _in: $cn } }, { name: { _in: $cn } }] }, first: 20) { edges { node { id name url active } } }
+  mappings: dataMapping(where: { _or: [{ id: { _in: $mp } }, { name: { _in: $mp } }] }, first: 20) { edges { node { id name active effectiveDeploymentId testCases { edges { node { id } } } } } }
+  designs: documentDesign(where: { id: { _startsWith: "zplLabel_" } }, first: 50) { edges { node { id active effectiveDeployment { design } } } }
+  renders: documentRender(where: { documentDesignId: { _startsWith: "zplLabel_" } }, first: 50, orderBy: [{ field: createdAt, direction: desc }]) { edges { node { id documentDesignId metadata createdAt } } }
+  evidence: bootcampEvidence(where: { kind: { _neq: "tick" } }, first: 1000, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id course kind key ok data sourceTime receivedAt } } }
+  ticks: bootcampEvidence(where: { kind: { _eq: "tick" } }, first: 1500, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id course kind key ok data sourceTime receivedAt } } }
+}`;
+
+export const FACTS_VARIABLES = { gw: FACT_IDS.gateways, dev: FACT_IDS.devices, fl: FACT_IDS.flows, sc: FACT_IDS.screens, sub: FACT_IDS.subscriptions,
+  subn: FACT_IDS.subscriptionNames, pk: FACT_IDS.packages, drv: FACT_IDS.drivers, ch: FACT_IDS.channels, cn: FACT_IDS.connections, mp: FACT_IDS.mappings };
+
+/* the query answer -> f (flat arrays, design JSON parsed, times in epoch ms) */
+export const FACTS_TRANSFORM = `(
+  $ms := function($t) { $type($t) = "number" ? $t : ($type($t) = "string" and $contains($t, /^\\d{4}-\\d{2}-\\d{2}T/) ? $toMillis($t) : undefined) };
+  $obj := function($x) { $type($x) = "string" and $substring($trim($x), 0, 1) = "{" ? $eval($x) : $x };
+  { "f": {
+    "gateways": [gateways.edges.node.{ "id": id, "name": name, "statusOk": statusOk, "statusMessage": statusMessage, "statusLastUpdatedAt": statusLastUpdatedAt,
+      "statusSyncIntervalSeconds": statusSyncIntervalSeconds, "socketActive": socketActive, "version": applicationVersion }],
+    "devices": [devices.edges.node.{ "id": id, "name": name, "active": active, "deviceDriverId": deviceDriverId, "configuration": $obj(configuration),
+      "statusOk": statusOk, "statusMessage": statusMessage,
+      "links": [deviceGatewayDevices.edges.node.{ "gateway": deviceGatewayId, "statusOk": statusOk, "statusMessage": statusMessage }] }],
+    "subscriptions": [subscriptions.edges.node.{ "id": id, "name": name, "configuration": $obj(configuration), "updateFrequencySeconds": updateFrequencySeconds,
+      "type": deviceSubscriptionTypeId, "device": deviceGatewayDevice.deviceId, "gateway": deviceGatewayDevice.deviceGatewayId }],
+    "flows": [flows.edges.node.{ "id": id, "name": name, "active": active, "type": dataFlowTypeId, "deployed": $type(effectiveDeploymentId) = "string",
+      "schedules": [schedules.edges.node.{ "name": name, "active": active }] }],
+    "screens": [screens.edges.node.id],
+    "packages": [packages.edges.node.{ "name": name, "version": version }],
+    "drivers": [drivers.edges.node.id],
+    "channels": [channels.edges.node.{ "id": id, "name": name, "recipients": $count(recipients.edges) }],
+    "connections": [connections.edges.node.{ "id": id, "name": name, "url": url, "active": active }],
+    "mappings": [mappings.edges.node.{ "id": id, "name": name, "active": active, "deployed": $type(effectiveDeploymentId) = "string", "testCases": $count(testCases.edges) }],
+    "designs": [designs.edges.node.( $d := $obj(effectiveDeployment.design); { "id": id, "active": active, "printerDeviceId": $d.printerDeviceId } )],
+    "renders": [renders.edges.node.( $m := $obj(metadata); { "id": id, "designId": documentDesignId, "createdAt": createdAt, "printed": $m.printed = true,
+      "printError": $m.printError, "printerDeviceId": $m.printerDeviceId, "source": $m.source } )],
+    "evidence": [$append([evidence.edges.node], [ticks.edges.node]).{ "course": course, "kind": kind, "key": key, "ok": $not(ok = false), "data": $obj(data), "sourceTime": $ms(sourceTime), "receivedAt": $ms(receivedAt) }]
+  } }
+)`;
