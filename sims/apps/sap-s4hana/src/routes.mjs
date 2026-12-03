@@ -12,6 +12,7 @@
  *   GET  /api/s4/services              the OData services, their entity sets and row counts
  *   POST /api/s4/call                  { method, path, body, ifMatch? } an OData request as the first full user (no CSRF;
  *                                      If-Match defaults to *)
+ *   POST /api/s4/activity/step         one step of the background activity now
  *   POST /api/s4/reset                 back to the seed
  */
 import { ODATA_ROOT } from './odata.mjs';
@@ -24,7 +25,13 @@ const sum = (rows, f) => rows.reduce((a, r) => a + (+f(r) || 0), 0);
 
 /* the last OData requests and the counters, fed by server.mjs's onRequest hook */
 export class Activity {
-  constructor(max = 200) { this.max = max; this.list = []; this.stats = { requests: 0, errors: 0, changes: 0, batches: 0 }; }
+  constructor(max = 200) { this.max = max; this.list = []; this.stats = { requests: 0, errors: 0, changes: 0, batches: 0, background: 0 }; this.plant = null; }
+  /* a step of the plant's own SAP users (src/activity.mjs): in the feed, not in the OData counters */
+  background(n) {
+    if (n.ok) { this.stats.background++; }
+    this.list.unshift({ at: Date.now(), kind: 'background', user: n.user, remote: 'plant', method: '', service: '', path: n.text, status: n.ok ? 200 : 400, ms: 0, error: n.ok ? null : n.text });
+    if (this.list.length > this.max) { this.list.length = this.max; }
+  }
   add(r) {
     this.stats.requests++;
     if (r.status >= 400) { this.stats.errors++; }
@@ -55,6 +62,7 @@ export function s4Routes(route, sim, srv, activity, users) {
         piOpen: S.piItems.filter(i => i.PhysicalInventoryStatusText !== 'POST').length
       },
       stats: activity.stats,
+      live: { ...(activity.plant?.cfg() || {}), steps: activity.plant?.steps || 0, running: !!sim.link().running && !!sim.link().powered },
       activity: activity.list.slice(0, 80)
     };
   });
@@ -152,6 +160,7 @@ export function s4Routes(route, sim, srv, activity, users) {
     activity.add({ user: u.user + ' (UI)', method, service, path: p + url.search, status: r.status, ms: Date.now() - t0, remote: 'config UI', error: r.status >= 400 ? r.body?.error?.message?.value || null : null });
     return { status: r.status, headers: r.headers, body: r.body };
   });
+  route('POST', '/api/s4/activity/step', () => { const n = activity.plant?.step(); return { step: n || null }; });
   route('POST', '/api/s4/reset', () => { srv().reset(); activity.add({ user: 'config UI', method: 'POST', service: '', path: '/sim/reset', status: 200, ms: 0, remote: 'config UI' }); return { reset: true }; });
 }
 

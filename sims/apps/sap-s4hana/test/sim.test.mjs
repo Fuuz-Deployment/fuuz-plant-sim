@@ -1,5 +1,6 @@
-/* The simulator wrapper (src/main.mjs): config UI API, KPI tags, the OData console, users from settings, and the
- * device faults (application server stopped, power off) on the OData port. */
+/* The simulator wrapper (src/main.mjs): config UI API, KPI tags, the OData console, users from settings, the device
+ * faults (application server stopped, power off) on the OData port, and background steps on demand. The timed
+ * background activity is off here so the counts stay predictable. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,7 +17,7 @@ const get = async p => (await api('GET', p)).body;
 const odata = (p, auth = basic('RFC_FUUZ')) => fetch(`${od}${ROOT}${p}`, { headers: { authorization: auth, accept: 'application/json' } });
 
 before(async () => {
-  ctx = await main({ env: { STATE_FILE: path.join(tmp, 'c.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, protocolPort: 0, protocolHost: '127.0.0.1' });
+  ctx = await main({ env: { STATE_FILE: path.join(tmp, 'c.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, protocolPort: 0, protocolHost: '127.0.0.1', activity: false });
   ui = `http://127.0.0.1:${ctx.port}`;
   od = `http://127.0.0.1:${ctx.server.port}`;
 });
@@ -93,4 +94,20 @@ test('device faults: application server stopped answers 503; power off refuses c
   await assert.rejects(odata('API_WORK_CENTERS/A_WorkCenters'));
   await api('DELETE', '/api/faults');
   assert.equal((await odata('API_WORK_CENTERS/A_WorkCenters')).status, 200);
+});
+
+test('background activity: steps on demand show in the feed and in the OData data', async () => {
+  const before = (await get('/api/s4/summary')).counts;
+  const done = [];
+  for (let i = 0; i < 40; i++) { const r = (await api('POST', '/api/s4/activity/step', {})).body.step; if (r) { done.push(r.text); } }
+  assert.ok(done.length >= 30, done.join(' | '));
+  const s = await get('/api/s4/summary');
+  assert.ok(s.activity.some(a => a.kind === 'background' && a.user === 'OPER07'), 'operators confirm');
+  assert.ok(s.counts.confirmations > before.confirmations);
+  assert.ok(s.counts.matDocs > before.matDocs);
+  assert.ok(s.stats.background >= done.length, 'supplier receipts are noted too');
+  assert.ok(s.live.activity === true && s.live.steps === done.length);
+  /* what the plant users did is what a client reads */
+  const conf = await (await odata('API_PROD_ORDER_CONFIRMATION_2_SRV/ProdnOrdConf2?$orderby=ConfirmationEntryDate desc&$top=200')).json();
+  assert.ok(conf.d.results.some(c => c.EnteredByUser === 'OPER07' && /^\/Date\(/.test(c.ConfirmationEntryDate)));
 });

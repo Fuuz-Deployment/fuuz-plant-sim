@@ -115,6 +115,21 @@ production order components, sales orders. Bin stock is visible through the simu
   are posted as `WhsePhysicalInventoryCountItem` (a recount replaces), `PostDifferences` puts the counted quantity
   in the bin and posts the differences to inventory management (711 loss, 712 gain).
 
+## Live activity
+
+Four plant users work in the background while the system runs (powered, application server up), so the data keeps
+moving without a client: PLANNER01 creates and releases production orders (copied from the seed order of the same
+material, non-backflush components issued with 261) and sets TECO when an order is delivered and confirmed; OPER07
+confirms operations (yield never above the operation before, backflush on the last); WHSE01 posts 101 receipts,
+confirms warehouse tasks and puts away from GR-ZONE; SHIP03 creates outbound deliveries from free stock, picks them to
+GI-ZONE and posts goods issue. When a component runs short a 501 supplier receipt tops it up.
+
+One step every `activityIntervalS` (default 20 s) divided by the time acceleration. Limits: `activityMaxOpenOrders`
+(6), `activityMaxOpenDeliveries` (3), `activityKeepDone` (100 completed orders/deliveries the activity made are kept;
+older ones go with their documents, seed data is never removed). All are in Device & Rates, Protocol settings;
+`activity: false` turns it off. Every step shows in the Overview activity feed as a plant user, and
+`POST /api/s4/activity/step` (the "Run a step now" button) runs one on demand.
+
 ## Not like a real system
 
 - **The rules are a model**, not SAP's: messages of EWM and delivery checks use this simulator's own classes
