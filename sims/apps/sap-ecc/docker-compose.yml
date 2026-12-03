@@ -2,7 +2,8 @@
 # or with every app:                  docker compose up -d --build                                     (from sims/, root compose)
 #
 # On plant-floor at 172.30.0.121, like an on-premise application server the gateway reaches across
-# the plant network: RFC endpoint on :8000 (instance 00's ICM HTTP port), config UI on :8080.
+# the plant network: classic RFC on :3300 (gateway sapgw00, what node-rfc / open-rfc dial), the
+# HTTP RFC endpoints on :8000 (instance 00's ICM HTTP port), config UI on :8080.
 # The ECC database (SQLite, ECC table names) lives in the sap-ecc-data volume and survives restarts;
 # ECC_RESEED=1 (or the UI's Reset) wipes it back to the seeded plant 1000.
 
@@ -16,11 +17,13 @@ services:
       DEVICE_NAME: ${SAP_ECC_DEVICE_NAME:-}
       ADVERTISE_HOST: ${SAP_ECC_ADVERTISE_HOST:-localhost}
       ADVERTISE_PORT: ${SAP_ECC_RFC_PORT:-8121}
+      ADVERTISE_GATEWAY_PORT: ${SAP_ECC_GATEWAY_PORT:-3321}
       ECC_RESEED: ${SAP_ECC_RESEED:-0}
       ECC_RFC_PASSWORD: ${SAP_ECC_RFC_PASSWORD:-}
     ports:
       - "${SAP_ECC_UI_PORT:-7121}:8080"        # config UI + control API + object browser
       - "${SAP_ECC_RFC_PORT:-8121}:8000"       # RFC endpoint (JSON, node-rfc shaped)
+      - "${SAP_ECC_GATEWAY_PORT:-3321}:3300"   # classic RFC (gateway sapgw00; open-rfc / node-rfc)
     volumes: ["sap-ecc-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.121 }

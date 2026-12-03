@@ -24,6 +24,6 @@ RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
 # 8080 = config UI + control API; 8000 = the RFC endpoint (the ICM HTTP port of instance 00)
-EXPOSE 8080 8000
+EXPOSE 8080 8000 3300
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s CMD wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1
 CMD ["node", "apps/sap-ecc/src/main.mjs"]
