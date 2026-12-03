@@ -1,14 +1,17 @@
 /* the flows' node graphs run end to end (test/engine.mjs: real JSONata, the JS nodes without Map/Set/Date, a mock tenant) */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { labelsPrint, labelsOnSignal, labelsSeed, labelsDesignApi, signalFlow, SEEDS, ID } from '../src/flows.mjs';
+import { labelsPrint, labelsOnSignal, labelsSeed, labelsDesignApi, signalFlow, allFlows, SEEDS, ID } from '../src/flows.mjs';
+import { dataMappings } from '../build.mjs';
 import { FORMATS, SOURCES, designInput } from '../formats/index.mjs';
 import { runFlow, memoryTenant } from './engine.mjs';
 
 const PRINTER = 'labelsZebraLine1';
 function tenant(opts = {}) {
   const t = memoryTenant({ designs: SEEDS.map(s => ({ ...s, design: { ...s.design, printerDeviceId: opts.printer === false ? null : PRINTER } })), printers: [{ id: PRINTER, name: 'Zebra', deviceDriverId: 'tcpPrinter', active: true }], ...opts });
-  for (const f of [labelsPrint(), labelsOnSignal(), labelsSeed(), labelsDesignApi(), ...SOURCES.map(signalFlow)]) { t.flows[f.id] = f; }
+  for (const f of allFlows()) { t.flows[f.id] = f; }
+  /* the native Data Mappings the labelMap flows run, as deployed */
+  t.dataMappings = Object.fromEntries(dataMappings().map(m => [m.id, m.version.mapping]));
   const cheese = FORMATS.find(f => f.sample.read);
   t.deviceAnswers.plcReadTags = () => cheese.sample.read;
   return t;
@@ -100,6 +103,7 @@ test('labelsPrint: values missing -> refused, unless allowMissing', async () => 
   assert.equal(r.ok, false);
   assert.equal(r.stage, 'values');
   assert.deepEqual(r.missing, ['vin']);
+  assert.match(r.mappingError || '', /./, 'no event: the Data Mapping cannot run, and the answer says why');
   const r2 = await runFlow(t.flows[ID.print], { designId: 'zplLabel_VinTagSpartanburg', values: given, allowMissing: true }, t);
   assert.equal(r2.ok, true);
   assert.equal(r2.printed, true);
@@ -107,7 +111,8 @@ test('labelsPrint: values missing -> refused, unless allowMissing', async () => 
 
 test('labelsDesignApi: seed (idempotent), list, get, save new (1.0.0) and again (1.0.1), setActive, print now', async () => {
   const t = memoryTenant({ printers: [{ id: PRINTER, name: 'Zebra', deviceDriverId: 'tcpPrinter', active: true }] });
-  for (const f of [labelsPrint(), labelsOnSignal(), labelsSeed(), labelsDesignApi()]) { t.flows[f.id] = f; }
+  for (const f of allFlows()) { t.flows[f.id] = f; }
+  t.dataMappings = Object.fromEntries(dataMappings().map(m => [m.id, m.version.mapping]));
   t.db.formats.clear();
   t.customFieldsMissing = true;
   const api = (action, x = {}) => runFlow(t.flows[ID.api], { action, ...x }, t);

@@ -1,0 +1,3158 @@
+{
+ "id": "bootcampEdiX12850ToOrder",
+ "name": "bootcampEdiX12850ToOrder",
+ "description": "Bootcamp 301 EDI: an X12 850 purchase order (as the EDI Translation node reads it) -> one row per line (order header repeated), in Fuuz terms.",
+ "mapping": {
+  "id": "cmx7vozsa00kf3x6kktuntr3s",
+  "nodes": {
+   "input-schema-node-1": {
+    "id": "input-schema-node-1",
+    "type": "inputSchema",
+    "name": "Input Schema (1)",
+    "data": {
+     "mappings": []
+    }
+   },
+   "output-schema-node-1": {
+    "id": "output-schema-node-1",
+    "type": "outputSchema",
+    "name": "Output Schema (1)",
+    "data": {
+     "mappings": [
+      {
+       "id": "dea603bf-93c6-4708-adbf-ca4ef1837eb2",
+       "sourceNode": "input-schema-node-1",
+       "sourceDataPath": [
+        "BEG",
+        "PurchaseOrderNumber_03"
+       ],
+       "targetNode": "output-schema-node-1",
+       "targetDataPath": [
+        "poNumber"
+       ]
+      },
+      {
+       "id": "f5ca8549-6b20-4890-aab9-98990541b080",
+       "sourceNode": "array-filter-node-1",
+       "sourceDataPath": [
+        "N1",
+        "IdentificationCode_04"
+       ],
+       "targetNode": "output-schema-node-1",
+       "targetDataPath": [
+        "shipTo"
+       ]
+      },
+      {
+       "id": "69fc8efe-904d-4629-bd0a-9a10fc0bdd31",
+       "sourceNode": "date-node-2",
+       "sourceDataPath": [],
+       "targetNode": "output-schema-node-1",
+       "targetDataPath": [
+        "orderDate"
+       ]
+      },
+      {
+       "id": "61f7e050-eb73-4c22-b1a1-eceeea2361ad",
+       "sourceNode": "date-node-4",
+       "sourceDataPath": [],
+       "targetNode": "output-schema-node-1",
+       "targetDataPath": [
+        "requestedDate"
+       ]
+      },
+      {
+       "id": "5d7e7483-0157-4cad-9650-231b4cf5bd39",
+       "sourceNode": "formula-node-1",
+       "sourceDataPath": [],
+       "targetNode": "output-schema-node-1",
+       "targetDataPath": [
+        "lineNo"
+       ]
+      },
+      {
+       "id": "974e1426-154b-42ef-95b8-f7bc9db1c76b",
+       "sourceNode": "array-for-each-node-1",
+       "sourceDataPath": [
+        "PO1",
+        "ProductServiceID_07"
+       ],
+       "targetNode": "output-schema-node-1",
+       "targetDataPath": [
+        "partNumber"
+       ]
+      },
+      {
+       "id": "b8396245-e03a-4e64-83bd-163f83dcd595",
+       "sourceNode": "array-for-each-node-4",
+       "sourceDataPath": [
+        "PID",
+        "Description_05"
+       ],
+       "targetNode": "output-schema-node-1",
+       "targetDataPath": [
+        "description"
+       ]
+      },
+      {
+       "id": "61027e59-71ff-4173-8b27-5f429adb5a65",
+       "sourceNode": "formula-node-2",
+       "sourceDataPath": [],
+       "targetNode": "output-schema-node-1",
+       "targetDataPath": [
+        "quantity"
+       ]
+      },
+      {
+       "id": "7e5e86f0-bab1-4e87-94ff-ca050b1aff0f",
+       "sourceNode": "lookup-node-1",
+       "sourceDataPath": [],
+       "targetNode": "output-schema-node-1",
+       "targetDataPath": [
+        "uom"
+       ]
+      },
+      {
+       "id": "966617b1-be37-4512-a082-45ab8207fad6",
+       "sourceNode": "formula-node-3",
+       "sourceDataPath": [],
+       "targetNode": "output-schema-node-1",
+       "targetDataPath": [
+        "unitPrice"
+       ]
+      }
+     ]
+    }
+   },
+   "array-for-each-node-1": {
+    "id": "array-for-each-node-1",
+    "type": "arrayForEach",
+    "name": "Each line",
+    "data": {
+     "mappings": [
+      {
+       "id": "6b3dce72-9319-4c71-a6a3-fff4ade7857c",
+       "sourceNode": "input-schema-node-1",
+       "sourceDataPath": [
+        "PO1Loop"
+       ],
+       "targetNode": "array-for-each-node-1",
+       "targetDataPath": []
+      }
+     ]
+    }
+   },
+   "lookup-table-node-1": {
+    "id": "lookup-table-node-1",
+    "type": "lookupTable",
+    "name": "Unit of measure",
+    "data": {
+     "mappings": [],
+     "lookupTable": {
+      "EA": "EA",
+      "PCE": "EA",
+      "CA": "CS",
+      "CT": "CS"
+     }
+    }
+   },
+   "lookup-node-1": {
+    "id": "lookup-node-1",
+    "type": "lookup",
+    "name": "Unit of measure",
+    "data": {
+     "mappings": [
+      {
+       "id": "e2c723d7-f9b9-4056-a6b4-e80763ae20ba",
+       "sourceNode": "array-for-each-node-1",
+       "sourceDataPath": [
+        "PO1",
+        "UnitorBasisforMeasurementCode_03"
+       ],
+       "targetNode": "lookup-node-1",
+       "targetDataPath": []
+      }
+     ],
+     "source": "lookup-table-node-1"
+    }
+   },
+   "formula-node-1": {
+    "id": "formula-node-1",
+    "type": "formula",
+    "name": "lineNo",
+    "data": {
+     "mappings": [
+      {
+       "id": "dad8e164-5b7c-42eb-82b4-7cae5308c221",
+       "sourceNode": "array-for-each-node-1",
+       "sourceDataPath": [
+        "PO1",
+        "AssignedIdentification_01"
+       ],
+       "targetNode": "formula-node-1",
+       "targetDataPath": [
+        "variables",
+        "n"
+       ]
+      }
+     ],
+     "expression": "number(n)",
+     "variables": {
+      "n": "dad8e164-5b7c-42eb-82b4-7cae5308c221"
+     }
+    }
+   },
+   "formula-node-2": {
+    "id": "formula-node-2",
+    "type": "formula",
+    "name": "quantity",
+    "data": {
+     "mappings": [
+      {
+       "id": "45d1ab62-0710-4c55-9785-1b1ef95f16c3",
+       "sourceNode": "array-for-each-node-1",
+       "sourceDataPath": [
+        "PO1",
+        "QuantityOrdered_02"
+       ],
+       "targetNode": "formula-node-2",
+       "targetDataPath": [
+        "variables",
+        "q"
+       ]
+      }
+     ],
+     "expression": "number(q)",
+     "variables": {
+      "q": "45d1ab62-0710-4c55-9785-1b1ef95f16c3"
+     }
+    }
+   },
+   "formula-node-3": {
+    "id": "formula-node-3",
+    "type": "formula",
+    "name": "unitPrice",
+    "data": {
+     "mappings": [
+      {
+       "id": "1a037df1-e42f-470b-8208-69a2a2bcaab6",
+       "sourceNode": "array-for-each-node-1",
+       "sourceDataPath": [
+        "PO1",
+        "UnitPrice_04"
+       ],
+       "targetNode": "formula-node-3",
+       "targetDataPath": [
+        "variables",
+        "p"
+       ]
+      }
+     ],
+     "expression": "number(p)",
+     "variables": {
+      "p": "1a037df1-e42f-470b-8208-69a2a2bcaab6"
+     }
+    }
+   },
+   "date-node-1": {
+    "id": "date-node-1",
+    "type": "date",
+    "name": "Order date (CCYYMMDD)",
+    "data": {
+     "mappings": [
+      {
+       "id": "fa047432-ffc0-4c62-b155-202c6eb3ecb6",
+       "sourceNode": "input-schema-node-1",
+       "sourceDataPath": [
+        "BEG",
+        "Date_05"
+       ],
+       "targetNode": "date-node-1",
+       "targetDataPath": []
+      }
+     ],
+     "mode": "parse",
+     "format": "custom",
+     "customFormat": "YYYYMMDD",
+     "timezone": "UTC"
+    }
+   },
+   "date-node-2": {
+    "id": "date-node-2",
+    "type": "date",
+    "name": "orderDate",
+    "data": {
+     "mappings": [
+      {
+       "id": "562a7098-ca64-4e61-aa32-7bd0945caab9",
+       "sourceNode": "date-node-1",
+       "sourceDataPath": [],
+       "targetNode": "date-node-2",
+       "targetDataPath": []
+      }
+     ],
+     "mode": "format",
+     "format": "date",
+     "timezone": "UTC"
+    }
+   },
+   "date-node-3": {
+    "id": "date-node-3",
+    "type": "date",
+    "name": "Requested date (CCYYMMDD)",
+    "data": {
+     "mappings": [
+      {
+       "id": "92cd8f91-c588-4865-8643-a720a4a87267",
+       "sourceNode": "array-filter-node-2",
+       "sourceDataPath": [
+        "Date_02"
+       ],
+       "targetNode": "date-node-3",
+       "targetDataPath": []
+      }
+     ],
+     "mode": "parse",
+     "format": "custom",
+     "customFormat": "YYYYMMDD",
+     "timezone": "UTC"
+    }
+   },
+   "date-node-4": {
+    "id": "date-node-4",
+    "type": "date",
+    "name": "requestedDate",
+    "data": {
+     "mappings": [
+      {
+       "id": "776554f6-b186-43a2-84c8-57e11ae95e60",
+       "sourceNode": "date-node-3",
+       "sourceDataPath": [],
+       "targetNode": "date-node-4",
+       "targetDataPath": []
+      }
+     ],
+     "mode": "format",
+     "format": "date",
+     "timezone": "UTC"
+    }
+   },
+   "array-for-each-node-2": {
+    "id": "array-for-each-node-2",
+    "type": "arrayForEach",
+    "name": "Each N1Loop",
+    "data": {
+     "mappings": [
+      {
+       "id": "bd62ac93-061f-499d-9fa9-d93af9849c62",
+       "sourceNode": "input-schema-node-1",
+       "sourceDataPath": [
+        "N1Loop"
+       ],
+       "targetNode": "array-for-each-node-2",
+       "targetDataPath": []
+      }
+     ]
+    }
+   },
+   "array-filter-node-1": {
+    "id": "array-filter-node-1",
+    "type": "arrayFilter",
+    "name": "Ship-to party (N1 ST)",
+    "data": {
+     "mappings": [
+      {
+       "id": "76708f42-2bda-41fd-9046-e53fbfd32272",
+       "sourceNode": "array-for-each-node-2",
+       "sourceDataPath": [],
+       "targetNode": "array-filter-node-1",
+       "targetDataPath": []
+      }
+     ],
+     "predicate": {
+      "N1": {
+       "EntityIdentifierCode_01": {
+        "_eq": "ST"
+       }
+      }
+     }
+    }
+   },
+   "array-for-each-node-3": {
+    "id": "array-for-each-node-3",
+    "type": "arrayForEach",
+    "name": "Each DTM",
+    "data": {
+     "mappings": [
+      {
+       "id": "0053dd11-0a56-4707-8aaf-bad96a85721b",
+       "sourceNode": "input-schema-node-1",
+       "sourceDataPath": [
+        "DTM"
+       ],
+       "targetNode": "array-for-each-node-3",
+       "targetDataPath": []
+      }
+     ]
+    }
+   },
+   "array-filter-node-2": {
+    "id": "array-filter-node-2",
+    "type": "arrayFilter",
+    "name": "Requested date (DTM 002)",
+    "data": {
+     "mappings": [
+      {
+       "id": "17909b04-02c1-4a9b-9bac-06c1f6204796",
+       "sourceNode": "array-for-each-node-3",
+       "sourceDataPath": [],
+       "targetNode": "array-filter-node-2",
+       "targetDataPath": []
+      }
+     ],
+     "predicate": {
+      "DateTimeQualifier_01": {
+       "_eq": "002"
+      }
+     }
+    }
+   },
+   "array-for-each-node-4": {
+    "id": "array-for-each-node-4",
+    "type": "arrayForEach",
+    "name": "Each PIDLoop",
+    "data": {
+     "mappings": [
+      {
+       "id": "e3e67996-3b19-436e-8efe-12286e982e26",
+       "sourceNode": "array-for-each-node-1",
+       "sourceDataPath": [
+        "PIDLoop"
+       ],
+       "targetNode": "array-for-each-node-4",
+       "targetDataPath": []
+      }
+     ]
+    }
+   }
+  },
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "ST": {
+     "type": "object",
+     "properties": {
+      "TransactionSetIdentifierCode_01": {
+       "type": "string"
+      },
+      "TransactionSetControlNumber_02": {
+       "type": "string"
+      }
+     }
+    },
+    "BEG": {
+     "type": "object",
+     "properties": {
+      "TransactionSetPurposeCode_01": {
+       "type": "string"
+      },
+      "PurchaseOrderTypeCode_02": {
+       "type": "string"
+      },
+      "PurchaseOrderNumber_03": {
+       "type": "string"
+      },
+      "Date_05": {
+       "type": "string"
+      }
+     }
+    },
+    "DTM": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "DateTimeQualifier_01": {
+        "type": "string"
+       },
+       "Date_02": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "N1Loop": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "N1": {
+        "type": "object",
+        "properties": {
+         "EntityIdentifierCode_01": {
+          "type": "string"
+         },
+         "Name_02": {
+          "type": "string"
+         },
+         "IdentificationCodeQualifier_03": {
+          "type": "string"
+         },
+         "IdentificationCode_04": {
+          "type": "string"
+         }
+        }
+       },
+       "N3": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "AddressInformation_01": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "PO1Loop": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "PO1": {
+        "type": "object",
+        "properties": {
+         "AssignedIdentification_01": {
+          "type": "string"
+         },
+         "QuantityOrdered_02": {
+          "type": "string"
+         },
+         "UnitorBasisforMeasurementCode_03": {
+          "type": "string"
+         },
+         "UnitPrice_04": {
+          "type": "string"
+         },
+         "ProductServiceIDQualifier_06": {
+          "type": "string"
+         },
+         "ProductServiceID_07": {
+          "type": "string"
+         }
+        }
+       },
+       "PIDLoop": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "PID": {
+           "type": "object",
+           "properties": {
+            "ItemDescriptionType_01": {
+             "type": "string"
+            },
+            "Description_05": {
+             "type": "string"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "CTTLoop": {
+     "type": "object",
+     "properties": {
+      "CTT": {
+       "type": "object",
+       "properties": {
+        "NumberofLineItems_01": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "SE": {
+     "type": "object",
+     "properties": {
+      "NumberofIncludedSegments_01": {
+       "type": "string"
+      },
+      "TransactionSetControlNumber_02": {
+       "type": "string"
+      }
+     }
+    },
+    "Model": {
+     "type": "string"
+    }
+   }
+  },
+  "outputSchema": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "poNumber": {
+      "type": "string"
+     },
+     "orderDate": {
+      "type": "string"
+     },
+     "requestedDate": {
+      "type": "string"
+     },
+     "shipTo": {
+      "type": "string"
+     },
+     "lineNo": {
+      "type": "number"
+     },
+     "partNumber": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "quantity": {
+      "type": "number"
+     },
+     "uom": {
+      "type": "string"
+     },
+     "unitPrice": {
+      "type": "number"
+     }
+    }
+   }
+  }
+ },
+ "diagram": {
+  "offsetX": 40,
+  "offsetY": 40,
+  "zoom": 100,
+  "layers": [
+   {
+    "id": "8dac09f0-6102-4708-bbf9-5d43307f6fd3",
+    "type": "diagram-links",
+    "selected": false,
+    "isSvg": true,
+    "transformed": true,
+    "models": {
+     "bd62ac93-061f-499d-9fa9-d93af9849c62": {
+      "id": "bd62ac93-061f-499d-9fa9-d93af9849c62",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 429,
+        "y": 240,
+        "id": "2a5f683a-701b-448a-a144-f1e7704cc132",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "893dacc0-c1dc-4041-afdf-cf25cb5f165a",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "input-schema-node-1",
+      "sourcePort": "935c7757-bd1d-4645-9789-d2ec9e5f8e3b-out-port",
+      "target": "array-for-each-node-2",
+      "targetPort": "node-array-for-each-node-2-header-input-port"
+     },
+     "76708f42-2bda-41fd-9046-e53fbfd32272": {
+      "id": "76708f42-2bda-41fd-9046-e53fbfd32272",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 143,
+        "y": 16,
+        "id": "d5d9f338-3bb7-49a6-8cef-5b02631beb1f",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "592c29f2-1543-4074-b116-7859eace89b7",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-for-each-node-2",
+      "sourcePort": "node-array-for-each-node-2-header-output-port",
+      "target": "array-filter-node-1",
+      "targetPort": "node-array-filter-node-1-header-input-port"
+     },
+     "0053dd11-0a56-4707-8aaf-bad96a85721b": {
+      "id": "0053dd11-0a56-4707-8aaf-bad96a85721b",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 429,
+        "y": 256,
+        "id": "66f2f6ba-fdd2-4f6e-855c-05cb15aa00de",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "b1c06bb6-015e-46df-849b-7d0ad4e0606d",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "input-schema-node-1",
+      "sourcePort": "42822521-ca64-4de6-a8de-f1dbb00eb1fd-out-port",
+      "target": "array-for-each-node-3",
+      "targetPort": "node-array-for-each-node-3-header-input-port"
+     },
+     "17909b04-02c1-4a9b-9bac-06c1f6204796": {
+      "id": "17909b04-02c1-4a9b-9bac-06c1f6204796",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 143,
+        "y": 16,
+        "id": "eb8c5f35-4703-485e-b5bd-b4ef0e93151d",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "a2bb0753-8f2b-4c94-9b18-b51640a95c05",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-for-each-node-3",
+      "sourcePort": "node-array-for-each-node-3-header-output-port",
+      "target": "array-filter-node-2",
+      "targetPort": "node-array-filter-node-2-header-input-port"
+     },
+     "e3e67996-3b19-436e-8efe-12286e982e26": {
+      "id": "e3e67996-3b19-436e-8efe-12286e982e26",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 293,
+        "y": 40,
+        "id": "e9bdfd4e-a82a-4472-a31e-eee00ad02e13",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "b4d60ef1-7a05-4a89-92fc-3794bbd3c7b3",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-for-each-node-1",
+      "sourcePort": "ac89b2fa-ceac-47d4-a08d-5467395d561b-out-port",
+      "target": "array-for-each-node-4",
+      "targetPort": "node-array-for-each-node-4-header-input-port"
+     },
+     "6b3dce72-9319-4c71-a6a3-fff4ade7857c": {
+      "id": "6b3dce72-9319-4c71-a6a3-fff4ade7857c",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 429,
+        "y": 272,
+        "id": "6b1c38f1-a73a-4150-ae77-5d960c589732",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "447f6842-33c8-4a35-9b21-ec553e14eb11",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "input-schema-node-1",
+      "sourcePort": "0d9462f9-2084-4b93-aca7-39685f1dc54d-out-port",
+      "target": "array-for-each-node-1",
+      "targetPort": "node-array-for-each-node-1-header-input-port"
+     },
+     "dea603bf-93c6-4708-adbf-ca4ef1837eb2": {
+      "id": "dea603bf-93c6-4708-adbf-ca4ef1837eb2",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 429,
+        "y": 288,
+        "id": "1780599f-e129-47c6-b73d-0a019c1284d2",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 40,
+        "id": "4b7e447e-c19c-40d9-b4c2-5dbfb92b34f6",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "input-schema-node-1",
+      "sourcePort": "ee850339-153d-4e93-a162-a5b6b8ca1100-out-port",
+      "target": "output-schema-node-1",
+      "targetPort": "42713482-1c76-437c-b2bb-4a67966b9e50-in-port"
+     },
+     "f5ca8549-6b20-4890-aab9-98990541b080": {
+      "id": "f5ca8549-6b20-4890-aab9-98990541b080",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 8,
+        "y": 8,
+        "id": "b1225a22-f507-4272-9a51-ffd8a6fc0453",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 56,
+        "id": "9ec54a55-f47e-4bdd-93fd-60c72f02ee04",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-filter-node-1",
+      "sourcePort": "f62e653d-0e42-49b7-be9f-0b268a5a060b-out-port",
+      "target": "output-schema-node-1",
+      "targetPort": "aee5b5fc-d6fa-4a52-8238-28a44b3d4b89-in-port"
+     },
+     "fa047432-ffc0-4c62-b155-202c6eb3ecb6": {
+      "id": "fa047432-ffc0-4c62-b155-202c6eb3ecb6",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 429,
+        "y": 304,
+        "id": "3146a3c4-ff6d-4816-9938-942d21ec9bde",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "7d5e7946-80b3-47a1-924c-e70c0a07df7b",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "input-schema-node-1",
+      "sourcePort": "60ee8f13-6ac6-4b54-adce-86dd28099e51-out-port",
+      "target": "date-node-1",
+      "targetPort": "node-date-node-1-header-input-port"
+     },
+     "562a7098-ca64-4e61-aa32-7bd0945caab9": {
+      "id": "562a7098-ca64-4e61-aa32-7bd0945caab9",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 200,
+        "y": 16,
+        "id": "2344f9c0-c292-449e-971d-9897bb471cec",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "9be62ea3-fcbd-4aba-9f13-1c1a0b6490e9",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "date-node-1",
+      "sourcePort": "node-date-node-1-header-output-port",
+      "target": "date-node-2",
+      "targetPort": "node-date-node-2-header-input-port"
+     },
+     "69fc8efe-904d-4629-bd0a-9a10fc0bdd31": {
+      "id": "69fc8efe-904d-4629-bd0a-9a10fc0bdd31",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 143,
+        "y": 16,
+        "id": "6cec5ee2-7487-4fa8-9774-56fdc3a576fe",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 72,
+        "id": "28e91195-16be-4b3f-a4de-d4dc0cfd82e6",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "date-node-2",
+      "sourcePort": "node-date-node-2-header-output-port",
+      "target": "output-schema-node-1",
+      "targetPort": "93f09049-0b55-4f0a-9862-b7f5514cd130-in-port"
+     },
+     "92cd8f91-c588-4865-8643-a720a4a87267": {
+      "id": "92cd8f91-c588-4865-8643-a720a4a87267",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 8,
+        "y": 8,
+        "id": "b631cd27-db11-4f86-984c-77860c40add5",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "ac9b6655-8b92-458e-8b00-ebcd24301a79",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-filter-node-2",
+      "sourcePort": "a546d2ab-694c-4b53-adbf-b680537f43e6-out-port",
+      "target": "date-node-3",
+      "targetPort": "node-date-node-3-header-input-port"
+     },
+     "776554f6-b186-43a2-84c8-57e11ae95e60": {
+      "id": "776554f6-b186-43a2-84c8-57e11ae95e60",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 228,
+        "y": 16,
+        "id": "7fbec3ce-0504-4f65-af8b-d924b485dff6",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "2e35794f-c764-4c03-8d56-7b6c644d2a09",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "date-node-3",
+      "sourcePort": "node-date-node-3-header-output-port",
+      "target": "date-node-4",
+      "targetPort": "node-date-node-4-header-input-port"
+     },
+     "61f7e050-eb73-4c22-b1a1-eceeea2361ad": {
+      "id": "61f7e050-eb73-4c22-b1a1-eceeea2361ad",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 143,
+        "y": 16,
+        "id": "6d984e99-9115-406e-9ebf-c95b416854df",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 88,
+        "id": "de1bcbdf-8319-4c96-8ec1-2a60c92ca080",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "date-node-4",
+      "sourcePort": "node-date-node-4-header-output-port",
+      "target": "output-schema-node-1",
+      "targetPort": "e4a5b5cf-64e8-469b-9025-b0751255cf8f-in-port"
+     },
+     "dad8e164-5b7c-42eb-82b4-7cae5308c221": {
+      "id": "dad8e164-5b7c-42eb-82b4-7cae5308c221",
+      "type": "default",
+      "selected": false,
+      "color": "#ff0000",
+      "width": 3,
+      "points": [
+       {
+        "x": 293,
+        "y": 56,
+        "id": "f0874ab9-aef7-4572-b4a5-7b067ed05a77",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 88,
+        "id": "7c5fd29c-55bf-4306-9f63-670f2cc5dd65",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-for-each-node-1",
+      "sourcePort": "7d105462-4164-4fa5-925d-8aa08eca523a-out-port",
+      "target": "formula-node-1",
+      "targetPort": "cmx7vovaa00hs3x6ktv8pwff4-in-port"
+     },
+     "5d7e7483-0157-4cad-9650-231b4cf5bd39": {
+      "id": "5d7e7483-0157-4cad-9650-231b4cf5bd39",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 143,
+        "y": 16,
+        "id": "6f0297f2-3026-4e8f-9340-29eea095321c",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 104,
+        "id": "5fff68ca-7208-46ed-8f40-a3c4b558d685",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "formula-node-1",
+      "sourcePort": "node-formula-node-1-header-output-port",
+      "target": "output-schema-node-1",
+      "targetPort": "3ad35a53-333f-4813-b846-1aad0b7a3184-in-port"
+     },
+     "974e1426-154b-42ef-95b8-f7bc9db1c76b": {
+      "id": "974e1426-154b-42ef-95b8-f7bc9db1c76b",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 293,
+        "y": 72,
+        "id": "f24e1085-d5d0-4589-9aaf-e3cd9fb0c987",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 120,
+        "id": "544a6190-350c-437b-a6b5-bff67aafa543",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-for-each-node-1",
+      "sourcePort": "fa4f935d-ddf4-4d60-a2c7-81dfdb851079-out-port",
+      "target": "output-schema-node-1",
+      "targetPort": "7f34c97e-4724-4921-bd29-3cb89a5cb372-in-port"
+     },
+     "b8396245-e03a-4e64-83bd-163f83dcd595": {
+      "id": "b8396245-e03a-4e64-83bd-163f83dcd595",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 143,
+        "y": 40,
+        "id": "478000fd-c8cc-497f-abd9-20f064e73418",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 136,
+        "id": "3f607e58-fa27-4db6-946b-f08f8c0367c4",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-for-each-node-4",
+      "sourcePort": "0dcf5327-3786-498f-855f-a58cfc56839b-out-port",
+      "target": "output-schema-node-1",
+      "targetPort": "7c092096-40c8-41b4-b85a-35f476a17f3c-in-port"
+     },
+     "45d1ab62-0710-4c55-9785-1b1ef95f16c3": {
+      "id": "45d1ab62-0710-4c55-9785-1b1ef95f16c3",
+      "type": "default",
+      "selected": false,
+      "color": "#ff0000",
+      "width": 3,
+      "points": [
+       {
+        "x": 293,
+        "y": 88,
+        "id": "296475ec-e6d7-4574-9a9d-a3ca208257cd",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 88,
+        "id": "31e93aee-65aa-4191-bf10-0c95620a9a21",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-for-each-node-1",
+      "sourcePort": "0a91eec6-1808-4d12-b2d0-5ce22b1c7578-out-port",
+      "target": "formula-node-2",
+      "targetPort": "cmx7vovaa00ht3x6k33ghwbvk-in-port"
+     },
+     "61027e59-71ff-4173-8b27-5f429adb5a65": {
+      "id": "61027e59-71ff-4173-8b27-5f429adb5a65",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 143,
+        "y": 16,
+        "id": "4e9d1811-58c1-4f2e-9e8a-4e4706a4b04e",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 152,
+        "id": "43f8cc4a-00e9-414e-854c-fe4f96ae0616",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "formula-node-2",
+      "sourcePort": "node-formula-node-2-header-output-port",
+      "target": "output-schema-node-1",
+      "targetPort": "d23996ce-9eaf-4ecc-bcc6-a03ff78d93e7-in-port"
+     },
+     "e2c723d7-f9b9-4056-a6b4-e80763ae20ba": {
+      "id": "e2c723d7-f9b9-4056-a6b4-e80763ae20ba",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 293,
+        "y": 104,
+        "id": "8ea66052-5530-41cb-812f-c0cb623d6c2a",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 16,
+        "id": "6757619e-964e-40dd-9aca-a51582f33f9b",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-for-each-node-1",
+      "sourcePort": "c7f32dcb-dc8c-4a85-856f-cc5d0bb89537-out-port",
+      "target": "lookup-node-1",
+      "targetPort": "node-lookup-node-1-header-input-port"
+     },
+     "7e5e86f0-bab1-4e87-94ff-ca050b1aff0f": {
+      "id": "7e5e86f0-bab1-4e87-94ff-ca050b1aff0f",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 184,
+        "y": 16,
+        "id": "dbe7f7bf-06ae-471d-9919-49ea1b121398",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 168,
+        "id": "b5cb8379-bea9-48e3-a826-648c146a8fee",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "lookup-node-1",
+      "sourcePort": "node-lookup-node-1-header-output-port",
+      "target": "output-schema-node-1",
+      "targetPort": "37edf18c-3b2b-490f-b664-b0cfdda58228-in-port"
+     },
+     "1a037df1-e42f-470b-8208-69a2a2bcaab6": {
+      "id": "1a037df1-e42f-470b-8208-69a2a2bcaab6",
+      "type": "default",
+      "selected": false,
+      "color": "#ff0000",
+      "width": 3,
+      "points": [
+       {
+        "x": 293,
+        "y": 120,
+        "id": "12e845ef-338c-4fc1-8841-8f94ca749b48",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 88,
+        "id": "f0ce554d-af2a-45fa-af3f-2c7298ba6a56",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "array-for-each-node-1",
+      "sourcePort": "c7dd4d6f-b808-48da-8c57-5dec34d0362a-out-port",
+      "target": "formula-node-3",
+      "targetPort": "cmx7vovaa00hu3x6koreldvoy-in-port"
+     },
+     "966617b1-be37-4512-a082-45ab8207fad6": {
+      "id": "966617b1-be37-4512-a082-45ab8207fad6",
+      "type": "default",
+      "selected": false,
+      "color": "#00ff00",
+      "width": 3,
+      "points": [
+       {
+        "x": 143,
+        "y": 16,
+        "id": "8dffedf2-f578-40d8-8e98-e66067a19ccd",
+        "type": "point"
+       },
+       {
+        "x": 0,
+        "y": 184,
+        "id": "fdbec802-5183-4e48-9281-118c79786d3d",
+        "type": "point"
+       }
+      ],
+      "labels": [],
+      "source": "formula-node-3",
+      "sourcePort": "node-formula-node-3-header-output-port",
+      "target": "output-schema-node-1",
+      "targetPort": "340e9255-9a41-46a7-9fe5-d312c886baa2-in-port"
+     }
+    }
+   },
+   {
+    "id": "9fe6fd7a-6c28-4cd1-b3f1-dc6aff511b00",
+    "type": "diagram-nodes",
+    "selected": false,
+    "isSvg": false,
+    "transformed": true,
+    "models": {
+     "input-schema-node-1": {
+      "id": "input-schema-node-1",
+      "locked": false,
+      "type": "inputSchema",
+      "extras": {
+       "name": "Input Schema (1)",
+       "color": "#00aabb"
+      },
+      "x": 0,
+      "y": 0,
+      "ports": {
+       "935c7757-bd1d-4645-9789-d2ec9e5f8e3b-out-port": {
+        "id": "935c7757-bd1d-4645-9789-d2ec9e5f8e3b-out-port",
+        "type": "default",
+        "x": 422,
+        "y": 233,
+        "name": "935c7757-bd1d-4645-9789-d2ec9e5f8e3b-out-port",
+        "parentNode": "input-schema-node-1",
+        "links": [
+         "bd62ac93-061f-499d-9fa9-d93af9849c62"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "N1Loop"
+        ]
+       },
+       "42822521-ca64-4de6-a8de-f1dbb00eb1fd-out-port": {
+        "id": "42822521-ca64-4de6-a8de-f1dbb00eb1fd-out-port",
+        "type": "default",
+        "x": 422,
+        "y": 249,
+        "name": "42822521-ca64-4de6-a8de-f1dbb00eb1fd-out-port",
+        "parentNode": "input-schema-node-1",
+        "links": [
+         "0053dd11-0a56-4707-8aaf-bad96a85721b"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "DTM"
+        ]
+       },
+       "0d9462f9-2084-4b93-aca7-39685f1dc54d-out-port": {
+        "id": "0d9462f9-2084-4b93-aca7-39685f1dc54d-out-port",
+        "type": "default",
+        "x": 422,
+        "y": 265,
+        "name": "0d9462f9-2084-4b93-aca7-39685f1dc54d-out-port",
+        "parentNode": "input-schema-node-1",
+        "links": [
+         "6b3dce72-9319-4c71-a6a3-fff4ade7857c"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "PO1Loop"
+        ]
+       },
+       "ee850339-153d-4e93-a162-a5b6b8ca1100-out-port": {
+        "id": "ee850339-153d-4e93-a162-a5b6b8ca1100-out-port",
+        "type": "default",
+        "x": 422,
+        "y": 281,
+        "name": "ee850339-153d-4e93-a162-a5b6b8ca1100-out-port",
+        "parentNode": "input-schema-node-1",
+        "links": [
+         "dea603bf-93c6-4708-adbf-ca4ef1837eb2"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "BEG",
+         "PurchaseOrderNumber_03"
+        ]
+       },
+       "60ee8f13-6ac6-4b54-adce-86dd28099e51-out-port": {
+        "id": "60ee8f13-6ac6-4b54-adce-86dd28099e51-out-port",
+        "type": "default",
+        "x": 422,
+        "y": 297,
+        "name": "60ee8f13-6ac6-4b54-adce-86dd28099e51-out-port",
+        "parentNode": "input-schema-node-1",
+        "links": [
+         "fa047432-ffc0-4c62-b155-202c6eb3ecb6"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "BEG",
+         "Date_05"
+        ]
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "935c7757-bd1d-4645-9789-d2ec9e5f8e3b",
+        "42822521-ca64-4de6-a8de-f1dbb00eb1fd",
+        "0d9462f9-2084-4b93-aca7-39685f1dc54d",
+        "ee850339-153d-4e93-a162-a5b6b8ca1100",
+        "60ee8f13-6ac6-4b54-adce-86dd28099e51"
+       ],
+       "fieldPaths": {
+        "935c7757-bd1d-4645-9789-d2ec9e5f8e3b": [
+         "N1Loop"
+        ],
+        "42822521-ca64-4de6-a8de-f1dbb00eb1fd": [
+         "DTM"
+        ],
+        "0d9462f9-2084-4b93-aca7-39685f1dc54d": [
+         "PO1Loop"
+        ],
+        "ee850339-153d-4e93-a162-a5b6b8ca1100": [
+         "BEG",
+         "PurchaseOrderNumber_03"
+        ],
+        "60ee8f13-6ac6-4b54-adce-86dd28099e51": [
+         "BEG",
+         "Date_05"
+        ]
+       },
+       "fieldPorts": {
+        "935c7757-bd1d-4645-9789-d2ec9e5f8e3b": {
+         "in": null,
+         "out": "935c7757-bd1d-4645-9789-d2ec9e5f8e3b-out-port"
+        },
+        "42822521-ca64-4de6-a8de-f1dbb00eb1fd": {
+         "in": null,
+         "out": "42822521-ca64-4de6-a8de-f1dbb00eb1fd-out-port"
+        },
+        "0d9462f9-2084-4b93-aca7-39685f1dc54d": {
+         "in": null,
+         "out": "0d9462f9-2084-4b93-aca7-39685f1dc54d-out-port"
+        },
+        "ee850339-153d-4e93-a162-a5b6b8ca1100": {
+         "in": null,
+         "out": "ee850339-153d-4e93-a162-a5b6b8ca1100-out-port"
+        },
+        "60ee8f13-6ac6-4b54-adce-86dd28099e51": {
+         "in": null,
+         "out": "60ee8f13-6ac6-4b54-adce-86dd28099e51-out-port"
+        }
+       },
+       "listFields": {},
+       "expanded": {}
+      }
+     },
+     "output-schema-node-1": {
+      "id": "output-schema-node-1",
+      "locked": false,
+      "type": "outputSchema",
+      "extras": {
+       "name": "Output Schema (1)",
+       "color": "#de5b5b"
+      },
+      "ports": {
+       "42713482-1c76-437c-b2bb-4a67966b9e50-in-port": {
+        "id": "42713482-1c76-437c-b2bb-4a67966b9e50-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 33,
+        "name": "42713482-1c76-437c-b2bb-4a67966b9e50-in-port",
+        "parentNode": "output-schema-node-1",
+        "links": [
+         "dea603bf-93c6-4708-adbf-ca4ef1837eb2"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "poNumber"
+        ]
+       },
+       "aee5b5fc-d6fa-4a52-8238-28a44b3d4b89-in-port": {
+        "id": "aee5b5fc-d6fa-4a52-8238-28a44b3d4b89-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 49,
+        "name": "aee5b5fc-d6fa-4a52-8238-28a44b3d4b89-in-port",
+        "parentNode": "output-schema-node-1",
+        "links": [
+         "f5ca8549-6b20-4890-aab9-98990541b080"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "shipTo"
+        ]
+       },
+       "93f09049-0b55-4f0a-9862-b7f5514cd130-in-port": {
+        "id": "93f09049-0b55-4f0a-9862-b7f5514cd130-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 65,
+        "name": "93f09049-0b55-4f0a-9862-b7f5514cd130-in-port",
+        "parentNode": "output-schema-node-1",
+        "links": [
+         "69fc8efe-904d-4629-bd0a-9a10fc0bdd31"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "orderDate"
+        ]
+       },
+       "e4a5b5cf-64e8-469b-9025-b0751255cf8f-in-port": {
+        "id": "e4a5b5cf-64e8-469b-9025-b0751255cf8f-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 81,
+        "name": "e4a5b5cf-64e8-469b-9025-b0751255cf8f-in-port",
+        "parentNode": "output-schema-node-1",
+        "links": [
+         "61f7e050-eb73-4c22-b1a1-eceeea2361ad"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "requestedDate"
+        ]
+       },
+       "3ad35a53-333f-4813-b846-1aad0b7a3184-in-port": {
+        "id": "3ad35a53-333f-4813-b846-1aad0b7a3184-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 97,
+        "name": "3ad35a53-333f-4813-b846-1aad0b7a3184-in-port",
+        "parentNode": "output-schema-node-1",
+        "links": [
+         "5d7e7483-0157-4cad-9650-231b4cf5bd39"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "lineNo"
+        ]
+       },
+       "7f34c97e-4724-4921-bd29-3cb89a5cb372-in-port": {
+        "id": "7f34c97e-4724-4921-bd29-3cb89a5cb372-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 113,
+        "name": "7f34c97e-4724-4921-bd29-3cb89a5cb372-in-port",
+        "parentNode": "output-schema-node-1",
+        "links": [
+         "974e1426-154b-42ef-95b8-f7bc9db1c76b"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "partNumber"
+        ]
+       },
+       "7c092096-40c8-41b4-b85a-35f476a17f3c-in-port": {
+        "id": "7c092096-40c8-41b4-b85a-35f476a17f3c-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 129,
+        "name": "7c092096-40c8-41b4-b85a-35f476a17f3c-in-port",
+        "parentNode": "output-schema-node-1",
+        "links": [
+         "b8396245-e03a-4e64-83bd-163f83dcd595"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "description"
+        ]
+       },
+       "d23996ce-9eaf-4ecc-bcc6-a03ff78d93e7-in-port": {
+        "id": "d23996ce-9eaf-4ecc-bcc6-a03ff78d93e7-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 145,
+        "name": "d23996ce-9eaf-4ecc-bcc6-a03ff78d93e7-in-port",
+        "parentNode": "output-schema-node-1",
+        "links": [
+         "61027e59-71ff-4173-8b27-5f429adb5a65"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "quantity"
+        ]
+       },
+       "37edf18c-3b2b-490f-b664-b0cfdda58228-in-port": {
+        "id": "37edf18c-3b2b-490f-b664-b0cfdda58228-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 161,
+        "name": "37edf18c-3b2b-490f-b664-b0cfdda58228-in-port",
+        "parentNode": "output-schema-node-1",
+        "links": [
+         "7e5e86f0-bab1-4e87-94ff-ca050b1aff0f"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "uom"
+        ]
+       },
+       "340e9255-9a41-46a7-9fe5-d312c886baa2-in-port": {
+        "id": "340e9255-9a41-46a7-9fe5-d312c886baa2-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 177,
+        "name": "340e9255-9a41-46a7-9fe5-d312c886baa2-in-port",
+        "parentNode": "output-schema-node-1",
+        "links": [
+         "966617b1-be37-4512-a082-45ab8207fad6"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "unitPrice"
+        ]
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "42713482-1c76-437c-b2bb-4a67966b9e50",
+        "aee5b5fc-d6fa-4a52-8238-28a44b3d4b89",
+        "93f09049-0b55-4f0a-9862-b7f5514cd130",
+        "e4a5b5cf-64e8-469b-9025-b0751255cf8f",
+        "3ad35a53-333f-4813-b846-1aad0b7a3184",
+        "7f34c97e-4724-4921-bd29-3cb89a5cb372",
+        "7c092096-40c8-41b4-b85a-35f476a17f3c",
+        "d23996ce-9eaf-4ecc-bcc6-a03ff78d93e7",
+        "37edf18c-3b2b-490f-b664-b0cfdda58228",
+        "340e9255-9a41-46a7-9fe5-d312c886baa2"
+       ],
+       "fieldPaths": {
+        "42713482-1c76-437c-b2bb-4a67966b9e50": [
+         "poNumber"
+        ],
+        "aee5b5fc-d6fa-4a52-8238-28a44b3d4b89": [
+         "shipTo"
+        ],
+        "93f09049-0b55-4f0a-9862-b7f5514cd130": [
+         "orderDate"
+        ],
+        "e4a5b5cf-64e8-469b-9025-b0751255cf8f": [
+         "requestedDate"
+        ],
+        "3ad35a53-333f-4813-b846-1aad0b7a3184": [
+         "lineNo"
+        ],
+        "7f34c97e-4724-4921-bd29-3cb89a5cb372": [
+         "partNumber"
+        ],
+        "7c092096-40c8-41b4-b85a-35f476a17f3c": [
+         "description"
+        ],
+        "d23996ce-9eaf-4ecc-bcc6-a03ff78d93e7": [
+         "quantity"
+        ],
+        "37edf18c-3b2b-490f-b664-b0cfdda58228": [
+         "uom"
+        ],
+        "340e9255-9a41-46a7-9fe5-d312c886baa2": [
+         "unitPrice"
+        ]
+       },
+       "fieldPorts": {
+        "42713482-1c76-437c-b2bb-4a67966b9e50": {
+         "in": "42713482-1c76-437c-b2bb-4a67966b9e50-in-port",
+         "out": null
+        },
+        "aee5b5fc-d6fa-4a52-8238-28a44b3d4b89": {
+         "in": "aee5b5fc-d6fa-4a52-8238-28a44b3d4b89-in-port",
+         "out": null
+        },
+        "93f09049-0b55-4f0a-9862-b7f5514cd130": {
+         "in": "93f09049-0b55-4f0a-9862-b7f5514cd130-in-port",
+         "out": null
+        },
+        "e4a5b5cf-64e8-469b-9025-b0751255cf8f": {
+         "in": "e4a5b5cf-64e8-469b-9025-b0751255cf8f-in-port",
+         "out": null
+        },
+        "3ad35a53-333f-4813-b846-1aad0b7a3184": {
+         "in": "3ad35a53-333f-4813-b846-1aad0b7a3184-in-port",
+         "out": null
+        },
+        "7f34c97e-4724-4921-bd29-3cb89a5cb372": {
+         "in": "7f34c97e-4724-4921-bd29-3cb89a5cb372-in-port",
+         "out": null
+        },
+        "7c092096-40c8-41b4-b85a-35f476a17f3c": {
+         "in": "7c092096-40c8-41b4-b85a-35f476a17f3c-in-port",
+         "out": null
+        },
+        "d23996ce-9eaf-4ecc-bcc6-a03ff78d93e7": {
+         "in": "d23996ce-9eaf-4ecc-bcc6-a03ff78d93e7-in-port",
+         "out": null
+        },
+        "37edf18c-3b2b-490f-b664-b0cfdda58228": {
+         "in": "37edf18c-3b2b-490f-b664-b0cfdda58228-in-port",
+         "out": null
+        },
+        "340e9255-9a41-46a7-9fe5-d312c886baa2": {
+         "in": "340e9255-9a41-46a7-9fe5-d312c886baa2-in-port",
+         "out": null
+        }
+       },
+       "listFields": {},
+       "expanded": {}
+      },
+      "x": 1100,
+      "y": 0
+     },
+     "array-for-each-node-1": {
+      "id": "array-for-each-node-1",
+      "locked": false,
+      "type": "arrayForEach",
+      "extras": {
+       "name": "Each line",
+       "color": "#0ac8a0"
+      },
+      "ports": {
+       "node-array-for-each-node-1-header-input-port": {
+        "id": "node-array-for-each-node-1-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-array-for-each-node-1-header-input-port",
+        "parentNode": "array-for-each-node-1",
+        "links": [
+         "6b3dce72-9319-4c71-a6a3-fff4ade7857c"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       },
+       "ac89b2fa-ceac-47d4-a08d-5467395d561b-out-port": {
+        "id": "ac89b2fa-ceac-47d4-a08d-5467395d561b-out-port",
+        "type": "default",
+        "x": 286,
+        "y": 33,
+        "name": "ac89b2fa-ceac-47d4-a08d-5467395d561b-out-port",
+        "parentNode": "array-for-each-node-1",
+        "links": [
+         "e3e67996-3b19-436e-8efe-12286e982e26"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "PIDLoop"
+        ]
+       },
+       "7d105462-4164-4fa5-925d-8aa08eca523a-out-port": {
+        "id": "7d105462-4164-4fa5-925d-8aa08eca523a-out-port",
+        "type": "default",
+        "x": 286,
+        "y": 49,
+        "name": "7d105462-4164-4fa5-925d-8aa08eca523a-out-port",
+        "parentNode": "array-for-each-node-1",
+        "links": [
+         "dad8e164-5b7c-42eb-82b4-7cae5308c221"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "PO1",
+         "AssignedIdentification_01"
+        ]
+       },
+       "fa4f935d-ddf4-4d60-a2c7-81dfdb851079-out-port": {
+        "id": "fa4f935d-ddf4-4d60-a2c7-81dfdb851079-out-port",
+        "type": "default",
+        "x": 286,
+        "y": 65,
+        "name": "fa4f935d-ddf4-4d60-a2c7-81dfdb851079-out-port",
+        "parentNode": "array-for-each-node-1",
+        "links": [
+         "974e1426-154b-42ef-95b8-f7bc9db1c76b"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "PO1",
+         "ProductServiceID_07"
+        ]
+       },
+       "0a91eec6-1808-4d12-b2d0-5ce22b1c7578-out-port": {
+        "id": "0a91eec6-1808-4d12-b2d0-5ce22b1c7578-out-port",
+        "type": "default",
+        "x": 286,
+        "y": 81,
+        "name": "0a91eec6-1808-4d12-b2d0-5ce22b1c7578-out-port",
+        "parentNode": "array-for-each-node-1",
+        "links": [
+         "45d1ab62-0710-4c55-9785-1b1ef95f16c3"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "PO1",
+         "QuantityOrdered_02"
+        ]
+       },
+       "c7f32dcb-dc8c-4a85-856f-cc5d0bb89537-out-port": {
+        "id": "c7f32dcb-dc8c-4a85-856f-cc5d0bb89537-out-port",
+        "type": "default",
+        "x": 286,
+        "y": 97,
+        "name": "c7f32dcb-dc8c-4a85-856f-cc5d0bb89537-out-port",
+        "parentNode": "array-for-each-node-1",
+        "links": [
+         "e2c723d7-f9b9-4056-a6b4-e80763ae20ba"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "PO1",
+         "UnitorBasisforMeasurementCode_03"
+        ]
+       },
+       "c7dd4d6f-b808-48da-8c57-5dec34d0362a-out-port": {
+        "id": "c7dd4d6f-b808-48da-8c57-5dec34d0362a-out-port",
+        "type": "default",
+        "x": 286,
+        "y": 113,
+        "name": "c7dd4d6f-b808-48da-8c57-5dec34d0362a-out-port",
+        "parentNode": "array-for-each-node-1",
+        "links": [
+         "1a037df1-e42f-470b-8208-69a2a2bcaab6"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "PO1",
+         "UnitPrice_04"
+        ]
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "ac89b2fa-ceac-47d4-a08d-5467395d561b",
+        "7d105462-4164-4fa5-925d-8aa08eca523a",
+        "fa4f935d-ddf4-4d60-a2c7-81dfdb851079",
+        "0a91eec6-1808-4d12-b2d0-5ce22b1c7578",
+        "c7f32dcb-dc8c-4a85-856f-cc5d0bb89537",
+        "c7dd4d6f-b808-48da-8c57-5dec34d0362a"
+       ],
+       "fieldPaths": {
+        "ac89b2fa-ceac-47d4-a08d-5467395d561b": [
+         "PIDLoop"
+        ],
+        "7d105462-4164-4fa5-925d-8aa08eca523a": [
+         "PO1",
+         "AssignedIdentification_01"
+        ],
+        "fa4f935d-ddf4-4d60-a2c7-81dfdb851079": [
+         "PO1",
+         "ProductServiceID_07"
+        ],
+        "0a91eec6-1808-4d12-b2d0-5ce22b1c7578": [
+         "PO1",
+         "QuantityOrdered_02"
+        ],
+        "c7f32dcb-dc8c-4a85-856f-cc5d0bb89537": [
+         "PO1",
+         "UnitorBasisforMeasurementCode_03"
+        ],
+        "c7dd4d6f-b808-48da-8c57-5dec34d0362a": [
+         "PO1",
+         "UnitPrice_04"
+        ]
+       },
+       "fieldPorts": {
+        "ac89b2fa-ceac-47d4-a08d-5467395d561b": {
+         "in": "ac89b2fa-ceac-47d4-a08d-5467395d561b-in-port",
+         "out": "ac89b2fa-ceac-47d4-a08d-5467395d561b-out-port"
+        },
+        "7d105462-4164-4fa5-925d-8aa08eca523a": {
+         "in": "7d105462-4164-4fa5-925d-8aa08eca523a-in-port",
+         "out": "7d105462-4164-4fa5-925d-8aa08eca523a-out-port"
+        },
+        "fa4f935d-ddf4-4d60-a2c7-81dfdb851079": {
+         "in": "fa4f935d-ddf4-4d60-a2c7-81dfdb851079-in-port",
+         "out": "fa4f935d-ddf4-4d60-a2c7-81dfdb851079-out-port"
+        },
+        "0a91eec6-1808-4d12-b2d0-5ce22b1c7578": {
+         "in": "0a91eec6-1808-4d12-b2d0-5ce22b1c7578-in-port",
+         "out": "0a91eec6-1808-4d12-b2d0-5ce22b1c7578-out-port"
+        },
+        "c7f32dcb-dc8c-4a85-856f-cc5d0bb89537": {
+         "in": "c7f32dcb-dc8c-4a85-856f-cc5d0bb89537-in-port",
+         "out": "c7f32dcb-dc8c-4a85-856f-cc5d0bb89537-out-port"
+        },
+        "c7dd4d6f-b808-48da-8c57-5dec34d0362a": {
+         "in": "c7dd4d6f-b808-48da-8c57-5dec34d0362a-in-port",
+         "out": "c7dd4d6f-b808-48da-8c57-5dec34d0362a-out-port"
+        }
+       },
+       "listFields": {},
+       "expanded": {}
+      },
+      "x": 740,
+      "y": 0
+     },
+     "lookup-table-node-1": {
+      "id": "lookup-table-node-1",
+      "locked": false,
+      "type": "lookupTable",
+      "extras": {
+       "name": "Unit of measure",
+       "color": "#202020"
+      },
+      "ports": {},
+      "fields": {
+       "rootFields": [
+        "cmx7vova700hf3x6km599kccs"
+       ],
+       "fieldPaths": {
+        "cmx7vova700hf3x6km599kccs": [
+         "lookupTable"
+        ]
+       },
+       "fieldPorts": {},
+       "listFields": {},
+       "expanded": {
+        "cmx7vova700hf3x6km599kccs": true
+       }
+      },
+      "data": {
+       "mappings": [],
+       "lookupTable": {
+        "EA": "EA",
+        "PCE": "EA",
+        "CA": "CS",
+        "CT": "CS"
+       }
+      },
+      "x": 380,
+      "y": 0
+     },
+     "lookup-node-1": {
+      "id": "lookup-node-1",
+      "locked": false,
+      "type": "lookup",
+      "extras": {
+       "name": "Unit of measure",
+       "color": "#036388"
+      },
+      "ports": {
+       "node-lookup-node-1-header-input-port": {
+        "id": "node-lookup-node-1-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-lookup-node-1-header-input-port",
+        "parentNode": "lookup-node-1",
+        "links": [
+         "e2c723d7-f9b9-4056-a6b4-e80763ae20ba"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       },
+       "node-lookup-node-1-header-output-port": {
+        "id": "node-lookup-node-1-header-output-port",
+        "type": "default",
+        "x": 177,
+        "y": 9,
+        "name": "node-lookup-node-1-header-output-port",
+        "parentNode": "lookup-node-1",
+        "links": [
+         "7e5e86f0-bab1-4e87-94ff-ca050b1aff0f"
+        ],
+        "header": true,
+        "direction": "out",
+        "dataPath": []
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "cmx7vova900hp3x6kuvlm962m"
+       ],
+       "fieldPaths": {
+        "cmx7vova900hp3x6kuvlm962m": [
+         "source"
+        ]
+       },
+       "fieldPorts": {},
+       "listFields": {},
+       "expanded": {
+        "cmx7vova900hp3x6kuvlm962m": true
+       }
+      },
+      "data": {
+       "source": "lookup-table-node-1"
+      },
+      "x": 740,
+      "y": 180
+     },
+     "formula-node-1": {
+      "id": "formula-node-1",
+      "locked": false,
+      "type": "formula",
+      "extras": {
+       "name": "lineNo",
+       "color": "#903b72"
+      },
+      "ports": {
+       "node-formula-node-1-header-output-port": {
+        "id": "node-formula-node-1-header-output-port",
+        "type": "default",
+        "x": 136,
+        "y": 9,
+        "name": "node-formula-node-1-header-output-port",
+        "parentNode": "formula-node-1",
+        "links": [
+         "5d7e7483-0157-4cad-9650-231b4cf5bd39"
+        ],
+        "header": true,
+        "direction": "out",
+        "dataPath": []
+       },
+       "cmx7vovaa00hs3x6ktv8pwff4-in-port": {
+        "id": "cmx7vovaa00hs3x6ktv8pwff4-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 81,
+        "name": "cmx7vovaa00hs3x6ktv8pwff4-in-port",
+        "parentNode": "formula-node-1",
+        "links": [
+         "dad8e164-5b7c-42eb-82b4-7cae5308c221"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "variables",
+         "n"
+        ]
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "cmx7vova700hg3x6km80z4073",
+        "cmx7vova800hj3x6kmpvvy06y"
+       ],
+       "fieldPaths": {
+        "cmx7vova700hg3x6km80z4073": [
+         "expression"
+        ],
+        "cmx7vova800hj3x6kmpvvy06y": [
+         "variables"
+        ],
+        "cmx7vova900hm3x6k4bj06wdr": [
+         "variables",
+         "number"
+        ],
+        "cmx7vovaa00hs3x6ktv8pwff4": [
+         "variables",
+         "n"
+        ]
+       },
+       "fieldPorts": {
+        "cmx7vova900hm3x6k4bj06wdr": {
+         "in": "cmx7vova900hm3x6k4bj06wdr-in-port",
+         "out": null
+        },
+        "cmx7vovaa00hs3x6ktv8pwff4": {
+         "in": "cmx7vovaa00hs3x6ktv8pwff4-in-port",
+         "out": null
+        }
+       },
+       "listFields": {},
+       "expanded": {
+        "cmx7vova700hg3x6km80z4073": true,
+        "cmx7vova800hj3x6kmpvvy06y": true,
+        "cmx7vova900hm3x6k4bj06wdr": true,
+        "cmx7vovaa00hs3x6ktv8pwff4": true
+       }
+      },
+      "data": {
+       "expression": "number(n)",
+       "variables": {
+        "n": "dad8e164-5b7c-42eb-82b4-7cae5308c221"
+       }
+      },
+      "x": 740,
+      "y": 360
+     },
+     "formula-node-2": {
+      "id": "formula-node-2",
+      "locked": false,
+      "type": "formula",
+      "extras": {
+       "name": "quantity",
+       "color": "#903b72"
+      },
+      "ports": {
+       "node-formula-node-2-header-output-port": {
+        "id": "node-formula-node-2-header-output-port",
+        "type": "default",
+        "x": 136,
+        "y": 9,
+        "name": "node-formula-node-2-header-output-port",
+        "parentNode": "formula-node-2",
+        "links": [
+         "61027e59-71ff-4173-8b27-5f429adb5a65"
+        ],
+        "header": true,
+        "direction": "out",
+        "dataPath": []
+       },
+       "cmx7vovaa00ht3x6k33ghwbvk-in-port": {
+        "id": "cmx7vovaa00ht3x6k33ghwbvk-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 81,
+        "name": "cmx7vovaa00ht3x6k33ghwbvk-in-port",
+        "parentNode": "formula-node-2",
+        "links": [
+         "45d1ab62-0710-4c55-9785-1b1ef95f16c3"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "variables",
+         "q"
+        ]
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "cmx7vova700hh3x6kob3m9zwn",
+        "cmx7vova800hk3x6kqsd6ex52"
+       ],
+       "fieldPaths": {
+        "cmx7vova700hh3x6kob3m9zwn": [
+         "expression"
+        ],
+        "cmx7vova800hk3x6kqsd6ex52": [
+         "variables"
+        ],
+        "cmx7vova900hn3x6k2s54ln2c": [
+         "variables",
+         "number"
+        ],
+        "cmx7vovaa00ht3x6k33ghwbvk": [
+         "variables",
+         "q"
+        ]
+       },
+       "fieldPorts": {
+        "cmx7vova900hn3x6k2s54ln2c": {
+         "in": "cmx7vova900hn3x6k2s54ln2c-in-port",
+         "out": null
+        },
+        "cmx7vovaa00ht3x6k33ghwbvk": {
+         "in": "cmx7vovaa00ht3x6k33ghwbvk-in-port",
+         "out": null
+        }
+       },
+       "listFields": {},
+       "expanded": {
+        "cmx7vova700hh3x6kob3m9zwn": true,
+        "cmx7vova800hk3x6kqsd6ex52": true,
+        "cmx7vova900hn3x6k2s54ln2c": true,
+        "cmx7vovaa00ht3x6k33ghwbvk": true
+       }
+      },
+      "data": {
+       "expression": "number(q)",
+       "variables": {
+        "q": "45d1ab62-0710-4c55-9785-1b1ef95f16c3"
+       }
+      },
+      "x": 740,
+      "y": 540
+     },
+     "formula-node-3": {
+      "id": "formula-node-3",
+      "locked": false,
+      "type": "formula",
+      "extras": {
+       "name": "unitPrice",
+       "color": "#903b72"
+      },
+      "ports": {
+       "node-formula-node-3-header-output-port": {
+        "id": "node-formula-node-3-header-output-port",
+        "type": "default",
+        "x": 136,
+        "y": 9,
+        "name": "node-formula-node-3-header-output-port",
+        "parentNode": "formula-node-3",
+        "links": [
+         "966617b1-be37-4512-a082-45ab8207fad6"
+        ],
+        "header": true,
+        "direction": "out",
+        "dataPath": []
+       },
+       "cmx7vovaa00hu3x6koreldvoy-in-port": {
+        "id": "cmx7vovaa00hu3x6koreldvoy-in-port",
+        "type": "default",
+        "x": -7,
+        "y": 81,
+        "name": "cmx7vovaa00hu3x6koreldvoy-in-port",
+        "parentNode": "formula-node-3",
+        "links": [
+         "1a037df1-e42f-470b-8208-69a2a2bcaab6"
+        ],
+        "header": false,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": [
+         "variables",
+         "p"
+        ]
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "cmx7vova700hi3x6km21nj5tn",
+        "cmx7vova800hl3x6ks0syi63k"
+       ],
+       "fieldPaths": {
+        "cmx7vova700hi3x6km21nj5tn": [
+         "expression"
+        ],
+        "cmx7vova800hl3x6ks0syi63k": [
+         "variables"
+        ],
+        "cmx7vova900ho3x6kxfnrefzh": [
+         "variables",
+         "number"
+        ],
+        "cmx7vovaa00hu3x6koreldvoy": [
+         "variables",
+         "p"
+        ]
+       },
+       "fieldPorts": {
+        "cmx7vova900ho3x6kxfnrefzh": {
+         "in": "cmx7vova900ho3x6kxfnrefzh-in-port",
+         "out": null
+        },
+        "cmx7vovaa00hu3x6koreldvoy": {
+         "in": "cmx7vovaa00hu3x6koreldvoy-in-port",
+         "out": null
+        }
+       },
+       "listFields": {},
+       "expanded": {
+        "cmx7vova700hi3x6km21nj5tn": true,
+        "cmx7vova800hl3x6ks0syi63k": true,
+        "cmx7vova900ho3x6kxfnrefzh": true,
+        "cmx7vovaa00hu3x6koreldvoy": true
+       }
+      },
+      "data": {
+       "expression": "number(p)",
+       "variables": {
+        "p": "1a037df1-e42f-470b-8208-69a2a2bcaab6"
+       }
+      },
+      "x": 740,
+      "y": 720
+     },
+     "date-node-1": {
+      "id": "date-node-1",
+      "locked": false,
+      "type": "date",
+      "extras": {
+       "name": "Order date (CCYYMMDD)",
+       "color": "#903b72"
+      },
+      "ports": {
+       "node-date-node-1-header-input-port": {
+        "id": "node-date-node-1-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-date-node-1-header-input-port",
+        "parentNode": "date-node-1",
+        "links": [
+         "fa047432-ffc0-4c62-b155-202c6eb3ecb6"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       },
+       "node-date-node-1-header-output-port": {
+        "id": "node-date-node-1-header-output-port",
+        "type": "default",
+        "x": 193,
+        "y": 9,
+        "name": "node-date-node-1-header-output-port",
+        "parentNode": "date-node-1",
+        "links": [
+         "562a7098-ca64-4e61-aa32-7bd0945caab9"
+        ],
+        "header": true,
+        "direction": "out",
+        "dataPath": []
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "cmx7vowmi00hx3x6kp0hfffjs",
+        "cmx7vowmi00hy3x6k86kv8rki",
+        "cmx7vowmi00hz3x6ky5g7jrqg"
+       ],
+       "fieldPaths": {
+        "cmx7vowmi00hx3x6kp0hfffjs": [
+         "timezone"
+        ],
+        "cmx7vowmi00hy3x6k86kv8rki": [
+         "format"
+        ],
+        "cmx7vowmi00hz3x6ky5g7jrqg": [
+         "customFormat"
+        ]
+       },
+       "fieldPorts": {},
+       "listFields": {},
+       "expanded": {
+        "cmx7vowmi00hx3x6kp0hfffjs": true,
+        "cmx7vowmi00hy3x6k86kv8rki": true,
+        "cmx7vowmi00hz3x6ky5g7jrqg": true
+       }
+      },
+      "data": {
+       "mode": "parse",
+       "format": "custom",
+       "customFormat": "YYYYMMDD",
+       "timezone": "UTC"
+      },
+      "x": 740,
+      "y": 900
+     },
+     "date-node-2": {
+      "id": "date-node-2",
+      "locked": false,
+      "type": "date",
+      "extras": {
+       "name": "orderDate",
+       "color": "#903b72"
+      },
+      "ports": {
+       "node-date-node-2-header-input-port": {
+        "id": "node-date-node-2-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-date-node-2-header-input-port",
+        "parentNode": "date-node-2",
+        "links": [
+         "562a7098-ca64-4e61-aa32-7bd0945caab9"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       },
+       "node-date-node-2-header-output-port": {
+        "id": "node-date-node-2-header-output-port",
+        "type": "default",
+        "x": 136,
+        "y": 9,
+        "name": "node-date-node-2-header-output-port",
+        "parentNode": "date-node-2",
+        "links": [
+         "69fc8efe-904d-4629-bd0a-9a10fc0bdd31"
+        ],
+        "header": true,
+        "direction": "out",
+        "dataPath": []
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "cmx7vowrr00i03x6k7uqcvbji",
+        "cmx7vowrr00i13x6k2jsjjfqu",
+        "cmx7vowrr00i23x6kh7nsboiw"
+       ],
+       "fieldPaths": {
+        "cmx7vowrr00i03x6k7uqcvbji": [
+         "timezone"
+        ],
+        "cmx7vowrr00i13x6k2jsjjfqu": [
+         "format"
+        ],
+        "cmx7vowrr00i23x6kh7nsboiw": [
+         "customFormat"
+        ]
+       },
+       "fieldPorts": {},
+       "listFields": {},
+       "expanded": {
+        "cmx7vowrr00i03x6k7uqcvbji": true,
+        "cmx7vowrr00i13x6k2jsjjfqu": true,
+        "cmx7vowrr00i23x6kh7nsboiw": true
+       }
+      },
+      "data": {
+       "mode": "format",
+       "format": "date",
+       "timezone": "UTC"
+      },
+      "x": 740,
+      "y": 1080
+     },
+     "date-node-3": {
+      "id": "date-node-3",
+      "locked": false,
+      "type": "date",
+      "extras": {
+       "name": "Requested date (CCYYMMDD)",
+       "color": "#903b72"
+      },
+      "ports": {
+       "node-date-node-3-header-input-port": {
+        "id": "node-date-node-3-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-date-node-3-header-input-port",
+        "parentNode": "date-node-3",
+        "links": [
+         "92cd8f91-c588-4865-8643-a720a4a87267"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       },
+       "node-date-node-3-header-output-port": {
+        "id": "node-date-node-3-header-output-port",
+        "type": "default",
+        "x": 221,
+        "y": 9,
+        "name": "node-date-node-3-header-output-port",
+        "parentNode": "date-node-3",
+        "links": [
+         "776554f6-b186-43a2-84c8-57e11ae95e60"
+        ],
+        "header": true,
+        "direction": "out",
+        "dataPath": []
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "cmx7vox0p00i43x6kfh84bxnv",
+        "cmx7vox0p00i53x6kpmcgoll5",
+        "cmx7vox0p00i63x6klmt37tg7"
+       ],
+       "fieldPaths": {
+        "cmx7vox0p00i43x6kfh84bxnv": [
+         "timezone"
+        ],
+        "cmx7vox0p00i53x6kpmcgoll5": [
+         "format"
+        ],
+        "cmx7vox0p00i63x6klmt37tg7": [
+         "customFormat"
+        ]
+       },
+       "fieldPorts": {},
+       "listFields": {},
+       "expanded": {
+        "cmx7vox0p00i43x6kfh84bxnv": true,
+        "cmx7vox0p00i53x6kpmcgoll5": true,
+        "cmx7vox0p00i63x6klmt37tg7": true
+       }
+      },
+      "data": {
+       "mode": "parse",
+       "format": "custom",
+       "customFormat": "YYYYMMDD",
+       "timezone": "UTC"
+      },
+      "x": 740,
+      "y": 1260
+     },
+     "date-node-4": {
+      "id": "date-node-4",
+      "locked": false,
+      "type": "date",
+      "extras": {
+       "name": "requestedDate",
+       "color": "#903b72"
+      },
+      "ports": {
+       "node-date-node-4-header-input-port": {
+        "id": "node-date-node-4-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-date-node-4-header-input-port",
+        "parentNode": "date-node-4",
+        "links": [
+         "776554f6-b186-43a2-84c8-57e11ae95e60"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       },
+       "node-date-node-4-header-output-port": {
+        "id": "node-date-node-4-header-output-port",
+        "type": "default",
+        "x": 136,
+        "y": 9,
+        "name": "node-date-node-4-header-output-port",
+        "parentNode": "date-node-4",
+        "links": [
+         "61f7e050-eb73-4c22-b1a1-eceeea2361ad"
+        ],
+        "header": true,
+        "direction": "out",
+        "dataPath": []
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "cmx7vox5q00i73x6kitrapu1r",
+        "cmx7vox5q00i83x6kmanxm6cp",
+        "cmx7vox5q00i93x6koxnpsr02"
+       ],
+       "fieldPaths": {
+        "cmx7vox5q00i73x6kitrapu1r": [
+         "timezone"
+        ],
+        "cmx7vox5q00i83x6kmanxm6cp": [
+         "format"
+        ],
+        "cmx7vox5q00i93x6koxnpsr02": [
+         "customFormat"
+        ]
+       },
+       "fieldPorts": {},
+       "listFields": {},
+       "expanded": {
+        "cmx7vox5q00i73x6kitrapu1r": true,
+        "cmx7vox5q00i83x6kmanxm6cp": true,
+        "cmx7vox5q00i93x6koxnpsr02": true
+       }
+      },
+      "data": {
+       "mode": "format",
+       "format": "date",
+       "timezone": "UTC"
+      },
+      "x": 740,
+      "y": 1440
+     },
+     "array-for-each-node-2": {
+      "id": "array-for-each-node-2",
+      "locked": false,
+      "type": "arrayForEach",
+      "extras": {
+       "name": "Each N1Loop",
+       "color": "#0ac8a0"
+      },
+      "ports": {
+       "node-array-for-each-node-2-header-input-port": {
+        "id": "node-array-for-each-node-2-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-array-for-each-node-2-header-input-port",
+        "parentNode": "array-for-each-node-2",
+        "links": [
+         "bd62ac93-061f-499d-9fa9-d93af9849c62"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       },
+       "node-array-for-each-node-2-header-output-port": {
+        "id": "node-array-for-each-node-2-header-output-port",
+        "type": "default",
+        "x": 136,
+        "y": 9,
+        "name": "node-array-for-each-node-2-header-output-port",
+        "parentNode": "array-for-each-node-2",
+        "links": [
+         "76708f42-2bda-41fd-9046-e53fbfd32272"
+        ],
+        "header": true,
+        "direction": "out",
+        "dataPath": []
+       }
+      },
+      "fields": {
+       "rootFields": [],
+       "fieldPaths": {},
+       "fieldPorts": {},
+       "listFields": {},
+       "expanded": {}
+      },
+      "x": 740,
+      "y": 1620
+     },
+     "array-filter-node-1": {
+      "id": "array-filter-node-1",
+      "locked": false,
+      "type": "arrayFilter",
+      "extras": {
+       "name": "Ship-to party (N1 ST)",
+       "color": "#0ac8a0"
+      },
+      "ports": {
+       "node-array-filter-node-1-header-input-port": {
+        "id": "node-array-filter-node-1-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-array-filter-node-1-header-input-port",
+        "parentNode": "array-filter-node-1",
+        "links": [
+         "76708f42-2bda-41fd-9046-e53fbfd32272"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "cmx7vovaa00hq3x6km33psmxi",
+        "f62e653d-0e42-49b7-be9f-0b268a5a060b"
+       ],
+       "fieldPaths": {
+        "cmx7vovaa00hq3x6km33psmxi": [
+         "predicate"
+        ],
+        "f62e653d-0e42-49b7-be9f-0b268a5a060b": [
+         "N1",
+         "IdentificationCode_04"
+        ]
+       },
+       "fieldPorts": {
+        "f62e653d-0e42-49b7-be9f-0b268a5a060b": {
+         "in": "f62e653d-0e42-49b7-be9f-0b268a5a060b-in-port",
+         "out": "f62e653d-0e42-49b7-be9f-0b268a5a060b-out-port"
+        }
+       },
+       "listFields": {},
+       "expanded": {
+        "cmx7vovaa00hq3x6km33psmxi": true
+       }
+      },
+      "data": {
+       "predicate": {
+        "N1": {
+         "EntityIdentifierCode_01": {
+          "_eq": "ST"
+         }
+        }
+       }
+      },
+      "x": 740,
+      "y": 1800
+     },
+     "array-for-each-node-3": {
+      "id": "array-for-each-node-3",
+      "locked": false,
+      "type": "arrayForEach",
+      "extras": {
+       "name": "Each DTM",
+       "color": "#0ac8a0"
+      },
+      "ports": {
+       "node-array-for-each-node-3-header-input-port": {
+        "id": "node-array-for-each-node-3-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-array-for-each-node-3-header-input-port",
+        "parentNode": "array-for-each-node-3",
+        "links": [
+         "0053dd11-0a56-4707-8aaf-bad96a85721b"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       },
+       "node-array-for-each-node-3-header-output-port": {
+        "id": "node-array-for-each-node-3-header-output-port",
+        "type": "default",
+        "x": 136,
+        "y": 9,
+        "name": "node-array-for-each-node-3-header-output-port",
+        "parentNode": "array-for-each-node-3",
+        "links": [
+         "17909b04-02c1-4a9b-9bac-06c1f6204796"
+        ],
+        "header": true,
+        "direction": "out",
+        "dataPath": []
+       }
+      },
+      "fields": {
+       "rootFields": [],
+       "fieldPaths": {},
+       "fieldPorts": {},
+       "listFields": {},
+       "expanded": {}
+      },
+      "x": 740,
+      "y": 1980
+     },
+     "array-filter-node-2": {
+      "id": "array-filter-node-2",
+      "locked": false,
+      "type": "arrayFilter",
+      "extras": {
+       "name": "Requested date (DTM 002)",
+       "color": "#0ac8a0"
+      },
+      "ports": {
+       "node-array-filter-node-2-header-input-port": {
+        "id": "node-array-filter-node-2-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-array-filter-node-2-header-input-port",
+        "parentNode": "array-filter-node-2",
+        "links": [
+         "17909b04-02c1-4a9b-9bac-06c1f6204796"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "cmx7vovaa00hr3x6kj6ydfbwd",
+        "a546d2ab-694c-4b53-adbf-b680537f43e6"
+       ],
+       "fieldPaths": {
+        "cmx7vovaa00hr3x6kj6ydfbwd": [
+         "predicate"
+        ],
+        "a546d2ab-694c-4b53-adbf-b680537f43e6": [
+         "Date_02"
+        ]
+       },
+       "fieldPorts": {
+        "a546d2ab-694c-4b53-adbf-b680537f43e6": {
+         "in": "a546d2ab-694c-4b53-adbf-b680537f43e6-in-port",
+         "out": "a546d2ab-694c-4b53-adbf-b680537f43e6-out-port"
+        }
+       },
+       "listFields": {},
+       "expanded": {
+        "cmx7vovaa00hr3x6kj6ydfbwd": true
+       }
+      },
+      "data": {
+       "predicate": {
+        "DateTimeQualifier_01": {
+         "_eq": "002"
+        }
+       }
+      },
+      "x": 740,
+      "y": 2160
+     },
+     "array-for-each-node-4": {
+      "id": "array-for-each-node-4",
+      "locked": false,
+      "type": "arrayForEach",
+      "extras": {
+       "name": "Each PIDLoop",
+       "color": "#0ac8a0"
+      },
+      "ports": {
+       "node-array-for-each-node-4-header-input-port": {
+        "id": "node-array-for-each-node-4-header-input-port",
+        "type": "default",
+        "x": -7,
+        "y": 9,
+        "name": "node-array-for-each-node-4-header-input-port",
+        "parentNode": "array-for-each-node-4",
+        "links": [
+         "e3e67996-3b19-436e-8efe-12286e982e26"
+        ],
+        "header": true,
+        "direction": "in",
+        "maximumLinks": 1,
+        "dataPath": []
+       },
+       "0dcf5327-3786-498f-855f-a58cfc56839b-out-port": {
+        "id": "0dcf5327-3786-498f-855f-a58cfc56839b-out-port",
+        "type": "default",
+        "x": 136,
+        "y": 33,
+        "name": "0dcf5327-3786-498f-855f-a58cfc56839b-out-port",
+        "parentNode": "array-for-each-node-4",
+        "links": [
+         "b8396245-e03a-4e64-83bd-163f83dcd595"
+        ],
+        "header": false,
+        "direction": "out",
+        "dataPath": [
+         "PID",
+         "Description_05"
+        ]
+       }
+      },
+      "fields": {
+       "rootFields": [
+        "0dcf5327-3786-498f-855f-a58cfc56839b"
+       ],
+       "fieldPaths": {
+        "0dcf5327-3786-498f-855f-a58cfc56839b": [
+         "PID",
+         "Description_05"
+        ]
+       },
+       "fieldPorts": {
+        "0dcf5327-3786-498f-855f-a58cfc56839b": {
+         "in": "0dcf5327-3786-498f-855f-a58cfc56839b-in-port",
+         "out": "0dcf5327-3786-498f-855f-a58cfc56839b-out-port"
+        }
+       },
+       "listFields": {},
+       "expanded": {}
+      },
+      "x": 740,
+      "y": 2340
+     }
+    }
+   },
+   {
+    "id": "5e34bae9-59d7-47b8-a413-fc4643ec4179",
+    "type": "diagram-sketches",
+    "isSvg": true,
+    "transformed": true,
+    "models": {}
+   }
+  ],
+  "id": "6e5b41b0-43f1-437d-bf26-fe37d01aaa6b",
+  "gridSize": 8,
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "ST": {
+     "type": "object",
+     "properties": {
+      "TransactionSetIdentifierCode_01": {
+       "type": "string"
+      },
+      "TransactionSetControlNumber_02": {
+       "type": "string"
+      }
+     }
+    },
+    "BEG": {
+     "type": "object",
+     "properties": {
+      "TransactionSetPurposeCode_01": {
+       "type": "string"
+      },
+      "PurchaseOrderTypeCode_02": {
+       "type": "string"
+      },
+      "PurchaseOrderNumber_03": {
+       "type": "string"
+      },
+      "Date_05": {
+       "type": "string"
+      }
+     }
+    },
+    "DTM": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "DateTimeQualifier_01": {
+        "type": "string"
+       },
+       "Date_02": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "N1Loop": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "N1": {
+        "type": "object",
+        "properties": {
+         "EntityIdentifierCode_01": {
+          "type": "string"
+         },
+         "Name_02": {
+          "type": "string"
+         },
+         "IdentificationCodeQualifier_03": {
+          "type": "string"
+         },
+         "IdentificationCode_04": {
+          "type": "string"
+         }
+        }
+       },
+       "N3": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "AddressInformation_01": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "PO1Loop": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "PO1": {
+        "type": "object",
+        "properties": {
+         "AssignedIdentification_01": {
+          "type": "string"
+         },
+         "QuantityOrdered_02": {
+          "type": "string"
+         },
+         "UnitorBasisforMeasurementCode_03": {
+          "type": "string"
+         },
+         "UnitPrice_04": {
+          "type": "string"
+         },
+         "ProductServiceIDQualifier_06": {
+          "type": "string"
+         },
+         "ProductServiceID_07": {
+          "type": "string"
+         }
+        }
+       },
+       "PIDLoop": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "PID": {
+           "type": "object",
+           "properties": {
+            "ItemDescriptionType_01": {
+             "type": "string"
+            },
+            "Description_05": {
+             "type": "string"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "CTTLoop": {
+     "type": "object",
+     "properties": {
+      "CTT": {
+       "type": "object",
+       "properties": {
+        "NumberofLineItems_01": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "SE": {
+     "type": "object",
+     "properties": {
+      "NumberofIncludedSegments_01": {
+       "type": "string"
+      },
+      "TransactionSetControlNumber_02": {
+       "type": "string"
+      }
+     }
+    },
+    "Model": {
+     "type": "string"
+    }
+   }
+  },
+  "outputSchema": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "poNumber": {
+      "type": "string"
+     },
+     "orderDate": {
+      "type": "string"
+     },
+     "requestedDate": {
+      "type": "string"
+     },
+     "shipTo": {
+      "type": "string"
+     },
+     "lineNo": {
+      "type": "number"
+     },
+     "partNumber": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "quantity": {
+      "type": "number"
+     },
+     "uom": {
+      "type": "string"
+     },
+     "unitPrice": {
+      "type": "number"
+     }
+    }
+   }
+  },
+  "appConfigSchemas": {},
+  "schemas": {}
+ },
+ "testCase": {
+  "name": "acmeSample",
+  "description": "The ACME sample file of the EDI course",
+  "payload": {
+   "ST": {
+    "TransactionSetIdentifierCode_01": "850",
+    "TransactionSetControlNumber_02": "0001"
+   },
+   "BEG": {
+    "TransactionSetPurposeCode_01": "00",
+    "PurchaseOrderTypeCode_02": "SA",
+    "PurchaseOrderNumber_03": "4500012345",
+    "Date_05": "20261203"
+   },
+   "DTM": [
+    {
+     "DateTimeQualifier_01": "002",
+     "Date_02": "20261210"
+    }
+   ],
+   "N1Loop": [
+    {
+     "N1": {
+      "EntityIdentifierCode_01": "ST",
+      "Name_02": "ACME DETROIT DC",
+      "IdentificationCodeQualifier_03": "92",
+      "IdentificationCode_04": "DET01"
+     },
+     "N3": [
+      {
+       "AddressInformation_01": "1200 RIVERSIDE DR"
+      }
+     ]
+    }
+   ],
+   "PO1Loop": [
+    {
+     "PO1": {
+      "AssignedIdentification_01": "1",
+      "QuantityOrdered_02": "120",
+      "UnitorBasisforMeasurementCode_03": "EA",
+      "UnitPrice_04": "18.50",
+      "ProductServiceIDQualifier_06": "BP",
+      "ProductServiceID_07": "BRK-4410-A"
+     },
+     "PIDLoop": [
+      {
+       "PID": {
+        "ItemDescriptionType_01": "F",
+        "Description_05": "BRAKE ASSEMBLY, FRONT"
+       }
+      }
+     ]
+    },
+    {
+     "PO1": {
+      "AssignedIdentification_01": "2",
+      "QuantityOrdered_02": "48",
+      "UnitorBasisforMeasurementCode_03": "CA",
+      "UnitPrice_04": "96.00",
+      "ProductServiceIDQualifier_06": "BP",
+      "ProductServiceID_07": "BRK-5520-C"
+     },
+     "PIDLoop": [
+      {
+       "PID": {
+        "ItemDescriptionType_01": "F",
+        "Description_05": "BRAKE PAD SET, REAR"
+       }
+      }
+     ]
+    }
+   ],
+   "CTTLoop": {
+    "CTT": {
+     "NumberofLineItems_01": "2"
+    }
+   },
+   "SE": {
+    "NumberofIncludedSegments_01": "11",
+    "TransactionSetControlNumber_02": "0001"
+   },
+   "Model": "EdiNation.X12.ASC.004010"
+  },
+  "result": [
+   {
+    "poNumber": "4500012345",
+    "shipTo": "DET01",
+    "orderDate": "2026-12-03",
+    "requestedDate": "2026-12-10",
+    "lineNo": 1,
+    "partNumber": "BRK-4410-A",
+    "description": "BRAKE ASSEMBLY, FRONT",
+    "quantity": 120,
+    "uom": "EA",
+    "unitPrice": 18.5
+   },
+   {
+    "poNumber": "4500012345",
+    "shipTo": "DET01",
+    "orderDate": "2026-12-03",
+    "requestedDate": "2026-12-10",
+    "lineNo": 2,
+    "partNumber": "BRK-5520-C",
+    "description": "BRAKE PAD SET, REAR",
+    "quantity": 48,
+    "uom": "CS",
+    "unitPrice": 96
+   }
+  ]
+ }
+}

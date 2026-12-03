@@ -1,5 +1,5 @@
 {
-  "$comment": "Bootcamp 301: nine integration courses on the plant simulators, a landing page with prerequisite checks, a course viewer and a check flow. Edit here, then `node build.mjs` and `node package.mjs`. learner[] is the single list of every record a learner creates by hand; the tests hold the courses' \"Name it exactly\" tables and the checks to it.",
+  "$comment": "Bootcamp 301: nine integration courses on the plant simulators plus an extra-credit EDI course, a landing page with prerequisite checks, a course viewer and a check flow. Edit here, then `node build.mjs` and `node package.mjs`. learner[] is the single list of every record a learner creates by hand; the tests hold the courses' \"Name it exactly\" tables and the checks to it.",
   "tenant": { "id": "bootcamp301Sandbox", "enterprise": "mfgx", "url": "https://build.mfgx.fuuz.app", "$comment": "url is only the fallback for deep links when the screen cannot see the page it runs in (routeConfirmed in each step says which paths are guessed)" },
   "module": "bootcamp301",
   "moduleName": "Bootcamp 301",
@@ -8,9 +8,9 @@
   "gateways": ["plant-sim-gateway", "sims-logix-gateway"],
   "maxGatewayStatusAgeSeconds": 600,
   "flows": { "check": "bootcampCheck", "api": "bootcampApi", "seed": "bootcampSeed", "record": "bootcampRecord" },
-  "models": { "course": "BootcampCourse", "step": "BootcampStep", "progress": "BootcampProgress", "evidence": "BootcampEvidence" },
+  "models": { "course": "BootcampCourse", "step": "BootcampStep", "progress": "BootcampProgress", "evidence": "BootcampEvidence", "ediOrder": "BootcampEdiOrder", "ediOrderLine": "BootcampEdiOrderLine" },
   "screens": {
-    "landing": { "id": "bootcampLanding", "name": "Bootcamp 301", "description": "Bootcamp 301: the nine integration courses with your progress, and the prerequisite status of the gateway, the simulator packages and their devices.",
+    "landing": { "id": "bootcampLanding", "name": "Bootcamp 301", "description": "Bootcamp 301: the nine integration courses and the extra-credit EDI course with your progress, and the prerequisite status of the gateway, the simulator packages and their devices.",
       "route": { "id": "bootcampLandingRoute", "title": "Bootcamp 301", "path": "/bootcamp301/bootcampLanding" } },
     "viewer": { "id": "bootcampCourseViewer", "name": "Bootcamp 301 Course", "description": "Bootcamp 301 course viewer: each step with its screenshot, the names to use, a link to the page and Check my work.",
       "route": { "id": "bootcampCourseViewerRoute", "title": "Bootcamp 301 Course", "path": "/bootcamp301/bootcampCourseViewer" } }
@@ -113,14 +113,25 @@
     { "course": "cord", "kind": "Device subscription", "field": "Update frequency (seconds)", "value": "1" },
     { "course": "cord", "kind": "Data flow", "field": "Name", "value": "bootcampCordRecorder" },
     { "course": "cord", "kind": "Data flow", "field": "Type", "value": "Integration" },
-    { "course": "cord", "kind": "Data flow", "field": "Module", "value": "Bootcamp 301" }
+    { "course": "cord", "kind": "Data flow", "field": "Module", "value": "Bootcamp 301" },
+    { "course": "edi", "kind": "Data mapping", "field": "Name", "value": "bootcampEdiX12850ToOrder" },
+    { "course": "edi", "kind": "Data mapping", "field": "Module", "value": "Bootcamp 301" },
+    { "course": "edi", "kind": "Data mapping test case", "field": "Name", "value": "acmeSample" },
+    { "course": "edi", "kind": "Data mapping", "field": "Name", "value": "bootcampEdiOrderToAck" },
+    { "course": "edi", "kind": "Data mapping test case", "field": "Name", "value": "acmeOrderAck" },
+    { "course": "edi", "kind": "Data flow", "field": "Name", "value": "bootcampEdiAck" },
+    { "course": "edi", "kind": "Data flow", "field": "Type", "value": "System" },
+    { "course": "edi", "kind": "Data flow", "field": "Module", "value": "Bootcamp 301" },
+    { "course": "edi", "kind": "Data flow", "field": "Name", "value": "bootcampEdiX12Inbound" },
+    { "course": "edi", "kind": "Data mapping", "field": "Name", "value": "bootcampEdiOrdersToOrder" },
+    { "course": "edi", "kind": "Data flow", "field": "Name", "value": "bootcampEdiEdifactInbound" }
   ],
   "package": {
     "id": "bootcamp301",
     "name": "Bootcamp 301",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "tags": ["training", "bootcamp", "integration", "simulator"],
-    "description": "Bootcamp 301: nine integration courses on the fuuz-plant-sim simulators (label printing, OEE, ERP push and pull, on-premise historian, two-way PLC, data mapping, web APIs, event-driven notifications, cut the cord). A landing page shows each course with your progress and checks the prerequisites (the gateway, the simulator packages, their devices, drivers and reachability). The course viewer walks each step with a screenshot, the exact names to use, a link to the page and Check my work.\nInstall after the gateway, the simulator packages, Plant Sim Labels, Plant Sim Historian and Plant Sim SAP S/4HANA.",
+    "description": "Bootcamp 301: nine integration courses on the fuuz-plant-sim simulators (label printing, OEE, ERP push and pull, on-premise historian, two-way PLC, data mapping, web APIs, event-driven notifications, cut the cord), plus an extra-credit course mapping X12 and EDIFACT purchase orders to Fuuz records and acknowledging them. A landing page shows each course with your progress and checks the prerequisites (the gateway, the simulator packages, their devices, drivers and reachability). The course viewer walks each step with a screenshot, the exact names to use, a link to the page and Check my work.\nInstall after the gateway, the simulator packages, Plant Sim Labels, Plant Sim Historian and Plant Sim SAP S/4HANA.",
     "versionNotes": "0.1.0: module bootcamp301; data models BootcampCourse, BootcampStep, BootcampProgress, BootcampEvidence; flows bootcampCheck, bootcampApi, bootcampSeed, bootcampRecord; screens Bootcamp 301 (landing) and Bootcamp 301 Course (viewer) with routes; role Bootcamp 301 Learner with its policy and menu. Course content is seeded by bootcampSeed (the landing page runs it when the content is missing or older)."
   }
 }

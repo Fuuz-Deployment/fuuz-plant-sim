@@ -90,4 +90,14 @@ build.mjs` embeds every PNG it finds.
 | 37 | `shots/09-cut-the-cord/04-recorder-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampCordRecorder (Integration) with Device Subscription on bootcamp.simsMesOpcua.MesTimeBuffered, Transform "Tick" and Execute Flow "Record"; Active on. | The Transform expression with sourceTime. |
 | 38 | `shots/09-cut-the-cord/06-cut.png` | a simulator page (see the step) | Device Gateways with plant-sim-gateway shown offline; a terminal beside it with the netctl POST answer {"state":"down","mode":"drop",...}. | The gateway's offline status. |
 
-38 screenshots.
+## 10. Extra credit: EDI mapping (X12 and EDIFACT)
+
+| # | File | Page (open this) | What is on screen | Highlight |
+|---|---|---|---|---|
+| 39 | `shots/10-edi-mapping/03-x12-mapping.png` | `/system/orchestration/dataMappings` | Data Mapper for bootcampEdiX12850ToOrder with the 850 transaction as the input schema, the For Each "Each line" node, the For Each and Filter pairs for the ship-to party and the requested date, the unit of measure lookup, the formulas and the date nodes, and the order row as the output schema. | The For Each node "Each line" and the Filter "Ship-to party (N1 ST)". |
+| 40 | `shots/10-edi-mapping/04-ack-mapping.png` | `/system/orchestration/dataMappings` | Data Mapper for bootcampEdiOrderToAck with the stored order and now as the input, the two lookups, the three Date nodes and the constant, and the acknowledgement fields as the output. | The Lookup "Acknowledgement type" and the Date node "control". |
+| 41 | `shots/10-edi-mapping/05-ack-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampEdiAck (System) with Request, Set Context, Query "Order", Transform "Ack input", the Data Mapping node, Transform "Ack document", Merge Context "Keep the ack details", EDI Translation "Write EDI", Merge Context "Keep the ack", Mutate "Save the ack" and Response. | The Data Mapping node and the EDI Translation node "Write EDI". |
+| 42 | `shots/10-edi-mapping/06-x12-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampEdiX12Inbound (System) with Request, EDI Translation "Read EDI", Set Context "Keep the interchange", Transform "The order", the Data Mapping node, Transform "Order and lines", Merge Context, Mutate "Save", Execute Flow "Acknowledge" and Response. | The EDI Translation node "Read EDI" and the Data Mapping node. |
+| 43 | `shots/10-edi-mapping/08-edifact-mapping.png` | `/system/orchestration/dataMappings` | Data Mapper for bootcampEdiOrdersToOrder with the ORDERS message as the input schema, the same output schema and nodes as the X12 mapping, and the For Each and Filter pairs for QTY 21 and PRI AAA. | The For Each node on LINLoop and the Filter "Ordered quantity (QTY 21)". |
+
+43 screenshots.
