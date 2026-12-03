@@ -90,4 +90,14 @@ build.mjs` embeds every PNG it finds.
 | 37 | `shots/09-cut-the-cord/04-recorder-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampCordRecorder (Integration) with Device Subscription on bootcamp.simsMesOpcua.MesTimeBuffered, Transform "Tick" and Execute Flow "Record"; Active on. | The Transform expression with sourceTime. |
 | 38 | `shots/09-cut-the-cord/06-cut.png` | a simulator page (see the step) | Device Gateways with plant-sim-gateway shown offline; a terminal beside it with the netctl POST answer {"state":"down","mode":"drop",...}. | The gateway's offline status. |
 
+## 10. Connect Claude to your tenant
+
+| # | File | Page (open this) | What is on screen | Highlight |
+|---|---|---|---|---|
+
+## 11. Enterprise meets plant floor
+
+| # | File | Page (open this) | What is on screen | Highlight |
+|---|---|---|---|---|
+
 38 screenshots.

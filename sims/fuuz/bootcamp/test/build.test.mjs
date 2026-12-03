@@ -22,8 +22,8 @@ test('the package holds the module, four models, four flows, two screens with ro
   assert.deepEqual(p.screens.map(s => s.id), ['bootcampLanding', 'bootcampCourseViewer']);
   assert.deepEqual(p.routes.map(r => r.path), [PAGES.bootcampLanding.path, PAGES.bootcampCourseViewer.path]);
   for (const r of p.routes) { assert.equal(r.path, `/${r.moduleId}/${r.screenId}`); }
-  assert.equal(p.courses.length, 9);
-  assert.equal(p.checks.length, 94);
+  assert.equal(p.courses.length, 11);
+  assert.equal(p.checks.length, 112);
   assert.equal(p.learner.length, cfg.learner.length);
 });
 

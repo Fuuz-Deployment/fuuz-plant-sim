@@ -1,11 +1,12 @@
 # Bootcamp 301: integration courses on the plant simulators
 
-Nine hands-on courses that teach Fuuz integration on the fuuz-plant-sim simulators. Learners get a landing page with
+Eleven hands-on courses that teach Fuuz integration on the fuuz-plant-sim simulators. In courses 1 to 9 learners build
+by hand. In courses 10 and 11 Claude builds over MCP and the learner writes the prompts, reviews and verifies. Learners get a landing page with
 their progress and a prerequisite panel, and a course viewer. The viewer walks each step with a screenshot, the exact
 names to use, a link to the right page and a **Check my work** button.
 
 Target tenant: `bootcamp301Sandbox` on `https://build.mfgx.fuuz.app` (enterprise mfgx). Installed there on 2026-12-03
-(see [Installed in bootcamp301Sandbox](#installed-in-bootcamp301sandbox-2026-12-03)). The landing page shows the nine
+(see [Installed in bootcamp301Sandbox](#installed-in-bootcamp301sandbox-2026-12-03)). The landing page shows the
 courses with live prerequisite status, and Check my work runs.
 
 The two screens are standard canvas screens. Each shows one HTML page (`src/page/*`) in a frame, and the page talks to
@@ -25,6 +26,14 @@ first version used.
 | 7 | Keyless web APIs | opcua-mes (+ internet) | Connection `bootcampOpenMeteo`, flow `bootcampWeatherFetch`; HTTP Client device `bootcampMesRestApi`, flow `bootcampMesStatusFetch` |
 | 8 | Event-driven notifications | enip-cheese | Channel `bootcampCheeseAlarms`, a recipient, Integration flow `bootcampAlarmNotifier` |
 | 9 | Cut the cord | opcua-mes, netctl | Store-and-forward subscription `bootcamp.simsMesOpcua.MesTimeBuffered`, Integration flow `bootcampCordRecorder` |
+| 10 | Connect Claude to your tenant | none | Fuuz for VS Code with an API key, Claude Code registered through the local auth proxy, prompts on their own `BootcampProgress` (progress, minutes per course), saved script `bootcampCourseTimes` (by Claude) |
+| 11 | Enterprise meets plant floor | sap-s4hana, opcua-food-plant | By Claude over MCP: models `BootcampOrderTracker`, `BootcampProductionCount`; System flows `bootcampFloorOrderPull`, `bootcampFloorOrderStart`; Integration flows `bootcampFloorCount` (filler counter) and `bootcampFloorAutoConfirm` (data change, posts to SAP) |
+
+Courses 10 and 11 need what Fuuz cannot see on the learner's PC (VS Code, the extension, Claude), so course 10 is
+mostly attest checks; its last step leaves the saved script, which a check reads. Course 11's checks read the models,
+the flows and the evidence the flows record. Each learner needs an API user with a policy in this tenant (Full Access
+in the sandbox) and its key, issued by an enterprise administrator. Over an API key Claude acts as the API user, so the
+progress prompts name the learner by email.
 
 `config.json` `learner[]` is the single list of every record a learner creates by hand. The tests hold each step's
 **Name it exactly** table to it, in both directions.

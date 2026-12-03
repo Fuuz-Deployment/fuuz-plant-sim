@@ -29,7 +29,10 @@ export const PAGES = {
   notificationChannels: { title: 'Notification Channels', path: '/system/internetOfThings/notificationChannels', confirmed: true },
   recipients: { title: 'Recipients', path: '/system/internetOfThings/Recipient', confirmed: true },
   installedPackages: { title: 'Installed Packages', path: '/system/configuration/installedPackages', confirmed: true },
-  roles: { title: 'Roles', path: '/system/configuration/roles', confirmed: true }
+  roles: { title: 'Roles', path: '/system/configuration/roles', confirmed: true },
+  appUsers: { title: 'App Users', path: '/system/accessControl/users', confirmed: true },
+  dataModels: { title: 'Data Models', path: '/system/dataModeling/dataModels', confirmed: true },
+  savedScripts: { title: 'Saved Scripts', path: '/system/orchestration/savedTransforms', confirmed: true }
 };
 
 /* a deep link is a tenant-relative path: one leading slash, path segments of letters, digits, - and _, an optional query */

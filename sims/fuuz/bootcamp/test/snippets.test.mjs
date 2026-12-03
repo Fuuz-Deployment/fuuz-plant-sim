@@ -200,3 +200,36 @@ test('netctl commands in the cut and restore steps are well-formed JSON', () => 
     for (const b of bodies) { assert.equal(b.state, state); }
   }
 });
+
+test('connect Claude: the reference bootcampCourseTimes script works out minutes per course', async () => {
+  const expr = block('10-connect-claude/08-save-transform.md', '$isDone');
+  const courses = [{ id: 'oee', title: 'Calculate OEE', minutes: 40, stepCount: 3 }, { id: 'erp', title: 'ERP push and pull', minutes: 42, stepCount: 2 }, { id: 'cord', title: 'Cut the cord', minutes: 30, stepCount: 2 }];
+  const row = (courseId, status, createdAt, checkedAt) => ({ courseId, status, createdAt, checkedAt });
+  const progress = [
+    row('oee', 'pass', '2026-12-03T16:00:00Z', '2026-12-03T16:10:00Z'),
+    row('oee', 'attested', '2026-12-03T16:05:00Z', '2026-12-03T16:30:00Z'),
+    row('oee', 'fail', '2026-12-03T16:20:00Z', '2026-12-03T16:50:00Z'),
+    row('erp', 'fail', '2026-12-03T17:00:00Z', '2026-12-03T17:05:00Z')
+  ];
+  const out = await evaluate(expr, { courses, progress });
+  assert.deepEqual(out.map(c => [c.course, c.stepsDone, c.minutes, c.complete]), [['oee', 2, 30, false], ['erp', 0, null, false], ['cord', 0, null, false]]);
+  assert.equal(out[0].estimateMinutes, 40);
+  const one = await evaluate(expr, { courses: courses.slice(1, 2), progress: [row('erp', 'pass', '2026-12-03T17:00:00Z', '2026-12-03T17:12:00Z'), row('erp', 'pass', '2026-12-03T17:01:00Z', '2026-12-03T17:20:00Z')] });
+  assert.deepEqual(one.map(c => [c.minutes, c.complete]), [[20, true]]);
+});
+
+test('enterprise meets plant floor: the evidence each step shows passes its check', async () => {
+  const json = (file, marker) => JSON.parse(block(file, marker));
+  const flows = ['bootcampFloorOrderPull', 'bootcampFloorOrderStart'].map(id => ({ id, name: id, type: 'System', active: true, deployed: true, schedules: [] }));
+  const run = (id, evidence) => jsonata(CHECKS[id].expr).evaluate({ f: { ...EMPTY, flows, evidence }, p: {}, now: NOW, cfg: { gateways: cfg.gateways, maxAge: 600 } });
+  const pull = json('11-enterprise-meets-floor/03-pull-flow.md', '"count": 4');
+  assert.equal((await run('floor.pulled', [asEvidence(pull)])).status, 'pass');
+  const start = JSON.parse(block('11-enterprise-meets-floor/04-start-flow.md', '"target": 30'));
+  assert.equal((await run('floor.started', [asEvidence({ course: 'floor', kind: 'orderStart', ok: true, data: start })])).status, 'pass');
+  const done = json('11-enterprise-meets-floor/05-count-flow.md', '"produced": 31');
+  const conf = json('11-enterprise-meets-floor/06-confirm-flow.md', '"confirmation": "00000014"');
+  for (const p of [pull, done, conf]) { assert.equal(p.course, 'floor'); }
+  const r = await run('floor.confirmed', [asEvidence(conf, NOW), asEvidence(done, NOW - 1000)]);
+  assert.equal(r.status, 'pass', r.detail);
+  assert.equal(r.detail, 'SAP confirmation 00000014 for order 1000003 (yield 31), posted when the floor finished it.');
+});

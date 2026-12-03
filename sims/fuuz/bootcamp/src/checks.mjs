@@ -398,6 +398,67 @@ def('cord.noLoss', { title: 'Nothing was lost', fix: 'If values are missing, sto
 def('cord.prereqs', { kind: 'all', title: 'Prerequisites: cut the cord', members: ['gateway.online', 'pkg.mes', 'device.mes', 'cord.netctl'], fix: 'Fix each item that does not pass.' });
 def('cord.all', { kind: 'all', title: 'Cut the cord: everything works', members: ['cord.subscription', 'cord.flow', 'cord.baseline', 'cord.cut', 'cord.noLoss'], fix: 'Go back to the step of each item that does not pass.' });
 
+/* ---------------------------------------------------------------------------------------------- 10 connect Claude */
+/* Most of this course happens on the learner's PC (VS Code, the extension, Claude), which Fuuz cannot see: attest.
+ * The last step leaves an artifact in the tenant, the saved script bootcampCourseTimes, which a check can read. */
+const TIMES = 'bootcampCourseTimes';
+def('claude.tools', { kind: 'attest', title: 'VS Code, Claude Code and the Fuuz extension', attest: 'VS Code 1.101 or later, Claude Code, and Fuuz for VS Code (pre-release) are installed; the Fuuz icon shows in the activity bar.', fix: 'Do step 1: install the three, then reload VS Code.' });
+def('claude.apiKey', { kind: 'attest', title: 'You have an API key with a policy', attest: 'You have your API key, kept secret, and your API user (App Users, Tenant Access Type apiAccess) has a policy on Attached Policies.', fix: 'Ask your instructor for the key and for the policy on your API user. A key issued before the policy was attached needs replacing.' });
+def('claude.connection', { kind: 'attest', title: 'The connection works', attest: 'In the Fuuz view, Test endpoints shows a green MCP badge, MCP Tools shows MCP V2, and the Bootcamp 301 models are listed.', fix: 'Follow If it does not work on step 4: a 401 is the key, an empty connection is the policy.' });
+def('claude.registered', { kind: 'attest', title: 'Claude sees the tenant', attest: 'The secrets service runs, and /mcp in Claude Code lists the Fuuz server for bootcamp301Sandbox as connected.', fix: 'Start the secrets service (Fuuz: Start Secrets Service), run Fuuz: Register MCP Server with Claude, and restart Claude.' });
+def('claude.firstPrompts', { kind: 'attest', title: 'Claude answered from the tenant', attest: 'Claude named the tenant and its tools, listed the Bootcamp 301 models and the eleven courses, using the Fuuz MCP tools.', fix: 'Ask Claude to use the Fuuz MCP tools; if it has none, go back to step 5.' });
+def('claude.progress', { kind: 'attest', title: 'Claude reported your progress and times', attest: 'Claude found your user id by your email and showed your progress per course, your minutes per course next to the estimates, and your failing steps.', fix: 'Name yourself by email first (step 7, prompt 1): Claude works as the API user.' });
+def('claude.transform', { title: `Saved script ${TIMES}`, fix: `Ask Claude to create the JSONata saved script ${TIMES}, active, and to deploy it (step 8).`,
+  expr: `( $t := f.transforms[id = ${Q(TIMES)} or name = ${Q(TIMES)}][0];
+  $not($exists($t)) ? ${fail(`"There is no saved script named ${TIMES} yet."`, Q([`Saved script ${TIMES}`]))} :
+  $t.active != true ? ${fail(`"${TIMES} is saved but not active."`)} :
+  $t.deployed != true ? ${fail(`"${TIMES} is saved but has never been deployed. Ask Claude to deploy it."`)} :
+  ${pass(`"${TIMES} is saved, active and deployed."`)} )` });
+def('claude.prereqs', { kind: 'all', title: 'Prerequisites: connect Claude', members: ['claude.tools'], fix: 'Fix each item that does not pass.' });
+def('claude.all', { kind: 'all', title: 'Connect Claude: everything works', members: ['claude.apiKey', 'claude.connection', 'claude.registered', 'claude.firstPrompts', 'claude.progress', 'claude.transform'], fix: 'Go back to the step of each item that does not pass.' });
+
+/* ---------------------------------------------------------------------------------------------- 11 enterprise meets plant floor */
+/* Claude builds the models and flows over MCP; the checks look at what exists and at what the flows recorded. */
+const FLOOR_MODELS = ['BootcampOrderTracker', 'BootcampProductionCount'];
+def('floor.models', { title: `Models ${FLOOR_MODELS.join(' and ')}`, fix: `Ask Claude to create and deploy ${FLOOR_MODELS.join(' and ')} in the module Bootcamp 301 (step 2).`,
+  expr: `(
+  $want := ${Q(FLOOR_MODELS)};
+  $have := f.models[name in $want or id in $want];
+  $missing := [$want[$not($ in $have.name)]];
+  $notDeployed := [$have[deployed != true].name];
+  $otherModule := [$have[moduleId != ${Q(cfg.module)}].name];
+  $count($missing) > 0 ? ${fail('"Missing data model(s): " & $join($missing, ", ") & "."', '$missing')} :
+  $count($notDeployed) > 0 ? ${fail('"Not deployed yet: " & $join($notDeployed, ", ") & ". Ask Claude to deploy them."')} :
+  $count($otherModule) > 0 ? ${warn(`$join($otherModule, ", ") & " is not in the module ${cfg.moduleName}."`)} :
+  ${pass(`"${FLOOR_MODELS.join(' and ')} are deployed in ${cfg.moduleName}."`)}
+)` });
+/* a flow Claude built, and what it recorded: the flow check first, so its message says what is missing */
+const flowThen = (name, type, rest) => `( $fc := ${flowExpr(name, type)}; $fc.status != "pass" ? $fc : ${rest} )`;
+def('floor.pulled', { title: 'Orders pulled from SAP into the tracker', fix: 'Ask Claude to build, save and deploy the System flow bootcampFloorOrderPull, then run it. It must end with Execute Flow bootcampRecord, course "floor", kind "orderPull", data { count, orders }.',
+  expr: flowThen('bootcampFloorOrderPull', 'System', `( $e := ${ev('floor', 'orderPull')};
+  $ok := $e[ok = true and data.count > 0][0];
+  $exists($ok) ? ${pass('"Pulled " & $string($ok.data.count) & " released orders from SAP into BootcampOrderTracker (first: " & $string($ok.data.orders[0]) & ")."')} :
+  $exists($e[0]) ? ${fail('"A pull was recorded but with no orders or ok false: " & $string($e[0].data.error)')} :
+  ${fail('"No pull recorded yet."')} )`) });
+def('floor.started', { title: 'An order is on the line', fix: 'Ask Claude to build and deploy the System flow bootcampFloorOrderStart, then run it with { "order": "<an open order>", "target": 30 }. It must record kind "orderStart" with data { order, target }.',
+  expr: flowThen('bootcampFloorOrderStart', 'System', `( $e := ${ev('floor', 'orderStart')}[ok = true and $type(data.order) = "string"][0];
+  $exists($e) ? ${pass('"Order " & $e.data.order & " is on the line, target " & $string($e.data.target) & "."')} :
+  ${fail('"No order started yet."')} )`) });
+def('floor.countFlow', { title: 'Flow bootcampFloorCount', fix: `Ask Claude to build the Integration flow bootcampFloorCount on ${S.fillerCount}, deploy it and switch it active (step 5).`, expr: flowExpr('bootcampFloorCount', 'Integration') });
+def('floor.confirmFlow', { title: 'Flow bootcampFloorAutoConfirm', fix: 'Ask Claude to build the Integration flow bootcampFloorAutoConfirm with a Data Changes trigger on BootcampOrderTracker, deploy it and switch it active (step 6).', expr: flowExpr('bootcampFloorAutoConfirm', 'Integration') });
+def('floor.confirmed', { title: 'The floor completed an order and SAP confirmed it', fix: 'Keep the filler running until the running order reaches its target. bootcampFloorCount must then record kind "orderComplete" with data { order, produced, target }, and bootcampFloorAutoConfirm must post it with simsSapS4Confirm and record kind "autoConfirm" with data { order, yield, confirmation }.',
+  expr: `( $done := ${ev('floor', 'orderComplete')}[$type(data.produced) = "number" and $type(data.target) = "number"][0];
+  $e := ${ev('floor', 'autoConfirm')};
+  $ok := $e[ok = true and $type(data.confirmation) = "string"][0];
+  $not($exists($done)) ? ${fail('"No order completed on the floor yet (no orderComplete recorded by bootcampFloorCount)."')} :
+  $done.data.produced < $done.data.target ? ${fail('"Order " & $string($done.data.order) & " was recorded complete at " & $string($done.data.produced) & " of " & $string($done.data.target) & ": the completion test in bootcampFloorCount is wrong."')} :
+  $exists($ok) ? ${pass('"SAP confirmation " & $ok.data.confirmation & " for order " & $string($ok.data.order) & " (yield " & $string($ok.data.yield) & "), posted when the floor finished it."')} :
+  $exists($e[0]) ? ${fail('"The confirmation failed: " & $substring($string($exists($e[0].data.error.message) ? $e[0].data.error.message : $e[0].data.error), 0, 160)')} :
+  ${fail('"No automatic confirmation recorded yet."')} )` });
+def('floor.asked', { kind: 'attest', title: 'You asked across ERP and floor', attest: 'You asked Claude the three questions of step 8 and one of your own, and it answered from BootcampOrderTracker and BootcampProductionCount.', fix: 'Ask the questions in step 8.' });
+def('floor.prereqs', { kind: 'all', title: 'Prerequisites: enterprise meets plant floor', members: ['gateway.online', 'pkg.sapS4', 'device.sapS4', 'erp.reachable', 'pkg.foodPlant', 'device.foodPlant'], fix: 'Fix each item that does not pass.' });
+def('floor.all', { kind: 'all', title: 'Enterprise meets plant floor: everything works', members: ['floor.models', 'floor.pulled', 'floor.started', 'floor.countFlow', 'floor.confirmFlow', 'floor.confirmed', 'floor.asked'], fix: 'Go back to the step of each item that does not pass.' });
+
 export const CHECKS = D;
 
 /* the probes each check needs (by the probe ids it reads as p.<id>) */
@@ -426,10 +487,12 @@ export const FACT_IDS = {
   drivers: ['tcpPrinter', 'HTTPClient', 'opcuaClient', 'ethernetIpPlc', 'mqttClient'],
   channels: ['bootcampCheeseAlarms', 'Bootcamp Cheese Plant Alarms'],
   connections: ['bootcampOpenMeteo'],
-  mappings: [MAP]
+  mappings: [MAP],
+  models: FLOOR_MODELS,
+  transforms: [TIMES]
 };
 
-export const FACTS_QUERY = `query BootcampFacts($gw: [String!], $dev: [String!], $fl: [String!], $sc: [String!], $sub: [String!], $subn: [String!], $pk: [String!], $drv: [String!], $ch: [String!], $cn: [String!], $mp: [String!]) {
+export const FACTS_QUERY = `query BootcampFacts($gw: [String!], $dev: [String!], $fl: [String!], $sc: [String!], $sub: [String!], $subn: [String!], $pk: [String!], $drv: [String!], $ch: [String!], $cn: [String!], $mp: [String!], $md: [String!], $st: [String!]) {
   gateways: deviceGateway(where: { id: { _in: $gw } }, first: 20) { edges { node { id name statusOk statusMessage statusLastUpdatedAt statusSyncIntervalSeconds socketActive applicationVersion } } }
   devices: device(where: { id: { _in: $dev } }, first: 100) { edges { node { id name active deviceDriverId configuration statusOk statusMessage deviceGatewayDevices { edges { node { deviceGatewayId statusOk statusMessage statusLastUpdatedAt } } } } } }
   subscriptions: deviceSubscription(where: { _or: [{ id: { _in: $sub } }, { name: { _in: $subn } }] }, first: 20) { edges { node { id name configuration updateFrequencySeconds deviceSubscriptionTypeId deviceGatewayDevice { deviceId deviceGatewayId } } } }
@@ -440,6 +503,8 @@ export const FACTS_QUERY = `query BootcampFacts($gw: [String!], $dev: [String!],
   channels: notificationChannel(where: { _or: [{ id: { _in: $ch } }, { name: { _in: $ch } }] }, first: 20) { edges { node { id name recipients { edges { node { id } } } } } }
   connections: connection(where: { _or: [{ id: { _in: $cn } }, { name: { _in: $cn } }] }, first: 20) { edges { node { id name url active } } }
   mappings: dataMapping(where: { _or: [{ id: { _in: $mp } }, { name: { _in: $mp } }] }, first: 20) { edges { node { id name active effectiveDeploymentId testCases { edges { node { id } } } } } }
+  models: dataModel(where: { _or: [{ id: { _in: $md } }, { name: { _in: $md } }] }, first: 20) { edges { node { id name moduleId currentDataModelDeploymentId } } }
+  transforms: savedTransform(where: { _or: [{ id: { _in: $st } }, { name: { _in: $st } }] }, first: 20) { edges { node { id name active effectiveDeploymentId } } }
   designs: documentDesign(where: { id: { _startsWith: "zplLabel_" } }, first: 50) { edges { node { id active effectiveDeployment { design } } } }
   renders: documentRender(where: { documentDesignId: { _startsWith: "zplLabel_" } }, first: 50, orderBy: [{ field: createdAt, direction: desc }]) { edges { node { id documentDesignId metadata createdAt } } }
   evidence: bootcampEvidence(where: { _not: { kind: { _eq: "tick" } } }, first: 1000, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id course kind key ok data sourceTime receivedAt } } }
@@ -447,7 +512,7 @@ export const FACTS_QUERY = `query BootcampFacts($gw: [String!], $dev: [String!],
 }`;
 
 export const FACTS_VARIABLES = { gw: FACT_IDS.gateways, dev: FACT_IDS.devices, fl: FACT_IDS.flows, sc: FACT_IDS.screens, sub: FACT_IDS.subscriptions,
-  subn: FACT_IDS.subscriptionNames, pk: FACT_IDS.packages, drv: FACT_IDS.drivers, ch: FACT_IDS.channels, cn: FACT_IDS.connections, mp: FACT_IDS.mappings };
+  subn: FACT_IDS.subscriptionNames, pk: FACT_IDS.packages, drv: FACT_IDS.drivers, ch: FACT_IDS.channels, cn: FACT_IDS.connections, mp: FACT_IDS.mappings, md: FACT_IDS.models, st: FACT_IDS.transforms };
 
 /* the query answer -> f (flat arrays, design JSON parsed, times in epoch ms) */
 export const FACTS_TRANSFORM = `(
@@ -469,6 +534,8 @@ export const FACTS_TRANSFORM = `(
     "channels": [channels.edges.node.{ "id": id, "name": name, "recipients": $count(recipients.edges) }],
     "connections": [connections.edges.node.{ "id": id, "name": name, "url": url, "active": active }],
     "mappings": [mappings.edges.node.{ "id": id, "name": name, "active": active, "deployed": $type(effectiveDeploymentId) = "string", "testCases": $count(testCases.edges) }],
+    "models": [models.edges.node.{ "id": id, "name": name, "moduleId": moduleId, "deployed": $type(currentDataModelDeploymentId) = "string" }],
+    "transforms": [transforms.edges.node.{ "id": id, "name": name, "active": active, "deployed": $type(effectiveDeploymentId) = "string" }],
     "designs": [designs.edges.node.( $d := $obj(effectiveDeployment.design); { "id": id, "active": active, "printerDeviceId": $d.printerDeviceId } )],
     "renders": [renders.edges.node.( $m := $obj(metadata); { "id": id, "designId": documentDesignId, "createdAt": createdAt, "printed": $m.printed = true,
       "printError": $m.printError, "printerDeviceId": $m.printerDeviceId, "source": $m.source } )],

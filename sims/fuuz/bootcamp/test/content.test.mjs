@@ -1,4 +1,4 @@
-/* content.test.mjs: the nine courses in paths/ against the checks, the pages, config.json and the packages they rely on. */
+/* content.test.mjs: the eleven courses in paths/ against the checks, the pages, config.json and the packages they rely on. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,10 +17,10 @@ const courses = loadCourses(path.join(ROOT, 'paths'));
 const byId = Object.fromEntries(courses.map(c => [c.id, c]));
 const json = p => JSON.parse(fs.readFileSync(path.join(SIMS, p), 'utf8'));
 
-test('nine courses, numbered 1 to 9, each with its own check prefix', () => {
-  assert.equal(courses.length, 9);
-  assert.deepEqual(courses.map(c => c.number), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  assert.deepEqual(courses.map(c => c.id), ['labels', 'oee', 'erp', 'historian', 'controller', 'mapping', 'webApi', 'notify', 'cord']);
+test('eleven courses, numbered 1 to 11, each with its own check prefix', () => {
+  assert.equal(courses.length, 11);
+  assert.deepEqual(courses.map(c => c.number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  assert.deepEqual(courses.map(c => c.id), ['labels', 'oee', 'erp', 'historian', 'controller', 'mapping', 'webApi', 'notify', 'cord', 'claude', 'floor']);
   for (const c of courses) {
     assert.ok(c.title && c.summary, c.folder);
     assert.ok(CHECKS[`${c.id}.prereqs`] && CHECKS[`${c.id}.all`], c.id);
@@ -184,7 +184,7 @@ test('every step renders to HTML, every fenced block is closed, and no step leak
 
 test('content(): rows for the seed flow, one contentVersion, step ids unique', () => {
   const c = content();
-  assert.equal(c.courseRows.length, 9);
+  assert.equal(c.courseRows.length, 11);
   assert.equal(new Set(c.stepRows.map(s => s.id)).size, c.stepRows.length);
   assert.ok(c.courseRows.every(r => r.contentVersion === c.version));
   for (const s of c.stepRows) {

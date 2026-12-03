@@ -65,15 +65,15 @@ test('bootcampSeed creates the content, then updates it in place', async () => {
   const t = tenant();
   const plain = x => JSON.parse(JSON.stringify(x));
   const a = plain(await runFlow(byId.bootcampSeed, {}, t));
-  assert.deepEqual(a.created, { courses: 9, steps: C.stepRows.length });
+  assert.deepEqual(a.created, { courses: 11, steps: C.stepRows.length });
   assert.equal(t.db.bootcampStep.length, C.stepRows.length);
   const b = plain(await runFlow(byId.bootcampSeed, {}, t));
   assert.deepEqual(b.created, { courses: 0, steps: 0 });
-  assert.deepEqual(b.updated, { courses: 9, steps: C.stepRows.length });
-  assert.equal(t.db.bootcampCourse.length, 9);
+  assert.deepEqual(b.updated, { courses: 11, steps: C.stepRows.length });
+  assert.equal(t.db.bootcampCourse.length, 11);
 });
 
-test('bootcampApi home: needsSeed until the content is there, then nine courses', async () => {
+test('bootcampApi home: needsSeed until the content is there, then eleven courses', async () => {
   const t = tenant();
   const h0 = await api(t, 'home');
   assert.equal(h0.ok, true);

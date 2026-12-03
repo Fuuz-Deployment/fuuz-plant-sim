@@ -16,8 +16,8 @@ const ev = (course, kind, data, at, extra = {}) => ({ course, kind, ok: true, da
 const flow = (id, type, more = {}) => ({ id, name: id, type, active: true, deployed: true, schedules: [], ...more });
 const device = (id, more = {}) => ({ id, name: id, active: true, deviceDriverId: 'x', configuration: {}, links: [{ gateway: 'plant-sim-gateway', statusOk: true }], ...more });
 
-test('94 checks; every auto check compiles and answers a status on empty facts', async () => {
-  assert.equal(Object.keys(CHECKS).length, 94);
+test('112 checks; every auto check compiles and answers a status on empty facts', async () => {
+  assert.equal(Object.keys(CHECKS).length, 112);
   for (const c of Object.values(CHECKS)) {
     assert.ok(['auto', 'attest', 'all'].includes(c.kind), c.id);
     assert.ok(c.title && c.fix, c.id);
@@ -191,6 +191,46 @@ test('cut the cord: subscription, baseline, cut length, nothing lost', async () 
   assert.equal(onTime.status, 'warn', 'nothing arrived late: the link was not really cut');
 });
 
+test('connect Claude: the saved script bootcampCourseTimes must be saved, active and deployed', async () => {
+  const t = (more = {}) => ({ transforms: [{ id: 'bootcampCourseTimes', name: 'bootcampCourseTimes', active: true, deployed: true, ...more }] });
+  assert.equal((await run('claude.transform')).status, 'fail');
+  assert.match((await run('claude.transform', t({ active: false }))).detail, /not active/);
+  assert.match((await run('claude.transform', t({ deployed: false }))).detail, /never been deployed/);
+  assert.equal((await run('claude.transform', t())).status, 'pass');
+  assert.equal((await run('claude.transform', { transforms: [{ id: 'x1', name: 'bootcampCourseTimes', active: true, deployed: true }] })).status, 'pass', 'matched by name');
+  assert.ok(CHECKS['claude.all'].members.every(m => CHECKS[m].kind === 'attest' || m === 'claude.transform'));
+});
+
+test('enterprise meets plant floor: models, flows then evidence, completion then confirmation', async () => {
+  const m = (name, more = {}) => ({ id: name[0].toLowerCase() + name.slice(1), name, moduleId: 'bootcamp301', deployed: true, ...more });
+  assert.deepEqual((await run('floor.models')).missing, ['BootcampOrderTracker', 'BootcampProductionCount']);
+  assert.match((await run('floor.models', { models: [m('BootcampOrderTracker'), m('BootcampProductionCount', { deployed: false })] })).detail, /Not deployed yet: BootcampProductionCount/);
+  assert.equal((await run('floor.models', { models: [m('BootcampOrderTracker'), m('BootcampProductionCount', { moduleId: 'other' })] })).status, 'warn');
+  assert.equal((await run('floor.models', { models: [m('BootcampOrderTracker'), m('BootcampProductionCount')] })).status, 'pass');
+
+  /* the run checks report the flow first */
+  const pull = ev('floor', 'orderPull', { count: 4, orders: ['1000003', '1000004'] }, NOW - 1000);
+  assert.match((await run('floor.pulled', { evidence: [pull] })).detail, /no data flow named bootcampFloorOrderPull/);
+  assert.match((await run('floor.pulled', { flows: [flow('bootcampFloorOrderPull', 'Integration')], evidence: [pull] })).detail, /must be a System flow/);
+  const pf = { flows: [flow('bootcampFloorOrderPull', 'System')] };
+  assert.match((await run('floor.pulled', pf)).detail, /No pull recorded/);
+  assert.match((await run('floor.pulled', { ...pf, evidence: [{ ...pull, ok: false, data: { count: 0, error: 'logon failed' } }] })).detail, /logon failed/);
+  assert.match((await run('floor.pulled', { ...pf, evidence: [pull] })).detail, /Pulled 4 .*first: 1000003/);
+  const sf = { flows: [flow('bootcampFloorOrderStart', 'System')] };
+  assert.equal((await run('floor.started', { evidence: [ev('floor', 'orderStart', { order: '1000003', target: 30 }, NOW)] })).status, 'fail');
+  assert.match((await run('floor.started', { ...sf, evidence: [ev('floor', 'orderStart', { order: '1000003', target: 30 }, NOW)] })).detail, /1000003 is on the line, target 30/);
+  assert.match((await run('floor.countFlow', { flows: [flow('bootcampFloorCount', 'Integration', { active: false })] })).detail, /not active/);
+  assert.equal((await run('floor.confirmFlow', { flows: [flow('bootcampFloorAutoConfirm', 'Integration')] })).status, 'pass');
+
+  const done = ev('floor', 'orderComplete', { order: '1000003', produced: 31, target: 30 }, NOW - 5000);
+  const conf = ev('floor', 'autoConfirm', { order: '1000003', yield: 31, confirmation: '00000014' }, NOW - 4000);
+  assert.match((await run('floor.confirmed', { evidence: [conf] })).detail, /No order completed/);
+  assert.match((await run('floor.confirmed', { evidence: [{ ...done, data: { order: '1000003', produced: 12, target: 30 } }] })).detail, /completion test/);
+  assert.match((await run('floor.confirmed', { evidence: [done] })).detail, /No automatic confirmation/);
+  assert.match((await run('floor.confirmed', { evidence: [{ ...conf, ok: false, data: { order: '1000003', error: { message: 'Order 1000003 is not released' } } }, done] })).detail, /not released/);
+  assert.match((await run('floor.confirmed', { evidence: [conf, done] })).detail, /SAP confirmation 00000014 for order 1000003 \(yield 31\)/);
+});
+
 test('FACTS_TRANSFORM flattens the GraphQL answer; FACTS_QUERY names every id list', async () => {
   const raw = {
     gateways: { edges: [{ node: { id: 'plant-sim-gateway', statusOk: true, statusLastUpdatedAt: '2026-12-03T14:04:00.000Z', applicationVersion: '2026.9.1' } }] },
@@ -201,6 +241,8 @@ test('FACTS_TRANSFORM flattens the GraphQL answer; FACTS_QUERY names every id li
     designs: { edges: [{ node: { id: 'zplLabel_MilkCaseDetroit', active: true, effectiveDeployment: { design: '{"printerDeviceId":"labelsZebraLine1"}' } } }] },
     renders: { edges: [{ node: { id: 'r1', documentDesignId: 'zplLabel_MilkCaseDetroit', createdAt: '2026-12-03T14:00:00Z', metadata: { printed: true, printerDeviceId: 'labelsZebraLine1', source: 'signal' } } }] },
     channels: { edges: [{ node: { id: 'bootcampCheeseAlarms', name: 'x', recipients: { edges: [{ node: { id: 'r' } }] } } }] },
+    models: { edges: [{ node: { id: 'bootcampOrderTracker', name: 'BootcampOrderTracker', moduleId: 'bootcamp301', currentDataModelDeploymentId: 'm1' } }, { node: { id: 'bootcampProductionCount', name: 'BootcampProductionCount', moduleId: 'bootcamp301', currentDataModelDeploymentId: null } }] },
+    transforms: { edges: [{ node: { id: 'bootcampCourseTimes', name: 'bootcampCourseTimes', active: true, effectiveDeploymentId: 't1' } }] },
     evidence: { edges: [{ node: { course: 'oee', kind: 'oeeResult', ok: null, data: '{"oee":0.79}', receivedAt: '2026-12-03T14:04:00.000Z' } }] },
     ticks: { edges: [{ node: { course: 'cord', kind: 'tick', ok: true, data: {}, sourceTime: '2026-12-03T14:03:59.000Z', receivedAt: '2026-12-03T14:04:00.000Z' } }] }
   };
@@ -217,6 +259,9 @@ test('FACTS_TRANSFORM flattens the GraphQL answer; FACTS_QUERY names every id li
   assert.equal(f.evidence[0].data.oee, 0.79);
   assert.equal(f.evidence[0].receivedAt, Date.parse('2026-12-03T14:04:00.000Z'));
   assert.equal(f.evidence[1].sourceTime, Date.parse('2026-12-03T14:03:59.000Z'));
-  for (const v of ['$gw', '$dev', '$fl', '$sc', '$sub', '$subn', '$pk', '$drv', '$ch', '$cn', '$mp']) { assert.ok(FACTS_QUERY.includes(v + ':'), v); }
-  for (const id of ['bootcampOeeCalculator', 'bootcampCordRecorder', 'bootcampAlarmNotifier', 'labelsSignalFoodPlantOpcua', 'simsSapS4OrderList']) { assert.ok(FACT_IDS.flows.includes(id), id); }
+  assert.deepEqual(f.models.map(m => m.deployed), [true, false]);
+  assert.equal(f.transforms[0].deployed, true);
+  for (const v of ['$gw', '$dev', '$fl', '$sc', '$sub', '$subn', '$pk', '$drv', '$ch', '$cn', '$mp', '$md', '$st']) { assert.ok(FACTS_QUERY.includes(v + ':'), v); }
+  for (const id of ['bootcampOeeCalculator', 'bootcampCordRecorder', 'bootcampAlarmNotifier', 'labelsSignalFoodPlantOpcua', 'simsSapS4OrderList',
+    'bootcampFloorOrderPull', 'bootcampFloorOrderStart', 'bootcampFloorCount', 'bootcampFloorAutoConfirm']) { assert.ok(FACT_IDS.flows.includes(id), id); }
 });
