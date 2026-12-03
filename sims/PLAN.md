@@ -52,7 +52,7 @@ strings, same error codes, for every feature we cover.
 | 7 | `modbus-fanuc-robot` | FANUC R-30iB Plus | Modbus TCP | modbus-serial `ServerTCP` |
 
 **The existing `sim/` stays** (recommended, still open in §8). The new core reuses its seeded RNG,
-signal behaviours, P-F failure curves and expression compiler. `ecoat/` can become `opcua-ecoat`
+signal behaviors, P-F failure curves and expression compiler. `ecoat/` can become `opcua-ecoat`
 later.
 
 ## 2. Repo layout and naming
@@ -199,7 +199,7 @@ Detail: [apps/opcua-mes/PROTOCOL.md](apps/opcua-mes/PROTOCOL.md).
 - **Variable dispatch path** for clients that cannot call methods with structure arguments: a
   writable request block (job id, item, quantity, work center, command) and a response block, like
   `sim/`'s `PLC/Cmd/Request`. Every job is also mirrored as plain variables.
-- **Behaviour and preset (≈120 tags + methods):** 4 work centers, a rolling schedule of 20 job
+- **Behavior and preset (≈120 tags + methods):** 4 work centers, a rolling schedule of 20 job
   orders that run, count good and scrap, log downtime, build lot genealogy and quality results;
   operators on shift; OEE inputs. The UI can create, release and cancel jobs.
 - **Faults:** job rejected (spec codes), material shortage, "database offline" (variables go
@@ -314,13 +314,13 @@ Detail: [apps/s7-siemens/PROTOCOL.md](apps/s7-siemens/PROTOCOL.md).
   once), Read Var / Write Var on DB, M, I, Q (and T, C on the 300 only), multi-item requests,
   **SZL reads with fragmented replies** (0x0011, 0x001C, 0x0424, 0x0131 … with records in the
   order the Snap7 client and nmap expect), CPU state.
-- **Per-preset behaviour:**
+- **Per-preset behavior:**
 
   | Preset | Rack / slot | Notes |
   |---|---|---|
   | `siemens-1516-3pn` | 0 / 0 or 1 | PUT/GET must be enabled; non-optimized DBs only; refuses T/C, clock, run/stop control; SZL 0x0011 sends all **5 records** as a real 1500 does (module, hardware, firmware e.g. V2.9.2, memory card, boot loader); 0x001C AS name like `S71500/ET200MP station_1`, copyright `Original Siemens Equipment`, serial `S V-…` |
   | `siemens-1215c` | 0 / 0 or 1 | as above; SZL 0x0011 sends 3 records with the order number in each; firmware e.g. V4.6.0; PDU **240 or 480** (configurable: FW ≤ 3 negotiates 240) |
-  | `siemens-315-2dp` | 0 / 2 | T/C areas, classic behaviour |
+  | `siemens-315-2dp` | 0 / 2 | T/C areas, classic behavior |
 
   Order numbers use the real format `"6ES7 516-3FN02-0AB0 "` (space after 6ES7, one trailing
   space). Peripheral area (PE / PA) and the LTIME, LTOD and ULINT types are supported, since the
@@ -391,7 +391,7 @@ Detail: [apps/modbus-fanuc-robot/PROTOCOL.md](apps/modbus-fanuc-robot/PROTOCOL.m
   `"dout"` (DO coils drive UI, the Rack 0 memory-I/O setup), or `"none"` (monitoring only). Minimum
   pulse width configurable (default 0, real cells use 200–250 ms). The standard UOP handshake works:
   CMDENBL conditions, ENBL, RESET, START / PNS strobe, HOLD, IMSTP.
-- **Behaviour:** a pick-and-place cycle driving positions, PROGRUN, R[1] cycle count, R[2] cycle
+- **Behavior:** a pick-and-place cycle driving positions, PROGRUN, R[1] cycle count, R[2] cycle
   time, R[3]/R[4] good / rejected parts.
 - **Alarms:** readable over Modbus through the 100-word `ALM[]` record (layout confirmed):
   facility id (SRVO 11, INTP 12, SYST 24 confirmed; MOTN 15, PRIO 13, HOST 67 … from manual
@@ -444,7 +444,7 @@ Detail: [apps/modbus-fanuc-robot/PROTOCOL.md](apps/modbus-fanuc-robot/PROTOCOL.m
 | mqtt-auto-plant publisher (`apps/mqtt-auto-plant`) | 172.30.0.94 | — | — | 7094 |
 | auto-broker (Mosquitto for the auto plant) | 172.30.0.95 | 1883 | 1885 | — |
 | bms-building (`apps/bms-building`, building automation controller) | 172.30.0.111 | 502 · 4840 | 5611 · 4911 | 7111 |
-| sap-ecc (SAP ECC 6.0, BAPI / RFC over HTTP, `apps/sap-ecc`) | 172.30.0.121 | 8000 | 8121 | 7121 |
+| sap-ecc (SAP ECC 6.0, classic RFC + BAPI / RFC over HTTP, `apps/sap-ecc`) | 172.30.0.121 | 3300 · 8000 | 3321 · 8121 | 7121 |
 
 No clash with the existing stack (4850–4853, 4860, 5700–5750, 8085, 9000, 8812).
 
@@ -504,10 +504,10 @@ subscriptions were created in the mesIsa95 tenant through its API Explorer, from
 with a topic). Results from the sims' side: **food plant** 11 OPC UA sessions (one per point),
 ~5 req/s; **MES** subscribed to all 12 nodes, ~3.5 req/s; **Logix L83E** read by the Fuuz
 ethernetIpPlc driver at 1 req/s; **MQTT** factory consumed by the Fuuz mqttClient. **Robot (Modbus):**
-the Fuuz modbusTCP driver connects only when the gateway initialises the device and **does not
+the Fuuz modbusTCP driver connects only when the gateway initializes the device and **does not
 reconnect after the device drops** (a sim restart left it failing every scan with "Modbus client is
 disconnected" while its status check still reported OK; toggling the device inactive/active did not
-recover it). Recovery needs a gateway restart: after `docker restart plant-sim-gateway-1` (and `netctl`, which shares its network namespace) the driver re-initialised and the robot is read at 6 req/s with no errors; all five devices were then being read with zero errors and the gateway reported socketActive again. Also found and fixed: the robot sim's motion loop threw
+recover it). Recovery needs a gateway restart: after `docker restart plant-sim-gateway-1` (and `netctl`, which shares its network namespace) the driver re-initialized and the robot is read at 6 req/s with no errors; all five devices were then being read with zero errors and the gateway reported socketActive again. Also found and fixed: the robot sim's motion loop threw
 on every tick once a cycle ended mid-tick (regression test added). The Fuuz mqttSparkplugB driver is an
 edge-node publisher, not a host, so Sparkplug reaches Fuuz only as raw MQTT. Teardown:
 `node tools/fuuz-wire.mjs --teardown --apply` (needs API credentials) or delete ids starting `sims`.
@@ -548,7 +548,7 @@ tenant, no commits or pushes without your OK.
 | Risk | What removes it |
 |---|---|
 | The Fuuz drivers are undocumented: which OPC UA features (methods, events, structures), which Sparkplug role (primary host, listener, plain MQTT), what the Logix and S7 drivers send at connect | Driver list and versions from the gateway (§8), then Wireshark captures in wave 3. Flat mirrors and variable dispatch paths mean nothing is lost if features are missing. |
-| Values still unconfirmed after the deep search: the 5069 product name string on the wire (expected `5069-L330ER/A`), 5580 connection limits and the at-limit Forward Open code; S7 optimized-DB code, behaviour in STOP and on a wrong slot, a real 1200 SZL 0x001C, whether a 1516 negotiates 960; a Haas `/current` capture (alarm format) and any real MAPPS capture; FANUC unit-id policy, exception codes and the R-30iB connection limit | Any capture from a real device, or ROBOGUIDE with R800 for FANUC. Captures go in `test/golden/`. Until then these values are configurable and marked unconfirmed. |
+| Values still unconfirmed after the deep search: the 5069 product name string on the wire (expected `5069-L330ER/A`), 5580 connection limits and the at-limit Forward Open code; S7 optimized-DB code, behavior in STOP and on a wrong slot, a real 1200 SZL 0x001C, whether a 1516 negotiates 960; a Haas `/current` capture (alarm format) and any real MAPPS capture; FANUC unit-id policy, exception codes and the R-30iB connection limit | Any capture from a real device, or ROBOGUIDE with R800 for FANUC. Captures go in `test/golden/`. Until then these values are configurable and marked unconfirmed. |
 | Own stacks (CIP, S7comm) are the largest work and only proven against real clients | Five independent client libraries per stack; strictest parsers (pycomm3, PLC4X) first. |
 | Ignition rebirth loops on small Sparkplug slips; Mosquitto is probably not Sparkplug-aware, so late-joining hosts trigger rebirth storms | TCK in wave 3; rebirth rate limit in the edge layer. |
 | cppagent may not down-level output faithfully to 1.3 for the MAPPS presets (Haas no longer uses it) | Check in wave 2; the Haas-style agent can serve MAPPS too if needed. |

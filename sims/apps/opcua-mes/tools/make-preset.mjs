@@ -80,7 +80,7 @@ for (const w of WCS) {
   W('OEE', 'float32', { unit: '%', range: { min: 0, max: 100 }, decimals: 1, alarms: [{ type: 'lo', limit: 55, deadband: 3, delayS: 300, severity: 400, text: `${w.id} OEE below 55 %`, code: `OEE_LO_${w.key}` }] });
 }
 
-/* job order slots: a job keeps its slot until it is cleared, cancelled or archived */
+/* job order slots: a job keeps its slot until it is cleared, canceled or archived */
 for (let i = 1; i <= SLOTS; i++) {
   const n = String(i).padStart(2, '0');
   const p = `MES/JobOrders/Slot${n}/`;

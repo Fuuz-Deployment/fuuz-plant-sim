@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+ <edmx:DataServices m:DataServiceVersion="2.0">
+  <Schema Namespace="API_MATERIAL_STOCK_SRV" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+   <EntityType Name="A_MaterialStockType">
+    <Key><PropertyRef Name="Material"/></Key>
+    <Property Name="Material" Type="Edm.String" Nullable="false" MaxLength="40"/>
+    <Property Name="MaterialBaseUnit" Type="Edm.String" MaxLength="3"/>
+    <NavigationProperty Name="to_MatlStkInAcctMod" Relationship="API_MATERIAL_STOCK_SRV.assoc_A_MaterialStock_to_MatlStkInAcctMod" FromRole="FromRole_assoc_A_MaterialStock_to_MatlStkInAcctMod" ToRole="ToRole_assoc_A_MaterialStock_to_MatlStkInAcctMod"/>
+   </EntityType>
+   <EntityType Name="A_MatlStkInAcctModType">
+    <Key><PropertyRef Name="Material"/><PropertyRef Name="Plant"/><PropertyRef Name="StorageLocation"/><PropertyRef Name="Batch"/><PropertyRef Name="Supplier"/><PropertyRef Name="Customer"/><PropertyRef Name="WBSElementInternalID"/><PropertyRef Name="SDDocument"/><PropertyRef Name="SDDocumentItem"/><PropertyRef Name="InventorySpecialStockType"/><PropertyRef Name="InventoryStockType"/></Key>
+    <Property Name="Material" Type="Edm.String" Nullable="false" MaxLength="40"/>
+    <Property Name="Plant" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="StorageLocation" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="Batch" Type="Edm.String" Nullable="false" MaxLength="10"/>
+    <Property Name="Supplier" Type="Edm.String" Nullable="false" MaxLength="10"/>
+    <Property Name="Customer" Type="Edm.String" Nullable="false" MaxLength="10"/>
+    <Property Name="WBSElementInternalID" Type="Edm.String" Nullable="false" MaxLength="24"/>
+    <Property Name="SDDocument" Type="Edm.String" Nullable="false" MaxLength="10"/>
+    <Property Name="SDDocumentItem" Type="Edm.String" Nullable="false" MaxLength="6"/>
+    <Property Name="InventorySpecialStockType" Type="Edm.String" Nullable="false" MaxLength="1"/>
+    <Property Name="InventoryStockType" Type="Edm.String" Nullable="false" MaxLength="2"/>
+    <Property Name="MaterialBaseUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="MatlWrhsStkQtyInMatlBaseUnit" Type="Edm.Decimal"/>
+   </EntityType>
+   <Association Name="assoc_A_MaterialStock_to_MatlStkInAcctMod">
+    <End Type="API_MATERIAL_STOCK_SRV.A_MaterialStockType" Multiplicity="1" Role="FromRole_assoc_A_MaterialStock_to_MatlStkInAcctMod"/>
+    <End Type="API_MATERIAL_STOCK_SRV.A_MatlStkInAcctModType" Multiplicity="*" Role="ToRole_assoc_A_MaterialStock_to_MatlStkInAcctMod"/>
+   </Association>
+   <EntityContainer Name="API_MATERIAL_STOCK_SRV_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="json">
+    <EntitySet Name="A_MaterialStock" EntityType="API_MATERIAL_STOCK_SRV.A_MaterialStockType"/>
+    <EntitySet Name="A_MatlStkInAcctMod" EntityType="API_MATERIAL_STOCK_SRV.A_MatlStkInAcctModType"/>
+    <AssociationSet Name="assoc_A_MaterialStock_to_MatlStkInAcctModSet" Association="API_MATERIAL_STOCK_SRV.assoc_A_MaterialStock_to_MatlStkInAcctMod"><End EntitySet="A_MaterialStock" Role="FromRole_assoc_A_MaterialStock_to_MatlStkInAcctMod"/><End EntitySet="A_MatlStkInAcctMod" Role="ToRole_assoc_A_MaterialStock_to_MatlStkInAcctMod"/></AssociationSet>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>

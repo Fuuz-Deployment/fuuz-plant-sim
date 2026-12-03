@@ -64,7 +64,7 @@ Screen ─ (AMR) Form: native mission request (Options inputs, Flow Button)
 - **The page** (`kit.js`, `kit.css`, `page.js`; plain DOM + SVG, no libraries) makes **no API calls** (no fetch, no
   socket, no token). It watches the hidden bridge fields in the screen's DOM (the iframe is same-origin) by their
   `data-data-path` and renders from them.
-- **Layouts** are data, in `devices.mjs`: labels, units, gauges, state colours, trends, Modbus register decoding.
+- **Layouts** are data, in `devices.mjs`: labels, units, gauges, state colors, trends, Modbus register decoding.
 
 ## The Native tab
 

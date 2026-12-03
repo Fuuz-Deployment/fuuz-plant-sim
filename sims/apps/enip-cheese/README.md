@@ -102,6 +102,27 @@ are checked with st-ethernet-ip in `test/fuuz-face.test.mjs`.
 STRING points are Logix `STRING` (LEN DINT + 82 SINT): st-ethernet-ip returns the 88-byte
 structure from a plain `Tag` read; the text is `DATA[0 .. LEN-1]`.
 
+## Production posting (label printing)
+
+Every pallet of 40 good blocks (or `PkgPost.EveryN`) the packaging line posts production into the
+`PkgPost` tag (UDT `PROD_POSTING`) and sets `PkgPost.Request`. Read the context, print the pallet
+label, then write `PkgPost.Ack` = 1: the logic clears Request and Ack and presents the next waiting
+pallet (up to 100 wait).
+
+| Member | Type | Content |
+|---|---|---|
+| `PkgPost.Request` | BOOL | 1 = a pallet posting is waiting |
+| `PkgPost.Ack` | BOOL | write 1 after printing |
+| `PkgPost.Seq` | DINT | posting number |
+| `PkgPost.EveryN` | DINT | blocks per pallet, 0 = 40 |
+| `PkgPost.Blocks` | DINT | blocks (= cases) on this pallet |
+| `PkgPost.NetWeight` | REAL | kg (18.3 kg per block) |
+| `PkgPost.Lot` | STRING | cheddaring lot |
+| `PkgPost.Product` | STRING | `CHEDDAR 40LB BLOCK` |
+| `PkgPost.GoodCount` | DINT | `Pkg.GoodCount` when it fired |
+
+The **Production Posting** page shows the progress, the handshake, *Post now* and every message.
+
 ## Not implemented
 Everything enip-logix does not implement (multi-dimensional arrays, class 1 I/O, module tags).
 The plant is one deterministic-ish model: no separate CIP circuits, no whey processing, no

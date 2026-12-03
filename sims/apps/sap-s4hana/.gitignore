@@ -1,0 +1,3 @@
+node_modules/
+# made by tools/make-seed.mjs (the Docker build and the tests run it)
+data/

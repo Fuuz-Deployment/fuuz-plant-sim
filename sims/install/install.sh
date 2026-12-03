@@ -119,7 +119,7 @@ elif [ "$OS" = Darwin ]; then
     say '    (fewer than 250 employees AND less than USD 10 million annual revenue). Larger organizations need a'
     say '    paid Docker subscription: https://www.docker.com/pricing/  Terms: https://docs.docker.com/subscription/desktop-license/'
     say ''
-    ask 'Install Docker Desktop and accept its licence terms?' || fail 'Docker is required. Install Docker Desktop (or OrbStack / Colima) and run this installer again.'
+    ask 'Install Docker Desktop and accept its license terms?' || fail 'Docker is required. Install Docker Desktop (or OrbStack / Colima) and run this installer again.'
     case "$ARCH" in arm64) DMG_ARCH=arm64;; *) DMG_ARCH=amd64;; esac
     DMG="$(mktemp -d)/Docker.dmg"
     say '    Downloading Docker Desktop (about 700 MB)...'

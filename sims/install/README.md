@@ -30,9 +30,9 @@ or holds a token: the password goes to the gateway's own sign-in only.
 |---|---|
 | A running Docker engine (Docker Desktop, OrbStack, Colima, Rancher Desktop, Podman with the Docker API, Docker Engine) | uses it |
 | Docker Desktop installed, not running | starts it and waits |
-| Nothing, Windows | asks, shows the Docker Desktop licence terms (free under 250 employees and USD 10M revenue), checks virtualization, installs WSL 2 if missing (one restart; the installer resumes after sign-in via RunOnce), installs Docker Desktop silently (`--accept-license --backend=wsl-2`), starts it |
-| Nothing, macOS | asks, shows the licence terms, downloads the right `Docker.dmg` (Apple silicon / Intel), installs with `install --accept-license`, starts it |
-| Nothing, Linux | asks, installs Docker Engine with Docker's script (get.docker.com; free, no Desktop licence), adds the user to the `docker` group |
+| Nothing, Windows | asks, shows the Docker Desktop license terms (free under 250 employees and USD 10M revenue), checks virtualization, installs WSL 2 if missing (one restart; the installer resumes after sign-in via RunOnce), installs Docker Desktop silently (`--accept-license --backend=wsl-2`), starts it |
+| Nothing, macOS | asks, shows the license terms, downloads the right `Docker.dmg` (Apple silicon / Intel), installs with `install --accept-license`, starts it |
+| Nothing, Linux | asks, installs Docker Engine with Docker's script (get.docker.com; free, no Desktop license), adds the user to the `docker` group |
 
 Also checked: 64-bit Windows 10 2004+, 8 GB memory (warning), 10 GB free disk, Linux-containers mode, Compose v2,
 and every host port the simulator publishes (unless it is already this simulator running, i.e. an update).

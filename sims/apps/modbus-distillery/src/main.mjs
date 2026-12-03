@@ -39,7 +39,7 @@ export const meta = {
   ],
   settingsFields: [
     { key: 'wordOrder', label: '32-bit word order', type: 'select', options: [{ value: 'lowFirst', label: 'Low word first (CDAB, default)' }, { value: 'highFirst', label: 'High word first (ABCD)' }], hint: 'Fuuz modbusTCP: swapEndianness false, decode arr[i] = low word' },
-    { key: 'unitIdPolicy', label: 'Unit id', type: 'select', options: [{ value: 'any', label: 'Answer any unit id (Productivity behaviour)' }, { value: 'strict', label: 'Only the unit id below (others get no reply)' }] },
+    { key: 'unitIdPolicy', label: 'Unit id', type: 'select', options: [{ value: 'any', label: 'Answer any unit id (Productivity behavior)' }, { value: 'strict', label: 'Only the unit id below (others get no reply)' }] },
     { key: 'unitId', label: 'Unit id', type: 'number' },
     { key: 'unmapped', label: 'Unmapped addresses', type: 'select', options: [{ value: 'range', label: 'Gaps read 0, beyond the map exception 02' }, { value: 'zero', label: 'Read 0, writes ignored' }, { value: 'exception', label: 'Always exception 02' }] },
     { key: 'maxConnections', label: 'Max connections', type: 'number', hint: 'When full, the oldest connection is closed' },

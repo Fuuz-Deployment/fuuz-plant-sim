@@ -43,6 +43,8 @@ const UDTS = {
     m('AlarmCode', 'DINT'), m('AlarmText', S), m('AlarmCount', 'DINT'), m('AlarmWord1', 'DINT'), m('AlarmWord2', 'DINT'),
     m('YieldPct', 'REAL'), m('YieldAvgPct', 'REAL'), m('MilkToVats', 'REAL'), m('CheeseMade', 'REAL'), m('Whey', 'REAL'),
     m('WheyTankLevel', 'REAL'), m('BatchesToday', 'DINT'), m('Shift', 'SINT'), m('Heartbeat', 'DINT')] },
+  PROD_POSTING: { description: 'Production posting for label printing: Request / Ack handshake and the posting context', members: [
+    m('Request', 'BOOL'), m('Ack', 'BOOL'), m('Seq', 'DINT'), m('EveryN', 'DINT'), m('Blocks', 'DINT'), m('NetWeight', 'REAL'), m('Lot', S), m('Product', S), m('GoodCount', 'DINT')] },
   HMI_CMD: { description: 'HMI command bits (momentary: the logic resets them)', members: [
     m('StartFills', 'BOOL'), m('StopFills', 'BOOL'), m('FaultReset', 'BOOL'), m('AckAll', 'BOOL'), m('HTST_CIP', 'BOOL'), m('VatHold', 'DINT'), m('VatResume', 'DINT')] }
 };
@@ -58,7 +60,8 @@ const BASE_TAGS = {
   Room1: { type: 'RIPENING_ROOM', access: 'ReadWrite' }, Room2: { type: 'RIPENING_ROOM', access: 'ReadWrite' }, Room3: { type: 'RIPENING_ROOM', access: 'ReadWrite' },
   Pkg: { type: 'PACKAGING_LINE', access: 'ReadWrite' },
   Plant: { type: 'PLANT_STATUS' },
-  HMI: { type: 'HMI_CMD', access: 'ReadWrite' }
+  HMI: { type: 'HMI_CMD', access: 'ReadWrite' },
+  PkgPost: { type: 'PROD_POSTING', access: 'ReadWrite' }
 };
 
 const tags = [];
@@ -215,6 +218,31 @@ P('Quality', 'REAL', { unit: '%' });
 P('OEE', 'REAL', { unit: '%' });
 T('Pkg_ShiftGood', 'Program:Packaging.ShiftGood', 'DINT', { description: 'Good blocks this shift' });
 
+/* ── Production posting (label printing): every pallet of 40 blocks, PkgPost.Request = 1 until a client writes PkgPost.Ack = 1 ── */
+const PP = (sig, type, extra) => T(`PkgPost_${sig}`, `PkgPost.${sig}`, type, extra);
+PP('Request', 'BOOL', { description: '1 = a pallet posting is waiting: read PkgPost, print, then write PkgPost.Ack = 1' });
+PP('Ack', 'BOOL', { writable: true, description: 'Write 1 after printing; the logic resets it' });
+PP('Seq', 'DINT', { description: 'Posting number' });
+PP('EveryN', 'DINT', { writable: true, unit: 'blocks', description: 'Blocks per pallet posting; 0 = 40' });
+PP('Blocks', 'DINT', { unit: 'blocks' });
+PP('NetWeight', 'REAL', { unit: 'kg' });
+PP('Lot', 'STRING');
+PP('Product', 'STRING');
+PP('GoodCount', 'DINT', { description: 'Pkg.GoodCount when the posting fired' });
+const POSTINGS = [{
+  id: 'PkgPalletLabel', name: 'Packaging pallet label',
+  description: 'Every 40 good blocks (one pallet, or PkgPost.EveryN): blocks, net weight, lot and product, with the PkgPost.Request / PkgPost.Ack handshake.',
+  counter: 'Pkg_GoodCount', everyN: 40, everyNTag: 'PkgPost_EveryN', seq: 'PkgPost_Seq', request: 'PkgPost_Request', ack: 'PkgPost_Ack',
+  fields: [
+    { name: 'Blocks', expr: 'qty', tag: 'PkgPost_Blocks' },
+    { name: 'Cases', expr: 'qty' },
+    { name: 'NetWeightKg', expr: 'round(qty * 18.3 * 10) / 10', tag: 'PkgPost_NetWeight' },
+    { name: 'Lot', expr: 'Ched_LotID', tag: 'PkgPost_Lot' },
+    { name: 'Product', expr: "'CHEDDAR 40LB BLOCK'", tag: 'PkgPost_Product' },
+    { name: 'GoodCount', expr: 'count', tag: 'PkgPost_GoodCount' }
+  ]
+}];
+
 /* ── Plant ── */
 const L = (sig, type, extra) => T(`Plant_${sig}`, `Plant.${sig}`, type, extra);
 L('AlarmCode', 'DINT', { description: 'Code of the most severe active alarm (0 = none)' });
@@ -326,6 +354,7 @@ const preset = {
   tags,
   alarms: ALARMS,
   scenarios: SCENARIOS,
+  postings: POSTINGS,
   randomFaults: [{ target: 'device', type: 'latency', params: { ms: 400, jitterMs: 200 }, mtbfS: 7200, durationS: { min: 20, max: 90 }, enabled: false }],
   settings: SETTINGS
 };

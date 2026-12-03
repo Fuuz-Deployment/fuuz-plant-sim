@@ -1,0 +1,431 @@
+/*
+ * odata.mjs: a small OData V2 engine for the simulator's services, driven by service/schema.json and the set
+ * handlers in services.mjs.
+ *
+ *   GET   service document, $metadata, entity sets, entities by key, navigation, properties ($value), $count
+ *         $filter $select $expand (nested, a/b) $orderby $top $skip $inlinecount=allpages $format=json
+ *   POST  create (deep insert through navigation properties), function imports (m:HttpMethod POST)
+ *   PATCH / MERGE / PUT    update, If-Match required (428 without, 412 on a stale ETag)
+ *   DELETE where a set allows it
+ *   $batch multipart/mixed with change sets (all or nothing), answered 202
+ *
+ * Answers are V2 JSON: { d: … } / { d: { results, __count } }, __metadata { id, uri, type, etag }, navigation
+ * __deferred, decimals as strings, dates /Date(ms)/. Errors are SAP Gateway's error JSON. Warnings of a successful
+ * write come back in the sap-message header.
+ */
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { ODataError, errorBody, toJson, fromJson } from './edm.mjs';
+import { compileFilter, parseKey, keyEquals } from './filter.mjs';
+import { etagOf } from './world.mjs';
+
+export const ODATA_ROOT = '/sap/opu/odata/sap/';
+const STATUS_TEXT = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 412: 'Precondition Failed', 428: 'Precondition Required', 500: 'Internal Server Error', 501: 'Not Implemented' };
+
+export class Engine {
+  /* world: { S } (the state, replaced on rollback); handlers: services.mjs; metadataDir: service/*.xml */
+  constructor({ schema, handlers, world, metadataDir, clock = () => Date.now() }) {
+    this.schema = schema; this.handlers = handlers; this.world = world; this.clock = clock;
+    this.xml = Object.fromEntries(Object.keys(schema.services).map(s => [s, fs.readFileSync(`${metadataDir}/${s}.xml`, 'utf8')]));
+    this.props = {};
+    for (const [srv, d] of Object.entries(schema.services)) {
+      for (const [set, t] of Object.entries(d.sets)) { this.props[`${srv}/${set}`] = new Map(t.props.map(p => [p.name, p])); }
+    }
+  }
+  services() { return Object.keys(this.schema.services); }
+
+  /* req: { method, service, path, query: URLSearchParams, headers (lower-case), body, user: { user, role }, origin } */
+  async handle(req) {
+    try {
+      return await this.dispatch(req);
+    } catch (e) {
+      if (!(e instanceof ODataError)) { e = new ODataError(500, '/IWBEP/CM_MGW_RT/500', `Internal error: ${e.message}`); }
+      return { status: e.status, headers: { 'content-type': 'application/json', ...e.headers }, body: errorBody(e, req.service) };
+    }
+  }
+
+  async dispatch(req) {
+    const srv = this.schema.services[req.service];
+    const segs = splitPath(req.path);
+    const method = req.method === 'HEAD' ? 'GET' : req.method;
+    if (!segs.length) {
+      if (method !== 'GET') { throw new ODataError(405, '/IWBEP/CM_MGW_RT/021', 'Method not allowed on the service document'); }
+      return json(200, { d: { EntitySets: Object.keys(srv.sets) } });
+    }
+    const first = segs[0];
+    if (first.name === '$metadata') { return { status: 200, headers: { 'content-type': 'application/xml' }, body: this.xml[req.service] }; }
+    if (first.name === '$batch') {
+      if (method !== 'POST') { throw new ODataError(405, '/IWBEP/CM_MGW_RT/021', '$batch requires POST'); }
+      return this.batch(req);
+    }
+    const fn = srv.functionImports.find(f => f.name === first.name);
+    if (fn) { return this.functionImport(req, srv, fn, method); }
+    const setDef = srv.sets[first.name];
+    if (!setDef) { throw new ODataError(404, '/IWBEP/CM_MGW_RT/020', `Resource not found for segment '${first.name}'`); }
+    const H = this.handlers[req.service].sets[first.name] || {};
+    const S = this.world.S;
+    const fmt = req.query.get('$format');
+    if (fmt && !/^json$/i.test(fmt)) { throw new ODataError(415, '/IWBEP/CM_MGW_RT/018', `Format '${fmt}' is not supported; use $format=json`); }
+
+    /* walk: set -> (key) -> nav -> (key) ... */
+    let cur = { set: first.name, def: setDef, rows: () => H.rows(S), entity: null, many: true };
+    if (first.key !== undefined) { cur = { ...cur, entity: this.byKey(req.service, cur, first.key), many: false }; }
+    let tail = null;
+    for (const seg of segs.slice(1)) {
+      if (seg.name === '$value' && tail && tail.prop) { continue; }
+      if (seg.name === '$count' || seg.name === '$value') { tail = seg.name; continue; }
+      if (!cur.entity) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/020', `Segment '${seg.name}' needs a key on '${cur.set}'`); }
+      const nav = cur.def.navs.find(n => n.name === seg.name);
+      if (nav) {
+        const src = cur.entity;
+        const def = srv.sets[nav.target];
+        const rows = () => this.navRows(req.service, nav, src);
+        cur = { set: nav.target, def, rows, entity: null, many: nav.many, parent: src, nav };
+        if (!nav.many) { cur.entity = rows()[0] || null; if (!cur.entity) { return json(200, { d: null }); } }
+        if (seg.key !== undefined) { cur = { ...cur, entity: this.byKey(req.service, cur, seg.key), many: false }; }
+        continue;
+      }
+      const prop = cur.def.props.find(p => p.name === seg.name);
+      if (prop) { tail = { prop }; continue; }
+      throw new ODataError(404, '/IWBEP/CM_MGW_RT/020', `Resource not found for segment '${seg.name}'`);
+    }
+
+    if (method === 'GET') {
+      if (tail && tail.prop) {
+        const v = toJson(tail.prop.type, cur.entity[tail.prop.name]);
+        if (segs.at(-1).name === '$value') { return { status: 200, headers: { 'content-type': 'text/plain' }, body: v === null ? '' : String(v) }; }
+        return json(200, { d: { [tail.prop.name]: v } });
+      }
+      if (cur.many && !cur.entity) {
+        let rows = this.query(req, cur);
+        if (tail === '$count') { return { status: 200, headers: { 'content-type': 'text/plain' }, body: String(rows.total) }; }
+        const out = { results: rows.page.map(r => this.serialize(req, cur.set, r)) };
+        if (rows.count) { out.__count = String(rows.total); }
+        return json(200, { d: out });
+      }
+      if (tail === '$count') { return { status: 200, headers: { 'content-type': 'text/plain' }, body: '1' }; }
+      return json(200, { d: this.serialize(req, cur.set, cur.entity) }, { etag: etagOf(cur.entity) });
+    }
+    const handler = this.handlers[req.service].sets[cur.set] || {};
+    if (method === 'POST') {
+      if (cur.entity && !cur.many) { throw new ODataError(405, '/IWBEP/CM_MGW_RT/021', 'POST is not allowed on a single entity'); }
+      if (!handler.create) { throw notImplemented(cur.set, 'CREATE_ENTITY'); }
+      this.mustWrite(req);
+      const body = this.readBody(req, req.service, cur.set);
+      if (cur.parent) { for (const [f, t] of Object.entries(cur.nav.on)) { body[t] = cur.parent[f]; } }
+      const r = this.write(() => handler.create(this.world.S, this.ctx(req), body));
+      const ent = this.serialize(req, cur.set, r.row, { expand: deepExpand(body, cur.def) });
+      return json(201, { d: ent }, { etag: etagOf(r.row), location: ent.__metadata.uri, ...sapMessage(r.warnings) });
+    }
+    if (['PATCH', 'MERGE', 'PUT'].includes(method)) {
+      if (!cur.entity) { throw new ODataError(405, '/IWBEP/CM_MGW_RT/021', `${method} needs an entity key`); }
+      if (!handler.update) { throw notImplemented(cur.set, 'UPDATE_ENTITY'); }
+      this.mustWrite(req);
+      this.checkEtag(req, cur.entity);
+      const body = this.readBody(req, req.service, cur.set, { forbidNav: true });
+      for (const k of cur.def.keys) { if (k in body && !keyEquals(body[k], cur.entity[k])) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/024', `Key property '${k}' cannot be changed`, { target: k }); } delete body[k]; }
+      const key = keyOf(cur.def, cur.entity);
+      const r = this.write(() => handler.update(this.world.S, this.ctx(req), this.refind(req.service, cur.set, key), body));
+      return { status: 204, headers: { etag: etagOf(r.row), ...sapMessage(r.warnings) }, body: '' };
+    }
+    if (method === 'DELETE') {
+      if (!cur.entity) { throw new ODataError(405, '/IWBEP/CM_MGW_RT/021', 'DELETE needs an entity key'); }
+      if (!handler.remove) { throw notImplemented(cur.set, 'DELETE_ENTITY'); }
+      this.mustWrite(req);
+      this.checkEtag(req, cur.entity);
+      const key = keyOf(cur.def, cur.entity);
+      const r = this.write(() => handler.remove(this.world.S, this.ctx(req), this.refind(req.service, cur.set, key)));
+      return { status: 204, headers: sapMessage(r?.warnings), body: '' };
+    }
+    throw new ODataError(405, '/IWBEP/CM_MGW_RT/021', `Method ${method} is not supported`);
+  }
+
+  ctx(req) { return { user: req.user.user, now: this.clock() }; }
+  mustWrite(req) {
+    if (req.user.role !== 'full') { throw new ODataError(403, '/IWBEP/CM_MGW_RT/003', `User ${req.user.user} is not authorized to change data in service ${req.service}`); }
+  }
+  /* run a change on the state; any error puts the state back as it was */
+  write(fn) {
+    const snap = structuredClone(this.world.S);
+    try { return fn(); } catch (e) { this.world.S = snap; throw e; }
+  }
+  checkEtag(req, row) {
+    const m = req.headers['if-match'];
+    if (!m) { throw new ODataError(428, '/IWBEP/CM_MGW_RT/098', 'Precondition required: send the entity\'s ETag in If-Match'); }
+    if (m.trim() !== '*' && !m.split(',').map(s => s.trim()).includes(etagOf(row))) {
+      throw new ODataError(412, '/IWBEP/CM_MGW_RT/099', 'Precondition failed: the entity was changed by someone else since it was read (ETag mismatch)');
+    }
+  }
+  refind(srv, set, key) { return this.handlers[srv].sets[set].rows(this.world.S).find(r => Object.entries(key).every(([k, v]) => keyEquals(r[k], v))); }
+
+  byKey(srv, cur, keyText) {
+    const k = parseKey(keyText, cur.def.keys);
+    const row = cur.rows().find(r => cur.def.keys.every(name => keyEquals(r[name], k[name])));
+    if (!row) { throw new ODataError(404, '/IWBEP/CM_MGW_RT/020', `Resource not found for segment '${cur.def.type}'`, { target: cur.set }); }
+    return row;
+  }
+  navRows(srv, nav, src) {
+    const rows = this.handlers[srv].sets[nav.target].rows(this.world.S);
+    return rows.filter(r => Object.entries(nav.on).every(([f, t]) => keyEquals(r[t], src[f])));
+  }
+
+  query(req, cur) {
+    const q = req.query;
+    let rows = [...cur.rows()];
+    const props = this.props[`${req.service}/${cur.set}`];
+    const f = q.get('$filter');
+    if (f) { const pred = compileFilter(f, props, cur.def.type); rows = rows.filter(pred); }
+    const total = rows.length;
+    const ob = q.get('$orderby');
+    const order = ob ? ob.split(',').map(s => s.trim().split(/\s+/)).map(([p, dir]) => {
+      if (!props.has(p)) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/021', `Property '${p}' not found in type '${cur.def.type}'`); }
+      return [p, /^desc$/i.test(dir || '') ? -1 : 1];
+    }) : cur.def.keys.map(k => [k, 1]);
+    rows.sort((a, b) => { for (const [p, d] of order) { const c = cmp(a[p], b[p]); if (c) { return c * d; } } return 0; });
+    const int = (name, dflt) => { const v = q.get(name); if (v === null) { return dflt; } if (!/^\d+$/.test(v)) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/021', `Invalid value '${v}' for ${name}`); } return +v; };
+    const skip = int('$skip', 0), top = int('$top', Infinity);
+    const ic = q.get('$inlinecount');
+    if (ic && !['allpages', 'none'].includes(ic)) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/021', `Invalid value '${ic}' for $inlinecount`); }
+    return { page: rows.slice(skip, skip + top), total, count: ic === 'allpages' };
+  }
+
+  readBody(req, srv, set, { forbidNav = false } = {}) {
+    let raw;
+    try { raw = req.body ? JSON.parse(req.body) : {}; } catch { throw new ODataError(400, '/IWBEP/CM_MGW_RT/004', 'Malformed request body: not valid JSON'); }
+    if (raw && typeof raw === 'object' && raw.d && typeof raw.d === 'object' && !Array.isArray(raw.d)) { raw = raw.d; }
+    return this.canon(srv, set, raw, forbidNav);
+  }
+  canon(srv, set, raw, forbidNav) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/004', 'Malformed request body: expected a JSON object'); }
+    const def = this.schema.services[srv].sets[set];
+    const props = this.props[`${srv}/${set}`];
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (k.startsWith('__')) { continue; }
+      const nav = def.navs.find(n => n.name === k);
+      if (nav) {
+        if (forbidNav) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/021', `Navigation property '${k}' cannot be changed with this request`); }
+        const list = Array.isArray(v) ? v : Array.isArray(v?.results) ? v.results : v ? [v] : [];
+        out[k] = list.map(x => this.canon(srv, nav.target, x, true));
+        continue;
+      }
+      const p = props.get(k);
+      if (!p) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/021', `Property '${k}' is invalid for type '${def.type}'`, { target: k }); }
+      out[k] = fromJson(p, v);
+    }
+    return out;
+  }
+
+  serialize(req, set, row, { expand: forced } = {}) {
+    const srv = this.schema.services[req.service];
+    const def = srv.sets[set];
+    const sel = tree(req.query.get('$select'));
+    const exp = forced || tree(req.query.get('$expand'));
+    const walk = (set, def, row, sel, exp) => {
+      const uri = `${req.origin}${ODATA_ROOT}${req.service}/${set}(${keyText(def, row)})`;
+      const o = { __metadata: { id: uri, uri, type: `${req.service}.${def.type}`, etag: etagOf(row) } };
+      const all = !sel || sel['*'];
+      for (const p of def.props) { if (all || sel[p.name]) { o[p.name] = toJson(p.type, row[p.name]); } }
+      for (const n of def.navs) {
+        if (exp && exp[n.name]) {
+          const tdef = srv.sets[n.target];
+          const rows = this.navRows(req.service, n, row).sort((a, b) => { for (const k of tdef.keys) { const c = cmp(a[k], b[k]); if (c) { return c; } } return 0; });
+          const sub = sel && sel[n.name] && Object.keys(sel[n.name]).length ? sel[n.name] : null;
+          const items = rows.map(r => walk(n.target, tdef, r, sub, exp[n.name]));
+          o[n.name] = n.many ? { results: items } : (items[0] || null);
+        } else if (all || sel[n.name]) {
+          o[n.name] = { __deferred: { uri: `${uri}/${n.name}` } };
+        }
+      }
+      if (sel) {
+        for (const k of Object.keys(sel)) {
+          if (k !== '*' && !def.props.some(p => p.name === k) && !def.navs.some(n => n.name === k)) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/021', `Property '${k}' not found in type '${def.type}'`); }
+        }
+      }
+      return o;
+    };
+    if (exp) { for (const k of Object.keys(exp)) { checkNavPath(srv, def, k, exp[k]); } }
+    return walk(set, def, row, sel, exp);
+  }
+
+  async functionImport(req, srv, fn, method) {
+    if (method !== fn.method) { throw new ODataError(405, '/IWBEP/CM_MGW_RT/021', `Function import ${fn.name} must be called with ${fn.method}`); }
+    const params = {};
+    for (const p of fn.params) {
+      const raw = req.query.get(p.name);
+      if (raw === null) {
+        if (!p.nullable) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/021', `Parameter '${p.name}' of function import ${fn.name} is missing`, { target: p.name }); }
+        continue;
+      }
+      params[p.name] = fromJson(p, literal(raw, p.type));
+    }
+    for (const k of req.query.keys()) { if (!k.startsWith('$') && !k.startsWith('sap-') && !fn.params.some(p => p.name === k)) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/021', `Parameter '${k}' is not a parameter of function import ${fn.name}`); } }
+    const impl = this.handlers[req.service].functions?.[fn.name];
+    if (!impl) { throw notImplemented(fn.name, 'FUNCTION'); }
+    if (fn.method !== 'GET') { this.mustWrite(req); }
+    const r = this.write(() => impl(this.world.S, this.ctx(req), params));
+    return json(200, { d: this.serialize({ ...req, query: new URLSearchParams() }, fn.returns, r.row) }, sapMessage(r.warnings));
+  }
+
+  /* multipart/mixed $batch */
+  async batch(req) {
+    const ct = req.headers['content-type'] || '';
+    const boundary = /boundary=("?)([^";]+)\1/i.exec(ct)?.[2];
+    if (!/^multipart\/mixed/i.test(ct) || !boundary) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/004', '$batch needs Content-Type multipart/mixed with a boundary'); }
+    const outB = `batch_${crypto.randomUUID()}`;
+    const out = [];
+    for (const part of parseMultipart(req.body || '', boundary)) {
+      const pct = part.headers['content-type'] || '';
+      const cs = /boundary=("?)([^";]+)\1/i.exec(pct)?.[2];
+      if (/^multipart\/mixed/i.test(pct) && cs) {
+        const snap = structuredClone(this.world.S);
+        const answers = [];
+        let failed = null;
+        for (const sub of parseMultipart(part.body, cs)) {
+          const r = await this.inner(req, sub.body, true);
+          if (r.status >= 400) { failed = r; break; }
+          answers.push({ r, id: sub.headers['content-id'] });
+        }
+        if (failed) {
+          this.world.S = snap;
+          out.push(httpPart(failed));
+        } else {
+          const csB = `changeset_${crypto.randomUUID()}`;
+          out.push(`Content-Type: multipart/mixed; boundary=${csB}\r\n\r\n` + answers.map(a => `--${csB}\r\n${httpPart(a.r, a.id)}`).join('\r\n') + `\r\n--${csB}--`);
+        }
+      } else {
+        out.push(httpPart(await this.inner(req, part.body, false)));
+      }
+    }
+    const body = out.map(p => `--${outB}\r\n${p}`).join('\r\n') + `\r\n--${outB}--\r\n`;
+    return { status: 202, headers: { 'content-type': `multipart/mixed; boundary=${outB}` }, body };
+  }
+  async inner(req, text, inChangeset) {
+    const [head, ...rest] = text.split(/\r?\n\r?\n/);
+    const lines = head.split(/\r?\n/);
+    const m = /^(GET|POST|PUT|PATCH|MERGE|DELETE)\s+(.+?)\s+HTTP\/1\.[01]$/i.exec(lines[0].trim());
+    if (!m) { return { status: 400, headers: { 'content-type': 'application/json' }, body: errorBody(new ODataError(400, '/IWBEP/CM_MGW_RT/004', `Invalid request line in $batch part: '${lines[0].slice(0, 80)}'`), req.service) }; }
+    const headers = {};
+    for (const l of lines.slice(1)) { const i = l.indexOf(':'); if (i > 0) { headers[l.slice(0, i).trim().toLowerCase()] = l.slice(i + 1).trim(); } }
+    const method = m[1].toUpperCase();
+    if (inChangeset && method === 'GET') {
+      return { status: 400, headers: { 'content-type': 'application/json' }, body: errorBody(new ODataError(400, '/IWBEP/CM_MGW_RT/021', 'GET is not allowed inside a change set'), req.service) };
+    }
+    let target = m[2];
+    const root = `${ODATA_ROOT}${req.service}/`;
+    if (/^https?:/.test(target)) { target = new URL(target).pathname + new URL(target).search; }
+    if (target.startsWith(root)) { target = target.slice(root.length); }
+    target = target.replace(/^\//, '');
+    const qi = target.indexOf('?');
+    const path = '/' + (qi < 0 ? target : target.slice(0, qi));
+    const query = new URLSearchParams(qi < 0 ? '' : target.slice(qi + 1));
+    return this.handle({ ...req, method, path: decodeURIComponent(path), query, headers: { ...req.headers, ...headers }, body: rest.join('\r\n\r\n').replace(/\r?\n$/, '') });
+  }
+}
+
+const json = (status, body, headers = {}) => ({ status, headers: { 'content-type': 'application/json', ...headers }, body });
+const notImplemented = (set, op) => new ODataError(501, '/IWBEP/CM_MGW_RT/001', `Method '${set.toUpperCase()}_${op}' not implemented in data provider class`);
+
+export function sapMessage(warnings) {
+  if (!warnings || !warnings.length) { return {}; }
+  const [w, ...rest] = warnings;
+  const one = x => ({ code: x.code, message: x.message, target: x.target || '', severity: x.severity || 'warning' });
+  return { 'sap-message': JSON.stringify({ ...one(w), details: rest.map(one) }) };
+}
+
+function httpPart(r, id) {
+  const body = typeof r.body === 'string' ? r.body : JSON.stringify(r.body);
+  const hs = Object.entries(r.headers || {}).map(([k, v]) => `${k}: ${v}`).join('\r\n');
+  return `Content-Type: application/http\r\nContent-Transfer-Encoding: binary\r\n${id ? `Content-ID: ${id}\r\n` : ''}\r\nHTTP/1.1 ${r.status} ${STATUS_TEXT[r.status] || ''}\r\n${hs}${hs ? '\r\n' : ''}content-length: ${Buffer.byteLength(body)}\r\ndataserviceversion: 2.0\r\n\r\n${body}`;
+}
+
+export function parseMultipart(body, boundary) {
+  const parts = [];
+  const chunks = body.split(`--${boundary}`);
+  for (const c of chunks.slice(1)) {
+    if (c.startsWith('--')) { break; }
+    const t = c.replace(/^\r?\n/, '');
+    const i = t.search(/\r?\n\r?\n/);
+    const headText = i < 0 ? t : t.slice(0, i);
+    const rest = i < 0 ? '' : t.slice(i).replace(/^\r?\n\r?\n/, '');
+    const headers = {};
+    for (const l of headText.split(/\r?\n/)) { const k = l.indexOf(':'); if (k > 0) { headers[l.slice(0, k).trim().toLowerCase()] = l.slice(k + 1).trim(); } }
+    parts.push({ headers, body: rest.replace(/\r?\n$/, '') });
+  }
+  return parts;
+}
+
+/* "A_Set('x')/to_Nav" -> [{ name, key }] ; quotes may hold '/' and ')' */
+export function splitPath(p) {
+  const s = p.replace(/^\/+/, '');
+  const out = [];
+  let i = 0;
+  while (i < s.length) {
+    let name = '';
+    while (i < s.length && s[i] !== '(' && s[i] !== '/') { name += s[i++]; }
+    let key;
+    if (s[i] === '(') {
+      i++;
+      let depth = 1, q = false;
+      key = '';
+      while (i < s.length) {
+        const c = s[i++];
+        if (c === "'") { q = !q; }
+        if (!q && c === '(') { depth++; }
+        if (!q && c === ')') { depth--; if (!depth) { break; } }
+        key += c;
+      }
+    }
+    if (s[i] === '/') { i++; }
+    if (name || key !== undefined) { out.push({ name, key }); }
+  }
+  return out;
+}
+
+const tree = text => {
+  if (!text) { return null; }
+  const t = {};
+  for (const path of text.split(',').map(s => s.trim()).filter(Boolean)) {
+    let n = t;
+    for (const seg of path.split('/')) { n = n[seg] = n[seg] || {}; }
+  }
+  return t;
+};
+function checkNavPath(srv, def, name, sub) {
+  const nav = def.navs.find(n => n.name === name);
+  if (!nav) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/021', `Navigation property '${name}' not found in type '${def.type}'`); }
+  for (const k of Object.keys(sub)) { checkNavPath(srv, srv.sets[nav.target], k, sub[k]); }
+}
+const deepExpand = (body, def) => { const e = {}; for (const n of def.navs) { if (n.name in body) { e[n.name] = {}; } } return Object.keys(e).length ? e : null; };
+
+function cmp(a, b) {
+  if (a === b) { return 0; }
+  if (a === null || a === undefined) { return -1; }
+  if (b === null || b === undefined) { return 1; }
+  if (typeof a === 'string' && typeof b === 'string' && /^\d+$/.test(a) && /^\d+$/.test(b)) { const x = BigInt(a), y = BigInt(b); return x < y ? -1 : x > y ? 1 : 0; }
+  return a < b ? -1 : 1;
+}
+const keyOf = (def, row) => Object.fromEntries(def.keys.map(k => [k, row[k]]));
+const lit = (p, v) => {
+  switch (p.type) {
+    case 'Edm.Guid': return `guid'${v}'`;
+    case 'Edm.Int32': case 'Edm.Byte': case 'Edm.Int16': return String(v);
+    case 'Edm.DateTime': return `datetime'${new Date(v).toISOString().slice(0, 19)}'`;
+    default: return `'${encodeURIComponent(String(v ?? '').replace(/'/g, "''")).replace(/%2F/gi, '%2F')}'`;
+  }
+};
+function keyText(def, row) {
+  const props = new Map(def.props.map(p => [p.name, p]));
+  if (def.keys.length === 1) { return lit(props.get(def.keys[0]), row[def.keys[0]]); }
+  return def.keys.map(k => `${k}=${lit(props.get(k), row[k])}`).join(',');
+}
+/* a function import parameter in the URL: 'text', 123, guid'…', datetime'…', or bare text (lenient) */
+function literal(raw, type) {
+  let m = /^'(.*)'$/s.exec(raw);
+  if (m) { return m[1].replace(/''/g, "'"); }
+  m = /^(guid|datetime|datetimeoffset|time)'(.*)'$/s.exec(raw);
+  if (m) { return m[2]; }
+  if (/Decimal|Double|Int|Byte/.test(type) && /^-?\d+(\.\d+)?[mMdD]?$/.test(raw)) { return Number(raw.replace(/[mMdD]$/, '')); }
+  if (type === 'Edm.Boolean') { return raw === 'true'; }
+  return raw;
+}

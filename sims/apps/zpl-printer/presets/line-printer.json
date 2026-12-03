@@ -1,0 +1,62 @@
+{
+  "title": "Line label printer (4 in, 203 dpi, raw TCP 9100)",
+  "description": "A 4-inch industrial thermal transfer label printer at the end of line 1. It prints every ZPL format sent to port 9100 and keeps the last 50 labels. Paper out, ribbon out, head open and paused hold formats in the receive buffer; offline refuses connections.",
+  "device": {
+    "name": "LP-LINE1",
+    "description": "End-of-line label printer, line 1 (Fuuz device labelsZebraLine1)",
+    "identity": { "vendor": "Generic", "model": "ZPL-SIM-203", "serial": "LP1-26-000126", "firmware": "SIM1.0.0" },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261203",
+    "run": "run"
+  },
+  "settings": { "dpi": 203, "widthIn": 4, "lengthIn": 6, "printMsPerLabel": 400, "keepLabels": 50, "maxQueue": 100, "maxClients": 8, "thermalTransfer": true },
+  "model": {
+    "initial": "Ready",
+    "states": {
+      "Ready": {},
+      "Printing": {},
+      "Paused": {},
+      "PaperOut": {},
+      "RibbonOut": {},
+      "HeadOpen": {},
+      "Offline": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    { "id": "Status", "name": "Printer.Status", "description": "READY, PRINTING, PAUSED, PAPER OUT, RIBBON OUT, HEAD OPEN or OFFLINE", "dataType": "string", "generator": { "type": "manual", "value": "READY" }, "address": {} },
+    { "id": "PaperOut", "name": "Condition.PaperOut", "description": "Media out: formats are held in the receive buffer until cleared", "dataType": "bool", "writable": true, "generator": { "type": "manual", "value": false }, "address": { "hs": "1.b" },
+      "alarms": [ { "type": "discrete", "on": true, "code": "PAPER_OUT", "text": "Paper out: load labels", "severity": 700, "category": "equipment" } ] },
+    { "id": "RibbonOut", "name": "Condition.RibbonOut", "description": "Ribbon out (thermal transfer mode): formats are held until cleared", "dataType": "bool", "writable": true, "generator": { "type": "manual", "value": false }, "address": { "hs": "2.p" },
+      "alarms": [ { "type": "discrete", "on": true, "code": "RIBBON_OUT", "text": "Ribbon out: load ribbon", "severity": 700, "category": "equipment" } ] },
+    { "id": "HeadOpen", "name": "Condition.HeadOpen", "description": "Printhead open: formats are held until it is closed", "dataType": "bool", "writable": true, "generator": { "type": "manual", "value": false }, "address": { "hs": "2.o" },
+      "alarms": [ { "type": "discrete", "on": true, "code": "HEAD_OPEN", "text": "Printhead open: close the head", "severity": 700, "category": "equipment" } ] },
+    { "id": "Paused", "name": "Condition.Paused", "description": "Paused by the operator (or ~PP); ~PS resumes. Formats are held until resumed", "dataType": "bool", "writable": true, "generator": { "type": "manual", "value": false }, "address": { "hs": "1.c" },
+      "alarms": [ { "type": "discrete", "on": true, "code": "PAUSED", "text": "Printer paused", "severity": 300, "category": "operator" } ] },
+    { "id": "Offline", "name": "Condition.Offline", "description": "Off the network: connections to port 9100 are refused", "dataType": "bool", "writable": true, "generator": { "type": "manual", "value": false }, "address": {},
+      "alarms": [ { "type": "discrete", "on": true, "code": "OFFLINE", "text": "Printer offline: port 9100 refuses connections", "severity": 800, "category": "equipment" } ] },
+    { "id": "QueueLength", "name": "Buffer.Formats", "description": "Formats received and not printed yet (~HS formats in buffer)", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": { "hs": "1.e" } },
+    { "id": "LabelsPrinted", "name": "Counters.LabelsPrinted", "description": "Labels printed, ^PQ copies included", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": {} },
+    { "id": "FormatsPrinted", "name": "Counters.FormatsPrinted", "description": "Formats printed (one per ^XA … ^XZ)", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": {} },
+    { "id": "FormatsReceived", "name": "Counters.FormatsReceived", "description": "Formats received on port 9100 or POST /api/print", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": {} },
+    { "id": "LastLabelId", "name": "LastLabel.Id", "description": "Id of the last printed label (GET /api/labels/<id>.svg)", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": {} },
+    { "id": "LastLabelAt", "name": "LastLabel.PrintedAt", "description": "When the last label was printed (ISO 8601)", "dataType": "string", "generator": { "type": "manual", "value": "" }, "address": {} },
+    { "id": "LastClient", "name": "LastLabel.Client", "description": "IP address that sent the last printed label", "dataType": "string", "generator": { "type": "manual", "value": "" }, "address": {} },
+    { "id": "LastQuantity", "name": "LastLabel.Quantity", "description": "^PQ copies of the last printed format", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": {} },
+    { "id": "LastWarnings", "name": "LastLabel.Warnings", "description": "Renderer and printer warnings on the last printed label", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": {} }
+  ],
+  "alarms": [],
+  "scenarios": [
+    { "id": "paper-out", "name": "Paper runs out", "description": "The label roll runs out for 60 s: formats pile up in the buffer, then print when the roll is changed.",
+      "steps": [ { "atS": 0, "action": "write", "tag": "PaperOut", "value": true }, { "atS": 60, "action": "write", "tag": "PaperOut", "value": false } ] },
+    { "id": "ribbon-out", "name": "Ribbon runs out", "description": "The ribbon runs out for 90 s, then is replaced.",
+      "steps": [ { "atS": 0, "action": "write", "tag": "RibbonOut", "value": true }, { "atS": 90, "action": "write", "tag": "RibbonOut", "value": false } ] },
+    { "id": "head-open", "name": "Head left open", "description": "An operator opens the printhead to clear a jam and closes it 30 s later.",
+      "steps": [ { "atS": 0, "action": "write", "tag": "HeadOpen", "value": true }, { "atS": 30, "action": "write", "tag": "HeadOpen", "value": false } ] },
+    { "id": "paused", "name": "Paused by the operator", "description": "The printer is paused for 45 s, then resumed.",
+      "steps": [ { "atS": 0, "action": "write", "tag": "Paused", "value": true }, { "atS": 45, "action": "write", "tag": "Paused", "value": false } ] },
+    { "id": "offline", "name": "Network drop", "description": "The printer drops off the network for 30 s: the gateway's print requests fail to connect.",
+      "steps": [ { "atS": 0, "action": "write", "tag": "Offline", "value": true }, { "atS": 30, "action": "write", "tag": "Offline", "value": false } ] }
+  ]
+}

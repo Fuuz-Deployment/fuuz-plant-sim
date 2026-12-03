@@ -1,4 +1,4 @@
-/* Building behaviour seen over Modbus, with time acceleration: schedule, optimal start, setpoints, plants, lighting, alarms. */
+/* Building behavior seen over Modbus, with time acceleration: schedule, optimal start, setpoints, plants, lighting, alarms. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp, runTo, runFor, f32, toF32 } from './lib.mjs';

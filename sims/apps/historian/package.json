@@ -1,0 +1,18 @@
+{
+  "name": "@plant-sim/historian",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An on-premise plant historian (QuestDB) pre-filled with weeks of 1-minute history from the distillery, dairy and auto plant simulators, plus a feeder that keeps appending, and a Fuuz package (HTTP Client device + System flows) to read history from it and write values into it.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "catalog": "node tools/make-catalog.mjs",
+    "start": "node src/feeder.mjs",
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\"",
+    "test:e2e": "node -e \"process.env.HISTORIAN_E2E='1'; require('node:child_process').execFileSync(process.execPath, ['--test', '--test-reporter=spec', 'test/questdb.e2e.test.mjs'], { stdio: 'inherit', env: process.env })\""
+  },
+  "devDependencies": {
+    "jsonata": "2.3.0"
+  }
+}

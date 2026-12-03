@@ -1,0 +1,857 @@
+{
+ "meta": {
+  "fixture": "food",
+  "capturedAt": "2026-12-03T02:48:24.086Z",
+  "source": "http://localhost:7011/api/snapshot",
+  "scenario": {
+   "note": "Filler bowl level dropped below its low limit; low-bowl alarm active",
+   "changes": [
+    "Filler_BowlLevel: 67.2 -> 12.4",
+    "raised FIL-104 (Filler: product bowl low level)"
+   ],
+   "appliedTo": "fixture copy only"
+  },
+  "chars": 11803,
+  "approxTokens": 3688
+ },
+ "data": {
+  "simulator": "OPC UA food plant simulator",
+  "protocol": "OPC UA",
+  "device": {
+   "name": "DAIRY-01",
+   "description": "Fluid milk plant SCADA server",
+   "state": "Production",
+   "possibleStates": [
+    "Production",
+    "CIP"
+   ],
+   "running": true
+  },
+  "activeAlarms": [
+   {
+    "code": "FIL-104",
+    "text": "Filler: product bowl low level",
+    "severity": 500,
+    "category": "process",
+    "since": "2026-12-03T02:42:24.086Z",
+    "acked": false
+   }
+  ],
+  "tags": [
+   {
+    "id": "RCV_TruckVolume",
+    "name": "RCV01.TruckVolume",
+    "value": 18786,
+    "unit": "L",
+    "range": [
+     0,
+     30000
+    ]
+   },
+   {
+    "id": "RCV_MilkTemp",
+    "name": "RCV01.MilkTemp",
+    "value": 4.32,
+    "unit": "degC",
+    "limits": {
+     "hi": 7.2
+    },
+    "range": [
+     0,
+     15
+    ]
+   },
+   {
+    "id": "RCV_FlowRate",
+    "name": "RCV01.FlowRate",
+    "value": 30876,
+    "unit": "L/h"
+   },
+   {
+    "id": "SILO1_Level",
+    "name": "SILO01.Level",
+    "value": 81,
+    "unit": "%",
+    "limits": {
+     "hi": 95
+    },
+    "range": [
+     0,
+     100
+    ]
+   },
+   {
+    "id": "SILO1_Temp",
+    "name": "SILO01.Temp",
+    "value": 3.54,
+    "unit": "degC",
+    "limits": {
+     "hi": 7.2
+    },
+    "range": [
+     0,
+     15
+    ]
+   },
+   {
+    "id": "SILO2_Level",
+    "name": "SILO02.Level",
+    "value": 56.4,
+    "unit": "%",
+    "limits": {
+     "hi": 95
+    },
+    "range": [
+     0,
+     100
+    ]
+   },
+   {
+    "id": "SILO2_Temp",
+    "name": "SILO02.Temp",
+    "value": 3.41,
+    "unit": "degC",
+    "limits": {
+     "hi": 7.2
+    },
+    "range": [
+     0,
+     15
+    ]
+   },
+   {
+    "id": "HTST_HoldTubeTemp",
+    "name": "HTST01.HoldTubeTemp",
+    "desc": "Hold tube outlet temperature (STLR sensor). Legal minimum 72 °C / 161…",
+    "value": 73.66,
+    "unit": "degC",
+    "limits": {
+     "lo": 72
+    },
+    "range": [
+     0,
+     100
+    ]
+   },
+   {
+    "id": "HTST_HoldTubeTempF",
+    "name": "HTST01.HoldTubeTempF",
+    "value": 164.59,
+    "unit": "degF",
+    "range": [
+     32,
+     212
+    ]
+   },
+   {
+    "id": "HTST_RecorderTemp",
+    "name": "HTST01.RecorderTemp",
+    "value": 73.59,
+    "unit": "degC",
+    "range": [
+     0,
+     100
+    ]
+   },
+   {
+    "id": "HTST_IndicatingTemp",
+    "name": "HTST01.IndicatingTemp",
+    "value": 73.65,
+    "unit": "degC",
+    "range": [
+     0,
+     100
+    ]
+   },
+   {
+    "id": "HTST_CutInSetpoint",
+    "name": "HTST01.CutInSetpoint",
+    "desc": "Sealed; forward flow at or above this",
+    "value": 72.2,
+    "unit": "degC"
+   },
+   {
+    "id": "HTST_CutOutSetpoint",
+    "name": "HTST01.CutOutSetpoint",
+    "desc": "Sealed; divert below this",
+    "value": 72,
+    "unit": "degC"
+   },
+   {
+    "id": "HTST_FDDPosition",
+    "name": "HTST01.FDDPosition",
+    "desc": "Flow diversion device: 1 Forward, 2 Divert",
+    "value": 1
+   },
+   {
+    "id": "HTST_DivertSeconds",
+    "name": "HTST01.DivertSeconds",
+    "value": 0,
+    "unit": "s"
+   },
+   {
+    "id": "HTST_TimingPumpFlow",
+    "name": "HTST01.TimingPumpFlow",
+    "value": 9943,
+    "unit": "L/h",
+    "limits": {
+     "hi": 10500
+    },
+    "range": [
+     0,
+     12000
+    ]
+   },
+   {
+    "id": "HTST_RegenRawPressure",
+    "name": "HTST01.RegenRawPressure",
+    "value": 2.293,
+    "unit": "bar"
+   },
+   {
+    "id": "HTST_RegenPastPressure",
+    "name": "HTST01.RegenPastPressure",
+    "value": 2.629,
+    "unit": "bar"
+   },
+   {
+    "id": "HTST_RegenDiffPressure",
+    "name": "HTST01.RegenDiffPressure",
+    "value": 0.336,
+    "unit": "bar",
+    "limits": {
+     "lo": 0.07
+    }
+   },
+   {
+    "id": "HTST_HeatingMediaTemp",
+    "name": "HTST01.HeatingMediaTemp",
+    "value": 77.13,
+    "unit": "degC"
+   },
+   {
+    "id": "HTST_CoolingOutTemp",
+    "name": "HTST01.CoolingOutTemp",
+    "value": 3.68,
+    "unit": "degC",
+    "limits": {
+     "hi": 7.2
+    }
+   },
+   {
+    "id": "HTST_BalanceTankLevel",
+    "name": "HTST01.BalanceTankLevel",
+    "value": 58.2,
+    "unit": "%"
+   },
+   {
+    "id": "HTST_Mode",
+    "name": "HTST01.Mode",
+    "desc": "0 Off, 1 Production, 2 CIP",
+    "value": 1
+   },
+   {
+    "id": "SEP_BowlSpeed",
+    "name": "SEP01.BowlSpeed",
+    "value": 6509,
+    "unit": "rpm"
+   },
+   {
+    "id": "SEP_CreamFat",
+    "name": "SEP01.CreamFat",
+    "value": 39.8,
+    "unit": "%"
+   },
+   {
+    "id": "SEP_SkimFat",
+    "name": "SEP01.SkimFat",
+    "value": 0.053,
+    "unit": "%"
+   },
+   {
+    "id": "SEP_MotorCurrent",
+    "name": "SEP01.MotorCurrent",
+    "value": 42.32,
+    "unit": "A"
+   },
+   {
+    "id": "HOM_Stage1Pressure",
+    "name": "HOM01.Stage1Pressure",
+    "value": 160,
+    "unit": "bar",
+    "limits": {
+     "lo": 130
+    }
+   },
+   {
+    "id": "HOM_Stage2Pressure",
+    "name": "HOM01.Stage2Pressure",
+    "value": 34.7,
+    "unit": "bar"
+   },
+   {
+    "id": "HOM_MotorCurrent",
+    "name": "HOM01.MotorCurrent",
+    "value": 91.59,
+    "unit": "A"
+   },
+   {
+    "id": "TANK1_Level",
+    "name": "TANK01.Level",
+    "value": 33.1,
+    "unit": "%"
+   },
+   {
+    "id": "TANK1_Temp",
+    "name": "TANK01.Temp",
+    "value": 3.72,
+    "unit": "degC"
+   },
+   {
+    "id": "TANK1_Phase",
+    "name": "TANK01.Phase",
+    "desc": "1 Filling, 2 Mixing, 3 Holding, 4 Emptying",
+    "value": 1
+   },
+   {
+    "id": "TANK2_Level",
+    "name": "TANK02.Level",
+    "value": 85.1,
+    "unit": "%"
+   },
+   {
+    "id": "TANK2_Temp",
+    "name": "TANK02.Temp",
+    "value": 3.88,
+    "unit": "degC"
+   },
+   {
+    "id": "TANK2_Phase",
+    "name": "TANK02.Phase",
+    "desc": "1 Filling, 2 Mixing, 3 Holding, 4 Emptying",
+    "value": 1
+   },
+   {
+    "id": "CIP_PhaseHold",
+    "name": "CIP01.PhaseHold",
+    "desc": "Operator phase hold: 0 = automatic, 1..5 = hold that phase",
+    "value": 0
+   },
+   {
+    "id": "CIP_Phase",
+    "name": "CIP01.Phase",
+    "desc": "0 Idle, 1 Pre-rinse, 2 Caustic wash, 3 Intermediate rinse, 4 Acid was…",
+    "value": 0
+   },
+   {
+    "id": "CIP_PhaseTimeRemaining",
+    "name": "CIP01.PhaseTimeRemaining",
+    "value": 0,
+    "unit": "s"
+   },
+   {
+    "id": "CIP_SupplyTemp",
+    "name": "CIP01.SupplyTemp",
+    "value": 19.51,
+    "unit": "degC"
+   },
+   {
+    "id": "CIP_ReturnTemp",
+    "name": "CIP01.ReturnTemp",
+    "value": 16.97,
+    "unit": "degC"
+   },
+   {
+    "id": "CIP_SupplyFlow",
+    "name": "CIP01.SupplyFlow",
+    "value": -0.08,
+    "unit": "m3/h"
+   },
+   {
+    "id": "CIP_ReturnConductivity",
+    "name": "CIP01.ReturnConductivity",
+    "value": -0.06,
+    "unit": "mS/cm"
+   },
+   {
+    "id": "CIP_CausticConc",
+    "name": "CIP01.CausticConcentration",
+    "value": 1.499,
+    "unit": "%"
+   },
+   {
+    "id": "CIP_AcidConc",
+    "name": "CIP01.AcidConcentration",
+    "value": 0.759,
+    "unit": "%"
+   },
+   {
+    "id": "CIP_CausticTankLevel",
+    "name": "CIP01.CausticTankLevel",
+    "value": 69.8,
+    "unit": "%"
+   },
+   {
+    "id": "CIP_AcidTankLevel",
+    "name": "CIP01.AcidTankLevel",
+    "value": 72,
+    "unit": "%"
+   },
+   {
+    "id": "CIP_WaterTankLevel",
+    "name": "CIP01.WaterTankLevel",
+    "value": 75.4,
+    "unit": "%"
+   },
+   {
+    "id": "CIP_CycleCount",
+    "name": "CIP01.CycleCount",
+    "value": 0
+   },
+   {
+    "id": "Filler_StateCurrent",
+    "name": "FILLER01.StateCurrent",
+    "desc": "ISA-TR88 state number (2 Stopped, 4 Idle, 6 Execute, 11 Held, 9 Abort…",
+    "value": 6
+   },
+   {
+    "id": "Filler_UnitModeCurrent",
+    "name": "FILLER01.UnitModeCurrent",
+    "desc": "1 Produce, 2 Maintenance, 3 Manual",
+    "value": 1
+   },
+   {
+    "id": "Filler_MachSpeed",
+    "name": "FILLER01.MachSpeed",
+    "desc": "Speed setpoint",
+    "value": 300,
+    "unit": "Bottles/min"
+   },
+   {
+    "id": "Filler_CurMachSpeed",
+    "name": "FILLER01.CurMachSpeed",
+    "value": 298.8,
+    "unit": "Bottles/min"
+   },
+   {
+    "id": "Filler_ProdProcessedCount",
+    "name": "FILLER01.ProdProcessedCount",
+    "value": 56614,
+    "unit": "Bottles"
+   },
+   {
+    "id": "Filler_ProdDefectiveCount",
+    "name": "FILLER01.ProdDefectiveCount",
+    "value": 226,
+    "unit": "Bottles"
+   },
+   {
+    "id": "Filler_StopReasonId",
+    "name": "FILLER01.StopReasonId",
+    "value": 0
+   },
+   {
+    "id": "Filler_CommandRequest",
+    "name": "FILLER01.CommandRequest",
+    "desc": "Write a PackTags command: 1 Reset, 2 Start, 3 Stop, 4 Hold, 5 Unhold,…",
+    "value": 0
+   },
+   {
+    "id": "Capper_StateCurrent",
+    "name": "CAPPER01.StateCurrent",
+    "desc": "ISA-TR88 state number (2 Stopped, 4 Idle, 6 Execute, 11 Held, 9 Abort…",
+    "value": 6
+   },
+   {
+    "id": "Capper_UnitModeCurrent",
+    "name": "CAPPER01.UnitModeCurrent",
+    "desc": "1 Produce, 2 Maintenance, 3 Manual",
+    "value": 1
+   },
+   {
+    "id": "Capper_MachSpeed",
+    "name": "CAPPER01.MachSpeed",
+    "desc": "Speed setpoint",
+    "value": 300,
+    "unit": "Bottles/min"
+   },
+   {
+    "id": "Capper_CurMachSpeed",
+    "name": "CAPPER01.CurMachSpeed",
+    "value": 299.9,
+    "unit": "Bottles/min"
+   },
+   {
+    "id": "Capper_ProdProcessedCount",
+    "name": "CAPPER01.ProdProcessedCount",
+    "value": 56614,
+    "unit": "Bottles"
+   },
+   {
+    "id": "Capper_ProdDefectiveCount",
+    "name": "CAPPER01.ProdDefectiveCount",
+    "value": 113,
+    "unit": "Bottles"
+   },
+   {
+    "id": "Capper_StopReasonId",
+    "name": "CAPPER01.StopReasonId",
+    "value": 0
+   },
+   {
+    "id": "Capper_CommandRequest",
+    "name": "CAPPER01.CommandRequest",
+    "desc": "Write a PackTags command: 1 Reset, 2 Start, 3 Stop, 4 Hold, 5 Unhold,…",
+    "value": 0
+   },
+   {
+    "id": "CasePacker_StateCurrent",
+    "name": "CASEPACKER01.StateCurrent",
+    "desc": "ISA-TR88 state number (2 Stopped, 4 Idle, 6 Execute, 11 Held, 9 Abort…",
+    "value": 6
+   },
+   {
+    "id": "CasePacker_UnitModeCurrent",
+    "name": "CASEPACKER01.UnitModeCurrent",
+    "desc": "1 Produce, 2 Maintenance, 3 Manual",
+    "value": 1
+   },
+   {
+    "id": "CasePacker_MachSpeed",
+    "name": "CASEPACKER01.MachSpeed",
+    "desc": "Speed setpoint",
+    "value": 25,
+    "unit": "Cases/min"
+   },
+   {
+    "id": "CasePacker_CurMachSpeed",
+    "name": "CASEPACKER01.CurMachSpeed",
+    "value": 25,
+    "unit": "Cases/min"
+   },
+   {
+    "id": "CasePacker_ProdProcessedCount",
+    "name": "CASEPACKER01.ProdProcessedCount",
+    "value": 4717,
+    "unit": "Cases"
+   },
+   {
+    "id": "CasePacker_ProdDefectiveCount",
+    "name": "CASEPACKER01.ProdDefectiveCount",
+    "value": 4,
+    "unit": "Cases"
+   },
+   {
+    "id": "CasePacker_StopReasonId",
+    "name": "CASEPACKER01.StopReasonId",
+    "value": 0
+   },
+   {
+    "id": "CasePacker_CommandRequest",
+    "name": "CASEPACKER01.CommandRequest",
+    "desc": "Write a PackTags command: 1 Reset, 2 Start, 3 Stop, 4 Hold, 5 Unhold,…",
+    "value": 0
+   },
+   {
+    "id": "Palletizer_StateCurrent",
+    "name": "PALLETIZER01.StateCurrent",
+    "desc": "ISA-TR88 state number (2 Stopped, 4 Idle, 6 Execute, 11 Held, 9 Abort…",
+    "value": 6
+   },
+   {
+    "id": "Palletizer_UnitModeCurrent",
+    "name": "PALLETIZER01.UnitModeCurrent",
+    "desc": "1 Produce, 2 Maintenance, 3 Manual",
+    "value": 1
+   },
+   {
+    "id": "Palletizer_MachSpeed",
+    "name": "PALLETIZER01.MachSpeed",
+    "desc": "Speed setpoint",
+    "value": 0.5,
+    "unit": "Pallets/min"
+   },
+   {
+    "id": "Palletizer_CurMachSpeed",
+    "name": "PALLETIZER01.CurMachSpeed",
+    "value": 0.5,
+    "unit": "Pallets/min"
+   },
+   {
+    "id": "Palletizer_ProdProcessedCount",
+    "name": "PALLETIZER01.ProdProcessedCount",
+    "value": 94,
+    "unit": "Pallets"
+   },
+   {
+    "id": "Palletizer_ProdDefectiveCount",
+    "name": "PALLETIZER01.ProdDefectiveCount",
+    "value": 0,
+    "unit": "Pallets"
+   },
+   {
+    "id": "Palletizer_StopReasonId",
+    "name": "PALLETIZER01.StopReasonId",
+    "value": 0
+   },
+   {
+    "id": "Palletizer_CommandRequest",
+    "name": "PALLETIZER01.CommandRequest",
+    "desc": "Write a PackTags command: 1 Reset, 2 Start, 3 Stop, 4 Hold, 5 Unhold,…",
+    "value": 0
+   },
+   {
+    "id": "Filler_BowlLevel",
+    "name": "FILLER01.BowlLevel",
+    "value": 12.4,
+    "unit": "%",
+    "limits": {
+     "lo": 20
+    }
+   },
+   {
+    "id": "Filler_ProductTemp",
+    "name": "FILLER01.ProductTemp",
+    "value": 4.02,
+    "unit": "degC"
+   },
+   {
+    "id": "Filler_FillVolume",
+    "name": "FILLER01.FillVolume",
+    "value": 1005.6,
+    "unit": "mL"
+   },
+   {
+    "id": "CW_ActualWeight",
+    "name": "CW01.ActualWeight",
+    "value": 1031.5,
+    "unit": "g",
+    "limits": {
+     "lo": 1017
+    }
+   },
+   {
+    "id": "CW_NominalWeight",
+    "name": "CW01.NominalWeight",
+    "value": 1032,
+    "unit": "g"
+   },
+   {
+    "id": "CW_TareWeight",
+    "name": "CW01.TareWeight",
+    "value": 22,
+    "unit": "g"
+   },
+   {
+    "id": "CW_T1Limit",
+    "name": "CW01.T1Limit",
+    "value": 1017,
+    "unit": "g"
+   },
+   {
+    "id": "CW_T2Limit",
+    "name": "CW01.T2Limit",
+    "value": 1002,
+    "unit": "g"
+   },
+   {
+    "id": "CW_UpperLimit",
+    "name": "CW01.UpperLimit",
+    "value": 1060,
+    "unit": "g"
+   },
+   {
+    "id": "CW_TotalCount",
+    "name": "CW01.TotalCount",
+    "value": 56610
+   },
+   {
+    "id": "CW_AcceptCount",
+    "name": "CW01.AcceptCount",
+    "value": 56157
+   },
+   {
+    "id": "CW_RejectCount",
+    "name": "CW01.RejectCount",
+    "value": 452
+   },
+   {
+    "id": "CW_MeanWeight",
+    "name": "CW01.MeanWeight",
+    "value": 1033.79,
+    "unit": "g"
+   },
+   {
+    "id": "CW_StdDev",
+    "name": "CW01.StdDev",
+    "value": 3.27,
+    "unit": "g"
+   },
+   {
+    "id": "CW_Giveaway",
+    "name": "CW01.Giveaway",
+    "value": 1.79,
+    "unit": "g"
+   },
+   {
+    "id": "CW_Throughput",
+    "name": "CW01.Throughput",
+    "value": 302.4,
+    "unit": "packs/min"
+   },
+   {
+    "id": "CW_BeltSpeed",
+    "name": "CW01.BeltSpeed",
+    "value": 62,
+    "unit": "m/min"
+   },
+   {
+    "id": "MD_SignalLevel",
+    "name": "MD01.SignalLevel",
+    "value": 6.6,
+    "unit": "%"
+   },
+   {
+    "id": "MD_DetectCount",
+    "name": "MD01.DetectCount",
+    "value": 5
+   },
+   {
+    "id": "MD_RejectCount",
+    "name": "MD01.RejectCount",
+    "value": 5
+   },
+   {
+    "id": "MD_SensitivityFe",
+    "name": "MD01.SensitivityFe",
+    "value": 1.5,
+    "unit": "mm"
+   },
+   {
+    "id": "MD_SensitivityNFe",
+    "name": "MD01.SensitivityNFe",
+    "value": 2,
+    "unit": "mm"
+   },
+   {
+    "id": "MD_SensitivitySS",
+    "name": "MD01.SensitivitySS",
+    "value": 2.5,
+    "unit": "mm"
+   },
+   {
+    "id": "COLD_RoomTemp",
+    "name": "COLD01.RoomTemp",
+    "value": 2.66,
+    "unit": "degC",
+    "limits": {
+     "hi": 4.4
+    }
+   },
+   {
+    "id": "COLD_Humidity",
+    "name": "COLD01.Humidity",
+    "value": 84.3,
+    "unit": "%RH"
+   },
+   {
+    "id": "COLD_PalletCount",
+    "name": "COLD01.PalletCount",
+    "value": 113
+   },
+   {
+    "id": "NH3_SuctionPressure",
+    "name": "NH3COMP01.SuctionPressure",
+    "value": 1.198,
+    "unit": "bar"
+   },
+   {
+    "id": "NH3_DischargePressure",
+    "name": "NH3COMP01.DischargePressure",
+    "value": 10.55,
+    "unit": "bar",
+    "limits": {
+     "hi": 14
+    }
+   },
+   {
+    "id": "NH3_MotorCurrent",
+    "name": "NH3COMP01.MotorCurrent",
+    "value": 179.36,
+    "unit": "A"
+   },
+   {
+    "id": "NH3_OilPressure",
+    "name": "NH3COMP01.OilPressure",
+    "value": 3.19,
+    "unit": "bar"
+   },
+   {
+    "id": "NH3_LeakPpm",
+    "name": "NH3COMP01.LeakDetector",
+    "value": 1.4,
+    "unit": "ppm",
+    "limits": {
+     "hi": 25
+    }
+   },
+   {
+    "id": "BLR_SteamPressure",
+    "name": "BOILER01.SteamPressure",
+    "value": 9.1,
+    "unit": "bar",
+    "limits": {
+     "lo": 7
+    }
+   },
+   {
+    "id": "BLR_FeedwaterLevel",
+    "name": "BOILER01.FeedwaterLevel",
+    "value": 54.7,
+    "unit": "%",
+    "limits": {
+     "lo": 20
+    }
+   },
+   {
+    "id": "BLR_StackTemp",
+    "name": "BOILER01.StackTemp",
+    "value": 117.81,
+    "unit": "degC"
+   },
+   {
+    "id": "BLR_GasFlow",
+    "name": "BOILER01.GasFlow",
+    "value": -0.24,
+    "unit": "m3/h"
+   },
+   {
+    "id": "AIR_HeaderPressure",
+    "name": "AIR01.HeaderPressure",
+    "value": 6.79,
+    "unit": "bar",
+    "limits": {
+     "lo": 5.5
+    }
+   },
+   {
+    "id": "AIR_DewPoint",
+    "name": "AIR01.DewPoint",
+    "value": -39.8,
+    "unit": "degC"
+   },
+   {
+    "id": "WTR_MainsFlow",
+    "name": "WTR01.MainsFlow",
+    "value": 14,
+    "unit": "m3/h"
+   },
+   {
+    "id": "PWR_PlantDemand",
+    "name": "MCC01.PlantDemand",
+    "value": 815,
+    "unit": "kW"
+   }
+  ]
+ }
+}

@@ -1,0 +1,72 @@
+# Plant historian. Runs alone:  docker compose -f apps/historian/docker-compose.yml up -d --build   (from sims/)
+#
+# On plant-floor at 172.30.0.124, after the business systems (sap-ecc .121, sap-odata-mock .122, sap-s4hana .123):
+# QuestDB 10.0.1 with HTTP (web console, REST /exec SQL, /write line protocol) on :9000 (host 9124), PostgreSQL wire
+# on :8812 (host 8824) and line protocol over TCP on :9009 (host 9224). The feeder (172.30.0.125, status on host
+# 7124) fills 28 days of 1-minute history from three simulated plants on first start and appends a value per tag
+# every minute after that. Logon admin / quest (QuestDB's defaults; sim only). History survives restarts in the
+# historian-data volume; `docker compose -f apps/historian/docker-compose.yml down -v` throws it away.
+
+services:
+  historian:
+    image: questdb/questdb:10.0.1
+    hostname: historian
+    environment:
+      QDB_HTTP_USER: ${HISTORIAN_USER:-admin}
+      QDB_HTTP_PASSWORD: ${HISTORIAN_PASSWORD:-quest}
+      QDB_PG_USER: ${HISTORIAN_USER:-admin}
+      QDB_PG_PASSWORD: ${HISTORIAN_PASSWORD:-quest}
+      QDB_TELEMETRY_ENABLED: "false"
+      QDB_LINE_HTTP_ENABLED: "true"
+      QDB_CAIRO_WAL_ENABLED_DEFAULT: "true"
+      # health endpoint (:9003, "Status: Healthy") for the healthcheck below
+      QDB_HTTP_MIN_ENABLED: "true"
+      QDB_HTTP_MIN_NET_BIND_TO: "0.0.0.0:9003"
+      # about 400 MB instead of about 600 MB (sims/install/TEST-RUN-2026-12-02.md, T7)
+      JVM_PREPEND: ${HISTORIAN_JVM:--Xms128m -Xmx384m}
+    ports:
+      - "${HISTORIAN_HTTP_PORT:-9124}:9000"
+      - "${HISTORIAN_PG_PORT:-8824}:8812"
+      - "${HISTORIAN_ILP_PORT:-9224}:9009"
+    ulimits:
+      nofile: { soft: 1048576, hard: 1048576 }
+    healthcheck:
+      # The health endpoint on :9003 ("Status: Healthy") wants the same Basic auth as the REST API. bash + /dev/tcp
+      # because the image is not guaranteed to ship curl or wget; timeout because the server keeps the connection open.
+      test: ["CMD-SHELL", "timeout 4 bash -c 'exec 3<>/dev/tcp/127.0.0.1/9003 && printf \"GET / HTTP/1.0\\r\\nAuthorization: Basic %s\\r\\n\\r\\n\" \"$$(printf %s \"$$QDB_HTTP_USER:$$QDB_HTTP_PASSWORD\" | base64 -w0)\" >&3 && grep -q Healthy <&3'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    volumes: ["historian-data:/var/lib/questdb"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.124 }
+    restart: unless-stopped
+
+  historian-feeder:
+    build: { context: ../.., dockerfile: apps/historian/Dockerfile }
+    image: plant-sim/historian-feeder:0.1.0
+    hostname: historian-feeder
+    environment:
+      QDB_URL: http://historian:9000
+      QDB_USER: ${HISTORIAN_USER:-admin}
+      QDB_PASSWORD: ${HISTORIAN_PASSWORD:-quest}
+      HISTORY_DAYS: ${HISTORIAN_HISTORY_DAYS:-28}
+      HISTORY_END: ${HISTORIAN_HISTORY_END:-}
+      LIVE: ${HISTORIAN_LIVE:-1}
+      SEED: ${HISTORIAN_SEED:-20261203}
+      RESET: ${HISTORIAN_RESET:-0}
+    ports:
+      - "${HISTORIAN_FEEDER_PORT:-7124}:8080"
+    depends_on: { historian: { condition: service_healthy } }
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.125 }
+    restart: unless-stopped
+
+volumes:
+  historian-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

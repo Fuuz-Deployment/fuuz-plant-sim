@@ -1,6 +1,6 @@
 # opcua-food-plant: protocol research (client's point of view)
 
-Research for PLAN.md §4.1. No code. This file also holds the **shared OPC UA client-behaviour
+Research for PLAN.md §4.1. No code. This file also holds the **shared OPC UA client-behavior
 notes** that `sims/apps/opcua-mes/PROTOCOL.md` points to (§2, §7, §8).
 
 Legend: **[C]** confirmed, with the source number. **[L]** confirmed locally in this repo.
@@ -10,7 +10,7 @@ Legend: **[C]** confirmed, with the source number. **[L]** confirmed locally in 
 
 | # | URL | What it gave |
 |---|---|---|
-| S1 | https://github.com/OPCFoundation/UA-Nodeset (branch `latest`, MIT licence) | NodeSet locations and licence |
+| S1 | https://github.com/OPCFoundation/UA-Nodeset (branch `latest`, MIT license) | NodeSet locations and license |
 | S2 | https://github.com/OPCFoundation/UA-Nodeset/tree/latest/PackML | `Opc.Ua.PackML.NodeSet2.xml`, OPC 30050 v1.01 |
 | S3 | https://raw.githubusercontent.com/OPCFoundation/UA-Nodeset/latest/PackML/Opc.Ua.PackML.NodeSet2.xml | model URI, required model, embedded dictionary, unit-mode enum |
 | S4 | https://reference.opcfoundation.org/specs/OPC-30050/full and /6 | PackML object model, tables 3, 4, 5, 13, 62, profiles |
@@ -36,7 +36,7 @@ Legend: **[C]** confirmed, with the source number. **[L]** confirmed locally in 
 | S24 | https://reference.opcfoundation.org/specs/OPC-10000-9/5.5 , /5.8.19.3 | Part 9 condition model, ExclusiveLimitAlarmType, ConditionRefresh |
 | L1 | `sim/src/opcua.mjs`, `ecoat/ecoat-sim.mjs`, `README.md` § Gateway sizing | local lessons against the Fuuz gateway |
 
-## 2. Client behaviour (shared by both OPC UA apps)
+## 2. Client behavior (shared by both OPC UA apps)
 
 ### 2.1 What a gateway client does on connect
 Typical sequence (UaExpert, Kepware OPC UA Client, Ignition, node-opcua and asyncua clients) **[U, standard
@@ -111,7 +111,7 @@ Operation limits that are advertised must be non-zero, and servers may still ret
 
 ### 4.1 Where it is
 - NodeSet: `PackML/Opc.Ua.PackML.NodeSet2.xml` in OPCFoundation/UA-Nodeset, branch `latest`, repo
-  licence **MIT** **[C S1, S2]**. Spec OPC 30050 v1.01 **[C S2]**.
+  license **MIT** **[C S1, S2]**. Spec OPC 30050 v1.01 **[C S2]**.
 - Model URI `http://opcfoundation.org/UA/PackML/`, version 1.01, requires base UA 1.04.6 only
   **[C S3]**.
 - The NodeSet embeds a **binary TypeDictionary** (`TypeDictionary_BinarySchema`) and also has
@@ -288,7 +288,7 @@ search only]**.
 - Data point categories: alarms, warnings, batch and article tracing, counters, measured values,
   operating modes, operating states, parameters, programs **[C S10]**. Browse names carry a `WS_`
   prefix in namespace `http://weihenstephan-standards.com/WS/`, e.g. `WS_Tot_Packages` **[C S10]**.
-  The concrete per-machine point lists live in WS Templates published by the WS organisation, not in
+  The concrete per-machine point lists live in WS Templates published by the WS organization, not in
   the spec **[C S10]**. Names like `WS_Cur_State`, `WS_Good_Packages`, `WS_Bad_Packages`,
   `WS_Cur_Speed`, `WS_Cur_Prog` are what I recall from WS Pack **[U]**.
 - WS also has its own non-OPC "WS Protocol" (TCP) interface **[C S10]**.

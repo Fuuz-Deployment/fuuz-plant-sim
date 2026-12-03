@@ -1,0 +1,835 @@
+{
+ "meta": {
+  "fixture": "datacenter",
+  "capturedAt": "2026-12-03T02:48:24.128Z",
+  "source": "http://localhost:7081/api/snapshot",
+  "scenario": null,
+  "chars": 13024,
+  "approxTokens": 4070
+ },
+ "data": {
+  "simulator": "AI data center (GB200 NVL72 pod) simulator",
+  "protocol": "Modbus TCP + HTTP (DCGM, Prometheus, Redfish, Slurm)",
+  "device": {
+   "name": "AIPOD-01",
+   "description": "AI pod 1, data hall B",
+   "state": "Training",
+   "possibleStates": [
+    "Training",
+    "Checkpoint",
+    "Restarting",
+    "Idle",
+    "Drained"
+   ],
+   "running": true
+  },
+  "activeAlarms": [],
+  "tags": [
+   {
+    "id": "SITE_PUE",
+    "name": "SITE.PUE",
+    "desc": "Site EPMS Power usage effectiveness",
+    "value": 1.24
+   },
+   {
+    "id": "SITE_ItKw",
+    "name": "SITE.ItKw",
+    "desc": "Site EPMS IT power",
+    "value": 471.8,
+    "unit": "kW"
+   },
+   {
+    "id": "SITE_FacilityKw",
+    "name": "SITE.FacilityKw",
+    "desc": "Site EPMS Facility power",
+    "value": 585.1,
+    "unit": "kW"
+   },
+   {
+    "id": "SITE_CoolingKw",
+    "name": "SITE.CoolingKw",
+    "desc": "Site EPMS Cooling power",
+    "value": 75.4,
+    "unit": "kW"
+   },
+   {
+    "id": "SITE_UpsLossKw",
+    "name": "SITE.UpsLossKw",
+    "desc": "Site EPMS UPS losses",
+    "value": 20.3,
+    "unit": "kW"
+   },
+   {
+    "id": "SITE_OutdoorTemp",
+    "name": "SITE.OutdoorTemp",
+    "desc": "Site EPMS Outdoor dry-bulb",
+    "value": 27.2,
+    "unit": "°C"
+   },
+   {
+    "id": "SITE_FwsSupplyTemp",
+    "name": "SITE.FwsSupplyTemp",
+    "desc": "Site EPMS Facility water supply",
+    "value": 26,
+    "unit": "°C"
+   },
+   {
+    "id": "SITE_GpuUtil",
+    "name": "SITE.GpuUtil",
+    "desc": "Site EPMS Cluster GPU utilisation",
+    "value": 87.6,
+    "unit": "%"
+   },
+   {
+    "id": "SITE_GpusAllocated",
+    "name": "SITE.GpusAllocated",
+    "desc": "Site EPMS GPUs allocated",
+    "value": 284
+   },
+   {
+    "id": "SITE_GpusTotal",
+    "name": "SITE.GpusTotal",
+    "desc": "Site EPMS GPUs installed",
+    "value": 288
+   },
+   {
+    "id": "SITE_GpusThrottling",
+    "name": "SITE.GpusThrottling",
+    "desc": "Site EPMS GPUs throttling",
+    "value": 0
+   },
+   {
+    "id": "SITE_JobsRunning",
+    "name": "SITE.JobsRunning",
+    "desc": "Site EPMS Jobs running",
+    "value": 7
+   },
+   {
+    "id": "SITE_JobsPending",
+    "name": "SITE.JobsPending",
+    "desc": "Site EPMS Jobs pending",
+    "value": 0
+   },
+   {
+    "id": "SITE_Phase",
+    "name": "SITE.Phase",
+    "desc": "Site EPMS Training phase (0 idle, 1 training, 2 checkpoint, 3 restart…",
+    "value": 1
+   },
+   {
+    "id": "SITE_UtilityState",
+    "name": "SITE.UtilityState",
+    "desc": "Site EPMS Utility (0 normal, 1 outage, 2 on generator)",
+    "value": 0
+   },
+   {
+    "id": "SITE_GeneratorKw",
+    "name": "SITE.GeneratorKw",
+    "desc": "Site EPMS Generator output",
+    "value": 0,
+    "unit": "kW"
+   },
+   {
+    "id": "CDUA_Status",
+    "name": "CDUA.Status",
+    "desc": "CDU-A Status (0 off, 1 running, 2 standby, 3 alarm, 4 fault)",
+    "value": 1
+   },
+   {
+    "id": "CDUA_SupplyTemp",
+    "name": "CDUA.SupplyTemp",
+    "desc": "CDU-A TCS supply temperature",
+    "value": 30,
+    "unit": "°C"
+   },
+   {
+    "id": "CDUA_ReturnTemp",
+    "name": "CDUA.ReturnTemp",
+    "desc": "CDU-A TCS return temperature",
+    "value": 38,
+    "unit": "°C"
+   },
+   {
+    "id": "CDUA_SupplySP",
+    "name": "CDUA.SupplySP",
+    "desc": "CDU-A TCS supply setpoint",
+    "value": 30,
+    "unit": "°C"
+   },
+   {
+    "id": "CDUA_Flow",
+    "name": "CDUA.Flow",
+    "desc": "CDU-A TCS flow",
+    "value": 340,
+    "unit": "L/min"
+   },
+   {
+    "id": "CDUA_SupplyPressure",
+    "name": "CDUA.SupplyPressure",
+    "desc": "CDU-A TCS supply pressure",
+    "value": 2.1,
+    "unit": "bar"
+   },
+   {
+    "id": "CDUA_ReturnPressure",
+    "name": "CDUA.ReturnPressure",
+    "desc": "CDU-A TCS return pressure",
+    "value": 0.9,
+    "unit": "bar"
+   },
+   {
+    "id": "CDUA_DiffPressure",
+    "name": "CDUA.DiffPressure",
+    "desc": "CDU-A TCS differential pressure",
+    "value": 120,
+    "unit": "kPa"
+   },
+   {
+    "id": "CDUA_Pump1Speed",
+    "name": "CDUA.Pump1Speed",
+    "desc": "CDU-A Pump 1 speed",
+    "value": 75.6,
+    "unit": "%"
+   },
+   {
+    "id": "CDUA_Pump2Speed",
+    "name": "CDUA.Pump2Speed",
+    "desc": "CDU-A Pump 2 speed",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "CDUA_Pump1State",
+    "name": "CDUA.Pump1State",
+    "desc": "CDU-A Pump 1 (0 off, 1 running, 2 standby, 3 fault)",
+    "value": 1
+   },
+   {
+    "id": "CDUA_Pump2State",
+    "name": "CDUA.Pump2State",
+    "desc": "CDU-A Pump 2 (0 off, 1 running, 2 standby, 3 fault)",
+    "value": 2
+   },
+   {
+    "id": "CDUA_FwsSupplyTemp",
+    "name": "CDUA.FwsSupplyTemp",
+    "desc": "CDU-A FWS supply temperature",
+    "value": 26,
+    "unit": "°C"
+   },
+   {
+    "id": "CDUA_FwsReturnTemp",
+    "name": "CDUA.FwsReturnTemp",
+    "desc": "CDU-A FWS return temperature",
+    "value": 45.7,
+    "unit": "°C"
+   },
+   {
+    "id": "CDUA_FwsFlow",
+    "name": "CDUA.FwsFlow",
+    "desc": "CDU-A FWS flow",
+    "value": 133.7,
+    "unit": "L/min"
+   },
+   {
+    "id": "CDUA_ValvePos",
+    "name": "CDUA.ValvePos",
+    "desc": "CDU-A FWS control valve",
+    "value": 29.7,
+    "unit": "%"
+   },
+   {
+    "id": "CDUA_HeatLoad",
+    "name": "CDUA.HeatLoad",
+    "desc": "CDU-A Heat load",
+    "value": 183.1,
+    "unit": "kW"
+   },
+   {
+    "id": "CDUA_Approach",
+    "name": "CDUA.Approach",
+    "desc": "CDU-A Approach temperature",
+    "value": 4,
+    "unit": "K"
+   },
+   {
+    "id": "CDUA_ReservoirLevel",
+    "name": "CDUA.ReservoirLevel",
+    "desc": "CDU-A Reservoir level",
+    "value": 90,
+    "unit": "%"
+   },
+   {
+    "id": "CDUA_Leak",
+    "name": "CDUA.Leak",
+    "desc": "CDU-A Leak detected",
+    "value": 0
+   },
+   {
+    "id": "CDUA_PumpKw",
+    "name": "CDUA.PumpKw",
+    "desc": "CDU-A Pump power",
+    "value": 4.7,
+    "unit": "kW"
+   },
+   {
+    "id": "UPSA_Mode",
+    "name": "UPSA.Mode",
+    "desc": "UPS-A Mode (0 off, 1 online, 2 eco, 3 battery, 4 bypass, 5 fault)",
+    "value": 1
+   },
+   {
+    "id": "UPSA_InputVoltage",
+    "name": "UPSA.InputVoltage",
+    "desc": "UPS-A Input voltage L-L",
+    "value": 480,
+    "unit": "V"
+   },
+   {
+    "id": "UPSA_OutputVoltage",
+    "name": "UPSA.OutputVoltage",
+    "desc": "UPS-A Output voltage L-L",
+    "value": 480,
+    "unit": "V"
+   },
+   {
+    "id": "UPSA_OutputKw",
+    "name": "UPSA.OutputKw",
+    "desc": "UPS-A Output power",
+    "value": 239.3,
+    "unit": "kW"
+   },
+   {
+    "id": "UPSA_OutputKva",
+    "name": "UPSA.OutputKva",
+    "desc": "UPS-A Output apparent power",
+    "value": 244.2,
+    "unit": "kVA"
+   },
+   {
+    "id": "UPSA_LoadPct",
+    "name": "UPSA.LoadPct",
+    "desc": "UPS-A Load",
+    "value": 23.9,
+    "unit": "%"
+   },
+   {
+    "id": "UPSA_Efficiency",
+    "name": "UPSA.Efficiency",
+    "desc": "UPS-A Efficiency",
+    "value": 96.7,
+    "unit": "%"
+   },
+   {
+    "id": "UPSA_BatterySoc",
+    "name": "UPSA.BatterySoc",
+    "desc": "UPS-A Battery state of charge",
+    "value": 100,
+    "unit": "%"
+   },
+   {
+    "id": "UPSA_BatteryRuntime",
+    "name": "UPSA.BatteryRuntime",
+    "desc": "UPS-A Battery runtime",
+    "value": 24,
+    "unit": "min"
+   },
+   {
+    "id": "UPSA_BatteryTemp",
+    "name": "UPSA.BatteryTemp",
+    "desc": "UPS-A Battery temperature",
+    "value": 24.5,
+    "unit": "°C"
+   },
+   {
+    "id": "UPSA_InputFreq",
+    "name": "UPSA.InputFreq",
+    "desc": "UPS-A Input frequency",
+    "value": 59.99,
+    "unit": "Hz"
+   },
+   {
+    "id": "UPSA_OutputCurrent",
+    "name": "UPSA.OutputCurrent",
+    "desc": "UPS-A Output current (avg phase)",
+    "value": 294,
+    "unit": "A"
+   },
+   {
+    "id": "R01_Status",
+    "name": "R01.Status",
+    "desc": "Rack R01 Status (0 off, 1 normal, 2 warning, 3 alarm)",
+    "value": 1
+   },
+   {
+    "id": "R01_Kw",
+    "name": "R01.Kw",
+    "desc": "Rack R01 Rack power",
+    "value": 113.8,
+    "unit": "kW"
+   },
+   {
+    "id": "R01_InletTemp",
+    "name": "R01.InletTemp",
+    "desc": "Rack R01 Inlet air",
+    "value": 24.6,
+    "unit": "°C"
+   },
+   {
+    "id": "R01_OutletTemp",
+    "name": "R01.OutletTemp",
+    "desc": "Rack R01 Exhaust air",
+    "value": 38.7,
+    "unit": "°C"
+   },
+   {
+    "id": "R01_LiquidSupply",
+    "name": "R01.LiquidSupply",
+    "desc": "Rack R01 Manifold supply",
+    "value": 30,
+    "unit": "°C"
+   },
+   {
+    "id": "R01_LiquidReturn",
+    "name": "R01.LiquidReturn",
+    "desc": "Rack R01 Manifold return",
+    "value": 38.2,
+    "unit": "°C"
+   },
+   {
+    "id": "R01_LiquidFlow",
+    "name": "R01.LiquidFlow",
+    "desc": "Rack R01 Manifold flow",
+    "value": 170,
+    "unit": "L/min"
+   },
+   {
+    "id": "R01_GpuTempMax",
+    "name": "R01.GpuTempMax",
+    "desc": "Rack R01 Hottest GPU",
+    "value": 77,
+    "unit": "°C"
+   },
+   {
+    "id": "R01_GpuUtil",
+    "name": "R01.GpuUtil",
+    "desc": "Rack R01 GPU utilisation",
+    "value": 91.8,
+    "unit": "%"
+   },
+   {
+    "id": "R01_GpusThrottling",
+    "name": "R01.GpusThrottling",
+    "desc": "Rack R01 GPUs throttling",
+    "value": 0
+   },
+   {
+    "id": "R01_Leak",
+    "name": "R01.Leak",
+    "desc": "Rack R01 Leak detected",
+    "value": 0
+   },
+   {
+    "id": "R01_PowerUsedPct",
+    "name": "R01.PowerUsedPct",
+    "desc": "Rack R01 Power budget used",
+    "value": 86.2,
+    "unit": "%"
+   },
+   {
+    "id": "R02_Status",
+    "name": "R02.Status",
+    "desc": "Rack R02 Status (0 off, 1 normal, 2 warning, 3 alarm)",
+    "value": 1
+   },
+   {
+    "id": "R02_Kw",
+    "name": "R02.Kw",
+    "desc": "Rack R02 Rack power",
+    "value": 114.4,
+    "unit": "kW"
+   },
+   {
+    "id": "R02_InletTemp",
+    "name": "R02.InletTemp",
+    "desc": "Rack R02 Inlet air",
+    "value": 25,
+    "unit": "°C"
+   },
+   {
+    "id": "R02_OutletTemp",
+    "name": "R02.OutletTemp",
+    "desc": "Rack R02 Exhaust air",
+    "value": 39.2,
+    "unit": "°C"
+   },
+   {
+    "id": "R02_LiquidSupply",
+    "name": "R02.LiquidSupply",
+    "desc": "Rack R02 Manifold supply",
+    "value": 30,
+    "unit": "°C"
+   },
+   {
+    "id": "R02_LiquidReturn",
+    "name": "R02.LiquidReturn",
+    "desc": "Rack R02 Manifold return",
+    "value": 38.2,
+    "unit": "°C"
+   },
+   {
+    "id": "R02_LiquidFlow",
+    "name": "R02.LiquidFlow",
+    "desc": "Rack R02 Manifold flow",
+    "value": 170,
+    "unit": "L/min"
+   },
+   {
+    "id": "R02_GpuTempMax",
+    "name": "R02.GpuTempMax",
+    "desc": "Rack R02 Hottest GPU",
+    "value": 75.2,
+    "unit": "°C"
+   },
+   {
+    "id": "R02_GpuUtil",
+    "name": "R02.GpuUtil",
+    "desc": "Rack R02 GPU utilisation",
+    "value": 91.8,
+    "unit": "%"
+   },
+   {
+    "id": "R02_GpusThrottling",
+    "name": "R02.GpusThrottling",
+    "desc": "Rack R02 GPUs throttling",
+    "value": 0
+   },
+   {
+    "id": "R02_Leak",
+    "name": "R02.Leak",
+    "desc": "Rack R02 Leak detected",
+    "value": 0
+   },
+   {
+    "id": "R02_PowerUsedPct",
+    "name": "R02.PowerUsedPct",
+    "desc": "Rack R02 Power budget used",
+    "value": 86.7,
+    "unit": "%"
+   },
+   {
+    "id": "R03_Status",
+    "name": "R03.Status",
+    "desc": "Rack R03 Status (0 off, 1 normal, 2 warning, 3 alarm)",
+    "value": 1
+   },
+   {
+    "id": "R03_Kw",
+    "name": "R03.Kw",
+    "desc": "Rack R03 Rack power",
+    "value": 113.8,
+    "unit": "kW"
+   },
+   {
+    "id": "R03_InletTemp",
+    "name": "R03.InletTemp",
+    "desc": "Rack R03 Inlet air",
+    "value": 25.4,
+    "unit": "°C"
+   },
+   {
+    "id": "R03_OutletTemp",
+    "name": "R03.OutletTemp",
+    "desc": "Rack R03 Exhaust air",
+    "value": 39.5,
+    "unit": "°C"
+   },
+   {
+    "id": "R03_LiquidSupply",
+    "name": "R03.LiquidSupply",
+    "desc": "Rack R03 Manifold supply",
+    "value": 30,
+    "unit": "°C"
+   },
+   {
+    "id": "R03_LiquidReturn",
+    "name": "R03.LiquidReturn",
+    "desc": "Rack R03 Manifold return",
+    "value": 38.2,
+    "unit": "°C"
+   },
+   {
+    "id": "R03_LiquidFlow",
+    "name": "R03.LiquidFlow",
+    "desc": "Rack R03 Manifold flow",
+    "value": 170,
+    "unit": "L/min"
+   },
+   {
+    "id": "R03_GpuTempMax",
+    "name": "R03.GpuTempMax",
+    "desc": "Rack R03 Hottest GPU",
+    "value": 74.3,
+    "unit": "°C"
+   },
+   {
+    "id": "R03_GpuUtil",
+    "name": "R03.GpuUtil",
+    "desc": "Rack R03 GPU utilisation",
+    "value": 91.8,
+    "unit": "%"
+   },
+   {
+    "id": "R03_GpusThrottling",
+    "name": "R03.GpusThrottling",
+    "desc": "Rack R03 GPUs throttling",
+    "value": 0
+   },
+   {
+    "id": "R03_Leak",
+    "name": "R03.Leak",
+    "desc": "Rack R03 Leak detected",
+    "value": 0
+   },
+   {
+    "id": "R03_PowerUsedPct",
+    "name": "R03.PowerUsedPct",
+    "desc": "Rack R03 Power budget used",
+    "value": 86.2,
+    "unit": "%"
+   },
+   {
+    "id": "R04_Status",
+    "name": "R04.Status",
+    "desc": "Rack R04 Status (0 off, 1 normal, 2 warning, 3 alarm)",
+    "value": 1
+   },
+   {
+    "id": "R04_Kw",
+    "name": "R04.Kw",
+    "desc": "Rack R04 Rack power",
+    "value": 99.7,
+    "unit": "kW"
+   },
+   {
+    "id": "R04_InletTemp",
+    "name": "R04.InletTemp",
+    "desc": "Rack R04 Inlet air",
+    "value": 26,
+    "unit": "°C"
+   },
+   {
+    "id": "R04_OutletTemp",
+    "name": "R04.OutletTemp",
+    "desc": "Rack R04 Exhaust air",
+    "value": 38.9,
+    "unit": "°C"
+   },
+   {
+    "id": "R04_LiquidSupply",
+    "name": "R04.LiquidSupply",
+    "desc": "Rack R04 Manifold supply",
+    "value": 30,
+    "unit": "°C"
+   },
+   {
+    "id": "R04_LiquidReturn",
+    "name": "R04.LiquidReturn",
+    "desc": "Rack R04 Manifold return",
+    "value": 37.5,
+    "unit": "°C"
+   },
+   {
+    "id": "R04_LiquidFlow",
+    "name": "R04.LiquidFlow",
+    "desc": "Rack R04 Manifold flow",
+    "value": 170,
+    "unit": "L/min"
+   },
+   {
+    "id": "R04_GpuTempMax",
+    "name": "R04.GpuTempMax",
+    "desc": "Rack R04 Hottest GPU",
+    "value": 72.3,
+    "unit": "°C"
+   },
+   {
+    "id": "R04_GpuUtil",
+    "name": "R04.GpuUtil",
+    "desc": "Rack R04 GPU utilisation",
+    "value": 75.2,
+    "unit": "%"
+   },
+   {
+    "id": "R04_GpusThrottling",
+    "name": "R04.GpusThrottling",
+    "desc": "Rack R04 GPUs throttling",
+    "value": 0
+   },
+   {
+    "id": "R04_Leak",
+    "name": "R04.Leak",
+    "desc": "Rack R04 Leak detected",
+    "value": 0
+   },
+   {
+    "id": "R04_PowerUsedPct",
+    "name": "R04.PowerUsedPct",
+    "desc": "Rack R04 Power budget used",
+    "value": 75.5,
+    "unit": "%"
+   },
+   {
+    "id": "CRAH1_Status",
+    "name": "CRAH1.Status",
+    "desc": "CRAH-1 Status (0 off, 1 running, 2 standby, 3 alarm, 4 fault)",
+    "value": 1
+   },
+   {
+    "id": "CRAH1_SupplyAir",
+    "name": "CRAH1.SupplyAir",
+    "desc": "CRAH-1 Supply air",
+    "value": 24,
+    "unit": "°C"
+   },
+   {
+    "id": "CRAH1_ReturnAir",
+    "name": "CRAH1.ReturnAir",
+    "desc": "CRAH-1 Return air",
+    "value": 36,
+    "unit": "°C"
+   },
+   {
+    "id": "CRAH1_SupplyAirSP",
+    "name": "CRAH1.SupplyAirSP",
+    "desc": "CRAH-1 Supply air setpoint",
+    "value": 24,
+    "unit": "°C"
+   },
+   {
+    "id": "CRAH1_FanSpeed",
+    "name": "CRAH1.FanSpeed",
+    "desc": "CRAH-1 Fan speed",
+    "value": 44.5,
+    "unit": "%"
+   },
+   {
+    "id": "CRAH1_Airflow",
+    "name": "CRAH1.Airflow",
+    "desc": "CRAH-1 Airflow",
+    "value": 13355,
+    "unit": "m³/h"
+   },
+   {
+    "id": "CRAH1_ValvePos",
+    "name": "CRAH1.ValvePos",
+    "desc": "CRAH-1 Chilled water valve",
+    "value": 35.8,
+    "unit": "%"
+   },
+   {
+    "id": "CRAH1_CoolingKw",
+    "name": "CRAH1.CoolingKw",
+    "desc": "CRAH-1 Cooling duty",
+    "value": 54.8,
+    "unit": "kW"
+   },
+   {
+    "id": "CRAH1_FanKw",
+    "name": "CRAH1.FanKw",
+    "desc": "CRAH-1 Fan power",
+    "value": 0.7,
+    "unit": "kW"
+   },
+   {
+    "id": "CRAH1_Humidity",
+    "name": "CRAH1.Humidity",
+    "desc": "CRAH-1 Return humidity",
+    "value": 47.3,
+    "unit": "%RH"
+   },
+   {
+    "id": "PLANT_Mode",
+    "name": "PLANT.Mode",
+    "desc": "Heat rejection plant Mode (0 off, 1 free cooling, 2 mechanical, 3 hyb…",
+    "value": 3
+   },
+   {
+    "id": "PLANT_FwsSupplyTemp",
+    "name": "PLANT.FwsSupplyTemp",
+    "desc": "Heat rejection plant FWS supply temperature",
+    "value": 26,
+    "unit": "°C"
+   },
+   {
+    "id": "PLANT_FwsReturnTemp",
+    "name": "PLANT.FwsReturnTemp",
+    "desc": "Heat rejection plant FWS return temperature",
+    "value": 45.1,
+    "unit": "°C"
+   },
+   {
+    "id": "PLANT_FwsSupplySP",
+    "name": "PLANT.FwsSupplySP",
+    "desc": "Heat rejection plant FWS supply setpoint",
+    "value": 26,
+    "unit": "°C"
+   },
+   {
+    "id": "PLANT_FwsFlow",
+    "name": "PLANT.FwsFlow",
+    "desc": "Heat rejection plant FWS flow",
+    "value": 267.3,
+    "unit": "L/min"
+   },
+   {
+    "id": "PLANT_CompressorLoad",
+    "name": "PLANT.CompressorLoad",
+    "desc": "Heat rejection plant Trim chiller compressor load",
+    "value": 58.6,
+    "unit": "%"
+   },
+   {
+    "id": "PLANT_ChillerKw",
+    "name": "PLANT.ChillerKw",
+    "desc": "Heat rejection plant Trim chiller power",
+    "value": 40.6,
+    "unit": "kW"
+   },
+   {
+    "id": "PLANT_DryCoolerFan",
+    "name": "PLANT.DryCoolerFan",
+    "desc": "Heat rejection plant Dry cooler fan speed",
+    "value": 100,
+    "unit": "%"
+   },
+   {
+    "id": "PLANT_DryCoolerKw",
+    "name": "PLANT.DryCoolerKw",
+    "desc": "Heat rejection plant Dry cooler fan power",
+    "value": 24,
+    "unit": "kW"
+   },
+   {
+    "id": "PLANT_OutdoorTemp",
+    "name": "PLANT.OutdoorTemp",
+    "desc": "Heat rejection plant Outdoor dry-bulb",
+    "value": 27.2,
+    "unit": "°C"
+   },
+   {
+    "id": "PLANT_HeatRejected",
+    "name": "PLANT.HeatRejected",
+    "desc": "Heat rejection plant Heat rejected",
+    "value": 475.8,
+    "unit": "kW"
+   },
+   {
+    "id": "PLANT_Cop",
+    "name": "PLANT.Cop",
+    "desc": "Heat rejection plant Plant COP",
+    "value": 7.37
+   }
+  ]
+ }
+}

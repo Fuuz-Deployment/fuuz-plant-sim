@@ -3247,6 +3247,128 @@
       }
     },
     {
+      "id": "PkgPost_Request",
+      "name": "PkgPost.Request",
+      "description": "1 = a pallet posting is waiting: read PkgPost, print, then write PkgPost.Ack = 1",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "tagPath": "PkgPost.Request"
+      }
+    },
+    {
+      "id": "PkgPost_Ack",
+      "name": "PkgPost.Ack",
+      "description": "Write 1 after printing; the logic resets it",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "address": {
+        "tagPath": "PkgPost.Ack"
+      }
+    },
+    {
+      "id": "PkgPost_Seq",
+      "name": "PkgPost.Seq",
+      "description": "Posting number",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "PkgPost.Seq"
+      }
+    },
+    {
+      "id": "PkgPost_EveryN",
+      "name": "PkgPost.EveryN",
+      "description": "Blocks per pallet posting; 0 = 40",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "writable": true,
+      "unit": "blocks",
+      "address": {
+        "tagPath": "PkgPost.EveryN"
+      }
+    },
+    {
+      "id": "PkgPost_Blocks",
+      "name": "PkgPost.Blocks",
+      "description": "",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "blocks",
+      "address": {
+        "tagPath": "PkgPost.Blocks"
+      }
+    },
+    {
+      "id": "PkgPost_NetWeight",
+      "name": "PkgPost.NetWeight",
+      "description": "",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kg",
+      "address": {
+        "tagPath": "PkgPost.NetWeight"
+      }
+    },
+    {
+      "id": "PkgPost_Lot",
+      "name": "PkgPost.Lot",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "PkgPost.Lot"
+      }
+    },
+    {
+      "id": "PkgPost_Product",
+      "name": "PkgPost.Product",
+      "description": "",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "tagPath": "PkgPost.Product"
+      }
+    },
+    {
+      "id": "PkgPost_GoodCount",
+      "name": "PkgPost.GoodCount",
+      "description": "Pkg.GoodCount when the posting fired",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "tagPath": "PkgPost.GoodCount"
+      }
+    },
+    {
       "id": "Plant_AlarmCode",
       "name": "Plant.AlarmCode",
       "description": "Code of the most severe active alarm (0 = none)",
@@ -4032,6 +4154,50 @@
       ]
     }
   ],
+  "postings": [
+    {
+      "id": "PkgPalletLabel",
+      "name": "Packaging pallet label",
+      "description": "Every 40 good blocks (one pallet, or PkgPost.EveryN): blocks, net weight, lot and product, with the PkgPost.Request / PkgPost.Ack handshake.",
+      "counter": "Pkg_GoodCount",
+      "everyN": 40,
+      "everyNTag": "PkgPost_EveryN",
+      "seq": "PkgPost_Seq",
+      "request": "PkgPost_Request",
+      "ack": "PkgPost_Ack",
+      "fields": [
+        {
+          "name": "Blocks",
+          "expr": "qty",
+          "tag": "PkgPost_Blocks"
+        },
+        {
+          "name": "Cases",
+          "expr": "qty"
+        },
+        {
+          "name": "NetWeightKg",
+          "expr": "round(qty * 18.3 * 10) / 10",
+          "tag": "PkgPost_NetWeight"
+        },
+        {
+          "name": "Lot",
+          "expr": "Ched_LotID",
+          "tag": "PkgPost_Lot"
+        },
+        {
+          "name": "Product",
+          "expr": "'CHEDDAR 40LB BLOCK'",
+          "tag": "PkgPost_Product"
+        },
+        {
+          "name": "GoodCount",
+          "expr": "count",
+          "tag": "PkgPost_GoodCount"
+        }
+      ]
+    }
+  ],
   "randomFaults": [
     {
       "target": "device",
@@ -4566,6 +4732,47 @@
           }
         ]
       },
+      "PROD_POSTING": {
+        "description": "Production posting for label printing: Request / Ack handshake and the posting context",
+        "members": [
+          {
+            "name": "Request",
+            "type": "BOOL"
+          },
+          {
+            "name": "Ack",
+            "type": "BOOL"
+          },
+          {
+            "name": "Seq",
+            "type": "DINT"
+          },
+          {
+            "name": "EveryN",
+            "type": "DINT"
+          },
+          {
+            "name": "Blocks",
+            "type": "DINT"
+          },
+          {
+            "name": "NetWeight",
+            "type": "REAL"
+          },
+          {
+            "name": "Lot",
+            "type": "STRING"
+          },
+          {
+            "name": "Product",
+            "type": "STRING"
+          },
+          {
+            "name": "GoodCount",
+            "type": "DINT"
+          }
+        ]
+      },
       "HMI_CMD": {
         "description": "HMI command bits (momentary: the logic resets them)",
         "members": [
@@ -4673,6 +4880,10 @@
       },
       "HMI": {
         "type": "HMI_CMD",
+        "access": "ReadWrite"
+      },
+      "PkgPost": {
+        "type": "PROD_POSTING",
         "access": "ReadWrite"
       }
     },

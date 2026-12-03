@@ -91,7 +91,7 @@ export class AddressSpace {
       const e = map.get(start + i);
       if (!e) { if (this.strict()) { throw new ModbusError(2, `coil ${start + i} is not mapped`); } return; }
       const tag = this.sim.tag(e.id);
-      if (!tag?.writable) { return; }                 /* accepted but no effect (FANUC SNPX behaviour for owned I/O) */
+      if (!tag?.writable) { return; }                 /* accepted but no effect (FANUC SNPX behavior for owned I/O) */
       if (e.idx < 0) { pending.set(e.id, b); return; }
       const arr = pending.get(e.id) || [...this._val(e.id)];
       arr[e.idx] = b;

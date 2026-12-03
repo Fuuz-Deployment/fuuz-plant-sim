@@ -8,7 +8,7 @@
  *      sequence inside [first, last] and unique, instanceId stable across requests and documents.
  *   3. /sample chunking: from + count returns contiguous sequences, nextSequence = last returned + 1, chunks chain
  *      with no gap or overlap, from = nextSequence at the end returns nothing, path filters keep next past the scan.
- *   4. UNAVAILABLE (Part 2, "Unavailable" / Part 1 agent initialisation): every data item starts UNAVAILABLE, every
+ *   4. UNAVAILABLE (Part 2, "Unavailable" / Part 1 agent initialization): every data item starts UNAVAILABLE, every
  *      data item is in /current, conditions use <Unavailable/>, samples are numbers / 3-vectors or UNAVAILABLE.
  *   5. SHDR: every line our adapter sends reads, under cppagent 2.8's tokenizer / mapper rules (shdr-ref.mjs), as
  *      exactly the observation the feed meant (values, conditions, MESSAGE nativeCode|text, quoting and escaping).
@@ -175,7 +175,7 @@ for (const p of PRESETS) {
     const app = await startApp(p);
     try {
       const A = app.agent();
-      /* 4a. initialisation: the first observation of every data item is UNAVAILABLE (read before anything wraps) */
+      /* 4a. initialization: the first observation of every data item is UNAVAILABLE (read before anything wraps) */
       const probe0 = parseXml((await get(A + '/probe')).text);
       const items = dataItems(probe0);
       const start = parseXml((await get(`${A}/sample?from=1&count=${Math.min(items.length, +header(probe0).bufferSize)}`)).text);

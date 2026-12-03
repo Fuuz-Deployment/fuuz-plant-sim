@@ -1,11 +1,11 @@
 # Authoritative sources
 
 Every spec, schema or reference file the conformance suite checks against. A file vendored here records where it came
-from, the exact revision, its SHA-256 and its licence. Documents whose licence does not allow redistribution are
+from, the exact revision, its SHA-256 and its license. Documents whose license does not allow redistribution are
 **not** vendored: the entry gives the URL, the edition and the sections the tests cite, and the tests encode only the
 facts they check (field layouts, register addresses, enumerations), each with its section or table reference.
 
-| Area | Source | Revision | Licence | Vendored as | SHA-256 |
+| Area | Source | Revision | License | Vendored as | SHA-256 |
 |---|---|---|---|---|---|
 | i3x | https://github.com/cesmii/i3X/blob/1.0/spec/IMPLEMENTATION_GUIDE.md (normative) | branch `1.0` @ 9ffc352470b9807a0143cd5c43f9680cb5779550 | MIT, © 2026 CESMII | `specs/i3x/IMPLEMENTATION_GUIDE.md` | b4120ba09addf34290b5acaaf0a41329bc2e9327bb453790d7d61035db7daa0e |
 | i3x | https://github.com/cesmii/i3X/blob/1.0/spec/UNDERSTANDING_RELATIONSHIPS.md | same | MIT | `specs/i3x/UNDERSTANDING_RELATIONSHIPS.md` | e38a5c80052d1b0c134bb7f25fae650f6c25e114d147735965362fa4d237f1fc |
@@ -27,7 +27,7 @@ facts they check (field layouts, register addresses, enumerations), each with it
 | sparkplug | https://github.com/eclipse-sparkplug/sparkplug/blob/v3.0.0/specification/src/main/asciidoc/chapters/Sparkplug_6_Payloads.adoc | same | EPL-2.0 | `specs/sparkplug/Sparkplug_6_Payloads.adoc` | 336a208f4990f91ada3109317a87a0272846ff3cb6a9a592cdb04e75f49021ae |
 | sparkplug | https://github.com/eclipse-sparkplug/sparkplug/blob/v3.0.0/LICENSE | same | EPL-2.0 | `specs/sparkplug/LICENSE` | 721c2da257578bace3332b14d8ea06643d7d26753e7ef25a837b4e904edc0bf5 |
 | sparkplug | https://github.com/eclipse-sparkplug/sparkplug/blob/v3.0.0/NOTICE | same | EPL-2.0 | `specs/sparkplug/NOTICE` | 432eca573e4448952231c74d87586fa1ca4bbebdfa49309e08462f0ab1dd7634 |
-| sparkplug | https://download.eclipse.org/sparkplug/3.0.0/Eclipse-Sparkplug-TCK-3.0.0.zip (official TCK; extension inside: 92b9d7177f2f5a4af7390679218a23633e1dd71c89ef7d39fac62a687c2959c2) | 3.0.0 | Eclipse Foundation TCK Licence v1.0 (no redistribution) | not vendored; fetched and SHA-checked into `.cache/sparkplug/` by `sparkplug/tck.test.mjs` | a70b2c2f00d67ac714eadd5ac50f6241e0efa26036d95ca8ec667d491021b86b |
+| sparkplug | https://download.eclipse.org/sparkplug/3.0.0/Eclipse-Sparkplug-TCK-3.0.0.zip (official TCK; extension inside: 92b9d7177f2f5a4af7390679218a23633e1dd71c89ef7d39fac62a687c2959c2) | 3.0.0 | Eclipse Foundation TCK License v1.0 (no redistribution) | not vendored; fetched and SHA-checked into `.cache/sparkplug/` by `sparkplug/tck.test.mjs` | a70b2c2f00d67ac714eadd5ac50f6241e0efa26036d95ca8ec667d491021b86b |
 | sparkplug | docker.io/hivemq/hivemq-ce (broker hosting the TCK) | 2024.1@sha256:ffc3c9e162ce2f44512224d8c936679ef2b20c365c537555b90def5bf413468f | Apache-2.0 | pulled at run time | (image digest) |
 | mtconnect | https://github.com/mtconnect/schema/blob/4a151f862ac1ea677a81ea508e4d23ba9e84c1c4/MTConnectDevices_1.2.xsd | HEAD 4a151f86 (last change 74ba09c) | Apache-2.0 + AMT notice in header | `specs/mtconnect/MTConnectDevices_1.2.xsd` | 86126b39f936a7c819dcbee6acdf38e714100363562d7620874daf7739daaf97 |
 | mtconnect | https://github.com/mtconnect/schema/blob/4a151f862ac1ea677a81ea508e4d23ba9e84c1c4/MTConnectStreams_1.2.xsd | HEAD 4a151f86 (last change 74ba09c) | Apache-2.0 + AMT notice in header | `specs/mtconnect/MTConnectStreams_1.2.xsd` | 8370f7b3f1b3a85be842c6d0e0667b1fbd7a18256cb4ed082f45d8aaa4631c06 |

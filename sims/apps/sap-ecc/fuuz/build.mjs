@@ -6,6 +6,8 @@
  *
  *   HTTP variant (soap.mjs, runs today): device simsSapEccSoap (HTTP Client, RFC over SOAP to /sap/bc/soap/rfc) and
  *            flows simsSapEccSoapCall / OrderList / OrderDetail / Stock / Confirm / GoodsReceipt.
+ *   samples  (samples.mjs) simsSapEccSampleP01… / N01…: sample BAPI calls over RFC-SOAP, positive and negative, each
+ *            checking its own outcome ({ pass }); simsSapEccSampleSuite runs them all.
  *   device   simsSapEcc: SAP RFC (driver sapRfc, type remoteSystemCall), bound to the gateway. Its functions are
  *            remoteSystemCallCall { functionName, parameters, options } and remoteSystemCallStatus.
  *   flows    System flows (request -> response), callable from screens, other flows or the API:
@@ -24,6 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { soapDevice, soapFlow, SOAP_WORK } from './soap.mjs';
+import { SAMPLES, sampleFlow, suiteFlow } from './samples.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'));
@@ -209,7 +212,8 @@ export function build({ passwd = process.env.SAP_ECC_RFC_PASSWORD || 'Fuuz-Sim-1
     { id: DEVICE, name: D.name, deviceDriverId: 'sapRfc', active: true, statusSyncIntervalSeconds: 60, description: DESC, configuration }
   ];
   const links = devices.map(d => ({ id: `${GW}.${d.id}`, deviceGatewayId: GW, deviceId: d.id }));
-  const flows = [...Object.keys(SOAP_WORK).map(id => soapFlow(id, cfg.module)), ...Object.keys(WORK).map(flow)];
+  const flows = [...Object.keys(SOAP_WORK).map(id => soapFlow(id, cfg.module)), ...Object.keys(WORK).map(flow),
+    ...SAMPLES.map(s => sampleFlow(s.id, cfg.module)), suiteFlow(cfg.module)];
   const moduleGroups = [{ ...cfg.moduleGroup }];
   const modules = [{ id: cfg.module, name: cfg.moduleName, description: 'SAP ECC simulator: SAP RFC device flows (sims/apps/sap-ecc/fuuz).', moduleGroupId: cfg.moduleGroup.id }];
   return { gateway: GW, moduleGroups, modules, devices, links, subscriptions: [], flows };

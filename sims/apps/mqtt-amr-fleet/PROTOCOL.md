@@ -53,7 +53,7 @@ vendor's own: MiR Fleet / MiR Fleet Enterprise REST API, OTTO Fleet Manager API,
 (Fetch) FetchCore, BlueBotics ANT server, …). Common to all of them:
 
 - **Missions / jobs / tasks**: a queue of transport requests (from → to, priority, due time), their state
-  (queued / assigned / executing / done / failed / cancelled), the robot doing each, an API to create and cancel them
+  (queued / assigned / executing / done / failed / canceled), the robot doing each, an API to create and cancel them
   (MiR: `POST /api/v2.0.0/mission_queue`; OTTO: `POST /api/fleet/v2/jobs`).
 - **Robots**: list with state, battery, position, current mission, errors (MiR `GET /robots`, OTTO `GET /robots`).
 - **Map**: nodes / positions / zones, often exported for the WMS.
@@ -122,7 +122,7 @@ park: `→ TO_PARKING → DONE`; or `FAILED`, `CANCELLED`; a mission whose robot
 ([src/site.mjs](src/site.mjs), drawn on the dashboard):
 
 - three cross aisles (south y 8, middle y 32, north y 56) with nodes every 10 m, vertical aisles at x 10, 30 … 110;
-  aisles are two lanes (robots pass each other, 0.6 m right of the centre line); intersections are locked one robot
+  aisles are two lanes (robots pass each other, 0.6 m right of the center line); intersections are locked one robot
   at a time;
 - 31 stations, each a dead-end spur off an aisle node: receiving docks RCV-1..3, shipping docks SHP-1..3, 8 rack
   P&D points RK-01..08, pack stations PACK-1..2, kitting supermarket KIT-1 (out) / KIT-2 (empties in), assembly

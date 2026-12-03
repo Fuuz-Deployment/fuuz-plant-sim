@@ -236,7 +236,7 @@ describe('ACS880 + FENA-21 [FENA] vs the drive preset', { skip: SKIP }, () => {
 
 /* ───────────────────────────── maps with no vendor document ───────────────────────────── */
 
-test.skip('ai-datacenter: no vendor map; the EPMS / BMS map is this repo\'s design (PROTOCOL.md §3 [DESIGN]); protocol behaviour only (protocol.test.mjs)');
-test.skip('modbus-distillery: no vendor map; a Productivity2000 tag map is user-defined, this one is ours (PROTOCOL.md §3-4); protocol behaviour only');
-test.skip('modbus-fanuc-robot: FANUC B-83284EN (HMI device / Modbus TCP) is not publicly downloadable from FANUC; the fixed tables are from a secondary extract (PROTOCOL.md S1/S2); protocol behaviour only');
+test.skip('ai-datacenter: no vendor map; the EPMS / BMS map is this repo\'s design (PROTOCOL.md §3 [DESIGN]); protocol behavior only (protocol.test.mjs)');
+test.skip('modbus-distillery: no vendor map; a Productivity2000 tag map is user-defined, this one is ours (PROTOCOL.md §3-4); protocol behavior only');
+test.skip('modbus-fanuc-robot: FANUC B-83284EN (HMI device / Modbus TCP) is not publicly downloadable from FANUC; the fixed tables are from a secondary extract (PROTOCOL.md S1/S2); protocol behavior only');
 test.skip('ACS880 firmware manual 3AUA0000085967: not downloadable from library.abb.com; 16-bit parameter scalings (01.07, 01.10, 01.11, 01.14, 46.0x) unverified');

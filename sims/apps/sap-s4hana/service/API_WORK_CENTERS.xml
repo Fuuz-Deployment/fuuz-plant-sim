@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+ <edmx:DataServices m:DataServiceVersion="2.0">
+  <Schema Namespace="API_WORK_CENTERS" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+   <EntityType Name="A_WorkCentersType">
+    <Key><PropertyRef Name="WorkCenterInternalID"/><PropertyRef Name="WorkCenterTypeCode"/></Key>
+    <Property Name="WorkCenterInternalID" Type="Edm.String" Nullable="false" MaxLength="8"/>
+    <Property Name="WorkCenterTypeCode" Type="Edm.String" Nullable="false" MaxLength="2"/>
+    <Property Name="WorkCenter" Type="Edm.String" MaxLength="8"/>
+    <Property Name="WorkCenterDesc" Type="Edm.String" MaxLength="40"/>
+    <Property Name="Plant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="WorkCenterCategoryCode" Type="Edm.String" MaxLength="4"/>
+    <Property Name="WorkCenterResponsible" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterResponsibleName" Type="Edm.String" MaxLength="40"/>
+    <Property Name="SupplyArea" Type="Edm.String" MaxLength="10"/>
+    <Property Name="WorkCenterUsage" Type="Edm.String" MaxLength="3"/>
+    <Property Name="CapacityInternalID" Type="Edm.String" MaxLength="8"/>
+    <Property Name="WorkCenterIsToBeDeleted" Type="Edm.Boolean"/>
+    <Property Name="ValidityStartDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ValidityEndDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="WorkCenterFormulaParam1" Type="Edm.String" MaxLength="6"/>
+    <Property Name="WorkCenterFormulaParam2" Type="Edm.String" MaxLength="6"/>
+    <Property Name="WorkCenterFormulaParam3" Type="Edm.String" MaxLength="6"/>
+    <Property Name="WorkCenterFormulaParam4" Type="Edm.String" MaxLength="6"/>
+    <Property Name="WorkCenterFormulaParam5" Type="Edm.String" MaxLength="6"/>
+    <Property Name="WorkCenterFormulaParam6" Type="Edm.String" MaxLength="6"/>
+    <Property Name="WorkCenterFmlaParamValue1" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterFmlaParamValue2" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterFmlaParamValue3" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterFmlaParamValue4" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterFmlaParamValue5" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterFmlaParamValue6" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterFmlaParamUnit1" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterFmlaParamUnit2" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterFmlaParamUnit3" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterFmlaParamUnit4" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterFmlaParamUnit5" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterFmlaParamUnit6" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StandardWorkFormulaParamGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="WrkCtrStdValMaintRule1" Type="Edm.String" MaxLength="1"/>
+    <Property Name="WrkCtrStdValMaintRule2" Type="Edm.String" MaxLength="1"/>
+    <Property Name="WrkCtrStdValMaintRule3" Type="Edm.String" MaxLength="1"/>
+    <Property Name="WrkCtrStdValMaintRule4" Type="Edm.String" MaxLength="1"/>
+    <Property Name="WrkCtrStdValMaintRule5" Type="Edm.String" MaxLength="1"/>
+    <Property Name="WrkCtrStdValMaintRule6" Type="Edm.String" MaxLength="1"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit1" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit2" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit3" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit4" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit5" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit6" Type="Edm.String" MaxLength="3"/>
+    <Property Name="OperationControlProfile" Type="Edm.String" MaxLength="4"/>
+    <Property Name="MatlCompIsMarkedForBackflush" Type="Edm.Boolean"/>
+    <Property Name="WorkCenterLocation" Type="Edm.String" MaxLength="10"/>
+    <Property Name="WorkCenterLocationGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="WrkCtrSetupSchedgFmla" Type="Edm.String" MaxLength="6"/>
+    <Property Name="WrkCtrProcgSchedgFmla" Type="Edm.String" MaxLength="6"/>
+    <Property Name="WrkCtrTeardownSchedgFmla" Type="Edm.String" MaxLength="6"/>
+    <Property Name="WrkCtrIntProcgSchedgFmla" Type="Edm.String" MaxLength="6"/>
+    <Property Name="WorkCenterLastChangeDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+   </EntityType>
+   <EntityContainer Name="API_WORK_CENTERS_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="json">
+    <EntitySet Name="A_WorkCenters" EntityType="API_WORK_CENTERS.A_WorkCentersType"/>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>

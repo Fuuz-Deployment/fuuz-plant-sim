@@ -27,7 +27,7 @@ test('decode.js is ES5: no arrows, let/const, template literals or Date calls', 
   assert.ok(!/=>|`|\blet\b|\bconst\b|new Date|Date\./.test(DECODE_JS));
 });
 
-test('OPC UA: { value, nodeId } -> key from the topic, number value, labelled', () => {
+test('OPC UA: { value, nodeId } -> key from the topic, number value, labeled', () => {
   const r = decodeNode(dev('simsFoodPlantOpcua'), { ...H, topic: 'mfgx.tenant.x.deviceSubscription.opcua.opcuaClient.simsFoodPlantOpcua.plant-sim-gateway.nodeValues.sims.simsFoodPlantOpcua.CIP_ReturnConductivity', value: { value: 0.349999994039536, nodeId: 'ns=1;s=X' } });
   assert.equal(r.rows.length, 1);
   assert.equal(r.rows[0].id, 'CIP_ReturnConductivity');

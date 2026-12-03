@@ -1,4 +1,4 @@
-# modbus-energy: register maps and device behaviour, with sources
+# modbus-energy: register maps and device behavior, with sources
 
 **C** = confirmed in the cited vendor source · **U** = unconfirmed (our inference; flagged so a capture from a
 real device can correct it). Researched 2026-11-29.
@@ -47,7 +47,7 @@ on RS-485 behind a Link150, which is the other common installation and the one t
 | Unit id = serial slave address; devices need not be pre-defined | units 1-4 | C [LINK] |
 | Response timeout, factory 3 s (0.1-10 s) | `serialTimeoutMs` 3000 | C [LINK] |
 | Serial defaults 19200 baud, even, 2-wire | `serialBaud` 19200 | C [LINK] |
-| Up to 32 Modbus TCP connections | `maxConnections` 32, refuse when full | C (count) [LINK]; refusal behaviour U |
+| Up to 32 Modbus TCP connections | `maxConnections` 32, refuse when full | C (count) [LINK]; refusal behavior U |
 | No response from a serial device → exception 0B after the timeout | yes | C, weak (KB FA252838) |
 | 0A vs 0B for an unconfigured unit id | 0B after the timeout by default (`missingUnit`) | U |
 | Unit 0 | no reply | U |

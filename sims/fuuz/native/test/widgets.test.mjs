@@ -39,7 +39,7 @@ test('every Native tab reloads its health table every 15 s', () => {
   }
 });
 
-test('state pill: the layout colour for the label, the kit words otherwise, "No data" without a row', async () => {
+test('state pill: the layout color for the label, the kit words otherwise, "No data" without a row', async () => {
   const running = await run(statePill(row('s'), { Running: TONES.ok }), rows([{ id: 's', state: 'Running', raw: '1' }]));
   assert.match(running, /Running/); assert.match(running, new RegExp(TONES.ok));
   const fault = await run(statePill(row('s')), rows([{ id: 's', state: 'Drive fault' }]));
@@ -56,7 +56,7 @@ test('lamp, progress bar', async () => {
   assert.match(bar, /5\.75/); assert.match(bar, /scale 0–9 %/); assert.match(bar, /width='255\.6'/);
 });
 
-test('bit grid: alarm bits red when on, others green, off grey', async () => {
+test('bit grid: alarm bits red when on, others green, off gray', async () => {
   const g = bitGrid(row('b'), { names: ['RUN', '', 'FAULT'], alarm: ['FAULT'] });
   const svg = await run(g.transform, rows([{ id: 'b', list: '[true,false,true]' }]));
   assert.match(svg, /RUN/); assert.match(svg, /FAULT/); assert.ok(!/>\s*<\/text>/.test(svg.replace(/RUN|FAULT/g, '')) || true);
@@ -79,7 +79,7 @@ test('UNS cards: one card per device, metrics sorted', async () => {
   assert.match(await run(unsCards(`$components.${T}.data`), rows([])), /Waiting for UNS messages/);
 });
 
-test('GPU heat map: a cell per GPU, coloured by temperature, throttling outlined', async () => {
+test('GPU heat map: a cell per GPU, colored by temperature, throttling outlined', async () => {
   const hm = heatMap(row('g:temps'), row('g:thr'), { racks: 1, trays: 2, perTray: 2 });
   const svg = await run(hm.transform, rows([{ id: 'g:temps', list: '[29,50,93,null]' }, { id: 'g:thr', list: '[0,0,2,0]' }]));
   assert.equal((svg.match(/<rect x='\d+(\.\d+)?' y='\d+' width='9\.5'/g) || []).length, 4);

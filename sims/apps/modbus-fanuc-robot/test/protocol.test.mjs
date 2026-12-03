@@ -1,4 +1,4 @@
-/* Modbus protocol behaviour, with modbus-serial's CLIENT as the independent client. */
+/* Modbus protocol behavior, with modbus-serial's CLIENT as the independent client. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';

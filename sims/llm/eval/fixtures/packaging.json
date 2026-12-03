@@ -1,0 +1,553 @@
+{
+ "meta": {
+  "fixture": "packaging",
+  "capturedAt": "2026-12-03T02:48:24.122Z",
+  "source": "http://localhost:7071/api/snapshot",
+  "scenario": null,
+  "chars": 6725,
+  "approxTokens": 2102
+ },
+ "data": {
+  "simulator": "i3X packaging line simulator",
+  "protocol": "CESMII i3X 1.0",
+  "device": {
+   "name": "RIVERBEND-I3X",
+   "description": "i3X server over Line 3",
+   "state": "Running",
+   "possibleStates": [
+    "Running",
+    "MinorStop",
+    "Starved",
+    "Blocked",
+    "Fault",
+    "Changeover",
+    "Idle"
+   ],
+   "running": true
+  },
+  "activeAlarms": [],
+  "tags": [
+   {
+    "id": "LineState",
+    "name": "Line 3 state",
+    "value": "Running"
+   },
+   {
+    "id": "LineSku",
+    "name": "Line 3 SKU",
+    "value": "RB-W500-24"
+   },
+   {
+    "id": "LineOrder",
+    "name": "Line 3 order",
+    "value": "PO-2611-0412"
+   },
+   {
+    "id": "LinePlannedRate",
+    "name": "Line 3 planned rate",
+    "value": 580,
+    "unit": "bottles/min"
+   },
+   {
+    "id": "LineActualRate",
+    "name": "Line 3 actual rate",
+    "value": 589.5,
+    "unit": "bottles/min"
+   },
+   {
+    "id": "LineAvailability",
+    "name": "Line 3 availability",
+    "value": 90.2,
+    "unit": "%"
+   },
+   {
+    "id": "LinePerformance",
+    "name": "Line 3 performance",
+    "value": 101.6,
+    "unit": "%"
+   },
+   {
+    "id": "LineQuality",
+    "name": "Line 3 quality",
+    "value": 99.23,
+    "unit": "%"
+   },
+   {
+    "id": "LineOee",
+    "name": "Line 3 OEE",
+    "value": 90.9,
+    "unit": "%",
+    "limits": {
+     "lo": 60
+    }
+   },
+   {
+    "id": "LineGood",
+    "name": "Line 3 good bottles",
+    "value": 88649
+   },
+   {
+    "id": "LineTotal",
+    "name": "Line 3 total bottles",
+    "value": 89369
+   },
+   {
+    "id": "FillerState",
+    "name": "Filler FL-301 state",
+    "value": "Execute"
+   },
+   {
+    "id": "FillerSpeedSP",
+    "name": "Filler FL-301 speedSetpoint",
+    "desc": "Writable through PUT /objects/value",
+    "value": 600,
+    "unit": "bottles/min",
+    "range": [
+     0,
+     660
+    ]
+   },
+   {
+    "id": "FillerSpeed",
+    "name": "Filler FL-301 speed",
+    "value": 599.1,
+    "unit": "bottles/min",
+    "range": [
+     0,
+     700
+    ]
+   },
+   {
+    "id": "FillerGood",
+    "name": "Filler FL-301 goodCount",
+    "value": 89199
+   },
+   {
+    "id": "FillerReject",
+    "name": "Filler FL-301 rejectCount",
+    "value": 180
+   },
+   {
+    "id": "FillerBowlLevel",
+    "name": "Filler FL-301 bowlLevel",
+    "value": 65.7,
+    "unit": "%",
+    "limits": {
+     "lo": 45
+    },
+    "range": [
+     0,
+     100
+    ]
+   },
+   {
+    "id": "FillerProductTemp",
+    "name": "Filler FL-301 productTemperature",
+    "value": 15.01,
+    "unit": "°C",
+    "range": [
+     0,
+     40
+    ]
+   },
+   {
+    "id": "FillerFillVolume",
+    "name": "Filler FL-301 fillVolume",
+    "value": 500.8,
+    "unit": "mL",
+    "limits": {
+     "lo": 499.5
+    },
+    "range": [
+     0,
+     520
+    ]
+   },
+   {
+    "id": "FillerDriveCurrent",
+    "name": "FL-301 Main Drive current",
+    "value": 36.6,
+    "unit": "A",
+    "limits": {
+     "hi": 39.9
+    },
+    "range": [
+     0,
+     57
+    ]
+   },
+   {
+    "id": "FillerDriveTemp",
+    "name": "FL-301 Main Drive temperature",
+    "value": 57.8,
+    "unit": "°C",
+    "limits": {
+     "hi": 68
+    },
+    "range": [
+     0,
+     120
+    ]
+   },
+   {
+    "id": "FillerDriveVibration",
+    "name": "FL-301 Main Drive vibration",
+    "value": 2.07,
+    "unit": "mm/s",
+    "limits": {
+     "hi": 4.5
+    },
+    "range": [
+     0,
+     20
+    ]
+   },
+   {
+    "id": "FillerDriveRunning",
+    "name": "FL-301 Main Drive running",
+    "value": true
+   },
+   {
+    "id": "CapperState",
+    "name": "Capper CP-301 state",
+    "value": "Execute"
+   },
+   {
+    "id": "CapperSpeed",
+    "name": "Capper CP-301 speed",
+    "value": 599,
+    "unit": "bottles/min"
+   },
+   {
+    "id": "CapperGood",
+    "name": "Capper CP-301 goodCount",
+    "value": 89019
+   },
+   {
+    "id": "CapperReject",
+    "name": "Capper CP-301 rejectCount",
+    "value": 135
+   },
+   {
+    "id": "CapperTorque",
+    "name": "Capper CP-301 capTorque",
+    "value": 1.85,
+    "unit": "N·m",
+    "limits": {
+     "lo": 1.6
+    },
+    "range": [
+     0,
+     4
+    ]
+   },
+   {
+    "id": "CapperChuteLow",
+    "name": "Capper CP-301 capChuteLow",
+    "value": false
+   },
+   {
+    "id": "CapperDriveCurrent",
+    "name": "CP-301 Main Drive current",
+    "value": 11.5,
+    "unit": "A",
+    "limits": {
+     "hi": 14.700000000000001
+    },
+    "range": [
+     0,
+     21
+    ]
+   },
+   {
+    "id": "CapperDriveTemp",
+    "name": "CP-301 Main Drive temperature",
+    "value": 52.2,
+    "unit": "°C",
+    "limits": {
+     "hi": 62
+    },
+    "range": [
+     0,
+     120
+    ]
+   },
+   {
+    "id": "CapperDriveVibration",
+    "name": "CP-301 Main Drive vibration",
+    "value": 2.08,
+    "unit": "mm/s",
+    "limits": {
+     "hi": 4.5
+    },
+    "range": [
+     0,
+     20
+    ]
+   },
+   {
+    "id": "CapperDriveRunning",
+    "name": "CP-301 Main Drive running",
+    "value": true
+   },
+   {
+    "id": "InspectorState",
+    "name": "Inspector IN-301 state",
+    "value": "Execute"
+   },
+   {
+    "id": "InspectorSpeed",
+    "name": "Inspector IN-301 speed",
+    "value": 598.8,
+    "unit": "bottles/min"
+   },
+   {
+    "id": "InspectorGood",
+    "name": "Inspector IN-301 goodCount",
+    "value": 88659
+   },
+   {
+    "id": "InspectorReject",
+    "name": "Inspector IN-301 rejectCount",
+    "value": 369
+   },
+   {
+    "id": "InspectorFillHeight",
+    "name": "Inspector IN-301 fillHeight",
+    "value": 185.45,
+    "unit": "mm"
+   },
+   {
+    "id": "InspectorLowFill",
+    "name": "Inspector IN-301 lowFillRejects",
+    "value": 315
+   },
+   {
+    "id": "InspectorCapMissing",
+    "name": "Inspector IN-301 capMissingRejects",
+    "value": 54
+   },
+   {
+    "id": "LabelerState",
+    "name": "Labeler LB-301 state",
+    "value": "Execute"
+   },
+   {
+    "id": "LabelerSpeed",
+    "name": "Labeler LB-301 speed",
+    "value": 598.8,
+    "unit": "bottles/min"
+   },
+   {
+    "id": "LabelerGood",
+    "name": "Labeler LB-301 goodCount",
+    "value": 88478
+   },
+   {
+    "id": "LabelerReject",
+    "name": "Labeler LB-301 rejectCount",
+    "value": 90
+   },
+   {
+    "id": "LabelerRollRemaining",
+    "name": "Labeler LB-301 labelRollRemaining",
+    "value": 22.3,
+    "unit": "%",
+    "limits": {
+     "lo": 8
+    }
+   },
+   {
+    "id": "LabelerGlueTemp",
+    "name": "Labeler LB-301 glueTemperature",
+    "value": 164.6,
+    "unit": "°C",
+    "limits": {
+     "lo": 155
+    }
+   },
+   {
+    "id": "LabelerDriveCurrent",
+    "name": "LB-301 Vacuum Drum Drive current",
+    "value": 9.5,
+    "unit": "A",
+    "limits": {
+     "hi": 11.55
+    },
+    "range": [
+     0,
+     16.5
+    ]
+   },
+   {
+    "id": "LabelerDriveTemp",
+    "name": "LB-301 Vacuum Drum Drive temperature",
+    "value": 47.2,
+    "unit": "°C",
+    "limits": {
+     "hi": 57
+    },
+    "range": [
+     0,
+     120
+    ]
+   },
+   {
+    "id": "LabelerDriveVibration",
+    "name": "LB-301 Vacuum Drum Drive vibration",
+    "value": 2.01,
+    "unit": "mm/s",
+    "limits": {
+     "hi": 4.5
+    },
+    "range": [
+     0,
+     20
+    ]
+   },
+   {
+    "id": "LabelerDriveRunning",
+    "name": "LB-301 Vacuum Drum Drive running",
+    "value": true
+   },
+   {
+    "id": "CasePackerState",
+    "name": "Case Packer CS-301 state",
+    "value": "Execute"
+   },
+   {
+    "id": "CasePackerSpeed",
+    "name": "Case Packer CS-301 speed",
+    "value": 599.3,
+    "unit": "bottles/min"
+   },
+   {
+    "id": "CasePackerRate",
+    "name": "Case Packer CS-301 caseRate",
+    "value": 24.97,
+    "unit": "cases/min"
+   },
+   {
+    "id": "CasePackerGood",
+    "name": "Case Packer CS-301 goodCount",
+    "value": 88298
+   },
+   {
+    "id": "CasePackerReject",
+    "name": "Case Packer CS-301 rejectCount",
+    "value": 36
+   },
+   {
+    "id": "CasePackerCases",
+    "name": "Case Packer CS-301 caseCount",
+    "value": 3679
+   },
+   {
+    "id": "CasePackerHotMelt",
+    "name": "Case Packer CS-301 hotMeltTemperature",
+    "value": 175.4,
+    "unit": "°C"
+   },
+   {
+    "id": "CasePackerDriveCurrent",
+    "name": "CS-301 Main Drive current",
+    "value": 16.7,
+    "unit": "A",
+    "limits": {
+     "hi": 23.1
+    },
+    "range": [
+     0,
+     33
+    ]
+   },
+   {
+    "id": "CasePackerDriveTemp",
+    "name": "CS-301 Main Drive temperature",
+    "value": 50.2,
+    "unit": "°C",
+    "limits": {
+     "hi": 60
+    },
+    "range": [
+     0,
+     120
+    ]
+   },
+   {
+    "id": "CasePackerDriveVibration",
+    "name": "CS-301 Main Drive vibration",
+    "value": 2.08,
+    "unit": "mm/s",
+    "limits": {
+     "hi": 4.5
+    },
+    "range": [
+     0,
+     20
+    ]
+   },
+   {
+    "id": "CasePackerDriveRunning",
+    "name": "CS-301 Main Drive running",
+    "value": true
+   },
+   {
+    "id": "PalletizerState",
+    "name": "Palletizer PZ-301 state",
+    "value": "Execute"
+   },
+   {
+    "id": "PalletizerSpeed",
+    "name": "Palletizer PZ-301 speed",
+    "value": 599.8,
+    "unit": "bottles/min"
+   },
+   {
+    "id": "PalletizerGood",
+    "name": "Palletizer PZ-301 goodCount",
+    "desc": "Cases palletized",
+    "value": 3679
+   },
+   {
+    "id": "PalletizerReject",
+    "name": "Palletizer PZ-301 rejectCount",
+    "value": 0
+   },
+   {
+    "id": "PalletizerPallets",
+    "name": "Palletizer PZ-301 palletCount",
+    "value": 49
+   },
+   {
+    "id": "PalletizerLayer",
+    "name": "Palletizer PZ-301 currentLayer",
+    "value": 1
+   },
+   {
+    "id": "PalletizerFilm",
+    "name": "Palletizer PZ-301 stretchFilmRemaining",
+    "value": 47.5,
+    "unit": "%",
+    "limits": {
+     "lo": 5
+    }
+   },
+   {
+    "id": "AirPressure",
+    "name": "Compressed Air Header B pressure",
+    "value": 6.87,
+    "unit": "bar",
+    "limits": {
+     "lo": 6.2
+    }
+   },
+   {
+    "id": "AirFlow",
+    "name": "Compressed Air Header B flow",
+    "value": 407.9,
+    "unit": "Nm³/h"
+   }
+  ]
+ }
+}

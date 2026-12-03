@@ -78,7 +78,7 @@ Rockwell and vendor documents:
 
 ---
 
-## 2. Client behaviour, per library
+## 2. Client behavior, per library
 
 ### 2.1 pylogix (Python)  [C: lgx_comm.py, eip.py]
 - **Sequence:** TCP connect, then RegisterSession (`0x65`, length 4, protocol version 1). The
@@ -362,7 +362,7 @@ Note that **`0x52` is ambiguous**. On `20 06 24 01` it is Unconnected Send. On a
 - **Inactivity timeout** = O→T RPI × `4 << multiplier` [C: libplctag computes 32 s from 1 s and ×32].
   - Examples: pylogix and pycomm3 ≈ 2.1 s × 32 ≈ 67 s; libplctag 32 s.
   - On expiry, free the connection silently. The next SendUnitData on it should fail [U: real
-    behaviour is probably encap status 0x0064 or a dropped socket; capture it].
+    behavior is probably encap status 0x0064 or a dropped socket; capture it].
 - Also drop all of a session's connections when its TCP socket closes.
 
 ### 3.5 Message Router and generic objects
@@ -374,7 +374,7 @@ Note that **`0x52` is ambiguous**. On `20 06 24 01` it is Unconnected Send. On a
   - Must work both connected and inside Unconnected Send.
   - If the whole reply would exceed the connection size: [U] return the sub-replies that fit and
     give the rest status `0x06`? Better to reject the packet with `0x11` (reply data too large).
-    Capture real behaviour; clients pre-size, so this is rare.
+    Capture real behavior; clients pre-size, so this is rare.
 - **Identity `0x01/1`:** Get_Attributes_All `0x01` → `u16 vendor, u16 device type, u16 product
   code, u8 major, u8 minor, u16 status, u32 serial, SHORT_STRING product name` [C: st-ethernet-ip
   offsets, pycomm3 attribute list].
@@ -656,7 +656,7 @@ https://raw.githubusercontent.com/wireshark/wireshark/master/epan/dissectors/pac
 
 ---
 
-## 6. Quirks and behaviours to simulate
+## 6. Quirks and behaviors to simulate
 
 - **Wrong slot**: two cases.
   - Route `01 <n>` to an **empty slot inside the chassis**: the request is put on the backplane and
@@ -768,8 +768,8 @@ available, and diff them byte for byte against the simulator (see open questions
 8. **Partly settled** (§6): 5380 = 256 CIP / 120 TCP (secondary sources). 0x0113 means "out of
    connections" [C]. **Still open:** the 5580 embedded-port figures, and whether a real controller
    sends 0x0113 or 0x011A at the limit.
-9. Multiple Service Packet behaviour when the combined reply overflows the connection size.
-10. Behaviour of a stale connection ID on SendUnitData (encap error vs CIP error vs socket close).
+9. Multiple Service Packet behavior when the combined reply overflows the connection size.
+10. Behavior of a stale connection ID on SendUnitData (encap error vs CIP error vs socket close).
 11. Class 0x8B attribute 0x0B vs 6 semantics (UTC vs local).
 12. RSLinx / FactoryTalk Linx RSWho browsing (Port object 0xF4, backplane enumeration) is **out of
     scope**. Studio 5000 online access is impossible (proprietary services).
@@ -788,7 +788,7 @@ Sources (Optix 1.4.1.7 help, all loaded):
 - Overview and operation codes: `.../communication-driver/Communication-drivers-overview.html`,
   `.../Read-write-operation-codes.html`
 
-The pages document configuration, not wire behaviour, so everything about bytes on the wire below
+The pages document configuration, not wire behavior, so everything about bytes on the wire below
 is [U] until captured.
 
 ### 9.1 RA EtherNet/IP driver

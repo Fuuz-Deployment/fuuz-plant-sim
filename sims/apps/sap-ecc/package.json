@@ -17,6 +17,7 @@
     "fast-xml-parser": "5.12.1"
   },
   "devDependencies": {
-    "jsonata": "2.3.0"
+    "jsonata": "2.3.0",
+    "open-rfc": "0.2.6"
   }
 }

@@ -1,0 +1,24 @@
+sap-ecc (plant-sim)
+
+This application includes protocol knowledge adapted from open-rfc:
+
+  open-rfc v0.2.6
+  Copyright Marian Zeis
+  Licensed under the Apache License, Version 2.0
+  https://www.apache.org/licenses/LICENSE-2.0
+  https://github.com/marianfoo/open-rfc
+
+Adapted (record layouts, constants and the password-obfuscation table, re-implemented for a server
+in src/rfc/wire.mjs and src/rfc/values.mjs; no source file was copied, only the password table is
+reproduced as data):
+  - src/protocol/ni.ts, gateway.ts, appc.ts, cpic.ts, rfcpro.ts   NI framing, gateway and APPC v6
+                                                           records, CPIC field chain and tags
+  - test/support (scripted peers)                         the reply sequences a server sends
+  - src/protocol/classic-rfc.ts                           RFC_FUNINT and logon field layouts
+  - src/protocol/rfc-error-envelope.ts                    exception / error reply fields
+  - src/metadata/ddif-fieldinfo.ts, rfc-function-interface.ts   metadata rows the client reads
+  - src/values/classic-structure.ts, packed-decimal.ts    value and structure encodings
+  - src/protocol/password-scramble.ts                     the 64-byte password scramble table
+
+open-rfc itself is a devDependency (exact version 0.2.6), used only by test/rfc.test.mjs.
+No SAP software, SAP documentation or captured SAP network traffic is included.

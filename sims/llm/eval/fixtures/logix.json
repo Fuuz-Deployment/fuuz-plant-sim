@@ -1,0 +1,741 @@
+{
+ "meta": {
+  "fixture": "logix",
+  "capturedAt": "2026-12-03T02:48:24.095Z",
+  "source": "http://localhost:7031/api/snapshot",
+  "scenario": {
+   "note": "Capper motor M3 hot and overloaded; label supply low",
+   "changes": [
+    "M3_Temp: 55.8 -> 91.4",
+    "raised E101 (Capper motor overload (M3))",
+    "raised W220 (Label stock low)"
+   ],
+   "appliedTo": "fixture copy only"
+  },
+  "chars": 8613,
+  "approxTokens": 2692
+ },
+ "data": {
+  "simulator": "Allen-Bradley Logix simulator",
+  "protocol": "EtherNet/IP",
+  "device": {
+   "name": "PKG_LINE_1",
+   "description": "Packaging line 1, ControlLogix",
+   "state": "Running",
+   "possibleStates": [
+    "Running",
+    "Starved",
+    "Blocked",
+    "Faulted",
+    "Idle",
+    "Stopped"
+   ],
+   "running": true
+  },
+  "activeAlarms": [
+   {
+    "code": "E101",
+    "text": "Capper motor overload (M3)",
+    "severity": 800,
+    "category": "equipment",
+    "since": "2026-12-03T02:45:24.095Z",
+    "acked": false
+   },
+   {
+    "code": "W220",
+    "text": "Label stock low",
+    "severity": 300,
+    "category": "material",
+    "since": "2026-12-03T02:28:24.095Z",
+    "acked": false
+   }
+  ],
+  "tags": [
+   {
+    "id": "Line_State",
+    "name": "Line.State",
+    "desc": "0 Stopped, 1 Running, 2 Idle, 3 Starved, 4 Blocked, 5 Faulted",
+    "value": 1
+   },
+   {
+    "id": "Line_StateText",
+    "name": "Line.StateText",
+    "value": "Running"
+   },
+   {
+    "id": "Line_SpeedSP",
+    "name": "Line.SpeedSP",
+    "value": 240,
+    "unit": "bpm",
+    "range": [
+     0,
+     400
+    ]
+   },
+   {
+    "id": "Line_Speed",
+    "name": "Line.Speed",
+    "value": 240.3,
+    "unit": "bpm",
+    "range": [
+     0,
+     400
+    ]
+   },
+   {
+    "id": "Line_GoodCount",
+    "name": "Line.GoodCount",
+    "value": 28294
+   },
+   {
+    "id": "Line_RejectCount",
+    "name": "Line.RejectCount",
+    "value": 507
+   },
+   {
+    "id": "Line_TotalCount",
+    "name": "Line.TotalCount",
+    "value": 28801
+   },
+   {
+    "id": "Line_Running",
+    "name": "Line.Running",
+    "value": true
+   },
+   {
+    "id": "Line_Faulted",
+    "name": "Line.Faulted",
+    "value": false
+   },
+   {
+    "id": "Line_Starved",
+    "name": "Line.Starved",
+    "value": false
+   },
+   {
+    "id": "Line_Blocked",
+    "name": "Line.Blocked",
+    "value": false
+   },
+   {
+    "id": "Line_FaultCode",
+    "name": "Line.FaultCode",
+    "value": 0
+   },
+   {
+    "id": "Line_Availability",
+    "name": "Line.Availability",
+    "value": 90.98,
+    "unit": "%"
+   },
+   {
+    "id": "Line_Performance",
+    "name": "Line.Performance",
+    "value": 88.72,
+    "unit": "%"
+   },
+   {
+    "id": "Line_Quality",
+    "name": "Line.Quality",
+    "value": 98.24,
+    "unit": "%"
+   },
+   {
+    "id": "Line_OEE",
+    "name": "Line.OEE",
+    "value": 79.3,
+    "unit": "%"
+   },
+   {
+    "id": "Line_ShiftProduced",
+    "name": "Line.ShiftProduced",
+    "value": 28801
+   },
+   {
+    "id": "Line_EnergyKWh",
+    "name": "Line.EnergyKWh",
+    "value": 94.7,
+    "unit": "kWh"
+   },
+   {
+    "id": "Line_CycleTime_ms",
+    "name": "Line.CycleTime_ms",
+    "value": 259,
+    "unit": "ms"
+   },
+   {
+    "id": "M0_Name",
+    "name": "Motor[0].Name",
+    "value": "Infeed conveyor"
+   },
+   {
+    "id": "M0_Run",
+    "name": "Motor[0].Run",
+    "value": true
+   },
+   {
+    "id": "M0_Fault",
+    "name": "Motor[0].Fault",
+    "value": false
+   },
+   {
+    "id": "M0_Speed",
+    "name": "Motor[0].Speed",
+    "value": 35.71,
+    "unit": "Hz"
+   },
+   {
+    "id": "M0_Amps",
+    "name": "Motor[0].Amps",
+    "value": 8.67,
+    "unit": "A"
+   },
+   {
+    "id": "M0_Temp",
+    "name": "Motor[0].MotorTemp",
+    "value": 47.1,
+    "unit": "degC",
+    "limits": {
+     "hi": 85
+    }
+   },
+   {
+    "id": "M0_Hours",
+    "name": "Motor[0].RunHours",
+    "value": 12002,
+    "unit": "h"
+   },
+   {
+    "id": "M1_Name",
+    "name": "Motor[1].Name",
+    "value": "Rinser"
+   },
+   {
+    "id": "M1_Run",
+    "name": "Motor[1].Run",
+    "value": true
+   },
+   {
+    "id": "M1_Fault",
+    "name": "Motor[1].Fault",
+    "value": false
+   },
+   {
+    "id": "M1_Speed",
+    "name": "Motor[1].Speed",
+    "value": 42.25,
+    "unit": "Hz"
+   },
+   {
+    "id": "M1_Amps",
+    "name": "Motor[1].Amps",
+    "value": 10.11,
+    "unit": "A"
+   },
+   {
+    "id": "M1_Temp",
+    "name": "Motor[1].MotorTemp",
+    "value": 50,
+    "unit": "degC",
+    "limits": {
+     "hi": 85
+    }
+   },
+   {
+    "id": "M1_Hours",
+    "name": "Motor[1].RunHours",
+    "value": 13779,
+    "unit": "h"
+   },
+   {
+    "id": "M2_Name",
+    "name": "Motor[2].Name",
+    "value": "Filler main drive"
+   },
+   {
+    "id": "M2_Run",
+    "name": "Motor[2].Run",
+    "value": true
+   },
+   {
+    "id": "M2_Fault",
+    "name": "Motor[2].Fault",
+    "value": false
+   },
+   {
+    "id": "M2_Speed",
+    "name": "Motor[2].Speed",
+    "value": 47.75,
+    "unit": "Hz"
+   },
+   {
+    "id": "M2_Amps",
+    "name": "Motor[2].Amps",
+    "value": 11.3,
+    "unit": "A"
+   },
+   {
+    "id": "M2_Temp",
+    "name": "Motor[2].MotorTemp",
+    "value": 52.9,
+    "unit": "degC",
+    "limits": {
+     "hi": 85
+    }
+   },
+   {
+    "id": "M2_Hours",
+    "name": "Motor[2].RunHours",
+    "value": 15556,
+    "unit": "h"
+   },
+   {
+    "id": "M3_Name",
+    "name": "Motor[3].Name",
+    "value": "Capper"
+   },
+   {
+    "id": "M3_Run",
+    "name": "Motor[3].Run",
+    "value": true
+   },
+   {
+    "id": "M3_Fault",
+    "name": "Motor[3].Fault",
+    "value": false
+   },
+   {
+    "id": "M3_Speed",
+    "name": "Motor[3].Speed",
+    "value": 54.05,
+    "unit": "Hz"
+   },
+   {
+    "id": "M3_Amps",
+    "name": "Motor[3].Amps",
+    "value": 12.72,
+    "unit": "A"
+   },
+   {
+    "id": "M3_Temp",
+    "name": "Motor[3].MotorTemp",
+    "value": 91.4,
+    "unit": "degC",
+    "limits": {
+     "hi": 85
+    }
+   },
+   {
+    "id": "M3_Hours",
+    "name": "Motor[3].RunHours",
+    "value": 17333,
+    "unit": "h"
+   },
+   {
+    "id": "M4_Name",
+    "name": "Motor[4].Name",
+    "value": "Labeler"
+   },
+   {
+    "id": "M4_Run",
+    "name": "Motor[4].Run",
+    "value": true
+   },
+   {
+    "id": "M4_Fault",
+    "name": "Motor[4].Fault",
+    "value": false
+   },
+   {
+    "id": "M4_Speed",
+    "name": "Motor[4].Speed",
+    "value": 36.04,
+    "unit": "Hz"
+   },
+   {
+    "id": "M4_Amps",
+    "name": "Motor[4].Amps",
+    "value": 8.74,
+    "unit": "A"
+   },
+   {
+    "id": "M4_Temp",
+    "name": "Motor[4].MotorTemp",
+    "value": 47.1,
+    "unit": "degC",
+    "limits": {
+     "hi": 85
+    }
+   },
+   {
+    "id": "M4_Hours",
+    "name": "Motor[4].RunHours",
+    "value": 19110,
+    "unit": "h"
+   },
+   {
+    "id": "M5_Name",
+    "name": "Motor[5].Name",
+    "value": "Case packer"
+   },
+   {
+    "id": "M5_Run",
+    "name": "Motor[5].Run",
+    "value": true
+   },
+   {
+    "id": "M5_Fault",
+    "name": "Motor[5].Fault",
+    "value": false
+   },
+   {
+    "id": "M5_Speed",
+    "name": "Motor[5].Speed",
+    "value": 41.95,
+    "unit": "Hz"
+   },
+   {
+    "id": "M5_Amps",
+    "name": "Motor[5].Amps",
+    "value": 10.01,
+    "unit": "A"
+   },
+   {
+    "id": "M5_Temp",
+    "name": "Motor[5].MotorTemp",
+    "value": 50,
+    "unit": "degC",
+    "limits": {
+     "hi": 85
+    }
+   },
+   {
+    "id": "M5_Hours",
+    "name": "Motor[5].RunHours",
+    "value": 20887,
+    "unit": "h"
+   },
+   {
+    "id": "M6_Name",
+    "name": "Motor[6].Name",
+    "value": "Discharge conveyor"
+   },
+   {
+    "id": "M6_Run",
+    "name": "Motor[6].Run",
+    "value": true
+   },
+   {
+    "id": "M6_Fault",
+    "name": "Motor[6].Fault",
+    "value": false
+   },
+   {
+    "id": "M6_Speed",
+    "name": "Motor[6].Speed",
+    "value": 48.08,
+    "unit": "Hz"
+   },
+   {
+    "id": "M6_Amps",
+    "name": "Motor[6].Amps",
+    "value": 11.37,
+    "unit": "A"
+   },
+   {
+    "id": "M6_Temp",
+    "name": "Motor[6].MotorTemp",
+    "value": 52.9,
+    "unit": "degC",
+    "limits": {
+     "hi": 85
+    }
+   },
+   {
+    "id": "M6_Hours",
+    "name": "Motor[6].RunHours",
+    "value": 22664,
+    "unit": "h"
+   },
+   {
+    "id": "M7_Name",
+    "name": "Motor[7].Name",
+    "value": "Palletizer infeed"
+   },
+   {
+    "id": "M7_Run",
+    "name": "Motor[7].Run",
+    "value": true
+   },
+   {
+    "id": "M7_Fault",
+    "name": "Motor[7].Fault",
+    "value": false
+   },
+   {
+    "id": "M7_Speed",
+    "name": "Motor[7].Speed",
+    "value": 53.93,
+    "unit": "Hz"
+   },
+   {
+    "id": "M7_Amps",
+    "name": "Motor[7].Amps",
+    "value": 12.67,
+    "unit": "A"
+   },
+   {
+    "id": "M7_Temp",
+    "name": "Motor[7].MotorTemp",
+    "value": 55.8,
+    "unit": "degC",
+    "limits": {
+     "hi": 85
+    }
+   },
+   {
+    "id": "M7_Hours",
+    "name": "Motor[7].RunHours",
+    "value": 24441,
+    "unit": "h"
+   },
+   {
+    "id": "Recipe_Name",
+    "name": "Recipe.Name",
+    "value": "COLA-12OZ-24PK"
+   },
+   {
+    "id": "Recipe_ProductCode",
+    "name": "Recipe.ProductCode",
+    "value": 40112
+   },
+   {
+    "id": "Recipe_TargetSpeed",
+    "name": "Recipe.TargetSpeed",
+    "value": 240,
+    "unit": "bpm"
+   },
+   {
+    "id": "Recipe_FillWeight",
+    "name": "Recipe.FillWeight_g",
+    "value": 355,
+    "unit": "g"
+   },
+   {
+    "id": "Recipe_LabelID",
+    "name": "Recipe.LabelID",
+    "value": 7
+   },
+   {
+    "id": "Recipe_CaseCount",
+    "name": "Recipe.CaseCount",
+    "value": 24
+   },
+   {
+    "id": "Recipe_Active",
+    "name": "Recipe.Active",
+    "value": true
+   },
+   {
+    "id": "CV0_Run",
+    "name": "Conveyor[0].Run",
+    "value": true
+   },
+   {
+    "id": "CV0_Jam",
+    "name": "Conveyor[0].Jam",
+    "value": false
+   },
+   {
+    "id": "CV0_PhotoEye",
+    "name": "Conveyor[0].PhotoEye",
+    "value": false
+   },
+   {
+    "id": "CV0_Speed",
+    "name": "Conveyor[0].Speed",
+    "value": 26.4,
+    "unit": "m/min"
+   },
+   {
+    "id": "CV0_Count",
+    "name": "Conveyor[0].Count",
+    "value": 28294
+   },
+   {
+    "id": "CV1_Run",
+    "name": "Conveyor[1].Run",
+    "value": true
+   },
+   {
+    "id": "CV1_Jam",
+    "name": "Conveyor[1].Jam",
+    "value": false
+   },
+   {
+    "id": "CV1_PhotoEye",
+    "name": "Conveyor[1].PhotoEye",
+    "value": false
+   },
+   {
+    "id": "CV1_Speed",
+    "name": "Conveyor[1].Speed",
+    "value": 26.4,
+    "unit": "m/min"
+   },
+   {
+    "id": "CV1_Count",
+    "name": "Conveyor[1].Count",
+    "value": 29294
+   },
+   {
+    "id": "CV2_Run",
+    "name": "Conveyor[2].Run",
+    "value": true
+   },
+   {
+    "id": "CV2_Jam",
+    "name": "Conveyor[2].Jam",
+    "value": false
+   },
+   {
+    "id": "CV2_PhotoEye",
+    "name": "Conveyor[2].PhotoEye",
+    "value": false
+   },
+   {
+    "id": "CV2_Speed",
+    "name": "Conveyor[2].Speed",
+    "value": 26.4,
+    "unit": "m/min"
+   },
+   {
+    "id": "CV2_Count",
+    "name": "Conveyor[2].Count",
+    "value": 30294
+   },
+   {
+    "id": "CV3_Speed",
+    "name": "Conveyor[3].Speed",
+    "value": 26.4,
+    "unit": "m/min"
+   },
+   {
+    "id": "CV3_Count",
+    "name": "Conveyor[3].Count",
+    "value": 31294
+   },
+   {
+    "id": "AI_InfeedAir",
+    "name": "Infeed air pressure",
+    "value": 6.19,
+    "unit": "bar"
+   },
+   {
+    "id": "AI_BowlLevel",
+    "name": "Filler bowl level",
+    "value": 65.63,
+    "unit": "%"
+   },
+   {
+    "id": "AI_ProductTemp",
+    "name": "Product temperature",
+    "value": 4.5,
+    "unit": "degC"
+   },
+   {
+    "id": "AI_CO2",
+    "name": "CO2 supply pressure",
+    "value": 3.51,
+    "unit": "bar"
+   },
+   {
+    "id": "AI_GlycolTemp",
+    "name": "Glycol supply temperature",
+    "value": -1.06,
+    "unit": "degC"
+   },
+   {
+    "id": "AI_Vacuum",
+    "name": "Vacuum",
+    "value": -75.64,
+    "unit": "kPa"
+   },
+   {
+    "id": "AI_Hydraulic",
+    "name": "Hydraulic pressure",
+    "value": 125,
+    "unit": "bar"
+   },
+   {
+    "id": "AI_Ambient",
+    "name": "Ambient temperature",
+    "value": 23.03,
+    "unit": "degC"
+   },
+   {
+    "id": "HMI_Mode",
+    "desc": "1 Auto, 2 Manual, 3 Maintenance",
+    "value": 1
+   },
+   {
+    "id": "AlarmCode",
+    "value": 0
+   },
+   {
+    "id": "AlarmCount",
+    "value": 0
+   },
+   {
+    "id": "Heartbeat",
+    "value": 7576
+   },
+   {
+    "id": "Shift",
+    "value": 1
+   },
+   {
+    "id": "Main_CycleCount",
+    "name": "Program:MainProgram.CycleCount",
+    "value": 28294
+   },
+   {
+    "id": "Main_StepNo",
+    "name": "Program:MainProgram.StepNo",
+    "value": 10
+   },
+   {
+    "id": "Main_CycleTime",
+    "name": "Program:MainProgram.CycleTime_us",
+    "value": 3020,
+    "unit": "us"
+   },
+   {
+    "id": "Main_TimerAcc",
+    "name": "Program:MainProgram.Timer_ACC",
+    "value": 1336
+   },
+   {
+    "id": "Filler_Rejects",
+    "name": "Program:Filler.Rejects",
+    "value": 217
+   },
+   {
+    "id": "Filler_BowlLevel",
+    "name": "Program:Filler.BowlLevel",
+    "value": 65.6,
+    "unit": "%"
+   },
+   {
+    "id": "SIM_ControllerSlot",
+    "desc": "Slot the controller answers on (move it to simulate a wrong-slot clie…",
+    "value": 0
+   },
+   {
+    "id": "SIM_MaxConnections",
+    "desc": "CIP connection limit (0 = every Forward Open refused)",
+    "value": 256
+   }
+  ]
+ }
+}

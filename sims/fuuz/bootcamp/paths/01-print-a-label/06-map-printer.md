@@ -1,0 +1,41 @@
+---
+title: Point the milk case label at your printer
+minutes: 4
+page: labelDesigns
+deepLink: /simsLabels/plantSimLabelDesigns
+routeConfirmed: true
+screenshot: shots/01-print-a-label/06-map-printer.png
+shot:
+  show: Label Designs with zplLabel_MilkCaseDetroit selected and its Mapping tab open; the printer drop-down set to labelsZebraLine1.
+  highlight: The printer drop-down and the Save button.
+check: labels.designPrinter
+---
+A label design says where its data comes from (the trigger), how each placeholder is filled (the bindings) and
+which printer prints it. The milk case label already listens to the filler counter and prints every 12 bottles. It
+has no printer yet: without one, labels are recorded but not printed.
+
+## Steps
+
+1. In Label Designs, select **Milk case label, Detroit**.
+2. Open the **Mapping** tab.
+3. In the printer drop-down, pick `labelsZebraLine1`.
+4. Click **Test with sample**. The preview fills with the sample values.
+5. Click **Save**.
+6. Click **Check my work**.
+
+## Name it exactly
+
+| Record | Field | Value |
+|---|---|---|
+| Label design | Printer | `labelsZebraLine1` |
+
+## You should see
+
+**Passed**: "zplLabel_MilkCaseDetroit prints on labelsZebraLine1."
+
+## If it does not work
+
+- Your printer is not in the drop-down: the list shows devices whose driver type is printer. Check the device's
+  driver (step 4).
+- The check still shows the old printer: the check reads the deployed design. Click **Save** again and wait for the
+  confirmation.

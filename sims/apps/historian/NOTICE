@@ -1,0 +1,14 @@
+historian
+Copyright 2026 the fuuz-plant-sim authors
+
+The historian is QuestDB (https://github.com/questdb/questdb), run unmodified from the official image
+questdb/questdb:10.0.1, licensed under the Apache License, Version 2.0. QuestDB is a trademark of QuestDB Ltd.
+This app does not bundle or modify it.
+
+The feeder, the history model, the Fuuz package and the tests (src/, tools/, fuuz/, test/) are this project's own
+code and have no runtime npm dependencies. The tests use jsonata (MIT, https://github.com/jsonata-js/jsonata) as a
+development dependency.
+
+The tag catalog (catalog/tags.json) is generated from this repository's own simulator presets
+(modbus-distillery, opcua-food-plant, mqtt-auto-plant). The history is synthetic: made by src/model.mjs from a
+seed, not recorded from any real plant.

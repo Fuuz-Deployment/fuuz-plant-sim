@@ -21,7 +21,7 @@ Mori NHX 5000 `:5024` (on the plant-floor network: 172.30.0.21–.24 at 5000 / 8
       (new instanceId) without manual action.
 - [ ] Rename the device: the gateway re-probes (new instanceId) and sees the new name.
 - [ ] Haas with Protocol settings → streaming `refuse`: the gateway still works by polling (or
-      note that it cannot; that is the reported real Haas behaviour).
+      note that it cannot; that is the reported real Haas behavior).
 
 ## 3. Other clients (where available)
 - [ ] Kepware / TOP Server MTConnect Client: automatic tag generation from probe, CURRENT reads.

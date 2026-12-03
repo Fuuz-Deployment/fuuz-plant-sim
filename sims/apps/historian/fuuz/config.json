@@ -1,0 +1,31 @@
+{
+  "$comment": "The plant historian package: one HTTP Client device for QuestDB's REST API (/exec SQL, /write line protocol) and System flows that read history and write values through it. Edit (tenant, gateway, baseUrl, user), then `node build.mjs` and `node package.mjs`.",
+  "tenant": "mesIsa95",
+  "gateway": "plant-sim-gateway",
+  "module": "simsHistorian",
+  "moduleName": "Plant Sim Historian",
+  "moduleGroup": {
+    "id": "plantSimulators",
+    "name": "Plant Simulators",
+    "icon": "sitemap",
+    "description": "Equipment simulators from fuuz-plant-sim (sims/), installed by their Fuuz packages."
+  },
+  "device": {
+    "id": "simsHistorian",
+    "name": "sims: plant historian (QuestDB REST, HTTP Client)",
+    "$comment": "baseUrl is QuestDB's HTTP port on plant-floor. The Basic auth header is built from user and HISTORIAN_PASSWORD when the package is built for a tenant; dist/ carries a placeholder. The simulator's password is quest (QuestDB's default; sim only).",
+    "baseUrl": "http://172.30.0.124:9000",
+    "user": "admin",
+    "writeSource": "fuuz"
+  },
+  "limits": { "rows": 10000, "maxRows": 100000 },
+  "timeoutSeconds": 30,
+  "package": {
+    "id": "simsHistorian",
+    "name": "Plant Sim Historian",
+    "version": "0.1.0",
+    "tags": ["historian", "questdb", "timeseries", "history", "simulator"],
+    "description": "An on-premise plant historian (QuestDB) from Fuuz through an HTTP Client device on the gateway: tag catalog, raw and aggregated history, latest values, alarm / downtime events, read-only SQL, and writing values over the InfluxDB line protocol.\nCompanion to the fuuz-plant-sim historian simulator; the same flows work against any QuestDB by changing the device's address and logon.",
+    "versionNotes": "0.1.0: device simsHistorian (HTTP Client), 6 System flows (simsHistorianTags, History, Latest, Events, Query, Write)."
+  }
+}

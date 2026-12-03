@@ -25,7 +25,7 @@
  * WSDL: GET /sap/bc/soap/wsdl11?services=<FM> (also /sap/bc/soap/wsdl).
  */
 import { XMLParser } from 'fast-xml-parser';
-import { RfcError, toRfc } from '../ecc/abap.mjs';
+import { RfcError, RFC_RC, toRfc } from '../ecc/abap.mjs';
 
 export const RFC_NS = 'urn:sap-com:document:sap:rfc:functions';
 const ENV_NS = 'http://schemas.xmlsoap.org/soap/envelope/';
@@ -185,6 +185,8 @@ export function soapRfc(ctx, req, url, body) {
   } catch (e) {
     if (!(e instanceof RfcError)) { throw e; }
     ctx.log('error', s.client.id, `SOAP ${call.fname} ${e.rfc.key} ${e.message}`);
+    /* an ABAP message ends the SAP session: drop the context so the next call starts a new one */
+    if (e.rfc.code === RFC_RC.RFC_ABAP_MESSAGE) { ctx.close(sid); return { status: 500, headers: xmlHead, body: faultXml(call.fname, e.rfc, 'soap-env:Client') }; }
     return { status: 500, headers: { ...xmlHead, ...keep() }, body: faultXml(call.fname, e.rfc, e.rfc.group === 1 || e.rfc.group === 2 ? 'soap-env:Client' : 'soap-env:Server') };
   }
 }

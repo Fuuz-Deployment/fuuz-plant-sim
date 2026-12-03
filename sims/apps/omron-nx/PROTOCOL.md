@@ -1,7 +1,7 @@
 # omron-nx: what the simulator does on the wire
 
 What a client sees on the simulator's two faces, the OPC UA server (NJ/NX personas) and the Modbus
-TCP server (all personas). This file describes the simulator's own behaviour. It does not reproduce or
+TCP server (all personas). This file describes the simulator's own behavior. It does not reproduce or
 cite vendor documentation: check a real controller, or the vendor's current manuals, before relying on
 any detail for a production integration.
 

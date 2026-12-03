@@ -760,7 +760,7 @@ export class FleetRuntime {
     seg.s += step; r.distance += step; this.stats.distance += step;
     if (seg.s >= 1.5) { this.unlock(r, seg.from); }
     const A = nodeById[seg.from], B = nodeById[seg.to], f = seg.len ? seg.s / seg.len : 1;
-    /* two-lane aisles: drive 0.6 m right of the centre line (eased in and out at the nodes); spurs are one lane */
+    /* two-lane aisles: drive 0.6 m right of the center line (eased in and out at the nodes); spurs are one lane */
     const lane = A.station || B.station ? 0 : 0.6 * Math.min(1, seg.s / 1.5, (seg.len - seg.s) / 1.5);
     const ux = (B.x - A.x) / (seg.len || 1), uy = (B.y - A.y) / (seg.len || 1);
     r.x = r2(A.x + (B.x - A.x) * f + uy * lane); r.y = r2(A.y + (B.y - A.y) * f - ux * lane);
@@ -916,7 +916,7 @@ export class FleetRuntime {
   }
 
   cancelOrder(r) {
-    if (r.mission) { this.requeue(r, 'order cancelled by master control'); }
+    if (r.mission) { this.requeue(r, 'order canceled by master control'); }
     else { this.setTask(r, null); }
     r.handling = null;
   }

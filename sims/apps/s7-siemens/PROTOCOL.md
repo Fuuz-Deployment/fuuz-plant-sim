@@ -16,7 +16,7 @@ source. Treat it as a hypothesis until a capture from a real CPU proves it.
    = V4.6.0 (1214C) confirmed. MLFB format `"6ES7 516-3FN02-0AB0 "` (space after 6ES7, one trailing
    space to 20 chars) confirmed for 1500 and 1200. §5 rewritten.
 2. **Snap7-family clients show the 1500's boot loader version, not its firmware.** That is real-world
-   behaviour to reproduce, not a bug of ours (§5.4).
+   behavior to reproduce, not a bug of ours (§5.4).
 3. **Real 1500 0x001C (via nmap, CPU 1512C-1 PN FW 2.9.8):** AS name `S71500/ET200MP station_1`,
    copyright `Original Siemens Equipment`, serial prefix `S V-`, plant id empty. Confirmed.
 4. **PUT/GET off on an S7-1500 (1511F-1 PN FW V2.9.7): every classic read refused with header error
@@ -30,7 +30,7 @@ source. Treat it as a hypothesis until a capture from a real CPU proves it.
    still second-hand.
 9. **0x0424 is answered** by 1212C V4.7.3, 1511F V2.9.7 and 1200 FW 3.0.2 (RUN read back). Confirmed. Old 1200 FW 3.0.2
    **refuses 0x001C and 0x0232** ("function refused by CPU"). Confirmed.
-10. Optimized-DB code, wrong-slot refusal, STOP behaviour, AmQ and SZL-unknown codes on 1200/1500 are **still
+10. Optimized-DB code, wrong-slot refusal, STOP behavior, AmQ and SZL-unknown codes on 1200/1500 are **still
     open** (§12).
 11. Conpot's S7 identity is placeholders only (not a real CPU), and HoneyPLC's 1200/1500 personas are
     hand-edited Snap7 arrays. Both were downgraded to secondary.
@@ -263,7 +263,7 @@ returns.**
 
 ---
 
-## 3. Client behaviour per library
+## 3. Client behavior per library
 
 ### 3.1 Snap7 client (C) and its bindings (node-snap7 client, python-snap7 ≤2.x, Sharp7, Settimino by API)
 - Connect: local 0x0100, remote `(ConnectionType<<8) + rack*0x20 + slot`, default PG. [C:S5]
@@ -498,7 +498,7 @@ Not seen on any real 1200/1500: the exact idx 7 module type name, idx 8-0x0B con
 
 **S7-1200**: no real 0x001C dump found. Facts we have: an old 1200 (FW 3.0.2) **refuses** 0x001C
 (`GetCpuInfo` → "function refused by CPU"). [C:S30] Snap7 calls its 1200/1500 SZL support "partial". [C:S30]
-Internet-scan datasets show module type names for 1200s such as "S7-1214C DC/DC/DC" (normalised by
+Internet-scan datasets show module type names for 1200s such as "S7-1214C DC/DC/DC" (normalized by
 the scanner, not raw). [secondary, S37]
 
 **Secondary / non-authoritative personas** (honeypots; do not treat as captures):
@@ -539,7 +539,7 @@ the formatting above satisfy it. **Still wanted: one real 1200 FW 4.x 0x001C dum
 
 ---
 
-## 6. Error codes and fault behaviour (what the client sees)
+## 6. Error codes and fault behavior (what the client sees)
 
 Header error = class byte + code byte, so "class 0x81 code 0x04" and "0x8104" are the same value.
 Wireshark texts [C:S33]: **0x8104** "This service is not implemented on the module or a frame error was
@@ -561,7 +561,7 @@ current protection level".
 | Offset past DB end | item **0x05** | "CPU : Address out of range" | [C:S2,S12]; real-CPU capture [U] |
 | Wrong transport size | item 0x06 | "Invalid transport size" | [C:S4] |
 | Write length mismatch | item 0x07 | "Write data size mismatch" | [C:S4] |
-| Reply bigger than PDU | header error 0x8500 | "Size over PDU" | [C:S2,S4] (Snap7 behaviour; real CPU [U]) |
+| Reply bigger than PDU | header error 0x8500 | "Size over PDU" | [C:S2,S4] (Snap7 behavior; real CPU [U]) |
 | SZL function not supported (old 1200) | refused | Snap7 "S7 function refused by the CPU" for GetCpuInfo (0x001C), GetProtection (0x0232), date/time, stop/start, block info | **[C:S30]** 1200 FW 3.0.2. Exact code [U] (likely userdata error 0xD401/0xD402) |
 | Unsupported service (T/C on 1500, clock, control…) | header 0x8104 [U, strongly suggested by the upload case] | "function not available" | [U] |
 | Password-protected function | 0xD241 | "Need password" | [C:S4,S18] |
@@ -570,7 +570,7 @@ current protection level".
 | Wrong rack/slot (e.g. slot 2 on 1200/1500) | CPU sends COTP DR or closes TCP after the CR [U] | Snap7 "ISO : Connection refused / Invalid PDU"; nodeS7: timeout + reconnect | [U] |
 | PG vs S7 Basic connection type on a 1200 FW 4.1-4.2 | one user only got data after switching from PG (0x01) to S7 Basic (0x03) | DB reads empty / failing on PG | [C:S30] single report. **Accept all three types**; a "PG refused" quirk is optional |
 | Too many connections | TCP accepted then CR refused / closed [U] | connect error | [U]. 1215C datasheet: HMI 12 reserved / 18 max, PG 4/4 [S39 secondary] |
-| CPU STOP | reads / writes still answered (DB data kept, outputs off on 1200; the 1500 may hold outputs) [U]; 0x0424 bzu-id = 0x4 | values freeze; `GetPlcStatus` = STOP | Snap7 does not gate reads on STOP [C:S2]; real behaviour **[U]**: nothing public found |
+| CPU STOP | reads / writes still answered (DB data kept, outputs off on 1200; the 1500 may hold outputs) [U]; 0x0424 bzu-id = 0x4 | values freeze; `GetPlcStatus` = STOP | Snap7 does not gate reads on STOP [C:S2]; real behavior **[U]**: nothing public found |
 
 Snap7 server limits relevant to faults: no blacklist/whitelist, no PUT/GET emulation (the
 resourceless callback can only return "not found" → 0x0A) [C:S1,S2], no header-error injection,
@@ -630,7 +630,7 @@ follow this so they match a real TIA "standard" DB.
 ## 9. S7comm-Plus and OPC UA (scope notes)
 - **S7comm-Plus** (protocol id 0x72) is what TIA Portal, and newer HMIs and drivers, use for
   symbolic, optimized access to 1200/1500. It adds session keys and a cryptographic integrity
-  code (HMAC-SHA256 per packet in the analysed version); researchers had to reverse-engineer the
+  code (HMAC-SHA256 per packet in the analyzed version); researchers had to reverse-engineer the
   crypto (Rogue7). [C:S22] Newer firmware / TIA (V17+) wraps it in TLS ("secure PG/PC and HMI
   communication") [U].
 - Third-party gateways mostly avoid it: it is undocumented, versioned and crypto-protected.
@@ -665,7 +665,7 @@ Reasons:
    way we would own C code anyway.
 2. **Faults the plan needs are impossible in Snap7:** PUT/GET-off = header error 0x8104
    [C:S12] (Snap7's callback can only say "not found"); TSAP / slot refusal (no check [C:S4]);
-   per-preset PDU (Snap7 echoes up to 4096 [C:S2]); STOP behaviour; 1200/1500 refusing T/C,
+   per-preset PDU (Snap7 echoes up to 4096 [C:S2]); STOP behavior; 1200/1500 refusing T/C,
    clock and control [C:S6].
 3. **Live values:** node-snap7's live path (`readWrite` event in resourceless mode) blocks the
    Snap7 worker thread until JS calls back, and the README warns of server bugs [C:S7,S8]. That
@@ -758,7 +758,7 @@ Rockwell's own 1.7.0 doc host returned 403, but a search snippet of that page li
 |---|---|---|
 | IPAddress, Port | Port must match the controller's | port 102; a custom port is possible |
 | **RemoteDeviceId** | **2** | the high byte of the called TSAP: **1 = PG, 2 = OP**. **Optix defaults to OP (0x02xx)**, so our TSAP check must accept 0x02 |
-| **RemoteRack / RemoteSlot** | **0 / 2** | the S7-300 default; a user must set slot 1 (or 0) for 1200/1500. If they forget, a real 1200/1500 behaviour for slot 2 is [U] (§12 item 4). **Our "wrong slot" fault is exactly what an Optix user with default settings would hit** |
+| **RemoteRack / RemoteSlot** | **0 / 2** | the S7-300 default; a user must set slot 1 (or 0) for 1200/1500. If they forget, a real 1200/1500 behavior for slot 2 is [U] (§12 item 4). **Our "wrong slot" fault is exactly what an Optix user with default settings would hit** |
 | Timeout | — (ms) | slow-reply fault must step across it |
 | **MaximumJobSizeInBytes** | 0 = max **243 bytes** | Optix caps each job at 243 bytes, so it never relies on a PDU above 240 (how it counts the 243 is undocumented; with PDU 240 a single-item read reply holds at most 222 data bytes, so Optix must split further). Expect many small requests. Our PDU 240 cap must not produce 0x8500 for a 243-byte job: **check this case in tests** [U] |
 | MaximumGapInBytes | — | Optix merges nearby tags into one byte-range read; expect **large BYTE-transport reads spanning several tags** rather than one item per tag |
@@ -768,7 +768,7 @@ CounterNumber, TimerNumber, Position (byte offset), Bit, StartArrayIndex. There 
 address is these fields.
 - **MemoryArea enum:** DataBlock, Marker (M), **Peripheral** (P, area 0x80), Counter, Timer, Input, Output.
   → Our server should accept area **0x80** (peripheral) at least for 300, and decide on 1200/1500 [U: real
-  behaviour; refuse with item 0x0A or 0x05 is safest].
+  behavior; refuse with item 0x0A or 0x05 is safest].
 - **Encoding enum:** Default, Counter, S5Time (any / 10 ms / 100 ms / 1 s / 10 s), Extended string, Date only,
   LTime, WString, LTimeOfDay, Extended Wide String.
 - **Types mapped:** BOOL, BYTE, WORD, DWORD, LWORD, SINT, INT, DINT, USINT, UINT, UDINT, LINT, ULINT, REAL, LREAL,

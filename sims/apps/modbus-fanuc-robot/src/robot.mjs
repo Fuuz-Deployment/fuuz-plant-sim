@@ -1,5 +1,5 @@
 /*
- * robot.mjs — the R-30iB Plus behaviour behind the Modbus tables: UOP handshake, program
+ * robot.mjs — the R-30iB Plus behavior behind the Modbus tables: UOP handshake, program
  * execution (a pick-and-place cycle), positions, counters and alarms.
  *
  * It is the core's device model (modelFactory), so the engine ticks it on simulated time and

@@ -101,7 +101,7 @@ test('anonymous permitted as Observer can read but not write; as Administrator (
     assert.equal(await c.write(N('SP_PackRate'), DataType.Float, 99), StatusCodes.BadUserAccessDenied);
   } finally { await c.close(); }
   /* each settings change restarts the OPC UA server; a slow runner (Windows CI) takes well over a second, so wait
-     for the new behaviour itself rather than a fixed time */
+     for the new behavior itself rather than a fixed time */
   nx.sim.setSettings({ anonymousRole: 'Administrator' });
   const adminWrite = async () => { try { const a = await ua(nx, { anonymous: true }); try { return await a.write(N('SP_PackRate'), DataType.Float, 99); } finally { await a.close(); } } catch { return null; } };
   assert.equal(await until(async () => (await adminWrite()) === StatusCodes.Good, 15000, 300), true, 'anonymous as Administrator can write');

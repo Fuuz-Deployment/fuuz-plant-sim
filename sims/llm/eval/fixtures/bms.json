@@ -1,0 +1,861 @@
+{
+ "meta": {
+  "fixture": "bms",
+  "capturedAt": "2026-12-03T02:48:24.136Z",
+  "source": "http://localhost:7111/api/snapshot",
+  "scenario": null,
+  "chars": 11719,
+  "approxTokens": 3662
+ },
+ "data": {
+  "simulator": "Building management system (Modbus TCP + OPC UA) simulator",
+  "protocol": "Modbus TCP + OPC UA",
+  "device": {
+   "name": "ACME-CMH-B1-BAS01",
+   "description": "ACME Columbus Building 1: building automation controller",
+   "state": "Unoccupied",
+   "possibleStates": [
+    "Occupied",
+    "Unoccupied",
+    "Warmup",
+    "Cooldown",
+    "Stopped"
+   ],
+   "running": true
+  },
+  "activeAlarms": [],
+  "tags": [
+   {
+    "id": "BLD_Mode",
+    "name": "Building.Mode",
+    "desc": "0 Unoccupied, 1 Occupied, 2 Warmup, 3 Cooldown, 4 Stopped, 5 Fire shu…",
+    "value": 0
+   },
+   {
+    "id": "BLD_AlarmCount",
+    "name": "Building.AlarmCount",
+    "value": 0
+   },
+   {
+    "id": "BLD_AlarmCode",
+    "name": "Building.AlarmCode",
+    "desc": "Code of the highest-severity active alarm, 0 = none",
+    "value": 0
+   },
+   {
+    "id": "BLD_Heartbeat",
+    "name": "Building.Heartbeat",
+    "desc": "Counts once a second while the controller runs",
+    "value": 11015
+   },
+   {
+    "id": "WX_OAT",
+    "name": "Weather.OutsideAirTemp",
+    "value": 38.71,
+    "unit": "degF",
+    "range": [
+     -30,
+     120
+    ]
+   },
+   {
+    "id": "WX_OARH",
+    "name": "Weather.OutsideAirRH",
+    "value": 73.28,
+    "unit": "%",
+    "range": [
+     0,
+     100
+    ]
+   },
+   {
+    "id": "WX_WetBulb",
+    "name": "Weather.WetBulbTemp",
+    "value": 34.47,
+    "unit": "degF"
+   },
+   {
+    "id": "WX_Solar",
+    "name": "Weather.SolarIrradiance",
+    "value": 0,
+    "unit": "W/m2",
+    "range": [
+     0,
+     1200
+    ]
+   },
+   {
+    "id": "BLD_AvgZoneTemp",
+    "name": "Building.AverageZoneTemp",
+    "value": 72.12,
+    "unit": "degF"
+   },
+   {
+    "id": "BLD_OccupiedZones",
+    "name": "Building.OccupiedZones",
+    "desc": "Zones whose occupancy sensor sees people",
+    "value": 0
+   },
+   {
+    "id": "BLD_People",
+    "name": "Building.PeopleCount",
+    "value": 0
+   },
+   {
+    "id": "BLD_DayOfWeek",
+    "name": "Building.DayOfWeek",
+    "desc": "Plant clock: 0 Sunday … 6 Saturday",
+    "value": 3
+   },
+   {
+    "id": "BLD_MinuteOfDay",
+    "name": "Building.MinuteOfDay",
+    "desc": "Plant clock: minutes after local midnight",
+    "value": 1308,
+    "unit": "min"
+   },
+   {
+    "id": "AHU1_Mode",
+    "name": "AHU-1.Mode",
+    "desc": "0 Off, 1 Occupied, 2 Night cycle, 3 Warmup, 4 Cooldown, 5 Shutdown (s…",
+    "value": 0
+   },
+   {
+    "id": "AHU1_FanState",
+    "name": "AHU-1.SupplyFan.State",
+    "desc": "0 Off, 1 Starting, 2 Running (proven), 3 Failed",
+    "value": 0
+   },
+   {
+    "id": "AHU1_SAT",
+    "name": "AHU-1.SupplyAirTemp",
+    "value": 70.88,
+    "unit": "degF"
+   },
+   {
+    "id": "AHU1_RAT",
+    "name": "AHU-1.ReturnAirTemp",
+    "value": 70.83,
+    "unit": "degF"
+   },
+   {
+    "id": "AHU1_MAT",
+    "name": "AHU-1.MixedAirTemp",
+    "value": 70.89,
+    "unit": "degF"
+   },
+   {
+    "id": "AHU1_SATSPActive",
+    "name": "AHU-1.SupplyAirTempSetpointActive",
+    "value": 55,
+    "unit": "degF"
+   },
+   {
+    "id": "AHU1_FanSpeed",
+    "name": "AHU-1.SupplyFan.Speed",
+    "value": 0,
+    "unit": "%",
+    "range": [
+     0,
+     100
+    ]
+   },
+   {
+    "id": "AHU1_FanKW",
+    "name": "AHU-1.SupplyFan.Power",
+    "value": 0,
+    "unit": "kW"
+   },
+   {
+    "id": "AHU1_DuctStatic",
+    "name": "AHU-1.DuctStaticPressure",
+    "value": 0,
+    "unit": "inWC"
+   },
+   {
+    "id": "AHU1_FilterDP",
+    "name": "AHU-1.FilterDifferentialPressure",
+    "value": 0,
+    "unit": "inWC",
+    "limits": {
+     "hi": 1
+    },
+    "range": [
+     0,
+     2
+    ]
+   },
+   {
+    "id": "AHU1_OADamper",
+    "name": "AHU-1.OutsideAirDamper",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "AHU1_RADamper",
+    "name": "AHU-1.ReturnAirDamper",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "AHU1_CoolValve",
+    "name": "AHU-1.CoolingValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "AHU1_HeatValve",
+    "name": "AHU-1.HeatingValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "AHU1_SupplyCFM",
+    "name": "AHU-1.SupplyAirflow",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "AHU1_OutdoorCFM",
+    "name": "AHU-1.OutsideAirflow",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "AHU1_CoolingTons",
+    "name": "AHU-1.CoolingCoilLoad",
+    "value": 0,
+    "unit": "tons"
+   },
+   {
+    "id": "AHU1_HeatingMBH",
+    "name": "AHU-1.HeatingCoilLoad",
+    "value": 0,
+    "unit": "MBH"
+   },
+   {
+    "id": "AHU2_Mode",
+    "name": "AHU-2.Mode",
+    "desc": "0 Off, 1 Occupied, 2 Night cycle, 3 Warmup, 4 Cooldown, 5 Shutdown (s…",
+    "value": 0
+   },
+   {
+    "id": "AHU2_FanState",
+    "name": "AHU-2.SupplyFan.State",
+    "desc": "0 Off, 1 Starting, 2 Running (proven), 3 Failed",
+    "value": 0
+   },
+   {
+    "id": "AHU2_SAT",
+    "name": "AHU-2.SupplyAirTemp",
+    "value": 73.33,
+    "unit": "degF"
+   },
+   {
+    "id": "AHU2_RAT",
+    "name": "AHU-2.ReturnAirTemp",
+    "value": 73.31,
+    "unit": "degF"
+   },
+   {
+    "id": "AHU2_MAT",
+    "name": "AHU-2.MixedAirTemp",
+    "value": 73.34,
+    "unit": "degF"
+   },
+   {
+    "id": "AHU2_SATSPActive",
+    "name": "AHU-2.SupplyAirTempSetpointActive",
+    "value": 56,
+    "unit": "degF"
+   },
+   {
+    "id": "AHU2_FanSpeed",
+    "name": "AHU-2.SupplyFan.Speed",
+    "value": 0,
+    "unit": "%",
+    "range": [
+     0,
+     100
+    ]
+   },
+   {
+    "id": "AHU2_FanKW",
+    "name": "AHU-2.SupplyFan.Power",
+    "value": 0,
+    "unit": "kW"
+   },
+   {
+    "id": "AHU2_DuctStatic",
+    "name": "AHU-2.DuctStaticPressure",
+    "value": 0,
+    "unit": "inWC"
+   },
+   {
+    "id": "AHU2_FilterDP",
+    "name": "AHU-2.FilterDifferentialPressure",
+    "value": 0,
+    "unit": "inWC",
+    "limits": {
+     "hi": 1
+    },
+    "range": [
+     0,
+     2
+    ]
+   },
+   {
+    "id": "AHU2_OADamper",
+    "name": "AHU-2.OutsideAirDamper",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "AHU2_RADamper",
+    "name": "AHU-2.ReturnAirDamper",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "AHU2_CoolValve",
+    "name": "AHU-2.CoolingValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "AHU2_HeatValve",
+    "name": "AHU-2.HeatingValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "AHU2_SupplyCFM",
+    "name": "AHU-2.SupplyAirflow",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "AHU2_OutdoorCFM",
+    "name": "AHU-2.OutsideAirflow",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "AHU2_CoolingTons",
+    "name": "AHU-2.CoolingCoilLoad",
+    "value": 0,
+    "unit": "tons"
+   },
+   {
+    "id": "AHU2_HeatingMBH",
+    "name": "AHU-2.HeatingCoilLoad",
+    "value": 0,
+    "unit": "MBH"
+   },
+   {
+    "id": "Z101_Temp",
+    "name": "Zones.Z101-OfficeNorth.SpaceTemp",
+    "value": 69.31,
+    "unit": "degF",
+    "range": [
+     40,
+     100
+    ]
+   },
+   {
+    "id": "Z101_HeatSP",
+    "name": "Zones.Z101-OfficeNorth.EffectiveHeatingSetpoint",
+    "value": 60,
+    "unit": "degF"
+   },
+   {
+    "id": "Z101_CoolSP",
+    "name": "Zones.Z101-OfficeNorth.EffectiveCoolingSetpoint",
+    "value": 85,
+    "unit": "degF"
+   },
+   {
+    "id": "Z101_CFM",
+    "name": "Zones.Z101-OfficeNorth.Airflow",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z101_CFMSP",
+    "name": "Zones.Z101-OfficeNorth.AirflowSetpoint",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z101_Damper",
+    "name": "Zones.Z101-OfficeNorth.DamperPosition",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z101_Reheat",
+    "name": "Zones.Z101-OfficeNorth.ReheatValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z101_DAT",
+    "name": "Zones.Z101-OfficeNorth.DischargeAirTemp",
+    "value": 69.31,
+    "unit": "degF"
+   },
+   {
+    "id": "Z101_CO2",
+    "name": "Zones.Z101-OfficeNorth.CO2",
+    "value": 418,
+    "unit": "ppm",
+    "limits": {
+     "hi": 1200
+    },
+    "range": [
+     300,
+     5000
+    ]
+   },
+   {
+    "id": "Z101_People",
+    "name": "Zones.Z101-OfficeNorth.PeopleCount",
+    "value": 0
+   },
+   {
+    "id": "Z101_Mode",
+    "name": "Zones.Z101-OfficeNorth.Mode",
+    "desc": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating",
+    "value": 0
+   },
+   {
+    "id": "Z102_Temp",
+    "name": "Zones.Z102-OfficeSouth.SpaceTemp",
+    "value": 69.77,
+    "unit": "degF",
+    "range": [
+     40,
+     100
+    ]
+   },
+   {
+    "id": "Z102_HeatSP",
+    "name": "Zones.Z102-OfficeSouth.EffectiveHeatingSetpoint",
+    "value": 60,
+    "unit": "degF"
+   },
+   {
+    "id": "Z102_CoolSP",
+    "name": "Zones.Z102-OfficeSouth.EffectiveCoolingSetpoint",
+    "value": 85,
+    "unit": "degF"
+   },
+   {
+    "id": "Z102_CFM",
+    "name": "Zones.Z102-OfficeSouth.Airflow",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z102_CFMSP",
+    "name": "Zones.Z102-OfficeSouth.AirflowSetpoint",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z102_Damper",
+    "name": "Zones.Z102-OfficeSouth.DamperPosition",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z102_Reheat",
+    "name": "Zones.Z102-OfficeSouth.ReheatValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z102_DAT",
+    "name": "Zones.Z102-OfficeSouth.DischargeAirTemp",
+    "value": 69.67,
+    "unit": "degF"
+   },
+   {
+    "id": "Z102_CO2",
+    "name": "Zones.Z102-OfficeSouth.CO2",
+    "value": 422,
+    "unit": "ppm",
+    "limits": {
+     "hi": 1200
+    },
+    "range": [
+     300,
+     5000
+    ]
+   },
+   {
+    "id": "Z102_People",
+    "name": "Zones.Z102-OfficeSouth.PeopleCount",
+    "value": 0
+   },
+   {
+    "id": "Z102_Mode",
+    "name": "Zones.Z102-OfficeSouth.Mode",
+    "desc": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating",
+    "value": 0
+   },
+   {
+    "id": "Z103_Temp",
+    "name": "Zones.Z103-OfficeCore.SpaceTemp",
+    "value": 74.43,
+    "unit": "degF",
+    "range": [
+     40,
+     100
+    ]
+   },
+   {
+    "id": "Z103_HeatSP",
+    "name": "Zones.Z103-OfficeCore.EffectiveHeatingSetpoint",
+    "value": 60,
+    "unit": "degF"
+   },
+   {
+    "id": "Z103_CoolSP",
+    "name": "Zones.Z103-OfficeCore.EffectiveCoolingSetpoint",
+    "value": 85,
+    "unit": "degF"
+   },
+   {
+    "id": "Z103_CFM",
+    "name": "Zones.Z103-OfficeCore.Airflow",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z103_CFMSP",
+    "name": "Zones.Z103-OfficeCore.AirflowSetpoint",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z103_Damper",
+    "name": "Zones.Z103-OfficeCore.DamperPosition",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z103_Reheat",
+    "name": "Zones.Z103-OfficeCore.ReheatValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z103_DAT",
+    "name": "Zones.Z103-OfficeCore.DischargeAirTemp",
+    "value": 74.51,
+    "unit": "degF"
+   },
+   {
+    "id": "Z103_CO2",
+    "name": "Zones.Z103-OfficeCore.CO2",
+    "value": 421,
+    "unit": "ppm",
+    "limits": {
+     "hi": 1200
+    },
+    "range": [
+     300,
+     5000
+    ]
+   },
+   {
+    "id": "Z103_People",
+    "name": "Zones.Z103-OfficeCore.PeopleCount",
+    "value": 0
+   },
+   {
+    "id": "Z103_Mode",
+    "name": "Zones.Z103-OfficeCore.Mode",
+    "desc": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating",
+    "value": 0
+   },
+   {
+    "id": "Z104_Temp",
+    "name": "Zones.Z104-Conference.SpaceTemp",
+    "value": 69.83,
+    "unit": "degF",
+    "range": [
+     40,
+     100
+    ]
+   },
+   {
+    "id": "Z104_HeatSP",
+    "name": "Zones.Z104-Conference.EffectiveHeatingSetpoint",
+    "value": 60,
+    "unit": "degF"
+   },
+   {
+    "id": "Z104_CoolSP",
+    "name": "Zones.Z104-Conference.EffectiveCoolingSetpoint",
+    "value": 85,
+    "unit": "degF"
+   },
+   {
+    "id": "Z104_CFM",
+    "name": "Zones.Z104-Conference.Airflow",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z104_CFMSP",
+    "name": "Zones.Z104-Conference.AirflowSetpoint",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z104_Damper",
+    "name": "Zones.Z104-Conference.DamperPosition",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z104_Reheat",
+    "name": "Zones.Z104-Conference.ReheatValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z104_DAT",
+    "name": "Zones.Z104-Conference.DischargeAirTemp",
+    "value": 69.75,
+    "unit": "degF"
+   },
+   {
+    "id": "Z104_CO2",
+    "name": "Zones.Z104-Conference.CO2",
+    "value": 419,
+    "unit": "ppm",
+    "limits": {
+     "hi": 1200
+    },
+    "range": [
+     300,
+     5000
+    ]
+   },
+   {
+    "id": "Z104_People",
+    "name": "Zones.Z104-Conference.PeopleCount",
+    "value": 0
+   },
+   {
+    "id": "Z104_Mode",
+    "name": "Zones.Z104-Conference.Mode",
+    "desc": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating",
+    "value": 0
+   },
+   {
+    "id": "Z201_Temp",
+    "name": "Zones.Z201-AssemblyEast.SpaceTemp",
+    "value": 72.08,
+    "unit": "degF",
+    "range": [
+     40,
+     100
+    ]
+   },
+   {
+    "id": "Z201_HeatSP",
+    "name": "Zones.Z201-AssemblyEast.EffectiveHeatingSetpoint",
+    "value": 60,
+    "unit": "degF"
+   },
+   {
+    "id": "Z201_CoolSP",
+    "name": "Zones.Z201-AssemblyEast.EffectiveCoolingSetpoint",
+    "value": 85,
+    "unit": "degF"
+   },
+   {
+    "id": "Z201_CFM",
+    "name": "Zones.Z201-AssemblyEast.Airflow",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z201_CFMSP",
+    "name": "Zones.Z201-AssemblyEast.AirflowSetpoint",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z201_Damper",
+    "name": "Zones.Z201-AssemblyEast.DamperPosition",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z201_Reheat",
+    "name": "Zones.Z201-AssemblyEast.ReheatValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z201_DAT",
+    "name": "Zones.Z201-AssemblyEast.DischargeAirTemp",
+    "value": 72.04,
+    "unit": "degF"
+   },
+   {
+    "id": "Z201_CO2",
+    "name": "Zones.Z201-AssemblyEast.CO2",
+    "value": 421,
+    "unit": "ppm",
+    "limits": {
+     "hi": 1200
+    },
+    "range": [
+     300,
+     5000
+    ]
+   },
+   {
+    "id": "Z201_People",
+    "name": "Zones.Z201-AssemblyEast.PeopleCount",
+    "value": 0
+   },
+   {
+    "id": "Z201_Mode",
+    "name": "Zones.Z201-AssemblyEast.Mode",
+    "desc": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating",
+    "value": 0
+   },
+   {
+    "id": "Z202_Temp",
+    "name": "Zones.Z202-AssemblyWest.SpaceTemp",
+    "value": 72.21,
+    "unit": "degF",
+    "range": [
+     40,
+     100
+    ]
+   },
+   {
+    "id": "Z202_HeatSP",
+    "name": "Zones.Z202-AssemblyWest.EffectiveHeatingSetpoint",
+    "value": 60,
+    "unit": "degF"
+   },
+   {
+    "id": "Z202_CoolSP",
+    "name": "Zones.Z202-AssemblyWest.EffectiveCoolingSetpoint",
+    "value": 85,
+    "unit": "degF"
+   },
+   {
+    "id": "Z202_CFM",
+    "name": "Zones.Z202-AssemblyWest.Airflow",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z202_CFMSP",
+    "name": "Zones.Z202-AssemblyWest.AirflowSetpoint",
+    "value": 0,
+    "unit": "cfm"
+   },
+   {
+    "id": "Z202_Damper",
+    "name": "Zones.Z202-AssemblyWest.DamperPosition",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z202_Reheat",
+    "name": "Zones.Z202-AssemblyWest.ReheatValve",
+    "value": 0,
+    "unit": "%"
+   },
+   {
+    "id": "Z202_DAT",
+    "name": "Zones.Z202-AssemblyWest.DischargeAirTemp",
+    "value": 72.21,
+    "unit": "degF"
+   },
+   {
+    "id": "Z202_CO2",
+    "name": "Zones.Z202-AssemblyWest.CO2",
+    "value": 417,
+    "unit": "ppm",
+    "limits": {
+     "hi": 1200
+    },
+    "range": [
+     300,
+     5000
+    ]
+   },
+   {
+    "id": "Z202_People",
+    "name": "Zones.Z202-AssemblyWest.PeopleCount",
+    "value": 0
+   },
+   {
+    "id": "Z202_Mode",
+    "name": "Zones.Z202-AssemblyWest.Mode",
+    "desc": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating",
+    "value": 0
+   },
+   {
+    "id": "Z203_Temp",
+    "name": "Zones.Z203-QALab.SpaceTemp",
+    "value": 77.96,
+    "unit": "degF",
+    "range": [
+     40,
+     100
+    ]
+   },
+   {
+    "id": "Z203_HeatSP",
+    "name": "Zones.Z203-QALab.EffectiveHeatingSetpoint",
+    "value": 60,
+    "unit": "degF"
+   },
+   {
+    "id": "Z203_CoolSP",
+    "name": "Zones.Z203-QALab.EffectiveCoolingSetpoint",
+    "value": 85,
+    "unit": "degF"
+   },
+   {
+    "id": "Z203_CO2",
+    "name": "Zones.Z203-QALab.CO2",
+    "value": 423,
+    "unit": "ppm",
+    "limits": {
+     "hi": 1200
+    },
+    "range": [
+     300,
+     5000
+    ]
+   },
+   {
+    "id": "Z204_CO2",
+    "name": "Zones.Z204-BreakRoom.CO2",
+    "value": 426,
+    "unit": "ppm",
+    "limits": {
+     "hi": 1200
+    },
+    "range": [
+     300,
+     5000
+    ]
+   }
+  ]
+ }
+}

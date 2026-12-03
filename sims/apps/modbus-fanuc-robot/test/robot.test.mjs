@@ -1,4 +1,4 @@
-/* Robot behaviour seen over Modbus: UOP handshake, PNS, the cycle, alarms in ALM[], RESET, limits, faults. */
+/* Robot behavior seen over Modbus: UOP handshake, PNS, the cycle, alarms in ALM[], RESET, limits, faults. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp, sleep, until, pulse, f32lowFirst, str } from './lib.mjs';

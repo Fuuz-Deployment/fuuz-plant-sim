@@ -1,0 +1,40 @@
+{
+  "$comment": "The Plant Sim Labels app: label designs on the platform's DocumentDesign model (with custom fields), a canvas screen to manage them with a live ZPL preview, and event-driven flows that print a label when a simulator posts production. `node build.mjs` writes dist/fuuz-labels.json; `node package.mjs` writes dist/package-definition.json.",
+  "module": "simsLabels",
+  "moduleName": "Plant Sim Labels",
+  "moduleGroup": {
+    "id": "plantSimulators",
+    "name": "Plant Simulators",
+    "icon": "sitemap",
+    "description": "Equipment simulators from fuuz-plant-sim (sims/), installed by their Fuuz packages."
+  },
+  "gateway": "plant-sim-gateway",
+  "flows": {
+    "print": "labelsPrint",
+    "onSignal": "labelsOnSignal",
+    "seed": "labelsSeed",
+    "api": "labelsDesignApi",
+    "signalPrefix": "labelsSignal"
+  },
+  "screen": {
+    "id": "plantSimLabelDesigns",
+    "name": "Plant Sim Label Designs",
+    "description": "Label designs (ZPL) per factory and product: list, add, edit, clone, deactivate; the ZPL template with its placeholders and their mapping to the simulator's production signal; sample data; live preview; test with the last event; print now; printed-label history.",
+    "route": { "id": "simsLabelsDesigns", "title": "Label Designs", "path": "/simsLabels/plantSimLabelDesigns" }
+  },
+  "printer": {
+    "$comment": "What the learner creates (not shipped): a TCP Printer device on the gateway, raw ZPL on port 9100.",
+    "id": "labelsZebraLine1",
+    "name": "Labels: Zebra line printer 1 (raw TCP 9100)",
+    "deviceDriverId": "tcpPrinter",
+    "configuration": { "host": "<printer IP or hostname>", "port": 9100 }
+  },
+  "package": {
+    "id": "simsLabels",
+    "name": "Plant Sim Labels",
+    "version": "0.1.0",
+    "tags": ["labels", "zpl", "printing", "document-design", "simulator", "training"],
+    "description": "Label printing for the plant simulators (training: set up an integration to print a label). Label designs are the platform's DocumentDesign / DocumentDesignVersion (engine zpl-handlebars, the MES Label Designer's format) with DocumentDesign custom fields for site, product family, size, dpi, source and printer. The Label Designs screen lists, adds, edits, clones and deactivates them, edits the ZPL with its placeholders and their mapping to the production signal, and previews the label offline. Event-driven flows print a label when a simulator posts production (Modbus, EtherNet/IP, OPC UA, MQTT) and keep the history as DocumentRender records.",
+    "versionNotes": "0.1.0: module simsLabels; flows labelsPrint, labelsOnSignal, labelsSeed, labelsDesignApi and five inactive Integration flows labelsSignal<Simulator>; screen Plant Sim Label Designs and its route. Sample formats (5 factories) are created by labelsSeed (the screen's Load sample formats)."
+  }
+}

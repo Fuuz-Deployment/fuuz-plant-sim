@@ -1,7 +1,7 @@
 /*
  * widgets.mjs: the HTML tab's remaining kit widgets (dashboards/kit.js, page.js) as JSONata transforms that return an
  * SVG string, for the native canvas SVG element. Like svg.mjs, the layout that never moves is computed here at build
- * time; the transform only reads the value rows ($components.<table>.data) and colours, sizes and labels from them.
+ * time; the transform only reads the value rows ($components.<table>.data) and colors, sizes and labels from them.
  *
  *   statusPill    StatusPill: tone dot + label (state, lamp, health and stream cards)
  *   progressBar   value against a range, as a bar (batch / fill / utilisation)
@@ -14,13 +14,13 @@ const q = s => JSON.stringify(s);
 const FONT = 'font-family:Roboto,Helvetica Neue,Arial,sans-serif';
 /* the kit's status palette (svg.mjs LIGHT.status) plus neutral */
 export const TONES = { ok: '#188B3F', warning: '#A8690B', error: '#D92C26', info: '#2677D9', neutral: '#6B6B6B' };
-/* the layout colours (devices.mjs GREEN, TEAL, AMBER, RED, BLUE, INDIGO, GREY) as kit tones */
+/* the layout colors (devices.mjs GREEN, TEAL, AMBER, RED, BLUE, INDIGO, GREY) as kit tones */
 const HEX_TONE = { '#2e7d32': 'ok', '#00897b': 'ok', '#ed6c02': 'warning', '#d32f2f': 'error', '#0288d1': 'info', '#3949ab': 'info', '#757575': 'neutral' };
 export const toneOf = hex => TONES[HEX_TONE[String(hex || '').toLowerCase()] || 'info'];
 
 /* XML-escape a value for SVG text */
 const X = '$x := function($s) { $replace($replace($replace($string($s), "&", "&amp;"), "<", "&lt;"), ">", "&gt;") };';
-/* kit toneOf for a label with no colour in the layout: words that mean fault, warning, running */
+/* kit toneOf for a label with no color in the layout: words that mean fault, warning, running */
 const KW = `$kw := function($s) { (
     $l := $lowercase($string($s));
     $contains($l, /fault|alarm|error|trip|nok|estop|e-stop|offline|unreachable|fail|not ok/) ? ${q(TONES.error)}
@@ -29,7 +29,7 @@ const KW = `$kw := function($s) { (
     : ${q(TONES.info)}
   ) };`;
 const svgOpen = (w, h, align = 'xMinYMid') => `"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}' width='100%' height='100%' preserveAspectRatio='${align} meet' style='display:block;width:100%;height:100%;${FONT}'>"`;
-/* one pill as a JSONata string expression: $t text, $c colour, at x / y (JSONata expressions), font size fs */
+/* one pill as a JSONata string expression: $t text, $c color, at x / y (JSONata expressions), font size fs */
 const pillExpr = (t, c, x, y, fs, soft = true) => `(
     $pt := $x(${t}); $pw := ${Math.round(fs * 2.4)} + $length($pt) * ${+(fs * 0.6).toFixed(2)};
     "<g transform='translate(" & (${x}) & "," & (${y}) & ")'><rect x='0.5' y='0.5' rx='${fs + 1}' ry='${fs + 1}' width='" & $pw & "' height='${fs * 2 + 2}' fill='" & ${c} & "' fill-opacity='${soft ? 0.12 : 0}' stroke='" & ${c} & "' stroke-opacity='0.45'/>"
@@ -37,7 +37,7 @@ const pillExpr = (t, c, x, y, fs, soft = true) => `(
     & "<text x='${Math.round(fs * 1.75)}' y='${fs + 1}' dominant-baseline='central' font-size='${fs}' font-weight='500' fill='" & ${c} & "'>" & $pt & "</text></g>"
   )`;
 
-/* ── StatusPill: text and colour are JSONata expressions ── */
+/* ── StatusPill: text and color are JSONata expressions ── */
 export function statusPill({ text, color }) {
   return `(
   ${X}
@@ -48,7 +48,7 @@ export function statusPill({ text, color }) {
   ${svgOpen(320, 40)} & ${pillExpr('$t', '$c', '1', '3', 15)} & "</svg>"
 )`;
 }
-/* the pill for a value row: label from the map (row.state), colour from the layout map, else the kit's words */
+/* the pill for a value row: label from the map (row.state), color from the layout map, else the kit's words */
 export function statePill(rowExpr, colors = {}) {
   return statusPill({ text: `( $r := ${rowExpr}; $exists($r) ? $r.state : "No data" )`,
     color: `( $r := ${rowExpr}; $exists($r) ? $lookup(${q(colors)}, $string($r.state)) : ${q(TONES.neutral)} )` });
@@ -79,7 +79,7 @@ export function progressBar(rowExpr, { min = 0, max = 100, unit = '', dp = 1 }) 
 )`;
 }
 
-/* ── bit grid: names laid out here, colours per bit from the row's list ── */
+/* ── bit grid: names laid out here, colors per bit from the row's list ── */
 export function bitGrid(rowExpr, { names = [], alarm = [] }, W = 560) {
   const fs = 12, h = fs * 2 + 2, gap = 6, cells = [];
   let x = 0, y = 0;

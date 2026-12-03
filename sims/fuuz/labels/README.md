@@ -1,0 +1,198 @@
+# Plant Sim Labels
+
+This Fuuz app supports the training scenario **"Set up an integration to print a label"**. Its parts:
+
+- ZPL label designs stored on the platform's document design models, with custom fields.
+- A screen to manage the designs, with a live label preview.
+- Event-driven flows that print a label when a simulator posts production.
+
+The design storage is the same one the MES ISA-95 Label Designer uses: engine `zpl-handlebars` and the id prefix `zplLabel_`. As a result, each screen lists the other's designs.
+
+```
+node build.mjs                    dist/fuuz-labels.json        every record (flows, screen, route, custom fields, seeds, subscriptions)
+node package.mjs                  dist/package-definition.json the Package Builder definition (module group, module, flows, screen, route)
+node package.mjs --emit <dir>     + package / setup / subscriptions .graphql and .variables.json for the API Explorer
+npm test                          node --test (Node 22; jsonata from sims/node_modules)
+```
+
+## Data model
+
+A label design is a `DocumentDesign` (`id zplLabel_…`, `name`, `description`, `active`) with versions in `DocumentDesignVersion`.
+
+- Each save creates the next version: `1.0.0`, `1.0.1`, and so on. The version `description` holds the version notes.
+- Each save is deployed at once through `deployDocumentDesignVersion`.
+- The flows read the design from `effectiveDeployment.design`.
+
+The version's `design` JSON is the source of truth:
+
+```
+{ engine: "zpl-handlebars", formatVersion: 1,
+  stock: { widthDots, heightDots, dpmm, dpi, displayUnit: "in" },        size and density
+  template: "^XA … {{placeholder}} … ^XZ",                              the ZPL
+  bindings: [{ name, path, format?, sample, description }],            field mapping: placeholder <- JSONata over the event
+  samplePayload: { message, read? },                                   sample data for "Test with sample"
+  site, productFamily,
+  trigger: { device, subscription?, topicFilter?, mode: change|everyN|always, keyPath?, countPath?, everyN?,
+             decode?, read?, ack?, enabled },
+  printerDeviceId, copies }
+```
+
+### Custom fields
+
+There are 13 `DocumentDesign` custom fields. Every save mirrors the design into them, so platform tables and filters can show them:
+
+| Group | Fields |
+|---|---|
+| Document | `documentType` (`Zpl`), `documentEngine`, `pageWidth`, `pageHeight`, `pageSizeUnit` (`in`), `printDpi`, `pageOrientation` |
+| Label | `labelSite`, `labelProductFamily`, `labelSourceDevice`, `labelSourceKey`, `labelTrigger`, `labelPrinterDeviceId` |
+
+The Document fields use the same API names as the MES Label Designer's fields.
+
+Provision the custom fields once per tenant with `setup.graphql` (`node package.mjs --emit <dir>`). The same file creates the `Zpl` render format. If the tenant already has some of these fields or the format, drop them from the variables.
+
+Until the fields exist, saves still work: the custom-field write is wrapped in a try/catch and comes back as a warning.
+
+### Label history
+
+Every printed (or recorded) label is a `DocumentRender` with format `Zpl`:
+
+- `payload`: `{ event, values }`.
+- `metadata`: `{ renderedContent: <the ZPL>, printed, printError, printerDeviceId, source: signal|manual, copies, stock }`.
+
+The flows also use this history to decide whether a new message should print.
+
+## Screen: Plant Sim Label Designs (`/simsLabels/plantSimLabelDesigns`)
+
+The screen is a standard canvas screen that shows one HTML page (`src/page/*`) in a frame. The build inlines two
+generated copies in the page:
+
+- `lib/core.js` as `LABEL_CORE`. This is the same merge and validation code the flows run.
+- `lib/render.mjs` as `ZPL.renderZpl`.
+
+All data goes through the `labelsDesignApi` flow, by way of a hidden bridge on the screen (a Text input, a Flow Button
+and its inline flow, and a reply field; see `../lib/canvas-page.mjs`), the HTML-element pattern of the device
+dashboards, styled with their shared-ui kit (`../dashboards/kit.css`, `kit.js`). The page has no GraphQL of its own,
+and the label preview is drawn in the page (`lib/render.mjs`), with no call to a printer or the platform. The first
+version was a React sandbox screen, which build.mfgx does not run.
+
+What the screen does:
+
+- **List.** Search designs, see each one's site, product family, size and source, and switch a design active or inactive. An inactive design is never printed by a signal.
+- **Add, Clone, Save.**
+  - Clone copies the current design into a new, unsaved one.
+  - Save validates the design, then writes a new version, deploys it and writes the custom fields.
+- **Design tab:** name, description, site, product family, width and height (in), dpi (152/203/300/600), copies, version notes, active, and the version list.
+- **ZPL tab:** the template, plus chips for its placeholders. A chip shows orange when the placeholder has no mapping.
+- **Mapping tab:**
+  - The source device and subscription key, or an MQTT topic filter.
+  - When to print: when a key changes, every N counts, or on every message.
+  - The printer.
+  - The placeholder mappings: a JSONata path or expression over the event, an optional format, and a sample value.
+- **Sample data tab:** a raw gateway message (and an optional device-read answer) as JSON.
+- **History tab:** the last 25 labels: when, which version, the source, whether it printed, and the values. "Show" previews a past label.
+- **Preview pane:** the label drawn offline as SVG. "Sample values" redraws on every keystroke.
+  - "Test with sample" runs the mapping on the server (`labelsPrint` as a dry run) over the sample message.
+  - "Test with last event" does the same over the event of the last printed label.
+  - "Print now" prints the saved design on the chosen printer and records it. It never acknowledges a PLC.
+  - The merged ZPL is shown underneath.
+
+### How the preview is drawn
+
+`lib/render.mjs` is this app's own small ZPL interpreter. It handles these commands:
+
+```
+^XA ^XZ ^LH ^PW ^LL ^FO ^FT ^A ^CF ^FB ^FH ^FR ^GB ^BY ^BC ^B3 ^FD ^FS
+```
+
+It ignores printer settings (`^CI ^PQ ^PR ^MD …`) and warns about anything else, or when text runs off the label.
+
+- **Barcodes are exact.** Code 128 includes subsets A/B/C, FNC1 and the GS1-128 `>;>8…` codes, with Zebra's mode-N behaviour. It was checked bar for bar against the Label Designer's vendored renderer.
+- **Fonts are approximate.** Text uses a condensed sans-serif in place of the printer's font 0.
+
+## Flows (module `simsLabels`)
+
+| Flow | Type | What it does |
+|---|---|---|
+| `labelsOnSignal` | System | Input: `{ device, message }`.<br>1. Normalizes the gateway message: the routing key gives the subscription key; MQTT messages give the topic and JSON payload; Modbus messages give the words; tag messages give the value.<br>2. Loads the active `zplLabel_` designs and keeps those whose trigger takes this message (device, subscription, topic filter).<br>3. Compares each against its last label: `change` checks the key, `everyN` checks whether the counter crossed a multiple of N, `always` always prints.<br>4. Calls `labelsPrint` for each design that should print. |
+| `labelsPrint` | System | One label. Input: `{ designId, event \| message (+ device, read), values?, printerDeviceId?, copies?, dryRun?, allowMissing?, ack?, source?, design? }`.<br>1. Evaluates the JSONata bindings.<br>2. Merges the template. Values inside `^FD` are hex-escaped under `^FH`, so `^ ~ _` in data cannot break the label. Formats: `upper`, `digits:N`, `max:N`, `fixed:N`, `int`, `gs1` (adds the check digit).<br>3. Refuses to print when a value is missing, unless `allowMissing` is set.<br>4. Prints with `printerPrintRaw { filename: <id>-<millis>.zpl, data }`, if a printer is configured.<br>5. Records a `DocumentRender`.<br>6. Acknowledges the PLC handshake, if the trigger has one and printing did not fail. |
+| `labelsDesignApi` | Screen | The screen's API: `list`, `get`, `lookups` (printers, subscriptions), `save`, `setActive`, `preview`, `print`, `seed`. |
+| `labelsSeed` | System | Creates the 5 sample formats (and the `Zpl` render format) when they are missing. Safe to run again. The screen's "Load sample formats" button calls it. |
+| `labelsSignal<Simulator>` | Integration | A Device Subscription node, then `labelsOnSignal`. There is one per source and they **ship inactive** (see below). |
+
+## Sample formats (all ZPL written for this app, `formats/*.zpl`)
+
+| Design | Factory and product | Size | Source and trigger |
+|---|---|---|---|
+| `zplLabel_BourbonPalletBardstown` | ACME Distilling, Bardstown: bourbon cases | 4x6 in, 203 dpi | Distillery Modbus `POST` = input registers 550+21 (production posting block). Prints when the posting number `fields.seq` changes. Acknowledges with `modbusWriteCoils { address: 16, values: [true] }`. |
+| `zplLabel_CheddarPalletSscc` | ACME Creamery, Green Bay: cheddar 40 lb blocks (GS1 SSCC pallet label) | 4x6 in, 203 dpi | Cheese ControlLogix `pkgpost_seq` = `PkgPost.Seq`. Prints when it changes. Reads the posting with `plcReadTags` (PkgPost members) and acknowledges with `plcWriteTag PkgPost.Ack BOOL true`. |
+| `zplLabel_MilkCaseDetroit` | ACME Detroit Dairy: half-gallon milk cases | 4x3 in, 203 dpi | Food plant OPC UA `Filler_ProdProcessedCount` (already in the Food Plant package). Prints every 12 bottles. |
+| `zplLabel_VinTagSpartanburg` | ACME Motors, Spartanburg: vehicle VIN tag | 4x2 in, 300 dpi | Auto plant MQTT `lastoff_vin`, topic `acme/spartanburg/assembly/ga-line/LastOff/VIN`. Prints when the VIN changes. |
+| `zplLabel_Asm01CaseLabel` | ACME Detroit Assembly line 1: brake assembly cases | 4x3 in, 203 dpi | MQTT factory `postproduction`, topic `acme/detroit/assembly/line1/+/PostProduction`. Prints when the posting changes. |
+
+The GS1 company prefix is `0614141`, the example prefix from the GS1 specifications. Do not print these labels on real goods.
+
+## Exercise: wire a simulator to a label
+
+The gateway `plant-sim-gateway` and the simulator devices come from the simulator packages. The learner creates the following:
+
+1. **Printer device** (Devices, then New). The flows only need the device id; `printerPrintRaw` sends the raw ZPL.
+
+   | Setting | Value |
+   |---|---|
+   | Id | `labelsZebraLine1` |
+   | Name | `Labels: Zebra line printer 1 (raw TCP 9100)` |
+   | Driver | **TCP Printer** (`tcpPrinter`, driver type `printer`) |
+   | Configuration | `{ "host": "<printer IP or hostname>", "port": 9100 }` |
+   | Gateway | Link the device to `plant-sim-gateway`, which must reach the printer on port 9100 |
+
+   With no physical printer, any TCP listener on port 9100 will take the job. For example, a Zebra emulator, or `nc -l 9100 > label.zpl` on a host the gateway can reach.
+
+2. **Device subscriptions** on `plant-sim-gateway`. The id is `sims.<device>.<key>`; the key is what a design's trigger names. Alternatively, run `subscriptions.graphql` from `--emit`.
+
+   | Id | Type | Configuration |
+   |---|---|---|
+   | `sims.simsDistilleryModbus.POST` | Modbus values | Input Register, address 550, length 21 |
+   | `sims.simsCheeseLogix.pkgpost_seq` | Tag values | `PkgPost.Seq`, DINT |
+   | `sims.simsAutoPlantMqtt.lastoff_vin` | MQTT topics | `acme/spartanburg/assembly/ga-line/LastOff/VIN`, JSON |
+   | `sims.simsMqttFactory.postproduction` | MQTT topics | `acme/detroit/assembly/line1/+/PostProduction`, JSON |
+   | `sims.simsFoodPlantOpcua.Filler_ProdProcessedCount` | Node values | Already installed by the Food Plant package |
+
+3. **Run `setup.graphql`** once (custom fields, `Zpl` format). Then open **Label Designs** and click **Load sample formats**.
+
+4. **Map the topic to the label.** Open a design's Mapping tab:
+   - Pick the printer.
+   - Check the source, subscription or topic, and when it should print.
+   - Map each placeholder to a path in the event: `value`, `payload.<field>`, `fields.<field>` (decoded Modbus words or read tags), `topic`, `receivedAt`.
+
+   Use "Test with sample", then Save.
+
+5. **Activate the Integration flow** for the source: `labelsSignalDistilleryModbus`, `labelsSignalCheeseLogix`, `labelsSignalFoodPlantOpcua`, `labelsSignalAutoPlantMqtt` or `labelsSignalMqttFactory`.
+
+6. **Post production in the simulator.**
+   - The distillery and the cheese plant post on their own counters and wait for the acknowledgement. Without a printer, the label is recorded and the posting is still acknowledged.
+   - The MQTT factory posts per cell.
+   - The auto plant publishes a VIN per vehicle.
+
+   The label appears in the History tab and on the printer.
+
+To print from a new source, give a design a trigger on that device and add a `labelsSignal…` flow like the shipped ones: a Device Subscription node, then `executeFlow labelsOnSignal` with payload `{ "device": "<device id>", "message": $ }`.
+
+## Tests (`npm test`)
+
+| File | What it covers |
+|---|---|
+| `test/core.test.mjs` | The Code 128 table; round trips with checksums; merge and escaping; formats (GS1 check digits); MQTT wildcards; `planJobs`; design validation; the renderer. |
+| `test/formats.test.mjs` | Each format renders with no warnings. Each simulator's sample message goes through normalize, match, plan and the real JSONata bindings and gives the expected values. A repeated message does not print. The VIN sample is valid per `apps/mqtt-auto-plant/src/vin.mjs`. |
+| `test/flows.test.mjs` | `test/engine.mjs` runs the node graphs: real JSONata, JS nodes without Map/Set/Date, and an in-memory tenant. It covers every signal end to end (print, record, read, acknowledge, no duplicates), the no-printer and printer-error cases, inactive designs, preview, missing values, and the screen API (seed twice, list, save 1.0.0 then 1.0.1, setActive, print now, get, lookups). |
+| `test/build.test.mjs` | Deterministic output; flow graph integrity; the JS sandbox rules; custom fields; package selections; the canvas screen, its bridge flow and page scripts, and that the page's core and renderer are the flows' own. |
+
+## Assumed, to confirm on a tenant
+
+- **Flow runtime:**
+  - `$executeFlow` inside a transform (used only when several designs print on one message).
+  - `$executeDeviceFunction` in a transform (`plcReadTags`, acknowledgements).
+- **Device messages:**
+  - The `plcReadTags` answer shape. `readFields` accepts `[{ tag, value }]`, a plain array in request order, or `{ tag: value }`.
+  - The routing-key layout `…<subscriptionType>.sims.<device>.<key>`. Only the last segment is used.
+- **Install:** a Device Subscription node deploying before its subscription exists. The flows ship inactive for this reason.
+- **Concurrency:** two messages arriving within the same second for the same key can each print. Deduplication reads the last recorded label.

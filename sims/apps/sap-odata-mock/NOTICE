@@ -1,0 +1,9 @@
+sap-odata-mock
+Copyright 2026 the fuuz-plant-sim authors
+
+This image includes @sap-ux/fe-mockserver-core and its dependencies (https://github.com/SAP/open-ux-odata),
+Copyright SAP SE or an SAP affiliate company, licensed under the Apache License, Version 2.0.
+Their license texts are in node_modules/<package>/LICENSE.
+
+The OData service definition (service/metadata.xml) and the data are this project's own; they are not taken
+from any SAP-delivered service.

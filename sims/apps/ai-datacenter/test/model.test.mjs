@@ -1,4 +1,4 @@
-/* The pod's behaviour on a fake clock: steady state, workload swings, cooling and power faults. */
+/* The pod's behavior on a fake clock: steady state, workload swings, cooling and power faults. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

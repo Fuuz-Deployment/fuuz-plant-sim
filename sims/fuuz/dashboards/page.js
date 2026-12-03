@@ -661,7 +661,7 @@
 
   /* ---------- charts and components: the shared-ui kit ports in kit.js (window.FzKit) ---------- */
   var K = window.FzKit;
-  /* the layouts in devices.mjs name colours; the kit speaks in tones */
+  /* the layouts in devices.mjs name colors; the kit speaks in tones */
   var TONE_OF = { '#2e7d32': 'ok', '#ed6c02': 'warning', '#d32f2f': 'error', '#0288d1': 'info', '#757575': 'neutral', '#3949ab': 'info', '#00897b': 'ok' };
   function toneOf(label, color) { return TONE_OF[String(color || '').toLowerCase()] || K.toneFor(label); }
   function gaugeRanges(w) {
@@ -719,7 +719,7 @@
       if (sr.step) { var st = []; pts.forEach(function (p, j) { if (j) { st.push([p[0], pts[j - 1][1]]); } st.push(p); }); st.push([W - R, pts[pts.length - 1][1]]); pts = st; } else { pts.push([W - R, pts[pts.length - 1][1]]); }
       var line = sr.step ? pts.map(function (p, j) { return (j ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('') : smooth(pts);
       if (series.length === 1) { s += '<path d="' + line + 'L' + pts[pts.length - 1][0].toFixed(1) + ' ' + (H - B) + 'L' + pts[0][0].toFixed(1) + ' ' + (H - B) + 'Z" fill="' + sr.c + '" opacity="0.14"/>'; }
-      /* each series its own colour and dash, so lines that sit on top of each other (phases A / B / C) stay apart */
+      /* each series its own color and dash, so lines that sit on top of each other (phases A / B / C) stay apart */
       s += '<path d="' + line + '" fill="none" stroke="' + sr.c + '" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"' + (DASH[i % 4] ? ' stroke-dasharray="' + DASH[i % 4] + '"' : '') + '/>';
     });
     gid++;

@@ -1,0 +1,924 @@
+{
+ "meta": {
+  "fixture": "auto",
+  "capturedAt": "2026-12-03T02:48:24.144Z",
+  "source": "http://localhost:7094/api/snapshot",
+  "scenario": {
+   "note": "Pretreatment bath above its high limit; clearcoat booth humidity below its low limit",
+   "changes": [
+    "PT_BathTemp: 52 -> 57.3",
+    "BOOTH_CC_Humidity: 61.7 -> 49.1"
+   ],
+   "appliedTo": "fixture copy only"
+  },
+  "chars": 12908,
+  "approxTokens": 4034
+ },
+ "data": {
+  "simulator": "MQTT automotive plant simulator",
+  "protocol": "MQTT",
+  "device": {
+   "name": "ACME-Spartanburg",
+   "description": "ACME Motors vehicle assembly plant, Spartanburg SC",
+   "state": "Production",
+   "possibleStates": [
+    "Production"
+   ],
+   "running": true
+  },
+  "activeAlarms": [
+   {
+    "code": "PRS-101",
+    "text": "Press line 1: Double blank detected",
+    "severity": 700,
+    "category": "press",
+    "since": "2026-12-03T02:47:29.015Z",
+    "acked": false
+   }
+  ],
+  "tags": [
+   {
+    "id": "PL1_State",
+    "name": "PL1/State",
+    "desc": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHA…",
+    "value": 4,
+    "range": [
+     0,
+     7
+    ]
+   },
+   {
+    "id": "PL1_SPM",
+    "name": "PL1/SPM",
+    "desc": "Strokes per minute (0 when stopped)",
+    "value": 0,
+    "unit": "SPM",
+    "range": [
+     0,
+     20
+    ]
+   },
+   {
+    "id": "PL1_RatedSPM",
+    "name": "PL1/RatedSPM",
+    "desc": "Rated stroke rate of the die in the press",
+    "value": 12,
+    "unit": "SPM"
+   },
+   {
+    "id": "PL1_SpeedOverride",
+    "name": "PL1/SpeedOverride",
+    "desc": "Line speed override, % of the die rated SPM",
+    "value": 90,
+    "unit": "%",
+    "range": [
+     50,
+     110
+    ]
+   },
+   {
+    "id": "PL1_Tonnage",
+    "name": "PL1/Tonnage",
+    "desc": "Peak tonnage of the last stroke (head press)",
+    "value": 0,
+    "unit": "t"
+   },
+   {
+    "id": "PL1_TonnageCapacity",
+    "name": "PL1/TonnageCapacity",
+    "value": 2500,
+    "unit": "t"
+   },
+   {
+    "id": "PL1_TonnagePct",
+    "name": "PL1/TonnagePct",
+    "value": 0,
+    "unit": "%",
+    "limits": {
+     "hi": 97
+    }
+   },
+   {
+    "id": "PL1_Die_PartsPerStroke",
+    "name": "PL1/Die/PartsPerStroke",
+    "value": 1,
+    "unit": "panels"
+   },
+   {
+    "id": "PL1_Run_Qty",
+    "name": "PL1/Run/Qty",
+    "value": 760,
+    "unit": "panels"
+   },
+   {
+    "id": "PL1_Run_Count",
+    "name": "PL1/Run/Count",
+    "value": 258,
+    "unit": "panels"
+   },
+   {
+    "id": "PL1_Panels_Good",
+    "name": "PL1/Panels/Good",
+    "desc": "Good panels this shift",
+    "value": 4867,
+    "unit": "panels"
+   },
+   {
+    "id": "PL1_Panels_Scrap",
+    "name": "PL1/Panels/Scrap",
+    "desc": "Scrap panels this shift",
+    "value": 42,
+    "unit": "panels"
+   },
+   {
+    "id": "PL1_Strokes",
+    "name": "PL1/Strokes",
+    "desc": "Lifetime stroke counter",
+    "value": 1413914,
+    "unit": "strokes"
+   },
+   {
+    "id": "PL1_DieChange_ElapsedMin",
+    "name": "PL1/DieChange/ElapsedMin",
+    "value": 0,
+    "unit": "min"
+   },
+   {
+    "id": "PL1_DieChange_LastMin",
+    "name": "PL1/DieChange/LastMin",
+    "desc": "Duration of the last die change (SMED)",
+    "value": 7.2,
+    "unit": "min"
+   },
+   {
+    "id": "PL1_OEE",
+    "name": "PL1/OEE",
+    "desc": "Line OEE, rolling 1 h",
+    "value": 81.8,
+    "unit": "%"
+   },
+   {
+    "id": "PL1_LubeOilTemp",
+    "name": "PL1/LubeOilTemp",
+    "value": 43.2,
+    "unit": "degC"
+   },
+   {
+    "id": "PL1_CushionPressure",
+    "name": "PL1/CushionPressure",
+    "value": 181.4,
+    "unit": "bar"
+   },
+   {
+    "id": "PL2_State",
+    "name": "PL2/State",
+    "desc": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHA…",
+    "value": 1,
+    "range": [
+     0,
+     7
+    ]
+   },
+   {
+    "id": "PL2_SPM",
+    "name": "PL2/SPM",
+    "desc": "Strokes per minute (0 when stopped)",
+    "value": 12.6,
+    "unit": "SPM",
+    "range": [
+     0,
+     20
+    ]
+   },
+   {
+    "id": "PL2_RatedSPM",
+    "name": "PL2/RatedSPM",
+    "desc": "Rated stroke rate of the die in the press",
+    "value": 14,
+    "unit": "SPM"
+   },
+   {
+    "id": "PL2_SpeedOverride",
+    "name": "PL2/SpeedOverride",
+    "desc": "Line speed override, % of the die rated SPM",
+    "value": 90,
+    "unit": "%",
+    "range": [
+     50,
+     110
+    ]
+   },
+   {
+    "id": "PL2_Tonnage",
+    "name": "PL2/Tonnage",
+    "desc": "Peak tonnage of the last stroke (head press)",
+    "value": 2295,
+    "unit": "t"
+   },
+   {
+    "id": "PL2_TonnageCapacity",
+    "name": "PL2/TonnageCapacity",
+    "value": 2500,
+    "unit": "t"
+   },
+   {
+    "id": "PL2_TonnagePct",
+    "name": "PL2/TonnagePct",
+    "value": 91.8,
+    "unit": "%",
+    "limits": {
+     "hi": 97
+    }
+   },
+   {
+    "id": "PL2_Die_PartsPerStroke",
+    "name": "PL2/Die/PartsPerStroke",
+    "value": 1,
+    "unit": "panels"
+   },
+   {
+    "id": "PL2_Run_Qty",
+    "name": "PL2/Run/Qty",
+    "value": 980,
+    "unit": "panels"
+   },
+   {
+    "id": "PL2_Run_Count",
+    "name": "PL2/Run/Count",
+    "value": 924,
+    "unit": "panels"
+   },
+   {
+    "id": "PL2_Panels_Good",
+    "name": "PL2/Panels/Good",
+    "desc": "Good panels this shift",
+    "value": 16040,
+    "unit": "panels"
+   },
+   {
+    "id": "PL2_Panels_Scrap",
+    "name": "PL2/Panels/Scrap",
+    "desc": "Scrap panels this shift",
+    "value": 127,
+    "unit": "panels"
+   },
+   {
+    "id": "PL2_Strokes",
+    "name": "PL2/Strokes",
+    "desc": "Lifetime stroke counter",
+    "value": 1209860,
+    "unit": "strokes"
+   },
+   {
+    "id": "PL2_DieChange_ElapsedMin",
+    "name": "PL2/DieChange/ElapsedMin",
+    "value": 0,
+    "unit": "min"
+   },
+   {
+    "id": "PL2_DieChange_LastMin",
+    "name": "PL2/DieChange/LastMin",
+    "desc": "Duration of the last die change (SMED)",
+    "value": 5.9,
+    "unit": "min"
+   },
+   {
+    "id": "PL2_OEE",
+    "name": "PL2/OEE",
+    "desc": "Line OEE, rolling 1 h",
+    "value": 81.4,
+    "unit": "%"
+   },
+   {
+    "id": "PL2_LubeOilTemp",
+    "name": "PL2/LubeOilTemp",
+    "value": 44.1,
+    "unit": "degC"
+   },
+   {
+    "id": "PL2_CushionPressure",
+    "name": "PL2/CushionPressure",
+    "value": 180.1,
+    "unit": "bar"
+   },
+   {
+    "id": "BIW_UB_State",
+    "name": "BIW-UB/State",
+    "desc": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHA…",
+    "value": 1,
+    "range": [
+     0,
+     7
+    ]
+   },
+   {
+    "id": "BIW_UB_Robots",
+    "name": "BIW-UB/Robots",
+    "value": 8
+   },
+   {
+    "id": "BIW_UB_WeldsPerBody",
+    "name": "BIW-UB/WeldsPerBody",
+    "value": 1350,
+    "unit": "welds"
+   },
+   {
+    "id": "BIW_UB_WeldCount",
+    "name": "BIW-UB/WeldCount",
+    "desc": "Lifetime spot welds of the cell",
+    "value": 2358323,
+    "unit": "welds"
+   },
+   {
+    "id": "BIW_UB_WeldCurrent",
+    "name": "BIW-UB/WeldCurrent",
+    "desc": "Secondary current of the last weld",
+    "value": 9.45,
+    "unit": "kA",
+    "limits": {
+     "lo": 8.2
+    }
+   },
+   {
+    "id": "BIW_UB_WeldCurrentSetpoint",
+    "name": "BIW-UB/WeldCurrentSetpoint",
+    "value": 9.5,
+    "unit": "kA",
+    "range": [
+     6,
+     14
+    ]
+   },
+   {
+    "id": "BIW_UB_WeldTime",
+    "name": "BIW-UB/WeldTime",
+    "desc": "Weld time of the last weld",
+    "value": 231,
+    "unit": "ms"
+   },
+   {
+    "id": "BIW_UB_TipDressCount",
+    "name": "BIW-UB/TipDressCount",
+    "value": 4158,
+    "unit": "dresses"
+   },
+   {
+    "id": "BIW_UB_ElectrodeLife",
+    "name": "BIW-UB/ElectrodeLife",
+    "desc": "Electrode cap life left (cap change at 0 %)",
+    "value": 97.5,
+    "unit": "%"
+   },
+   {
+    "id": "BIW_UB_CapChanges",
+    "name": "BIW-UB/CapChanges",
+    "value": 276
+   },
+   {
+    "id": "BIW_UB_RobotFaults",
+    "name": "BIW-UB/RobotFaults",
+    "desc": "Robot faults since start",
+    "value": 1
+   },
+   {
+    "id": "BIW_FR_State",
+    "name": "BIW-FR/State",
+    "desc": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHA…",
+    "value": 1,
+    "range": [
+     0,
+     7
+    ]
+   },
+   {
+    "id": "BIW_FR_Robots",
+    "name": "BIW-FR/Robots",
+    "value": 12
+   },
+   {
+    "id": "BIW_FR_WeldsPerBody",
+    "name": "BIW-FR/WeldsPerBody",
+    "value": 1800,
+    "unit": "welds"
+   },
+   {
+    "id": "BIW_FR_WeldCount",
+    "name": "BIW-FR/WeldCount",
+    "desc": "Lifetime spot welds of the cell",
+    "value": 7555730,
+    "unit": "welds"
+   },
+   {
+    "id": "BIW_FR_WeldCurrent",
+    "name": "BIW-FR/WeldCurrent",
+    "desc": "Secondary current of the last weld",
+    "value": 10.22,
+    "unit": "kA",
+    "limits": {
+     "lo": 8.2
+    }
+   },
+   {
+    "id": "BIW_FR_WeldCurrentSetpoint",
+    "name": "BIW-FR/WeldCurrentSetpoint",
+    "value": 10.2,
+    "unit": "kA",
+    "range": [
+     6,
+     14
+    ]
+   },
+   {
+    "id": "BIW_FR_WeldTime",
+    "name": "BIW-FR/WeldTime",
+    "desc": "Weld time of the last weld",
+    "value": 230,
+    "unit": "ms"
+   },
+   {
+    "id": "BIW_FR_TipDressCount",
+    "name": "BIW-FR/TipDressCount",
+    "value": 3860,
+    "unit": "dresses"
+   },
+   {
+    "id": "BIW_FR_ElectrodeLife",
+    "name": "BIW-FR/ElectrodeLife",
+    "desc": "Electrode cap life left (cap change at 0 %)",
+    "value": 72.5,
+    "unit": "%"
+   },
+   {
+    "id": "BIW_FR_CapChanges",
+    "name": "BIW-FR/CapChanges",
+    "value": 366
+   },
+   {
+    "id": "BIW_FR_RobotFaults",
+    "name": "BIW-FR/RobotFaults",
+    "desc": "Robot faults since start",
+    "value": 0
+   },
+   {
+    "id": "BIW_RS_State",
+    "name": "BIW-RS/State",
+    "desc": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHA…",
+    "value": 1,
+    "range": [
+     0,
+     7
+    ]
+   },
+   {
+    "id": "BIW_RS_Robots",
+    "name": "BIW-RS/Robots",
+    "value": 10
+   },
+   {
+    "id": "BIW_RS_WeldsPerBody",
+    "name": "BIW-RS/WeldsPerBody",
+    "value": 1450,
+    "unit": "welds"
+   },
+   {
+    "id": "BIW_RS_WeldCount",
+    "name": "BIW-RS/WeldCount",
+    "desc": "Lifetime spot welds of the cell",
+    "value": 4985361,
+    "unit": "welds"
+   },
+   {
+    "id": "BIW_RS_WeldCurrent",
+    "name": "BIW-RS/WeldCurrent",
+    "desc": "Secondary current of the last weld",
+    "value": 9.95,
+    "unit": "kA",
+    "limits": {
+     "lo": 8.2
+    }
+   },
+   {
+    "id": "BIW_RS_WeldCurrentSetpoint",
+    "name": "BIW-RS/WeldCurrentSetpoint",
+    "value": 9.8,
+    "unit": "kA",
+    "range": [
+     6,
+     14
+    ]
+   },
+   {
+    "id": "BIW_RS_WeldTime",
+    "name": "BIW-RS/WeldTime",
+    "desc": "Weld time of the last weld",
+    "value": 257,
+    "unit": "ms"
+   },
+   {
+    "id": "BIW_RS_TipDressCount",
+    "name": "BIW-RS/TipDressCount",
+    "value": 4973,
+    "unit": "dresses"
+   },
+   {
+    "id": "BIW_RS_ElectrodeLife",
+    "name": "BIW-RS/ElectrodeLife",
+    "desc": "Electrode cap life left (cap change at 0 %)",
+    "value": 40,
+    "unit": "%"
+   },
+   {
+    "id": "BIW_RS_CapChanges",
+    "name": "BIW-RS/CapChanges",
+    "value": 240
+   },
+   {
+    "id": "BIW_RS_RobotFaults",
+    "name": "BIW-RS/RobotFaults",
+    "desc": "Robot faults since start",
+    "value": 1
+   },
+   {
+    "id": "BIW_LINE_State",
+    "name": "BIW-LINE/State",
+    "desc": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHA…",
+    "value": 1,
+    "range": [
+     0,
+     7
+    ]
+   },
+   {
+    "id": "BIW_LINE_CycleTime",
+    "name": "BIW-LINE/CycleTime",
+    "value": 57.8,
+    "unit": "s"
+   },
+   {
+    "id": "BIW_LINE_BodiesPerHour",
+    "name": "BIW-LINE/BodiesPerHour",
+    "value": 56.7,
+    "unit": "bodies/h"
+   },
+   {
+    "id": "BIW_LINE_WeldsPerHour",
+    "name": "BIW-LINE/WeldsPerHour",
+    "value": 264726,
+    "unit": "welds/h"
+   },
+   {
+    "id": "BIW_LINE_BodiesCompleted",
+    "name": "BIW-LINE/BodiesCompleted",
+    "desc": "This shift",
+    "value": 410,
+    "unit": "bodies"
+   },
+   {
+    "id": "BIW_LINE_WeldDefects",
+    "name": "BIW-LINE/WeldDefects",
+    "desc": "Bodies with a weld below the current limit, this shift",
+    "value": 0,
+    "unit": "bodies"
+   },
+   {
+    "id": "BIW_LINE_BodyStore_Level",
+    "name": "BIW-LINE/BodyStore/Level",
+    "value": 0,
+    "unit": "bodies"
+   },
+   {
+    "id": "BIW_LINE_BodyStore_Capacity",
+    "name": "BIW-LINE/BodyStore/Capacity",
+    "value": 40,
+    "unit": "bodies"
+   },
+   {
+    "id": "PT_BathTemp",
+    "name": "PT/BathTemp",
+    "value": 57.3,
+    "unit": "degC",
+    "limits": {
+     "lo": 48,
+     "hi": 56
+    }
+   },
+   {
+    "id": "PT_SprayPressure",
+    "name": "PT/SprayPressure",
+    "value": 1.52,
+    "unit": "bar"
+   },
+   {
+    "id": "ED_FilmBuild",
+    "name": "ED/FilmBuild",
+    "desc": "E-coat dry film of the body in the tank (target 18-25 um)",
+    "value": 19.8,
+    "unit": "um"
+   },
+   {
+    "id": "ED_BathTemp",
+    "name": "ED/BathTemp",
+    "value": 32.1,
+    "unit": "degC",
+    "limits": {
+     "hi": 35
+    }
+   },
+   {
+    "id": "ED_Voltage",
+    "name": "ED/Voltage",
+    "value": 300,
+    "unit": "V",
+    "limits": {
+     "lo": 260
+    }
+   },
+   {
+    "id": "ED_SolidsPct",
+    "name": "ED/SolidsPct",
+    "value": 20,
+    "unit": "%"
+   },
+   {
+    "id": "ED_OVEN_Temperature",
+    "name": "ED-OVEN/Temperature",
+    "value": 180.2,
+    "unit": "degC",
+    "limits": {
+     "lo": 170,
+     "hi": 195
+    }
+   },
+   {
+    "id": "ED_OVEN_ExhaustTemp",
+    "name": "ED-OVEN/ExhaustTemp",
+    "value": 124.9,
+    "unit": "degC"
+   },
+   {
+    "id": "ED_OVEN_BodiesInOven",
+    "name": "ED-OVEN/BodiesInOven",
+    "value": 6,
+    "unit": "bodies"
+   },
+   {
+    "id": "BOOTH_BC_Temperature",
+    "name": "BOOTH-BC/Temperature",
+    "value": 22.98,
+    "unit": "degC",
+    "limits": {
+     "lo": 21.5,
+     "hi": 24.5
+    }
+   },
+   {
+    "id": "BOOTH_BC_Humidity",
+    "name": "BOOTH-BC/Humidity",
+    "value": 62.1,
+    "unit": "%RH",
+    "limits": {
+     "lo": 52,
+     "hi": 72
+    }
+   },
+   {
+    "id": "BOOTH_BC_Airflow",
+    "name": "BOOTH-BC/Airflow",
+    "desc": "Downdraft air velocity",
+    "value": 0.404,
+    "unit": "m/s",
+    "limits": {
+     "lo": 0.3
+    }
+   },
+   {
+    "id": "BOOTH_BC_FilmBuild",
+    "name": "BOOTH-BC/FilmBuild",
+    "value": 15.1,
+    "unit": "um"
+   },
+   {
+    "id": "BOOTH_CC_Temperature",
+    "name": "BOOTH-CC/Temperature",
+    "value": 23.04,
+    "unit": "degC",
+    "limits": {
+     "lo": 21.5,
+     "hi": 24.5
+    }
+   },
+   {
+    "id": "BOOTH_CC_Humidity",
+    "name": "BOOTH-CC/Humidity",
+    "value": 49.1,
+    "unit": "%RH",
+    "limits": {
+     "lo": 52,
+     "hi": 72
+    }
+   },
+   {
+    "id": "BOOTH_CC_Airflow",
+    "name": "BOOTH-CC/Airflow",
+    "desc": "Downdraft air velocity",
+    "value": 0.401,
+    "unit": "m/s",
+    "limits": {
+     "lo": 0.3
+    }
+   },
+   {
+    "id": "BOOTH_CC_FilmBuild",
+    "name": "BOOTH-CC/FilmBuild",
+    "value": 41.7,
+    "unit": "um"
+   },
+   {
+    "id": "TC_OVEN_Temperature",
+    "name": "TC-OVEN/Temperature",
+    "value": 140.1,
+    "unit": "degC",
+    "limits": {
+     "lo": 135,
+     "hi": 155
+    }
+   },
+   {
+    "id": "TC_OVEN_ExhaustTemp",
+    "name": "TC-OVEN/ExhaustTemp",
+    "value": 104.9,
+    "unit": "degC"
+   },
+   {
+    "id": "TC_OVEN_BodiesInOven",
+    "name": "TC-OVEN/BodiesInOven",
+    "value": 6,
+    "unit": "bodies"
+   },
+   {
+    "id": "PAINT_LINE_State",
+    "name": "PAINT-LINE/State",
+    "desc": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHA…",
+    "value": 2,
+    "range": [
+     0,
+     7
+    ]
+   },
+   {
+    "id": "PAINT_LINE_BodiesPainted",
+    "name": "PAINT-LINE/BodiesPainted",
+    "value": 424,
+    "unit": "bodies"
+   },
+   {
+    "id": "PAINT_LINE_FirstTimeOK",
+    "name": "PAINT-LINE/FirstTimeOK",
+    "value": 382,
+    "unit": "bodies"
+   },
+   {
+    "id": "PAINT_LINE_Repairs",
+    "name": "PAINT-LINE/Repairs",
+    "value": 42,
+    "unit": "bodies"
+   },
+   {
+    "id": "PAINT_LINE_FTT",
+    "name": "PAINT-LINE/FTT",
+    "desc": "Paint first-time-through, rolling 1 h",
+    "value": 92.3,
+    "unit": "%",
+    "limits": {
+     "lo": 80
+    }
+   },
+   {
+    "id": "PAINT_LINE_PBS_Level",
+    "name": "PAINT-LINE/PBS/Level",
+    "value": 58,
+    "unit": "bodies",
+    "limits": {
+     "lo": 5
+    }
+   },
+   {
+    "id": "PAINT_LINE_PBS_Capacity",
+    "name": "PAINT-LINE/PBS/Capacity",
+    "value": 60,
+    "unit": "bodies"
+   },
+   {
+    "id": "PAINT_LINE_BodiesOnLine",
+    "name": "PAINT-LINE/BodiesOnLine",
+    "value": 29,
+    "unit": "bodies"
+   },
+   {
+    "id": "PAINT_LINE_LastBody_FilmTotal",
+    "name": "PAINT-LINE/LastBody/FilmTotal",
+    "value": 116.9,
+    "unit": "um"
+   },
+   {
+    "id": "GA_LINE_State",
+    "name": "GA-LINE/State",
+    "desc": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHA…",
+    "value": 1,
+    "range": [
+     0,
+     7
+    ]
+   },
+   {
+    "id": "GA_LINE_TaktTime",
+    "name": "GA-LINE/TaktTime",
+    "desc": "Takt time (writable)",
+    "value": 60,
+    "unit": "s",
+    "range": [
+     45,
+     90
+    ]
+   },
+   {
+    "id": "GA_LINE_JPH",
+    "name": "GA-LINE/JPH",
+    "desc": "Jobs per hour, rolling 15 min",
+    "value": 57.2,
+    "unit": "jobs/h"
+   },
+   {
+    "id": "GA_LINE_LineSpeed",
+    "name": "GA-LINE/LineSpeed",
+    "value": 6.1,
+    "unit": "m/min"
+   },
+   {
+    "id": "GA_LINE_TaktRemaining",
+    "name": "GA-LINE/TaktRemaining",
+    "value": 25,
+    "unit": "s"
+   },
+   {
+    "id": "GA_LINE_BodiesOnLine",
+    "name": "GA-LINE/BodiesOnLine",
+    "value": 30,
+    "unit": "vehicles"
+   },
+   {
+    "id": "GA_LINE_VehiclesCompleted",
+    "name": "GA-LINE/VehiclesCompleted",
+    "desc": "Off the line this shift",
+    "value": 387,
+    "unit": "vehicles"
+   },
+   {
+    "id": "GA_LINE_StarvedMinutes",
+    "name": "GA-LINE/StarvedMinutes",
+    "value": 0,
+    "unit": "min"
+   },
+   {
+    "id": "GA_LINE_LineStopMinutes",
+    "name": "GA-LINE/LineStopMinutes",
+    "desc": "Andon line stops this shift",
+    "value": 34.1,
+    "unit": "min"
+   },
+   {
+    "id": "ANDON_ActiveCount",
+    "name": "ANDON/ActiveCount",
+    "value": 0
+   },
+   {
+    "id": "ANDON_PullsShift",
+    "name": "ANDON/PullsShift",
+    "value": 66,
+    "unit": "pulls"
+   },
+   {
+    "id": "ANDON_LineStopMinutes",
+    "name": "ANDON/LineStopMinutes",
+    "value": 34.1,
+    "unit": "min"
+   },
+   {
+    "id": "ANDON_Latest_DurationS",
+    "name": "ANDON/Latest/DurationS",
+    "value": 22,
+    "unit": "s"
+   },
+   {
+    "id": "EOL_FTT",
+    "name": "EOL/FTT",
+    "desc": "EOL first-time-through, rolling 1 h",
+    "value": 97.4,
+    "unit": "%",
+    "limits": {
+     "lo": 90
+    }
+   }
+  ]
+ }
+}

@@ -9,7 +9,7 @@
  * ("service not implemented on the module"), which is what a 1200 / 1500 returns for services it
  * does not offer over S7comm.
  *
- * Per-preset behaviour comes from sim.cfg.settings (see ../main.mjs SETTINGS_DEFAULTS): accepted
+ * Per-preset behavior comes from sim.cfg.settings (see ../main.mjs SETTINGS_DEFAULTS): accepted
  * slots and what a wrong slot gets, PDU cap and AmQ, PUT/GET, connection limit, refused SZLs, the
  * error code for optimized DBs. Device faults come from sim.link().
  */

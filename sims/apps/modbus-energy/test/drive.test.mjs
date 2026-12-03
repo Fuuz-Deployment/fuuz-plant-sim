@@ -61,7 +61,7 @@ test('fault 2310 trips the drive (TRIPPED, 04.01); a rising edge on control-word
   await until(async () => (await read(c, 400051))[0] & SW.RDY_REF);
 });
 
-test('adapter behaviour: FC4 → 01, unmapped → 02, any unit id, FC23, FC43 ABB / FENA-21', async () => {
+test('adapter behavior: FC4 → 01, unmapped → 02, any unit id, FC23, FC43 ABB / FENA-21', async () => {
   const c = shared;
   await assert.rejects(c.readInputRegisters(0, 1), e => e.modbusCode === 1);
   await assert.rejects(c.readHoldingRegisters(H(400200), 1), e => e.modbusCode === 2);

@@ -1,7 +1,18 @@
-# Runs every simulator workspace's tests on each pull request and on main.
-# Linux and Windows both run, because the simulators are developed on Windows and run in Linux containers.
-# The optional second-client tests (pycomm3, pymodbus, python-snap7) skip without Python, and the cppagent
-# Docker test is switched off so the run never depends on pulling an image.
+# Runs on each pull request that touches sims/ and on every push to main. The same commands run locally from sims/:
+#   npm run test:all        what the `test` job runs (workspace tests, Fuuz tests, the SAP OData mock, builders)
+#   npm run conformance     what the `conformance` job runs (after `node conformance/setup.mjs` once)
+#
+# test         Linux and Windows, because the simulators are developed on Windows and run in Linux containers.
+#              On Linux the Python second clients (pycomm3, pylogix, pymodbus, python-snap7, asyncua) are installed,
+#              so those tests run instead of skipping. The cppagent Docker test is off here; conformance covers it.
+# conformance  Linux only: the sims against the specs, official schemas and test kits (Docker for the Sparkplug TCK
+#              and cppagent). Checks that need something missing skip with the reason; they never pass silently.
+# Both jobs end by checking that the tests left the working tree clean.
+#
+# Make the checks required: Settings → Branches → main → Require status checks: "npm test (ubuntu-latest)" and
+# "npm test (windows-latest)". Conformance reports but does not block yet (continue-on-error): two Sparkplug checks
+# (seq wrap 255 → 0, MQTT 5 intentional disconnect) already fail on main. Fix those, drop continue-on-error, then
+# require "conformance" too.
 name: sims tests
 
 on:
@@ -11,6 +22,9 @@ on:
     branches: [main]
     paths: ['sims/**', '.github/workflows/sims-test.yml', '.gitattributes']
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: sims-test-${{ github.ref }}
@@ -37,8 +51,71 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: sims/package-lock.json
+      - uses: actions/setup-python@v5
+        if: runner.os == 'Linux'
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sims/conformance/requirements.txt
+      - name: Python second clients (sims/.venv-test)
+        if: runner.os == 'Linux'
+        run: |
+          python -m venv .venv-test
+          .venv-test/bin/python -m pip install -q -r conformance/requirements.txt
       - run: npm ci
-      - run: npm test
+      - name: Workspace tests (core, ui, every app)
+        run: npm test
+      - name: Fuuz native dashboards and gateway drivers
+        run: npm run test:fuuz
+      - name: SAP OData mock (its own npm install)
+        run: npm run test:odata
+      - name: SAP S/4HANA simulator (its own npm install)
+        run: npm run test:s4
+      - name: Plant historian (its own npm install)
+        run: npm run test:historian
+      - name: Plant Sim Labels app
+        run: npm run test:labels
+      - name: Bootcamp 301 courses
+        run: npm run test:bootcamp
+      - name: Fuuz package and installer builders
+        run: npm run check:builders
+      - name: Tests leave the working tree clean
+        shell: bash
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain -- .)"
+
+  conformance:
+    name: conformance
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: sims
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            sims/package-lock.json
+            sims/conformance/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sims/conformance/requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: sims/conformance/.cache
+          key: conformance-cache-${{ hashFiles('sims/conformance/setup.mjs', 'sims/conformance/specs/SOURCES.md') }}
+      - run: npm ci
+      - name: Setup (npm deps, Python venv, pinned upstream checkouts)
+        run: node conformance/setup.mjs
+      - name: Conformance suite
+        run: npm run conformance
       - name: Tests leave the working tree clean
         shell: bash
         run: |

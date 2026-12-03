@@ -18,7 +18,7 @@
  *   [OPS] "Open Protocol Specification", Atlas Copco Industrial Technique AB, 9836 4415 01 (the base spec; the PF6000
  *         appendix and MT Focus supplement build on it). Atlas Copco does not publish it on a public official URL
  *         (it is distributed through Atlas Copco's customer portal), so it was NOT downloaded for this suite. Facts
- *         marked [OPS] are cited by the spec's own chapter for that MID (the spec is organised one chapter per MID,
+ *         marked [OPS] are cited by the spec's own chapter for that MID (the spec is organized one chapter per MID,
  *         stable across releases) and, where node-open-protocol (an independent implementation of R 2.8.0) encodes the
  *         same fact, the optional test below checks that the two agree.
  */
@@ -261,7 +261,7 @@ test('codec: the error-code constants mean what the spec says', () => {
 });
 
 test('codec: "not started" has no spec error code; the sim answers 97, which the spec defines as MID revision unsupported',
-  { todo: '[OPS] defines no MID 0004 code for a request before MID 0001; 97 is "MID revision unsupported" and makes revision-negotiating clients downgrade. Behaviour left unchanged pending a decision.' }, () => {
+  { todo: '[OPS] defines no MID 0004 code for a request before MID 0001; 97 is "MID revision unsupported" and makes revision-negotiating clients downgrade. Behavior left unchanged pending a decision.' }, () => {
     assert.notEqual(codec.ERR.NOT_STARTED, 97);
   });
 

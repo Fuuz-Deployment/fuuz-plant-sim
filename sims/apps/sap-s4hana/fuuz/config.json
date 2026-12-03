@@ -1,0 +1,40 @@
+{
+  "$comment": "The SAP S/4HANA package: one HTTP Client device for the OData V2 APIs and System flows that read and post through it. Edit (tenant, gateway, baseUrl, logon), then `node build.mjs` and `node package.mjs`.",
+  "tenant": "mesIsa95",
+  "gateway": "plant-sim-gateway",
+  "module": "simsSapS4",
+  "moduleName": "Plant Sim SAP S/4HANA",
+  "moduleGroup": {
+    "id": "plantSimulators",
+    "name": "Plant Simulators",
+    "icon": "sitemap",
+    "description": "Equipment simulators from fuuz-plant-sim (sims/), installed by their Fuuz packages."
+  },
+  "device": {
+    "id": "simsSapS4",
+    "name": "sims: SAP S/4HANA S4H/100 (OData V2, HTTP Client)",
+    "$comment": "baseUrl is the system's ICM HTTP(S) port. The Basic auth header is built from user and SAP_S4_PASSWORD when the package is built for a tenant; dist/ carries a placeholder.",
+    "baseUrl": "http://172.30.0.123:8000",
+    "root": "/sap/opu/odata/sap/",
+    "client": "100",
+    "user": "RFC_FUUZ",
+    "plant": "1000",
+    "warehouse": "1010"
+  },
+  "timeoutSeconds": 30,
+  "package": {
+    "id": "simsSapS4",
+    "name": "Plant Sim SAP S/4HANA",
+    "version": "0.1.0",
+    "tags": [
+      "sap",
+      "s4hana",
+      "odata",
+      "ewm",
+      "erp",
+      "simulator"
+    ],
+    "description": "SAP S/4HANA (on-premise) from Fuuz over the released OData V2 APIs through an HTTP Client device: production orders (API_PRODUCTION_ORDER_2_SRV), confirmations (API_PROD_ORDER_CONFIRMATION_2_SRV), stock (API_MATERIAL_STOCK_SRV), goods movements (API_MATERIAL_DOCUMENT_SRV), EWM warehouse tasks (API_WAREHOUSE_ORDER_TASK) and outbound deliveries (API_OUTBOUND_DELIVERY_SRV). Writes fetch the CSRF token first and send it with the session cookie.\nCompanion to the fuuz-plant-sim sap-s4hana simulator; the same flows work against a real S/4HANA by changing the device's address and logon.",
+    "versionNotes": "0.1.0: device simsSapS4 (HTTP Client), 9 System flows (simsSapS4Get, OrderList, OrderDetail, Stock, Confirm, GoodsMovement, WarehouseTaskCreate, WarehouseTaskConfirm, PostGoodsIssue), 14 sample flows (simsSapS4SampleP01-P07 positive, N01-N07 negative) and simsSapS4SampleSuite."
+  }
+}

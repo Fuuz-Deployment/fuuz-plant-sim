@@ -191,7 +191,7 @@ export function nativeTab(d) {
   const caption = (id, tx, ctx = [T_CTX]) => dyn(' ', id, tx, ctx, { labelPosition: { id: 'null', label: 'None' }, fontSize: 'caption' });
   const rowOf = key => `$components.${n.table}.data[id = ${q(key)}]`;
   const updated = (key, code) => `( $r := ${rowOf(key)}; $exists($r) ? (${code ? `($exists($r.raw) and $r.raw != $r.state ? "code " & $r.raw & " · " : "") & ` : ''}"updated " & $r.updated) : "waiting for data" )`;
-  /* the layout map's colours by label: { Running: '#188B3F', ... } */
+  /* the layout map's colors by label: { Running: '#188B3F', ... } */
   const colorsOf = key => {
     const m = (d.sections || []).flatMap(s => s.widgets || []).find(w => w.key === key && w.map)?.map || (d.subs || {})[key]?.map || {};
     return Object.fromEntries(Object.values(m).filter(Array.isArray).map(([lb, c]) => [lb, toneOf(c)]));
@@ -239,7 +239,7 @@ export function nativeTab(d) {
         add(id + 't', node('DisplayText', fromRow(lbl, id, w.key, 'value', w.type === 'text' ? { fontSize: 'h6' } : {}), 'N' + id + 'Text', id));
         add(id + 'c', node('DisplayText', caption(id + 'c', updated(w.key)), 'N' + id + 'Caption', id));
       } else if ((w.type === 'state' || w.type === 'lamp') && w.key) {
-        /* the kit's StatusPill: the layout's colour for the state, or its words (Running, Fault, Idle) */
+        /* the kit's StatusPill: the layout's color for the state, or its words (Running, Fault, Idle) */
         kids.push(cardOf(id, 'calc(25% - 16px)', '170px', [id + 'h', id + 'p', id + 'c']));
         add(id + 'h', node('DisplayText', fixed(id + 'h', esc(lbl), { fontSize: 'caption' }), 'N' + id + 'Label', id));
         const tx = w.type === 'lamp' ? lampPill(rowOf(w.key), { on: w.on, off: w.off, color: w.color }) : statePill(rowOf(w.key), colorsOf(w.key));
