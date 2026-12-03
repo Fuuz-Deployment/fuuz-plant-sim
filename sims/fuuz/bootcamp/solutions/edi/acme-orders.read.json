@@ -1,0 +1,189 @@
+[
+ {
+  "UNB": {
+   "SYNTAXIDENTIFIER_1": {
+    "SyntaxIdentifier_1": "UNOC",
+    "SyntaxVersionNumber_2": "3"
+   },
+   "INTERCHANGESENDER_2": {
+    "InterchangeSenderIdentification_1": "ACMEBUYER",
+    "IdentificationCodeQualifier_2": "ZZ"
+   },
+   "INTERCHANGERECIPIENT_3": {
+    "InterchangeRecipientIdentification_1": "ACMEDETROIT",
+    "IdentificationCodeQualifier_2": "ZZ"
+   },
+   "DATEANDTIMEOFPREPARATION_4": {
+    "Date_1": "261203",
+    "Time_2": "1410"
+   },
+   "InterchangeControlReference_5": "000000906"
+  },
+  "Groups": [
+   {
+    "Transactions": [
+     {
+      "UNH": {
+       "MessageReferenceNumber_01": "1",
+       "MessageIdentifier_02": {
+        "MessageType_01": "ORDERS",
+        "MessageVersionNumber_02": "D",
+        "MessageReleaseNumber_03": "96A",
+        "ControllingAgencyCoded_04": "UN"
+       }
+      },
+      "BGM": {
+       "DOCUMENTMESSAGENAME_01": {
+        "Documentmessagenamecoded_01": "220"
+       },
+       "Documentmessagenumber_02": "4500012346",
+       "Messagefunctioncoded_03": "9"
+      },
+      "DTM": [
+       {
+        "DATETIMEPERIOD_01": {
+         "Datetimeperiodqualifier_01": "137",
+         "Datetimeperiod_02": "20261203",
+         "Datetimeperiodformatqualifier_03": "102"
+        }
+       },
+       {
+        "DATETIMEPERIOD_01": {
+         "Datetimeperiodqualifier_01": "2",
+         "Datetimeperiod_02": "20261210",
+         "Datetimeperiodformatqualifier_03": "102"
+        }
+       }
+      ],
+      "NADLoop": [
+       {
+        "NAD": {
+         "Partyqualifier_01": "ST",
+         "PARTYIDENTIFICATIONDETAILS_02": {
+          "Partyididentification_01": "DET01",
+          "Codelistresponsibleagencycoded_03": "92"
+         },
+         "PARTYNAME_04": {
+          "Partyname_01": "ACME DETROIT DC"
+         }
+        }
+       }
+      ],
+      "CUXLoop": [
+       {
+        "CUX": {
+         "CURRENCYDETAILS_01": {
+          "Currencydetailsqualifier_01": "2",
+          "Currencycoded_02": "USD",
+          "Currencyqualifier_03": "9"
+         }
+        }
+       }
+      ],
+      "LINLoop": [
+       {
+        "LIN": {
+         "Lineitemnumber_01": "1",
+         "ITEMNUMBERIDENTIFICATION_03": {
+          "Itemnumber_01": "BRK-4410-A",
+          "Itemnumbertypecoded_02": "BP"
+         }
+        },
+        "IMD": [
+         {
+          "Itemdescriptiontypecoded_01": "F",
+          "ITEMDESCRIPTION_03": {
+           "Itemdescription_04": "BRAKE ASSEMBLY, FRONT"
+          }
+         }
+        ],
+        "QTY": [
+         {
+          "QUANTITYDETAILS_01": {
+           "Quantityqualifier_01": "21",
+           "Quantity_02": "60",
+           "Measureunitqualifier_03": "PCE"
+          }
+         }
+        ],
+        "PRILoop": [
+         {
+          "PRI": {
+           "PRICEINFORMATION_01": {
+            "Pricequalifier_01": "AAA",
+            "Price_02": "18.50"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "LIN": {
+         "Lineitemnumber_01": "2",
+         "ITEMNUMBERIDENTIFICATION_03": {
+          "Itemnumber_01": "BRK-5520-C",
+          "Itemnumbertypecoded_02": "BP"
+         }
+        },
+        "IMD": [
+         {
+          "Itemdescriptiontypecoded_01": "F",
+          "ITEMDESCRIPTION_03": {
+           "Itemdescription_04": "BRAKE PAD SET + SHIMS"
+          }
+         }
+        ],
+        "QTY": [
+         {
+          "QUANTITYDETAILS_01": {
+           "Quantityqualifier_01": "21",
+           "Quantity_02": "24",
+           "Measureunitqualifier_03": "CT"
+          }
+         }
+        ],
+        "PRILoop": [
+         {
+          "PRI": {
+           "PRICEINFORMATION_01": {
+            "Pricequalifier_01": "AAA",
+            "Price_02": "96.00"
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "UNS": {
+       "Sectionidentification_01": "S"
+      },
+      "CNT": [
+       {
+        "CONTROL_01": {
+         "Controlqualifier_01": "2",
+         "Controlvalue_02": "2"
+        }
+       }
+      ],
+      "UNT": {
+       "NumberofSegmentsinaMessage_01": "17",
+       "MessageReferenceNumber_02": "1"
+      },
+      "Model": "EdiNation.Edifact.UN.D96A"
+     }
+    ]
+   }
+  ],
+  "UNZTrailers": [
+   {
+    "InterchangeControlCount_1": "1",
+    "InterchangeControlReference_2": "000000906"
+   }
+  ],
+  "Result": {
+   "LastIndex": 20,
+   "Details": [],
+   "Status": "success"
+  }
+ }
+]

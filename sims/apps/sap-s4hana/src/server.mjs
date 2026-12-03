@@ -18,6 +18,11 @@
  * Environment: PORT (8000), SAP_CLIENT (100), SAP_SID (S4H), S4_USERS ("USER:password:full|read,…"),
  *              S4_PASSWORD (overrides every user's password), S4_APIKEY, S4_APIKEY_ROLE, LOG_REQUESTS=1.
  * State: in memory, from data/ecc-plant-1000.json (tools/make-seed.mjs); gone on restart.
+ *
+ * src/main.mjs runs this inside the simulator framework (config UI on 8080) and passes three hooks:
+ *   users     a function, so the users come from the Protocol settings
+ *   gate      (req) -> null (go on) | 'drop' (destroy the socket) | { status, body, headers }: power, comm loss, faults
+ *   onRequest ({ user, method, service, path, status, ms, remote, error }) after each answered request
  */
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -46,8 +51,10 @@ export async function start({
   client = process.env.SAP_CLIENT || '100', sid = process.env.SAP_SID || 'S4H',
   users = parseUsers(process.env.S4_USERS || 'RFC_FUUZ:Fuuz-Sim-1:full,RFC_READ:Fuuz-Sim-1:read', process.env.S4_PASSWORD),
   apiKey = process.env.S4_APIKEY || '', apiKeyRole = process.env.S4_APIKEY_ROLE || 'read',
-  seedFile = SEED_FILE, logRequests = process.env.LOG_REQUESTS === '1', clock = () => Date.now()
+  seedFile = SEED_FILE, logRequests = process.env.LOG_REQUESTS === '1', clock = () => Date.now(),
+  gate = null, onRequest = null, accept = () => true
 } = {}) {
+  const userMap = () => (typeof users === 'function' ? users() : users);
   if (!fs.existsSync(seedFile)) { throw new Error(`${seedFile} is missing: run node tools/make-seed.mjs (from the app folder, inside the sims checkout)`); }
   const seed = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
   const schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'service', 'schema.json'), 'utf8'));
@@ -71,7 +78,7 @@ export async function start({
     const m = /^Basic (.+)$/i.exec(req.headers.authorization || '');
     if (m) {
       const [name, ...pw] = Buffer.from(m[1], 'base64').toString('utf8').split(':');
-      const u = name && users.get(name.toUpperCase());
+      const u = name && userMap().get(name.toUpperCase());
       if (!u || u.password !== pw.join(':')) { challenge(res, 'Logon failed'); return null; }
       return u;
     }
@@ -89,6 +96,15 @@ export async function start({
     for await (const c of req) { chunks.push(c); }
     const body = Buffer.concat(chunks).toString('utf8');
     const url = new URL(req.url, 'http://x');
+    const t0 = clock();
+    const note = (u, status, service = '', p = url.pathname, error = null) => {
+      if (onRequest) { try { onRequest({ user: u?.user || '', method: req.method, service, path: p + url.search, status, ms: clock() - t0, remote: req.socket.remoteAddress, error }); } catch { /* the hook must not break a request */ } }
+    };
+    if (gate && url.pathname !== '/health') {
+      const g = await gate(req);
+      if (g === 'drop') { req.socket.destroy(); return; }
+      if (g) { send(res, g.status, g.body, g.headers || {}); note(null, g.status, '', url.pathname, typeof g.body === 'string' ? g.body : g.body?.error?.message?.value || ''); return; }
+    }
     const origin = `http://${req.headers.host || 'localhost'}`;
     try {
       if (url.pathname === '/health') { send(res, 200, { ok: true }); return; }
@@ -96,7 +112,7 @@ export async function start({
         send(res, 200, {
           system: sid, client, release: 'S/4HANA (simulated, on-premise style)', plant: '1000', ewmWarehouse: WAREHOUSE,
           services: Object.fromEntries(engine.services().map(s => [s, { url: `${origin}${ODATA_ROOT}${s}/`, metadata: `${origin}${ODATA_ROOT}${s}/$metadata` }])),
-          auth: { basic: [...users.values()].map(u => ({ user: u.user, role: u.role })), apiKey: apiKey ? `header APIKey (role ${apiKeyRole})` : 'off' },
+          auth: { basic: [...userMap().values()].map(u => ({ user: u.user, role: u.role })), apiKey: apiKey ? `header APIKey (role ${apiKeyRole})` : 'off' },
           seededAt: seed.seededAt, simulator: { reset: 'POST /sim/reset', binStock: 'GET /sim/ewm/stock' }
         });
         return;
@@ -128,7 +144,7 @@ export async function start({
       }
       if (!rest.includes('/')) { res.writeHead(301, { location: url.pathname + '/' + url.search }); res.end(); return; }
       const u = logon(req, res, url);
-      if (!u) { return; }
+      if (!u) { note(null, res.statusCode, service, rest.slice(service.length), 'Logon failed'); return; }
 
       /* CSRF, as SAP Gateway does it */
       const asked = String(req.headers['x-csrf-token'] || '');
@@ -142,12 +158,14 @@ export async function start({
       if (MODIFY.has(req.method) && (!asked || tokens.get(asked) !== u.user)) {
         res.writeHead(403, { 'x-csrf-token': 'Required', 'content-type': 'text/plain' });
         res.end('CSRF token validation failed');
+        note(u, 403, service, rest.slice(service.length), 'CSRF token validation failed');
         return;
       }
       if (logRequests) { console.log(`${new Date().toISOString()} ${u.user} ${req.method} ${req.url}`); }
       let p = rest.slice(service.length);
       try { p = decodeURIComponent(p); } catch { /* keep it as sent */ }
       const r = await engine.handle({ method: req.method, service, path: p, query: url.searchParams, headers: req.headers, body, user: u, origin });
+      note(u, r.status, service, p, r.status >= 400 ? (typeof r.body === 'object' ? r.body?.error?.message?.value : String(r.body).slice(0, 200)) : null);
       const out = typeof r.body === 'string' ? r.body : JSON.stringify(r.body);
       res.writeHead(r.status, { ...headers, ...r.headers });
       res.end(req.method === 'HEAD' || r.status === 204 ? undefined : out);
@@ -155,6 +173,7 @@ export async function start({
       send(res, 500, errorBody(new ODataError(500, '/IWFND/CM_BEC/026', `Internal error: ${e.message}`)));
     }
   });
+  server.on('connection', s => { if (!accept()) { s.destroy(); } });
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
   const actual = server.address().port;
   return { server, port: actual, world, engine, reset, stop: () => new Promise(r => { server.closeAllConnections?.(); server.close(() => r()); }) };

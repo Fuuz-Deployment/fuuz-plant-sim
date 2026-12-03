@@ -24,6 +24,7 @@ test('flows: ids, types, every nextNodes target exists, Integration flows ship i
       }
       for (const b of d.branches || []) { for (const t of b.nextNodes) { assert.ok(ids.has(t), `${f.id}.${n.id} branch ${b.name}`); } }
       if (n.type === 'executeFlow') { assert.ok(p.flows.some(x => x.id === d.flowId), `${f.id}.${n.id} calls ${d.flowId}`); }
+      if (n.type === 'dataMapping') { assert.ok(p.dataMappings.some(x => x.id === d.dataMappingId.id), `${f.id}.${n.id} runs data mapping ${d.dataMappingId.id}`); }
     }
     assert.equal(f.header.moduleId, 'simsLabels');
     /* ids: the platform capitalises the letter after a digit; keep ids free of digits */
@@ -58,9 +59,10 @@ test('custom fields: the 13 DocumentDesign fields match what customFields(design
 
 test('package: selections in dependency order, labels by name', () => {
   const d = packageDefinition();
-  assert.deepEqual(d.selections.map(s => s.modelName), ['ModuleGroup', 'Module', 'DataFlow', 'Screen', 'Route']);
-  assert.equal(d.selections.find(s => s.modelName === 'DataFlow').selected.length, 9);
-  assert.equal(d.version.version, '0.1.0');
+  assert.deepEqual(d.selections.map(s => s.modelName), ['ModuleGroup', 'Module', 'DataMapping', 'DataFlow', 'Screen', 'Route']);
+  assert.equal(d.selections.find(s => s.modelName === 'DataFlow').selected.length, 14);
+  assert.equal(d.selections.find(s => s.modelName === 'DataMapping').selected.length, 5);
+  assert.equal(d.version.version, '0.2.0');
 });
 
 test('screen: canvas page over the screen bridge, with the flows\' core and the ZPL renderer', () => {

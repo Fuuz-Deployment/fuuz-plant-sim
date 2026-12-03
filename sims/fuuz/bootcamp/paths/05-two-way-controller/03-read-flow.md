@@ -26,7 +26,7 @@ check: controller.readFlow
      $rows := $exists($r.error) ? [] : $append([], $r.response);
      $v := function($name) { $rows[tagName = $name][0].tagValue };
      {
-       "course": "controller", "kind": "plcRead", "ok": $not($exists($r.error)),
+       "course": "controller", "kind": "plcRead", "ok": ($r.error = null or $not($exists($r.error))),
        "data": { "speed": $v("Line.Speed"), "speedSetpoint": $v("Line.SpeedSP"), "state": $v("Line.State"), "alarmCode": $v("AlarmCode"), "error": $r.error }
      }
    )
