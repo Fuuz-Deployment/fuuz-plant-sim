@@ -15,17 +15,20 @@ the clock: a shift report, a sync, a KPI.
 
 ## Steps
 
-1. Click **Open Data Flow Schedules**, then **New**.
-2. Fill in the values in **Name it exactly**. Pick the flow `bootcampOeeCalculator`.
-3. Switch **Active** on. Save.
-4. Click **Check my work**.
+1. Click **Open Data Flow Schedules**, then **+** under **Schedules**.
+2. Name it `bootcampOeeEveryMinute`, pick the data flow `bootcampOeeCalculator`, leave **Active** on, and click **+**.
+3. Click the magnifier in the new schedule's row, then **+** under **Schedule Frequencies**.
+4. Name the frequency `Every 1 minute`, pick the schedule type **Cron**, enter the schedule `* * * * *` (every minute),
+   leave **Active** on, and click **+**.
+5. Click **Check my work**.
 
 ## Name it exactly
 
 | Record | Field | Value |
 |---|---|---|
 | Data flow schedule | Name | `bootcampOeeEveryMinute` |
-| Data flow schedule | Frequency | `Every 1 minute` |
+| Schedule frequency | Name | `Every 1 minute` |
+| Schedule frequency | Schedule (Cron) | `* * * * *` |
 
 ## You should see
 
@@ -34,4 +37,4 @@ the clock: a shift report, a sync, a KPI.
 ## If it does not work
 
 - **has an active schedule named ...**: rename that schedule `bootcampOeeEveryMinute`.
-- The form asks for a cron expression instead of a frequency: use `* * * * *` (every minute).
+- The flow does not run every minute: check that the frequency is **Active** and its schedule is `* * * * *`.

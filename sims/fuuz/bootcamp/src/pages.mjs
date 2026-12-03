@@ -19,6 +19,7 @@ export const PAGES = {
   bootcampCourseViewer: { title: 'Bootcamp 301 Course', path: '/bootcamp301/bootcampCourseViewer', confirmed: true },
   labelDesigns: { title: 'Label Designs', path: '/simsLabels/plantSimLabelDesigns', confirmed: true },
   deviceGateways: { title: 'Device Gateways', path: '/system/internetOfThings/deviceGateways', confirmed: true },
+  deviceDrivers: { title: 'Device Drivers', path: '/system/internetOfThings/deviceDrivers', confirmed: true },
   devices: { title: 'Devices', path: '/system/internetOfThings/devices', confirmed: true },
   deviceSubscriptions: { title: 'Device Subscriptions', path: '/system/internetOfThings/devices/simsMesOpcua', confirmed: true },
   eventExplorer: { title: 'Event Explorer', path: '/system/orchestration/eventExplorer', confirmed: true },

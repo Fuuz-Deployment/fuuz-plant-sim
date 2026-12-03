@@ -56,7 +56,8 @@
     { "course": "oee", "kind": "Data flow", "field": "Type", "value": "System" },
     { "course": "oee", "kind": "Data flow", "field": "Module", "value": "Bootcamp 301" },
     { "course": "oee", "kind": "Data flow schedule", "field": "Name", "value": "bootcampOeeEveryMinute" },
-    { "course": "oee", "kind": "Data flow schedule", "field": "Frequency", "value": "Every 1 minute" },
+    { "course": "oee", "kind": "Schedule frequency", "field": "Name", "value": "Every 1 minute" },
+    { "course": "oee", "kind": "Schedule frequency", "field": "Schedule (Cron)", "value": "* * * * *" },
 
     { "course": "erp", "kind": "Data flow", "field": "Name", "value": "bootcampErpPullOrders" },
     { "course": "erp", "kind": "Data flow", "field": "Name", "value": "bootcampErpPushConfirmation" },

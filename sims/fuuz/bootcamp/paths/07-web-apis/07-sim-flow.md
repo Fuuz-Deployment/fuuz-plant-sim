@@ -23,7 +23,7 @@ check: webApi.simFlow
      $b := $r.response.body;
      $b := $type($b) = "string" ? $eval($b) : $b;
      {
-       "course": "webApi", "kind": "webSim", "ok": $not($exists($r.error)) and $r.response.statusCode = 200,
+       "course": "webApi", "kind": "webSim", "ok": ($r.error = null or $not($exists($r.error))) and $r.response.statusCode = 200,
        "data": { "state": $b.state, "running": $b.running, "uptimeS": $round($b.uptimeS), "name": $b.name, "error": $r.error }
      }
    )

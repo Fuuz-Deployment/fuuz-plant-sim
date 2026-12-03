@@ -11,7 +11,7 @@ build.mjs` embeds every PNG it finds.
 
 | # | File | Page (open this) | What is on screen | Highlight |
 |---|---|---|---|---|
-| 1 | `shots/01-print-a-label/03-add-driver.png` | `/system/internetOfThings/deviceGateways` | Device Gateways list with plant-sim-gateway selected, its Drivers tab open, TCP Printer in the list of installed drivers. | The TCP Printer row in the Drivers tab. |
+| 1 | `shots/01-print-a-label/03-add-driver.png` | `/system/internetOfThings/deviceDrivers` | Device Drivers list filtered on the name TCP Printer, with the tcpPrinter row (type Printer). | The TCP Printer row. |
 | 2 | `shots/01-print-a-label/04-printer-device.png` | `/system/internetOfThings/devices` | The new device form filled in with id labelsZebraLine1, the name, driver TCP Printer, the configuration JSON and the gateway plant-sim-gateway. | The Configuration field. |
 | 3 | `shots/01-print-a-label/05-sample-formats.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs screen after Load sample formats, with the list of designs on the left and zplLabel_MilkCaseDetroit in the list. | The Load sample formats button. |
 | 4 | `shots/01-print-a-label/06-map-printer.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs with zplLabel_MilkCaseDetroit selected and its Mapping tab open; the printer drop-down set to labelsZebraLine1. | The printer drop-down and the Save button. |
