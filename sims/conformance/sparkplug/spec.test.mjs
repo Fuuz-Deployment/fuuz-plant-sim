@@ -152,7 +152,9 @@ describe('mqtt-factory (factory-10, MQTT 3.1.1, aedes)', () => {
     /* a store-and-forward burst while the device is dead must not resurrect it */
     sim.write(sim.tags().find(t => t.address?.control === 'Sim_HistoricalBurst').id, 3, 'client');
     await sleep(500);
-    const dead = rec.events.slice(from).filter(e => e.kind === 'publish' && e.topic === `spBv1.0/${GROUP}/DDATA/Molding-GW/IMM-02`);
+    /* count from the DDEATH: a DDATA already in flight when the device was switched off is not after it */
+    const died = rec.events.findIndex((e, i) => i >= from && e.kind === 'publish' && e.topic === `spBv1.0/${GROUP}/DDEATH/Molding-GW/IMM-02`);
+    const dead = rec.events.slice(died + 1).filter(e => e.kind === 'publish' && e.topic === `spBv1.0/${GROUP}/DDATA/Molding-GW/IMM-02`);
     sim.write(ctl.id, '', 'client');
     await waitFor(rec.events, e => e.kind === 'publish' && e.topic === `spBv1.0/${GROUP}/DBIRTH/Molding-GW/IMM-02`, 4000, 'DBIRTH', from);
     await sleep(400);
