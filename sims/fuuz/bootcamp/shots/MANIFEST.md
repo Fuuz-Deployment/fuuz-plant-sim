@@ -12,7 +12,7 @@ build.mjs` embeds every PNG it finds.
 | # | File | Page (open this) | What is on screen | Highlight |
 |---|---|---|---|---|
 | 1 | `shots/01-print-a-label/03-add-driver.png` | `/system/internetOfThings/deviceDrivers` | Device Drivers list filtered on the name TCP Printer, with the tcpPrinter row (type Printer). | The TCP Printer row. |
-| 2 | `shots/01-print-a-label/04-printer-device.png` | `/system/internetOfThings/devices` | The new device form filled in with id labelsZebraLine1, the name, driver TCP Printer, the configuration JSON and the gateway bootcamp-gw. | The Configuration field. |
+| 2 | `shots/01-print-a-label/04-printer-device.png` | `/system/internetOfThings/devices` | The new device form filled in with id labelsZebraLine1, the name, driver TCP Printer, the configuration JSON and the gateway plant-sim-gateway. | The Configuration field. |
 | 3 | `shots/01-print-a-label/05-sample-formats.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs screen after Load sample formats, with the list of designs on the left and zplLabel_MilkCaseDetroit in the list. | The Load sample formats button. |
 | 4 | `shots/01-print-a-label/06-map-printer.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs with zplLabel_MilkCaseDetroit selected and its Mapping tab open; the printer drop-down set to labelsZebraLine1. | The printer drop-down and the Save button. |
 | 5 | `shots/01-print-a-label/07-print-now.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs with the Print now dialog open for zplLabel_MilkCaseDetroit, printer labelsZebraLine1 selected; the printer simulator tab beside it shows the new label. | The Print now button. |
@@ -70,7 +70,7 @@ build.mjs` embeds every PNG it finds.
 |---|---|---|---|---|
 | 28 | `shots/07-web-apis/03-connection.png` | `/system/integration/connections` | New connection form with name bootcampOpenMeteo, the HTTP connector, URL https://api.open-meteo.com and no authentication. | The URL field. |
 | 29 | `shots/07-web-apis/04-weather-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampWeatherFetch with Request, HTTP node "Open-Meteo" set to connection bootcampOpenMeteo, Transform "Shape", Execute Flow "Record" and Response. | The HTTP node's connection, method and path. |
-| 30 | `shots/07-web-apis/06-device.png` | `/system/internetOfThings/devices` | New device form with id bootcampMesRestApi, driver HTTP Client, configuration with baseUrl http://172.30.0.12:8080, gateway bootcamp-gw. | The Configuration field. |
+| 30 | `shots/07-web-apis/06-device.png` | `/system/internetOfThings/devices` | New device form with id bootcampMesRestApi, driver HTTP Client, configuration with baseUrl http://172.30.0.12:8080, gateway plant-sim-gateway. | The Configuration field. |
 | 31 | `shots/07-web-apis/07-sim-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampMesStatusFetch with Request, Transform "Ask the MES", Execute Flow "Record" and Response; the HTTPRequest call visible. | The HTTPRequest call in the expression. |
 
 ## 8. Event-driven notifications
@@ -86,9 +86,9 @@ build.mjs` embeds every PNG it finds.
 
 | # | File | Page (open this) | What is on screen | Highlight |
 |---|---|---|---|---|
-| 36 | `shots/09-cut-the-cord/03-sf-subscription.png` | `/system/internetOfThings/devices/simsMesOpcua?component=DeviceSubscriptionNestedTable` | New device subscription form with id bootcamp.simsMesOpcua.MesTimeBuffered, device simsMesOpcua on bootcamp-gw, type Node Values, the configuration JSON with storeAndForward true, update frequency 1. | The configuration field with storeAndForward. |
+| 36 | `shots/09-cut-the-cord/03-sf-subscription.png` | `/system/internetOfThings/devices/simsMesOpcua?component=DeviceSubscriptionNestedTable` | New device subscription form with id bootcamp.simsMesOpcua.MesTimeBuffered, device simsMesOpcua on plant-sim-gateway, type Node Values, the configuration JSON with storeAndForward true, update frequency 1. | The configuration field with storeAndForward. |
 | 37 | `shots/09-cut-the-cord/04-recorder-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampCordRecorder (Integration) with Device Subscription on bootcamp.simsMesOpcua.MesTimeBuffered, Transform "Tick" and Execute Flow "Record"; Active on. | The Transform expression with sourceTime. |
-| 38 | `shots/09-cut-the-cord/06-cut.png` | a simulator page (see the step) | Device Gateways with bootcamp-gw shown offline; a terminal beside it with the netctl POST answer {"state":"down","mode":"drop",...}. | The gateway's offline status. |
+| 38 | `shots/09-cut-the-cord/06-cut.png` | a simulator page (see the step) | Device Gateways with plant-sim-gateway shown offline; a terminal beside it with the netctl POST answer {"state":"down","mode":"drop",...}. | The gateway's offline status. |
 
 ## 10. Connect Claude to your tenant
 
