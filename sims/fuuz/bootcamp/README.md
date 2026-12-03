@@ -136,6 +136,7 @@ plant-floor network), not `plant-sim-gateway`. Everything was built for it with 
 | Plant Sim Labels | `setup.graphql` (13 custom fields, `Zpl`), then `tenant-emit.mjs` in the API Explorer | 9 flows and the screen deployed |
 | Plant Sim Historian, Plant Sim SAP S/4HANA | `tenant-emit.mjs` in the API Explorer | 6 and 24 flows deployed |
 | Bootcamp 301 | `tenant-emit.mjs` in the API Explorer; the four models with the MCP data model tool, then deployed | 4 flows, 2 screens, routes, role `bootcampLearner`, 4 models deployed |
+| Bootcamp 301, twelve courses | New versions of the four flows (1.2.0; `bootcampCheck` 1.2.1) and the two screens (1.0.9), created and deployed in one API Explorer mutation with `forceStopPreviousVersions`; the six models were already current | The landing page reseeded 12 courses (127 steps) with the 32 screenshots; every course's prerequisites Ready or Confirm; Check my work passed on course 11 step 7 and answered Not yet on course 10 step 8 |
 
 Every device reports OK through `bootcamp-gw` (OPC UA "connected", Logix and Cheese status 12384, MQTT "Connected to
 broker.", HTTP "working").
