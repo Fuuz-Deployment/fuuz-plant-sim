@@ -3,7 +3,9 @@
 # On plant-floor at 172.30.0.123, beside sap-ecc (.121) and sap-odata-mock (.122): the released OData V2 APIs an
 # on-premise S/4HANA serves, http://172.30.0.123:8000/sap/opu/odata/sap/API_PRODUCTION_ORDER_2_SRV/ and the others
 # (host port 8123), with embedded EWM warehouse 1010. Same plant 1000 data as sap-ecc at build time; changes are kept
-# in memory until the container restarts (or POST /sim/reset).
+# in memory until the container restarts (or Reset data in the UI, POST /sim/reset).
+# The simulator UI (orders, stock, EWM bins and tasks, deliveries, OData console, faults) is on host port 7123.
+# Users, SID and client are in the UI's Protocol settings; the SAP_S4_* variables below override them when set.
 
 services:
   sap-s4hana:
@@ -11,18 +13,26 @@ services:
     image: plant-sim/sap-s4hana:0.1.0
     hostname: sap-s4hana
     environment:
-      SAP_CLIENT: ${SAP_S4_CLIENT:-100}
-      SAP_SID: ${SAP_S4_SID:-S4H}
-      S4_USERS: ${SAP_S4_USERS:-RFC_FUUZ:Fuuz-Sim-1:full,RFC_READ:Fuuz-Sim-1:read}
+      SAP_CLIENT: ${SAP_S4_CLIENT:-}
+      SAP_SID: ${SAP_S4_SID:-}
+      S4_USERS: ${SAP_S4_USERS:-}
       S4_PASSWORD: ${SAP_S4_PASSWORD:-}
       S4_APIKEY: ${SAP_S4_APIKEY:-}
       S4_APIKEY_ROLE: ${SAP_S4_APIKEY_ROLE:-read}
       LOG_REQUESTS: ${SAP_S4_LOG_REQUESTS:-0}
+      ADVERTISE_HOST: ${SAP_S4_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${SAP_S4_PORT:-8123}
     ports:
+      - "${SAP_S4_UI_PORT:-7123}:8080"
       - "${SAP_S4_PORT:-8123}:8000"
+    volumes:
+      - sap-s4hana-data:/data
     networks:
       plant-floor: { ipv4_address: 172.30.0.123 }
     restart: unless-stopped
+
+volumes:
+  sap-s4hana-data:
 
 networks:
   plant-floor:

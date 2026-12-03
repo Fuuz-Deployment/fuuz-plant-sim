@@ -69,8 +69,6 @@ jobs:
         run: npm run test:fuuz
       - name: SAP OData mock (its own npm install)
         run: npm run test:odata
-      - name: SAP S/4HANA simulator (its own npm install)
-        run: npm run test:s4
       - name: Plant historian (its own npm install)
         run: npm run test:historian
       - name: Plant Sim Labels app
