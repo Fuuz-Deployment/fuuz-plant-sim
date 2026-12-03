@@ -2,7 +2,7 @@
 
 Run against the simulator on the host (Docker or `node src/main.mjs`). Tick each line; note the
 client version and anything that differs. Capture a Wireshark trace (filter `enip || cip`) for
-every client whose behaviour is new to us, and file what it sends that the simulator does not
+every client whose behavior is new to us, and file what it sends that the simulator does not
 answer (look for status 0x08 / 0x05 / 0x14 in the Log tab).
 
 ## Automated (npm test, native, every run)

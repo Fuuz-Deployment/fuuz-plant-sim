@@ -71,7 +71,7 @@ const preset = {
     identity: { site: 'Columbus DC3, Hall B', vendor: 'Plant Sim Integration', model: 'GB200 NVL72 pod (4 racks)', serial: 'AIPOD-0001', firmware: 'EPMS-GW 4.2.1' },
     updateMs: 1000, timeFactor: 1, seed: '20261129', run: 'run'
   },
-  /* states for the Device page and scenario validation; the behaviour is src/model.mjs */
+  /* states for the Device page and scenario validation; the behavior is src/model.mjs */
   model: { initial: 'Training', states: { Training: {}, Checkpoint: {}, Restarting: {}, Idle: {}, Drained: {} } },
   settings: {},
   groups: [],

@@ -234,7 +234,7 @@ to test this from Fuuz.
 | `BAPI_SALESORDER_GETLIST` | a customer's sales order items with delivered quantity and status | |
 | `BAPI_TRANSACTION_COMMIT` (`WAIT`), `BAPI_TRANSACTION_ROLLBACK` | end the LUW | |
 
-Behaviour worth knowing, as on ECC:
+Behavior worth knowing, as on ECC:
 
 - Material numbers are 18 characters with leading zeros (`000000000000100001`). The material BAPIs
   convert `100001`; `CS_BOM_EXPL_MAT_V2` and `RFC_READ_TABLE` do not. Order numbers are 12 digits
@@ -256,7 +256,7 @@ The seeded plant 1000 (dates relative to the day of seeding):
   100002), machined housing, plated piston, machined bracket (`HALB` 200001–200003), castings, blanks,
   forgings, seals, bleeders, guide pins, pad sets, cartons (`ROH` / `VERP` 300001–300009).
 - **BOMs** (`MAST`, `STKO`, `STPO`): two levels; raw materials backflushed (`RGEKZ`).
-- **Routings** (`MAPL`, `PLKO`, `PLPO`) on **work centres** (`CRHD`, `CRTX`) MACH-01, MACH-02,
+- **Routings** (`MAPL`, `PLKO`, `PLPO`) on **work centers** (`CRHD`, `CRTX`) MACH-01, MACH-02,
   PLAT-01, ASSY-01, TEST-01, PACK-01.
 - **Production orders** (`AUFK`, `AFKO`, `AFPO`, `AFVC`, `AFVV`, `RESB`, status `JEST` / `TJ02T`):
   eleven, in every state: created, released, partly confirmed, confirmed and delivered, TECO,

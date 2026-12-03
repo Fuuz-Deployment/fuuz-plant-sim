@@ -3479,6 +3479,157 @@
       },
       "maxLength": 16,
       "writable": true
+    },
+    {
+      "id": "BT_Lot",
+      "name": "Bottling.Lot",
+      "dataType": "string",
+      "address": {
+        "table": "holding",
+        "address": 60,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": "L26336-BIB"
+      },
+      "maxLength": 12,
+      "writable": true
+    },
+    {
+      "id": "BT_Post_EveryN",
+      "name": "Posting.EveryN",
+      "dataType": "uint16",
+      "address": {
+        "table": "holding",
+        "address": 66
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "writable": true,
+      "unit": "bottles",
+      "range": {
+        "min": 0,
+        "max": 65535
+      },
+      "description": "Bottles per posting; 0 = 120 (10 cases)"
+    },
+    {
+      "id": "BT_Post_Seq",
+      "name": "Posting.Seq",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 550
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "Posting number"
+    },
+    {
+      "id": "BT_Post_Bottles",
+      "name": "Posting.Bottles",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 552
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "bottles"
+    },
+    {
+      "id": "BT_Post_Cases",
+      "name": "Posting.Cases",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 554
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "12 bottles per case"
+    },
+    {
+      "id": "BT_Post_Count",
+      "name": "Posting.GoodBottlesAtPost",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 555
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "Good bottles counter when the posting fired"
+    },
+    {
+      "id": "BT_Post_SKU",
+      "name": "Posting.SKU",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 557,
+        "length": 16
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "BT_Post_Lot",
+      "name": "Posting.Lot",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 565,
+        "length": 12
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "BT_Post_Request",
+      "name": "Posting.Request",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 16
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "description": "1 = a posting is waiting: read IR 550-570, then write coil 16 = 1"
+    },
+    {
+      "id": "BT_Post_Ack",
+      "name": "Posting.Ack",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 16
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Write 1 after printing; the PLC resets it to 0"
     }
   ],
   "alarms": [
@@ -3695,6 +3846,50 @@
             },
             "durationS": 120
           }
+        }
+      ]
+    }
+  ],
+  "postings": [
+    {
+      "id": "BT_CaseLabel",
+      "name": "Bottling pallet label",
+      "description": "Every 120 good bottles (or BT_Post_EveryN): bottles, cases, SKU and lot for a label, with the Request / Ack handshake.",
+      "counter": "BT_GoodBottles",
+      "everyN": 120,
+      "everyNTag": "BT_Post_EveryN",
+      "seq": "BT_Post_Seq",
+      "request": "BT_Post_Request",
+      "ack": "BT_Post_Ack",
+      "fields": [
+        {
+          "name": "Bottles",
+          "expr": "qty",
+          "tag": "BT_Post_Bottles"
+        },
+        {
+          "name": "Cases",
+          "expr": "floor(qty / 12)",
+          "tag": "BT_Post_Cases"
+        },
+        {
+          "name": "SKU",
+          "expr": "BT_SKU",
+          "tag": "BT_Post_SKU"
+        },
+        {
+          "name": "Lot",
+          "expr": "BT_Lot",
+          "tag": "BT_Post_Lot"
+        },
+        {
+          "name": "ProductCode",
+          "expr": "SP_ProductCode"
+        },
+        {
+          "name": "GoodBottles",
+          "expr": "count",
+          "tag": "BT_Post_Count"
         }
       ]
     }

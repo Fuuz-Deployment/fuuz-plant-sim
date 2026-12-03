@@ -5,7 +5,7 @@
   "file": "MTConnectSysMLModel.xml",
   "revision": "25796ac591bbe90018919fc9ccf757b4be148a92",
   "sha256": "44da4624df067af558719eae733ca503c3b53179d4cd32c1182feff63f7ff08f",
-  "licence": "none stated in the repository (not vendored; facts only)",
+  "license": "none stated in the repository (not vendored; facts only)",
   "url": "https://raw.githubusercontent.com/mtconnect/mtconnect_sysml_model/25796ac591bbe90018919fc9ccf757b4be148a92/MTConnectSysMLModel.xml"
  },
  "types": {

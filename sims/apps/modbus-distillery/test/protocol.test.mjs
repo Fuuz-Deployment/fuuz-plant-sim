@@ -92,8 +92,8 @@ test('exceptions: 01 illegal function, 02 illegal address, 03 illegal value', as
       assert.equal(r.fc, fc | 0x80, 'FC ' + fc); assert.equal(r.data[0], 1, 'FC ' + fc + ' → 01');
     }
     assert.equal(await code(c.readInputRegisters(1270, 10)), 2, 'a read running past the end of the input register map');
-    assert.equal(await code(c.readHoldingRegisters(50, 1)), 2, 'beyond the holding map');
-    assert.equal(await code(c.readDiscreteInputs(16, 1)), 2, 'beyond the discrete map');
+    assert.equal(await code(c.readHoldingRegisters(67, 1)), 2, 'beyond the holding map');
+    assert.equal(await code(c.readDiscreteInputs(17, 1)), 2, 'beyond the discrete map');
     assert.equal(await code(c.readInputRegisters(1290, 1)), 2, 'beyond FV6');
     assert.deepEqual((await c.readInputRegisters(112, 4)).data, [0, 0, 0, 0], 'a gap inside the map reads 0');
     assert.equal(await code(c.writeRegister(33, 1)), 2, 'write to an unmapped holding register');

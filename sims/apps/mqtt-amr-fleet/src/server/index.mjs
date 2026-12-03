@@ -327,7 +327,7 @@ export class FleetPublisher {
           const id = decodeURIComponent(p.split('/').pop()), i = f.queue.findIndex(m => m.id === id);
           if (i < 0) { return send(res, 404, { error: 'no queued mission ' + id }); }
           const [m] = f.queue.splice(i, 1); m.state = 'CANCELLED'; f.setPhase(m, 'CANCELLED');
-          f.event('INFO', 'mission', `${m.id} cancelled over REST`, null, m.id);
+          f.event('INFO', 'mission', `${m.id} canceled over REST`, null, m.id);
           this.missionsDirty = true;
           return send(res, 200, f.missionView(m));
         }

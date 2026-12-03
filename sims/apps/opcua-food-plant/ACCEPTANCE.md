@@ -30,7 +30,7 @@ Prerequisite: the gateway container joined `plant-floor` (sims/README.md § Run 
       (or `opc.tcp://172.30.0.11:4840/UA/FoodPlant`), Security None, Anonymous: connects.
 - [ ] Browse / tag import lists the tree under ENT-ACME.
 - [ ] Device subscriptions (node values) on 20+ tags across areas all deliver; Config UI → Clients
-      shows one OPC UA session per subscription (the gateway's known behaviour) and no refusals.
+      shows one OPC UA session per subscription (the gateway's known behavior) and no refusals.
 - [ ] Write through the gateway to `FILLER01/Mirror/CommandRequest` = 4 (Hold) and 5 (Unhold):
       the filler follows (Config UI → Log shows the writes).
 - [ ] Record whether the driver can: call methods (PackML Hold), subscribe to events (A&C), read the

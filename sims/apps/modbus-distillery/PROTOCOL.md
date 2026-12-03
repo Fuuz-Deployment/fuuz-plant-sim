@@ -16,7 +16,7 @@ server. Each number below is marked **[C:Sn]** (confirmed by source n), **[C-par
 | S5 | PMC review of whiskey fermentation (pmc.ncbi.nlm.nih.gov/articles/PMC9914533) | 3–4 day fermentation, distiller's beer 6–10 % ABV |
 | S6 | 27 CFR 5.143 (Cornell LII law.cornell.edu/cfr/text/27/5.143; eCFR part 5 subpart I) and the TTB Dec-2024 final rule (Federal Register 2024-29938) | bourbon: ≥ 51 % corn, distilled ≤ 160 proof, entered into new charred oak at ≤ 125 proof, bottled ≥ 80 proof |
 | S7 | Kentucky Distillers' Association glossary (kybourbon.com/home/glossary/); Distillery Trail, "What is the Angel's Share?" | rickhouse, angel's share 3–5 %/yr (about 4 % average, up to 10 % in year one) |
-| S8 | industrialmonitordirect.com knowledge-base notes on AutomationDirect Productivity Modbus (P2-550 unit id, Productivity 1000/2000/3000 float word order, Modbus server settings in Project Properties) | controller behaviour. This is a third-party blog, it contradicts itself on the default word order, and it is not AutomationDirect documentation. |
+| S8 | industrialmonitordirect.com knowledge-base notes on AutomationDirect Productivity Modbus (P2-550 unit id, Productivity 1000/2000/3000 float word order, Modbus server settings in Project Properties) | controller behavior. This is a third-party blog, it contradicts itself on the default word order, and it is not AutomationDirect documentation. |
 | S9 | Modbus Application Protocol Specification V1.1b3 (modbus.org) | function codes, quantity limits, exception codes |
 
 ## 2. Process design
@@ -39,7 +39,7 @@ server. Each number below is marked **[C:Sn]** (confirmed by source n), **[C-par
 ### 2.2 Fermentation (FV1..FV6, 60 000 L)
 
 - Fermentation takes 72 h (setpoint) [C-partial:S5 3–4 days, S2 "several days"].
-- Attenuation follows a normalised logistic with its midpoint at 0.3·H and width 0.08·H, and a lag
+- Attenuation follows a normalized logistic with its midpoint at 0.3·H and width 0.08·H, and a lag
   phase (state Pitched) for the first 0.06·H [A]. Final gravity is 0.998–1.0015 [A].
   ABV = (OG − SG) × 131.25 [standard homebrew/brewing approximation, A].
 - Heat: about 20 °C adiabatic rise for a full fermentation (about 560 kJ/kg of sugar on about 150 g/L

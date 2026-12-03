@@ -1,5 +1,5 @@
 /*
- * Plant behaviour on the shipped preset, on a fake clock with time acceleration (no broker):
+ * Plant behavior on the shipped preset, on a fake clock with time acceleration (no broker):
  * flow and counts, breaks, shifts, die change, andon line stop, robot fault, limit alarms that trip
  * from the process and clear, scenarios, VINs.
  */

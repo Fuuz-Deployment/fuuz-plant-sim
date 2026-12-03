@@ -22,7 +22,7 @@ The `specs/sparkplug/` folder holds the specification chapters these tests cite:
 github.com/eclipse-sparkplug/sparkplug at tag `v3.0.0`, commit `8b76877131203e88eaa9f5415e6a55f1a8470d74`, and the
 hashes in `lib.mjs` (`SPEC_FILES`) are the SHA-256 of the upstream LF blobs.
 
-`loadSpec()` normalises CRLF, checks every hash and then parses each
+`loadSpec()` normalizes CRLF, checks every hash and then parses each
 `[tck-testable tck-id-X]#…[tck-id-X] text*#` anchor. It finds 278 statements. Every assertion goes through
 `Checker.check(id, …)`, which throws if the id is not in the vendored text, and a failure prints the
 statement, the file and the line. Ids therefore cannot drift from the spec.
@@ -30,7 +30,7 @@ statement, the file and the line. Ids therefore cannot drift from the spec.
 Payloads are decoded with protobufjs and the Eclipse Tahu `sparkplug_b.proto` that `apps/mqtt-factory/proto` already
 vendors, not with the simulator's own codec.
 
-The TCK is **not** vendored: its licence is the Eclipse Foundation TCK Licence (`eftckl-v10` in the zip), which
+The TCK is **not** vendored: its license is the Eclipse Foundation TCK License (`eftckl-v10` in the zip), which
 does not allow it. It is cached in `.cache/sparkplug/`:
 
 - `https://download.eclipse.org/sparkplug/3.0.0/Eclipse-Sparkplug-TCK-3.0.0.zip`, SHA-256

@@ -118,7 +118,7 @@ Catalog alarms carry a `bit` (Plant.AlarmWord1 bits 0-31, AlarmWord2 bits 32-63)
 vat agitators 300 each, mill jam 120, seal bar 60, block-former vacuum 200, receiving pump 250,
 stretcher 200; repaired after 8-25 min. All MTBFs **assumed**. Categories `safety`,
 `foodSafety`, `majorFault`, `minorFault` are not cleared by HMI.FaultReset; `majorFault` stops
-the controller (enip-logix behaviour: status mode 5, logic freezes).
+the controller (enip-logix behavior: status mode 5, logic freezes).
 
 ## 3. Search notes
 Searched 2026-11-29: cheddar make procedure (temperatures, pH at draining and milling), PMO

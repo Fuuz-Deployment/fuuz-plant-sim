@@ -1,4 +1,4 @@
-/* Link150 + 4 × PM5560 over Modbus TCP: the documented registers, the gateway's behaviour, faults. */
+/* Link150 + 4 × PM5560 over Modbus TCP: the documented registers, the gateway's behavior, faults. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp, raw, sleep, f32, i64, u32, str, toF32 } from './lib.mjs';

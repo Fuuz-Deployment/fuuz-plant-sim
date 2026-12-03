@@ -4,7 +4,7 @@
  * XSDs are generated from): per type its category, the version it was introduced / deprecated in, its units and its
  * subTypes (each with its own versions).
  *
- * The model (github.com/mtconnect/mtconnect_sysml_model, MTConnectSysMLModel.xml) carries no licence, so it is NOT
+ * The model (github.com/mtconnect/mtconnect_sysml_model, MTConnectSysMLModel.xml) carries no license, so it is NOT
  * vendored. model-facts.json holds only the facts the tests check (the types our presets and cppagent's Agent device
  * use), each with the model element id it came from (open it at https://model.mtconnect.org/ by that id).
  *
@@ -24,7 +24,7 @@ export const MODEL = {
   file: 'MTConnectSysMLModel.xml',
   revision: '25796ac591bbe90018919fc9ccf757b4be148a92',   /* tag v2.7 = master on 2026-02-25 */
   sha256: '44da4624df067af558719eae733ca503c3b53179d4cd32c1182feff63f7ff08f',
-  licence: 'none stated in the repository (not vendored; facts only)'
+  license: 'none stated in the repository (not vendored; facts only)'
 };
 MODEL.url = `https://raw.githubusercontent.com/mtconnect/mtconnect_sysml_model/${MODEL.revision}/${MODEL.file}`;
 export const MODEL_PATH = path.join(CACHE, `sysml-${MODEL.revision}.xml`);

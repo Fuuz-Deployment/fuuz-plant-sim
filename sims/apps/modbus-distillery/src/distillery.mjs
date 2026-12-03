@@ -248,7 +248,7 @@ export class DistilleryModel {
     }
   }
 
-  /* fermentation kinetics: attenuation a(h) is a normalised logistic over the fermentation time H */
+  /* fermentation kinetics: attenuation a(h) is a normalized logistic over the fermentation time H */
   _ferment(f, dt, H, coolSP, coolingOK) {
     f.hours += dt / 3600;
     const L = h => 1 / (1 + Math.exp(-(h - 0.3 * H) / (0.08 * H)));

@@ -164,7 +164,7 @@ The NJ501 persona's controller is `FlowWrap2`.
 | 901 | 14 | Controller minor fault: EtherNet/IP tag data link timeout (ErrorStatus ContinuousError) | 300 |
 | 900 | 15 | Controller major fault: user program execution error (program stops, ErrorStatus MajorFault) | 1000 |
 
-## PLC behaviour and faults
+## PLC behavior and faults
 
 | Condition | How | OPC UA | Modbus |
 |---|---|---|---|

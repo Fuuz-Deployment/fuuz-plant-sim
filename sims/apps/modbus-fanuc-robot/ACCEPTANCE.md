@@ -25,7 +25,7 @@ note the driver version. Nothing here writes to a Fuuz tenant beyond the device 
 ## Alarms and faults
 - [ ] Scenario "Collision detect": FAULT on, SYSRDY off, ALM[1] at 3000 reads facility 11, number 50, severity 54; GO[2] = 11050. A pulse on F[5] clears it.
 - [ ] Unsupported function code (e.g. FC 23 if the driver can send it) → exception 01, PRIO-490 in the alarm history.
-- [ ] Faults page: latency 1.5 s → the driver's timeout / retry behaviour is visible; protocol errors → exception 04; comm loss and power off → the driver reports the device offline and reconnects afterwards.
+- [ ] Faults page: latency 1.5 s → the driver's timeout / retry behavior is visible; protocol errors → exception 04; comm loss and power off → the driver reports the device offline and reconnects afterwards.
 
 ## Notes
 | Item | Result | Driver / version |

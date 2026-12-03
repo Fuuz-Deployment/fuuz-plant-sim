@@ -1,6 +1,6 @@
 {
   "title": "ECC production (EC1/100)",
-  "description": "SAP ECC 6.0 production system EC1, client 100: plant 1000 Toledo brake plant (calipers, housings, pistons, brackets) with material master, BOMs, routings, work centres, production orders in every status, stock, confirmations, goods movements and sales orders. Users RFC_FUUZ (full) and RFC_READ (display only).",
+  "description": "SAP ECC 6.0 production system EC1, client 100: plant 1000 Toledo brake plant (calipers, housings, pistons, brackets) with material master, BOMs, routings, work centers, production orders in every status, stock, confirmations, goods movements and sales orders. Users RFC_FUUZ (full) and RFC_READ (display only).",
   "device": {
     "name": "ECC-EC1",
     "description": "SAP ECC 6.0 EC1, client 100, plant 1000",

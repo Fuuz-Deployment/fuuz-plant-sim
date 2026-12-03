@@ -100,6 +100,27 @@ test('writes: a REAL setpoint and an HMI DINT command reach the plant logic', as
   await ctx.until(() => !ctx.v('Vat2_Held'), 3000, 'vat 2 resumed');
 });
 
+test('pallet label posting over EtherNet/IP: Request rises with the context, Ack clears it', async () => {
+  const pre = ctx.sim.postings.view('PkgPalletLabel');
+  ctx.sim.write('PkgPost_EveryN', 2, 'client');
+  /* two more good blocks than the posting has counted so far */
+  ctx.sim.write('Pkg_GoodCount', pre.count - pre.sinceLast + 2, 'ui');
+  await ctx.until(() => ctx.v('PkgPost_Request') === true, 3000, 'PkgPost.Request');
+  const read = async p => { const t = new Tag(p); await plc.readTag(t); return t.value; };
+  assert.equal(await read('PkgPost.Request'), true);
+  assert.equal(await read('PkgPost.Blocks'), 2);
+  assert.equal(Math.round(await read('PkgPost.NetWeight') * 10) / 10, 36.6);
+  assert.equal(logixString(await read('PkgPost.Product')), 'CHEDDAR 40LB BLOCK');
+  const seq = await read('PkgPost.Seq');
+  assert.ok(seq >= 1);
+  const ack = new Tag('PkgPost.Ack');
+  await plc.readTag(ack);
+  await plc.writeTag(ack, true);
+  await ctx.until(() => ctx.v('PkgPost_Request') === false && ctx.v('PkgPost_Ack') === false, 3000, 'request and ack cleared');
+  assert.equal(ctx.sim.postings.history.find(h => h.seq === seq).state, 'acked');
+  ctx.sim.write('PkgPost_EveryN', 0, 'client');
+});
+
 test('a write to a read-only process value is overwritten by the logic', async () => {
   const t = new Tag('Plant.YieldPct');
   await plc.readTag(t);

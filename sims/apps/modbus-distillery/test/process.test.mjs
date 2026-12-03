@@ -1,4 +1,4 @@
-/* Plant behaviour seen over Modbus, with time acceleration: batches, cuts, barrels, bottling, alarms, scenarios, faults. */
+/* Plant behavior seen over Modbus, with time acceleration: batches, cuts, barrels, bottling, alarms, scenarios, faults. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp, sleep, until, f32, u32, toF32 } from './lib.mjs';

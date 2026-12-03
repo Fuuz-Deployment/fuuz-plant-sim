@@ -1,8 +1,8 @@
 /*
  * charts.mjs: more shared-ui kit charts as JSONata → SVG transforms for the native SVG element (see svg.mjs):
  *   multiTrendTransform  several series over a history table, shared axis, legend, smooth or stepped lines
- *   timelineTransform    a state timeline: one bar, a segment per state, coloured by status tone, share legend
- * Neutral colours are currentColor (theme-aware); series and status colours are the kit's.
+ *   timelineTransform    a state timeline: one bar, a segment per state, colored by status tone, share legend
+ * Neutral colors are currentColor (theme-aware); series and status colors are the kit's.
  */
 import { LIGHT as t } from './svg.mjs';
 

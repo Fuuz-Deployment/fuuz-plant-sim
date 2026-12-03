@@ -1,6 +1,6 @@
 /*
  * opcua-aerospace end to end: the app (core + plant runtime + OPC UA server) on a random port, driven
- * by node-opcua's CLIENT the way a gateway would drive it, plus behaviour tests under time acceleration.
+ * by node-opcua's CLIENT the way a gateway would drive it, plus behavior tests under time acceleration.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

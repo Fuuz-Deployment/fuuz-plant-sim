@@ -183,7 +183,7 @@ Important consequences for the client:
 
 Variants: `PRG[1]` task 1, `PRG[M1]`, `PRG[K1]`, `PRG[MK1]`, `PRG[KM1]` (TP vs KAREL filtering). S1's example is `PRG[1]@9.2`, size 4. The `@w.n` suffix selects a sub-range of words.
 
-### 2.7 Exception behaviour of the real device
+### 2.7 Exception behavior of the real device
 
 Still not documented in anything readable for the R-30iB HMI device. What is known:
 
@@ -329,7 +329,7 @@ Names [C-partial:S12 for UI1-8 and UO1-9; the rest U]. A `*` prefix means active
 | 19 | SNACK | PNS acknowledge pulse |
 | 20 | (reserved) | |
 
-### 4.2 CMDENBL conditions [U, standard FANUC behaviour]
+### 4.2 CMDENBL conditions [U, standard FANUC behavior]
 
 CMDENBL is ON only when **all** of these hold:
 
@@ -359,7 +359,7 @@ CMDENBL is ON only when **all** of these hold:
 - On Robot-Forum, the advice to resume from HOLD is: raise *HOLD, wait about 0.25 s, then pulse START for about 0.25 s. [C-partial:S16]
 - S14 recovers by first pulsing RESET only when every active alarm is on a known list, then pulsing CSTOPI until no program runs, then pulsing START. [C:S14]
 
-Simulator behaviour to implement [DESIGN]: edge detection exactly as above, a minimum pulse width (configurable, **default 0 = any**, so that fast test clients work; set to 100-200 ms to emulate strict timing), and alarms raised for misuse:
+Simulator behavior to implement [DESIGN]: edge detection exactly as above, a minimum pulse width (configurable, **default 0 = any**, so that fast test clients work; set to 100-200 ms to emulate strict timing), and alarms raised for misuse:
 
 - start without CMDENBL raises **INTP-105 (ABORT) "Run request failed"**: text and severity [C-partial:S20]
 - resume refused raises **INTP-106 "Continue request failed"** [C:S14 text]
@@ -477,8 +477,8 @@ Facility ids: see the table in §5.1. SRVO = 11, INTP = 12 and SYST = 24 are con
 **Recommendation: `modbus-serial` `ServerTCP`.** It is actively maintained, its per-address vector API fits a simulator whose values change every tick, its exceptions are explicit, and FC 23 → 01 is exactly what the real FANUC (no FC 23) should answer.
 
 - Use `unitID: 255` (accept all) as the default [DESIGN; FANUC policy still U]. Real clients send unit 1 [C:S14, S17], so this is safe either way.
-- Add an optional "strict unit id" preset flag (default id 1, matching `$MODBUS_ADR = 1`) that drops other ids (modbus-serial's native behaviour).
-- Cap connections in the sim with a socket counter (configurable `numModbus`, **default 2** to match the `$NUM_MODBUS = 2` seen in two real setups [C:S14, S17]; up to 4 per the R-30iA manual [C-partial:S19]). When a connection arrives while full, **close the oldest** (B-82844 behaviour [C-partial:S19]). `net.Server.maxConnections` refuses new ones instead, so do not use it for this.
+- Add an optional "strict unit id" preset flag (default id 1, matching `$MODBUS_ADR = 1`) that drops other ids (modbus-serial's native behavior).
+- Cap connections in the sim with a socket counter (configurable `numModbus`, **default 2** to match the `$NUM_MODBUS = 2` seen in two real setups [C:S14, S17]; up to 4 per the R-30iA manual [C-partial:S19]). When a connection arrives while full, **close the oldest** (B-82844 behavior [C-partial:S19]). `net.Server.maxConnections` refuses new ones instead, so do not use it for this.
 - Optional idle timeout (`idleTimeoutMs`, default 0 = none [C-partial:S19]).
 - Whenever an exception is sent, post PRIO-490 "Modbus TCP Server Error" (WARN) [C-partial:S17b, S22].
 - Validate quantity limits in our vector layer (FC1/2 ≤ 2000, FC3/4 ≤ 125, FC15 ≤ 1968, FC16 ≤ 123) and return 03. **[U]** whether modbus-serial enforces these itself.
@@ -507,7 +507,7 @@ FANUC's own manual uses **1-based document addresses** (DI[1] = 1, UO[1] = 21001
 Status after pass 2. Items 1, 5 and 7 are closed; the rest are re-ranked.
 
 1. ~~32-bit word order~~ **CLOSED: low word first** [C:S14, S15] (§2.5).
-2. **Unit id policy** over Modbus TCP (ignored vs. checked against `$MODBUS_ADR`). Unit 1 is known to work [C:S14, S17]. Behaviour with other ids is [U]. Still open.
+2. **Unit id policy** over Modbus TCP (ignored vs. checked against `$MODBUS_ADR`). Unit 1 is known to work [C:S14, S17]. Behavior with other ids is [U]. Still open.
 3. **Max concurrent Modbus TCP connections on R-30iB** (`$NUM_MODBUS` range; 2 is used in the field; R-30iA allowed 4 and dropped the oldest), the R-30iB idle-timeout variable, and whether the pool is shared with SNPX. Still open.
 4. **Exception codes actually returned** for unmapped addresses (02 vs. read-as-0), oversize quantities and writes to read-only mapped variables. Exceptions do occur and raise PRIO-490 [C-partial]. The codes are [U]. Still open.
 5. ~~How real cells drive UOP over Modbus~~ **CLOSED:** UI on Rack 34 (F[] coils) or UI on Rack 0 memory driven by DO coils; `$SNPX_ASG` cannot write inputs [C:S14, C-partial:S16] (§3.5).

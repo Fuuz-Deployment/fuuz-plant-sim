@@ -35,7 +35,7 @@ export async function start(opts = {}) {
 /* rows of the `## Fuuz subscriptions` table in README.md: { key, tag, type, scope, unit, range, meaning } */
 export function fuuzRows() {
   const md = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  const sec = md.split(/^## Fuuz subscriptions\s*$/m)[1];
+  const sec = md.split(/^## Fuuz subscriptions\s*$/m)[1]?.split(/^## /m)[0];   /* up to the next section */
   if (!sec) { throw new Error('README.md has no "## Fuuz subscriptions" section'); }
   const lines = sec.split(/\r?\n/).filter(l => l.startsWith('|'));
   const cells = l => l.split('|').slice(1, -1).map(c => c.trim().replace(/^`|`$/g, ''));

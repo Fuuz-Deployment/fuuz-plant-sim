@@ -1,7 +1,7 @@
 # opcua-mes: protocol research (client's point of view)
 
-Research for PLAN.md §4.2. No code. **Shared OPC UA client behaviour** (connect sequence, the Fuuz
-gateway's one-session-per-point behaviour, node-opcua defaults, certificates, endpoint hostnames,
+Research for PLAN.md §4.2. No code. **Shared OPC UA client behavior** (connect sequence, the Fuuz
+gateway's one-session-per-point behavior, node-opcua defaults, certificates, endpoint hostnames,
 structures, test clients) is in `sims/apps/opcua-food-plant/PROTOCOL.md` §2, §3, §7, §8. Read that first.
 
 Legend: **[C]** confirmed, with source. **[L]** confirmed locally in the repo. **[U]** unconfirmed.
@@ -19,10 +19,10 @@ Research date 2026-11-28.
 | M6 | https://reference.opcfoundation.org/specs/OPC-40001-3/8 , https://reference.opcfoundation.org/specs/OPC-40001-3/6 | Machinery Job Management: `JobManagement` with `JobOrderControl` and `JobOrderResults` |
 | M7 | https://github.com/OPCFoundation/UA-Nodeset/tree/latest/ISA-95 | OPC 10030 ISA-95 Common Object Model v1.00 (2013) |
 | M8 | https://github.com/node-opcua/node-opcua/tree/master/packages/node-opcua-nodesets/nodesets , https://raw.githubusercontent.com/node-opcua/node-opcua/master/packages/node-opcua-nodesets/source/nodeset_catalog.ts | node-opcua bundles `opc.ua.isa95-jobcontrol.nodeset2.xml` (key `isa95JobControl`, no deps), `Opc.ISA95.NodeSet2.xml`, `Opc.Ua.Machinery.Jobs.Nodeset2.xml` |
-| M9 | https://github.com/OPCFoundation/UA-Nodeset (MIT) | licence |
+| M9 | https://github.com/OPCFoundation/UA-Nodeset (MIT) | license |
 | M10 | https://forum.inductiveautomation.com/t/opc-ua-method-call-with-complex-input-values/31205 , https://forum.inductiveautomation.com/t/passing-a-node-id-datatype-on-opc-method-call/71403 | Ignition method calls with structures: scripting only |
 
-## 2. Client behaviour specific to the MES
+## 2. Client behavior specific to the MES
 
 - The client here is a **job order sender** (ERP, cloud MES, Fuuz) calling methods. Spec roles are
   functional: "Job Order Receiver: an OPC UA server that implements methods to receive Job Orders";
@@ -44,7 +44,7 @@ Research date 2026-11-28.
 
 ### 3.1 NodeSet
 - `ISA95-JOBCONTROL/opc.ua.isa95-jobcontrol.nodeset2.xml`, plus `.types.bsd`, `.types.xsd`,
-  `.nodeids.csv`, `.documentation.csv` **[C M1]**. Repo licence MIT **[C M9]**.
+  `.nodeids.csv`, `.documentation.csv` **[C M1]**. Repo license MIT **[C M9]**.
 - Model URI **`http://opcfoundation.org/UA/ISA95-JOBCONTROL_V2/`**, version 2.0.0, 2024-01-31;
   requires only base UA 1.04.11 (2022-03-29) **[C M2]**. So the node-opcua base nodeset must be at
   least 1.04.11 (current node-opcua ships 1.05.x, fine **[U]**).

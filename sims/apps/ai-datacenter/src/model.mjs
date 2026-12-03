@@ -1,5 +1,5 @@
 /*
- * model.mjs: the AI pod's behaviour, on simulated time (the core's device model, via modelFactory).
+ * model.mjs: the AI pod's behavior, on simulated time (the core's device model, via modelFactory).
  *
  *   workload   a Slurm-style scheduler: one large pre-training job on the first `trainingRacks` racks
  *              (iteration power ripple, periodic checkpoints, crash and restart from checkpoint on an XID),

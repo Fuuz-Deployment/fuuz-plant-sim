@@ -14,7 +14,7 @@
  *   [LINK] Schneider Link150 user guide DOCA0110EN-08 (05/2025): p.54 response timeout 3 s (0.1-10 s),
  *         p.55 Modbus RTU devices need not be defined in the device list, p.56 serial local ID 1-247 and 255,
  *         p.60 32 connections
- * Behaviour the vendor documents do not state (Link150 0B vs 0A, FANUC / Productivity / EPMS gateway unit ids) is
+ * Behavior the vendor documents do not state (Link150 0B vs 0A, FANUC / Productivity / EPMS gateway unit ids) is
  * checked against each app's own README / PROTOCOL.md, cited per sim below.
  */
 import { test, describe, before, after } from 'node:test';
@@ -29,11 +29,11 @@ const isExc = (r, fc, code) => r && r.pdu === hex(fc | 0x80, code);
 /*
  * One profile per sim: a good register read, the documented function codes, a read that spans mapped and unmapped
  * addresses (with settings that make unmapped addresses an error, when the default reads them as 0), the largest
- * read the map allows, a register safe to write back, and the unit-id behaviour.
+ * read the map allows, a register safe to write back, and the unit-id behavior.
  */
 const PROFILES = {
   'energy-link150': {
-    doc: 'Link150 + 4 × PM5560 (apps/modbus-energy README "Gateway behaviour", PROTOCOL.md §1-2)',
+    doc: 'Link150 + 4 × PM5560 (apps/modbus-energy README "Gateway behavior", PROTOCOL.md §1-2)',
     good: [3, 2999, 2],                     /* PM5560 register 3000, current A (float32) */
     supported: [3, 4, 6, 16, 43],
     unsupported: [9, 0x41],
@@ -197,7 +197,7 @@ for (const [name, P] of Object.entries(PROFILES)) {
   });
 }
 
-/* ───────────────────────── unit-id handling, per each sim's documented behaviour ───────────────────────── */
+/* ───────────────────────── unit-id handling, per each sim's documented behavior ───────────────────────── */
 
 describe('unit ids', { skip: SKIP }, () => {
   test('Link150: units 1-4 route to the meters; unit 0 (broadcast) gets no reply; an absent unit → 0B after the 3 s response timeout; 0A when configured; an unplugged meter → 0B [TCP §4.4.1.2, AP §7 p.49, LINK p.54-55, app README]', async () => {

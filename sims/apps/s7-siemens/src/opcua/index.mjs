@@ -148,7 +148,7 @@ export class S7OpcuaServer {
       const pre = ep._preregisterChannel.bind(ep);
       ep._preregisterChannel = channel => {
         if (ep._started) { pre(channel); return; }
-        setImmediate(() => { try { channel.abruptlyInterrupt(); } catch { /* not initialised yet */ } });
+        setImmediate(() => { try { channel.abruptlyInterrupt(); } catch { /* not initialized yet */ } });
       };
     }
     const orig = server.on_request.bind(server);

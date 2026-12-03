@@ -221,6 +221,33 @@ spU('SP_MaltPct', 'Setpoint.MashBillMalt', 32, '%', 12, 0, 49, 'Informational; m
 str('SP_ProductCode', 'Setpoint.ProductCode', HR, 34, 16, { writable: true, value: 'ACME-KSB-BIB' });
 str('BT_SKU', 'Bottling.SKU', HR, 42, 16, { writable: true, value: 'ACME BIB 750ML' });
 
+/* ── production posting (label printing): input registers 550-569, DI 16, coil 16, holding 60-66 ───────────
+   Every N good bottles the PLC posts production: the context below in IR 550+, Request (DI 16) = 1. The client reads
+   them, prints the label and writes Ack (coil 16) = 1; the PLC drops Request and Ack and posts the next waiting one. */
+str('BT_Lot', 'Bottling.Lot', HR, 60, 12, { writable: true, value: 'L26336-BIB' });
+u16('BT_Post_EveryN', 'Posting.EveryN', HR, 66, { writable: true, value: 0, unit: 'bottles', range: { min: 0, max: 65535 }, description: 'Bottles per posting; 0 = 120 (10 cases)' });
+u32('BT_Post_Seq', 'Posting.Seq', IR, 550, { description: 'Posting number' });
+u32('BT_Post_Bottles', 'Posting.Bottles', IR, 552, { unit: 'bottles' });
+u16('BT_Post_Cases', 'Posting.Cases', IR, 554, { description: '12 bottles per case' });
+u32('BT_Post_Count', 'Posting.GoodBottlesAtPost', IR, 555, { description: 'Good bottles counter when the posting fired' });
+str('BT_Post_SKU', 'Posting.SKU', IR, 557, 16);
+str('BT_Post_Lot', 'Posting.Lot', IR, 565, 12);
+bit('BT_Post_Request', 'Posting.Request', DI, 16, { description: '1 = a posting is waiting: read IR 550-570, then write coil 16 = 1' });
+bit('BT_Post_Ack', 'Posting.Ack', CO, 16, { writable: true, value: false, description: 'Write 1 after printing; the PLC resets it to 0' });
+const postings = [{
+  id: 'BT_CaseLabel', name: 'Bottling pallet label',
+  description: 'Every 120 good bottles (or BT_Post_EveryN): bottles, cases, SKU and lot for a label, with the Request / Ack handshake.',
+  counter: 'BT_GoodBottles', everyN: 120, everyNTag: 'BT_Post_EveryN', seq: 'BT_Post_Seq', request: 'BT_Post_Request', ack: 'BT_Post_Ack',
+  fields: [
+    { name: 'Bottles', expr: 'qty', tag: 'BT_Post_Bottles' },
+    { name: 'Cases', expr: 'floor(qty / 12)', tag: 'BT_Post_Cases' },
+    { name: 'SKU', expr: 'BT_SKU', tag: 'BT_Post_SKU' },
+    { name: 'Lot', expr: 'BT_Lot', tag: 'BT_Post_Lot' },
+    { name: 'ProductCode', expr: 'SP_ProductCode' },
+    { name: 'GoodBottles', expr: 'count', tag: 'BT_Post_Count' }
+  ]
+}];
+
 const alarms = [
   { id: 'MILL_CHOKE', code: '102', text: 'Hammer mill choked: grinding stopped', severity: 500, category: 'cook' },
   { id: 'COOK_AGITATOR_TRIP', code: '101', text: 'Cooker agitator motor trip: cook held', severity: 700, category: 'cook' },
@@ -269,6 +296,7 @@ const preset = {
         { atS: 0, action: 'fault', fault: { target: 'device', type: 'latency', params: { ms: 300, jitterMs: 100 }, durationS: 120 } }
       ] }
   ],
+  postings,
   randomFaults: [
     { target: 'WH_RickhouseRH', type: 'spike', params: { probability: 0.1, magnitude: 8 }, mtbfS: 21600, durationS: { min: 60, max: 300 }, enabled: true },
     { target: 'BLR_SteamPressure', type: 'offset', params: { value: -3.2 }, mtbfS: 172800, durationS: { min: 120, max: 480 }, enabled: true },

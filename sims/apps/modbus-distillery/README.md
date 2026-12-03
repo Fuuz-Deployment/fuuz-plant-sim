@@ -49,10 +49,12 @@ cooks, doubler runs, barrels or bottles start. Fermenters keep working. Time acc
 | | 300-313 | Spirit receiver: PG today, volume, ABV, LPA, PG, PG produced (uint32), proof |
 | | 400-435 | Filling + rickhouse: barrels today, fill state, barrels in bond (uint32), rickhouse temp / RH, PG in bond, average / oldest age, angel's share, entry proof, last barrel serial, net weight, flow, total barrels, dumped today, fill %, top floor temp, state text |
 | | 500-536 | Bottling: state, shift, bpm, OEE, A, P, Q, good / reject bottles, cases (uint32), fill volume, ABV, dump tank, label / cap / fill rejects, state text, stop reason |
+| | 550-570 | Production posting: posting number (uint32), bottles (uint32), cases, good-bottle count at the posting (uint32), SKU (16 ch), lot (12 ch) |
 | | 600-635 | Plant: active alarm code, alarm count, plant state, heartbeat, steam pressure, cooling water temp, steam flow, alarm text (40 ch), state text |
 | Holding registers (FC 3/6/16) | 0-49 | Setpoints (writable, range-checked): grain per cook, strike / corn / rye / malt temps, pitch temp, FV cooling temp, ferment hours, beer feed, heads / hearts / tails-end cuts, barrel entry proof, bottling proof, bottling speed, mash bill % (uint16), product code and SKU (strings) |
-| Discrete inputs (FC 2) | 0-15 | 0 plant running, 1 cooker running, 2 mill running, 3 beer still running, 4 doubler on hearts, 5 filling, 6 bottling running, 7 any alarm active, 8 steam OK, 9 cooker agitator, 10-15 FV1..FV6 cooling on |
-| Coils (FC 1/5/15) | 0-6 | 0 cook auto, 1 beer still run, 2 doubler auto, 3 fill auto, 4 bottling run, 5 alarm acknowledge (pulse; the PLC resets it), 6 bottling shift reset (pulse) |
+| | 60-66 | Bottling lot (12 ch), bottles per posting (uint16, 0 = 120) |
+| Discrete inputs (FC 2) | 0-16 | 0 plant running, 1 cooker running, 2 mill running, 3 beer still running, 4 doubler on hearts, 5 filling, 6 bottling running, 7 any alarm active, 8 steam OK, 9 cooker agitator, 10-15 FV1..FV6 cooling on, 16 posting request |
+| Coils (FC 1/5/15) | 0-6, 16 | 0 cook auto, 1 beer still run, 2 doubler auto, 3 fill auto, 4 bottling run, 5 alarm acknowledge (pulse; the PLC resets it), 6 bottling shift reset (pulse), 16 posting ack |
 
 **Encodings:** int16/uint16 use one register. int32, uint32 and float32 use two, **low word first
 (CDAB)** by default. Change this with the `wordOrder` setting, or per tag with
@@ -180,6 +182,28 @@ shift, +6/8/10 A/P/Q %, +12 good bottles (uint32), +16 cases (uint32). PLANT +1 
 | 403 | Rickhouse above 40 °C (limit) | – |
 | 501 / 502 | Labeler jam / capper fault | bottling Faulted (random, MTBF setting) |
 | 901 | Plant emergency stop | everything stops, plant state 3 |
+
+## Production posting (label printing)
+
+Every 120 good bottles (or the value in holding register 66) the PLC posts production for a pallet
+label: it writes the posting into input registers 550-570 and sets discrete input 16 (**Request**).
+A client reads the block, prints the label and writes coil 16 (**Ack**) = 1; the PLC clears Request
+and Ack, then presents the next waiting posting (up to 100 wait). A shift reset restarts the count.
+
+| Wire | Tag | Content |
+|---|---|---|
+| IR 550 | `BT_Post_Seq` | posting number (uint32) |
+| IR 552 | `BT_Post_Bottles` | bottles in this posting (uint32) |
+| IR 554 | `BT_Post_Cases` | cases, 12 bottles each |
+| IR 555 | `BT_Post_Count` | good-bottle counter when it fired (uint32) |
+| IR 557 | `BT_Post_SKU` | SKU (16 ch) |
+| IR 565 | `BT_Post_Lot` | lot (12 ch, from holding 60) |
+| DI 16 | `BT_Post_Request` | 1 = a posting is waiting |
+| Coil 16 | `BT_Post_Ack` | write 1 after printing |
+| HR 60 / 66 | `BT_Lot`, `BT_Post_EveryN` | lot text; bottles per posting (0 = 120) |
+
+The **Production Posting** page shows progress to the next posting, the handshake, a *Post now*
+button (a short pallet) and every message. Change N, the fields or the tags there.
 
 ## Scenarios (one click on the Scenarios page)
 

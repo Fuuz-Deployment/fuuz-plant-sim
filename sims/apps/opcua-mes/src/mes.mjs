@@ -87,7 +87,7 @@ export class Mes {
 
   /*
    * jo: { jobOrderID, description, workMasterID, workCenter, item, quantity, uom, priority,
-   *       startTime, endTime, parameters: [{ id, value }] } (normalised from the ISA-95 structure
+   *       startTime, endTime, parameters: [{ id, value }] } (normalized from the ISA-95 structure
    *       or from the JSON dispatch path by the caller)
    */
   _validate(jo) {
@@ -396,7 +396,7 @@ export class Mes {
   }
 }
 
-/* Plain JSON (dispatch path / UI) → the normalised job order the engine takes. */
+/* Plain JSON (dispatch path / UI) → the normalized job order the engine takes. */
 export function joFromJson(o) {
   if (!o || typeof o !== 'object') { return null; }
   const pick = (...ks) => { for (const k of ks) { if (o[k] !== undefined && o[k] !== null && o[k] !== '') { return o[k]; } } return undefined; };

@@ -43,6 +43,9 @@ include:
   # business systems:
   - apps/sap-ecc/docker-compose.yml
   - apps/sap-s4hana/docker-compose.yml
+  - apps/historian/docker-compose.yml
+  # labels:
+  - apps/zpl-printer/docker-compose.yml
 
 networks:
   plant-floor:

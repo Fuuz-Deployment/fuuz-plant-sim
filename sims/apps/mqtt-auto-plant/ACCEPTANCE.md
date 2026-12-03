@@ -1,6 +1,6 @@
 # mqtt-auto-plant: acceptance checklist
 
-`npm test -w @plant-sim/mqtt-auto-plant` covers the plant behaviour (fake clock, time acceleration)
+`npm test -w @plant-sim/mqtt-auto-plant` covers the plant behavior (fake clock, time acceleration)
 and the MQTT side against an in-process aedes broker (MQTT 3.1.1). This list needs the real broker,
 real consumers and the Fuuz gateway.
 

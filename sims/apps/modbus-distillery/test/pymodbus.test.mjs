@@ -27,7 +27,7 @@ bottle = c.read_input_registers(500, count=18, **{k: 1}).registers
 plant = c.read_input_registers(600, count=10, **{k: 1}).registers
 status = c.read_discrete_inputs(0, count=16, **{k: 1}).bits[:16]
 bad = c.read_input_registers(1270, count=10, **{k: 1})
-fc7 = c.read_holding_registers(50, count=1, **{k: 1})
+fc7 = c.read_holding_registers(67, count=1, **{k: 1})
 print(json.dumps({
   'COOK_State': cook[0], 'COOK_MashTemp': f32(cook, 2), 'COOK_Batch': u32(cook, 4),
   'FV_Lead': ferm[0], 'FV_LeadState': ferm[1], 'FV_LeadTemp': f32(ferm, 2), 'FV_LeadABV': f32(ferm, 4),

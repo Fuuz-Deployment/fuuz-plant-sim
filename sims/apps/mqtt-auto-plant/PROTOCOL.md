@@ -22,7 +22,7 @@ plus end-of-line test, each with its own PLC/robot cells and line-level controls
   cords / buttons at each station with team-leader acknowledgement and a fixed-position stop.
 - **End of line:** wheel alignment, roll / dyno test, brake test, water test, then audit and shipping.
 
-Plant data is increasingly brought together on MQTT: plain-JSON UNS topics organised by ISA-95 level
+Plant data is increasingly brought together on MQTT: plain-JSON UNS topics organized by ISA-95 level
 (enterprise / site / area / line / cell) and Sparkplug B from edge gateways. There is no single UNS
 standard; this app uses the same envelope as `mqtt-factory` (assumed common practice).
 

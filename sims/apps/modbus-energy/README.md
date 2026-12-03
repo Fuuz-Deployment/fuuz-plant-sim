@@ -39,7 +39,7 @@ Main registers (FC3, float32 high word first, wire address = register − 1):
 | Meter name / model / manufacturer (20 registers each) | 30 / 50 / 70 | 29 / 49 / 69 |
 | Product ID (15235) / serial (uint32) | 90 / 130 | 89 / 129 |
 
-Gateway behaviour:
+Gateway behavior:
 - **Shared bus:** requests to the serial bus queue behind each other and take serial time at 19200 baud.
 - **Silent units:** a unit id with no meter, or an unplugged meter (`present: false`), gets exception `0B` after the 3 s response timeout.
 - **Broadcast:** unit 0 gets no reply.
@@ -63,7 +63,7 @@ The control word drives the state machine:
 
 The status word builds from the real bit meanings: RDY_ON, RDY_RUN, RDY_REF, TRIPPED, OFF2/OFF3, ALARM, AT_SETPOINT, REMOTE, ABOVE_LIMIT and EXT_RUN_ENABLE.
 
-Adapter behaviour:
+Adapter behavior:
 - **Function codes:** FC 03, 06, 16, 23 and 43 only. Anything else, FC4 included, gets exception `01`.
 - **Unmapped registers:** exception `02`. A write to a read-only register (status, actual values, parameters) gets exception `04`, as the FENA reports a failed parameter write.
 - **Connections:** two at most; a third is refused.

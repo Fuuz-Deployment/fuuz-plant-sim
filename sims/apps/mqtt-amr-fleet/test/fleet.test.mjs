@@ -1,5 +1,5 @@
 /*
- * Fleet behaviour on the shipped preset, on a fake clock with time acceleration (no broker): the site graph, mission
+ * Fleet behavior on the shipped preset, on a fake clock with time acceleration (no broker): the site graph, mission
  * flow and KPIs, motion limits, traffic (no gridlock over a shift, even at peak demand), battery and charging, faults
  * and their recovery, aisle closures, the VDA 5050 state body. Everything is driven by simulated time, so nothing here
  * depends on how fast the machine running the tests is.

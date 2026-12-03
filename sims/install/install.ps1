@@ -24,7 +24,7 @@ param(
   [switch]$Uninstall,
   [switch]$RemoveData,
   [switch]$List,
-  [switch]$Yes,                    # do not ask (unattended); Docker Desktop's licence is still shown
+  [switch]$Yes,                    # do not ask (unattended); Docker Desktop's license is still shown
   [switch]$NoBrowser,
   [string]$BaseUrl = 'https://github.com/csFuuz/fuuz-simulators/releases/latest/download',
   [string]$ComposeFile             # use a local compose file instead of downloading one (testing)
@@ -169,7 +169,7 @@ if (Test-DockerEngine) {
   Say '    (fewer than 250 employees AND less than USD 10 million annual revenue). Larger organizations need a'
   Say '    paid Docker subscription: https://www.docker.com/pricing/  Terms: https://docs.docker.com/subscription/desktop-license/'
   Say ''
-  if (-not (Ask 'Install Docker Desktop and accept its licence terms?')) { Fail 'Docker is required. Install Docker Desktop (or another Docker engine) and run this installer again.' }
+  if (-not (Ask 'Install Docker Desktop and accept its license terms?')) { Fail 'Docker is required. Install Docker Desktop (or another Docker engine) and run this installer again.' }
 
   # virtualization (Docker runs a small Linux VM)
   $cs = Get-CimInstance Win32_ComputerSystem

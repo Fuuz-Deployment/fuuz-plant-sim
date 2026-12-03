@@ -46,7 +46,7 @@ V2** · **3 Machinery Jobs** (checked at start).
 | `…-JobOrderControl` | `ISA95JobOrderReceiverObjectType`: `Store`, `StoreAndStart`, `Update`, `Start`, `RevokeStart`, `Stop`, `Pause`, `Resume`, `Abort`, `Cancel`, `Clear` (method ids `ns=1;s=JobManagement-JobOrderControl-<Name>`); `JobOrderList`, `MaxDownloadableJobOrders` (20), `WorkMaster`, `EquipmentID`, `MaterialDefinitionID`, `MaterialClassID`, `PersonnelID`, `PhysicalAssetID`, `CurrentState` |
 | `…-JobOrderResults` | `ISA95JobResponseProviderObjectType`: `RequestJobResponseByJobOrderID`, `RequestJobResponseByJobOrderState`, `JobOrderResponseList`; raises `ns=1` **MesJobOrderStatusEventType** (a concrete subtype of the abstract `ISA95JobOrderStatusEventType`) on every job state change, notified up to the Server object |
 | `ns=1;s=MES/WorkCenters/<WC>/…` | `State`, `Running`, `CurrentJobOrderID`, `CurrentItem`, `CurrentLot`, `CurrentOperator`, `QtyPlanned/Good/Scrap`, `IdealRate`, `RunTime`, `DownTime`, `Availability`, `Performance`, `Quality`, `OEE` (current shift) |
-| `ns=1;s=MES/JobOrders/SlotNN/…` | one job per slot (a job keeps its slot until it is cleared, cancelled or archived): `JobOrderID`, `ItemID`, `Description`, `WorkCenter`, `State` (`Running`, `Interrupted.Held`, `Ended.Closed` …), `StateNumber`, `Priority`, `QtyPlanned/Good/Scrap`, `Progress`, `ScheduledStart/End`, `ActualStart/End`, `LotID` |
+| `ns=1;s=MES/JobOrders/SlotNN/…` | one job per slot (a job keeps its slot until it is cleared, canceled or archived): `JobOrderID`, `ItemID`, `Description`, `WorkCenter`, `State` (`Running`, `Interrupted.Held`, `Ended.Closed` …), `StateNumber`, `Priority`, `QtyPlanned/Good/Scrap`, `Progress`, `ScheduledStart/End`, `ActualStart/End`, `LotID` |
 | `ns=1;s=MES/Dispatch/…` | `Request`, `StartJobOrderID`, `StopJobOrderID`, `CancelJobOrderID` (writable), `ReturnStatus` (UInt64), `ResultText`, `LastJobOrderID`, `Seq` |
 | `ns=1;s=MES/Shift/…`, `MES/Info/…` | shift name, crew, start; system name (= device name), `DatabaseOnline`, `MesTime`, job counts |
 
@@ -83,7 +83,7 @@ Commands: Store, StoreAndStart, Update, Start, RevokeStart, Stop, Pause, Resume,
 Clear. Or write a job order id to `StartJobOrderID` (release), `StopJobOrderID`, `CancelJobOrderID`.
 The result lands in `ReturnStatus` / `ResultText` / `LastJobOrderID`, and `Seq` counts handled writes.
 
-## Behaviour
+## Behavior
 - **Work centers** (`settings.workCenters`): WC-MIX01 (batch, 40 L/min), WC-FILL01 (line, 120/min),
   WC-PACK01 (case packing, 20/min), WC-ASSY01 (gift boxes, 8/min); each with a scrap rate and random
   breakdowns (MTBF / MTTR, which also raise the `WC_DOWN_<wc>` alarm).

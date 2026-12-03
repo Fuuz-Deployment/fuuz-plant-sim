@@ -37,7 +37,7 @@ Research for PLAN.md §4.3. No simulator code here. Every claim carries a tag:
 
 | # | Source | What it gave |
 |---|---|---|
-| S1 | https://github.com/mtconnect/cppagent (README) | Top-level config keys, Apache-2.0 licence, SHDR basic line |
+| S1 | https://github.com/mtconnect/cppagent (README) | Top-level config keys, Apache-2.0 license, SHDR basic line |
 | S2 | https://github.com/mtconnect/cppagent/wiki/Configuration-Parameters | Full config parameter table with defaults (top level, REST, adapter) |
 | S3 | https://github.com/mtconnect/cppagent/wiki/Simple_Hiearchial_Data_Representation_(SHDR) | SHDR syntax: timestamps, conditions, messages, data sets, tables, assets, heartbeat, `*` commands |
 | S4 | https://github.com/mtconnect/cppagent/wiki/SHDR-2.0 | SHDR quoting/escaping, feature versions |
@@ -58,7 +58,7 @@ Research for PLAN.md §4.3. No simulator code here. Every claim carries a tag:
 | S19 | https://docs.litmus.io/solutions/connecting-to-a-haas-cnc-controller-with-mtconnect-and-dprnt | Haas: read device name from probe |
 | S20 | https://docs.machinemetrics.com/docs/machine-connectivity/dmg-mori-connectivity-guide | DMG MORI / Mori Seiki backends (MAPPS, CELOS), port 5000, FANUC backend uses FOCAS |
 | S21 | https://raw.githubusercontent.com/TrakHound/MTConnect.NET/master/libraries/MTConnect.NET-HTTP/Clients/MTConnectHttpClient.cs | Real client algorithm (probe, current, sample, instanceId handling) |
-| S22 | https://github.com/TrakHound/MTConnect.NET (README) | Client/adapter features, MIT licence, supports up to MTConnect 2.7 |
+| S22 | https://github.com/TrakHound/MTConnect.NET (README) | Client/adapter features, MIT license, supports up to MTConnect 2.7 |
 | S23 | https://raw.githubusercontent.com/mtconnect/cppagent/main/test_package/resources/asset1.xml | Example CuttingTool asset XML |
 | S24 | https://forum.inductiveautomation.com/t/mtconnect-compatibility/16013 | Ignition has no native MTConnect; Kepware or third-party module |
 | S25 | Kepware / TOP Server MTConnect Client driver docs (https://help.softwaretoolbox.com/hubfs/faq/files/documentation/topserver/mtconnect-manual.pdf, PDF not text-readable here; search snippets only) | Connects to agent, PROBE for tag generation, CURRENT reads |
@@ -158,7 +158,7 @@ Streams header attributes **[C: S10, S11]**: `instanceId`, `bufferSize`, `firstS
   the agent sets it AVAILABLE on connect (default off, automatic if the device has no Availability item)
   **[C: S2]**.
 - **Condition** is a list per data item, not a single value: several `Warning`/`Fault` entries can be active
-  at once, each keyed by `nativeCode`; `Normal` with no code means "all clear" **[U, standard behaviour]**.
+  at once, each keyed by `nativeCode`; `Normal` with no code means "all clear" **[U, standard behavior]**.
   XML: `<Fault dataItemId="…" sequence="…" timestamp="…" type="SYSTEM" nativeCode="500" nativeSeverity="…" qualifier="HIGH">text</Fault>` **[U]**.
   JSON v2 Normal example from demo: `{"value":"","dataItemId":"servo_cond","sequence":256,"timestamp":"…","type":"ACTUATOR"}` under `Condition.Normal` **[C: S11]**.
   Since 2.3 a `conditionId` can be supplied **[C: S3]**.
@@ -215,11 +215,11 @@ Other clients:
 
 ## 3. cppagent integration notes
 
-### 3.1 Image, licence, layout
+### 3.1 Image, license, layout
 
 - Image `mtconnect/agent`, tags on 2026-11-28: `latest` = `2.8` = `2.8.0.6` (amd64, arm64); older `2.7.0.13`,
   `2.6.0.7` **[C: S8]**. Pin an exact tag (e.g. `2.8.0.6`), not `latest`.
-- Licence: Apache-2.0 **[C: S1]** → embedding/copying the binary into our image is fine with NOTICE/licence kept.
+- License: Apache-2.0 **[C: S1]** → embedding/copying the binary into our image is fine with NOTICE/license kept.
 - Binary `/usr/bin/mtcagent`, default command `/usr/bin/mtcagent run /mtconnect/config/agent.cfg`; config dir
   `/mtconnect/config` (agent.cfg + device XML), logs `/mtconnect/log`, styles and XSDs in `/mtconnect/data`;
   listens 5000/tcp; image ~44 MB **[C: S8]**. Base distro (for copying the binary plus shared libs into
@@ -615,7 +615,7 @@ Suggested preset contents (revised) **[design proposal, grounded in S30/S31]**:
 1. **Haas uuid `000` and slash in device name** **[C: S15]**: cppagent routes `/{device}/probe`; a name
    `VF-5/50` cannot be addressed by path **[U]**. Duplicate uuids across containers are fine (separate agents).
 2. **Haas no streaming** **[C: S15, reported]**: cppagent always streams. To mimic, place a thin HTTP filter in
-   front (Node) that rejects or closes `interval=` requests; or leave cppagent behaviour and note the deviation.
+   front (Node) that rejects or closes `interval=` requests; or leave cppagent behavior and note the deviation.
 3. **Haas port 8082** and URL with model prefix **[C: S16, S17]**.
 4. **Older schema** on real machines vs 2.x cppagent **[U]**: pick `SchemaVersion` per preset; disable Agent
    device for "old agent" presets.
@@ -625,7 +625,7 @@ Suggested preset contents (revised) **[design proposal, grounded in S30/S31]**:
    (e.g. coolant temp, chuck state on a mill) rather than filling everything.
 7. **instanceId** changes only on agent restart **[C: S10, S6]**: "agent down" fault = restart cppagent;
    "adapter disconnect" = close SHDR socket (instanceId stays, items go UNAVAILABLE).
-8. **FANUC part count** comes from parameter 6711, increments on M02/M30 **[C: S13; M30 behaviour U]**;
+8. **FANUC part count** comes from parameter 6711, increments on M02/M30 **[C: S13; M30 behavior U]**;
    Mitsubishi/MAPPS count depends on M02/M30 count settings **[C: S20]**.
 9. **FANUC hold maps to INTERRUPTED** in the reference adapter, not FEED_HOLD **[C: S13]**; newer adapters use
    FEED_HOLD **[U]**. Per-preset execution mapping is worth exposing.
@@ -674,7 +674,7 @@ Suggested preset contents (revised) **[design proposal, grounded in S30/S31]**:
 
 - `curl http://host:5000/probe`, `/current`, `/sample?from=N&count=100`, streaming `curl -N "…/sample?interval=1000"` **[standard]**.
 - cppagent's own browser view (XSL styles under `/mtconnect/data/styles`) and `/swagger` **[C: S5, S8]**.
-- MTConnect.NET HTTP client (C#, MIT; streaming and polling modes) **[C: S21, S22]** — closest to real client behaviour; good conformance target.
+- MTConnect.NET HTTP client (C#, MIT; streaming and polling modes) **[C: S21, S22]** — closest to real client behavior; good conformance target.
 - `pymtconnect` (PyPI, Apache-2.0, generated from SysML model, `stream_sample`) **[C: search result]**.
 - Node: `@mx-interface/mtconnect-ts`, `mtconnect-ts` (processrobotics) — immature **[C: search result]**; our own test client is simpler.
 - Kepware/TOP Server MTConnect Client (commercial; demo mode) — worth a manual test since it is common in plants **[U]**.

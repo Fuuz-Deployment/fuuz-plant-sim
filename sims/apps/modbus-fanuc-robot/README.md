@@ -56,7 +56,7 @@ oldest), idle timeout, unmapped addresses (read 0 or exception 02), UOP source (
 with a UI→DO map, or `none`), minimum UOP pulse, REMOTE / AUTO / TP enabled / START for CONTINUE
 only, cycle time, reject rate, and the `$SNPX_ASG` table.
 
-## Choices where FANUC behaviour is not documented (PROTOCOL.md §8)
+## Choices where FANUC behavior is not documented (PROTOCOL.md §8)
 - Unsupported function codes (23, 22, 8, 43 …) answer exception 01. Bad quantities 03, beyond
   65535 02, injected device failure 04. Unmapped addresses read 0 by default. Every exception also
   posts **PRIO-490 Modbus TCP Server Error** (WARN), at most once a second.
