@@ -25,7 +25,7 @@ build.mjs` embeds every PNG it finds.
 |---|---|---|---|---|
 | 8 | `shots/02-calculate-oee/03-build-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampOeeCalculator with four nodes in a row (Request, Transform "Read and calculate", Execute Flow "Record", Response); the Transform node's expression open. | The Transform node and its expression editor. |
 | 9 | `shots/02-calculate-oee/04-test-run.png` | `/system/orchestration/dataFlows` | Flow designer of bootcampOeeCalculator after a run, with the Transform node's output showing availability, performance, quality, oee and mesOee. | The run button and the output panel of the Transform node. |
-| 10 | `shots/02-calculate-oee/06-schedule.png` | `/system/orchestration/dataFlowSchedulesEditor` | New data flow schedule form with name bootcampOeeEveryMinute, flow bootcampOeeCalculator, frequency every 1 minute, Active on. | The frequency field and the Active switch. |
+| 10 | `shots/02-calculate-oee/06-schedule.png` | `/system/orchestration/dataFlowSchedulesEditor` | The new data flow schedule form with name bootcampOeeEveryMinute, data flow bootcampOeeCalculator and Active on. | The Name, Active and Data Flow fields. |
 
 ## 3. ERP push and pull
 
@@ -43,7 +43,7 @@ build.mjs` embeds every PNG it finds.
 |---|---|---|---|---|
 | 16 | `shots/04-historian/02-explore.png` | `/system/orchestration/dataFlows` | simsHistorianLatest run with payload site DETROIT; the output lists the latest values per tag, SILO01.Level among them. | The SILO01.Level row in the output. |
 | 17 | `shots/04-historian/03-read-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampHistorianTrend with Request, Execute Flow "History", Transform "Summarize", Execute Flow "Record" and Response. | The History node's payload. |
-| 18 | `shots/04-historian/05-write-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampHistorianWriteback (Integration) with a Device Subscription node on sims.simsFoodPlantOpcua.SILO1_Level, a Transform "To historian row" and an Execute Flow "Write"; Active switched on. | The Device Subscription node's settings and the Active switch. |
+| 18 | `shots/04-historian/05-write-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampHistorianWriteback (Integration) with a Device Subscription node on sims.simsFoodPlantOpcua.SILO1_Level, a Transform "To historian row" and an Execute Flow "Write". | The Device Subscription node and its settings. |
 | 19 | `shots/04-historian/06-verify-write.png` | `/system/orchestration/dataFlows` | simsHistorianLatest run with payload site DETROIT and tags SILO01.LevelFromFuuz; the output shows a value with source fuuz and a timestamp from the last minute. | The source and ts fields. |
 
 ## 5. Two-way controller

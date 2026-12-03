@@ -6,8 +6,8 @@ deepLink: /system/orchestration/dataFlowSchedulesEditor
 routeConfirmed: true
 screenshot: shots/02-calculate-oee/06-schedule.png
 shot:
-  show: New data flow schedule form with name bootcampOeeEveryMinute, flow bootcampOeeCalculator, frequency every 1 minute, Active on.
-  highlight: The frequency field and the Active switch.
+  show: The new data flow schedule form with name bootcampOeeEveryMinute, data flow bootcampOeeCalculator and Active on.
+  highlight: The Name, Active and Data Flow fields.
 check: oee.schedule
 ---
 A data flow schedule runs a System flow at a fixed interval in the cloud. Use it for anything that should happen on
