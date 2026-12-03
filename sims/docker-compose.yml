@@ -42,6 +42,7 @@ include:
   - apps/bms-building/docker-compose.yml
   # business systems:
   - apps/sap-ecc/docker-compose.yml
+  - apps/sap-s4hana/docker-compose.yml
 
 networks:
   plant-floor:

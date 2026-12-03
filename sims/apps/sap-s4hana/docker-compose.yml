@@ -1,0 +1,30 @@
+# SAP S/4HANA simulator. Runs alone:  docker compose -f apps/sap-s4hana/docker-compose.yml up -d --build   (from sims/)
+#
+# On plant-floor at 172.30.0.123, beside sap-ecc (.121) and sap-odata-mock (.122): the released OData V2 APIs an
+# on-premise S/4HANA serves, http://172.30.0.123:8000/sap/opu/odata/sap/API_PRODUCTION_ORDER_2_SRV/ and the others
+# (host port 8123), with embedded EWM warehouse 1010. Same plant 1000 data as sap-ecc at build time; changes are kept
+# in memory until the container restarts (or POST /sim/reset).
+
+services:
+  sap-s4hana:
+    build: { context: ../.., dockerfile: apps/sap-s4hana/Dockerfile }
+    image: plant-sim/sap-s4hana:0.1.0
+    hostname: sap-s4hana
+    environment:
+      SAP_CLIENT: ${SAP_S4_CLIENT:-100}
+      SAP_SID: ${SAP_S4_SID:-S4H}
+      S4_USERS: ${SAP_S4_USERS:-RFC_FUUZ:Fuuz-Sim-1:full,RFC_READ:Fuuz-Sim-1:read}
+      S4_PASSWORD: ${SAP_S4_PASSWORD:-}
+      S4_APIKEY: ${SAP_S4_APIKEY:-}
+      S4_APIKEY_ROLE: ${SAP_S4_APIKEY_ROLE:-read}
+      LOG_REQUESTS: ${SAP_S4_LOG_REQUESTS:-0}
+    ports:
+      - "${SAP_S4_PORT:-8123}:8000"
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.123 }
+    restart: unless-stopped
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

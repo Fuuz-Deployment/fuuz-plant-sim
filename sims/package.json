@@ -34,6 +34,7 @@
   "scripts": {
     "build": "npm run build -w @plant-sim/sim-ui",
     "test": "npm test --workspaces --if-present",
+    "test:s4": "npm ci --prefix apps/sap-s4hana --workspaces=false --no-audit --no-fund && npm test --prefix apps/sap-s4hana",
     "new-app": "node tools/new-app.mjs",
     "conformance": "node conformance/run.mjs"
   }

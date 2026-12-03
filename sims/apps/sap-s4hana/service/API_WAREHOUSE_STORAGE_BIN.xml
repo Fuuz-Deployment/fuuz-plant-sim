@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+ <edmx:DataServices m:DataServiceVersion="2.0">
+  <Schema Namespace="API_WAREHOUSE_STORAGE_BIN" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+   <EntityType Name="WarehouseStorageBinType">
+    <Key><PropertyRef Name="Warehouse"/><PropertyRef Name="StorageBin"/></Key>
+    <Property Name="Warehouse" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="StorageBin" Type="Edm.String" Nullable="false" MaxLength="18"/>
+    <Property Name="StorageType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="StorageBinIsEmpty" Type="Edm.Boolean"/>
+    <Property Name="StorageBinIsFull" Type="Edm.Boolean"/>
+    <Property Name="StorageBinVerifiedByMobileID" Type="Edm.String" MaxLength="18"/>
+    <Property Name="StorageBinIsBlockedForRemoval" Type="Edm.Boolean"/>
+    <Property Name="StorageBinIsBlockedForPutaway" Type="Edm.Boolean"/>
+    <Property Name="StorageBinIsBlockedDueToPInv" Type="Edm.Boolean"/>
+    <Property Name="StorageBinFreeDefinedAisleText" Type="Edm.String" MaxLength="18"/>
+    <Property Name="StorageBinFreeDefinedStackText" Type="Edm.String" MaxLength="18"/>
+    <Property Name="StorageBinFreeDefinedLevelText" Type="Edm.String" MaxLength="18"/>
+    <Property Name="WeightUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="LoadCapacityOfStorageBin" Type="Edm.Decimal"/>
+    <Property Name="WeightOfMaterialsInStorageBin" Type="Edm.Decimal"/>
+    <Property Name="VolumeUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StorageBinMaxVolume" Type="Edm.Decimal"/>
+    <Property Name="StorageBinOccupiedVolume" Type="Edm.Decimal"/>
+    <Property Name="StorageBinRowPositionInWhse" Type="Edm.Decimal"/>
+    <Property Name="StorageBinStackPositionInWhse" Type="Edm.Decimal"/>
+    <Property Name="StorageBinLevelPositionInWhse" Type="Edm.Decimal"/>
+    <Property Name="EWMPhysicalInventoryType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="PhysicalInventoryDocNumber" Type="Edm.String" MaxLength="20"/>
+    <Property Name="PhysicalInventoryItemNumber" Type="Edm.String" MaxLength="6"/>
+    <Property Name="PInvCountedUTCDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="EWMStorageBinLastChangedByUser" Type="Edm.String" MaxLength="12"/>
+    <Property Name="EWMStorageBinLastChgDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="EWMStorageBinLastWarehouseTask" Type="Edm.String" MaxLength="12"/>
+    <Property Name="EWMStorageBinFirstPutawayDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="EWMStorageBinLastMvtDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="EWMStorageBinLastClrgDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="EWMStorageBinFixedBinType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="EWMStorageBinAngleValue" Type="Edm.Decimal"/>
+    <Property Name="EWMStorBinNumberOfHndlgUnits" Type="Edm.Decimal"/>
+    <Property Name="EWMStorBinMaxNmbrOfHndlgUnits" Type="Edm.String" MaxLength="6"/>
+   </EntityType>
+   <EntityContainer Name="API_WAREHOUSE_STORAGE_BIN_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="json">
+    <EntitySet Name="WarehouseStorageBin" EntityType="API_WAREHOUSE_STORAGE_BIN.WarehouseStorageBinType"/>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>

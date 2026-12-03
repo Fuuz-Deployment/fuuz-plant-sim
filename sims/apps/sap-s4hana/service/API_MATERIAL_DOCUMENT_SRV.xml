@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+ <edmx:DataServices m:DataServiceVersion="2.0">
+  <Schema Namespace="API_MATERIAL_DOCUMENT_SRV" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+   <EntityType Name="A_MaterialDocumentHeaderType">
+    <Key><PropertyRef Name="MaterialDocumentYear"/><PropertyRef Name="MaterialDocument"/></Key>
+    <Property Name="MaterialDocumentYear" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="MaterialDocument" Type="Edm.String" Nullable="false" MaxLength="10"/>
+    <Property Name="InventoryTransactionType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="DocumentDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="PostingDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="CreationDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="CreationTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="CreatedByUser" Type="Edm.String" MaxLength="12"/>
+    <Property Name="MaterialDocumentHeaderText" Type="Edm.String" MaxLength="25"/>
+    <Property Name="ReferenceDocument" Type="Edm.String" MaxLength="16"/>
+    <Property Name="VersionForPrintingSlip" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ManualPrintIsTriggered" Type="Edm.String" MaxLength="1"/>
+    <Property Name="CtrlPostgForExtWhseMgmtSyst" Type="Edm.String" MaxLength="1"/>
+    <Property Name="GoodsMovementCode" Type="Edm.String" MaxLength="2"/>
+    <NavigationProperty Name="to_MaterialDocumentItem" Relationship="API_MATERIAL_DOCUMENT_SRV.assoc_A_MaterialDocumentHeader_to_MaterialDocumentItem" FromRole="FromRole_assoc_A_MaterialDocumentHeader_to_MaterialDocumentItem" ToRole="ToRole_assoc_A_MaterialDocumentHeader_to_MaterialDocumentItem"/>
+   </EntityType>
+   <EntityType Name="A_MaterialDocumentItemType">
+    <Key><PropertyRef Name="MaterialDocumentYear"/><PropertyRef Name="MaterialDocument"/><PropertyRef Name="MaterialDocumentItem"/></Key>
+    <Property Name="MaterialDocumentYear" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="MaterialDocument" Type="Edm.String" Nullable="false" MaxLength="10"/>
+    <Property Name="MaterialDocumentItem" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="Material" Type="Edm.String" MaxLength="40"/>
+    <Property Name="Plant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="StorageLocation" Type="Edm.String" MaxLength="4"/>
+    <Property Name="Batch" Type="Edm.String" MaxLength="10"/>
+    <Property Name="BatchBySupplier" Type="Edm.String" MaxLength="15"/>
+    <Property Name="GoodsMovementType" Type="Edm.String" MaxLength="3"/>
+    <Property Name="InventoryStockType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="InventoryValuationType" Type="Edm.String" MaxLength="10"/>
+    <Property Name="InventorySpecialStockType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="Supplier" Type="Edm.String" MaxLength="10"/>
+    <Property Name="Customer" Type="Edm.String" MaxLength="10"/>
+    <Property Name="SalesOrder" Type="Edm.String" MaxLength="10"/>
+    <Property Name="SalesOrderItem" Type="Edm.String" MaxLength="6"/>
+    <Property Name="SalesOrderScheduleLine" Type="Edm.String" MaxLength="4"/>
+    <Property Name="PurchaseOrder" Type="Edm.String" MaxLength="10"/>
+    <Property Name="PurchaseOrderItem" Type="Edm.String" MaxLength="5"/>
+    <Property Name="WBSElement" Type="Edm.String" MaxLength="24"/>
+    <Property Name="ManufacturingOrder" Type="Edm.String" MaxLength="12"/>
+    <Property Name="ManufacturingOrderItem" Type="Edm.String" MaxLength="4"/>
+    <Property Name="GoodsMovementRefDocType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="GoodsMovementReasonCode" Type="Edm.String" MaxLength="4"/>
+    <Property Name="Delivery" Type="Edm.String" MaxLength="10"/>
+    <Property Name="DeliveryItem" Type="Edm.String" MaxLength="6"/>
+    <Property Name="AccountAssignmentCategory" Type="Edm.String" MaxLength="1"/>
+    <Property Name="CostCenter" Type="Edm.String" MaxLength="10"/>
+    <Property Name="ControllingArea" Type="Edm.String" MaxLength="4"/>
+    <Property Name="CostObject" Type="Edm.String" MaxLength="12"/>
+    <Property Name="GLAccount" Type="Edm.String" MaxLength="10"/>
+    <Property Name="FunctionalArea" Type="Edm.String" MaxLength="16"/>
+    <Property Name="ProfitabilitySegment" Type="Edm.String" MaxLength="10"/>
+    <Property Name="ProfitCenter" Type="Edm.String" MaxLength="10"/>
+    <Property Name="MasterFixedAsset" Type="Edm.String" MaxLength="12"/>
+    <Property Name="FixedAsset" Type="Edm.String" MaxLength="4"/>
+    <Property Name="MaterialBaseUnitISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="MaterialBaseUnitSAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="MaterialBaseUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="QuantityInBaseUnit" Type="Edm.Decimal"/>
+    <Property Name="EntryUnitISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="EntryUnitSAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="EntryUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="QuantityInEntryUnit" Type="Edm.Decimal"/>
+    <Property Name="CompanyCodeCurrency" Type="Edm.String" MaxLength="5"/>
+    <Property Name="GdsMvtExtAmtInCoCodeCrcy" Type="Edm.Decimal"/>
+    <Property Name="SlsPrcAmtInclVATInCoCodeCrcy" Type="Edm.Decimal"/>
+    <Property Name="FiscalYear" Type="Edm.String" MaxLength="4"/>
+    <Property Name="FiscalYearPeriod" Type="Edm.String" MaxLength="7"/>
+    <Property Name="FiscalYearVariant" Type="Edm.String" MaxLength="2"/>
+    <Property Name="IssgOrRcvgMaterial" Type="Edm.String" MaxLength="40"/>
+    <Property Name="IssgOrRcvgBatch" Type="Edm.String" MaxLength="10"/>
+    <Property Name="IssuingOrReceivingPlant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="IssuingOrReceivingStorageLoc" Type="Edm.String" MaxLength="4"/>
+    <Property Name="IssuingOrReceivingStockType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="IssgOrRcvgSpclStockInd" Type="Edm.String" MaxLength="1"/>
+    <Property Name="IssuingOrReceivingValType" Type="Edm.String" MaxLength="10"/>
+    <Property Name="IsCompletelyDelivered" Type="Edm.Boolean"/>
+    <Property Name="MaterialDocumentItemText" Type="Edm.String" MaxLength="50"/>
+    <Property Name="GoodsRecipientName" Type="Edm.String" MaxLength="12"/>
+    <Property Name="UnloadingPointName" Type="Edm.String" MaxLength="25"/>
+    <Property Name="ShelfLifeExpirationDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ManufactureDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="SerialNumbersAreCreatedAutomly" Type="Edm.Boolean"/>
+    <Property Name="Reservation" Type="Edm.String" MaxLength="10"/>
+    <Property Name="ReservationItem" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ReservationItemRecordType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ReservationIsFinallyIssued" Type="Edm.Boolean"/>
+    <Property Name="SpecialStockIdfgSalesOrder" Type="Edm.String" MaxLength="10"/>
+    <Property Name="SpecialStockIdfgSalesOrderItem" Type="Edm.String" MaxLength="6"/>
+    <Property Name="SpecialStockIdfgWBSElement" Type="Edm.String" MaxLength="24"/>
+    <Property Name="IsAutomaticallyCreated" Type="Edm.String" MaxLength="1"/>
+    <Property Name="MaterialDocumentLine" Type="Edm.String" MaxLength="6"/>
+    <Property Name="MaterialDocumentParentLine" Type="Edm.String" MaxLength="6"/>
+    <Property Name="HierarchyNodeLevel" Type="Edm.String" MaxLength="2"/>
+    <Property Name="GoodsMovementIsCancelled" Type="Edm.Boolean"/>
+    <Property Name="ReversedMaterialDocumentYear" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ReversedMaterialDocument" Type="Edm.String" MaxLength="10"/>
+    <Property Name="ReversedMaterialDocumentItem" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ReferenceDocumentFiscalYear" Type="Edm.String" MaxLength="4"/>
+    <Property Name="InvtryMgmtRefDocumentItem" Type="Edm.String" MaxLength="4"/>
+    <Property Name="InvtryMgmtReferenceDocument" Type="Edm.String" MaxLength="10"/>
+    <Property Name="MaterialDocumentPostingType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="InventoryUsabilityCode" Type="Edm.String" MaxLength="1"/>
+    <Property Name="EWMWarehouse" Type="Edm.String" MaxLength="4"/>
+    <Property Name="EWMStorageBin" Type="Edm.String" MaxLength="18"/>
+    <Property Name="HandlingUnitExternalID" Type="Edm.String" MaxLength="20"/>
+    <Property Name="DebitCreditCode" Type="Edm.String" MaxLength="1"/>
+    <NavigationProperty Name="to_MaterialDocumentHeader" Relationship="API_MATERIAL_DOCUMENT_SRV.assoc_A_MaterialDocumentItem_to_MaterialDocumentHeader" FromRole="FromRole_assoc_A_MaterialDocumentItem_to_MaterialDocumentHeader" ToRole="ToRole_assoc_A_MaterialDocumentItem_to_MaterialDocumentHeader"/>
+   </EntityType>
+   <Association Name="assoc_A_MaterialDocumentHeader_to_MaterialDocumentItem">
+    <End Type="API_MATERIAL_DOCUMENT_SRV.A_MaterialDocumentHeaderType" Multiplicity="1" Role="FromRole_assoc_A_MaterialDocumentHeader_to_MaterialDocumentItem"/>
+    <End Type="API_MATERIAL_DOCUMENT_SRV.A_MaterialDocumentItemType" Multiplicity="*" Role="ToRole_assoc_A_MaterialDocumentHeader_to_MaterialDocumentItem"/>
+   </Association>
+   <Association Name="assoc_A_MaterialDocumentItem_to_MaterialDocumentHeader">
+    <End Type="API_MATERIAL_DOCUMENT_SRV.A_MaterialDocumentItemType" Multiplicity="1" Role="FromRole_assoc_A_MaterialDocumentItem_to_MaterialDocumentHeader"/>
+    <End Type="API_MATERIAL_DOCUMENT_SRV.A_MaterialDocumentHeaderType" Multiplicity="1" Role="ToRole_assoc_A_MaterialDocumentItem_to_MaterialDocumentHeader"/>
+   </Association>
+   <EntityContainer Name="API_MATERIAL_DOCUMENT_SRV_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="json">
+    <EntitySet Name="A_MaterialDocumentHeader" EntityType="API_MATERIAL_DOCUMENT_SRV.A_MaterialDocumentHeaderType"/>
+    <EntitySet Name="A_MaterialDocumentItem" EntityType="API_MATERIAL_DOCUMENT_SRV.A_MaterialDocumentItemType"/>
+    <AssociationSet Name="assoc_A_MaterialDocumentHeader_to_MaterialDocumentItemSet" Association="API_MATERIAL_DOCUMENT_SRV.assoc_A_MaterialDocumentHeader_to_MaterialDocumentItem"><End EntitySet="A_MaterialDocumentHeader" Role="FromRole_assoc_A_MaterialDocumentHeader_to_MaterialDocumentItem"/><End EntitySet="A_MaterialDocumentItem" Role="ToRole_assoc_A_MaterialDocumentHeader_to_MaterialDocumentItem"/></AssociationSet>
+    <AssociationSet Name="assoc_A_MaterialDocumentItem_to_MaterialDocumentHeaderSet" Association="API_MATERIAL_DOCUMENT_SRV.assoc_A_MaterialDocumentItem_to_MaterialDocumentHeader"><End EntitySet="A_MaterialDocumentItem" Role="FromRole_assoc_A_MaterialDocumentItem_to_MaterialDocumentHeader"/><End EntitySet="A_MaterialDocumentHeader" Role="ToRole_assoc_A_MaterialDocumentItem_to_MaterialDocumentHeader"/></AssociationSet>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>
