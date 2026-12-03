@@ -2,7 +2,8 @@
  * sap-s4hana as a plant simulator: the OData V2 system (src/server.mjs) on PROTOCOL_PORT (8000, the ICM HTTP port),
  * inside the simulator framework so it gets the config UI on UI_PORT (8080) like every other sim: power, comm loss,
  * latency and protocol-error faults, scenarios, KPI tags, the client list and the protocol log, plus its own
- * object browser (/api/s4/*, src/routes.mjs) and OData console.
+ * object browser (/api/s4/*, src/routes.mjs) and OData console, and the plant's own SAP users working in the
+ * background (src/activity.mjs) so the data keeps moving.
  *
  * `node src/server.mjs` still runs the OData system alone, without the UI.
  *
@@ -21,6 +22,7 @@ import { start, parseUsers } from './server.mjs';
 import { ODATA_ROOT } from './odata.mjs';
 import { errorBody, ODataError } from './edm.mjs';
 import { s4Routes, kpis, Activity } from './routes.mjs';
+import { PlantActivity, ACTIVITY_DEFAULTS as AD } from './activity.mjs';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const env = process.env;
@@ -40,7 +42,12 @@ export const meta = {
   settingsFields: [
     { key: 'sid', label: 'System ID (SID)', type: 'text', mono: true, hint: 'SAP_SID overrides; applies on restart' },
     { key: 'client', label: 'Client', type: 'text', mono: true, hint: '?sap-client= must match. SAP_CLIENT overrides; applies on restart' },
-    { key: 'host', label: 'Host name', type: 'text', mono: true }
+    { key: 'host', label: 'Host name', type: 'text', mono: true },
+    { key: 'activity', label: 'Live activity', type: 'bool', hint: 'Planners, operators, warehouse and shipping users create, release and confirm orders, post goods movements, move bins and ship deliveries in the background' },
+    { key: 'activityIntervalS', label: 'Seconds between activity steps', type: 'number', hint: `One piece of work per step; divided by the time acceleration. Default ${AD.activityIntervalS}` },
+    { key: 'activityMaxOpenOrders', label: 'Open production orders (max)', type: 'number', hint: `New orders are created up to this many open ones. Default ${AD.activityMaxOpenOrders}` },
+    { key: 'activityMaxOpenDeliveries', label: 'Open outbound deliveries (max)', type: 'number', hint: `Default ${AD.activityMaxOpenDeliveries}` },
+    { key: 'activityKeepDone', label: 'Completed orders / deliveries kept', type: 'number', hint: `Older ones the activity made are archived (removed) with their documents. Seed data is never removed. Default ${AD.activityKeepDone}` }
   ],
   endpoints: sim => {
     const p = env.ADVERTISE_PORT || env.PROTOCOL_PORT || 8000;
@@ -62,6 +69,9 @@ export function validateSettings(s) {
   const errs = [];
   if (s.client !== undefined && !/^\d{3}$/.test(String(s.client))) { errs.push('client must be 3 digits'); }
   if (s.sid !== undefined && !/^[A-Z][A-Z0-9]{2}$/.test(String(s.sid))) { errs.push('sid must be 3 characters, letter first'); }
+  if (s.activityIntervalS !== undefined && !(+s.activityIntervalS >= 1)) { errs.push('activityIntervalS must be at least 1'); }
+  for (const k of ['activityMaxOpenOrders', 'activityMaxOpenDeliveries']) { if (s[k] !== undefined && !(Number.isInteger(+s[k]) && +s[k] >= 0)) { errs.push(`${k} must be a whole number >= 0`); } }
+  if (s.activityKeepDone !== undefined && !(Number.isInteger(+s.activityKeepDone) && +s.activityKeepDone >= 10)) { errs.push('activityKeepDone must be a whole number >= 10'); }
   if (s.users !== undefined) {
     if (!Array.isArray(s.users)) { errs.push('users must be a list'); } else {
       s.users.forEach((u, i) => {
@@ -134,8 +144,33 @@ export async function main(overrides = {}) {
   });
   console.log(`[sap-s4hana] ${srv.engine.services().length} OData V2 services under ${ODATA_ROOT} on :${srv.port}`);
   const stopKpis = kpis(sim, () => srv, activity);
-  const shutdown = async () => { stopKpis(); clearInterval(sweep); for (const r of remotes.values()) { r.client.close(); } await srv.stop(); await ctx.shutdown(); };
-  return { ...ctx, server: srv, activity, shutdown };
+
+  /* the plant's own SAP users: one step every activityIntervalS / time acceleration, while the system runs */
+  const plant = new PlantActivity({
+    world: () => srv.world.S,
+    settings: () => sim.cfg.settings,
+    rng: () => sim.rng.next(),
+    note: n => {
+      activity.background(n);
+      if (sim.log.on) { sim.log.add({ dir: n.ok ? 'info' : 'error', summary: `${n.user}: ${n.text}` }); }
+    }
+  });
+  let timer = null, stopped = false;
+  const loop = () => {
+    if (stopped) { return; }
+    const c = plant.cfg();
+    const l = sim.link();
+    if (c.activity && l.powered && l.running && overrides.activity !== false) { try { plant.step(); } catch (err) { console.error('[sap-s4hana] activity', err); } }
+    const tf = Math.max(0.01, +sim.cfg.device?.timeFactor || 1);
+    timer = setTimeout(loop, Math.max(250, (+c.activityIntervalS || AD.activityIntervalS) * 1000 / tf));
+    timer.unref?.();
+  };
+  timer = setTimeout(loop, 2000);
+  timer.unref?.();
+  activity.plant = plant;
+
+  const shutdown = async () => { stopped = true; clearTimeout(timer); stopKpis(); clearInterval(sweep); for (const r of remotes.values()) { r.client.close(); } await srv.stop(); await ctx.shutdown(); };
+  return { ...ctx, server: srv, activity, plant, shutdown };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

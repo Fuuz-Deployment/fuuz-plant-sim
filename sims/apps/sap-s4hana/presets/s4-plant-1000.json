@@ -1,6 +1,6 @@
 {
   "title": "S/4HANA production (S4H/100)",
-  "description": "SAP S/4HANA (on-premise style) system S4H, client 100: plant 1000 brake plant (same master data, orders and stock as the sap-ecc simulator) behind the released OData V2 APIs, with embedded EWM warehouse 1010 managing storage location 0003. Users RFC_FUUZ (full) and RFC_READ (read only).",
+  "description": "SAP S/4HANA (on-premise style) system S4H, client 100: plant 1000 brake plant (same master data, orders and stock as the sap-ecc simulator) behind the released OData V2 APIs, with embedded EWM warehouse 1010 managing storage location 0003. Live activity: planners, operators, warehouse and shipping users keep the orders, stock, bins and deliveries moving. Users RFC_FUUZ (full) and RFC_READ (read only).",
   "device": {
     "name": "S4-S4H",
     "description": "SAP S/4HANA S4H, client 100, plant 1000, EWM warehouse 1010",
@@ -30,7 +30,12 @@
         "password": "Fuuz-Sim-1",
         "role": "read"
       }
-    ]
+    ],
+    "activity": true,
+    "activityIntervalS": 20,
+    "activityMaxOpenOrders": 6,
+    "activityMaxOpenDeliveries": 3,
+    "activityKeepDone": 100
   },
   "model": {
     "initial": "Running",
