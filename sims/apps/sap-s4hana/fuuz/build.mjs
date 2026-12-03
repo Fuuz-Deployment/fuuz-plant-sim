@@ -62,8 +62,10 @@ export const PRELUDE = `
   $http := function($method, $path, $headers, $body) { (
     $x := $executeDeviceFunction({ "deviceId": ${Q(DEVICE)}, "functionId": "HTTPRequest", "functionTimeoutSeconds": ${+cfg.timeoutSeconds || 30},
       "request": $merge([{ "type": $method, "path": $path, "headers": $headers, "responseType": "text" }, $exists($body) ? { "data": $string($body) } : {}]) });
-    $x.error ? $error($method & " " & $path & ": " & ($type($x.error) = "string" ? $x.error : ($exists($x.error.message) ? $x.error.message : $string($x.error)))) : (
-      $res := $x.response;
+    /* the HTTP Client driver answers a non-2xx status as an HttpError with the response in error.jse_info.response */
+    $er := $type($x.error) = "object" and $exists($x.error.jse_info.response.statusCode) ? $x.error.jse_info.response : undefined;
+    $x.error and $not($exists($er)) ? $error($method & " " & $path & ": " & ($type($x.error) = "string" ? $x.error : ($exists($x.error.message) ? $x.error.message : $string($x.error)))) : (
+      $res := $exists($er) ? $er : $x.response;
       $text := $type($res.body) = "string" ? $res.body : ($type($res.data) = "string" ? $res.data : undefined);
       $obj := $type($res.body) = "object" ? $res.body : ($type($res.data) = "object" ? $res.data :
         ($exists($text) and $substring($trim($text), 0, 1) = "{" ? $eval($text) : undefined));

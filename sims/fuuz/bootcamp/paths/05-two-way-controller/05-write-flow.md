@@ -40,7 +40,7 @@ writes, then reads the set point back to prove the PLC took it.
        "request": [{ "tag": "Line.SpeedSP", "type": "REAL" }] });
      $back := $append([], $r.response)[tagName = "Line.SpeedSP"][0].tagValue;
      {
-       "course": "controller", "kind": "plcWrite", "ok": $not($exists($w.error)) and $not($exists($r.error)),
+       "course": "controller", "kind": "plcWrite", "ok": ($w.error = null or $not($exists($w.error))) and ($r.error = null or $not($exists($r.error))),
        "data": { "requested": $sp, "readBack": $back, "error": $exists($w.error) ? $w.error : $r.error }
      }
    )

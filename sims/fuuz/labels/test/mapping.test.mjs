@@ -1,12 +1,14 @@
 /* the native Data Mappings: mappings/*.json is what the Fuuz Data Mapper saved for formats/mappings.mjs, and it still
  * gives the values the editor recorded for the sample (tools/mappings.mjs import checks the same at import time) */
 import test from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { MAPPINGS } from '../formats/mappings.mjs';
 import { FORMATS } from '../formats/index.mjs';
 import { SEEDS } from '../src/flows.mjs';
 import { dataMappings } from '../build.mjs';
-import { runMapping, formatDate, specGraph, schemaOf, mappingFlow } from '../lib/mapping.mjs';
+import { runMapping, formatDate, specGraph, schemaOf, mappingFlow, fitToSchema } from '../lib/mapping.mjs';
+import { allFlows } from '../src/flows.mjs';
 import { sampleInput } from '../tools/mappings.mjs';
 
 const canon = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]));
@@ -40,9 +42,9 @@ for (const dm of dataMappings()) {
   });
 }
 
-test('mapping flow: Request -> try (Prepare?) -> Data Mapping -> { values }; a failure answers { values: {}, error }', () => {
+test('mapping flow: Request -> try (Prepare?) -> Fit -> Data Mapping -> { values }; a failure answers { values: {}, error }', () => {
   const vin = mappingFlow(MAPPINGS.find(m => m.flowId === 'labelMapVinTag'), 'simsLabels');
-  assert.deepEqual(vin.nodes.map(n => n.type), ['request', 'tryCatch', 'response', 'transform', 'dataMapping', 'response']);
+  assert.deepEqual(vin.nodes.map(n => n.type), ['request', 'tryCatch', 'response', 'transform', 'setContext', 'javascriptTransform', 'dataMapping', 'response']);
   assert.deepEqual(vin.nodes.find(n => n.type === 'dataMapping').data.dataMappingId, { id: 'labelMap_VinTag', name: 'Label: VIN tag (Spartanburg)' });
   const milk = mappingFlow(MAPPINGS.find(m => m.flowId === 'labelMapMilkCase'), 'simsLabels');
   assert.ok(!milk.nodes.some(n => n.id === 'prep'), 'no Prepare step when the Data Mapper does it all');
@@ -53,4 +55,33 @@ test('formatDate: the moment tokens the mappings use, in UTC', () => {
   assert.equal(formatDate('2026-12-24T14:05:00.000Z', 'MMM DD YYYY'), 'Dec 24 2026');
   assert.equal(formatDate('2026-12-03T14:05:00.000Z', '[D]YYDDDD[F1]'), 'D26337F1');
   assert.equal(formatDate('nope', 'YYYY'), null);
+});
+
+/* a live gateway event is not the sample: the OPC UA count arrives without a routing key and the payload can be the
+   node's object. The Data Mapping node rejects an input that fails its schema, which stopped every signal label. */
+test('fitToSchema: a live event passes the input schema and maps to the same values as the sample', async () => {
+  const milk = MAPPINGS.find(m => m.flowId === 'labelMapMilkCase');
+  const doc = JSON.parse(fs.readFileSync(new URL('../mappings/labelMapMilkCase.json', import.meta.url), 'utf8'));
+  const sample = await sampleInput(milk);
+  const live = { ...sample, subscription: null, routingKey: null, value: String(sample.value), payload: { value: sample.value, nodeId: 'ns=1;s=x' }, count: sample.count };
+  const fitted = fitToSchema(live, doc.mapping.inputSchema);
+  assert.equal(fitted.routingKey, undefined, 'a null routing key is left out');
+  assert.equal(fitted.payload, undefined, 'an object payload where the schema wants a number is left out');
+  assert.equal(fitted.value, sample.value, 'numeric text becomes the number the schema wants');
+  assert.equal(canon(runMapping(doc.mapping, fitted)), canon(runMapping(doc.mapping, sample)));
+  assert.deepEqual(fitToSchema({ a: 12, b: true, c: 'x', d: [1, '2', 'z'] },
+    { type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' }, c: { type: 'integer' }, d: { type: 'array', items: { type: 'integer' } } } }),
+    { a: '12', b: 'true', d: [1, 2] });
+});
+
+test('the Fit node runs fitToSchema on the kept event (the deployed JavaScript, run here)', () => {
+  const doc = JSON.parse(fs.readFileSync(new URL('../mappings/labelMapMilkCase.json', import.meta.url), 'utf8'));
+  const flow = allFlows().find(f => f.id === 'labelMapMilkCase');
+  const fit = flow.nodes.find(n => n.id === 'fit');
+  assert.equal(flow.nodes.find(n => n.id === 'keep').data.nextNodes[0], 'fit');
+  assert.equal(fit.data.nextNodes[0], 'map');
+  const ev = { device: 'simsFoodPlantOpcua', subscription: null, routingKey: null, value: 40001, count: '40001', fields: {} };
+  const run = new Function('$state', fit.data.transform);
+  assert.deepEqual(run({ context: { ev } }), fitToSchema(ev, doc.mapping.inputSchema));
+  assert.deepEqual(run({ context: { ev: null } }), {});
 });

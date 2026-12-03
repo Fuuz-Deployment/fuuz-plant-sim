@@ -445,6 +445,9 @@ export function labelsDesignApi() {
   return { id: ID.api, header: header(ID.api, 'Screen', 'Labels: the Label Designs screen API. { action: list | get | lookups | save | setActive | preview | print | seed, ... }. Label designs are DocumentDesign + DocumentDesignVersion (engine zpl-handlebars) with DocumentDesign custom fields; history is DocumentRender.'), nodes };
 }
 
+/* the input schema the Data Mapper saved for a design's mapping (mappings/<flowId>.json) */
+const inputSchemaOf = m => JSON.parse(fs.readFileSync(path.join(HERE, '..', 'mappings', `${m.flowId}.json`), 'utf8')).mapping.inputSchema;
+
 export function allFlows() {
-  return [labelsPrint(), labelsOnSignal(), labelsSeed(), labelsDesignApi(), ...SOURCES.map(signalFlow), ...MAPPINGS.map(m => mappingFlow(m, MODULE))];
+  return [labelsPrint(), labelsOnSignal(), labelsSeed(), labelsDesignApi(), ...SOURCES.map(signalFlow), ...MAPPINGS.map(m => mappingFlow(m, MODULE, inputSchemaOf(m)))];
 }
