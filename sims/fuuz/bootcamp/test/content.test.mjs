@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { loadCourses, nameItOf, withoutNameIt, splitFrontMatter } from '../lib/content.mjs';
 import { markdownToHtml } from '../lib/markdown.mjs';
 import { CHECKS, cfg } from '../src/checks.mjs';
+import { build as buildHistorian } from '../../../apps/historian/fuuz/build.mjs';
+import { build as buildS4 } from '../../../apps/sap-s4hana/fuuz/build.mjs';
 import { PAGES, DEEP_LINK } from '../src/pages.mjs';
 import { content } from '../build.mjs';
 
@@ -141,8 +143,9 @@ test('the simulator packages, devices, subscriptions and flows the courses name 
     assert.ok(byDevice[device], `${id}: no package for ${device}`);
     assert.ok(byDevice[device].subscriptions.includes(key), `${id}: ${byDevice[device].pkg.id} has no subscription ${key}`);
   }
-  const historian = json('apps/historian/fuuz/dist/fuuz-historian.json');
-  const s4 = json('apps/sap-s4hana/fuuz/dist/fuuz-sap-s4hana.json');
+  /* built in memory: dist/ is not committed, so a fresh checkout has no fuuz-historian.json or fuuz-sap-s4hana.json */
+  const historian = buildHistorian();
+  const s4 = buildS4();
   const flowIds = new Set([...historian.flows, ...s4.flows].map(f => f.id));
   for (const sp of cfg.simPackages.filter(x => x.key === 'historian' || x.key === 'sapS4')) {
     for (const f of sp.flows) { assert.ok(flowIds.has(f), `${sp.id}: no flow ${f}`); }
