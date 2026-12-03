@@ -10,7 +10,10 @@ import { start, sleep } from './lib.mjs';
 const MAKE = ['Filling', 'Ripening', 'Setting', 'Cutting', 'Cooking', 'Stirring', 'Draining', 'CIP', 'Idle'];
 
 test('a vat batch goes through every phase in order; product flows downstream', async () => {
-  const ctx = await start({ timeFactor: 2000 });
+  // the plant publishes tags once per tick (250 ms real); at 2000x a tick is 500 sim s, and a late tick on a
+  // slow runner spans mozzarella's whole 600 s Cutting phase, so it is never seen. 500x keeps even a
+  // 1 s-late tick inside every phase.
+  const ctx = await start({ timeFactor: 500 });
   try {
     const { v, until } = ctx;
     const seen = [];
@@ -25,7 +28,7 @@ test('a vat batch goes through every phase in order; product flows downstream', 
       if (batch) { temps[ph] = Math.max(temps[ph] ?? -1, v('Vat6_Temp')); }
       counts.push(v('Pkg_GoodCount'));
       return batch && seen.length >= MAKE.length && ph === 'Idle';
-    }, 40000, 'vat 6 to finish a batch');
+    }, 90000, 'vat 6 to finish a batch');
     assert.deepEqual(seen, MAKE);
     assert.match(batch, /^MZ-\d{6}-V6-\d{2}$/);
     assert.ok(temps.Stirring > 40 && temps.Stirring < 42, `mozzarella cook temp ${temps.Stirring}`);
