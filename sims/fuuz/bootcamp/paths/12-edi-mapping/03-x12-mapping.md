@@ -4,7 +4,7 @@ minutes: 15
 page: dataMappings
 deepLink: /system/orchestration/dataMappings
 routeConfirmed: true
-screenshot: shots/10-edi-mapping/03-x12-mapping.png
+screenshot: shots/12-edi-mapping/03-x12-mapping.png
 shot:
   show: Data Mapper for bootcampEdiX12850ToOrder with the 850 transaction as the input schema, the For Each "Each line" node, the For Each and Filter pairs for the ship-to party and the requested date, the unit of measure lookup, the formulas and the date nodes, and the order row as the output schema.
   highlight: The For Each node "Each line" and the Filter "Ship-to party (N1 ST)".

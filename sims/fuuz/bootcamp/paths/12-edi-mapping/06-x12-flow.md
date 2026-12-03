@@ -4,7 +4,7 @@ minutes: 12
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
 routeConfirmed: true
-screenshot: shots/10-edi-mapping/06-x12-flow.png
+screenshot: shots/12-edi-mapping/06-x12-flow.png
 shot:
   show: Flow designer for bootcampEdiX12Inbound (System) with Request, EDI Translation "Read EDI", Set Context "Keep the interchange", Transform "The order", the Data Mapping node, Transform "Order and lines", Merge Context, Mutate "Save", Execute Flow "Acknowledge" and Response.
   highlight: The EDI Translation node "Read EDI" and the Data Mapping node.

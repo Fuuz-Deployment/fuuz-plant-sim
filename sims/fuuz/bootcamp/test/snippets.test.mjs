@@ -202,7 +202,7 @@ test('netctl commands in the cut and restore steps are well-formed JSON', () => 
 });
 
 test('EDI: the read interchange, the mappings, Order and lines, the upsert, the acknowledgement, and the course checks', async () => {
-  const D = '10-edi-mapping/';
+  const D = '12-edi-mapping/';
   const SOL = path.join(HERE, '..', 'solutions', 'edi');
   const sol = n => JSON.parse(fs.readFileSync(path.join(SOL, n + '.json'), 'utf8'));
   const file = n => fs.readFileSync(path.join(SOL, n), 'utf8').replace(/\r\n/g, '\n');

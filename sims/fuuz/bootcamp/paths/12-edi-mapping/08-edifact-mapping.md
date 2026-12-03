@@ -4,7 +4,7 @@ minutes: 10
 page: dataMappings
 deepLink: /system/orchestration/dataMappings
 routeConfirmed: true
-screenshot: shots/10-edi-mapping/08-edifact-mapping.png
+screenshot: shots/12-edi-mapping/08-edifact-mapping.png
 shot:
   show: Data Mapper for bootcampEdiOrdersToOrder with the ORDERS message as the input schema, the same output schema and nodes as the X12 mapping, and the For Each and Filter pairs for QTY 21 and PRI AAA.
   highlight: The For Each node on LINLoop and the Filter "Ordered quantity (QTY 21)".

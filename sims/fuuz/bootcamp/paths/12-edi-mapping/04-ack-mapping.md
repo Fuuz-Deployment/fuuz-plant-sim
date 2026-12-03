@@ -4,7 +4,7 @@ minutes: 10
 page: dataMappings
 deepLink: /system/orchestration/dataMappings
 routeConfirmed: true
-screenshot: shots/10-edi-mapping/04-ack-mapping.png
+screenshot: shots/12-edi-mapping/04-ack-mapping.png
 shot:
   show: Data Mapper for bootcampEdiOrderToAck with the stored order and now as the input, the two lookups, the three Date nodes and the constant, and the acknowledgement fields as the output.
   highlight: The Lookup "Acknowledgement type" and the Date node "control".

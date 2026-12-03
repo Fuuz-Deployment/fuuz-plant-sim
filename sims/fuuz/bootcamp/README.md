@@ -25,7 +25,7 @@ first version used.
 | 7 | Keyless web APIs | opcua-mes (+ internet) | Connection `bootcampOpenMeteo`, flow `bootcampWeatherFetch`; HTTP Client device `bootcampMesRestApi`, flow `bootcampMesStatusFetch` |
 | 8 | Event-driven notifications | enip-cheese | Channel `bootcampCheeseAlarms`, a recipient, Integration flow `bootcampAlarmNotifier` |
 | 9 | Cut the cord | opcua-mes, netctl | Store-and-forward subscription `bootcamp.simsMesOpcua.MesTimeBuffered`, Integration flow `bootcampCordRecorder` |
-| 10 | Extra credit: EDI mapping | none (the file is the flow payload) | Data mappings `bootcampEdiX12850ToOrder`, `bootcampEdiOrdersToOrder`, `bootcampEdiOrderToAck` with test cases; System flows `bootcampEdiAck`, `bootcampEdiX12Inbound`, `bootcampEdiEdifactInbound` |
+| 12 | Extra credit: EDI mapping | none (the file is the flow payload) | Data mappings `bootcampEdiX12850ToOrder`, `bootcampEdiOrdersToOrder`, `bootcampEdiOrderToAck` with test cases; System flows `bootcampEdiAck`, `bootcampEdiX12Inbound`, `bootcampEdiEdifactInbound` |
 
 `config.json` `learner[]` is the single list of every record a learner creates by hand. The tests hold each step's
 **Name it exactly** table to it, in both directions.

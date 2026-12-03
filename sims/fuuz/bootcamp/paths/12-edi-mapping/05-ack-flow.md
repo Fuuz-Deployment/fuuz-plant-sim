@@ -4,7 +4,7 @@ minutes: 12
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
 routeConfirmed: true
-screenshot: shots/10-edi-mapping/05-ack-flow.png
+screenshot: shots/12-edi-mapping/05-ack-flow.png
 shot:
   show: Flow designer for bootcampEdiAck (System) with Request, Set Context, Query "Order", Transform "Ack input", the Data Mapping node, Transform "Ack document", Merge Context "Keep the ack details", EDI Translation "Write EDI", Merge Context "Keep the ack", Mutate "Save the ack" and Response.
   highlight: The Data Mapping node and the EDI Translation node "Write EDI".

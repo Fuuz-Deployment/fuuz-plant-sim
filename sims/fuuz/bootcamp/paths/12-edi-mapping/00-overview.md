@@ -1,6 +1,6 @@
 ---
 course: edi
-number: 10
+number: 12
 courseTitle: "Extra credit: EDI mapping (X12 and EDIFACT)"
 summary: Turn a customer's X12 850 and EDIFACT ORDERS purchase orders into Fuuz order records with Data Mappings and data flows, and answer each with a 997 or CONTRL acknowledgement built from the stored records.
 sims: []

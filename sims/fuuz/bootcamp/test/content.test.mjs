@@ -1,4 +1,4 @@
-/* content.test.mjs: the ten courses in paths/ (nine plus the extra-credit EDI course) against the checks, the pages, config.json and the packages they rely on. */
+/* content.test.mjs: the courses in paths/ (nine, plus the extra-credit EDI course as number 12) against the checks, the pages, config.json and the packages they rely on. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,9 +19,9 @@ const courses = loadCourses(path.join(ROOT, 'paths'));
 const byId = Object.fromEntries(courses.map(c => [c.id, c]));
 const json = p => JSON.parse(fs.readFileSync(path.join(SIMS, p), 'utf8'));
 
-test('ten courses, numbered 1 to 10, each with its own check prefix', () => {
+test('ten courses, numbered 1 to 9 and 12 (EDI), each with its own check prefix', () => {
   assert.equal(courses.length, 10);
-  assert.deepEqual(courses.map(c => c.number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(courses.map(c => c.number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 12]);
   assert.deepEqual(courses.map(c => c.id), ['labels', 'oee', 'erp', 'historian', 'controller', 'mapping', 'webApi', 'notify', 'cord', 'edi']);
   for (const c of courses) {
     assert.ok(c.title && c.summary, c.folder);
