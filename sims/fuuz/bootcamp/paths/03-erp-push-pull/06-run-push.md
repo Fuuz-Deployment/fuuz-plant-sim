@@ -3,7 +3,7 @@ title: Post a confirmation
 minutes: 3
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/03-erp-push-pull/06-run-push.png
 shot:
   show: bootcampErpPushConfirmation run with payload order 1000003, operation 0010, yield 5; the Shape output shows ok true and a confirmation number.

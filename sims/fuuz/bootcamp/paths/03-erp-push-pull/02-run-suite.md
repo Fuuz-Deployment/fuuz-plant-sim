@@ -3,7 +3,7 @@ title: Run the sample suite
 minutes: 4
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/03-erp-push-pull/02-run-suite.png
 shot:
   show: Flow designer of simsSapS4SampleSuite after a run, the Response output showing passed 14, failed 0.

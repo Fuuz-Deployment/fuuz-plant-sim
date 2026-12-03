@@ -3,7 +3,7 @@ title: Create the data mapping
 minutes: 10
 page: dataMappings
 deepLink: /system/orchestration/dataMappings
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/06-data-mapping/03-create-mapping.png
 shot:
   show: Data mapping editor for bootcampPostingToProductionRecord with the input schema, the output schema and the mapping expression.

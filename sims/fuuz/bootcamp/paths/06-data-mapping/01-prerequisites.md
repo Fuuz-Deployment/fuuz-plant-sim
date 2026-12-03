@@ -3,7 +3,7 @@ title: Check the prerequisites
 minutes: 2
 page: installedPackages
 deepLink: /system/configuration/installedPackages
-routeConfirmed: false
+routeConfirmed: true
 check: mapping.prereqs
 ---
 This course needs the gateway online and the MQTT Factory package with its device `simsMqttFactory`.

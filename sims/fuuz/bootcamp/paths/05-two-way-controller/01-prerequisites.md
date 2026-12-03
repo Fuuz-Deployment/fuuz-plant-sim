@@ -3,7 +3,7 @@ title: Check the prerequisites
 minutes: 2
 page: installedPackages
 deepLink: /system/configuration/installedPackages
-routeConfirmed: false
+routeConfirmed: true
 check: controller.prereqs
 ---
 This course needs the gateway online, the ControlLogix package with its device `simsLogixL83e`, and the PLC

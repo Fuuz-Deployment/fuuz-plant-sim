@@ -3,7 +3,7 @@ title: Check the prerequisites
 minutes: 2
 page: installedPackages
 deepLink: /system/configuration/installedPackages
-routeConfirmed: false
+routeConfirmed: true
 check: cord.prereqs
 ---
 This course needs the gateway online, the OPC UA MES package with its device `simsMesOpcua`, and netctl.

@@ -3,7 +3,7 @@ title: Check the prerequisites
 minutes: 2
 page: installedPackages
 deepLink: /system/configuration/installedPackages
-routeConfirmed: false
+routeConfirmed: true
 check: erp.prereqs
 ---
 This course needs the gateway online, the Plant Sim SAP S/4HANA package with its device `simsSapS4`, and the

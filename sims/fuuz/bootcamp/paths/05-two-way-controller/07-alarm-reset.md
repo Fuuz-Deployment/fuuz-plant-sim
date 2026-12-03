@@ -3,7 +3,7 @@ title: Reset an alarm from Fuuz
 minutes: 8
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/05-two-way-controller/07-alarm-reset.png
 shot:
   show: bootcampPlcResetAlarms output with before 120 and after 0; the simulator's Alarms page beside it with Infeed conveyor jam cleared.

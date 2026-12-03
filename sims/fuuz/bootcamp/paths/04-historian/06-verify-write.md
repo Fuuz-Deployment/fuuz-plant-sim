@@ -3,7 +3,7 @@ title: Check the values arrive
 minutes: 4
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/04-historian/06-verify-write.png
 shot:
   show: simsHistorianLatest run with payload site DETROIT and tags SILO01.LevelFromFuuz; the output shows a value with source fuuz and a timestamp from the last minute.

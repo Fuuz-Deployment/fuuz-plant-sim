@@ -3,7 +3,7 @@ title: Create the Open-Meteo connection
 minutes: 5
 page: connections
 deepLink: /system/integration/connections
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/07-web-apis/03-connection.png
 shot:
   show: New connection form with name bootcampOpenMeteo, the HTTP connector, URL https://api.open-meteo.com and no authentication.

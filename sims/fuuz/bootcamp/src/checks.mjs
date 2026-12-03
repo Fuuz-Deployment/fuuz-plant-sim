@@ -17,11 +17,12 @@
  * BootcampEvidence row { course, kind, key, ok, data, sourceTime, receivedAt } that the checks read.
  */
 import fs from 'node:fs';
+import { readConfig } from '../../gateway.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'config.json'), 'utf8'));
+export const cfg = readConfig(path.join(HERE, '..', 'config.json'));
 const Q = JSON.stringify;
 const P = cfg.printer;
 const S = cfg.subscriptions;
@@ -310,7 +311,7 @@ def('webApi.weather', { title: 'Weather fetched', fix: 'Run bootcampWeatherFetch
   expr: `( $e := ${ev('webApi', 'webWeather')}[ok = true and $type(data.temperatureC) = "number"][0];
   $exists($e) ? ${pass('"Bardstown: " & $string($e.data.temperatureC) & " °C, " & $string($e.data.humidity) & " % RH at " & $string($e.data.observedAt) & "."')} :
   ${fail('"No weather recorded yet."')} )` });
-def('webApi.device', { title: 'Device bootcampMesRestApi', fix: 'Create the HTTP Client device bootcampMesRestApi, base URL http://172.30.0.12:8080, on plant-sim-gateway.',
+def('webApi.device', { title: 'Device bootcampMesRestApi', fix: `Create the HTTP Client device bootcampMesRestApi, base URL http://172.30.0.12:8080, on ${cfg.gateway}.`,
   expr: `( $d := f.devices[id = "bootcampMesRestApi"][0];
   $not($exists($d)) ? ${fail('"There is no device bootcampMesRestApi yet."', Q(['Device bootcampMesRestApi']))} :
   $not($d.deviceDriverId = "HTTPClient") ? ${fail('"bootcampMesRestApi uses the driver " & $string($d.deviceDriverId) & ", not HTTP Client."')} :

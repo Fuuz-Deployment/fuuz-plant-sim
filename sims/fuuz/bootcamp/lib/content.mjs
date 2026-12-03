@@ -10,6 +10,7 @@
  * record the step has the learner create; the viewer shows it as a box with copy buttons.
  */
 import fs from 'node:fs';
+import { retarget } from '../../gateway.mjs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { markdownToHtml } from './markdown.mjs';
@@ -58,7 +59,7 @@ export function loadCourses(root) {
     if (bad.length) { throw new Error(`${dir}: file names must be <nn>-<step>.md: ${bad.join(', ')}`); }
     const steps = files.map(f => {
       const [, nn, slug] = STEP_FILE.exec(f);
-      const { meta, body } = splitFrontMatter(fs.readFileSync(path.join(root, dir, f), 'utf8'), `${dir}/${f}`);
+      const { meta, body } = splitFrontMatter(retarget(fs.readFileSync(path.join(root, dir, f), 'utf8')), `${dir}/${f}`);
       return { file: `${dir}/${f}`, number: +nn, key: slug, meta, body };
     });
     const ov = steps[0];

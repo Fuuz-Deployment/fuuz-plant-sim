@@ -3,7 +3,7 @@ title: Add a test case and deploy
 minutes: 8
 page: dataMappings
 deepLink: /system/orchestration/dataMappings
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/06-data-mapping/04-test-case.png
 shot:
   show: The Test Cases tab of bootcampPostingToProductionRecord with asmZeroOneSample passing (green), and the Deploy button.

@@ -17,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const zpl = f => fs.readFileSync(path.join(HERE, f), 'utf8').replace(/\r\n/g, '\n');
-export const GATEWAY = 'plant-sim-gateway';
+import { GATEWAY } from '../../gateway.mjs';
+export { GATEWAY };
 export const TENANT = 'tenant';
 /* the routing key a gateway message carries (fuuz/native/logix.mjs bindingKey; the last segment is the subscription key) */
 export const routingKey = (driverType, driver, device, subType, key) => `mfgx.tenant.${TENANT}.deviceSubscription.${driverType}.${driver}.${device}.${GATEWAY}.${subType}.sims.${device}.${key}`;

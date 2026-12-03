@@ -3,7 +3,7 @@ title: Switch on the filler signal flow
 minutes: 3
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/01-print-a-label/08-activate-flow.png
 shot:
   show: Data Flows list filtered on labelsSignal, with labelsSignalFoodPlantOpcua open and its Active switch on.

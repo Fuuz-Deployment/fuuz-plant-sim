@@ -2,8 +2,8 @@
 title: Create the store-and-forward subscription
 minutes: 6
 page: deviceSubscriptions
-deepLink: /system/internetOfThings/deviceSubscriptions
-routeConfirmed: false
+deepLink: /system/internetOfThings/devices/simsMesOpcua?component=DeviceSubscriptionNestedTable
+routeConfirmed: true
 screenshot: shots/09-cut-the-cord/03-sf-subscription.png
 shot:
   show: New device subscription form with id bootcamp.simsMesOpcua.MesTimeBuffered, device simsMesOpcua on plant-sim-gateway, type Node Values, the configuration JSON with storeAndForward true, update frequency 1.
@@ -12,8 +12,8 @@ check: cord.subscription
 ---
 ## Steps
 
-1. Click **Open Device Subscriptions**, then **New**.
-2. Fill in the values in **Name it exactly**. Pick the device `simsMesOpcua` on `plant-sim-gateway`.
+1. Click **Open Device Subscriptions**. It opens the **Subscriptions** tab of the device `simsMesOpcua`. Click **Create**.
+2. Fill in the values in **Name it exactly**. For **Device Gateway Device**, pick `plant-sim-gateway.simsMesOpcua` (the device on `plant-sim-gateway`).
 3. Paste the configuration JSON as is. The two settings that matter:
    - `storeAndForward: true` buffers values on the gateway while the cloud is unreachable.
    - `continuousValues: true` sends every reading, not only changes. The clock changes every second anyway; this

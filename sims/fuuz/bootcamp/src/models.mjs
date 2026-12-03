@@ -12,11 +12,12 @@
  * models from DataModel + DataModelVersion selections.
  */
 import fs from 'node:fs';
+import { readConfig } from '../../gateway.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const cfg = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'config.json'), 'utf8'));
+const cfg = readConfig(path.join(HERE, '..', 'config.json'));
 
 const fld = (name, type, extra = {}) => ({ name, type, metadata: extra });
 const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
@@ -47,7 +48,7 @@ export const MODELS = SPECS.map(s => {
     dataModel: { id, name: s.name, description: s.description, dataModelKindId: 'reference', dataModelTypeId: s.type, moduleId: cfg.module },
     version: { number: '1', description: `${cfg.package.version}: ${s.description}`, dataModelTypeId: s.type, modelDefinition: {
       name: s.name, description: s.description, kind: 'Reference', fields: s.fields,
-      metadata: { mfgx: { module: { id: cfg.module, group: { id: cfg.moduleGroup.id } }, exposed: true, labelField: s.label, idField: 'id',
+      metadata: { mfgx: { module: { id: cfg.module, group: { id: cfg.moduleGroup.id } }, exposed: true, labelField: s.label,
         mutations: { create: true, update: true, del: true },
         indices: s.indices.map(([f, unique]) => ({ name: `${id}${f[0].toUpperCase()}${f.slice(1)}`, fields: [f], unique })) },
         mongo: { collection: id }, graphql: { type: 'Object' } } } }

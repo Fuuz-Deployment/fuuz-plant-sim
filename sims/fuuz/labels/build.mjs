@@ -16,13 +16,14 @@
  *   printer                   the printer device the learner creates (not shipped)
  */
 import fs from 'node:fs';
+import { readConfig } from '../gateway.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allFlows, SEEDS, signalFlowId, CORE_SRC } from './src/flows.mjs';
 import { SOURCES, subscriptionId, GATEWAY } from './formats/index.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'));
+export const cfg = readConfig(path.join(HERE, 'config.json'));
 const read = p => fs.readFileSync(path.join(HERE, p), 'utf8').replace(/\r\n/g, '\n');
 
 /* DocumentDesign custom fields: the document metadata the MES Label Designer also writes (same api names), plus the

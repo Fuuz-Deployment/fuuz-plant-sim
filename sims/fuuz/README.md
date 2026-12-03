@@ -80,6 +80,31 @@ Cheese shares `tagValues` with Logix, Distillery shares `modbusValues` with Robo
 `mqttTopics` with MQTT Factory. In a tenant that already has any of those, install the package and then create its
 subscriptions with `createDeviceSubscription` (`node ../tools/fuuz-wire.mjs --only <device> --emit <dir>`).
 
+## Another gateway id
+
+A gateway's id is fixed when it is paired, so a tenant whose gateway is not `plant-sim-gateway` needs the packages
+rebuilt for its id. Three tools, all in this folder:
+
+| Tool | What it does |
+|---|---|
+| `gateway.mjs` | `SIMS_GATEWAY=<id>` makes every build that reads its `config.json` through it (Labels, Historian, S/4HANA, Bootcamp 301) and the Bootcamp course text name that gateway. Unset, nothing changes. |
+| `retarget-gateway.mjs` | Copies exported `.fuuz` files with `plant-sim-gateway` and `sims-logix-gateway` replaced by the new id. Same name and version, so later upgrades apply. `--drop-models` leaves out records another package already installed. |
+| `tenant-emit.mjs` | For packages with no `.fuuz` export yet: one GraphQL document per build (`<name>.graphql` + `.variables.json`) to run in the tenant's API Explorer, plus `<name>.datamodels.json` for the MCP data model tool. Keep its output outside the repository: device headers carry the simulators' passwords. |
+
+```powershell
+node retarget-gateway.mjs --gateway bootcamp-gw --out <dir> "<path>/Plant Sim OPC UA MES@1.3.1.fuuz"
+$env:SIMS_GATEWAY = 'bootcamp-gw'; node tenant-emit.mjs --out <dir> labels/build.mjs ../apps/historian/fuuz/build.mjs ../apps/sap-s4hana/fuuz/build.mjs bootcamp/build.mjs
+```
+
+Used for bootcamp301Sandbox (gateway `bootcamp-gw`) on 2026-12-03; see
+[bootcamp/README.md](bootcamp/README.md#installed-in-bootcamp301sandbox-2026-12-03).
+
+**Known issue there:** after Food Plant had installed the shared Plant Simulators access records, every later package
+failed updating them: "Cannot query field \"newDate\" on type \"AccessControlPolicy_CustomFieldsNode\"". The schema lists
+a custom field `newDate` on AccessControlPolicy that has no DataModelCustomField record. The other packages were
+installed with `--drop-models AccessControlPolicy,AccessControlPolicyGroup,AccessControlPolicyGroupAccessControlPolicy,Role,RoleAccessControlPolicyGroup`
+(the records are identical in every package). Report it to Fuuz.
+
 ## Known issue: the installer rejects a second package with the same subscription type
 
 `DeviceSubscriptionWhereUniqueInput` lists `deviceSubscriptionTypeId` as a unique key on its own (with `id`,

@@ -1,31 +1,35 @@
 /*
  * pages.mjs: every page a course step links to ("Open the page"), as a path relative to the tenant.
  *
- * confirmed: true   the route is created by a package in this repo (sims/fuuz/labels, this package), so the path is known.
- * confirmed: false  a Fuuz platform page. The path follows the platform's /<moduleGroup>/<module>/<pluralModel> pattern
- *                   (seen on routes such as /system/testing/productionHistories and the Package Builder editor
- *                   /system/configuration/packageDefinitionEditor/<id>), but it has not been opened on the target
- *                   tenant. The install session confirms or corrects each one and flips the flag here and in the steps.
+ * confirmed: true   the path was opened on bootcamp301Sandbox (build.mfgx, platform 2026.12.0, 2026-12-03) and showed
+ *                   that page, or the route is created by a package in this repo (sims/fuuz/labels, this package).
+ * confirmed: false  not opened yet on a tenant. The install session confirms or corrects it and flips the flag here and
+ *                   in the steps.
+ *
+ * Platform pages do not all follow /<moduleGroup>/<module>/<pluralModel>: schedules are dataFlowSchedulesEditor,
+ * notification channels and recipients sit under internetOfThings (recipients as /Recipient), Event Explorer under
+ * orchestration, roles under configuration. Device subscriptions have no list page: they are the Subscriptions tab of
+ * a device (?component=DeviceSubscriptionNestedTable opens it), so that link names the device the course uses.
  *
  * A step's front matter repeats `deepLink` and `routeConfirmed` so it reads on its own; test/content.test.mjs holds them
- * to this table.
+ * to this table (the query string of a step's deepLink is not part of the page path).
  */
 export const PAGES = {
   bootcampLanding: { title: 'Bootcamp 301', path: '/bootcamp301/bootcampLanding', confirmed: true },
   bootcampCourseViewer: { title: 'Bootcamp 301 Course', path: '/bootcamp301/bootcampCourseViewer', confirmed: true },
   labelDesigns: { title: 'Label Designs', path: '/simsLabels/plantSimLabelDesigns', confirmed: true },
-  deviceGateways: { title: 'Device Gateways', path: '/system/internetOfThings/deviceGateways', confirmed: false },
-  devices: { title: 'Devices', path: '/system/internetOfThings/devices', confirmed: false },
-  deviceSubscriptions: { title: 'Device Subscriptions', path: '/system/internetOfThings/deviceSubscriptions', confirmed: false },
-  eventExplorer: { title: 'Event Explorer', path: '/system/internetOfThings/eventExplorer', confirmed: false },
-  dataFlows: { title: 'Data Flows', path: '/system/orchestration/dataFlows', confirmed: false },
-  dataFlowSchedules: { title: 'Data Flow Schedules', path: '/system/orchestration/dataFlowSchedules', confirmed: false },
-  dataMappings: { title: 'Data Mappings', path: '/system/orchestration/dataMappings', confirmed: false },
-  connections: { title: 'Connections', path: '/system/integration/connections', confirmed: false },
-  notificationChannels: { title: 'Notification Channels', path: '/system/notifications/notificationChannels', confirmed: false },
-  recipients: { title: 'Recipients', path: '/system/notifications/recipients', confirmed: false },
-  installedPackages: { title: 'Installed Packages', path: '/system/configuration/installedPackages', confirmed: false },
-  roles: { title: 'Roles', path: '/system/accessControl/roles', confirmed: false }
+  deviceGateways: { title: 'Device Gateways', path: '/system/internetOfThings/deviceGateways', confirmed: true },
+  devices: { title: 'Devices', path: '/system/internetOfThings/devices', confirmed: true },
+  deviceSubscriptions: { title: 'Device Subscriptions', path: '/system/internetOfThings/devices/simsMesOpcua', confirmed: true },
+  eventExplorer: { title: 'Event Explorer', path: '/system/orchestration/eventExplorer', confirmed: true },
+  dataFlows: { title: 'Data Flows', path: '/system/orchestration/dataFlows', confirmed: true },
+  dataFlowSchedules: { title: 'Data Flow Schedules', path: '/system/orchestration/dataFlowSchedulesEditor', confirmed: true },
+  dataMappings: { title: 'Data Mappings', path: '/system/orchestration/dataMappings', confirmed: true },
+  connections: { title: 'Connections', path: '/system/integration/connections', confirmed: true },
+  notificationChannels: { title: 'Notification Channels', path: '/system/internetOfThings/notificationChannels', confirmed: true },
+  recipients: { title: 'Recipients', path: '/system/internetOfThings/Recipient', confirmed: true },
+  installedPackages: { title: 'Installed Packages', path: '/system/configuration/installedPackages', confirmed: true },
+  roles: { title: 'Roles', path: '/system/configuration/roles', confirmed: true }
 };
 
 /* a deep link is a tenant-relative path: one leading slash, path segments of letters, digits, - and _, an optional query */

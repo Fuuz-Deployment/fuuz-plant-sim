@@ -3,7 +3,7 @@ title: Create the MES REST device
 minutes: 6
 page: devices
 deepLink: /system/internetOfThings/devices
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/07-web-apis/06-device.png
 shot:
   show: New device form with id bootcampMesRestApi, driver HTTP Client, configuration with baseUrl http://172.30.0.12:8080, gateway plant-sim-gateway.

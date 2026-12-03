@@ -4,8 +4,9 @@ Nine hands-on courses that teach Fuuz integration on the fuuz-plant-sim simulato
 their progress and a prerequisite panel, and a course viewer. The viewer walks each step with a screenshot, the exact
 names to use, a link to the right page and a **Check my work** button.
 
-Target tenant: `bootcamp301Sandbox` on `https://build.mfgx.fuuz.app` (enterprise mfgx). Everything here is built and
-tested offline; nothing has been installed on a tenant yet (see [To confirm on the tenant](#to-confirm-on-the-tenant)).
+Target tenant: `bootcamp301Sandbox` on `https://build.mfgx.fuuz.app` (enterprise mfgx). Installed there on 2026-12-03
+(see [Installed in bootcamp301Sandbox](#installed-in-bootcamp301sandbox-2026-12-03)): every record and flow is in, but
+the two screens do not open, because build.mfgx does not support sandbox (React) screens.
 
 | # | Course | Simulators | The learner builds |
 |---|---|---|---|
@@ -84,44 +85,72 @@ To build the package in a source tenant:
 
 ## Routes
 
-| Page | Path | Confirmed |
+Every path was opened on bootcamp301Sandbox (platform 2026.12.0, 2026-12-03) and showed its page; `src/pages.mjs` has
+`confirmed: true` for all of them. Several platform pages are not where the `/system/<module>/<pluralModel>` pattern
+puts them.
+
+| Page | Path |
+|---|---|
+| Bootcamp 301 (landing), Course | `/bootcamp301/bootcampLanding`, `/bootcamp301/bootcampCourseViewer` (this package's routes) |
+| Label Designs | `/simsLabels/plantSimLabelDesigns` (Plant Sim Labels' route) |
+| Device Gateways, Devices | `/system/internetOfThings/deviceGateways`, `/system/internetOfThings/devices` |
+| Device Subscriptions | no list page: the Subscriptions tab of a device. Course 9 links `/system/internetOfThings/devices/simsMesOpcua?component=DeviceSubscriptionNestedTable` |
+| Event Explorer | `/system/orchestration/eventExplorer` |
+| Data Flows, Data Mappings | `/system/orchestration/dataFlows`, `/system/orchestration/dataMappings` (a flow's designer is `/system/orchestration/flowDesigner/<versionId>`) |
+| Data Flow Schedules | `/system/orchestration/dataFlowSchedulesEditor` |
+| Connections | `/system/integration/connections` |
+| Notification Channels, Recipients | `/system/internetOfThings/notificationChannels`, `/system/internetOfThings/Recipient` |
+| Installed Packages, Roles | `/system/configuration/installedPackages`, `/system/configuration/roles` |
+
+To change a link: correct the path in `src/pages.mjs`, update `deepLink` and `routeConfirmed` in the steps that use it
+(the tests list each one), and rebuild.
+
+## Installed in bootcamp301Sandbox (2026-12-03)
+
+The tenant's gateway was paired as `bootcamp-gw` (a second gateway container, compose project `bootcamp-gw`, on the
+plant-floor network), not `plant-sim-gateway`. Everything was built for it with `SIMS_GATEWAY=bootcamp-gw` (see
+[../README.md](../README.md#another-gateway-id)).
+
+| Step | How | Result |
 |---|---|---|
-| Bootcamp 301 (landing) | `/bootcamp301/bootcampLanding` | yes (this package's route) |
-| Bootcamp 301 Course | `/bootcamp301/bootcampCourseViewer` | yes (this package's route) |
-| Label Designs | `/simsLabels/plantSimLabelDesigns` | yes (Plant Sim Labels' route) |
-| Device Gateways, Devices, Device Subscriptions, Event Explorer | `/system/internetOfThings/...` | **no**, guessed from the platform's `/system/<module>/<pluralModel>` pattern |
-| Data Flows, Data Flow Schedules, Data Mappings | `/system/orchestration/...` | **no** |
-| Connections | `/system/integration/connections` | **no** |
-| Notification Channels, Recipients | `/system/notifications/...` | **no** |
-| Installed Packages, Roles | `/system/configuration/installedPackages`, `/system/accessControl/roles` | **no** |
+| Food Plant, MES, MQTT Factory 1.3.1, Cheese 1.1.1, ControlLogix 1.3.0 | `.fuuz` copies from `retarget-gateway.mjs` (MES, MQTT, Cheese and Logix also with `--drop-models` for the access records), Manual Installation | completed. MES and Logix needed the subscription workaround (see ../README.md) |
+| Plant Sim Labels | `setup.graphql` (13 custom fields, `Zpl`), then `tenant-emit.mjs` in the API Explorer | 9 flows and the screen deployed |
+| Plant Sim Historian, Plant Sim SAP S/4HANA | `tenant-emit.mjs` in the API Explorer | 6 and 24 flows deployed |
+| Bootcamp 301 | `tenant-emit.mjs` in the API Explorer; the four models with the MCP data model tool, then deployed | 4 flows, 2 screens, routes, role `bootcampLearner`, 4 models deployed |
 
-Unconfirmed links still open; the viewer shows "(path not yet confirmed)" under the button. To fix one:
+Every device reports OK through `bootcamp-gw` (OPC UA "connected", Logix and Cheese status 12384, MQTT "Connected to
+broker.", HTTP "working").
 
-1. Correct the path in `src/pages.mjs` and set `confirmed: true`.
-2. Update `deepLink` and `routeConfirmed` in the steps that use it. The tests list each one.
-3. Rebuild.
+Answers from the tenant:
+
+- **Sandbox screens are not supported on build.mfgx**: both Bootcamp screens and Label Designs answer "The component
+  type sandbox is not supported." The records deploy; only the page fails.
+- **Data models**: `JSON` is a valid field type. `idField: 'id'` is refused ("must be a required, unique string field";
+  `id` is `ID!`), so the models no longer set it: the flows write the ids themselves. `DataModelCreateInput` takes no
+  `moduleId`, data model type or nested `versions`, so models are created with the MCP tool, not GraphQL.
+- **GraphQL filters**: `_startsWith` and `_in` work in queries.
+- **Shared access records**: a package that updates the Plant Simulators policy fails with "Cannot query field \"newDate\"
+  on type \"AccessControlPolicy_CustomFieldsNode\"" (a custom field in the schema with no DataModelCustomField record). A
+  platform issue to report; installing the later packages without their access records avoids it.
+- **TCP Printer driver**: `tcpPrinter` is in the tenant's driver list.
 
 ## To confirm on the tenant
 
-- **Routes**: the twelve platform paths above.
-- **Model field type** `JSON` (`src/models.mjs`). Also confirm that a package install creates and deploys models from
-  DataModel and DataModelVersion selections.
+Not checked yet, because the flows could not be run from the install session (the screens do not open, and the API
+has no mutation that runs a flow):
+
 - **The user id a Screen flow sees**: `USER_EXPR` in `src/flows.mjs` tries `$state.metadata`, then
   `$state.request`, then the `userId` the screen sends. Without any of them, progress is shared as `anonymous`.
 - **Policy actions** `graphql:create` / `graphql:update`, and whether `$executeDeviceFunction` from a learner's
   session needs another permission. The probes run inside `bootcampCheck`.
-- **GraphQL filters**:
-  - `_neq` on `bootcampEvidence.kind`
-  - `_startsWith` on `documentDesign` and `documentRender`
-  - the `recipients`, `testCases` and `schedules` edges in `FACTS_QUERY`
-- **Answer shapes**:
-  - `opcuaRead`: a list or an object. The OEE expression accepts both.
-  - Execute Flow output: the `data` wrapper. The steps accept both.
-  - Data Mapping node output (course 6, step 6 troubleshooting).
+- **GraphQL filters**: `_neq` on `bootcampEvidence.kind`; the `recipients`, `testCases` and `schedules` edges in
+  `FACTS_QUERY`.
+- **Answer shapes**: `opcuaRead` (a list or an object; the OEE expression accepts both), the Execute Flow `data`
+  wrapper (the steps accept both), the Data Mapping node output.
 - **Designer names**: the Send Notification, Data Mapping and Set Context nodes, the schedule's frequency field,
   and the channel's e-mail switch.
-- **TCP Printer driver** on `plant-sim-gateway`. It is not on the current gateway; course 1, step 3 has the learner
-  add it.
+- **Course 9 (netctl)** cuts the network of `plant-sim-gateway`'s container. On a tenant with another gateway, netctl
+  must target that gateway's container.
 - **Screenshots**: none are captured yet. `shots/MANIFEST.md` lists all 38. The build embeds each PNG in its step
   (data URI, 6 MB in total at most).
 

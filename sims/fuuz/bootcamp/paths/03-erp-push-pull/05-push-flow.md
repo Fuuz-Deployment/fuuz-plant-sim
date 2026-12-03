@@ -3,7 +3,7 @@ title: Build the push flow
 minutes: 10
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/03-erp-push-pull/05-push-flow.png
 shot:
   show: Flow designer for bootcampErpPushConfirmation with Request, Execute Flow "Confirm", Transform "Shape", Execute Flow "Record" and Response.

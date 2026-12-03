@@ -3,7 +3,7 @@ title: Speed up the line
 minutes: 4
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/05-two-way-controller/06-run-write.png
 shot:
   show: bootcampPlcWriteSetpoint run with payload speed 300; the Transform output shows requested 300 and readBack 300. The simulator's Tags page beside it shows Line.SpeedSP 300.

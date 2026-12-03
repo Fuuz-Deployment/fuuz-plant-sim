@@ -3,7 +3,7 @@ title: Create the printer device
 minutes: 6
 page: devices
 deepLink: /system/internetOfThings/devices
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/01-print-a-label/04-printer-device.png
 shot:
   show: The new device form filled in with id labelsZebraLine1, the name, driver TCP Printer, the configuration JSON and the gateway plant-sim-gateway.

@@ -3,7 +3,7 @@ title: Pull the orders
 minutes: 3
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/03-erp-push-pull/04-run-pull.png
 shot:
   show: bootcampErpPullOrders after a run; the Shape node output with count and the first five orders.

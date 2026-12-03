@@ -3,7 +3,7 @@ title: Build the trend flow
 minutes: 8
 page: dataFlows
 deepLink: /system/orchestration/dataFlows
-routeConfirmed: false
+routeConfirmed: true
 screenshot: shots/04-historian/03-read-flow.png
 shot:
   show: Flow designer for bootcampHistorianTrend with Request, Execute Flow "History", Transform "Summarize", Execute Flow "Record" and Response.
