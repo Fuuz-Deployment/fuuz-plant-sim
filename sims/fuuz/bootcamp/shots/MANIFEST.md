@@ -80,7 +80,7 @@ build.mjs` embeds every PNG it finds.
 | 32 | `shots/08-notifications/02-channel.png` | `/system/internetOfThings/notificationChannels` | New notification channel form with id bootcampCheeseAlarms, name Bootcamp Cheese Plant Alarms, Send email off. | The id and name fields. |
 | 33 | `shots/08-notifications/03-recipient.png` | `/system/internetOfThings/Recipient` | New recipient form named Bootcamp: Pat Example, linked to the signed-in user, channel bootcampCheeseAlarms selected. | The channel selection. |
 | 34 | `shots/08-notifications/04-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampAlarmNotifier (Integration) with Device Subscription on sims.simsCheeseLogix.alarm_text, Transform "Alarm", Set Context "Keep alarm", Send Notification "Notify" and Execute Flow "Record". | The Send Notification node's channel and subject. |
-| 35 | `shots/08-notifications/05-raise.png` | a simulator page (see the step) | Fuuz header with the notification bell open, showing the Cheese plant alarm for Receiving pump fault; the cheese plant simulator's Alarms page beside it with the alarm active. | The notification in the bell menu. |
+| 35 | `shots/08-notifications/05-raise.png` | a simulator page (see the step) | This step in the course viewer with Check my work passed ("Notified: Receiving pump fault at ..."); the cheese plant simulator's Alarms page below it with RCV_PUMP_FAULT active. | The passed check and the active alarm. |
 
 ## 9. Cut the cord
 
