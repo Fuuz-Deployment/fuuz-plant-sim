@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, MODELS, FLOW_EDGE, FLOW_STORE, FLOW_VOLUME, INGEST_PATH } from '../fuuz-edge/build.mjs';
+import { build, MODELS, FLOW_EDGE, FLOW_STORE, FLOW_VOLUME, FLOW_BACKFILL, INGEST_PATH } from '../fuuz-edge/build.mjs';
 import { packageDefinition, extrasVars } from '../fuuz-edge/package.mjs';
 import { edgeSuite, edgeStub } from './edge.mjs';
 
@@ -28,7 +28,7 @@ test('edge package: devices, subscription, flows and models', () => {
   assert.deepEqual(p.subscriptions[0].configuration, { path: INGEST_PATH, storeAndForward: true, continuousValues: true });
   assert.equal(p.subscriptions[0].deviceGatewayDeviceId, 'plant-sim-gateway.simsEdgeIngestServer');
   assert.deepEqual(p.flows.map(f => [f.id, f.header.dataFlowTypeId, !!f.bindToGateway]),
-    [[FLOW_EDGE, 'Edge', true], [FLOW_STORE, 'Integration', false], [FLOW_VOLUME, 'System', false], ['simsIngestHealth', 'Edge', true]]);
+    [[FLOW_EDGE, 'Edge', true], [FLOW_STORE, 'Integration', false], [FLOW_VOLUME, 'System', false], [FLOW_BACKFILL, 'System', false], ['simsIngestHealth', 'Edge', true]]);
   for (const f of p.flows) { assert.doesNotMatch(f.id, /\d[a-z]/, 'a capital after digits, so Fuuz keeps the id'); }
   const edge = p.flows[0];
   assert.equal(edge.nodes.find(n => n.type === 'cronSchedule').data.schedule, '*/5 * * * *');
