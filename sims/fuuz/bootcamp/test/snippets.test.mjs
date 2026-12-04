@@ -217,7 +217,7 @@ test('netctl commands in the cut and restore steps are well-formed JSON', () => 
   for (const [file, state] of [['09-cut-the-cord/06-cut.md', 'down'], ['09-cut-the-cord/07-restore.md', 'up']]) {
     const md = fs.readFileSync(path.join(HERE, '..', 'paths', file), 'utf8');
     const bodies = [...md.matchAll(/(?:-Body|-d) '([^']+)'/g)].map(m => JSON.parse(m[1]));
-    assert.equal(bodies.length, 2, file);
+    assert.equal(bodies.length, 1, file); /* the terminal tip; the page's buttons send the same bodies */
     for (const b of bodies) { assert.equal(b.state, state); }
   }
 });

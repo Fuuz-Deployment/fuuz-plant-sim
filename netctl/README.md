@@ -21,6 +21,8 @@ That is how a real cable cut looks from the plant floor.
 | POST | `/wan` | `{state:'down', mode:'drop'\|'reject', autoRestoreSec?}` | the same as GET. `mode` defaults to `drop`. `autoRestoreSec` (1–86400) restores the WAN by itself, a safety net for demos. |
 | POST | `/wan` | `{state:'up'}` | the same as GET |
 | GET | `/health`, `/` | | `{ok, service:'plant-sim-netctl', state, mode}` |
+| GET | `/buffer` | | the gateway's store-and-forward queue: `{available, backlog, queued, sent, oldest, newest, oldestAgeSec, inPerSec, outPerSec, subscriptions:[…], recent:[…], history:[{t, backlog}]}`. `?fresh` samples now. |
+| GET | `/ui` | | a page with the WAN switch and the queue, live: open `http://localhost:4860/ui` |
 
 - `rules` is read **live** from `iptables -S PSIM_WAN` / `ip6tables -S PSIM_WAN`, prefixed `ip4: ` / `ip6: `.
   It is `[]` while the WAN is up.
@@ -31,6 +33,29 @@ That is how a real cable cut looks from the plant floor.
 - **drop** is the realistic choice: TCP connects hang until they time out, as with a cut cable. **reject**
   fails fast: TCP gets a RST, everything else gets ICMP admin-prohibited. Use it when you want the
   gateway's reconnect loop to spin visibly.
+
+## Store-and-forward queue (`/buffer`, `/ui`)
+
+With store and forward on, the gateway writes each value of the subscription to `subscriptionCache.db` (SQLite,
+table `SubscriptionCache`: `id`, `subscription_id`, `occuredAt`, `data`) in its data directory and deletes the row
+once Fuuz has it. So:
+
+- **backlog** is the row count: values collected but not received by Fuuz;
+- **queued** is `sqlite_sequence` for the table: every value ever queued; **sent** is queued minus backlog;
+- **inPerSec** and **outPerSec** come from the last few samples (every 2 s; 30 minutes kept for the chart).
+
+During a cut the backlog climbs at the subscription's rate and nothing goes out. After the restore it drains:
+outPerSec jumps while the gateway replays in order, then both settle and the backlog returns to about 0.
+**settled** is true while the backlog is 2 or less (one value in flight is normal). **lastDrain** sums up the last
+backlog that built up and emptied again: `peak`, `values` sent from the peak, `bufferedSec` (start to peak) and
+`drainSec` (peak to settled). On the bootcamp gateway a 91 s cut at one value a second drained in under 2 s.
+
+The gateway registers a new subscription only when it syncs with Fuuz, so create the store-and-forward subscription
+while the link is up, and restart the gateway if the queue stays empty (no `subscription_id` rows) before you cut.
+
+netctl reads the file through a mount of the gateway's data directory (`GATEWAY_DATA_DIR`, compose mounts it at
+`/gateway-data`). It opens the file read-only for each sample and closes it again, so it never holds a lock the
+gateway waits on. A row whose subscription was deleted stays in the queue: it shows as a backlog that never drains.
 
 ## The rule set
 
