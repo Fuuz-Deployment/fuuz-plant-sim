@@ -12,14 +12,14 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
-const PROJECTS = (process.env.PORTAL_PROJECTS || 'plant-sims,plant-sim,sap-s4hana,sims-historian,sims-zpl-printer').split(',');
+const PROJECTS = (process.env.PORTAL_PROJECTS || 'plant-sims,plant-sim,sap-s4hana,sims-historian,sims-zpl-printer,bootcamp-gw').split(',');
 const UPSTREAM = process.env.PORTAL_UPSTREAM || 'host.docker.internal';
 const here = new URL('.', import.meta.url);
 
 // what a published port is, by the container port behind it (the sims' web UI is always 8080)
 const ROLE = {
   8080: 'Simulator UI', 8082: 'MTConnect agent', 5000: 'MTConnect agent', 8000: 'HTTP API', 8090: 'Fleet manager API',
-  5700: 'Gateway UI', 4851: 'Status API', 4860: 'Network control API', 9000: 'QuestDB console', 8812: 'Postgres wire', 9009: 'ILP', 9003: 'QuestDB health', 80: 'HTTP', 9090: 'Prometheus',
+  5700: 'Gateway UI', 5993: 'Gateway UI', 4851: 'Status API', 4860: 'Network control API', 9000: 'QuestDB console', 8812: 'Postgres wire', 9009: 'ILP', 9003: 'QuestDB health', 80: 'HTTP', 9090: 'Prometheus',
 };
 // platform pieces that are not equipment, with a friendlier name
 // sims without a /api/meta UI, by container name
@@ -29,7 +29,7 @@ const NAMED = {
   'sims-historian-historian-feeder-1': { title: 'Historian feeder', group: 'Historian' },
   'sims-historian-historian-hf-1': { title: 'High-rate edge feeder (10 Hz)', group: 'Historian' },
 };
-const PLATFORM = { 'plant-sim-gateway-1': 'Fuuz device gateway', 'plant-sim-netctl-1': 'Network control (netctl)', 'plant-sim-questdb-1': 'QuestDB', 'plant-sim-plant-sim-1': 'Coil line (OPC UA)', 'plant-sim-ecoat-sim-1': 'E-coat line (OPC UA)' };
+const PLATFORM = { 'plant-sim-gateway-1': 'Fuuz device gateway', 'bootcamp-gw-gateway-1': 'Bootcamp gateway (bootcamp-gw)', 'plant-sim-netctl-1': 'Network control (netctl)', 'plant-sim-questdb-1': 'QuestDB', 'plant-sim-plant-sim-1': 'Coil line (OPC UA)', 'plant-sim-ecoat-sim-1': 'E-coat line (OPC UA)' };
 
 const ps = execFileSync('docker', ['ps', '--format', '{{json .}}'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
 const label = (c, k) => (c.Labels.split(',').find(s => s.startsWith(k + '=')) || '').slice(k.length + 1);
@@ -58,7 +58,7 @@ for (const c of ps) {
     const r = await probe(m.host);
     if (!r || r.status >= 400) continue;               // not HTTP, or nothing at /
     const role = ROLE[m.container] || (m.container > 5700 && m.container <= 5750 ? 'Gateway HTTP endpoint' : `HTTP :${m.container}`);
-    links.push({ port: m.host, role, primary: m.container === 8080 || m.container === 5700 });
+    links.push({ port: m.host, role, primary: m.container === 8080 || m.container === 5700 || m.container === 5993 });
   }
   if (!links.length) continue;
   links.sort((a, b) => b.primary - a.primary || a.port - b.port);
