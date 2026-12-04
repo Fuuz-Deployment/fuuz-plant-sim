@@ -151,6 +151,7 @@ plant-floor network), not `plant-sim-gateway`. Everything was built for it with 
 | Plant Sim Historian, Plant Sim SAP S/4HANA | `tenant-emit.mjs` in the API Explorer | 6 and 24 flows deployed |
 | Bootcamp 301 | `tenant-emit.mjs` in the API Explorer; the four models with the MCP data model tool, then deployed | 4 flows, 2 screens, routes, role `bootcampLearner`, 4 models deployed |
 | Bootcamp 301, twelve courses | New versions of the four flows (1.2.0; `bootcampCheck` 1.2.1) and the two screens (1.0.9), created and deployed in one API Explorer mutation with `forceStopPreviousVersions`; the six models were already current | The landing page reseeded 12 courses (127 steps) with the 32 screenshots; every course's prerequisites Ready or Confirm; Check my work passed on course 11 step 7 and answered Not yet on course 10 step 8 |
+| Bootcamp 301 0.3.0, Slides screen (2026-12-04) | Models `BootcampSlide`, `BootcampSlideSession` with the MCP data model tool, deployed; then one API Explorer mutation (4.2 MB of variables) creating `bootcampSlideSeed` 1.0.0, `bootcampApi` 1.4.0, screen `bootcampSlides` 1.0.0, its route, the role's menu and the policy, all deployed | The first visit seeded 79 slides; paging loads each image; Present writes the `live` session row and moves it with the slide; Stop presenting ends it. Follow trainer needs a second signed-in user and was checked only against a mock |
 
 Every device reports OK through `bootcamp-gw` (OPC UA "connected", Logix and Cheese status 12384, MQTT "Connected to
 broker.", HTTP "working").
