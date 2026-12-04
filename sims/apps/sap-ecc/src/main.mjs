@@ -107,7 +107,7 @@ export async function main(overrides = {}) {
   };
   const sys = new EccSystem({ store, settings });
   const ctx = await startSim({
-    app: { id: 'sap-ecc', title: 'SAP ECC 6.0 simulator', protocol: 'SAP BAPI: classic RFC, RFC over SOAP (HTTP)', version: pkg.version },
+    app: { id: 'sap-ecc', kind: 'enterprise', title: 'SAP ECC 6.0 simulator', protocol: 'SAP BAPI: classic RFC, RFC over SOAP (HTTP)', version: pkg.version },
     appDir: new URL('..', import.meta.url),
     defaultPreset: 'ecc-plant-1000',
     validateAddress: () => [],
