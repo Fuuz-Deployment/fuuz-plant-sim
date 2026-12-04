@@ -90,7 +90,7 @@ change the defaults in `install.ps1`, `install.sh` and each app's install compos
 ## Before customers can use it
 
 - **Public images.** The compose pulls `ghcr.io/csfuuz/plant-sim-enip-logix:0.1.0` and the
-  gateway from `public.ecr.aws/fuuz/build/native-app-device-gateway-server:2026.11.0.1016` (public, UI checked).
+  gateway from `public.ecr.aws/fuuz/build/native-app-device-gateway-server:latest` (public, UI checked; never pinned to a version, so the sims track the current gateway).
 - **The Fuuz package download.** The Connect page's package step has no download link yet (`FUUZ_PACKAGE_URL` is
   empty): add the `.fuuz` export to the release and set it in the app's install compose.
 - **Next to the dev stack.** The install compose joins `plant-floor` at the fixed addresses the package's devices use,

@@ -57,7 +57,7 @@ services:
     restart: "no"
 
   gateway:
-    image: ${GATEWAY_IMAGE:-public.ecr.aws/fuuz/build/native-app-device-gateway-server:2026.11.0.1016}
+    image: ${GATEWAY_IMAGE:-public.ecr.aws/fuuz/build/native-app-device-gateway-server:latest}
     pull_policy: missing
     hostname: sims-bms-gateway
     command: /fuuzdevicegateway/fuuzdevicegateway
