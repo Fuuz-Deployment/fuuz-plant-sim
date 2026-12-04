@@ -73,11 +73,20 @@ test('labels: printer device, driver probe, design printer, printed and signal l
   assert.equal((await run('labels.driver', { drivers: ['tcpPrinter'] }, { printer: { ran: true, ok: false, error: 'Driver tcpPrinter not installed' } })).status, 'fail');
   assert.equal((await run('labels.driver', { drivers: ['tcpPrinter'] })).status, 'warn');
   assert.equal((await run('labels.driver', {})).status, 'fail');
-  assert.equal((await run('labels.designPrinter', { designs: [{ id: P.design, printerDeviceId: P.id }] })).status, 'pass');
-  assert.equal((await run('labels.designPrinter', { designs: [{ id: P.design }] })).status, 'fail');
+  assert.equal((await run('labels.designPrinter', { devices: [good], designs: [{ id: P.design, printerDeviceId: P.id }] })).status, 'pass');
+  assert.equal((await run('labels.designPrinter', { devices: [good], designs: [{ id: P.design }] })).status, 'fail');
+  assert.match((await run('labels.designPrinter', { designs: [{ id: P.design, printerDeviceId: P.id }] })).detail, /printer device .* first/);
+  /* made in the New Device form: a generated id, the learner's name */
+  const formMade = { ...good, id: 'cmx91p4pz3acr017bbc0o4nc6', name: P.name, links: [{ gateway: cfg.gateway, statusOk: true }] };
+  assert.equal((await run('labels.printerDevice', { devices: [formMade] })).status, 'pass', 'matched by name');
+  assert.equal((await run('labels.designPrinter', { devices: [formMade], designs: [{ id: P.design, printerDeviceId: formMade.id }] })).status, 'pass');
+  assert.equal((await run('labels.designPrinter', { devices: [formMade], designs: [{ id: P.design, printerDeviceId: P.id }] })).status, 'fail');
+  assert.equal((await run('labels.printed', { devices: [formMade], renders: [{ id: 'r', designId: P.design, createdAt: '2026-12-03T14:00:00Z', printed: true, printerDeviceId: formMade.id, source: 'manual' }] })).status, 'pass');
+  assert.match((await run('labels.printerDevice', { devices: [{ ...formMade, links: [] }] })).detail, /Connected Gateways/);
   const r = (printed, source, err) => ({ id: 'r', designId: P.design, createdAt: '2026-12-03T14:00:00Z', printed, printError: err, printerDeviceId: P.id, source });
-  assert.equal((await run('labels.printed', { renders: [r(true, 'manual')] })).status, 'pass');
-  assert.match((await run('labels.printed', { renders: [r(false, 'manual', 'ECONNREFUSED')] })).detail, /ECONNREFUSED/);
+  assert.equal((await run('labels.printed', { devices: [good], renders: [r(true, 'manual')] })).status, 'pass');
+  assert.equal((await run('labels.printed', { renders: [r(true, 'manual')] })).status, 'fail', 'no printer device');
+  assert.match((await run('labels.printed', { devices: [good], renders: [r(false, 'manual', 'ECONNREFUSED')] })).detail, /ECONNREFUSED/);
   assert.equal((await run('labels.signalPrinted', { renders: [r(true, 'manual')] })).status, 'fail');
   assert.equal((await run('labels.signalPrinted', { renders: [r(true, 'signal')] })).status, 'pass');
 });

@@ -22,8 +22,9 @@ function block(file, marker) {
   return hit[0];
 }
 const plain = x => JSON.parse(JSON.stringify(x === undefined ? null : x));
-async function evaluate(expr, input, { device, state } = {}) {
+async function evaluate(expr, input, { device, state, query } = {}) {
   const b = { state: state || { context: {} } };
+  if (query) { b.query = async o => query(o.statement); }
   if (device) { b.executeDeviceFunction = async o => device(o.deviceId, o.functionId, o.request); }
   return plain(await jsonata(expr).evaluate(input, b));
 }
@@ -157,10 +158,15 @@ test('web APIs: the weather shape and the MES status over HTTPRequest', async ()
   }
   const status = block('07-web-apis/07-sim-flow.md', 'HTTPRequest');
   const device = async (dev, fn, req) => {
-    assert.deepEqual([dev, fn, req.path], ['bootcampMesRestApi', 'HTTPRequest', '/api/device']);
+    assert.deepEqual([dev, fn, req.path], ['cmxgeneratedid0000000001', 'HTTPRequest', '/api/device']);
     return { response: { statusCode: 200, body: JSON.stringify({ name: 'MES-SIM', state: 'Running', running: true, uptimeS: 5231.4 }) } };
   };
-  const out = await evaluate(status, {}, { device });
+  const REST = cfg.probes.find(p => p.id === 'mesRest');
+  const query = async statement => {
+    assert.ok(statement.includes(`name: { _eq: "${REST.deviceName}" }`), statement);
+    return { device: { edges: [{ node: { id: 'cmxgeneratedid0000000001' } }] } };
+  };
+  const out = await evaluate(status, {}, { device, query });
   assert.deepEqual(out.data, { state: 'Running', running: true, uptimeS: 5231, name: 'MES-SIM' });
   assert.equal((await check('webApi.simStatus', [asEvidence(out)])).status, 'pass');
   assert.equal(cfg.probes.find(p => p.id === 'mesRest').device, 'bootcampMesRestApi');

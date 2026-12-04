@@ -18,13 +18,13 @@ first version used.
 
 | # | Course | Simulators | The learner builds |
 |---|---|---|---|
-| 1 | Print a label | zpl-printer, opcua-food-plant | TCP Printer device `labelsZebraLine1`, printer on the milk case design, the filler signal flow switched on |
+| 1 | Print a label | zpl-printer, opcua-food-plant | TCP Printer device `Labels: Zebra line printer 1 (raw TCP 9100)`, printer on the milk case design, the filler signal flow switched on |
 | 2 | Calculate OEE | opcua-mes | System flow `bootcampOeeCalculator`, schedule `bootcampOeeEveryMinute` |
 | 3 | ERP push and pull | sap-s4hana | System flows `bootcampErpPullOrders`, `bootcampErpPushConfirmation` |
 | 4 | On-premise historian | historian, opcua-food-plant | System flow `bootcampHistorianTrend`, Integration flow `bootcampHistorianWriteback` (tag `SILO01.LevelFromFuuz`) |
 | 5 | Two-way controller | enip-logix | System flows `bootcampPlcRead`, `bootcampPlcWriteSetpoint`, `bootcampPlcResetAlarms` |
 | 6 | Data mapping | mqtt-factory | Data mapping `bootcampPostingToProductionRecord` + test case `asmZeroOneSample`, Integration flow `bootcampPostingMapper` |
-| 7 | Keyless web APIs | opcua-mes (+ internet) | Connection `bootcampOpenMeteo`, flow `bootcampWeatherFetch`; HTTP Client device `bootcampMesRestApi`, flow `bootcampMesStatusFetch` |
+| 7 | Keyless web APIs | opcua-mes (+ internet) | Connection `bootcampOpenMeteo`, flow `bootcampWeatherFetch`; HTTP Client device `Bootcamp: MES simulator REST API (HTTP Client)`, flow `bootcampMesStatusFetch` |
 | 8 | Event-driven notifications | enip-cheese | Channel `bootcampCheeseAlarms`, a recipient, Integration flow `bootcampAlarmNotifier` |
 | 9 | Cut the cord | opcua-mes, netctl | Store-and-forward subscription `bootcamp.simsMesOpcua.MesTimeBuffered`, Integration flow `bootcampCordRecorder` |
 | 10 | Connect Claude to your tenant | none | Fuuz for VS Code with an API key, Claude Code registered through the local auth proxy, prompts on their own `BootcampProgress` (progress, minutes per course), saved script `bootcampCourseTimes` (by Claude) |
