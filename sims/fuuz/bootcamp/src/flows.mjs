@@ -216,12 +216,12 @@ export function bootcampSlideSeed(deck) {
 
 /* ---------------------------------------------------------------------------------------------------- bootcampApi */
 
-export const SLIDES_QUERY = 'query BootcampSlides($v: String!, $sid: String!) { slides: bootcampSlide(where: { deckVersion: { _eq: $v } }, first: 500, orderBy: [{ field: number, direction: asc }]) { edges { node { id number sectionId sectionNumber sectionTitle kind title notes trainer } } } session: bootcampSlideSession(where: { id: { _eq: $sid } }, first: 1) { edges { node { id presenterId slide active startedAt updatedAt } } } }';
+export const SLIDES_QUERY = 'query BootcampSlides($v: String!, $sid: String!) { slides: bootcampSlide(where: { deckVersion: { _eq: $v } }, first: 500, orderBy: [{ field: number, direction: asc }]) { edges { node { id number sectionId sectionNumber sectionTitle kind title notes trainer } } } session: bootcampSlideSession(where: { id: { _eq: $sid } }, first: 1) { edges { node { id presenterId slide active startedAt movedAt } } } }';
 export const SLIDE_QUERY = 'query BootcampSlideImage($id: String!) { slide: bootcampSlide(where: { id: { _eq: $id } }, first: 1) { edges { node { id number image } } } }';
-export const SESSION_QUERY = 'query BootcampSlideSessionRow($sid: String!) { session: bootcampSlideSession(where: { id: { _eq: $sid } }, first: 1) { edges { node { id presenterId slide active startedAt updatedAt } } } }';
+export const SESSION_QUERY = 'query BootcampSlideSessionRow($sid: String!) { session: bootcampSlideSession(where: { id: { _eq: $sid } }, first: 1) { edges { node { id presenterId slide active startedAt movedAt } } } }';
 /* the session as the page sees it: who presents (mine = the asking user), which slide, and how long since the last move */
 const SESSION_VIEW = `( $s := session.edges[0].node; $exists($s.id) ? $merge([$s, { "mine": $s.presenterId = $state.context.user,
-  "idleSeconds": $exists($s.updatedAt) ? $round(($millis() - $toMillis($s.updatedAt)) / 1000) : null }]) : null )`;
+  "idleSeconds": $exists($s.movedAt) ? $round(($millis() - $toMillis($s.movedAt)) / 1000) : null }]) : null )`;
 
 export const SLIDE_ACTIONS = ['slides', 'slide', 'slideSeed', 'session', 'present', 'stopPresenting'];
 
@@ -254,11 +254,11 @@ function slideNodes(deck) {
 
     n('present', 'Load the session', 'query', { api: 'application', query: SESSION_QUERY, variablesTransform: sessionVars, nextNodes: ['presentK'] }),
     n('presentK', 'Who presents?', 'mergeContext', { nextNodes: ['presentOk'], transform: `( $s := session.edges[0].node; $i := $state.context.input; $u := $state.context.user;
-  $idle := $exists($s.updatedAt) ? ($millis() - $toMillis($s.updatedAt)) / 1000 : 999999;
+  $idle := $exists($s.movedAt) ? ($millis() - $toMillis($s.movedAt)) / 1000 : 999999;
   $other := $s.active = true and $s.presenterId != $u and $idle < ${HOLD};
   $k := $number($i.slide);
   { "current": ${SESSION_VIEW}, "exists": $exists($s.id), "busy": $other and $not($i.takeOver = true),
-    "row": { "id": ${Q(SID)}, "presenterId": $u, "slide": ($k >= 1 and $k <= ${deck.rows.length}) ? $k : 1, "active": true, "updatedAt": $now(),
+    "row": { "id": ${Q(SID)}, "presenterId": $u, "slide": ($k >= 1 and $k <= ${deck.rows.length}) ? $k : 1, "active": true, "movedAt": $now(),
       "startedAt": ($s.active = true and $s.presenterId = $u and $exists($s.startedAt)) ? $s.startedAt : $now() } } )` }),
     n('presentOk', 'Someone else presenting?', 'ifElse', { transform: '$state.context.busy', onTrueNextNodes: ['presentBusy'], onFalseNextNodes: ['presentHas'] }),
     n('presentBusy', 'Respond: busy', 'response', { nextNodes: [], responseTransform: '{ "ok": false, "busy": true, "session": $state.context.current, "error": "Someone else is presenting. Take over to present from here." }' }),
@@ -271,7 +271,7 @@ function slideNodes(deck) {
     n('stopPresenting', 'Load the session', 'query', { api: 'application', query: SESSION_QUERY, variablesTransform: sessionVars, nextNodes: ['stopMine'] }),
     n('stopMine', 'Am I presenting?', 'ifElse', { transform: '( $s := session.edges[0].node; $s.active = true and $s.presenterId = $state.context.user )', onTrueNextNodes: ['stopUpd'], onFalseNextNodes: ['stopR'] }),
     n('stopUpd', 'End the session', 'mutate', { api: 'Application', mutation: mutation('Update', cfg.models.slideSession),
-      variablesTransform: `{ "p": [ { "where": { "id": ${Q(SID)} }, "update": { "active": false, "updatedAt": $now() } } ] }`, nextNodes: ['stopR'] }),
+      variablesTransform: `{ "p": [ { "where": { "id": ${Q(SID)} }, "update": { "active": false, "movedAt": $now() } } ] }`, nextNodes: ['stopR'] }),
     n('stopR', 'Respond: stopped', 'response', { nextNodes: [], responseTransform: '{ "ok": true }' })
   ];
 }

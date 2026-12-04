@@ -61,8 +61,8 @@ const SPECS = [
       fld('kind', 'String'), fld('title', 'String!'), fld('notes', 'String'), fld('trainer', 'String'), fld('image', 'String'), fld('source', 'String'), fld('deckVersion', 'String')],
     indices: [['number', false]] },
   { name: cfg.models.slideSession, type: 'transactional', label: 'id', description: 'Bootcamp 301 live slide session: who presents and which slide is showing. Learners who follow the trainer read it every few seconds.',
-    fields: [fld('id', 'ID!', { unique: true }), fld('presenterId', 'String'), fld('slide', 'Int'), fld('active', 'Boolean'), fld('startedAt', 'DateTime'), fld('updatedAt', 'DateTime')],
-    indices: [['updatedAt', false]] }
+    fields: [fld('id', 'ID!', { unique: true }), fld('presenterId', 'String'), fld('slide', 'Int'), fld('active', 'Boolean'), fld('startedAt', 'DateTime'), fld('movedAt', 'DateTime')],
+    indices: [['movedAt', false]] }
 ];
 
 export const MODELS = SPECS.map(s => {

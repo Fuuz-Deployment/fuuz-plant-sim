@@ -235,7 +235,7 @@ test('present, session, take over and stop: one live session per tenant', async 
   assert.deepEqual([took.ok, took.session.presenterId, took.session.slide], [true, 'lee', 2]);
   assert.equal((await api(t, 'session')).session.mine, false);
   /* idle past takeOverMinutes: anyone may present without taking over */
-  t.db.bootcampSlideSession[0].updatedAt = new Date(Date.parse(NOW) - (cfg.slideSession.takeOverMinutes * 60 + 1) * 1000).toISOString();
+  t.db.bootcampSlideSession[0].movedAt = new Date(Date.parse(NOW) - (cfg.slideSession.takeOverMinutes * 60 + 1) * 1000).toISOString();
   assert.equal((await api(t, 'present', { slide: 99 })).session.slide, 1, 'an out-of-range slide shows the first');
   await api(t, 'stopPresenting');
   assert.equal(t.db.bootcampSlideSession[0].active, false);
