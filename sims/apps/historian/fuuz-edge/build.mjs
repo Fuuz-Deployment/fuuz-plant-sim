@@ -45,6 +45,7 @@ const Q = JSON.stringify;
 export const FLOW_EDGE = 'simsEdgeAggregate';
 export const FLOW_STORE = 'simsEdgeAggregateStore';
 export const FLOW_VOLUME = 'simsEdgeAggregateVolume';
+export const FLOW_BACKFILL = 'simsEdgeAggregateBackfill';
 export const INGEST_PATH = `${I.pathPrefix}${I.key}`;
 export const WINDOW_MS = A.windowMinutes * 60000;
 const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
@@ -136,6 +137,28 @@ export const BATCH_VARIABLES = `(
 export const LOG_TRANSFORM = `$join($state.context.batches.( $b := $; $exists($b.error) ? "edge aggregation failed on " & $b.gateway & ": " & $b.error :
   $b.windowStart & " .. " & $b.windowEnd & ": " & $string($b.rawRows) & " raw rows on-prem -> " & $string($count($b.aggregates)) & " aggregate rows stored (" & $string($b.reduction) & ":1)" ), "; ")`;
 
+/* ---------------------------------------------------------------------------------------------- backfill (System) */
+/* Redo windows from the cloud, e.g. ones lost before the gateway was back: each window is aggregated in the historian the
+   way the edge flow does it (QUERY_TRANSFORM, SHAPE_TRANSFORM), through the gateway, and stored with the store flow's
+   upserts. Input { windowEnds: [ISO] } (or one ISO string). Only while the raw rows are still on-prem (TTL): a window
+   with no raw rows is reported, not stored, so it never overwrites aggregates stored earlier with an empty batch. */
+export const BACKFILL_TRANSFORM = String.raw`(
+  $ends := $type(windowEnds) = "array" ? windowEnds : $exists(windowEnds) ? [windowEnds] : $error("give windowEnds: [ISO], the end of each 5-minute window");
+  $all := [$ends.(
+    $q := { "windowEnd": $ }.(${QUERY_TRANSFORM});
+    $x := $executeDeviceFunction({ "deviceId": ${Q(H.id)}, "functionId": "HTTPRequest", "functionTimeoutSeconds": ${+cfg.timeoutSeconds || 30},
+      "request": { "type": "GET", "path": $q.path, "headers": {}, "responseType": "text" } });
+    $exists($x.error) and $x.error != null ? $error("historian call failed for the window ending " & $ & ": " & ($type($x.error) = "string" ? $x.error : $string($x.error.message))) :
+      { "response": $x.response }.(${SHAPE_TRANSFORM})
+  )];
+  { "batches": [$all[rawRows > 0 and $count(aggregates) > 0]], "skipped": [$all[$not(rawRows > 0 and $count(aggregates) > 0)].windowStart] }
+)`;
+export const BACKFILL_RESPONSE = `{ "data": {
+  "stored": [$state.context.batches.{ "windowStart": windowStart, "rawRows": rawRows, "aggregateRows": $count(aggregates) }],
+  "skipped": $state.context.skipped,
+  "note": $count($state.context.skipped) > 0 ? "skipped: no raw rows on-prem for these windows (older than the historian's TTL, or not written yet); nothing was changed for them" : null
+} }`;
+
 /* ------------------------------------------------------------------------------------------------ volume (System) */
 
 export const VOLUME_QUERY = `query SimsEdgeAggregateVolume($n: Int!) { batches: ${lowerFirst(M.batch)}(where: {}, first: $n, orderBy: [{ field: aggregatedAt, direction: desc }]) { edges { node { id windowStart windowEnd tags rawRows aggregateRows reduction rawRatePerSecond error aggregatedAt receivedAt } } } }`;
@@ -150,7 +173,8 @@ export const VOLUME_TRANSFORM = String.raw`(
   $x := $executeDeviceFunction({ "deviceId": ${Q(H.id)}, "functionId": "HTTPRequest", "functionTimeoutSeconds": ${+cfg.timeoutSeconds || 30},
     "request": { "type": "GET", "path": "/exec?query=" & $encodeUrlComponent("SELECT count() AS n, min(ts) AS oldest, max(ts) AS newest FROM ${H.table}"), "headers": {}, "responseType": "text" } });
   $body := $type($x.response.body) = "string" ? ($substring($trim($x.response.body), 0, 1) = "{" ? $eval($x.response.body) : {}) : $x.response.body;
-  $onPrem := $exists($x.error) ? { "error": $type($x.error) = "string" ? $x.error : $string($x.error.message) } :
+  /* the cloud's $executeDeviceFunction answers error: null on success, and $exists(null) is true */
+  $onPrem := $exists($x.error) and $x.error != null ? { "error": $type($x.error) = "string" ? $x.error : $string($x.error.message) } :
     $x.response.statusCode = 200 and $exists($body.dataset) ? { "table": ${Q(H.table)}, "rows": $body.dataset[0][0], "oldest": $body.dataset[0][1], "newest": $body.dataset[0][2] } :
     { "error": "HTTP " & $string($x.response.statusCode) & ": " & ($exists($body.error) ? $string($body.error) : "no answer") };
   {
@@ -259,11 +283,21 @@ export function build({ passwd = process.env.HISTORIAN_PASSWORD || 'quest' } = {
     n('resp', 'Response', 'response', { responseTransform: '{ "data": $ }', nextNodes: [] })
   ];
 
+  const backfill = [
+    n('req', 'Request { windowEnds: [ISO] }', 'request', { nextNodes: ['ctx'] }),
+    n('ctx', 'Aggregate each window in the historian', 'setContext', { transform: BACKFILL_TRANSFORM, nextNodes: ['any'] }),
+    n('any', 'Any window with raw rows?', 'ifElse', { transform: '$count($state.context.batches) > 0', onTrueNextNodes: ['up'], onFalseNextNodes: ['resp'] }),
+    n('up', `Upsert ${M.aggregate}`, 'mutate', { api: 'Application', mutation: AGG_UPSERT, variablesTransform: AGG_VARIABLES, nextNodes: ['run'] }),
+    n('run', `Upsert ${M.batch}`, 'mutate', { api: 'Application', mutation: BATCH_UPSERT, variablesTransform: BATCH_VARIABLES, nextNodes: ['resp'] }),
+    n('resp', 'Response', 'response', { responseTransform: BACKFILL_RESPONSE, nextNodes: [] })
+  ];
+
   const hdr = (id, type, description) => ({ name: id, dataFlowTypeId: type, moduleId: cfg.module, active: true, logLevelId: 'Info', description });
   const flows = [
     { id: FLOW_EDGE, header: hdr(FLOW_EDGE, 'Edge', `Edge data reduction, on the gateway: every ${A.windowMinutes} minutes aggregates the last closed window of the on-prem historian's ${H.table} (10 Hz raw data) per tag with one SAMPLE BY query (avg, min, max, first, last, stddev, samples, quality) and posts only those rows to the cloud through the ${INGEST_PATH} subscription. Run by hand with { windowEnd } to redo a window.`), nodes: edge, bindToGateway: true },
     { id: FLOW_STORE, header: hdr(FLOW_STORE, 'Integration', `Stores the edge aggregates: listens to the ${INGEST_PATH} subscription and upserts each row into ${M.aggregate} and the window's summary into ${M.batch}.`), nodes: store },
     { id: FLOW_VOLUME, header: hdr(FLOW_VOLUME, 'System', `Raw versus aggregated volume of the edge aggregation over the last N windows (${M.batch}), and what the on-prem table ${H.table} holds now. Input { windows?: ${cfg.volumeWindows} }.`), nodes: volume },
+    { id: FLOW_BACKFILL, header: hdr(FLOW_BACKFILL, 'System', `Redo edge aggregation windows from the cloud (e.g. ones lost before store and forward was fixed): aggregates each window in the on-prem historian the way ${FLOW_EDGE} does, through the gateway, and upserts ${M.aggregate} and ${M.batch}. Input { windowEnds: [ISO] }. Only while the raw rows are on-prem (TTL); a window without raw rows is skipped, not stored.`), nodes: backfill },
     ingestHealthFlow(LOG)
   ];
   const moduleGroups = [{ ...cfg.moduleGroup }];

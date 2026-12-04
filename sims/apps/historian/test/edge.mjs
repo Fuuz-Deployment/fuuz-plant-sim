@@ -13,7 +13,7 @@ import { startStub, writeIlp } from './stub.mjs';
 import { httpClientDevice } from './lib.mjs';
 import {
   build, historianDevice, QUERY_TRANSFORM, SHAPE_TRANSFORM, EDGE_FAIL_TRANSFORM, PARSE_TRANSFORM, AGG_VARIABLES, BATCH_VARIABLES,
-  LOG_TRANSFORM, VOLUME_TRANSFORM, VOLUME_VARIABLES, FLOW_EDGE
+  LOG_TRANSFORM, VOLUME_TRANSFORM, VOLUME_VARIABLES, FLOW_EDGE, BACKFILL_TRANSFORM, BACKFILL_RESPONSE
 } from '../fuuz-edge/build.mjs';
 
 /* 4 assets (48 tags) at 10 Hz, 2026-12-01 10:00 to 10:10 UTC: two 5-minute windows, 288 000 rows */
@@ -30,6 +30,8 @@ export async function edgeStub() {
 /* JSONata builds objects without a prototype; compare plain JSON */
 const plain = x => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
 const ev = async (expr, input, bindings) => plain(await jsonata(expr).evaluate(input, bindings));
+/* a device function as the cloud answers it: error is there, null, on success */
+const nullError = f => async (...args) => { const r = await f(...args); return r && typeof r === 'object' && !('error' in r) ? { error: null, ...r } : r; };
 
 /* one executeDeviceFunction V2 node: each requestTransform field evaluated on the payload, then the device call */
 async function deviceNode(node, payload, call) {
@@ -192,6 +194,37 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     const down = jsonata(VOLUME_TRANSFORM);
     down.registerFunction('executeDeviceFunction', httpClientDevice(b.url, historianDevice(b.password), { unreachable: true }));
     assert.match((await down.evaluate(answer)).onPrem.error, /ECONNREFUSED/);
+    /* the cloud's $executeDeviceFunction answers { error: null, response } on success (bootcamp301Sandbox, 2026-12-04) */
+    const cloud = jsonata(VOLUME_TRANSFORM);
+    cloud.registerFunction('executeDeviceFunction', nullError(httpClientDevice(b.url, historianDevice(b.password))));
+    const ok = (await cloud.evaluate(answer)).onPrem;
+    assert.equal(ok.error, undefined, ok.error);
+    assert.equal(ok.rows, 288000);
+  });
+
+  t('backfill: windows redone from the historian through the gateway, stored with the store flow upserts', async () => {
+    const e = jsonata(BACKFILL_TRANSFORM);
+    e.registerFunction('executeDeviceFunction', nullError(httpClientDevice(b.url, historianDevice(b.password))));
+    /* two windows with raw rows, one long before the data (as past the TTL): it is skipped, not stored empty */
+    const context = plain(await e.evaluate({ windowEnds: ['2026-12-01T10:05:00Z', '2026-12-01T10:10:00Z', '2026-12-01T08:00:00Z'] }));
+    assert.deepEqual(context.batches.map(x => x.windowStart), ['2026-12-01T10:00:00.000Z', '2026-12-01T10:05:00.000Z']);
+    assert.deepEqual(context.skipped, ['2026-12-01T07:55:00.000Z']);
+    const direct = (await runEdge({ windowEnd: '2026-12-01T10:05:00Z' })).batch;
+    assert.deepEqual(context.batches[0].aggregates.map(a => [a.id, a.avg, a.samples]), direct.aggregates.map(a => [a.id, a.avg, a.samples]));
+    const state = { context };
+    const agg = await ev(AGG_VARIABLES, {}, { state });
+    assert.equal(agg.p.length, 96);
+    const run = await ev(BATCH_VARIABLES, {}, { state });
+    assert.deepEqual(run.p.map(r => r.create.id), ['plant-sim-gateway.2026-12-01T10:00:00.000Z', 'plant-sim-gateway.2026-12-01T10:05:00.000Z']);
+    const resp = await ev(BACKFILL_RESPONSE, {}, { state });
+    assert.deepEqual(resp.data.stored.map(x => x.aggregateRows), [48, 48]);
+    assert.match(resp.data.note, /skipped/);
+    /* one ISO string is one window; no windowEnds is an error; an unreachable historian fails the run */
+    assert.equal(plain(await e.evaluate({ windowEnds: '2026-12-01T10:05:00Z' })).batches.length, 1);
+    await assert.rejects(e.evaluate({}), x => /windowEnds/.test(x.message));
+    const down = jsonata(BACKFILL_TRANSFORM);
+    down.registerFunction('executeDeviceFunction', httpClientDevice(b.url, historianDevice(b.password), { unreachable: true }));
+    await assert.rejects(down.evaluate({ windowEnds: ['2026-12-01T10:05:00Z'] }), x => /historian call failed/.test(x.message));
   });
 
   return () => b;

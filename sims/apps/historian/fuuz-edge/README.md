@@ -30,7 +30,7 @@ historian-hf (Node) ──ILP 960 rows/s──▶ QuestDB tag_raw (on-prem, kept
 |---|---|
 | Devices | `simsEdgeHistorian` (HTTPClient, `http://172.30.0.124:9000`, Basic auth `admin` / `quest`), `simsEdgeIngestServer` (HTTPServer, port 5744), `simsEdgeIngestClient` (HTTPClient → `http://127.0.0.1:5744`) |
 | Subscription | `sims.simsEdgeIngestServer.aggregates` (httpEndpoint, path `/edge/aggregates`, store and forward on) |
-| Flows | `simsEdgeAggregate` (Edge, bound as `plant-sim-gateway.simsEdgeAggregate`), `simsEdgeAggregateStore` (Integration), `simsEdgeAggregateVolume` (System), `simsIngestHealth` (shared, Edge: answers `GET /` on the ingest server) |
+| Flows | `simsEdgeAggregate` (Edge, bound as `plant-sim-gateway.simsEdgeAggregate`), `simsEdgeAggregateStore` (Integration), `simsEdgeAggregateVolume` (System), `simsEdgeAggregateBackfill` (System), `simsIngestHealth` (shared, Edge: answers `GET /` on the ingest server) |
 | Data models | `SimsEdgeAggregate`, `SimsEdgeAggregateBatch` (transactional, create / update / delete / upsert) |
 | Module | `simsEdgeAgg` in the Plant Simulators group |
 
@@ -70,7 +70,9 @@ Fields: `windowStart`, `windowEnd`, `bucketSeconds`, `tags`, `rawRows`, `aggrega
 
 **`simsEdgeAggregateStore`** (Integration) listens to the ingest subscription. It upserts the rows in one mutation and
 the window's summary in a second, then logs a line such as
-`… 288000 raw rows on-prem -> 96 aggregate rows stored (3000:1)`.
+`… 288000 raw rows on-prem -> 96 aggregate rows stored (3000:1)`. A message is a list of batches: after a cut, store
+and forward hands on every batch the gateway held in one message, as an array (the subscription sets
+`continuousValues: true`; see Status).
 
 **Why the data goes through a subscription:** the gateway's flow user cannot write tenant models or start a tenant
 flow. The edge flow therefore hands the data on through an HTTP Server subscription, the same pattern as the
@@ -85,6 +87,23 @@ MTConnect, i3X and AI pod packages.
 ```
 
 `onPrem` is a live count of the raw table, read through the historian device.
+
+**`simsEdgeAggregateBackfill`** (System) redoes windows from the cloud, for example ones lost while the gateway was
+down or before a fix. Run it with `{ "windowEnds": ["2026-12-04T20:05:00Z", "2026-12-04T20:20:00Z"] }` (the end of each
+5-minute window, or one ISO string). For each window it runs the edge flow's own query and shape through the historian
+device, then stores the batches with the store flow's two upserts, and answers:
+
+```json
+{ "stored": [{ "windowStart": "2026-12-04T20:00:00.000Z", "rawRows": 288000, "aggregateRows": 96 }, …],
+  "skipped": [], "note": null }
+```
+
+- It works only while the raw rows are on-prem: the historian keeps them for its TTL (4 hours here). A window without
+  raw rows is listed in `skipped` and left alone, so a late backfill never overwrites stored aggregates with an empty
+  batch.
+- It needs the gateway online (the historian is reached through it), and it fails the run if the historian does not
+  answer.
+- Upserts make a re-run harmless: the same window replaces its own rows.
 
 ## Settings ([config.json](config.json))
 
@@ -146,7 +165,10 @@ checks against a real `questdb/questdb:10.0.1`.
   data. Every aggregate is checked against the raw samples. Also covered: windows inside and outside the data, and a
   refused logon going down the catch path.
 - **Cloud flows:** the parse, both upsert variable sets and the log line.
-- **Volume flow:** checked with the on-prem count.
+- **Volume flow:** checked with the on-prem count, including the cloud's `{ error: null }` answer on success
+  (`$exists(null)` is true in JSONata, so the guard also tests for `null`).
+- **Backfill flow:** windows with raw rows give the same aggregates as the edge flow, a window without raw rows is
+  skipped, and a missing `windowEnds` or an unreachable historian fails the run.
 - **Records:** the records themselves and the package selections.
 
 ## Status
