@@ -5,6 +5,8 @@
  *   POST /wan {state:'down', mode:'drop'|'reject', autoRestoreSec?}
  *   POST /wan {state:'up'}
  *   GET  /health, GET /          → {ok, service:'plant-sim-netctl', state}
+ *   GET  /buffer                  → the gateway's store-and-forward backlog (see buffer.mjs)
+ *   GET  /ui                      → a page with the WAN switch and the backlog, live
  *
  * The executor is injected (createNetctl({exec})) so tests run the whole service against an
  * in-memory iptables model; production uses child_process.execFile on iptables / ip6tables.
@@ -12,6 +14,8 @@
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import { lookup } from 'node:dns/promises';
+import { createBufferMonitor } from './buffer.mjs';
+import { UI_HTML } from './ui.mjs';
 import { CHAIN, planDown, planUp, parseChain, parseRequest, parseCloudHosts, isLiteral } from './rules.mjs';
 
 /* Resolve CLOUD_HOSTS to addresses (all families). A host that does not resolve is reported, never fatal. */
@@ -36,7 +40,8 @@ export function createNetctl({
   exec = realExec,
   bins = { 4: process.env.IPTABLES || 'iptables', 6: process.env.IP6TABLES || 'ip6tables' },
   log = console, now = () => new Date(),
-  cloudHosts = process.env.CLOUD_HOSTS || '', resolve = undefined
+  cloudHosts = process.env.CLOUD_HOSTS || '', resolve = undefined,
+  buffer = createBufferMonitor()
 } = {}) {
   const st = { state: 'up', mode: null, since: now().toISOString(), ipv6: 'unknown', autoRestoreAt: null, lastError: null, changes: 0, cloud: [], cloudUnresolved: [] };
   let autoTimer = null;
@@ -159,6 +164,14 @@ export function createNetctl({
         if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
           return send(200, { ok: true, service: 'plant-sim-netctl', state: st.state, mode: st.mode });
         }
+        if (req.method === 'GET' && url.pathname === '/ui') {
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+          return res.end(UI_HTML);
+        }
+        if (req.method === 'GET' && url.pathname === '/buffer') {
+          if (url.searchParams.has('fresh')) { await buffer.sample(); }
+          return send(200, buffer.snapshot());
+        }
         if (url.pathname === '/wan' && req.method === 'GET') { return send(200, await status()); }
         if (url.pathname === '/wan' && req.method === 'POST') {
           let parsed;
@@ -170,7 +183,7 @@ export function createNetctl({
     });
   }
 
-  return { sync, apply, status, handler, state: st };
+  return { sync, apply, status, handler, state: st, buffer };
 }
 
 export async function main() {
@@ -179,6 +192,8 @@ export async function main() {
   try { await n.sync(); } catch (e) { console.error('[netctl] initial sync failed: ' + e.message); }
   console.log(`[netctl] WAN is ${n.state.state}${n.state.mode ? ' (' + n.state.mode + ')' : ''}; ipv6 ${n.state.ipv6}`);
   if (process.env.WAN_RESTORE_ON_START === '1' && n.state.state === 'down') { await n.apply({ state: 'up' }).catch(() => {}); }
-  http.createServer(n.handler).listen(port, '0.0.0.0', () => console.log('[netctl] listening on :' + port));
+  n.buffer.start();
+  console.log(n.buffer.file ? '[netctl] store-and-forward queue: ' + n.buffer.file : '[netctl] GATEWAY_DATA_DIR not set: /buffer reports unavailable');
+  http.createServer(n.handler).listen(port, '0.0.0.0', () => console.log('[netctl] listening on :' + port + ' (page: /ui)'));
   for (const sig of ['SIGTERM', 'SIGINT']) { process.on(sig, () => process.exit(0)); }
 }

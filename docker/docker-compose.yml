@@ -191,8 +191,13 @@ services:
     build: { context: .., dockerfile: docker/Dockerfile.netctl }
     network_mode: "service:gateway"
     cap_add: ["NET_ADMIN"]
+    volumes:
+      - ./gateway/.gatewaydata/appData:/gateway-data
     environment:
       PORT: 4860
+      # The gateway's data dir, for the store-and-forward queue on the /ui page (GET /buffer). netctl only reads
+      # subscriptionCache.db there; SQLite needs the directory (its -wal and -shm files sit beside it).
+      GATEWAY_DATA_DIR: /gateway-data
       # Block these hosts first; the cut otherwise keeps private + tailnet ranges open. The gateway
       # reaches Fuuz through fuuz-proxy (a private compose IP): every proxy alias resolves here, inside
       # the gateway's netns, to fuuz-proxy's address, so one alias name blocks that path. The real
