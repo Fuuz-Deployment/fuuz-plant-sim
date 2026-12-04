@@ -44,7 +44,7 @@ export const meta = {
     { key: 'client', label: 'Client', type: 'text', mono: true, hint: '?sap-client= must match. SAP_CLIENT overrides; applies on restart' },
     { key: 'host', label: 'Host name', type: 'text', mono: true },
     { key: 'activity', label: 'Live activity', type: 'bool', hint: 'Planners, operators, warehouse and shipping users create, release and confirm orders, post goods movements, move bins and ship deliveries in the background' },
-    { key: 'activityIntervalS', label: 'Seconds between activity steps', type: 'number', hint: `One piece of work per step; divided by the time acceleration. Default ${AD.activityIntervalS}` },
+    { key: 'activityIntervalS', label: 'Seconds between activity steps', type: 'number', hint: `One piece of work per step. Default ${AD.activityIntervalS}` },
     { key: 'activityMaxOpenOrders', label: 'Open production orders (max)', type: 'number', hint: `New orders are created up to this many open ones. Default ${AD.activityMaxOpenOrders}` },
     { key: 'activityMaxOpenDeliveries', label: 'Open outbound deliveries (max)', type: 'number', hint: `Default ${AD.activityMaxOpenDeliveries}` },
     { key: 'activityKeepDone', label: 'Completed orders / deliveries kept', type: 'number', hint: `Older ones the activity made are archived (removed) with their documents. Seed data is never removed. Default ${AD.activityKeepDone}` }
@@ -62,7 +62,7 @@ export const meta = {
       { label: 'Any service $metadata', url: `${base}${ODATA_ROOT}<SERVICE>/$metadata` }
     ];
   },
-  notes: 'SAP S/4HANA (on-premise style) with embedded EWM warehouse 1010 on plant 1000: the released OData V2 APIs under /sap/opu/odata/sap/. Basic auth (users in Protocol settings), x-csrf-token Fetch before any change, $batch with change sets. Data is in memory: Reset or a restart goes back to the seed.'
+  notes: 'SAP S/4HANA (on-premise style) with embedded EWM warehouse 1010 on plant 1000: the released OData V2 APIs under /sap/opu/odata/sap/. Basic auth (users on System & Users), x-csrf-token Fetch before any change, $batch with change sets. Data is in memory: Reset or a restart goes back to the seed.'
 };
 
 export function validateSettings(s) {
@@ -93,7 +93,7 @@ export async function main(overrides = {}) {
   const activity = new Activity();
   let srv = null;
   const ctx = await startSim({
-    app: { id: 'sap-s4hana', title: 'SAP S/4HANA simulator', protocol: 'SAP OData V2 (S/4HANA, EWM)', version: pkg.version },
+    app: { id: 'sap-s4hana', kind: 'enterprise', title: 'SAP S/4HANA simulator', protocol: 'SAP OData V2 (S/4HANA, EWM)', version: pkg.version },
     appDir: new URL('..', import.meta.url),
     defaultPreset: 's4-plant-1000',
     validateAddress: () => [],
