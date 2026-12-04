@@ -14,7 +14,7 @@ original single course with every section is still defined here, so it can be re
 
 Each deck section is a chapter: a content lesson showing that section's study guide pages inline (each slide with its
 narration under it), then a short quiz. The appendix is reference only, with no quiz. The handoff chapter sends learners
-to the Bootcamp 301 app (`/bootcamp301/bootcampLanding`). Every course is free, has a certificate and sits in the Fuuz Bootcamp category (create it in the LMS first on a new tenant; categories have no visibility setting, and paths take no category). The path runs the
+to the Bootcamp 301 app (`/bootcamp301/bootcampLanding`). Every course is free, has a certificate and sits in the Fuuz Bootcamp 301 category (one category per bootcamp: 101, 201, 301; create it in the LMS first on a new tenant; categories have no visibility setting, and paths take no category). The path runs the
 courses in sequence (each unlocks the next) and has its own certificate. The scripts only ever create **drafts**:
 publishing is a person's decision in the LMS.
 
