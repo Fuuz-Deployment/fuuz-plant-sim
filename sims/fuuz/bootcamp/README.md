@@ -3,7 +3,7 @@
 Eleven hands-on courses that teach Fuuz integration on the fuuz-plant-sim simulators, plus an extra-credit EDI course
 (12). In courses 1 to 9 and 12 learners build by hand. In courses 10 and 11 Claude builds over MCP and the learner
 writes the prompts, reviews and verifies. Learners get a landing page with
-their progress and a prerequisite panel, and a course viewer. The viewer walks each step with a screenshot, the exact
+their progress, a Prerequisites tab beside the Courses tab, and a course viewer. The viewer walks each step with a screenshot, the exact
 names to use, a link to the right page and a **Check my work** button.
 
 Target tenant: `bootcamp301Sandbox` on `https://build.mfgx.fuuz.app` (enterprise mfgx). Installed there on 2026-12-03
@@ -137,6 +137,7 @@ plant-floor network), not `plant-sim-gateway`. Everything was built for it with 
 | Plant Sim Historian, Plant Sim SAP S/4HANA | `tenant-emit.mjs` in the API Explorer | 6 and 24 flows deployed |
 | Bootcamp 301 | `tenant-emit.mjs` in the API Explorer; the four models with the MCP data model tool, then deployed | 4 flows, 2 screens, routes, role `bootcampLearner`, 4 models deployed |
 | Bootcamp 301, twelve courses | New versions of the four flows (1.2.0; `bootcampCheck` 1.2.1) and the two screens (1.0.9), created and deployed in one API Explorer mutation with `forceStopPreviousVersions`; the six models were already current | The landing page reseeded 12 courses (127 steps) with the 32 screenshots; every course's prerequisites Ready or Confirm; Check my work passed on course 11 step 7 and answered Not yet on course 10 step 8 |
+| Bootcamp 301, 2026-12-04 | `bootcampCheck` 1.1.0, `bootcampSeed` and `bootcampApi` 1.3.0, screens 1.0.12 (Prerequisites tab), deployed in the API Explorer | Devices found by name; course 1 run end to end, every check passes (print by hand and the filler signal print on the ZPL simulator) |
 
 Every device reports OK through `bootcamp-gw` (OPC UA "connected", Logix and Cheese status 12384, MQTT "Connected to
 broker.", HTTP "working").
