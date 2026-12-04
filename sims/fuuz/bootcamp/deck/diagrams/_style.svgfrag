@@ -1,0 +1,6 @@
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3B3B52"/></marker>
+<marker id="av" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4E25E2"/></marker></defs>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#0B0D2A}.t{font-size:20px;font-weight:700}.s{font-size:17px;fill:#3B3B52}.x{font-size:15px;fill:#3B3B52}.m{font-family:'Courier New',monospace;font-size:15px;fill:#3F1FBD}.h{font-size:22px;font-weight:700}
+.cloud{fill:#F4F1FE;stroke:#4E25E2;stroke-width:2}.edge{fill:#FEF4DC;stroke:#B7791F;stroke-width:2}.plant{fill:#E3F4F1;stroke:#0F766E;stroke-width:2}.biz{fill:#FCE8E6;stroke:#B4473C;stroke-width:2}.neu{fill:#F2F2F5;stroke:#8A8AA0;stroke-width:1.5}.white{fill:#FFFFFF;stroke:#8A8AA0;stroke-width:1.5}
+.ln{stroke:#3B3B52;stroke-width:2;fill:none}.lv{stroke:#4E25E2;stroke-width:2.5;fill:none}.dash{stroke:#8A8AA0;stroke-width:2;stroke-dasharray:8 6;fill:none}
+.cv{fill:#3F1FBD}.ce{fill:#7A4B00}.cp{fill:#0B5752}.cb{fill:#8A2E25}</style>

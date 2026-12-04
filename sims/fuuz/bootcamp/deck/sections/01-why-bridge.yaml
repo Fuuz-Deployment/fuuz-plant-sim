@@ -1,0 +1,134 @@
+title: Why bridge OT and IT
+artTitle: "Why bridge|OT and IT"
+kicker: 1 · WHY BRIDGE OT AND IT
+lead: "OT knows what is happening now. IT knows what should happen. Fuuz is the bridge that lets each act on the other."
+notes: |
+  This section is the why. OT and IT grew up separately, with different networks, owners and priorities, and most
+  plants still bridge them with paper, spreadsheets and re-keying. You will see what each side cares about, where Fuuz
+  sits in the standard ISA-95 picture of a plant, why wiring systems point to point fails, and what a real bridge
+  gives the business. Every later section answers a "how" for one of these points.
+trainer: |
+  Keep it short and concrete.
+slides:
+  - kind: cards
+    title: Two worlds in every plant
+    cols: 3
+    cards:
+      - head: Operations technology (OT)
+        text:
+          - "PLCs, drives, robots, scales, printers, SCADA"
+          - "Milliseconds and seconds; uptime and safety come first"
+          - "Speaks OPC UA, EtherNet/IP, Modbus, MQTT"
+      - head: Information technology (IT)
+        text:
+          - "ERP, quality, maintenance, planning, e-mail"
+          - "Hours and shifts; security and records come first"
+          - "Speaks REST, OData, EDI, SQL"
+      - head: The gap between them
+        text:
+          - "Different networks, owners and change rules"
+          - "Paper, spreadsheets and re-keying fill it today"
+          - "Fuuz spans it: a gateway on the OT side, the tenant on the IT side"
+    notes: |
+      Operations technology is everything that makes product: PLCs, drives, robots, scales, printers and the SCADA
+      screens that supervise them. It works in milliseconds and seconds, and uptime and safety come first. It speaks
+      industrial protocols such as OPC UA, EtherNet/IP, Modbus and MQTT.
+
+      Information technology is everything that plans and records the business: the ERP, quality, maintenance and
+      planning systems, and e-mail. It works in hours and shifts, and security and accurate records come first. It
+      speaks REST, OData, EDI and SQL.
+
+      Between them is a gap: different networks, different owners, different rules for change. Think about who owns
+      the PLCs and who owns the ERP at your own plant: usually two teams with different priorities. A bridge has to
+      respect the rules on both banks, which is how Fuuz is built: a gateway on the OT side, the tenant on the IT
+      side.
+    trainer: |
+      Ask the room who owns the PLCs and who owns the ERP at their plants.
+
+  - kind: statement
+    title: Fuuz is the bridge, not just a connection
+    big: "OT  ⇄  Fuuz  ⇄  IT"
+    bigSize: 32
+    cards:
+      - head: Up from OT
+        text: "Counts, states, alarms and readings, with the context IT needs: which machine, which order, which lot, when."
+      - head: Down from IT
+        text: "Orders, recipes, set points, labels and notifications, under the rules OT sets: validated, limited, recorded."
+      - head: In between
+        text: "Translation, events and models in one tenant, so neither side has to learn the other's protocols, timing or data."
+    notes: |
+      A connection only moves bytes from one place to another. A bridge carries meaning in both directions and
+      respects each side's rules.
+
+      Up from OT come counts, states, alarms and readings, with the context IT needs to use them: which machine, which
+      order, which lot, and when the value was read. Down from IT come orders, recipes, set points, labels and
+      notifications, under the rules OT sets: validated, limited to what has been agreed, and recorded. In between,
+      Fuuz translates protocols and formats, turns changes into events, and keeps the records in models, so neither
+      side has to learn the other's protocols, timing or data.
+
+      Every course in 301 builds one span of that bridge. Some carry data up (courses 1, 2, 4, 6, 8 and 9), some carry
+      work down (3, 5 and 11), and some build the translation in the middle (6, 7 and 12). Courses 10 and 11 add AI on
+      top.
+
+  - kind: diagram
+    title: Where Fuuz sits in the plant's layers
+    lead: "ISA-95 stacks a plant in levels. The OT/IT divide runs between level 2 and level 3, and Fuuz spans it."
+    diagram: isa95-levels
+    alt: "ISA-95 levels 0 to 4, with Fuuz at levels 3 and 4 and the gateway reaching level 2"
+    points:
+      - "**Levels 0 to 2**: sensors, PLCs and supervisory control. Real time; stays on the plant network."
+      - "**Level 3**: manufacturing operations: production, quality, maintenance, inventory. This is MES territory."
+      - "**Level 4**: business planning and logistics: the ERP."
+      - "Fuuz runs levels 3 and 4 in the cloud; the **gateway** reaches down into level 2. Together they bridge OT and IT."
+    notes: |
+      ISA-95 is the common vocabulary for the layers of a plant. Levels 0 to 2 are OT: the process itself, the
+      controllers, and supervisory control such as SCADA and HMIs. They run in real time and stay on the plant
+      network. Level 3 is manufacturing operations: production, quality, maintenance and inventory, the territory of
+      an MES. Level 4 is business planning and logistics: the ERP.
+
+      The OT/IT divide runs between level 2 and level 3. Fuuz spans it: the tenant does level 3 and 4 work in the
+      cloud, and the gateway reaches down into levels 2 and 1 through its drivers.
+
+      The levels also say who may talk to whom. A level 4 system never talks straight to a level 1 device; it goes
+      through level 3, which in this bootcamp means through Fuuz.
+
+  - kind: diagram
+    title: Point to point does not scale
+    lead: "Every new system wired to every other one is how plants end up with brittle integrations."
+    diagram: p2p-vs-hub
+    alt: "Left: five systems wired point to point with ten links. Right: the same systems through one hub with five links."
+    points:
+      - "Five systems wired point to point need up to **ten** links, each with its own format and owner."
+      - "Through a hub they need **five**, one per system, each translated once."
+      - "Fuuz is that hub: devices, flows, mappings and models in one tenant, with one place to look when something breaks."
+    notes: |
+      When every system is wired directly to every other one, the number of links grows fast: n systems need up to
+      n(n-1)/2 links. Five systems already need ten, each with its own format, its own owner and its own way of
+      failing.
+
+      Through a hub, the same five systems need five links, one per system, and each format is translated once. When
+      something breaks, there is one place to look.
+
+      Fuuz is that hub: devices, flows, mappings and models in one tenant. Section 7 shows the same idea from another
+      angle, the unified namespace, where every producer publishes to one place and every consumer listens there. This
+      is the main argument for a platform rather than a collection of scripts.
+
+  - kind: cards
+    title: What bridging OT and IT gives you
+    cards:
+      - head: See it now
+        text: "Live state, counts and alarms from every line, without walking the floor."
+      - head: Act on events
+        text: "Print, notify, start and confirm the moment something happens, not at the end of the shift."
+      - head: Close the loop
+        text: "Work comes down from IT to the floor; what was made goes back up, without re-keying."
+      - head: Trust the numbers
+        text: "One calculation of OEE, one record per lot, with the source and time of every value."
+    notes: |
+      Four benefits come from bridging OT and IT, and each maps to courses you will build.
+
+      See it now: live state, counts and alarms from every line, without walking the floor (courses 2, 4 and 7). Act
+      on events: print a label, notify someone or start the next step the moment something happens, not at the end of
+      the shift (courses 1 and 8). Close the loop: work comes down from the ERP and what was made goes back up, with
+      nobody re-keying it (courses 3, 5 and 11). Trust the numbers: one calculation of OEE, one record per lot, and
+      the source and time of every value (courses 2, 6 and 9).

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1210 400"><!--style-->
+<rect class="cloud" x="420" y="5" width="370" height="60" rx="10"/><text class="h cv" x="605" y="43" text-anchor="middle">Fuuz tenant (bootcamp sandbox)</text>
+<line class="ln" x1="605" y1="125" x2="605" y2="69" marker-end="url(#a)"/><text class="x" x="618" y="102">outbound</text>
+<rect class="edge" x="470" y="128" width="270" height="70" rx="10"/><text class="h ce" x="605" y="160" text-anchor="middle">Gateway</text><text class="x" x="605" y="184" text-anchor="middle">one for the whole class</text>
+<rect x="790" y="138" width="190" height="50" rx="10" fill="#1C0E5C"/><text class="t" x="885" y="170" text-anchor="middle" style="fill:#F5B841">netctl (course 9)</text><line x1="742" y1="163" x2="788" y2="163" stroke="#F5B841" stroke-width="3"/>
+<line x1="605" y1="200" x2="605" y2="240" stroke="#0F766E" stroke-width="3"/>
+<line x1="20" y1="240" x2="1190" y2="240" stroke="#0F766E" stroke-width="6" stroke-linecap="round"/><text class="x" x="20" y="228" style="fill:#0B5752;font-weight:700">plant-floor network 172.30.0.0/24</text>
+<line x1="90.0" y1="240" x2="90.0" y2="262" stroke="#0F766E" stroke-width="3"/>
+<rect class="plant" x="20.0" y="262" width="140" height="130" rx="10"/>
+<text class="t" x="90.0" y="292" text-anchor="middle" style="font-size:18px">Food plant</text><text class="x" x="90.0" y="316" text-anchor="middle">OPC UA</text>
+<text class="m" x="90.0" y="340" text-anchor="middle">.11</text>
+<rect x="35.0" y="352" width="110" height="28" rx="14" fill="#4E25E2"/><text class="x" x="90.0" y="372" text-anchor="middle" style="fill:#fff;font-weight:700">1, 4, 11</text>
+<line x1="237.14285714285714" y1="240" x2="237.14285714285714" y2="262" stroke="#0F766E" stroke-width="3"/>
+<rect class="plant" x="167.14285714285714" y="262" width="140" height="130" rx="10"/>
+<text class="t" x="237.14285714285714" y="292" text-anchor="middle" style="font-size:18px">MES</text><text class="x" x="237.14285714285714" y="316" text-anchor="middle">OPC UA, REST</text>
+<text class="m" x="237.14285714285714" y="340" text-anchor="middle">.12</text>
+<rect x="182.14285714285714" y="352" width="110" height="28" rx="14" fill="#4E25E2"/><text class="x" x="237.14285714285714" y="372" text-anchor="middle" style="fill:#fff;font-weight:700">2, 7, 9</text>
+<line x1="384.2857142857143" y1="240" x2="384.2857142857143" y2="262" stroke="#0F766E" stroke-width="3"/>
+<rect class="plant" x="314.2857142857143" y="262" width="140" height="130" rx="10"/>
+<text class="t" x="384.2857142857143" y="292" text-anchor="middle" style="font-size:18px">ControlLogix</text><text class="x" x="384.2857142857143" y="316" text-anchor="middle">EtherNet/IP</text>
+<text class="m" x="384.2857142857143" y="340" text-anchor="middle">.31</text>
+<rect x="329.2857142857143" y="352" width="110" height="28" rx="14" fill="#4E25E2"/><text class="x" x="384.2857142857143" y="372" text-anchor="middle" style="fill:#fff;font-weight:700">5</text>
+<line x1="531.4285714285714" y1="240" x2="531.4285714285714" y2="262" stroke="#0F766E" stroke-width="3"/>
+<rect class="plant" x="461.42857142857144" y="262" width="140" height="130" rx="10"/>
+<text class="t" x="531.4285714285714" y="292" text-anchor="middle" style="font-size:18px">MQTT factory</text><text class="x" x="531.4285714285714" y="316" text-anchor="middle">broker .51</text>
+<text class="m" x="531.4285714285714" y="340" text-anchor="middle">.52</text>
+<rect x="476.42857142857144" y="352" width="110" height="28" rx="14" fill="#4E25E2"/><text class="x" x="531.4285714285714" y="372" text-anchor="middle" style="fill:#fff;font-weight:700">6</text>
+<line x1="678.5714285714286" y1="240" x2="678.5714285714286" y2="262" stroke="#0F766E" stroke-width="3"/>
+<rect class="plant" x="608.5714285714286" y="262" width="140" height="130" rx="10"/>
+<text class="t" x="678.5714285714286" y="292" text-anchor="middle" style="font-size:18px">Cheese plant</text><text class="x" x="678.5714285714286" y="316" text-anchor="middle">EtherNet/IP</text>
+<text class="m" x="678.5714285714286" y="340" text-anchor="middle">.92</text>
+<rect x="623.5714285714286" y="352" width="110" height="28" rx="14" fill="#4E25E2"/><text class="x" x="678.5714285714286" y="372" text-anchor="middle" style="fill:#fff;font-weight:700">8</text>
+<line x1="825.7142857142857" y1="240" x2="825.7142857142857" y2="262" stroke="#0F766E" stroke-width="3"/>
+<rect class="plant" x="755.7142857142857" y="262" width="140" height="130" rx="10"/>
+<text class="t" x="825.7142857142857" y="292" text-anchor="middle" style="font-size:18px">Historian</text><text class="x" x="825.7142857142857" y="316" text-anchor="middle">HTTP</text>
+<text class="m" x="825.7142857142857" y="340" text-anchor="middle">.124</text>
+<rect x="770.7142857142857" y="352" width="110" height="28" rx="14" fill="#4E25E2"/><text class="x" x="825.7142857142857" y="372" text-anchor="middle" style="fill:#fff;font-weight:700">4</text>
+<line x1="972.8571428571429" y1="240" x2="972.8571428571429" y2="262" stroke="#0F766E" stroke-width="3"/>
+<rect class="plant" x="902.8571428571429" y="262" width="140" height="130" rx="10"/>
+<text class="t" x="972.8571428571429" y="292" text-anchor="middle" style="font-size:18px">Label printer</text><text class="x" x="972.8571428571429" y="316" text-anchor="middle">raw TCP 9100</text>
+<text class="m" x="972.8571428571429" y="340" text-anchor="middle">.126</text>
+<rect x="917.8571428571429" y="352" width="110" height="28" rx="14" fill="#4E25E2"/><text class="x" x="972.8571428571429" y="372" text-anchor="middle" style="fill:#fff;font-weight:700">1</text>
+<line x1="1120.0" y1="240" x2="1120.0" y2="262" stroke="#0F766E" stroke-width="3"/>
+<rect class="plant" x="1050.0" y="262" width="140" height="130" rx="10"/>
+<text class="t" x="1120.0" y="292" text-anchor="middle" style="font-size:18px">SAP S/4HANA</text><text class="x" x="1120.0" y="316" text-anchor="middle">OData</text>
+<rect x="1065.0" y="352" width="110" height="28" rx="14" fill="#4E25E2"/><text class="x" x="1120.0" y="372" text-anchor="middle" style="fill:#fff;font-weight:700">3, 11</text>
+</svg>

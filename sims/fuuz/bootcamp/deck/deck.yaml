@@ -1,0 +1,17 @@
+# Bootcamp 301 deck: the sections in order. Each id is sections/<id>.yaml. Build: npm install && node build-deck.mjs
+title: "Bootcamp 301: bridging OT and IT with Fuuz"
+subtitle: "The theory behind the twelve hands-on courses: how and why Fuuz joins the plant floor to the business systems and people that depend on it"
+footer: "Bootcamp 301"
+sections:
+  - 00-welcome
+  - 01-why-bridge
+  - 02-architecture
+  - 03-flows
+  - 04-writing-back
+  - 05-store-and-forward
+  - 06-contextualization
+  - 07-uns-and-models
+  - 08-enterprise-and-ai
+  - 09-course-map
+  - 10-wrap-up
+  - 11-appendix

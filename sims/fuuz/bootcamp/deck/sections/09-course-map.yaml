@@ -1,0 +1,306 @@
+title: The course map
+artTitle: "The course map"
+kicker: 9 · COURSE MAP
+lead: "Twelve courses, each a working integration on the lab simulators, each tied to the theory it uses."
+notes: |
+  Twelve courses, each a working integration on the lab simulators. This section starts with a matrix of which course
+  exercises which idea and a map of the lab, then gives one slide per course. Read a course's slide just before you
+  start it: it lists the theory the course uses and the deck sections that teach it, what you will build, and what
+  Check my work proves. Titles and summaries come from the courses themselves, so they always match the app.
+trainer: |
+  Show each course's slide just before the room starts it.
+slides:
+  - kind: matrix
+    title: Which course exercises which idea
+    concepts:
+      - { key: gateway, label: "Gateway, drivers" }
+      - { key: functions, label: "Device functions" }
+      - { key: subscriptions, label: "Subscribe to events" }
+      - { key: writes, label: "Safe writes" }
+      - { key: context, label: "Context, KPIs" }
+      - { key: models, label: "Mappings, models" }
+      - { key: erp, label: "ERP" }
+      - { key: resilience, label: "Store and forward" }
+      - { key: ai, label: "AI over MCP" }
+    notes: |
+      The matrix joins the courses to the theory. Each row is a course, each column an idea from this deck, and a dot
+      means the course exercises that idea.
+
+      Read across a row to see what a course teaches: course 11, for example, touches subscriptions, context, models,
+      the ERP and AI. Read down a column to see where an idea is practiced: store and forward, for example, appears
+      only in course 9.
+
+      Use it to plan. If an idea is new to you, read its section before the first course with a dot in its column.
+
+  - kind: diagram
+    title: The lab
+    lead: "One gateway on the plant-floor network reaches every simulator. The numbers are the courses that use each."
+    diagram: lab-topology
+    alt: "Fuuz tenant, gateway and netctl, and the simulators on the plant-floor network with their addresses and courses"
+    notes: |
+      One gateway on the plant-floor network reaches every simulator, and the numbers under each one are the courses
+      that use it.
+
+      The food plant and the MES speak OPC UA, and the MES also has a REST API. The two ControlLogix simulators speak
+      EtherNet/IP. The MQTT factory publishes on its broker. The historian and the SAP S/4HANA simulator answer HTTP.
+      The label printer takes raw ZPL on port 9100. netctl sits beside the gateway and is used only in course 9.
+
+      Each simulator also has a web page on your PC where you can watch it and change it, for example to raise an
+      alarm. The landing page in Fuuz shows whether the gateway, the simulator packages and their devices are ready
+      before you start.
+
+  - kind: course
+    course: 1
+    tags: [gateway, subscriptions, context]
+    sections: [2, 3, 6]
+    theory:
+      - "A gateway loads only the drivers it is given: add **TCP Printer** first."
+      - "A device lives on the plant network and is reached through the gateway."
+      - "A subscription on a counter triggers a flow; the flow turns an event into a physical action."
+    builds:
+      - "TCP Printer device `labelsZebraLine1`"
+      - "The printer on label design `zplLabel_MilkCaseDetroit`"
+      - "Flow `labelsSignalFoodPlantOpcua` switched on"
+    proves: "The printer answers, one label printed by hand and one printed by the filler on its own."
+    notes: |
+      You add a network label printer to the gateway and make the food plant print its own case labels. The theory
+      comes from sections 2, 3 and 6: a gateway loads only the drivers it is given, so the TCP Printer driver comes
+      first; the printer is a device reached through the gateway; and a subscription on the filler's counter turns an
+      event into a physical action.
+
+      Keep the printer simulator's page open in a second tab while you work: each label appears there as it prints.
+      Check my work proves that the printer answers, that you printed a label by hand, and that the filler printed one
+      on its own.
+
+  - kind: course
+    course: 2
+    tags: [functions, context]
+    sections: [3, 6]
+    theory:
+      - "A device function reads four nodes in one call: `opcuaRead`."
+      - "Normalize percentages to ratios, then calculate the KPI."
+      - "A schedule turns a System flow into a polling job."
+    builds:
+      - "System flow `bootcampOeeCalculator`"
+      - "Schedule `bootcampOeeEveryMinute` (every minute)"
+    proves: "Your OEE matches the MES's own, and a new result arrives every minute."
+    notes: |
+      You read the mixer's availability, performance and quality from the MES with one device function call,
+      opcuaRead, which reads four nodes at once. You normalize the percentages to ratios and calculate OEE:
+      availability times performance times quality. A schedule runs your System flow every minute, which is the
+      polling pattern from section 3.
+
+      The MES publishes its own OEE, so you can check your answer against it. Check my work proves that the two match
+      and that a new result arrives every minute.
+
+  - kind: course
+    course: 3
+    tags: [functions, erp]
+    sections: [3, 8]
+    theory:
+      - "Pull planned work from the ERP; push actuals back."
+      - "Reuse the package's wrapper flows for logon, tokens and errors."
+      - "A refusal from SAP is data to record, not a crash."
+    builds:
+      - "System flow `bootcampErpPullOrders`"
+      - "System flow `bootcampErpPushConfirmation`"
+    proves: "A pull with released orders, a confirmation SAP accepted and one SAP refused."
+    notes: |
+      You build two System flows against the SAP S/4HANA simulator: one pulls released production orders, and the
+      other pushes a production confirmation back. Both call the S/4HANA package's wrapper flows, which handle logon,
+      tokens and SAP's errors, so your flows stay short (section 3).
+
+      You also send a confirmation for an order that does not exist, on purpose. SAP refuses it, and your flow records
+      the refusal as data instead of failing (section 8). The simulator answers the same OData services as S/4HANA;
+      nothing reaches a real SAP system.
+
+  - kind: course
+    course: 4
+    tags: [gateway, functions, subscriptions, context]
+    sections: [2, 3, 6]
+    theory:
+      - "An on-premise system is just another device on the gateway."
+      - "Read history Fuuz does not own; write context back where plant tools see it."
+      - "One System flow on request, one Integration flow on every new value."
+    builds:
+      - "System flow `bootcampHistorianTrend`"
+      - "Integration flow `bootcampHistorianWriteback`, tag `SILO01.LevelFromFuuz`"
+    proves: "A silo level trend read from the historian, and live values written back under the new tag."
+    notes: |
+      Many plants keep years of process data in an on-premise historian on the plant network. Fuuz reaches it through
+      the gateway, the same way it reaches a PLC. You build a System flow that reads the last hour of the silo level
+      at DETROIT, history Fuuz does not own, and an Integration flow that writes every new silo level from the food
+      plant back to the historian as SILO01.LevelFromFuuz, where the plant's own tools can see it.
+
+      The historian is a QuestDB database with four days of history for three plants. The two flows show both patterns
+      from section 3: one on request, one on every new value.
+
+  - kind: course
+    course: 5
+    tags: [functions, writes]
+    sections: [2, 4]
+    theory:
+      - "Validate, write, read back, record."
+      - "Write set points within agreed limits, never outputs."
+      - "Resets are pulses; leave shared equipment as you found it."
+    builds:
+      - "System flow `bootcampPlcRead`"
+      - "System flow `bootcampPlcWriteSetpoint`"
+      - "System flow `bootcampPlcResetAlarms`"
+    proves: "The set point written and read back, the alarm reset, and the set point restored to 240."
+    notes: |
+      This is the only course that writes to a controller, so read section 4 first. You build three System flows
+      against the ControlLogix simulator: one reads tags, one writes the line speed set point through the four steps
+      of validate, write, read back and record, and one pulses the alarm reset.
+
+      The ControlLogix simulator is shared. Agree who writes when, and put the set point back to 240 when you finish;
+      Check my work looks for that.
+    trainer: |
+      Coordinate so one learner writes at a time.
+
+  - kind: course
+    course: 6
+    tags: [subscriptions, context, models]
+    sections: [6, 7]
+    theory:
+      - "Equipment speaks its own dialect; the plant needs its own terms."
+      - "A data mapping is a named, versioned translation with test cases."
+      - "Filter a UNS stream to the messages you need, then map them."
+    builds:
+      - "Data mapping `bootcampPostingToProductionRecord`"
+      - "Test case `asmZeroOneSample`"
+      - "Integration flow `bootcampPostingMapper`"
+    proves: "The mapping is tested and deployed, and real PostProduction messages are mapped."
+    notes: |
+      The assembly cell publishes PostProduction messages on the MQTT factory's broker in its own field names. You
+      build a data mapping that translates them into production records, give it a test case made from a real message,
+      and deploy it. Then an Integration flow filters the namespace to PostProduction messages and runs each one
+      through the mapping (sections 6 and 7).
+
+      The test case is the contract: if someone changes the mapping and breaks it, the test fails before anyone
+      downstream notices.
+
+  - kind: course
+    course: 7
+    tags: [gateway, functions]
+    sections: [2]
+    theory:
+      - "Public APIs are called from the cloud with a Connection."
+      - "Plant-network APIs are called from the gateway with an HTTP Client device."
+      - "Pick by where the API lives, not by what it is."
+    builds:
+      - "Connection `bootcampOpenMeteo`, flow `bootcampWeatherFetch`"
+      - "HTTP Client device `bootcampMesRestApi`, flow `bootcampMesStatusFetch`"
+    proves: "The MES status read through the gateway, and the weather from the cloud (optional when offline)."
+    notes: |
+      You call two web APIs, both without keys, and decide where each call comes from (section 2). The weather comes
+      from Open-Meteo on the internet, through a Connection from the Fuuz cloud. The MES status comes from its REST
+      API on the plant network, through an HTTP Client device on the gateway.
+
+      If your internet access is blocked, the weather part is optional and the course still passes.
+
+  - kind: course
+    course: 8
+    tags: [subscriptions, context]
+    sections: [3, 6]
+    theory:
+      - "Event driven, not polling: one flow run per change of the alarm text."
+      - "Raise and clear are both events people need to hear."
+      - "A channel decides who hears it and how."
+    builds:
+      - "Notification channel `bootcampCheeseAlarms`"
+      - "You as a recipient on it"
+      - "Integration flow `bootcampAlarmNotifier`"
+    proves: "You were notified when the alarm was raised and again when it cleared."
+    notes: |
+      An alarm nobody sees is not an alarm. You build an Integration flow that runs once every time the cheese plant
+      PLC's alarm text changes: event driven, with no polling. A notification channel decides who hears about it and
+      how, and you add yourself as a recipient. Raising and clearing an alarm are both events people need to hear
+      about (sections 3 and 6).
+
+      Raise an alarm from the cheese plant simulator's page and watch the notification arrive, then clear it and watch
+      the second one arrive.
+
+  - kind: course
+    course: 9
+    tags: [subscriptions, resilience]
+    sections: [5]
+    theory:
+      - "Store and forward buffers subscription values on the gateway's disk."
+      - "Order and judge by source time, not arrival time."
+      - "Prove it with a real cut: netctl drops only public traffic."
+    builds:
+      - "Subscription `bootcamp.simsMesOpcua.MesTimeBuffered` with store and forward on"
+      - "Integration flow `bootcampCordRecorder`"
+    proves: "A cut of two minutes or more, and every second inside it arrived."
+    notes: |
+      You create a subscription on the MES clock, one value a second, with store and forward on, and an Integration
+      flow that records every value with its MES time. Then you cut the gateway's internet link with netctl for at
+      least two minutes, restore it, and let the check prove that every second inside the cut arrived (section 5).
+
+      The cut takes the gateway's internet link down for everyone who uses that gateway. On your own, tell anyone who
+      shares it before you cut. The course viewer walks you through netctl.
+    trainer: |
+      Run the cut once for the room, or let learners take turns. Never two cuts at once.
+
+  - kind: course
+    course: 10
+    tags: [ai]
+    sections: [8]
+    theory:
+      - "MCP lets Claude call the tenant's tools."
+      - "Claude acts as the API user; its policies are the limit."
+      - "Ask questions about data that is already there: your own progress."
+    builds:
+      - "Fuuz for VS Code with an API key"
+      - "Claude Code registered through the local proxy"
+      - "Saved script `bootcampCourseTimes`, written by Claude"
+    proves: "The key and the connection work, Claude answered your prompts, and the saved script exists."
+    notes: |
+      You connect Claude to your tenant over MCP (section 8). Fuuz for VS Code holds your API key and registers the
+      tenant's MCP server with Claude Code through its local proxy. Then you ask Claude questions about data that is
+      already there, such as how long each course took you, from your own Bootcamp 301 progress, and Claude saves that
+      calculation in the tenant as the script bootcampCourseTimes.
+
+      You need an API user and its key from an enterprise administrator before you start. Fuuz cannot see your PC, so
+      you confirm several of the steps yourself.
+
+  - kind: course
+    course: 11
+    tags: [subscriptions, context, models, erp, ai]
+    sections: [6, 8]
+    theory:
+      - "Close the loop: pull, start, count, confirm."
+      - "Request/response for people, events for the plant and for data changes."
+      - "Claude builds; you review the plan and verify the result."
+    builds:
+      - "Models `BootcampOrderTracker`, `BootcampProductionCount`"
+      - "System flows `bootcampFloorOrderPull`, `bootcampFloorOrderStart`"
+      - "Integration flows `bootcampFloorCount`, `bootcampFloorAutoConfirm`"
+    proves: "Orders pulled, one started, completed by the filler's count, and confirmed in SAP."
+    notes: |
+      This course closes the loop between SAP and the filler line, and Claude builds it while you review. From the
+      prompts in each step, Claude creates two models and four flows: pull the released orders, start one, count every
+      bottle from the filler, and confirm the order to SAP when it is complete (sections 6 and 8).
+
+      Ask Claude for its plan before it builds, read each tool call before you allow it, and verify the result. Do
+      course 10 first. Courses 3 and 8 build the same nodes by hand, if you want to compare.
+
+  - kind: course
+    course: 12
+    tags: [context, models]
+    sections: [7]
+    theory:
+      - "Raw to structure, structure to schema, store, respond."
+      - "Two standards, X12 and EDIFACT, into one kind of order."
+      - "Acknowledgements built from what was stored."
+    builds:
+      - "Mappings `bootcampEdiX12850ToOrder`, `bootcampEdiOrdersToOrder`, `bootcampEdiOrderToAck`"
+      - "Flows `bootcampEdiX12Inbound`, `bootcampEdiEdifactInbound`, `bootcampEdiAck`"
+    proves: "Both purchase orders stored as orders and answered with a 997 and a CONTRL."
+    notes: |
+      Extra credit. Trading partners send purchase orders as EDI files, in X12 or EDIFACT. You build mappings that
+      turn both into one kind of order, flows that store them, and a mapping that builds the acknowledgement, a 997
+      for X12 or a CONTRL for EDIFACT, from what was stored (section 7).
+
+      Do course 6 first: this course reuses its mapping pattern, test cases included.

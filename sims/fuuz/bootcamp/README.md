@@ -58,6 +58,7 @@ progress prompts name the learner by email.
 | `package.mjs` | `node package.mjs` writes `dist/package-definition.json`; `--emit <dir>` adds GraphQL for the API Explorer |
 | `shots/` | Screenshots (PNG) and `MANIFEST.md`, the list of the 43 to capture |
 | `test/` | `npm test` (node:test; jsonata and yaml resolve from `sims/node_modules`) |
+| `deck/` | The trainer's slide deck: the theory behind the courses, as YAML slides and SVG diagrams built into a .pptx in the LMS cover style. See [deck/README.md](deck/README.md) |
 
 ## How it works
 

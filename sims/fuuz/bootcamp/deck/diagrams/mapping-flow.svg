@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1210 420"><!--style-->
+<text class="x" x="10" y="20" style="font-weight:700;fill:#4E25E2">COURSE 6 · MACHINE MESSAGE TO PRODUCTION RECORD</text>
+<rect class="plant" x="10" y="34" width="360" height="210" rx="10"/><text class="t cp" x="28" y="64">PostProduction (MQTT)</text>
+<text class="m" x="28" y="96">"type": "PostProduction",</text><text class="m" x="28" y="120">"posting": "ASM01_Label",</text><text class="m" x="28" y="144">"context": {</text><text class="m" x="46" y="168">"Quantity": 50,</text><text class="m" x="46" y="192">"WorkOrder": "WO-260412",</text><text class="m" x="46" y="216">"Station": "ASM-01", … }</text>
+<rect class="cloud" x="430" y="34" width="350" height="210" rx="10"/><text class="t cv" x="448" y="64">Data mapping</text><text class="m" x="448" y="90">bootcampPostingToProductionRecord</text>
+<text class="s" x="448" y="122">rename fields, convert types,</text><text class="s" x="448" y="146">add the site</text>
+<rect x="448" y="166" width="314" height="34" rx="17" fill="#FFFFFF" stroke="#4E25E2"/><text class="x" x="605" y="189" text-anchor="middle">test case asmZeroOneSample</text>
+<text class="x" x="448" y="230">versioned and deployed</text>
+<rect class="white" x="840" y="34" width="360" height="210" rx="10"/><text class="t" x="858" y="64">Production record</text>
+<text class="m" x="858" y="96">"site": "DETROIT",</text><text class="m" x="858" y="120">"workOrder": "WO-260412",</text><text class="m" x="858" y="144">"partNumber": "BRK-4410-A",</text><text class="m" x="858" y="168">"quantity": 50,</text><text class="m" x="858" y="192">"station": "ASM-01", …</text>
+<line class="lv" x1="372" y1="139" x2="426" y2="139" marker-end="url(#av)"/><line class="lv" x1="782" y1="139" x2="836" y2="139" marker-end="url(#av)"/>
+<text class="x" x="605" y="268" text-anchor="middle">called on every message by Integration flow bootcampPostingMapper</text>
+<text class="x" x="10" y="312" style="font-weight:700;fill:#4E25E2">COURSE 12 · THE SAME PATTERN FOR EDI</text>
+<g><rect class="biz" x="10" y="326" width="210" height="80" rx="10"/><text class="t" x="28" y="358">X12 850 or</text><text class="t" x="28" y="384">EDIFACT ORDERS</text>
+<rect class="neu" x="258" y="326" width="210" height="80" rx="10"/><text class="t" x="276" y="358">EDI Translation</text><text class="s" x="276" y="384">read to JSON</text>
+<rect class="cloud" x="506" y="326" width="210" height="80" rx="10"/><text class="t" x="524" y="358">Data mapping</text><text class="s" x="524" y="384">to order rows</text>
+<rect class="white" x="754" y="326" width="210" height="80" rx="10"/><text class="t" x="772" y="358">Stored order</text><text class="m" x="772" y="384">BootcampEdiOrder</text>
+<rect class="biz" x="1002" y="326" width="198" height="80" rx="10"/><text class="t" x="1020" y="358">997 or CONTRL</text><text class="s" x="1020" y="384">acknowledgement</text></g>
+<g><line class="ln" x1="222" y1="366" x2="254" y2="366" marker-end="url(#a)"/><line class="ln" x1="470" y1="366" x2="502" y2="366" marker-end="url(#a)"/><line class="ln" x1="718" y1="366" x2="750" y2="366" marker-end="url(#a)"/><line class="ln" x1="966" y1="366" x2="998" y2="366" marker-end="url(#a)"/></g>
+</svg>

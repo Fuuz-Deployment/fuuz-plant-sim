@@ -1,0 +1,190 @@
+title: Data contextualization
+artTitle: "Data|contextualization"
+kicker: 6 · DATA CONTEXTUALIZATION
+lead: "A tag value on its own means almost nothing. Context turns it into information people and systems can act on."
+notes: |
+  This section is the heart of the bridge. A tag value on its own means almost nothing: IT can only act on it once it
+  knows where the value came from, what it measures, when it was read and why it matters. Adding that is
+  contextualization. You will climb a ladder from raw value to business transaction, see the ISA-95 equipment
+  hierarchy that holds context, and follow four worked examples from the courses.
+trainer: |
+  Spend time here.
+slides:
+  - kind: statement
+    title: A number is not information
+    big: "`1873`  →  Filler 1 on the DETROIT dairy line has filled 1,873 bottles of order 1000123 this shift"
+    bigSize: 24
+    cards:
+      - head: Where
+        text: "Which site, area, line and machine. The equipment hierarchy answers it."
+      - head: What and when
+        text: "Units, quality and the time it was read at the source."
+      - head: Why it matters
+        text: "Which order, product, shift and target it belongs to, and what to do about it."
+    notes: |
+      Here is a raw value: 1873. On its own it could be anything.
+
+      With context it becomes information: Filler 1 on the DETROIT dairy line has filled 1,873 bottles of order
+      1000123 this shift. The raw value is the filler's Filler_ProdProcessedCount node on the food plant's OPC UA
+      server. Everything after the arrow is context that Fuuz adds: the device, the hierarchy, the order and the
+      shift.
+
+      Context answers three questions. Where: which site, area, line and machine, which the equipment hierarchy
+      answers. What and when: the units, the quality of the reading and the time it was read at the source. Why it
+      matters: which order, product, shift and target it belongs to, and so what anyone should do about it.
+
+  - kind: diagram
+    title: The contextualization ladder
+    lead: "Each rung adds meaning. Integrations climb as far as the decision needs."
+    diagram: context-ladder
+    alt: "Six rungs: raw value, normalized value, equipment context, states and events, KPIs, business transactions"
+    points:
+      - "**Raw**: what the device reports. A number and a node id."
+      - "**Normalized**: units, scaling, quality and source time attached."
+      - "**Equipment context**: where it is in the hierarchy."
+      - "**States and events**: running, down, case complete, alarm raised."
+      - "**KPIs**: OEE, rate, scrap over a window."
+      - "**Transactions**: a label printed, a confirmation posted, a person notified."
+    notes: |
+      Think of contextualization as a ladder. Each rung adds meaning, and an integration climbs only as far as its
+      decision needs.
+
+      Raw is what the device reports: a number and a node id. Normalized adds units, scaling, quality and source time.
+      Equipment context places the value in the hierarchy: Filler 1, dairy, DETROIT. States and events turn values
+      into things that happened: running, down, case complete, order done. KPIs aggregate over a window, such as OEE
+      for this shift. Transactions are the top rung: a label printed, a confirmation posted to SAP, a person notified.
+
+      Most failed analytics projects stop at the first rung: years of raw tags in a historian that nobody can use,
+      because nobody knows which tag belongs to which machine.
+
+  - kind: diagram
+    title: Equipment context with the ISA-95 hierarchy
+    lead: "One tree from the enterprise down to the machine. Every value hangs off a node in it."
+    diagram: equipment-hierarchy
+    alt: "Enterprise ACME, site DETROIT, areas dairy, mixing, assembly, molding and utilities, with lines and cells under them"
+    caption: "The lab's simulators placed in one hierarchy, for illustration."
+    points:
+      - "**Enterprise, site, area, line, cell**: the levels ISA-95 names for the equipment hierarchy."
+      - "The MQTT factory already publishes on it: `acme/detroit/assembly/line1/asm-01`."
+      - "Model it once in Fuuz. Then every reading, count and alarm can be rolled up by line, area or site."
+    notes: |
+      ISA-95 names the levels of the equipment hierarchy: enterprise, site, area, line and cell. The diagram places
+      the lab's simulators in one such tree, for illustration: enterprise ACME, site DETROIT, and areas for dairy,
+      mixing, assembly, molding and utilities.
+
+      The MQTT factory already publishes on this kind of tree, in topics such as acme/detroit/assembly/line1/asm-01.
+      Model the hierarchy once in Fuuz, and every reading, count and alarm can be rolled up by line, area or site.
+
+      The hierarchy is the backbone of context. A useful test: if this value were on a dashboard, which node of the
+      tree would it sit under? If nobody can say, the integration is not finished.
+
+  - kind: steps
+    title: "Worked example: a case label every 12 bottles"
+    lead: "Course 1 climbs the ladder from a counter to a printed label."
+    steps:
+      - head: Raw
+        text: "The filler's `Filler_ProdProcessedCount` changes on the OPC UA server."
+      - head: Event
+        text: "The subscription sends each change; the flow sees that a 12th bottle completed a case."
+      - head: Context
+        text: "The label design `zplLabel_MilkCaseDetroit` adds product, lot, date and plant."
+      - head: Action
+        text: "ZPL goes to `labelsZebraLine1` on port 9100. A case label prints."
+    notes: |
+      Course 1 climbs the ladder from a counter to a printed label, with nobody typing anything.
+
+      Raw: the filler's Filler_ProdProcessedCount changes on the OPC UA server. Event: a subscription sends each
+      change to Fuuz, and the flow sees that a 12th bottle has completed a case. Context: the label design
+      zplLabel_MilkCaseDetroit adds the product, lot, date and plant. Action: the flow sends the ZPL to the printer
+      device labelsZebraLine1 on port 9100, and a case label prints.
+
+      The counter is the trigger, the design holds the context, and the gateway does the printing.
+
+  - kind: steps
+    title: "Worked example: OEE from the MES"
+    lead: "Course 2 turns three percentages into the plant's headline KPI."
+    steps:
+      - head: Raw
+        text: "`Availability`, `Performance`, `Quality` for work center WC-MIX01, in percent."
+      - head: Normalized
+        text: "Divide each by 100: ratios between 0 and 1."
+      - head: KPI
+        text: "OEE = availability × performance × quality, for the current shift."
+      - head: Check
+        text: "Compare with the MES's own `OEE` node. Same inputs, same answer."
+    notes: |
+      Course 2 turns three percentages into the plant's headline KPI.
+
+      Raw: the MES publishes Availability, Performance and Quality for work center WC-MIX01, in percent. Normalized:
+      divide each by 100 to get ratios between 0 and 1. KPI: OEE is availability times performance times quality, for
+      the current shift. Check: the MES publishes its own OEE node, so you can compare. Same inputs, same answer.
+
+      The lesson is to calculate once, in one flow, on a schedule, so everyone who looks at OEE sees the same number.
+
+  - kind: steps
+    title: "Worked example: a machine message becomes a record"
+    lead: "Course 6 maps the assembly cell's own dialect into the plant's terms."
+    steps:
+      - head: Raw message
+        text: "`PostProduction` from ASM-01 on the MQTT broker, in the cell's own field names."
+      - head: Map
+        text: "The data mapping `bootcampPostingToProductionRecord` renames, converts and adds the site."
+      - head: Record
+        text: "A production record: site, work order, part, quantity, station, time."
+      - head: Reuse
+        text: "Every flow that needs the translation calls the same tested mapping."
+    notes: |
+      Course 6 shows contextualization by translation.
+
+      The assembly cell ASM-01 publishes PostProduction messages on the MQTT broker in its own dialect: Quantity,
+      WorkOrder and other field names chosen by whoever programmed it. The plant's records use their own terms,
+      quantity and workOrder, and need the site added.
+
+      The data mapping bootcampPostingToProductionRecord renames the fields, converts the types and adds the site. The
+      result is a production record with the site, work order, part, quantity, station and time.
+
+      Every flow that needs the translation calls the same tested mapping, instead of each one doing its own.
+
+  - kind: steps
+    title: "Worked example: from a bottle count to SAP"
+    lead: "Course 11 climbs the whole ladder, from counter to ERP transaction."
+    steps:
+      - head: Raw
+        text: "Every change of the filler's counter."
+      - head: Context
+        text: "Added to the running order in `BootcampOrderTracker`."
+      - head: Event
+        text: "The order reaches its quantity: the tracker row changes to complete."
+      - head: Transaction
+        text: "That change posts the production confirmation to SAP S/4HANA."
+    notes: |
+      Course 11 climbs the whole ladder, from a counter to an ERP transaction.
+
+      Raw: every change of the filler's counter. Context: each count is added to the running order in the
+      BootcampOrderTracker model. Event: when the order reaches its quantity, the tracker row changes to complete.
+      Transaction: that data change starts a flow that posts the production confirmation to SAP S/4HANA.
+
+      The same count means a bottle, then order progress, then order complete, then a confirmation. This is the closed
+      loop of section 8, seen as contextualization.
+
+  - kind: cards
+    title: Where to add context
+    cards:
+      - head: At the source
+        text: "Meaningful tag names and UNS paths: `acme/detroit/assembly/line1/asm-01`."
+      - head: At the gateway
+        text: "Subscription topics that name the device: `sims.simsCheeseLogix.alarm_text`."
+      - head: In flows and mappings
+        text: "Look up the order, product and shift; convert units; add the site."
+      - head: In data models
+        text: "Relations from a reading to its machine, line, order and lot. The context is queryable for good."
+    notes: |
+      Add context as early as you can, and never throw it away.
+
+      At the source: meaningful tag names and UNS paths, such as acme/detroit/assembly/line1/asm-01, carry context for
+      free. At the gateway: subscription topics that name the device, such as sims.simsCheeseLogix.alarm_text, tell
+      every flow where a value came from. In flows and mappings: look up the order, product and shift, convert units
+      and add the site. In data models: relations from a reading to its machine, line, order and lot make that context
+      queryable for good.
+
+      A value stored without its machine and time can never be put back in context later.
