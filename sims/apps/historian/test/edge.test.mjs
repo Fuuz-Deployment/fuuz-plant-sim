@@ -23,6 +23,9 @@ test('edge package: devices, subscription, flows and models', () => {
   assert.deepEqual(p.links.map(l => l.id), p.devices.map(d => `plant-sim-gateway.${d.id}`));
   assert.equal(p.subscriptions.length, 1);
   assert.equal(p.subscriptions[0].configuration.path, INGEST_PATH);
+  /* every batch is a message of its own: without continuousValues the gateway's store and forward keeps only the
+     newest value per subscription, and a cut drops all but the last window (bootcamp-gw, 2026-12-04, two cuts) */
+  assert.deepEqual(p.subscriptions[0].configuration, { path: INGEST_PATH, storeAndForward: true, continuousValues: true });
   assert.equal(p.subscriptions[0].deviceGatewayDeviceId, 'plant-sim-gateway.simsEdgeIngestServer');
   assert.deepEqual(p.flows.map(f => [f.id, f.header.dataFlowTypeId, !!f.bindToGateway]),
     [[FLOW_EDGE, 'Edge', true], [FLOW_STORE, 'Integration', false], [FLOW_VOLUME, 'System', false], ['simsIngestHealth', 'Edge', true]]);

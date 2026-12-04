@@ -172,9 +172,30 @@ Learned on the tenant:
 - **Scheduling:** the `cronSchedule` node exists only in Edge (and Screen) flows. Integration and System flows use
   `schedule` instead, which needs a schedule record.
 
+Cut the cord (bootcamp-gw, netctl on :4861, `mode: drop`), 2026-12-04:
+
+| Cut (UTC) | Batches held by the gateway | Reached Fuuz |
+|---|---|---|
+| 20:03:45 to 20:17:22 | 2 (runs 20:07:51, 20:12:51) | only the newest: window 20:05, received 20:17:19 |
+| 20:22:42 to 20:37:42 | 3 (runs 20:22:51, 20:27:51, 20:32:51) | only the newest: window 20:25, received 20:37:45 |
+
+The gateway's queue (`subscriptionCache.db`) held every batch and marked every one sent, but with
+`continuousValues: false` store and forward delivers only the newest held value per subscription: every earlier
+window of the cut was lost. A batch is a message, not a reading, so the subscription now sets
+`continuousValues: true`. The raw rows of a lost window are still in QuestDB; the edge flow only aggregates the
+window that just closed, so it does not go back for them.
+
+With `continuousValues: true` (gateway restarted to load it), a third cut, 21:08:18 to 21:23:18, held 3 batches and
+the gateway delivered all three, but in one message whose value is an array of the batches.
+`simsEdgeAggregateStore` 1.0.0 expected one batch per message and refused it (`gatewayId` got an array). From 1.1.0
+the store flow reads a message as a list of batches and stores each one.
+
+Fourth cut, 21:28:22 to 21:43:22, with both fixes: the gateway held the runs of 21:31:24, 21:36:24 and 21:41:24, and
+at 21:43:55 one message brought all three. `SimsEdgeAggregateBatch` has the windows 21:25, 21:30 and 21:35, each
+288000 raw rows -> 96 aggregate rows, aggregated during the cut and received after it; `SimsEdgeAggregate` has the
+288 rows. Store and forward works end to end.
+
 Still to confirm:
 
-- that the gateway's buffer delivers missed batches after a cut (`storeAndForward: true` on the httpEndpoint
-  subscription was accepted, but the cut-the-cord exercise has not been run)
 - that the Package Builder installer creates and deploys the two models (the sandbox install created them through
   the MCP tool)

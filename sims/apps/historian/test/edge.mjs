@@ -123,9 +123,9 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
   t('cloud: the batch parsed from the subscription message, upsert variables for both models, the log line', async () => {
     const { batch } = await runEdge({ windowEnd: '2026-12-01T10:05:00Z' });
     /* the HTTP Server hands the POSTed JSON on as the subscription's value, as a string or as { body } */
-    assert.deepEqual(await ev(PARSE_TRANSFORM, { value: JSON.stringify(batch) }), batch);
-    assert.deepEqual(await ev(PARSE_TRANSFORM, { value: { body: batch } }), batch);
-    const state = { context: { batch } };
+    assert.deepEqual(await ev(PARSE_TRANSFORM, { value: JSON.stringify(batch) }), [batch]);
+    assert.deepEqual(await ev(PARSE_TRANSFORM, { value: { body: batch } }), [batch]);
+    const state = { context: { batches: [batch] } };
     const agg = await ev(AGG_VARIABLES, {}, { state });
     assert.equal(agg.p.length, 48);
     const one = agg.p[0];
@@ -141,10 +141,31 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     assert.equal(run.p[0].create.error, undefined);
     assert.match(await ev(LOG_TRANSFORM, {}, { state }), /144000 raw rows on-prem -> 48 aggregate rows stored \(3000:1\)/);
     const failed = (await runEdge({ windowEnd: '2026-12-01T10:05:00Z' }, { passwd: 'wrong' })).batch;
-    const fr = await ev(BATCH_VARIABLES, {}, { state: { context: { batch: failed } } });
+    const fr = await ev(BATCH_VARIABLES, {}, { state: { context: { batches: [failed] } } });
     assert.match(fr.p[0].create.id, /^plant-sim-gateway\.error\./);
     assert.equal(fr.p[0].create.windowStart, undefined);
     assert.match(fr.p[0].create.error, /401/);
+  });
+
+  t('cloud: after a cut, every held batch arrives in one message (an array) and each is stored', async () => {
+    const w1 = (await runEdge({ windowEnd: '2026-12-01T10:05:00Z' })).batch;
+    const w2 = (await runEdge({ windowEnd: '2026-12-01T10:10:00Z' })).batch;
+    const w3 = (await runEdge({ windowEnd: '2026-12-01T10:15:00Z' })).batch;
+    /* bootcamp-gw, 2026-12-04: the third cut's three batches came as one value, an array of the batches */
+    for (const value of [[w1, w2, w3], [JSON.stringify(w1), { body: w2 }, w3], JSON.stringify([w1, w2, w3])]) {
+      const batches = await ev(PARSE_TRANSFORM, { value });
+      assert.deepEqual(batches.map(b => b.windowStart), [w1, w2, w3].map(b => b.windowStart));
+      const state = { context: { batches } };
+      const agg = await ev(AGG_VARIABLES, {}, { state });
+      const rows = w1.aggregates.length + w2.aggregates.length + w3.aggregates.length;
+      assert.ok(w1.aggregates.length > 0 && w2.aggregates.length > 0);
+      assert.equal(agg.p.length, rows);
+      assert.ok(agg.p.every(r => r.create.gatewayId === 'plant-sim-gateway'));
+      assert.equal(new Set(agg.p.map(r => r.where.id)).size, rows);
+      const run = await ev(BATCH_VARIABLES, {}, { state });
+      assert.deepEqual(run.p.map(r => r.create.id), [w1, w2, w3].map(b => `plant-sim-gateway.${b.windowStart}`));
+      assert.equal((await ev(LOG_TRANSFORM, {}, { state })).split('; ').length, 3);
+    }
   });
 
   t('volume: raw vs aggregated over the stored windows, and what the on-prem table holds', async () => {
