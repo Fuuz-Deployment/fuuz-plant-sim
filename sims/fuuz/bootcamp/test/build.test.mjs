@@ -2,7 +2,7 @@
  * Package Builder definition. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, screenPage, access, content } from '../build.mjs';
+import { build, screenPage, access, content, deck } from '../build.mjs';
 import { packageDefinition, recordsVars } from '../package.mjs';
 import { shotManifest } from '../lib/content.mjs';
 import { PAGES } from '../src/pages.mjs';
@@ -14,13 +14,13 @@ test('build() is deterministic', () => {
   assert.equal(JSON.stringify(packageDefinition()), JSON.stringify(packageDefinition()));
 });
 
-test('the package holds the module, six models, four flows, two screens with routes, and the access records', () => {
+test('the package holds the module, eight models, five flows, three screens with routes, and the access records', () => {
   const p = build();
   assert.deepEqual(p.modules.map(m => m.id), ['bootcamp301']);
-  assert.deepEqual(p.dataModels.map(m => m.dataModel.name), ['BootcampCourse', 'BootcampStep', 'BootcampProgress', 'BootcampEvidence', 'BootcampEdiOrder', 'BootcampEdiOrderLine']);
-  assert.deepEqual(p.flows.map(f => f.id), ['bootcampCheck', 'bootcampRecord', 'bootcampSeed', 'bootcampApi']);
-  assert.deepEqual(p.screens.map(s => s.id), ['bootcampLanding', 'bootcampCourseViewer']);
-  assert.deepEqual(p.routes.map(r => r.path), [PAGES.bootcampLanding.path, PAGES.bootcampCourseViewer.path]);
+  assert.deepEqual(p.dataModels.map(m => m.dataModel.name), ['BootcampCourse', 'BootcampStep', 'BootcampProgress', 'BootcampEvidence', 'BootcampEdiOrder', 'BootcampEdiOrderLine', 'BootcampSlide', 'BootcampSlideSession']);
+  assert.deepEqual(p.flows.map(f => f.id), ['bootcampCheck', 'bootcampRecord', 'bootcampSeed', 'bootcampSlideSeed', 'bootcampApi']);
+  assert.deepEqual(p.screens.map(s => s.id), ['bootcampLanding', 'bootcampCourseViewer', 'bootcampSlides']);
+  assert.deepEqual(p.routes.map(r => r.path), [PAGES.bootcampLanding.path, PAGES.bootcampCourseViewer.path, cfg.screens.slides.route.path]);
   for (const r of p.routes) { assert.equal(r.path, `/${r.moduleId}/${r.screenId}`); }
   assert.equal(p.courses.length, 12);
   assert.equal(p.checks.length, 123);
@@ -29,7 +29,7 @@ test('the package holds the module, six models, four flows, two screens with rou
 
 test('screens: canvas page over the screen bridge, no GraphQL, one start view per screen', () => {
   const p = build();
-  for (const [sc, view] of [[p.screens[0], 'landing'], [p.screens[1], 'course']]) {
+  for (const [sc, view] of [[p.screens[0], 'landing'], [p.screens[1], 'course'], [p.screens[2], 'slides']]) {
     const comp = sc.version.design.components[0];
     assert.equal(comp.type, 'canvas');
     const d = comp.props.design;
@@ -63,11 +63,11 @@ test('role, menu and policy', () => {
   const x = access();
   assert.equal(x.role.name, 'Bootcamp 301 Learner');
   const links = x.role.menu.items[0].children.map(c => c.link);
-  assert.deepEqual(links, [PAGES.bootcampLanding.path, PAGES.bootcampCourseViewer.path, PAGES.labelDesigns.path]);
+  assert.deepEqual(links, [PAGES.bootcampLanding.path, PAGES.bootcampCourseViewer.path, cfg.screens.slides.route.path, PAGES.labelDesigns.path]);
   const st = x.policy.policy.statements;
   const res = action => st.filter(s => s.actions.includes(action)).flatMap(s => s.resources);
-  assert.deepEqual(res('orchestration:executeFlow').sort(), ['bootcampApi', 'bootcampCheck', 'bootcampRecord', 'bootcampSeed'].map(f => 'orchestration:dataFlow:' + f));
-  assert.ok(res('screen:*').includes('screen:bootcampLanding') && res('screen:*').includes('screen:bootcampCourseViewer'));
+  assert.deepEqual(res('orchestration:executeFlow').sort(), ['bootcampApi', 'bootcampCheck', 'bootcampRecord', 'bootcampSeed', 'bootcampSlideSeed'].map(f => 'orchestration:dataFlow:' + f));
+  assert.ok(res('screen:*').includes('screen:bootcampLanding') && res('screen:*').includes('screen:bootcampCourseViewer') && res('screen:*').includes('screen:bootcampSlides'));
   assert.ok(res('graphql:create').includes('graphql:fuuzBootcamp:bootcamp301:*'));
   assert.equal(x.groupPolicy.accessControlPolicyId, x.policy.id);
   assert.equal(x.roleGroup.roleId, x.role.id);
@@ -85,6 +85,8 @@ test('models: id field, the JSON fields, one index each at least', () => {
   for (const k of Object.keys(content().stepRows[0])) { assert.ok(step.includes(k), `BootcampStep has no field ${k}`); }
   const course = MODELS.find(m => m.dataModel.name === 'BootcampCourse').version.modelDefinition.fields.map(f => f.name);
   for (const k of Object.keys(content().courseRows[0])) { assert.ok(course.includes(k), `BootcampCourse has no field ${k}`); }
+  const slide = MODELS.find(m => m.dataModel.name === 'BootcampSlide').version.modelDefinition.fields.map(f => f.name);
+  for (const k of Object.keys(deck().rows[0])) { assert.ok(slide.includes(k), `BootcampSlide has no field ${k}`); }
 });
 
 test('Package Builder definition: every selection, in dependency order, chained by insertBefore', () => {
@@ -94,9 +96,9 @@ test('Package Builder definition: every selection, in dependency order, chained 
   assert.deepEqual(names, ['ModuleGroup', 'Module', 'DataModel', 'DataModelVersion', 'DataFlow', 'Screen', 'Route', 'AccessControlPolicy',
     'AccessControlPolicyGroup', 'AccessControlPolicyGroupAccessControlPolicy', 'Role', 'RoleAccessControlPolicyGroup']);
   for (let i = 0; i < d.selections.length - 1; i++) { assert.equal(d.selections[i].metadata.insertBefore[0].modelName, names[i + 1]); }
-  assert.equal(d.selections.find(s => s.modelName === 'DataFlow').selected.length, 4);
+  assert.equal(d.selections.find(s => s.modelName === 'DataFlow').selected.length, 5);
   const v = recordsVars(build());
-  assert.equal(v.dm.length, 6);
+  assert.equal(v.dm.length, 8);
   assert.ok(v.dm[0].create.versions[0].modelDefinition);
 });
 

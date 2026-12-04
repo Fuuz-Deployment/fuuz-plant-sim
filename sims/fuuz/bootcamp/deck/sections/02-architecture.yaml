@@ -1,0 +1,173 @@
+title: The Fuuz bridge architecture
+artTitle: "The bridge|architecture"
+kicker: 2 · THE BRIDGE ARCHITECTURE
+lead: "Two anchors, one on each side of the divide: a cloud tenant on the IT side, an edge gateway on the OT side, and drivers that reach the equipment."
+notes: |
+  This is the most important section for the hands-on work, because every course uses the pieces it introduces. A
+  bridge needs an anchor on each bank: the Fuuz tenant in the cloud on the IT side, and the device gateway on the
+  plant network on the OT side. You will see how they connect, which drivers the gateway uses to reach equipment, the
+  two ways a flow gets data from a device, and how to decide where an API call should come from.
+slides:
+  - kind: diagram
+    title: The big picture
+    diagram: architecture
+    alt: "Fuuz tenant in the cloud with flows, models and screens; the device gateway on the plant network with drivers; devices on the plant floor"
+    caption: "In the lab, the plant network is the Docker network plant-floor (172.30.0.0/24) and the simulators sit on it at fixed addresses."
+    notes: |
+      Read the diagram as the two ends of the bridge.
+
+      On the left, the tenant on the IT side holds everything you configure: devices and their subscriptions, flows,
+      data models and mappings, and the screens, notifications and APIs that people and other systems use.
+
+      In the middle, the gateway is a small service on the plant network, on the OT side. It reads its device
+      configuration from the tenant, opens connections to the equipment through its drivers, and sends values back up.
+      It also holds the store-and-forward buffer you will meet in section 5.
+
+      On the right is the equipment. In the lab it is a set of simulators at fixed addresses on the plant-floor
+      network.
+
+      Notice the direction across the firewall: the gateway dials out to the tenant. Nothing in the cloud opens a
+      connection into the plant.
+
+  - kind: cards
+    title: Why an edge gateway
+    cards:
+      - head: It dials out
+        text: "The gateway opens the connection to the tenant. The plant firewall needs no inbound rule, and the equipment never faces the internet."
+      - head: It sits next to the machines
+        text: "PLC protocols are chatty and expect a local network. The gateway keeps that traffic on the plant floor."
+      - head: It speaks their language
+        text: "Drivers for OPC UA, EtherNet/IP, Modbus TCP, MQTT, HTTP and raw TCP printers, configured from the tenant."
+      - head: It keeps going
+        text: "When the internet link drops, the gateway keeps reading and buffers what it reads (section 5)."
+    notes: |
+      Why not let the cloud talk to the machines directly? Four reasons.
+
+      The gateway dials out. It opens the connection to the tenant the way a browser does, so the plant firewall needs
+      no inbound rule and the equipment never faces the internet. That answers the most common objection from plant
+      IT: they do not have to open the firewall to the cloud.
+
+      It sits next to the machines. PLC protocols are chatty and expect a fast local network; the gateway keeps that
+      traffic on the plant floor and sends only results up.
+
+      It speaks their language, with drivers for OPC UA, EtherNet/IP, Modbus TCP, MQTT, HTTP and raw TCP printers, all
+      configured from the tenant.
+
+      And it keeps going when the internet link drops, reading and buffering until the link returns.
+
+  - kind: table
+    title: Drivers you will use
+    lead: "A driver is the gateway's protocol stack. A device names one driver and holds its address."
+    widths: [0.2, 0.3, 0.33, 0.17]
+    columns: ["Driver", "Speaks to", "Devices in the lab", "Courses"]
+    rows:
+      - ["OPC UA client", "OPC UA servers on PLCs, MES, SCADA", "`simsFoodPlantOpcua`, `simsMesOpcua`", "1, 2, 4, 9, 11"]
+      - ["EtherNet/IP", "ControlLogix and CompactLogix PLCs", "`simsLogixL83e`, `simsCheeseLogix`", "5, 8"]
+      - ["MQTT client", "Brokers, unified namespace, Sparkplug B", "`simsMqttFactory`", "6"]
+      - ["HTTP Client", "REST and OData APIs on the plant network", "`simsHistorian`, `simsSapS4`, `bootcampMesRestApi`", "3, 4, 7, 11"]
+      - ["TCP Printer", "Label printers on raw TCP port 9100", "`labelsZebraLine1`", "1"]
+      - ["Modbus TCP", "Meters, drives, robots, older PLCs", "other simulators in the repo", "none in 301"]
+    notes: |
+      A driver is the gateway's protocol stack for one kind of device. A device names exactly one driver and holds the
+      address and options that driver needs.
+
+      OPC UA reaches the food plant and the MES. EtherNet/IP reaches the two ControlLogix simulators. The MQTT client
+      subscribes to the MQTT factory. The HTTP Client reaches the historian, the S/4HANA simulator and the MES's REST
+      API. The TCP Printer driver sends ZPL to the label printer on port 9100. Modbus TCP is available, but no 301
+      course uses it.
+
+      A gateway only loads the drivers it has been given. That is why course 1 starts by adding the TCP Printer driver
+      to the gateway before you can create the printer device. The other devices come ready with the simulator
+      packages.
+
+  - kind: diagram
+    title: Two ways to get data from a device
+    lead: "Ask for it when you need it, or be told when it changes."
+    diagram: functions-vs-subscriptions
+    alt: "Top: a flow calls a device function and waits for the answer. Bottom: a subscription pushes each change to Fuuz, which starts a flow."
+    points:
+      - "**Device function**: request and response. A flow calls `opcuaRead`, `plcWriteTag` or `HTTPRequest` and waits for the answer."
+      - "**Subscription**: events. The gateway watches a node or tag and sends each change on a topic such as `sims.simsFoodPlantOpcua.SILO1_Level`."
+      - "Functions suit reads on demand and every write. Subscriptions suit anything you react to: counts, states, alarms."
+    notes: |
+      There are two ways for a flow to get data from a device.
+
+      A device function is request and response. A flow calls a function such as opcuaRead, plcWriteTag or HTTPRequest
+      through the gateway and waits for the answer. Use functions for reads on demand and for every write.
+
+      A subscription is events. The gateway watches a node or tag and sends each change on a topic, such as
+      sims.simsFoodPlantOpcua.SILO1_Level, and an Integration flow can start on that topic. Use subscriptions for
+      anything you react to: counts, states, alarms.
+
+      Courses 2, 3, 5 and 7 are built on device functions. Courses 1, 4, 8, 9 and 11 are built on subscriptions.
+      Before you build a flow on a subscription, open Event Explorer and watch its topic live, so you know what the
+      messages look like.
+
+  - kind: table
+    title: Anatomy of a device
+    lead: "The printer you create in course 1, field by field."
+    widths: [0.22, 0.4, 0.38]
+    columns: ["Field", "Value for the label printer", "What it means"]
+    rows:
+      - ["Id", "`labelsZebraLine1`", "The name flows and label designs use. Name it exactly."]
+      - ["Driver", "TCP Printer", "Which protocol stack on the gateway handles it."]
+      - ["Gateway", "`plant-sim-gateway`", "Which gateway on which plant network reaches it."]
+      - ["Configuration", "`{ \"host\": \"172.30.0.126\", \"port\": 9100 }`", "Driver-specific address and options."]
+      - ["Functions", "`printerStatus`, `printerPrintRaw`", "What a flow may ask the device to do."]
+      - ["Subscriptions", "none for a printer", "What the gateway watches and sends on its own."]
+    notes: |
+      Every device has the same shape, whatever its driver. This is the label printer you create in course 1.
+
+      The id is the name flows and label designs use to find it, so name it exactly as the step says. The driver says
+      which protocol stack on the gateway handles it. The gateway says which gateway, on which plant network, can
+      reach it. The configuration holds the driver's address and options: for the printer, a host and a port. The
+      functions are what a flow may ask the device to do: for the printer, report its status and print raw ZPL.
+      Subscriptions are what the gateway watches and sends on its own; a printer has none.
+
+      Only the configuration and the list of functions change from driver to driver. In the bootcamp sandbox the
+      gateway may have another id, such as bootcamp-gw; the course steps always name the right one.
+
+  - kind: diagram
+    title: Where does the call come from?
+    lead: "Fuuz can call an API from the cloud or from the gateway. Pick by where the API lives."
+    diagram: call-direction
+    alt: "A Connection calls a public API from the Fuuz cloud; an HTTP Client device calls a plant API from the gateway."
+    points:
+      - "**Connection + HTTP node**: the call leaves the Fuuz cloud. For public APIs: weather, carriers, SaaS."
+      - "**HTTP Client device**, function `HTTPRequest`: the call leaves the gateway. For APIs the internet cannot reach: the MES, a scale, a historian."
+      - "Course 7 does one of each, both without API keys."
+    notes: |
+      Fuuz can call an HTTP API from two places, and the right one depends on where the API lives.
+
+      A Connection with the HTTP node makes the call from the Fuuz cloud. Use it for public APIs on the internet:
+      weather services, carriers, SaaS products.
+
+      An HTTP Client device with its HTTPRequest function makes the call from the gateway. Use it for APIs the
+      internet cannot reach: an MES, a scale, a historian, anything on the plant network.
+
+      The most common mistake is trying to reach a plant system from a Connection. The cloud cannot see an address
+      such as 172.30.0.12; only the gateway can. If the API is on the plant network, it is a device on the gateway.
+      Course 7 builds one of each, and neither needs an API key.
+
+  - kind: cards
+    title: Names that tell you where data comes from
+    lead: "Good names are free context. The lab uses one convention everywhere."
+    cards:
+      - head: Devices
+        text: "`sims` + equipment + protocol: `simsMesOpcua`, `simsCheeseLogix`. You know what it is and how it talks."
+      - head: Subscription topics
+        text: "`sims.<device>.<key>`: `sims.simsCheeseLogix.alarm_text`. A flow's trigger tells you its source."
+      - head: Your records
+        text: "`bootcamp` + purpose: `bootcampPlcWriteSetpoint`. Your work is easy to find and to check."
+    notes: |
+      Good names are free context: they tell you where data comes from without opening anything. The lab uses one
+      convention everywhere.
+
+      Devices are sims, then the equipment, then the protocol: simsMesOpcua is the MES over OPC UA, and
+      simsCheeseLogix is the cheese plant's ControlLogix. Subscription topics are sims, the device, then the key, such
+      as sims.simsCheeseLogix.alarm_text, so a flow's trigger tells you its source. Everything you build starts with
+      bootcamp and says what it does, such as bootcampPlcWriteSetpoint, which makes your work easy to find and easy
+      for the checks to judge.
+
+      In a real plant, agree the naming convention before the first device goes in. Renaming later breaks every flow
+      that listens to a topic.

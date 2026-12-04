@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1210 390"><!--style-->
+<rect class="cloud" x="5" y="5" width="380" height="380" rx="10"/>
+<text class="h cv" x="25" y="38">Fuuz tenant · IT side</text>
+<rect class="white" x="25" y="56" width="340" height="66" rx="6"/><text class="t" x="40" y="82">Devices and subscriptions</text><text class="x" x="40" y="106">the configuration the gateway runs</text>
+<rect class="white" x="25" y="134" width="340" height="66" rx="6"/><text class="t" x="40" y="160">Flows</text><text class="x" x="40" y="184">System and Integration: read, decide, act</text>
+<rect class="white" x="25" y="212" width="340" height="66" rx="6"/><text class="t" x="40" y="238">Data models and mappings</text><text class="x" x="40" y="262">the system of record, with context</text>
+<rect class="white" x="25" y="290" width="340" height="76" rx="6"/><text class="t" x="40" y="316">Screens, notifications, APIs</text><text class="x" x="40" y="340">people and other systems use the data</text>
+<line x1="430" y1="10" x2="430" y2="380" stroke="#B4473C" stroke-width="3" stroke-dasharray="10 6"/>
+<text class="x" x="440" y="30" style="fill:#8A2E25;font-weight:700">OT/IT firewall</text><text class="x" x="440" y="48" style="fill:#8A2E25">outbound only</text>
+<line x1="470" y1="150" x2="392" y2="150" class="ln" marker-end="url(#a)"/><text class="x" x="440" y="140">values, answers</text>
+<line x1="392" y1="230" x2="470" y2="230" class="ln" marker-end="url(#a)"/><text class="x" x="440" y="254">configuration, calls</text>
+<rect class="edge" x="595" y="60" width="270" height="270" rx="10"/>
+<text class="h ce" x="615" y="92">Fuuz gateway</text><text class="x" x="615" y="114">OT side, on the plant network</text>
+<g font-size="14"><rect x="615" y="130" width="110" height="30" rx="15" fill="#FFFFFF" stroke="#B7791F"/><text class="x" x="670" y="150" text-anchor="middle">OPC UA</text>
+<rect x="735" y="130" width="110" height="30" rx="15" fill="#FFFFFF" stroke="#B7791F"/><text class="x" x="790" y="150" text-anchor="middle">EtherNet/IP</text>
+<rect x="615" y="168" width="110" height="30" rx="15" fill="#FFFFFF" stroke="#B7791F"/><text class="x" x="670" y="188" text-anchor="middle">MQTT</text>
+<rect x="735" y="168" width="110" height="30" rx="15" fill="#FFFFFF" stroke="#B7791F"/><text class="x" x="790" y="188" text-anchor="middle">HTTP Client</text>
+<rect x="615" y="206" width="110" height="30" rx="15" fill="#FFFFFF" stroke="#B7791F"/><text class="x" x="670" y="226" text-anchor="middle">TCP Printer</text>
+<rect x="735" y="206" width="110" height="30" rx="15" fill="#FFFFFF" stroke="#B7791F"/><text class="x" x="790" y="226" text-anchor="middle">Modbus TCP</text></g>
+<text class="x" x="615" y="262" style="font-weight:700">drivers</text>
+<rect x="615" y="276" width="230" height="38" rx="6" fill="#FFFFFF" stroke="#B7791F" stroke-dasharray="5 4"/><text class="x" x="730" y="300" text-anchor="middle">store-and-forward buffer</text>
+<line x1="505" y1="195" x2="590" y2="195" class="ln"/><line x1="505" y1="150" x2="505" y2="230" class="ln"/><line x1="470" y1="150" x2="505" y2="150" class="ln"/><line x1="470" y1="230" x2="505" y2="230" class="ln"/>
+<line x1="870" y1="195" x2="925" y2="195" class="ln" marker-end="url(#a)" marker-start="url(#a)"/><text class="x" x="897" y="185" text-anchor="middle">native</text><text class="x" x="897" y="215" text-anchor="middle">protocols</text>
+<rect class="plant" x="930" y="5" width="275" height="380" rx="10"/>
+<text class="h cp" x="948" y="38">Plant floor</text>
+<g><text class="s" x="948" y="70">Food plant (OPC UA)</text><text class="m" x="1190" y="70" text-anchor="end">.11</text>
+<text class="s" x="948" y="104">MES (OPC UA, REST)</text><text class="m" x="1190" y="104" text-anchor="end">.12</text>
+<text class="s" x="948" y="138">ControlLogix PLC</text><text class="m" x="1190" y="138" text-anchor="end">.31</text>
+<text class="s" x="948" y="172">MQTT broker</text><text class="m" x="1190" y="172" text-anchor="end">.51</text>
+<text class="s" x="948" y="206">Cheese plant PLC</text><text class="m" x="1190" y="206" text-anchor="end">.92</text>
+<text class="s" x="948" y="240">Historian</text><text class="m" x="1190" y="240" text-anchor="end">.124</text>
+<text class="s" x="948" y="274">Label printer</text><text class="m" x="1190" y="274" text-anchor="end">.126</text>
+<text class="s" x="948" y="308">SAP S/4HANA (OData)</text>
+<line x1="948" y1="330" x2="1190" y2="330" stroke="#0F766E" stroke-width="1"/><text class="x" x="948" y="356">addresses on</text><text class="m" x="948" y="376">172.30.0.0/24</text></g>
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 420"><!--style-->
+<text class="m" x="20" y="30" style="font-size:19px">acme/</text>
+<text class="x" x="780" y="30" text-anchor="end" style="fill:#4E25E2;font-weight:700">enterprise</text>
+<path d="M34,42 V60 H56" stroke="#D6CBFB" stroke-width="2" fill="none"/>
+<text class="m" x="64" y="66" style="font-size:19px">detroit/</text>
+<text class="x" x="780" y="66" text-anchor="end" style="fill:#4E25E2;font-weight:700">site</text>
+<path d="M78,78 V96 H100" stroke="#D6CBFB" stroke-width="2" fill="none"/>
+<text class="m" x="108" y="102" style="font-size:19px">molding/</text>
+<text class="x" x="780" y="102" text-anchor="end" style="fill:#4E25E2;font-weight:700">area</text>
+<path d="M122,114 V132 H144" stroke="#D6CBFB" stroke-width="2" fill="none"/>
+<text class="m" x="152" y="138" style="font-size:19px">line1/  imm-01, imm-02</text>
+<path d="M122,150 V168 H144" stroke="#D6CBFB" stroke-width="2" fill="none"/>
+<text class="m" x="152" y="174" style="font-size:19px">line2/  imm-03, imm-04</text>
+<path d="M78,186 V204 H100" stroke="#D6CBFB" stroke-width="2" fill="none"/>
+<text class="m" x="108" y="210" style="font-size:19px">assembly/</text>
+<text class="x" x="780" y="210" text-anchor="end" style="fill:#4E25E2;font-weight:700">area</text>
+<path d="M122,222 V240 H144" stroke="#D6CBFB" stroke-width="2" fill="none"/>
+<text class="m" x="152" y="246" style="font-size:19px">line1/</text>
+<text class="x" x="780" y="246" text-anchor="end" style="fill:#4E25E2;font-weight:700">line</text>
+<path d="M166,258 V276 H188" stroke="#D6CBFB" stroke-width="2" fill="none"/>
+<text class="m" x="196" y="282" style="font-size:19px">asm-01/  PostProduction, …</text>
+<text class="x" x="780" y="282" text-anchor="end" style="fill:#4E25E2;font-weight:700">cell</text>
+<path d="M166,294 V312 H188" stroke="#D6CBFB" stroke-width="2" fill="none"/>
+<text class="m" x="196" y="318" style="font-size:19px">asm-02/</text>
+<path d="M78,330 V348 H100" stroke="#D6CBFB" stroke-width="2" fill="none"/>
+<text class="m" x="108" y="354" style="font-size:19px">logistics/  agv-01, agv-02</text>
+<text class="x" x="780" y="354" text-anchor="end" style="fill:#4E25E2;font-weight:700">area</text>
+<path d="M78,366 V384 H100" stroke="#D6CBFB" stroke-width="2" fill="none"/>
+<text class="m" x="108" y="390" style="font-size:19px">utilities/  compressor-01, energy-meter-01</text>
+<text class="x" x="780" y="390" text-anchor="end" style="fill:#4E25E2;font-weight:700">area</text>
+</svg>

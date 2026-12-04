@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1210 380"><!--style-->
+<rect class="neu" x="5" y="5" width="640" height="370" rx="12"/><text class="h" x="25" y="40">Your PC</text>
+<rect class="white" x="25" y="70" width="170" height="120" rx="10"/><text class="t" x="40" y="104">You</text><text class="s" x="40" y="132">write the prompt,</text><text class="s" x="40" y="156">review each call</text>
+<rect class="cloud" x="235" y="70" width="170" height="120" rx="10"/><text class="t" x="250" y="104">Claude Code</text><text class="s" x="250" y="132">plans, then asks</text><text class="s" x="250" y="156">to call a tool</text>
+<rect class="edge" x="445" y="70" width="180" height="200" rx="10"/><text class="t" x="460" y="104">Fuuz for</text><text class="t" x="460" y="128">VS Code</text><text class="s" x="460" y="160">local proxy adds</text><text class="s" x="460" y="184">the API key</text><text class="x" x="460" y="220">key kept in VS Code's</text><text class="x" x="460" y="242">secret storage</text>
+<line class="ln" x1="197" y1="130" x2="231" y2="130" marker-end="url(#a)"/><line class="ln" x1="407" y1="130" x2="441" y2="130" marker-end="url(#a)"/>
+<rect x="25" y="215" width="380" height="140" rx="10" fill="#1C0E5C"/><text class="t" x="45" y="250" style="fill:#F5B841">Review before you allow</text><text class="s" x="45" y="282" style="fill:#E9E3FD">Claude asks before every tool call.</text><text class="s" x="45" y="306" style="fill:#E9E3FD">Read what it will create or change,</text><text class="s" x="45" y="330" style="fill:#E9E3FD">then allow or refuse.</text>
+<line x1="680" y1="10" x2="680" y2="370" stroke="#B4473C" stroke-width="3" stroke-dasharray="10 6"/>
+<line class="lv" x1="627" y1="170" x2="726" y2="170" marker-end="url(#av)"/>
+<rect class="cloud" x="730" y="5" width="475" height="370" rx="12"/><text class="h cv" x="750" y="40">Fuuz tenant</text>
+<rect class="white" x="750" y="65" width="200" height="110" rx="10"/><text class="t" x="765" y="98">MCP server</text><text class="m" x="765" y="126">system_query_model</text><text class="m" x="765" y="150">system_list_models …</text>
+<rect class="white" x="985" y="65" width="200" height="110" rx="10"/><text class="t" x="1000" y="98">API user</text><text class="s" x="1000" y="126">who the calls</text><text class="s" x="1000" y="150">run as</text>
+<rect class="white" x="985" y="205" width="200" height="150" rx="10"/><text class="t" x="1000" y="238">Policies</text><text class="s" x="1000" y="266">decide what it may</text><text class="s" x="1000" y="290">read and change</text>
+<rect class="white" x="750" y="205" width="200" height="150" rx="10"/><text class="t" x="765" y="238">Your data</text><text class="s" x="765" y="266">models, flows,</text><text class="s" x="765" y="290">screens, progress</text>
+<line class="ln" x1="952" y1="120" x2="981" y2="120" marker-end="url(#a)"/><line class="ln" x1="1085" y1="177" x2="1085" y2="201" marker-end="url(#a)"/><line class="ln" x1="983" y1="280" x2="954" y2="280" marker-end="url(#a)"/>
+</svg>

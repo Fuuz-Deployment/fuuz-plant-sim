@@ -1,0 +1,96 @@
+title: "Resilience: store and forward"
+artTitle: "Resilience: store|and forward"
+kicker: 5 · STORE AND FORWARD
+lead: "Links fail. Machines keep running. The question is whether their data reaches Fuuz afterwards."
+notes: |
+  Links fail; machines keep running. Fiber cuts, firewall changes and provider outages happen at every plant. The
+  question is whether the data from those minutes or hours ever reaches Fuuz. This section explains what an outage
+  does to each kind of traffic, how store and forward fills the gap, and why every value carries the time it was read.
+  Course 9, Cut the cord, proves it with a real outage on the lab gateway.
+slides:
+  - kind: cards
+    title: When the internet link drops
+    cards:
+      - head: The machines keep running
+        text: "Nothing on the plant floor depends on the cloud to make product."
+      - head: The gateway keeps reading
+        text: "It is on the plant network, so it still reaches every device."
+      - head: The cloud sees nothing
+        text: "No values arrive, so no flows run, no labels print from events, no dashboards move."
+      - head: Without a buffer, the gap is permanent
+        text: "Counts, states and alarms from the outage never reach Fuuz."
+    notes: |
+      Picture the gateway's internet link going down.
+
+      The machines keep running: nothing on the plant floor depends on the cloud to make product. The gateway keeps
+      reading too, because it is on the plant network and still reaches every device.
+
+      But the cloud sees nothing. No values arrive, so no Integration flows run, no labels print from events, and no
+      dashboard moves.
+
+      Without a buffer, that gap is permanent. Counts, state changes and alarms from the outage never reach Fuuz, so
+      the shift's totals are wrong and nobody can say what happened during those minutes. Think of the last outage at
+      your own plant: what data was lost, and who noticed?
+    trainer: |
+      Ask the room for their last outage.
+
+  - kind: diagram
+    title: What store and forward does
+    lead: "With it on, a subscription buffers on the gateway's disk and sends in order when the link returns."
+    diagram: sf-timeline
+    alt: "Timeline: values flow to the cloud, the link is cut and values pile up on the gateway, the link returns and the buffer drains in order."
+    notes: |
+      Store and forward closes that gap. With it on, a subscription that cannot reach the tenant writes its values to
+      a buffer on the gateway's disk. When the link returns, the gateway sends the buffer in order, oldest first, then
+      carries on live.
+
+      The timeline shows the three phases: values flowing normally, values piling up on the gateway during the cut,
+      and the buffer draining after the link returns.
+
+      You turn it on per subscription: the subscription's configuration carries storeAndForward set to true. Course 9
+      creates a subscription on the MES clock, which changes once a second, so a single missing second would be a
+      visible gap.
+
+  - kind: table
+    title: What survives an outage
+    widths: [0.32, 0.34, 0.34]
+    columns: ["Traffic", "During the cut", "After the link returns"]
+    rows:
+      - ["Subscription with store and forward on", "Buffered on the gateway's disk", "Sent in order, each value with its source time"]
+      - ["Subscription with it off", "Not delivered", "Live values resume; the gap stays"]
+      - ["Device function called from a flow", "The call fails: the cloud cannot reach the gateway", "Works again; the flow should retry or report"]
+      - ["Connection to a public API", "Unaffected: it runs in the cloud", "Unaffected"]
+    notes: |
+      Store and forward covers only what the gateway sends on its own.
+
+      A subscription with store and forward on is buffered during the cut and sent in order afterwards, each value
+      with its source time. A subscription with it off is simply not delivered: live values resume when the link
+      returns, but the gap stays.
+
+      A device function called from a flow fails during the cut, because the cloud cannot reach the gateway to make
+      the request. When the link returns it works again, but nothing replays the calls that failed, so flows that call
+      devices need their own retry or an alert.
+
+      A Connection to a public API is not affected, because it runs in the cloud and never goes through the gateway.
+
+  - kind: diagram
+    title: Source time, not arrival time
+    lead: "Buffered values arrive late but carry the time they were read."
+    diagram: netctl-lab
+    alt: "netctl cuts the gateway's route to the internet while the plant network stays up."
+    points:
+      - "Every value has a **source time** (when it was read) and an **arrival time** (when Fuuz got it)."
+      - "After an outage, minutes of data arrive in seconds. Order and calculate by source time."
+      - "**netctl** cuts only the gateway's public traffic. The plant network stays up, exactly like a WAN cut."
+      - "Course 9 records the MES clock and proves that every second inside the cut arrived."
+    notes: |
+      Every value carries two times: its source time, when it was read at the device, and its arrival time, when Fuuz
+      received it. After an outage, minutes of buffered data arrive within seconds, so the two can be far apart.
+      Always order and calculate by source time.
+
+      You can see the difference on a chart. Plotted by arrival time, an outage shows as a flat line followed by a
+      spike. Plotted by source time, it shows no gap at all, which is the visible proof that store and forward worked.
+
+      In the lab, netctl makes the outage real. It runs in the gateway's network and drops only the gateway's public
+      traffic while the plant network stays up, exactly like a WAN cut. Course 9 records the MES clock through a cut
+      of two minutes or more and proves that every second inside it arrived.

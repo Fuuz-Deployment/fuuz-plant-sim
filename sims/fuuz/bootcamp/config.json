@@ -7,14 +7,17 @@
   "gateway": "plant-sim-gateway",
   "gateways": ["plant-sim-gateway", "sims-logix-gateway"],
   "maxGatewayStatusAgeSeconds": 600,
-  "flows": { "check": "bootcampCheck", "api": "bootcampApi", "seed": "bootcampSeed", "record": "bootcampRecord" },
-  "models": { "course": "BootcampCourse", "step": "BootcampStep", "progress": "BootcampProgress", "evidence": "BootcampEvidence", "ediOrder": "BootcampEdiOrder", "ediOrderLine": "BootcampEdiOrderLine" },
+  "flows": { "check": "bootcampCheck", "api": "bootcampApi", "seed": "bootcampSeed", "record": "bootcampRecord", "slideSeed": "bootcampSlideSeed" },
+  "models": { "course": "BootcampCourse", "step": "BootcampStep", "progress": "BootcampProgress", "evidence": "BootcampEvidence", "ediOrder": "BootcampEdiOrder", "ediOrderLine": "BootcampEdiOrderLine", "slide": "BootcampSlide", "slideSession": "BootcampSlideSession" },
   "screens": {
     "landing": { "id": "bootcampLanding", "name": "Bootcamp 301", "description": "Bootcamp 301: the eleven integration courses and the extra-credit EDI course with your progress, and the prerequisite status of the gateway, the simulator packages and their devices.",
       "route": { "id": "bootcampLandingRoute", "title": "Bootcamp 301", "path": "/bootcamp301/bootcampLanding" } },
     "viewer": { "id": "bootcampCourseViewer", "name": "Bootcamp 301 Course", "description": "Bootcamp 301 course viewer: each step with its screenshot, the names to use, a link to the page and Check my work.",
-      "route": { "id": "bootcampCourseViewerRoute", "title": "Bootcamp 301 Course", "path": "/bootcamp301/bootcampCourseViewer" } }
+      "route": { "id": "bootcampCourseViewerRoute", "title": "Bootcamp 301 Course", "path": "/bootcamp301/bootcampCourseViewer" } },
+    "slides": { "id": "bootcampSlides", "name": "Bootcamp 301 Slides", "description": "Bootcamp 301 slides: the theory behind the courses, with the narration under each slide. Follow the trainer in a live class, or page through on your own.",
+      "route": { "id": "bootcampSlidesRoute", "title": "Bootcamp 301 Slides", "path": "/bootcamp301/bootcampSlides" } }
   },
+  "slideSession": { "id": "live", "followSeconds": 3, "takeOverMinutes": 15, "$comment": "one live session per tenant (row id live): the presenter's current slide, which learners who follow the trainer poll every followSeconds; someone else may take over without a warning once the presenter has been idle takeOverMinutes" },
   "role": { "id": "bootcampLearner", "name": "Bootcamp 301 Learner", "description": "Bootcamp 301: the courses, your progress and the checks. Building the integrations also needs a role that may create devices, flows and notification channels (a developer or administrator role)." },
   "policy": { "id": "bootcampLearnerAccess", "name": "Bootcamp 301: learner access", "description": "Open the Bootcamp 301 screens, run their flows, read what the checks look at, and record progress and evidence." },
   "policyGroup": { "id": "bootcampLearners", "name": "Bootcamp 301 learners", "description": "Everything the Bootcamp 301 Learner role needs." },
@@ -141,9 +144,9 @@
   "package": {
     "id": "bootcamp301",
     "name": "Bootcamp 301",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "tags": ["training", "bootcamp", "integration", "simulator"],
-    "description": "Bootcamp 301: eleven integration courses on the fuuz-plant-sim simulators (label printing, OEE, ERP push and pull, on-premise historian, two-way PLC, data mapping, web APIs, event-driven notifications, cut the cord, connecting Claude to the tenant over MCP, and an ERP and plant floor order tracker that Claude builds), plus an extra-credit course mapping X12 and EDIFACT purchase orders to Fuuz records and acknowledging them. A landing page shows each course with your progress and checks the prerequisites (the gateway, the simulator packages, their devices, drivers and reachability). The course viewer walks each step with a screenshot, the exact names to use, a link to the page and Check my work.\nInstall after the gateway, the simulator packages, Plant Sim Labels, Plant Sim Historian and Plant Sim SAP S/4HANA.",
-    "versionNotes": "0.1.0: module bootcamp301; data models BootcampCourse, BootcampStep, BootcampProgress, BootcampEvidence; flows bootcampCheck, bootcampApi, bootcampSeed, bootcampRecord; screens Bootcamp 301 (landing) and Bootcamp 301 Course (viewer) with routes; role Bootcamp 301 Learner with its policy and menu. Course content is seeded by bootcampSeed (the landing page runs it when the content is missing or older)."
+    "description": "Bootcamp 301: eleven integration courses on the fuuz-plant-sim simulators (label printing, OEE, ERP push and pull, on-premise historian, two-way PLC, data mapping, web APIs, event-driven notifications, cut the cord, connecting Claude to the tenant over MCP, and an ERP and plant floor order tracker that Claude builds), plus an extra-credit course mapping X12 and EDIFACT purchase orders to Fuuz records and acknowledging them. A landing page shows each course with your progress and checks the prerequisites (the gateway, the simulator packages, their devices, drivers and reachability). The course viewer walks each step with a screenshot, the exact names to use, a link to the page and Check my work. The Slides screen carries the theory behind the courses, with the narration under each slide: follow the trainer in a live class, or page through on your own.\nInstall after the gateway, the simulator packages, Plant Sim Labels, Plant Sim Historian and Plant Sim SAP S/4HANA.",
+    "versionNotes": "0.1.0: module bootcamp301; data models BootcampCourse, BootcampStep, BootcampProgress, BootcampEvidence; flows bootcampCheck, bootcampApi, bootcampSeed, bootcampRecord; screens Bootcamp 301 (landing) and Bootcamp 301 Course (viewer) with routes; role Bootcamp 301 Learner with its policy and menu. Course content is seeded by bootcampSeed (the landing page runs it when the content is missing or older). 0.3.0: the Slides screen (Bootcamp 301 Slides) with models BootcampSlide and BootcampSlideSession and flow bootcampSlideSeed; bootcampApi gains slides, slide, slideSeed, session, present and stopPresenting."
   }
 }

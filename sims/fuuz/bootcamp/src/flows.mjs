@@ -9,7 +9,9 @@
  *                           learner's flows call it last (Execute Flow), so the checks can see what they did.
  *   bootcampSeed    System  writes the courses and steps (content built from paths/) into BootcampCourse / BootcampStep:
  *                           creates the missing rows, updates the others. Safe to run again.
- *   bootcampApi     Screen  the screens' only server: home, prereqs, course, check, attest, mark, evidence, seed.
+ *   bootcampSlideSeed  System  writes the theory deck (slides/, exported from deck/) into BootcampSlide. Safe to run again.
+ *   bootcampApi     Screen  the screens' only server: home, prereqs, course, check, attest, mark, evidence, seed, and for
+ *                           the Slides screen slides, slide, slideSeed, session, present, stopPresenting.
  *
  * JavaScript nodes: ES5, no Map / Set / Date, $state.context in, the return value out (no $state.payload).
  */
@@ -195,7 +197,87 @@ export function bootcampSeed(content) {
   return { id: ID.seed, header: header(ID.seed, 'System', `Bootcamp 301: writes the ${content.courseRows.length} courses and ${content.stepRows.length} steps (content ${content.version}) into ${cfg.models.course} and ${cfg.models.step}. Creates what is missing, updates the rest. Input {}. Safe to run again.`), nodes };
 }
 
+/* ---------------------------------------------------------------------------------------------------- bootcampSlideSeed */
+
+export const SLIDE_SEED_QUERY = 'query BootcampSlideSeedState($s: [String!]) { slides: bootcampSlide(where: { id: { _in: $s } }, first: 500) { edges { node { id } } } }';
+export function bootcampSlideSeed(deck) {
+  const nodes = [
+    n('req', 'Request', 'request', { nextNodes: ['ctx'] }),
+    n('ctx', 'The deck', 'setContext', { transform: `{ "version": ${Q(deck.version)}, "slides": ${Q(deck.rows)} }`, nextNodes: ['q'] },
+      'Built from sims/fuuz/bootcamp/slides (exported from the deck in sims/fuuz/bootcamp/deck) by build.mjs.'),
+    n('q', 'What exists', 'query', { api: 'application', query: SLIDE_SEED_QUERY, variablesTransform: '{ "s": [$state.context.slides.id] }', nextNodes: ['plan'] }),
+    n('plan', 'Plan', 'mergeContext', { nextNodes: ['s1'], transform: '( $h := [slides.edges.node.id]; { "newS": [$state.context.slides[$not(id in $h)]], "oldS": [$state.context.slides[id in $h]] } )' }),
+    n('s1', 'New slides?', 'ifElse', { transform: '$count($state.context.newS) > 0', onTrueNextNodes: ['mk'], onFalseNextNodes: ['s2'] }),
+    n('mk', 'Create slides', 'mutate', { api: 'Application', mutation: mutation('Create', cfg.models.slide), variablesTransform: '{ "p": [$state.context.newS.{ "create": $ }] }', nextNodes: ['s2'] }),
+    n('s2', 'Existing slides?', 'ifElse', { transform: '$count($state.context.oldS) > 0', onTrueNextNodes: ['up'], onFalseNextNodes: ['done'] }),
+    n('up', 'Update slides', 'mutate', { api: 'Application', mutation: mutation('Update', cfg.models.slide),
+      variablesTransform: '{ "p": [$state.context.oldS.{ "where": { "id": id }, "update": $sift($, function($v, $k) { $k != "id" }) }] }', nextNodes: ['done'] }),
+    n('done', 'Respond', 'response', { nextNodes: [], responseTransform: '( $c := $state.context; { "ok": true, "deckVersion": $c.version, "created": $count($c.newS), "updated": $count($c.oldS) } )' })
+  ];
+  return { id: ID.slideSeed, header: header(ID.slideSeed, 'System', `Bootcamp 301: writes the ${deck.rows.length} slides of the theory deck (deck ${deck.version}) into ${cfg.models.slide}. Creates what is missing, updates the rest. Input {}. Safe to run again.`), nodes };
+}
+
 /* ---------------------------------------------------------------------------------------------------- bootcampApi */
+
+export const SLIDES_QUERY = 'query BootcampSlides($v: String!, $sid: String!) { slides: bootcampSlide(where: { deckVersion: { _eq: $v } }, first: 500, orderBy: [{ field: number, direction: asc }]) { edges { node { id number sectionId sectionNumber sectionTitle kind title notes trainer } } } session: bootcampSlideSession(where: { id: { _eq: $sid } }, first: 1) { edges { node { id presenterId slide active startedAt movedAt } } } }';
+export const SLIDE_QUERY = 'query BootcampSlideImage($id: String!) { slide: bootcampSlide(where: { id: { _eq: $id } }, first: 1) { edges { node { id number image } } } }';
+export const SESSION_QUERY = 'query BootcampSlideSessionRow($sid: String!) { session: bootcampSlideSession(where: { id: { _eq: $sid } }, first: 1) { edges { node { id presenterId slide active startedAt movedAt } } } }';
+/* the session as the page sees it: who presents (mine = the asking user), which slide, and how long since the last move */
+const SESSION_VIEW = `( $s := session.edges[0].node; $exists($s.id) ? $merge([$s, { "mine": $s.presenterId = $state.context.user,
+  "idleSeconds": $exists($s.movedAt) ? $round(($millis() - $toMillis($s.movedAt)) / 1000) : null }]) : null )`;
+
+export const SLIDE_ACTIONS = ['slides', 'slide', 'slideSeed', 'session', 'present', 'stopPresenting'];
+
+/* the Slides screen's actions:
+     slides           the deck (no images) and the live session; needsSeed when this deck version is not stored yet
+     slide {number}   one slide's image (data URI), loaded as the learner reaches it
+     slideSeed        runs bootcampSlideSeed
+     session          the live session: presenter, slide, mine, idleSeconds (Follow trainer polls it)
+     present {slide, takeOver?}   become the presenter and show a slide. Refused (busy) while someone else presented in
+                      the last takeOverMinutes, unless takeOver is true
+     stopPresenting   end the session if you are the presenter */
+function slideNodes(deck) {
+  const SID = cfg.slideSession.id, HOLD = cfg.slideSession.takeOverMinutes * 60;
+  const sessionVars = `{ "sid": ${Q(SID)} }`;
+  return [
+    n('slides', 'Load the deck and the session', 'query', { api: 'application', query: SLIDES_QUERY, variablesTransform: `{ "v": ${Q(deck.version)}, "sid": ${Q(SID)} }`, nextNodes: ['slidesR'] }),
+    n('slidesR', 'Respond: slides', 'response', { nextNodes: [], responseTransform: `( $sl := [slides.edges.node];
+  { "ok": true, "user": $state.context.user, "deckVersion": ${Q(deck.version)}, "needsSeed": $count($sl) != ${deck.rows.length},
+    "followSeconds": ${cfg.slideSession.followSeconds}, "slides": $sl, "session": ${SESSION_VIEW} } )` }),
+
+    n('slide', 'Load the slide image', 'query', { api: 'application', query: SLIDE_QUERY, nextNodes: ['slideR'],
+      variablesTransform: '( $k := $number($state.context.input.number); { "id": "s" & ($k < 10 ? "0" : "") & $string($k) } )' }),
+    n('slideR', 'Respond: slide', 'response', { nextNodes: [], responseTransform: `( $s := slide.edges[0].node;
+  $exists($s.id) ? { "ok": true, "number": $s.number, "image": $s.image } : { "ok": false, "error": "No slide " & $string($state.context.input.number) & "." } )` }),
+
+    n('slideSeed', 'Load the deck (bootcampSlideSeed)', 'executeFlow', { flowId: ID.slideSeed, payloadTransform: '{}', nextNodes: ['passR'] }),
+
+    n('session', 'Load the session', 'query', { api: 'application', query: SESSION_QUERY, variablesTransform: sessionVars, nextNodes: ['sessionR'] }),
+    n('sessionR', 'Respond: session', 'response', { nextNodes: [], responseTransform: `{ "ok": true, "session": ${SESSION_VIEW} }` }),
+
+    n('present', 'Load the session', 'query', { api: 'application', query: SESSION_QUERY, variablesTransform: sessionVars, nextNodes: ['presentK'] }),
+    n('presentK', 'Who presents?', 'mergeContext', { nextNodes: ['presentOk'], transform: `( $s := session.edges[0].node; $i := $state.context.input; $u := $state.context.user;
+  $idle := $exists($s.movedAt) ? ($millis() - $toMillis($s.movedAt)) / 1000 : 999999;
+  $other := $s.active = true and $s.presenterId != $u and $idle < ${HOLD};
+  $k := $number($i.slide);
+  { "current": ${SESSION_VIEW}, "exists": $exists($s.id), "busy": $other and $not($i.takeOver = true),
+    "row": { "id": ${Q(SID)}, "presenterId": $u, "slide": ($k >= 1 and $k <= ${deck.rows.length}) ? $k : 1, "active": true, "movedAt": $now(),
+      "startedAt": ($s.active = true and $s.presenterId = $u and $exists($s.startedAt)) ? $s.startedAt : $now() } } )` }),
+    n('presentOk', 'Someone else presenting?', 'ifElse', { transform: '$state.context.busy', onTrueNextNodes: ['presentBusy'], onFalseNextNodes: ['presentHas'] }),
+    n('presentBusy', 'Respond: busy', 'response', { nextNodes: [], responseTransform: '{ "ok": false, "busy": true, "session": $state.context.current, "error": "Someone else is presenting. Take over to present from here." }' }),
+    n('presentHas', 'Session row exists?', 'ifElse', { transform: '$state.context.exists', onTrueNextNodes: ['presentUpd'], onFalseNextNodes: ['presentNew'] }),
+    n('presentNew', 'Create the session', 'mutate', { api: 'Application', mutation: mutation('Create', cfg.models.slideSession), variablesTransform: '{ "p": [ { "create": $state.context.row } ] }', nextNodes: ['presentR'] }),
+    n('presentUpd', 'Update the session', 'mutate', { api: 'Application', mutation: mutation('Update', cfg.models.slideSession),
+      variablesTransform: '{ "p": [ { "where": { "id": $state.context.row.id }, "update": $sift($state.context.row, function($v, $k) { $k != "id" }) } ] }', nextNodes: ['presentR'] }),
+    n('presentR', 'Respond: presenting', 'response', { nextNodes: [], responseTransform: '{ "ok": true, "session": $merge([$state.context.row, { "mine": true, "idleSeconds": 0 }]) }' }),
+
+    n('stopPresenting', 'Load the session', 'query', { api: 'application', query: SESSION_QUERY, variablesTransform: sessionVars, nextNodes: ['stopMine'] }),
+    n('stopMine', 'Am I presenting?', 'ifElse', { transform: '( $s := session.edges[0].node; $s.active = true and $s.presenterId = $state.context.user )', onTrueNextNodes: ['stopUpd'], onFalseNextNodes: ['stopR'] }),
+    n('stopUpd', 'End the session', 'mutate', { api: 'Application', mutation: mutation('Update', cfg.models.slideSession),
+      variablesTransform: `{ "p": [ { "where": { "id": ${Q(SID)} }, "update": { "active": false, "movedAt": $now() } } ] }`, nextNodes: ['stopR'] }),
+    n('stopR', 'Respond: stopped', 'response', { nextNodes: [], responseTransform: '{ "ok": true }' })
+  ];
+}
 
 /* who is asking: the platform's user if the flow sees one, else the id the screen sends (to confirm on the tenant) */
 export const USER_EXPR = '( $u := [$state.metadata.userId, $state.metadata.user.id, $state.request.userId, $state.request.user.id, $.userId][$type($) = "string" and $ != ""][0]; $exists($u) ? $u : "anonymous" )';
@@ -207,7 +289,7 @@ export const STEP_QUERY = 'query BootcampStepForCheck($s: String!, $u: String!) 
 export const PROGRESS_QUERY = 'query BootcampProgressRow($id: String!) { row: bootcampProgress(where: { id: { _eq: $id } }, first: 1) { edges { node { id } } } }';
 export const EVIDENCE_QUERY = 'query BootcampEvidenceList($c: String!) { evidence: bootcampEvidence(where: { course: { _eq: $c } }, first: 25, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id kind key ok data sourceTime receivedAt } } } }';
 
-export function bootcampApi(content) {
+export function bootcampApi(content, deck) {
   const a = action => `$state.context.input.action = "${action}"`;
   const PREREQS = { landing: LANDING_PREREQS, courses: Object.fromEntries(content.courses.map(c => [c.id, `${c.id}.prereqs`])) };
   const landingIds = [...LANDING_PREREQS, ...Object.values(PREREQS.courses)];
@@ -217,9 +299,9 @@ export function bootcampApi(content) {
     n('ctx', 'Keep the request and the user', 'setContext', { transform: `{ "input": $, "user": ${USER_EXPR} }`, nextNodes: ['route'] },
       'The user id keys the progress rows (<userId>__<course>__<step>).'),
     n('route', 'Action', 'switch', { branches: [
-      ...['home', 'prereqs', 'course', 'check', 'attest', 'mark', 'evidence', 'seed'].map(x => ({ name: x, transform: a(x), nextNodes: [x] })),
+      ...['home', 'prereqs', 'course', 'check', 'attest', 'mark', 'evidence', 'seed', ...SLIDE_ACTIONS].map(x => ({ name: x, transform: a(x), nextNodes: [x] })),
       { name: 'unknown', transform: 'true', nextNodes: ['bad'] }] }),
-    n('bad', 'Respond: unknown action', 'response', { responseTransform: '{ "ok": false, "error": "Unknown action " & $string($state.context.input.action) & ". Send home, prereqs, course, check, attest, mark, evidence or seed." }', nextNodes: [] }),
+    n('bad', 'Respond: unknown action', 'response', { responseTransform: `{ "ok": false, "error": "Unknown action " & $string($state.context.input.action) & ". Send home, prereqs, course, check, attest, mark, evidence, seed, ${SLIDE_ACTIONS.join(', ')}." }`, nextNodes: [] }),
 
     /* home: courses with this learner's progress; needsSeed when the content is missing or older than this flow's */
     n('home', 'Load courses and progress', 'query', { api: 'application', query: HOME_QUERY, variablesTransform: '{ "u": $state.context.user }', nextNodes: ['homeR'] }),
@@ -280,12 +362,14 @@ export function bootcampApi(content) {
     n('evidence', 'Load the evidence', 'query', { api: 'application', query: EVIDENCE_QUERY, variablesTransform: '{ "c": $string($state.context.input.courseId) }', nextNodes: ['evidenceR'] }),
     n('evidenceR', 'Respond: evidence', 'response', { responseTransform: '{ "ok": true, "rows": [evidence.edges.node] }', nextNodes: [] }),
 
+    ...slideNodes(deck),
+
     n('seed', 'Load the course content (bootcampSeed)', 'executeFlow', { flowId: ID.seed, payloadTransform: '{}', nextNodes: ['passR'] }),
     n('passR', 'Respond', 'response', { responseTransform: '$', nextNodes: [] })
   ];
-  return { id: ID.api, header: header(ID.api, 'Screen', 'Bootcamp 301: the API of the landing and course screens. { action: home | prereqs | course { courseId } | check { stepId } | attest { stepId, done } | mark { courseId, kind } | evidence { courseId } | seed, userId? }.'), nodes };
+  return { id: ID.api, header: header(ID.api, 'Screen', 'Bootcamp 301: the API of the landing, course and slides screens. { action: home | prereqs | course { courseId } | check { stepId } | attest { stepId, done } | mark { courseId, kind } | evidence { courseId } | seed | slides | slide { number } | slideSeed | session | present { slide, takeOver? } | stopPresenting, userId? }.'), nodes };
 }
 
-export function allFlows(content) {
-  return [bootcampCheck(), bootcampRecord(content.courses.map(c => c.id)), bootcampSeed(content), bootcampApi(content)];
+export function allFlows(content, deck) {
+  return [bootcampCheck(), bootcampRecord(content.courses.map(c => c.id)), bootcampSeed(content), bootcampSlideSeed(deck), bootcampApi(content, deck)];
 }

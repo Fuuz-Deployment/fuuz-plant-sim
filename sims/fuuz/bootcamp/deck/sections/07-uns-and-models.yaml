@@ -1,0 +1,144 @@
+title: The unified namespace and data models
+artTitle: "The unified namespace|and data models"
+kicker: 7 · UNIFIED NAMESPACE AND MODELS
+lead: "Publish each value once, in one shared tree. Keep the records that matter in models. Translate with tested mappings."
+notes: |
+  This section is about how data is shared once it has context. A unified namespace publishes each value once, in one
+  shared tree, for anyone to subscribe to. Data models keep the records that matter, for good. Tested mappings
+  translate between the shapes in between. The unified namespace is an architecture idea, not a product: Fuuz can
+  consume one, be the system of record behind one, or both.
+slides:
+  - kind: cards
+    title: What a unified namespace is
+    cols: 2
+    cards:
+      - head: One shared tree
+        text: "Every system publishes its current state under one hierarchy, usually enterprise, site, area, line, cell."
+      - head: Event driven
+        text: "Values are published when they change. Anyone who needs them subscribes."
+      - head: Current state
+        text: "The latest value of every topic is kept, so a new subscriber sees the plant as it is now."
+      - head: Producers and consumers decoupled
+        text: "A new dashboard or system subscribes; nobody rewires the machines or the existing integrations."
+    notes: |
+      A unified namespace, or UNS, has four properties.
+
+      One shared tree: every system publishes its current state under one hierarchy, usually enterprise, site, area,
+      line and cell. Event driven: values are published when they change, and anyone who needs them subscribes.
+      Current state: the latest value of every topic is kept, so a new subscriber sees the plant as it is right now.
+      Producers and consumers decoupled: a new dashboard or system just subscribes, and nobody rewires the machines or
+      the existing integrations.
+
+      Compare it with the point-to-point picture in section 1. Point to point wires every pair; a UNS gives every
+      producer one place to publish and every consumer one place to listen. In the lab, the MQTT broker is that place
+      for the MQTT factory.
+
+  - kind: diagram
+    title: The MQTT factory's namespace
+    lead: "The lab's MQTT factory publishes its ten devices under one tree."
+    diagram: uns-tree
+    alt: "Topic tree acme/detroit with molding, assembly, logistics and utilities areas"
+    points:
+      - "The topic **is** the context: enterprise, site, area, line, device, value."
+      - "Fuuz subscribes with one device, `simsMqttFactory`, on `acme/detroit/#`."
+      - "Course 6 picks the `PostProduction` messages out of that stream and maps them."
+    notes: |
+      The lab's MQTT factory publishes its ten devices under one tree, rooted at acme/detroit, with areas for molding,
+      assembly, logistics and utilities.
+
+      In a UNS the topic is the context: enterprise, site, area, line, device and value are all in the path, so a
+      message means something before you open it.
+
+      Fuuz subscribes with one device, simsMqttFactory, on acme/detroit/#. The # wildcard means everything under that
+      point, so one subscription brings in the whole factory, and a flow then filters by topic or by message type.
+      Course 6 picks the PostProduction messages out of that stream and maps them into production records.
+
+  - kind: table
+    title: Two encodings of the same plant
+    lead: "The MQTT factory publishes both, so you can compare them side by side."
+    widths: [0.22, 0.39, 0.39]
+    columns: ["", "Plain JSON UNS", "Sparkplug B"]
+    rows:
+      - ["Topic", "The hierarchy itself: `acme/detroit/assembly/line1/asm-01/...`", "`spBv1.0/<group>/<message type>/<edge node>/<device>`"]
+      - ["Payload", "JSON anyone can read", "Compact binary (protobuf) with typed metrics"]
+      - ["Is the device alive?", "Up to each publisher", "Birth and death messages built in"]
+      - ["Discovery", "Browse the topic tree", "Birth messages list every metric and its type"]
+      - ["Best for", "Simple, readable, easy to start", "Large estates that need state and type safety"]
+    notes: |
+      The MQTT factory publishes the same plant in two encodings, so you can compare them side by side.
+
+      Plain JSON UNS puts the hierarchy itself in the topic and sends JSON anyone can read. Whether a device is still
+      alive is up to each publisher, and you discover what exists by browsing the topic tree.
+
+      Sparkplug B uses a fixed topic shape, spBv1.0 then the group, message type, edge node and device, and sends
+      compact binary payloads with typed metrics. Birth and death messages are built in, so you always know whether a
+      device is online, and birth messages list every metric and its type.
+
+      Neither is better in general. JSON is simpler to start with and easier to debug; Sparkplug adds the state
+      management and type safety that large estates need. The Fuuz MQTT client subscribes to both.
+
+  - kind: cards
+    title: Data models are the system of record
+    lead: "A UNS holds what is true now. Models hold what happened, with its context, for good."
+    cols: 3
+    cards:
+      - head: Typed and related
+        text: "Fields with types, and relations to machines, orders and lots. Course 11 builds `BootcampOrderTracker` and `BootcampProductionCount`."
+      - head: Queryable
+        text: "Every screen, flow, report and API reads the same records through GraphQL."
+      - head: Event sources too
+        text: "A change to a model's row can start a flow: the trigger of course 11's confirmation."
+    notes: |
+      A UNS holds what is true now. Data models hold what happened, with its context, for good.
+
+      Models are typed and related: fields have types, and records relate to machines, orders and lots. Course 11
+      builds two, BootcampOrderTracker and BootcampProductionCount.
+
+      Models are queryable: every screen, flow, report and API reads the same records through GraphQL, so everyone
+      works from one version of the truth.
+
+      Models are event sources too: a change to a row can start a flow. That is the trigger of course 11's
+      confirmation to SAP.
+
+      A rule of thumb: if someone will ask about it next month, such as an order, a lot or a downtime, it belongs in a
+      model, not only on a topic.
+
+  - kind: diagram
+    title: Translate once, with a tested mapping
+    lead: "A data mapping is a named, versioned translation with test cases. Flows call it; nobody rewrites it."
+    diagram: mapping-flow
+    alt: "Machine message into a data mapping with a test case, out as a production record; EDI follows the same path"
+    notes: |
+      A data mapping is a named, versioned translation from one shape of data to another, with test cases. Flows call
+      it; nobody rewrites it.
+
+      The top row is course 6. A PostProduction message from the MQTT factory goes into the mapping
+      bootcampPostingToProductionRecord, which renames fields, converts types and adds the site, and a production
+      record comes out. The test case asmZeroOneSample holds a real message and the record it must produce, so if
+      anyone changes the mapping and breaks it, the test fails.
+
+      The bottom row is course 12, the same pattern for EDI: a purchase order file is read into structure, mapped to
+      the Fuuz schema, stored as an order, and answered with an acknowledgement.
+
+  - kind: steps
+    title: "EDI is the same idea, for trading partners"
+    lead: "Course 12 (extra credit) turns X12 and EDIFACT purchase orders into one kind of order."
+    steps:
+      - head: Raw to structure
+        text: "The EDI Translation node reads the file into JSON, every segment named."
+      - head: Structure to schema
+        text: "A data mapping turns the 850 or ORDERS into order rows."
+      - head: Store
+        text: "A flow upserts `BootcampEdiOrder` and its lines."
+      - head: Respond
+        text: "A second mapping builds the 997 or CONTRL acknowledgement from the stored order."
+    notes: |
+      Electronic data interchange (EDI) is how trading partners send each other orders, and it is the same translation
+      idea at the business edge. Course 12 is extra credit.
+
+      Raw to structure: the EDI Translation node reads an X12 850 or EDIFACT ORDERS file into JSON, with every segment
+      named. Structure to schema: a data mapping turns it into order rows. Store: a flow upserts BootcampEdiOrder and
+      its lines. Respond: a second mapping builds the acknowledgement, a 997 for X12 or a CONTRL for EDIFACT, from the
+      order that was stored.
+
+      Two standards come in; one schema is stored. Nothing downstream needs to know which standard the customer used.
