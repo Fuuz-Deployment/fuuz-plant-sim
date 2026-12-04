@@ -4,7 +4,7 @@
 # Bootcamp 301 app. Each deck section becomes a chapter: its study guide pages as an inline PDF, then its quiz
 # (quizzes.yaml). All courses are free and have a certificate.
 
-category: Fuuz Platform
+category: Fuuz Bootcamp   # the LMS category for bootcamp courses, kept apart from Fuuz Platform (must exist on the LMS)
 passMark: 75   # quiz pass mark in percent, as on the other Fuuz courses (75 to 80)
 
 courses:
