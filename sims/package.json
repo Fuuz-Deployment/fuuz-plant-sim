@@ -42,7 +42,7 @@
     "test:historian": "npm ci --prefix apps/historian --workspaces=false --no-audit --no-fund && npm test --prefix apps/historian",
     "test:labels": "node --test \"fuuz/labels/test/*.test.mjs\"",
     "test:bootcamp": "node --test \"fuuz/bootcamp/test/*.test.mjs\"",
-    "check:builders": "node fuuz/package.mjs && node apps/ai-datacenter/fuuz/package.mjs && node apps/i3x-packaging/fuuz/package.mjs && node apps/mtconnect-cnc/fuuz/package.mjs && node apps/sap-ecc/fuuz/package.mjs && node apps/sap-s4hana/fuuz/build.mjs && node apps/sap-s4hana/fuuz/package.mjs && node apps/historian/fuuz/build.mjs && node apps/historian/fuuz/package.mjs && node fuuz/labels/build.mjs && node fuuz/labels/package.mjs && node fuuz/bootcamp/build.mjs && node fuuz/bootcamp/package.mjs && node install/build.mjs",
+    "check:builders": "node fuuz/package.mjs && node apps/ai-datacenter/fuuz/package.mjs && node apps/i3x-packaging/fuuz/package.mjs && node apps/mtconnect-cnc/fuuz/package.mjs && node apps/sap-ecc/fuuz/package.mjs && node apps/sap-s4hana/fuuz/build.mjs && node apps/sap-s4hana/fuuz/package.mjs && node apps/historian/fuuz/build.mjs && node apps/historian/fuuz/package.mjs && node apps/historian/fuuz-edge/build.mjs && node apps/historian/fuuz-edge/package.mjs && node fuuz/labels/build.mjs && node fuuz/labels/package.mjs && node fuuz/bootcamp/build.mjs && node fuuz/bootcamp/package.mjs && node install/build.mjs",
     "test:all": "npm test && npm run test:fuuz && npm run test:odata && npm run test:historian && npm run test:labels && npm run test:bootcamp && npm run check:builders",
     "new-app": "node tools/new-app.mjs",
     "conformance": "node conformance/run.mjs"

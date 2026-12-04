@@ -63,6 +63,31 @@ services:
       plant-floor: { ipv4_address: 172.30.0.125 }
     restart: unless-stopped
 
+  # High-rate edge data (the edge data reduction scenario, fuuz-edge/): 96 condition-monitoring tags at 10 Hz
+  # (~960 rows/s) into QuestDB table tag_raw, kept HF_TTL_HOURS (QuestDB TTL drops older hourly partitions).
+  # Same image as the feeder, another entry point. Status on host 7127.
+  historian-hf:
+    build: { context: ../.., dockerfile: apps/historian/Dockerfile }
+    image: plant-sim/historian-feeder:0.1.0
+    hostname: historian-hf
+    command: ["node", "src/hf-feeder.mjs"]
+    environment:
+      QDB_URL: http://historian:9000
+      QDB_USER: ${HISTORIAN_USER:-admin}
+      QDB_PASSWORD: ${HISTORIAN_PASSWORD:-quest}
+      HF_ASSETS: ${HISTORIAN_HF_ASSETS:-8}
+      HF_RATE_HZ: ${HISTORIAN_HF_RATE_HZ:-10}
+      HF_TTL_HOURS: ${HISTORIAN_HF_TTL_HOURS:-4}
+      HF_BACKFILL_MINUTES: ${HISTORIAN_HF_BACKFILL_MINUTES:-15}
+      HF_SEED: ${HISTORIAN_SEED:-20261203}
+      HF_RESET: ${HISTORIAN_RESET:-0}
+    ports:
+      - "${HISTORIAN_HF_PORT:-7127}:8080"
+    depends_on: { historian: { condition: service_healthy } }
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.127 }
+    restart: unless-stopped
+
 volumes:
   historian-data:
 

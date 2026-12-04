@@ -10,14 +10,15 @@ the tables, backfills the history on first start and appends one value per tag e
 
 | | |
 |---|---|
-| Containers | `historian` (QuestDB, `plant-floor` **172.30.0.124**, hostname `historian`), `historian-feeder` (172.30.0.125) |
+| Containers | `historian` (QuestDB, `plant-floor` **172.30.0.124**, hostname `historian`), `historian-feeder` (172.30.0.125), `historian-hf` (172.30.0.127, the 10 Hz edge data) |
 | HTTP: web console, REST, ILP | `http://172.30.0.124:9000` (host `:9124`): console at `/`, SQL at `GET /exec?query=…`, line protocol at `POST /write` |
 | PostgreSQL wire | `172.30.0.124:8812` (host `:8824`), database `qdb` |
 | Line protocol over TCP | `172.30.0.124:9009` (host `:9224`), no auth |
 | Logon | `admin` / `quest` (QuestDB's own defaults; **sim only**) for HTTP (Basic) and PostgreSQL; `HISTORIAN_USER` / `HISTORIAN_PASSWORD` override |
-| Feeder status | `http://localhost:7124/status` (backfill progress, last minute written), `/health`, `/catalog` |
+| Feeder status | `http://localhost:7124/status` (backfill progress, last minute written), `/health`, `/catalog`; high-rate feeder `http://localhost:7127/status`, `/tags` |
 | History | 3 sites, 41 tags, 1-minute samples, the last 28 days (about 1.65 million rows) plus live minutes; events (alarms, stops, communication losses) |
-| Fuuz | [fuuz/](fuuz/README.md): HTTP Client device `simsHistorian`, 6 System flows |
+| High-rate edge data | 96 condition-monitoring tags at 10 Hz (~960 rows/s) in `tag_raw`, kept 4 hours ([below](#high-rate-edge-data)) |
+| Fuuz | [fuuz/](fuuz/README.md): HTTP Client device `simsHistorian`, 6 System flows. [fuuz-edge/](fuuz-edge/README.md): edge data reduction (edge flow aggregating `tag_raw` every 5 minutes, data model `SimsEdgeAggregate`) |
 
 ```powershell
 cd sims; docker compose -f apps/historian/docker-compose.yml up -d --build
@@ -142,6 +143,65 @@ verified here, so the package does not use it. A **Microsoft SQL / PostgreSQL** 
 `postgreSql` was not installed on the gateway, and QuestDB's PostgreSQL wire is not full PostgreSQL. Other tools
 (Grafana, Power BI, psql) connect over PostgreSQL wire on 8812.
 
+## High-rate edge data
+
+For the scenario **"slow edge data down with edge flows, then historize it in the cloud"**
+([fuuz-edge/](fuuz-edge/README.md)).
+
+The `historian-hf` container runs the same image as the feeder, with another entry point (`src/hf-feeder.mjs`). It
+writes condition-monitoring data from SPARTANBURG into its own table, `tag_raw`, at a rate no one would send to the
+cloud sample by sample:
+
+- **Assets:** 8 drives and pumps: the press main motor and lube pump, 4 body-shop conveyors, 2 e-coat pumps.
+- **Signals, 12 per asset:** vibration RMS x / y / z, drive-end and non-drive-end bearing temperature, winding
+  temperature, phase currents A / B / C, speed, power, load.
+- **Rate:** 96 tags at 10 Hz, about 960 rows a second (57 600 a minute, about 83 million a day).
+
+**`tag_raw`** (`PARTITION BY HOUR TTL 4 HOURS`, WAL, `DEDUP UPSERT KEYS(ts, tag)`) has the columns `ts, site, asset,
+tag, value, unit, quality`, the narrow layout of `tag_history`. Tags are named `<asset>/<signal>`, for example
+`BIW-CV03/VibX` or `PL1-MAIN/CurrentA`.
+
+QuestDB's TTL drops each hourly partition once it is older than 4 hours. The table therefore holds about 14 million
+rows and stays around half a gigabyte, however long the stack runs.
+
+**Starting and restarting:** on first start the feeder fills the last 15 minutes, so the first edge run has a full
+window. After a restart it fills the time it was down, up to the TTL.
+
+**What the data shows:**
+
+- **Stops:** each asset stops now and then for a few minutes. Speed and current go to zero, and temperatures sag.
+- **Impulses:** vibration has short impulses, one sample in a thousand at 2 to 4 times the level. A 5-minute average
+  hides them; `max` and `stddev` catch them.
+- **A failing bearing:** BIW-CV03's drive-end bearing fails on a 2-hour cycle. Its vibration roughly triples and its
+  bearing temperature rises about 14 °C before the "repair".
+- **Quality:** about 0.3 % of 5-second stretches per tag are `BAD` (sensor dropouts), and about 1 % of 30-second
+  stretches are `UNCERTAIN`.
+
+Values are a pure function of the seed, the tag and the instant, as in the 1-minute model. Any window's aggregates can
+therefore be recomputed, and the tests do that.
+
+```sql
+-- what the edge flow asks every 5 minutes (one row per tag)
+SELECT ts, tag, count(), avg(value), min(value), max(value), stddev_samp(value) FROM tag_raw
+WHERE ts >= dateadd('m', -5, now()) SAMPLE BY 5m ALIGN TO CALENDAR;
+-- rows held on-prem and the time they cover
+SELECT count(), min(ts), max(ts) FROM tag_raw;
+SELECT name, numRows, diskSizeHuman FROM table_partitions('tag_raw');
+```
+
+| Variable (compose) | Default | |
+|---|---|---|
+| `HISTORIAN_HF_ASSETS` | `8` | assets, 12 tags each: 1 to 16 (12 to 192 tags) |
+| `HISTORIAN_HF_RATE_HZ` | `10` | samples per second per tag |
+| `HISTORIAN_HF_TTL_HOURS` | `4` | raw retention (QuestDB TTL on hourly partitions) |
+| `HISTORIAN_HF_BACKFILL_MINUTES` | `15` | how much the first start fills |
+| `HISTORIAN_HF_PORT` | `7127` | host port of its status page |
+
+`HISTORIAN_SEED` and `HISTORIAN_RESET` apply to it too. A reset empties `tag_raw`.
+
+To leave the high-rate data out, start only the other two services:
+`docker compose -f apps/historian/docker-compose.yml up -d historian historian-feeder`.
+
 ## Feeder settings (environment)
 
 | Variable (compose) | Default | |
@@ -177,7 +237,8 @@ verified here, so the package does not use it. A **Microsoft SQL / PostgreSQL** 
 `npm ci` then `npm test` (in this folder, Node 22): the model (determinism across chunk sizes, shifts, cleaning,
 events against the presets' limits, gaps, line protocol), the catalog against the presets, the Fuuz package and
 every flow against a QuestDB stand-in ([test/stub.mjs](test/stub.mjs)) filled with four days of history.
-`npm run test:e2e` runs the same flow checks, the schema and the feeder's restart behavior against a real
+`test/hf-model.test.mjs` and `test/edge.test.mjs` cover the high-rate model and the edge package (its flows on ten minutes of 10 Hz data).
+`npm run test:e2e` runs the same flow checks, the schema, both feeders' restart behavior and the `tag_raw` table (hourly, TTL, dedup) against a real
 `questdb/questdb:10.0.1` it starts in Docker and removes afterwards (or set `HISTORIAN_TEST_URL` to use a running
 QuestDB; **its tables are dropped and refilled**).
 

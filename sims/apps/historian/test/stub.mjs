@@ -4,11 +4,13 @@
  * ILP 204 / 400 { code, message, line, errorId }). It understands the SQL this app's flows and tests send, not SQL in
  * general:
  *
- *   SELECT <*, columns, avg|min|max|first|last(col) AS a, count() AS a> FROM <table>
+ *   SELECT <*, columns, avg|min|max|first|last|stddev_samp(col) AS a, count() AS a,
+ *           sum(CASE WHEN col = 'x' THEN 1 ELSE 0 END) AS a> FROM <table>
  *     [WHERE <col = 'x' | col IN ('x', …) | col ILIKE '%x%' | ts >= '…' | ts < '…' | 1 = 1> AND …]
  *     [LATEST ON ts PARTITION BY a, b] [SAMPLE BY <n><s|m|h|d> [FILL(NULL|PREV|NONE)] ALIGN TO CALENDAR]
  *     [ORDER BY col [DESC], …] [LIMIT n]
  *
+ * Plain columns next to aggregates in a SAMPLE BY are its keys (one row per bucket and key), as in QuestDB.
  * Anything else answers 400 like a syntax error, so a flow that drifts from these shapes fails its test here and in
  * the real-QuestDB run (test/questdb.e2e.test.mjs) alike.
  */
@@ -18,9 +20,10 @@ const SCHEMA = {
   tag_history: { ts: 'TIMESTAMP', site: 'SYMBOL', asset: 'SYMBOL', tag: 'SYMBOL', value: 'DOUBLE', unit: 'SYMBOL', quality: 'SYMBOL', source: 'SYMBOL' },
   events: { ts: 'TIMESTAMP', site: 'SYMBOL', asset: 'SYMBOL', tag: 'SYMBOL', kind: 'SYMBOL', state: 'SYMBOL', code: 'SYMBOL', severity: 'INT', message: 'VARCHAR', value: 'DOUBLE', source: 'SYMBOL' },
   tags: { site: 'SYMBOL', asset: 'SYMBOL', tag: 'SYMBOL', unit: 'SYMBOL', description: 'VARCHAR', data_type: 'SYMBOL', decimals: 'INT', range_lo: 'DOUBLE', range_hi: 'DOUBLE',
-    alarm_lo: 'DOUBLE', alarm_hi: 'DOUBLE', source_app: 'SYMBOL', source_protocol: 'SYMBOL', source_endpoint: 'VARCHAR', source_address: 'VARCHAR' }
+    alarm_lo: 'DOUBLE', alarm_hi: 'DOUBLE', source_app: 'SYMBOL', source_protocol: 'SYMBOL', source_endpoint: 'VARCHAR', source_address: 'VARCHAR' },
+  tag_raw: { ts: 'TIMESTAMP', site: 'SYMBOL', asset: 'SYMBOL', tag: 'SYMBOL', value: 'DOUBLE', unit: 'SYMBOL', quality: 'SYMBOL' }
 };
-const DEDUP = { tag_history: ['ts', 'site', 'tag'], events: ['ts', 'site', 'asset', 'tag', 'kind', 'state'] };
+const DEDUP = { tag_history: ['ts', 'site', 'tag'], events: ['ts', 'site', 'asset', 'tag', 'kind', 'state'], tag_raw: ['ts', 'tag'] };
 const STEP = { s: 1000, m: 60000, h: 3600000, d: 86400000 };
 const iso = ms => new Date(ms).toISOString().replace('Z', '000Z');
 
@@ -80,20 +83,27 @@ function parseSelect(list) {
   return list.split(/,(?![^(]*\))/).map(x => x.trim()).map(x => {
     let m;
     if (x === '*') { return { star: true }; }
-    if ((m = x.match(/^(avg|min|max|first|last|count)\((\w*)\)(?:\s+AS\s+(\w+))?$/i))) { return { fn: m[1].toLowerCase(), arg: m[2], name: m[3] || `${m[1]}(${m[2]})` }; }
+    if ((m = x.match(/^(avg|min|max|first|last|count|stddev_samp)\((\w*)\)(?:\s+AS\s+(\w+))?$/i))) { return { fn: m[1].toLowerCase(), arg: m[2], name: m[3] || `${m[1]}(${m[2]})` }; }
+    if ((m = x.match(/^sum\(CASE WHEN (\w+) = '((?:[^']|'')*)' THEN 1 ELSE 0 END\)(?:\s+AS\s+(\w+))?$/i))) { return { fn: 'countif', arg: m[1], eq: m[2].replace(/''/g, "'"), name: m[3] || 'sum' }; }
     if ((m = x.match(/^(\w+)(?:\s+AS\s+(\w+))?$/i))) { return { col: m[1], name: m[2] || m[1] }; }
     throw new SqlError(`unexpected token [${x}]`);
   });
 }
 
-function aggregate(fn, arg, rows) {
+function aggregate(fn, arg, rows, eq) {
   if (fn === 'count') { return rows.length; }
+  if (fn === 'countif') { return rows.filter(r => r[arg] === eq).length; }
   const v = rows.map(r => r[arg]).filter(x => x !== null && x !== undefined);
   if (!v.length) { return null; }
   if (fn === 'avg') { return v.reduce((a, b) => a + b, 0) / v.length; }
-  if (fn === 'min') { return Math.min(...v); }
-  if (fn === 'max') { return Math.max(...v); }
+  if (fn === 'min') { return v.reduce((a, b) => (b < a ? b : a)); }
+  if (fn === 'max') { return v.reduce((a, b) => (b > a ? b : a)); }
   if (fn === 'first') { return v[0]; }
+  if (fn === 'stddev_samp') {
+    if (v.length < 2) { return null; }
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    return Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (v.length - 1));
+  }
   return v[v.length - 1];
 }
 
@@ -115,9 +125,25 @@ export function runSql(db, sql) {
     rows = [...by.values()].sort((a, b) => a.ts - b.ts);
   }
   let columns, data;
-  const typeOf = s => s.fn ? (s.fn === 'count' ? 'LONG' : ['first', 'last', 'min', 'max'].includes(s.fn) && types[s.arg] !== 'DOUBLE' ? types[s.arg] : 'DOUBLE') : types[s.col];
+  for (const s of sel) { if (s.fn && s.arg && !(s.arg in types)) { throw new SqlError(`Invalid column: ${s.arg}`); } }
+  const typeOf = s => s.fn ? (s.fn === 'count' || s.fn === 'countif' ? 'LONG' : ['first', 'last', 'min', 'max'].includes(s.fn) && types[s.arg] !== 'DOUBLE' ? types[s.arg] : 'DOUBLE') : types[s.col];
   if (sampleN) {
     const step = Number(sampleN) * STEP[sampleU];
+    const keyCols = sel.some(s => s.fn) ? sel.filter(s => s.col && s.col !== 'ts').map(s => s.col) : [];
+    if (keyCols.length) {
+      if (fill && fill.toUpperCase() !== 'NONE') { throw new SqlError('FILL with SAMPLE BY keys is not supported by the test stub'); }
+      columns = sel.map(s => ({ name: s.name, type: s.col === 'ts' ? 'TIMESTAMP' : typeOf(s) }));
+      const groups = new Map();
+      for (const r of rows) {
+        const b = Math.floor(r.ts / step) * step, k = b + '' + keyCols.map(c => r[c]).join('');
+        if (!groups.has(k)) { groups.set(k, { b, rows: [] }); }
+        groups.get(k).rows.push(r);
+      }
+      data = [...groups.values()].sort((x, y) => x.b - y.b).map(g => sel.map(s => s.col === 'ts' ? g.b : s.fn ? aggregate(s.fn, s.arg, g.rows, s.eq) : g.rows[0][s.col]));
+      const tsCol = columns.findIndex(c => c.type === 'TIMESTAMP');
+      data = data.map(r => r.map((v, i) => (columns[i].type === 'TIMESTAMP' && v !== null ? iso(v) : v)));
+      return { columns, timestamp: tsCol, dataset: data, count: data.length };
+    }
     const buckets = new Map();
     for (const r of rows) { const b = Math.floor(r.ts / step) * step; if (!buckets.has(b)) { buckets.set(b, []); } buckets.get(b).push(r); }
     const keys = [...buckets.keys()].sort((a, b) => a - b);
@@ -129,7 +155,7 @@ export function runSql(db, sql) {
     data = all.map(b => {
       const g = buckets.get(b);
       if (!g) { return sel.map(s => s.col === 'ts' ? b : fill.toUpperCase() === 'PREV' && prev ? prev[sel.indexOf(s)] : null); }
-      const out = sel.map(s => s.col === 'ts' ? b : s.fn ? aggregate(s.fn, s.arg, g) : g[g.length - 1][s.col]);
+      const out = sel.map(s => s.col === 'ts' ? b : s.fn ? aggregate(s.fn, s.arg, g, s.eq) : g[g.length - 1][s.col]);
       prev = out;
       return out;
     });
@@ -137,7 +163,7 @@ export function runSql(db, sql) {
     if (sel.some(s => s.fn)) {
       if (sel.some(s => s.col || s.star)) { throw new SqlError('aggregates and columns without GROUP BY / SAMPLE BY are not supported by the test stub'); }
       columns = sel.map(s => ({ name: s.name, type: typeOf(s) }));
-      data = [sel.map(s => aggregate(s.fn, s.arg, rows))];
+      data = [sel.map(s => aggregate(s.fn, s.arg, rows, s.eq))];
     } else {
       const cols = sel.flatMap(s => s.star ? Object.keys(types).map(c => ({ col: c, name: c })) : [s]);
       columns = cols.map(s => ({ name: s.name, type: types[s.col] }));
@@ -216,7 +242,7 @@ export function writeIlp(db, text) {
 }
 
 export function startStub({ user = 'admin', password = 'quest', port = 0 } = {}) {
-  const db = { tag_history: [], events: [], tags: [], _keys: {} };
+  const db = { tag_history: [], events: [], tags: [], tag_raw: [], _keys: {} };
   const want = 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
   const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');

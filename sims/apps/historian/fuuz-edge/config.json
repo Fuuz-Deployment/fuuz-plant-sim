@@ -1,0 +1,49 @@
+{
+  "$comment": "The edge data reduction package: raw 10 Hz data stays in the on-prem historian (QuestDB table tag_raw); an edge flow on the gateway aggregates each window and only the aggregates are stored in Fuuz. Edit (tenant, gateway, window), then `node build.mjs` and `node package.mjs`.",
+  "tenant": "mesIsa95",
+  "gateway": "plant-sim-gateway",
+  "module": "simsEdgeAgg",
+  "moduleName": "Plant Sim Edge Aggregation",
+  "moduleGroup": {
+    "id": "plantSimulators",
+    "name": "Plant Simulators",
+    "icon": "sitemap",
+    "description": "Equipment simulators from fuuz-plant-sim (sims/), installed by their Fuuz packages."
+  },
+  "historian": {
+    "id": "simsEdgeHistorian",
+    "name": "sims: edge historian raw data (QuestDB REST, HTTP Client)",
+    "$comment": "The same QuestDB as the simsHistorian package, its own device so this package installs alone. The Basic auth header is built from user and HISTORIAN_PASSWORD at install (dist/ carries a placeholder); the sim's password is quest.",
+    "baseUrl": "http://172.30.0.124:9000",
+    "user": "admin",
+    "table": "tag_raw"
+  },
+  "ingest": {
+    "server": "simsEdgeIngestServer",
+    "client": "simsEdgeIngestClient",
+    "port": 5744,
+    "pathPrefix": "/edge/",
+    "key": "aggregates"
+  },
+  "aggregate": {
+    "$comment": "The edge flow runs on cron and aggregates the last closed window: windowMinutes long, ending settleSeconds before the run, in buckets of bucketSeconds (bucketSeconds = windowMinutes * 60: one row per tag per window). The cron must fire once per window.",
+    "cron": "*/5 * * * *",
+    "windowMinutes": 5,
+    "bucketSeconds": 300,
+    "settleSeconds": 30
+  },
+  "models": {
+    "aggregate": "SimsEdgeAggregate",
+    "batch": "SimsEdgeAggregateBatch"
+  },
+  "volumeWindows": 288,
+  "timeoutSeconds": 30,
+  "package": {
+    "id": "simsEdgeAgg",
+    "name": "Plant Sim Edge Aggregation",
+    "version": "0.1.0",
+    "tags": ["edge", "historian", "questdb", "aggregation", "timeseries", "simulator"],
+    "description": "Edge data reduction: 10 Hz condition-monitoring data (96 tags, ~960 rows/s) stays in the on-prem historian (QuestDB); an edge flow on the device gateway aggregates every 5-minute window (avg, min, max, first, last, stddev, count, quality) and sends only those rows to Fuuz, where they are stored in the SimsEdgeAggregate data model (about 3000 raw rows become 1).\nCompanion to the fuuz-plant-sim historian simulator (container historian-hf). Needs a device gateway with id plant-sim-gateway on the plant-floor network.",
+    "versionNotes": "0.1.0: devices simsEdgeHistorian (HTTP Client to QuestDB), simsEdgeIngestServer (HTTP Server :5744) + simsEdgeIngestClient; edge flow simsEdgeAggregate (every 5 min, bound to the gateway); Integration flow simsEdgeAggregateStore; System flow simsEdgeAggregateVolume; data models SimsEdgeAggregate and SimsEdgeAggregateBatch."
+  }
+}

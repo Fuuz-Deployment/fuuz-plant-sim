@@ -1,0 +1,165 @@
+# Fuuz package: edge data reduction (`simsEdgeAgg`)
+
+Slow edge data down with an edge flow, then historize it in the cloud. Raw 10 Hz data stays in the on-prem
+[historian](../README.md#high-rate-edge-data); an edge flow on the device gateway aggregates each 5-minute window, and only
+the aggregates go to Fuuz, into a data model that ships in this package.
+
+```
+historian-hf (Node) ──ILP 960 rows/s──▶ QuestDB tag_raw (on-prem, kept 4 h, ~3.5 M rows an hour)
+                                              │
+            simsEdgeAggregate (Edge flow on plant-sim-gateway), cron */5:
+              GET /exec  SELECT … SAMPLE BY 300s   (simsEdgeHistorian, HTTP Client)
+              → 96 rows: avg, min, max, first, last, stddev, samples, good samples, quality per tag
+              → POST /edge/aggregates               (simsEdgeIngestClient → simsEdgeIngestServer :5744)
+                                              │  subscription sims.simsEdgeIngestServer.aggregates
+                                              ▼
+            simsEdgeAggregateStore (Integration flow, cloud)
+              → upsert SimsEdgeAggregate (one row per tag per window)
+              → upsert SimsEdgeAggregateBatch (one row per window: raw rows, aggregate rows, reduction)
+```
+
+| | Raw (on-prem) | Aggregated (Fuuz) |
+|---|---|---|
+| Rows per 5-minute window | 288 000 (96 tags × 10 Hz × 300 s) | 96 |
+| Rows per day | about 83 million | 27 648 |
+| Kept | 4 hours (QuestDB TTL) | as long as the tenant keeps them |
+
+## Records
+
+| Record | Ids |
+|---|---|
+| Devices | `simsEdgeHistorian` (HTTPClient, `http://172.30.0.124:9000`, Basic auth `admin` / `quest`), `simsEdgeIngestServer` (HTTPServer, port 5744), `simsEdgeIngestClient` (HTTPClient → `http://127.0.0.1:5744`) |
+| Subscription | `sims.simsEdgeIngestServer.aggregates` (httpEndpoint, path `/edge/aggregates`, store and forward on) |
+| Flows | `simsEdgeAggregate` (Edge, bound as `plant-sim-gateway.simsEdgeAggregate`), `simsEdgeAggregateStore` (Integration), `simsEdgeAggregateVolume` (System), `simsIngestHealth` (shared, Edge: answers `GET /` on the ingest server) |
+| Data models | `SimsEdgeAggregate`, `SimsEdgeAggregateBatch` (transactional, create / update / delete / upsert) |
+| Module | `simsEdgeAgg` in the Plant Simulators group |
+
+`simsEdgeHistorian` points at the same QuestDB as the [historian package](../fuuz/README.md)'s `simsHistorian`. It is a
+separate device so that this package installs on its own.
+
+### `SimsEdgeAggregate`: one row per tag per window
+
+`id` (`<site>.<tag with . for />.<windowStart>`, for example `SPARTANBURG.BIW-CV03.VibX.2026-12-04T10:00:00.000Z`),
+`site`, `asset`, `tag`, `unit`, `windowStart`, `windowEnd`, `bucketSeconds`, `avg`, `min`, `max`, `first`, `last`,
+`stddev` (sample standard deviation), `samples`, `goodSamples`, `goodPct`, `quality`, `gatewayId`, `receivedAt`.
+
+`quality` is `GOOD` when every sample was GOOD, `UNCERTAIN` when at least 80 % were, and `BAD` otherwise.
+
+### `SimsEdgeAggregateBatch`: one row per run
+
+The `id` is `<gateway>.<windowStart>`. A failed run gets `<gateway>.error.<time>` and its `error` is set.
+
+Fields: `windowStart`, `windowEnd`, `bucketSeconds`, `tags`, `rawRows`, `aggregateRows`, `reduction`
+(raw rows per aggregate row), `rawRatePerSecond`, `error`, `aggregatedAt`, `receivedAt`.
+
+## Flows
+
+**`simsEdgeAggregate`** (Edge) runs `schedule → try { window and query → GET /exec → shape } catch { report } → POST`.
+
+- **Window:** the last closed 5-minute window, ending at least 30 s before the run, so late samples are in. Run it by
+  hand with `{ "windowEnd": "2026-12-04T10:05:00Z" }` to aggregate a given window again. The rows are upserted, so a
+  re-run replaces them.
+- **Query:** one QuestDB query computes every tag's aggregates:
+  `SELECT ts, site, asset, tag, last(unit), count(), avg(value), min(value), max(value), first(value), last(value),
+  stddev_samp(value), sum(CASE WHEN quality = 'GOOD' THEN 1 ELSE 0 END) FROM tag_raw WHERE ts >= … AND ts < …
+  SAMPLE BY 300s ALIGN TO CALENDAR`.
+- **No flow context:** the flow passes the window inside the SQL, which QuestDB returns as `query`. That way it needs
+  nothing beyond the node types the other edge packages already run on the gateway.
+- **Failures:** if the historian is down or refuses the logon, the catch path posts `{ error }`. The cloud then stores
+  a failed batch instead of hearing nothing.
+
+**`simsEdgeAggregateStore`** (Integration) listens to the ingest subscription. It upserts the rows in one mutation and
+the window's summary in a second, then logs a line such as
+`… 288000 raw rows on-prem -> 96 aggregate rows stored (3000:1)`.
+
+**Why the data goes through a subscription:** the gateway's flow user cannot write tenant models or start a tenant
+flow. The edge flow therefore hands the data on through an HTTP Server subscription, the same pattern as the
+MTConnect, i3X and AI pod packages.
+
+**`simsEdgeAggregateVolume`** (System) takes `{ windows?: 288 }` (288 is the last 24 hours) and answers:
+
+```json
+{ "windows": 288, "failedRuns": 0, "from": "…", "to": "…", "rawRows": 82944000, "aggregateRows": 27648, "reduction": 3000,
+  "rawRowsPerDay": 82944000, "aggregateRowsPerDay": 27648, "latest": { … },
+  "onPrem": { "table": "tag_raw", "rows": 13824000, "oldest": "…", "newest": "…" } }
+```
+
+`onPrem` is a live count of the raw table, read through the historian device.
+
+## Settings ([config.json](config.json))
+
+| Setting | Default | |
+|---|---|---|
+| `aggregate.cron` | `*/5 * * * *` | must fire once per window |
+| `aggregate.windowMinutes` | `5` | the window each run aggregates |
+| `aggregate.bucketSeconds` | `300` | `SAMPLE BY` bucket. Equal to the window gives one row per tag per run; `60` gives five, a 1-minute trend |
+| `aggregate.settleSeconds` | `30` | how long after a window ends before it is aggregated |
+| `ingest.port` | `5744` | the gateway's HTTP Server port (MTConnect 5741, i3X 5743, AI pod 5742) |
+| `volumeWindows` | `288` | default window count for `simsEdgeAggregateVolume` |
+
+The rate and tag count are settings of the `historian-hf` container (`HISTORIAN_HF_ASSETS`, `HISTORIAN_HF_RATE_HZ`,
+`HISTORIAN_HF_TTL_HOURS`), not of the package.
+
+## Install
+
+```powershell
+node build.mjs                    # dist/fuuz-edge-aggregation.json
+node package.mjs --emit ./out     # Package Builder definition + extras.graphql (subscription, edge flow binding)
+```
+
+To create the records in a tenant without a `.fuuz` file, for example in a training sandbox:
+
+1. `SIMS_GATEWAY=<gateway id> node ../../../fuuz/tenant-emit.mjs --out <dir> build.mjs` writes the module, the
+   devices and links, and the flows (created and deployed). The two models go to `<dir>/fuuz-edge.datamodels.json`,
+   for the MCP tool `system_data_model_mutations` (create, then deploy).
+2. Run `extras.graphql` from `package.mjs --emit` to add the subscription and the edge flow's gateway binding.
+   Subscriptions are created, never upserted, because an upserted subscription gets no topic.
+3. In Package Builder, open **Plant Sim Edge Aggregation**, lint it, then choose **Download as .fuuz File**.
+
+**Prerequisites in the target tenant:**
+- A device gateway with id `plant-sim-gateway` (or retargeted with `SIMS_GATEWAY`) on `plant-floor`.
+- The historian running with its `historian-hf` container.
+- The gateway's image is never pinned: use `:latest`.
+
+## The exercise
+
+1. Look at the raw data on-prem: open the QuestDB console (`http://localhost:9124`) and run
+   `SELECT count() FROM tag_raw`, then the same query again a minute later. It grows by about 57 600 rows a minute.
+2. Look at the edge flow on the gateway (`simsEdgeAggregate`): the query, the shape, the POST. Wait for the next
+   5-minute mark, or run it by hand with `{ "windowEnd": … }`.
+3. Look at the result in the cloud: in the data explorer, `SimsEdgeAggregate` has 96 new rows per window and
+   `SimsEdgeAggregateBatch` has one row with `reduction` about 3000.
+4. Run `simsEdgeAggregateVolume`: raw versus stored rows per day, and how much the on-prem table holds now.
+5. Find the fault: trend `max` of `BIW-CV03/VibX` (and `avg` of `BIW-CV03/BrgTempDE`) over a couple of hours. The
+   drive-end bearing is failing on a 2-hour cycle. Compare `max` with `avg` on any vibration tag: the short impulses
+   show only in `max` and `stddev`. That is why the edge flow sends more than the average.
+6. Cut the cord: stop the gateway's internet link (or the cloud flow) for a window or two, then bring it back. The
+   subscription has store and forward on, so the gateway's buffer should deliver the missed batches. This is still to
+   be verified on a tenant (see Status).
+
+## Tests
+
+These checks run in `npm test` in the historian folder, against the QuestDB stand-in. `npm run test:e2e` runs the same
+checks against a real `questdb/questdb:10.0.1`.
+
+- **Edge flow:** the window, query, device call and shape steps run as on the gateway, against ten minutes of 10 Hz
+  data. Every aggregate is checked against the raw samples. Also covered: windows inside and outside the data, and a
+  refused logon going down the catch path.
+- **Cloud flows:** the parse, both upsert variable sets and the log line.
+- **Volume flow:** checked with the on-prem count.
+- **Records:** the records themselves and the package selections.
+
+## Status
+
+0.1.0, not yet installed on a tenant: the Fuuz MCP servers were down when this was built. Tested here:
+
+- every transform, on the stub and on a real QuestDB 10.0.1
+- the high-rate feeder against a real QuestDB: backfill, then live at about 960 rows/s
+
+To confirm on a tenant:
+
+- the edge flow's node shapes on the gateway (they copy `simsMtconnectPoll`)
+- `upsert<Model>` with `{ where, create, update }` on these models
+- the `storeAndForward: true` setting on an httpEndpoint subscription
+- that the Package Builder installer creates and deploys the two models (Bootcamp 301 created its models through the
+  MCP tool instead)
