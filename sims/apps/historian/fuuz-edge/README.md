@@ -190,8 +190,12 @@ the gateway delivered all three, but in one message whose value is an array of t
 `simsEdgeAggregateStore` 1.0.0 expected one batch per message and refused it (`gatewayId` got an array). From 1.1.0
 the store flow reads a message as a list of batches and stores each one.
 
+Fourth cut, 21:28:22 to 21:43:22, with both fixes: the gateway held the runs of 21:31:24, 21:36:24 and 21:41:24, and
+at 21:43:55 one message brought all three. `SimsEdgeAggregateBatch` has the windows 21:25, 21:30 and 21:35, each
+288000 raw rows -> 96 aggregate rows, aggregated during the cut and received after it; `SimsEdgeAggregate` has the
+288 rows. Store and forward works end to end.
+
 Still to confirm:
 
-- that every batch held during a cut arrives after the restore with `continuousValues: true` (see the cuts below)
 - that the Package Builder installer creates and deploys the two models (the sandbox install created them through
   the MCP tool)
