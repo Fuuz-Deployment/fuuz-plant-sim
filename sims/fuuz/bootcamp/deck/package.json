@@ -6,7 +6,8 @@
   "scripts": {
     "build": "node build-deck.mjs",
     "test": "node --test test/deck.test.mjs",
-    "study-guide": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/render-slides.ps1 -Pptx dist/bootcamp-301-student.pptx -OutDir dist/slides && node study-guide.mjs"
+    "study-guide": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/render-slides.ps1 -Pptx dist/bootcamp-301-student.pptx -OutDir dist/slides && node study-guide.mjs",
+    "app-slides": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/render-slides.ps1 -Pptx dist/bootcamp-301-student.pptx -OutDir dist/slides && node scripts/app-slides.mjs"
   },
   "dependencies": {
     "pptxgenjs": "^3.12.0",

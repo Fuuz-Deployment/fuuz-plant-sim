@@ -6,8 +6,9 @@
  *
  *   moduleGroups / modules    fuuzBootcamp / bootcamp301
  *   dataModels                BootcampCourse, BootcampStep, BootcampProgress, BootcampEvidence (src/models.mjs)
- *   flows                     bootcampCheck, bootcampRecord, bootcampSeed (carries the course content), bootcampApi (src/flows.mjs)
- *   screens + routes          Bootcamp 301 (landing) and Bootcamp 301 Course (viewer): canvas screens showing one HTML page,
+ *   flows                     bootcampCheck, bootcampRecord, bootcampSeed (carries the course content), bootcampSlideSeed
+ *                             (carries the theory deck from slides/), bootcampApi (src/flows.mjs)
+ *   screens + routes          Bootcamp 301 (landing), Bootcamp 301 Course (viewer) and Bootcamp 301 Slides: canvas screens showing one HTML page,
  *                             src/page/*, through the screen bridge of ../lib/canvas-page.mjs (build.mfgx runs no
  *                             React sandbox screens); the config in the page says which view a screen opens on
  *   role, policy, group       Bootcamp 301 Learner, its menu, what it may open, run and read
@@ -32,6 +33,7 @@ import { canvasPageDesign, pageHtml } from '../lib/canvas-page.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = p => fs.readFileSync(path.join(HERE, p), 'utf8').replace(/\r\n/g, '\n');
 const IMAGE_BUDGET = 6 * 1024 * 1024;
+const SLIDE_BUDGET = 6 * 1024 * 1024;
 
 /* the courses from paths/, validated against the checks, the pages and the config */
 export function content() {
@@ -89,29 +91,51 @@ export function content() {
   return { version, courses, courseRows, stepRows, imageBytes };
 }
 
+/* the theory deck for the Slides screen: slides/slides.json and its images, exported from deck/ (npm run app-slides there).
+   deck version = hash of the rows as stored, so a new export makes the Slides screen load the deck again */
+export function deck() {
+  const dir = path.join(HERE, 'slides');
+  const meta = JSON.parse(read('slides/slides.json'));
+  let bytes = 0;
+  const rows = meta.slides.map(s => {
+    const b = fs.readFileSync(path.join(dir, s.image));
+    bytes += b.length;
+    return { id: `s${String(s.number).padStart(2, '0')}`, number: s.number, sectionId: s.sectionId, sectionNumber: s.sectionNumber, sectionTitle: s.sectionTitle,
+      kind: s.kind, title: s.title, notes: s.notes, trainer: s.trainer || null, image: `data:image/webp;base64,${b.toString('base64')}`, source: s.source };
+  });
+  rows.forEach((r, i) => { if (r.number !== i + 1) { throw new Error(`slides/slides.json: slide ${i + 1} is numbered ${r.number}`); } });
+  if (bytes > SLIDE_BUDGET) { throw new Error(`slides/: ${bytes} bytes of images; keep it under ${SLIDE_BUDGET}`); }
+  const version = crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex').slice(0, 12);
+  return { version, rows: rows.map(r => ({ ...r, deckVersion: version })), bytes };
+}
+
 /* the page of a screen (src/page/page.js + page.css, the screen bridge of lib/canvas-page.mjs); view says which view
    it opens on (the course viewer opens the course in ?course=<id>&step=<key>, else the landing view) */
 export function screenPage(view) {
-  const js = read('src/page/page.js'), css = read('src/page/page.css');
+  /* the Slides screen has its own script and adds its own styles to the shared ones */
+  const slides = view === 'slides';
+  const js = read(`src/page/${slides ? 'slides' : 'page'}.js`), css = read('src/page/page.css') + (slides ? '\n' + read('src/page/slides.css') : '');
   if (/\bquery\s+[A-Z]\w*\s*[({]|mutation\s+[A-Z]/.test(js)) { throw new Error('src/page/page.js: GraphQL in the page (go through bootcampApi)'); }
-  const config = { tenantUrl: cfg.tenant.url, startView: view, roleName: cfg.role.name, landingPath: cfg.screens.landing.route.path, viewerPath: cfg.screens.viewer.route.path };
-  return pageHtml({ title: 'Bootcamp 301', css, js, config, configVar: '__BC__', prefix: 'bc' });
+  const config = { tenantUrl: cfg.tenant.url, startView: view, roleName: cfg.role.name, landingPath: cfg.screens.landing.route.path, viewerPath: cfg.screens.viewer.route.path,
+    slidesPath: cfg.screens.slides.route.path, ...(view === 'slides' ? { takeOverMinutes: cfg.slideSession.takeOverMinutes } : {}) };
+  return pageHtml({ title: view === 'slides' ? 'Bootcamp 301 Slides' : 'Bootcamp 301', css, js, config, configVar: '__BC__', prefix: 'bc' });
 }
 export const screenDesign = (key, view) => canvasPageDesign({ prefix: 'bc', title: cfg.screens[key].name, html: screenPage(view), apiFlow: cfg.flows.api });
 
 /* role, its menu, the policy and how they join */
 export function access() {
-  const L = cfg.screens.landing, V = cfg.screens.viewer;
+  const L = cfg.screens.landing, V = cfg.screens.viewer, SL = cfg.screens.slides;
   const labels = cfg.simPackages.find(p => p.key === 'labels');
   const role = { id: cfg.role.id, name: cfg.role.name, description: cfg.role.description,
     menu: { items: [{ text: 'Bootcamp 301', type: 'group', icon: 'graduation-cap', children: [
       { text: 'Courses', link: L.route.path, icon: 'graduation-cap' },
       { text: 'Course viewer', link: V.route.path, icon: 'book-open' },
+      { text: 'Slides', link: SL.route.path, icon: 'images' },
       { text: 'Label Designs', link: PAGES.labelDesigns.path, icon: 'tag' }
     ] }] } };
   const flowRes = Object.values(cfg.flows).map(id => `orchestration:dataFlow:${id}`);
   const policy = { id: cfg.policy.id, name: cfg.policy.name, description: cfg.policy.description, policy: { statements: [
-    { effect: 'allow', actions: ['screen:*'], resources: [`screen:${L.id}`, `screen:${V.id}`, ...(labels.screens || []).map(s => `screen:${s}`)], rules: [] },
+    { effect: 'allow', actions: ['screen:*'], resources: [`screen:${L.id}`, `screen:${V.id}`, `screen:${SL.id}`, ...(labels.screens || []).map(s => `screen:${s}`)], rules: [] },
     { effect: 'allow', actions: ['orchestration:executeFlow'], resources: flowRes, rules: [] },
     /* the checks read the gateway, devices, flows, channels, connections, mappings, label designs and packages */
     { effect: 'allow', actions: ['graphql:query'], resources: ['graphql:*:*:*'], rules: [] },
@@ -125,7 +149,7 @@ export function access() {
 }
 
 export function build() {
-  const c = content();
+  const c = content(), d = deck();
   const screen = (key, view) => {
     const S = cfg.screens[key];
     return { id: S.id, name: S.name, description: S.description, active: true, moduleId: cfg.module, edgeScreen: false, forceFullscreen: false, isWidget: false,
@@ -138,12 +162,13 @@ export function build() {
     package: { id: cfg.package.id, version: cfg.package.version },
     tenant: cfg.tenant,
     contentVersion: c.version,
+    deckVersion: d.version,
     moduleGroups: [{ id: cfg.moduleGroup.id, name: cfg.moduleGroup.name, icon: cfg.moduleGroup.icon, description: cfg.moduleGroup.description }],
     modules: [{ id: cfg.module, name: cfg.moduleName, description: 'Bootcamp 301: integration courses on the plant simulators, their checks and the learners\' progress.', moduleGroupId: cfg.moduleGroup.id }],
     dataModels: MODELS,
-    flows: allFlows(c),
-    screens: [screen('landing', 'landing'), screen('viewer', 'course')],
-    routes: [route('landing'), route('viewer')],
+    flows: allFlows(c, d),
+    screens: [screen('landing', 'landing'), screen('viewer', 'course'), screen('slides', 'slides')],
+    routes: [route('landing'), route('viewer'), route('slides')],
     access: access(),
     courses: c.courses.map(x => ({ id: x.id, number: x.number, title: x.title, folder: x.folder, minutes: x.minutes, sims: x.sims, packages: x.packages,
       steps: x.steps.map(s => ({ id: s.id, title: s.title, check: s.check, deepLink: s.deepLink || null, routeConfirmed: s.page ? !!s.routeConfirmed : null, screenshot: s.screenshot || null, nameIt: s.nameIt })) })),
@@ -162,5 +187,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   fs.writeFileSync(path.join(HERE, 'shots', 'MANIFEST.md'), m.text);
   const steps = pkg.courses.reduce((a, x) => a + x.steps.length, 0);
   console.log(`dist/fuuz-bootcamp.json: content ${pkg.contentVersion}, ${pkg.courses.length} courses, ${steps} steps, ${pkg.checks.length} checks; flows ${pkg.flows.map(f => f.id).join(', ')}; ${pkg.dataModels.length} models; screens ${pkg.screens.map(s => s.id).join(', ')}`);
+  console.log(`slides/: deck ${pkg.deckVersion}, ${deck().rows.length} slides`);
   console.log(`shots/MANIFEST.md: ${m.count} screenshots to capture (${c.stepRows.filter(s => s.image).length} present, ${c.imageBytes} bytes embedded)`);
 }

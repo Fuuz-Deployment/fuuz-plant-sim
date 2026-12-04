@@ -70,7 +70,7 @@ export async function runFlow(flow, input, tenant, trace = []) {
 
 
 /*
- * An in-memory Bootcamp tenant: the four Bootcamp models (create, update, the queries the flows send) and the facts
+ * An in-memory Bootcamp tenant: the Bootcamp models (create, update, the queries the flows send) and the facts
  * query of bootcampCheck, answered from `facts` (GraphQL-shaped: { gateways: { edges: [...] }, ... }).
  */
 const edges = rows => ({ edges: rows.map(node => ({ node })) });
@@ -99,7 +99,7 @@ function whereOf(q, root, vars) {
 }
 
 export function bootcampTenant({ now = '2026-12-03T14:05:00.000Z', facts = {} } = {}) {
-  const db = { bootcampCourse: [], bootcampStep: [], bootcampProgress: [], bootcampEvidence: [] };
+  const db = { bootcampCourse: [], bootcampStep: [], bootcampProgress: [], bootcampEvidence: [], bootcampSlide: [], bootcampSlideSession: [] };
   const calls = { query: [], mutate: [], device: [] };
   const t = {
     now, db, calls, facts, flows: {}, deviceAnswers: {},
@@ -121,7 +121,7 @@ export function bootcampTenant({ now = '2026-12-03T14:05:00.000Z', facts = {} } 
         const [, alias, model] = m;
         let rows = t.db[model].filter(r => match(r, whereOf(q.slice(m.index), model, v)));
         if (model === 'bootcampEvidence') { rows = rows.slice().sort((a, b) => b.receivedAt.localeCompare(a.receivedAt)); }
-        if (model === 'bootcampCourse' || model === 'bootcampStep') { rows = rows.slice().sort((a, b) => a.number - b.number); }
+        if (model === 'bootcampCourse' || model === 'bootcampStep' || model === 'bootcampSlide') { rows = rows.slice().sort((a, b) => a.number - b.number); }
         out[alias] = edges(rows.map(r => ({ ...r })));
       }
       return out;

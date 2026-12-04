@@ -1,15 +1,16 @@
-/* flows.test.mjs: the four Bootcamp flows run node by node (test/engine.mjs) against an in-memory tenant, plus the
+/* flows.test.mjs: the five Bootcamp flows run node by node (test/engine.mjs) against an in-memory tenant, plus the
  * Fuuz flow rules (JS nodes, ids, JSONata that compiles). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
 import { runFlow, bootcampTenant } from './engine.mjs';
-import { allFlows, PLAN_JS, MARKS } from '../src/flows.mjs';
-import { content } from '../build.mjs';
+import { allFlows, PLAN_JS, MARKS, SLIDES_QUERY } from '../src/flows.mjs';
+import { content, deck } from '../build.mjs';
 import { cfg } from '../src/checks.mjs';
 
 const C = content();
-const FLOWS = allFlows(C);
+const D = deck();
+const FLOWS = allFlows(C, D);
 const byId = Object.fromEntries(FLOWS.map(f => [f.id, f]));
 const NOW = '2026-12-03T14:05:00.000Z';
 
@@ -20,8 +21,8 @@ function tenant(facts) {
 }
 const api = (t, action, payload = {}) => runFlow(byId.bootcampApi, { action, userId: 'pat', ...payload }, t);
 
-test('four flows in module bootcamp301; ids without a digit before a lowercase letter', () => {
-  assert.deepEqual(FLOWS.map(f => f.id), ['bootcampCheck', 'bootcampRecord', 'bootcampSeed', 'bootcampApi']);
+test('five flows in module bootcamp301; ids without a digit before a lowercase letter', () => {
+  assert.deepEqual(FLOWS.map(f => f.id), ['bootcampCheck', 'bootcampRecord', 'bootcampSeed', 'bootcampSlideSeed', 'bootcampApi']);
   for (const f of FLOWS) {
     assert.equal(f.header.moduleId, 'bootcamp301');
     assert.doesNotMatch(f.id, /\d[a-z]/);
@@ -186,4 +187,56 @@ test('the shipped flows carry no tenant-specific secret and the content they see
   assert.ok(s.includes(C.version));
   assert.doesNotMatch(JSON.stringify(FLOWS), /Basic [A-Za-z0-9+/=]{8,}/);
   assert.equal(cfg.flows.api, 'bootcampApi');
+});
+
+test('bootcampSlideSeed and the slides actions: needsSeed, then the deck without images, one image at a time', async () => {
+  const t = tenant();
+  const s0 = await api(t, 'slides');
+  assert.equal(s0.ok, true);
+  assert.equal(s0.needsSeed, true);
+  assert.equal(s0.session, null);
+  const seeded = await api(t, 'slideSeed');
+  assert.equal(seeded.ok, true);
+  assert.equal(seeded.created, D.rows.length);
+  const again = await runFlow(byId.bootcampSlideSeed, {}, t);
+  assert.deepEqual([again.created, again.updated], [0, D.rows.length]);
+  const s = await api(t, 'slides');
+  assert.equal(s.needsSeed, false);
+  assert.equal(s.slides.length, D.rows.length);
+  assert.deepEqual(s.slides.map(x => x.number), D.rows.map((_, i) => i + 1));
+  assert.doesNotMatch(SLIDES_QUERY.match(/slides: bootcampSlide\([^)]*\) \{([^}]*\}){2}/)[0], /\bimage\b/, 'the deck comes without images (the engine returns whole rows)');
+  assert.ok(s.followSeconds >= 1);
+  const img = await api(t, 'slide', { number: 7 });
+  assert.equal(img.ok, true);
+  assert.equal(img.number, 7);
+  assert.match(img.image, /^data:image\/webp;base64,/);
+  assert.equal((await api(t, 'slide', { number: 999 })).ok, false);
+  t.db.bootcampSlide.forEach(r => { r.deckVersion = 'old'; });
+  assert.equal((await api(t, 'slides')).needsSeed, true, 'an older deck asks for a reseed');
+});
+
+test('present, session, take over and stop: one live session per tenant', async () => {
+  const t = tenant();
+  assert.equal((await api(t, 'session')).session, null);
+  const p = await api(t, 'present', { slide: 5 });
+  assert.equal(p.ok, true);
+  assert.deepEqual([p.session.presenterId, p.session.slide, p.session.mine], ['pat', 5, true]);
+  const lee = (action, payload = {}) => runFlow(byId.bootcampApi, { action, userId: 'lee', ...payload }, t);
+  const seen = (await lee('session')).session;
+  assert.deepEqual([seen.slide, seen.active, seen.mine, seen.idleSeconds], [5, true, false, 0]);
+  await api(t, 'present', { slide: 6 });
+  assert.equal(t.db.bootcampSlideSession.length, 1);
+  assert.equal(t.db.bootcampSlideSession[0].slide, 6);
+  const busy = await lee('present', { slide: 2 });
+  assert.deepEqual([busy.ok, busy.busy, busy.session.presenterId], [false, true, 'pat']);
+  assert.equal((await lee('stopPresenting')).ok, true);
+  assert.equal(t.db.bootcampSlideSession[0].active, true, 'only the presenter stops the session');
+  const took = await lee('present', { slide: 2, takeOver: true });
+  assert.deepEqual([took.ok, took.session.presenterId, took.session.slide], [true, 'lee', 2]);
+  assert.equal((await api(t, 'session')).session.mine, false);
+  /* idle past takeOverMinutes: anyone may present without taking over */
+  t.db.bootcampSlideSession[0].updatedAt = new Date(Date.parse(NOW) - (cfg.slideSession.takeOverMinutes * 60 + 1) * 1000).toISOString();
+  assert.equal((await api(t, 'present', { slide: 99 })).session.slide, 1, 'an out-of-range slide shows the first');
+  await api(t, 'stopPresenting');
+  assert.equal(t.db.bootcampSlideSession[0].active, false);
 });

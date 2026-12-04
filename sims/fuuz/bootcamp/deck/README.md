@@ -24,6 +24,7 @@ the cover art, LMS violet `#4E25E2` as the accent on content slides.
 npm install
 npm run build        # writes the trainer and student .pptx
 npm run study-guide  # renders the slides with PowerPoint, then writes the study guide PDF
+npm run app-slides   # renders the slides, then writes ../slides/ for the app's Slides screen (WebP + slides.json)
 npm test           # checks the source (see below)
 ```
 
@@ -41,9 +42,10 @@ else. Live text on content slides is Arial, so the deck edits cleanly in PowerPo
 | `lib/deck.mjs` | Reads the YAML and joins each `kind: course` slide to its course's `paths/*/00-overview.md` (title, summary, simulators) |
 | `lib/covers.mjs` | The LMS cover style, for the art slides |
 | `build-deck.mjs` | Lays out each slide kind with pptxgenjs, once per edition |
+| `scripts/app-slides.mjs` | The Slides screen's export: each slide as 1280x720 WebP plus `slides.json` (narration, trainer cues, and a `source` hash of what the slide shows) |
 | `study-guide.mjs`, `scripts/render-slides.ps1` | The study guide: slide images from PowerPoint, narration from the YAML, PDF from headless Edge |
 | `brand/` | Fuuz logos and Inter (OFL) for the cover art |
-| `test/deck.test.mjs` | Narration never speaks to a trainer and the student edition carries no trainer cues; every slide has notes and a known kind, every diagram exists and is clean UTF-8, courses 1 to 12 each have a slide with valid tags, and every `code` name on a slide exists in the bootcamp source, so a renamed flow fails the test instead of the slide going stale |
+| `test/deck.test.mjs` | Narration never speaks to a trainer and the student edition carries no trainer cues; every slide has notes and a known kind, every diagram exists and is clean UTF-8, courses 1 to 12 each have a slide with valid tags, and every `code` name on a slide exists in the bootcamp source, so a renamed flow fails the test instead of the slide going stale, and `../slides/` still matches the deck (run `npm run app-slides` when it does not) |
 
 Slide kinds: `cards`, `diagram` (with optional `points`), `table`, `statement`, `steps`, `course`, `matrix` (built
 from each course slide's `tags`), `closing`. Course titles and summaries come from the courses, so they always match

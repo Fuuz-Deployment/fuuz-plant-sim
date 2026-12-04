@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { readDeck, flatSlides, codeTerms, KINDS, DIAGRAM_DIR, BOOTCAMP_DIR, DECK_DIR } from '../lib/deck.mjs';
+import { appSlides } from '../scripts/app-slides.mjs';
 
 const deck = readDeck();
 const slides = flatSlides(deck);
@@ -98,4 +99,18 @@ test('every slide has enough narration to study it alone', () => {
     const min = ['divider', 'cover', 'closing'].includes(s.kind) ? 25 : 45;
     assert.ok(words(s.notes) >= min, `slide ${s.n} (${s.title || s.courseTitle}): ${words(s.notes)} words of narration, want ${min}+`);
   }
+});
+
+test('the Slides screen export (../slides) matches the deck: run npm run app-slides after changing a slide', () => {
+  const file = join(BOOTCAMP_DIR, 'slides', 'slides.json');
+  assert.ok(existsSync(file), 'no ../slides/slides.json: npm run app-slides');
+  const shipped = JSON.parse(readFileSync(file, 'utf8')).slides;
+  const now = appSlides(deck);
+  assert.equal(shipped.length, now.length, 'slide count changed: npm run app-slides');
+  now.forEach((s, i) => {
+    const o = shipped[i];
+    assert.equal(o.source, s.source, `slide ${s.number} (${s.title}) looks different now: npm run app-slides`);
+    assert.deepEqual(o, s, `slide ${s.number} (${s.title}): its title or notes changed: npm run app-slides`);
+    assert.ok(existsSync(join(BOOTCAMP_DIR, 'slides', s.image)), `missing ../slides/${s.image}`);
+  });
 });

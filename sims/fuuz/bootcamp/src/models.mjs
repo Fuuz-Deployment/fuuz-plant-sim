@@ -8,6 +8,8 @@
  *   BootcampProgress  one row per learner and step, id <userId>__<course>__<step>, so a re-check updates the row
  *   BootcampEvidence  what the learner's flows recorded through bootcampRecord (the checks read it)
  *   BootcampEdiOrder, BootcampEdiOrderLine   the EDI course's order records (its flows upsert them, its checks read them)
+ *   BootcampSlide     one row per slide of the theory deck (id s<NN>), seeded by bootcampSlideSeed from slides/ (deckVersion)
+ *   BootcampSlideSession  the live session (one row, id live): presenter and current slide, for Follow trainer
  *
  * To confirm on the tenant: the JSON field type name ("JSON" here) and that the package installer creates and deploys
  * models from DataModel + DataModelVersion selections.
@@ -52,7 +54,15 @@ const SPECS = [
   { name: cfg.models.ediOrderLine, type: 'transactional', label: 'partNumber', upsert: true, description: 'Bootcamp 301 EDI course: one line of a BootcampEdiOrder (id <order id>_<line number>).',
     fields: [fld('id', 'ID!', { unique: true }), fld('orderId', 'String!'), fld('lineNo', 'Int!'), fld('partNumber', 'String'), fld('description', 'String'),
       fld('quantity', 'Float'), fld('uom', 'String'), fld('unitPrice', 'Float'), fld('amount', 'Float')],
-    indices: [['orderId', false]] }
+    indices: [['orderId', false]] },
+  /* the Slides screen: the deck (seeded by bootcampSlideSeed from slides/, built by deck/) and the live session */
+  { name: cfg.models.slide, type: 'setup', label: 'title', description: 'Bootcamp 301 slide: one slide of the theory deck (image, section, narration and trainer cues), seeded by bootcampSlideSeed from sims/fuuz/bootcamp/slides.',
+    fields: [fld('id', 'ID!', { unique: true }), fld('number', 'Int!'), fld('sectionId', 'String'), fld('sectionNumber', 'Int'), fld('sectionTitle', 'String'),
+      fld('kind', 'String'), fld('title', 'String!'), fld('notes', 'String'), fld('trainer', 'String'), fld('image', 'String'), fld('source', 'String'), fld('deckVersion', 'String')],
+    indices: [['number', false]] },
+  { name: cfg.models.slideSession, type: 'transactional', label: 'id', description: 'Bootcamp 301 live slide session: who presents and which slide is showing. Learners who follow the trainer read it every few seconds.',
+    fields: [fld('id', 'ID!', { unique: true }), fld('presenterId', 'String'), fld('slide', 'Int'), fld('active', 'Boolean'), fld('startedAt', 'DateTime'), fld('updatedAt', 'DateTime')],
+    indices: [['updatedAt', false]] }
 ];
 
 export const MODELS = SPECS.map(s => {
