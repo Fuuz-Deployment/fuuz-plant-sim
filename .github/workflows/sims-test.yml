@@ -73,8 +73,6 @@ jobs:
         run: npm run test:historian
       - name: Plant Sim Labels app
         run: npm run test:labels
-      - name: Bootcamp 301 courses
-        run: npm run test:bootcamp
       - name: Fuuz package and installer builders
         run: npm run check:builders
       - name: Tests leave the working tree clean

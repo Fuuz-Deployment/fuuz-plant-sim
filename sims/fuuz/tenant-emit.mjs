@@ -6,7 +6,7 @@
  *
  *   SIMS_GATEWAY=<gateway id> node tenant-emit.mjs --out <dir> <build.mjs | dist/*.json> [...]
  *
- * Calls build() of each package's build.mjs (or reads the dist JSON it writes) (labels, historian, sap-s4hana, bootcamp) and writes, per
+ * Calls build() of each package's build.mjs (or reads the dist JSON it writes) (labels, historian, sap-s4hana, and fuuz-bootcamp-301's) and writes, per
  * file, <out>/<name>.graphql + <name>.variables.json:
  *   upsert:  module groups, modules, routes, render formats, role, policy and policy group
  *   create:  data mappings with version 1.0.0 and their test cases, then deploy them (before the flows that use them)

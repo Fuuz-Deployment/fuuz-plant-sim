@@ -92,18 +92,24 @@ rebuilt for its id. Three tools, all in this folder:
 
 | Tool | What it does |
 |---|---|
-| `gateway.mjs` | `SIMS_GATEWAY=<id>` makes every build that reads its `config.json` through it (Labels, Historian, S/4HANA, Bootcamp 301) and the Bootcamp course text name that gateway. Unset, nothing changes. |
-| `lib/canvas-page.mjs` | A canvas screen that shows one HTML page in a frame and lets it call an API flow through a hidden bridge (Text input, Flow Button with its inline flow, reply field), styled with the dashboards' shared-ui kit. Used by Label Designs and both Bootcamp screens, because build.mfgx does not run React sandbox screens. |
+| `gateway.mjs` | `SIMS_GATEWAY=<id>` makes every build that reads its `config.json` through it (Labels, Historian, S/4HANA; Bootcamp 301 keeps its own copy) and the Bootcamp course text name that gateway. Unset, nothing changes. |
+| `lib/canvas-page.mjs` | A canvas screen that shows one HTML page in a frame and lets it call an API flow through a hidden bridge (Text input, Flow Button with its inline flow, reply field), styled with the dashboards' shared-ui kit. Used by Label Designs (and, as a copy, the Bootcamp 301 screens), because build.mfgx does not run React sandbox screens. |
 | `retarget-gateway.mjs` | Copies exported `.fuuz` files with `plant-sim-gateway` and `sims-logix-gateway` replaced by the new id. Same name and version, so later upgrades apply. `--drop-models` leaves out records another package already installed. |
 | `tenant-emit.mjs` | For packages with no `.fuuz` export yet: one GraphQL document per build (`<name>.graphql` + `.variables.json`) to run in the tenant's API Explorer, plus `<name>.datamodels.json` for the MCP data model tool. Keep its output outside the repository: device headers carry the simulators' passwords. |
 
 ```powershell
 node retarget-gateway.mjs --gateway bootcamp-gw --out <dir> "<path>/Plant Sim OPC UA MES@1.3.1.fuuz"
-$env:SIMS_GATEWAY = 'bootcamp-gw'; node tenant-emit.mjs --out <dir> labels/build.mjs ../apps/historian/fuuz/build.mjs ../apps/sap-s4hana/fuuz/build.mjs bootcamp/build.mjs
+$env:SIMS_GATEWAY = 'bootcamp-gw'; node tenant-emit.mjs --out <dir> labels/build.mjs ../apps/historian/fuuz/build.mjs ../apps/sap-s4hana/fuuz/build.mjs <fuuz-bootcamp-301>/build.mjs
 ```
 
-Used for bootcamp301Sandbox (gateway `bootcamp-gw`) on 2026-12-03; see
-[bootcamp/README.md](bootcamp/README.md#installed-in-bootcamp301sandbox-2026-12-03).
+Used for bootcamp301Sandbox (gateway `bootcamp-gw`) on 2026-12-03; see the install record in
+[fuuz-bootcamp-301](https://github.com/Fuuz-Deployment/fuuz-bootcamp-301#installed-in-bootcamp301sandbox-2026-12-03).
+
+**Bootcamp 301** (courses, slide deck, Slides screen) moved to its own private repository,
+[Fuuz-Deployment/fuuz-bootcamp-301](https://github.com/Fuuz-Deployment/fuuz-bootcamp-301), on 2026-12-04, with its history. It still builds against the
+simulators here: its tests read this repository's `sims/` (set `SIMS_DIR`, or check it out next to this one), so a
+renamed device, flow or package here shows up in its tests. A change to `gateway.mjs`, `lib/canvas-page.mjs` or the
+dashboards' kit belongs in its copies too.
 
 **Known issue there:** after Food Plant had installed the shared Plant Simulators access records, every later package
 failed updating them: "Cannot query field \"newDate\" on type \"AccessControlPolicy_CustomFieldsNode\"". The schema lists
