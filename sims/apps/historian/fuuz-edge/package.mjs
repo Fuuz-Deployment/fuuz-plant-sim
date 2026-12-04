@@ -55,7 +55,7 @@ export function packageDefinition() {
   ];
   const selections = order.map(([m, rows, fields, label], i) => sel(m, rows, fields, label, order[i + 1] ? [order[i + 1][0]] : null));
   return {
-    definition: { id: PKG.id, name: PKG.name, description: rich(PKG.description), tags: PKG.tags },
+    definition: { id: PKG.id, name: PKG.name, description: rich(PKG.description.replace(/plant-sim-gateway/g, p.gateway)), tags: PKG.tags },
     version: { id: versionId, version: PKG.version, description: rich(PKG.versionNotes), packageDefinitionId: PKG.id, metadata: LINTER },
     selections,
     bindings: edge.map(x => ({ id: `${p.gateway}.${x.id}`, deviceGatewayId: p.gateway, dataFlowId: x.id }))

@@ -151,15 +151,30 @@ checks against a real `questdb/questdb:10.0.1`.
 
 ## Status
 
-0.1.0, not yet installed on a tenant: the Fuuz MCP servers were down when this was built. Tested here:
+0.1.0. Installed on the Bootcamp 301 sandbox tenant (gateway `bootcamp-gw`, retargeted with `SIMS_GATEWAY`) on
+2026-12-04 and run end to end:
 
-- every transform, on the stub and on a real QuestDB 10.0.1
-- the high-rate feeder against a real QuestDB: backfill, then live at about 960 rows/s
+- The 5-minute edge run for 14:50–14:55 read 288 000 raw rows on-prem and stored 96 `SimsEdgeAggregate` rows plus
+  one `SimsEdgeAggregateBatch` row with `reduction` 3000.
+- The stored `BIW-CV03/VibX` row (count 3000, avg 2.9217, max 9.831, stddev 0.3094) matches the same query run
+  straight on `tag_raw`.
+- `upsert<Model>` with `{ where, create, update }` works on both models. The edge flow's node shapes work on the
+  gateway.
 
-To confirm on a tenant:
+Also tested here: every transform, on the stub and on a real QuestDB 10.0.1, and the high-rate feeder against a real
+QuestDB (backfill, then live at about 960 rows/s).
 
-- the edge flow's node shapes on the gateway (they copy `simsMtconnectPoll`)
-- `upsert<Model>` with `{ where, create, update }` on these models
-- the `storeAndForward: true` setting on an httpEndpoint subscription
-- that the Package Builder installer creates and deploys the two models (Bootcamp 301 created its models through the
-  MCP tool instead)
+Learned on the tenant:
+
+- **Gateway flow sync:** a gateway loads a newly deployed edge flow at its next flow sync. A deploy that lands just
+  after a sync (here one second after) is not picked up. Changing the flow's header, for example its log level,
+  makes the gateway sync again.
+- **Scheduling:** the `cronSchedule` node exists only in Edge (and Screen) flows. Integration and System flows use
+  `schedule` instead, which needs a schedule record.
+
+Still to confirm:
+
+- that the gateway's buffer delivers missed batches after a cut (`storeAndForward: true` on the httpEndpoint
+  subscription was accepted, but the cut-the-cord exercise has not been run)
+- that the Package Builder installer creates and deploys the two models (the sandbox install created them through
+  the MCP tool)
