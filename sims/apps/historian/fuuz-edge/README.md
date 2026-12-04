@@ -185,6 +185,11 @@ window of the cut was lost. A batch is a message, not a reading, so the subscrip
 `continuousValues: true`. The raw rows of a lost window are still in QuestDB; the edge flow only aggregates the
 window that just closed, so it does not go back for them.
 
+With `continuousValues: true` (gateway restarted to load it), a third cut, 21:08:18 to 21:23:18, held 3 batches and
+the gateway delivered all three, but in one message whose value is an array of the batches.
+`simsEdgeAggregateStore` 1.0.0 expected one batch per message and refused it (`gatewayId` got an array). From 1.1.0
+the store flow reads a message as a list of batches and stores each one.
+
 Still to confirm:
 
 - that every batch held during a cut arrives after the restore with `continuousValues: true` (see the cuts below)

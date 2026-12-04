@@ -103,32 +103,38 @@ export const EDGE_FAIL_TRANSFORM = `{ "gateway": ${Q(GW)}, "table": ${Q(H.table)
 /* ------------------------------------------------------------------------------------------------ cloud flow transforms */
 
 /* the subscription message -> the batch the edge flow posted */
-export const PARSE_TRANSFORM = `( $v := $type(value) = "string" ? $eval(value) : value; $v := $exists($v.body) ? $v.body : $v; $type($v) = "string" ? $eval($v) : $v )`;
+/* the subscription message as a list of batches. One message is one batch when the link is up; after a cut, store and
+   forward (continuousValues) hands on every held batch in one message, as an array */
+export const PARSE_TRANSFORM = `(
+  $one := function($x) { ( $v := $type($x) = "string" ? $eval($x) : $x; $v := $exists($v.body) ? $v.body : $v; $type($v) = "string" ? $eval($v) : $v ) };
+  $vals := $type(value) = "array" ? value : [value];
+  [$vals.( $b := $one($); $type($b) = "array" ? $b : [$b] )]
+)`;
 
 export const AGG_UPSERT = `mutation SimsEdgeAggregateUpsert($p: [${M.aggregate}UpsertPayloadInput!]!) { upsert${M.aggregate}(payload: $p) { id } }`;
 export const BATCH_UPSERT = `mutation SimsEdgeAggregateBatchUpsert($p: [${M.batch}UpsertPayloadInput!]!) { upsert${M.batch}(payload: $p) { id } }`;
 
 export const AGG_VARIABLES = `(
-  $b := $state.context.batch; $t := $now();
-  { "p": [$map($b.aggregates, function($a) { (
+  $t := $now();
+  { "p": [$state.context.batches.( $b := $; $map($b.aggregates, function($a) { (
     $row := $merge([$a, { "gatewayId": $b.gateway, "receivedAt": $t }]);
     { "where": { "id": $a.id }, "create": $row, "update": $sift($row, function($v, $k) { $k != "id" }) }
-  ) })] }
+  ) }) )] }
 )`;
 
 export const BATCH_VARIABLES = `(
-  $b := $state.context.batch; $t := $now();
-  $row := $sift({
+  $t := $now();
+  { "p": [$state.context.batches.( $b := $; $row := $sift({
     "id": $exists($b.windowStart) ? $b.gateway & "." & $b.windowStart : $b.gateway & ".error." & $b.aggregatedAt,
     "gatewayId": $b.gateway, "windowStart": $b.windowStart, "windowEnd": $b.windowEnd, "bucketSeconds": $b.bucketSeconds,
     "tags": $b.tags, "rawRows": $b.rawRows, "aggregateRows": $count($b.aggregates), "reduction": $b.reduction,
     "rawRatePerSecond": $b.rawRatePerSecond, "error": $b.error, "aggregatedAt": $b.aggregatedAt, "receivedAt": $t
   }, function($v) { $exists($v) and $v != null });
-  { "p": [{ "where": { "id": $row.id }, "create": $row, "update": $sift($row, function($v, $k) { $k != "id" }) }] }
+    { "where": { "id": $row.id }, "create": $row, "update": $sift($row, function($v, $k) { $k != "id" }) } )] }
 )`;
 
-export const LOG_TRANSFORM = `( $b := $state.context.batch; $exists($b.error) ? "edge aggregation failed on " & $b.gateway & ": " & $b.error :
-  $b.windowStart & " .. " & $b.windowEnd & ": " & $string($b.rawRows) & " raw rows on-prem -> " & $string($count($b.aggregates)) & " aggregate rows stored (" & $string($b.reduction) & ":1)" )`;
+export const LOG_TRANSFORM = `$join($state.context.batches.( $b := $; $exists($b.error) ? "edge aggregation failed on " & $b.gateway & ": " & $b.error :
+  $b.windowStart & " .. " & $b.windowEnd & ": " & $string($b.rawRows) & " raw rows on-prem -> " & $string($count($b.aggregates)) & " aggregate rows stored (" & $string($b.reduction) & ":1)" ), "; ")`;
 
 /* ------------------------------------------------------------------------------------------------ volume (System) */
 
@@ -239,8 +245,8 @@ export function build({ passwd = process.env.HISTORIAN_PASSWORD || 'quest' } = {
       deviceGateway: { id: GW, name: GW, label: GW },
       deviceSubscription: { id: '#', name: '#', label: '#' },
       nextNodes: ['ctx'] }),
-    n('ctx', 'Keep the batch', 'setContext', { transform: `{ "batch": ${PARSE_TRANSFORM} }`, nextNodes: ['any'] }),
-    n('any', 'Any rows?', 'ifElse', { transform: '$count($state.context.batch.aggregates) > 0', onTrueNextNodes: ['up'], onFalseNextNodes: ['run'] }),
+    n('ctx', 'Keep the batches', 'setContext', { transform: `{ "batches": ${PARSE_TRANSFORM} }`, nextNodes: ['any'] }),
+    n('any', 'Any rows?', 'ifElse', { transform: '$count($state.context.batches.aggregates) > 0', onTrueNextNodes: ['up'], onFalseNextNodes: ['run'] }),
     n('up', `Upsert ${M.aggregate}`, 'mutate', { api: 'Application', mutation: AGG_UPSERT, variablesTransform: AGG_VARIABLES, nextNodes: ['run'] }),
     n('run', `Upsert ${M.batch}`, 'mutate', { api: 'Application', mutation: BATCH_UPSERT, variablesTransform: BATCH_VARIABLES, nextNodes: ['log'] }),
     n('log', 'Log the window', 'log', { messageTransform: LOG_TRANSFORM, level: 'Info', includeContext: false, includePayload: false, nextNodes: [] })
