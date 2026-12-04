@@ -50,6 +50,7 @@ progress prompts name the learner by email.
 | `src/checks.mjs` | Every check by id (105): JSONata over the tenant's facts, device probes and the learner's evidence |
 | `src/flows.mjs` | The flows `bootcampCheck`, `bootcampRecord`, `bootcampSeed`, `bootcampSlideSeed`, `bootcampApi` |
 | `src/models.mjs` | `BootcampCourse`, `BootcampStep`, `BootcampProgress`, `BootcampEvidence`, the EDI course's `BootcampEdiOrder`, `BootcampEdiOrderLine` (upsert on), and the Slides screen's `BootcampSlide`, `BootcampSlideSession` |
+| `solutions/mapping/` | Course 6's reference Data Mapping as the Data Mapper built it (`mapping`, laid-out `diagram`, `testCase`). The tests hold steps 3 and 4 to it and run it on the decoded messages |
 | `solutions/edi/` | The EDI course's sample files (made up for the course), what the EDI Translation node read from each (`*.read.json`), and its reference Data Mappings as the Data Mapper built them (`mapping`, laid-out `diagram`, `testCase` { name, payload, result }). The tests hold the steps to them |
 | `src/pages.mjs` | Every page a step links to, with `confirmed` |
 | `src/page/page.js`, `page.css` | The page of the landing and course viewer screens; the build adds a config that says which view a screen opens on |

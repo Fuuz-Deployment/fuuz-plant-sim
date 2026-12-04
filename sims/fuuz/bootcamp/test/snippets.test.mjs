@@ -117,13 +117,37 @@ test('controller: read, guarded write with read-back, reset with a momentary but
   assert.equal((await check('controller.reset', [asEvidence(reset)])).status, 'pass');
 });
 
+/* a compiled Data Mapping (DataMappingVersion.mapping) run locally: the node types course 6 uses */
+function runCourseMapping(mapping, payload) {
+  const nodes = mapping.nodes, get = (o, p) => p.reduce((x, k) => (x == null ? undefined : x[k]), o);
+  const value = id => {
+    const n = nodes[id], into = n.data.mappings || [], src = m => get(value(m.sourceNode), m.sourceDataPath);
+    if (n.type === 'inputSchema') { return payload; }
+    if (n.type === 'constant') { return n.data.value; }
+    if (n.type === 'formula') {
+      assert.match(n.data.expression, /^number\((\w+)\)$/);
+      const v = src(into.find(m => m.targetDataPath[1] === /^number\((\w+)\)$/.exec(n.data.expression)[1]));
+      return v === undefined ? undefined : Number(v);
+    }
+    if (n.type === 'outputSchema') { return Object.fromEntries(into.map(m => [m.targetDataPath[0], src(m)]).filter(([, v]) => v !== undefined)); }
+    throw new Error(`node type ${n.type} is not in course 6`);
+  };
+  return value(Object.keys(nodes).find(k => nodes[k].type === 'outputSchema'));
+}
+
 test('data mapping: decode the gateway envelope, filter, map, and the test case agrees', async () => {
   const inner = { type: 'PostProduction', posting: 'ASM01_Label', name: 'ASM-01 case label', device: 'MQTT-FACTORY', seq: 12, timestamp: '2026-12-03T14:05:00.000Z',
     context: { Quantity: 50, Cases: 5, PartNumber: 'BRK-4410-A', WorkOrder: 'WO-260412', Station: 'ASM-01', TotalCount: 600 } };
   const decode = block('06-data-mapping/05-flow.md', 'parsedValue');
   const filter = block('06-data-mapping/05-flow.md', 'PostProduction$');
-  const mapping = block('06-data-mapping/03-create-mapping.md', 'message.context.WorkOrder');
   const evidence = block('06-data-mapping/05-flow.md', '"mapped"');
+  /* the reference mapping as the Data Mapper built it; the step's schemas and test case are its own */
+  const sol = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'solutions', 'mapping', 'bootcampPostingToProductionRecord.json'), 'utf8'));
+  assert.deepEqual(JSON.parse(block('06-data-mapping/03-create-mapping.md', '"required":["topic"')), sol.mapping.inputSchema);
+  assert.deepEqual(JSON.parse(block('06-data-mapping/03-create-mapping.md', '"required":["site"')), sol.mapping.outputSchema);
+  assert.deepEqual(JSON.parse(block('06-data-mapping/04-test-case.md', '"topic"')), sol.testCase.payload);
+  assert.deepEqual(JSON.parse(block('06-data-mapping/04-test-case.md', '"site"')), sol.testCase.result);
+  assert.deepEqual(runCourseMapping(sol.mapping, sol.testCase.payload), sol.testCase.result);
   const envelopes = [
     { topic: 'routing.key', value: { topic: 'acme/detroit/assembly/line1/asm-01/PostProduction', message: JSON.stringify(inner) } },
     { topic: 'routing.key', value: { topic: 'acme/detroit/assembly/line1/asm-01/PostProduction', parsedValue: inner } },
@@ -132,18 +156,15 @@ test('data mapping: decode the gateway envelope, filter, map, and the test case 
   for (const env of envelopes) {
     const d = await evaluate(decode, env);
     assert.equal(await evaluate(filter, d), true);
-    const rec = await evaluate(mapping, d);
+    const rec = runCourseMapping(sol.mapping, d);
+    assert.deepEqual(rec, sol.testCase.result);
     const out = await evaluate(evidence, rec);
     assert.equal((await check('mapping.mapped', [asEvidence(out)])).status, 'pass', JSON.stringify(rec));
   }
   const other = await evaluate(decode, { topic: 'k', value: { topic: 'acme/detroit/assembly/line1/asm-01/Temperature', message: '21.5' } });
   assert.equal(await evaluate(filter, other), false);
-
-  const input = JSON.parse(block('06-data-mapping/04-test-case.md', '"topic"'));
-  const expected = JSON.parse(block('06-data-mapping/04-test-case.md', '"site"'));
-  assert.deepEqual(await evaluate(mapping, input), expected);
-  JSON.parse(block('06-data-mapping/03-create-mapping.md', '"required": ["topic"'));
-  JSON.parse(block('06-data-mapping/03-create-mapping.md', '"required": ["site"'));
+  /* a publisher that sends the quantity as text still gives a number */
+  assert.equal(runCourseMapping(sol.mapping, { ...sol.testCase.payload, message: { ...sol.testCase.payload.message, context: { ...sol.testCase.payload.message.context, Quantity: '50' } } }).quantity, 50);
 });
 
 test('web APIs: the weather shape and the MES status over HTTPRequest', async () => {
@@ -202,7 +223,7 @@ test('netctl commands in the cut and restore steps are well-formed JSON', () => 
   for (const [file, state] of [['09-cut-the-cord/06-cut.md', 'down'], ['09-cut-the-cord/07-restore.md', 'up']]) {
     const md = fs.readFileSync(path.join(HERE, '..', 'paths', file), 'utf8');
     const bodies = [...md.matchAll(/(?:-Body|-d) '([^']+)'/g)].map(m => JSON.parse(m[1]));
-    assert.equal(bodies.length, 2, file);
+    assert.equal(bodies.length, 1, file); /* the terminal tip; the page's buttons send the same bodies */
     for (const b of bodies) { assert.equal(b.state, state); }
   }
 });
