@@ -3,7 +3,7 @@
 Eleven hands-on courses that teach Fuuz integration on the fuuz-plant-sim simulators, plus an extra-credit EDI course
 (12). In courses 1 to 9 and 12 learners build by hand. In courses 10 and 11 Claude builds over MCP and the learner
 writes the prompts, reviews and verifies. Learners get a landing page with
-their progress and a prerequisite panel, and a course viewer. The viewer walks each step with a screenshot, the exact
+their progress, a Prerequisites tab beside the Courses tab, and a course viewer. The viewer walks each step with a screenshot, the exact
 names to use, a link to the right page and a **Check my work** button.
 
 Target tenant: `bootcamp301Sandbox` on `https://build.mfgx.fuuz.app` (enterprise mfgx). Installed there on 2026-12-03
@@ -18,13 +18,13 @@ first version used.
 
 | # | Course | Simulators | The learner builds |
 |---|---|---|---|
-| 1 | Print a label | zpl-printer, opcua-food-plant | TCP Printer device `labelsZebraLine1`, printer on the milk case design, the filler signal flow switched on |
+| 1 | Print a label | zpl-printer, opcua-food-plant | TCP Printer device `Labels: Zebra line printer 1 (raw TCP 9100)`, printer on the milk case design, the filler signal flow switched on |
 | 2 | Calculate OEE | opcua-mes | System flow `bootcampOeeCalculator`, schedule `bootcampOeeEveryMinute` |
 | 3 | ERP push and pull | sap-s4hana | System flows `bootcampErpPullOrders`, `bootcampErpPushConfirmation` |
 | 4 | On-premise historian | historian, opcua-food-plant | System flow `bootcampHistorianTrend`, Integration flow `bootcampHistorianWriteback` (tag `SILO01.LevelFromFuuz`) |
 | 5 | Two-way controller | enip-logix | System flows `bootcampPlcRead`, `bootcampPlcWriteSetpoint`, `bootcampPlcResetAlarms` |
 | 6 | Data mapping | mqtt-factory | Data mapping `bootcampPostingToProductionRecord` + test case `asmZeroOneSample`, Integration flow `bootcampPostingMapper` |
-| 7 | Keyless web APIs | opcua-mes (+ internet) | Connection `bootcampOpenMeteo`, flow `bootcampWeatherFetch`; HTTP Client device `bootcampMesRestApi`, flow `bootcampMesStatusFetch` |
+| 7 | Keyless web APIs | opcua-mes (+ internet) | Connection `bootcampOpenMeteo`, flow `bootcampWeatherFetch`; HTTP Client device `Bootcamp: MES simulator REST API (HTTP Client)`, flow `bootcampMesStatusFetch` |
 | 8 | Event-driven notifications | enip-cheese | Channel `bootcampCheeseAlarms`, a recipient, Integration flow `bootcampAlarmNotifier` |
 | 9 | Cut the cord | opcua-mes, netctl | Store-and-forward subscription `bootcamp.simsMesOpcua.MesTimeBuffered`, Integration flow `bootcampCordRecorder` |
 | 10 | Connect Claude to your tenant | none | Fuuz for VS Code with an API key, Claude Code registered through the local auth proxy, prompts on their own `BootcampProgress` (progress, minutes per course), saved script `bootcampCourseTimes` (by Claude) |
@@ -137,6 +137,7 @@ plant-floor network), not `plant-sim-gateway`. Everything was built for it with 
 | Plant Sim Historian, Plant Sim SAP S/4HANA | `tenant-emit.mjs` in the API Explorer | 6 and 24 flows deployed |
 | Bootcamp 301 | `tenant-emit.mjs` in the API Explorer; the four models with the MCP data model tool, then deployed | 4 flows, 2 screens, routes, role `bootcampLearner`, 4 models deployed |
 | Bootcamp 301, twelve courses | New versions of the four flows (1.2.0; `bootcampCheck` 1.2.1) and the two screens (1.0.9), created and deployed in one API Explorer mutation with `forceStopPreviousVersions`; the six models were already current | The landing page reseeded 12 courses (127 steps) with the 32 screenshots; every course's prerequisites Ready or Confirm; Check my work passed on course 11 step 7 and answered Not yet on course 10 step 8 |
+| Bootcamp 301, 2026-12-04 | `bootcampCheck` 1.1.0, `bootcampSeed` and `bootcampApi` 1.3.0, screens 1.0.12 (Prerequisites tab), deployed in the API Explorer | Devices found by name; course 1 run end to end, every check passes (print by hand and the filler signal print on the ZPL simulator) |
 
 Every device reports OK through `bootcamp-gw` (OPC UA "connected", Logix and Cheese status 12384, MQTT "Connected to
 broker.", HTTP "working").

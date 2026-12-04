@@ -37,20 +37,19 @@
   },
   "printer": { "id": "labelsZebraLine1", "name": "Labels: Zebra line printer 1 (raw TCP 9100)", "driver": "tcpPrinter", "host": "172.30.0.126", "port": 9100, "design": "zplLabel_MilkCaseDetroit", "signalFlow": "labelsSignalFoodPlantOpcua" },
   "probes": [
-    { "id": "printer", "device": "labelsZebraLine1", "functionId": "printerStatus", "request": {} },
+    { "id": "printer", "device": "labelsZebraLine1", "deviceName": "Labels: Zebra line printer 1 (raw TCP 9100)", "functionId": "printerStatus", "request": {} },
     { "id": "historian", "device": "simsHistorian", "functionId": "HTTPRequest", "request": { "type": "GET", "path": "/exec?query=SELECT%201", "responseType": "text" } },
     { "id": "historianWritten", "device": "simsHistorian", "functionId": "HTTPRequest", "request": { "type": "GET", "path": "/exec?query=SELECT%20count()%20n%2C%20max(ts)%20last%20FROM%20tag_history%20WHERE%20tag%20%3D%20'SILO01.LevelFromFuuz'%20AND%20source%20%3D%20'fuuz'", "responseType": "text" } },
     { "id": "sapS4", "device": "simsSapS4", "functionId": "HTTPRequest", "request": { "type": "GET", "path": "/sap/opu/odata/sap/API_PRODUCTION_ORDER_2_SRV/?$format=json", "responseType": "text" } },
     { "id": "logix", "device": "simsLogixL83e", "functionId": "plcStatus", "request": {} },
-    { "id": "mesRest", "device": "bootcampMesRestApi", "functionId": "HTTPRequest", "request": { "type": "GET", "path": "/api/health", "responseType": "text" } }
+    { "id": "mesRest", "device": "bootcampMesRestApi", "deviceName": "Bootcamp: MES simulator REST API (HTTP Client)", "functionId": "HTTPRequest", "request": { "type": "GET", "path": "/api/health", "responseType": "text" } }
   ],
   "learner": [
-    { "course": "labels", "kind": "Device", "field": "Id", "value": "labelsZebraLine1" },
     { "course": "labels", "kind": "Device", "field": "Name", "value": "Labels: Zebra line printer 1 (raw TCP 9100)" },
     { "course": "labels", "kind": "Device", "field": "Driver", "value": "TCP Printer" },
     { "course": "labels", "kind": "Device", "field": "Configuration", "value": "{ \"host\": \"172.30.0.126\", \"port\": 9100 }" },
     { "course": "labels", "kind": "Device", "field": "Gateway", "value": "plant-sim-gateway" },
-    { "course": "labels", "kind": "Label design", "field": "Printer", "value": "labelsZebraLine1" },
+    { "course": "labels", "kind": "Label design", "field": "Printer", "value": "Labels: Zebra line printer 1 (raw TCP 9100)" },
 
     { "course": "oee", "kind": "Data flow", "field": "Name", "value": "bootcampOeeCalculator" },
     { "course": "oee", "kind": "Data flow", "field": "Type", "value": "System" },
@@ -88,7 +87,6 @@
     { "course": "webApi", "kind": "Connection", "field": "Name", "value": "bootcampOpenMeteo" },
     { "course": "webApi", "kind": "Connection", "field": "URL", "value": "https://api.open-meteo.com" },
     { "course": "webApi", "kind": "Data flow", "field": "Name", "value": "bootcampWeatherFetch" },
-    { "course": "webApi", "kind": "Device", "field": "Id", "value": "bootcampMesRestApi" },
     { "course": "webApi", "kind": "Device", "field": "Name", "value": "Bootcamp: MES simulator REST API (HTTP Client)" },
     { "course": "webApi", "kind": "Device", "field": "Driver", "value": "HTTP Client" },
     { "course": "webApi", "kind": "Device", "field": "Base URL", "value": "http://172.30.0.12:8080" },

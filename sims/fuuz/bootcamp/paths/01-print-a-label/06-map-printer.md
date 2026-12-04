@@ -6,7 +6,7 @@ deepLink: /simsLabels/plantSimLabelDesigns
 routeConfirmed: true
 screenshot: shots/01-print-a-label/06-map-printer.png
 shot:
-  show: Label Designs with zplLabel_MilkCaseDetroit selected and its Mapping tab open; the printer drop-down set to labelsZebraLine1.
+  show: Label Designs with zplLabel_MilkCaseDetroit selected and its Mapping tab open; the printer drop-down set to Labels Zebra line printer 1 (raw TCP 9100) (tcpPrinter).
   highlight: The printer drop-down and the Save button.
 check: labels.designPrinter
 ---
@@ -20,23 +20,24 @@ but not printed.
 
 1. In Label Designs, select **Milk case label, Detroit**.
 2. Open the **Mapping** tab.
-3. In the printer drop-down, pick `labelsZebraLine1`.
+3. In the **Printer** drop-down, pick `Labels: Zebra line printer 1 (raw TCP 9100) (tcpPrinter)`. The list shows device
+   names with the driver in brackets.
 4. Optional: under **Placeholder mapping**, click **Open in the Data Mapper** to see the mapping. The input schema
    (the event) is on the left, the placeholders on the right, with constants, date formats and a formula in between.
    Pick the **Sample message** test case and run it to see the values.
 5. Click **Test with sample**. The preview fills with the values the Data Mapping gives for the sample message.
-6. Click **Save**.
+6. Click **Save**. A green bar confirms: "Saved zplLabel_MilkCaseDetroit version ...".
 7. Click **Check my work**.
 
 ## Name it exactly
 
 | Record | Field | Value |
 |---|---|---|
-| Label design | Printer | `labelsZebraLine1` |
+| Label design | Printer | `Labels: Zebra line printer 1 (raw TCP 9100)` |
 
 ## You should see
 
-**Passed**: "zplLabel_MilkCaseDetroit prints on labelsZebraLine1."
+**Passed**: "zplLabel_MilkCaseDetroit prints on Labels: Zebra line printer 1 (raw TCP 9100)."
 
 ## If it does not work
 

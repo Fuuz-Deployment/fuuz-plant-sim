@@ -31,5 +31,6 @@ say that the tenant offers the driver. It shows **Check** (warn) until then. Tha
 ## If it does not work
 
 - **This tenant offers no TCP Printer driver**: ask your Fuuz administrator to enable the driver for the tenant.
-- **The gateway has no TCP Printer driver**: the device exists but the gateway has not loaded the driver yet. Wait two
-  minutes for the gateway to sync, then restart the gateway container if it still does not answer.
+- **The gateway has no TCP Printer driver**: the device exists but the gateway has not loaded the driver yet. After a
+  gateway starts or updates it downloads its drivers, which can take several minutes. Wait five minutes, then restart
+  the gateway container if it still does not answer.

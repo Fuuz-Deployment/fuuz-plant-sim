@@ -1,4 +1,4 @@
-/* Bootcamp 301 page: the landing view (the courses with progress, and the prerequisite panel) and the course view
+/* Bootcamp 301 page: the landing view (tabs: the courses with progress, and the prerequisites) and the course view
  * (steps on the left; the step on the right with its page link, screenshot, walkthrough, Name it exactly and Check my
  * work). It runs in the canvas screen's iframe (sims/fuuz/lib/canvas-page.mjs); its only server is the bootcampApi flow,
  * through FZ.call. window.__BC__ (build.mjs) says which view the screen opens on. */
@@ -62,18 +62,28 @@
     var shared = (home.prereqs.landing || []).map(function (id) { return byId[id]; }).filter(Boolean);
     var failing = shared.filter(function (c) { return c.status !== 'pass'; });
     var out = '<div class="page"><h1>Bootcamp 301</h1><p class="muted">Eleven integrations on the plant simulators, and an extra-credit EDI course. Each course walks you through the build step by step, tells you exactly what to name things, and checks your work.</p>';
-    /* collapsed by default; open by itself when a check fails or is missing (a "confirm" item alone keeps it closed),
-       until the learner opens or closes it */
+    /* two tabs: Courses (default) and Prerequisites, so the course list is not pushed down by the checks */
     var problems = failing.filter(function (c) { return c.status === 'fail' || c.status === 'warn'; });
-    var open = S.preOpen != null ? S.preOpen : !!(problems.length || S.checkError);
-    out += '<div class="card prereqs' + (open ? ' open' : '') + '"><div class="row">'
-      + '<button class="pre-toggle grow" data-act="togglePre" aria-expanded="' + open + '"><span class="chev" aria-hidden="true">▸</span><h2>Prerequisites</h2></button>'
-      + (S.checks ? (problems.length ? chip('fail', problems.length + ' missing') : '') + '<span class="small muted">' + (shared.length - failing.length) + ' of ' + shared.length + ' ready</span>' : '')
-      + '<button class="btn outline small" data-act="recheck"' + (S.checking ? ' disabled' : '') + '>' + (S.checking ? 'Checking…' : 'Check again') + '</button></div>';
-    if (S.checking) { out += '<div class="bar busy"><div></div></div>'; }
-    out += alertBox(S.checkError);
-    if (S.checks && open) { out += '<div class="grid">' + failing.concat(shared.filter(function (c) { return c.status === 'pass'; })).map(resultBox).join('') + '</div>'; }
-    out += '</div><div class="grid courses">';
+    var tab = S.tab === 'pre' ? 'pre' : 'courses';
+    var preLabel = 'Prerequisites' + (S.checks ? (problems.length ? ' (' + problems.length + ' missing)' : ' (ready)') : S.checking ? ' (checking…)' : '');
+    out += '<div class="tabs" role="tablist">'
+      + '<button role="tab" class="tab' + (tab === 'courses' ? ' sel' : '') + '" aria-selected="' + (tab === 'courses') + '" data-act="tab" data-tab="courses">Courses</button>'
+      + '<button role="tab" class="tab' + (tab === 'pre' ? ' sel' : '') + (problems.length ? ' bad' : '') + '" aria-selected="' + (tab === 'pre') + '" data-act="tab" data-tab="pre">' + esc(preLabel) + '</button></div>';
+    if (tab === 'pre') {
+      out += '<div class="card prereqs"><div class="row"><h2 class="grow">Prerequisites</h2>'
+        + (S.checks ? '<span class="small muted">' + (shared.length - failing.length) + ' of ' + shared.length + ' ready</span>' : '')
+        + '<button class="btn outline small" data-act="recheck"' + (S.checking ? ' disabled' : '') + '>' + (S.checking ? 'Checking…' : 'Check again') + '</button></div>'
+        + '<p class="small muted">What every course needs: the gateway, the simulator packages and the simulators. Each course card on the Courses tab also says whether its own prerequisites are ready.</p>';
+      if (S.checking) { out += '<div class="bar busy"><div></div></div>'; }
+      out += alertBox(S.checkError);
+      if (S.checks) { out += '<div class="grid">' + failing.concat(shared.filter(function (c) { return c.status === 'pass'; })).map(resultBox).join('') + '</div>'; }
+      return out + '</div></div>';
+    }
+    if (problems.length || S.checkError) {
+      out += '<div class="row small">' + chip('fail', problems.length ? problems.length + ' missing' : 'Check failed')
+        + '<span>Some prerequisites are not ready.</span><button class="btn text small" data-act="tab" data-tab="pre">Open the Prerequisites tab</button></div>';
+    }
+    out += '<div class="grid courses">';
     out += home.courses.map(function (c) {
       var pre = byId[home.prereqs.courses[c.id]];
       var pct = c.stepCount ? Math.round(100 * (c.done || 0) / c.stepCount) : 0;
@@ -199,7 +209,7 @@
     var act = t.getAttribute('data-act');
     if (act === 'retry') { start(); }
     else if (act === 'recheck') { runPrereqs(); }
-    else if (act === 'togglePre') { S.preOpen = !t.closest('.prereqs').classList.contains('open'); render(); }
+    else if (act === 'tab') { S.tab = t.getAttribute('data-tab'); render(); }
     else if (act === 'open') { S.view = { course: t.getAttribute('data-course') }; loadCourse(S.view.course); }
     else if (act === 'back') { S.view = {}; K = null; render(); start(); }
     else if (act === 'step') { select(Number(t.getAttribute('data-i'))); }

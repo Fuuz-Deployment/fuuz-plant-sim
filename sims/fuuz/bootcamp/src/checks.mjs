@@ -13,7 +13,8 @@
  * `fix` is what to do when it does not pass.
  *
  * Learner-created flows, channels, connections and mappings are matched by id or by name, because the platform derives
- * the id from the name. Their evidence: the learner's flows end with Execute Flow bootcampRecord, which writes a
+ * the id from the name. Learner-created devices are matched by id or by name too: the New Device form has no Id field,
+ * so a device made in the form gets a generated id and only its name is the learner's. Their evidence: the learner's flows end with Execute Flow bootcampRecord, which writes a
  * BootcampEvidence row { course, kind, key, ok, data, sourceTime, receivedAt } that the checks read.
  */
 import fs from 'node:fs';
@@ -25,6 +26,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const cfg = readConfig(path.join(HERE, '..', 'config.json'));
 const Q = JSON.stringify;
 const P = cfg.printer;
+const REST = cfg.probes.find(p => p.id === 'mesRest');
+/* a learner-created device: by its id (made through the API) or its name (made in the New Device form) */
+const learnerDevice = (id, name) => `f.devices[id = ${Q(id)} or name = ${Q(name)}][0]`;
+const PRINTER = learnerDevice(P.id, P.name);
 const S = cfg.subscriptions;
 
 const pass = d => `{ "status": "pass", "detail": ${d} }`;
@@ -109,45 +114,48 @@ def('labels.printerRunning', { kind: 'attest', title: 'Printer simulator running
 def('labels.driver', { kind: 'auto', title: 'TCP Printer driver on the gateway', fix: `Add the TCP Printer driver (tcpPrinter) to ${cfg.gateway}: open the gateway in Device Gateways and install the driver, or ask your Fuuz administrator. Then restart the gateway container.`,
   expr: `(
   $has := "tcpPrinter" in f.drivers;
-  $d := f.devices[id = ${Q(P.id)}][0];
+  $d := ${PRINTER};
   $l := $d.links[0];
   $pr := p.printer;
   $not($has) ? ${fail('"This tenant offers no TCP Printer driver (tcpPrinter)."', Q(['Driver tcpPrinter']))} :
-  $pr.ok = true ? ${pass(`"The TCP Printer driver answers through the gateway (printerStatus on ${P.id})."`)} :
+  $pr.ok = true ? ${pass(`"The TCP Printer driver answers through the gateway (printerStatus on " & $d.name & ")."`)} :
   $pr.ran = true and $contains($lowercase($string($pr.error)), "driver") ? ${fail(`"The gateway has no TCP Printer driver: " & $string($pr.error)`)} :
-  $pr.ran = true ? ${warn(`"printerStatus on ${P.id} failed: " & $string($pr.error) & ". Check the printer simulator is running and the device configuration."`)} :
+  $pr.ran = true ? ${warn(`"printerStatus on " & $d.name & " failed: " & $string($pr.error) & ". Check the printer simulator is running and the device configuration."`)} :
   $l.statusOk = false and $contains($lowercase($string($l.statusMessage)), "driver") ? ${fail(`"The gateway cannot load the driver: " & $string($l.statusMessage)`)} :
-  ${warn(`"The tenant offers the TCP Printer driver. Whether ${cfg.gateway} has it installed shows once the printer device ${P.id} exists (step 4)."`)}
+  ${warn(`"The tenant offers the TCP Printer driver. Whether ${cfg.gateway} has it installed shows once the printer device ${P.name} exists (step 4)."`)}
 )` });
-def('labels.printerDevice', { title: `Printer device ${P.id}`, fix: `Create the device exactly as the Name it exactly table says: id ${P.id}, driver TCP Printer, configuration { "host": "${P.host}", "port": ${P.port} }, gateway ${cfg.gateway}.`,
+def('labels.printerDevice', { title: `Printer device ${P.name}`, fix: `Create the device exactly as the Name it exactly table says: name ${P.name}, driver TCP Printer, host ${P.host}, port ${P.port}, then add the gateway ${cfg.gateway} on its Connected Gateways tab.`,
   expr: `(
-  $d := f.devices[id = ${Q(P.id)}][0];
+  $d := ${PRINTER};
   $c := $d.configuration;
   $issues := [
     $not($d.deviceDriverId = ${Q(P.driver)}) ? "its driver is " & $string($d.deviceDriverId) & ", not TCP Printer (${P.driver})" : null,
     $not($c.host = ${Q(P.host)}) ? "configuration host is " & $string($c.host) & ", not ${P.host}" : null,
     $not($number($string($c.port)) = ${P.port}) ? "configuration port is " & $string($c.port) & ", not ${P.port}" : null,
-    $not(${Q(cfg.gateway)} in $d.links.gateway) ? "it is not linked to ${cfg.gateway}" : null,
+    $not(${Q(cfg.gateway)} in $d.links.gateway) ? "it is not linked to ${cfg.gateway} (Connected Gateways tab)" : null,
     $d.active != true ? "it is not active" : null
   ][$type($) = "string"];
-  $not($exists($d)) ? ${fail(`"There is no device ${P.id} yet."`, Q([`Device ${P.id}`]))} :
-  $count($issues) > 0 ? ${fail(`"Device ${P.id}: " & $join($issues, "; ") & "."`)} :
-  ${pass(`"Device ${P.id} is a TCP Printer on ${cfg.gateway} at ${P.host}:${P.port}."`)}
+  $not($exists($d)) ? ${fail(`"There is no device named ${P.name} yet."`, Q([`Device ${P.name}`]))} :
+  $count($issues) > 0 ? ${fail(`"Device ${P.name}: " & $join($issues, "; ") & "."`)} :
+  ${pass(`"Device ${P.name} is a TCP Printer on ${cfg.gateway} at ${P.host}:${P.port}."`)}
 )` });
 def('labels.samples', { title: 'Sample label formats loaded', fix: 'Open Label Designs and click Load sample formats.',
   expr: `( $exists(f.designs[id = ${Q(P.design)}]) ? ${pass(`"The sample formats are loaded (${P.design} is there)."`)} : ${fail(`"Label design ${P.design} does not exist."`, Q([P.design]))} )` });
-def('labels.designPrinter', { title: `Milk case label prints on ${P.id}`, fix: `Open ${P.design} in Label Designs, Mapping tab: pick the printer ${P.id}, then Save.`,
+def('labels.designPrinter', { title: 'Milk case label prints on your printer', fix: `Open ${P.design} in Label Designs, Mapping tab: pick the printer ${P.name}, then Save.`,
   expr: `( $d := f.designs[id = ${Q(P.design)}][0];
+  $pr := ${PRINTER};
   $not($exists($d)) ? ${fail(`"Label design ${P.design} does not exist."`)} :
-  $d.printerDeviceId = ${Q(P.id)} ? ${pass(`"${P.design} prints on ${P.id}."`)} :
-  ${fail(`"${P.design} prints on " & ($type($d.printerDeviceId) = "string" ? $d.printerDeviceId : "no printer") & ", not ${P.id}."`)} )` });
-def('labels.printed', { title: 'A label printed on the printer', fix: `In Label Designs, select ${P.design}, click Print now with the printer ${P.id}. If it reports an error, check the driver (step 3) and the printer simulator.`,
-  expr: `( $r := f.renders[printerDeviceId = ${Q(P.id)}];
+  $not($exists($pr)) ? ${fail(`"Create the printer device ${P.name} first (step 4)."`)} :
+  $d.printerDeviceId = $pr.id ? ${pass(`"${P.design} prints on ${P.name}."`)} :
+  ${fail(`"${P.design} prints on " & ($type($d.printerDeviceId) = "string" ? $d.printerDeviceId : "no printer") & ", not ${P.name} (" & $pr.id & ")."`)} )` });
+def('labels.printed', { title: 'A label printed on the printer', fix: `In Label Designs, select ${P.design}, click Print now with the printer ${P.name}. If it reports an error, check the driver (step 3) and the printer simulator.`,
+  expr: `( $pid := ${PRINTER}.id;
+  $r := f.renders[$exists($pid) and printerDeviceId = $pid];
   $ok := $r[printed = true][0];
   $bad := $r[printed != true][0];
-  $exists($ok) ? ${pass(`"Label " & $ok.designId & " printed on ${P.id} at " & $ok.createdAt & "."`)} :
-  $exists($bad) ? ${fail(`"The last label for ${P.id} did not print: " & $string($bad.printError)`)} :
-  ${fail(`"No label has been sent to ${P.id} yet."`)} )` });
+  $exists($ok) ? ${pass(`"Label " & $ok.designId & " printed on ${P.name} at " & $ok.createdAt & "."`)} :
+  $exists($bad) ? ${fail(`"The last label for ${P.name} did not print: " & $string($bad.printError)`)} :
+  ${fail(`"No label has been sent to ${P.name} yet."`)} )` });
 def('labels.signalFlow', { title: `Integration flow ${P.signalFlow} active`, fix: `Open Data Flows, find ${P.signalFlow}, switch Active on and deploy it.`,
   expr: `( $fl := f.flows[id = ${Q(P.signalFlow)}][0];
   $not($exists($fl)) ? ${fail(`"Flow ${P.signalFlow} is missing: install Plant Sim Labels."`)} :
@@ -311,14 +319,14 @@ def('webApi.weather', { title: 'Weather fetched', fix: 'Run bootcampWeatherFetch
   expr: `( $e := ${ev('webApi', 'webWeather')}[ok = true and $type(data.temperatureC) = "number"][0];
   $exists($e) ? ${pass('"Bardstown: " & $string($e.data.temperatureC) & " °C, " & $string($e.data.humidity) & " % RH at " & $string($e.data.observedAt) & "."')} :
   ${fail('"No weather recorded yet."')} )` });
-def('webApi.device', { title: 'Device bootcampMesRestApi', fix: `Create the HTTP Client device bootcampMesRestApi, base URL http://172.30.0.12:8080, on ${cfg.gateway}.`,
-  expr: `( $d := f.devices[id = "bootcampMesRestApi"][0];
-  $not($exists($d)) ? ${fail('"There is no device bootcampMesRestApi yet."', Q(['Device bootcampMesRestApi']))} :
-  $not($d.deviceDriverId = "HTTPClient") ? ${fail('"bootcampMesRestApi uses the driver " & $string($d.deviceDriverId) & ", not HTTP Client."')} :
-  $not($contains($string($d.configuration.baseUrl), "172.30.0.12:8080")) ? ${fail('"bootcampMesRestApi has base URL " & $string($d.configuration.baseUrl) & ", not http://172.30.0.12:8080."')} :
-  $not(${Q(cfg.gateway)} in $d.links.gateway) ? ${fail(`"bootcampMesRestApi is not linked to ${cfg.gateway}."`)} :
-  p.mesRest.ran = true and p.mesRest.ok != true ? ${warn('"bootcampMesRestApi exists, but GET /api/health failed: " & $string($exists(p.mesRest.error) ? p.mesRest.error : "HTTP " & $string(p.mesRest.status))')} :
-  ${pass('"bootcampMesRestApi is an HTTP Client on the gateway" & (p.mesRest.ok = true ? " and the MES simulator answers." : ".")')} )` });
+def('webApi.device', { title: `Device ${REST.deviceName}`, fix: `Create the HTTP Client device ${REST.deviceName}, base URL http://172.30.0.12:8080, then add the gateway ${cfg.gateway} on its Connected Gateways tab.`,
+  expr: `( $d := ${learnerDevice(REST.device, REST.deviceName)};
+  $not($exists($d)) ? ${fail(`"There is no device named ${REST.deviceName} yet."`, Q([`Device ${REST.deviceName}`]))} :
+  $not($d.deviceDriverId = "HTTPClient") ? ${fail('$d.name & " uses the driver " & $string($d.deviceDriverId) & ", not HTTP Client."')} :
+  $not($contains($string($d.configuration.baseUrl), "172.30.0.12:8080")) ? ${fail('$d.name & " has base URL " & $string($d.configuration.baseUrl) & ", not http://172.30.0.12:8080."')} :
+  $not(${Q(cfg.gateway)} in $d.links.gateway) ? ${fail(`$d.name & " is not linked to ${cfg.gateway} (Connected Gateways tab)."`)} :
+  p.mesRest.ran = true and p.mesRest.ok != true ? ${warn('$d.name & " exists, but GET /api/health failed: " & $string($exists(p.mesRest.error) ? p.mesRest.error : "HTTP " & $string(p.mesRest.status))')} :
+  ${pass('$d.name & " is an HTTP Client on the gateway" & (p.mesRest.ok = true ? " and the MES simulator answers." : ".")')} )` });
 def('webApi.simFlow', { title: 'Flow bootcampMesStatusFetch', fix: 'Create the System flow bootcampMesStatusFetch as the step shows, save and deploy it.', expr: flowExpr('bootcampMesStatusFetch', 'System') });
 def('webApi.simStatus', { title: 'MES status fetched over REST', fix: 'Run bootcampMesStatusFetch. It must record kind "webSim" with data { state, running, uptimeS }.',
   expr: `( $e := ${ev('webApi', 'webSim')}[ok = true and $type(data.state) = "string"][0];
@@ -528,7 +536,8 @@ export const LANDING_PREREQS = ['gateway.registered', 'gateway.online',
 const learnerFlows = [...new Set(Object.values(CHECKS).flatMap(c => [...(c.expr || '').matchAll(/f\.flows\[id = "([A-Za-z0-9]+)"/g)].map(m => m[1])))];
 export const FACT_IDS = {
   gateways: cfg.gateways,
-  devices: [...new Set([...cfg.simPackages.flatMap(p => p.devices || []), P.id, 'bootcampMesRestApi'])],
+  devices: [...new Set([...cfg.simPackages.flatMap(p => p.devices || []), P.id, REST.device])],
+  deviceNames: [P.name, REST.deviceName],
   flows: [...new Set([...cfg.simPackages.flatMap(p => p.flows || []), ...learnerFlows])],
   screens: [...new Set(cfg.simPackages.flatMap(p => p.screens || []))],
   subscriptions: [CORD_SUB],
@@ -544,9 +553,9 @@ export const FACT_IDS = {
   ediModels: EDI_MODELS
 };
 
-export const FACTS_QUERY = `query BootcampFacts($gw: [String!], $dev: [String!], $fl: [String!], $sc: [String!], $sub: [String!], $subn: [String!], $pk: [String!], $drv: [String!], $ch: [String!], $cn: [String!], $mp: [String!], $md: [String!], $st: [String!], $edi: [String!], $edm: [String!]) {
+export const FACTS_QUERY = `query BootcampFacts($gw: [String!], $dev: [String!], $devn: [String!], $fl: [String!], $sc: [String!], $sub: [String!], $subn: [String!], $pk: [String!], $drv: [String!], $ch: [String!], $cn: [String!], $mp: [String!], $md: [String!], $st: [String!], $edi: [String!], $edm: [String!]) {
   gateways: deviceGateway(where: { id: { _in: $gw } }, first: 20) { edges { node { id name statusOk statusMessage statusLastUpdatedAt statusSyncIntervalSeconds socketActive applicationVersion } } }
-  devices: device(where: { id: { _in: $dev } }, first: 100) { edges { node { id name active deviceDriverId configuration statusOk statusMessage deviceGatewayDevices { edges { node { deviceGatewayId statusOk statusMessage statusLastUpdatedAt } } } } } }
+  devices: device(where: { _or: [{ id: { _in: $dev } }, { name: { _in: $devn } }] }, first: 100) { edges { node { id name active deviceDriverId configuration statusOk statusMessage deviceGatewayDevices { edges { node { deviceGatewayId statusOk statusMessage statusLastUpdatedAt } } } } } }
   subscriptions: deviceSubscription(where: { _or: [{ id: { _in: $sub } }, { name: { _in: $subn } }] }, first: 20) { edges { node { id name configuration updateFrequencySeconds deviceSubscriptionTypeId deviceGatewayDevice { deviceId deviceGatewayId } } } }
   flows: dataFlow(where: { _or: [{ id: { _in: $fl } }, { name: { _in: $fl } }] }, first: 200) { edges { node { id name active dataFlowTypeId effectiveDeploymentId schedules { edges { node { id name active } } } } } }
   screens: screen(where: { id: { _in: $sc } }, first: 50) { edges { node { id } } }
@@ -566,7 +575,7 @@ export const FACTS_QUERY = `query BootcampFacts($gw: [String!], $dev: [String!],
   ticks: bootcampEvidence(where: { kind: { _eq: "tick" } }, first: 1500, orderBy: [{ field: receivedAt, direction: desc }]) { edges { node { id course kind key ok data sourceTime receivedAt } } }
 }`;
 
-export const FACTS_VARIABLES = { gw: FACT_IDS.gateways, dev: FACT_IDS.devices, fl: FACT_IDS.flows, sc: FACT_IDS.screens, sub: FACT_IDS.subscriptions,
+export const FACTS_VARIABLES = { gw: FACT_IDS.gateways, dev: FACT_IDS.devices, devn: FACT_IDS.deviceNames, fl: FACT_IDS.flows, sc: FACT_IDS.screens, sub: FACT_IDS.subscriptions,
   subn: FACT_IDS.subscriptionNames, pk: FACT_IDS.packages, drv: FACT_IDS.drivers, ch: FACT_IDS.channels, cn: FACT_IDS.connections, mp: FACT_IDS.mappings, md: FACT_IDS.models, st: FACT_IDS.transforms,
   edi: FACT_IDS.ediOrders, edm: FACT_IDS.ediModels };
 

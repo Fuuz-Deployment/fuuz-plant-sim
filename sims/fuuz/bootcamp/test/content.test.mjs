@@ -98,7 +98,7 @@ test('Name it exactly agrees with the checks and the other packages', () => {
   assert.equal(cfg.printer.id, labels.printer.id);
   assert.equal(cfg.printer.name, labels.printer.name);
   assert.equal(cfg.printer.driver, labels.printer.deviceDriverId);
-  assert.deepEqual(v('labels', 'Device', 'Id'), [cfg.printer.id]);
+  assert.deepEqual(v('labels', 'Device', 'Id'), []); // the Add Device form has no Id: Fuuz generates it, the checks match by name
   assert.deepEqual(v('labels', 'Device', 'Name'), [cfg.printer.name]);
   assert.deepEqual(JSON.parse(v('labels', 'Device', 'Configuration')[0]), { host: cfg.printer.host, port: cfg.printer.port });
   /* every data flow name the learner types is one the checks look for (flowExpr) */
@@ -116,7 +116,7 @@ test('Name it exactly agrees with the checks and the other packages', () => {
   assert.ok(CHECKS['notify.channel'].expr.includes(v('notify', 'Notification channel', 'Id')[0]));
   assert.ok(CHECKS['notify.channel'].expr.includes(v('notify', 'Notification channel', 'Name')[0]));
   assert.ok(CHECKS['webApi.connection'].expr.includes(v('webApi', 'Connection', 'Name')[0]));
-  assert.ok(CHECKS['webApi.device'].expr.includes(v('webApi', 'Device', 'Id')[0]));
+  assert.ok(CHECKS['webApi.device'].expr.includes(v('webApi', 'Device', 'Name')[0]) || v('webApi', 'Device', 'Name')[0] === cfg.probes.find(p => p.id === 'mesRest').deviceName);
   assert.ok(CHECKS['mapping.created'].expr.includes(v('mapping', 'Data mapping', 'Name')[0]));
   assert.ok(CHECKS['oee.schedule'].expr.includes(v('oee', 'Data flow schedule', 'Name')[0]));
   assert.ok(cfg.probes.find(p => p.id === 'historianWritten').request.path.includes(encodeURIComponent(v('historian', 'Historian tag', 'Tag')[0]).replace(/\./g, '.')));
