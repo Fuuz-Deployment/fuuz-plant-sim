@@ -61,11 +61,14 @@ return { ids: known, unknown: unknown, evalIds: evalIds, defs: defs, probes: pro
    $exists(null) is true in JSONata, so an absent error must be absent) */
 export const PROBE_TRANSFORM = `(
   $c := $state.context;
-  $devs := [$c.f.devices.id];
+  $devs := $c.f.devices;
   { "p": $merge($append([{}], [$c.probes.(
     $pr := $;
-    { $pr.id: $pr.device in $devs ? (
-        $x := $executeDeviceFunction({ "deviceId": $pr.device, "functionId": $pr.functionId, "request": $pr.request, "functionTimeoutSeconds": 8 });
+    /* by id, else by name (a device made in the New Device form has a generated id) */
+    $dev := $devs[id = $pr.device][0];
+    $dev := $exists($dev) ? $dev : $devs[$exists($pr.deviceName) and name = $pr.deviceName][0];
+    { $pr.id: $exists($dev) ? (
+        $x := $executeDeviceFunction({ "deviceId": $dev.id, "functionId": $pr.functionId, "request": $pr.request, "functionTimeoutSeconds": 8 });
         $err := $x.error ? ($type($x.error) = "string" ? $x.error : ($type($x.error.message) = "string" ? $x.error.message : $string($x.error))) : undefined;
         $res := $x.response;
         $st := $res.statusCode;

@@ -27,6 +27,7 @@ const NAMED = {
   'sap-s4hana-sap-s4hana-1': { title: 'SAP S/4HANA (Production + EWM)', group: 'SAP OData V2' },
   'sims-historian-historian-1': { title: 'Plant historian (QuestDB)', group: 'Historian' },
   'sims-historian-historian-feeder-1': { title: 'Historian feeder', group: 'Historian' },
+  'sims-historian-historian-hf-1': { title: 'High-rate edge feeder (10 Hz)', group: 'Historian' },
 };
 const PLATFORM = { 'plant-sim-gateway-1': 'Fuuz device gateway', 'plant-sim-netctl-1': 'Network control (netctl)', 'plant-sim-questdb-1': 'QuestDB', 'plant-sim-plant-sim-1': 'Coil line (OPC UA)', 'plant-sim-ecoat-sim-1': 'E-coat line (OPC UA)' };
 

@@ -12,11 +12,11 @@ build.mjs` embeds every PNG it finds.
 | # | File | Page (open this) | What is on screen | Highlight |
 |---|---|---|---|---|
 | 1 | `shots/01-print-a-label/03-add-driver.png` | `/system/internetOfThings/deviceDrivers` | Device Drivers list filtered on the name TCP Printer, with the tcpPrinter row (type Printer). | The TCP Printer row. |
-| 2 | `shots/01-print-a-label/04-printer-device.png` | `/system/internetOfThings/devices` | The new device form filled in with id labelsZebraLine1, the name, driver TCP Printer, the configuration JSON and the gateway plant-sim-gateway. | The Configuration field. |
+| 2 | `shots/01-print-a-label/04-printer-device.png` | `/system/internetOfThings/devices` | Devices list with the Add Device dialog on its second page, Add Device Configuration, the name Labels Zebra line printer 1 (raw TCP 9100) and the configuration JSON with host 172.30.0.126 and port 9100. | The Configuration Data editor. |
 | 3 | `shots/01-print-a-label/05-sample-formats.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs screen after Load sample formats, with the list of designs on the left and zplLabel_MilkCaseDetroit in the list. | The Load sample formats button. |
-| 4 | `shots/01-print-a-label/06-map-printer.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs with zplLabel_MilkCaseDetroit selected and its Mapping tab open; the printer drop-down set to labelsZebraLine1. | The printer drop-down and the Save button. |
-| 5 | `shots/01-print-a-label/07-print-now.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs with the Print now dialog open for zplLabel_MilkCaseDetroit, printer labelsZebraLine1 selected; the printer simulator tab beside it shows the new label. | The Print now button. |
-| 6 | `shots/01-print-a-label/08-activate-flow.png` | `/system/orchestration/dataFlows` | Data Flows list filtered on labelsSignal, with labelsSignalFoodPlantOpcua open and its Active switch on. | The Active switch of labelsSignalFoodPlantOpcua. |
+| 4 | `shots/01-print-a-label/06-map-printer.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs with zplLabel_MilkCaseDetroit selected and its Mapping tab open; the printer drop-down set to Labels Zebra line printer 1 (raw TCP 9100) (tcpPrinter). | The printer drop-down and the Save button. |
+| 5 | `shots/01-print-a-label/07-print-now.png` | `/simsLabels/plantSimLabelDesigns` | Label Designs with zplLabel_MilkCaseDetroit selected, its History tab open and the newest row printed. | The newest History row, Printed on ... |
+| 6 | `shots/01-print-a-label/08-activate-flow.png` | `/system/orchestration/dataFlows` | The Details tab of data flow labelsSignalFoodPlantOpcua with Active ticked, before saving. | The Active check box and the Save button. |
 | 7 | `shots/01-print-a-label/09-watch-it-print.png` | `/system/orchestration/eventExplorer` | Event Explorer on sims.simsFoodPlantOpcua.Filler_ProdProcessedCount with count values arriving; the printer simulator tab beside it with several case labels. | The subscription picker and the newest count value. |
 
 ## 2. Calculate OEE
@@ -70,7 +70,7 @@ build.mjs` embeds every PNG it finds.
 |---|---|---|---|---|
 | 28 | `shots/07-web-apis/03-connection.png` | `/system/integration/connections` | New connection form with name bootcampOpenMeteo, the HTTP connector, URL https://api.open-meteo.com and no authentication. | The URL field. |
 | 29 | `shots/07-web-apis/04-weather-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampWeatherFetch with Request, HTTP node "Open-Meteo" set to connection bootcampOpenMeteo, Transform "Shape", Execute Flow "Record" and Response. | The HTTP node's connection, method and path. |
-| 30 | `shots/07-web-apis/06-device.png` | `/system/internetOfThings/devices` | New device form with id bootcampMesRestApi, driver HTTP Client, configuration with baseUrl http://172.30.0.12:8080, gateway plant-sim-gateway. | The Configuration field. |
+| 30 | `shots/07-web-apis/06-device.png` | `/system/internetOfThings/devices` | Devices list with the Add Device dialog on its second page, Add Device Configuration, the name Bootcamp MES simulator REST API (HTTP Client) and the configuration JSON with baseUrl http://172.30.0.12:8080. | The Configuration Data editor. |
 | 31 | `shots/07-web-apis/07-sim-flow.png` | `/system/orchestration/dataFlows` | Flow designer for bootcampMesStatusFetch with Request, Transform "Ask the MES", Execute Flow "Record" and Response; the HTTPRequest call visible. | The HTTPRequest call in the expression. |
 
 ## 8. Event-driven notifications

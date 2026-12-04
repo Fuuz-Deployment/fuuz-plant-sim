@@ -18,7 +18,8 @@ check: webApi.simFlow
 
    ```
    (
-     $r := $executeDeviceFunction({ "deviceId": "bootcampMesRestApi", "functionId": "HTTPRequest", "functionTimeoutSeconds": 5,
+     $dev := $query({ "statement": "query { device(where: { name: { _eq: \"Bootcamp: MES simulator REST API (HTTP Client)\" } }) { edges { node { id } } } }" });
+     $r := $executeDeviceFunction({ "deviceId": $dev.device.edges[0].node.id, "functionId": "HTTPRequest", "functionTimeoutSeconds": 5,
        "request": { "type": "GET", "path": "/api/device", "responseType": "text" } });
      $b := $r.response.body;
      $b := $type($b) = "string" ? $eval($b) : $b;
@@ -28,6 +29,8 @@ check: webApi.simFlow
      }
    )
    ```
+
+   The first line looks the device up by its name: Fuuz generated its id when you added it.
 
 4. Execute Flow, name `Record`: flow `bootcampRecord`, payload `$`.
 5. Save, then Deploy.
