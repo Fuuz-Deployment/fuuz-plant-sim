@@ -209,7 +209,9 @@ export function build({ passwd = process.env.HISTORIAN_PASSWORD || 'quest' } = {
   const subscriptions = [{
     id: `sims.${I.server}.${I.key}`, name: INGEST_PATH, description: `Edge aggregates, one batch per window, posted by ${FLOW_EDGE}`,
     deviceGatewayDeviceId: `${GW}.${I.server}`, deviceSubscriptionTypeId: 'httpEndpoint', updateFrequencySeconds: 1, publishLocalOnly: false,
-    configuration: { path: INGEST_PATH, storeAndForward: true, continuousValues: false }
+    /* continuousValues: every batch is a message. With false, the gateway's store and forward sends only the newest
+       held value per subscription after a cut, and every earlier window is lost */
+    configuration: { path: INGEST_PATH, storeAndForward: true, continuousValues: true }
   }];
 
   const n = (id, name, type, data) => ({ id, name, type, logging: LOG, data });

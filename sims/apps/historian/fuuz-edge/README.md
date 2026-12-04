@@ -172,9 +172,21 @@ Learned on the tenant:
 - **Scheduling:** the `cronSchedule` node exists only in Edge (and Screen) flows. Integration and System flows use
   `schedule` instead, which needs a schedule record.
 
+Cut the cord (bootcamp-gw, netctl on :4861, `mode: drop`), 2026-12-04:
+
+| Cut (UTC) | Batches held by the gateway | Reached Fuuz |
+|---|---|---|
+| 20:03:45 to 20:17:22 | 2 (runs 20:07:51, 20:12:51) | only the newest: window 20:05, received 20:17:19 |
+| 20:22:42 to 20:37:42 | 3 (runs 20:22:51, 20:27:51, 20:32:51) | only the newest: window 20:25, received 20:37:45 |
+
+The gateway's queue (`subscriptionCache.db`) held every batch and marked every one sent, but with
+`continuousValues: false` store and forward delivers only the newest held value per subscription: every earlier
+window of the cut was lost. A batch is a message, not a reading, so the subscription now sets
+`continuousValues: true`. The raw rows of a lost window are still in QuestDB; the edge flow only aggregates the
+window that just closed, so it does not go back for them.
+
 Still to confirm:
 
-- that the gateway's buffer delivers missed batches after a cut (`storeAndForward: true` on the httpEndpoint
-  subscription was accepted, but the cut-the-cord exercise has not been run)
+- that every batch held during a cut arrives after the restore with `continuousValues: true` (see the cuts below)
 - that the Package Builder installer creates and deploys the two models (the sandbox install created them through
   the MCP tool)
