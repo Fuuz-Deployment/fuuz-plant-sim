@@ -31,7 +31,7 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
   /* Open Protocol (torque controllers) through Fuuz's standard TCP Socket driver: the results subscription carries each
      received chunk as base64 text. opResult turns a chunk holding a MID 0061 (last tightening, rev 1) into the fields the
      result is flattened into, { skip: true } for a chunk of other MIDs (start ack, subscribe ack, keep-alive), and null for
-     anything that is not Open Protocol. ES5, no atob (the flow sandbox has none); same table as drivers/open-protocol. */
+     anything that is not Open Protocol. ES5, no atob (the flow sandbox has none); same table as the simulator's codec (conformance/openprotocol checks it). */
   var OP_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
   var OP_0061 = [['01', 'cellId', 4], ['02', 'channelId', 2], ['03', 'controllerName', 25, 'a'], ['04', 'vin', 25, 'a'], ['05', 'jobId', 2],
     ['06', 'pset', 3], ['07', 'batchSize', 4], ['08', 'batchCounter', 4], ['09', 'tighteningStatus', 1], ['10', 'torqueStatus', 1],

@@ -224,10 +224,10 @@ labelTree(ENERGY);
 
 
 /* Open Protocol torque controller (apps/openprotocol-torque) on Fuuz's standard TCP Socket driver: the device names the
-   Edge flow simsTorqueOpenProtocol (drivers/open-protocol/handshake.mjs) that answers the session, and its results
+   Edge flow simsTorqueOpenProtocol (drivers/open-protocol/flows.mjs) that answers the session, and its results
    subscription carries the raw frames as base64. Both decoders read MID 0061 out of them (opResult); `flatten` turns its
-   fields into keys r:<field> (the HTML tab's page.js and the Native tab's decode.js). The custom driver in the same
-   folder publishes the result as JSON instead, and that flattens the same. */
+   fields into keys r:<field> (the HTML tab's page.js and the Native tab's decode.js). Commands and the keep-alive are flows
+   too (simsTorqueCommand, simsTorqueKeepAlive), through the device's tcpWrite function. */
 const TORQUE_OK = { OK: ['OK', GREEN], NOK: ['NOK', RED] };
 const LIMIT = { Low: ['Low', AMBER], OK: ['OK', GREEN], High: ['High', RED] };
 const TORQUE = {

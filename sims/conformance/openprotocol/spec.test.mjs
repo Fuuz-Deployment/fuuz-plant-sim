@@ -1,6 +1,7 @@
 /*
  * Open Protocol spec conformance: the torque simulator (sims/apps/openprotocol-torque), its codec
- * (src/server/openprotocol.mjs) and the Fuuz gateway driver's copy of it (sims/fuuz/drivers/open-protocol) against the
+ * (src/server/openprotocol.mjs) and the Fuuz side's copies of it (the flows in sims/fuuz/drivers/open-protocol/flows.mjs
+ * and the dashboards' MID 0061 decoder in sims/fuuz/native/decode.js and sims/fuuz/dashboards/page.js) against the
  * Atlas Copco Open Protocol documents.
  *
  *   cd sims/conformance/openprotocol && node --test spec.test.mjs
@@ -29,17 +30,19 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import crypto from 'node:crypto';
+import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { main } from '../../apps/openprotocol-torque/src/main.mjs';
 import * as codec from '../../apps/openprotocol-torque/src/server/openprotocol.mjs';
+import { HANDSHAKE_JSONATA, COMMAND_JSONATA, keepAliveFlow } from '../../fuuz/drivers/open-protocol/flows.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
-/* the driver is CommonJS in a "type": "module" tree; load a copy from outside it, as its own test does */
-const DRV_TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'opspec-drv-'));
-for (const f of ['index.js', 'manifest.json']) { fs.copyFileSync(path.join(HERE, '..', '..', 'fuuz', 'drivers', 'open-protocol', f), path.join(DRV_TMP, f)); }
-const driver = require(path.join(DRV_TMP, 'index.js'));
+/* the dashboards' Open Protocol helper (ES5, inside each decoder's closure): cut it out of decode.js and run it alone */
+const OP_HELPER = file => { const src = fs.readFileSync(path.join(HERE, '..', '..', 'fuuz', file), 'utf8'); return src.slice(src.indexOf('var OP_B64'), src.indexOf('function opResult')); };
+const decoder = vm.runInNewContext(OP_HELPER('native/decode.js') + '({ op0061: op0061, opFrames: opFrames })', { Math, String });
+const jsonata = require('jsonata');
 
 export const SOURCES = {
   APX: { title: 'Open Protocol Appendix for Power Focus 6000, release 2.8 Rev. 2', url: 'https://servaid.atlascopco.com/AssertWeb/en-US/AtlasCopco/Document/10268853/GetFile',
@@ -221,7 +224,7 @@ test('[MTF] the Ethernet example of MID 0001 parses with the header table', () =
 });
 
 /* ---------------------------------------------------------------------------------------------------------------
- * The codec and the driver's copy, offline
+ * The codec and the Fuuz side's copies, offline
  * ------------------------------------------------------------------------------------------------------------- */
 const SAMPLE = { cellId: 12, channelId: 3, controllerName: 'TQ-ST10', vin: '1FTFW1E50PFA00417', jobId: 7, pset: 42, batchSize: 4, batchCounter: 2,
   tighteningStatus: 0, torqueStatus: 2, angleStatus: 0, torqueMin: 18, torqueMax: 22, torqueTarget: 20, torque: 22.71, angleMin: 30, angleMax: 90,
@@ -265,22 +268,27 @@ test('codec: "not started" has no spec error code; the sim answers 97, which the
     assert.notEqual(codec.ERR.NOT_STARTED, 97);
   });
 
-test('driver copy: the gateway driver\'s MID 0061 table, framing and parser agree with the spec table', () => {
+test('Fuuz copies: the dashboards MID 0061 decoder agrees with the spec table; the flows build spec frames', async () => {
+  assert.equal(OP_HELPER('native/decode.js'), OP_HELPER('dashboards/page.js'), 'the two decoders carry the same helper');
   const spec61 = MIDS.find(m => m.mid === 61).params;
   const raw = codec.result0061(SAMPLE);
-  const r = driver.parse0061(raw.slice(20, -1));
-  for (const p of spec61) { assert.equal(r[p.key], SAMPLE[p.key], `driver reads ${p.key} (parameter ${p.id})`); }
-  /* the driver checks each parameter id at its table offset: a frame with one id wrong is refused */
+  const r = decoder.op0061(raw.slice(20, -1));
+  for (const p of spec61) { assert.equal(r[p.key], SAMPLE[p.key], `decoder reads ${p.key} (parameter ${p.id})`); }
+  /* the decoder checks each parameter id at its table offset: a frame with one id wrong is refused */
   const bad = raw.slice(20, -1).split('');
   const p15 = spec61.find(p => p.id === '15');
   bad.splice(p15.idOffset - 20, 2, '9', '9');
-  assert.throws(() => driver.parse0061(bad.join('')), /parameter 15/);
-  for (const mid of [1, 3, 60, 62, 63, 9999]) {
-    const h = checkFrame(driver.frame(mid), `driver ${mid}`);
+  assert.equal(decoder.op0061(bad.join('')), null, 'parameter 15 wrong');
+  const b64 = s => Buffer.from(s, 'latin1').toString('base64');
+  const session = v => jsonata(HANDSHAKE_JSONATA).evaluate({ data: { value: v } });
+  const sent = [await session(null), await session(b64(codec.start0002({ controllerName: 'X' }))), await session(b64(raw)),
+    await jsonata(keepAliveFlow().nodes.find(n => n.id === 'write').data.requestTransform.data).evaluate({})];
+  for (const [msg, mid] of sent.map((m, i) => [m, [1, 60, 62, 9999][i]])) {
+    const h = checkFrame(msg, `flow ${mid}`);
     assert.deepEqual([h.mid, h.revision, h.length], [mid, 1, 20]);
   }
-  const h = checkFrame(driver.frame(18, '007'), 'driver 0018');
-  assert.equal(h.length, EXPECTED_LENGTH[18]);
+  const cmd = (await jsonata(COMMAND_JSONATA).evaluate({ command: 'selectPset', pset: 7 })).frame;
+  assert.equal(checkFrame(cmd, 'flow 0018').length, EXPECTED_LENGTH[18]);
 });
 
 /* ---------------------------------------------------------------------------------------------------------------
@@ -289,7 +297,7 @@ test('driver copy: the gateway driver\'s MID 0061 table, framing and parser agre
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opspec-'));
 let sim;
 before(async () => { sim = await main({ env: { STATE_FILE: path.join(tmp, 'c.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, protocolPort: 0 }); });
-after(async () => { await sim.server.close(); await sim.shutdown(); fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(DRV_TMP, { recursive: true, force: true }); });
+after(async () => { await sim.server.close(); await sim.shutdown(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 /* a raw client: write exact bytes, receive every message exactly as sent (NUL included) */
 function rawClient() {
