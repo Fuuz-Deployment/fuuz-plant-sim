@@ -1845,7 +1845,7 @@
   "payload": {
    "device": "simsFoodPlantOpcua",
    "subscription": "Filler_ProdProcessedCount",
-   "routingKey": "mfgx.tenant.tenant.deviceSubscription.opcua.opcuaClient.simsFoodPlantOpcua.plant-sim-gateway.nodeValues.sims.simsFoodPlantOpcua.Filler_ProdProcessedCount",
+   "routingKey": "mfgx.tenant.tenant.deviceSubscription.opcua.opcuaClient.simsFoodPlantOpcua.sims-gateway.nodeValues.sims.simsFoodPlantOpcua.Filler_ProdProcessedCount",
    "topic": null,
    "value": 1452,
    "payload": 1452,

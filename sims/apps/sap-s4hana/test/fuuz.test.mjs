@@ -27,7 +27,7 @@ test('the package: one HTTP Client device on the gateway, nine work flows, 14 sa
   assert.deepEqual(p.devices.map(d => [d.id, d.deviceDriverId]), [['simsSapS4', 'HTTPClient']]);
   assert.equal(p.devices[0].configuration.baseUrl, 'http://172.30.0.123:8000');
   assert.equal(p.devices[0].configuration.headers.Authorization, 'Basic ' + Buffer.from('RFC_FUUZ:x').toString('base64'));
-  assert.deepEqual(p.links, [{ id: 'plant-sim-gateway.simsSapS4', deviceGatewayId: 'plant-sim-gateway', deviceId: 'simsSapS4' }]);
+  assert.deepEqual(p.links, [{ id: 'sims-gateway.simsSapS4', deviceGatewayId: 'sims-gateway', deviceId: 'simsSapS4' }]);
   assert.equal(p.flows.length, Object.keys(WORK).length + 14 + 1);
   assert.equal(Object.keys(WORK).length, 9);
   for (const f of p.flows) {

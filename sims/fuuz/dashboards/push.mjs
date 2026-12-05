@@ -24,12 +24,12 @@ const SERVER = argv[0] && !argv[0].startsWith('--') ? argv[0] : 'fuuz-reactinfuu
 const only = argv.includes('--only') ? argv[argv.indexOf('--only') + 1] : null;
 const devOnly = argv.includes('--device') ? argv[argv.indexOf('--device') + 1] : null;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sims-push-'));
-/* per tenant: the ControlLogix has its own gateway (sims-logix-gateway) in the build tenant, but sits on plant-sim-gateway in MES ISA 95 */
+/* per tenant: the ControlLogix has its own gateway (sims-logix-gateway) in the build tenant; in MES ISA 95 it sits on sims-gateway */
 /* the torque station's TCP Socket device was created from the gateway UI in MES ISA 95 (a generated id), and sits on
    sims-logix-gateway in the build tenant */
 const TORQUE_95 = 'cmx3xxm7x1ccd013pdxfm4slw';
 const OVERRIDE = /mesIsa95/.test(SERVER)
-  ? { simsLogixL83e: { gateway: 'plant-sim-gateway' }, simsTorqueSt10: { healthDevice: TORQUE_95, streamDevice: TORQUE_95, streams: [{ device: TORQUE_95, subscription: 'sims.simsTorqueSt10.results' }] } }
+  ? { simsLogixL83e: { gateway: 'sims-gateway' }, simsTorqueSt10: { healthDevice: TORQUE_95, streamDevice: TORQUE_95, streams: [{ device: TORQUE_95, subscription: 'sims.simsTorqueSt10.results' }] } }
   : { simsTorqueSt10: { gateway: 'sims-logix-gateway' } };
 const inTenant = d => (OVERRIDE[d.device] ? { ...d, ...OVERRIDE[d.device] } : d);
 let n = 0;

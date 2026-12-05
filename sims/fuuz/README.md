@@ -1,7 +1,7 @@
 # Fuuz packages for the simulators
 
 Each simulator that connects to Fuuz through a native gateway driver has its own Fuuz package. Install a package in
-any tenant whose device gateway (id `plant-sim-gateway`) can reach that simulator on the `plant-floor` network, and the
+any tenant whose device gateway (id `sims-gateway`) can reach that simulator on the `plant-floor` network, and the
 gateway starts reading it, with no other setup.
 
 | Package | Simulator | Device (driver) | Subscriptions |
@@ -27,12 +27,12 @@ its Modbus TCP EPMS gateway plus an edge flow polling Prometheus for the GPUs), 
 historian's 10 Hz raw data every 5 minutes and stores only the aggregates in Fuuz, in the `SimsEdgeAggregate` data
 model the package ships.
 
-Each package holds the device, its link to `plant-sim-gateway` and its subscriptions. These packages have no flows, so
+Each package holds the device, its link to `sims-gateway` and its subscriptions. These packages have no flows, so
 they need no module. The data appears on the subscriptions' topics; in Fuuz, watch it in **Event Explorer**, or
 listen to it from any flow with a Device Subscription node.
 
 ## Prerequisites in the target tenant
-- A device gateway with id **`plant-sim-gateway`** on the `plant-floor` network. A gateway registers itself when you
+- A device gateway with id **`sims-gateway`** on the `plant-floor` network. A gateway registers itself when you
   pair it, so it can't ship in a package. The packages' linter options therefore ignore the gateway dependency checks
   (`MissingModelDependency` and `MissingDataDependency`), and every other check stays on. To test in a second tenant,
   pair [../apps/mtconnect-cnc/fuuz/test-gateway](../apps/mtconnect-cnc/fuuz/test-gateway/docker-compose.yml).
@@ -67,7 +67,7 @@ To change what a package selects, edit `packages.json`. The subscription keys ar
 
 ## What each package installs
 
-- The device, its link to `plant-sim-gateway` and its subscriptions (which publish every scan).
+- The device, its link to `sims-gateway` and its subscriptions (which publish every scan).
 - A live dashboard with three tabs (Dashboard, Native, Event Console): screen, route and module, plus the shared
   `simsDeviceDashboard` render flow and the Native tab's flows (`simsNativeSeed` and `<device>Live`), all in module
   `simsShared` or the package's own. See [dashboards/](dashboards/README.md) and [native/](native/).
@@ -87,14 +87,14 @@ subscriptions with `createDeviceSubscription` (`node ../tools/fuuz-wire.mjs --on
 
 ## Another gateway id
 
-A gateway's id is fixed when it is paired, so a tenant whose gateway is not `plant-sim-gateway` needs the packages
+A gateway's id is fixed when it is paired, so a tenant whose gateway is not `sims-gateway` needs the packages
 rebuilt for its id. Three tools, all in this folder:
 
 | Tool | What it does |
 |---|---|
 | `gateway.mjs` | `SIMS_GATEWAY=<id>` makes every build that reads its `config.json` through it (Labels, Historian, S/4HANA; Bootcamp 301 keeps its own copy) and the Bootcamp course text name that gateway. Unset, nothing changes. |
 | `lib/canvas-page.mjs` | A canvas screen that shows one HTML page in a frame and lets it call an API flow through a hidden bridge (Text input, Flow Button with its inline flow, reply field), styled with the dashboards' shared-ui kit. Used by Label Designs (and, as a copy, the Bootcamp 301 screens), because build.mfgx does not run React sandbox screens. |
-| `retarget-gateway.mjs` | Copies exported `.fuuz` files with `plant-sim-gateway` and `sims-logix-gateway` replaced by the new id. Same name and version, so later upgrades apply. `--drop-models` leaves out records another package already installed. |
+| `retarget-gateway.mjs` | Copies exported `.fuuz` files with `sims-gateway` (and the older `plant-sim-gateway` and `sims-logix-gateway`) replaced by the new id. Same name and version, so later upgrades apply. `--drop-models` leaves out records another package already installed. |
 | `tenant-emit.mjs` | For packages with no `.fuuz` export yet: one GraphQL document per build (`<name>.graphql` + `.variables.json`) to run in the tenant's API Explorer, plus `<name>.datamodels.json` for the MCP data model tool. Keep its output outside the repository: device headers carry the simulators' passwords. |
 
 ```powershell
@@ -148,7 +148,7 @@ packages now include the Native flows too (before, their Native tab had no live 
 
 ControlLogix 1.3.0 is built and exported from mesIsa88Development (2026-12-02, linter clean): it describes that
 tenant's setup (its own `sims-logix-gateway` and the 10 s `simsLogixL83eSlow` scan group); in mesIsa95 the ControlLogix
-sits on `plant-sim-gateway`, so the same selections don't exist there. In mesIsa88Development the definition is
+sits on `sims-gateway`, so the same selections don't exist there. In mesIsa88Development the definition is
 `plantSimControlLogixEtherNetIp` (it came from an install), so build with
 `node package.mjs --only simsLogix --definition simsLogix=plantSimControlLogixEtherNetIp --emit <dir> --versions-only`.
 Its screens pass the newer (2026.12) screen validator there.

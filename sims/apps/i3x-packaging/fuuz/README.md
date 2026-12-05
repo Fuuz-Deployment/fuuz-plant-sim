@@ -22,7 +22,7 @@ a device subscription (dashboards, Event Console). Same pattern as `apps/ai-data
 |---|---|
 | Devices | `simsI3xLine3` (HTTPClient, `http://172.30.0.71:8000`; requests go to `/v1/…`, because the client resolves a leading-slash path against the host), `simsI3xIngestServer` (HTTPServer, port 5743), `simsI3xIngestClient` (HTTPClient, `http://127.0.0.1:5743`) |
 | Subscription | `sims.simsI3xIngestServer.line3` (httpEndpoint `/i3x/line3`) |
-| Flow | `simsI3xPoll` (Edge, module `simsI3x`), bound as `plant-sim-gateway.simsI3xPoll` |
+| Flow | `simsI3xPoll` (Edge, module `simsI3x`), bound as `sims-gateway.simsI3xPoll` |
 | Dashboard | screen `plantSimI3XPackagingLineDashboard`, route `simsI3xDashboard`, in the shared Plant Simulators role |
 
 The two HTTP Client devices show "404" as their gateway status: the status check requests the base URL itself, which

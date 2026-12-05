@@ -168,7 +168,7 @@ The GS1 company prefix is `0614141`, the example prefix from the GS1 specificati
 
 ## Exercise: wire a simulator to a label
 
-The gateway `plant-sim-gateway` and the simulator devices come from the simulator packages. The learner creates the following:
+The gateway `sims-gateway` and the simulator devices come from the simulator packages. The learner creates the following:
 
 1. **Printer device** (Devices, then New). The flows only need the device id; `printerPrintRaw` sends the raw ZPL.
 
@@ -178,11 +178,11 @@ The gateway `plant-sim-gateway` and the simulator devices come from the simulato
    | Name | `Labels: Zebra line printer 1 (raw TCP 9100)` |
    | Driver | **TCP Printer** (`tcpPrinter`, driver type `printer`) |
    | Configuration | `{ "host": "<printer IP or hostname>", "port": 9100 }` |
-   | Gateway | Link the device to `plant-sim-gateway`, which must reach the printer on port 9100 |
+   | Gateway | Link the device to `sims-gateway`, which must reach the printer on port 9100 |
 
    With no physical printer, any TCP listener on port 9100 will take the job. For example, a Zebra emulator, or `nc -l 9100 > label.zpl` on a host the gateway can reach.
 
-2. **Device subscriptions** on `plant-sim-gateway`. The id is `sims.<device>.<key>`; the key is what a design's trigger names. Alternatively, run `subscriptions.graphql` from `--emit`.
+2. **Device subscriptions** on `sims-gateway`. The id is `sims.<device>.<key>`; the key is what a design's trigger names. Alternatively, run `subscriptions.graphql` from `--emit`.
 
    | Id | Type | Configuration |
    |---|---|---|

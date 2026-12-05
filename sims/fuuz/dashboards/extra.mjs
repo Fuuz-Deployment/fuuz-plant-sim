@@ -2,7 +2,7 @@
  * extra.mjs: dashboard layouts for the energy, i3X and S7 simulators. Same shape as devices.mjs (which appends
  * these to DEVICES); kept apart like factories.mjs.
  */
-const G = 'plant-sim-gateway';
+const G = 'sims-gateway';
 const GREEN = '#2e7d32', AMBER = '#ed6c02', RED = '#d32f2f', BLUE = '#0288d1', GREY = '#757575', TEAL = '#00897b';
 
 /* ── energy (Modbus TCP): MSB-1 main incomer (Link150 + PM5560, unit 1) and the Line 3 filler drive (ACS880) ── */

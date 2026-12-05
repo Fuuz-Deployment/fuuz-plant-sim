@@ -38,8 +38,8 @@ function upsert(f, note) {
   console.log('flow', f.header.name + ':', out.trim().split('\n')[0].slice(0, 120));
   if (id) { console.log('  deploy', call('system_deploy_app_component_version', { componentType: 'dataFlow', versionId: id, forceStopPreviousVersions: true }).trim().split('\n')[0]); }
 }
-/* the ControlLogix sits on plant-sim-gateway in MES ISA 95, on its own gateway with sims.logix.* subscriptions in the build tenant */
-const TENANT = /mesIsa95/.test(SERVER) ? { simsLogixL83e: { gateway: 'plant-sim-gateway', subscriptionPrefix: null } } : {};
+/* the ControlLogix sits on sims-gateway in MES ISA 95, on its own gateway with sims.logix.* subscriptions in the build tenant */
+const TENANT = /mesIsa95/.test(SERVER) ? { simsLogixL83e: { gateway: 'sims-gateway', subscriptionPrefix: null } } : {};
 
 if (process.argv.includes('--records')) {
   const r = records();

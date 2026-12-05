@@ -41,6 +41,8 @@ test('the proxy answers every name the gateway builds and forwards to the real h
   assert.match(cf, /tls internal \{\n\t\tget_certificate http http:\/\/127\.0\.0\.1:2021\/no-cert\n\t\}/);
   assert.match(cf, /http:\/\/127\.0\.0\.1:2021 \{\n\trespond 204\n\}/);
   assert.match(cf, /reverse_proxy https:\/\/api-box\.example\.ts\.net/);
+  /* a dead pooled upstream connection must fail, not hang the gateway's sync after a restart */
+  assert.match(cf, /dial_timeout 10s\n\t+response_header_timeout 60s\n\t+keepalive 30s/);
   assert.match(cf, /handle \/subscription\*/, 'Socket.IO on the internal host goes to the API host');
   assert.match(cf, /reverse_proxy https:\/\/box\.example\.ts\.net/);
   assert.equal(hostsFile(s, '172.30.0.241').trim().split('\n').slice(1).join('|'),

@@ -4,7 +4,7 @@
  *
  *   node retarget-gateway.mjs --gateway <id> --out <dir> [--from <id,id>] [--drop-models <Model,Model>] <file.fuuz> [...]
  *
- * The packages bind their devices to `plant-sim-gateway` (ControlLogix 1.3.0: `sims-logix-gateway`): the DeviceGatewayDevice ids and links, the
+ * The packages bind their devices to `sims-gateway` (exports from before 2026-12-05: `plant-sim-gateway`; ControlLogix 1.3.0: `sims-logix-gateway`): the DeviceGatewayDevice ids and links, the
  * subscriptions' deviceGatewayDeviceId, and the dashboards' topic bindings and texts. A gateway's id is set when
  * it is paired, and a tenant can't rename it, so a tenant with another gateway id needs these copies. Every
  * occurrence of those ids (`--from`, default both) in definition.json and package-data.json becomes the new id; the package
@@ -63,7 +63,7 @@ const opt = f => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : null);
 const gateway = opt('--gateway');
 const out = opt('--out');
 const DROP = (opt('--drop-models') || '').split(',').filter(Boolean);
-const FROM = (opt('--from') || 'plant-sim-gateway,sims-logix-gateway').split(',').filter(Boolean);
+const FROM = (opt('--from') || 'sims-gateway,plant-sim-gateway,sims-logix-gateway').split(',').filter(Boolean);
 const files = argv.filter((a, i) => !a.startsWith('--') && !['--gateway', '--out', '--from', '--drop-models'].includes(argv[i - 1]));
 if (!gateway || !out || files.length === 0) {
   console.error('usage: node retarget-gateway.mjs --gateway <id> --out <dir> <file.fuuz> [...]');

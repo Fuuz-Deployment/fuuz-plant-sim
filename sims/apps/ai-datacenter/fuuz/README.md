@@ -19,7 +19,7 @@ The live dashboard (`/simsAidc/plantSimAiDataCenterDashboard`, sims/fuuz/dashboa
 |---|---|
 | Devices | `simsAidcModbus` (modbusTCP, `ai-datacenter:502`), `simsAidcPrometheus` (HTTPClient, `http://ai-datacenter:9090`), `simsAidcIngestServer` (HTTPServer :5742), `simsAidcIngestClient` (HTTPClient → 127.0.0.1:5742) |
 | Subscriptions | `sims.simsAidcModbus.{site,cduA,cduB,upsA,upsB,plant,racks,crahs,setpoints}` (modbusValues, `continuousValues: true`), `sims.simsAidcIngestServer.gpu` (httpEndpoint) |
-| Flow | `simsAidcPoll` (Edge, module `simsAidc`), bound as `plant-sim-gateway.simsAidcPoll` |
+| Flow | `simsAidcPoll` (Edge, module `simsAidc`), bound as `sims-gateway.simsAidcPoll` |
 | Dashboard | screen `plantSimAiDataCenterDashboard`, route `simsAidcDashboard`, in the shared Plant Simulators role |
 
 The Modbus device is also listed in `sims/tools/fuuz-wire.mjs` (imported from `build.mjs`, one definition).

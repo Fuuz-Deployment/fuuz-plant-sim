@@ -73,7 +73,15 @@ export function cloudHosts(s) {
 export const NO_CERT = 'http://127.0.0.1:2021/no-cert';
 const site = (names, body) => `${names.join(', ')} {\n\ttls internal {\n\t\tget_certificate http ${NO_CERT}\n\t}\n${body}}\n`;
 const noCertSite = 'http://127.0.0.1:2021 {\n\trespond 204\n}\n';
-const upstream = host => `\treverse_proxy https://${host} {\n\t\theader_up Host ${host}\n\t\ttransport http {\n\t\t\ttls_server_name ${host}\n\t\t}\n\t}\n`;
+/* Timeouts, so a dead upstream connection fails instead of hanging the gateway. Restarting the gateway mid-request left
+   Caddy holding a pooled connection that never answered: the gateway's next sync waited on it forever, at "Beginning
+   gateway configuration synchronization", until the proxy was restarted. Idle connections are dropped after 30 s, a
+   request that gets no response headers in 60 s fails (the gateway retries), and a connect gives up after 10 s.
+   Socket.IO's websocket is not affected: its upgrade answers at once, and the timeout covers only the headers. */
+export const UPSTREAM_TIMEOUTS = Object.freeze({ dial: '10s', responseHeader: '60s', keepalive: '30s' });
+const upstream = host => `\treverse_proxy https://${host} {\n\t\theader_up Host ${host}\n\t\ttransport http {\n\t\t\ttls_server_name ${host}\n`
+  + `\t\t\tdial_timeout ${UPSTREAM_TIMEOUTS.dial}\n\t\t\tresponse_header_timeout ${UPSTREAM_TIMEOUTS.responseHeader}\n`
+  + `\t\t\tkeepalive ${UPSTREAM_TIMEOUTS.keepalive}\n\t\t}\n\t}\n`;
 
 export function caddyfile(s) {
   const head = `# Written by the sims gateway console (${s.mode} mode). Edit on its Fuuz connection page, not here.\n{\n\tlocal_certs\n\tskip_install_trust\n}\n\n`;

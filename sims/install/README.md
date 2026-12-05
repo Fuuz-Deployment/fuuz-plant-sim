@@ -124,8 +124,9 @@ To move, set the repository's Actions variables `SIMS_RELEASE_REPO` and `SIMS_IM
 
 ## Before customers can use it
 
-- **The Fuuz packages** must bind their devices to `sims-gateway` (the development tenant's are bound to
-  `plant-sim-gateway`), and their `.fuuz` downloads go in `FUUZ_PACKAGE_URL`.
+- **The Fuuz packages** are built for `sims-gateway` (since 2026-12-05; `fuuz/retarget-gateway.mjs` converts older
+  exports made for `plant-sim-gateway`). They still have to be exported again, and their `.fuuz` downloads go in
+  `FUUZ_PACKAGE_URL`.
 - **Next to the dev stack.** The install composes join `plant-floor` at the fixed addresses the packages' devices use
   and publish the dev stack's host ports, so they can't run on a PC that runs the plant-sims stack.
 - **Not yet tested:** the Docker-install branches on a clean Windows, macOS and Linux machine. Signed installers come

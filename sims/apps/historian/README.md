@@ -118,7 +118,7 @@ packages reach their on-premise systems:
 |---|---|
 | Name / id | `simsHistorian` |
 | Driver | **HTTP Client** (`HTTPClient`) |
-| Gateway | `plant-sim-gateway` |
+| Gateway | `sims-gateway` |
 | `baseUrl` | `http://172.30.0.124:9000` |
 | `headers` | `{ "Authorization": "Basic YWRtaW46cXVlc3Q=", "Accept": "application/json" }` (`admin:quest`) |
 

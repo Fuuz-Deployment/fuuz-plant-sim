@@ -222,3 +222,20 @@ test('parseChain reads mode from a live listing', () => {
   assert.deepEqual(parseChain(l), { rules: [`-A ${CHAIN} -o lo -j RETURN`, `-A ${CHAIN} -p tcp -j REJECT --reject-with tcp-reset`], mode: 'reject' });
   assert.equal(parseChain('').mode, null);
 });
+
+test('the console exits when the gateway restart leaves it with loopback only', async () => {
+  const { hasNetwork, watchNamespace } = await import('../src/server.mjs');
+  const lo = { lo: [{ address: '127.0.0.1', internal: true }] };
+  const up = { ...lo, eth0: [{ address: '172.30.0.240', internal: false }] };
+  assert.equal(hasNetwork(up), true);
+  assert.equal(hasNetwork(lo), false);
+  assert.equal(watchNamespace({ ifaces: () => lo }), null, 'no network at start (tests, a laptop): no watch');
+  let now = up, exited = 0;
+  const t = watchNamespace({ ifaces: () => now, everyMs: 5, exit: () => { exited++; }, log: () => {} });
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(exited, 0, 'still on the network');
+  now = lo;
+  await new Promise(r => setTimeout(r, 40));
+  assert.equal(exited, 1, 'exits once, after two missed checks');
+  clearInterval(t);
+});

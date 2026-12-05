@@ -15,7 +15,7 @@
  */
 import { allPoints } from '../../apps/ai-datacenter/src/points.mjs';
 
-const G = 'plant-sim-gateway';
+const G = 'sims-gateway';
 const AIDC_POINTS = allPoints();
 /* MUI palette, as the platform's React screens use */
 const GREEN = '#2e7d32', AMBER = '#ed6c02', RED = '#d32f2f', BLUE = '#0288d1', GREY = '#757575', PURPLE = '#3949ab', TEAL = '#00897b';

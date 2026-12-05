@@ -14,6 +14,7 @@
  * in-memory iptables model; production uses child_process.execFile on iptables / ip6tables.
  */
 import http from 'node:http';
+import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { lookup } from 'node:dns/promises';
 import { createBufferMonitor } from './buffer.mjs';
@@ -214,4 +215,23 @@ export async function main() {
   console.log(n.buffer.file ? '[netctl] store-and-forward queue: ' + n.buffer.file : '[netctl] GATEWAY_DATA_DIR not set: /buffer reports unavailable');
   http.createServer(n.handler).listen(port, '0.0.0.0', () => console.log('[netctl] listening on :' + port + ' (page: /ui)'));
   for (const sig of ['SIGTERM', 'SIGINT']) { process.on(sig, () => process.exit(0)); }
+  watchNamespace();
+}
+
+/* The console lives in the gateway's network namespace (network_mode service:gateway). A plain `docker restart` of the
+   gateway gives the gateway a new namespace and leaves this process in the old one, with only loopback: port 4860 is
+   gone and the WAN cut acts on nothing. Compose restarts the console itself (depends_on restart: true), Docker does not.
+   So: when every interface but loopback has gone for two checks in a row, exit, and the restart policy starts the
+   console again inside the gateway's current namespace. Off when the console started without a network (tests, a
+   laptop) or with NETNS_WATCH=0. */
+export const hasNetwork = ifaces => Object.entries(ifaces || {}).some(([, addrs]) => (addrs || []).some(a => !a.internal));
+export function watchNamespace({ ifaces = () => os.networkInterfaces(), everyMs = 10000, exit = () => process.exit(1), log = console.error } = {}) {
+  if (process.env.NETNS_WATCH === '0' || !hasNetwork(ifaces())) { return null; }
+  let misses = 0;
+  const t = setInterval(() => {
+    misses = hasNetwork(ifaces()) ? 0 : misses + 1;
+    if (misses >= 2) { clearInterval(t); log('[netctl] lost the gateway\'s network (the gateway restarted?): exiting so Docker starts the console again in its namespace'); exit(); }
+  }, everyMs);
+  t.unref();
+  return t;
 }

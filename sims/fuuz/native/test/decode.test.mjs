@@ -28,7 +28,7 @@ test('decode.js is ES5: no arrows, let/const, template literals or Date calls', 
 });
 
 test('OPC UA: { value, nodeId } -> key from the topic, number value, labeled', () => {
-  const r = decodeNode(dev('simsFoodPlantOpcua'), { ...H, topic: 'mfgx.tenant.x.deviceSubscription.opcua.opcuaClient.simsFoodPlantOpcua.plant-sim-gateway.nodeValues.sims.simsFoodPlantOpcua.CIP_ReturnConductivity', value: { value: 0.349999994039536, nodeId: 'ns=1;s=X' } });
+  const r = decodeNode(dev('simsFoodPlantOpcua'), { ...H, topic: 'mfgx.tenant.x.deviceSubscription.opcua.opcuaClient.simsFoodPlantOpcua.sims-gateway.nodeValues.sims.simsFoodPlantOpcua.CIP_ReturnConductivity', value: { value: 0.349999994039536, nodeId: 'ns=1;s=X' } });
   assert.equal(r.rows.length, 1);
   assert.equal(r.rows[0].id, 'CIP_ReturnConductivity');
   assert.equal(r.rows[0].num, 0.349999994039536);
@@ -46,7 +46,7 @@ test('Logix: value as a string -> number; state maps to its label', () => {
 });
 
 test('i3X HTTP endpoint: every value, quality per asset and the snapshot summary', () => {
-  const r = decodeNode(dev('simsI3xLine3'), { topic: 'mfgx.tenant.x.deviceSubscription.server.HTTPServer.simsI3xIngestServer.plant-sim-gateway.httpEndpoint.sims.simsI3xIngestServer.line3',
+  const r = decodeNode(dev('simsI3xLine3'), { topic: 'mfgx.tenant.x.deviceSubscription.server.HTTPServer.simsI3xIngestServer.sims-gateway.httpEndpoint.sims.simsI3xIngestServer.line3',
     value: { body: { status: 'ok', values: { 'line.oee': 92.7, 'filler.state': 'Execute' }, quality: { line: 'Good', filler: 'Good' } }, query: {}, parameters: {} } });
   const by = Object.fromEntries(r.rows.map(x => [x.id, x]));
   assert.equal(by['line.oee'].num, 92.7);
@@ -55,7 +55,7 @@ test('i3X HTTP endpoint: every value, quality per asset and the snapshot summary
 });
 
 test('AI data center: GPU summary from the HTTP stream', () => {
-  const r = decodeNode(dev('simsAidcModbus'), { topic: 'mfgx.tenant.x.deviceSubscription.server.HTTPServer.simsAidcIngestServer.plant-sim-gateway.httpEndpoint.sims.simsAidcIngestServer.gpu',
+  const r = decodeNode(dev('simsAidcModbus'), { topic: 'mfgx.tenant.x.deviceSubscription.server.HTTPServer.simsAidcIngestServer.sims-gateway.httpEndpoint.sims.simsAidcIngestServer.gpu',
     value: { body: { status: 'success', gpus: { temp: [70] }, summary: { gpusReporting: 288, powerKw: 271.7, tempMax: 77 } } } });
   const by = Object.fromEntries(r.rows.map(x => [x.id, x]));
   assert.equal(by['g:powerKw'].num, 271.7);
@@ -63,7 +63,7 @@ test('AI data center: GPU summary from the HTTP stream', () => {
 });
 
 test('MQTT UNS: the topic becomes a uns:<area>/<device>/<metric> key', () => {
-  const r = decodeNode(dev('simsMqttFactory'), { topic: 'mfgx.tenant.x.deviceSubscription.mqtt.mqttClient.simsMqttFactory.plant-sim-gateway.mqttTopics.sims.simsMqttFactory.uns',
+  const r = decodeNode(dev('simsMqttFactory'), { topic: 'mfgx.tenant.x.deviceSubscription.mqtt.mqttClient.simsMqttFactory.sims-gateway.mqttTopics.sims.simsMqttFactory.uns',
     value: { topic: 'acme/detroit/molding/IMM-01/cycleTime', message: '{"value":31.2,"quality":"Good"}' } });
   assert.ok(r.rows.some(x => x.id === 'uns:molding/IMM-01/cycleTime' && x.num === 31.2));
 });
@@ -74,7 +74,7 @@ test('Modbus register block: derived words, 32-bit floats and bits (both live an
   const words = Array.from({ length: 40 }, () => 0);
   const f = ds.find(x => x.float);
   if (f) { const b = Buffer.alloc(4); b.writeFloatBE(12.5); const hi = b.readUInt16BE(0), lo = b.readUInt16BE(2); const cd = f.order ? f.order === 'cdab' : true; words[f.i] = cd ? lo : hi; words[f.i + 1] = cd ? hi : lo; }
-  const live = decodeNode(d, { topic: 'mfgx.x.deviceSubscription.modbus.modbusTCP.simsDistilleryModbus.plant-sim-gateway.modbusValues.sims.simsDistilleryModbus.' + blk, value: { values: words } });
+  const live = decodeNode(d, { topic: 'mfgx.x.deviceSubscription.modbus.modbusTCP.simsDistilleryModbus.sims-gateway.modbusValues.sims.simsDistilleryModbus.' + blk, value: { values: words } });
   if (f) { const row = live.rows.find(x => x.id === f.key); assert.ok(row, 'float key decoded'); assert.equal(row.num, +(12.5 * (f.scale || 1)).toFixed(4)); }
   const ctx = vm.createContext({ JSON, Math });
   vm.runInContext(DECODE_JS, ctx);
@@ -105,7 +105,7 @@ test('every dashboard device gets a native tab and a live flow', () => {
 });
 
 test('Open Protocol results: the JSON tightening flattens into r:<field> keys', () => {
-  const r = decodeNode(dev('simsTorqueSt10'), { topic: 'mfgx.tenant.x.deviceSubscription.tcp.tcpSocket.simsTorqueSt10.plant-sim-gateway.tcpSocketReceiveData.sims.simsTorqueSt10.results',
+  const r = decodeNode(dev('simsTorqueSt10'), { topic: 'mfgx.tenant.x.deviceSubscription.tcp.tcpSocket.simsTorqueSt10.sims-gateway.tcpSocketReceiveData.sims.simsTorqueSt10.results',
     value: { mid: '0061', tighteningId: 410, status: 'NOK', torque: 22.71, angle: 41, torqueResult: 'High', vin: '1FTFW1E50PFA00417' } });
   const by = Object.fromEntries(r.rows.map(x => [x.id, x]));
   assert.equal(by['r:torque'].value, '22.71 Nm');

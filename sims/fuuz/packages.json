@@ -1,6 +1,6 @@
 {
   "$comment": "Fuuz packages for the equipment simulators that use a native gateway driver. The records are the ones tools/fuuz-wire.mjs creates (stable ids); a package selects them by id in the tenant you build it in. Each needs a device gateway with id `gateway` on the plant-floor network. Generate with `node package.mjs`.",
-  "gateway": "plant-sim-gateway",
+  "gateway": "sims-gateway",
   "packages": [
     {
       "id": "simsFoodPlant",
