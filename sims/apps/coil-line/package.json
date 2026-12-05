@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node src/main.mjs",
-    "test": "node --test --test-reporter=spec --test-concurrency=1 --test-timeout=300000 \"test/*.test.mjs\"",
+    "test": "node --test --test-force-exit --test-reporter=spec --test-concurrency=1 --test-timeout=300000 \"test/*.test.mjs\"",
     "make-presets": "node scripts/make-presets.mjs",
     "snapshot-original": "node scripts/snapshot-original.mjs S"
   },

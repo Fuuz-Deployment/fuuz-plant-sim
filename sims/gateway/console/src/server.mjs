@@ -14,6 +14,8 @@
  * in-memory iptables model; production uses child_process.execFile on iptables / ip6tables.
  */
 import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { lookup } from 'node:dns/promises';
@@ -46,12 +48,26 @@ export function createNetctl({
   log = console, now = () => new Date(),
   cloudHosts = process.env.CLOUD_HOSTS || '', resolve = undefined,
   buffer = createBufferMonitor(),
-  proxy = null
+  proxy = null,
+  /* where a pending auto-restore is kept, so a console restart during a drill does not leave the WAN cut for good */
+  restoreFile = process.env.PROXY_CONFIG_DIR ? path.join(process.env.PROXY_CONFIG_DIR, 'wan-restore.json') : null,
+  fsx = fs
 } = {}) {
   /* the fixed CLOUD_HOSTS plus whatever the proxy settings route to Fuuz right now */
   const cutList = () => [...new Set([...parseCloudHosts(cloudHosts), ...(proxy ? proxy.cloudHosts() : [])])];
   const st = { state: 'up', mode: null, since: now().toISOString(), ipv6: 'unknown', autoRestoreAt: null, lastError: null, changes: 0, cloud: [], cloudUnresolved: [] };
   let autoTimer = null;
+  const saveRestore = at => {
+    if (!restoreFile) { return; }
+    try { if (at) { fsx.writeFileSync(restoreFile, JSON.stringify({ autoRestoreAt: at })); } else { fsx.rmSync(restoreFile, { force: true }); } }
+    catch (e) { log.warn?.('[netctl] could not keep the auto-restore time: ' + e.message); }
+  };
+  function armRestore(at) {
+    const ms = Math.max(0, new Date(at).getTime() - now().getTime());
+    st.autoRestoreAt = at;
+    autoTimer = setTimeout(() => { log.log?.('[netctl] auto-restore'); apply({ state: 'up' }); }, ms);
+    autoTimer.unref?.();
+  }
   let queue = Promise.resolve();
   const serial = fn => (queue = queue.then(fn, fn));        /* one change at a time */
 
@@ -102,6 +118,10 @@ export function createNetctl({
       const l = await exec(bins[4], ['-w', '-S', CHAIN]);
       st.state = 'down';
       st.mode = parseChain(l.stdout).mode;
+      /* cut with an auto-restore before this console restarted: keep the promise */
+      let at = null;
+      try { at = restoreFile && JSON.parse(fsx.readFileSync(restoreFile, 'utf8')).autoRestoreAt; } catch { at = null; }
+      if (at && !autoTimer && !Number.isNaN(new Date(at).getTime())) { armRestore(at); log.log?.('[netctl] WAN is cut; auto-restore at ' + at); }
     } else {
       st.state = 'up';
       st.mode = null;
@@ -112,7 +132,7 @@ export function createNetctl({
 
   function apply(req) {
     return serial(async () => {
-      clearTimeout(autoTimer); autoTimer = null; st.autoRestoreAt = null;
+      clearTimeout(autoTimer); autoTimer = null; st.autoRestoreAt = null; saveRestore(null);
       try {
         if (req.state === 'down') {
           /* resolve while the WAN is still up (DNS may itself be cut afterwards) */
@@ -124,9 +144,8 @@ export function createNetctl({
           if (st.state !== 'down' || st.mode !== req.mode) { st.since = now().toISOString(); st.changes++; }
           st.state = 'down'; st.mode = req.mode;
           if (req.autoRestoreSec) {
-            st.autoRestoreAt = new Date(now().getTime() + req.autoRestoreSec * 1000).toISOString();
-            autoTimer = setTimeout(() => { log.log?.('[netctl] auto-restore'); apply({ state: 'up' }); }, req.autoRestoreSec * 1000);
-            autoTimer.unref?.();
+            armRestore(new Date(now().getTime() + req.autoRestoreSec * 1000).toISOString());
+            saveRestore(st.autoRestoreAt);
           }
           log.log?.(`[netctl] WAN DOWN (${req.mode})`);
         } else {
@@ -140,6 +159,8 @@ export function createNetctl({
       } catch (e) {
         st.lastError = { at: now().toISOString(), message: e.message };
         log.error?.('[netctl] ' + e.message);
+        /* half done (IPv4 cut, IPv6 failed, say): report what is really in place, not what was asked */
+        try { await sync(); } catch { /* keep the first error */ }
         throw e;
       }
       return status();
@@ -158,12 +179,15 @@ export function createNetctl({
     const url = new URL(req.url, 'http://x');
     const send = (code, obj) => {
       res.writeHead(code, {
-        'content-type': 'application/json', 'cache-control': 'no-store',
-        'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PUT,OPTIONS', 'access-control-allow-headers': 'content-type'
+        /* no CORS headers: only the console's own page (same origin) calls this API, and `*` would let any web page the
+           user opens re-point the gateway's Fuuz traffic or cut its WAN */
+        'content-type': 'application/json', 'cache-control': 'no-store'
       });
       res.end(code === 204 ? undefined : JSON.stringify(obj));
     };
     if (req.method === 'OPTIONS') { return send(204); }
+    /* a write from another site's page (a form or a text/plain fetch needs no preflight) carries its Origin: refuse it */
+    if (req.method !== 'GET' && !sameOrigin(req)) { return send(403, { error: 'cross-site request refused: use the console page, or a client that sends no Origin' }); }
     let body = '';
     req.on('data', c => { body += c; if (body.length > 10000) { req.destroy(); } });
     req.on('end', async () => {
@@ -224,6 +248,12 @@ export async function main() {
    So: when every interface but loopback has gone for two checks in a row, exit, and the restart policy starts the
    console again inside the gateway's current namespace. Off when the console started without a network (tests, a
    laptop) or with NETNS_WATCH=0. */
+/* a request with no Origin (curl, the gateway, scripts) or with the console's own host as its Origin */
+export const sameOrigin = req => {
+  const o = req.headers?.origin;
+  if (!o) { return true; }
+  try { return new URL(o).host === req.headers?.host; } catch { return false; }
+};
 export const hasNetwork = ifaces => Object.entries(ifaces || {}).some(([, addrs]) => (addrs || []).some(a => !a.internal));
 export function watchNamespace({ ifaces = () => os.networkInterfaces(), everyMs = 10000, exit = () => process.exit(1), log = console.error } = {}) {
   if (process.env.NETNS_WATCH === '0' || !hasNetwork(ifaces())) { return null; }

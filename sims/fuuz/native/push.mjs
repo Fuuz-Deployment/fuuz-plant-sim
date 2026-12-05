@@ -4,7 +4,7 @@
  * MCP server (tools/mcp-call.mjs reads the server's URL and auth from ~/.claude.json; nothing is printed).
  *
  *   node native/push.mjs <mcpServer> <gateway> [--create]
- *     e.g. node native/push.mjs fuuz-reactinfuuz-mesIsa95 sims-gateway
+ *     e.g. node native/push.mjs <your-mcp-server> sims-gateway
  *
  * The screen and the live flow name the gateway explicitly: the platform rejects a wildcard gateway in a
  * subscription binding key ("Unable to create a handler for the given binding key").

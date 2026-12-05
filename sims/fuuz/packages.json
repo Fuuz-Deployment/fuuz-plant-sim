@@ -67,7 +67,6 @@
         "plc",
         "simulator"
       ],
-      "gateway": "sims-logix-gateway",
       "subscriptionPrefix": "sims.logix",
       "native": {
         "flows": [

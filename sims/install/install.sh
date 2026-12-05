@@ -141,11 +141,13 @@ use_project() {
 }
 compose() { $DOCKER compose -p "$P_NAME" -f "$P_DIR/docker-compose.yml" "$@"; }
 running() { [ -n "$($DOCKER ps -q --filter "$P_LABEL")" ]; }
+# a container of the project that is not running (after a Docker restart, say): the stack needs `up` again
+stopped() { [ -n "$($DOCKER ps -aq --filter "$P_LABEL" --filter status=exited --filter status=created --filter status=dead)" ]; }
 # the shared projects the installed simulators still need
 needed() { installed | while read -r id; do sim_line "$id" | cut -d'|' -f5 | tr ' ' '\n'; done | grep . | sort -u || true; }
 start_shared() {  # id what: start a shared project (the gateway, the broker) unless it is already running
   use_project "$1"
-  if [ -f "$P_DIR/docker-compose.yml" ] && running; then step "$P_TITLE"; ok running; return 0; fi
+  if [ -f "$P_DIR/docker-compose.yml" ] && running && ! stopped; then step "$P_TITLE"; ok running; return 0; fi
   step "Starting the $2"
   check_ports
   get_compose                          # the current stack definition (a failed or older install may have left another)
@@ -181,7 +183,9 @@ size() { awk -v b="$1" 'BEGIN { if (b >= 1073741824) printf "%.1f GB", b / 10737
 get_compose() {
   mkdir -p "$P_DIR"
   if [ -n "$P_LOCAL" ]; then cp "$P_LOCAL" "$P_DIR/docker-compose.yml"
-  else curl -fsSL -o "$P_DIR/docker-compose.yml" "$BASE_URL/$P_ASSET" || fail "Could not download $BASE_URL/$P_ASSET. Check the internet connection and try again."; fi
+  else   # to a temp file first, so a failed download never leaves a broken compose
+    curl -fsSL -o "$P_DIR/docker-compose.yml.download" "$BASE_URL/$P_ASSET" && mv -f "$P_DIR/docker-compose.yml.download" "$P_DIR/docker-compose.yml"       || { rm -f "$P_DIR/docker-compose.yml.download"; fail "Could not download $BASE_URL/$P_ASSET. Check the internet connection and try again."; }
+  fi
   ok "$P_DIR/docker-compose.yml"
 }
 check_ports() {
@@ -206,7 +210,8 @@ wait_http() {  # url what [tries]
 }
 ensure_network() {
   if ! $DOCKER network inspect plant-floor >/dev/null 2>&1; then
-    $DOCKER network create --subnet 172.30.0.0/24 plant-floor >/dev/null || fail 'Could not create the Docker network plant-floor (172.30.0.0/24). Another network may use that range: docker network ls'
+    # (another installer may have created it meanwhile)
+    $DOCKER network create --subnet 172.30.0.0/24 plant-floor >/dev/null 2>&1 || $DOCKER network inspect plant-floor >/dev/null 2>&1 || fail 'Could not create the Docker network plant-floor (172.30.0.0/24). Another network may use that range: docker network ls'
     ok 'network plant-floor created'
   else ok 'network plant-floor'; fi
 }
@@ -400,6 +405,9 @@ else  # Linux, no engine
   ok 'Docker running'
 fi
 $DOCKER compose version >/dev/null 2>&1 || fail 'Docker Compose v2 ("docker compose") is missing. Install the docker-compose-plugin package and run this installer again.'
+# the gateway stack restarts its console with the gateway (depends_on restart: true): Compose 2.17 or newer
+CV="$($DOCKER compose version --short 2>/dev/null | sed 's/^v//')"
+case "$CV" in 0.*|1.*|2.[0-9]|2.[0-9].*|2.1[0-6]|2.1[0-6].*) fail "Docker Compose $CV is too old (2.17 or newer is needed). Update Docker (the docker-compose-plugin package) and run this installer again." ;; esac
 
 # ── 3. the shared gateway ──────────────────────────────────────────────────────────────────────
 use_project gateway

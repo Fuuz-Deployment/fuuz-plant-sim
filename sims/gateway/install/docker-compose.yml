@@ -75,9 +75,11 @@ services:
     hostname: sims-gateway
     command: /fuuzdevicegateway/fuuzdevicegateway
     stop_grace_period: 60s
+    # this computer only: the gateway UI pairs the gateway to a Fuuz account, and the console changes where the gateway sends
+    # its Fuuz traffic and cuts its WAN. SIMS_BIND=0.0.0.0 opens both to the network (a lab machine reached remotely).
     ports:
-      - "${GATEWAY_PORT:-5990}:${GATEWAY_PORT:-5990}"
-      - "${CONSOLE_PORT:-4860}:4860"        # the console (shares this network namespace), not the gateway UI
+      - "${SIMS_BIND:-127.0.0.1}:${GATEWAY_PORT:-5990}:${GATEWAY_PORT:-5990}"
+      - "${SIMS_BIND:-127.0.0.1}:${CONSOLE_PORT:-4860}:4860"        # the console (shares this network namespace), not the gateway UI
     environment:
       NODE_ENV: production
       NODE_EXTRA_CA_CERTS: /proxy-data/caddy/pki/authorities/local/root.crt

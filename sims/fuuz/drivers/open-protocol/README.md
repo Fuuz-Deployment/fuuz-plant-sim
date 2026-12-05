@@ -7,8 +7,8 @@ custom gateway code.
 | Flow | Type | What it does |
 |---|---|---|
 | `simsTorqueOpenProtocol` | Edge, bound to the gateway | The session. The device names it as its `dataFlowId`. On every connect it sends MID 0001 (start), after the start acknowledge MID 0060 (subscribe to tightening results), and after each result MID 0062 (acknowledge). |
-| `simsTorqueKeepAlive` | Edge, bound to the gateway | Sends MID 9999 every 10 s through the device's `tcpWrite` function, so an idle station keeps the session. Without it the controller closes a silent client after 15 s. |
-| `simsTorqueCommand` | System | Sends a command through `tcpWrite`. |
+| `simsTorqueKeepAlive` | Edge, bound to the gateway | Writes every 10 s through the device's `tcpWrite` function, so an idle station keeps the session (the controller closes a client silent for 15 s): MID 0060 on the minute, MID 9999 in between. A live session answers the 0060 with "subscription exists"; a session that never started answers "not started", and the session flow then starts it. |
+| `simsTorqueCommand` | System | Sends a command through `tcpWrite`. Out-of-range values are refused, never truncated. |
 
 All three are built by [`flows.mjs`](flows.mjs).
 

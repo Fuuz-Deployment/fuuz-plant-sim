@@ -69,7 +69,7 @@ if (!gateway || !out || files.length === 0) {
   console.error('usage: node retarget-gateway.mjs --gateway <id> --out <dir> <file.fuuz> [...]');
   process.exit(2);
 }
-if (!/^[A-Za-z0-9_-]+$/.test(gateway)) { console.error(`gateway id ${gateway}: letters, digits, - and _ only`); process.exit(2); }
+if (!/^[A-Za-z0-9_-]+$/.test(gateway) || FROM.some(f => !/^[A-Za-z0-9_-]+$/.test(f))) { console.error(`gateway id ${gateway}: letters, digits, - and _ only`); process.exit(2); }
 fs.mkdirSync(out, { recursive: true });
 
 for (const file of files) {
@@ -80,7 +80,11 @@ for (const file of files) {
     if (!f) { throw new Error(`${file}: no ${name}, not a .fuuz package`); }
     const text = f.data.toString('utf8');
     let next = text;
-    for (const from of FROM) { n += next.split(from).length - 1; next = next.split(from).join(gateway); }
+    /* whole ids only, in one pass: a new id that contains an old one (sims-gateway-2) is never retargeted again, and an
+       id that merely contains one (my-sims-gateway) is left alone. Ids are letters, digits, - and _; a topic or record
+       id puts a dot or a quote around them. */
+    const re = new RegExp(`(?<![A-Za-z0-9_-])(?:${[...FROM].sort((a, b) => b.length - a.length).join('|')})(?![A-Za-z0-9_-])`, 'g');
+    next = next.replace(re, m => (m === gateway ? m : (n++, gateway)));
     const doc = JSON.parse(next);
     if (DROP.length && name === 'definition.json') {
       doc.packageDefinitionSelections = doc.packageDefinitionSelections.filter(x => !DROP.includes(x.modelName));

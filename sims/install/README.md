@@ -101,7 +101,8 @@ Installed to `%LOCALAPPDATA%\FuuzSims\<sim | gateway | broker>` (Windows) or `~/
 ## Ports
 
 Each simulator keeps the host ports of the development stack (PLAN.md § 5); `-List` and the tables in the installers
-have them. The gateway uses 5990 and the console 4860; the broker 1883 and 9001.
+have them. The gateway uses 5990 and the console 4860; the broker 1883 and 9001. The gateway UI and the console answer on this computer only
+(`127.0.0.1`); set `SIMS_BIND=0.0.0.0` in the gateway's environment to reach them from another machine.
 
 ## Releasing
 
@@ -125,8 +126,14 @@ To move, set the repository's Actions variables `SIMS_RELEASE_REPO` and `SIMS_IM
 ## Before customers can use it
 
 - **The Fuuz packages** are built for `sims-gateway` (since 2026-12-05; `fuuz/retarget-gateway.mjs` converts older
-  exports made for `plant-sim-gateway`). They still have to be exported again, and their `.fuuz` downloads go in
-  `FUUZ_PACKAGE_URL`.
+  exports made for `plant-sim-gateway` or `sims-logix-gateway`). They still have to be exported again, with a new
+  version each (customers of 0.2.0 already imported the current versions, bound to the old gateways), and their
+  `.fuuz` downloads go in `FUUZ_PACKAGE_URL`.
+- **Sims with no Fuuz package yet:** `coil-line` and `ecoat-line` (their Connect pages name packages still to build),
+  and `openprotocol-torque`, `omron-nx` and `zpl-printer` (no package name). Build them, or leave these sims out of
+  the customer list, before release.
+- **ghcr.io packages start private.** The release job stops before publishing until every image it names can be
+  pulled without signing in: make each new package public, then run the job again.
 - **Next to the dev stack.** The install composes join `plant-floor` at the fixed addresses the packages' devices use
   and publish the dev stack's host ports, so they can't run on a PC that runs the plant-sims stack.
 - **Not yet tested:** the Docker-install branches on a clean Windows, macOS and Linux machine. Signed installers come

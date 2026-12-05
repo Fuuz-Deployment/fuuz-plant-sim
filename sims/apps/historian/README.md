@@ -134,8 +134,8 @@ own gateway device (for example `FV1.Temperature`, Modbus input register 1102, f
 `modbus-distillery`) on a schedule and pass it to `simsHistorianWrite` with `site: "BARDSTOWN"`; finally read it back
 with `simsHistorianHistory` (`source: "fuuz"`) next to the feeder's own values.
 
-**Other routes.** The gateway catalog also lists a **`questdb` driver** (type timeseries; installed in this repo's
-`plant-sim-gateway` as of 2026-11-29, see [SIMULATOR-OPPORTUNITIES.md](../../SIMULATOR-OPPORTUNITIES.md) and
+**Other routes.** The gateway catalog also lists a **`questdb` driver** (type timeseries; installed on the development
+gateway as of 2026-11-29, see [SIMULATOR-OPPORTUNITIES.md](../../SIMULATOR-OPPORTUNITIES.md) and
 `contracts/questdb-notes.md` at the repo root): configuration `server`, `ilpPort` 9000, `pgPort` 8812, `user`,
 `password`, `tls`, with a query function over PostgreSQL wire (`$1…$n` parameters) and a line-protocol write. Point it
 at `172.30.0.124` with `admin` / `quest` and it reads this historian too; its request and answer shapes are not

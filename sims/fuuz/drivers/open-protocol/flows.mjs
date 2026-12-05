@@ -8,9 +8,13 @@
  *                             connect                     -> MID 0001 Communication start
  *                             MID 0002 start acknowledge  -> MID 0060 subscribe to last tightening result
  *                             MID 0061 tightening result  -> MID 0062 acknowledge
+ *                             MID 0004 refusing 0060/0062 -> MID 0001 (the session never started; not for 09, "subscribed")
  *                             anything else               -> nothing (null: the driver writes nothing back)
- *   simsTorqueKeepAlive     Edge, bound to the gateway: MID 9999 every 10 s through the device's tcpWrite function, so
- *                           an idle station (tool disabled, line stopped) does not drop the session after 15 s.
+ *                           Only whole frames count (their 4-digit length matches), so half of a frame split across two
+ *                           chunks is never answered as another MID.
+ *   simsTorqueKeepAlive     Edge, bound to the gateway: a write every 10 s through the device's tcpWrite function, so an
+ *                           idle station (tool disabled, line stopped) does not drop the session after 15 s. MID 0060 on
+ *                           the minute (it starts a session that never started, see above), MID 9999 in between.
  *   simsTorqueCommand       System: sends a command to the controller through tcpWrite. Payload, one of
  *                             { "command": "disableTool" }                  MID 0042
  *                             { "command": "enableTool" }                   MID 0043
@@ -46,10 +50,20 @@ export const HANDSHAKE_JSONATA = `(
   ${FRAME_FN};
   $v := data.value;
   ($not($exists($v)) or $v = null or $v = "") ? $frame("0001") : (
-    $frames := $filter($split($base64decode($v), "\\u0000"), function($f) { $length($replace($f, /^[\\r\\n]+/, "")) >= 20 });
-    $mids := $frames.$substring($replace($, /^[\\r\\n]+/, ""), 4, 4);
-    $out := $join($map($mids, function($m) { $m = "0002" ? $frame("0060") : $m = "0061" ? $frame("0062") : "" }));
-    $out = "" ? null : $out
+    /* whole frames only: the 4-digit length must match, so the tail of a frame split across two chunks is never taken
+       for a frame of its own */
+    $whole := function($f) { $contains($f, /^\\d{4}/) ? $number($substring($f, 0, 4)) = $length($f) : false };
+    $frames := $filter($map($split($base64decode($v), "\\u0000"), function($f) { $replace($f, /^[\\r\\n]+/, "") }), $whole);
+    $reply := function($f) { (
+      $m := $substring($f, 4, 4);
+      $m = "0002" ? $frame("0060") : $m = "0061" ? $frame("0062")
+        /* MID 0004 refusing a subscribe or an acknowledge (anything but 09, "subscription exists"): the session never
+           started (a missed 0001, or the flow not loaded yet at connect). Start it: 0001, then 0002 brings the 0060. */
+        : ($m = "0004" and $substring($f, 20, 4) in ["0060", "0062"] and $substring($f, 24, 2) != "09") ? $frame("0001")
+        : ""
+    ) };
+    $out := $join($map($frames, $reply));
+    ($exists($out) and $out != "") ? $out : null
   )
 )`;
 
@@ -58,9 +72,20 @@ export const COMMAND_JSONATA = `(
   ${FRAME_FN};
   $pad := function($n, $w) { $substring("000000" & $string($n), -$w) };
   $c := command;
+  /* a whole number in range, or an error: never a value truncated or padded into another one the controller accepts */
+  $int := function($v, $name, $lo, $hi) { (
+    $n := $type($v) = "number" ? $v : ($type($v) = "string" and $contains($v, /^\\d+$/)) ? $number($v) : null;
+    ($n != null and $n = $floor($n) and $n >= $lo and $n <= $hi) ? $n : $error($name & " must be a whole number from " & $lo & " to " & $hi)
+  ) };
   $mid := $c = "disableTool" ? "0042" : $c = "enableTool" ? "0043" : $c = "selectPset" ? "0018" : $c = "batchSize" ? "0019"
-    : $exists(mid) ? $pad($number(mid), 4) : $error("command must be disableTool, enableTool, selectPset or batchSize, or give mid (and data)");
-  $data := $c = "selectPset" ? $pad(pset, 3) : $c = "batchSize" ? $pad(pset, 3) & $pad(size, 2) : $c ? "" : data;
+    : $exists(command) ? $error("command must be disableTool, enableTool, selectPset or batchSize, or give mid (and data)")
+    : $exists(mid) ? $pad($int(mid, "mid", 1, 9999), 4) : $error("command must be disableTool, enableTool, selectPset or batchSize, or give mid (and data)");
+  $data := $c = "selectPset" ? $pad($int(pset, "pset", 1, 999), 3)
+    : $c = "batchSize" ? $pad($int(pset, "pset", 1, 999), 3) & $pad($int(size, "size", 0, 99), 2)
+    : $c ? ""
+    : $not($exists(data)) ? ""
+    : ($type(data) = "string" and $contains(data, /^[ -~]*$/)) ? data
+    : $error("data must be printable ASCII text: the MID's data field exactly as the controller expects it");
   { "mid": $mid, "frame": $frame($mid, $data) }
 )`;
 
@@ -84,8 +109,15 @@ export function handshakeFlow({ moduleId = 'simsTorque', trace = false } = {}) {
 }
 
 export function keepAliveFlow({ moduleId = 'simsTorque', deviceId = OP_DEVICE, everyS = 10 } = {}) {
-  const extra = Math.floor(60 / everyS) - 1;
-  const nodes = [{ id: 'sched', name: 'Every minute', type: 'cronSchedule', logging: LOG, data: { schedule: '* * * * *', payload: {}, nextNodes: extra > 0 ? ['try', 'wait1'] : ['try'] } }];
+  if (!(everyS >= 1 && everyS < 15)) { throw new Error('everyS must be under 15: the controller closes a client silent for 15 s'); }
+  /* the minute's own write plus enough delays that no gap, the last one before the next minute included, exceeds everyS */
+  const extra = Math.ceil(60 / everyS) - 1;
+  /* on the minute, MID 0060 instead of 9999: a started session answers 0004 "subscription exists" (ignored), one that never
+     started answers 0004 "not started" and the session flow starts it (MID 0001). A 9999 is only echoed, so it would keep
+     a session that never started open for good. */
+  const nodes = [{ id: 'sched', name: 'Every minute', type: 'cronSchedule', logging: LOG, data: { schedule: '* * * * *', payload: {}, nextNodes: extra > 0 ? ['trySub', 'wait1'] : ['trySub'] } },
+    { id: 'trySub', name: 'Try', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['writeSub'], catchNextNodes: [] } },
+    writeNode('writeSub', 'MID 0060 (subscribe, or start a session that never started)', deviceId, `(${FRAME_FN}; $frame("0060"))`)];
   for (let k = 1; k <= extra; k++) { nodes.push({ id: `wait${k}`, name: `+${k * everyS} s`, type: 'delay', logging: LOG, data: { delay: everyS * 1000, nextNodes: k < extra ? ['try', `wait${k + 1}`] : ['try'] } }); }
   nodes.push(
     /* while the socket is down tcpWrite fails; the driver reconnects on its own */

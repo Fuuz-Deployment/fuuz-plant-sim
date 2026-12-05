@@ -38,7 +38,7 @@ services:
       # health endpoint (:9003, "Status: Healthy") for the healthcheck below
       QDB_HTTP_MIN_ENABLED: "true"
       QDB_HTTP_MIN_NET_BIND_TO: "0.0.0.0:9003"
-      # about 400 MB instead of about 600 MB (sims/install/TEST-RUN-2026-12-02.md, T7)
+      # about 400 MB instead of about 600 MB (measured in the 2026-12-02 install test run)
       JVM_PREPEND: ${HISTORIAN_JVM:--Xms128m -Xmx384m}
     ports:
       - "${HISTORIAN_HTTP_PORT:-9124}:9000"

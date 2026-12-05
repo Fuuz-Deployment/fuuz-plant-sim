@@ -239,3 +239,35 @@ test('the console exits when the gateway restart leaves it with loopback only', 
   assert.equal(exited, 1, 'exits once, after two missed checks');
   clearInterval(t);
 });
+
+test('writes from another site are refused; the console page and Origin-less clients are not', async () => {
+  const { sameOrigin } = await import('../src/server.mjs');
+  assert.equal(sameOrigin({ headers: { host: 'localhost:4860' } }), true, 'curl, scripts: no Origin');
+  assert.equal(sameOrigin({ headers: { host: 'localhost:4860', origin: 'http://localhost:4860' } }), true, 'the console page');
+  assert.equal(sameOrigin({ headers: { host: 'localhost:4860', origin: 'https://evil.example' } }), false);
+  assert.equal(sameOrigin({ headers: { host: 'localhost:4860', origin: 'null' } }), false, 'a sandboxed or file: page');
+});
+
+test('a console restart during a timed cut keeps the auto-restore; a failed IPv6 step reports the real state', async () => {
+  const m = createModel();
+  const files = new Map();
+  const fsx = { writeFileSync: (f, d) => files.set(f, String(d)), readFileSync: f => { if (!files.has(f)) { throw new Error('ENOENT'); } return files.get(f); }, rmSync: f => files.delete(f) };
+  const a = createNetctl({ exec: m.exec, bins, log: quiet, restoreFile: 'wan-restore.json', fsx });
+  await a.apply({ state: 'down', mode: 'drop', autoRestoreSec: 1 });
+  assert.ok(files.has('wan-restore.json'), 'the restore time is kept');
+  /* the console restarts: a new process finds the rules and the time, and restores on schedule */
+  const b = createNetctl({ exec: m.exec, bins, log: quiet, restoreFile: 'wan-restore.json', fsx });
+  await b.sync();
+  assert.equal(b.state.state, 'down');
+  assert.ok(b.state.autoRestoreAt, 'auto-restore armed again');
+  await new Promise(r => setTimeout(r, 1300));
+  assert.equal(b.state.state, 'up', 'restored by the new console');
+  assert.ok(!files.has('wan-restore.json'), 'nothing pending once restored');
+
+  /* ip6tables refuses: IPv4 is cut, so the state must say down, not up */
+  const m2 = createModel();
+  const exec = (bin, args) => (bin === 'ip6tables' && args.includes('-A') ? Promise.resolve({ code: 1, stdout: '', stderr: 'no REJECT target' }) : m2.exec(bin, args));
+  const c = createNetctl({ exec, bins, log: quiet });
+  await assert.rejects(c.apply({ state: 'down', mode: 'drop' }), /no REJECT target/);
+  assert.equal(c.state.state, 'down', 'IPv4 is cut: reported as down');
+});

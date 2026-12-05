@@ -86,3 +86,38 @@ test('against the simulator: a driver-like client is started, subscribed, kept a
   try { await got; } finally { sock.destroy(); }
   assert.ok(seen.includes('0002') && seen.includes('0061') && seen.includes('9999'), seen.join(','));
 });
+
+test('recovery and edge cases: a session that never started is started; split frames are not misread; bad commands fail', async () => {
+  const { error0004 } = await import('../../../../apps/openprotocol-torque/src/server/openprotocol.mjs');
+  /* the keep-alive's MID 0060 on a session that never started: 0004 not started (97) -> start it */
+  assert.equal(await run(b64(error0004(60, 97))), frame(1));
+  assert.equal(await run(b64(error0004(62, 97))), frame(1));
+  /* a live session: "subscription exists" is ignored, and so is a refused 0001 (no loop) */
+  assert.equal(await run(b64(error0004(60, 9))), null);
+  assert.equal(await run(b64(error0004(1, 96))), null);
+  /* a 0061 split across two chunks: neither half is a frame, so nothing is answered for either (no false 0060 or 0062) */
+  const r = result0061(RES);
+  for (const cut of [10, 30, 128, 136, 159, 166]) {
+    if (cut >= r.length) { continue; }
+    assert.equal(await run(b64(r.slice(0, cut))), null, `head of a split at ${cut}`);
+    assert.equal(await run(b64(r.slice(cut))), null, `tail of a split at ${cut}`);
+  }
+  assert.equal(await run(b64('\u0000')), null, 'nothing but a NUL: null, not undefined');
+  assert.equal(await run(b64('junk')), null);
+  /* commands: out of range or not whole numbers are refused, never truncated into another valid value */
+  for (const bad of [{ command: 'selectPset', pset: 1007 }, { command: 'selectPset', pset: 7.5 }, { command: 'selectPset', pset: -7 },
+    { command: 'selectPset' }, { command: 'selectPset', pset: 'abc' }, { command: 'batchSize', pset: 7, size: 100 }, { command: 'batchSize', pset: 7 },
+    { mid: 10000 }, { mid: '19', data: 704 }, { mid: '19', data: 'é' }]) {
+    await assert.rejects(command(bad), e => /must be/.test(e.message), JSON.stringify(bad));
+  }
+  assert.deepEqual(await command({ command: 'selectPset', pset: '12' }), { mid: '0018', frame: frame(18, '012') }, 'digits as text are fine');
+  assert.deepEqual(await command({ mid: 43 }), { mid: '0043', frame: frame(43) });
+  /* keep-alive: the minute sends 0060, the delays 9999; no gap over everyS, whatever everyS */
+  const k = keepAliveFlow();
+  assert.equal(await jsonata(k.nodes.find(n => n.id === 'writeSub').data.requestTransform.data).evaluate({}), frame(60));
+  for (const s of [5, 7, 10, 11, 13, 14]) {
+    const waits = keepAliveFlow({ everyS: s }).nodes.filter(n => n.id.startsWith('wait')).length;
+    assert.ok(60 - waits * s <= s, `everyS ${s}: last gap ${60 - waits * s} s`);
+  }
+  assert.throws(() => keepAliveFlow({ everyS: 20 }), /under 15/);
+});

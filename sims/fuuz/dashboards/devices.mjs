@@ -99,7 +99,7 @@ export const DEVICES = [
     ]
   },
   {
-    package: 'simsLogix', module: 'simsLogix', screenId: 'plantSimControlLogixDashboard', device: 'simsLogixL83e', gateway: 'sims-logix-gateway', driverType: 'plc', driver: 'ethernetIpPlc', subType: 'tagValues',
+    package: 'simsLogix', module: 'simsLogix', screenId: 'plantSimControlLogixDashboard', device: 'simsLogixL83e', gateway: G, driverType: 'plc', driver: 'ethernetIpPlc', subType: 'tagValues',
     /* two scan groups on one PLC: simsLogixL83e (1 s) and simsLogixL83eSlow (10 s, set point and recipe); both publish on change */
     streams: [{ device: 'simsLogixL83e' }, { device: 'simsLogixL83eSlow' }],
     screen: 'Plant Sim ControlLogix Dashboard', route: 'ControlLogix Dashboard', icon: 'plc',

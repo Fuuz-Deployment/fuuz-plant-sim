@@ -52,6 +52,23 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
+# Run as a scriptblock (the one-liner), `exit` would close the user's own PowerShell window, and with it the output. So the
+# one-liner runs this script again as a file in a child PowerShell, in the same window, and returns its exit code.
+if (-not $PSCommandPath -and -not $env:FUUZ_SIMS_CHILD) {
+  $tmp = Join-Path $env:TEMP 'FuuzSims-install.ps1'
+  Set-Content -Path $tmp -Value $MyInvocation.MyCommand.ScriptBlock.ToString() -Encoding UTF8
+  $pass = @()
+  foreach ($k in $PSBoundParameters.Keys) {
+    $v = $PSBoundParameters[$k]
+    if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v) { $pass += "-$k" } } else { $pass += "-$k"; $pass += "$v" }
+  }
+  $env:FUUZ_SIMS_CHILD = '1'
+  try { & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $tmp @pass } finally { Remove-Item Env:FUUZ_SIMS_CHILD -ErrorAction SilentlyContinue }
+  $global:LASTEXITCODE = $LASTEXITCODE
+  return
+}
+if ($Sim) { $Sim = $Sim.ToLower() }
+
 # ── the simulators ─────────────────────────────────────────────────────────────────────────────
 # ui: the simulator UI port (the Connect page); ports: every host port the compose publishes;
 # short: the name in its Windows launcher, Install-<short>.cmd
@@ -191,7 +208,7 @@ function Get-Needed { return @(Get-Installed | ForEach-Object { $Sims[$_].Needs 
 # start a shared project (the gateway, the broker) unless it is already running
 function Start-Shared([string]$id, [string]$what) {
   $sp = Get-Project $id
-  if ((Test-Path (Join-Path $sp.Dir 'docker-compose.yml')) -and (Test-Running $sp)) { Step $sp.Title; Ok 'running'; return $false }
+  if ((Test-Path (Join-Path $sp.Dir 'docker-compose.yml')) -and (Test-Running $sp) -and -not (Test-Stopped $sp)) { Step $sp.Title; Ok 'running'; return $false }
   Step "Starting the $what"
   Test-Ports $sp
   Get-Compose $sp                     # the current stack definition (a failed or older install may have left another)
@@ -206,6 +223,8 @@ function Compose($p, [string[]]$a) {
 }
 function Get-Label($p) { "label=com.docker.compose.project=$($p.Name)" }
 function Test-Running($p) { return (@(& docker ps -q --filter (Get-Label $p)).Count -gt 0) }
+# a container of the project that is not running (after a Docker restart, say): the stack needs `up` again
+function Test-Stopped($p) { return (@(& docker ps -aq --filter (Get-Label $p) --filter status=exited --filter status=created --filter status=dead).Count -gt 0) }
 function Get-Installed { return @($Sims.Keys | Where-Object { (Test-Path (Join-Path (Join-Path $Root $_) 'docker-compose.yml')) -or @(& docker ps -aq --filter "label=com.docker.compose.project=fuuz-sim-$_").Count }) }
 # the image ids a project's containers run, to remove the ones an update or uninstall leaves behind
 function Get-ProjectImages($p) {
@@ -254,8 +273,8 @@ function Get-Compose($p) {
   $compose = Join-Path $p.Dir 'docker-compose.yml'
   if ($p.Local) { Copy-Item -Force $p.Local $compose }
   else {
-    try { Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$($p.Asset)" -OutFile $compose }
-    catch { Fail "Could not download $BaseUrl/$($p.Asset) : $($_.Exception.Message). Check the internet connection (and proxy) and try again." }
+    try { Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$($p.Asset)" -OutFile "$compose.download"; Move-Item -Force "$compose.download" $compose }
+    catch { Remove-Item -Force "$compose.download" -ErrorAction SilentlyContinue; Fail "Could not download $BaseUrl/$($p.Asset) : $($_.Exception.Message). Check the internet connection (and proxy) and try again." }
   }
   Ok $compose
 }
@@ -268,7 +287,14 @@ function Test-Ports($p) {
 function Wait-Http([string]$url, [string]$what, [int]$tries = 60) {
   Write-Host -NoNewline "    waiting for $what"
   for ($i = 0; $i -lt $tries; $i++) {
-    try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Uri $url; if ($r.StatusCode -lt 500) { Write-Host ''; return $true } } catch { }
+    # any HTTP answer below 500 counts (a sign-in page too), read from the headers alone: QuestDB's / holds the connection
+    # open, so Invoke-WebRequest (which reads the whole body, and throws on a 4xx) never sees it
+    $code = 0; $req = [System.Net.HttpWebRequest]::Create($url); $req.Timeout = 3000; $req.AllowAutoRedirect = $false
+    try { $res = $req.GetResponse(); $code = [int]$res.StatusCode }
+    catch [System.Net.WebException] { if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode } }
+    catch { }
+    finally { $req.Abort() }
+    if ($code -gt 0 -and $code -lt 500) { Write-Host ''; return $true }
     Write-Host -NoNewline '.'
     Start-Sleep -Seconds 2
   }
@@ -287,7 +313,8 @@ function Remove-Shortcuts($p) {
 function Ensure-Network {
   $null = Quiet docker network inspect plant-floor
   if ($LASTEXITCODE -ne 0) {
-    & docker network create --subnet 172.30.0.0/24 plant-floor | Out-Null
+    $null = Quiet docker network create --subnet 172.30.0.0/24 plant-floor
+    if ($LASTEXITCODE -ne 0) { $null = Quiet docker network inspect plant-floor }    # created by another installer meanwhile?
     if ($LASTEXITCODE -ne 0) { Fail 'Could not create the Docker network plant-floor (172.30.0.0/24). Another network may use that range: docker network ls' }
     Ok 'network plant-floor created'
   } else { Ok 'network plant-floor' }
@@ -500,7 +527,7 @@ if (Test-DockerEngine) {
 
   if ($restart) {
     # continue after the restart, by itself
-    $self = $MyInvocation.MyCommand.Path
+    $self = if ($env:FUUZ_SIMS_CHILD) { $null } else { $PSCommandPath }    # the one-liner's copy in TEMP is not kept
     $cmd = if ($self) { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$self`" -Sim $Sim" }
            else { "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"& ([scriptblock]::Create((irm '$BaseUrl/install.ps1'))) -Sim $Sim`"" }
     Set-ItemProperty -Path $ResumeKey -Name $ResumeName -Value $cmd
@@ -517,8 +544,10 @@ if (Test-DockerEngine) {
 }
 Remove-ItemProperty -Path $ResumeKey -Name $ResumeName -ErrorAction SilentlyContinue
 
-$null = Quiet docker compose version
+$cv = Quiet docker compose version --short
 if ($LASTEXITCODE -ne 0) { Fail 'Docker Compose v2 ("docker compose") is missing. Update Docker and run this installer again.' }
+# the gateway stack restarts its console with the gateway (depends_on restart: true): Compose 2.17 or newer
+if ("$cv" -match '^v?(\d+)\.(\d+)' -and ([int]$Matches[1] -lt 2 -or ([int]$Matches[1] -eq 2 -and [int]$Matches[2] -lt 17))) { Fail "Docker Compose $cv is too old (2.17 or newer is needed). Update Docker Desktop and run this installer again." }
 $osType = Quiet docker info --format '{{.OSType}}'
 if ($osType -ne 'linux') { Fail 'Docker is in Windows-containers mode. Right-click the Docker icon, choose "Switch to Linux containers...", and run this installer again.' }
 

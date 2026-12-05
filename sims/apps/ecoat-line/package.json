@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node src/main.mjs",
-    "test": "node --test --test-reporter=spec --test-timeout=120000 \"test/*.test.mjs\"",
+    "test": "node --test --test-force-exit --test-reporter=spec --test-timeout=120000 \"test/*.test.mjs\"",
     "make-preset": "node scripts/make-preset.mjs",
     "vendor-planner": "node scripts/vendor-planner.mjs"
   },

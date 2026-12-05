@@ -76,9 +76,10 @@ const noCertSite = 'http://127.0.0.1:2021 {\n\trespond 204\n}\n';
 /* Timeouts, so a dead upstream connection fails instead of hanging the gateway. Restarting the gateway mid-request left
    Caddy holding a pooled connection that never answered: the gateway's next sync waited on it forever, at "Beginning
    gateway configuration synchronization", until the proxy was restarted. Idle connections are dropped after 30 s, a
-   request that gets no response headers in 60 s fails (the gateway retries), and a connect gives up after 10 s.
+   request that gets no response headers in 120 s fails (the gateway retries; generous, so a slow but working sync or
+   upload is never cut), and a connect gives up after 10 s.
    Socket.IO's websocket is not affected: its upgrade answers at once, and the timeout covers only the headers. */
-export const UPSTREAM_TIMEOUTS = Object.freeze({ dial: '10s', responseHeader: '60s', keepalive: '30s' });
+export const UPSTREAM_TIMEOUTS = Object.freeze({ dial: '10s', responseHeader: '120s', keepalive: '30s' });
 const upstream = host => `\treverse_proxy https://${host} {\n\t\theader_up Host ${host}\n\t\ttransport http {\n\t\t\ttls_server_name ${host}\n`
   + `\t\t\tdial_timeout ${UPSTREAM_TIMEOUTS.dial}\n\t\t\tresponse_header_timeout ${UPSTREAM_TIMEOUTS.responseHeader}\n`
   + `\t\t\tkeepalive ${UPSTREAM_TIMEOUTS.keepalive}\n\t\t}\n\t}\n`;
@@ -110,11 +111,14 @@ export function createProxyStore({ dir = process.env.PROXY_CONFIG_DIR || '', pro
   function write(s) {
     if (!dir) { throw new Error('PROXY_CONFIG_DIR is not set: the console cannot change the proxy here'); }
     fsx.mkdirSync(dir, { recursive: true });
-    /* hosts first: a proxy site without its DNS name is harmless, a DNS name without a site is not */
-    fsx.writeFileSync(path.join(dir, 'Caddyfile.next'), caddyfile(s));
-    fsx.writeFileSync(path.join(dir, 'hosts'), hostsFile(s, proxyIp));
-    fsx.renameSync(path.join(dir, 'Caddyfile.next'), path.join(dir, 'Caddyfile'));
-    fsx.writeFileSync(file, JSON.stringify(s, null, 2) + '\n');
+    /* a proxy site without its DNS name is harmless, a DNS name without a site is not (TLS alert): so the sites go live
+       first when names are added (proxy mode), and last when they are removed (direct). Each file is swapped in whole,
+       so Caddy and CoreDNS never read half of one. */
+    const put = (name, text) => { const f = path.join(dir, name); fsx.writeFileSync(f + '.next', text); fsx.renameSync(f + '.next', f); };
+    const sites = () => put('Caddyfile', caddyfile(s));
+    const names = () => put('hosts', hostsFile(s, proxyIp));
+    if (s.mode === 'proxy') { sites(); names(); } else { names(); sites(); }
+    put('settings.json', JSON.stringify(s, null, 2) + '\n');
   }
   return {
     get: () => ({ ...settings, names: proxiedNames(settings), cloudHosts: cloudHosts(settings), proxyIp, writable: Boolean(dir) }),

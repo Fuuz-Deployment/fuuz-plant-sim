@@ -31,22 +31,25 @@ The gateway trusts Caddy's CA through `NODE_EXTRA_CA_CERTS`; the stack starts th
 A WAN cut also blocks the proxied hosts, so "cut the uplink" cuts a proxied Fuuz too. Without `PROXY_CONFIG_DIR`
 (the older root stack) the page shows the settings read-only and `PUT /proxy` answers 400.
 
-## WAN cut (the store-and-forward demo, PLAN §9)
+## WAN cut (the store-and-forward demo)
 
-netctl began as a small sidecar for the store-and-forward demo. It runs **inside the Fuuz gateway's
+The console runs **inside the Fuuz gateway's
 network namespace** (`network_mode: service:gateway`, `cap_add: [NET_ADMIN]`). When you cut the WAN, it
 drops (or rejects) every packet the gateway sends to a public address. Traffic to private and local
 ranges keeps flowing, so:
 
 | Keeps working | Dies |
 |---|---|
-| OPC UA to `plant-sim:4850`, ILP/PG to `questdb:9000/8812` (compose network, 172.16/12) | the gateway's link to Fuuz (`*.fuuz.app`, `api.build.reactinfuuz…`) |
+| every simulator on the plant-floor network (172.30.0.0/24: OPC UA, Modbus, EtherNet/IP, MQTT, the historian) | the gateway's link to Fuuz (`api.<your-tenant>.fuuz.app`, and a proxied Fuuz) |
 | Docker's embedded DNS (127.0.0.11), so names still resolve | an **already open** cloud WebSocket: its outbound packets are dropped too |
-| the gateway UI on :5700 and netctl on :4860 from the host browser (replies to inbound connections are allowed whatever their source) | any other public egress, IPv4 and IPv6 |
+| the gateway UI on :5990 and the console on :4860 from this computer's browser (replies to inbound connections are allowed whatever their source) | any other public egress, IPv4 and IPv6 |
 
 That is how a real cable cut looks from the plant floor.
 
-## API (port 4860, published on the `gateway` service)
+## API (port 4860, published on the `gateway` service, on this computer only)
+
+Writes (`POST`, `PUT`) from another web site's page are refused (403): the API sends no CORS headers and checks the
+`Origin`, so only the console's own page, `curl` and scripts can change anything.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
@@ -61,8 +64,10 @@ That is how a real cable cut looks from the plant floor.
   It is `[]` while the WAN is up.
 - `since` changes only when the state or mode actually changes. A repeated identical POST is a no-op.
 - A bad body gets a 400. An iptables failure gets a 500 with `lastError` set, and the message names the command.
-- If netctl restarts while the WAN is cut, it reads the namespace and reports `down` with the right mode.
+- If the console restarts while the WAN is cut, it reads the namespace and reports `down` with the right mode, and a
+  pending `autoRestoreSec` still restores on time (kept in the proxy-config volume, `wan-restore.json`).
   Set `WAN_RESTORE_ON_START=1` to restore on start instead.
+- If a cut fails half way (IPv4 done, IPv6 refused), `GET /wan` reports what is really in place, with `lastError`.
 - **drop** is the realistic choice: TCP connects hang until they time out, as with a cut cable. **reject**
   fails fast: TCP gets a RST, everything else gets ICMP admin-prohibited. Use it when you want the
   gateway's reconnect loop to spin visibly.
@@ -81,7 +86,7 @@ During a cut the backlog climbs at the subscription's rate and nothing goes out.
 outPerSec jumps while the gateway replays in order, then both settle and the backlog returns to about 0.
 **settled** is true while the backlog is 2 or less (one value in flight is normal). **lastDrain** sums up the last
 backlog that built up and emptied again: `peak`, `values` sent from the peak, `bufferedSec` (start to peak) and
-`drainSec` (peak to settled). On the bootcamp gateway a 91 s cut at one value a second drained in under 2 s.
+`drainSec` (peak to settled). In testing, a 91 s cut at one value a second drained in under 2 s.
 
 The gateway registers a new subscription only when it syncs with Fuuz, so create the store-and-forward subscription
 while the link is up, and restart the gateway if the queue stays empty (no `subscription_id` rows) before you cut.
@@ -130,74 +135,49 @@ legacy, set `IPTABLES=iptables-legacy IP6TABLES=ip6tables-legacy`. If IPv6 is di
 only, which is fine because there is no IPv6 egress to cut.
 
 ## Cloud hosts on a private path (`CLOUD_HOSTS`)
-The allow list keeps private and CGNAT ranges reachable, including **100.64.0.0/10, which is
-Tailscale**. The self-hosted reactinfuuz instance (mesIsa95) is reached over the tailnet, so a plain
-cut would leave the Fuuz link up.
-- `CLOUD_HOSTS` is a comma list of hostnames, IPs or CIDRs. In compose it is derived from the
-  fuuz-proxy `.env` values: `api.<FUUZ_PAIR_HOST>`, `<FUUZ_INTERNAL_HOST>` (both resolve to
-  fuuz-proxy's private address inside the gateway netns), the real API and app hosts, and
-  `FUUZ_CLOUD_HOSTS_EXTRA`.
-- On `POST /wan down`, the hostnames are resolved **while the link is still up**, and the addresses
-  are blocked **before** the allow rules, with the same drop or reject verdict.
-- `GET /wan` reports `cloudHosts`, the resolved `cloud` addresses and `cloudUnresolved`. An
-  unresolved host is a warning, not a failure.
+The allow list keeps private and CGNAT ranges reachable, including **100.64.0.0/10** (Tailscale and other overlay
+networks). A Fuuz reached over such a private path would stay up through a plain cut, so its names are cut first:
+- `CLOUD_HOSTS` (compose: `FUUZ_CLOUD_HOSTS`) is a comma list of hostnames, IPs or CIDRs, always cut. In proxy mode the
+  console adds every name the proxy answers for and the real API and app hosts.
+- On `POST /wan down`, the hostnames are resolved **while the link is still up**, and the addresses are blocked
+  **before** the allow rules, with the same drop or reject verdict.
+- `GET /wan` reports `cloudHosts`, the resolved `cloud` addresses and `cloudUnresolved`. An unresolved host is a
+  warning, not a failure.
 - Hostnames are re-resolved at every cut.
 
-Tested: netctl/test, "CLOUD_HOSTS: a Fuuz instance on the tailnet is cut…".
+`test/netctl.test.mjs` covers this against an in-memory model of the filter table.
 
-## Host test (docker; run these on the host, not in the build container)
+## Try it on an installed gateway
+
+The console shares the gateway's network namespace, so a check run in the console container is what the gateway sees.
+`FUUZ` below is the API host your gateway pairs with (`api.<your-tenant>.fuuz.app`, or the API host of a self-hosted
+Fuuz); any public HTTPS host works for the reachability check.
 
 ```bash
-cd external/plant-sim/docker
-docker compose --profile gateway up -d --build gateway netctl plant-sim questdb
+FUUZ=api.example.fuuz.app
+gw() { docker compose -p fuuz-sims-gateway exec console "$@"; }
 
-# 0. baseline: from INSIDE the gateway's netns everything answers
-docker compose exec netctl sh -c '\
-  curl -sS -o /dev/null -w "cloud %{http_code}\n" --max-time 8 https://api.build.reactinfuuz.com/ ; \
-  curl -sS -o /dev/null -w "sim   %{http_code}\n" --max-time 5 http://plant-sim:4851/ ; \
-  curl -sS -o /dev/null -w "qdb   %{http_code}\n" --max-time 5 http://questdb:9000/'
-#   expect: cloud 2xx/3xx/4xx (any HTTP code = reachable), sim 200, qdb 200
+# 0. baseline: from the gateway's namespace, Fuuz answers (any HTTP code means reachable)
+gw wget -q -S -O /dev/null -T 8 "https://$FUUZ/" 2>&1 | head -1
 
-# 1. cut the WAN (drop)
-curl -sS -X POST localhost:4860/wan -H 'content-type: application/json' -d '{"state":"down","mode":"drop"}' | jq .
-curl -sS localhost:4860/wan | jq '{state,mode,since,n:(.rules|length),ipv6}'
+# 1. cut the WAN (drop) and look at the rules
+curl -sS -X POST localhost:4860/wan -H 'content-type: application/json' -d '{"state":"down","mode":"drop","autoRestoreSec":600}' | jq .
+curl -sS localhost:4860/wan | jq '{state,mode,since,n:(.rules|length),ipv6,autoRestoreAt}'
+gw iptables -S PSIM_WAN        # the live rules
+gw iptables -S OUTPUT          # exactly one "-A OUTPUT -j PSIM_WAN"
 
-# 2. prove it: the cloud times out, the plant and QuestDB still answer
-docker compose exec netctl sh -c '\
-  curl -sS -o /dev/null -w "cloud %{http_code}\n" --max-time 8 https://api.build.reactinfuuz.com/ ; echo "cloud exit $?" ; \
-  curl -sS -o /dev/null -w "sim   %{http_code}\n" --max-time 5 http://plant-sim:4851/ ; \
-  curl -sS -o /dev/null -w "qdb   %{http_code}\n" --max-time 5 http://questdb:9000/'
-#   expect: cloud exit 28 (timeout) [or 7 in reject mode], sim 200, qdb 200
-docker compose exec netctl iptables -S PSIM_WAN        # the live rules
-docker compose exec netctl iptables -S OUTPUT          # exactly one "-A OUTPUT -j PSIM_WAN"
-curl -sS -o /dev/null -w "gateway UI %{http_code}\n" http://localhost:5700/   # still reachable from the host
+# 2. prove it: Fuuz times out, the simulators still answer, the gateway UI still opens
+gw wget -q -O /dev/null -T 8 "https://$FUUZ/"; echo "fuuz exit $?"        # expect a timeout (non-zero)
+curl -sS -o /dev/null -w "gateway UI %{http_code}
+" http://localhost:5990/
 
 # 3. reject mode fails fast instead
 curl -sS -X POST localhost:4860/wan -H 'content-type: application/json' -d '{"state":"down","mode":"reject"}' | jq .mode
-docker compose exec netctl sh -c 'time curl -sS --max-time 8 https://api.build.reactinfuuz.com/ -o /dev/null; echo exit $?'
-#   expect: exit 7 (connection refused by RST) within milliseconds
 
 # 4. restore and check there is no residue
 curl -sS -X POST localhost:4860/wan -H 'content-type: application/json' -d '{"state":"up"}' | jq .
-docker compose exec netctl sh -c 'iptables -S | grep -c PSIM_WAN; ip6tables -S 2>/dev/null | grep -c PSIM_WAN'   # expect 0 and 0
-docker compose exec netctl curl -sS -o /dev/null -w "cloud %{http_code}\n" --max-time 8 https://api.build.reactinfuuz.com/
+gw sh -c 'iptables -S | grep -c PSIM_WAN; ip6tables -S 2>/dev/null | grep -c PSIM_WAN'   # expect 0 and 0
 ```
-Replace `api.build.reactinfuuz.com` with the cloud host your gateway pairs with (it is in the gateway's
-`appData/config.json`). Any public HTTPS host works for the reachability check.
 
-While the WAN is cut, the gateway UI should show the cloud connection down. Subscription B's store-and-forward
-should queue, and QuestDB ingest should stay flat (collector `/stats` `rowsPerSec`).
-
-## Fallback: `docker network disconnect`
-
-Use this if NET_ADMIN or iptables is not available on the host's Docker:
-```bash
-docker network disconnect plant-sim_default plant-sim-gateway-1      # cut (container name: docker compose ps)
-docker network connect    plant-sim_default plant-sim-gateway-1      # restore
-```
-**Trade-off.** Disconnecting the network takes *every* interface the gateway has on that network. The cloud
-link dies, and so does OPC UA to plant-sim and the QuestDB writes. Local collection stops, which is not what
-a WAN outage looks like. Published ports go too, so the gateway UI on :5700 and netctl on :4860 become
-unreachable from the host for the whole outage. On reconnect the container usually gets the same IP, but
-names re-resolve. The demo then shows "gateway isolated", not "cloud cut". Prefer netctl. Fall back only to
-prove store-and-forward replay itself.
+While the WAN is cut, the gateway UI shows the cloud connection down, a store-and-forward subscription queues (watch
+the backlog on `/ui`), and the simulators keep being read.
