@@ -223,9 +223,11 @@ const labelTree = d => d.sections.flatMap(s => s.widgets).filter(w => w.type ===
 labelTree(ENERGY);
 
 
-/* Open Protocol torque controller (apps/openprotocol-torque) through the plant-sim Open Protocol driver (drivers/open-protocol):
-   one TCP Socket device whose results subscription carries each tightening (MID 0061) as JSON; `flatten` turns its fields
-   into keys r:<field> (the HTML tab's page.js and the Native tab's decode.js both flatten it). */
+/* Open Protocol torque controller (apps/openprotocol-torque) on Fuuz's standard TCP Socket driver: the device names the
+   Edge flow simsTorqueOpenProtocol (drivers/open-protocol/handshake.mjs) that answers the session, and its results
+   subscription carries the raw frames as base64. Both decoders read MID 0061 out of them (opResult); `flatten` turns its
+   fields into keys r:<field> (the HTML tab's page.js and the Native tab's decode.js). The custom driver in the same
+   folder publishes the result as JSON instead, and that flattens the same. */
 const TORQUE_OK = { OK: ['OK', GREEN], NOK: ['NOK', RED] };
 const LIMIT = { Low: ['Low', AMBER], OK: ['OK', GREEN], High: ['High', RED] };
 const TORQUE = {
@@ -233,7 +235,7 @@ const TORQUE = {
   kind: 'json', streams: [{ device: 'simsTorqueSt10', subscription: 'sims.simsTorqueSt10.results' }], flatten: { results: 'r:' },
   screen: 'Plant Sim Torque Station Dashboard', route: 'Torque Station Dashboard', icon: 'tool',
   title: 'Wheel Hub Fastening · Torque Station ST-10', subtitle: 'Open Protocol (TCP 4545) · DC nutrunner controller TQ-ST10 · every tightening result (MID 0061)',
-  chips: ['Open Protocol', 'tcpSocket + openProtocol', 'MID 0061'],
+  chips: ['Open Protocol', 'TCP Socket + handshake flow', 'MID 0061'],
   subs: { results: { label: 'Tightening results (MID 0061)' },
     'r:tighteningId': { label: 'Tightening id' }, 'r:status': { label: 'Result', map: TORQUE_OK }, 'r:torque': { label: 'Final torque', unit: 'Nm', dp: 2 }, 'r:angle': { label: 'Final angle', unit: '°' },
     'r:torqueResult': { label: 'Torque', map: LIMIT }, 'r:angleResult': { label: 'Angle', map: LIMIT }, 'r:pset': { label: 'Parameter set' }, 'r:vin': { label: 'VIN' },

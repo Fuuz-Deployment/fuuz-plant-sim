@@ -1,0 +1,1791 @@
+{
+  "_about": "READ-ONLY snapshot of the MES app Equipment tree. Regenerate with tools/pull-hierarchy.mjs; never hand-edit.",
+  "tenant": "mesIsa95",
+  "app": "isa95-pure-mes",
+  "pulledAt": "2026-10-04T14:19:37.995Z",
+  "count": 297,
+  "equipment": [
+    {
+      "code": "E2E-ISA95-ENTERPRISE",
+      "level": "Enterprise",
+      "parentCode": null,
+      "path": "E2E-ISA95-ENTERPRISE"
+    },
+    {
+      "code": "E2E-ISA95-SITE",
+      "level": "Site",
+      "parentCode": "E2E-ISA95-ENTERPRISE",
+      "path": "E2E-ISA95-ENTERPRISE/E2E-ISA95-SITE"
+    },
+    {
+      "code": "E2E-ISA95-AREA",
+      "level": "Area",
+      "parentCode": "E2E-ISA95-SITE",
+      "path": "E2E-ISA95-ENTERPRISE/E2E-ISA95-SITE/E2E-ISA95-AREA"
+    },
+    {
+      "code": "E2E-ISA95-WC",
+      "level": "WorkCenter",
+      "parentCode": "E2E-ISA95-AREA",
+      "path": "E2E-ISA95-ENTERPRISE/E2E-ISA95-SITE/E2E-ISA95-AREA/E2E-ISA95-WC"
+    },
+    {
+      "code": "E2E-ISA95-WU",
+      "level": "WorkUnit",
+      "parentCode": "E2E-ISA95-WC",
+      "path": "E2E-ISA95-ENTERPRISE/E2E-ISA95-SITE/E2E-ISA95-AREA/E2E-ISA95-WC/E2E-ISA95-WU"
+    },
+    {
+      "code": "E2E-ISA95-STORAGE",
+      "level": "StorageUnit",
+      "parentCode": "E2E-ISA95-WU",
+      "path": "E2E-ISA95-ENTERPRISE/E2E-ISA95-SITE/E2E-ISA95-AREA/E2E-ISA95-WC/E2E-ISA95-WU/E2E-ISA95-STORAGE"
+    },
+    {
+      "code": "E2E-ISA95-OSP",
+      "level": "WorkUnit",
+      "parentCode": "E2E-ISA95-SITE",
+      "path": "E2E-ISA95-ENTERPRISE/E2E-ISA95-SITE/E2E-ISA95-OSP"
+    },
+    {
+      "code": "ENT-ACME",
+      "level": "Enterprise",
+      "parentCode": null,
+      "path": "ENT-ACME"
+    },
+    {
+      "code": "SITE-DETROIT",
+      "level": "Site",
+      "parentCode": "ENT-ACME",
+      "path": "ENT-ACME/SITE-DETROIT"
+    },
+    {
+      "code": "AREA-ASSEMBLY",
+      "level": "Area",
+      "parentCode": "SITE-DETROIT",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ASSEMBLY"
+    },
+    {
+      "code": "LINE-ASSY-1",
+      "level": "ProductionLine",
+      "parentCode": "AREA-ASSEMBLY",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ASSEMBLY/LINE-ASSY-1"
+    },
+    {
+      "code": "WC-ASSY-1A",
+      "level": "WorkCell",
+      "parentCode": "LINE-ASSY-1",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ASSEMBLY/LINE-ASSY-1/WC-ASSY-1A"
+    },
+    {
+      "code": "PRESS-01",
+      "level": "WorkUnit",
+      "parentCode": "WC-ASSY-1A",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ASSEMBLY/LINE-ASSY-1/WC-ASSY-1A/PRESS-01"
+    },
+    {
+      "code": "WC-ASSY-1B",
+      "level": "WorkCell",
+      "parentCode": "LINE-ASSY-1",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ASSEMBLY/LINE-ASSY-1/WC-ASSY-1B"
+    },
+    {
+      "code": "TORQUE-STN-01",
+      "level": "WorkUnit",
+      "parentCode": "WC-ASSY-1B",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ASSEMBLY/LINE-ASSY-1/WC-ASSY-1B/TORQUE-STN-01"
+    },
+    {
+      "code": "AREA-MACHINING",
+      "level": "Area",
+      "parentCode": "SITE-DETROIT",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING"
+    },
+    {
+      "code": "LINE-CNC-A",
+      "level": "ProductionLine",
+      "parentCode": "AREA-MACHINING",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-A"
+    },
+    {
+      "code": "WC-CNC-A1",
+      "level": "WorkCell",
+      "parentCode": "LINE-CNC-A",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-A/WC-CNC-A1"
+    },
+    {
+      "code": "MILL-01",
+      "level": "WorkUnit",
+      "parentCode": "WC-CNC-A1",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-A/WC-CNC-A1/MILL-01"
+    },
+    {
+      "code": "COOLANT-MILL-01",
+      "level": "EquipmentModule",
+      "parentCode": "MILL-01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-A/WC-CNC-A1/MILL-01/COOLANT-MILL-01"
+    },
+    {
+      "code": "PLC-MILL-01",
+      "level": "ControlModule",
+      "parentCode": "MILL-01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-A/WC-CNC-A1/MILL-01/PLC-MILL-01"
+    },
+    {
+      "code": "SPINDLE-MILL-01",
+      "level": "EquipmentModule",
+      "parentCode": "MILL-01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-A/WC-CNC-A1/MILL-01/SPINDLE-MILL-01"
+    },
+    {
+      "code": "MILL-02",
+      "level": "WorkUnit",
+      "parentCode": "WC-CNC-A1",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-A/WC-CNC-A1/MILL-02"
+    },
+    {
+      "code": "WC-CNC-A2",
+      "level": "WorkCell",
+      "parentCode": "LINE-CNC-A",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-A/WC-CNC-A2"
+    },
+    {
+      "code": "LATHE-01",
+      "level": "WorkUnit",
+      "parentCode": "WC-CNC-A2",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-A/WC-CNC-A2/LATHE-01"
+    },
+    {
+      "code": "LINE-CNC-B",
+      "level": "ProductionLine",
+      "parentCode": "AREA-MACHINING",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-B"
+    },
+    {
+      "code": "WC-CNC-B1",
+      "level": "WorkCell",
+      "parentCode": "LINE-CNC-B",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-B/WC-CNC-B1"
+    },
+    {
+      "code": "GRINDER-01",
+      "level": "WorkUnit",
+      "parentCode": "WC-CNC-B1",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-B/WC-CNC-B1/GRINDER-01"
+    },
+    {
+      "code": "OSP-HEATTREAT",
+      "level": "WorkUnit",
+      "parentCode": "WC-CNC-B1",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-MACHINING/LINE-CNC-B/WC-CNC-B1/OSP-HEATTREAT"
+    },
+    {
+      "code": "AREA-ROLLFORM",
+      "level": "Area",
+      "parentCode": "SITE-DETROIT",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM"
+    },
+    {
+      "code": "COIL-STORE",
+      "level": "StorageZone",
+      "parentCode": "AREA-ROLLFORM",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/COIL-STORE"
+    },
+    {
+      "code": "LINE-CTL",
+      "level": "ProductionLine",
+      "parentCode": "AREA-ROLLFORM",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL"
+    },
+    {
+      "code": "WC-CTL01",
+      "level": "WorkCell",
+      "parentCode": "LINE-CTL",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01"
+    },
+    {
+      "code": "CTL01",
+      "level": "WorkUnit",
+      "parentCode": "WC-CTL01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01"
+    },
+    {
+      "code": "CTL01-DECOILER",
+      "level": "StorageUnit",
+      "parentCode": "CTL01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-DECOILER"
+    },
+    {
+      "code": "LINE-RF",
+      "level": "ProductionLine",
+      "parentCode": "AREA-ROLLFORM",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF"
+    },
+    {
+      "code": "WC-RF01",
+      "level": "WorkCell",
+      "parentCode": "LINE-RF",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01"
+    },
+    {
+      "code": "RF01",
+      "level": "WorkUnit",
+      "parentCode": "WC-RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01"
+    },
+    {
+      "code": "RF01-DECOILER",
+      "level": "StorageUnit",
+      "parentCode": "RF01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-DECOILER"
+    },
+    {
+      "code": "WC-RF02",
+      "level": "WorkCell",
+      "parentCode": "LINE-RF",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02"
+    },
+    {
+      "code": "RF02",
+      "level": "WorkUnit",
+      "parentCode": "WC-RF02",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02"
+    },
+    {
+      "code": "RF02-DECOILER",
+      "level": "StorageUnit",
+      "parentCode": "RF02",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-DECOILER"
+    },
+    {
+      "code": "LINE-SLIT",
+      "level": "ProductionLine",
+      "parentCode": "AREA-ROLLFORM",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT"
+    },
+    {
+      "code": "WC-SL01",
+      "level": "WorkCell",
+      "parentCode": "LINE-SLIT",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01"
+    },
+    {
+      "code": "SL01",
+      "level": "WorkUnit",
+      "parentCode": "WC-SL01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01"
+    },
+    {
+      "code": "SL01-DECOILER",
+      "level": "StorageUnit",
+      "parentCode": "SL01",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-DECOILER"
+    },
+    {
+      "code": "RF-FG",
+      "level": "StorageUnit",
+      "parentCode": "AREA-ROLLFORM",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/RF-FG"
+    },
+    {
+      "code": "AREA-WAREHOUSE",
+      "level": "Area",
+      "parentCode": "SITE-DETROIT",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE"
+    },
+    {
+      "code": "ZONE-FINISHED",
+      "level": "StorageZone",
+      "parentCode": "AREA-WAREHOUSE",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-FINISHED"
+    },
+    {
+      "code": "FG-DET-0001",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-FINISHED",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-FINISHED/FG-DET-0001"
+    },
+    {
+      "code": "ZONE-RAW",
+      "level": "StorageZone",
+      "parentCode": "AREA-WAREHOUSE",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW"
+    },
+    {
+      "code": "RAW-0001",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0001"
+    },
+    {
+      "code": "RAW-0002",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0002"
+    },
+    {
+      "code": "RAW-0003",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0003"
+    },
+    {
+      "code": "RAW-0004",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0004"
+    },
+    {
+      "code": "RAW-0005",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0005"
+    },
+    {
+      "code": "RAW-0006",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0006"
+    },
+    {
+      "code": "RAW-0007",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0007"
+    },
+    {
+      "code": "RAW-0008",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0008"
+    },
+    {
+      "code": "RAW-0009",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0009"
+    },
+    {
+      "code": "RAW-0010",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0010"
+    },
+    {
+      "code": "RAW-0011",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0011"
+    },
+    {
+      "code": "RAW-0012",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0012"
+    },
+    {
+      "code": "RAW-0013",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0013"
+    },
+    {
+      "code": "RAW-0014",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0014"
+    },
+    {
+      "code": "RAW-0015",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0015"
+    },
+    {
+      "code": "RAW-0016",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0016"
+    },
+    {
+      "code": "RAW-0017",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0017"
+    },
+    {
+      "code": "RAW-0018",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0018"
+    },
+    {
+      "code": "RAW-0019",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0019"
+    },
+    {
+      "code": "RAW-0020",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0020"
+    },
+    {
+      "code": "RAW-0021",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0021"
+    },
+    {
+      "code": "RAW-0022",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0022"
+    },
+    {
+      "code": "RAW-0023",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0023"
+    },
+    {
+      "code": "RAW-0024",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0024"
+    },
+    {
+      "code": "RAW-0025",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0025"
+    },
+    {
+      "code": "RAW-0026",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0026"
+    },
+    {
+      "code": "RAW-0027",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0027"
+    },
+    {
+      "code": "RAW-0028",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0028"
+    },
+    {
+      "code": "RAW-0029",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0029"
+    },
+    {
+      "code": "RAW-0030",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0030"
+    },
+    {
+      "code": "RAW-0031",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0031"
+    },
+    {
+      "code": "RAW-0032",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0032"
+    },
+    {
+      "code": "RAW-0033",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0033"
+    },
+    {
+      "code": "RAW-0034",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0034"
+    },
+    {
+      "code": "RAW-0035",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0035"
+    },
+    {
+      "code": "RAW-0036",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0036"
+    },
+    {
+      "code": "RAW-0037",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0037"
+    },
+    {
+      "code": "RAW-0038",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0038"
+    },
+    {
+      "code": "RAW-0039",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0039"
+    },
+    {
+      "code": "RAW-0040",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0040"
+    },
+    {
+      "code": "RAW-0041",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0041"
+    },
+    {
+      "code": "RAW-0042",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0042"
+    },
+    {
+      "code": "RAW-0043",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0043"
+    },
+    {
+      "code": "RAW-0044",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0044"
+    },
+    {
+      "code": "RAW-0045",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0045"
+    },
+    {
+      "code": "RAW-0046",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0046"
+    },
+    {
+      "code": "RAW-0047",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0047"
+    },
+    {
+      "code": "RAW-0048",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0048"
+    },
+    {
+      "code": "RAW-0049",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0049"
+    },
+    {
+      "code": "RAW-0050",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0050"
+    },
+    {
+      "code": "RAW-0051",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0051"
+    },
+    {
+      "code": "RAW-0052",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0052"
+    },
+    {
+      "code": "RAW-0053",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0053"
+    },
+    {
+      "code": "RAW-0054",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0054"
+    },
+    {
+      "code": "RAW-0055",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0055"
+    },
+    {
+      "code": "RAW-0056",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0056"
+    },
+    {
+      "code": "RAW-0057",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0057"
+    },
+    {
+      "code": "RAW-0058",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0058"
+    },
+    {
+      "code": "RAW-0059",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0059"
+    },
+    {
+      "code": "RAW-0060",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0060"
+    },
+    {
+      "code": "RAW-0061",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0061"
+    },
+    {
+      "code": "RAW-0062",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0062"
+    },
+    {
+      "code": "RAW-0063",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0063"
+    },
+    {
+      "code": "RAW-0064",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0064"
+    },
+    {
+      "code": "RAW-0065",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0065"
+    },
+    {
+      "code": "RAW-0066",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0066"
+    },
+    {
+      "code": "RAW-0067",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0067"
+    },
+    {
+      "code": "RAW-0068",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0068"
+    },
+    {
+      "code": "RAW-0069",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0069"
+    },
+    {
+      "code": "RAW-0070",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0070"
+    },
+    {
+      "code": "RAW-0071",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0071"
+    },
+    {
+      "code": "RAW-0072",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0072"
+    },
+    {
+      "code": "RAW-0073",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0073"
+    },
+    {
+      "code": "RAW-0074",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0074"
+    },
+    {
+      "code": "RAW-0075",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0075"
+    },
+    {
+      "code": "RAW-0076",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0076"
+    },
+    {
+      "code": "RAW-0077",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0077"
+    },
+    {
+      "code": "RAW-0078",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0078"
+    },
+    {
+      "code": "RAW-0079",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0079"
+    },
+    {
+      "code": "RAW-0080",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0080"
+    },
+    {
+      "code": "RAW-0081",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0081"
+    },
+    {
+      "code": "RAW-0082",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0082"
+    },
+    {
+      "code": "RAW-0083",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0083"
+    },
+    {
+      "code": "RAW-0084",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0084"
+    },
+    {
+      "code": "RAW-0085",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0085"
+    },
+    {
+      "code": "RAW-0086",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0086"
+    },
+    {
+      "code": "RAW-0087",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0087"
+    },
+    {
+      "code": "RAW-0088",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0088"
+    },
+    {
+      "code": "RAW-0089",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0089"
+    },
+    {
+      "code": "RAW-0090",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0090"
+    },
+    {
+      "code": "RAW-0091",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0091"
+    },
+    {
+      "code": "RAW-0092",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0092"
+    },
+    {
+      "code": "RAW-0093",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0093"
+    },
+    {
+      "code": "RAW-0094",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0094"
+    },
+    {
+      "code": "RAW-0095",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0095"
+    },
+    {
+      "code": "RAW-0096",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0096"
+    },
+    {
+      "code": "RAW-0097",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0097"
+    },
+    {
+      "code": "RAW-0098",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0098"
+    },
+    {
+      "code": "RAW-0099",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0099"
+    },
+    {
+      "code": "RAW-0100",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0100"
+    },
+    {
+      "code": "RAW-0101",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0101"
+    },
+    {
+      "code": "RAW-0102",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0102"
+    },
+    {
+      "code": "RAW-0103",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0103"
+    },
+    {
+      "code": "RAW-0104",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0104"
+    },
+    {
+      "code": "RAW-0105",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0105"
+    },
+    {
+      "code": "RAW-0106",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0106"
+    },
+    {
+      "code": "RAW-0107",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0107"
+    },
+    {
+      "code": "RAW-0108",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0108"
+    },
+    {
+      "code": "RAW-0109",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0109"
+    },
+    {
+      "code": "RAW-0110",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0110"
+    },
+    {
+      "code": "RAW-0111",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0111"
+    },
+    {
+      "code": "RAW-0112",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0112"
+    },
+    {
+      "code": "RAW-0113",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0113"
+    },
+    {
+      "code": "RAW-0114",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0114"
+    },
+    {
+      "code": "RAW-0115",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0115"
+    },
+    {
+      "code": "RAW-0116",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0116"
+    },
+    {
+      "code": "RAW-0117",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0117"
+    },
+    {
+      "code": "RAW-0118",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0118"
+    },
+    {
+      "code": "RAW-0119",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0119"
+    },
+    {
+      "code": "RAW-0120",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0120"
+    },
+    {
+      "code": "RAW-0121",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0121"
+    },
+    {
+      "code": "RAW-0122",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0122"
+    },
+    {
+      "code": "RAW-0123",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0123"
+    },
+    {
+      "code": "RAW-0124",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0124"
+    },
+    {
+      "code": "RAW-0125",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0125"
+    },
+    {
+      "code": "RAW-0126",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0126"
+    },
+    {
+      "code": "RAW-0127",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0127"
+    },
+    {
+      "code": "RAW-0128",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0128"
+    },
+    {
+      "code": "RAW-0129",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0129"
+    },
+    {
+      "code": "RAW-0130",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0130"
+    },
+    {
+      "code": "RAW-0131",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0131"
+    },
+    {
+      "code": "RAW-0132",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0132"
+    },
+    {
+      "code": "RAW-0133",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0133"
+    },
+    {
+      "code": "RAW-0134",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0134"
+    },
+    {
+      "code": "RAW-0135",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0135"
+    },
+    {
+      "code": "RAW-0136",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0136"
+    },
+    {
+      "code": "RAW-0137",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0137"
+    },
+    {
+      "code": "RAW-0138",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0138"
+    },
+    {
+      "code": "RAW-0139",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0139"
+    },
+    {
+      "code": "RAW-0140",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0140"
+    },
+    {
+      "code": "RAW-0141",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0141"
+    },
+    {
+      "code": "RAW-0142",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0142"
+    },
+    {
+      "code": "RAW-0143",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0143"
+    },
+    {
+      "code": "RAW-0144",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0144"
+    },
+    {
+      "code": "RAW-0145",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0145"
+    },
+    {
+      "code": "RAW-0146",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0146"
+    },
+    {
+      "code": "RAW-0147",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0147"
+    },
+    {
+      "code": "RAW-0148",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0148"
+    },
+    {
+      "code": "RAW-0149",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0149"
+    },
+    {
+      "code": "RAW-0150",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0150"
+    },
+    {
+      "code": "RAW-0151",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0151"
+    },
+    {
+      "code": "RAW-0152",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0152"
+    },
+    {
+      "code": "RAW-0153",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0153"
+    },
+    {
+      "code": "RAW-0154",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0154"
+    },
+    {
+      "code": "RAW-0155",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0155"
+    },
+    {
+      "code": "RAW-0156",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0156"
+    },
+    {
+      "code": "RAW-0157",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0157"
+    },
+    {
+      "code": "RAW-0158",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0158"
+    },
+    {
+      "code": "RAW-0159",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0159"
+    },
+    {
+      "code": "RAW-0160",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0160"
+    },
+    {
+      "code": "RAW-0161",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0161"
+    },
+    {
+      "code": "RAW-0162",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0162"
+    },
+    {
+      "code": "RAW-0163",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0163"
+    },
+    {
+      "code": "RAW-0164",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0164"
+    },
+    {
+      "code": "RAW-0165",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0165"
+    },
+    {
+      "code": "RAW-0166",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0166"
+    },
+    {
+      "code": "RAW-0167",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0167"
+    },
+    {
+      "code": "RAW-0168",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0168"
+    },
+    {
+      "code": "RAW-0169",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0169"
+    },
+    {
+      "code": "RAW-0170",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0170"
+    },
+    {
+      "code": "RAW-0171",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0171"
+    },
+    {
+      "code": "RAW-0172",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0172"
+    },
+    {
+      "code": "RAW-0173",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0173"
+    },
+    {
+      "code": "RAW-0174",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0174"
+    },
+    {
+      "code": "RAW-0175",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0175"
+    },
+    {
+      "code": "RAW-0176",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0176"
+    },
+    {
+      "code": "RAW-0177",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0177"
+    },
+    {
+      "code": "RAW-0178",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0178"
+    },
+    {
+      "code": "RAW-0179",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0179"
+    },
+    {
+      "code": "RAW-0180",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0180"
+    },
+    {
+      "code": "RAW-0181",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0181"
+    },
+    {
+      "code": "RAW-0182",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0182"
+    },
+    {
+      "code": "RAW-0183",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0183"
+    },
+    {
+      "code": "RAW-0184",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0184"
+    },
+    {
+      "code": "RAW-0185",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0185"
+    },
+    {
+      "code": "RAW-0186",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0186"
+    },
+    {
+      "code": "RAW-0187",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0187"
+    },
+    {
+      "code": "RAW-0188",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0188"
+    },
+    {
+      "code": "RAW-0189",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0189"
+    },
+    {
+      "code": "RAW-0190",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0190"
+    },
+    {
+      "code": "RAW-0191",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0191"
+    },
+    {
+      "code": "RAW-0192",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0192"
+    },
+    {
+      "code": "RAW-0193",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0193"
+    },
+    {
+      "code": "RAW-0194",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0194"
+    },
+    {
+      "code": "RAW-0195",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0195"
+    },
+    {
+      "code": "RAW-0196",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0196"
+    },
+    {
+      "code": "RAW-0197",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0197"
+    },
+    {
+      "code": "RAW-0198",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0198"
+    },
+    {
+      "code": "RAW-0199",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0199"
+    },
+    {
+      "code": "RAW-0200",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0200"
+    },
+    {
+      "code": "RAW-0201",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0201"
+    },
+    {
+      "code": "RAW-0202",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0202"
+    },
+    {
+      "code": "RAW-0203",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0203"
+    },
+    {
+      "code": "RAW-0204",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0204"
+    },
+    {
+      "code": "RAW-0205",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0205"
+    },
+    {
+      "code": "RAW-0206",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0206"
+    },
+    {
+      "code": "RAW-0207",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0207"
+    },
+    {
+      "code": "RAW-0208",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0208"
+    },
+    {
+      "code": "RAW-0209",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0209"
+    },
+    {
+      "code": "RAW-0210",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0210"
+    },
+    {
+      "code": "RAW-0211",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0211"
+    },
+    {
+      "code": "RAW-0212",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0212"
+    },
+    {
+      "code": "RAW-0213",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0213"
+    },
+    {
+      "code": "RAW-0214",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0214"
+    },
+    {
+      "code": "RAW-0215",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0215"
+    },
+    {
+      "code": "RAW-0216",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0216"
+    },
+    {
+      "code": "RAW-0217",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0217"
+    },
+    {
+      "code": "RAW-0218",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0218"
+    },
+    {
+      "code": "RAW-0219",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0219"
+    },
+    {
+      "code": "RAW-0220",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0220"
+    },
+    {
+      "code": "RAW-0221",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0221"
+    },
+    {
+      "code": "RAW-0222",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0222"
+    },
+    {
+      "code": "RAW-0223",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0223"
+    },
+    {
+      "code": "RAW-0224",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0224"
+    },
+    {
+      "code": "RAW-0225",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0225"
+    },
+    {
+      "code": "RAW-0226",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0226"
+    },
+    {
+      "code": "RAW-0227",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0227"
+    },
+    {
+      "code": "RAW-0228",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0228"
+    },
+    {
+      "code": "RAW-0229",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0229"
+    },
+    {
+      "code": "RAW-0230",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0230"
+    },
+    {
+      "code": "RAW-0231",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0231"
+    },
+    {
+      "code": "RAW-0232",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0232"
+    },
+    {
+      "code": "RAW-0233",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0233"
+    },
+    {
+      "code": "RAW-0234",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0234"
+    },
+    {
+      "code": "RAW-0235",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0235"
+    },
+    {
+      "code": "RAW-0236",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0236"
+    },
+    {
+      "code": "RAW-0237",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0237"
+    },
+    {
+      "code": "RAW-0238",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0238"
+    },
+    {
+      "code": "RAW-0239",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0239"
+    },
+    {
+      "code": "RAW-0240",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-RAW",
+      "path": "ENT-ACME/SITE-DETROIT/AREA-WAREHOUSE/ZONE-RAW/RAW-0240"
+    },
+    {
+      "code": "SITE-MONTERREY",
+      "level": "Site",
+      "parentCode": "ENT-ACME",
+      "path": "ENT-ACME/SITE-MONTERREY"
+    },
+    {
+      "code": "AREA-PAINT",
+      "level": "Area",
+      "parentCode": "SITE-MONTERREY",
+      "path": "ENT-ACME/SITE-MONTERREY/AREA-PAINT"
+    },
+    {
+      "code": "CELL-PAINT-1",
+      "level": "ProcessCell",
+      "parentCode": "AREA-PAINT",
+      "path": "ENT-ACME/SITE-MONTERREY/AREA-PAINT/CELL-PAINT-1"
+    },
+    {
+      "code": "UNIT-PAINT-BOOTH",
+      "level": "Unit",
+      "parentCode": "CELL-PAINT-1",
+      "path": "ENT-ACME/SITE-MONTERREY/AREA-PAINT/CELL-PAINT-1/UNIT-PAINT-BOOTH"
+    },
+    {
+      "code": "ZONE-MTY-FINISHED",
+      "level": "StorageZone",
+      "parentCode": "SITE-MONTERREY",
+      "path": "ENT-ACME/SITE-MONTERREY/ZONE-MTY-FINISHED"
+    },
+    {
+      "code": "FG-MTY-0001",
+      "level": "StorageUnit",
+      "parentCode": "ZONE-MTY-FINISHED",
+      "path": "ENT-ACME/SITE-MONTERREY/ZONE-MTY-FINISHED/FG-MTY-0001"
+    }
+  ]
+}

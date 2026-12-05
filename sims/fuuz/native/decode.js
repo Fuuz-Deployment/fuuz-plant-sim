@@ -28,6 +28,53 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
     for (k in v) { if (v.hasOwnProperty(k)) { a.push('"' + k + '":' + enc(v[k])); } } return '{' + a.join(',') + '}';
   }
   function num(v) { if (typeof v === 'number') { return fin(v) ? v : null; } if (typeof v === 'boolean') { return v ? 1 : 0; } if (typeof v === 'string' && v.replace(/\s/g, '') !== '' && fin(+v)) { return +v; } return null; }
+  /* Open Protocol (torque controllers) through Fuuz's standard TCP Socket driver: the results subscription carries each
+     received chunk as base64 text. opResult turns a chunk holding a MID 0061 (last tightening, rev 1) into the fields the
+     result is flattened into, { skip: true } for a chunk of other MIDs (start ack, subscribe ack, keep-alive), and null for
+     anything that is not Open Protocol. ES5, no atob (the flow sandbox has none); same table as drivers/open-protocol. */
+  var OP_B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  var OP_0061 = [['01', 'cellId', 4], ['02', 'channelId', 2], ['03', 'controllerName', 25, 'a'], ['04', 'vin', 25, 'a'], ['05', 'jobId', 2],
+    ['06', 'pset', 3], ['07', 'batchSize', 4], ['08', 'batchCounter', 4], ['09', 'tighteningStatus', 1], ['10', 'torqueStatus', 1],
+    ['11', 'angleStatus', 1], ['12', 'torqueMin', 6, 't'], ['13', 'torqueMax', 6, 't'], ['14', 'torqueTarget', 6, 't'], ['15', 'torque', 6, 't'],
+    ['16', 'angleMin', 5], ['17', 'angleMax', 5], ['18', 'angleTarget', 5], ['19', 'angle', 5], ['20', 'timestamp', 19, 'a'],
+    ['21', 'psetChangedAt', 19, 'a'], ['22', 'batchStatus', 1], ['23', 'tighteningId', 10]];
+  function opB64(s) {
+    if (s.length % 4 || !/^[A-Za-z0-9+\/]+={0,2}$/.test(s)) { return null; }
+    var o = '', acc = 0, bits = 0, i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charAt(i); if (c === '=') { break; }
+      acc = acc * 64 + OP_B64.indexOf(c); bits += 6;
+      if (bits >= 8) { bits -= 8; var d = Math.pow(2, bits); o += String.fromCharCode(Math.floor(acc / d) % 256); acc = acc % d; }
+    }
+    return o;
+  }
+  function opFrames(s) {
+    var t = /^\d{8}/.test(s) ? s : opB64(s);
+    if (t === null || !/^[\r\n]*\d{8}/.test(t)) { return null; }
+    var parts = t.split('\u0000'), out = [], i, f;
+    for (i = 0; i < parts.length; i++) { f = parts[i].replace(/^[\r\n]+/, ''); if (f.length >= 20 && /^\d{8}/.test(f)) { out.push(f); } }
+    return out.length ? out : null;
+  }
+  function op0061(d) {
+    var r = { mid: '0061' }, p = 0, i, x, raw;
+    for (i = 0; i < OP_0061.length; i++) {
+      x = OP_0061[i]; if (d.substr(p, 2) !== x[0]) { return null; }
+      raw = d.substr(p + 2, x[2]);
+      r[x[1]] = x[3] === 'a' ? raw.replace(/\s+$/, '') : x[3] === 't' ? +raw / 100 : +raw;
+      p += 2 + x[2];
+    }
+    var lim = ['Low', 'OK', 'High'];
+    r.ok = r.tighteningStatus === 1; r.status = r.ok ? 'OK' : 'NOK';
+    r.torqueResult = lim[r.torqueStatus] || '' + r.torqueStatus; r.angleResult = lim[r.angleStatus] || '' + r.angleStatus;
+    r.batch = ['NOK', 'OK', 'Not used'][r.batchStatus] || '' + r.batchStatus;
+    return r;
+  }
+  function opResult(s) {
+    var fr = typeof s === 'string' ? opFrames(s) : null, i, r;
+    if (!fr) { return null; }
+    for (i = fr.length - 1; i >= 0; i--) { if (fr[i].substr(4, 4) === '0061') { r = op0061(fr[i].substr(20)); if (r) { return r; } } }
+    return { skip: true };
+  }
   function parse(v) {
     if (typeof v !== 'string') { return v; }
     var s = v.replace(/^\s+|\s+$/g, '');
@@ -134,7 +181,8 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
     /* a JSON message (Open Protocol results): every field as <prefix><field> */
     var fp = (C.flatten || {})[key];
     if (fp !== undefined) {
-      var o = v && typeof v === 'object' && v.data && typeof v.data === 'object' && !isArr(v.data) ? v.data : v;
+      if (typeof v === 'string') { var opr = opResult(v); if (opr && opr.skip) { return out; } if (opr) { v = opr; } }
+      var o =v && typeof v === 'object' && v.data && typeof v.data === 'object' && !isArr(v.data) ? v.data : v;
       if (o && typeof o === 'object' && !isArr(o)) { for (var f in o) { if (o.hasOwnProperty(f)) { out.push({ key: fp + f, value: o[f] }); } } out.push({ key: key, value: o.mid ? 'MID ' + o.mid + (o.tighteningId ? ' · #' + o.tighteningId : '') : 'message' }); return out; }
     }
     out.push({ key: key, value: kind === 'mqtt' ? (v && v.topic ? v.topic : v) : v });

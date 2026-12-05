@@ -9,6 +9,8 @@ services:
     build: { context: ../.., dockerfile: apps/sap-odata-mock/Dockerfile }
     image: plant-sim/sap-odata-mock:0.1.0
     hostname: sap-odata
+    labels:
+      fuuz.sims.sign-in: "user RFC_FUUZ (read and change) or RFC_READ (read only), password Fuuz-Sim-1 (SAP_ODATA_PASSWORD changes it)"
     environment:
       SAP_CLIENT: ${SAP_ODATA_CLIENT:-100}
       SAP_SID: ${SAP_ODATA_SID:-EC1}

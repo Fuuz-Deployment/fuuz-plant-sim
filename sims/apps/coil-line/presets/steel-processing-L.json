@@ -1,0 +1,6680 @@
+{
+  "title": "Steel service center, size L (plant-sim)",
+  "description": "ACME Detroit coil processing (steel-processing L): Size M plus the dust collector DC-01: every machine of the steel-processing profile. 9 machines, 385 OPC UA signals.",
+  "device": {
+    "name": "plant-sim",
+    "description": "plant-sim steel-processing L: coil processing lines on OPC UA (opc.tcp://plant-sim:4850/UA/PlantSim)",
+    "identity": {
+      "manufacturerName": "plant-sim",
+      "softwareVersion": "1.0.0",
+      "buildNumber": "1",
+      "productUri": "plant-sim",
+      "applicationUri": "urn:plant-sim"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261004",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {}
+    }
+  },
+  "settings": {
+    "plant": {
+      "type": "steel-processing",
+      "size": "L"
+    }
+  },
+  "tags": [
+    {
+      "id": "RF01_LineSpeed",
+      "name": "RF01/LineSpeed",
+      "description": "PROCESS LineSpeed",
+      "dataType": "float64",
+      "unit": "m/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/LineSpeed"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "RF01_CoilLengthRemaining",
+      "name": "RF01/CoilLengthRemaining",
+      "description": "PROCESS CoilLengthRemaining",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/CoilLengthRemaining"
+      },
+      "range": {
+        "min": 0,
+        "max": 10000
+      }
+    },
+    {
+      "id": "RF01_CoilLengthRun",
+      "name": "RF01/CoilLengthRun",
+      "description": "COUNTER CoilLengthRun",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/CoilLengthRun"
+      },
+      "range": {
+        "min": 0,
+        "max": 10000
+      }
+    },
+    {
+      "id": "RF01_CutLengthSetpoint",
+      "name": "RF01/CutLengthSetpoint",
+      "description": "SETPOINT CutLengthSetpoint",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/CutLengthSetpoint"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "RF01_LubeFlow",
+      "name": "RF01/LubeFlow",
+      "description": "PROCESS LubeFlow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/LubeFlow"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "RF01_Status_State",
+      "name": "RF01/Status/State",
+      "description": "ENUM Status/State [Idle|Starting|Running|Slow|Starved|Blocked|Changeover|PlannedDown|Fault|Maintenance]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/State"
+      }
+    },
+    {
+      "id": "RF01_Status_StateName",
+      "name": "RF01/Status/StateName",
+      "description": "STRING Status/StateName",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/StateName"
+      }
+    },
+    {
+      "id": "RF01_Status_Reason",
+      "name": "RF01/Status/Reason",
+      "description": "STRING Status/Reason",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/Reason"
+      }
+    },
+    {
+      "id": "RF01_Status_Mode",
+      "name": "RF01/Status/Mode",
+      "description": "STRING Status/Mode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/Mode"
+      }
+    },
+    {
+      "id": "RF01_Status_UowId",
+      "name": "RF01/Status/UowId",
+      "description": "STRING Status/UowId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/UowId"
+      }
+    },
+    {
+      "id": "RF01_Status_JobId",
+      "name": "RF01/Status/JobId",
+      "description": "STRING Status/JobId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/JobId"
+      }
+    },
+    {
+      "id": "RF01_Status_CutLineSeq",
+      "name": "RF01/Status/CutLineSeq",
+      "description": "STATE Status/CutLineSeq",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/CutLineSeq"
+      }
+    },
+    {
+      "id": "RF01_Status_Speed",
+      "name": "RF01/Status/Speed",
+      "description": "standard PROCESS Status/Speed",
+      "dataType": "float64",
+      "unit": "m/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/Speed"
+      }
+    },
+    {
+      "id": "RF01_Status_GoodCount",
+      "name": "RF01/Status/GoodCount",
+      "description": "standard COUNTER Status/GoodCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/GoodCount"
+      }
+    },
+    {
+      "id": "RF01_Status_ScrapCount",
+      "name": "RF01/Status/ScrapCount",
+      "description": "standard COUNTER Status/ScrapCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/ScrapCount"
+      }
+    },
+    {
+      "id": "RF01_Status_RunHours",
+      "name": "RF01/Status/RunHours",
+      "description": "standard COUNTER Status/RunHours",
+      "dataType": "float64",
+      "unit": "h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/RunHours"
+      }
+    },
+    {
+      "id": "RF01_Events_Seq",
+      "name": "RF01/Events/Seq",
+      "description": "standard COUNTER Events/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Events/Seq"
+      }
+    },
+    {
+      "id": "RF01_Events_Ring",
+      "name": "RF01/Events/Ring",
+      "description": "Event ring: JSON array of the last 128 events (contracts/data-classes.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Events/Ring"
+      }
+    },
+    {
+      "id": "RF01_PLC_Facts_Seq",
+      "name": "RF01/PLC/Facts/Seq",
+      "description": "standard COUNTER PLC/Facts/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/PLC/Facts/Seq"
+      }
+    },
+    {
+      "id": "RF01_PLC_Facts_Ring",
+      "name": "RF01/PLC/Facts/Ring",
+      "description": "Fact ring: JSON array of the last 64 facts (contracts/plc-interface.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/PLC/Facts/Ring"
+      }
+    },
+    {
+      "id": "RF01_PLC_Cmd_Request",
+      "name": "RF01/PLC/Cmd/Request",
+      "description": "Command mailbox: write one JSON {seq, code, type, payload} (contracts/plc-interface.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/PLC/Cmd/Request"
+      }
+    },
+    {
+      "id": "RF01_PLC_Cmd_LastSeq",
+      "name": "RF01/PLC/Cmd/LastSeq",
+      "description": "standard COUNTER PLC/Cmd/LastSeq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/PLC/Cmd/LastSeq"
+      }
+    },
+    {
+      "id": "RF01_PLC_Cmd_LastResult",
+      "name": "RF01/PLC/Cmd/LastResult",
+      "description": "STRING PLC/Cmd/LastResult",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/PLC/Cmd/LastResult"
+      }
+    },
+    {
+      "id": "RF01_Roof_ProfileCode",
+      "name": "RF01/Roof/ProfileCode",
+      "description": "STRING Roof/ProfileCode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Roof/ProfileCode"
+      }
+    },
+    {
+      "id": "RF01_Tooling_RollSetId",
+      "name": "RF01/Tooling/RollSetId",
+      "description": "STRING Tooling/RollSetId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Tooling/RollSetId"
+      }
+    },
+    {
+      "id": "RF01_Roof_PanelLengthSp",
+      "name": "RF01/Roof/PanelLengthSp",
+      "description": "standard SETPOINT Roof/PanelLengthSp",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Roof/PanelLengthSp"
+      }
+    },
+    {
+      "id": "RF01_Roof_PanelLengthAct",
+      "name": "RF01/Roof/PanelLengthAct",
+      "description": "standard PROCESS Roof/PanelLengthAct",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Roof/PanelLengthAct"
+      }
+    },
+    {
+      "id": "RF01_Bundle_Number",
+      "name": "RF01/Bundle/Number",
+      "description": "STATE Bundle/Number",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Bundle/Number"
+      }
+    },
+    {
+      "id": "RF01_Bundle_Pieces",
+      "name": "RF01/Bundle/Pieces",
+      "description": "STATE Bundle/Pieces",
+      "dataType": "uint32",
+      "unit": "pcs",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Bundle/Pieces"
+      }
+    },
+    {
+      "id": "RF01_Bundle_Full",
+      "name": "RF01/Bundle/Full",
+      "description": "STATE Bundle/Full",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Bundle/Full"
+      }
+    },
+    {
+      "id": "RF01_Bundle_WeightKg",
+      "name": "RF01/Bundle/WeightKg",
+      "description": "standard PROCESS Bundle/WeightKg",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Bundle/WeightKg"
+      }
+    },
+    {
+      "id": "RF01_Coil_Id",
+      "name": "RF01/Coil/Id",
+      "description": "STRING Coil/Id",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Coil/Id"
+      }
+    },
+    {
+      "id": "RF01_Coil_ColorCode",
+      "name": "RF01/Coil/ColorCode",
+      "description": "STRING Coil/ColorCode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Coil/ColorCode"
+      }
+    },
+    {
+      "id": "RF01_Coil_Coating",
+      "name": "RF01/Coil/Coating",
+      "description": "STRING Coil/Coating",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Coil/Coating"
+      }
+    },
+    {
+      "id": "RF01_Coil_GaugeMm",
+      "name": "RF01/Coil/GaugeMm",
+      "description": "standard PROCESS Coil/GaugeMm",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Coil/GaugeMm"
+      }
+    },
+    {
+      "id": "RF01_Tag_PrintedSeq",
+      "name": "RF01/Tag/PrintedSeq",
+      "description": "STATE Tag/PrintedSeq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Tag/PrintedSeq"
+      }
+    },
+    {
+      "id": "RF01_Permissive_Granted",
+      "name": "RF01/Permissive/Granted",
+      "description": "STATE Permissive/Granted",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Permissive/Granted"
+      }
+    },
+    {
+      "id": "RF01_Permissive_Seq",
+      "name": "RF01/Permissive/Seq",
+      "description": "STATE Permissive/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Permissive/Seq"
+      }
+    },
+    {
+      "id": "RF01_Permissive_LimitRemaining",
+      "name": "RF01/Permissive/LimitRemaining",
+      "description": "STATE Permissive/LimitRemaining",
+      "dataType": "int32",
+      "unit": "pcs",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Permissive/LimitRemaining"
+      }
+    },
+    {
+      "id": "RF01_Pause_Requested",
+      "name": "RF01/Pause/Requested",
+      "description": "STATE Pause/Requested",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Pause/Requested"
+      }
+    },
+    {
+      "id": "RF01_Pause_State",
+      "name": "RF01/Pause/State",
+      "description": "ENUM Pause/State [None|Requested|Holding|Paused|ResumeRequested]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Pause/State"
+      }
+    },
+    {
+      "id": "RF01_Job_Id",
+      "name": "RF01/Job/Id",
+      "description": "STRING Job/Id",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Job/Id"
+      }
+    },
+    {
+      "id": "RF01_Job_Checksum",
+      "name": "RF01/Job/Checksum",
+      "description": "STATE Job/Checksum",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Job/Checksum"
+      }
+    },
+    {
+      "id": "RF01_Status_PackState",
+      "name": "RF01/Status/PackState",
+      "description": "ENUM Status/PackState [|Stopped|Starting|Idle|Suspended|Execute|Stopping|Aborting|Aborted|Holding|Held|Unholding|Suspending|Unsuspending|Resetting|Completing|Complete|Clearing]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/PackState"
+      }
+    },
+    {
+      "id": "RF01_Status_PackMode",
+      "name": "RF01/Status/PackMode",
+      "description": "ENUM Status/PackMode [|Production|Maintenance|Manual]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/Status/PackMode"
+      }
+    },
+    {
+      "id": "RF01_PLC_Heartbeat",
+      "name": "RF01/PLC/Heartbeat",
+      "description": "standard COUNTER PLC/Heartbeat",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/PLC/Heartbeat"
+      }
+    },
+    {
+      "id": "RF01_PLC_Cmd_MesWatchdog",
+      "name": "RF01/PLC/Cmd/MesWatchdog",
+      "description": "Fuuz watchdog: write any changing UInt32 every few seconds; unchanged for watchdogSec = Fuuz gone",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/PLC/Cmd/MesWatchdog"
+      }
+    },
+    {
+      "id": "RF01_PAYOFF_MandrelPressure",
+      "name": "RF01-PAYOFF/MandrelPressure",
+      "description": "PROCESS MandrelPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PAYOFF/MandrelPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 160
+      }
+    },
+    {
+      "id": "RF01_PAYOFF_CoilOd",
+      "name": "RF01-PAYOFF/CoilOd",
+      "description": "PROCESS CoilOd",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PAYOFF/CoilOd"
+      },
+      "range": {
+        "min": 0,
+        "max": 2200
+      }
+    },
+    {
+      "id": "RF01_PAYOFF_RemainingKg",
+      "name": "RF01-PAYOFF/RemainingKg",
+      "description": "PROCESS RemainingKg",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PAYOFF/RemainingKg"
+      },
+      "range": {
+        "min": 0,
+        "max": 25000
+      }
+    },
+    {
+      "id": "RF01_PAYOFF_PayoffRpm",
+      "name": "RF01-PAYOFF/PayoffRpm",
+      "description": "PROCESS PayoffRpm",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PAYOFF/PayoffRpm"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "RF01_PAYOFF_BackTension",
+      "name": "RF01-PAYOFF/BackTension",
+      "description": "PROCESS BackTension",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PAYOFF/BackTension"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "RF01_PAYOFF_DragBrakeTemp",
+      "name": "RF01-PAYOFF/DragBrakeTemp",
+      "description": "PROCESS DragBrakeTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PAYOFF/DragBrakeTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "RF01_ENTRY_EdgeDeviation",
+      "name": "RF01-ENTRY/EdgeDeviation",
+      "description": "PROCESS EdgeDeviation",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-ENTRY/EdgeDeviation"
+      },
+      "range": {
+        "min": -25,
+        "max": 25
+      }
+    },
+    {
+      "id": "RF01_ENTRY_GuideCorrection",
+      "name": "RF01-ENTRY/GuideCorrection",
+      "description": "PROCESS GuideCorrection",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-ENTRY/GuideCorrection"
+      },
+      "range": {
+        "min": -30,
+        "max": 30
+      }
+    },
+    {
+      "id": "RF01_PUNCH_PunchHits",
+      "name": "RF01-PUNCH/PunchHits",
+      "description": "COUNTER PunchHits",
+      "dataType": "uint32",
+      "unit": "hits",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PUNCH/PunchHits"
+      },
+      "range": {
+        "min": 0,
+        "max": 4000000000
+      }
+    },
+    {
+      "id": "RF01_PUNCH_PunchTonnage",
+      "name": "RF01-PUNCH/PunchTonnage",
+      "description": "PROCESS PunchTonnage",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PUNCH/PunchTonnage"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "RF01_PUNCH_PunchPressure",
+      "name": "RF01-PUNCH/PunchPressure",
+      "description": "PROCESS PunchPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PUNCH/PunchPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 250
+      }
+    },
+    {
+      "id": "RF01_STANDS_DriveTorque",
+      "name": "RF01-STANDS/DriveTorque",
+      "description": "PROCESS DriveTorque",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STANDS/DriveTorque"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "RF01_STANDS_DriveMotorCurrent",
+      "name": "RF01-STANDS/DriveMotorCurrent",
+      "description": "PROCESS DriveMotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STANDS/DriveMotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "RF01_STANDS_GearboxOilTemp",
+      "name": "RF01-STANDS/GearboxOilTemp",
+      "description": "PROCESS GearboxOilTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STANDS/GearboxOilTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "RF01_STANDS_GearboxBearingTemp",
+      "name": "RF01-STANDS/GearboxBearingTemp",
+      "description": "PROCESS GearboxBearingTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STANDS/GearboxBearingTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "RF01_STANDS_GearboxVibration",
+      "name": "RF01-STANDS/GearboxVibration",
+      "description": "PROCESS GearboxVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STANDS/GearboxVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 25
+      }
+    },
+    {
+      "id": "RF01_SHEAR_CutLength",
+      "name": "RF01-SHEAR/CutLength",
+      "description": "PROCESS CutLength",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-SHEAR/CutLength"
+      },
+      "range": {
+        "min": 0,
+        "max": 15000
+      }
+    },
+    {
+      "id": "RF01_SHEAR_CutError",
+      "name": "RF01-SHEAR/CutError",
+      "description": "PROCESS CutError",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-SHEAR/CutError"
+      },
+      "range": {
+        "min": -10,
+        "max": 10
+      }
+    },
+    {
+      "id": "RF01_SHEAR_BurrHeight",
+      "name": "RF01-SHEAR/BurrHeight",
+      "description": "PROCESS BurrHeight",
+      "dataType": "float64",
+      "unit": "um",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-SHEAR/BurrHeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "RF01_SHEAR_BladeCuts",
+      "name": "RF01-SHEAR/BladeCuts",
+      "description": "COUNTER BladeCuts",
+      "dataType": "uint32",
+      "unit": "cuts",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-SHEAR/BladeCuts"
+      },
+      "range": {
+        "min": 0,
+        "max": 2000000
+      }
+    },
+    {
+      "id": "RF01_PROFILE_ProfileHeight",
+      "name": "RF01-PROFILE/ProfileHeight",
+      "description": "PROCESS ProfileHeight",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PROFILE/ProfileHeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "RF01_PROFILE_CoverWidthDev",
+      "name": "RF01-PROFILE/CoverWidthDev",
+      "description": "PROCESS CoverWidthDev",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-PROFILE/CoverWidthDev"
+      },
+      "range": {
+        "min": -20,
+        "max": 20
+      }
+    },
+    {
+      "id": "RF01_HPU_SystemPressure",
+      "name": "RF01-HPU/SystemPressure",
+      "description": "PROCESS SystemPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-HPU/SystemPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 350
+      }
+    },
+    {
+      "id": "RF01_HPU_OilTemp",
+      "name": "RF01-HPU/OilTemp",
+      "description": "PROCESS OilTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-HPU/OilTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "RF01_HPU_FilterDp",
+      "name": "RF01-HPU/FilterDp",
+      "description": "PROCESS FilterDp",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-HPU/FilterDp"
+      },
+      "range": {
+        "min": 0,
+        "max": 8
+      }
+    },
+    {
+      "id": "RF01_HPU_CaseDrainFlow",
+      "name": "RF01-HPU/CaseDrainFlow",
+      "description": "PROCESS CaseDrainFlow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-HPU/CaseDrainFlow"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "RF01_HPU_PumpMotorCurrent",
+      "name": "RF01-HPU/PumpMotorCurrent",
+      "description": "PROCESS PumpMotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-HPU/PumpMotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 300
+      }
+    },
+    {
+      "id": "RF01_HPU_ReservoirLevel",
+      "name": "RF01-HPU/ReservoirLevel",
+      "description": "PROCESS ReservoirLevel",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-HPU/ReservoirLevel"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "RF01_HPU_PumpVibration",
+      "name": "RF01-HPU/PumpVibration",
+      "description": "PROCESS PumpVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-HPU/PumpVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "RF01_STACKER_TableSpeed",
+      "name": "RF01-STACKER/TableSpeed",
+      "description": "PROCESS TableSpeed",
+      "dataType": "float64",
+      "unit": "m/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STACKER/TableSpeed"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "RF01_STACKER_PiecesOnTable",
+      "name": "RF01-STACKER/PiecesOnTable",
+      "description": "STATE PiecesOnTable",
+      "dataType": "uint32",
+      "unit": "pcs",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STACKER/PiecesOnTable"
+      },
+      "range": {
+        "min": 0,
+        "max": 500
+      }
+    },
+    {
+      "id": "RF01_STACKER_StackerState",
+      "name": "RF01-STACKER/StackerState",
+      "description": "ENUM StackerState [Idle|Stacking|Full|Fault]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STACKER/StackerState"
+      },
+      "range": {
+        "min": 0,
+        "max": 3
+      }
+    },
+    {
+      "id": "RF01_STACKER_DropCount",
+      "name": "RF01-STACKER/DropCount",
+      "description": "COUNTER DropCount",
+      "dataType": "uint32",
+      "unit": "drops",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-STACKER/DropCount"
+      },
+      "range": {
+        "min": 0,
+        "max": 100000000
+      }
+    },
+    {
+      "id": "RF01_BUNDLER_BundlerState",
+      "name": "RF01-BUNDLER/BundlerState",
+      "description": "ENUM BundlerState [Idle|Strapping|Done|Fault]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-BUNDLER/BundlerState"
+      },
+      "range": {
+        "min": 0,
+        "max": 3
+      }
+    },
+    {
+      "id": "RF01_BUNDLER_StrapCount",
+      "name": "RF01-BUNDLER/StrapCount",
+      "description": "COUNTER StrapCount",
+      "dataType": "uint32",
+      "unit": "bundles",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-BUNDLER/StrapCount"
+      },
+      "range": {
+        "min": 0,
+        "max": 10000000
+      }
+    },
+    {
+      "id": "RF01_BUNDLER_ScaleKg",
+      "name": "RF01-BUNDLER/ScaleKg",
+      "description": "PROCESS ScaleKg",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-BUNDLER/ScaleKg"
+      },
+      "range": {
+        "min": 0,
+        "max": 6000
+      }
+    },
+    {
+      "id": "RF01_TAGPRN_PrinterStatus",
+      "name": "RF01-TAGPRN/PrinterStatus",
+      "description": "ENUM PrinterStatus [Ready|Printing|OutOfLabels|RibbonOut|Fault|Offline]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-TAGPRN/PrinterStatus"
+      },
+      "range": {
+        "min": 0,
+        "max": 5
+      }
+    },
+    {
+      "id": "RF01_TAGPRN_LabelsRemaining",
+      "name": "RF01-TAGPRN/LabelsRemaining",
+      "description": "STATE LabelsRemaining",
+      "dataType": "uint32",
+      "unit": "labels",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-TAGPRN/LabelsRemaining"
+      },
+      "range": {
+        "min": 0,
+        "max": 2000
+      }
+    },
+    {
+      "id": "RF01_TAGPRN_LastPrintSeq",
+      "name": "RF01-TAGPRN/LastPrintSeq",
+      "description": "STATE LastPrintSeq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF01/RF01/RF01-TAGPRN/LastPrintSeq"
+      },
+      "range": {
+        "min": 0,
+        "max": 100000
+      }
+    },
+    {
+      "id": "RF02_LineSpeed",
+      "name": "RF02/LineSpeed",
+      "description": "PROCESS LineSpeed",
+      "dataType": "float64",
+      "unit": "m/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/LineSpeed"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "RF02_CoilLengthRemaining",
+      "name": "RF02/CoilLengthRemaining",
+      "description": "PROCESS CoilLengthRemaining",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/CoilLengthRemaining"
+      },
+      "range": {
+        "min": 0,
+        "max": 10000
+      }
+    },
+    {
+      "id": "RF02_CoilLengthRun",
+      "name": "RF02/CoilLengthRun",
+      "description": "COUNTER CoilLengthRun",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/CoilLengthRun"
+      },
+      "range": {
+        "min": 0,
+        "max": 10000
+      }
+    },
+    {
+      "id": "RF02_CutLengthSetpoint",
+      "name": "RF02/CutLengthSetpoint",
+      "description": "SETPOINT CutLengthSetpoint",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/CutLengthSetpoint"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "RF02_LubeFlow",
+      "name": "RF02/LubeFlow",
+      "description": "PROCESS LubeFlow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/LubeFlow"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "RF02_Status_State",
+      "name": "RF02/Status/State",
+      "description": "ENUM Status/State [Idle|Starting|Running|Slow|Starved|Blocked|Changeover|PlannedDown|Fault|Maintenance]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/State"
+      }
+    },
+    {
+      "id": "RF02_Status_StateName",
+      "name": "RF02/Status/StateName",
+      "description": "STRING Status/StateName",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/StateName"
+      }
+    },
+    {
+      "id": "RF02_Status_Reason",
+      "name": "RF02/Status/Reason",
+      "description": "STRING Status/Reason",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/Reason"
+      }
+    },
+    {
+      "id": "RF02_Status_Mode",
+      "name": "RF02/Status/Mode",
+      "description": "STRING Status/Mode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/Mode"
+      }
+    },
+    {
+      "id": "RF02_Status_UowId",
+      "name": "RF02/Status/UowId",
+      "description": "STRING Status/UowId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/UowId"
+      }
+    },
+    {
+      "id": "RF02_Status_JobId",
+      "name": "RF02/Status/JobId",
+      "description": "STRING Status/JobId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/JobId"
+      }
+    },
+    {
+      "id": "RF02_Status_CutLineSeq",
+      "name": "RF02/Status/CutLineSeq",
+      "description": "STATE Status/CutLineSeq",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/CutLineSeq"
+      }
+    },
+    {
+      "id": "RF02_Status_Speed",
+      "name": "RF02/Status/Speed",
+      "description": "standard PROCESS Status/Speed",
+      "dataType": "float64",
+      "unit": "m/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/Speed"
+      }
+    },
+    {
+      "id": "RF02_Status_GoodCount",
+      "name": "RF02/Status/GoodCount",
+      "description": "standard COUNTER Status/GoodCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/GoodCount"
+      }
+    },
+    {
+      "id": "RF02_Status_ScrapCount",
+      "name": "RF02/Status/ScrapCount",
+      "description": "standard COUNTER Status/ScrapCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/ScrapCount"
+      }
+    },
+    {
+      "id": "RF02_Status_RunHours",
+      "name": "RF02/Status/RunHours",
+      "description": "standard COUNTER Status/RunHours",
+      "dataType": "float64",
+      "unit": "h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Status/RunHours"
+      }
+    },
+    {
+      "id": "RF02_Events_Seq",
+      "name": "RF02/Events/Seq",
+      "description": "standard COUNTER Events/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Events/Seq"
+      }
+    },
+    {
+      "id": "RF02_Events_Ring",
+      "name": "RF02/Events/Ring",
+      "description": "Event ring: JSON array of the last 128 events (contracts/data-classes.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/Events/Ring"
+      }
+    },
+    {
+      "id": "RF02_PLC_Facts_Seq",
+      "name": "RF02/PLC/Facts/Seq",
+      "description": "standard COUNTER PLC/Facts/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/PLC/Facts/Seq"
+      }
+    },
+    {
+      "id": "RF02_PLC_Facts_Ring",
+      "name": "RF02/PLC/Facts/Ring",
+      "description": "Fact ring: JSON array of the last 64 facts (contracts/plc-interface.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/PLC/Facts/Ring"
+      }
+    },
+    {
+      "id": "RF02_PLC_Cmd_Request",
+      "name": "RF02/PLC/Cmd/Request",
+      "description": "Command mailbox: write one JSON {seq, code, type, payload} (contracts/plc-interface.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/PLC/Cmd/Request"
+      }
+    },
+    {
+      "id": "RF02_PLC_Cmd_LastSeq",
+      "name": "RF02/PLC/Cmd/LastSeq",
+      "description": "standard COUNTER PLC/Cmd/LastSeq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/PLC/Cmd/LastSeq"
+      }
+    },
+    {
+      "id": "RF02_PLC_Cmd_LastResult",
+      "name": "RF02/PLC/Cmd/LastResult",
+      "description": "STRING PLC/Cmd/LastResult",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/PLC/Cmd/LastResult"
+      }
+    },
+    {
+      "id": "RF02_PAYOFF_MandrelPressure",
+      "name": "RF02-PAYOFF/MandrelPressure",
+      "description": "PROCESS MandrelPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PAYOFF/MandrelPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 160
+      }
+    },
+    {
+      "id": "RF02_PAYOFF_CoilOd",
+      "name": "RF02-PAYOFF/CoilOd",
+      "description": "PROCESS CoilOd",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PAYOFF/CoilOd"
+      },
+      "range": {
+        "min": 0,
+        "max": 2200
+      }
+    },
+    {
+      "id": "RF02_PAYOFF_RemainingKg",
+      "name": "RF02-PAYOFF/RemainingKg",
+      "description": "PROCESS RemainingKg",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PAYOFF/RemainingKg"
+      },
+      "range": {
+        "min": 0,
+        "max": 25000
+      }
+    },
+    {
+      "id": "RF02_PAYOFF_PayoffRpm",
+      "name": "RF02-PAYOFF/PayoffRpm",
+      "description": "PROCESS PayoffRpm",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PAYOFF/PayoffRpm"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "RF02_PAYOFF_BackTension",
+      "name": "RF02-PAYOFF/BackTension",
+      "description": "PROCESS BackTension",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PAYOFF/BackTension"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "RF02_PAYOFF_DragBrakeTemp",
+      "name": "RF02-PAYOFF/DragBrakeTemp",
+      "description": "PROCESS DragBrakeTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PAYOFF/DragBrakeTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "RF02_ENTRY_EdgeDeviation",
+      "name": "RF02-ENTRY/EdgeDeviation",
+      "description": "PROCESS EdgeDeviation",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-ENTRY/EdgeDeviation"
+      },
+      "range": {
+        "min": -25,
+        "max": 25
+      }
+    },
+    {
+      "id": "RF02_ENTRY_GuideCorrection",
+      "name": "RF02-ENTRY/GuideCorrection",
+      "description": "PROCESS GuideCorrection",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-ENTRY/GuideCorrection"
+      },
+      "range": {
+        "min": -30,
+        "max": 30
+      }
+    },
+    {
+      "id": "RF02_PUNCH_PunchHits",
+      "name": "RF02-PUNCH/PunchHits",
+      "description": "COUNTER PunchHits",
+      "dataType": "uint32",
+      "unit": "hits",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PUNCH/PunchHits"
+      },
+      "range": {
+        "min": 0,
+        "max": 4000000000
+      }
+    },
+    {
+      "id": "RF02_PUNCH_PunchTonnage",
+      "name": "RF02-PUNCH/PunchTonnage",
+      "description": "PROCESS PunchTonnage",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PUNCH/PunchTonnage"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "RF02_PUNCH_PunchPressure",
+      "name": "RF02-PUNCH/PunchPressure",
+      "description": "PROCESS PunchPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PUNCH/PunchPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 250
+      }
+    },
+    {
+      "id": "RF02_STANDS_DriveTorque",
+      "name": "RF02-STANDS/DriveTorque",
+      "description": "PROCESS DriveTorque",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-STANDS/DriveTorque"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "RF02_STANDS_DriveMotorCurrent",
+      "name": "RF02-STANDS/DriveMotorCurrent",
+      "description": "PROCESS DriveMotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-STANDS/DriveMotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "RF02_STANDS_GearboxOilTemp",
+      "name": "RF02-STANDS/GearboxOilTemp",
+      "description": "PROCESS GearboxOilTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-STANDS/GearboxOilTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "RF02_STANDS_GearboxBearingTemp",
+      "name": "RF02-STANDS/GearboxBearingTemp",
+      "description": "PROCESS GearboxBearingTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-STANDS/GearboxBearingTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "RF02_STANDS_GearboxVibration",
+      "name": "RF02-STANDS/GearboxVibration",
+      "description": "PROCESS GearboxVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-STANDS/GearboxVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 25
+      }
+    },
+    {
+      "id": "RF02_SHEAR_CutLength",
+      "name": "RF02-SHEAR/CutLength",
+      "description": "PROCESS CutLength",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-SHEAR/CutLength"
+      },
+      "range": {
+        "min": 0,
+        "max": 15000
+      }
+    },
+    {
+      "id": "RF02_SHEAR_CutError",
+      "name": "RF02-SHEAR/CutError",
+      "description": "PROCESS CutError",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-SHEAR/CutError"
+      },
+      "range": {
+        "min": -10,
+        "max": 10
+      }
+    },
+    {
+      "id": "RF02_SHEAR_BurrHeight",
+      "name": "RF02-SHEAR/BurrHeight",
+      "description": "PROCESS BurrHeight",
+      "dataType": "float64",
+      "unit": "um",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-SHEAR/BurrHeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "RF02_SHEAR_BladeCuts",
+      "name": "RF02-SHEAR/BladeCuts",
+      "description": "COUNTER BladeCuts",
+      "dataType": "uint32",
+      "unit": "cuts",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-SHEAR/BladeCuts"
+      },
+      "range": {
+        "min": 0,
+        "max": 2000000
+      }
+    },
+    {
+      "id": "RF02_PROFILE_ProfileHeight",
+      "name": "RF02-PROFILE/ProfileHeight",
+      "description": "PROCESS ProfileHeight",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PROFILE/ProfileHeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "RF02_PROFILE_CoverWidthDev",
+      "name": "RF02-PROFILE/CoverWidthDev",
+      "description": "PROCESS CoverWidthDev",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-PROFILE/CoverWidthDev"
+      },
+      "range": {
+        "min": -20,
+        "max": 20
+      }
+    },
+    {
+      "id": "RF02_HPU_SystemPressure",
+      "name": "RF02-HPU/SystemPressure",
+      "description": "PROCESS SystemPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-HPU/SystemPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 350
+      }
+    },
+    {
+      "id": "RF02_HPU_OilTemp",
+      "name": "RF02-HPU/OilTemp",
+      "description": "PROCESS OilTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-HPU/OilTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "RF02_HPU_FilterDp",
+      "name": "RF02-HPU/FilterDp",
+      "description": "PROCESS FilterDp",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-HPU/FilterDp"
+      },
+      "range": {
+        "min": 0,
+        "max": 8
+      }
+    },
+    {
+      "id": "RF02_HPU_CaseDrainFlow",
+      "name": "RF02-HPU/CaseDrainFlow",
+      "description": "PROCESS CaseDrainFlow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-HPU/CaseDrainFlow"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "RF02_HPU_PumpMotorCurrent",
+      "name": "RF02-HPU/PumpMotorCurrent",
+      "description": "PROCESS PumpMotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-HPU/PumpMotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 300
+      }
+    },
+    {
+      "id": "RF02_HPU_ReservoirLevel",
+      "name": "RF02-HPU/ReservoirLevel",
+      "description": "PROCESS ReservoirLevel",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-HPU/ReservoirLevel"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "RF02_HPU_PumpVibration",
+      "name": "RF02-HPU/PumpVibration",
+      "description": "PROCESS PumpVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-RF/WC-RF02/RF02/RF02-HPU/PumpVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "CTL01_LineSpeed",
+      "name": "CTL01/LineSpeed",
+      "description": "PROCESS LineSpeed",
+      "dataType": "float64",
+      "unit": "m/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/LineSpeed"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "CTL01_CoilLengthRemaining",
+      "name": "CTL01/CoilLengthRemaining",
+      "description": "PROCESS CoilLengthRemaining",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CoilLengthRemaining"
+      },
+      "range": {
+        "min": 0,
+        "max": 10000
+      }
+    },
+    {
+      "id": "CTL01_CutLengthSetpoint",
+      "name": "CTL01/CutLengthSetpoint",
+      "description": "SETPOINT CutLengthSetpoint",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CutLengthSetpoint"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "CTL01_StrokesPerMin",
+      "name": "CTL01/StrokesPerMin",
+      "description": "PROCESS StrokesPerMin",
+      "dataType": "float64",
+      "unit": "spm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/StrokesPerMin"
+      },
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "CTL01_Status_State",
+      "name": "CTL01/Status/State",
+      "description": "ENUM Status/State [Idle|Starting|Running|Slow|Starved|Blocked|Changeover|PlannedDown|Fault|Maintenance]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/State"
+      }
+    },
+    {
+      "id": "CTL01_Status_StateName",
+      "name": "CTL01/Status/StateName",
+      "description": "STRING Status/StateName",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/StateName"
+      }
+    },
+    {
+      "id": "CTL01_Status_Reason",
+      "name": "CTL01/Status/Reason",
+      "description": "STRING Status/Reason",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/Reason"
+      }
+    },
+    {
+      "id": "CTL01_Status_Mode",
+      "name": "CTL01/Status/Mode",
+      "description": "STRING Status/Mode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/Mode"
+      }
+    },
+    {
+      "id": "CTL01_Status_UowId",
+      "name": "CTL01/Status/UowId",
+      "description": "STRING Status/UowId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/UowId"
+      }
+    },
+    {
+      "id": "CTL01_Status_JobId",
+      "name": "CTL01/Status/JobId",
+      "description": "STRING Status/JobId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/JobId"
+      }
+    },
+    {
+      "id": "CTL01_Status_CutLineSeq",
+      "name": "CTL01/Status/CutLineSeq",
+      "description": "STATE Status/CutLineSeq",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/CutLineSeq"
+      }
+    },
+    {
+      "id": "CTL01_Status_Speed",
+      "name": "CTL01/Status/Speed",
+      "description": "standard PROCESS Status/Speed",
+      "dataType": "float64",
+      "unit": "m/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/Speed"
+      }
+    },
+    {
+      "id": "CTL01_Status_GoodCount",
+      "name": "CTL01/Status/GoodCount",
+      "description": "standard COUNTER Status/GoodCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/GoodCount"
+      }
+    },
+    {
+      "id": "CTL01_Status_ScrapCount",
+      "name": "CTL01/Status/ScrapCount",
+      "description": "standard COUNTER Status/ScrapCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/ScrapCount"
+      }
+    },
+    {
+      "id": "CTL01_Status_RunHours",
+      "name": "CTL01/Status/RunHours",
+      "description": "standard COUNTER Status/RunHours",
+      "dataType": "float64",
+      "unit": "h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Status/RunHours"
+      }
+    },
+    {
+      "id": "CTL01_Events_Seq",
+      "name": "CTL01/Events/Seq",
+      "description": "standard COUNTER Events/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Events/Seq"
+      }
+    },
+    {
+      "id": "CTL01_Events_Ring",
+      "name": "CTL01/Events/Ring",
+      "description": "Event ring: JSON array of the last 128 events (contracts/data-classes.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/Events/Ring"
+      }
+    },
+    {
+      "id": "CTL01_PLC_Facts_Seq",
+      "name": "CTL01/PLC/Facts/Seq",
+      "description": "standard COUNTER PLC/Facts/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/PLC/Facts/Seq"
+      }
+    },
+    {
+      "id": "CTL01_PLC_Facts_Ring",
+      "name": "CTL01/PLC/Facts/Ring",
+      "description": "Fact ring: JSON array of the last 64 facts (contracts/plc-interface.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/PLC/Facts/Ring"
+      }
+    },
+    {
+      "id": "CTL01_PLC_Cmd_Request",
+      "name": "CTL01/PLC/Cmd/Request",
+      "description": "Command mailbox: write one JSON {seq, code, type, payload} (contracts/plc-interface.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/PLC/Cmd/Request"
+      }
+    },
+    {
+      "id": "CTL01_PLC_Cmd_LastSeq",
+      "name": "CTL01/PLC/Cmd/LastSeq",
+      "description": "standard COUNTER PLC/Cmd/LastSeq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/PLC/Cmd/LastSeq"
+      }
+    },
+    {
+      "id": "CTL01_PLC_Cmd_LastResult",
+      "name": "CTL01/PLC/Cmd/LastResult",
+      "description": "STRING PLC/Cmd/LastResult",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/PLC/Cmd/LastResult"
+      }
+    },
+    {
+      "id": "CTL01_PAYOFF_MandrelPressure",
+      "name": "CTL01-PAYOFF/MandrelPressure",
+      "description": "PROCESS MandrelPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-PAYOFF/MandrelPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 160
+      }
+    },
+    {
+      "id": "CTL01_PAYOFF_CoilOd",
+      "name": "CTL01-PAYOFF/CoilOd",
+      "description": "PROCESS CoilOd",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-PAYOFF/CoilOd"
+      },
+      "range": {
+        "min": 0,
+        "max": 2200
+      }
+    },
+    {
+      "id": "CTL01_PAYOFF_RemainingKg",
+      "name": "CTL01-PAYOFF/RemainingKg",
+      "description": "PROCESS RemainingKg",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-PAYOFF/RemainingKg"
+      },
+      "range": {
+        "min": 0,
+        "max": 25000
+      }
+    },
+    {
+      "id": "CTL01_PAYOFF_PayoffRpm",
+      "name": "CTL01-PAYOFF/PayoffRpm",
+      "description": "PROCESS PayoffRpm",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-PAYOFF/PayoffRpm"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "CTL01_PAYOFF_BackTension",
+      "name": "CTL01-PAYOFF/BackTension",
+      "description": "PROCESS BackTension",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-PAYOFF/BackTension"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "CTL01_PAYOFF_DragBrakeTemp",
+      "name": "CTL01-PAYOFF/DragBrakeTemp",
+      "description": "PROCESS DragBrakeTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-PAYOFF/DragBrakeTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "CTL01_LEVELER_Intermesh",
+      "name": "CTL01-LEVELER/Intermesh",
+      "description": "PROCESS Intermesh",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-LEVELER/Intermesh"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "CTL01_LEVELER_LevelingForce",
+      "name": "CTL01-LEVELER/LevelingForce",
+      "description": "PROCESS LevelingForce",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-LEVELER/LevelingForce"
+      },
+      "range": {
+        "min": 0,
+        "max": 2000
+      }
+    },
+    {
+      "id": "CTL01_LEVELER_LevelerTorque",
+      "name": "CTL01-LEVELER/LevelerTorque",
+      "description": "PROCESS LevelerTorque",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-LEVELER/LevelerTorque"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "CTL01_LEVELER_RollBearingTemp",
+      "name": "CTL01-LEVELER/RollBearingTemp",
+      "description": "PROCESS RollBearingTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-LEVELER/RollBearingTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "CTL01_LEVELER_RollVibration",
+      "name": "CTL01-LEVELER/RollVibration",
+      "description": "PROCESS RollVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-LEVELER/RollVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 25
+      }
+    },
+    {
+      "id": "CTL01_FEED_FeedLength",
+      "name": "CTL01-FEED/FeedLength",
+      "description": "PROCESS FeedLength",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-FEED/FeedLength"
+      },
+      "range": {
+        "min": 0,
+        "max": 15000
+      }
+    },
+    {
+      "id": "CTL01_FEED_FeedError",
+      "name": "CTL01-FEED/FeedError",
+      "description": "PROCESS FeedError",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-FEED/FeedError"
+      },
+      "range": {
+        "min": -5,
+        "max": 5
+      }
+    },
+    {
+      "id": "CTL01_FEED_ServoTorque",
+      "name": "CTL01-FEED/ServoTorque",
+      "description": "PROCESS ServoTorque",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-FEED/ServoTorque"
+      },
+      "range": {
+        "min": 0,
+        "max": 300
+      }
+    },
+    {
+      "id": "CTL01_FEED_FeedRollPressure",
+      "name": "CTL01-FEED/FeedRollPressure",
+      "description": "PROCESS FeedRollPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-FEED/FeedRollPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 10
+      }
+    },
+    {
+      "id": "CTL01_SHEAR_CutError",
+      "name": "CTL01-SHEAR/CutError",
+      "description": "PROCESS CutError",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-SHEAR/CutError"
+      },
+      "range": {
+        "min": -10,
+        "max": 10
+      }
+    },
+    {
+      "id": "CTL01_SHEAR_BurrHeight",
+      "name": "CTL01-SHEAR/BurrHeight",
+      "description": "PROCESS BurrHeight",
+      "dataType": "float64",
+      "unit": "um",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-SHEAR/BurrHeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "CTL01_SHEAR_BladeCuts",
+      "name": "CTL01-SHEAR/BladeCuts",
+      "description": "COUNTER BladeCuts",
+      "dataType": "uint32",
+      "unit": "cuts",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-SHEAR/BladeCuts"
+      },
+      "range": {
+        "min": 0,
+        "max": 2000000
+      }
+    },
+    {
+      "id": "CTL01_STACKER_StackCount",
+      "name": "CTL01-STACKER/StackCount",
+      "description": "COUNTER StackCount",
+      "dataType": "uint32",
+      "unit": "pcs",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-STACKER/StackCount"
+      },
+      "range": {
+        "min": 0,
+        "max": 1000
+      }
+    },
+    {
+      "id": "CTL01_STACKER_StackHeight",
+      "name": "CTL01-STACKER/StackHeight",
+      "description": "PROCESS StackHeight",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-STACKER/StackHeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 1000
+      }
+    },
+    {
+      "id": "CTL01_STACKER_StackWeight",
+      "name": "CTL01-STACKER/StackWeight",
+      "description": "PROCESS StackWeight",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-STACKER/StackWeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 6000
+      }
+    },
+    {
+      "id": "CTL01_HPU_SystemPressure",
+      "name": "CTL01-HPU/SystemPressure",
+      "description": "PROCESS SystemPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-HPU/SystemPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 350
+      }
+    },
+    {
+      "id": "CTL01_HPU_OilTemp",
+      "name": "CTL01-HPU/OilTemp",
+      "description": "PROCESS OilTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-HPU/OilTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "CTL01_HPU_FilterDp",
+      "name": "CTL01-HPU/FilterDp",
+      "description": "PROCESS FilterDp",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-HPU/FilterDp"
+      },
+      "range": {
+        "min": 0,
+        "max": 8
+      }
+    },
+    {
+      "id": "CTL01_HPU_CaseDrainFlow",
+      "name": "CTL01-HPU/CaseDrainFlow",
+      "description": "PROCESS CaseDrainFlow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-HPU/CaseDrainFlow"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "CTL01_HPU_PumpMotorCurrent",
+      "name": "CTL01-HPU/PumpMotorCurrent",
+      "description": "PROCESS PumpMotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-HPU/PumpMotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 300
+      }
+    },
+    {
+      "id": "CTL01_HPU_ReservoirLevel",
+      "name": "CTL01-HPU/ReservoirLevel",
+      "description": "PROCESS ReservoirLevel",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-HPU/ReservoirLevel"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "CTL01_HPU_PumpVibration",
+      "name": "CTL01-HPU/PumpVibration",
+      "description": "PROCESS PumpVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-CTL/WC-CTL01/CTL01/CTL01-HPU/PumpVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "SL01_LineSpeed",
+      "name": "SL01/LineSpeed",
+      "description": "PROCESS LineSpeed",
+      "dataType": "float64",
+      "unit": "m/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/LineSpeed"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "SL01_CoilLengthRemaining",
+      "name": "SL01/CoilLengthRemaining",
+      "description": "PROCESS CoilLengthRemaining",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/CoilLengthRemaining"
+      },
+      "range": {
+        "min": 0,
+        "max": 20000
+      }
+    },
+    {
+      "id": "SL01_CoilLengthRun",
+      "name": "SL01/CoilLengthRun",
+      "description": "COUNTER CoilLengthRun",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/CoilLengthRun"
+      },
+      "range": {
+        "min": 0,
+        "max": 20000
+      }
+    },
+    {
+      "id": "SL01_Status_State",
+      "name": "SL01/Status/State",
+      "description": "ENUM Status/State [Idle|Starting|Running|Slow|Starved|Blocked|Changeover|PlannedDown|Fault|Maintenance]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/State"
+      }
+    },
+    {
+      "id": "SL01_Status_StateName",
+      "name": "SL01/Status/StateName",
+      "description": "STRING Status/StateName",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/StateName"
+      }
+    },
+    {
+      "id": "SL01_Status_Reason",
+      "name": "SL01/Status/Reason",
+      "description": "STRING Status/Reason",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/Reason"
+      }
+    },
+    {
+      "id": "SL01_Status_Mode",
+      "name": "SL01/Status/Mode",
+      "description": "STRING Status/Mode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/Mode"
+      }
+    },
+    {
+      "id": "SL01_Status_UowId",
+      "name": "SL01/Status/UowId",
+      "description": "STRING Status/UowId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/UowId"
+      }
+    },
+    {
+      "id": "SL01_Status_JobId",
+      "name": "SL01/Status/JobId",
+      "description": "STRING Status/JobId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/JobId"
+      }
+    },
+    {
+      "id": "SL01_Status_CutLineSeq",
+      "name": "SL01/Status/CutLineSeq",
+      "description": "STATE Status/CutLineSeq",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/CutLineSeq"
+      }
+    },
+    {
+      "id": "SL01_Status_Speed",
+      "name": "SL01/Status/Speed",
+      "description": "standard PROCESS Status/Speed",
+      "dataType": "float64",
+      "unit": "m/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/Speed"
+      }
+    },
+    {
+      "id": "SL01_Status_GoodCount",
+      "name": "SL01/Status/GoodCount",
+      "description": "standard COUNTER Status/GoodCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/GoodCount"
+      }
+    },
+    {
+      "id": "SL01_Status_ScrapCount",
+      "name": "SL01/Status/ScrapCount",
+      "description": "standard COUNTER Status/ScrapCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/ScrapCount"
+      }
+    },
+    {
+      "id": "SL01_Status_RunHours",
+      "name": "SL01/Status/RunHours",
+      "description": "standard COUNTER Status/RunHours",
+      "dataType": "float64",
+      "unit": "h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Status/RunHours"
+      }
+    },
+    {
+      "id": "SL01_Events_Seq",
+      "name": "SL01/Events/Seq",
+      "description": "standard COUNTER Events/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Events/Seq"
+      }
+    },
+    {
+      "id": "SL01_Events_Ring",
+      "name": "SL01/Events/Ring",
+      "description": "Event ring: JSON array of the last 128 events (contracts/data-classes.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/Events/Ring"
+      }
+    },
+    {
+      "id": "SL01_PLC_Facts_Seq",
+      "name": "SL01/PLC/Facts/Seq",
+      "description": "standard COUNTER PLC/Facts/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/PLC/Facts/Seq"
+      }
+    },
+    {
+      "id": "SL01_PLC_Facts_Ring",
+      "name": "SL01/PLC/Facts/Ring",
+      "description": "Fact ring: JSON array of the last 64 facts (contracts/plc-interface.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/PLC/Facts/Ring"
+      }
+    },
+    {
+      "id": "SL01_PLC_Cmd_Request",
+      "name": "SL01/PLC/Cmd/Request",
+      "description": "Command mailbox: write one JSON {seq, code, type, payload} (contracts/plc-interface.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/PLC/Cmd/Request"
+      }
+    },
+    {
+      "id": "SL01_PLC_Cmd_LastSeq",
+      "name": "SL01/PLC/Cmd/LastSeq",
+      "description": "standard COUNTER PLC/Cmd/LastSeq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/PLC/Cmd/LastSeq"
+      }
+    },
+    {
+      "id": "SL01_PLC_Cmd_LastResult",
+      "name": "SL01/PLC/Cmd/LastResult",
+      "description": "STRING PLC/Cmd/LastResult",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/PLC/Cmd/LastResult"
+      }
+    },
+    {
+      "id": "SL01_PAYOFF_MandrelPressure",
+      "name": "SL01-PAYOFF/MandrelPressure",
+      "description": "PROCESS MandrelPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-PAYOFF/MandrelPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 160
+      }
+    },
+    {
+      "id": "SL01_PAYOFF_CoilOd",
+      "name": "SL01-PAYOFF/CoilOd",
+      "description": "PROCESS CoilOd",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-PAYOFF/CoilOd"
+      },
+      "range": {
+        "min": 0,
+        "max": 2200
+      }
+    },
+    {
+      "id": "SL01_PAYOFF_RemainingKg",
+      "name": "SL01-PAYOFF/RemainingKg",
+      "description": "PROCESS RemainingKg",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-PAYOFF/RemainingKg"
+      },
+      "range": {
+        "min": 0,
+        "max": 25000
+      }
+    },
+    {
+      "id": "SL01_PAYOFF_PayoffRpm",
+      "name": "SL01-PAYOFF/PayoffRpm",
+      "description": "PROCESS PayoffRpm",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-PAYOFF/PayoffRpm"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "SL01_PAYOFF_BackTension",
+      "name": "SL01-PAYOFF/BackTension",
+      "description": "PROCESS BackTension",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-PAYOFF/BackTension"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "SL01_PAYOFF_DragBrakeTemp",
+      "name": "SL01-PAYOFF/DragBrakeTemp",
+      "description": "PROCESS DragBrakeTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-PAYOFF/DragBrakeTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "SL01_LEVELER_Intermesh",
+      "name": "SL01-LEVELER/Intermesh",
+      "description": "PROCESS Intermesh",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-LEVELER/Intermesh"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "SL01_LEVELER_LevelingForce",
+      "name": "SL01-LEVELER/LevelingForce",
+      "description": "PROCESS LevelingForce",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-LEVELER/LevelingForce"
+      },
+      "range": {
+        "min": 0,
+        "max": 2000
+      }
+    },
+    {
+      "id": "SL01_LEVELER_LevelerTorque",
+      "name": "SL01-LEVELER/LevelerTorque",
+      "description": "PROCESS LevelerTorque",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-LEVELER/LevelerTorque"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "SL01_LEVELER_RollBearingTemp",
+      "name": "SL01-LEVELER/RollBearingTemp",
+      "description": "PROCESS RollBearingTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-LEVELER/RollBearingTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "SL01_LEVELER_RollVibration",
+      "name": "SL01-LEVELER/RollVibration",
+      "description": "PROCESS RollVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-LEVELER/RollVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 25
+      }
+    },
+    {
+      "id": "SL01_HEAD_ArborSpeed",
+      "name": "SL01-HEAD/ArborSpeed",
+      "description": "PROCESS ArborSpeed",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HEAD/ArborSpeed"
+      },
+      "range": {
+        "min": 0,
+        "max": 800
+      }
+    },
+    {
+      "id": "SL01_HEAD_ArborLoad",
+      "name": "SL01-HEAD/ArborLoad",
+      "description": "PROCESS ArborLoad",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HEAD/ArborLoad"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "SL01_HEAD_KnifeClearance",
+      "name": "SL01-HEAD/KnifeClearance",
+      "description": "PROCESS KnifeClearance",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HEAD/KnifeClearance"
+      },
+      "range": {
+        "min": 0,
+        "max": 1
+      }
+    },
+    {
+      "id": "SL01_HEAD_BurrHeight",
+      "name": "SL01-HEAD/BurrHeight",
+      "description": "PROCESS BurrHeight",
+      "dataType": "float64",
+      "unit": "um",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HEAD/BurrHeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "SL01_HEAD_KnifeCutKm",
+      "name": "SL01-HEAD/KnifeCutKm",
+      "description": "COUNTER KnifeCutKm",
+      "dataType": "float64",
+      "unit": "km",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HEAD/KnifeCutKm"
+      },
+      "range": {
+        "min": 0,
+        "max": 2000
+      }
+    },
+    {
+      "id": "SL01_HEAD_Mults",
+      "name": "SL01-HEAD/Mults",
+      "description": "STATE Mults",
+      "dataType": "int32",
+      "unit": "strands",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HEAD/Mults"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "SL01_TRIM_TrimScrapWeight",
+      "name": "SL01-TRIM/TrimScrapWeight",
+      "description": "PROCESS TrimScrapWeight",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-TRIM/TrimScrapWeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 3000
+      }
+    },
+    {
+      "id": "SL01_TRIM_WinderTorque",
+      "name": "SL01-TRIM/WinderTorque",
+      "description": "PROCESS WinderTorque",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-TRIM/WinderTorque"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "SL01_LOOP_LoopDepth",
+      "name": "SL01-LOOP/LoopDepth",
+      "description": "PROCESS LoopDepth",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-LOOP/LoopDepth"
+      },
+      "range": {
+        "min": 0,
+        "max": 5
+      }
+    },
+    {
+      "id": "SL01_TENSION_StripTension",
+      "name": "SL01-TENSION/StripTension",
+      "description": "PROCESS StripTension",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-TENSION/StripTension"
+      },
+      "range": {
+        "min": 0,
+        "max": 80
+      }
+    },
+    {
+      "id": "SL01_TENSION_PadPressure",
+      "name": "SL01-TENSION/PadPressure",
+      "description": "PROCESS PadPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-TENSION/PadPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "SL01_RECOILER_RecoilTension",
+      "name": "SL01-RECOILER/RecoilTension",
+      "description": "PROCESS RecoilTension",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-RECOILER/RecoilTension"
+      },
+      "range": {
+        "min": 0,
+        "max": 80
+      }
+    },
+    {
+      "id": "SL01_RECOILER_RecoilOd",
+      "name": "SL01-RECOILER/RecoilOd",
+      "description": "PROCESS RecoilOd",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-RECOILER/RecoilOd"
+      },
+      "range": {
+        "min": 0,
+        "max": 2200
+      }
+    },
+    {
+      "id": "SL01_RECOILER_MotorCurrent",
+      "name": "SL01-RECOILER/MotorCurrent",
+      "description": "PROCESS MotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-RECOILER/MotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 1000
+      }
+    },
+    {
+      "id": "SL01_RECOILER_GearboxVibration",
+      "name": "SL01-RECOILER/GearboxVibration",
+      "description": "PROCESS GearboxVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-RECOILER/GearboxVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 25
+      }
+    },
+    {
+      "id": "SL01_RECOILER_GearboxBearingTemp",
+      "name": "SL01-RECOILER/GearboxBearingTemp",
+      "description": "PROCESS GearboxBearingTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-RECOILER/GearboxBearingTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "SL01_GAUGE_Thickness",
+      "name": "SL01-GAUGE/Thickness",
+      "description": "PROCESS Thickness",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-GAUGE/Thickness"
+      },
+      "range": {
+        "min": 0,
+        "max": 5
+      }
+    },
+    {
+      "id": "SL01_GAUGE_WidthDeviation",
+      "name": "SL01-GAUGE/WidthDeviation",
+      "description": "PROCESS WidthDeviation",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-GAUGE/WidthDeviation"
+      },
+      "range": {
+        "min": -5,
+        "max": 5
+      }
+    },
+    {
+      "id": "SL01_HPU_SystemPressure",
+      "name": "SL01-HPU/SystemPressure",
+      "description": "PROCESS SystemPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HPU/SystemPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 350
+      }
+    },
+    {
+      "id": "SL01_HPU_OilTemp",
+      "name": "SL01-HPU/OilTemp",
+      "description": "PROCESS OilTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HPU/OilTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "SL01_HPU_FilterDp",
+      "name": "SL01-HPU/FilterDp",
+      "description": "PROCESS FilterDp",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HPU/FilterDp"
+      },
+      "range": {
+        "min": 0,
+        "max": 8
+      }
+    },
+    {
+      "id": "SL01_HPU_CaseDrainFlow",
+      "name": "SL01-HPU/CaseDrainFlow",
+      "description": "PROCESS CaseDrainFlow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HPU/CaseDrainFlow"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "SL01_HPU_PumpMotorCurrent",
+      "name": "SL01-HPU/PumpMotorCurrent",
+      "description": "PROCESS PumpMotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HPU/PumpMotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 300
+      }
+    },
+    {
+      "id": "SL01_HPU_ReservoirLevel",
+      "name": "SL01-HPU/ReservoirLevel",
+      "description": "PROCESS ReservoirLevel",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HPU/ReservoirLevel"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "SL01_HPU_PumpVibration",
+      "name": "SL01-HPU/PumpVibration",
+      "description": "PROCESS PumpVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-SLIT/WC-SL01/SL01/SL01-HPU/PumpVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "BL01_Spm",
+      "name": "BL01/Spm",
+      "description": "PROCESS Spm",
+      "dataType": "float64",
+      "unit": "spm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Spm"
+      },
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "BL01_StrokeCounter",
+      "name": "BL01/StrokeCounter",
+      "description": "COUNTER StrokeCounter",
+      "dataType": "uint32",
+      "unit": "strokes",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/StrokeCounter"
+      },
+      "range": {
+        "min": 0,
+        "max": 4000000000
+      }
+    },
+    {
+      "id": "BL01_MainMotorCurrent",
+      "name": "BL01/MainMotorCurrent",
+      "description": "PROCESS MainMotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/MainMotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "BL01_FlywheelSpeed",
+      "name": "BL01/FlywheelSpeed",
+      "description": "PROCESS FlywheelSpeed",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/FlywheelSpeed"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "BL01_Status_State",
+      "name": "BL01/Status/State",
+      "description": "ENUM Status/State [Idle|Starting|Running|Slow|Starved|Blocked|Changeover|PlannedDown|Fault|Maintenance]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/State"
+      }
+    },
+    {
+      "id": "BL01_Status_StateName",
+      "name": "BL01/Status/StateName",
+      "description": "STRING Status/StateName",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/StateName"
+      }
+    },
+    {
+      "id": "BL01_Status_Reason",
+      "name": "BL01/Status/Reason",
+      "description": "STRING Status/Reason",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/Reason"
+      }
+    },
+    {
+      "id": "BL01_Status_Mode",
+      "name": "BL01/Status/Mode",
+      "description": "STRING Status/Mode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/Mode"
+      }
+    },
+    {
+      "id": "BL01_Status_UowId",
+      "name": "BL01/Status/UowId",
+      "description": "STRING Status/UowId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/UowId"
+      }
+    },
+    {
+      "id": "BL01_Status_JobId",
+      "name": "BL01/Status/JobId",
+      "description": "STRING Status/JobId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/JobId"
+      }
+    },
+    {
+      "id": "BL01_Status_CutLineSeq",
+      "name": "BL01/Status/CutLineSeq",
+      "description": "STATE Status/CutLineSeq",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/CutLineSeq"
+      }
+    },
+    {
+      "id": "BL01_Status_Speed",
+      "name": "BL01/Status/Speed",
+      "description": "standard PROCESS Status/Speed",
+      "dataType": "float64",
+      "unit": "cpm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/Speed"
+      }
+    },
+    {
+      "id": "BL01_Status_GoodCount",
+      "name": "BL01/Status/GoodCount",
+      "description": "standard COUNTER Status/GoodCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/GoodCount"
+      }
+    },
+    {
+      "id": "BL01_Status_ScrapCount",
+      "name": "BL01/Status/ScrapCount",
+      "description": "standard COUNTER Status/ScrapCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/ScrapCount"
+      }
+    },
+    {
+      "id": "BL01_Status_RunHours",
+      "name": "BL01/Status/RunHours",
+      "description": "standard COUNTER Status/RunHours",
+      "dataType": "float64",
+      "unit": "h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Status/RunHours"
+      }
+    },
+    {
+      "id": "BL01_Events_Seq",
+      "name": "BL01/Events/Seq",
+      "description": "standard COUNTER Events/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Events/Seq"
+      }
+    },
+    {
+      "id": "BL01_Events_Ring",
+      "name": "BL01/Events/Ring",
+      "description": "Event ring: JSON array of the last 128 events (contracts/data-classes.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/Events/Ring"
+      }
+    },
+    {
+      "id": "BL01_PLC_Facts_Seq",
+      "name": "BL01/PLC/Facts/Seq",
+      "description": "standard COUNTER PLC/Facts/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/PLC/Facts/Seq"
+      }
+    },
+    {
+      "id": "BL01_PLC_Facts_Ring",
+      "name": "BL01/PLC/Facts/Ring",
+      "description": "Fact ring: JSON array of the last 64 facts (contracts/plc-interface.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/PLC/Facts/Ring"
+      }
+    },
+    {
+      "id": "BL01_PLC_Cmd_Request",
+      "name": "BL01/PLC/Cmd/Request",
+      "description": "Command mailbox: write one JSON {seq, code, type, payload} (contracts/plc-interface.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/PLC/Cmd/Request"
+      }
+    },
+    {
+      "id": "BL01_PLC_Cmd_LastSeq",
+      "name": "BL01/PLC/Cmd/LastSeq",
+      "description": "standard COUNTER PLC/Cmd/LastSeq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/PLC/Cmd/LastSeq"
+      }
+    },
+    {
+      "id": "BL01_PLC_Cmd_LastResult",
+      "name": "BL01/PLC/Cmd/LastResult",
+      "description": "STRING PLC/Cmd/LastResult",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/PLC/Cmd/LastResult"
+      }
+    },
+    {
+      "id": "BL01_PAYOFF_MandrelPressure",
+      "name": "BL01-PAYOFF/MandrelPressure",
+      "description": "PROCESS MandrelPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-PAYOFF/MandrelPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 160
+      }
+    },
+    {
+      "id": "BL01_PAYOFF_CoilOd",
+      "name": "BL01-PAYOFF/CoilOd",
+      "description": "PROCESS CoilOd",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-PAYOFF/CoilOd"
+      },
+      "range": {
+        "min": 0,
+        "max": 2200
+      }
+    },
+    {
+      "id": "BL01_PAYOFF_RemainingKg",
+      "name": "BL01-PAYOFF/RemainingKg",
+      "description": "PROCESS RemainingKg",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-PAYOFF/RemainingKg"
+      },
+      "range": {
+        "min": 0,
+        "max": 25000
+      }
+    },
+    {
+      "id": "BL01_PAYOFF_PayoffRpm",
+      "name": "BL01-PAYOFF/PayoffRpm",
+      "description": "PROCESS PayoffRpm",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-PAYOFF/PayoffRpm"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "BL01_PAYOFF_BackTension",
+      "name": "BL01-PAYOFF/BackTension",
+      "description": "PROCESS BackTension",
+      "dataType": "float64",
+      "unit": "kN",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-PAYOFF/BackTension"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "BL01_PAYOFF_DragBrakeTemp",
+      "name": "BL01-PAYOFF/DragBrakeTemp",
+      "description": "PROCESS DragBrakeTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-PAYOFF/DragBrakeTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "BL01_FEED_FeedLength",
+      "name": "BL01-FEED/FeedLength",
+      "description": "PROCESS FeedLength",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-FEED/FeedLength"
+      },
+      "range": {
+        "min": 0,
+        "max": 15000
+      }
+    },
+    {
+      "id": "BL01_FEED_FeedError",
+      "name": "BL01-FEED/FeedError",
+      "description": "PROCESS FeedError",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-FEED/FeedError"
+      },
+      "range": {
+        "min": -5,
+        "max": 5
+      }
+    },
+    {
+      "id": "BL01_FEED_ServoTorque",
+      "name": "BL01-FEED/ServoTorque",
+      "description": "PROCESS ServoTorque",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-FEED/ServoTorque"
+      },
+      "range": {
+        "min": 0,
+        "max": 300
+      }
+    },
+    {
+      "id": "BL01_FEED_FeedRollPressure",
+      "name": "BL01-FEED/FeedRollPressure",
+      "description": "PROCESS FeedRollPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-FEED/FeedRollPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 10
+      }
+    },
+    {
+      "id": "BL01_CLUTCH_ClutchBrakeAir",
+      "name": "BL01-CLUTCH/ClutchBrakeAir",
+      "description": "PROCESS ClutchBrakeAir",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-CLUTCH/ClutchBrakeAir"
+      },
+      "range": {
+        "min": 0,
+        "max": 10
+      }
+    },
+    {
+      "id": "BL01_CLUTCH_BrakeStoppingTime",
+      "name": "BL01-CLUTCH/BrakeStoppingTime",
+      "description": "PROCESS BrakeStoppingTime",
+      "dataType": "float64",
+      "unit": "ms",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-CLUTCH/BrakeStoppingTime"
+      },
+      "range": {
+        "min": 0,
+        "max": 1000
+      }
+    },
+    {
+      "id": "BL01_CLUTCH_BrakeActuations",
+      "name": "BL01-CLUTCH/BrakeActuations",
+      "description": "COUNTER BrakeActuations",
+      "dataType": "uint32",
+      "unit": "stops",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-CLUTCH/BrakeActuations"
+      },
+      "range": {
+        "min": 0,
+        "max": 4000000000
+      }
+    },
+    {
+      "id": "BL01_CROWN_CrownBearingTempL",
+      "name": "BL01-CROWN/CrownBearingTempL",
+      "description": "PROCESS CrownBearingTempL",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-CROWN/CrownBearingTempL"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "BL01_CROWN_CrownBearingTempR",
+      "name": "BL01-CROWN/CrownBearingTempR",
+      "description": "PROCESS CrownBearingTempR",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-CROWN/CrownBearingTempR"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "BL01_CROWN_CrownLubeFlow",
+      "name": "BL01-CROWN/CrownLubeFlow",
+      "description": "PROCESS CrownLubeFlow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-CROWN/CrownLubeFlow"
+      },
+      "range": {
+        "min": 0,
+        "max": 10
+      }
+    },
+    {
+      "id": "BL01_DIE_TonnageReference",
+      "name": "BL01-DIE/TonnageReference",
+      "description": "PROCESS TonnageReference",
+      "dataType": "float64",
+      "unit": "t",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/TonnageReference"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "BL01_DIE_TonnageTotal",
+      "name": "BL01-DIE/TonnageTotal",
+      "description": "PROCESS TonnageTotal",
+      "dataType": "float64",
+      "unit": "t",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/TonnageTotal"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "BL01_DIE_TonnageLF",
+      "name": "BL01-DIE/TonnageLF",
+      "description": "PROCESS TonnageLF",
+      "dataType": "float64",
+      "unit": "t",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/TonnageLF"
+      },
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "BL01_DIE_TonnageRF",
+      "name": "BL01-DIE/TonnageRF",
+      "description": "PROCESS TonnageRF",
+      "dataType": "float64",
+      "unit": "t",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/TonnageRF"
+      },
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "BL01_DIE_TonnageLR",
+      "name": "BL01-DIE/TonnageLR",
+      "description": "PROCESS TonnageLR",
+      "dataType": "float64",
+      "unit": "t",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/TonnageLR"
+      },
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "BL01_DIE_TonnageRR",
+      "name": "BL01-DIE/TonnageRR",
+      "description": "PROCESS TonnageRR",
+      "dataType": "float64",
+      "unit": "t",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/TonnageRR"
+      },
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "BL01_DIE_CornerImbalance",
+      "name": "BL01-DIE/CornerImbalance",
+      "description": "PROCESS CornerImbalance",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/CornerImbalance"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "BL01_DIE_BurrHeight",
+      "name": "BL01-DIE/BurrHeight",
+      "description": "PROCESS BurrHeight",
+      "dataType": "float64",
+      "unit": "um",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/BurrHeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 200
+      }
+    },
+    {
+      "id": "BL01_DIE_ShutHeight",
+      "name": "BL01-DIE/ShutHeight",
+      "description": "PROCESS ShutHeight",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/ShutHeight"
+      },
+      "range": {
+        "min": 300,
+        "max": 700
+      }
+    },
+    {
+      "id": "BL01_DIE_DieId",
+      "name": "BL01-DIE/DieId",
+      "description": "STRING DieId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/DieId"
+      }
+    },
+    {
+      "id": "BL01_DIE_DieHits",
+      "name": "BL01-DIE/DieHits",
+      "description": "COUNTER DieHits",
+      "dataType": "uint32",
+      "unit": "hits",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-DIE/DieHits"
+      },
+      "range": {
+        "min": 0,
+        "max": 2000000
+      }
+    },
+    {
+      "id": "BL01_STACKER_StackCount",
+      "name": "BL01-STACKER/StackCount",
+      "description": "COUNTER StackCount",
+      "dataType": "uint32",
+      "unit": "pcs",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-STACKER/StackCount"
+      },
+      "range": {
+        "min": 0,
+        "max": 1000
+      }
+    },
+    {
+      "id": "BL01_STACKER_StackHeight",
+      "name": "BL01-STACKER/StackHeight",
+      "description": "PROCESS StackHeight",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-STACKER/StackHeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 1000
+      }
+    },
+    {
+      "id": "BL01_STACKER_StackWeight",
+      "name": "BL01-STACKER/StackWeight",
+      "description": "PROCESS StackWeight",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-ROLLFORM/LINE-BL/WC-BL01/BL01/BL01-STACKER/StackWeight"
+      },
+      "range": {
+        "min": 0,
+        "max": 6000
+      }
+    },
+    {
+      "id": "COMP_01_LoadPct",
+      "name": "COMP-01/LoadPct",
+      "description": "PROCESS LoadPct",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/LoadPct"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "COMP_01_DischargePressure",
+      "name": "COMP-01/DischargePressure",
+      "description": "PROCESS DischargePressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/DischargePressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 12
+      }
+    },
+    {
+      "id": "COMP_01_AirFlow",
+      "name": "COMP-01/AirFlow",
+      "description": "PROCESS AirFlow",
+      "dataType": "float64",
+      "unit": "m3/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/AirFlow"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "COMP_01_MotorCurrent",
+      "name": "COMP-01/MotorCurrent",
+      "description": "PROCESS MotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/MotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "COMP_01_Power",
+      "name": "COMP-01/Power",
+      "description": "PROCESS Power",
+      "dataType": "float64",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Power"
+      },
+      "range": {
+        "min": 0,
+        "max": 250
+      }
+    },
+    {
+      "id": "COMP_01_AirendTemp",
+      "name": "COMP-01/AirendTemp",
+      "description": "PROCESS AirendTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/AirendTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 130
+      }
+    },
+    {
+      "id": "COMP_01_OilFilterDp",
+      "name": "COMP-01/OilFilterDp",
+      "description": "PROCESS OilFilterDp",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/OilFilterDp"
+      },
+      "range": {
+        "min": 0,
+        "max": 3
+      }
+    },
+    {
+      "id": "COMP_01_SeparatorDp",
+      "name": "COMP-01/SeparatorDp",
+      "description": "PROCESS SeparatorDp",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/SeparatorDp"
+      },
+      "range": {
+        "min": 0,
+        "max": 2
+      }
+    },
+    {
+      "id": "COMP_01_MotorVibration",
+      "name": "COMP-01/MotorVibration",
+      "description": "PROCESS MotorVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/MotorVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "COMP_01_MotorBearingTemp",
+      "name": "COMP-01/MotorBearingTemp",
+      "description": "PROCESS MotorBearingTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/MotorBearingTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "COMP_01_Status_State",
+      "name": "COMP-01/Status/State",
+      "description": "ENUM Status/State [Idle|Starting|Running|Slow|Starved|Blocked|Changeover|PlannedDown|Fault|Maintenance]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/State"
+      }
+    },
+    {
+      "id": "COMP_01_Status_StateName",
+      "name": "COMP-01/Status/StateName",
+      "description": "STRING Status/StateName",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/StateName"
+      }
+    },
+    {
+      "id": "COMP_01_Status_Reason",
+      "name": "COMP-01/Status/Reason",
+      "description": "STRING Status/Reason",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/Reason"
+      }
+    },
+    {
+      "id": "COMP_01_Status_Mode",
+      "name": "COMP-01/Status/Mode",
+      "description": "STRING Status/Mode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/Mode"
+      }
+    },
+    {
+      "id": "COMP_01_Status_UowId",
+      "name": "COMP-01/Status/UowId",
+      "description": "STRING Status/UowId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/UowId"
+      }
+    },
+    {
+      "id": "COMP_01_Status_JobId",
+      "name": "COMP-01/Status/JobId",
+      "description": "STRING Status/JobId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/JobId"
+      }
+    },
+    {
+      "id": "COMP_01_Status_CutLineSeq",
+      "name": "COMP-01/Status/CutLineSeq",
+      "description": "STATE Status/CutLineSeq",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/CutLineSeq"
+      }
+    },
+    {
+      "id": "COMP_01_Status_Speed",
+      "name": "COMP-01/Status/Speed",
+      "description": "standard PROCESS Status/Speed",
+      "dataType": "float64",
+      "unit": "m3/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/Speed"
+      }
+    },
+    {
+      "id": "COMP_01_Status_GoodCount",
+      "name": "COMP-01/Status/GoodCount",
+      "description": "standard COUNTER Status/GoodCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/GoodCount"
+      }
+    },
+    {
+      "id": "COMP_01_Status_ScrapCount",
+      "name": "COMP-01/Status/ScrapCount",
+      "description": "standard COUNTER Status/ScrapCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/ScrapCount"
+      }
+    },
+    {
+      "id": "COMP_01_Status_RunHours",
+      "name": "COMP-01/Status/RunHours",
+      "description": "standard COUNTER Status/RunHours",
+      "dataType": "float64",
+      "unit": "h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Status/RunHours"
+      }
+    },
+    {
+      "id": "COMP_01_Events_Seq",
+      "name": "COMP-01/Events/Seq",
+      "description": "standard COUNTER Events/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Events/Seq"
+      }
+    },
+    {
+      "id": "COMP_01_Events_Ring",
+      "name": "COMP-01/Events/Ring",
+      "description": "Event ring: JSON array of the last 128 events (contracts/data-classes.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-01/Events/Ring"
+      }
+    },
+    {
+      "id": "COMP_02_LoadPct",
+      "name": "COMP-02/LoadPct",
+      "description": "PROCESS LoadPct",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/LoadPct"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "COMP_02_DischargePressure",
+      "name": "COMP-02/DischargePressure",
+      "description": "PROCESS DischargePressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/DischargePressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 12
+      }
+    },
+    {
+      "id": "COMP_02_AirFlow",
+      "name": "COMP-02/AirFlow",
+      "description": "PROCESS AirFlow",
+      "dataType": "float64",
+      "unit": "m3/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/AirFlow"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "COMP_02_MotorCurrent",
+      "name": "COMP-02/MotorCurrent",
+      "description": "PROCESS MotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/MotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "COMP_02_Power",
+      "name": "COMP-02/Power",
+      "description": "PROCESS Power",
+      "dataType": "float64",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Power"
+      },
+      "range": {
+        "min": 0,
+        "max": 250
+      }
+    },
+    {
+      "id": "COMP_02_AirendTemp",
+      "name": "COMP-02/AirendTemp",
+      "description": "PROCESS AirendTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/AirendTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 130
+      }
+    },
+    {
+      "id": "COMP_02_OilFilterDp",
+      "name": "COMP-02/OilFilterDp",
+      "description": "PROCESS OilFilterDp",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/OilFilterDp"
+      },
+      "range": {
+        "min": 0,
+        "max": 3
+      }
+    },
+    {
+      "id": "COMP_02_SeparatorDp",
+      "name": "COMP-02/SeparatorDp",
+      "description": "PROCESS SeparatorDp",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/SeparatorDp"
+      },
+      "range": {
+        "min": 0,
+        "max": 2
+      }
+    },
+    {
+      "id": "COMP_02_MotorVibration",
+      "name": "COMP-02/MotorVibration",
+      "description": "PROCESS MotorVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/MotorVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "COMP_02_MotorBearingTemp",
+      "name": "COMP-02/MotorBearingTemp",
+      "description": "PROCESS MotorBearingTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/MotorBearingTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 120
+      }
+    },
+    {
+      "id": "COMP_02_Status_State",
+      "name": "COMP-02/Status/State",
+      "description": "ENUM Status/State [Idle|Starting|Running|Slow|Starved|Blocked|Changeover|PlannedDown|Fault|Maintenance]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/State"
+      }
+    },
+    {
+      "id": "COMP_02_Status_StateName",
+      "name": "COMP-02/Status/StateName",
+      "description": "STRING Status/StateName",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/StateName"
+      }
+    },
+    {
+      "id": "COMP_02_Status_Reason",
+      "name": "COMP-02/Status/Reason",
+      "description": "STRING Status/Reason",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/Reason"
+      }
+    },
+    {
+      "id": "COMP_02_Status_Mode",
+      "name": "COMP-02/Status/Mode",
+      "description": "STRING Status/Mode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/Mode"
+      }
+    },
+    {
+      "id": "COMP_02_Status_UowId",
+      "name": "COMP-02/Status/UowId",
+      "description": "STRING Status/UowId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/UowId"
+      }
+    },
+    {
+      "id": "COMP_02_Status_JobId",
+      "name": "COMP-02/Status/JobId",
+      "description": "STRING Status/JobId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/JobId"
+      }
+    },
+    {
+      "id": "COMP_02_Status_CutLineSeq",
+      "name": "COMP-02/Status/CutLineSeq",
+      "description": "STATE Status/CutLineSeq",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/CutLineSeq"
+      }
+    },
+    {
+      "id": "COMP_02_Status_Speed",
+      "name": "COMP-02/Status/Speed",
+      "description": "standard PROCESS Status/Speed",
+      "dataType": "float64",
+      "unit": "m3/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/Speed"
+      }
+    },
+    {
+      "id": "COMP_02_Status_GoodCount",
+      "name": "COMP-02/Status/GoodCount",
+      "description": "standard COUNTER Status/GoodCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/GoodCount"
+      }
+    },
+    {
+      "id": "COMP_02_Status_ScrapCount",
+      "name": "COMP-02/Status/ScrapCount",
+      "description": "standard COUNTER Status/ScrapCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/ScrapCount"
+      }
+    },
+    {
+      "id": "COMP_02_Status_RunHours",
+      "name": "COMP-02/Status/RunHours",
+      "description": "standard COUNTER Status/RunHours",
+      "dataType": "float64",
+      "unit": "h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Status/RunHours"
+      }
+    },
+    {
+      "id": "COMP_02_Events_Seq",
+      "name": "COMP-02/Events/Seq",
+      "description": "standard COUNTER Events/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Events/Seq"
+      }
+    },
+    {
+      "id": "COMP_02_Events_Ring",
+      "name": "COMP-02/Events/Ring",
+      "description": "Event ring: JSON array of the last 128 events (contracts/data-classes.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-AIR/COMP-02/Events/Ring"
+      }
+    },
+    {
+      "id": "PWR_MAIN_ActivePower",
+      "name": "PWR-MAIN/ActivePower",
+      "description": "PROCESS ActivePower",
+      "dataType": "float64",
+      "unit": "kW",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/ActivePower"
+      },
+      "range": {
+        "min": 0,
+        "max": 20000
+      }
+    },
+    {
+      "id": "PWR_MAIN_PowerFactor",
+      "name": "PWR-MAIN/PowerFactor",
+      "description": "PROCESS PowerFactor",
+      "dataType": "float64",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/PowerFactor"
+      },
+      "range": {
+        "min": 0,
+        "max": 1
+      }
+    },
+    {
+      "id": "PWR_MAIN_ReactivePower",
+      "name": "PWR-MAIN/ReactivePower",
+      "description": "PROCESS ReactivePower",
+      "dataType": "float64",
+      "unit": "kvar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/ReactivePower"
+      },
+      "range": {
+        "min": 0,
+        "max": 15000
+      }
+    },
+    {
+      "id": "PWR_MAIN_VoltageLL",
+      "name": "PWR-MAIN/VoltageLL",
+      "description": "PROCESS VoltageLL",
+      "dataType": "float64",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/VoltageLL"
+      },
+      "range": {
+        "min": 0,
+        "max": 15000
+      }
+    },
+    {
+      "id": "PWR_MAIN_CurrentAvg",
+      "name": "PWR-MAIN/CurrentAvg",
+      "description": "PROCESS CurrentAvg",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/CurrentAvg"
+      },
+      "range": {
+        "min": 0,
+        "max": 6000
+      }
+    },
+    {
+      "id": "PWR_MAIN_CurrentImbalance",
+      "name": "PWR-MAIN/CurrentImbalance",
+      "description": "PROCESS CurrentImbalance",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/CurrentImbalance"
+      },
+      "range": {
+        "min": 0,
+        "max": 30
+      }
+    },
+    {
+      "id": "PWR_MAIN_VoltageThd",
+      "name": "PWR-MAIN/VoltageThd",
+      "description": "PROCESS VoltageThd",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/VoltageThd"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "PWR_MAIN_Frequency",
+      "name": "PWR-MAIN/Frequency",
+      "description": "PROCESS Frequency",
+      "dataType": "float64",
+      "unit": "Hz",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Frequency"
+      },
+      "range": {
+        "min": 45,
+        "max": 65
+      }
+    },
+    {
+      "id": "PWR_MAIN_Energy",
+      "name": "PWR-MAIN/Energy",
+      "description": "COUNTER Energy",
+      "dataType": "float64",
+      "unit": "kWh",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Energy"
+      },
+      "range": {
+        "min": 0,
+        "max": 1000000000
+      }
+    },
+    {
+      "id": "PWR_MAIN_IncomerJointTemp",
+      "name": "PWR-MAIN/IncomerJointTemp",
+      "description": "PROCESS IncomerJointTemp",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/IncomerJointTemp"
+      },
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_State",
+      "name": "PWR-MAIN/Status/State",
+      "description": "ENUM Status/State [Idle|Starting|Running|Slow|Starved|Blocked|Changeover|PlannedDown|Fault|Maintenance]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/State"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_StateName",
+      "name": "PWR-MAIN/Status/StateName",
+      "description": "STRING Status/StateName",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/StateName"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_Reason",
+      "name": "PWR-MAIN/Status/Reason",
+      "description": "STRING Status/Reason",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/Reason"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_Mode",
+      "name": "PWR-MAIN/Status/Mode",
+      "description": "STRING Status/Mode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/Mode"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_UowId",
+      "name": "PWR-MAIN/Status/UowId",
+      "description": "STRING Status/UowId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/UowId"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_JobId",
+      "name": "PWR-MAIN/Status/JobId",
+      "description": "STRING Status/JobId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/JobId"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_CutLineSeq",
+      "name": "PWR-MAIN/Status/CutLineSeq",
+      "description": "STATE Status/CutLineSeq",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/CutLineSeq"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_Speed",
+      "name": "PWR-MAIN/Status/Speed",
+      "description": "standard PROCESS Status/Speed",
+      "dataType": "float64",
+      "unit": "kWh/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/Speed"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_GoodCount",
+      "name": "PWR-MAIN/Status/GoodCount",
+      "description": "standard COUNTER Status/GoodCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/GoodCount"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_ScrapCount",
+      "name": "PWR-MAIN/Status/ScrapCount",
+      "description": "standard COUNTER Status/ScrapCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/ScrapCount"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Status_RunHours",
+      "name": "PWR-MAIN/Status/RunHours",
+      "description": "standard COUNTER Status/RunHours",
+      "dataType": "float64",
+      "unit": "h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Status/RunHours"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Events_Seq",
+      "name": "PWR-MAIN/Events/Seq",
+      "description": "standard COUNTER Events/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Events/Seq"
+      }
+    },
+    {
+      "id": "PWR_MAIN_Events_Ring",
+      "name": "PWR-MAIN/Events/Ring",
+      "description": "Event ring: JSON array of the last 128 events (contracts/data-classes.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-PWR/PWR-MAIN/Events/Ring"
+      }
+    },
+    {
+      "id": "DC_01_Airflow",
+      "name": "DC-01/Airflow",
+      "description": "PROCESS Airflow",
+      "dataType": "float64",
+      "unit": "m3/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Airflow"
+      },
+      "range": {
+        "min": 0,
+        "max": 30000
+      }
+    },
+    {
+      "id": "DC_01_DifferentialPressure",
+      "name": "DC-01/DifferentialPressure",
+      "description": "PROCESS DifferentialPressure",
+      "dataType": "float64",
+      "unit": "Pa",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/DifferentialPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 4000
+      }
+    },
+    {
+      "id": "DC_01_FanMotorCurrent",
+      "name": "DC-01/FanMotorCurrent",
+      "description": "PROCESS FanMotorCurrent",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/FanMotorCurrent"
+      },
+      "range": {
+        "min": 0,
+        "max": 2000
+      }
+    },
+    {
+      "id": "DC_01_FanVibration",
+      "name": "DC-01/FanVibration",
+      "description": "PROCESS FanVibration",
+      "dataType": "float64",
+      "unit": "mm/s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/FanVibration"
+      },
+      "range": {
+        "min": 0,
+        "max": 25
+      }
+    },
+    {
+      "id": "DC_01_Emissions",
+      "name": "DC-01/Emissions",
+      "description": "PROCESS Emissions",
+      "dataType": "float64",
+      "unit": "mg/m3",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Emissions"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "DC_01_PulseHeaderPressure",
+      "name": "DC-01/PulseHeaderPressure",
+      "description": "PROCESS PulseHeaderPressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/PulseHeaderPressure"
+      },
+      "range": {
+        "min": 0,
+        "max": 10
+      }
+    },
+    {
+      "id": "DC_01_Status_State",
+      "name": "DC-01/Status/State",
+      "description": "ENUM Status/State [Idle|Starting|Running|Slow|Starved|Blocked|Changeover|PlannedDown|Fault|Maintenance]",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/State"
+      }
+    },
+    {
+      "id": "DC_01_Status_StateName",
+      "name": "DC-01/Status/StateName",
+      "description": "STRING Status/StateName",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/StateName"
+      }
+    },
+    {
+      "id": "DC_01_Status_Reason",
+      "name": "DC-01/Status/Reason",
+      "description": "STRING Status/Reason",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/Reason"
+      }
+    },
+    {
+      "id": "DC_01_Status_Mode",
+      "name": "DC-01/Status/Mode",
+      "description": "STRING Status/Mode",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/Mode"
+      }
+    },
+    {
+      "id": "DC_01_Status_UowId",
+      "name": "DC-01/Status/UowId",
+      "description": "STRING Status/UowId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/UowId"
+      }
+    },
+    {
+      "id": "DC_01_Status_JobId",
+      "name": "DC-01/Status/JobId",
+      "description": "STRING Status/JobId",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/JobId"
+      }
+    },
+    {
+      "id": "DC_01_Status_CutLineSeq",
+      "name": "DC-01/Status/CutLineSeq",
+      "description": "STATE Status/CutLineSeq",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/CutLineSeq"
+      }
+    },
+    {
+      "id": "DC_01_Status_Speed",
+      "name": "DC-01/Status/Speed",
+      "description": "standard PROCESS Status/Speed",
+      "dataType": "float64",
+      "unit": "m3/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/Speed"
+      }
+    },
+    {
+      "id": "DC_01_Status_GoodCount",
+      "name": "DC-01/Status/GoodCount",
+      "description": "standard COUNTER Status/GoodCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/GoodCount"
+      }
+    },
+    {
+      "id": "DC_01_Status_ScrapCount",
+      "name": "DC-01/Status/ScrapCount",
+      "description": "standard COUNTER Status/ScrapCount",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/ScrapCount"
+      }
+    },
+    {
+      "id": "DC_01_Status_RunHours",
+      "name": "DC-01/Status/RunHours",
+      "description": "standard COUNTER Status/RunHours",
+      "dataType": "float64",
+      "unit": "h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Status/RunHours"
+      }
+    },
+    {
+      "id": "DC_01_Events_Seq",
+      "name": "DC-01/Events/Seq",
+      "description": "standard COUNTER Events/Seq",
+      "dataType": "uint32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Events/Seq"
+      }
+    },
+    {
+      "id": "DC_01_Events_Ring",
+      "name": "DC-01/Events/Ring",
+      "description": "Event ring: JSON array of the last 128 events (contracts/data-classes.md)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-UTIL/LINE-UTIL/WC-UTIL-DUST/DC-01/Events/Ring"
+      }
+    }
+  ]
+}

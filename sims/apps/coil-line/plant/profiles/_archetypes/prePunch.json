@@ -1,0 +1,20 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "prePunch", "kind": "module", "name": "In-line hydraulic pre-punch (pierce / notch before forming)",
+  "description": "Hydraulic pre-punch upstream of the forming stands, synchronised to the strip encoder. Piercing force F = perimeter x t x shear strength: a 10 mm hole in 0.48 mm G550 (shear ~440 MPa) needs about 6.6 kN, so a 3-4 hole pattern peaks at 20-30 kN per hit. Tonnage scales with gauge. Hits count every punch stroke (hitsPerPiece per cut piece).",
+  "industries": ["steel-processing"],
+  "params": { "punchKn": 25, "hitsPerPiece": 2, "punchPressureBar": 140 },
+  "signals": [
+    {
+      "name": "PunchHits", "dataType": "UInt32", "unit": "hits", "lo": 0, "hi": 4000000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "piece", "increment": "param.hitsPerPiece", "initial": { "min": 400000, "max": 4000000 } }
+    },
+    {
+      "name": "PunchTonnage", "dataType": "Double", "unit": "kN", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": { "type": "perCycle", "on": "piece", "value": "param.punchKn * uow.thicknessMm / 0.48", "noise": { "sigma": 0.6 } }
+    },
+    {
+      "name": "PunchPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 250, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "perCycle", "on": "piece", "value": "param.punchPressureBar * (0.7 + 0.3 * uow.thicknessMm / 0.48)", "noise": { "sigma": 1.5 } }
+    }
+  ]
+}

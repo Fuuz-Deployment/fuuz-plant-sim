@@ -1,4 +1,30 @@
-# Open Protocol mode for the Fuuz TCP Socket driver (experiment)
+# Open Protocol for torque controllers
+
+## The standard way: the official TCP Socket driver and a handshake flow
+
+No custom gateway code. Use this one.
+
+1. On the gateway's Drivers page (http://localhost:5990, plug icon), install **TCPClient**. It is the TCP Socket driver
+   (id `tcpSocket`); a gateway cannot auto-install it because the names differ.
+2. Create the Edge flow from `handshake.mjs` (`handshakeFlow()`), deploy it and bind it to the gateway. It answers the
+   session: MID 0001 on connect, MID 0060 after the start acknowledge, MID 0062 after each result.
+3. Give the TCP Socket device the configuration `handshakeDeviceConfig(host)`:
+
+   ```json
+   { "host": "172.30.0.101", "port": 4545, "dataFlowId": "simsTorqueOpenProtocol", "writeOnConnect": true }
+   ```
+
+4. Restart the gateway (or wait for its sync) so it loads the flow and the new configuration.
+
+The device's `tcpSocketReceiveData` subscription then publishes every received chunk as base64. The dashboards decode
+MID 0061 out of it (`opResult` in `fuuz/native/decode.js` and `fuuz/dashboards/page.js`) and skip the other MIDs.
+
+Trade-off: the flow only runs when data arrives, so there is no keep-alive. While the station tightens, each MID 0062
+keeps the session open. A station idle for 15 s drops the socket; the driver reconnects after 5 s and starts again.
+
+Tests: `node --test fuuz/drivers/open-protocol/test/handshake.test.mjs` (set `OP_PORT=4545` for the live test).
+
+## The experiment: a custom driver bundle
 
 A gateway driver bundle that adds Open Protocol (torque controllers) to the Fuuz Device Gateway's TCP Socket driver.
 Tested against `sims/apps/openprotocol-torque` on `plant-sim-gateway` (tenant MES ISA 95).

@@ -185,7 +185,7 @@ services:
   # ── WAN cut / restore for the store-and-forward demo ──────────────────────────────────────
   # Runs INSIDE the gateway's network namespace and drops egress to anything but private ranges,
   # so the cloud link dies while OPC UA to the sim, QuestDB writes and the gateway UI keep working —
-  # the shape of a real WAN outage. See ../netctl/README.md.
+  # the shape of a real WAN outage. See ../sims/gateway/console/README.md.
   netctl:
     profiles: ["gateway"]
     build: { context: .., dockerfile: docker/Dockerfile.netctl }

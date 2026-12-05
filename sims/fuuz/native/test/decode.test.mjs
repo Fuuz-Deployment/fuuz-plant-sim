@@ -113,3 +113,22 @@ test('Open Protocol results: the JSON tightening flattens into r:<field> keys', 
   assert.equal(by.results.value, 'MID 0061 · #410');
   assert.ok(r.hist.some(h => h.k === 'r:torque'));
 });
+
+/* the standard TCP Socket driver publishes each received chunk as base64 text: the decoder reads the MID 0061 out of it
+   (frames built by the simulator itself) and skips chunks of other MIDs */
+test('Open Protocol through the standard TCP Socket driver: a base64 MID 0061 chunk flattens the same; other MIDs are skipped', async () => {
+  const { result0061, start0002 } = await import('../../../apps/openprotocol-torque/src/server/openprotocol.mjs');
+  const topic = 'mfgx.tenant.x.deviceSubscription.tcp.tcpSocket.simsTorqueSt10.sims-gateway.tcpSocketReceiveData.sims.simsTorqueSt10.results';
+  const res = { cellId: 1, channelId: 1, controllerName: 'TQ-ST10', vin: '1FTFW1E50PFA00417', jobId: 0, pset: 7, batchSize: 4, batchCounter: 2,
+    tighteningStatus: 0, torqueStatus: 2, angleStatus: 1, torqueMin: 18, torqueMax: 22, torqueTarget: 20, torque: 22.71, angleMin: 30, angleMax: 60,
+    angleTarget: 45, angle: 41, timestamp: '2026-12-05:12:00:00', psetChangedAt: '2026-12-05:08:00:00', batchStatus: 2, tighteningId: 410 };
+  const b64 = s => Buffer.from(s, 'latin1').toString('base64');
+  const r = decodeNode(dev('simsTorqueSt10'), { topic, value: b64(result0061(res)) });
+  const by = Object.fromEntries(r.rows.map(x => [x.id, x]));
+  assert.equal(by['r:torque'].value, '22.71 Nm');
+  assert.equal(by['r:status'].state, 'NOK');
+  assert.equal(by['r:torqueResult'].state, 'High');
+  assert.equal(by.results.value, 'MID 0061 · #410');
+  const skip = decodeNode(dev('simsTorqueSt10'), { topic, value: b64(start0002({ controllerName: 'TQ-ST10' })) });
+  assert.ok(!skip.rows.some(x => x.id === 'results' || x.id.startsWith('r:')), 'a start acknowledge adds no result rows');
+});

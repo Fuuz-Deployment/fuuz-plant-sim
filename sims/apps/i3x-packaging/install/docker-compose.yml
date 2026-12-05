@@ -1,0 +1,52 @@
+# i3X packaging line (CESMII i3X) simulator: what the installer runs on a customer's computer. Images only, nothing to build.
+# Generated from ../docker-compose.yml by sims/install/from-dev.mjs: change that file (or the generator), not this one.
+# The installer (sims/install) starts the shared gateway stack first (gateway.compose.yml, project fuuz-sims-gateway),
+# then downloads this one file and starts it:
+#
+#   docker network create --subnet 172.30.0.0/24 plant-floor     (once, shared by the gateway and every simulator)
+#   docker compose -p fuuz-sim-i3x-packaging up -d
+#   then open http://localhost:7071/#connect for the Connect to Fuuz steps
+#
+# The simulator joins the shared gateway (sims-gateway, http://localhost:5990) on the plant-floor network: the Fuuz
+# package's devices are bound to that gateway name and to the fixed plant-floor addresses below, so nothing is
+# configured by hand. `down -v` resets the simulator's settings; the gateway's pairing is not here.
+
+name: fuuz-sim-i3x-packaging
+
+x-fuuz: &fuuz
+  FUUZ_GATEWAY_NAME: sims-gateway
+  FUUZ_GATEWAY_URL: http://localhost:${GATEWAY_PORT:-5990}
+  FUUZ_GATEWAY_PROBE: http://sims-gateway:${GATEWAY_PORT:-5990}
+  FUUZ_PACKAGE_NAME: "Plant Sim i3X Packaging Line"
+  FUUZ_PACKAGE_VERSION: ${FUUZ_PACKAGE_VERSION:-}
+  FUUZ_PACKAGE_URL: ${FUUZ_PACKAGE_URL:-}
+  FUUZ_DASHBOARD_ROUTE: "/simsI3x/plantSimI3XPackagingLineDashboard"
+  FUUZ_ROLE: Plant Simulators
+  FUUZ_DEVICES: ""
+
+services:
+  i3x-line3:
+    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-i3x-packaging:0.2.0}
+    pull_policy: missing
+    hostname: i3x-line3
+    environment:
+      <<: *fuuz
+      PRESET: ${I3X_LINE3_PRESET:-packaging-line-3}
+      DEVICE_NAME: ${I3X_LINE3_NAME:-}
+      PROTOCOL_PORT: 8000
+      I3X_AUTH_TOKEN: ${I3X_LINE3_TOKEN:-}
+      ADVERTISE_HOST: ${I3X_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${I3X_LINE3_API_PORT:-8071}
+    ports:
+      - "${I3X_LINE3_UI_PORT:-7071}:8080"     # config UI + control API
+      - "${I3X_LINE3_API_PORT:-8071}:8000"    # i3X REST API (/v1)
+    volumes: ["i3x-line3-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.71 }
+    restart: unless-stopped
+
+volumes:
+  i3x-line3-data:
+
+networks:
+  plant-floor: { external: true }

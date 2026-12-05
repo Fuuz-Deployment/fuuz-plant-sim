@@ -1,0 +1,21 @@
+{
+  "name": "@plant-sim/coil-line",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Coil processing line simulator (steel service center): slitting, cut-to-length and roofing lines on OPC UA, ported from the original plant-sim engine.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 --test-timeout=300000 \"test/*.test.mjs\"",
+    "make-presets": "node scripts/make-presets.mjs",
+    "snapshot-original": "node scripts/snapshot-original.mjs S"
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0",
+    "node-opcua": "2.186.15"
+  }
+}
