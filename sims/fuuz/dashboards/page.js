@@ -1125,7 +1125,7 @@
     Object.keys(seed || {}).forEach(function (k) {
       if (S[k] && S[k].count) { return; }
       var raw0 = seed[k];
-      if (raw0 && typeof raw0 === 'object') { var arr = raw0.registerValues || raw0.discreteInputs || raw0.coils; if (Array.isArray(arr)) { raw0 = { values: arr }; } }
+      if (raw0 && typeof raw0 === 'object') { var arr = raw0.registerValues || raw0.discreteInputs || raw0.coilValues || raw0.coils;   /* modbusReadCoil answers coilValues */ if (Array.isArray(arr)) { raw0 = { values: arr }; } }
       var v = unwrap(raw0);
       if (v && typeof v === 'object' && !Array.isArray(v) && 'value' in v) { v = v.value; }
       put(k, v, t); derive(k, raw0 && raw0.values ? raw0 : v, t); S[k].count = 0;

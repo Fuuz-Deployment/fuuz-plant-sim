@@ -38,7 +38,6 @@ export const META = {
   'mtconnect-cnc': { title: 'CNC machines (MTConnect)', short: 'MTConnectCNC', pkg: 'simsMtconnect', name: 'Plant Sim MTConnect CNCs', screen: 'plantSimFanucLatheDashboard' },
   'omron-nx': { title: 'Omron NX / NJ / CP2E (OPC UA + Modbus TCP)', short: 'Omron', pkg: 'simsOmron', screen: 'plantSimOmronFlowWrapperDashboard' },
   'opcua-aerospace': { title: 'Aerostructures plant (OPC UA)', short: 'Aerospace', pkg: 'simsAerospace', screen: 'plantSimAerospacePlantDashboard' },
-  /* the Fuuz packages (simsCoilLine / simsCoilLineOpcua, simsEcoat / simsEcoatOpcua) are still to build in the development tenant */
   'coil-line': { title: 'Steel coil processing line (OPC UA)', short: 'CoilLine', pkg: 'simsCoilLine', name: 'Plant Sim Coil Line', screen: 'plantSimCoilLineDashboard' },
   'ecoat-line': { title: 'E-coat paint line (OPC UA)', short: 'EcoatLine', pkg: 'simsEcoat', name: 'Plant Sim E-coat Line', screen: 'plantSimEcoatLineDashboard' },
   'opcua-food-plant': { title: 'Food plant (OPC UA)', short: 'FoodPlant', pkg: 'simsFoodPlant', screen: 'plantSimFoodPlantDashboard' },
@@ -48,8 +47,9 @@ export const META = {
   'sap-ecc': { title: 'SAP ECC 6.0', short: 'SAPECC', pkg: 'simsSapEcc', name: 'Plant Sim SAP ECC' },
   /* no config UI: the OData service itself, health at /health, no Connect to Fuuz page */
   'sap-odata-mock': { title: 'SAP Gateway OData (production orders)', short: 'SAPOData', ui: 8122, health: '/health', open: '/sap/opu/odata/sap/ZPP_PRODORD_SRV/$metadata', noFuuz: true },
-  'sap-s4hana': { title: 'SAP S/4HANA', short: 'SAPS4HANA', pkg: 'simsSapS4', name: 'Plant Sim SAP S/4HANA' },
-  'zpl-printer': { title: 'ZPL label printer', short: 'ZPLPrinter' }
+  'sap-s4hana': { title: 'SAP S/4HANA', short: 'SAPS4HANA', pkg: 'simsSapS4', name: 'Plant Sim SAP S-4HANA' /* no "/": the export names its file <name>@<version>.fuuz */ },
+  /* the printer is the Labels app's target (fuuz/labels): its package has the print flows; the learner creates the device */
+  'zpl-printer': { title: 'ZPL label printer', short: 'ZPLPrinter', pkg: 'simsLabels', name: 'Plant Sim Labels', screen: 'plantSimLabelDesigns' }
 };
 
 /* inline Mosquitto configuration: the dev composes mount it from the repo */

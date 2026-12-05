@@ -26,12 +26,7 @@ const devOnly = argv.includes('--device') ? argv[argv.indexOf('--device') + 1] :
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sims-push-'));
 /* per tenant: customers (and MES ISA 95) run the ControlLogix on sims-gateway; the build tenant still has it on its own
    gateway, sims-logix-gateway */
-/* the torque station's TCP Socket device was created from the gateway UI in MES ISA 95 (a generated id), and sits on
-   sims-logix-gateway in the build tenant */
-const TORQUE_95 = 'cmx3xxm7x1ccd013pdxfm4slw';
-const OVERRIDE = /mesIsa95/.test(SERVER)
-  ? { simsTorqueSt10: { healthDevice: TORQUE_95, streamDevice: TORQUE_95, streams: [{ device: TORQUE_95, subscription: 'sims.simsTorqueSt10.results' }] } }
-  : { simsLogixL83e: { gateway: 'sims-logix-gateway' }, simsTorqueSt10: { gateway: 'sims-logix-gateway' } };
+const OVERRIDE = /mesIsa95/.test(SERVER) ? {} : { simsLogixL83e: { gateway: 'sims-logix-gateway' }, simsTorqueSt10: { gateway: 'sims-logix-gateway' } };
 const inTenant = d => (OVERRIDE[d.device] ? { ...d, ...OVERRIDE[d.device] } : d);
 let n = 0;
 function call(tool, args, allowFail = false) {

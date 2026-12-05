@@ -82,6 +82,17 @@ test('Modbus register block: derived words, 32-bit floats and bits (both live an
   assert.ok(seeded.length > ds.length);
 });
 
+test('Modbus coil block: starting values arrive as coilValues (the Omron W bits), the state stays a raw code', () => {
+  const d = dev('simsOmronNx102Modbus');
+  const coils = Array.from({ length: 48 }, (_, i) => i === 16 || i === 21);
+  const ctx = vm.createContext({ JSON, Math });
+  vm.runInContext(DECODE_JS, ctx);
+  const seeded = vm.runInContext('NATIVE_SEED(C, S)', Object.assign(ctx, { C: nativeCfg(d), S: { BITS: { coilValues: coils }, STATUS: { registerValues: [1, ...Array(55).fill(0)] } } }));
+  const by = Object.fromEntries(seeded.map(x => [x.key, x.value]));
+  assert.equal(by.running, true); assert.equal(by.estopOk, true); assert.equal(by.guardClosed, false); assert.equal(by.heatersOk, false);
+  assert.equal(by.state, 1, 'state stays the raw code (the widget maps it once)');
+});
+
 test('the JSONata stamp step: rows get the time, samples get a 2-minute slot id, single rows stay arrays', async () => {
   const stamp = liveFlow(dev('simsFoodPlantOpcua')).nodes.find(n => n.id === 'stamp').data.transform;
   const out = await jsonata(stamp).evaluate({ rows: [{ id: 'a', num: 1 }], hist: [{ k: 'a', v: 1 }] });

@@ -17,12 +17,12 @@ x-fuuz: &fuuz
   FUUZ_GATEWAY_NAME: sims-gateway
   FUUZ_GATEWAY_URL: http://localhost:${GATEWAY_PORT:-5990}
   FUUZ_GATEWAY_PROBE: http://sims-gateway:${GATEWAY_PORT:-5990}
-  FUUZ_PACKAGE_NAME: ""
-  FUUZ_PACKAGE_VERSION: ${FUUZ_PACKAGE_VERSION:-}
+  FUUZ_PACKAGE_NAME: "Plant Sim Omron Flow Wrapper"
+  FUUZ_PACKAGE_VERSION: ${FUUZ_PACKAGE_VERSION:-1.0.0}
   FUUZ_PACKAGE_URL: ${FUUZ_PACKAGE_URL:-}
   FUUZ_DASHBOARD_ROUTE: "/simsOmron/plantSimOmronFlowWrapperDashboard"
   FUUZ_ROLE: Plant Simulators
-  FUUZ_DEVICES: ""
+  FUUZ_DEVICES: "simsOmronNx102Modbus,simsOmronNx102Opcua,simsOmronCp2eModbus"
 
 x-omron: &omron
   image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-omron-nx:0.3.0}

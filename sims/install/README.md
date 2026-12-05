@@ -129,9 +129,10 @@ To move, set the repository's Actions variables `SIMS_RELEASE_REPO` and `SIMS_IM
   exports made for `plant-sim-gateway` or `sims-logix-gateway`). They still have to be exported again, with a new
   version each (customers of 0.2.0 already imported the current versions, bound to the old gateways), and their
   `.fuuz` downloads go in `FUUZ_PACKAGE_URL`.
-- **Sims with no Fuuz package yet:** `coil-line` and `ecoat-line` (their Connect pages name packages still to build),
-  and `openprotocol-torque`, `omron-nx` and `zpl-printer` (no package name). Build them, or leave these sims out of
-  the customer list, before release.
+- **Every sim now names a Fuuz package.** `openprotocol-torque`, `omron-nx`, `coil-line` and `ecoat-line` got their
+  own 1.0.0 packages (exported from mesIsa95 2026-12-05, linter clean; see [../fuuz/README.md](../fuuz/README.md)).
+  `zpl-printer` points at the Plant Sim Labels package; learners still create the printer device themselves. Their
+  `.fuuz` downloads still have to go in `FUUZ_PACKAGE_URL` like the others.
 - **ghcr.io packages start private.** The release job stops before publishing until every image it names can be
   pulled without signing in: make each new package public, then run the job again.
 - **Next to the dev stack.** The install composes join `plant-floor` at the fixed addresses the packages' devices use

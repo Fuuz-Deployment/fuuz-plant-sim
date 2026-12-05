@@ -17,6 +17,14 @@ gateway starts reading it, with no other setup.
 | `simsAutoPlant`: Plant Sim Auto Assembly Plant | [mqtt-auto-plant](../apps/mqtt-auto-plant) | `simsAutoPlantMqtt` (mqttClient, broker `auto-broker`) | 2 topics (UNS, Sparkplug B) |
 | `simsAmr`: Plant Sim AMR Fleet | [mqtt-amr-fleet](../apps/mqtt-amr-fleet) | `simsAmrFleetMqtt` (mqttClient, broker `mqtt-broker`) + `simsAmrFleetRest` (HTTPClient, mission requests via flow `simsAmrMissionRequest`) | 5 topics (VDA 5050 state, visualization, connection, factsheet; fleet manager) |
 | `simsBms`: Plant Sim Building Management | [bms-building](../apps/bms-building) | `simsBmsModbus` (modbusTCP, 172.30.0.111:502) | 11 register blocks (building, AHU-1, AHU-2, zones ×2, plant, lighting, meters, status, setpoints, commands) |
+| `simsTorque`: Plant Sim Torque Station (Open Protocol) | [openprotocol-torque](../apps/openprotocol-torque) | `simsTorqueSt10` (tcpSocket, 172.30.0.101:4545) + Edge flows `simsTorqueOpenProtocol` (session) and `simsTorqueKeepAlive`, bound to the gateway; flow `simsTorqueCommand` | 1 (tightening results, MID 0061) |
+| `simsOmron`: Plant Sim Omron Flow Wrapper | [omron-nx](../apps/omron-nx) | `simsOmronNx102Modbus` and `simsOmronCp2eModbus` (modbusTCP, .45 / .46) + `simsOmronNx102Opcua` (opcuaClient, anonymous) | 3 + 3 register blocks (status, set points, bits), 4 nodes (alarm text and code, mode, error status) |
+| `simsCoilLine`: Plant Sim Coil Line | [coil-line](../apps/coil-line) | `simsCoilLine` (opcuaClient, 172.30.0.131:4850) | 24 nodes (RF01, RF02, CTL01, SL01) |
+| `simsEcoat`: Plant Sim E-coat Line | [ecoat-line](../apps/ecoat-line) | `simsEcoatLine` (opcuaClient, 172.30.0.132:4870) | 24 nodes (dip line, tanks, hoists, cure oven) |
+
+The coil and e-coat packages are separate from the MES wiring of the same servers (`plantSimOpcua` / `ecoatSimOpcua`,
+subscriptions `ps.*`), which they don't touch. The ZPL printer has no package of its own: its Connect page installs
+Plant Sim Labels ([labels/](labels/)), and learners create the printer device.
 
 The MTConnect CNCs have their own package with flows, because Fuuz has no MTConnect driver. See
 [apps/mtconnect-cnc/fuuz](../apps/mtconnect-cnc/fuuz/README.md). The AI data center pod also has its own package (`simsAidc`:
@@ -138,6 +146,34 @@ Workaround, used for every package in mesIsa88Development on 2026-11-29:
 
 Upgrades never hit the bug: once the subscriptions exist, a newer version of the package only updates them.
 That's how the 1.2.0 native packages and MTConnect 1.1.0 installed cleanly over 1.1.0 in mesIsa88Development.
+
+## Releases 2026-12-05 (exported from mesIsa95, each linter clean)
+
+New packages, 1.0.0 each: Torque Station (Open Protocol), Omron Flow Wrapper, Coil Line and E-coat Line. Each ships a
+live three-tab dashboard (route `simsTorqueDashboard`, `simsOmronDashboard`, `simsCoilLineDashboard`,
+`simsEcoatDashboard`). All four streamed live in mesIsa95 before export. `package.mjs` now also selects
+`DeviceGatewayDataFlow` (a package's `edgeFlows`), so the torque package binds its Edge flows to `sims-gateway`.
+
+They were built without the MCP server, from a signed-in tab: `tools/tenant-plan.mjs --devices <ids> --out <dir>`
+writes a plan (devices, subscriptions, flows, screens, role menu), `tools/serve-cors.mjs <dir>` serves it on
+127.0.0.1, and `tools/tenant-run.js` (`runPlan(url, { gq })`) applies it in the page, creating only what's missing.
+
+All four were installed in bootcamp301Sandbox (build.mfgx, gateway `bootcamp-gw`) the same day, retargeted with
+`retarget-gateway.mjs --gateway bootcamp-gw --drop-models <the five access models>`. Each needed the subscription
+workaround below: devices, links and subscriptions created first (from `tools/fuuz-wire.mjs --emit --gateway
+bootcamp-gw`; Omron from `--only simsOmronNx102Modbus,simsOmronNx102Opcua,simsOmronCp2eModbus`), then installed to
+`completed`. The gateway needed the TCPClient driver installed by hand, and a restart after each install. All four
+dashboards stream live there: torque 17 of 17, coil and e-coat 24 of 24, Omron 37 of 37.
+
+**Omron 1.0.1** fixes two bugs found during that install:
+- The machine state showed `Running,#2e7d32`. The derive mapped the code and the widget mapped it again.
+- The four interlock lamps showed No data. The coils barely change, so they rely on the starting-value read, and
+  `modbusReadCoil` answers with `coilValues`, a key the seed didn't read.
+
+It ships the shared render and seed flows with the coil fix. It was pushed to mesIsa95 through a signed-in tab
+(`tenant-plan.mjs --devices simsOmronNx102Modbus --render --seed`): render flow 1.56.0, seed 1.10.0, live flow 1.1.0,
+screen 1.1.0. Then it was exported and installed over 1.0.0 on build.mfgx, with no gateway restart. Both tenants show
+37 of 37 and every lamp lit.
 
 ## Releases 2026-12-02 (exported from mesIsa95, each linter clean)
 

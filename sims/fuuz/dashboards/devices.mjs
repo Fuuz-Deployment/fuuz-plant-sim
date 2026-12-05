@@ -335,6 +335,10 @@ DEVICES.push(...FACTORIES);
 import { EXTRA } from './extra.mjs';
 DEVICES.push(...EXTRA);
 
+/* the coil processing plant and the e-coat line (lines.mjs) */
+import { LINES } from './lines.mjs';
+DEVICES.push(...LINES);
+
 /* the AMR fleet (amr.mjs) */
 import { AMR } from './amr.mjs';
 DEVICES.push(AMR);

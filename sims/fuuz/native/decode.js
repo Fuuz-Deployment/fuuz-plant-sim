@@ -196,7 +196,7 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
     for (var k in seed || {}) {
       if (!seed.hasOwnProperty(k)) { continue; }
       var raw0 = seed[k];
-      if (raw0 && typeof raw0 === 'object') { var arr = raw0.registerValues || raw0.discreteInputs || raw0.coils; if (isArr(arr)) { raw0 = { values: arr }; } }
+      if (raw0 && typeof raw0 === 'object') { var arr = raw0.registerValues || raw0.discreteInputs || raw0.coilValues || raw0.coils;   /* modbusReadCoil answers coilValues */ if (isArr(arr)) { raw0 = { values: arr }; } }
       var v = unwrap(raw0);
       if (v && typeof v === 'object' && !(isArr(v)) && 'value' in v) { v = v.value; }
       out.push({ key: k, value: v });

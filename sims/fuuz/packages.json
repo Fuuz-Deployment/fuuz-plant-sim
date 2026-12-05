@@ -404,6 +404,168 @@
         "simsBmsGoogleNews",
         "simsBmsOsmTiles"
       ]
+    },
+    {
+      "id": "simsTorque",
+      "name": "Plant Sim Torque Station (Open Protocol)",
+      "version": "1.0.0",
+      "versionNotes": "1.0.0: first release. The torque controller on the standard TCP Socket driver: the Open Protocol session, keep-alive and command flows, the results subscription and a live dashboard.",
+      "description": "Open Protocol torque controller (sims/apps/openprotocol-torque): the TCP Socket device simsTorqueSt10 at 172.30.0.101:4545 and its results subscription (every tightening, MID 0061, as base64 chunks). Three flows speak Open Protocol over the standard driver: simsTorqueOpenProtocol (Edge, the session: start, subscribe, acknowledge), simsTorqueKeepAlive (Edge, a write every 10 s) and simsTorqueCommand (System: disable / enable the tool, select a parameter set, set a batch size).",
+      "tags": [
+        "open-protocol",
+        "tcp",
+        "torque",
+        "fastening",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsTorqueSt10",
+          "subscriptions": [
+            "results"
+          ]
+        }
+      ],
+      "flows": [
+        "simsTorqueOpenProtocol",
+        "simsTorqueKeepAlive",
+        "simsTorqueCommand"
+      ],
+      "edgeFlows": [
+        "simsTorqueOpenProtocol",
+        "simsTorqueKeepAlive"
+      ]
+    },
+    {
+      "id": "simsOmron",
+      "name": "Plant Sim Omron Flow Wrapper",
+      "version": "1.0.1",
+      "versionNotes": "1.0.1: the machine state shows its name (it read \"Running,#2e7d32\"), and the four interlock lamps show their coils from the start (the coil starting values come back as coilValues, which the dashboard didn't read). Ships the shared render and Native seed flows with the coil fix. 1.0.0: first release. The NX102-9000 over Modbus TCP and its OPC UA server, and the CP2E-N30DT-D over Modbus TCP, with a live dashboard for the NX102.",
+      "description": "Omron controller simulators running an HFFS flow wrapper with a checkweigher (sims/apps/omron-nx). NX102-9000 over its Modbus TCP server program (3 block reads: status, set points, command / status bits) and its built-in OPC UA server (4 nodes: alarm text and code, mode, error status), and a CP2E-N30DT-D over its Modbus TCP server function block (the same 3 blocks).",
+      "tags": [
+        "omron",
+        "modbus",
+        "opcua",
+        "packaging",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsOmronNx102Modbus",
+          "subscriptions": [
+            "STATUS",
+            "SETPOINTS",
+            "BITS"
+          ]
+        },
+        {
+          "id": "simsOmronNx102Opcua",
+          "subscriptions": [
+            "alarmText",
+            "alarmCode",
+            "mode",
+            "errorStatus"
+          ]
+        },
+        {
+          "id": "simsOmronCp2eModbus",
+          "subscriptions": [
+            "STATUS",
+            "SETPOINTS",
+            "BITS"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simsCoilLine",
+      "name": "Plant Sim Coil Line",
+      "version": "1.0.0",
+      "versionNotes": "1.0.0: first release. The coil processing plant over OPC UA with 24 node subscriptions and a live dashboard.",
+      "description": "Coil processing plant over OPC UA (sims/apps/coil-line): the opcuaClient device simsCoilLine and 24 node subscriptions across roll formers RF01 and RF02, cut-to-length line CTL01 and slitter SL01 (state, speed, good and scrap counts, coil length remaining, plus stands torque, shear strokes, recoil tension and tag printer labels).",
+      "tags": [
+        "opcua",
+        "metal",
+        "coil",
+        "roll-forming",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsCoilLine",
+          "subscriptions": [
+            "RF01_State",
+            "RF01_Speed",
+            "RF01_Good",
+            "RF01_Scrap",
+            "RF01_CoilLeft",
+            "RF02_State",
+            "RF02_Speed",
+            "RF02_Good",
+            "RF02_Scrap",
+            "RF02_CoilLeft",
+            "CTL01_State",
+            "CTL01_Speed",
+            "CTL01_Good",
+            "CTL01_Scrap",
+            "CTL01_CoilLeft",
+            "SL01_State",
+            "SL01_Speed",
+            "SL01_Good",
+            "SL01_Scrap",
+            "SL01_CoilLeft",
+            "RF01_Torque",
+            "CTL01_Strokes",
+            "SL01_Tension",
+            "RF01_Labels"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simsEcoat",
+      "name": "Plant Sim E-coat Line",
+      "version": "1.0.0",
+      "versionNotes": "1.0.0: first release. The e-coat line over OPC UA with 24 node subscriptions and a live dashboard.",
+      "description": "E-coat line over OPC UA (sims/apps/ecoat-line): the opcuaClient device simsEcoatLine and 24 node subscriptions across the hoist-driven dip line (line state and throughput, pretreatment tank temperatures, the e-coat tank T7 bath, rectifier and film build, two hoists) and the cure oven zones.",
+      "tags": [
+        "opcua",
+        "coating",
+        "e-coat",
+        "oven",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsEcoatLine",
+          "subscriptions": [
+            "Line_State",
+            "Line_InLine",
+            "Line_Done",
+            "Line_Rate",
+            "T1_Temp",
+            "T3_Temp",
+            "T3_pH",
+            "T7_State",
+            "T7_Temp",
+            "T7_pH",
+            "T7_Cond",
+            "T7_Volts",
+            "T7_Amps",
+            "T7_Film",
+            "T7_Solids",
+            "H1_State",
+            "H1_Pos",
+            "H2_State",
+            "H2_Pos",
+            "Oven_State",
+            "Oven_Flash",
+            "Oven_Bake1",
+            "Oven_Bake1Sp",
+            "Oven_Bake2"
+          ]
+        }
+      ]
     }
   ],
   "versionNotes": "1.1.0: a live dashboard screen for the device (route, module, the shared simsDeviceDashboard render flow), the shared Plant Simulators role with its policy group and policy, and subscriptions that publish every scan. 1.0.0: the device, its gateway link and its subscriptions."
