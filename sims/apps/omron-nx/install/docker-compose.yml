@@ -25,7 +25,7 @@ x-fuuz: &fuuz
   FUUZ_DEVICES: ""
 
 x-omron: &omron
-  image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-omron-nx:0.2.0}
+  image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-omron-nx:0.3.0}
   pull_policy: missing
   # the image runs as the non-root `node` user; this lets it bind port 502 inside its own network namespace
   sysctls: { net.ipv4.ip_unprivileged_port_start: 0 }

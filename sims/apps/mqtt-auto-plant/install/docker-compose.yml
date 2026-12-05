@@ -38,7 +38,7 @@ services:
     restart: unless-stopped
 
   mqtt-auto-plant:
-    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-mqtt-auto-plant:0.2.0}
+    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-mqtt-auto-plant:0.3.0}
     pull_policy: missing
     hostname: mqtt-auto-plant
     environment:

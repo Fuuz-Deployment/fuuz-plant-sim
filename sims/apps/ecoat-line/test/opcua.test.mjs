@@ -21,7 +21,8 @@ import { main } from '../src/main.mjs';
 const { OPCUAClient, AttributeIds, StatusCodes, DataType, NodeClass, BrowseDirection, ClientSubscription, ClientMonitoredItem, TimestampsToReturn } = opcua;
 const TAGS = JSON.parse(fs.readFileSync(new URL('../tags.json', import.meta.url), 'utf8'));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ecoat-'));
-const PORT = 49000 + Math.floor(Math.random() * 1000);
+/* a port the OS says is free (a fixed random range can fall in one Windows reserves for Hyper-V: EACCES) */
+const PORT = await new Promise((r, j) => { const s = net.createServer(); s.once('error', j); s.listen(0, '0.0.0.0', () => { const p = s.address().port; s.close(() => r(p)); }); });
 const URL_ = `opc.tcp://localhost:${PORT}/UA/PlantSim`;
 const BASE = 'ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT';
 const N = rel => `ns=1;s=${BASE}/${rel}`;

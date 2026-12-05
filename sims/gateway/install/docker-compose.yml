@@ -96,7 +96,7 @@ services:
     restart: unless-stopped
 
   console:
-    image: ${CONSOLE_IMAGE:-ghcr.io/csfuuz/plant-sim-gateway-console:0.2.0}
+    image: ${CONSOLE_IMAGE:-ghcr.io/csfuuz/plant-sim-gateway-console:0.3.0}
     pull_policy: missing
     network_mode: "service:gateway"
     cap_add: ["NET_ADMIN"]

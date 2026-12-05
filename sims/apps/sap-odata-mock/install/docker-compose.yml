@@ -15,7 +15,7 @@ name: fuuz-sim-sap-odata-mock
 
 services:
   sap-odata-mock:
-    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-sap-odata-mock:0.2.0}
+    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-sap-odata-mock:0.3.0}
     pull_policy: missing
     hostname: sap-odata
     labels:

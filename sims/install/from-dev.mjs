@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sims = path.join(here, '..');
-const TAG = '0.2.0';
+const TAG = '0.3.0';
 const REGISTRY = 'ghcr.io/csfuuz';
 const PKGS = JSON.parse(fs.readFileSync(path.join(sims, 'fuuz', 'packages.json'), 'utf8')).packages;
 
