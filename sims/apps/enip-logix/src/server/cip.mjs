@@ -7,7 +7,7 @@
  * lives in the session layer because it needs session state; it calls handleMR() for the
  * embedded or connected requests.
  *
- * Reply: [service|0x80, 0, general status, ext size (words), ext…, data] [PROTOCOL.md §5].
+ * Reply: [service|0x80, 0, general status, ext size (words), ext…, data] [PROTOCOL.md §7].
  */
 import { ATOMIC, BY_CODE, STRING_HANDLE } from '../logix/types.mjs';
 

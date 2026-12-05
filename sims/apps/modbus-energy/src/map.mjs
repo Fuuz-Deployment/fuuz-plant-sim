@@ -5,7 +5,7 @@
  *   unit      1..247, the serial slave address behind the gateway (or the device's own unit id)
  *   table     holdingRegister (FC3/6/16) | inputRegister (FC4) | coil (FC1/5/15) | discreteInput (FC2) |
  *             internal (a model value with no Modbus address)
- *   address   0-based wire address, as the client sends it (vendor manuals list "register" = address + 1)
+ *   address   0-based wire address, as the client sends it (devices usually number registers from 1: "register" = address + 1)
  *   format    int16 uint16 int32 uint32 int64 uint64 float32 float64 string   (registers only)
  *   words     string length in words;  scale   raw = value × scale (integers)
  * The unit's settings (settings.units[]) give its word order and what unmapped registers return:

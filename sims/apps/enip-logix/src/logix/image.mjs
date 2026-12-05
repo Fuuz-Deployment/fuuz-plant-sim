@@ -19,7 +19,7 @@
  * settings.tags = { 'Line': { type: 'LINE_STATUS' }, 'Motor': { type: 'MOTOR', dims: 8 }, 'Alarm': { type: 'BOOL', dims: 64 } }
  * settings.programs = [ 'MainProgram', … ]
  *
- * UDT layout [PROTOCOL.md §3.7]: consecutive BOOL members share hidden host SINTs named
+ * UDT layout [PROTOCOL.md §6]: consecutive BOOL members share hidden host SINTs named
  * ZZZZZZZZZZ<udt><n>; members align to their size (8 for LINT/LREAL, 4 for DINT/REAL and
  * structures); the structure size rounds up to 4, or 8 when it has 64-bit members.
  */

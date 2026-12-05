@@ -66,7 +66,7 @@ test('FC03 / FC06 / FC16 holding registers through $SNPX_ASG: R[] int16 and floa
   await c.writeRegisters(140, toF32Words(-12.75));        /* R[21] = -12.75 via float view */
   assert.equal(app.sim.get('R').value[20], -12.75);
   assert.equal((await c.readHoldingRegisters(20, 1)).data[0], (-13) & 0xFFFF, 'int16 view rounds');
-  /* 1.0f reads as [0x0000, 0x3F80] with low word first (PROTOCOL §2.5) */
+  /* 1.0f reads as [0x0000, 0x3F80] with low word first (PROTOCOL.md §5) */
   await c.writeRegisters(142, toF32Words(1));
   assert.deepEqual((await c.readHoldingRegisters(142, 2)).data, [0x0000, 0x3F80]);
 });
