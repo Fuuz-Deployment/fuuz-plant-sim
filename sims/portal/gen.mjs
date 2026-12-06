@@ -8,12 +8,18 @@
 //
 // Run it again after adding or removing a simulator, then:
 //   docker compose exec portal caddy reload --config /etc/caddy/Caddyfile
-// Looks at containers of the compose projects in PROJECTS that publish a port answering HTTP on localhost.
+// Looks at containers of the compose projects in PROJECTS (and customer installs, fuuz-sim-<sim>) that publish a
+// port answering HTTP on localhost. services.json also carries the catalog (catalog.mjs): every simulator the root
+// compose can start, so the panel can list and launch the ones that are not running yet.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { catalog as readCatalog } from './catalog.mjs';
 
 const PROJECTS = (process.env.PORTAL_PROJECTS || 'plant-sims,plant-sim,sap-s4hana,sims-historian,sims-zpl-printer,bootcamp-gw').split(',');
 const UPSTREAM = process.env.PORTAL_UPSTREAM || 'host.docker.internal';
+// the launcher (launcher.mjs) runs on the Docker host; the panel reaches it at /launcher/
+const LAUNCHER = process.env.PORTAL_LAUNCHER || `${UPSTREAM}:${process.env.LAUNCHER_PORT || 8098}`;
 const here = new URL('.', import.meta.url);
 
 // what a published port is, by the container port behind it (the sims' web UI is always 8080)
@@ -47,7 +53,7 @@ async function probe(port, path = '/') {
 const services = [];
 for (const c of ps) {
   const project = label(c, 'com.docker.compose.project');
-  if (!PROJECTS.includes(project)) continue;
+  if (!PROJECTS.includes(project) && !project.startsWith('fuuz-sim-')) continue;
   // "0.0.0.0:7011->8080/tcp" and ranges like "0.0.0.0:5700-5750->5700-5750/tcp"
   const maps = [...c.Ports.matchAll(/0\.0\.0\.0:(\d+)(?:-(\d+))?->(\d+)(?:-\d+)?\/tcp/g)].flatMap(m => {
     const lo = +m[1], hi = +(m[2] || m[1]), c0 = +m[3];
@@ -74,7 +80,14 @@ for (const c of ps) {
 }
 services.sort((a, b) => (a.group === 'Platform') - (b.group === 'Platform') || a.group.localeCompare(b.group) || a.title.localeCompare(b.title));
 
-const ports = [...new Set(services.flatMap(s => s.links.map(l => l.port)))].sort((a, b) => a - b);
+const catalog = readCatalog(fileURLToPath(new URL('..', here)));
+// a running service keeps the catalog entry it was started from (the root compose names services the same way)
+for (const s of services) {
+  const c = catalog.find(x => x.service === s.service);
+  if (c) { s.catalog = c.service; s.family = c.family; }
+}
+// the catalog's UI ports too, so a simulator launched from the panel is reachable without regenerating
+const ports = [...new Set([...services.flatMap(s => s.links.map(l => l.port)), ...catalog.filter(c => c.uiPort).map(c => c.uiPort)])].sort((a, b) => a - b);
 if (ports.includes(80)) throw new Error('a service publishes port 80, which the portal uses');
 
 const caddy = [
@@ -84,12 +97,13 @@ const caddy = [
   ':80 {',
   '\troot * /srv',
   ...ports.map(p => `\thandle_path /probe/${p}/* {\n\t\treverse_proxy ${UPSTREAM}:${p}\n\t}`),
+  `\thandle_path /launcher/* {\n\t\treverse_proxy ${LAUNCHER}\n\t}`,
   '\thandle {', '\t\theader /services.json Cache-Control no-store', '\t\tfile_server', '\t}',
   '}', '',
   ...ports.map(p => `:${p} {\n\treverse_proxy ${UPSTREAM}:${p}\n}`), '',
 ].join('\n');
 
 fs.mkdirSync(new URL('site/', here), { recursive: true });
-fs.writeFileSync(new URL('site/services.json', here), JSON.stringify({ generated: new Date().toISOString(), services }, null, 1) + '\n');
+fs.writeFileSync(new URL('site/services.json', here), JSON.stringify({ generated: new Date().toISOString(), services, catalog }, null, 1) + '\n');
 fs.writeFileSync(new URL('Caddyfile', here), caddy);
-console.log(`${services.length} services, ${ports.length} ports -> site/services.json, Caddyfile`);
+console.log(`${services.length} running, ${catalog.length} in the catalog, ${ports.length} ports -> site/services.json, Caddyfile`);

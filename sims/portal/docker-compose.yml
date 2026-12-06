@@ -8,6 +8,14 @@
 # Each sim keeps its own port: http://fuuz-sims:7011/ reaches the sim on this machine's localhost:7011.
 # After adding or removing simulators: node gen.mjs && docker compose exec portal caddy reload --config /etc/caddy/Caddyfile
 # (a reload, not a restart). If you restart or recreate the tailscale service by hand, restart portal too.
+#
+# Launching from the panel (optional): run the launcher on this Docker host, next to Docker, not in a container:
+#   node sims/portal/launcher.mjs        # prints a token; paste it into the panel once (Launch tab)
+# Caddy forwards /launcher/* to host.docker.internal:8098. The launcher listens on 127.0.0.1 by default. If the
+# Launch tab says the launcher is offline while it runs, Caddy cannot reach that address from its container: start it
+# with LAUNCHER_HOST=0.0.0.0 (Docker Desktop) or the Docker bridge IP, e.g. 172.17.0.1 (Linux). The token guards writes.
+# Without it the panel still monitors and drives every sim, and shows the compose command instead of Launch.
+# Working on the page without Docker: node sims/portal/dev.mjs (http://localhost:8097, mock launcher).
 name: fuuz-sims-portal
 
 services:
