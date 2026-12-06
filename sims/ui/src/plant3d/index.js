@@ -1,0 +1,30 @@
+/*
+ * The 3D plant floors, by app id. Each loads on demand with three.js in its own chunk, so a simulator without one,
+ * or a page that never opens Live View, downloads nothing extra.
+ */
+import React, { lazy } from 'react';
+
+const SCENES = {
+  'modbus-distillery': () => import('./scenes/distillery.js')
+};
+
+let gl;
+export function webglAvailable() {
+  if (gl === undefined) { try { const c = document.createElement('canvas'); gl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { gl = false; } }
+  return gl;
+}
+
+export const has3D = appId => !!SCENES[appId];
+
+const cache = new Map();
+/* a component <Floor s state hmi /> for the app, or null */
+export function floorFor(appId) {
+  if (!SCENES[appId]) { return null; }
+  if (!cache.has(appId)) {
+    cache.set(appId, lazy(async () => {
+      const [{ default: Plant3D }, scene] = await Promise.all([import('./Plant3D.jsx'), SCENES[appId]()]);
+      return { default: props => React.createElement(Plant3D, { ...props, scene }) };
+    }));
+  }
+  return cache.get(appId);
+}
