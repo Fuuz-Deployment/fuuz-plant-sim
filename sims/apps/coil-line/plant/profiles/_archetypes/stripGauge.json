@@ -1,0 +1,16 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "stripGauge", "kind": "module", "name": "Exit thickness / width gauge (non-contact)",
+  "description": "Non-contact gauge after the slitter head: strip thickness (C-frame, +/-2 um repeatability) and mult width deviation (camera). Light-gauge galvanised coil holds the nominal within about +/-0.02 mm along the coil (EN 10143 normal tolerance on 0.6 mm is +/-0.04 mm); slit width tolerance is typically +/-0.1-0.2 mm. Reads 0 with no strip running.",
+  "industries": ["steel-processing"],
+  "params": {},
+  "signals": [
+    {
+      "name": "Thickness", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 5, "class": "PROCESS", "decimals": 3, "deadband": 0.002, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * (uow.thicknessMm + 0.004 * sin(t * 0.011))", "lagSec": 1, "noise": { "sigma": 0.0025 } }
+    },
+    {
+      "name": "WidthDeviation", "dataType": "Double", "unit": "mm", "lo": -5, "hi": 5, "class": "PROCESS", "decimals": 3, "deadband": 0.01,
+      "behavior": { "type": "follow", "target": "0", "lagSec": 1, "noise": { "sigma": 0.035 } }
+    }
+  ]
+}

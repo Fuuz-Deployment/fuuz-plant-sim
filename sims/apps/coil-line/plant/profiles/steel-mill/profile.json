@@ -1,0 +1,1682 @@
+{
+  "$schema": "../../contracts/profile.schema.json",
+  "id": "steel-mill",
+  "name": "Steel mini-mill (EAF, LF, caster, hot strip mill)",
+  "description": "Scrap-based mini-mill on a proposed SITE-MILL: a melt line (EAF -> ladle furnace -> slab caster, coupled heat by heat), a reheat furnace feeding a hot strip mill, and mill utilities (cooling tower, EAF baghouse, compressors, power). Size L adds a second melt line and a central hydraulic station.",
+  "version": "1.0.0",
+  "card": {
+    "tagline": "Melt shop to hot band: heats, slabs and coils",
+    "icon": "local_fire_department",
+    "highlights": [
+      "EAF and LF as batch heats with real phases",
+      "Caster mould level, SEN clogging, spray cooling",
+      "Refractory wear, transformer DGA, panel water leaks"
+    ]
+  },
+  "unitOfWork": {
+    "kind": "heat",
+    "label": "Heat",
+    "idPrefix": "H-",
+    "attributes": [
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "materialCode",
+        "type": "string"
+      },
+      {
+        "name": "grade",
+        "type": "string"
+      },
+      {
+        "name": "tapWeightT",
+        "type": "number",
+        "unit": "t"
+      },
+      {
+        "name": "targetTapC",
+        "type": "number",
+        "unit": "degC"
+      },
+      {
+        "name": "carbonPct",
+        "type": "number",
+        "unit": "%"
+      },
+      {
+        "name": "slabWidthMm",
+        "type": "number",
+        "unit": "mm"
+      }
+    ]
+  },
+  "materials": [
+    {
+      "code": "GR-SAE1006",
+      "name": "SAE 1006 drawing quality",
+      "weight": 3,
+      "attributes": {
+        "grade": "SAE1006",
+        "tapWeightT": 120,
+        "targetTapC": 1640,
+        "carbonPct": 0.05,
+        "slabWidthMm": 1500
+      }
+    },
+    {
+      "code": "GR-A36",
+      "name": "ASTM A36 structural",
+      "weight": 3,
+      "attributes": {
+        "grade": "A36",
+        "tapWeightT": 120,
+        "targetTapC": 1620,
+        "carbonPct": 0.17,
+        "slabWidthMm": 1250
+      }
+    },
+    {
+      "code": "GR-HSLA50",
+      "name": "HSLA grade 50",
+      "weight": 2,
+      "attributes": {
+        "grade": "HSLA50",
+        "tapWeightT": 118,
+        "targetTapC": 1630,
+        "carbonPct": 0.08,
+        "slabWidthMm": 1500
+      }
+    },
+    {
+      "code": "GR-SAE1045",
+      "name": "SAE 1045 medium carbon",
+      "weight": 1,
+      "attributes": {
+        "grade": "SAE1045",
+        "tapWeightT": 122,
+        "targetTapC": 1610,
+        "carbonPct": 0.45,
+        "slabWidthMm": 1250
+      }
+    },
+    {
+      "code": "GR-DP590",
+      "name": "Dual-phase 590",
+      "weight": 1,
+      "attributes": {
+        "grade": "DP590",
+        "tapWeightT": 118,
+        "targetTapC": 1635,
+        "carbonPct": 0.09,
+        "slabWidthMm": 1350
+      }
+    }
+  ],
+  "products": [
+    {
+      "code": "SLAB-230-1500",
+      "name": "Slab 230 x 1500",
+      "materialCodes": [
+        "GR-SAE1006",
+        "GR-HSLA50"
+      ],
+      "workUnits": [
+        "CCM-1",
+        "CCM-2"
+      ]
+    },
+    {
+      "code": "SLAB-230-1250",
+      "name": "Slab 230 x 1250",
+      "materialCodes": [
+        "GR-A36",
+        "GR-SAE1045"
+      ],
+      "workUnits": [
+        "CCM-1",
+        "CCM-2"
+      ]
+    },
+    {
+      "code": "SLAB-230-1350",
+      "name": "Slab 230 x 1350",
+      "materialCodes": [
+        "GR-DP590"
+      ],
+      "workUnits": [
+        "CCM-1",
+        "CCM-2"
+      ]
+    },
+    {
+      "code": "HRC-1006-2.5",
+      "name": "Hot band 2.5 mm, SAE 1006",
+      "materialCodes": [
+        "GR-SAE1006"
+      ],
+      "workUnits": [
+        "HSM-1"
+      ],
+      "toolingCode": "WR-SET-F"
+    },
+    {
+      "code": "HRC-A36-6.0",
+      "name": "Hot band 6.0 mm, A36",
+      "materialCodes": [
+        "GR-A36"
+      ],
+      "workUnits": [
+        "HSM-1"
+      ],
+      "toolingCode": "WR-SET-F"
+    },
+    {
+      "code": "HRC-HSLA50-3.0",
+      "name": "Hot band 3.0 mm, HSLA 50",
+      "materialCodes": [
+        "GR-HSLA50"
+      ],
+      "workUnits": [
+        "HSM-1"
+      ],
+      "toolingCode": "WR-SET-F"
+    }
+  ],
+  "shifts": {
+    "timeZone": "America/Chicago",
+    "starts": [
+      "07:00",
+      "19:00"
+    ],
+    "plannedDownMinPerShift": 0,
+    "weekendsOff": false
+  },
+  "ambient": {
+    "meanC": 26,
+    "dailySwingC": 6
+  },
+  "reasons": {
+    "BREAKDOWN": "Breakdown",
+    "ELECTRICAL": "Electrical fault",
+    "HYDRAULIC": "Hydraulic fault",
+    "OVERTEMP": "Over-temperature trip",
+    "FILTER": "Filter / bag change",
+    "RELINE": "Furnace bottom reline",
+    "WATER_LEAK": "Water leak",
+    "POWER_LIMIT": "Power limited (transformer)",
+    "LADLE_CHANGE": "Ladle change",
+    "SEGMENT_CHANGE": "Caster segment change",
+    "SEN_CHANGE": "SEN / tundish change",
+    "SPRAY_MAINT": "Spray nozzle maintenance",
+    "SKID_REPAIR": "Skid repair",
+    "ROLL_CHANGE": "Work roll change",
+    "COOLING_CAPACITY": "Cooling capacity limit",
+    "REFRIGERATION": "Refrigeration fault",
+    "POWER_QUALITY": "Power quality event",
+    "ELECTRODE_SLIP": "Electrode slip / add",
+    "FETTLING": "Fettling / gunning between heats",
+    "LADLE_EXCHANGE": "Ladle exchange",
+    "SCHEDULE_CHANGE": "Rolling schedule change",
+    "WALKING_BEAM": "Walking beam stop",
+    "GAUGE_TROUBLE": "Gauge / setup trouble",
+    "SCRAP_WAIT": "Waiting for scrap bucket",
+    "DELAY_DOWNSTREAM": "Downstream delay",
+    "CRANE_WAIT": "Crane wait",
+    "SAMPLE_WAIT": "Waiting for chemistry",
+    "TUNDISH_CHANGE": "Tundish change",
+    "LADLE_WAIT": "Waiting for ladle",
+    "COBBLE": "Cobble",
+    "SLAB_WAIT": "Waiting for slab",
+    "CHANGEOVER": "Changeover",
+    "WAIT_MATERIAL": "Waiting for material",
+    "MAINTENANCE": "Planned maintenance",
+    "BREAK": "Planned break",
+    "OPERATOR": "Operator stop",
+    "STARVED": "Starved (line coupling)",
+    "BLOCKED": "Blocked (line coupling)",
+    "MINOR_STOP": "Minor stop",
+    "SETUP": "Setup"
+  },
+  "sizes": {
+    "S": {
+      "include": [
+        "CELL-MELT-1",
+        "DC-MIL-01"
+      ],
+      "description": "Melt line 1 (EAF, LF, caster) and the EAF baghouse"
+    },
+    "M": {
+      "include": [
+        "CELL-MELT-1",
+        "AREA-HOTMILL",
+        "WC-MIL-WATER",
+        "WC-MIL-FUME",
+        "WC-MIL-AIR",
+        "WC-MIL-PWR"
+      ],
+      "description": "One melt line, reheat furnace, hot strip mill, utilities"
+    },
+    "L": {
+      "include": "*",
+      "description": "Two melt lines, hot mill, utilities with a central hydraulic station"
+    }
+  },
+  "tree": [
+    {
+      "key": "AREA-MELT",
+      "level": "Area",
+      "name": "Melt shop",
+      "children": [
+        {
+          "key": "CELL-MELT-1",
+          "level": "ProcessCell",
+          "name": "Melt line 1",
+          "line": {
+            "sequence": [
+              "EAF-1",
+              "LF-1",
+              "CCM-1"
+            ],
+            "buffers": [
+              {
+                "after": "EAF-1",
+                "capacity": 1,
+                "unit": "heat"
+              },
+              {
+                "after": "LF-1",
+                "capacity": 1,
+                "unit": "heat"
+              }
+            ]
+          },
+          "children": [
+            {
+              "key": "EAF-1",
+              "level": "Unit",
+              "name": "Electric arc furnace 1",
+              "machine": {
+                "archetype": "eafFurnace",
+                "process": {
+                  "type": "batch",
+                  "phases": [
+                    {
+                      "name": "Charge1",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 4
+                      },
+                      "producing": false,
+                      "state": "Running"
+                    },
+                    {
+                      "name": "Bore",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 4
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 70,
+                        "arcV": 550,
+                        "o2Nm3h": 2500,
+                        "carbonKgMin": 0
+                      }
+                    },
+                    {
+                      "name": "Melt1",
+                      "durationMin": {
+                        "min": 13,
+                        "max": 15
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 95,
+                        "arcV": 750,
+                        "o2Nm3h": 5000,
+                        "carbonKgMin": 15
+                      }
+                    },
+                    {
+                      "name": "Charge2",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 4
+                      },
+                      "producing": false,
+                      "state": "Running"
+                    },
+                    {
+                      "name": "Melt2",
+                      "durationMin": {
+                        "min": 9,
+                        "max": 12
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 95,
+                        "arcV": 750,
+                        "o2Nm3h": 5500,
+                        "carbonKgMin": 20
+                      }
+                    },
+                    {
+                      "name": "Refine",
+                      "durationMin": {
+                        "min": 5,
+                        "max": 7
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 80,
+                        "arcV": 700,
+                        "o2Nm3h": 4000,
+                        "carbonKgMin": 25
+                      }
+                    },
+                    {
+                      "name": "Tap",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 5
+                      },
+                      "producing": false,
+                      "state": "Running"
+                    }
+                  ],
+                  "batchQty": {
+                    "min": 115,
+                    "max": 125
+                  },
+                  "batchUnit": "t",
+                  "turnaroundMin": {
+                    "min": 4,
+                    "max": 10
+                  },
+                  "turnaroundReason": "FETTLING"
+                },
+                "availability": {
+                  "minorStopMtbfMin": 240,
+                  "minorStopDurationMin": {
+                    "min": 2,
+                    "max": 10
+                  },
+                  "minorStopReasons": [
+                    "ELECTRODE_SLIP",
+                    "DELAY_DOWNSTREAM"
+                  ],
+                  "starvedProb": 0.04,
+                  "starvedReason": "SCRAP_WAIT"
+                },
+                "quality": {
+                  "characteristics": [
+                    {
+                      "name": "tapTempDev",
+                      "unit": "K",
+                      "target": 0,
+                      "lsl": -25,
+                      "usl": 25,
+                      "sigma": 9,
+                      "per": "uow"
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "EAF-1-XFMR",
+                  "level": "EquipmentModule",
+                  "name": "Furnace transformer",
+                  "module": {
+                    "archetype": "furnaceTransformer",
+                    "params": {
+                      "ratedMVA": 120
+                    }
+                  }
+                },
+                {
+                  "key": "EAF-1-PANELS",
+                  "level": "EquipmentModule",
+                  "name": "Water-cooled panels and roof",
+                  "module": {
+                    "archetype": "waterCooledPanels"
+                  }
+                },
+                {
+                  "key": "EAF-1-HPU",
+                  "level": "EquipmentModule",
+                  "name": "Electrode regulation hydraulics",
+                  "module": {
+                    "archetype": "hydraulicPowerUnit",
+                    "params": {
+                      "workPressureBar": 120,
+                      "pumpFlaA": 90,
+                      "dutyFactor": 0.7
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "LF-1",
+              "level": "Unit",
+              "name": "Ladle furnace 1",
+              "machine": {
+                "archetype": "ladleFurnace",
+                "process": {
+                  "type": "batch",
+                  "phases": [
+                    {
+                      "name": "Arrive",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 5
+                      },
+                      "producing": false,
+                      "state": "Running",
+                      "setpoints": {
+                        "argonNlmin": 150
+                      }
+                    },
+                    {
+                      "name": "Heat1",
+                      "durationMin": {
+                        "min": 8,
+                        "max": 12
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 14,
+                        "argonNlmin": 300
+                      }
+                    },
+                    {
+                      "name": "Alloy",
+                      "durationMin": {
+                        "min": 4,
+                        "max": 6
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "argonNlmin": 600
+                      }
+                    },
+                    {
+                      "name": "Heat2",
+                      "durationMin": {
+                        "min": 6,
+                        "max": 10
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 10,
+                        "argonNlmin": 300
+                      }
+                    },
+                    {
+                      "name": "Trim",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 5
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "argonNlmin": 150
+                      }
+                    },
+                    {
+                      "name": "Depart",
+                      "durationMin": {
+                        "min": 2,
+                        "max": 4
+                      },
+                      "producing": false,
+                      "state": "Running"
+                    }
+                  ],
+                  "batchQty": {
+                    "min": 115,
+                    "max": 125
+                  },
+                  "batchUnit": "t",
+                  "turnaroundMin": {
+                    "min": 3,
+                    "max": 8
+                  },
+                  "turnaroundReason": "LADLE_EXCHANGE"
+                },
+                "signals": [
+                  {
+                    "name": "SteelTemp",
+                    "description": "Steel temperature (probe); starts at the EAF tap temperature less tapping losses",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": 1400,
+                    "hi": 1800,
+                    "class": "PROCESS",
+                    "decimals": 0,
+                    "deadband": 1,
+                    "push": "5m",
+                    "behavior": {
+                      "type": "integrate",
+                      "start": "peer.EAF_1.TapTemp > 1000 ? peer.EAF_1.TapTemp - 50 : uow.targetTapC - 70",
+                      "rate": "running * sp.powerMW * 0.0035 - 0.012",
+                      "resetOn": "uowStart",
+                      "min": 1450,
+                      "max": 1750
+                    }
+                  }
+                ],
+                "availability": {
+                  "minorStopMtbfMin": 300,
+                  "minorStopDurationMin": {
+                    "min": 2,
+                    "max": 8
+                  },
+                  "minorStopReasons": [
+                    "CRANE_WAIT",
+                    "SAMPLE_WAIT"
+                  ],
+                  "starvedProb": 0.03,
+                  "starvedReason": "LADLE_WAIT"
+                },
+                "quality": {
+                  "characteristics": [
+                    {
+                      "name": "sulphurPpm",
+                      "unit": "ppm",
+                      "target": 60,
+                      "usl": 150,
+                      "sigma": 15,
+                      "per": "uow"
+                    },
+                    {
+                      "name": "departTempDev",
+                      "unit": "K",
+                      "target": 0,
+                      "lsl": -10,
+                      "usl": 10,
+                      "sigma": 4,
+                      "per": "uow"
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "LF-1-XFMR",
+                  "level": "EquipmentModule",
+                  "name": "LF transformer",
+                  "module": {
+                    "archetype": "furnaceTransformer",
+                    "params": {
+                      "ratedMVA": 25,
+                      "oilRiseC": 35
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "CCM-1",
+              "level": "Unit",
+              "name": "Slab caster 1",
+              "machine": {
+                "archetype": "slabCaster",
+                "process": {
+                  "type": "continuousFlow",
+                  "nominalRate": "param.castSpeedMpm * 0.23 * (uow.slabWidthMm > 0 ? uow.slabWidthMm : 1400) / 1000 * 7.8",
+                  "rateUnit": "t",
+                  "uowDurationMin": {
+                    "min": 36,
+                    "max": 44
+                  },
+                  "changeoverMin": {
+                    "min": 5,
+                    "max": 15
+                  },
+                  "changeoverReason": "TUNDISH_CHANGE"
+                },
+                "signals": [
+                  {
+                    "name": "TundishTemp",
+                    "description": "Tundish temperature; follows the ladle departure temperature less transfer losses (superheat 20-40 K)",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": 1400,
+                    "hi": 1700,
+                    "class": "PROCESS",
+                    "decimals": 0,
+                    "deadband": 1,
+                    "behavior": {
+                      "type": "follow",
+                      "target": "peer.LF_1.DepartTemp > 1400 ? peer.LF_1.DepartTemp - 45 : 1555",
+                      "lagSec": 600,
+                      "noise": {
+                        "sigma": 2,
+                        "pink": true
+                      }
+                    }
+                  }
+                ],
+                "availability": {
+                  "minorStopMtbfMin": 600,
+                  "minorStopDurationMin": {
+                    "min": 3,
+                    "max": 15
+                  },
+                  "minorStopReasons": [
+                    "SEN_CHANGE"
+                  ],
+                  "starvedProb": 0.05,
+                  "starvedReason": "LADLE_WAIT"
+                },
+                "quality": {
+                  "scrapRate": 0.005,
+                  "characteristics": [
+                    {
+                      "name": "cornerCrackIndex",
+                      "unit": "",
+                      "target": 0.5,
+                      "usl": 2,
+                      "sigma": 0.3,
+                      "per": "uow"
+                    },
+                    {
+                      "name": "inclusionIndex",
+                      "unit": "",
+                      "target": 0.6,
+                      "usl": 2,
+                      "sigma": 0.3,
+                      "per": "uow"
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "CCM-1-MOULD",
+                  "level": "EquipmentModule",
+                  "name": "Mould, SEN and oscillator",
+                  "module": {
+                    "archetype": "casterMould"
+                  }
+                },
+                {
+                  "key": "CCM-1-SPRAY",
+                  "level": "EquipmentModule",
+                  "name": "Secondary cooling",
+                  "module": {
+                    "archetype": "secondaryCooling"
+                  }
+                },
+                {
+                  "key": "CCM-1-HPU",
+                  "level": "EquipmentModule",
+                  "name": "Segment hydraulics",
+                  "module": {
+                    "archetype": "hydraulicPowerUnit",
+                    "params": {
+                      "workPressureBar": 210,
+                      "pumpFlaA": 75,
+                      "dutyFactor": 0.5
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "CELL-MELT-2",
+          "level": "ProcessCell",
+          "name": "Melt line 2",
+          "line": {
+            "sequence": [
+              "EAF-2",
+              "LF-2",
+              "CCM-2"
+            ],
+            "buffers": [
+              {
+                "after": "EAF-2",
+                "capacity": 1,
+                "unit": "heat"
+              },
+              {
+                "after": "LF-2",
+                "capacity": 1,
+                "unit": "heat"
+              }
+            ]
+          },
+          "children": [
+            {
+              "key": "EAF-2",
+              "level": "Unit",
+              "name": "Electric arc furnace 2",
+              "machine": {
+                "archetype": "eafFurnace",
+                "process": {
+                  "type": "batch",
+                  "phases": [
+                    {
+                      "name": "Charge1",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 4
+                      },
+                      "producing": false,
+                      "state": "Running"
+                    },
+                    {
+                      "name": "Bore",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 4
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 70,
+                        "arcV": 550,
+                        "o2Nm3h": 2500,
+                        "carbonKgMin": 0
+                      }
+                    },
+                    {
+                      "name": "Melt1",
+                      "durationMin": {
+                        "min": 13,
+                        "max": 15
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 95,
+                        "arcV": 750,
+                        "o2Nm3h": 5000,
+                        "carbonKgMin": 15
+                      }
+                    },
+                    {
+                      "name": "Charge2",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 4
+                      },
+                      "producing": false,
+                      "state": "Running"
+                    },
+                    {
+                      "name": "Melt2",
+                      "durationMin": {
+                        "min": 9,
+                        "max": 12
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 95,
+                        "arcV": 750,
+                        "o2Nm3h": 5500,
+                        "carbonKgMin": 20
+                      }
+                    },
+                    {
+                      "name": "Refine",
+                      "durationMin": {
+                        "min": 5,
+                        "max": 7
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 80,
+                        "arcV": 700,
+                        "o2Nm3h": 4000,
+                        "carbonKgMin": 25
+                      }
+                    },
+                    {
+                      "name": "Tap",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 5
+                      },
+                      "producing": false,
+                      "state": "Running"
+                    }
+                  ],
+                  "batchQty": {
+                    "min": 115,
+                    "max": 125
+                  },
+                  "batchUnit": "t",
+                  "turnaroundMin": {
+                    "min": 4,
+                    "max": 10
+                  },
+                  "turnaroundReason": "FETTLING"
+                },
+                "availability": {
+                  "minorStopMtbfMin": 240,
+                  "minorStopDurationMin": {
+                    "min": 2,
+                    "max": 10
+                  },
+                  "minorStopReasons": [
+                    "ELECTRODE_SLIP",
+                    "DELAY_DOWNSTREAM"
+                  ],
+                  "starvedProb": 0.04,
+                  "starvedReason": "SCRAP_WAIT"
+                },
+                "quality": {
+                  "characteristics": [
+                    {
+                      "name": "tapTempDev",
+                      "unit": "K",
+                      "target": 0,
+                      "lsl": -25,
+                      "usl": 25,
+                      "sigma": 9,
+                      "per": "uow"
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "EAF-2-XFMR",
+                  "level": "EquipmentModule",
+                  "name": "Furnace transformer",
+                  "module": {
+                    "archetype": "furnaceTransformer",
+                    "params": {
+                      "ratedMVA": 120
+                    }
+                  }
+                },
+                {
+                  "key": "EAF-2-PANELS",
+                  "level": "EquipmentModule",
+                  "name": "Water-cooled panels and roof",
+                  "module": {
+                    "archetype": "waterCooledPanels"
+                  }
+                },
+                {
+                  "key": "EAF-2-HPU",
+                  "level": "EquipmentModule",
+                  "name": "Electrode regulation hydraulics",
+                  "module": {
+                    "archetype": "hydraulicPowerUnit",
+                    "params": {
+                      "workPressureBar": 120,
+                      "pumpFlaA": 90,
+                      "dutyFactor": 0.7
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "LF-2",
+              "level": "Unit",
+              "name": "Ladle furnace 2",
+              "machine": {
+                "archetype": "ladleFurnace",
+                "process": {
+                  "type": "batch",
+                  "phases": [
+                    {
+                      "name": "Arrive",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 5
+                      },
+                      "producing": false,
+                      "state": "Running",
+                      "setpoints": {
+                        "argonNlmin": 150
+                      }
+                    },
+                    {
+                      "name": "Heat1",
+                      "durationMin": {
+                        "min": 8,
+                        "max": 12
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 14,
+                        "argonNlmin": 300
+                      }
+                    },
+                    {
+                      "name": "Alloy",
+                      "durationMin": {
+                        "min": 4,
+                        "max": 6
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "argonNlmin": 600
+                      }
+                    },
+                    {
+                      "name": "Heat2",
+                      "durationMin": {
+                        "min": 6,
+                        "max": 10
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "powerMW": 10,
+                        "argonNlmin": 300
+                      }
+                    },
+                    {
+                      "name": "Trim",
+                      "durationMin": {
+                        "min": 3,
+                        "max": 5
+                      },
+                      "producing": true,
+                      "setpoints": {
+                        "argonNlmin": 150
+                      }
+                    },
+                    {
+                      "name": "Depart",
+                      "durationMin": {
+                        "min": 2,
+                        "max": 4
+                      },
+                      "producing": false,
+                      "state": "Running"
+                    }
+                  ],
+                  "batchQty": {
+                    "min": 115,
+                    "max": 125
+                  },
+                  "batchUnit": "t",
+                  "turnaroundMin": {
+                    "min": 3,
+                    "max": 8
+                  },
+                  "turnaroundReason": "LADLE_EXCHANGE"
+                },
+                "signals": [
+                  {
+                    "name": "SteelTemp",
+                    "description": "Steel temperature (probe); starts at the EAF tap temperature less tapping losses",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": 1400,
+                    "hi": 1800,
+                    "class": "PROCESS",
+                    "decimals": 0,
+                    "deadband": 1,
+                    "push": "5m",
+                    "behavior": {
+                      "type": "integrate",
+                      "start": "peer.EAF_2.TapTemp > 1000 ? peer.EAF_2.TapTemp - 50 : uow.targetTapC - 70",
+                      "rate": "running * sp.powerMW * 0.0035 - 0.012",
+                      "resetOn": "uowStart",
+                      "min": 1450,
+                      "max": 1750
+                    }
+                  }
+                ],
+                "availability": {
+                  "minorStopMtbfMin": 300,
+                  "minorStopDurationMin": {
+                    "min": 2,
+                    "max": 8
+                  },
+                  "minorStopReasons": [
+                    "CRANE_WAIT",
+                    "SAMPLE_WAIT"
+                  ],
+                  "starvedProb": 0.03,
+                  "starvedReason": "LADLE_WAIT"
+                },
+                "quality": {
+                  "characteristics": [
+                    {
+                      "name": "sulphurPpm",
+                      "unit": "ppm",
+                      "target": 60,
+                      "usl": 150,
+                      "sigma": 15,
+                      "per": "uow"
+                    },
+                    {
+                      "name": "departTempDev",
+                      "unit": "K",
+                      "target": 0,
+                      "lsl": -10,
+                      "usl": 10,
+                      "sigma": 4,
+                      "per": "uow"
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "LF-2-XFMR",
+                  "level": "EquipmentModule",
+                  "name": "LF transformer",
+                  "module": {
+                    "archetype": "furnaceTransformer",
+                    "params": {
+                      "ratedMVA": 25,
+                      "oilRiseC": 35
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "CCM-2",
+              "level": "Unit",
+              "name": "Slab caster 2",
+              "machine": {
+                "archetype": "slabCaster",
+                "process": {
+                  "type": "continuousFlow",
+                  "nominalRate": "param.castSpeedMpm * 0.23 * (uow.slabWidthMm > 0 ? uow.slabWidthMm : 1400) / 1000 * 7.8",
+                  "rateUnit": "t",
+                  "uowDurationMin": {
+                    "min": 36,
+                    "max": 44
+                  },
+                  "changeoverMin": {
+                    "min": 5,
+                    "max": 15
+                  },
+                  "changeoverReason": "TUNDISH_CHANGE"
+                },
+                "signals": [
+                  {
+                    "name": "TundishTemp",
+                    "description": "Tundish temperature; follows the ladle departure temperature less transfer losses (superheat 20-40 K)",
+                    "dataType": "Double",
+                    "unit": "degC",
+                    "lo": 1400,
+                    "hi": 1700,
+                    "class": "PROCESS",
+                    "decimals": 0,
+                    "deadband": 1,
+                    "behavior": {
+                      "type": "follow",
+                      "target": "peer.LF_2.DepartTemp > 1400 ? peer.LF_2.DepartTemp - 45 : 1555",
+                      "lagSec": 600,
+                      "noise": {
+                        "sigma": 2,
+                        "pink": true
+                      }
+                    }
+                  }
+                ],
+                "availability": {
+                  "minorStopMtbfMin": 600,
+                  "minorStopDurationMin": {
+                    "min": 3,
+                    "max": 15
+                  },
+                  "minorStopReasons": [
+                    "SEN_CHANGE"
+                  ],
+                  "starvedProb": 0.05,
+                  "starvedReason": "LADLE_WAIT"
+                },
+                "quality": {
+                  "scrapRate": 0.005,
+                  "characteristics": [
+                    {
+                      "name": "cornerCrackIndex",
+                      "unit": "",
+                      "target": 0.5,
+                      "usl": 2,
+                      "sigma": 0.3,
+                      "per": "uow"
+                    },
+                    {
+                      "name": "inclusionIndex",
+                      "unit": "",
+                      "target": 0.6,
+                      "usl": 2,
+                      "sigma": 0.3,
+                      "per": "uow"
+                    }
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "key": "CCM-2-MOULD",
+                  "level": "EquipmentModule",
+                  "name": "Mould, SEN and oscillator",
+                  "module": {
+                    "archetype": "casterMould"
+                  }
+                },
+                {
+                  "key": "CCM-2-SPRAY",
+                  "level": "EquipmentModule",
+                  "name": "Secondary cooling",
+                  "module": {
+                    "archetype": "secondaryCooling"
+                  }
+                },
+                {
+                  "key": "CCM-2-HPU",
+                  "level": "EquipmentModule",
+                  "name": "Segment hydraulics",
+                  "module": {
+                    "archetype": "hydraulicPowerUnit",
+                    "params": {
+                      "workPressureBar": 210,
+                      "pumpFlaA": 75,
+                      "dutyFactor": 0.5
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-HOTMILL",
+      "level": "Area",
+      "name": "Hot rolling",
+      "children": [
+        {
+          "key": "LINE-HSM",
+          "level": "ProductionLine",
+          "name": "Hot strip mill line",
+          "line": {
+            "sequence": [
+              "RHF-1",
+              "HSM-1"
+            ],
+            "buffers": [
+              {
+                "after": "RHF-1",
+                "capacity": 10,
+                "unit": "slab"
+              }
+            ]
+          },
+          "children": [
+            {
+              "key": "WC-RHF",
+              "level": "WorkCell",
+              "name": "Reheat furnace",
+              "children": [
+                {
+                  "key": "RHF-1",
+                  "level": "WorkUnit",
+                  "name": "Walking-beam reheat furnace 1",
+                  "machine": {
+                    "archetype": "reheatFurnace",
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 3.5,
+                      "rateUnit": "t",
+                      "uowDurationMin": {
+                        "min": 120,
+                        "max": 240
+                      },
+                      "changeoverMin": {
+                        "min": 10,
+                        "max": 30
+                      },
+                      "changeoverReason": "SCHEDULE_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 480,
+                      "minorStopDurationMin": {
+                        "min": 3,
+                        "max": 15
+                      },
+                      "minorStopReasons": [
+                        "DELAY_DOWNSTREAM",
+                        "WALKING_BEAM"
+                      ],
+                      "starvedProb": 0.05,
+                      "starvedReason": "SLAB_WAIT"
+                    },
+                    "quality": {
+                      "characteristics": [
+                        {
+                          "name": "skidMarkDelta",
+                          "unit": "K",
+                          "target": 15,
+                          "usl": 35,
+                          "sigma": 4,
+                          "per": "uow"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-HSM",
+              "level": "WorkCell",
+              "name": "Hot strip mill",
+              "children": [
+                {
+                  "key": "HSM-1",
+                  "level": "WorkUnit",
+                  "name": "Hot strip mill 1",
+                  "machine": {
+                    "archetype": "hotStripMill",
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 0.18,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 60,
+                        "max": 150
+                      },
+                      "setupMin": {
+                        "min": 5,
+                        "max": 10
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 25
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "changeoverReason": "ROLL_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 360,
+                      "minorStopDurationMin": {
+                        "min": 5,
+                        "max": 30
+                      },
+                      "minorStopReasons": [
+                        "COBBLE",
+                        "GAUGE_TROUBLE"
+                      ],
+                      "starvedProb": 0.05,
+                      "starvedReason": "SLAB_WAIT"
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "characteristics": [
+                        {
+                          "name": "thicknessDevUm",
+                          "unit": "um",
+                          "target": 0,
+                          "lsl": -50,
+                          "usl": 50,
+                          "sigma": 12,
+                          "per": "cycle",
+                          "sampleEvery": 1
+                        },
+                        {
+                          "name": "crownUm",
+                          "unit": "um",
+                          "target": 40,
+                          "lsl": 20,
+                          "usl": 70,
+                          "sigma": 6,
+                          "per": "cycle",
+                          "sampleEvery": 1
+                        },
+                        {
+                          "name": "coilingTempDev",
+                          "unit": "K",
+                          "target": 0,
+                          "lsl": -30,
+                          "usl": 30,
+                          "sigma": 8,
+                          "per": "cycle",
+                          "sampleEvery": 1
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "HSM-1-DESCALE",
+                      "level": "EquipmentModule",
+                      "name": "High-pressure descaling pump",
+                      "module": {
+                        "archetype": "centrifugalPump",
+                        "params": {
+                          "ratedFlowM3h": 320,
+                          "ratedHeadBar": 200,
+                          "motorFlaA": 280,
+                          "bearingRiseC": 28
+                        }
+                      }
+                    },
+                    {
+                      "key": "HSM-1-F5DRIVE",
+                      "level": "EquipmentModule",
+                      "name": "Finishing stand F5 main drive",
+                      "module": {
+                        "archetype": "gearDrive",
+                        "params": {
+                          "motorFlaA": 1800,
+                          "loadFactor": 0.55,
+                          "vibBase": 2.4,
+                          "oilRiseC": 28,
+                          "windingRiseC": 55
+                        }
+                      }
+                    },
+                    {
+                      "key": "HSM-1-HPU",
+                      "level": "EquipmentModule",
+                      "name": "AGC / bending hydraulics",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 280,
+                          "pumpFlaA": 110,
+                          "dutyFactor": 0.65
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-MIL-UTIL",
+      "level": "Area",
+      "name": "Mill utilities",
+      "children": [
+        {
+          "key": "LINE-MIL-UTIL",
+          "level": "ProductionLine",
+          "name": "Mill utilities",
+          "children": [
+            {
+              "key": "WC-MIL-WATER",
+              "level": "WorkCell",
+              "name": "Water treatment",
+              "children": [
+                {
+                  "key": "CT-MIL-01",
+                  "level": "WorkUnit",
+                  "name": "Direct-contact cooling tower (caster / mill)",
+                  "machine": {
+                    "archetype": "coolingTower",
+                    "params": {
+                      "fanFlaA": 160,
+                      "pumpBar": 6
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 60,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-MIL-FUME",
+              "level": "WorkCell",
+              "name": "Fume treatment",
+              "children": [
+                {
+                  "key": "DC-MIL-01",
+                  "level": "WorkUnit",
+                  "name": "EAF baghouse",
+                  "machine": {
+                    "archetype": "dustCollector",
+                    "params": {
+                      "designFlowM3min": 15000,
+                      "cleanDpPa": 1200,
+                      "fanFlaA": 1400
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 15000,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-MIL-AIR",
+              "level": "WorkCell",
+              "name": "Compressor house",
+              "children": [
+                {
+                  "key": "COMP-MIL-01",
+                  "level": "WorkUnit",
+                  "name": "Air compressor 1 (250 kW)",
+                  "machine": {
+                    "archetype": "airCompressor",
+                    "params": {
+                      "ratedKw": 250,
+                      "ratedFlowM3min": 42,
+                      "motorFlaA": 420,
+                      "baseLoadPct": 70
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 42,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                },
+                {
+                  "key": "COMP-MIL-02",
+                  "level": "WorkUnit",
+                  "name": "Air compressor 2 (250 kW)",
+                  "machine": {
+                    "archetype": "airCompressor",
+                    "params": {
+                      "ratedKw": 250,
+                      "ratedFlowM3min": 42,
+                      "motorFlaA": 420,
+                      "baseLoadPct": 50
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 42,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-MIL-PWR",
+              "level": "WorkCell",
+              "name": "Main substation",
+              "children": [
+                {
+                  "key": "PWR-MIL-MAIN",
+                  "level": "WorkUnit",
+                  "name": "34.5 kV mill bus meter (excl. EAF/LF)",
+                  "machine": {
+                    "archetype": "plantPowerMeter",
+                    "params": {
+                      "baseKw": 6000,
+                      "productionKw": 34000,
+                      "nominalVoltageV": 34500,
+                      "ratedCurrentA": 1200,
+                      "jointRiseC": 25
+                    },
+                    "signals": [
+                      {
+                        "name": "ReactivePower",
+                        "dataType": "Double",
+                        "unit": "kvar",
+                        "lo": 0,
+                        "hi": 60000,
+                        "class": "PROCESS",
+                        "decimals": 0,
+                        "deadband": 20,
+                        "behavior": {
+                          "type": "expr",
+                          "expr": "sig.ActivePower * sqrt(1 / max(sig.PowerFactor, 0.5) ^ 2 - 1)"
+                        }
+                      },
+                      {
+                        "name": "VoltageLL",
+                        "dataType": "Double",
+                        "unit": "V",
+                        "lo": 0,
+                        "hi": 40000,
+                        "class": "PROCESS",
+                        "decimals": 0,
+                        "deadband": 20,
+                        "behavior": {
+                          "type": "follow",
+                          "target": "param.nominalVoltageV * (1.01 - 0.025 * sig.ActivePower / (param.baseKw + param.productionKw))",
+                          "lagSec": 10,
+                          "noise": {
+                            "sigmaPct": 0.01
+                          }
+                        }
+                      },
+                      {
+                        "name": "ActivePower",
+                        "dataType": "Double",
+                        "unit": "kW",
+                        "lo": 0,
+                        "hi": 80000,
+                        "class": "PROCESS",
+                        "decimals": 0,
+                        "deadband": 20,
+                        "push": "5m",
+                        "behavior": {
+                          "type": "follow",
+                          "target": "state == 'Fault' ? 0 : param.baseKw + 2500 * (peer.CCM_1.Speed > 0) + 2500 * (peer.CCM_2.Speed > 0) + 1500 * (peer.RHF_1.Speed > 0) + 20000 * (peer.HSM_1.Speed > 0) + (0.6 * peer.CT_MIL_01.FanMotorCurrent + 30 * (peer.CT_MIL_01.Speed > 0)) + 6 * peer.DC_MIL_01.FanMotorCurrent + peer.COMP_MIL_01.Power + peer.COMP_MIL_02.Power + 400 * (peer.HYD_MIL_01.Speed > 0)",
+                          "lagSec": 30,
+                          "noise": {
+                            "sigmaPct": 0.3,
+                            "pink": true
+                          }
+                        },
+                        "description": "Incomer active power: base load plus the live draw of every machine on this meter (peer.*)"
+                      }
+                    ],
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 500,
+                      "rateUnit": "kWh",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-MIL-HYD",
+              "level": "WorkCell",
+              "name": "Central hydraulics",
+              "children": [
+                {
+                  "key": "HYD-MIL-01",
+                  "level": "WorkUnit",
+                  "name": "Central hydraulic station (coil yard, shears)",
+                  "machine": {
+                    "archetype": "hydraulicStation",
+                    "params": {
+                      "headerPressureBar": 210,
+                      "demandLpm": 400
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 400,
+                      "rateUnit": "L",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  },
+                  "children": [
+                    {
+                      "key": "HYD-MIL-01-PUMPS",
+                      "level": "EquipmentModule",
+                      "name": "Main pump set",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 210,
+                          "pumpFlaA": 160,
+                          "dutyFactor": 0.7
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

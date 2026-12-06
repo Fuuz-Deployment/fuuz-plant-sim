@@ -1,0 +1,122 @@
+{
+  "$schema": "../../contracts/binding.schema.json", "plantType": "steel-mill", "tenant": "mesIsa95", "snapshot": "../mesIsa95.equipment.json",
+  "enterprise": { "code": "ENT-ACME", "status": "existing" },
+  "site": { "code": "SITE-MILL", "status": "proposed", "description": "Create Site SITE-MILL \"Steel mini-mill\" under ENT-ACME" },
+  "nodes": {
+    "AREA-MELT": { "code": "AREA-MELT", "status": "proposed", "description": "Create Area AREA-MELT \"Melt shop\" under SITE-MILL" },
+    "CELL-MELT-1": { "code": "CELL-MELT-1", "status": "proposed", "description": "Create ProcessCell CELL-MELT-1 \"Melt line 1\" under AREA-MELT" },
+    "EAF-1": { "code": "EAF-1", "status": "proposed", "description": "Create Unit EAF-1 \"Electric arc furnace 1\" (Electric arc furnace (AC, EBT)) under CELL-MELT-1" },
+    "EAF-1-XFMR": {
+      "code": "EAF-1-XFMR", "status": "proposed",
+      "description": "Create EquipmentModule EAF-1-XFMR \"Furnace transformer\" (Furnace transformer (OFWF)) under EAF-1"
+    },
+    "EAF-1-PANELS": {
+      "code": "EAF-1-PANELS", "status": "proposed",
+      "description": "Create EquipmentModule EAF-1-PANELS \"Water-cooled panels and roof\" (EAF water-cooled panels and roof) under EAF-1"
+    },
+    "EAF-1-HPU": {
+      "code": "EAF-1-HPU", "status": "proposed",
+      "description": "Create EquipmentModule EAF-1-HPU \"Electrode regulation hydraulics\" (Hydraulic power unit (pump set, tank, filtration)) under EAF-1"
+    },
+    "LF-1": { "code": "LF-1", "status": "proposed", "description": "Create Unit LF-1 \"Ladle furnace 1\" (Ladle furnace (LMF)) under CELL-MELT-1" },
+    "LF-1-XFMR": { "code": "LF-1-XFMR", "status": "proposed", "description": "Create EquipmentModule LF-1-XFMR \"LF transformer\" (Furnace transformer (OFWF)) under LF-1" },
+    "CCM-1": { "code": "CCM-1", "status": "proposed", "description": "Create Unit CCM-1 \"Slab caster 1\" (Continuous slab caster (strand)) under CELL-MELT-1" },
+    "CCM-1-MOULD": {
+      "code": "CCM-1-MOULD", "status": "proposed",
+      "description": "Create EquipmentModule CCM-1-MOULD \"Mould, SEN and oscillator\" (Caster mould, SEN and oscillator) under CCM-1"
+    },
+    "CCM-1-SPRAY": {
+      "code": "CCM-1-SPRAY", "status": "proposed",
+      "description": "Create EquipmentModule CCM-1-SPRAY \"Secondary cooling\" (Caster secondary cooling (spray zones)) under CCM-1"
+    },
+    "CCM-1-HPU": {
+      "code": "CCM-1-HPU", "status": "proposed",
+      "description": "Create EquipmentModule CCM-1-HPU \"Segment hydraulics\" (Hydraulic power unit (pump set, tank, filtration)) under CCM-1"
+    },
+    "CELL-MELT-2": { "code": "CELL-MELT-2", "status": "proposed", "description": "Create ProcessCell CELL-MELT-2 \"Melt line 2\" under AREA-MELT" },
+    "EAF-2": { "code": "EAF-2", "status": "proposed", "description": "Create Unit EAF-2 \"Electric arc furnace 2\" (Electric arc furnace (AC, EBT)) under CELL-MELT-2" },
+    "EAF-2-XFMR": {
+      "code": "EAF-2-XFMR", "status": "proposed",
+      "description": "Create EquipmentModule EAF-2-XFMR \"Furnace transformer\" (Furnace transformer (OFWF)) under EAF-2"
+    },
+    "EAF-2-PANELS": {
+      "code": "EAF-2-PANELS", "status": "proposed",
+      "description": "Create EquipmentModule EAF-2-PANELS \"Water-cooled panels and roof\" (EAF water-cooled panels and roof) under EAF-2"
+    },
+    "EAF-2-HPU": {
+      "code": "EAF-2-HPU", "status": "proposed",
+      "description": "Create EquipmentModule EAF-2-HPU \"Electrode regulation hydraulics\" (Hydraulic power unit (pump set, tank, filtration)) under EAF-2"
+    },
+    "LF-2": { "code": "LF-2", "status": "proposed", "description": "Create Unit LF-2 \"Ladle furnace 2\" (Ladle furnace (LMF)) under CELL-MELT-2" },
+    "LF-2-XFMR": { "code": "LF-2-XFMR", "status": "proposed", "description": "Create EquipmentModule LF-2-XFMR \"LF transformer\" (Furnace transformer (OFWF)) under LF-2" },
+    "CCM-2": { "code": "CCM-2", "status": "proposed", "description": "Create Unit CCM-2 \"Slab caster 2\" (Continuous slab caster (strand)) under CELL-MELT-2" },
+    "CCM-2-MOULD": {
+      "code": "CCM-2-MOULD", "status": "proposed",
+      "description": "Create EquipmentModule CCM-2-MOULD \"Mould, SEN and oscillator\" (Caster mould, SEN and oscillator) under CCM-2"
+    },
+    "CCM-2-SPRAY": {
+      "code": "CCM-2-SPRAY", "status": "proposed",
+      "description": "Create EquipmentModule CCM-2-SPRAY \"Secondary cooling\" (Caster secondary cooling (spray zones)) under CCM-2"
+    },
+    "CCM-2-HPU": {
+      "code": "CCM-2-HPU", "status": "proposed",
+      "description": "Create EquipmentModule CCM-2-HPU \"Segment hydraulics\" (Hydraulic power unit (pump set, tank, filtration)) under CCM-2"
+    },
+    "AREA-HOTMILL": { "code": "AREA-HOTMILL", "status": "proposed", "description": "Create Area AREA-HOTMILL \"Hot rolling\" under SITE-MILL" },
+    "LINE-HSM": { "code": "LINE-HSM", "status": "proposed", "description": "Create ProductionLine LINE-HSM \"Hot strip mill line\" under AREA-HOTMILL" },
+    "WC-RHF": { "code": "WC-RHF", "status": "proposed", "description": "Create WorkCell WC-RHF \"Reheat furnace\" under LINE-HSM" },
+    "RHF-1": {
+      "code": "RHF-1", "status": "proposed", "description": "Create WorkUnit RHF-1 \"Walking-beam reheat furnace 1\" (Walking-beam reheat furnace) under WC-RHF"
+    },
+    "WC-HSM": { "code": "WC-HSM", "status": "proposed", "description": "Create WorkCell WC-HSM \"Hot strip mill\" under LINE-HSM" },
+    "HSM-1": { "code": "HSM-1", "status": "proposed", "description": "Create WorkUnit HSM-1 \"Hot strip mill 1\" (Hot strip mill (roughing + finishing)) under WC-HSM" },
+    "HSM-1-DESCALE": {
+      "code": "HSM-1-DESCALE", "status": "proposed",
+      "description": "Create EquipmentModule HSM-1-DESCALE \"High-pressure descaling pump\" (Centrifugal pump set) under HSM-1"
+    },
+    "HSM-1-F5DRIVE": {
+      "code": "HSM-1-F5DRIVE", "status": "proposed",
+      "description": "Create EquipmentModule HSM-1-F5DRIVE \"Finishing stand F5 main drive\" (Motor + gearbox drive train) under HSM-1"
+    },
+    "HSM-1-HPU": {
+      "code": "HSM-1-HPU", "status": "proposed",
+      "description": "Create EquipmentModule HSM-1-HPU \"AGC / bending hydraulics\" (Hydraulic power unit (pump set, tank, filtration)) under HSM-1"
+    },
+    "AREA-MIL-UTIL": { "code": "AREA-MIL-UTIL", "status": "proposed", "description": "Create Area AREA-MIL-UTIL \"Mill utilities\" under SITE-MILL" },
+    "LINE-MIL-UTIL": { "code": "LINE-MIL-UTIL", "status": "proposed", "description": "Create ProductionLine LINE-MIL-UTIL \"Mill utilities\" under AREA-MIL-UTIL" },
+    "WC-MIL-WATER": { "code": "WC-MIL-WATER", "status": "proposed", "description": "Create WorkCell WC-MIL-WATER \"Water treatment\" under LINE-MIL-UTIL" },
+    "CT-MIL-01": {
+      "code": "CT-MIL-01", "status": "proposed",
+      "description": "Create WorkUnit CT-MIL-01 \"Direct-contact cooling tower (caster / mill)\" (Open-circuit cooling tower with circulation pump) under WC-MIL-WATER"
+    },
+    "WC-MIL-FUME": { "code": "WC-MIL-FUME", "status": "proposed", "description": "Create WorkCell WC-MIL-FUME \"Fume treatment\" under LINE-MIL-UTIL" },
+    "DC-MIL-01": {
+      "code": "DC-MIL-01", "status": "proposed",
+      "description": "Create WorkUnit DC-MIL-01 \"EAF baghouse\" (Pulse-jet baghouse dust / fume collector) under WC-MIL-FUME"
+    },
+    "WC-MIL-AIR": { "code": "WC-MIL-AIR", "status": "proposed", "description": "Create WorkCell WC-MIL-AIR \"Compressor house\" under LINE-MIL-UTIL" },
+    "COMP-MIL-01": {
+      "code": "COMP-MIL-01", "status": "proposed",
+      "description": "Create WorkUnit COMP-MIL-01 \"Air compressor 1 (250 kW)\" (Rotary screw air compressor) under WC-MIL-AIR"
+    },
+    "COMP-MIL-02": {
+      "code": "COMP-MIL-02", "status": "proposed",
+      "description": "Create WorkUnit COMP-MIL-02 \"Air compressor 2 (250 kW)\" (Rotary screw air compressor) under WC-MIL-AIR"
+    },
+    "WC-MIL-PWR": { "code": "WC-MIL-PWR", "status": "proposed", "description": "Create WorkCell WC-MIL-PWR \"Main substation\" under LINE-MIL-UTIL" },
+    "PWR-MIL-MAIN": {
+      "code": "PWR-MIL-MAIN", "status": "proposed",
+      "description": "Create WorkUnit PWR-MIL-MAIN \"34.5 kV mill bus meter (excl. EAF/LF)\" (Main incomer power meter) under WC-MIL-PWR"
+    },
+    "WC-MIL-HYD": { "code": "WC-MIL-HYD", "status": "proposed", "description": "Create WorkCell WC-MIL-HYD \"Central hydraulics\" under LINE-MIL-UTIL" },
+    "HYD-MIL-01": {
+      "code": "HYD-MIL-01", "status": "proposed",
+      "description": "Create WorkUnit HYD-MIL-01 \"Central hydraulic station (coil yard, shears)\" (Central hydraulic station) under WC-MIL-HYD"
+    },
+    "HYD-MIL-01-PUMPS": {
+      "code": "HYD-MIL-01-PUMPS", "status": "proposed",
+      "description": "Create EquipmentModule HYD-MIL-01-PUMPS \"Main pump set\" (Hydraulic power unit (pump set, tank, filtration)) under HYD-MIL-01"
+    }
+  },
+  "notes": "Everything is proposed: SITE-MILL does not exist in mesIsa95. Melt shop uses ProcessCell/Unit (ISA-88 style, like SITE-MONTERREY/AREA-PAINT); rolling and utilities use ProductionLine/WorkCell/WorkUnit like SITE-DETROIT. Utility codes carry a MIL infix so they never collide with other sites."
+}

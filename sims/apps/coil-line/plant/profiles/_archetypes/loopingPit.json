@@ -1,0 +1,12 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "loopingPit", "kind": "module", "name": "Looping pit (strand loop between slitter head and tension stand)",
+  "description": "A 3-5 m deep pit where the slit strands hang in a free loop. It absorbs the length differences between strands (crown, camber) and decouples the head from the recoiler. The loop control holds 2-3 m of depth with a slow hunting oscillation; with the line stopped the loop is pulled up to about 60 % of set.",
+  "industries": ["steel-processing"],
+  "params": { "loopSetM": 2.5 },
+  "signals": [
+    {
+      "name": "LoopDepth", "dataType": "Double", "unit": "m", "lo": 0, "hi": 5, "class": "PROCESS", "decimals": 2, "deadband": 0.03, "push": "5m",
+      "behavior": { "type": "follow", "target": "running ? param.loopSetM + 0.5 * sin(t * 0.07) : param.loopSetM * 0.6", "lagSec": 6, "noise": { "sigma": 0.03, "pink": true } }
+    }
+  ]
+}

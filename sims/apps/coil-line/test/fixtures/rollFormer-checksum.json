@@ -1,0 +1,57 @@
+{
+  "_about": "Cut-list checksum test vectors for the Roll Former HMI (HMI-SPEC §2 group 1 and §11: 'the same 6 cases in both test suites'). The PLC (sim/src/roofing.mjs cutListChecksum) and C's _logic.mjs cutListChecksum must both pass every case. FNV-1a 32-bit over the UTF-8 canonical string; shown as 0x + 8 lowercase hex digits; Job/Checksum carries the UInt32.",
+  "algorithm": {
+    "canonical": "<workOrderNumber>|<profileCode>|<lines sorted by sequence (numeric), each sequence:lengthMm:quantity, joined with ;>",
+    "hash": "FNV-1a 32-bit: h = 0x811c9dc5; for each UTF-8 byte b: h = (h XOR b) * 0x01000193 mod 2^32",
+    "lengthMm": "integer millimetres = round(lengthM * 1000) on the MES side"
+  },
+  "fnvReference": [
+    { "input": "", "hex": "0x811c9dc5" },
+    { "input": "a", "hex": "0xe40c292c" },
+    { "input": "foobar", "hex": "0xbf9cf968" }
+  ],
+  "cases": [
+    {
+      "name": "two lines",
+      "workOrderNumber": "TEST-WO-RF-0001", "profileCode": "CORR-042-ZN",
+      "lines": [{ "sequence": 1, "lengthMm": 6000, "quantity": 20 }, { "sequence": 2, "lengthMm": 4500, "quantity": 12 }],
+      "canonical": "TEST-WO-RF-0001|CORR-042-ZN|1:6000:20;2:4500:12",
+      "hex": "0xed3e3a6f", "uint32": 3980278383
+    },
+    {
+      "name": "same lines out of order (sorted before hashing)",
+      "workOrderNumber": "TEST-WO-RF-0001", "profileCode": "CORR-042-ZN",
+      "lines": [{ "sequence": 2, "lengthMm": 4500, "quantity": 12 }, { "sequence": 1, "lengthMm": 6000, "quantity": 20 }],
+      "canonical": "TEST-WO-RF-0001|CORR-042-ZN|1:6000:20;2:4500:12",
+      "hex": "0xed3e3a6f", "uint32": 3980278383
+    },
+    {
+      "name": "one line, one panel",
+      "workOrderNumber": "TEST-WO-RF-0002", "profileCode": "CORR-048-CHAR",
+      "lines": [{ "sequence": 1, "lengthMm": 3658, "quantity": 1 }],
+      "canonical": "TEST-WO-RF-0002|CORR-048-CHAR|1:3658:1",
+      "hex": "0xdc55e622", "uint32": 3696616994
+    },
+    {
+      "name": "numeric (not text) sequence order, long panel",
+      "workOrderNumber": "TEST-WO-RF-0003", "profileCode": "CORR-042-ZN",
+      "lines": [{ "sequence": 10, "lengthMm": 12192, "quantity": 999 }, { "sequence": 2, "lengthMm": 2438, "quantity": 40 }],
+      "canonical": "TEST-WO-RF-0003|CORR-042-ZN|2:2438:40;10:12192:999",
+      "hex": "0xe76d6270", "uint32": 3882705520
+    },
+    {
+      "name": "non-ASCII job id (hashed as UTF-8 bytes)",
+      "workOrderNumber": "TEST-WO-RF-Ü4", "profileCode": "CORR-042-ZN",
+      "lines": [{ "sequence": 1, "lengthMm": 6000, "quantity": 20 }],
+      "canonical": "TEST-WO-RF-Ü4|CORR-042-ZN|1:6000:20",
+      "hex": "0x991b2ffa", "uint32": 2568695802
+    },
+    {
+      "name": "1 mm length change changes the checksum",
+      "workOrderNumber": "TEST-WO-RF-0001", "profileCode": "CORR-042-ZN",
+      "lines": [{ "sequence": 1, "lengthMm": 6001, "quantity": 20 }, { "sequence": 2, "lengthMm": 4500, "quantity": 12 }],
+      "canonical": "TEST-WO-RF-0001|CORR-042-ZN|1:6001:20;2:4500:12",
+      "hex": "0xe041753e", "uint32": 3762386238
+    }
+  ]
+}

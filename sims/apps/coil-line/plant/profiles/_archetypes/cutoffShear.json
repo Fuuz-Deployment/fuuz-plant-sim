@@ -1,0 +1,37 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "cutoffShear", "kind": "module", "name": "Cut-off shear (flying or stop-to-cut)",
+  "description": "Cut-off shear at the exit of a roll former or cut-to-length line. Cut length is latched per piece (target from the cut line, encoder-measured, sigma 0.3-0.4 mm on a flying shear). Burr height at the cut edge on a sharp blade is 10-20 um on 0.4-0.6 mm sheet; the usual limit is about 10 % of thickness (40-60 um). Blades are reground on cut count: light-gauge coated steel typically 150k-400k cuts on a flying shear and 400k-600k on a CTL guillotine. A wearing blade raises the burr on an exp curve and scatters the cut length; at F the line stops for a blade change (app DowntimeReason TOOL-CHANGE).",
+  "industries": ["steel-processing"],
+  "params": { "burrBaseUm": 16, "cutSigmaMm": 0.35 },
+  "signals": [
+    {
+      "name": "CutLength", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 15000, "class": "PROCESS", "decimals": 1,
+      "behavior": { "type": "perCycle", "on": "piece", "value": "cutLength * 1000", "noise": { "sigma": 0.35 } }
+    },
+    {
+      "name": "CutError", "dataType": "Double", "unit": "mm", "lo": -10, "hi": 10, "class": "PROCESS", "decimals": 2, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "piece", "value": "0", "noise": { "sigma": 0.35 } }
+    },
+    {
+      "name": "BurrHeight", "dataType": "Double", "unit": "um", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "piece", "value": "param.burrBaseUm * (0.5 + uow.thicknessMm)", "noise": { "sigma": 2 } }
+    },
+    {
+      "name": "BladeCuts", "dataType": "UInt32", "unit": "cuts", "lo": 0, "hi": 2000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "piece", "resetOn": "repair:shearBladeWear", "initial": { "min": 160000, "max": 240000 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "shearBladeWear", "name": "Shear blade wear (edge rounding, rising burr)", "category": "tooling",
+      "usageDriven": { "signal": "BladeCuts", "pAt": 200000, "fAt": 250000 },
+      "effects": [
+        { "signal": "BurrHeight", "mode": "add", "shape": "exp", "magnitude": 38 },
+        { "signal": "CutError", "mode": "add", "shape": "noise", "magnitude": 1.5 }
+      ],
+      "quality": [ { "characteristic": "burrHeight", "shift": 38, "shape": "exp" } ],
+      "atFailure": { "state": "Fault", "reason": "TOOL-CHANGE", "durationMin": { "min": 30, "max": 75 } },
+      "repair": { "resetsSignals": ["BladeCuts"], "event": "toolChange", "atP": 0.4, "planProb": 0.7 }
+    }
+  ]
+}

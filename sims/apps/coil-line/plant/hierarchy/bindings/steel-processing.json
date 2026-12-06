@@ -1,0 +1,326 @@
+{
+  "$schema": "../../contracts/binding.schema.json",
+  "plantType": "steel-processing",
+  "tenant": "mesIsa95",
+  "snapshot": "../mesIsa95.equipment.json",
+  "enterprise": {
+    "code": "ENT-ACME",
+    "status": "existing"
+  },
+  "site": {
+    "code": "SITE-DETROIT",
+    "status": "existing"
+  },
+  "nodes": {
+    "AREA-ROLLFORM": {
+      "code": "AREA-ROLLFORM",
+      "status": "existing"
+    },
+    "LINE-RF": {
+      "code": "LINE-RF",
+      "status": "existing"
+    },
+    "WC-RF01": {
+      "code": "WC-RF01",
+      "status": "existing"
+    },
+    "RF01": {
+      "code": "RF01",
+      "status": "existing"
+    },
+    "RF01-DECOILER": {
+      "code": "RF01-DECOILER",
+      "status": "existing"
+    },
+    "RF01-PAYOFF": {
+      "code": "RF01-PAYOFF",
+      "status": "existing"
+    },
+    "RF01-ENTRY": {
+      "code": "RF01-ENTRY",
+      "status": "existing"
+    },
+    "RF01-PUNCH": {
+      "code": "RF01-PUNCH",
+      "status": "existing"
+    },
+    "RF01-STANDS": {
+      "code": "RF01-STANDS",
+      "status": "existing"
+    },
+    "RF01-SHEAR": {
+      "code": "RF01-SHEAR",
+      "status": "existing"
+    },
+    "RF01-PROFILE": {
+      "code": "RF01-PROFILE",
+      "status": "existing"
+    },
+    "RF01-HPU": {
+      "code": "RF01-HPU",
+      "status": "existing"
+    },
+    "RF01-STACKER": {
+      "code": "RF01-STACKER",
+      "status": "existing"
+    },
+    "RF01-BUNDLER": {
+      "code": "RF01-BUNDLER",
+      "status": "existing"
+    },
+    "RF01-TAGPRN": {
+      "code": "RF01-TAGPRN",
+      "status": "existing"
+    },
+    "WC-RF02": {
+      "code": "WC-RF02",
+      "status": "existing"
+    },
+    "RF02": {
+      "code": "RF02",
+      "status": "existing"
+    },
+    "RF02-DECOILER": {
+      "code": "RF02-DECOILER",
+      "status": "existing"
+    },
+    "RF02-PAYOFF": {
+      "code": "RF02-PAYOFF",
+      "status": "proposed",
+      "description": "Create EquipmentModule RF02-PAYOFF \"Payoff / decoiler mandrel\" (Coil payoff / decoiler (expanding mandrel, hold-down, drag brake)) under RF02"
+    },
+    "RF02-ENTRY": {
+      "code": "RF02-ENTRY",
+      "status": "proposed",
+      "description": "Create EquipmentModule RF02-ENTRY \"Entry guide\" (Entry guide with strip edge sensor) under RF02"
+    },
+    "RF02-PUNCH": {
+      "code": "RF02-PUNCH",
+      "status": "proposed",
+      "description": "Create EquipmentModule RF02-PUNCH \"Pre-punch / notch\" (In-line hydraulic pre-punch (pierce / notch before forming)) under RF02"
+    },
+    "RF02-STANDS": {
+      "code": "RF02-STANDS",
+      "status": "proposed",
+      "description": "Create EquipmentModule RF02-STANDS \"Forming stands (20)\" (Roll forming stands (common AC drive, stand gearboxes)) under RF02"
+    },
+    "RF02-SHEAR": {
+      "code": "RF02-SHEAR",
+      "status": "proposed",
+      "description": "Create EquipmentModule RF02-SHEAR \"Flying cut-off shear\" (Cut-off shear (flying or stop-to-cut)) under RF02"
+    },
+    "RF02-PROFILE": {
+      "code": "RF02-PROFILE",
+      "status": "proposed",
+      "description": "Create EquipmentModule RF02-PROFILE \"Laser profile gauge\" (Laser profile gauge (after the last forming stand)) under RF02"
+    },
+    "RF02-HPU": {
+      "code": "RF02-HPU",
+      "status": "proposed",
+      "description": "Create EquipmentModule RF02-HPU \"Punch and shear hydraulics\" (Hydraulic power unit (pump set, tank, filtration)) under RF02"
+    },
+    "LINE-CTL": {
+      "code": "LINE-CTL",
+      "status": "existing"
+    },
+    "WC-CTL01": {
+      "code": "WC-CTL01",
+      "status": "existing"
+    },
+    "CTL01": {
+      "code": "CTL01",
+      "status": "existing"
+    },
+    "CTL01-DECOILER": {
+      "code": "CTL01-DECOILER",
+      "status": "existing"
+    },
+    "CTL01-PAYOFF": {
+      "code": "CTL01-PAYOFF",
+      "status": "proposed",
+      "description": "Create EquipmentModule CTL01-PAYOFF \"Payoff / decoiler mandrel\" (Coil payoff / decoiler (expanding mandrel, hold-down, drag brake)) under CTL01"
+    },
+    "CTL01-LEVELER": {
+      "code": "CTL01-LEVELER",
+      "status": "proposed",
+      "description": "Create EquipmentModule CTL01-LEVELER \"Precision leveler (17 rolls)\" (Precision roller leveler (work rolls on backed-up flights)) under CTL01"
+    },
+    "CTL01-FEED": {
+      "code": "CTL01-FEED",
+      "status": "proposed",
+      "description": "Create EquipmentModule CTL01-FEED \"Servo roll feed\" (Servo roll feed (index feed with measuring wheel)) under CTL01"
+    },
+    "CTL01-SHEAR": {
+      "code": "CTL01-SHEAR",
+      "status": "proposed",
+      "description": "Create EquipmentModule CTL01-SHEAR \"Guillotine shear\" (Cut-off shear (flying or stop-to-cut)) under CTL01"
+    },
+    "CTL01-STACKER": {
+      "code": "CTL01-STACKER",
+      "status": "proposed",
+      "description": "Create EquipmentModule CTL01-STACKER \"Drop stacker\" (Sheet / blank stacker with scale) under CTL01"
+    },
+    "CTL01-HPU": {
+      "code": "CTL01-HPU",
+      "status": "proposed",
+      "description": "Create EquipmentModule CTL01-HPU \"Shear and leveler hydraulics\" (Hydraulic power unit (pump set, tank, filtration)) under CTL01"
+    },
+    "LINE-SLIT": {
+      "code": "LINE-SLIT",
+      "status": "existing"
+    },
+    "WC-SL01": {
+      "code": "WC-SL01",
+      "status": "existing"
+    },
+    "SL01": {
+      "code": "SL01",
+      "status": "existing"
+    },
+    "SL01-DECOILER": {
+      "code": "SL01-DECOILER",
+      "status": "existing"
+    },
+    "SL01-PAYOFF": {
+      "code": "SL01-PAYOFF",
+      "status": "proposed",
+      "description": "Create EquipmentModule SL01-PAYOFF \"Payoff / decoiler mandrel\" (Coil payoff / decoiler (expanding mandrel, hold-down, drag brake)) under SL01"
+    },
+    "SL01-LEVELER": {
+      "code": "SL01-LEVELER",
+      "status": "proposed",
+      "description": "Create EquipmentModule SL01-LEVELER \"Entry flattener (pinch-roll leveler)\" (Precision roller leveler (work rolls on backed-up flights)) under SL01"
+    },
+    "SL01-HEAD": {
+      "code": "SL01-HEAD",
+      "status": "proposed",
+      "description": "Create EquipmentModule SL01-HEAD \"Slitter head\" (Slitter head (upper / lower arbors, rotary knives)) under SL01"
+    },
+    "SL01-TRIM": {
+      "code": "SL01-TRIM",
+      "status": "proposed",
+      "description": "Create EquipmentModule SL01-TRIM \"Edge-trim scrap winders\" (Edge-trim scrap winders (both sides)) under SL01"
+    },
+    "SL01-LOOP": {
+      "code": "SL01-LOOP",
+      "status": "proposed",
+      "description": "Create EquipmentModule SL01-LOOP \"Looping pit\" (Looping pit (strand loop between slitter head and tension stand)) under SL01"
+    },
+    "SL01-TENSION": {
+      "code": "SL01-TENSION",
+      "status": "proposed",
+      "description": "Create EquipmentModule SL01-TENSION \"Tension stand\" (Tension stand (felt pad / belt bridle)) under SL01"
+    },
+    "SL01-RECOILER": {
+      "code": "SL01-RECOILER",
+      "status": "proposed",
+      "description": "Create EquipmentModule SL01-RECOILER \"Recoiler\" (Recoiler (expanding mandrel, gearbox, AC drive)) under SL01"
+    },
+    "SL01-GAUGE": {
+      "code": "SL01-GAUGE",
+      "status": "proposed",
+      "description": "Create EquipmentModule SL01-GAUGE \"Exit thickness / width gauge\" (Exit thickness / width gauge (non-contact)) under SL01"
+    },
+    "SL01-HPU": {
+      "code": "SL01-HPU",
+      "status": "proposed",
+      "description": "Create EquipmentModule SL01-HPU \"Coil car, mandrel and separator hydraulics\" (Hydraulic power unit (pump set, tank, filtration)) under SL01"
+    },
+    "LINE-BL": {
+      "code": "LINE-BL",
+      "status": "proposed",
+      "description": "Create ProductionLine LINE-BL \"Blanking\" under AREA-ROLLFORM"
+    },
+    "WC-BL01": {
+      "code": "WC-BL01",
+      "status": "proposed",
+      "description": "Create WorkCell WC-BL01 \"BL01 cell\" under LINE-BL"
+    },
+    "BL01": {
+      "code": "BL01",
+      "status": "proposed",
+      "description": "Create WorkUnit BL01 \"Blanking press 1 (250 t, coil-fed)\" (Coil-fed mechanical blanking press (straight side)) under WC-BL01"
+    },
+    "BL01-DECOILER": {
+      "code": "BL01-DECOILER",
+      "status": "proposed",
+      "description": "Create StorageUnit BL01-DECOILER \"BL01 decoiler (coil feed storage unit)\" under BL01"
+    },
+    "BL01-PAYOFF": {
+      "code": "BL01-PAYOFF",
+      "status": "proposed",
+      "description": "Create EquipmentModule BL01-PAYOFF \"Payoff and straightener\" (Coil payoff / decoiler (expanding mandrel, hold-down, drag brake)) under BL01"
+    },
+    "BL01-FEED": {
+      "code": "BL01-FEED",
+      "status": "proposed",
+      "description": "Create EquipmentModule BL01-FEED \"Servo press feed\" (Servo roll feed (index feed with measuring wheel)) under BL01"
+    },
+    "BL01-CLUTCH": {
+      "code": "BL01-CLUTCH",
+      "status": "proposed",
+      "description": "Create EquipmentModule BL01-CLUTCH \"Clutch / brake and brake monitor\" (Mechanical press clutch / brake with brake monitor) under BL01"
+    },
+    "BL01-CROWN": {
+      "code": "BL01-CROWN",
+      "status": "proposed",
+      "description": "Create EquipmentModule BL01-CROWN \"Crown and main bearings\" (Press crown (crankshaft main bearings, recirculating lube)) under BL01"
+    },
+    "BL01-DIE": {
+      "code": "BL01-DIE",
+      "status": "proposed",
+      "description": "Create EquipmentModule BL01-DIE \"Blanking die and tonnage monitor\" (Blanking die + 4-corner tonnage monitor) under BL01"
+    },
+    "BL01-STACKER": {
+      "code": "BL01-STACKER",
+      "status": "proposed",
+      "description": "Create EquipmentModule BL01-STACKER \"Blank stacker\" (Sheet / blank stacker with scale) under BL01"
+    },
+    "AREA-UTIL": {
+      "code": "AREA-UTIL",
+      "status": "proposed",
+      "description": "Create Area AREA-UTIL \"Utilities\" under SITE-DETROIT"
+    },
+    "LINE-UTIL": {
+      "code": "LINE-UTIL",
+      "status": "proposed",
+      "description": "Create ProductionLine LINE-UTIL \"Site utilities\" under AREA-UTIL"
+    },
+    "WC-UTIL-AIR": {
+      "code": "WC-UTIL-AIR",
+      "status": "proposed",
+      "description": "Create WorkCell WC-UTIL-AIR \"Compressor room\" under LINE-UTIL"
+    },
+    "COMP-01": {
+      "code": "COMP-01",
+      "status": "proposed",
+      "description": "Create WorkUnit COMP-01 \"Air compressor 1 (110 kW)\" (Rotary screw air compressor) under WC-UTIL-AIR"
+    },
+    "COMP-02": {
+      "code": "COMP-02",
+      "status": "proposed",
+      "description": "Create WorkUnit COMP-02 \"Air compressor 2 (75 kW, trim)\" (Rotary screw air compressor) under WC-UTIL-AIR"
+    },
+    "WC-UTIL-PWR": {
+      "code": "WC-UTIL-PWR",
+      "status": "proposed",
+      "description": "Create WorkCell WC-UTIL-PWR \"Main switchgear\" under LINE-UTIL"
+    },
+    "PWR-MAIN": {
+      "code": "PWR-MAIN",
+      "status": "proposed",
+      "description": "Create WorkUnit PWR-MAIN \"Main incomer meter\" (Main incomer power meter) under WC-UTIL-PWR"
+    },
+    "WC-UTIL-DUST": {
+      "code": "WC-UTIL-DUST",
+      "status": "proposed",
+      "description": "Create WorkCell WC-UTIL-DUST \"Fume extraction\" under LINE-UTIL"
+    },
+    "DC-01": {
+      "code": "DC-01",
+      "status": "proposed",
+      "description": "Create WorkUnit DC-01 \"Laser / weld fume collector\" (Pulse-jet baghouse dust / fume collector) under WC-UTIL-DUST"
+    }
+  },
+  "notes": "AREA-ROLLFORM, its lines, cells, WorkUnits (RF01, RF02, CTL01, SL01) and their <WU>-DECOILER StorageUnits are the app's existing equipment (decoilers are empty folders in the namespace: the payoff signals live on the proposed <WU>-PAYOFF EquipmentModule, because <WU>-DECOILER is the coil module's feed StorageUnit). Proposed: EquipmentModules under every WorkUnit, named machine-first like RF01-DECOILER (RF01-STANDS, SL01-HEAD ...); the blanking line LINE-BL / WC-BL01 / BL01 with BL01-DECOILER; and AREA-UTIL with exactly the codes, levels and parents the metal-fab binding uses (COMP-01, COMP-02, PWR-MAIN, DC-01), because it is the same physical site equipment."
+}

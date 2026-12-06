@@ -1,0 +1,41 @@
+# E-coat line on OPC UA. Runs alone:  docker compose -f apps/ecoat-line/docker-compose.yml up -d --build   (from sims/)
+# or with every app:                 docker compose up -d --build                                       (from sims/, root compose)
+#
+# On the plant-floor network the server is opc.tcp://ecoat-line:4870/UA/PlantSim (172.30.0.132:4870). The alias
+# ecoat-sim keeps the endpoint the MES device ecoatSimOpcua was wired with (opc.tcp://ecoat-sim:4870/UA/PlantSim)
+# working unchanged. From the PC it is opc.tcp://localhost:4870/UA/PlantSim: that URL is also advertised by the
+# server, because OPC UA clients reconnect to the endpoint URL the server returns.
+
+services:
+  ecoat-line:
+    build: { context: ../.., dockerfile: apps/ecoat-line/Dockerfile }
+    image: plant-sim/ecoat-line:0.1.0
+    hostname: ecoat-line
+    environment:
+      PRESET: ${ECOAT_LINE_PRESET:-ecoat-line}
+      DEVICE_NAME: ${ECOAT_LINE_DEVICE_NAME:-}
+      # first boot only: simulated speed (the SimSpeed node; 60 = one real minute per simulated hour)
+      TIME_FACTOR: ${ECOAT_LINE_TIME_FACTOR:-}
+      ADVERTISE_HOST: ${ECOAT_LINE_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${ECOAT_LINE_PROTOCOL_PORT:-4870}
+      # every name a client may use for this server (ecoat-line, ecoat-sim and localhost are built in)
+      OPCUA_ALT_HOSTS: 172.30.0.132${ECOAT_LINE_ALT_HOSTS:+,${ECOAT_LINE_ALT_HOSTS}}
+      # the port-mapped URLs host-side clients use
+      OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${ECOAT_LINE_PROTOCOL_PORT:-4870}/UA/PlantSim,opc.tcp://${ECOAT_LINE_ADVERTISE_HOST:-localhost}:${ECOAT_LINE_PROTOCOL_PORT:-4870}/UA/PlantSim
+    ports:
+      - "${ECOAT_LINE_UI_PORT:-7132}:8080"          # config UI + control API
+      - "${ECOAT_LINE_PROTOCOL_PORT:-4870}:4870"    # OPC UA
+    volumes: ["ecoat-line-data:/data"]
+    networks:
+      plant-floor:
+        ipv4_address: 172.30.0.132
+        aliases: [ecoat-sim]
+    restart: unless-stopped
+
+volumes:
+  ecoat-line-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

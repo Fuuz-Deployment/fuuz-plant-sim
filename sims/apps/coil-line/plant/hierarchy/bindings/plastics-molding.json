@@ -1,0 +1,296 @@
+{
+  "$schema": "../../contracts/binding.schema.json", "plantType": "plastics-molding", "tenant": "mesIsa95", "snapshot": "../mesIsa95.equipment.json",
+  "enterprise": { "code": "ENT-ACME", "status": "existing" },
+  "site": { "code": "SITE-MOLDING", "status": "proposed", "description": "Create Site SITE-MOLDING \"Injection moulding plant\" under ENT-ACME" },
+  "nodes": {
+    "AREA-MOLDING": { "code": "AREA-MOLDING", "status": "proposed", "description": "Create Area AREA-MOLDING \"Moulding hall\" under SITE-MOLDING" },
+    "LINE-IMM-A": { "code": "LINE-IMM-A", "status": "proposed", "description": "Create ProductionLine LINE-IMM-A \"Moulding line A\" under AREA-MOLDING" },
+    "WC-IMM-A1": { "code": "WC-IMM-A1", "status": "proposed", "description": "Create WorkCell WC-IMM-A1 \"Cell A1\" under LINE-IMM-A" },
+    "IMM-01": {
+      "code": "IMM-01", "status": "proposed", "description": "Create WorkUnit IMM-01 \"IMM 01 (150 t hydraulic)\" (Injection moulding machine) under WC-IMM-A1"
+    },
+    "IMM-01-BARREL": {
+      "code": "IMM-01-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-01-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-01"
+    },
+    "IMM-01-TCU": {
+      "code": "IMM-01-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-01-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-01"
+    },
+    "IMM-01-HPU": {
+      "code": "IMM-01-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-01-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-01"
+    },
+    "IMM-02": {
+      "code": "IMM-02", "status": "proposed", "description": "Create WorkUnit IMM-02 \"IMM 02 (250 t hydraulic)\" (Injection moulding machine) under WC-IMM-A1"
+    },
+    "IMM-02-BARREL": {
+      "code": "IMM-02-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-02-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-02"
+    },
+    "IMM-02-TCU": {
+      "code": "IMM-02-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-02-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-02"
+    },
+    "IMM-02-HPU": {
+      "code": "IMM-02-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-02-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-02"
+    },
+    "WC-IMM-A2": { "code": "WC-IMM-A2", "status": "proposed", "description": "Create WorkCell WC-IMM-A2 \"Cell A2\" under LINE-IMM-A" },
+    "IMM-03": {
+      "code": "IMM-03", "status": "proposed",
+      "description": "Create WorkUnit IMM-03 \"IMM 03 (350 t all-electric)\" (Injection moulding machine) under WC-IMM-A2"
+    },
+    "IMM-03-BARREL": {
+      "code": "IMM-03-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-03-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-03"
+    },
+    "IMM-03-TCU": {
+      "code": "IMM-03-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-03-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-03"
+    },
+    "IMM-04": {
+      "code": "IMM-04", "status": "proposed",
+      "description": "Create WorkUnit IMM-04 \"IMM 04 (500 t hydraulic, robot)\" (Injection moulding machine) under WC-IMM-A2"
+    },
+    "IMM-04-BARREL": {
+      "code": "IMM-04-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-04-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-04"
+    },
+    "IMM-04-TCU": {
+      "code": "IMM-04-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-04-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-04"
+    },
+    "IMM-04-HPU": {
+      "code": "IMM-04-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-04-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-04"
+    },
+    "IMM-04-ROBOT": {
+      "code": "IMM-04-ROBOT", "status": "proposed",
+      "description": "Create EquipmentModule IMM-04-ROBOT \"Take-out robot\" (Six-axis industrial robot) under IMM-04"
+    },
+    "LINE-IMM-B": { "code": "LINE-IMM-B", "status": "proposed", "description": "Create ProductionLine LINE-IMM-B \"Moulding line B\" under AREA-MOLDING" },
+    "WC-IMM-B1": { "code": "WC-IMM-B1", "status": "proposed", "description": "Create WorkCell WC-IMM-B1 \"Cell B1\" under LINE-IMM-B" },
+    "IMM-05": {
+      "code": "IMM-05", "status": "proposed", "description": "Create WorkUnit IMM-05 \"IMM 05 (150 t hydraulic)\" (Injection moulding machine) under WC-IMM-B1"
+    },
+    "IMM-05-BARREL": {
+      "code": "IMM-05-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-05-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-05"
+    },
+    "IMM-05-TCU": {
+      "code": "IMM-05-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-05-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-05"
+    },
+    "IMM-05-HPU": {
+      "code": "IMM-05-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-05-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-05"
+    },
+    "IMM-06": {
+      "code": "IMM-06", "status": "proposed", "description": "Create WorkUnit IMM-06 \"IMM 06 (250 t hydraulic)\" (Injection moulding machine) under WC-IMM-B1"
+    },
+    "IMM-06-BARREL": {
+      "code": "IMM-06-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-06-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-06"
+    },
+    "IMM-06-TCU": {
+      "code": "IMM-06-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-06-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-06"
+    },
+    "IMM-06-HPU": {
+      "code": "IMM-06-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-06-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-06"
+    },
+    "WC-IMM-B2": { "code": "WC-IMM-B2", "status": "proposed", "description": "Create WorkCell WC-IMM-B2 \"Cell B2\" under LINE-IMM-B" },
+    "IMM-07": {
+      "code": "IMM-07", "status": "proposed",
+      "description": "Create WorkUnit IMM-07 \"IMM 07 (350 t all-electric)\" (Injection moulding machine) under WC-IMM-B2"
+    },
+    "IMM-07-BARREL": {
+      "code": "IMM-07-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-07-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-07"
+    },
+    "IMM-07-TCU": {
+      "code": "IMM-07-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-07-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-07"
+    },
+    "IMM-08": {
+      "code": "IMM-08", "status": "proposed",
+      "description": "Create WorkUnit IMM-08 \"IMM 08 (500 t hydraulic, robot)\" (Injection moulding machine) under WC-IMM-B2"
+    },
+    "IMM-08-BARREL": {
+      "code": "IMM-08-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-08-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-08"
+    },
+    "IMM-08-TCU": {
+      "code": "IMM-08-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-08-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-08"
+    },
+    "IMM-08-HPU": {
+      "code": "IMM-08-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-08-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-08"
+    },
+    "IMM-08-ROBOT": {
+      "code": "IMM-08-ROBOT", "status": "proposed",
+      "description": "Create EquipmentModule IMM-08-ROBOT \"Take-out robot\" (Six-axis industrial robot) under IMM-08"
+    },
+    "LINE-IMM-C": { "code": "LINE-IMM-C", "status": "proposed", "description": "Create ProductionLine LINE-IMM-C \"Moulding line C\" under AREA-MOLDING" },
+    "WC-IMM-C1": { "code": "WC-IMM-C1", "status": "proposed", "description": "Create WorkCell WC-IMM-C1 \"Cell C1\" under LINE-IMM-C" },
+    "IMM-09": {
+      "code": "IMM-09", "status": "proposed", "description": "Create WorkUnit IMM-09 \"IMM 09 (150 t hydraulic)\" (Injection moulding machine) under WC-IMM-C1"
+    },
+    "IMM-09-BARREL": {
+      "code": "IMM-09-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-09-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-09"
+    },
+    "IMM-09-TCU": {
+      "code": "IMM-09-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-09-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-09"
+    },
+    "IMM-09-HPU": {
+      "code": "IMM-09-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-09-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-09"
+    },
+    "IMM-10": {
+      "code": "IMM-10", "status": "proposed", "description": "Create WorkUnit IMM-10 \"IMM 10 (250 t hydraulic)\" (Injection moulding machine) under WC-IMM-C1"
+    },
+    "IMM-10-BARREL": {
+      "code": "IMM-10-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-10-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-10"
+    },
+    "IMM-10-TCU": {
+      "code": "IMM-10-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-10-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-10"
+    },
+    "IMM-10-HPU": {
+      "code": "IMM-10-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-10-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-10"
+    },
+    "WC-IMM-C2": { "code": "WC-IMM-C2", "status": "proposed", "description": "Create WorkCell WC-IMM-C2 \"Cell C2\" under LINE-IMM-C" },
+    "IMM-11": {
+      "code": "IMM-11", "status": "proposed",
+      "description": "Create WorkUnit IMM-11 \"IMM 11 (350 t all-electric)\" (Injection moulding machine) under WC-IMM-C2"
+    },
+    "IMM-11-BARREL": {
+      "code": "IMM-11-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-11-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-11"
+    },
+    "IMM-11-TCU": {
+      "code": "IMM-11-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-11-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-11"
+    },
+    "IMM-12": {
+      "code": "IMM-12", "status": "proposed",
+      "description": "Create WorkUnit IMM-12 \"IMM 12 (500 t hydraulic, robot)\" (Injection moulding machine) under WC-IMM-C2"
+    },
+    "IMM-12-BARREL": {
+      "code": "IMM-12-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-12-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-12"
+    },
+    "IMM-12-TCU": {
+      "code": "IMM-12-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-12-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-12"
+    },
+    "IMM-12-HPU": {
+      "code": "IMM-12-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-12-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-12"
+    },
+    "IMM-12-ROBOT": {
+      "code": "IMM-12-ROBOT", "status": "proposed",
+      "description": "Create EquipmentModule IMM-12-ROBOT \"Take-out robot\" (Six-axis industrial robot) under IMM-12"
+    },
+    "LINE-IMM-D": { "code": "LINE-IMM-D", "status": "proposed", "description": "Create ProductionLine LINE-IMM-D \"Moulding line D\" under AREA-MOLDING" },
+    "WC-IMM-D1": { "code": "WC-IMM-D1", "status": "proposed", "description": "Create WorkCell WC-IMM-D1 \"Cell D1\" under LINE-IMM-D" },
+    "IMM-13": {
+      "code": "IMM-13", "status": "proposed", "description": "Create WorkUnit IMM-13 \"IMM 13 (150 t hydraulic)\" (Injection moulding machine) under WC-IMM-D1"
+    },
+    "IMM-13-BARREL": {
+      "code": "IMM-13-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-13-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-13"
+    },
+    "IMM-13-TCU": {
+      "code": "IMM-13-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-13-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-13"
+    },
+    "IMM-13-HPU": {
+      "code": "IMM-13-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-13-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-13"
+    },
+    "IMM-14": {
+      "code": "IMM-14", "status": "proposed", "description": "Create WorkUnit IMM-14 \"IMM 14 (250 t hydraulic)\" (Injection moulding machine) under WC-IMM-D1"
+    },
+    "IMM-14-BARREL": {
+      "code": "IMM-14-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-14-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-14"
+    },
+    "IMM-14-TCU": {
+      "code": "IMM-14-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-14-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-14"
+    },
+    "IMM-14-HPU": {
+      "code": "IMM-14-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-14-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-14"
+    },
+    "WC-IMM-D2": { "code": "WC-IMM-D2", "status": "proposed", "description": "Create WorkCell WC-IMM-D2 \"Cell D2\" under LINE-IMM-D" },
+    "IMM-15": {
+      "code": "IMM-15", "status": "proposed",
+      "description": "Create WorkUnit IMM-15 \"IMM 15 (350 t all-electric)\" (Injection moulding machine) under WC-IMM-D2"
+    },
+    "IMM-15-BARREL": {
+      "code": "IMM-15-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-15-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-15"
+    },
+    "IMM-15-TCU": {
+      "code": "IMM-15-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-15-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-15"
+    },
+    "IMM-16": {
+      "code": "IMM-16", "status": "proposed",
+      "description": "Create WorkUnit IMM-16 \"IMM 16 (500 t hydraulic, robot)\" (Injection moulding machine) under WC-IMM-D2"
+    },
+    "IMM-16-BARREL": {
+      "code": "IMM-16-BARREL", "status": "proposed",
+      "description": "Create EquipmentModule IMM-16-BARREL \"Barrel and screw\" (IMM barrel, heater zones and screw) under IMM-16"
+    },
+    "IMM-16-TCU": {
+      "code": "IMM-16-TCU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-16-TCU \"Mould temperature controller\" (Mould temperature controller (water)) under IMM-16"
+    },
+    "IMM-16-HPU": {
+      "code": "IMM-16-HPU", "status": "proposed",
+      "description": "Create EquipmentModule IMM-16-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under IMM-16"
+    },
+    "IMM-16-ROBOT": {
+      "code": "IMM-16-ROBOT", "status": "proposed",
+      "description": "Create EquipmentModule IMM-16-ROBOT \"Take-out robot\" (Six-axis industrial robot) under IMM-16"
+    },
+    "AREA-MLD-AUX": { "code": "AREA-MLD-AUX", "status": "proposed", "description": "Create Area AREA-MLD-AUX \"Materials and utilities\" under SITE-MOLDING" },
+    "LINE-MLD-AUX": { "code": "LINE-MLD-AUX", "status": "proposed", "description": "Create ProductionLine LINE-MLD-AUX \"Auxiliaries\" under AREA-MLD-AUX" },
+    "WC-MLD-DRY": { "code": "WC-MLD-DRY", "status": "proposed", "description": "Create WorkCell WC-MLD-DRY \"Central drying\" under LINE-MLD-AUX" },
+    "DRYER-01": {
+      "code": "DRYER-01", "status": "proposed",
+      "description": "Create WorkUnit DRYER-01 \"Desiccant dryer 1 (engineering resins)\" (Desiccant resin dryer) under WC-MLD-DRY"
+    },
+    "DRYER-02": { "code": "DRYER-02", "status": "proposed", "description": "Create WorkUnit DRYER-02 \"Desiccant dryer 2 (PC)\" (Desiccant resin dryer) under WC-MLD-DRY" },
+    "WC-MLD-COOL": { "code": "WC-MLD-COOL", "status": "proposed", "description": "Create WorkCell WC-MLD-COOL \"Process cooling\" under LINE-MLD-AUX" },
+    "CHILLER-MLD-01": {
+      "code": "CHILLER-MLD-01", "status": "proposed",
+      "description": "Create WorkUnit CHILLER-MLD-01 \"Process chiller 1 (mould water)\" (Process chiller (air-cooled screw, R-134a)) under WC-MLD-COOL"
+    },
+    "CT-MLD-01": {
+      "code": "CT-MLD-01", "status": "proposed",
+      "description": "Create WorkUnit CT-MLD-01 \"Cooling tower (hydraulic oil coolers)\" (Open-circuit cooling tower with circulation pump) under WC-MLD-COOL"
+    },
+    "WC-MLD-AIR": { "code": "WC-MLD-AIR", "status": "proposed", "description": "Create WorkCell WC-MLD-AIR \"Compressed air\" under LINE-MLD-AUX" },
+    "COMP-MLD-01": {
+      "code": "COMP-MLD-01", "status": "proposed",
+      "description": "Create WorkUnit COMP-MLD-01 \"Air compressor 1 (55 kW)\" (Rotary screw air compressor) under WC-MLD-AIR"
+    },
+    "WC-MLD-PWR": { "code": "WC-MLD-PWR", "status": "proposed", "description": "Create WorkCell WC-MLD-PWR \"Switchgear\" under LINE-MLD-AUX" },
+    "PWR-MLD-MAIN": {
+      "code": "PWR-MLD-MAIN", "status": "proposed",
+      "description": "Create WorkUnit PWR-MLD-MAIN \"Main incomer meter\" (Main incomer power meter) under WC-MLD-PWR"
+    }
+  },
+  "notes": "Everything is proposed: SITE-MOLDING does not exist in mesIsa95. Press codes IMM-01..16; modules <MACHINE>-<PART> (BARREL, TCU, HPU, ROBOT); utilities carry an MLD infix so they never collide with other sites."
+}
