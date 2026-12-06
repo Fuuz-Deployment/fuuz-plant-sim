@@ -135,7 +135,7 @@ export function createStage(host, { size = [36, 22], onPick, background = 0x0b0b
     for (const t of tags) {
       v.copy(t.pos).project(camera);
       const x = (v.x * 0.5 + 0.5) * width, y = (-v.y * 0.5 + 0.5) * height;
-      const off = v.z > 1 || x < -200 || x > width + 200 || y < -100 || y > height + 100;
+      const off = t.hidden || v.z > 1 || x < -200 || x > width + 200 || y < -100 || y > height + 100;
       t.el.style.display = off ? 'none' : '';
       t.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     }

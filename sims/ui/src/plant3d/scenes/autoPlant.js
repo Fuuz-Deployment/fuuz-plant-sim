@@ -134,7 +134,7 @@ export function build(stage, M) {
       l.presses.forEach(pr => { pr.userData.setSpm(run ? spm : 0); lamp(pr, tn); });
       l.die.position.z = l.z + (dc ? 2.4 : 1.4); l.die.visible = dc;
       setTag(t.press[i], head(`Press line ${i + 1}`, tx(`${l.p}_StateText`) || STATE[code] || '', tn) + row('Speed', `${f(spm, 1)} SPM · ${f(n(`${l.p}_SpeedOverride`), 0)} %`) + row('Tonnage', `${f(n(`${l.p}_TonnagePct`), 0)} %`) + row('Die', `${tx(`${l.p}_Die_Id`) || '—'} ${tx(`${l.p}_Die_Part`) || ''}`), tn === 'err' ? 'err' : tn === 'warn' ? 'warn' : '');
-      t.press[i].el.style.display = has(`${l.p}_State`) ? '' : 'none';
+      t.press[i].hidden = !(has(`${l.p}_State`));
     });
     /* body cells */
     cells.forEach((c, i) => {

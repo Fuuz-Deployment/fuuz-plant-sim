@@ -10,7 +10,9 @@ const SCENES = {
   'enip-cheese': () => import('./scenes/cheese.js'),
   'ai-datacenter': () => import('./scenes/dataCenter.js'),
   'bms-building': () => import('./scenes/bms.js'),
-  'mqtt-auto-plant': () => import('./scenes/autoPlant.js')
+  'mqtt-auto-plant': () => import('./scenes/autoPlant.js'),
+  'mqtt-factory': () => import('./scenes/mqttFactory.js'),
+  'i3x-packaging': () => import('./scenes/i3xPackaging.js')
 };
 
 let gl;
