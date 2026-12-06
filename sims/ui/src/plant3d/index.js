@@ -18,7 +18,9 @@ const SCENES = {
   'mqtt-amr-fleet': () => import('./scenes/amrFleet.js'),
   'mtconnect-cnc': () => import('./scenes/cncCell.js'),
   'modbus-fanuc-robot': () => import('./scenes/robotCell.js'),
-  'openprotocol-torque': () => import('./scenes/torqueStation.js')
+  'openprotocol-torque': () => import('./scenes/torqueStation.js'),
+  'coil-line': () => import('./scenes/coilLine.js'),
+  'ecoat-line': () => import('./scenes/ecoatLine.js')
 };
 
 let gl;
