@@ -6,7 +6,9 @@ import React, { lazy } from 'react';
 
 const SCENES = {
   'modbus-distillery': () => import('./scenes/distillery.js'),
-  'opcua-food-plant': () => import('./scenes/foodPlant.js')
+  'opcua-food-plant': () => import('./scenes/foodPlant.js'),
+  'enip-cheese': () => import('./scenes/cheese.js'),
+  'ai-datacenter': () => import('./scenes/dataCenter.js')
 };
 
 let gl;
