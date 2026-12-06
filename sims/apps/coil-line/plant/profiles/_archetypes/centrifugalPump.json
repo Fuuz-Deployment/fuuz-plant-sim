@@ -1,0 +1,49 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "centrifugalPump", "kind": "module", "name": "Centrifugal pump set",
+  "description": "Motor-driven centrifugal pump. Flow and head at the duty point while running, bearing vibration 1-2.5 mm/s RMS (ISO 10816-7), bearing housing 40-60 C. Impeller wear lowers head and flow at the same speed. Reads only running and params, so it works under batch machines (CIP) too.",
+  "industries": ["food-beverage", "steel-mill", "steel-processing", "plastics-molding"],
+  "params": { "ratedFlowM3h": 60, "ratedHeadBar": 4, "motorFlaA": 40, "bearingRiseC": 25 },
+  "signals": [
+    {
+      "name": "Flow", "dataType": "Double", "unit": "m3/h", "lo": 0, "hi": 2000, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "running * param.ratedFlowM3h", "lagSec": 5, "noise": { "sigmaPct": 0.6 } }
+    },
+    {
+      "name": "DischargePressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 300, "class": "PROCESS", "decimals": 2, "deadband": 0.03, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * param.ratedHeadBar", "lagSec": 3, "noise": { "sigmaPct": 0.5 } }
+    },
+    {
+      "name": "MotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 1000, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "running * param.motorFlaA * 0.8", "lagSec": 2, "noise": { "sigmaPct": 0.4 } }
+    },
+    {
+      "name": "BearingVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * 1.6", "lagSec": 4, "noise": { "sigma": 0.07, "pink": true } }
+    },
+    {
+      "name": "BearingTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.bearingRiseC", "load": "running", "tauSec": 1800, "noise": { "sigma": 0.12 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "pumpBearingWear", "name": "Pump bearing wear", "category": "bearing", "mtbfHours": 12000, "onsetToPHours": { "min": 300, "max": 1000 },
+      "pfHours": { "min": 200, "max": 700 },
+      "effects": [
+        { "signal": "BearingVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6", "applyTo": "target" },
+        { "signal": "BearingTemp", "mode": "add", "shape": "exp", "magnitude": "running * 20", "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 120, "max": 480 } }
+    },
+    {
+      "id": "impellerWear", "name": "Impeller / wear-ring wear", "category": "wear", "mtbfHours": 15000, "onsetToPHours": { "min": 500, "max": 1500 },
+      "pfHours": { "min": 700, "max": 2000 },
+      "effects": [
+        { "signal": "DischargePressure", "mode": "mul", "shape": "linear", "magnitude": -0.18, "applyTo": "target" },
+        { "signal": "Flow", "mode": "mul", "shape": "linear", "magnitude": -0.12, "applyTo": "target" },
+        { "signal": "MotorCurrent", "mode": "mul", "shape": "linear", "magnitude": -0.08, "applyTo": "target" }
+      ],
+      "atFailure": { "state": "Slow", "reason": "BREAKDOWN", "durationMin": { "min": 120, "max": 480 } }
+    }
+  ]
+}

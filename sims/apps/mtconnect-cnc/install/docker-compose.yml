@@ -1,0 +1,108 @@
+# CNC machines (MTConnect) simulator: what the installer runs on a customer's computer. Images only, nothing to build.
+# Generated from ../docker-compose.yml by sims/install/from-dev.mjs: change that file (or the generator), not this one.
+# The installer (sims/install) starts the shared gateway stack first (gateway.compose.yml, project fuuz-sims-gateway),
+# then downloads this one file and starts it:
+#
+#   docker network create --subnet 172.30.0.0/24 plant-floor     (once, shared by the gateway and every simulator)
+#   docker compose -p fuuz-sim-mtconnect-cnc up -d
+#   then open http://localhost:7021/#connect for the Connect to Fuuz steps
+#
+# The simulator joins the shared gateway (sims-gateway, http://localhost:5990) on the plant-floor network: the Fuuz
+# package's devices are bound to that gateway name and to the fixed plant-floor addresses below, so nothing is
+# configured by hand. `down -v` resets the simulator's settings; the gateway's pairing is not here.
+
+name: fuuz-sim-mtconnect-cnc
+
+x-fuuz: &fuuz
+  FUUZ_GATEWAY_NAME: sims-gateway
+  FUUZ_GATEWAY_URL: http://localhost:${GATEWAY_PORT:-5990}
+  FUUZ_GATEWAY_PROBE: http://sims-gateway:${GATEWAY_PORT:-5990}
+  FUUZ_PACKAGE_NAME: "Plant Sim MTConnect CNCs"
+  FUUZ_PACKAGE_VERSION: ${FUUZ_PACKAGE_VERSION:-1.2.2}
+  FUUZ_PACKAGE_URL: ${FUUZ_PACKAGE_URL:-}
+  FUUZ_DASHBOARD_ROUTE: "/simsMtconnect/plantSimFanucLatheDashboard"
+  FUUZ_ROLE: Plant Simulators
+  FUUZ_DEVICES: ""
+
+x-cnc: &cnc
+  image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-mtconnect-cnc:0.3.0}
+  pull_policy: missing
+  restart: unless-stopped
+
+services:
+  cnc-fanuc-lathe:
+    <<: *cnc
+    hostname: cnc-fanuc-lathe
+    environment:
+      <<: *fuuz
+      PRESET: ${CNC_FANUC_LATHE_PRESET:-fanuc-0i-tf-lathe}
+      DEVICE_NAME: ${CNC_FANUC_LATHE_NAME:-}
+      PROTOCOL_PORT: 5000
+      ADVERTISE_HOST: ${CNC_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${CNC_FANUC_LATHE_AGENT_PORT:-5021}
+    ports:
+      - "${CNC_FANUC_LATHE_UI_PORT:-7021}:8080"
+      - "${CNC_FANUC_LATHE_AGENT_PORT:-5021}:5000"
+    volumes: ["cnc-fanuc-lathe-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.21 }
+
+  cnc-haas-vf2:
+    <<: *cnc
+    hostname: cnc-haas-vf2
+    environment:
+      <<: *fuuz
+      PRESET: ${CNC_HAAS_VF2_PRESET:-haas-vf2-ngc}
+      DEVICE_NAME: ${CNC_HAAS_VF2_NAME:-}
+      PROTOCOL_PORT: 8082
+      ADVERTISE_HOST: ${CNC_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${CNC_HAAS_VF2_AGENT_PORT:-5022}
+    ports:
+      - "${CNC_HAAS_VF2_UI_PORT:-7022}:8080"
+      - "${CNC_HAAS_VF2_AGENT_PORT:-5022}:8082"
+    volumes: ["cnc-haas-vf2-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.22 }
+
+  cnc-haas-st20:
+    <<: *cnc
+    hostname: cnc-haas-st20
+    environment:
+      <<: *fuuz
+      PRESET: ${CNC_HAAS_ST20_PRESET:-haas-st20-ngc}
+      DEVICE_NAME: ${CNC_HAAS_ST20_NAME:-}
+      PROTOCOL_PORT: 8082
+      ADVERTISE_HOST: ${CNC_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${CNC_HAAS_ST20_AGENT_PORT:-5023}
+    ports:
+      - "${CNC_HAAS_ST20_UI_PORT:-7023}:8080"
+      - "${CNC_HAAS_ST20_AGENT_PORT:-5023}:8082"
+    volumes: ["cnc-haas-st20-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.23 }
+
+  cnc-mori-nhx5000:
+    <<: *cnc
+    hostname: cnc-mori-nhx5000
+    environment:
+      <<: *fuuz
+      PRESET: ${CNC_MORI_NHX5000_PRESET:-mori-nhx5000}
+      DEVICE_NAME: ${CNC_MORI_NHX5000_NAME:-}
+      PROTOCOL_PORT: 5000
+      ADVERTISE_HOST: ${CNC_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${CNC_MORI_NHX5000_AGENT_PORT:-5024}
+    ports:
+      - "${CNC_MORI_NHX5000_UI_PORT:-7024}:8080"
+      - "${CNC_MORI_NHX5000_AGENT_PORT:-5024}:5000"
+    volumes: ["cnc-mori-nhx5000-data:/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.24 }
+
+volumes:
+  cnc-fanuc-lathe-data:
+  cnc-haas-vf2-data:
+  cnc-haas-st20-data:
+  cnc-mori-nhx5000-data:
+
+networks:
+  plant-floor: { external: true }

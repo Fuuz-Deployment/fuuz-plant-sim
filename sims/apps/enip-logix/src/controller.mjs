@@ -7,7 +7,7 @@
  *
  * Also: identity and the status word (run / program / faulted, keyswitch, fault bits), the
  * controller name (the device name), the 0xAC change counters (bumped on every tag / UDT change
- * so Ignition and PM020 clients rebrowse), the wall-clock offset, and the simulator-control tags
+ * so Ignition and other browsing clients rebrowse), the wall-clock offset, and the simulator-control tags
  * (address { internal: true, control: 'slot' | 'maxConnections' | 'download' }).
  */
 import { buildImage } from './logix/image.mjs';
@@ -110,7 +110,7 @@ export class Controller {
   majorFaultActive() { return this.sim.alarms.list().some(a => a.active && a.kind === 'catalog' && a.category === 'majorFault'); }
   minorFaultActive() { return this.sim.alarms.list().some(a => a.active && a.kind === 'catalog' && a.category === 'minorFault'); }
 
-  /* Identity status word [PROTOCOL.md §4.2] */
+  /* Identity status word [PROTOCOL.md §8] */
   statusWord() {
     const s = this.settings();
     const key = { run: 1, prog: 2, remote: 3 }[s.keyswitch] ?? 3;

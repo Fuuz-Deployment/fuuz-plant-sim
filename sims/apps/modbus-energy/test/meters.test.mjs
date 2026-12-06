@@ -96,7 +96,7 @@ test('the RS-485 bus is shared: a 100-register read holds it for its serial time
   assert.ok(Date.now() - t0 >= 110, `≈ ${(219 * 11 / 19200 * 1000).toFixed(0)} ms at 19200 baud`);
 });
 
-test('writes: read-only → 02, the demand peak too (register list: access R, reset only by command)', async () => {
+test('writes: read-only → 02, the demand peak too (read-only, reset only by a setup command)', async () => {
   const c = await app.client(1);
   await assert.rejects(c.writeRegisters(R(3060), toF32(1)), e => e.modbusCode === 2);
   await assert.rejects(c.writeRegisters(R(3770), toF32(0)), e => e.modbusCode === 2);

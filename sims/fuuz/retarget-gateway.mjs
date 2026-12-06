@@ -4,7 +4,7 @@
  *
  *   node retarget-gateway.mjs --gateway <id> --out <dir> [--from <id,id>] [--drop-models <Model,Model>] <file.fuuz> [...]
  *
- * The packages bind their devices to `plant-sim-gateway` (ControlLogix 1.3.0: `sims-logix-gateway`): the DeviceGatewayDevice ids and links, the
+ * The packages bind their devices to `sims-gateway` (exports from before 2026-12-05: `plant-sim-gateway`; ControlLogix 1.3.0: `sims-logix-gateway`): the DeviceGatewayDevice ids and links, the
  * subscriptions' deviceGatewayDeviceId, and the dashboards' topic bindings and texts. A gateway's id is set when
  * it is paired, and a tenant can't rename it, so a tenant with another gateway id needs these copies. Every
  * occurrence of those ids (`--from`, default both) in definition.json and package-data.json becomes the new id; the package
@@ -63,13 +63,13 @@ const opt = f => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : null);
 const gateway = opt('--gateway');
 const out = opt('--out');
 const DROP = (opt('--drop-models') || '').split(',').filter(Boolean);
-const FROM = (opt('--from') || 'plant-sim-gateway,sims-logix-gateway').split(',').filter(Boolean);
+const FROM = (opt('--from') || 'sims-gateway,plant-sim-gateway,sims-logix-gateway').split(',').filter(Boolean);
 const files = argv.filter((a, i) => !a.startsWith('--') && !['--gateway', '--out', '--from', '--drop-models'].includes(argv[i - 1]));
 if (!gateway || !out || files.length === 0) {
   console.error('usage: node retarget-gateway.mjs --gateway <id> --out <dir> <file.fuuz> [...]');
   process.exit(2);
 }
-if (!/^[A-Za-z0-9_-]+$/.test(gateway)) { console.error(`gateway id ${gateway}: letters, digits, - and _ only`); process.exit(2); }
+if (!/^[A-Za-z0-9_-]+$/.test(gateway) || FROM.some(f => !/^[A-Za-z0-9_-]+$/.test(f))) { console.error(`gateway id ${gateway}: letters, digits, - and _ only`); process.exit(2); }
 fs.mkdirSync(out, { recursive: true });
 
 for (const file of files) {
@@ -80,7 +80,11 @@ for (const file of files) {
     if (!f) { throw new Error(`${file}: no ${name}, not a .fuuz package`); }
     const text = f.data.toString('utf8');
     let next = text;
-    for (const from of FROM) { n += next.split(from).length - 1; next = next.split(from).join(gateway); }
+    /* whole ids only, in one pass: a new id that contains an old one (sims-gateway-2) is never retargeted again, and an
+       id that merely contains one (my-sims-gateway) is left alone. Ids are letters, digits, - and _; a topic or record
+       id puts a dot or a quote around them. */
+    const re = new RegExp(`(?<![A-Za-z0-9_-])(?:${[...FROM].sort((a, b) => b.length - a.length).join('|')})(?![A-Za-z0-9_-])`, 'g');
+    next = next.replace(re, m => (m === gateway ? m : (n++, gateway)));
     const doc = JSON.parse(next);
     if (DROP.length && name === 'definition.json') {
       doc.packageDefinitionSelections = doc.packageDefinitionSelections.filter(x => !DROP.includes(x.modelName));

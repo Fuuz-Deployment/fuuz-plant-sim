@@ -1,0 +1,32 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "coilPayoff", "kind": "module", "name": "Coil payoff / decoiler (expanding mandrel, hold-down, drag brake)",
+  "description": "Entry payoff of a coil line. Coil ID 508 mm (20 in) on a hydraulic expanding mandrel held at 60-100 bar. Coil OD and remaining kg follow what is left on the coil (uow.lengthM / uow.weightKg, which the engine depletes as strip is drawn, v1.2): OD = sqrt(ID^2 + 4 L t / pi), so a 5 t coil of 0.42 x 940 mm starts near 1060 mm and falls to the 508 mm core. Back tension from the drag brake is 2-8 N/mm2 of strip section (about 1-6 kN on light gauge). Works on strip lines and on pitch-fed presses (set param pitchM to the press pitch so PayoffRpm converts strokes/min into m/min).",
+  "industries": ["steel-processing"],
+  "params": { "idMm": 508, "mandrelPressureBar": 85, "backTensionNPerMm2": 3, "brakeRiseC": 25, "pitchM": 0 },
+  "signals": [
+    {
+      "name": "MandrelPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 160, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "uow.thicknessMm > 0 ? param.mandrelPressureBar : 12", "lagSec": 4, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "CoilOd", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 2200, "class": "PROCESS", "decimals": 0, "deadband": 2,
+      "behavior": { "type": "expr", "expr": "sqrt(param.idMm ^ 2 + 4 * max(0, uow.lengthM) * 1000 * uow.thicknessMm / 3.14159)" }
+    },
+    {
+      "name": "RemainingKg", "dataType": "Double", "unit": "kg", "lo": 0, "hi": 25000, "class": "PROCESS", "decimals": 0, "deadband": 5, "push": "5m",
+      "behavior": { "type": "expr", "expr": "max(0, uow.weightKg)" }
+    },
+    {
+      "name": "PayoffRpm", "dataType": "Double", "unit": "rpm", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "deadband": 0.2,
+      "behavior": { "type": "expr", "expr": "(param.pitchM > 0 ? speed * param.pitchM : speed) * 1000 / (3.14159 * max(sig.CoilOd, param.idMm))" }
+    },
+    {
+      "name": "BackTension", "dataType": "Double", "unit": "kN", "lo": 0, "hi": 40, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * param.backTensionNPerMm2 * uow.thicknessMm * uow.widthMm / 1000", "lagSec": 2, "noise": { "sigmaPct": 0.15 } }
+    },
+    {
+      "name": "DragBrakeTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.brakeRiseC", "load": "running * speedPct", "tauSec": 1200, "noise": { "sigma": 0.15 } }
+    }
+  ]
+}

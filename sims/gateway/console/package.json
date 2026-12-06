@@ -1,0 +1,16 @@
+{
+  "name": "@plant-sim/gateway-console",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The shared sims gateway console: Fuuz connection (proxy) settings, WAN cut/restore and the store-and-forward queue. Runs in the gateway network namespace with NET_ADMIN.",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test test/*.test.mjs",
+    "plan": "node src/print-plan.mjs"
+  }
+}

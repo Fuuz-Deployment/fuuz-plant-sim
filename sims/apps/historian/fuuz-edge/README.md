@@ -7,7 +7,7 @@ the aggregates go to Fuuz, into a data model that ships in this package.
 ```
 historian-hf (Node) ──ILP 960 rows/s──▶ QuestDB tag_raw (on-prem, kept 4 h, ~3.5 M rows an hour)
                                               │
-            simsEdgeAggregate (Edge flow on plant-sim-gateway), cron */5:
+            simsEdgeAggregate (Edge flow on sims-gateway), cron */5:
               GET /exec  SELECT … SAMPLE BY 300s   (simsEdgeHistorian, HTTP Client)
               → 96 rows: avg, min, max, first, last, stddev, samples, good samples, quality per tag
               → POST /edge/aggregates               (simsEdgeIngestClient → simsEdgeIngestServer :5744)
@@ -30,7 +30,7 @@ historian-hf (Node) ──ILP 960 rows/s──▶ QuestDB tag_raw (on-prem, kept
 |---|---|
 | Devices | `simsEdgeHistorian` (HTTPClient, `http://172.30.0.124:9000`, Basic auth `admin` / `quest`), `simsEdgeIngestServer` (HTTPServer, port 5744), `simsEdgeIngestClient` (HTTPClient → `http://127.0.0.1:5744`) |
 | Subscription | `sims.simsEdgeIngestServer.aggregates` (httpEndpoint, path `/edge/aggregates`, store and forward on) |
-| Flows | `simsEdgeAggregate` (Edge, bound as `plant-sim-gateway.simsEdgeAggregate`), `simsEdgeAggregateStore` (Integration), `simsEdgeAggregateVolume` (System), `simsEdgeAggregateBackfill` (System), `simsIngestHealth` (shared, Edge: answers `GET /` on the ingest server) |
+| Flows | `simsEdgeAggregate` (Edge, bound as `sims-gateway.simsEdgeAggregate`), `simsEdgeAggregateStore` (Integration), `simsEdgeAggregateVolume` (System), `simsEdgeAggregateBackfill` (System), `simsIngestHealth` (shared, Edge: answers `GET /` on the ingest server) |
 | Data models | `SimsEdgeAggregate`, `SimsEdgeAggregateBatch` (transactional, create / update / delete / upsert) |
 | Module | `simsEdgeAgg` in the Plant Simulators group |
 
@@ -136,7 +136,7 @@ To create the records in a tenant without a `.fuuz` file, for example in a train
 3. In Package Builder, open **Plant Sim Edge Aggregation**, lint it, then choose **Download as .fuuz File**.
 
 **Prerequisites in the target tenant:**
-- A device gateway with id `plant-sim-gateway` (or retargeted with `SIMS_GATEWAY`) on `plant-floor`.
+- A device gateway with id `sims-gateway` (or retargeted with `SIMS_GATEWAY`) on `plant-floor`.
 - The historian running with its `historian-hf` container.
 - The gateway's image is never pinned: use `:latest`.
 

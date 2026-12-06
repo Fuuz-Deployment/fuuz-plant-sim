@@ -2,7 +2,7 @@
  * extra.mjs: dashboard layouts for the energy, i3X and S7 simulators. Same shape as devices.mjs (which appends
  * these to DEVICES); kept apart like factories.mjs.
  */
-const G = 'plant-sim-gateway';
+const G = 'sims-gateway';
 const GREEN = '#2e7d32', AMBER = '#ed6c02', RED = '#d32f2f', BLUE = '#0288d1', GREY = '#757575', TEAL = '#00897b';
 
 /* ── energy (Modbus TCP): MSB-1 main incomer (Link150 + PM5560, unit 1) and the Line 3 filler drive (ACS880) ── */
@@ -223,9 +223,11 @@ const labelTree = d => d.sections.flatMap(s => s.widgets).filter(w => w.type ===
 labelTree(ENERGY);
 
 
-/* Open Protocol torque controller (apps/openprotocol-torque) through the plant-sim Open Protocol driver (drivers/open-protocol):
-   one TCP Socket device whose results subscription carries each tightening (MID 0061) as JSON; `flatten` turns its fields
-   into keys r:<field> (the HTML tab's page.js and the Native tab's decode.js both flatten it). */
+/* Open Protocol torque controller (apps/openprotocol-torque) on Fuuz's standard TCP Socket driver: the device names the
+   Edge flow simsTorqueOpenProtocol (drivers/open-protocol/flows.mjs) that answers the session, and its results
+   subscription carries the raw frames as base64. Both decoders read MID 0061 out of them (opResult); `flatten` turns its
+   fields into keys r:<field> (the HTML tab's page.js and the Native tab's decode.js). Commands and the keep-alive are flows
+   too (simsTorqueCommand, simsTorqueKeepAlive), through the device's tcpWrite function. */
 const TORQUE_OK = { OK: ['OK', GREEN], NOK: ['NOK', RED] };
 const LIMIT = { Low: ['Low', AMBER], OK: ['OK', GREEN], High: ['High', RED] };
 const TORQUE = {
@@ -233,7 +235,7 @@ const TORQUE = {
   kind: 'json', streams: [{ device: 'simsTorqueSt10', subscription: 'sims.simsTorqueSt10.results' }], flatten: { results: 'r:' },
   screen: 'Plant Sim Torque Station Dashboard', route: 'Torque Station Dashboard', icon: 'tool',
   title: 'Wheel Hub Fastening · Torque Station ST-10', subtitle: 'Open Protocol (TCP 4545) · DC nutrunner controller TQ-ST10 · every tightening result (MID 0061)',
-  chips: ['Open Protocol', 'tcpSocket + openProtocol', 'MID 0061'],
+  chips: ['Open Protocol', 'TCP Socket + handshake flow', 'MID 0061'],
   subs: { results: { label: 'Tightening results (MID 0061)' },
     'r:tighteningId': { label: 'Tightening id' }, 'r:status': { label: 'Result', map: TORQUE_OK }, 'r:torque': { label: 'Final torque', unit: 'Nm', dp: 2 }, 'r:angle': { label: 'Final angle', unit: '°' },
     'r:torqueResult': { label: 'Torque', map: LIMIT }, 'r:angleResult': { label: 'Angle', map: LIMIT }, 'r:pset': { label: 'Parameter set' }, 'r:vin': { label: 'VIN' },
@@ -286,7 +288,7 @@ const OMRON = {
     running: { label: 'Running (W1.00)', map: ONOFF }, estopOk: { label: 'E-stop OK (W1.05)', map: ONOFF }, guardClosed: { label: 'Guard closed (W1.06)', map: ONOFF }, heatersOk: { label: 'Heaters at temperature (W1.08)', map: ONOFF }
   },
   derive: {
-    STATUS: [{ key: 'state', i: 0, map: OMRON_STATE }, { key: 'alarmCode', i: 1 }, OF('packRate', 4), OF('filmSpeed', 6), OF('jawTop', 8), OF('jawBottom', 10), OF('finSeal', 12), OF('reel', 14),
+    STATUS: [{ key: 'state', i: 0 }, { key: 'alarmCode', i: 1 },   /* raw codes: the widgets map them (a derive map would map twice) */ OF('packRate', 4), OF('filmSpeed', 6), OF('jawTop', 8), OF('jawBottom', 10), OF('finSeal', 12), OF('reel', 14),
       OF('regError', 16), OF('lastWeight', 18), OF('avgWeight', 20), OF('sdWeight', 22), OU('total', 24), OU('good', 26), OU('under', 28), OU('over', 30), OU('seal', 32),
       OF('oee', 34), OF('availability', 36), OF('performance', 38), OF('quality', 40), OF('axisCurrent', 42), { key: 'alarmBits', i: 46, bits: 16 }],
     SETPOINTS: [OF('spRate', 0), OF('spJaw', 2), OF('spCut', 6), OF('target', 8), OF('low', 10), OF('high', 12), { key: 'recipe', i: 14 }],

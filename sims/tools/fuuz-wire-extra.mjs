@@ -9,6 +9,7 @@
  * The Line 3 feeder, compressor and chiller meters (units 2-4) need a driver with a unit id.
  */
 import fs from 'node:fs';
+import { handshakeDeviceConfig } from '../fuuz/drivers/open-protocol/flows.mjs';
 
 const holding = (sub, device, blocks) => blocks.map(([key, address, length, d]) => ({ t: { id: key },
   row: sub(device, key, `Holding Register ${address}+${length}`, 'modbusValues', { address, length, registerType: 'Holding Register', swapEndianness: false, storeAndForward: false, continuousValues: true }, d) }));
@@ -22,6 +23,17 @@ export const S7_KEYS = ['lineRunning', 'lineFaulted', 'lineState', 'lineSpeed', 
   'm1Current', 'm2Current', 'm3Current', 'm4Current', 'alarmWord0'];
 
 export const extraDevices = sub => [
+  /* Open Protocol torque controller (apps/openprotocol-torque) on the standard TCP Socket driver: the device names the Edge
+     flow that answers the session (fuuz/drivers/open-protocol/flows.mjs); the results arrive as base64 chunks */
+  {
+    id: 'simsTorqueSt10', name: 'sims: Torque controller ST-10 (Open Protocol)', driver: 'tcpSocket', uiPort: 7101,
+    description: 'Open Protocol torque controller simulator TQ-ST10 (sims/apps/openprotocol-torque, 172.30.0.101:4545) on the standard TCP Socket driver. The Edge flow simsTorqueOpenProtocol answers the session (start, subscribe to results, acknowledge each one), simsTorqueKeepAlive writes every 10 s, and simsTorqueCommand sends commands (disable / enable the tool, select a parameter set, set a batch size). The results subscription carries every chunk as base64.',
+    configuration: handshakeDeviceConfig('172.30.0.101'),
+    async subscriptions() {
+      return [{ t: { id: 'results' }, row: sub(this.id, 'results', 'Tightening results', 'tcpSocketReceiveData', { storeAndForward: false, continuousValues: true },
+        'Every chunk the controller sends (base64): MID 0061 tightening results, plus the session replies the dashboards skip') }];
+    }
+  },
   {
     id: 'simsS7Opcua', name: 'sims: Siemens S7-1516 line PLC (built-in OPC UA server)', driver: 'opcuaClient', uiPort: 7041,
     configuration: { endpoint: 'opc.tcp://172.30.0.41:4840', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },

@@ -1,0 +1,28 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "profileGauge", "kind": "module", "name": "Laser profile gauge (after the last forming stand)",
+  "description": "Laser triangulation profile check on every cut piece: rib / profile height (corrugated about 17 mm, trim about 32 mm) and cover width deviation. Repeatability about 0.05-0.1 mm. Profile tolerance is typically +/-0.5 mm on height and +/-2 mm on cover width. Roll gaps settle (shims, bearing play) so the profile drifts slowly; the operator stops for a roll adjustment (app DowntimeReason ROLL-ADJUST).",
+  "industries": ["steel-processing"],
+  "params": { "profileHeightMm": 20 },
+  "signals": [
+    {
+      "name": "ProfileHeight", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 2, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "piece", "value": "product.ribHeightMm > 0 ? product.ribHeightMm : param.profileHeightMm", "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "CoverWidthDev", "dataType": "Double", "unit": "mm", "lo": -20, "hi": 20, "class": "PROCESS", "decimals": 2,
+      "behavior": { "type": "perCycle", "on": "piece", "value": "0", "noise": { "sigma": 0.3 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "rollGapDrift", "name": "Forming roll gap drift (shim settling / stand bearing play)", "category": "process",
+      "mtbfHours": 250, "onsetToPHours": { "min": 4, "max": 12 }, "pfHours": { "min": 8, "max": 24 },
+      "effects": [
+        { "signal": "ProfileHeight", "mode": "add", "shape": "linear", "magnitude": -0.45 },
+        { "signal": "CoverWidthDev", "mode": "add", "shape": "linear", "magnitude": 1.6 }
+      ],
+      "quality": [ { "characteristic": "profileHeight", "shift": -0.45, "shape": "linear" } ],
+      "atFailure": { "state": "Fault", "reason": "ROLL-ADJUST", "durationMin": { "min": 15, "max": 45 } }
+    }
+  ]
+}

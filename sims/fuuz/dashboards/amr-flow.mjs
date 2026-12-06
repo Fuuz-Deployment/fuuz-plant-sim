@@ -3,7 +3,7 @@
  *
  *   screen: native request form -- Flow Button --> inline web flow -- Execute Flow { flowId: simsAmrMissionRequest, payload } --> flow
  *   (the form's options load with $executeFlow(simsAmrMissionRequest, { action: 'options' }); the dashboard page makes no API calls)
- *   flow -- $executeDeviceFunction(simsAmrFleetRest, HTTPRequest) through plant-sim-gateway --> fleet manager REST (:8090)
+ *   flow -- $executeDeviceFunction(simsAmrFleetRest, HTTPRequest) through sims-gateway --> fleet manager REST (:8090)
  *
  *   payload { action: 'options' }                                   -> { ok, options: { types, stations, robots, priorities, loads } }
  *   payload { action: 'request', type, from, to, robot, priority, load, requestId }

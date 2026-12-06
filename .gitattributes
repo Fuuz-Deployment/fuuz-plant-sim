@@ -2,3 +2,5 @@
 sims/apps/*/presets/*.json text eol=lf
 # Shell scripts run on macOS and Linux (curl | bash): always LF.
 *.sh text eol=lf
+# Fuuz package exports (gzipped tar): never touch line endings.
+*.fuuz binary

@@ -1,0 +1,82 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "autoclave", "kind": "machine", "name": "Composite cure autoclave",
+  "description": "Nitrogen-pressurised autoclave for epoxy prepreg: cure at uow.cureC (120-180 C) and uow.curePressBar (6-7 bar g) with the bag at about -0.92 bar g; heat-up limited to about 2.5 C/min and cool-down to 3 C/min; heaters sized with 30 % headroom (output tops out at 70 % when healthy); the lagging part thermocouple trails the air by 10-30 C on the ramp; circulation fan vibration about 2 mm/s; N2 make-up 20-30 Nm3/h under pressure. Process: batch with phases Load, LeakCheck, Pressurise, Ramp, Dwell, Cool, Vent, Unload (sp.tempC, sp.pressBar, sp.vacBar). Instances should define quality characteristics cureTempDev and porosityPct.",
+  "industries": ["aerospace"], "params": {},
+  "signals": [
+    {
+      "name": "AirTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 250, "class": "PROCESS", "decimals": 1, "deadband": 0.3, "push": "5m",
+      "behavior": {
+        "type": "integrate", "start": "ambient", "rate": "phase == '' ? 0 : clamp((sp.tempC - sig.AirTemp) * 0.01, -0.05, 0.042)", "resetOn": "uowStart",
+        "min": 0, "max": 250
+      }
+    },
+    {
+      "name": "PartTempLead", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 250, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "sig.AirTemp", "lagSec": 300, "noise": { "sigma": 0.15 } }
+    },
+    {
+      "name": "PartTempLag", "description": "Lagging (thickest-section) part thermocouple", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 250,
+      "class": "PROCESS", "decimals": 1, "deadband": 0.3, "behavior": { "type": "follow", "target": "sig.AirTemp", "lagSec": 1200, "noise": { "sigma": 0.15 } }
+    },
+    {
+      "name": "Pressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 15, "class": "PROCESS", "decimals": 2, "deadband": 0.02, "push": "5m",
+      "behavior": {
+        "type": "integrate", "start": 0, "rate": "phase == '' ? 0 : clamp((sp.pressBar - sig.Pressure) * 0.02, -0.05, 0.03)", "resetOn": "uowStart", "min": 0,
+        "max": 12
+      }
+    },
+    {
+      "name": "BagVacuum", "description": "Vacuum-bag pressure (gauge, negative = vacuum)", "dataType": "Double", "unit": "bar", "lo": -1, "hi": 0.5,
+      "class": "PROCESS", "decimals": 3, "deadband": 0.01, "push": "5m",
+      "behavior": { "type": "follow", "target": "sp.vacBar", "lagSec": 60, "noise": { "sigma": 0.005 } }
+    },
+    {
+      "name": "HeaterOutput", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * clamp((sp.tempC - sig.AirTemp) * 4 + 25 * step(sp.tempC, 100), 0, 70)", "lagSec": 30, "noise": { "sigma": 1 } }
+    },
+    {
+      "name": "FanVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * 2.0", "lagSec": 5, "noise": { "sigma": 0.07, "pink": true } }
+    },
+    {
+      "name": "FanMotorTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": 45, "load": "running", "tauSec": 1800, "noise": { "sigma": 0.2 } }
+    },
+    {
+      "name": "NitrogenFlow", "dataType": "Double", "unit": "Nm3/h", "lo": 0, "hi": 300, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * (sp.pressBar > 0 ? 25 : 0)", "lagSec": 60, "noise": { "sigma": 0.8 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "heaterBankFailure", "name": "Heater bank element failure", "category": "electrical", "mtbfHours": 4000, "onsetToPHours": { "min": 100, "max": 500 },
+      "pfHours": { "min": 100, "max": 500 },
+      "effects": [
+        { "signal": "HeaterOutput", "mode": "add", "shape": "exp", "magnitude": "running * 30", "applyTo": "target" },
+        { "signal": "AirTemp", "mode": "add", "shape": "exp", "magnitude": "phase == 'Ramp' ? -0.012 : 0", "applyTo": "target" }
+      ],
+      "quality": [{ "characteristic": "cureTempDev", "shift": -3 }], "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 240, "max": 720 } }
+    },
+    {
+      "id": "vacuumPumpWear", "name": "Vacuum pump wear (bag vacuum loss)", "category": "pneumatic", "mtbfHours": 6000,
+      "onsetToPHours": { "min": 200, "max": 600 }, "pfHours": { "min": 300, "max": 900 },
+      "effects": [{ "signal": "BagVacuum", "mode": "add", "shape": "linear", "magnitude": "sp.vacBar < 0 ? 0.25 : 0", "applyTo": "target" }],
+      "quality": [{ "characteristic": "porosityPct", "shift": 1.5 }], "atFailure": { "reason": "VACUUM", "durationMin": { "min": 120, "max": 480 } }
+    },
+    {
+      "id": "circulationFanBearingWear", "name": "Circulation fan bearing wear", "category": "bearing", "mtbfHours": 12000,
+      "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "FanVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6", "applyTo": "target" },
+        { "signal": "FanMotorTemp", "mode": "add", "shape": "exp", "magnitude": "running * 15", "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 480, "max": 1440 } }
+    },
+    {
+      "id": "doorSealLeak", "name": "Door seal degradation (N2 leak)", "category": "pneumatic", "mtbfHours": 5000, "onsetToPHours": { "min": 48, "max": 200 },
+      "pfHours": { "min": 100, "max": 400 },
+      "effects": [{ "signal": "NitrogenFlow", "mode": "add", "shape": "exp", "magnitude": "sp.pressBar > 0 ? 40 : 0", "applyTo": "target" }],
+      "atFailure": { "reason": "DOOR_SEAL", "durationMin": { "min": 240, "max": 720 } }
+    }
+  ]
+}

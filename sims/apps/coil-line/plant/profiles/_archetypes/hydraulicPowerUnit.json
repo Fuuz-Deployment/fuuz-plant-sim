@@ -1,0 +1,70 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "hydraulicPowerUnit", "kind": "module", "name": "Hydraulic power unit (pump set, tank, filtration)",
+  "description": "Machine-mounted or central HPU, mineral oil ISO VG 46. Ranges: working pressure 140-250 bar, oil 40-55 C, return filter dP 0.5-1 bar clean with bypass near 3.5-5 bar, pump case drain 2-4 % of displacement (rising with internal wear), pump vibration 1-3 mm/s RMS. Reads only running and params, so it works under cyclic, batch and continuous machines.",
+  "industries": ["metal-fab", "plastics-molding", "food-beverage", "aerospace", "steel-mill", "steel-processing"],
+  "params": { "workPressureBar": 160, "standbyPressureBar": 30, "pumpFlaA": 55, "oilRiseC": 28, "dutyFactor": 0.6, "filterDpCleanBar": 0.8, "caseDrainLpm": 1.5 },
+  "signals": [
+    {
+      "name": "SystemPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 350, "class": "PROCESS", "decimals": 1, "deadband": 1, "push": "5m",
+      "behavior": {
+        "type": "follow", "target": "running * param.workPressureBar + (1 - running) * param.standbyPressureBar", "lagSec": 2,
+        "noise": { "sigmaPct": 0.3, "pink": true }
+      }
+    },
+    {
+      "name": "OilTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3,
+      "push": "5m",
+      "behavior": {
+        "type": "thermal", "ambient": "ambient", "rise": "param.oilRiseC", "load": "0.3 + running * param.dutyFactor", "tauSec": 2400, "noise": { "sigma": 0.1 }
+      }
+    },
+    {
+      "name": "FilterDp", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 8, "class": "PROCESS", "decimals": 2, "sampleMs": 5000, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running ? param.filterDpCleanBar : 0.25 * param.filterDpCleanBar", "lagSec": 30, "noise": { "sigma": 0.02 } }
+    },
+    {
+      "name": "CaseDrainFlow", "dataType": "Double", "unit": "L/min", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * param.caseDrainLpm * (1 + 0.012 * (sig.OilTemp - 45))", "lagSec": 20, "noise": { "sigma": 0.04 } }
+    },
+    {
+      "name": "PumpMotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 300, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "param.pumpFlaA * (0.3 + 0.55 * running * param.dutyFactor)", "lagSec": 2, "noise": { "sigmaPct": 0.4 } }
+    },
+    {
+      "name": "ReservoirLevel", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "78 - 4 * running", "lagSec": 120, "noise": { "sigma": 0.2 } }
+    },
+    {
+      "name": "PumpVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "1.0 + 1.2 * running * param.dutyFactor", "lagSec": 5, "noise": { "sigma": 0.06, "pink": true } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "returnFilterLoading", "name": "Return filter loading", "category": "hydraulic", "mtbfHours": 2500, "onsetToPHours": { "min": 50, "max": 200 },
+      "pfHours": { "min": 200, "max": 600 },
+      "effects": [{ "signal": "FilterDp", "mode": "add", "shape": "exp", "magnitude": "running * 3.2", "applyTo": "target" }],
+      "atFailure": { "reason": "FILTER", "durationMin": { "min": 30, "max": 90 }, "alarm": "filterClogged" }
+    },
+    {
+      "id": "pumpWear", "name": "Hydraulic pump internal wear", "category": "hydraulic", "mtbfHours": 8000, "onsetToPHours": { "min": 200, "max": 600 },
+      "pfHours": { "min": 300, "max": 900 },
+      "effects": [
+        { "signal": "CaseDrainFlow", "mode": "add", "shape": "exp", "magnitude": "running * param.caseDrainLpm * 2.5", "applyTo": "target" },
+        { "signal": "OilTemp", "mode": "add", "shape": "exp", "magnitude": 7, "applyTo": "target" },
+        { "signal": "SystemPressure", "mode": "mul", "shape": "exp", "magnitude": -0.06, "applyTo": "target" },
+        { "signal": "PumpVibration", "mode": "add", "shape": "exp", "magnitude": "running * 2.5", "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "HYDRAULIC", "durationMin": { "min": 240, "max": 720 } }
+    },
+    {
+      "id": "externalSealLeak", "name": "External seal / hose leak", "category": "hydraulic", "mtbfHours": 5000, "onsetToPHours": { "min": 24, "max": 120 },
+      "pfHours": { "min": 48, "max": 240 }, "effects": [{ "signal": "ReservoirLevel", "mode": "add", "shape": "linear", "magnitude": -30, "applyTo": "target" }],
+      "atFailure": { "reason": "HYDRAULIC", "durationMin": { "min": 60, "max": 240 }, "alarm": "lowOilLevel" }
+    }
+  ],
+  "alarms": [
+    { "id": "filterClogged", "code": "HPU_FILTER_CLOGGED", "severity": 3, "text": "Return filter clogged (bypass)" },
+    { "id": "lowOilLevel", "code": "HPU_LOW_OIL_LEVEL", "severity": 4, "text": "Hydraulic reservoir level low - pump stopped", "trips": true }
+  ]
+}

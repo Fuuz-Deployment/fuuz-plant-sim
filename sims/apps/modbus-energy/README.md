@@ -2,7 +2,7 @@
 
 Energy equipment that a Modbus client (the Fuuz gateway's **Modbus TCP** driver, Kepware, Ignition, pymodbus)
 reads the way it reads the real devices: the vendors' own register numbers, data types, word order, N/A values
-and exception codes. Register sources, each value marked confirmed or not: [PROTOCOL.md](PROTOCOL.md).
+and exception codes. What the sim implements, map by map: [PROTOCOL.md](PROTOCOL.md).
 Hand checks: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 | Instance (compose) | Preset | Pretends to be | plant-floor | Host | UI |
@@ -65,7 +65,7 @@ The status word builds from the real bit meanings: RDY_ON, RDY_RUN, RDY_REF, TRI
 
 Adapter behavior:
 - **Function codes:** FC 03, 06, 16, 23 and 43 only. Anything else, FC4 included, gets exception `01`.
-- **Unmapped registers:** exception `02`. A write to a read-only register (status, actual values, parameters) gets exception `04`, as the FENA reports a failed parameter write.
+- **Unmapped registers:** exception `02`. A write to a read-only register (status, actual values, parameters) gets exception `04`.
 - **Connections:** two at most; a third is refused.
 - **Unit id:** any unit id answers.
 

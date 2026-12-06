@@ -1,5 +1,5 @@
 /*
- * szl.mjs — System Status Lists (SZL) the CPU answers to Read SZL (PROTOCOL.md §5).
+ * szl.mjs — System Status Lists (SZL) the CPU answers to Read SZL (PROTOCOL.md §4).
  *
  * build(id, index, ctx) → Buffer `SZL-ID (2) | index (2) | LENTHDR (2) | N_DR (2) | records`
  * or { error } (userdata error word, e.g. 0xD401 "SZL ID not available").
@@ -10,7 +10,7 @@
  * 0x001C records are 34 bytes in the order Snap7 / python-snap7 / nmap parse at fixed offsets
  * (0001 AS name, 0002 module name, 0003 plant id, 0004 copyright, 0005 serial, 0007 module type
  * name, then 0008 memory card serial). 0x0424 puts the mode nibble at record byte 3 (S7.Net reads
- * s7data[37], Snap7 opData[7]). Values not seen on a real CPU are marked [U] in PROTOCOL.md.
+ * s7data[37], Snap7 opData[7]). Values not confirmed on a real CPU are listed in PROTOCOL.md §10.
  * ctx: { family, identity, deviceName, running, maxPdu, maxConnections, refuse: Set<number> }
  */
 
@@ -64,7 +64,7 @@ export function records0011(ctx) {
   ];
 }
 
-/* 0x001C record: index (2) + 32 bytes text, NUL padded [U padding] */
+/* 0x001C record: index (2) + 32 bytes text, NUL padded (padding unconfirmed) */
 function rec1C(index, text) { const r = Buffer.alloc(34); r.writeUInt16BE(index, 0); pad(text, 32, 0).copy(r, 2); return r; }
 
 export function records001C(ctx) {

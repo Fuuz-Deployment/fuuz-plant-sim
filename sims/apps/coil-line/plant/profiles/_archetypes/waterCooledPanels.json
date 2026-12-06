@@ -1,0 +1,35 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "waterCooledPanels", "kind": "module", "name": "EAF water-cooled panels and roof",
+  "description": "Closed-loop panel cooling: 1500-2500 m3/h, return water 35-50 C, supply-return flow imbalance 0 +/- 2 m3/h, off-gas H2 0.5-1.5 %. A panel leak shows as a growing flow imbalance and rising off-gas H2 (hours, not days). Uses wu.ActivePower.",
+  "industries": ["steel-mill"], "params": { "supplyFlowM3h": 1800, "designDeltaK": 12 },
+  "signals": [
+    {
+      "name": "SupplyFlow", "dataType": "Double", "unit": "m3/h", "lo": 0, "hi": 4000, "class": "PROCESS", "decimals": 0, "deadband": 5,
+      "behavior": { "type": "follow", "target": "param.supplyFlowM3h", "lagSec": 30, "noise": { "sigmaPct": 0.3 } }
+    },
+    {
+      "name": "FlowImbalance", "description": "Supply minus return flow, leak detection", "dataType": "Double", "unit": "m3/h", "lo": -50, "hi": 100,
+      "class": "PROCESS", "decimals": 1, "deadband": 0.5, "behavior": { "type": "follow", "target": 0, "lagSec": 60, "noise": { "sigma": 1.2 } }
+    },
+    {
+      "name": "ReturnTempMax", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "32 + param.designDeltaK * wu.ActivePower / 100", "lagSec": 60, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "OffgasH2", "dataType": "Double", "unit": "%", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "0.4 + 0.8 * wu.ActivePower / 100", "lagSec": 20, "noise": { "sigma": 0.12, "pink": true } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "panelLeak", "name": "Water-cooled panel leak", "category": "structural", "mtbfHours": 4000, "onsetToPHours": { "min": 2, "max": 24 },
+      "pfHours": { "min": 3, "max": 24 },
+      "effects": [
+        { "signal": "FlowImbalance", "mode": "add", "shape": "exp", "magnitude": 18, "applyTo": "target" },
+        { "signal": "OffgasH2", "mode": "add", "shape": "exp", "magnitude": 4, "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "WATER_LEAK", "durationMin": { "min": 120, "max": 480 }, "alarm": "waterLeak" }
+    }
+  ],
+  "alarms": [{ "id": "waterLeak", "code": "EAF_WATER_LEAK", "severity": 5, "text": "Water leak in furnace - power off (steam explosion risk)", "trips": true }]
+}

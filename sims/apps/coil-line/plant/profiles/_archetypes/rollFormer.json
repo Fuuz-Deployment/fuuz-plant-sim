@@ -1,0 +1,40 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "rollFormer", "kind": "machine", "name": "Roll forming line (payoff, pre-punch, stands, flying shear)",
+  "description": "Light-gauge roll forming line for roofing / cladding / trim (continuousStrip, metres). Line speed depends on gauge and profile: about 55 m/min for 0.42 mm corrugated and 30-35 m/min for 0.48 mm trim with pre-punch; it is set by the profile's nominalSpeed. The PLC reports the mounted coil's remaining length (CoilLengthRemaining = uow.lengthM, depleted by the engine) and the length run since coil on (CoilLengthRun, used by LengthSinceMount checks). Stand lubrication 4-8 L/min; a worn lube pump loses flow slowly and trips the line on low flow.",
+  "industries": ["steel-processing"],
+  "params": { "lubeLpm": 6 },
+  "signals": [
+    {
+      "name": "LineSpeed", "dataType": "Double", "unit": "m/min", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.3, "push": "5m",
+      "behavior": { "type": "follow", "target": "speed", "lagSec": 2, "noise": { "sigma": 0.15 } }
+    },
+    {
+      "name": "CoilLengthRemaining", "dataType": "Double", "unit": "m", "lo": 0, "hi": 10000, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "expr", "expr": "max(0, uow.lengthM)" }
+    },
+    {
+      "name": "CoilLengthRun", "dataType": "Double", "unit": "m", "lo": 0, "hi": 10000, "class": "COUNTER", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "counter", "rate": "speed / 60", "resetOn": "uowStart" }
+    },
+    {
+      "name": "CutLengthSetpoint", "dataType": "Double", "unit": "m", "lo": 0, "hi": 20, "class": "SETPOINT", "decimals": 3, "sampleMs": 2000,
+      "behavior": { "type": "expr", "expr": "cutLength" }
+    },
+    {
+      "name": "LubeFlow", "dataType": "Double", "unit": "L/min", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * param.lubeLpm", "lagSec": 10, "noise": { "sigma": 0.08 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "lubePumpWear", "name": "Stand lube pump wear (flow loss)", "category": "lubrication",
+      "mtbfHours": 800, "onsetToPHours": { "min": 24, "max": 72 }, "pfHours": { "min": 40, "max": 120 },
+      "effects": [ { "signal": "LubeFlow", "mode": "mul", "shape": "exp", "magnitude": -0.6, "applyTo": "target" } ],
+      "atFailure": { "state": "Fault", "reason": "COIL-BREAKDOWN", "durationMin": { "min": 60, "max": 180 }, "alarm": "lubeLow" },
+      "repair": { "atP": 0.5, "planProb": 0.5 }
+    }
+  ],
+  "alarms": [
+    { "id": "lubeLow", "code": "LUBE_LOW", "severity": 4, "text": "Stand lube flow low: line stopped" }
+  ]
+}

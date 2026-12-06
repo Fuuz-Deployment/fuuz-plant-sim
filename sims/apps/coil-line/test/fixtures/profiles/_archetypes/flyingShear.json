@@ -1,0 +1,32 @@
+{
+  "$schema": "../../../archetype.schema.json",
+  "id": "flyingShear",
+  "kind": "module",
+  "name": "Flying cut-off shear (fixture)",
+  "params": { "bladeLifeCuts": 400000 },
+  "signals": [
+    {
+      "name": "CutLength", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 15000, "class": "PROCESS",
+      "decimals": 1,
+      "behavior": { "type": "perCycle", "on": "piece", "value": "cutLength * 1000", "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "CutError", "dataType": "Double", "unit": "mm", "lo": -10, "hi": 10, "class": "PROCESS",
+      "decimals": 2, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "piece", "value": "0", "noise": { "sigma": 0.35 } }
+    },
+    {
+      "name": "BladeCuts", "dataType": "UInt32", "unit": "cuts", "lo": 0, "hi": 1000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "piece", "resetOn": "repair:bladeWear" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "bladeWear", "name": "Shear blade wear", "category": "tooling",
+      "usageDriven": { "signal": "BladeCuts", "pAt": 280000, "fAt": 400000 },
+      "effects": [ { "signal": "CutError", "mode": "add", "shape": "exp", "magnitude": 3.5 } ],
+      "atFailure": { "state": "Fault", "reason": "TOOLING", "durationMin": { "min": 30, "max": 60 } },
+      "repair": { "resetsSignals": ["BladeCuts"], "event": "toolChange" }
+    }
+  ]
+}

@@ -10,6 +10,7 @@
   "workspaces": [
     "core",
     "ui",
+    "gateway/console",
     "apps/_template",
     "apps/opcua-food-plant",
     "apps/opcua-mes",
@@ -31,7 +32,9 @@
     "apps/bms-building",
     "apps/sap-ecc",
     "apps/sap-s4hana",
-    "apps/zpl-printer"
+    "apps/zpl-printer",
+    "apps/coil-line",
+    "apps/ecoat-line"
   ],
   "scripts": {
     "build": "npm run build -w @plant-sim/sim-ui",

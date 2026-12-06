@@ -16,6 +16,7 @@
  *   DataFlow simsDeviceDashboard (shared), Screen + Route for the device dashboard   (dashboards/)
  *   DataFlow simsNativeSeed (shared) and <device>Live per dashboard device          (native/generic.mjs: the Native tab)
  *   Device, DeviceGatewayDevice, DeviceSubscription                                  (tools/fuuz-wire.mjs)
+ *   DataFlow + DeviceGatewayDataFlow for a package's own flows (flows, edgeFlows)    (e.g. drivers/open-protocol)
  *   AccessControlPolicy, AccessControlPolicyGroup + join, Role + join                (dashboards/access.mjs, shared)
  * Shared records have the same ids and content in every package, so installing several leaves one copy. The
  * gateway is a prerequisite in the target tenant, not package content, because a gateway registers itself; so
@@ -53,6 +54,8 @@ const F = {
   Device: ['id', 'name', 'description', 'deviceDriverId', 'configuration', 'active', 'statusSyncIntervalSeconds'],
   DeviceGatewayDevice: ['id', 'deviceGatewayId', 'deviceId'],
   DeviceSubscription: ['id', 'name', 'description', 'configuration', 'deviceGatewayDeviceId', 'deviceSubscriptionTypeId', 'updateFrequencySeconds', 'publishLocalOnly'],
+  /* Edge flows bound to the gateway (the torque session and keep-alive) */
+  DeviceGatewayDataFlow: ['id', 'deviceGatewayId', 'dataFlowId'],
   AccessControlPolicy: ['id', 'name', 'policy', 'description'],
   AccessControlPolicyGroup: ['id', 'name', 'description'],
   AccessControlPolicyGroupAccessControlPolicy: ['id', 'accessControlPolicyGroupId', 'accessControlPolicyId'],
@@ -80,6 +83,7 @@ export function definitions(only = null) {
       Device: devs.map(d => [d.id, d.id]),
       DeviceGatewayDevice: devs.map(d => [`${gw}.${d.id}`, `${gw}.${d.id}`]),
       DeviceSubscription: devs.flatMap(d => (d.subscriptions || []).map(k => [`${pre}.${d.id}.${k}`, k])),
+      DeviceGatewayDataFlow: (p.edgeFlows || []).map(f => [`${gw}.${f}`, `${gw}.${f}`]),
       AccessControlPolicy: [[POLICY, POLICY]],
       AccessControlPolicyGroup: [[GROUP, GROUP]],
       AccessControlPolicyGroupAccessControlPolicy: [[`${GROUP}.${POLICY}`, `${GROUP}.${POLICY}`]],

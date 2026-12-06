@@ -29,3 +29,8 @@ sims/apps/mtconnect-cnc/fuuz/test-gateway/.gatewaydata/
 *.zip
 *.chm
 
+
+# credentials and paired-gateway data, wherever they are
+**/.env
+!**/.env.example
+**/.gatewaydata/

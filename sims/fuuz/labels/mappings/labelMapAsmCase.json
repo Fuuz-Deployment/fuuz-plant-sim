@@ -1445,7 +1445,7 @@
   "payload": {
    "device": "simsMqttFactory",
    "subscription": "postproduction",
-   "routingKey": "mfgx.tenant.tenant.deviceSubscription.mqtt.mqttClient.simsMqttFactory.plant-sim-gateway.mqttTopics.sims.simsMqttFactory.postproduction",
+   "routingKey": "mfgx.tenant.tenant.deviceSubscription.mqtt.mqttClient.simsMqttFactory.sims-gateway.mqttTopics.sims.simsMqttFactory.postproduction",
    "topic": "acme/detroit/assembly/line1/asm-01/PostProduction",
    "value": {
     "type": "PostProduction",

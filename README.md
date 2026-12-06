@@ -56,7 +56,7 @@ docker compose --profile local-collect up -d   # + local collector (OPC UA → Q
 | `contracts/` | schemas, expression language, resolver, validator, DDL, the written contracts | lead |
 | `hierarchy/` | read-only app hierarchy snapshot plus per-plant-type bindings | lead / D / E |
 | `sim/` | engine, OPC UA, control API, PLC mailboxes, backfill | A |
-| `collector/`, `netctl/` | local OPC UA → QuestDB collector; WAN cut sidecar | B |
+| `collector/`, `sims/gateway/console/` (was `netctl/`) | local OPC UA → QuestDB collector; WAN cut sidecar (now the sims gateway console) | B |
 | `ui/` | console | C |
 | `profiles/` | archetypes and plant types | D (non-steel), E (steel) |
 | `analytics/` | rollups, algorithms, harness, scoring | F |

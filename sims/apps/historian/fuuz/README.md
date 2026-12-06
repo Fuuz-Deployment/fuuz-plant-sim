@@ -12,7 +12,7 @@ address and logon.
 
 ## Device
 
-`simsHistorian`, driver `HTTPClient`, bound to `plant-sim-gateway`. Configuration:
+`simsHistorian`, driver `HTTPClient`, bound to `sims-gateway`. Configuration:
 
 | Setting | Value |
 |---|---|

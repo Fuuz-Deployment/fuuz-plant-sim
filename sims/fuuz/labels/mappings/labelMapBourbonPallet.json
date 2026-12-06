@@ -1462,7 +1462,7 @@
   "payload": {
    "device": "simsDistilleryModbus",
    "subscription": "POST",
-   "routingKey": "mfgx.tenant.tenant.deviceSubscription.modbus.modbusTCP.simsDistilleryModbus.plant-sim-gateway.modbusValues.sims.simsDistilleryModbus.POST",
+   "routingKey": "mfgx.tenant.tenant.deviceSubscription.modbus.modbusTCP.simsDistilleryModbus.sims-gateway.modbusValues.sims.simsDistilleryModbus.POST",
    "topic": null,
    "value": [
     7,

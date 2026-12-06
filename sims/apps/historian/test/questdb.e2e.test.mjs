@@ -23,7 +23,7 @@ test('QuestDB: the feeder fills only what is missing, then reports ready', { ski
   const b = backend();
   assert.equal(await lastFed(b.qdb), M1 - 1);
   const end = new Date(Date.parse(TO) + 86400000).toISOString();
-  const { server, status } = await run({ QDB_URL: b.url, QDB_USER: b.user, QDB_PASSWORD: b.password, HISTORY_END: end, HISTORY_DAYS: '10', STATUS_PORT: '0' });
+  const { server, status } = await run({ QDB_URL: b.url, QDB_USER: b.user, QDB_PASSWORD: b.password, HISTORY_END: end, HISTORY_DAYS: '10', HISTORY_TTL_HOURS: '0', STATUS_PORT: '0' });
   try {
     assert.equal(status.state, 'ready');
     assert.equal(status.live, false);

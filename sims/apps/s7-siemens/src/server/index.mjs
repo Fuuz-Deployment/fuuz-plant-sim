@@ -1,5 +1,5 @@
 /*
- * S7comm server (ISO-on-TCP, port 102) for a CPU 1516 / 1215C / 315 persona. PROTOCOL.md §2-§8.
+ * S7comm server (ISO-on-TCP, port 102) for a CPU 1516 / 1215C / 315 persona. PROTOCOL.md §1-§7.
  *
  *   TCP → TPKT (RFC 1006) → COTP class 0 (CR / CC / DT / DR) → S7comm (protocol id 0x32)
  *

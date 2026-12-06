@@ -3,7 +3,7 @@
 An EtherNet/IP + CIP server in plain Node that answers like a Logix 5580 / 5380 controller:
 symbolic and symbol-instance tag access, UDTs, program-scoped tags, tag and template browsing,
 identity, controller name, change counters and wall clock. It runs on the shared sim-core
-(config UI, faults, alarms, scenarios). Research and byte layouts: [PROTOCOL.md](PROTOCOL.md).
+(config UI, faults, alarms, scenarios). What it implements, service by service: [PROTOCOL.md](PROTOCOL.md).
 Checklist for real clients: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 | Preset | Controller | Identity | Route |
@@ -65,6 +65,6 @@ Changing tags or UDTs bumps the 0xAC edit counter so clients rebrowse.
 ## Not implemented
 Multi-dimensional arrays (one dimension only), BOOL arrays inside UDTs, STRING arrays mapped to
 core tags, module-defined I/O tags (`Local:1:I`), class 1 (implicit) I/O, the Omron NJ/NX persona,
-RSLinx backplane browsing (Port object). Values marked unconfirmed in PROTOCOL.md (the 5069
+RSLinx backplane browsing (Port object). Values not confirmed on hardware (PROTOCOL.md §9: the 5069
 product-name string on the wire, template letters for non-DINT/REAL members, at-limit code) are
 settings or best guesses.

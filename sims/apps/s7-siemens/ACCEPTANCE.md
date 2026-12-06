@@ -27,7 +27,7 @@ difference from a real CPU. Default devices: `s7-1516` 172.30.0.41 (host 102, UI
 - [ ] Ignition Siemens driver, slot 0 (its default).
 - [ ] Wireshark (s7comm dissector) shows no malformed frames for connect, setup, reads, writes, SZL (incl. the fragmented 0x001C on the 1215C) and the error replies.
 
-## Against a real CPU (if one is available) — closes the open items in PROTOCOL.md §12
+## Against a real CPU (if one is available) — closes the open items in PROTOCOL.md §10
 - [ ] What a wrong slot gets (DR, RST or silence) on a 1200 and a 1500.
 - [ ] Item code for a read from an optimized DB.
 - [ ] Reads / writes in STOP.

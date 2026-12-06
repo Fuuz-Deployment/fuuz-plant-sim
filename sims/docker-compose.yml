@@ -40,6 +40,11 @@ include:
   - apps/omron-nx/docker-compose.yml
   # buildings (Modbus TCP + OPC UA):
   - apps/bms-building/docker-compose.yml
+  # coil processing and paint (OPC UA). Not included yet: they keep the aliases plant-sim and ecoat-sim (the MES's
+  # device endpoints) and host ports 4850, 4851 and 4870, so they must not run next to the older root stack's plant-sim
+  # and ecoat-sim; include them once that stack is retired.
+  # - apps/coil-line/docker-compose.yml
+  # - apps/ecoat-line/docker-compose.yml
   # business systems:
   - apps/sap-ecc/docker-compose.yml
   - apps/sap-s4hana/docker-compose.yml
