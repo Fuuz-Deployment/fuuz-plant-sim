@@ -1,55 +1,55 @@
-# Open Protocol mode for the Fuuz TCP Socket driver (experiment)
+# Open Protocol torque controllers on the standard TCP Socket driver
 
-A gateway driver bundle that adds Open Protocol (torque controllers) to the Fuuz Device Gateway's TCP Socket driver.
-Tested against `sims/apps/openprotocol-torque` on `plant-sim-gateway` (tenant MES ISA 95).
+The torque simulator (`sims/apps/openprotocol-torque`) speaks Open Protocol, like a real controller. Fuuz talks to it
+with its own **TCP Socket** driver (driver id `tcpSocket`, catalog package `TCPClient`) and three flows. There is no
+custom gateway code.
 
-## What it does
+| Flow | Type | What it does |
+|---|---|---|
+| `simsTorqueOpenProtocol` | Edge, bound to the gateway | The session. The device names it as its `dataFlowId`. On every connect it sends MID 0001 (start), after the start acknowledge MID 0060 (subscribe to tightening results), and after each result MID 0062 (acknowledge). |
+| `simsTorqueKeepAlive` | Edge, bound to the gateway | Writes every 10 s through the device's `tcpWrite` function, so an idle station keeps the session (the controller closes a client silent for 15 s): MID 0060 on the minute, MID 9999 in between. A live session answers the 0060 with "subscription exists"; a session that never started answers "not started", and the session flow then starts it. |
+| `simsTorqueCommand` | System | Sends a command through `tcpWrite`. Out-of-range values are refused, never truncated. |
 
-A TCP Socket device whose configuration has `"protocol": "openProtocol"` gets the Open Protocol client:
+All three are built by [`flows.mjs`](flows.mjs).
 
-- **Session:** connect, MID 0001 start, then MID 0060 subscribe to last tightening.
-- **Keep-alive:** MID 9999 every `keepAliveSeconds` (10). Controllers drop a client that is silent for 15 s.
-- **Results:** each MID 0061 (rev 1) is parsed and published as JSON to every `tcpSocketReceiveData` subscription of the device. The driver then sends the MID 0062 acknowledge.
-- **Reconnect:** after `reconnectSeconds` (5) when the socket drops.
-- **Commands (`tcpWrite`):**
-  - `"0042"` disables the tool and `"0043"` enables it.
-  - `"0018:007"` selects parameter set 7.
-  - `{ "mid": "0019", "data": "00104" }` sends any MID with a data field.
-  - Anything else is written as raw text.
-- **`tcpStatus`:** connected, started and subscribed flags, result count and the last result.
+## Set it up
 
-Every other TCP Socket device runs the official driver unchanged.
+1. On the gateway's Drivers page (http://localhost:5990, plug icon), install **TCPClient**. The gateway cannot install
+   it on its own, because the package name differs from the driver id.
+2. Create the TCP Socket device with the configuration `handshakeDeviceConfig(host)`:
 
-Example device configuration:
+   ```json
+   { "host": "172.30.0.101", "port": 4545, "dataFlowId": "simsTorqueOpenProtocol", "writeOnConnect": true }
+   ```
 
-```json
-{ "host": "172.30.0.101", "port": 4545, "writeOnConnect": false, "protocol": "openProtocol", "keepAliveSeconds": 10, "reconnectSeconds": 5 }
-```
+   and a `tcpSocketReceiveData` subscription on it.
+3. Create the three flows, deploy them, and bind the two Edge flows to the gateway. `keepAliveFlow` and `commandFlow`
+   take the device id (`deviceId`, default `simsTorqueSt10`).
+4. Restart the gateway (or wait for its sync) so it loads the flows and the device configuration.
 
-## How it loads, and why it is built this way
+## Results
 
-- **How the gateway finds it.** The gateway loads every folder in its `drivers` directory (and in `FUUZ_DRIVER_PATHS`) that has a `manifest.json`. It registers the bundle's `default` export under its static `DRIVER_ID`.
-- **Why it registers as `tcpSocket`.** A Fuuz device can only name a driver id from the tenant catalog, and tenants cannot add ids. The TCP Socket driver's id is `tcpSocket`. The official package for it is named `TCPClient` in the download catalog.
-  - That naming mismatch is why a gateway without the package cannot auto-install it ("Driver unavailable", seen on isa88).
-  - Installing `TCPClient` from the gateway's Drivers page fixes that.
-- **Load order.** When two bundles register the same id, the last one loaded wins. The gateway loads bundles newest version first, so this bundle carries the oldest version (`2024.1.1.…`) to load last.
-- **The base class.** The driver contains no Fuuz code. At device construction it finds the official `tcpSocket` class on the gateway and extends it.
-  - It takes `Device` from that same class chain. Each official bundle compiles its own copy of `Device` with its own private fields, so `Device` must come from the chain being extended.
-  - Without the official TCP driver it extends the `Device` class of any installed official driver.
+The subscription publishes every received chunk as base64. The dashboards decode MID 0061 from it and skip every other
+MID (`opResult` in `fuuz/native/decode.js` and `fuuz/dashboards/page.js`).
 
-## Install
+## Commands
 
-```sh
-mkdir <gateway drivers dir>/tcpSocket-2024.1.1.00000001
-cp index.js manifest.json <that folder>
-# restart the gateway
-```
+Run `simsTorqueCommand` with one of these payloads:
 
-On `plant-sim-gateway` the drivers directory is `~/.fuuz-agents/plant-sim/docker/gateway/.gatewaydata/drivers`.
+| Payload | MID |
+|---|---|
+| `{ "command": "disableTool" }` | 0042 |
+| `{ "command": "enableTool" }` | 0043 |
+| `{ "command": "selectPset", "pset": 7 }` | 0018 |
+| `{ "command": "batchSize", "pset": 7, "size": 4 }` | 0019 |
+| `{ "mid": "0019", "data": "00704" }` | any MID, with its data field |
 
-## Caveats
+The flow returns the driver's reply ("Data was written."). The controller answers on the socket, MID 0005 for accepted
+or MID 0004 with an error code; that answer arrives on the device subscription like any other chunk.
 
-- **Unsupported.** It depends on the gateway's internal loader and base class. A gateway update can break it.
-- **It may be overwritten.** A gateway with auto-update on may replace it.
-- **Not packageable.** It cannot ship in a Fuuz package; it has to be copied onto each gateway.
-- **Tests:** `node --test sims/fuuz/drivers/open-protocol/test/driver.test.mjs` runs it against the simulator with a stand-in base class, in both modes.
+## Tests
+
+- `node --test sims/fuuz/drivers/open-protocol/test/flows.test.mjs` checks every frame the flows build against the
+  simulator's own codec. Set `OP_PORT=4545` to also run a client that behaves like the driver against a running
+  simulator: it is started, subscribed, kept alive and commanded, and receives a tightening.
+- `sims/conformance/openprotocol` checks the flows' frames and the dashboards' MID 0061 decoder against the spec table.

@@ -8,8 +8,24 @@
 # historian-data volume; `docker compose -f apps/historian/docker-compose.yml down -v` throws it away.
 
 services:
+  # One shot, before QuestDB: QuestDB wants vm.max_map_count >= 1048576 and its console shows a warning below that.
+  # It is a kernel setting of Docker's VM (Docker Desktop resets it to 262144 when it starts, so .wslconfig can't keep
+  # it), so this raises it on every start of the stack. Only ever raises it; if it can't (rootless Docker), QuestDB
+  # starts anyway and only the warning stays. At the historian's size (a day of data) the default is plenty.
+  historian-sysctl:
+    image: busybox:1.37
+    privileged: true
+    command: ["sh", "-c", "[ $$(cat /proc/sys/vm/max_map_count) -ge 1048576 ] || sysctl -w vm.max_map_count=1048576 || true"]
+    restart: "no"
+
   historian:
     image: questdb/questdb:10.0.1
+    labels:
+      # the volumes holding database data: install.ps1 -WipeData / install.sh --wipe-data empty them (settings kept)
+      fuuz.sims.database-volumes: historian-data
+      # shown by the installers after an install and in -Status (the console at http://localhost:9124 asks for it)
+      fuuz.sims.sign-in: "user admin, password quest (HISTORIAN_USER / HISTORIAN_PASSWORD change them)"
+    depends_on: { historian-sysctl: { condition: service_completed_successfully } }
     hostname: historian
     environment:
       QDB_HTTP_USER: ${HISTORIAN_USER:-admin}
@@ -22,7 +38,7 @@ services:
       # health endpoint (:9003, "Status: Healthy") for the healthcheck below
       QDB_HTTP_MIN_ENABLED: "true"
       QDB_HTTP_MIN_NET_BIND_TO: "0.0.0.0:9003"
-      # about 400 MB instead of about 600 MB (sims/install/TEST-RUN-2026-12-02.md, T7)
+      # about 400 MB instead of about 600 MB (measured in the 2026-12-02 install test run)
       JVM_PREPEND: ${HISTORIAN_JVM:--Xms128m -Xmx384m}
     ports:
       - "${HISTORIAN_HTTP_PORT:-9124}:9000"
@@ -54,6 +70,7 @@ services:
       QDB_USER: ${HISTORIAN_USER:-admin}
       QDB_PASSWORD: ${HISTORIAN_PASSWORD:-quest}
       HISTORY_DAYS: ${HISTORIAN_HISTORY_DAYS:-28}
+      HISTORY_TTL_HOURS: ${HISTORIAN_TTL_HOURS:-24}     # tag_history and events keep a day (QuestDB TTL); 0 keeps all
       HISTORY_END: ${HISTORIAN_HISTORY_END:-}
       LIVE: ${HISTORIAN_LIVE:-1}
       SEED: ${HISTORIAN_SEED:-20261203}

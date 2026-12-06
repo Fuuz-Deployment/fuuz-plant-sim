@@ -1,27 +1,28 @@
-# ControlLogix simulator + its own Fuuz device gateway: what the installer runs on a customer's computer.
-# Images only, nothing to build. The installer (sims/install) downloads this one file and starts it:
+# ControlLogix simulator: what the installer runs on a customer's computer. Images only, nothing to build.
+# The installer (sims/install) starts the shared gateway stack first (gateway.compose.yml, project fuuz-sims-gateway),
+# then downloads this one file and starts it:
 #
-#   docker network create --subnet 172.30.0.0/24 plant-floor     (once, shared by every simulator)
+#   docker network create --subnet 172.30.0.0/24 plant-floor     (once, shared by the gateway and every simulator)
 #   docker compose -p fuuz-sim-enip-logix up -d
 #   then open http://localhost:7031/#connect for the Connect to Fuuz steps
 #
-# One simulator, one gateway, paired as sims-logix-gateway: the Fuuz package's devices and subscriptions
-# are bound to that name and to the controllers' fixed plant-floor addresses, so nothing is configured by hand.
-# The gateway keeps its pairing in the gateway-data volume; `docker compose down` keeps it, `down -v` forgets it.
+# The simulator joins the shared gateway (sims-gateway, http://localhost:5990) on the plant-floor network: the Fuuz
+# package's devices and subscriptions are bound to that gateway name and to the fixed plant-floor addresses below,
+# so nothing is configured by hand. `down -v` resets the simulator's settings; the gateway's pairing is not here.
 
 name: fuuz-sim-enip-logix
 
 x-logix: &logix
-  image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-enip-logix:0.1.0}
+  image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-enip-logix:0.3.0}
   pull_policy: missing
   restart: unless-stopped
 
 x-fuuz: &fuuz
   SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
   SIM_API_TOKEN: ${SIM_API_TOKEN:-}
-  FUUZ_GATEWAY_NAME: sims-logix-gateway
-  FUUZ_GATEWAY_URL: http://localhost:${GATEWAY_PORT:-5931}
-  FUUZ_GATEWAY_PROBE: http://gateway:${GATEWAY_PORT:-5931}
+  FUUZ_GATEWAY_NAME: sims-gateway
+  FUUZ_GATEWAY_URL: http://localhost:${GATEWAY_PORT:-5990}
+  FUUZ_GATEWAY_PROBE: http://sims-gateway:${GATEWAY_PORT:-5990}
   FUUZ_PACKAGE_NAME: Plant Sim ControlLogix EtherNet-IP
   FUUZ_PACKAGE_VERSION: ${FUUZ_PACKAGE_VERSION:-1.3.0}
   FUUZ_PACKAGE_URL: ${FUUZ_PACKAGE_URL:-}
@@ -62,35 +63,9 @@ services:
     networks:
       plant-floor: { ipv4_address: 172.30.0.32 }
 
-  # writes the gateway's config.json once (its UI port; container and host port must match because the
-  # UI tells the browser which port to open its websocket on). Never auto-update a gateway in Docker.
-  gateway-init:
-    image: busybox:1.37
-    command: ["sh", "-c", "test -s /cfg/config.json || printf '{\"port\":%s,\"listenAddress\":\"0.0.0.0\",\"autoUpdate\":false,\"logLevel\":\"info\",\"logRetentionInDays\":7}\n' \"$$GATEWAY_PORT\" > /cfg/config.json"]
-    environment: { GATEWAY_PORT: "${GATEWAY_PORT:-5931}" }
-    volumes: ["gateway-data:/cfg"]
-    restart: "no"
-
-  gateway:
-    image: ${GATEWAY_IMAGE:-public.ecr.aws/fuuz/build/native-app-device-gateway-server:latest}
-    pull_policy: missing
-    hostname: sims-logix-gateway
-    command: /fuuzdevicegateway/fuuzdevicegateway
-    stop_grace_period: 60s
-    ports: ["${GATEWAY_PORT:-5931}:${GATEWAY_PORT:-5931}"]
-    environment: { NODE_ENV: production }
-    volumes:
-      - gateway-data:/root/.fuuzdevicegateway/
-      - gateway-drivers:/fuuzdevicegateway/drivers/
-    depends_on: { gateway-init: { condition: service_completed_successfully } }
-    networks: [plant-floor, default]
-    restart: unless-stopped
-
 volumes:
   l83e-data:
   l330er-data:
-  gateway-data:
-  gateway-drivers:
 
 networks:
   plant-floor: { external: true }

@@ -45,7 +45,8 @@ include:
   - apps/sap-s4hana/docker-compose.yml
   - apps/sap-odata-mock/docker-compose.yml
   - apps/historian/docker-compose.yml
-  # process lines (OPC UA; published images until their app source is on this branch):
+  # coil processing and paint (OPC UA). They keep the aliases plant-sim and ecoat-sim (the MES's device endpoints) and
+  # host ports 4850, 4851 and 4870, so stop the older root stack's plant-sim and ecoat-sim before bringing these up.
   - apps/coil-line/docker-compose.yml
   - apps/ecoat-line/docker-compose.yml
   # labels:

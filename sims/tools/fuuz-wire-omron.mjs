@@ -28,16 +28,18 @@ export const OMRON_NODES = [
 ];
 
 const modbusSubs = (sub, device, label) => OMRON_BLOCKS.map(([key, registerType, address, length, d]) => ({ t: { id: key },
-  row: sub(device, key, `${registerType} ${address}+${length}`, 'modbusValues', { address, length, registerType, swapEndianness: false, storeAndForward: false, continuousValues: true }, `${label} ${d}`) }));
+  row: sub(device, key, `${label} ${registerType} ${address}+${length}`, 'modbusValues', { address, length, registerType, swapEndianness: false, storeAndForward: false, continuousValues: true }, `${label} ${d}`) }));
 
 export const omronDevices = sub => [
   {
     id: 'simsOmronNx102Modbus', name: 'sims: Omron NX102-9000 flow wrapper (Modbus TCP server program)', driver: 'modbusTCP', uiPort: 7045,
+    description: 'Omron NX102-9000 flow wrapper simulator (sims/apps/omron-nx, 172.30.0.45:502), its Modbus TCP server program: holding registers = DM words D0-D117, coils = Work bits W0-W2; REAL and UDINT values lower word first.',
     configuration: { host: '172.30.0.45', port: 502, scanRateSeconds: 1 },
     async subscriptions() { return modbusSubs(sub, this.id, 'NX102'); }
   },
   {
     id: 'simsOmronNx102Opcua', name: 'sims: Omron NX102-9000 flow wrapper (built-in OPC UA server)', driver: 'opcuaClient', uiPort: 7045,
+    description: 'The same NX102-9000 (sims/apps/omron-nx) through the CPU’s built-in OPC UA server, opc.tcp://172.30.0.45:4840/, Basic256Sha256 SignAndEncrypt with anonymous login: the alarm text and code, the controller mode and its error status.',
     configuration: {
       endpoint: 'opc.tcp://172.30.0.45:4840/', applicationName: 'FuuzDeviceGateway', securityMode: 'SignAndEncrypt', securityPolicy: 'Basic256Sha256',
       userTokenType: 'Anonymous' /* no password in Fuuz: the plant-sim NX102 permits anonymous login (docker-compose OPCUA_ANONYMOUS) */
@@ -49,6 +51,7 @@ export const omronDevices = sub => [
   },
   {
     id: 'simsOmronCp2eModbus', name: 'sims: Omron CP2E-N30DT-D flow wrapper (Modbus TCP server FB)', driver: 'modbusTCP', uiPort: 7046,
+    description: 'Omron CP2E-N30DT-D flow wrapper simulator (sims/apps/omron-nx, 172.30.0.46:502), its Modbus TCP server function block: the same DM / Work map as the NX102.',
     configuration: { host: '172.30.0.46', port: 502, scanRateSeconds: 1 },
     async subscriptions() { return modbusSubs(sub, this.id, 'CP2E'); }
   }

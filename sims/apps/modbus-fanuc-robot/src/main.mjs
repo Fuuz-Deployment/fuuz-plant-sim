@@ -20,7 +20,7 @@ const TABLES = ['coil', 'discreteInput', 'inputRegister', 'holdingRegister', 'va
 export const meta = {
   addressFields: [
     { key: 'table', label: 'Table', type: 'select', options: TABLES.map(t => ({ value: t, label: { coil: 'Coil (0x, FC1/5/15)', discreteInput: 'Discrete input (1x, FC2)', inputRegister: 'Input register (3x, FC4)', holdingRegister: 'Holding register (4x, FC3/6/16)', variable: 'Robot variable ($SNPX_ASG)', internal: 'Display only' }[t] })), hint: 'FANUC fixed tables, or a variable the $SNPX_ASG table maps' },
-    { key: 'address', label: 'Wire address (0-based)', type: 'number', hint: '0-based; FANUC manual / Kepware / Ignition use 1-based (+1)' },
+    { key: 'address', label: 'Wire address (0-based)', type: 'number', hint: '0-based; FANUC, Kepware and Ignition number from 1 (+1)' },
     { key: 'format', label: 'Register format', type: 'select', options: ['', 'int16', 'uint16', 'int32', 'uint32', 'float32', 'string'], hint: 'Registers only; 32-bit word order is a setting' },
     { key: 'varName', label: 'Variable name', type: 'text', placeholder: "R · POS[0].X · PR[1] · PRG[1].name · $MCR.$GENOVERRIDE", hint: 'Table "variable" only' },
     { key: 'words', label: 'String words', type: 'number', hint: 'format string: 2 chars per word' },

@@ -1594,7 +1594,7 @@
   "payload": {
    "device": "simsAutoPlantMqtt",
    "subscription": "lastoff_vin",
-   "routingKey": "mfgx.tenant.tenant.deviceSubscription.mqtt.mqttClient.simsAutoPlantMqtt.plant-sim-gateway.mqttTopics.sims.simsAutoPlantMqtt.lastoff_vin",
+   "routingKey": "mfgx.tenant.tenant.deviceSubscription.mqtt.mqttClient.simsAutoPlantMqtt.sims-gateway.mqttTopics.sims.simsAutoPlantMqtt.lastoff_vin",
    "topic": "acme/spartanburg/assembly/ga-line/LastOff/VIN",
    "value": "5ACR5S2A8VS104233",
    "payload": {

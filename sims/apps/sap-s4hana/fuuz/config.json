@@ -1,7 +1,7 @@
 {
   "$comment": "The SAP S/4HANA package: one HTTP Client device for the OData V2 APIs and System flows that read and post through it. Edit (tenant, gateway, baseUrl, logon), then `node build.mjs` and `node package.mjs`.",
   "tenant": "mesIsa95",
-  "gateway": "plant-sim-gateway",
+  "gateway": "sims-gateway",
   "module": "simsSapS4",
   "moduleName": "Plant Sim SAP S/4HANA",
   "moduleGroup": {
@@ -24,7 +24,7 @@
   "timeoutSeconds": 30,
   "package": {
     "id": "simsSapS4",
-    "name": "Plant Sim SAP S/4HANA",
+    "name": "Plant Sim SAP S-4HANA",
     "version": "0.1.0",
     "tags": [
       "sap",

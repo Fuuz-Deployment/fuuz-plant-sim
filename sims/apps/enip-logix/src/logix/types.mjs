@@ -2,7 +2,7 @@
  * types.mjs — Logix atomic types, their CIP codes, sizes and little-endian codecs, plus the
  * predefined STRING structure.
  *
- * Codes [PROTOCOL.md §3.6]: C1 BOOL, C2 SINT, C3 INT, C4 DINT, C5 LINT, C6 USINT, C7 UINT, C8 UDINT,
+ * Codes [PROTOCOL.md §6]: C1 BOOL, C2 SINT, C3 INT, C4 DINT, C5 LINT, C6 USINT, C7 UINT, C8 UDINT,
  * C9 ULINT, CA REAL, CB LREAL, D3 DWORD (the storage of BOOL arrays).
  */
 

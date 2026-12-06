@@ -9,12 +9,7 @@
  *   [TCP] MODBUS Messaging on TCP/IP Implementation Guide V1.0b (2006-10-24)
  *         §3.1.3 p.5 MBAP: transaction id and protocol id recopied by the server, length = following bytes,
  *         unit id recopied · §4.4.1.2 p.23 unit id: gateway routes by it, 0xFF (or 0) for a directly connected server
- *   [FENA] ABB FENA-01/-11/-21 user's manual 3AUA0000093568 Rev E (2018-03-14): p.99 two Modbus/TCP connections,
- *         pp.100-101 function codes 03, 06, 10h, 17h, 2Bh/0Eh, p.102 exception codes 01, 02, 03, 04, 06
- *   [LINK] Schneider Link150 user guide DOCA0110EN-08 (05/2025): p.54 response timeout 3 s (0.1-10 s),
- *         p.55 Modbus RTU devices need not be defined in the device list, p.56 serial local ID 1-247 and 255,
- *         p.60 32 connections
- * Behavior the vendor documents do not state (Link150 0B vs 0A, FANUC / Productivity / EPMS gateway unit ids) is
+ * Device-specific behavior (function code sets, the gateway's response timeout and 0B vs 0A, unit-id handling) is
  * checked against each app's own README / PROTOCOL.md, cited per sim below.
  */
 import { test, describe, before, after } from 'node:test';
@@ -33,7 +28,7 @@ const isExc = (r, fc, code) => r && r.pdu === hex(fc | 0x80, code);
  */
 const PROFILES = {
   'energy-link150': {
-    doc: 'Link150 + 4 × PM5560 (apps/modbus-energy README "Gateway behavior", PROTOCOL.md §1-2)',
+    doc: 'Link150 + 4 × PM5560 (apps/modbus-energy README "Gateway behavior", PROTOCOL.md §4-5)',
     good: [3, 2999, 2],                     /* PM5560 register 3000, current A (float32) */
     supported: [3, 4, 6, 16, 43],
     unsupported: [9, 0x41],
@@ -46,10 +41,10 @@ const PROFILES = {
     fc43: true
   },
   'energy-fena21': {
-    doc: 'ACS880 + FENA-21 (apps/modbus-energy README "The drive"; [FENA])',
+    doc: 'ACS880 + FENA-21 (apps/modbus-energy README "The drive")',
     good: [3, 50, 3],                       /* 400051-400053 status word, ACT1, ACT2 */
     supported: [3, 6, 16, 23, 43],
-    unsupported: [1, 2, 4, 5, 15, 9],       /* [FENA] pp.100-101 lists only 03, 06, 10h, 17h, 2Bh */
+    unsupported: [1, 2, 4, 5, 15, 9],       /* the preset offers only 03, 06, 10h, 17h, 2Bh */
     bits: false,
     span: [3, 105, 6],                      /* 01.06 … 01.11, across the unmapped 01.08 / 01.09 */
     unmapped: [3, 199, 1],
@@ -69,7 +64,7 @@ const PROFILES = {
     writeBack: 1000                         /* CDU-A supply setpoint */
   },
   fanuc: {
-    doc: 'R-30iB Plus HMI device (apps/modbus-fanuc-robot README, PROTOCOL.md §2.3, §8)',
+    doc: 'R-30iB Plus HMI device (apps/modbus-fanuc-robot README, PROTOCOL.md §2, §8)',
     good: [3, 0, 10],
     supported: [1, 2, 3, 4, 5, 6, 15, 16],
     unsupported: [23, 43, 8, 22, 9],
@@ -200,7 +195,7 @@ for (const [name, P] of Object.entries(PROFILES)) {
 /* ───────────────────────── unit-id handling, per each sim's documented behavior ───────────────────────── */
 
 describe('unit ids', { skip: SKIP }, () => {
-  test('Link150: units 1-4 route to the meters; unit 0 (broadcast) gets no reply; an absent unit → 0B after the 3 s response timeout; 0A when configured; an unplugged meter → 0B [TCP §4.4.1.2, AP §7 p.49, LINK p.54-55, app README]', async () => {
+  test('Link150: units 1-4 route to the meters; unit 0 (broadcast) gets no reply; an absent unit → 0B after the 3 s response timeout; 0A when configured; an unplugged meter → 0B [TCP §4.4.1.2, AP §7 p.49, app README]', async () => {
     const s = await start('energy-link150');
     try {
       const rs = await probe(s.port, [

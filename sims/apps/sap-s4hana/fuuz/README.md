@@ -13,7 +13,7 @@ real on-premise S/4HANA whose services are activated in `/IWFND/MAINT_SERVICE`.
 
 ## Device
 
-`simsSapS4`, driver `HTTPClient`, bound to `plant-sim-gateway`. Configuration: `baseUrl`
+`simsSapS4`, driver `HTTPClient`, bound to `sims-gateway`. Configuration: `baseUrl`
 `http://172.30.0.123:8000` and the headers `Authorization: Basic …` (user `RFC_FUUZ`, the password from
 `SAP_S4_PASSWORD` when you build for a tenant; `dist/` carries a placeholder) and `Accept: application/json`.
 Like the sap-ecc package, the password lives in the device's headers and nowhere else.

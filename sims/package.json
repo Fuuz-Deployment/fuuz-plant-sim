@@ -10,6 +10,7 @@
   "workspaces": [
     "core",
     "ui",
+    "gateway/console",
     "apps/_template",
     "apps/opcua-food-plant",
     "apps/opcua-mes",

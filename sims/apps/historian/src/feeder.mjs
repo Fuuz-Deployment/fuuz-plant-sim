@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /*
- * The historian's feeder: makes the tables, backfills weeks of 1-minute history (and its events) into QuestDB, then
+ * The historian's feeder: makes the tables, backfills up to a day (its TTL) of 1-minute history (and its events) into QuestDB, then
  * keeps appending one value per tag per minute. On a restart it fills only the minutes that are missing (like a
  * collector's store-and-forward), so the history has no hole where the feeder was down.
  *
  * Environment:
  *   QDB_URL          http://historian:9000     QuestDB REST endpoint
  *   QDB_USER / QDB_PASSWORD   admin / quest    HTTP Basic auth of QuestDB's REST API (sim-only defaults)
- *   HISTORY_DAYS     28                        how far back the backfill reaches
+ *   HISTORY_DAYS     28                        how far back the backfill reaches (never past the TTL)
+ *   HISTORY_TTL_HOURS 24                       QuestDB TTL on tag_history and events: older days are dropped; 0 keeps all
  *   HISTORY_END      (now)                     ISO time to end the backfill at instead of now; turns LIVE off unless LIVE=1
  *   LIVE             1                         append a value per tag every minute
  *   SEED             20261203                  model seed: the same seed gives the same history
@@ -55,6 +56,7 @@ export async function run(env = process.env) {
   const cfg = {
     url: env.QDB_URL || 'http://historian:9000', user: env.QDB_USER ?? 'admin', password: env.QDB_PASSWORD ?? 'quest',
     days: Number(env.HISTORY_DAYS || 28), end: env.HISTORY_END || '', seed: env.SEED || '20261203',
+    ttlHours: Math.max(0, Math.floor(Number(env.HISTORY_TTL_HOURS ?? 24))),
     reset: env.RESET === '1', port: Number(env.STATUS_PORT || 8080), batch: Number(env.BATCH_LINES || 25000)
   };
   cfg.live = env.LIVE ? env.LIVE === '1' : !cfg.end;
@@ -62,7 +64,7 @@ export async function run(env = process.env) {
   const model = createModel({ catalog, seed: cfg.seed });
   const qdb = questdb(cfg);
   const status = { state: 'starting', questdb: cfg.url, seed: cfg.seed, tags: catalog.tags.length, sites: catalog.sites.map(s => s.site),
-    historyDays: cfg.days, live: cfg.live, backfill: null, lastMinute: null, liveRows: 0, error: null };
+    historyDays: cfg.days, ttlHours: cfg.ttlHours, live: cfg.live, backfill: null, lastMinute: null, liveRows: 0, error: null };
 
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -75,9 +77,10 @@ export async function run(env = process.env) {
   server.listen(cfg.port, () => log(`status on :${cfg.port}`));
 
   while (!(await qdb.ping())) { status.state = 'waiting for QuestDB'; await new Promise(r => setTimeout(r, 2000)); }
-  await ensureSchema(qdb, catalog, { reset: cfg.reset });
+  await ensureSchema(qdb, catalog, { reset: cfg.reset, ttlHours: cfg.ttlHours });
   const end = cfg.end ? minuteOf(Date.parse(cfg.end)) : minuteOf(Date.now());
-  const earliest = end - cfg.days * 1440;
+  /* never backfill what the TTL would drop straight away */
+  const earliest = end - Math.min(cfg.days * 1440, cfg.ttlHours > 0 ? cfg.ttlHours * 60 : Infinity);
   const last = await lastFed(qdb);
   const start = last === null ? earliest : Math.max(earliest, last + 1);
   if (start < end) {

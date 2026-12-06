@@ -1,6 +1,6 @@
 /*
  * types.mjs — S7 data types: size in the CPU's memory, the core dataTypes a tag may use, and the
- * big-endian encode / decode (PROTOCOL.md §7). Values in the core:
+ * big-endian encode / decode (PROTOCOL.md §6). Values in the core:
  *   numbers for integers / reals; ms (number) for TIME, LTIME, TOD, LTOD, S5TIME and timers;
  *   epoch ms (core datetime) for DATE, DT (DATE_AND_TIME) and DTL; strings for STRING / WSTRING / CHAR.
  * DT and DTL carry calendar fields with no zone; we read and write them in UTC.

@@ -1,12 +1,12 @@
 /*
- * fanuc.mjs — FANUC R-30iB facts the simulator needs (sources in PROTOCOL.md) and the Modbus word
+ * fanuc.mjs — FANUC R-30iB facts the simulator needs (summarised in PROTOCOL.md) and the Modbus word
  * encodings of the HMI-device (SNPX) data model.
  */
 
-/* Alarm facility codes (word 1 of an ALM[] record). SRVO/INTP/SYST confirmed, the rest partial (PROTOCOL §5.1). */
+/* Alarm facility codes (word 1 of an ALM[] record). SRVO/INTP/SYST confirmed, the rest partial (PROTOCOL.md §7). */
 export const FACILITY = { OS: 0, FILE: 2, PROG: 3, MEMO: 7, TPIF: 9, SRVO: 11, INTP: 12, PRIO: 13, MOTN: 15, SYST: 24, PALT: 26, LASR: 50, HOST: 67 };
 
-/* Alarm severity codes (word 5 of an ALM[] record), confirmed (PROTOCOL §5.2). */
+/* Alarm severity codes (word 5 of an ALM[] record), confirmed (PROTOCOL.md §7). */
 export const SEVERITY = { NONE: 128, WARN: 0, 'PAUSE.L': 2, 'PAUSE.G': 34, 'STOP.L': 6, 'STOP.G': 38, SERVO: 54, 'ABORT.L': 11, 'ABORT.G': 43, SERVO2: 58, SYSTEM: 123 };
 
 /* What a severity does to the robot. */
@@ -27,7 +27,7 @@ export const PRG_STATUS = { ABORTED: 0, PAUSED: 1, RUNNING: 2 };
 export const UI = { IMSTP: 1, HOLD: 2, SFSPD: 3, CSTOPI: 4, RESET: 5, START: 6, HOME: 7, ENBL: 8, PNS1: 9, PNSTROBE: 17, PROD_START: 18 };
 export const UO = { CMDENBL: 1, SYSRDY: 2, PROGRUN: 3, PAUSED: 4, HELD: 5, FAULT: 6, ATPERCH: 7, TPENBL: 8, BATALM: 9, BUSY: 10, SNO1: 11, SNACK: 19 };
 
-/* FANUC's fixed Modbus tables (0-based wire addresses, PROTOCOL §2.4). */
+/* FANUC's fixed Modbus tables (0-based wire addresses, PROTOCOL.md §3). */
 export const FIXED = {
   discreteInput: [
     { from: 0, to: 9999, name: 'DI' }, { from: 10000, to: 19999, name: 'RI' }, { from: 20000, to: 20999, name: 'UI' },
@@ -65,7 +65,7 @@ export function encode(fmt, value, { lowFirst = true, words = 1, scale = 1 } = {
     case 'uint32': { const v = Math.round(num(value) * scale); return split32(clamp(Number.isFinite(v) ? v : 0, 0, 4294967295) >>> 0, lowFirst); }
     case 'float32': { f32.setFloat32(0, num(value)); return split32(f32.getUint32(0), lowFirst); }
     case 'string': {
-      /* 2 characters per word, first character in the HIGH byte (PROTOCOL §2.5), 0-padded */
+      /* 2 characters per word, first character in the HIGH byte (PROTOCOL.md §5), 0-padded */
       const s = String(value ?? '');
       const out = new Array(words).fill(0);
       for (let i = 0; i < words * 2 && i < s.length; i++) { const c = s.charCodeAt(i) & 0xFF; out[i >> 1] |= (i & 1) ? c : c << 8; }

@@ -17,7 +17,7 @@ vendor manuals, and corrected the plan where the v1 guesses were wrong:
 - **S7:** Snap7 cannot be used. Its identity is a compiled-in S7-315, and it cannot refuse a bad
   slot, cap the PDU size, block reads in STOP or return the PUT/GET-off error. We write our own
   S7comm server.
-- **FANUC Modbus:** the real map is fixed by FANUC (manual B-83284, HMI device / option R800).
+- **FANUC Modbus:** the real map is fixed by the controller (HMI device option).
   UI/UO are read-only discrete inputs, GI/GO are input registers, registers, positions and alarms
   are holding registers. No FC 23. The v1 map is replaced.
 - **PackML:** OPC 30050 uses nested state machines with command methods, not the PackTags names v1

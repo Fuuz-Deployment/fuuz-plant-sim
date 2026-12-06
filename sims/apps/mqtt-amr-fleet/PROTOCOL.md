@@ -100,7 +100,7 @@ The gateway's `HTTPRequest` returns the fleet manager's answer, which is also ho
 managers. So: the screen's **native** request form (Options inputs fed by `GET /api/v1/mission-options`, a Flow
 Button) → the screen's inline web flow → Execute Flow `simsAmrMissionRequest` (System flow, inputs whitelisted to
 bounded strings) → `$executeDeviceFunction` on the HTTP Client device `simsAmrFleetRest` (`http://172.30.0.53:8090`)
-through `plant-sim-gateway` → fleet manager; the answer goes back into the form (and the dashboard page's tracker).
+through `sims-gateway` → fleet manager; the answer goes back into the form (and the dashboard page's tracker).
 The dashboard page itself makes no API calls.
 The MQTT request / reply topics exist too, for MQTT-only clients.
 

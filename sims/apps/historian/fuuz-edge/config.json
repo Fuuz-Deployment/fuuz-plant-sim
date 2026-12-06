@@ -1,7 +1,7 @@
 {
   "$comment": "The edge data reduction package: raw 10 Hz data stays in the on-prem historian (QuestDB table tag_raw); an edge flow on the gateway aggregates each window and only the aggregates are stored in Fuuz. Edit (tenant, gateway, window), then `node build.mjs` and `node package.mjs`.",
   "tenant": "mesIsa95",
-  "gateway": "plant-sim-gateway",
+  "gateway": "sims-gateway",
   "module": "simsEdgeAgg",
   "moduleName": "Plant Sim Edge Aggregation",
   "moduleGroup": {
@@ -43,7 +43,7 @@
     "name": "Plant Sim Edge Aggregation",
     "version": "0.1.0",
     "tags": ["edge", "historian", "questdb", "aggregation", "timeseries", "simulator"],
-    "description": "Edge data reduction: 10 Hz condition-monitoring data (96 tags, ~960 rows/s) stays in the on-prem historian (QuestDB); an edge flow on the device gateway aggregates every 5-minute window (avg, min, max, first, last, stddev, count, quality) and sends only those rows to Fuuz, where they are stored in the SimsEdgeAggregate data model (about 3000 raw rows become 1).\nCompanion to the fuuz-plant-sim historian simulator (container historian-hf). Needs a device gateway with id plant-sim-gateway on the plant-floor network.",
+    "description": "Edge data reduction: 10 Hz condition-monitoring data (96 tags, ~960 rows/s) stays in the on-prem historian (QuestDB); an edge flow on the device gateway aggregates every 5-minute window (avg, min, max, first, last, stddev, count, quality) and sends only those rows to Fuuz, where they are stored in the SimsEdgeAggregate data model (about 3000 raw rows become 1).\nCompanion to the fuuz-plant-sim historian simulator (container historian-hf). Needs a device gateway with id sims-gateway on the plant-floor network.",
     "versionNotes": "0.1.0: devices simsEdgeHistorian (HTTP Client to QuestDB), simsEdgeIngestServer (HTTP Server :5744) + simsEdgeIngestClient; edge flow simsEdgeAggregate (every 5 min, bound to the gateway); Integration flow simsEdgeAggregateStore; System flow simsEdgeAggregateVolume; data models SimsEdgeAggregate and SimsEdgeAggregateBatch."
   }
 }

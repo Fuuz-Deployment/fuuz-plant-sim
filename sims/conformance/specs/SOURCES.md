@@ -1,9 +1,8 @@
 # Authoritative sources
 
 Every spec, schema or reference file the conformance suite checks against. A file vendored here records where it came
-from, the exact revision, its SHA-256 and its license. Documents whose license does not allow redistribution are
-**not** vendored: the entry gives the URL, the edition and the sections the tests cite, and the tests encode only the
-facts they check (field layouts, register addresses, enumerations), each with its section or table reference.
+from, the exact revision, its SHA-256 and its license. Standards whose license does not allow redistribution are
+**not** vendored: the entry gives the URL, the edition and the sections the tests cite. Vendor manuals are never used.
 
 | Area | Source | Revision | License | Vendored as | SHA-256 |
 |---|---|---|---|---|---|
@@ -12,15 +11,8 @@ facts they check (field layouts, register addresses, enumerations), each with it
 | i3x | OpenAPI 3.1 generated from https://github.com/cesmii/i3X/tree/1.0/demo/server by `i3x/gen-openapi.py`; paths and components identical to https://api.i3x.dev/v1/openapi.json (fetched 2026-12-01) | same | MIT | `specs/i3x/openapi.json` | 11bea2361f11cdbc6d1cc4daae6dcc8f071dc44cc5fd5a266b44b3c3594dd080 |
 | i3x | https://github.com/cesmii/i3X/blob/1.0/LICENSE | same | MIT | `specs/i3x/LICENSE` | 06676a6b8e1b06edf02b21179b381f018f6c1b2db47fad38d93f596f8142a15a |
 | i3x | https://github.com/cesmii/i3X/tree/1.0/conformance-tests (CESMII's own suite, run not vendored) | same | MIT | `.cache/i3X` (git clone) | — |
-| openprotocol | https://servaid.atlascopco.com/AssertWeb/en-US/AtlasCopco/Document/10268853/GetFile | Open Protocol Appendix for Power Focus 6000, release 2.8 Rev. 2 (valid from 2.8.14) | © Atlas Copco, all rights reserved | not vendored (`.cache/openprotocol/`) | 4d7d9eef9b98fb57ba2f4b1a5566f193808056535a52bd0bb2ea8edc04a8809c |
-| openprotocol | https://servaid.atlascopco.com/AssertWeb/en-US/AtlasCopco/Document/28551388/DownloadConvertedFileAsPdf | Open Protocol MT Focus 6000, Printed Matter 9839 0732 01, 2026-04-22 | © Atlas Copco, all rights reserved | not vendored (`.cache/openprotocol/`) | cce608eb27a7f80cc259cd86c168da7ecc666ef149e287c58a2c632819f1f4c8 |
-| openprotocol | Open Protocol Specification 9836 4415 01 (base spec), Atlas Copco customer portal only | cited by MID chapter, cross-checked against node-open-protocol 1.1.1 (R2.8.0) | © Atlas Copco | **not obtained**: [OPS] citations need checking against an official copy | — |
 | modbus | https://www.modbus.org/file/secure/modbusprotocolspecification.pdf | MODBUS Application Protocol Specification V1.1b3 | © Modbus Organization (free download, no redistribution grant) | not vendored (`.cache/modbus/`) | f80d0d7132fd035104c3f21b01026470e3310ca3d8d493d9a9737d0d32ad2eb1 |
 | modbus | https://www.modbus.org/file/secure/messagingimplementationguide.pdf | MODBUS Messaging on TCP/IP Implementation Guide V1.0b (2006-10-24) | © Modbus Organization | not vendored | 065d71170475642e82f370c648bf5135263cb20f61ce92c921add975fab6f669 |
-| modbus | https://se.my.site.com/ckmContent/sfc/servlet.shepherd/document/download/069Kj00000TH2DFIA1 (attachment on se.com FAQ FA234017) | PM556x Public Modbus Register List rev 1.4 (2022-04-05, PM5560 fw 4.1.8) | © Schneider Electric | not vendored | 312c48592d204d41a259743c6d94acb94dcc8d1ab2cb2f77522f7c8dccb2423b |
-| modbus | https://www.productinfo.schneider-electric.com/pm5500/595e2aa946e0fb0001f715da/PM5500%20user%20manual/English/HRB1684301-18.pdf | PM5500/5600/5700 user manual HRB1684301-18 (12/2025) | © Schneider Electric | not vendored | 5fc9be72ef9787001b38ea9fd41b6b52c77f0498acc66a4212f39eac05ce3e79 |
-| modbus | https://download.schneider-electric.com/files?p_Doc_Ref=DOCA0110EN&p_enDocType=User+guide&p_File_Name=DOCA0110EN-08.pdf | Link150 user guide DOCA0110EN-08 (05/2025) | © Schneider Electric | not vendored | 425d5e92f34baa5e3b02d261f25e511a8845b38a40cdf1acdd62562b920855a8 |
-| modbus | https://library.e.abb.com/public/d6a31af1808043ba8ef53980031041ea/EN_FENA01_11_21_UM_E_A4.pdf | FENA-01/-11/-21 user's manual 3AUA0000093568 Rev E (2018-03-14) | © ABB | not vendored | ca679a264cedad8c5020d5d63c94df5060574e1ea8dcff35fc6139e3124f637a |
 | sparkplug | https://github.com/eclipse-sparkplug/sparkplug/blob/v3.0.0/specification/src/main/asciidoc/chapters/Sparkplug_2_Principles.adoc | tag v3.0.0 @ 8b76877131203e88eaa9f5415e6a55f1a8470d74 | EPL-2.0 | `specs/sparkplug/Sparkplug_2_Principles.adoc` | 1c66e4efe10f81762ff98219784acd9481bef2edc808b9c35d7f412a469b2371 |
 | sparkplug | https://github.com/eclipse-sparkplug/sparkplug/blob/v3.0.0/specification/src/main/asciidoc/chapters/Sparkplug_4_Topics.adoc | same | EPL-2.0 | `specs/sparkplug/Sparkplug_4_Topics.adoc` | 1de99b28de79d4a1deb17ade9e5aaedb1d206097ddea49e8575b885495ef7e66 |
 | sparkplug | https://github.com/eclipse-sparkplug/sparkplug/blob/v3.0.0/specification/src/main/asciidoc/chapters/Sparkplug_5_Operational_Behavior.adoc | same | EPL-2.0 | `specs/sparkplug/Sparkplug_5_Operational_Behavior.adoc` | 7c7772189ec538e9b01b9020fa47a465333d98b905a6910e53800eb920c3d58a |

@@ -7,7 +7,7 @@
  *   node tools/fuuz-wire.mjs --teardown [--apply] remove exactly what this tool creates (ids starting sims.)
  *   node tools/fuuz-wire.mjs --emit <dir>       write the create mutations + variables as files, for a GraphQL
  *                                               console such as Fuuz's API Explorer (no tenant credentials needed)
- *   options: --only <device id[,id…]> --gateway <id> (default plant-sim-gateway)
+ *   options: --only <device id[,id…]> --gateway <id> (default sims-gateway)
  *
  * Five devices, the ones the gateway has drivers for (it has no S7 or MTConnect driver):
  *   simsFoodPlantOpcua (opcuaClient)  simsMesOpcua (opcuaClient)  simsLogixL83e (ethernetIpPlc)
@@ -29,6 +29,7 @@ import { extraDevices } from './fuuz-wire-extra.mjs';
 import { amrDevices } from './fuuz-wire-amr.mjs';
 import { omronDevices } from './fuuz-wire-omron.mjs';
 import { bmsDevices } from './fuuz-wire-bms.mjs';
+import { lineDevices } from './fuuz-wire-lines.mjs';
 import { modbusDevice, MODBUS_BLOCKS, modbusSubscription } from '../apps/ai-datacenter/fuuz/build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -41,7 +42,7 @@ const APPLY = has('--apply');
 const TEARDOWN = has('--teardown');
 const ONLY = opt('--only', null);
 const EMIT = opt('--emit', null);
-const GATEWAY = opt('--gateway', 'plant-sim-gateway');
+const GATEWAY = opt('--gateway', 'sims-gateway');
 const PREFIX = 'sims.';
 
 /* ── the plan ──────────────────────────────────────────────────────────────────────────────── */
@@ -148,6 +149,8 @@ DEVICES.push(...amrDevices(sub));
 DEVICES.push(...omronDevices(sub));
 /* the building management system simulator (tools/fuuz-wire-bms.mjs) */
 DEVICES.push(...bmsDevices(sub));
+/* the coil processing plant and the e-coat line (tools/fuuz-wire-lines.mjs) */
+DEVICES.push(...lineDevices(sub));
 
 /* dry-run checks against the running sims (host ports) */
 async function checkOpcua(port, nodeIds, resourcePath) {
@@ -218,7 +221,7 @@ async function main() {
   if (EMIT) {
     /* step 1: devices + gateway links (one document, executed in order); then one document per device's subscriptions */
     fs.mkdirSync(EMIT, { recursive: true });
-    const deviceRows = plan.map(({ d }) => ({ create: { id: d.id, name: d.name, deviceDriverId: d.driver, active: true, statusSyncIntervalSeconds: 60, description: `Equipment simulator (sims/, ${d.driver}); created by sims/tools/fuuz-wire.mjs for acceptance.`, configuration: d.configuration } }));
+    const deviceRows = plan.map(({ d }) => ({ create: { id: d.id, name: d.name, deviceDriverId: d.driver, active: true, statusSyncIntervalSeconds: 60, description: d.description || `Equipment simulator (sims/, ${d.driver}); created by sims/tools/fuuz-wire.mjs for acceptance.`, configuration: d.configuration } }));
     const linkRows = plan.map(({ d }) => ({ create: { id: `${GATEWAY}.${d.id}`, deviceGatewayId: GATEWAY, deviceId: d.id } }));
     const write = (name, doc, vars) => { fs.writeFileSync(path.join(EMIT, name + '.graphql'), doc + '\n'); fs.writeFileSync(path.join(EMIT, name + '.json'), JSON.stringify(vars) + '\n'); };
     write('01-devices-and-links', 'mutation($d:[DeviceCreatePayloadInput!]!,$l:[DeviceGatewayDeviceCreatePayloadInput!]!){ createDevice(payload:$d){ id } createDeviceGatewayDevice(payload:$l){ id } }', { d: deviceRows, l: linkRows });
@@ -260,7 +263,7 @@ async function main() {
   if (nullTopic.length) { await deleteIds('DeviceSubscription', nullTopic); log('deleted pre-existing null-topic rows:', nullTopic.join(', ')); }
   const manifest = [];
   for (const { d, subs } of plan) {
-    if (!exDevices.has(d.id)) { await createRows('Device', [{ id: d.id, name: d.name, deviceDriverId: d.driver, active: true, statusSyncIntervalSeconds: 60, description: `Equipment simulator (sims/, ${d.driver}); created by sims/tools/fuuz-wire.mjs for acceptance.`, configuration: d.configuration }]); log('created device', d.id); }
+    if (!exDevices.has(d.id)) { await createRows('Device', [{ id: d.id, name: d.name, deviceDriverId: d.driver, active: true, statusSyncIntervalSeconds: 60, description: d.description || `Equipment simulator (sims/, ${d.driver}); created by sims/tools/fuuz-wire.mjs for acceptance.`, configuration: d.configuration }]); log('created device', d.id); }
     const link = `${GATEWAY}.${d.id}`;
     if (!exLinks.has(link)) { await createRows('DeviceGatewayDevice', [{ id: link, deviceGatewayId: GATEWAY, deviceId: d.id }]); log('created link', link); }
     const todo = subs.map(s => s.row).filter(r => !exSubs.has(r.id));

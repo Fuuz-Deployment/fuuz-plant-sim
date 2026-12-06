@@ -1,21 +1,32 @@
 <#
   Fuuz equipment simulator installer for Windows 10 / 11.
 
-  Installs one simulator and its own Fuuz device gateway in Docker, then opens the simulator's
-  "Connect to Fuuz" page in the browser. Safe to run again: it picks up where it left off (after a
-  restart, for example) and updates an installed simulator to the current images.
+  Installs simulators in Docker, all sharing one Fuuz device gateway (sims-gateway), then opens the
+  simulator's "Connect to Fuuz" page in the browser. Safe to run again: it picks up where it left off
+  (after a restart, for example) and updates an installed simulator to the current images.
 
-    install.ps1 -Sim enip-logix                 install (or update) the ControlLogix simulator
-    install.ps1 -Sim enip-logix -Uninstall      stop and remove it (keeps the gateway pairing unless -RemoveData)
+    install.ps1 -Sim enip-logix                 install (or update) the ControlLogix simulator (and the gateway, the first time)
+    install.ps1 -Sim enip-logix -Reset          put the simulator back to its first-start settings (the gateway stays paired)
+    install.ps1 -Sim historian -WipeData        delete the data a simulator's database holds (it starts again empty; settings kept)
+    install.ps1 -Sim enip-logix -Uninstall      stop and remove it (keeps its settings unless -RemoveData)
+    install.ps1 -Sim all -Uninstall -RemoveData -RemoveImages
+                                                remove every simulator and the gateway, their data and their images (start over)
+    install.ps1 -Sim gateway                    install (or repair) only the shared gateway
+    install.ps1 -UpdateGateway                  pull the latest Fuuz gateway (it never updates itself in Docker)
+    install.ps1 -Status                         what is installed and running
     install.ps1 -List                           the simulators you can install
+
+  -Sim also takes 'all' (every installed simulator) with -Reset, -WipeData and -Uninstall. -RemoveImages also frees the disk
+  space of the images (several GB with many simulators). Resetting or removing the gateway's data unpairs it.
 
   One-liner (what the Fuuz Marketplace shows), from a normal PowerShell window:
     & ([scriptblock]::Create((irm https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.ps1))) -Sim enip-logix
 
   What it does, in order: checks Windows, virtualization, memory, disk and ports; installs WSL 2 and
   Docker Desktop only if no Docker engine is found (asks first; may need one restart, after which it
-  continues by itself); downloads the simulator's compose file to %LOCALAPPDATA%\FuuzSims\<sim>; starts
-  the simulator and gateway; adds a Start menu shortcut; opens http://localhost:<port>/#connect.
+  continues by itself); starts the shared gateway (%LOCALAPPDATA%\FuuzSims\gateway) if it is not running;
+  downloads the simulator's compose file to %LOCALAPPDATA%\FuuzSims\<sim>; starts the simulator; adds
+  Start menu shortcuts; opens http://localhost:<port>/#connect.
   A log is written to %LOCALAPPDATA%\FuuzSims\install.log.
 #>
 [CmdletBinding()]
@@ -23,29 +34,85 @@ param(
   [string]$Sim,
   [switch]$Uninstall,
   [switch]$RemoveData,
+  [switch]$RemoveImages,
+  [switch]$Reset,
+  [switch]$WipeData,               # empty the simulator's database volumes (compose label fuuz.sims.database-volumes)
+  [switch]$UpdateGateway,
+  [switch]$Status,
   [switch]$List,
   [switch]$Yes,                    # do not ask (unattended); Docker Desktop's license is still shown
   [switch]$NoBrowser,
   [string]$BaseUrl = 'https://github.com/csFuuz/fuuz-simulators/releases/latest/download',
-  [string]$ComposeFile             # use a local compose file instead of downloading one (testing)
+  [string]$ComposeFile,            # use a local simulator compose file instead of downloading one (testing)
+  [string]$GatewayComposeFile,     # use a local gateway compose file instead of downloading one (testing)
+  [string]$BrokerComposeFile       # use a local broker compose file instead of downloading one (testing)
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
+# Run as a scriptblock (the one-liner), `exit` would close the user's own PowerShell window, and with it the output. So the
+# one-liner runs this script again as a file in a child PowerShell, in the same window, and returns its exit code.
+if (-not $PSCommandPath -and -not $env:FUUZ_SIMS_CHILD) {
+  $tmp = Join-Path $env:TEMP 'FuuzSims-install.ps1'
+  Set-Content -Path $tmp -Value $MyInvocation.MyCommand.ScriptBlock.ToString() -Encoding UTF8
+  $pass = @()
+  foreach ($k in $PSBoundParameters.Keys) {
+    $v = $PSBoundParameters[$k]
+    if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v) { $pass += "-$k" } } else { $pass += "-$k"; $pass += "$v" }
+  }
+  $env:FUUZ_SIMS_CHILD = '1'
+  try { & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $tmp @pass } finally { Remove-Item Env:FUUZ_SIMS_CHILD -ErrorAction SilentlyContinue }
+  $global:LASTEXITCODE = $LASTEXITCODE
+  return
+}
+if ($Sim) { $Sim = $Sim.ToLower() }
+
 # ── the simulators ─────────────────────────────────────────────────────────────────────────────
 # ui: the simulator UI port (the Connect page); ports: every host port the compose publishes;
 # short: the name in its Windows launcher, Install-<short>.cmd
 $Sims = [ordered]@{
-  'enip-logix' = @{ Title = 'Allen-Bradley ControlLogix (EtherNet/IP)'; Ui = 7031; Ports = @(7031, 7032, 44818, 44819, 5931); Short = 'ControlLogix' }
-  'bms-building' = @{ Title = 'Building management system (Modbus TCP + OPC UA)'; Ui = 7111; Ports = @(7111, 5611, 4911, 5911); Short = 'BMS' }
+  'ai-datacenter' = @{ Title = 'AI data center (GB200 NVL72 pod)'; Ui = 7081; Ports = @(7081, 5581, 9481, 9491, 8481, 6881); Short = 'AIDataCenter' }
+  'bms-building' = @{ Title = 'Building management system (Modbus TCP + OPC UA)'; Ui = 7111; Ports = @(7111, 5611, 4911); Short = 'BMS' }
+  'coil-line' = @{ Title = 'Steel coil processing line (OPC UA)'; Ui = 7131; Ports = @(7131, 4850, 4851); Short = 'CoilLine' }
+  'ecoat-line' = @{ Title = 'E-coat paint line (OPC UA)'; Ui = 7132; Ports = @(7132, 4870); Short = 'EcoatLine' }
+  'enip-cheese' = @{ Title = 'Cheese plant (ControlLogix EtherNet/IP)'; Ui = 7092; Ports = @(7092, 44892); Short = 'CheesePlant' }
+  'enip-logix' = @{ Title = 'Allen-Bradley ControlLogix (EtherNet/IP)'; Ui = 7031; Ports = @(7031, 7032, 44818, 44819); Short = 'ControlLogix' }
+  'historian' = @{ Title = 'Plant historian (QuestDB)'; Ui = 9124; Ports = @(9124, 8824, 9224, 7124, 7127); Short = 'Historian'; Health = '/'; Open = '/' }
+  'i3x-packaging' = @{ Title = 'i3X packaging line (CESMII i3X)'; Ui = 7071; Ports = @(7071, 8071); Short = 'i3XPackaging' }
+  'modbus-distillery' = @{ Title = 'Bourbon distillery (Modbus TCP)'; Ui = 7093; Ports = @(7093, 5593); Short = 'Distillery' }
+  'modbus-energy' = @{ Title = 'Energy meters and drive (Modbus TCP)'; Ui = 7065; Ports = @(7065, 5565, 7066, 5566); Short = 'Energy' }
+  'modbus-fanuc-robot' = @{ Title = 'FANUC robot (Modbus TCP)'; Ui = 7061; Ports = @(7061, 5502); Short = 'FanucRobot' }
+  'mqtt-amr-fleet' = @{ Title = 'AMR fleet (VDA 5050 over MQTT)'; Ui = 7053; Ports = @(7053, 8053); Short = 'AMRFleet'; Needs = @('broker') }
+  'mqtt-auto-plant' = @{ Title = 'Automotive assembly plant (MQTT)'; Ui = 7094; Ports = @(1885, 7094); Short = 'AutoPlant' }
+  'mqtt-factory' = @{ Title = 'MQTT factory (Sparkplug B, UNS)'; Ui = 7051; Ports = @(7051); Short = 'MqttFactory'; Needs = @('broker') }
+  'mtconnect-cnc' = @{ Title = 'CNC machines (MTConnect)'; Ui = 7021; Ports = @(7021, 5021, 7022, 5022, 7023, 5023, 7024, 5024); Short = 'MTConnectCNC' }
+  'omron-nx' = @{ Title = 'Omron NX / NJ / CP2E (OPC UA + Modbus TCP)'; Ui = 7045; Ports = @(7045, 5545, 4945, 7046, 5546); Short = 'Omron' }
+  'opcua-aerospace' = @{ Title = 'Aerostructures plant (OPC UA)'; Ui = 7091; Ports = @(7091, 4891); Short = 'Aerospace' }
+  'opcua-food-plant' = @{ Title = 'Food plant (OPC UA)'; Ui = 7011; Ports = @(7011, 4841); Short = 'FoodPlant' }
+  'opcua-mes' = @{ Title = 'MES (OPC UA)'; Ui = 7012; Ports = @(7012, 4842); Short = 'MES' }
+  'openprotocol-torque' = @{ Title = 'Torque controller (Open Protocol)'; Ui = 7101; Ports = @(7101, 4545); Short = 'Torque' }
+  's7-siemens' = @{ Title = 'Siemens S7 PLCs (S7comm + OPC UA)'; Ui = 7041; Ports = @(7041, 102, 4941, 7042, 10242, 4942); Short = 'SiemensS7' }
+  'sap-ecc' = @{ Title = 'SAP ECC 6.0'; Ui = 7121; Ports = @(7121, 8121, 3321); Short = 'SAPECC' }
+  'sap-odata-mock' = @{ Title = 'SAP Gateway OData (production orders)'; Ui = 8122; Ports = @(8122); Short = 'SAPOData'; Health = '/health'; Open = '/sap/opu/odata/sap/ZPP_PRODORD_SRV/$metadata' }
+  'sap-s4hana' = @{ Title = 'SAP S/4HANA'; Ui = 7123; Ports = @(7123, 8123); Short = 'SAPS4HANA' }
+  'zpl-printer' = @{ Title = 'ZPL label printer'; Ui = 7126; Ports = @(7126, 9126); Short = 'ZPLPrinter' }
 }
+
+# ── the shared gateway (gateway.compose.yml): the Fuuz device gateway, its console and its proxy ──
+$GatewayPort = if ($env:GATEWAY_PORT) { [int]$env:GATEWAY_PORT } else { 5990 }
+$ConsolePort = if ($env:CONSOLE_PORT) { [int]$env:CONSOLE_PORT } else { 4860 }
+$Gw = @{ Title = 'Fuuz sims gateway'; Project = 'fuuz-sims-gateway'; Ports = @($GatewayPort, $ConsolePort)
+         Url = "http://localhost:$GatewayPort"; Console = "http://localhost:$ConsolePort/ui" }
+# the shared MQTT broker (broker.compose.yml), started with the first simulator that needs it (Needs = 'broker')
+$Broker = @{ Title = 'Plant-floor MQTT broker'; Project = 'fuuz-sims-broker'; Ports = @(1883, 9001) }
 
 $Root = Join-Path $env:LOCALAPPDATA 'FuuzSims'
 $Log = Join-Path $Root 'install.log'
 $ResumeKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
 $ResumeName = 'FuuzSimsInstall'
+$Menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Fuuz Simulators'
 
 function Say([string]$m) { Write-Host $m }
 function Step([string]$m) { Write-Host ''; Write-Host "==> $m" -ForegroundColor Cyan }
@@ -66,24 +133,33 @@ function Ask([string]$q, [bool]$default = $true) {
   if ([string]::IsNullOrWhiteSpace($a)) { return $default }
   return $a.Trim().ToLower().StartsWith('y')
 }
+function Done { try { Stop-Transcript | Out-Null } catch { }; exit 0 }
+# run a native command with its error output hidden. Windows PowerShell 5.1 turns redirected error output into a
+# terminating error under $ErrorActionPreference = 'Stop', so it is relaxed for the call; $LASTEXITCODE is kept.
+function Quiet {
+  $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { $exe, $rest = $args; & $exe @rest 2>$null } finally { $ErrorActionPreference = $eap }
+}
 
 if ($List) {
-  foreach ($k in $Sims.Keys) { Say ("  {0,-14} {1}" -f $k, $Sims[$k].Title) }
+  foreach ($k in $Sims.Keys) { Say ("  {0,-16} {1}" -f $k, $Sims[$k].Title) }
+  Say ("  {0,-16} {1} (installed with the first simulator)" -f 'gateway', $Gw.Title)
   exit 0
 }
-if (-not $Sim) { Say 'Which simulator? Run with -Sim <name>. -List shows them.'; exit 2 }
-if (-not $Sims.Contains($Sim)) { Say "Unknown simulator '$Sim'. -List shows them."; exit 2 }
-$Info = $Sims[$Sim]
-$Dir = Join-Path $Root $Sim
-$Project = "fuuz-sim-$Sim"
-$Url = "http://localhost:$($Info.Ui)/#connect"
-$Shortcut = Join-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'Fuuz Simulators') (($Info.Title -replace '[\\/:*?"<>|]', '-') + '.url')
+$Action = if ($UpdateGateway) { 'update-gateway' } elseif ($Status) { 'status' } elseif ($Uninstall) { 'uninstall' } elseif ($Reset) { 'reset' } elseif ($WipeData) { 'wipe-data' } else { 'install' }
+if ($Action -in 'install', 'uninstall', 'reset', 'wipe-data') {
+  if (-not $Sim) { Say 'Which simulator? Run with -Sim <name>. -List shows them.'; exit 2 }
+  if ($Action -eq 'wipe-data' -and $Sim -in 'gateway', 'broker') { Say "-WipeData is for a simulator (or all). The gateway's queue is in its console: $Sim keeps no database."; exit 2 }
+  $ok = $Sims.Contains($Sim) -or ($Sim -eq 'all' -and $Action -ne 'install') -or $Sim -eq 'gateway' -or ($Sim -eq 'broker' -and $Action -ne 'install')
+  if (-not $ok) { Say "Unknown simulator '$Sim'. -List shows them."; exit 2 }
+}
 
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 try { Start-Transcript -Path $Log -Append | Out-Null } catch { }
 
 Write-Host ''
-Write-Host "  Fuuz equipment simulator: $($Info.Title)" -ForegroundColor White
+$heading = if ($Sims.Contains($Sim)) { "Fuuz equipment simulator: $($Sims[$Sim].Title)" } else { 'Fuuz equipment simulators' }
+Write-Host "  $heading" -ForegroundColor White
 Write-Host '  ------------------------------------------------------------'
 
 # ── docker helpers ─────────────────────────────────────────────────────────────────────────────
@@ -93,7 +169,7 @@ function Add-DockerPath { if ((Test-Path $DockerBin) -and ($env:Path -notlike "*
 function Test-DockerCli { Add-DockerPath; return [bool](Get-Command docker -ErrorAction SilentlyContinue) }
 function Test-DockerEngine {
   if (-not (Test-DockerCli)) { return $false }
-  $null = & docker version --format '{{.Server.Version}}' 2>$null
+  $null = Quiet docker version --format '{{.Server.Version}}'
   return ($LASTEXITCODE -eq 0)
 }
 function Wait-DockerEngine([int]$seconds = 300) {
@@ -107,33 +183,283 @@ function Wait-DockerEngine([int]$seconds = 300) {
   Write-Host ''
   return $false
 }
-function Invoke-Compose([string[]]$a) {
-  & docker compose -p $Project -f (Join-Path $Dir 'docker-compose.yml') @a
+function Need-Docker { if (-not (Test-DockerEngine)) { Fail 'Docker is not running. Start Docker Desktop, wait for "Engine running", and try again.' } }
+
+# a compose project: the gateway, or one simulator
+function Get-Project([string]$id) {
+  if ($id -eq 'gateway') {
+    return @{ Id = 'gateway'; Title = $Gw.Title; Name = $Gw.Project; Dir = (Join-Path $Root 'gateway'); Asset = 'gateway.compose.yml'; Local = $GatewayComposeFile; Ports = $Gw.Ports
+              Shortcuts = @(@{ Name = 'Fuuz sims gateway'; Url = $Gw.Url }, @{ Name = 'Fuuz sims gateway console'; Url = $Gw.Console }) }
+  }
+  if ($id -eq 'broker') {
+    return @{ Id = 'broker'; Title = $Broker.Title; Name = $Broker.Project; Dir = (Join-Path $Root 'broker'); Asset = 'broker.compose.yml'; Local = $BrokerComposeFile; Ports = $Broker.Ports; Shortcuts = @() }
+  }
+  $i = $Sims[$id]
+  # Health / Open: for the few without the simulator UI (its Connect to Fuuz page) on Ui
+  $health = if ($i.Health) { $i.Health } else { '/api/health' }
+  $open = if ($i.Open) { $i.Open } else { '/#connect' }
+  return @{ Id = $id; Title = $i.Title; Name = "fuuz-sim-$id"; Dir = (Join-Path $Root $id); Asset = "$id.compose.yml"; Local = $ComposeFile; Ports = $i.Ports; Ui = $i.Ui
+            Health = "http://localhost:$($i.Ui)$health"; Connect = -not $i.Open; Needs = @($i.Needs | Where-Object { $_ })
+            Shortcuts = @(@{ Name = ($i.Title -replace '[\\/:*?"<>|]', '-'); Url = "http://localhost:$($i.Ui)$open" }) }
+}
+function Get-Shared { return @('broker', 'gateway') }       # removed after the simulators, in this order
+# the shared projects the installed simulators still need
+function Get-Needed { return @(Get-Installed | ForEach-Object { $Sims[$_].Needs } | Where-Object { $_ } | Sort-Object -Unique) }
+# start a shared project (the gateway, the broker) unless it is already running
+function Start-Shared([string]$id, [string]$what) {
+  $sp = Get-Project $id
+  if ((Test-Path (Join-Path $sp.Dir 'docker-compose.yml')) -and (Test-Running $sp) -and -not (Test-Stopped $sp)) { Step $sp.Title; Ok 'running'; return $false }
+  Step "Starting the $what"
+  Test-Ports $sp
+  Get-Compose $sp                     # the current stack definition (a failed or older install may have left another)
+  Ensure-Network
+  Start-Project $sp
+  if ($sp.Shortcuts.Count) { Add-Shortcuts $sp }
+  return $true
+}
+function Compose($p, [string[]]$a) {
+  & docker compose -p $p.Name -f (Join-Path $p.Dir 'docker-compose.yml') @a | Out-Host    # shown, never a function's result
   if ($LASTEXITCODE -ne 0) { throw "docker compose $($a -join ' ') failed (exit $LASTEXITCODE)" }
+}
+function Get-Label($p) { "label=com.docker.compose.project=$($p.Name)" }
+function Test-Running($p) { return (@(& docker ps -q --filter (Get-Label $p)).Count -gt 0) }
+# a container of the project that is not running (after a Docker restart, say): the stack needs `up` again
+function Test-Stopped($p) { return (@(& docker ps -aq --filter (Get-Label $p) --filter status=exited --filter status=created --filter status=dead).Count -gt 0) }
+function Get-Installed { return @($Sims.Keys | Where-Object { (Test-Path (Join-Path (Join-Path $Root $_) 'docker-compose.yml')) -or @(& docker ps -aq --filter "label=com.docker.compose.project=fuuz-sim-$_").Count }) }
+# the image ids a project's containers run, to remove the ones an update or uninstall leaves behind
+function Get-ProjectImages($p) {
+  $c = @(& docker ps -aq --filter (Get-Label $p))
+  if (-not $c.Count) { return @() }
+  return @(& docker inspect -f '{{.Image}}' @c | Sort-Object -Unique)    # the image id each container runs, not its tag
+}
+function Remove-Images([string[]]$ids) {
+  $freed = 0
+  foreach ($id in ($ids | Sort-Object -Unique)) {
+    $size = Quiet docker image inspect -f '{{.Size}}' $id
+    $null = Quiet docker image rm $id      # refused while another container still uses it: fine
+    if ($LASTEXITCODE -eq 0 -and $size) { $freed += [int64]$size }
+  }
+  return $freed
+}
+# the volumes a project keeps database data in: a service names them in its label fuuz.sims.database-volumes
+# (comma separated compose volume names), so a simulator added later only needs the label
+function Get-DatabaseVolumes($p) {
+  $out = @()
+  foreach ($c in @(& docker ps -aq --filter (Get-Label $p))) {
+    $labels = (& docker inspect -f '{{json .Config.Labels}}' $c) | ConvertFrom-Json
+    $v = $labels.'fuuz.sims.database-volumes'
+    if ($v) { $out += @($v -split ',' | ForEach-Object { "$($p.Name)_$($_.Trim())" } | Where-Object { $_ -notmatch '_$' }) }
+  }
+  return @($out | Sort-Object -Unique)
+}
+# the sign-in a simulator's own page asks for (a database console, say): its compose label fuuz.sims.sign-in
+function Get-SignIn($p) {
+  $f = Join-Path $p.Dir 'docker-compose.yml'
+  if (-not (Test-Path $f)) { return $null }
+  $m = Select-String -Path $f -Pattern '^\s*fuuz\.sims\.sign-in:\s*"?([^"]+?)"?\s*$' | Select-Object -First 1
+  if ($m) { return $m.Matches[0].Groups[1].Value }
+  return $null
+}
+# bytes in a volume (read through a throwaway busybox, the image the gateway stack already has)
+function Get-VolumeSize([string]$v) {
+  $k = Quiet docker run --rm -v "$($v):/v:ro" busybox:1.37 du -sk /v
+  if ($LASTEXITCODE -eq 0 -and "$k" -match '^(\d+)') { return [int64]$Matches[1] * 1KB }
+  return [int64]0
+}
+function Format-Size([int64]$b) { if ($b -ge 1GB) { '{0:N1} GB' -f ($b / 1GB) } else { '{0:N0} MB' -f ($b / 1MB) } }
+
+function Get-Compose($p) {
+  New-Item -ItemType Directory -Force -Path $p.Dir | Out-Null
+  $compose = Join-Path $p.Dir 'docker-compose.yml'
+  if ($p.Local) { Copy-Item -Force $p.Local $compose }
+  else {
+    try { Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$($p.Asset)" -OutFile "$compose.download"; Move-Item -Force "$compose.download" $compose }
+    catch { Remove-Item -Force "$compose.download" -ErrorAction SilentlyContinue; Fail "Could not download $BaseUrl/$($p.Asset) : $($_.Exception.Message). Check the internet connection (and proxy) and try again." }
+  }
+  Ok $compose
+}
+function Test-Ports($p) {
+  if (Test-Running $p) { Ok ("in use by this install: " + ($p.Ports -join ', ')); return }
+  $busy = @($p.Ports | Where-Object { Get-NetTCPConnection -State Listen -LocalPort $_ -ErrorAction SilentlyContinue })
+  if ($busy.Count) { Fail ("Port(s) $($busy -join ', ') are already in use on this computer. Stop whatever uses them (an older simulator or gateway?) and run this installer again.") }
+  Ok ("free: " + ($p.Ports -join ', '))
+}
+function Wait-Http([string]$url, [string]$what, [int]$tries = 60) {
+  Write-Host -NoNewline "    waiting for $what"
+  for ($i = 0; $i -lt $tries; $i++) {
+    # any HTTP answer below 500 counts (a sign-in page too), read from the headers alone: QuestDB's / holds the connection
+    # open, so Invoke-WebRequest (which reads the whole body, and throws on a 4xx) never sees it
+    $code = 0; $req = [System.Net.HttpWebRequest]::Create($url); $req.Timeout = 3000; $req.AllowAutoRedirect = $false
+    try { $res = $req.GetResponse(); $code = [int]$res.StatusCode }
+    catch [System.Net.WebException] { if ($_.Exception.Response) { $code = [int]$_.Exception.Response.StatusCode } }
+    catch { }
+    finally { $req.Abort() }
+    if ($code -gt 0 -and $code -lt 500) { Write-Host ''; return $true }
+    Write-Host -NoNewline '.'
+    Start-Sleep -Seconds 2
+  }
+  Write-Host ''
+  return $false
+}
+function Add-Shortcuts($p) {
+  New-Item -ItemType Directory -Force -Path $Menu | Out-Null
+  foreach ($s in $p.Shortcuts) { Set-Content -Path (Join-Path $Menu "$($s.Name).url") -Value "[InternetShortcut]`r`nURL=$($s.Url)`r`n" -Encoding ASCII }
+  Ok ("Start menu: Fuuz Simulators > " + (($p.Shortcuts | ForEach-Object { $_.Name }) -join ', '))
+}
+function Remove-Shortcuts($p) {
+  foreach ($s in $p.Shortcuts) { Remove-Item -Force (Join-Path $Menu "$($s.Name).url") -ErrorAction SilentlyContinue }
+  if (-not (Get-ChildItem $Menu -ErrorAction SilentlyContinue)) { Remove-Item $Menu -ErrorAction SilentlyContinue }
+}
+function Ensure-Network {
+  $null = Quiet docker network inspect plant-floor
+  if ($LASTEXITCODE -ne 0) {
+    $null = Quiet docker network create --subnet 172.30.0.0/24 plant-floor
+    if ($LASTEXITCODE -ne 0) { $null = Quiet docker network inspect plant-floor }    # created by another installer meanwhile?
+    if ($LASTEXITCODE -ne 0) { Fail 'Could not create the Docker network plant-floor (172.30.0.0/24). Another network may use that range: docker network ls' }
+    Ok 'network plant-floor created'
+  } else { Ok 'network plant-floor' }
+}
+
+# start (or update) a project: compose up, then drop the images the old containers ran
+function Start-Project($p) {
+  $before = Get-ProjectImages $p
+  try { Compose $p @('up', '-d', '--remove-orphans') } catch { Fail $_.Exception.Message }
+  $now = Get-ProjectImages $p
+  $old = @($before | Where-Object { $now -notcontains $_ })
+  if ($old.Count) { $f = Remove-Images $old; if ($f) { Ok "removed the previous images ($(Format-Size $f))" } }
+}
+
+function Remove-Project($p, [bool]$data, [bool]$images) {
+  Step "Removing $($p.Title)"
+  $imgs = Get-ProjectImages $p
+  if (Test-Path (Join-Path $p.Dir 'docker-compose.yml')) { try { Compose $p @('down', '--remove-orphans') } catch { Warn $_.Exception.Message } }
+  # by the compose project label too, so this works when the install folder is already gone (an earlier uninstall)
+  $left = @(& docker ps -aq --filter (Get-Label $p))
+  if ($left.Count) { & docker rm -f @left | Out-Null }
+  Ok 'containers removed'
+  if ($data) {
+    $vols = @(& docker volume ls -q --filter (Get-Label $p))
+    if ($vols.Count) { & docker volume rm @vols | Out-Null }
+    if ($p.Id -eq 'gateway') { Ok 'gateway pairing deleted (pair it again after the next install)' } elseif ($p.Id -eq 'broker') { Ok 'retained broker messages deleted' } else { Ok 'simulator settings deleted' }
+  } elseif ($p.Id -eq 'gateway') { Say '    The gateway pairing is kept (Docker volumes). -RemoveData deletes it.' }
+  else { Say '    The simulator settings are kept (Docker volumes). -RemoveData deletes them.' }
+  if ($images) { $f = Remove-Images $imgs; Ok "images removed ($(Format-Size $f) freed)" }
+  Remove-Item -Recurse -Force $p.Dir -ErrorAction SilentlyContinue
+  Remove-Shortcuts $p
+}
+
+# ── status ─────────────────────────────────────────────────────────────────────────────────────
+if ($Action -eq 'status') {
+  Need-Docker
+  foreach ($id in @('gateway', 'broker') + @($Sims.Keys)) {
+    $p = Get-Project $id
+    $rows = @(& docker ps -a --filter (Get-Label $p) --format '{{.State}} {{.Names}}' | Where-Object { $_ -notmatch '-(init|[a-z-]*sysctl)-[0-9]+$' })   # not the one-shot setup containers
+    if (-not $rows.Count) { if ($id -eq 'gateway') { Say ("  {0,-16} not installed" -f $id) }; continue }
+    $up = @($rows | Where-Object { $_ -like 'running *' }).Count
+    $where = switch ($id) { 'gateway' { "$($Gw.Url)  console $($Gw.Console)" } 'broker' { 'mqtt://localhost:1883' } default { $p.Shortcuts[0].Url } }
+    Say ("  {0,-16} {1}/{2} running   {3}" -f $id, $up, $rows.Count, $where)
+    $db = @(Get-DatabaseVolumes $p)
+    $si = Get-SignIn $p
+    if ($si) { Say ("  {0,-16} sign in: {1}" -f '', $si) }
+    if ($db.Count) { $b = 0; foreach ($v in $db) { $b += Get-VolumeSize $v }; Say ("  {0,-16} database {1} (-Sim {2} -WipeData empties it)" -f '', (Format-Size $b), $id) }
+  }
+  $imgs = @(& docker images --format '{{.Repository}}:{{.Tag}}  {{.Size}}' | Where-Object { $_ -match 'plant-sim-|native-app-device-gateway' })
+  if ($imgs.Count) { Say ''; Say '  images:'; $imgs | ForEach-Object { Say "    $_" } }
+  Done
+}
+
+# ── update the gateway (Docker images never update themselves) ─────────────────────────────────
+if ($Action -eq 'update-gateway') {
+  Need-Docker
+  $p = Get-Project 'gateway'
+  Step 'Updating the Fuuz sims gateway'
+  Get-Compose $p                       # the current stack definition too (console, proxy)
+  Ensure-Network
+  $img = (& docker compose -p $p.Name -f (Join-Path $p.Dir 'docker-compose.yml') config --images | Where-Object { $_ -match 'device-gateway' } | Select-Object -First 1)
+  $was = Quiet docker image inspect -f '{{.Id}}' $img
+  $before = Get-ProjectImages $p
+  try { Compose $p @('pull') } catch { Fail $_.Exception.Message }
+  $now = Quiet docker image inspect -f '{{.Id}}' $img
+  if ($was -and $was -ne $now) {
+    # the drivers volume holds the old image's drivers, and a named volume is only filled from the image when empty
+    try { Compose $p @('rm', '-sf', 'console', 'gateway') } catch { Warn $_.Exception.Message }
+    $null = Quiet docker volume rm "$($p.Name)_gateway-drivers"
+    Ok 'new gateway version: its drivers are refreshed'
+  } elseif ($was) { Ok 'the gateway image is already the latest' }
+  Start-Project $p
+  $old = @($before | Where-Object { (Get-ProjectImages $p) -notcontains $_ })
+  if ($old.Count) { $null = Remove-Images $old }
+  if (-not (Wait-Http $Gw.Url 'the gateway')) { Fail "The gateway did not answer on $($Gw.Url). See: docker compose -p $($p.Name) logs gateway" }
+  Ok "gateway running: $($Gw.Url) (the pairing is kept)"
+  Done
 }
 
 # ── uninstall ──────────────────────────────────────────────────────────────────────────────────
-if ($Uninstall) {
-  Step "Removing $($Info.Title)"
-  if (Test-DockerEngine) {
-    if (Test-Path (Join-Path $Dir 'docker-compose.yml')) { Invoke-Compose @('down', '--remove-orphans') }
-    # by the compose project label too, so this works when the install folder is already gone (an earlier uninstall)
-    $label = "label=com.docker.compose.project=$Project"
-    $left = @(& docker ps -aq --filter $label)
-    if ($left.Count) { & docker rm -f @left | Out-Null }
-    Ok 'containers removed'
-    if ($RemoveData) {
-      $vols = @(& docker volume ls -q --filter $label)
-      if ($vols.Count) { & docker volume rm @vols | Out-Null }
-      Ok 'gateway pairing and simulator settings deleted'
-    } else { Say '    The gateway pairing and simulator settings are kept (Docker volumes). -RemoveData deletes them.' }
-  } else { Warn 'Docker is not running: nothing to stop' }
-  Remove-Item -Recurse -Force $Dir -ErrorAction SilentlyContinue
-  Remove-Item -Force $Shortcut -ErrorAction SilentlyContinue
-  if (-not (Get-ChildItem (Split-Path $Shortcut) -ErrorAction SilentlyContinue)) { Remove-Item (Split-Path $Shortcut) -ErrorAction SilentlyContinue }
+if ($Action -eq 'uninstall') {
+  if (-not (Test-DockerEngine)) { Warn 'Docker is not running: nothing to stop' }
+  else {
+    $ids = if ($Sim -eq 'all') { @(Get-Installed) + @(Get-Shared) } else { @($Sim) }
+    if ($Sim -eq 'gateway' -and (Get-Installed).Count) { Warn "Simulators still use the gateway: $((Get-Installed) -join ', '). They keep running but cannot reach Fuuz." }
+    if ($Sim -eq 'broker' -and (Get-Needed) -contains 'broker') { Warn 'Installed simulators still publish to the broker; they keep running but their MQTT data stops.' }
+    foreach ($id in $ids) {
+      $p = Get-Project $id
+      $there = (Test-Path $p.Dir) -or @(& docker ps -aq --filter (Get-Label $p)).Count
+      if ($there -or $Sim -ne 'all') { Remove-Project $p $RemoveData.IsPresent $RemoveImages.IsPresent }
+    }
+    # a simulator's uninstall leaves the broker if no other installed simulator needs it, so remove it too
+    if ($Sims.Contains($Sim) -and $Sims[$Sim].Needs -and (Get-Needed) -notcontains 'broker' -and (Test-Path (Get-Project 'broker').Dir)) {
+      Remove-Project (Get-Project 'broker') $RemoveData.IsPresent $RemoveImages.IsPresent
+    }
+    if (-not $RemoveImages -and $Sim -eq 'all') { Say '    The images are kept (faster to reinstall). -RemoveImages deletes them.' }
+  }
   Ok 'removed'
-  try { Stop-Transcript | Out-Null } catch { }
-  exit 0
+  Done
+}
+
+# ── reset ──────────────────────────────────────────────────────────────────────────────────────
+if ($Action -eq 'reset') {
+  Need-Docker
+  $ids = if ($Sim -eq 'all') { @(Get-Installed) } else { @($Sim) }
+  if ($Sim -eq 'gateway' -and -not (Ask 'Reset the gateway? This deletes its pairing, queue and proxy settings; pair it again in Fuuz afterwards.' $false)) { Done }
+  foreach ($id in $ids) {
+    $p = Get-Project $id
+    if (-not (Test-Path (Join-Path $p.Dir 'docker-compose.yml'))) { Warn "$id is not installed"; continue }
+    Step "Resetting $($p.Title)"
+    try { Compose $p @('down', '-v', '--remove-orphans') } catch { Fail $_.Exception.Message }
+    Ensure-Network
+    Start-Project $p
+    $url = switch ($id) { 'gateway' { $Gw.Url } 'broker' { $null } default { $p.Health } }
+    if ($url -and -not (Wait-Http $url $id)) { Fail "$id did not come back. See: docker compose -p $($p.Name) logs" }
+    Ok 'back to its first-start settings'
+  }
+  if ($Sim -eq 'all') { Say '    The gateway was not reset (it stays paired). -Sim gateway -Reset unpairs it.' }
+  Done
+}
+
+# ── wipe a simulator's database (when it has grown too big) ────────────────────────────────────
+if ($Action -eq 'wipe-data') {
+  Need-Docker
+  $ids = if ($Sim -eq 'all') { @(Get-Installed) } else { @($Sim) }
+  $any = $false
+  foreach ($id in $ids) {
+    $p = Get-Project $id
+    if (-not (Test-Path (Join-Path $p.Dir 'docker-compose.yml'))) { Warn "$id is not installed"; continue }
+    $vols = @(Get-DatabaseVolumes $p)
+    if (-not $vols.Count) { if ($Sim -ne 'all') { Say "    $($p.Title) keeps no database: nothing to wipe. (-Reset puts it back to its first-start settings.)" }; continue }
+    $any = $true
+    $size = [int64]0; foreach ($v in $vols) { $size += Get-VolumeSize $v }
+    Step "Wiping the database of $($p.Title) ($(Format-Size $size))"
+    if (-not (Ask "Delete everything its database holds? It starts again empty; its settings are kept." $true)) { Say '    Skipped.'; continue }
+    try { Compose $p @('down', '--remove-orphans') } catch { Fail $_.Exception.Message }
+    $null = Quiet docker volume rm @vols
+    if ($LASTEXITCODE -ne 0) { Warn "could not delete $($vols -join ', ') (in use?)" }
+    Ensure-Network
+    Start-Project $p
+    if (-not (Wait-Http $p.Health $id)) { Fail "$id did not come back. See: docker compose -p $($p.Name) logs" }
+    Ok "database wiped ($(Format-Size $size) freed); it fills again from now"
+  }
+  if ($Sim -eq 'all' -and -not $any) { Say '    None of the installed simulators keeps a database.' }
+  Done
 }
 
 # ── 1. this computer ───────────────────────────────────────────────────────────────────────────
@@ -181,7 +507,7 @@ if (Test-DockerEngine) {
   Ok 'virtualization available'
 
   # WSL 2 (Docker Desktop's engine runs in it)
-  $null = & wsl.exe --status 2>$null
+  $null = Quiet wsl.exe --status
   if ($LASTEXITCODE -ne 0) {
     Say '    Installing WSL 2 (Windows Subsystem for Linux). Windows will ask for permission.'
     $p = Start-Process wsl.exe -ArgumentList '--install', '--no-distribution' -Verb RunAs -Wait -PassThru
@@ -201,15 +527,14 @@ if (Test-DockerEngine) {
 
   if ($restart) {
     # continue after the restart, by itself
-    $self = $MyInvocation.MyCommand.Path
+    $self = if ($env:FUUZ_SIMS_CHILD) { $null } else { $PSCommandPath }    # the one-liner's copy in TEMP is not kept
     $cmd = if ($self) { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$self`" -Sim $Sim" }
            else { "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"& ([scriptblock]::Create((irm '$BaseUrl/install.ps1'))) -Sim $Sim`"" }
     Set-ItemProperty -Path $ResumeKey -Name $ResumeName -Value $cmd
     Say ''
     Warn 'Windows needs a restart to finish installing WSL. The installer continues by itself after you sign in again.'
     if (Ask 'Restart now?') { Restart-Computer -Force }
-    try { Stop-Transcript | Out-Null } catch { }
-    exit 0
+    Done
   }
 
   Add-DockerPath
@@ -219,66 +544,57 @@ if (Test-DockerEngine) {
 }
 Remove-ItemProperty -Path $ResumeKey -Name $ResumeName -ErrorAction SilentlyContinue
 
-$null = & docker compose version 2>$null
+$cv = Quiet docker compose version --short
 if ($LASTEXITCODE -ne 0) { Fail 'Docker Compose v2 ("docker compose") is missing. Update Docker and run this installer again.' }
-$osType = & docker info --format '{{.OSType}}' 2>$null
+# the gateway stack restarts its console with the gateway (depends_on restart: true): Compose 2.17 or newer
+if ("$cv" -match '^v?(\d+)\.(\d+)' -and ([int]$Matches[1] -lt 2 -or ([int]$Matches[1] -eq 2 -and [int]$Matches[2] -lt 17))) { Fail "Docker Compose $cv is too old (2.17 or newer is needed). Update Docker Desktop and run this installer again." }
+$osType = Quiet docker info --format '{{.OSType}}'
 if ($osType -ne 'linux') { Fail 'Docker is in Windows-containers mode. Right-click the Docker icon, choose "Switch to Linux containers...", and run this installer again.' }
 
-# ── 3. ports ───────────────────────────────────────────────────────────────────────────────────
+# ── 3. the shared gateway ──────────────────────────────────────────────────────────────────────
+$gp = Get-Project 'gateway'
+if ($Sim -eq 'gateway' -and (Test-Running $gp)) { Step $gp.Title; Get-Compose $gp; Ensure-Network; Start-Project $gp }    # repair
+elseif (Start-Shared 'gateway' 'shared Fuuz gateway (the first time downloads about 700 MB)') { }
+else { Ok "$($Gw.Url) (update it with -UpdateGateway)" }
+if (-not (Wait-Http $Gw.Url 'the gateway' 90)) { Fail "The gateway did not answer on $($Gw.Url). See: docker compose -p $($gp.Name) logs" }
+Ok "gateway running: $($Gw.Url)"
+
+if ($Sim -eq 'gateway') {
+  Write-Host ''
+  Write-Host "  Gateway installed. Pair it in Fuuz as sims-gateway: $($Gw.Url)" -ForegroundColor Green
+  Write-Host "  Console (Fuuz connection / proxy, WAN cut): $($Gw.Console)" -ForegroundColor Green
+  if (-not $NoBrowser) { Start-Process $Gw.Url }
+  Done
+}
+
+# ── 4. the simulator ───────────────────────────────────────────────────────────────────────────
+$p = Get-Project $Sim
+foreach ($n in $p.Needs) { if ($n -eq 'broker') { $null = Start-Shared 'broker' 'shared plant-floor MQTT broker' } }
 Step 'Checking ports'
-$mine = @(& docker ps -q --filter "label=com.docker.compose.project=$Project")
-$busy = @()
-foreach ($port in $Info.Ports) {
-  $l = Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue
-  if ($l -and $mine.Count -eq 0) { $busy += $port }
-}
-if ($busy.Count) { Fail ("Port(s) $($busy -join ', ') are already in use on this computer. Stop whatever uses them (another simulator or gateway?) and run this installer again.") }
-Ok ("free: " + ($Info.Ports -join ', '))
+Test-Ports $p
 
-# ── 4. files ───────────────────────────────────────────────────────────────────────────────────
 Step 'Getting the simulator'
-New-Item -ItemType Directory -Force -Path $Dir | Out-Null
-$compose = Join-Path $Dir 'docker-compose.yml'
-if ($ComposeFile) { Copy-Item -Force $ComposeFile $compose }
-else {
-  try { Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$Sim.compose.yml" -OutFile $compose }
-  catch { Fail "Could not download $BaseUrl/$Sim.compose.yml : $($_.Exception.Message). Check the internet connection (and proxy) and try again." }
-}
-Ok $compose
+Get-Compose $p
+Ensure-Network
 
-# the network every simulator and gateway shares (fixed addresses the Fuuz packages use)
-$null = & docker network inspect plant-floor 2>$null
-if ($LASTEXITCODE -ne 0) {
-  & docker network create --subnet 172.30.0.0/24 plant-floor | Out-Null
-  if ($LASTEXITCODE -ne 0) { Fail 'Could not create the Docker network plant-floor (172.30.0.0/24). Another network may use that range: docker network ls' }
-  Ok 'network plant-floor created'
-} else { Ok 'network plant-floor' }
-
-# ── 5. start ───────────────────────────────────────────────────────────────────────────────────
-Step 'Starting the simulator and its gateway (the first time downloads about 1 GB)'
-try { Invoke-Compose @('up', '-d', '--remove-orphans') } catch { Fail $_.Exception.Message }
-
-Write-Host -NoNewline '    waiting for the simulator'
-$up = $false
-for ($i = 0; $i -lt 60; $i++) {
-  try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Uri "http://localhost:$($Info.Ui)/api/health"; if ($r.StatusCode -eq 200) { $up = $true; break } } catch { }
-  Write-Host -NoNewline '.'
-  Start-Sleep -Seconds 2
-}
-Write-Host ''
-if (-not $up) { Fail "The simulator did not answer on port $($Info.Ui). See: docker compose -p $Project logs" }
+Step 'Starting the simulator'
+Start-Project $p
+# 0.2.0 and earlier ran a gateway per simulator: that gateway is gone (--remove-orphans); drop its volumes too
+foreach ($v in 'gateway-data', 'gateway-drivers') { $null = Quiet docker volume rm "$($p.Name)_$v"; if ($LASTEXITCODE -eq 0) { Ok "removed the old per-simulator gateway's $v" } }
+if (-not (Wait-Http $p.Health 'the simulator')) { Fail "The simulator did not answer on port $($p.Ui). See: docker compose -p $($p.Name) logs" }
 Ok 'simulator running'
+Add-Shortcuts $p
 
-# ── 6. shortcut ────────────────────────────────────────────────────────────────────────────────
-New-Item -ItemType Directory -Force -Path (Split-Path $Shortcut) | Out-Null
-Set-Content -Path $Shortcut -Value "[InternetShortcut]`r`nURL=$Url`r`n" -Encoding ASCII
-Ok "Start menu: Fuuz Simulators > $($Info.Title)"
-
+$Url = $p.Shortcuts[0].Url
 Write-Host ''
-Write-Host '  Installed. Next: connect it to Fuuz. Your browser opens the steps at' -ForegroundColor Green
+if ($p.Connect) { Write-Host '  Installed. Next: connect it to Fuuz. Your browser opens the steps at' -ForegroundColor Green }
+else { Write-Host '  Installed. It answers at' -ForegroundColor Green }
 Write-Host "  $Url" -ForegroundColor Green
+$signIn = Get-SignIn $p
+if ($signIn) { Write-Host "  Sign in:    $signIn" -ForegroundColor Green }
 Write-Host ''
-Write-Host "  Stop it:    docker compose -p $Project stop" -ForegroundColor DarkGray
-Write-Host "  Remove it:  run this installer with -Uninstall" -ForegroundColor DarkGray
+Write-Host "  Gateway:    $($Gw.Url)  (one for every simulator; console $($Gw.Console))" -ForegroundColor DarkGray
+Write-Host "  Reset it:   run this installer with -Reset" -ForegroundColor DarkGray
+Write-Host "  Remove it:  run this installer with -Uninstall (add -RemoveImages to free the disk space)" -ForegroundColor DarkGray
 if (-not $NoBrowser) { Start-Process $Url }
-try { Stop-Transcript | Out-Null } catch { }
+Done

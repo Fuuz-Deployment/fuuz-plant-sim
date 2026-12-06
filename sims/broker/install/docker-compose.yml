@@ -1,0 +1,36 @@
+# The shared plant-floor MQTT broker: one Eclipse Mosquitto for the simulators that publish to `mqtt-broker`
+# (the MQTT factory and the AMR fleet). Images only, nothing to build. The installer (sims/install) downloads this
+# file and starts it with the first simulator that needs it:
+#
+#   docker compose -p fuuz-sims-broker up -d
+#
+# Anonymous MQTT on 1883 and MQTT over websockets on 9001, at mqtt-broker / 172.30.0.51 on the plant-floor network,
+# where the Fuuz packages' MQTT devices connect. Retained messages persist in the broker-data volume.
+# (The automotive plant has its own broker, auto-broker, in its own compose.)
+
+name: fuuz-sims-broker
+
+services:
+  mqtt-broker:
+    image: eclipse-mosquitto:2.1.4-alpine
+    hostname: mqtt-broker
+    # the configuration is written here, so the install needs no other file
+    command:
+      - sh
+      - -c
+      - |
+        printf 'persistence true\npersistence_location /mosquitto/data/\nautosave_interval 60\nlog_dest stdout\nlog_type error\nlog_type warning\nlog_type notice\nconnection_messages true\nmax_queued_messages 10000\nallow_anonymous true\nlistener 1883\nlistener 9001\nprotocol websockets\n' > /tmp/mosquitto.conf
+        exec mosquitto -c /tmp/mosquitto.conf
+    ports:
+      - "${MQTT_BROKER_PORT:-1883}:1883"          # MQTT
+      - "${MQTT_BROKER_WS_PORT:-9001}:9001"       # MQTT over websockets
+    volumes: ["broker-data:/mosquitto/data"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.51 }
+    restart: unless-stopped
+
+volumes:
+  broker-data:
+
+networks:
+  plant-floor: { external: true }

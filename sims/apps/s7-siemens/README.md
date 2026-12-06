@@ -4,11 +4,11 @@ A CPU 1516-3 PN/DP, 1215C DC/DC/DC or 315-2 PN/DP on **classic S7comm** (ISO-on-
 Snap7 / python-snap7, nodeS7, S7.Net, PLC4X, Kepware "Siemens TCP/IP Ethernet", Ignition, FactoryTalk
 Optix S7 TCP and the Fuuz gateway connect to it as they would to a real CPU with **PUT/GET enabled and
 non-optimized DBs**. The 1516 and 1215C also run the CPU's **built-in OPC UA server** on 4840
-(`ns=3;s="Line"."Speed"`), for gateways with an OPC UA client and no S7 driver. Research and every byte-level decision: [PROTOCOL.md](PROTOCOL.md). Hardware checks
+(`ns=3;s="Line"."Speed"`), for gateways with an OPC UA client and no S7 driver. What it implements, service by service: [PROTOCOL.md](PROTOCOL.md). Hardware checks
 to run: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 **Our own server in plain Node** (no Snap7): Snap7's identity is a compiled-in S7-315 and it cannot
-refuse a slot, cap the PDU, answer STOP or return the PUT/GET-off error (PROTOCOL.md §10).
+refuse a slot, cap the PDU, answer STOP or return the PUT/GET-off error.
 
 ## Run
 ```
@@ -86,7 +86,7 @@ TIA Portal layout: Objects > `<device name>` (`ns=3;s=PLC`) > `DataBlocksGlobal`
 `"Line".OEE.OEE` → `ns=3;s="Line"."OEE"."OEE"`, `"Motors".Motor[3].Speed` → `ns=3;s="Motors"."Motor"[3]."Speed"`,
 array elements `ns=3;s="Alarms"."Words"[0]` (0-based), M / I / Q tags `ns=3;s="Clock_1Hz"`. Types: BOOL Boolean, INT
 Int16, DINT Int32, REAL Float, LREAL Double, WORD UInt16, DWORD UInt32, STRING String, TIME Int32 ms (full
-table: PROTOCOL.md §14).
+table: PROTOCOL.md §8).
 
 Recommended dashboard subscriptions (also machine-readable: [fuuz/opcua-nodes.json](fuuz/opcua-nodes.json),
 63 entries):
@@ -128,4 +128,4 @@ The Fuuz gateway has no S7comm driver, so the Fuuz package (`simsS7`, in `sims/f
 S7comm-Plus (symbolic / optimized access from TIA Portal, Kepware "S7 Plus", Ignition "Enhanced"
 symbolic mode), block upload / download, cyclic data, alarm (Alarm_S) messages, passwords,
 OPC UA security policies / user authentication, the DI and SIMATIC type nodesets, OPC UA methods
-and Alarms & Conditions. Values not confirmed on real hardware are listed in PROTOCOL.md §12.
+and Alarms & Conditions. Values not confirmed on real hardware are listed in PROTOCOL.md §10.

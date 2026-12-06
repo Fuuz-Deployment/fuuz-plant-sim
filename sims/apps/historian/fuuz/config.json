@@ -1,7 +1,7 @@
 {
   "$comment": "The plant historian package: one HTTP Client device for QuestDB's REST API (/exec SQL, /write line protocol) and System flows that read history and write values through it. Edit (tenant, gateway, baseUrl, user), then `node build.mjs` and `node package.mjs`.",
   "tenant": "mesIsa95",
-  "gateway": "plant-sim-gateway",
+  "gateway": "sims-gateway",
   "module": "simsHistorian",
   "moduleName": "Plant Sim Historian",
   "moduleGroup": {

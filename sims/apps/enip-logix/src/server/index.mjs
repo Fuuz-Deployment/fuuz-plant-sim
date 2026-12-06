@@ -1,7 +1,7 @@
 /*
  * EtherNet/IP encapsulation (TCP + UDP 44818), sessions, the Connection Manager (Forward Open,
  * Large Forward Open, Forward Close, Unconnected Send) and backplane routing, over the CIP
- * Message Router in cip.mjs. Byte layouts: ../../PROTOCOL.md §3.
+ * Message Router in cip.mjs. Behavior summary: ../../PROTOCOL.md §2-§3.
  *
  * Core integration (the template's seven duties):
  *   power off   → TCP and UDP closed;   power on → listening again
@@ -352,7 +352,7 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 4
   const onDevice = e => { if (e.changed.includes('name') || e.changed.includes('*')) { log('info', null, 'controller name is now ' + ctl.controllerName()); } };
   sim.on('device', onDevice);
 
-  /* connection inactivity: RPI × multiplier [PROTOCOL.md §3.4] */
+  /* connection inactivity: RPI × multiplier [PROTOCOL.md §3] */
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const c of conns.values()) {

@@ -33,11 +33,11 @@ npm test                                                                 # in ap
 | Name | `Labels: Zebra line printer 1 (raw TCP 9100)` |
 | Driver | **TCP Printer** (`tcpPrinter`, driver type `printer`) |
 | Configuration | `{ "host": "172.30.0.126", "port": 9100 }` |
-| Gateway | `plant-sim-gateway` |
+| Gateway | `sims-gateway` |
 
 The gateway joins the `plant-floor` network, so it reaches the printer at its plant-floor IP and real port, 9100, not at the host port.
 
-**Prerequisite:** the `tcpPrinter` driver is **not installed** on `plant-sim-gateway` (see `sims/SIMULATOR-OPPORTUNITIES.md`). Add it to the gateway before the exercise. Without it, the device can be created but `printerPrintRaw` has nothing to send through.
+**Prerequisite:** the `tcpPrinter` driver is **not installed** on `sims-gateway` (see `sims/SIMULATOR-OPPORTUNITIES.md`). Add it to the gateway before the exercise. Without it, the device can be created but `printerPrintRaw` has nothing to send through.
 
 To check that the printer works without Fuuz, send it a label from any host on the network:
 

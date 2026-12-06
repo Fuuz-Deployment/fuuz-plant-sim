@@ -22,7 +22,7 @@ import { AREA_OF } from '../s7/memory.mjs';
 
 const { DataType, DataValue, Variant, VariantArrayType, StatusCodes, makeEUInformation } = opcua;
 
-/* S7 type → OPC UA built-in type (what a 1500 maps it to, except where noted in PROTOCOL.md §13) */
+/* S7 type → OPC UA built-in type (the type table in PROTOCOL.md §8) */
 export const UA_OF_S7 = {
   BOOL: DataType.Boolean, BYTE: DataType.Byte, USINT: DataType.Byte, SINT: DataType.SByte, CHAR: DataType.String,
   WORD: DataType.UInt16, UINT: DataType.UInt16, INT: DataType.Int16,

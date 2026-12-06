@@ -77,7 +77,7 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     assert.equal(batch.rawRows, 48 * 3000);
     assert.equal(batch.reduction, 3000);
     assert.equal(batch.rawRatePerSecond, 480);
-    assert.equal(batch.gateway, 'plant-sim-gateway');
+    assert.equal(batch.gateway, 'sims-gateway');
     for (const a of batch.aggregates) {
       const raw = rawOf(a.tag, W0, W1);
       const v = raw.map(r => r.value);
@@ -119,7 +119,7 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     assert.match(failed, /HTTP 401/);
     assert.match(batch.error, /historian query failed \(HTTP 401\)/);
     assert.deepEqual(batch.aggregates, []);
-    assert.equal(batch.gateway, 'plant-sim-gateway');
+    assert.equal(batch.gateway, 'sims-gateway');
   });
 
   t('cloud: the batch parsed from the subscription message, upsert variables for both models, the log line', async () => {
@@ -133,18 +133,18 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     const one = agg.p[0];
     assert.deepEqual(one.where, { id: one.create.id });
     assert.equal(one.update.id, undefined);
-    assert.equal(one.create.gatewayId, 'plant-sim-gateway');
+    assert.equal(one.create.gatewayId, 'sims-gateway');
     assert.match(one.create.receivedAt, /^\d{4}-\d\d-\d\dT/);
     const run = await ev(BATCH_VARIABLES, {}, { state });
     assert.equal(run.p.length, 1);
-    assert.equal(run.p[0].create.id, 'plant-sim-gateway.2026-12-01T10:00:00.000Z');
+    assert.equal(run.p[0].create.id, 'sims-gateway.2026-12-01T10:00:00.000Z');
     assert.equal(run.p[0].create.rawRows, 144000);
     assert.equal(run.p[0].create.aggregateRows, 48);
     assert.equal(run.p[0].create.error, undefined);
     assert.match(await ev(LOG_TRANSFORM, {}, { state }), /144000 raw rows on-prem -> 48 aggregate rows stored \(3000:1\)/);
     const failed = (await runEdge({ windowEnd: '2026-12-01T10:05:00Z' }, { passwd: 'wrong' })).batch;
     const fr = await ev(BATCH_VARIABLES, {}, { state: { context: { batches: [failed] } } });
-    assert.match(fr.p[0].create.id, /^plant-sim-gateway\.error\./);
+    assert.match(fr.p[0].create.id, /^sims-gateway\.error\./);
     assert.equal(fr.p[0].create.windowStart, undefined);
     assert.match(fr.p[0].create.error, /401/);
   });
@@ -162,10 +162,10 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
       const rows = w1.aggregates.length + w2.aggregates.length + w3.aggregates.length;
       assert.ok(w1.aggregates.length > 0 && w2.aggregates.length > 0);
       assert.equal(agg.p.length, rows);
-      assert.ok(agg.p.every(r => r.create.gatewayId === 'plant-sim-gateway'));
+      assert.ok(agg.p.every(r => r.create.gatewayId === 'sims-gateway'));
       assert.equal(new Set(agg.p.map(r => r.where.id)).size, rows);
       const run = await ev(BATCH_VARIABLES, {}, { state });
-      assert.deepEqual(run.p.map(r => r.create.id), [w1, w2, w3].map(b => `plant-sim-gateway.${b.windowStart}`));
+      assert.deepEqual(run.p.map(r => r.create.id), [w1, w2, w3].map(b => `sims-gateway.${b.windowStart}`));
       assert.equal((await ev(LOG_TRANSFORM, {}, { state })).split('; ').length, 3);
     }
   });
@@ -215,7 +215,7 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     const agg = await ev(AGG_VARIABLES, {}, { state });
     assert.equal(agg.p.length, 96);
     const run = await ev(BATCH_VARIABLES, {}, { state });
-    assert.deepEqual(run.p.map(r => r.create.id), ['plant-sim-gateway.2026-12-01T10:00:00.000Z', 'plant-sim-gateway.2026-12-01T10:05:00.000Z']);
+    assert.deepEqual(run.p.map(r => r.create.id), ['sims-gateway.2026-12-01T10:00:00.000Z', 'sims-gateway.2026-12-01T10:05:00.000Z']);
     const resp = await ev(BACKFILL_RESPONSE, {}, { state });
     assert.deepEqual(resp.data.stored.map(x => x.aggregateRows), [48, 48]);
     assert.match(resp.data.note, /skipped/);

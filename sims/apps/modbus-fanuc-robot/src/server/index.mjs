@@ -1,5 +1,5 @@
 /*
- * Modbus TCP server with the R-30iB HMI-device behavior (PROTOCOL.md).
+ * Modbus TCP server with the R-30iB HMI-device behavior (PROTOCOL.md §1, §2, §8).
  *
  * Written here rather than on modbus-serial's ServerTCP so every request passes through the
  * simulator: unit-id policy, the $NUM_MODBUS connection limit (close the oldest), per-request
@@ -202,7 +202,7 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
     sock.on('error', done);
   }
 
-  /* $NUM_MODBUS: when full, the OLDEST connection is closed (R-30iA Modbus TCP manual behavior) */
+  /* $NUM_MODBUS: when full, the OLDEST connection is closed (R-30iA behavior) */
   function enforceLimit(incoming = 0) {
     const max = Math.max(1, +settings().numModbus || 2);
     while (conns.size + incoming > max && conns.size) {

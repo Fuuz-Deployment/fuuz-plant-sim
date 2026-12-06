@@ -1,7 +1,7 @@
 {
   "$comment": "The SAP ECC package: one SAP RFC device on the gateway's sapRfc driver and System flows that read and write ECC objects through it. Edit (tenant, gateway, logon), then `node build.mjs`.",
   "tenant": "mesIsa95",
-  "gateway": "plant-sim-gateway",
+  "gateway": "sims-gateway",
   "module": "simsSapEcc",
   "moduleName": "Plant Sim SAP ECC",
   "moduleGroup": {

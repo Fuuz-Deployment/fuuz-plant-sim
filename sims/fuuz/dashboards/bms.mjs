@@ -4,7 +4,7 @@
  * value is high word first, so each float derive carries order 'abcd'.
  */
 import { SITE_FLOW, BMS_SITE, sitePayload } from './bms-site.mjs';
-const G = 'plant-sim-gateway';
+const G = 'sims-gateway';
 const GREEN = '#2e7d32', AMBER = '#ed6c02', RED = '#d32f2f', BLUE = '#0288d1', GREY = '#757575', PURPLE = '#3949ab', TEAL = '#00897b';
 
 export const BLD_MODE = { 0: ['Unoccupied', GREY], 1: ['Occupied', GREEN], 2: ['Warmup', AMBER], 3: ['Cooldown', BLUE], 4: ['Stopped', GREY], 5: ['Fire shutdown', RED] };

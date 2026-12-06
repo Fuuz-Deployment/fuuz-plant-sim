@@ -2,8 +2,8 @@
 
 Acts like a FANUC R-30iB Plus controller with the **HMI Device (SNPX)** and **MODBUS TCP (R800)**
 options, running a pick-and-place program. A Modbus client sees FANUC's fixed tables, a
-`$SNPX_ASG` holding-register map, the UOP handshake and FANUC alarm records. Research and
-sources: [PROTOCOL.md](PROTOCOL.md). Client checklist: [ACCEPTANCE.md](ACCEPTANCE.md).
+`$SNPX_ASG` holding-register map, the UOP handshake and FANUC alarm records. What it implements:
+[PROTOCOL.md](PROTOCOL.md). Client checklist: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 | | Container | Host (compose) | Plant-floor |
 |---|---|---|---|
@@ -15,7 +15,7 @@ node src/main.mjs                       # PROTOCOL_PORT=502 needs admin on Linux
 npm test                                # 17 tests over Modbus with modbus-serial's client (+1 pymodbus test if installed)
 ```
 
-## Address map (0-based wire addresses; FANUC manual, Kepware and Ignition count from 1)
+## Address map (0-based wire addresses; FANUC, Kepware and Ignition count from 1)
 
 | Table | Wire | Content |
 |---|---|---|
@@ -56,7 +56,7 @@ oldest), idle timeout, unmapped addresses (read 0 or exception 02), UOP source (
 with a UI→DO map, or `none`), minimum UOP pulse, REMOTE / AUTO / TP enabled / START for CONTINUE
 only, cycle time, reject rate, and the `$SNPX_ASG` table.
 
-## Choices where FANUC behavior is not documented (PROTOCOL.md §8)
+## Choices where FANUC behavior is unconfirmed (PROTOCOL.md §8, §9)
 - Unsupported function codes (23, 22, 8, 43 …) answer exception 01. Bad quantities 03, beyond
   65535 02, injected device failure 04. Unmapped addresses read 0 by default. Every exception also
   posts **PRIO-490 Modbus TCP Server Error** (WARN), at most once a second.

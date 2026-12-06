@@ -7,3 +7,13 @@ ui/dist
 **/mosquitto/certs
 **/*.key
 **/*.pem
+
+# never ship credentials or a paired gateway in an image (any depth)
+**/.env
+**/.env.*
+!**/.env.example
+**/.gatewaydata
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx

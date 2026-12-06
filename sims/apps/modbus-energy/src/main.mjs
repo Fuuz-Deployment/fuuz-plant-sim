@@ -21,7 +21,7 @@ export const meta = {
   addressFields: [
     { key: 'unit', label: 'Unit id', type: 'number', hint: 'Serial slave address behind the gateway (1..247)' },
     { key: 'table', label: 'Table', type: 'select', options: [...TABLES, 'internal'].map(t => ({ value: t, label: { holdingRegister: 'Holding register (FC3/6/16)', inputRegister: 'Input register (FC4)', coil: 'Coil (FC1/5/15)', discreteInput: 'Discrete input (FC2)', internal: 'Internal (not on Modbus)' }[t] })) },
-    { key: 'address', label: 'Address (0-based)', type: 'number', hint: 'What the client sends; the manuals list register = address + 1' },
+    { key: 'address', label: 'Address (0-based)', type: 'number', hint: 'What the client sends; device register lists usually number from 1 (register = address + 1)' },
     { key: 'format', label: 'Format', type: 'select', options: [...Object.keys(NA), 'string'] },
     { key: 'words', label: 'String words', type: 'number' },
     { key: 'scale', label: 'Scale', type: 'number', hint: 'raw = value × scale (integer formats)' }

@@ -19,7 +19,7 @@ async function decide(a, alarm, last) {
   return e.evaluate({ plantSimAlarmEvent: { edges: last === undefined ? [] : [{ node: { active: last.state !== 'Cleared', message: last.message } }] } });
 }
 const cheese = ALARMS.find(a => a.device === 'simsCheeseLogix');
-const topic = k => `mfgx.tenant.t.deviceSubscription.plc.ethernetIpPlc.simsCheeseLogix.plant-sim-gateway.tagValues.sims.simsCheeseLogix.${k}`;
+const topic = k => `mfgx.tenant.t.deviceSubscription.plc.ethernetIpPlc.simsCheeseLogix.sims-gateway.tagValues.sims.simsCheeseLogix.${k}`;
 
 test('alarm text: a real alarm is active; "No active alarms" is not', () => {
   const on = evalNode(cheese, { topic: topic('alarm_text'), value: 'Receiving pump fault' });
