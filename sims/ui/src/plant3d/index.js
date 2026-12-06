@@ -12,7 +12,8 @@ const SCENES = {
   'bms-building': () => import('./scenes/bms.js'),
   'mqtt-auto-plant': () => import('./scenes/autoPlant.js'),
   'mqtt-factory': () => import('./scenes/mqttFactory.js'),
-  'i3x-packaging': () => import('./scenes/i3xPackaging.js')
+  'i3x-packaging': () => import('./scenes/i3xPackaging.js'),
+  'opcua-aerospace': () => import('./scenes/aerospace.js')
 };
 
 let gl;
