@@ -13,7 +13,9 @@ const SCENES = {
   'mqtt-auto-plant': () => import('./scenes/autoPlant.js'),
   'mqtt-factory': () => import('./scenes/mqttFactory.js'),
   'i3x-packaging': () => import('./scenes/i3xPackaging.js'),
-  'opcua-aerospace': () => import('./scenes/aerospace.js')
+  'opcua-aerospace': () => import('./scenes/aerospace.js'),
+  's7-siemens': () => import('./scenes/s7Line.js'),
+  'mqtt-amr-fleet': () => import('./scenes/amrFleet.js')
 };
 
 let gl;
