@@ -24,6 +24,8 @@ services:
     image: plant-sim/mqtt-auto-plant:0.1.0
     hostname: mqtt-auto-plant
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${MQTT_AUTO_PLANT_PRESET:-acme-spartanburg}
       DEVICE_NAME: ${MQTT_AUTO_PLANT_DEVICE_NAME:-}
       BROKER_URL: ${MQTT_AUTO_PLANT_BROKER_URL:-mqtt://auto-broker:1883}

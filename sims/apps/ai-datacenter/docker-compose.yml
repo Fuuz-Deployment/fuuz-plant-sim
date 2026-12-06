@@ -11,6 +11,8 @@ services:
     image: plant-sim/ai-datacenter:0.1.0
     hostname: aidc-pod1
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${AI_DATACENTER_PRESET:-nvidia-gb200-nvl72-pod}
       DEVICE_NAME: ${AI_DATACENTER_DEVICE_NAME:-}
       ADVERTISE_HOST: ${AI_DATACENTER_ADVERTISE_HOST:-localhost}

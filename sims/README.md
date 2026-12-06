@@ -24,7 +24,8 @@ npm test                                       # core, template, UI smoke
 node apps/_template/src/main.mjs               # UI on http://localhost:8080, protocol on :7000
 ```
 `UI_PORT`, `PROTOCOL_PORT`, `PRESET`, `STATE_FILE`, `DEVICE_NAME`, `SEED`, `TIME_FACTOR` override
-the defaults (see `core/src/index.mjs`). For UI work: run an app, then `npm run dev -w @plant-sim/sim-ui`
+the defaults (see `core/src/index.mjs`). `SIM_ALLOWED_ORIGINS` and `SIM_API_TOKEN` control who may change a
+simulator through its control API (core/API.md § Access). On a shared network or a customer's PC, set a token. For UI work: run an app, then `npm run dev -w @plant-sim/sim-ui`
 (Vite on :5180, proxying `/api` and `/ws` to `SIM_URL`, default `http://localhost:8080`).
 
 ## Run in Docker

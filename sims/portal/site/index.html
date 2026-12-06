@@ -322,10 +322,17 @@ async function launch(op, services) {
 function askToken() { route.askToken = true; dirty(true); }
 
 /* ── simulator actions (the control API, through the portal) ── */
-async function act(sim, method, path, body) {
+/* a simulator started with SIM_API_TOKEN refuses writes without it: asked once, kept in this browser */
+const simToken = () => localStorage.getItem('fuuzSimsApiToken') || '';
+async function act(sim, method, path, body, retried = false) {
   try {
-    const r = await fetch(`probe/${sim.port}${path}`, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const headers = { ...(body ? { 'content-type': 'application/json' } : {}), ...(simToken() ? { 'x-sim-token': simToken() } : {}) };
+    const r = await fetch(`probe/${sim.port}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
     const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && j.code === 'token' && !retried) {
+      const t = prompt(`${sim.service} needs its API token for changes (SIM_API_TOKEN):`);
+      if (t) { localStorage.setItem('fuuzSimsApiToken', t.trim()); return act(sim, method, path, body, true); }
+    }
     if (!r.ok) { toast(j.error || `${r.status} from ${sim.service}`, true); return null; }
     return j;
   } catch { toast(`${sim.service} is not answering`, true); return null; }

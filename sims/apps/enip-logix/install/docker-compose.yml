@@ -17,6 +17,8 @@ x-logix: &logix
   restart: unless-stopped
 
 x-fuuz: &fuuz
+  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+  SIM_API_TOKEN: ${SIM_API_TOKEN:-}
   FUUZ_GATEWAY_NAME: sims-logix-gateway
   FUUZ_GATEWAY_URL: http://localhost:${GATEWAY_PORT:-5931}
   FUUZ_GATEWAY_PROBE: http://gateway:${GATEWAY_PORT:-5931}

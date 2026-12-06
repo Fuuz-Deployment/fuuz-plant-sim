@@ -10,6 +10,8 @@ services:
     image: plant-sim/i3x-packaging:0.1.0
     hostname: i3x-line3
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${I3X_LINE3_PRESET:-packaging-line-3}
       DEVICE_NAME: ${I3X_LINE3_NAME:-}
       PROTOCOL_PORT: 8000

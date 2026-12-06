@@ -48,6 +48,8 @@ services:
     image: plant-sim/historian-feeder:0.1.0
     hostname: historian-feeder
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       QDB_URL: http://historian:9000
       QDB_USER: ${HISTORIAN_USER:-admin}
       QDB_PASSWORD: ${HISTORIAN_PASSWORD:-quest}
@@ -72,6 +74,8 @@ services:
     hostname: historian-hf
     command: ["node", "src/hf-feeder.mjs"]
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       QDB_URL: http://historian:9000
       QDB_USER: ${HISTORIAN_USER:-admin}
       QDB_PASSWORD: ${HISTORIAN_PASSWORD:-quest}

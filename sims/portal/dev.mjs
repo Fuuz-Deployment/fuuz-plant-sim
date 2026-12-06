@@ -63,9 +63,10 @@ async function mockLauncher(req, res, p) {
   return json(404, { error: 'not found' });
 }
 
+/* the Host header is passed through, as Caddy does, so the sims see the panel's page as their own host (api.mjs) */
 function proxy(req, res, target) {
   const u = new URL(target);
-  const p = http.request({ host: u.hostname, port: u.port, path: u.pathname + u.search, method: req.method, headers: { ...req.headers, host: u.host } }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+  const p = http.request({ host: u.hostname, port: u.port, path: u.pathname + u.search, method: req.method, headers: req.headers }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
   p.on('error', () => { if (!res.headersSent) { res.writeHead(502, { 'content-type': 'application/json' }); } res.end('{"error":"upstream not answering"}'); });
   req.pipe(p);
 }

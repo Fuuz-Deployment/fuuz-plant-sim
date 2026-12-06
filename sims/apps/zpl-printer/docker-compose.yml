@@ -10,6 +10,8 @@ services:
     image: plant-sim/zpl-printer:0.1.0
     hostname: zpl-printer
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${ZPL_PRINTER_PRESET:-line-printer}
       DEVICE_NAME: ${ZPL_PRINTER_DEVICE_NAME:-}
       ADVERTISE_HOST: ${ZPL_PRINTER_ADVERTISE_HOST:-localhost}
