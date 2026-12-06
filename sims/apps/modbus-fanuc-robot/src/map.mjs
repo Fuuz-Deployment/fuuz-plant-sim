@@ -240,7 +240,7 @@ export class AddressSpace {
 
   prArray(n) { const v = this._var(`PR[${n}]`); return Array.isArray(v) ? [...v, 0, 0] : null; }
 
-  /* FANUC 50-word position record (PROTOCOL §2.5); p = [X Y Z W P R J1..J6, UF?, UT?] or null (reads 0) */
+  /* FANUC 50-word position record (PROTOCOL.md §5); p = [X Y Z W P R J1..J6, UF?, UT?] or null (reads 0) */
   positionRecord(p) {
     const lf = this.lowFirst();
     const w = new Array(50).fill(0);
@@ -266,7 +266,7 @@ export class AddressSpace {
     return w;
   }
 
-  /* 100-word ALM[] record (PROTOCOL §5.2) */
+  /* 100-word ALM[] record (PROTOCOL.md §5) */
   alarmRecord(o) {
     const w = new Array(100).fill(0);
     const put = (off, ws) => ws.forEach((x, i) => { w[off + i] = x; });

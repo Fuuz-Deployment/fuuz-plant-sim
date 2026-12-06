@@ -1,0 +1,118 @@
+# Plant historian (QuestDB) simulator: what the installer runs on a customer's computer. Images only, nothing to build.
+# Generated from ../docker-compose.yml by sims/install/from-dev.mjs: change that file (or the generator), not this one.
+# The installer (sims/install) starts the shared gateway stack first (gateway.compose.yml, project fuuz-sims-gateway),
+# then downloads this one file and starts it:
+#
+#   docker network create --subnet 172.30.0.0/24 plant-floor     (once, shared by the gateway and every simulator)
+#   docker compose -p fuuz-sim-historian up -d
+#   then http://localhost:9124/ answers when it is up
+#
+# The simulator joins the shared gateway (sims-gateway, http://localhost:5990) on the plant-floor network: the Fuuz
+# package's devices are bound to that gateway name and to the fixed plant-floor addresses below, so nothing is
+# configured by hand. `down -v` resets the simulator's settings; the gateway's pairing is not here.
+
+name: fuuz-sim-historian
+
+services:
+  # One shot, before QuestDB: QuestDB wants vm.max_map_count >= 1048576 and its console shows a warning below that.
+  # It is a kernel setting of Docker's VM (Docker Desktop resets it to 262144 when it starts, so .wslconfig can't keep
+  # it), so this raises it on every start of the stack. Only ever raises it; if it can't (rootless Docker), QuestDB
+  # starts anyway and only the warning stays. At the historian's size (a day of data) the default is plenty.
+  historian-sysctl:
+    image: busybox:1.37
+    privileged: true
+    command: ["sh", "-c", "[ $$(cat /proc/sys/vm/max_map_count) -ge 1048576 ] || sysctl -w vm.max_map_count=1048576 || true"]
+    restart: "no"
+
+  historian:
+    image: questdb/questdb:10.0.1
+    labels:
+      # the volumes holding database data: install.ps1 -WipeData / install.sh --wipe-data empty them (settings kept)
+      fuuz.sims.database-volumes: historian-data
+      # shown by the installers after an install and in -Status (the console at http://localhost:9124 asks for it)
+      fuuz.sims.sign-in: "user admin, password quest (HISTORIAN_USER / HISTORIAN_PASSWORD change them)"
+    depends_on: { historian-sysctl: { condition: service_completed_successfully } }
+    hostname: historian
+    environment:
+      QDB_HTTP_USER: ${HISTORIAN_USER:-admin}
+      QDB_HTTP_PASSWORD: ${HISTORIAN_PASSWORD:-quest}
+      QDB_PG_USER: ${HISTORIAN_USER:-admin}
+      QDB_PG_PASSWORD: ${HISTORIAN_PASSWORD:-quest}
+      QDB_TELEMETRY_ENABLED: "false"
+      QDB_LINE_HTTP_ENABLED: "true"
+      QDB_CAIRO_WAL_ENABLED_DEFAULT: "true"
+      # health endpoint (:9003, "Status: Healthy") for the healthcheck below
+      QDB_HTTP_MIN_ENABLED: "true"
+      QDB_HTTP_MIN_NET_BIND_TO: "0.0.0.0:9003"
+      # about 400 MB instead of about 600 MB (measured in the 2026-12-02 install test run)
+      JVM_PREPEND: ${HISTORIAN_JVM:--Xms128m -Xmx384m}
+    ports:
+      - "${HISTORIAN_HTTP_PORT:-9124}:9000"
+      - "${HISTORIAN_PG_PORT:-8824}:8812"
+      - "${HISTORIAN_ILP_PORT:-9224}:9009"
+    ulimits:
+      nofile: { soft: 1048576, hard: 1048576 }
+    healthcheck:
+      # The health endpoint on :9003 ("Status: Healthy") wants the same Basic auth as the REST API. bash + /dev/tcp
+      # because the image is not guaranteed to ship curl or wget; timeout because the server keeps the connection open.
+      test: ["CMD-SHELL", "timeout 4 bash -c 'exec 3<>/dev/tcp/127.0.0.1/9003 && printf \"GET / HTTP/1.0\\r\\nAuthorization: Basic %s\\r\\n\\r\\n\" \"$$(printf %s \"$$QDB_HTTP_USER:$$QDB_HTTP_PASSWORD\" | base64 -w0)\" >&3 && grep -q Healthy <&3'"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    volumes: ["historian-data:/var/lib/questdb"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.124 }
+    restart: unless-stopped
+
+  historian-feeder:
+    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-historian:0.3.0}
+    pull_policy: missing
+    hostname: historian-feeder
+    environment:
+      QDB_URL: http://historian:9000
+      QDB_USER: ${HISTORIAN_USER:-admin}
+      QDB_PASSWORD: ${HISTORIAN_PASSWORD:-quest}
+      HISTORY_DAYS: ${HISTORIAN_HISTORY_DAYS:-28}
+      HISTORY_TTL_HOURS: ${HISTORIAN_TTL_HOURS:-24}     # tag_history and events keep a day (QuestDB TTL); 0 keeps all
+      HISTORY_END: ${HISTORIAN_HISTORY_END:-}
+      LIVE: ${HISTORIAN_LIVE:-1}
+      SEED: ${HISTORIAN_SEED:-20261203}
+      RESET: ${HISTORIAN_RESET:-0}
+    ports:
+      - "${HISTORIAN_FEEDER_PORT:-7124}:8080"
+    depends_on: { historian: { condition: service_healthy } }
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.125 }
+    restart: unless-stopped
+
+  # High-rate edge data (the edge data reduction scenario, fuuz-edge/): 96 condition-monitoring tags at 10 Hz
+  # (~960 rows/s) into QuestDB table tag_raw, kept HF_TTL_HOURS (QuestDB TTL drops older hourly partitions).
+  # Same image as the feeder, another entry point. Status on host 7127.
+  historian-hf:
+    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-historian:0.3.0}
+    pull_policy: missing
+    hostname: historian-hf
+    command: ["node", "src/hf-feeder.mjs"]
+    environment:
+      QDB_URL: http://historian:9000
+      QDB_USER: ${HISTORIAN_USER:-admin}
+      QDB_PASSWORD: ${HISTORIAN_PASSWORD:-quest}
+      HF_ASSETS: ${HISTORIAN_HF_ASSETS:-8}
+      HF_RATE_HZ: ${HISTORIAN_HF_RATE_HZ:-10}
+      HF_TTL_HOURS: ${HISTORIAN_HF_TTL_HOURS:-4}
+      HF_BACKFILL_MINUTES: ${HISTORIAN_HF_BACKFILL_MINUTES:-15}
+      HF_SEED: ${HISTORIAN_SEED:-20261203}
+      HF_RESET: ${HISTORIAN_RESET:-0}
+    ports:
+      - "${HISTORIAN_HF_PORT:-7127}:8080"
+    depends_on: { historian: { condition: service_healthy } }
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.127 }
+    restart: unless-stopped
+
+volumes:
+  historian-data:
+
+networks:
+  plant-floor: { external: true }

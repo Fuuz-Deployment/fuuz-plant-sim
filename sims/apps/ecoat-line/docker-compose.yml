@@ -1,17 +1,15 @@
-# E-coat paint line (OPC UA). Runs alone:  docker compose -p plant-sims -f apps/ecoat-line/docker-compose.yml up -d   (from sims/)
-# or with every app:                       docker compose up -d                                                      (from sims/, root compose)
+# E-coat line on OPC UA. Runs alone:  docker compose -f apps/ecoat-line/docker-compose.yml up -d --build   (from sims/)
+# or with every app:                 docker compose up -d --build                                       (from sims/, root compose)
 #
-# Image only: the ecoat-line app (sims/apps/ecoat-line/src) is not on this branch yet, so this pins the published image the
-# installer runs (ghcr.io/csfuuz/plant-sim-ecoat-line). ../../../ecoat/ holds the older standalone e-coat module, which needs
-# the MES planner source at build time. Once the app source lands, swap `image:` for a `build:` like the other apps.
-#
-# On the plant-floor network: opc.tcp://ecoat-line:4870/UA/PlantSim (172.30.0.132, alias ecoat-sim). From the PC:
-# opc.tcp://localhost:4870/UA/PlantSim, config UI http://localhost:7132.
+# On the plant-floor network the server is opc.tcp://ecoat-line:4870/UA/PlantSim (172.30.0.132:4870). The alias
+# ecoat-sim keeps the endpoint the MES device ecoatSimOpcua was wired with (opc.tcp://ecoat-sim:4870/UA/PlantSim)
+# working unchanged. From the PC it is opc.tcp://localhost:4870/UA/PlantSim: that URL is also advertised by the
+# server, because OPC UA clients reconnect to the endpoint URL the server returns.
 
 services:
   ecoat-line:
-    image: ${ECOAT_LINE_IMAGE:-ghcr.io/csfuuz/plant-sim-ecoat-line:0.2.0}
-    pull_policy: missing
+    build: { context: ../.., dockerfile: apps/ecoat-line/Dockerfile }
+    image: plant-sim/ecoat-line:0.1.0
     hostname: ecoat-line
     environment:
       SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access

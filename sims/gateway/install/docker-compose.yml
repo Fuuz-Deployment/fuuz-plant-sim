@@ -1,0 +1,126 @@
+# The shared sims gateway: one Fuuz device gateway for every simulator on this computer, with its console and proxy.
+# Images only, nothing to build. The installer (sims/install) downloads this file and starts it once, before the first
+# simulator; every simulator after that joins it on the plant-floor network.
+#
+#   docker network create --subnet 172.30.0.0/24 plant-floor     (once, shared by the gateway and every simulator)
+#   docker compose -p fuuz-sims-gateway up -d
+#   pair it at http://localhost:5990 as sims-gateway; the console is http://localhost:4860/ui
+#
+# Services (fixed plant-floor addresses .240-.242 are reserved for this stack):
+#   gateway   the Fuuz device gateway, hostname sims-gateway, UI on 5990. Every simulator's Fuuz package binds its
+#             devices to the name sims-gateway, so one pairing serves them all.
+#   console   in the gateway's network namespace: the Fuuz connection page (direct, or through the proxy), the WAN
+#             cut / restore for the store-and-forward course, and the gateway's store-and-forward queue. Port 4860.
+#   proxy     Caddy. Only used for a self-hosted or development Fuuz whose API lives at another address than
+#             api.<the address you sign in to>; set it up on the console's Fuuz connection page. Certificates come from
+#             Caddy's own local CA, which the gateway trusts (NODE_EXTRA_CA_CERTS).
+#   dns       CoreDNS: the gateway's resolver. Answers the proxied names with the proxy's address (a hosts file the
+#             console writes, reloaded every 2 s) and forwards everything else to Docker's DNS.
+#
+# Update the gateway:  docker compose -p fuuz-sims-gateway pull gateway && docker compose -p fuuz-sims-gateway up -d
+#   (or run the installer with -UpdateGateway, which also clears the old drivers so the new gateway downloads its own).
+# The pairing lives in the gateway-data volume: `down` keeps it, `down -v` forgets it.
+
+name: fuuz-sims-gateway
+
+services:
+  # writes the gateway's config.json once (its UI port; container and host port must match because the UI tells the
+  # browser which port to open its websocket on), and the proxy / DNS defaults. Never auto-update a gateway in Docker.
+  # The Corefile is rewritten on every start (nothing edits it): `forward` prefers UDP and drops pooled connections after
+  # 1 s, because Docker's DNS closes idle TCP connections and a reused one failed large answers (S3's: the gateway could
+  # not download drivers, "getaddrinfo ENOTFOUND mfgx-public.s3.amazonaws.com").
+  init:
+    image: busybox:1.37
+    command:
+      - sh
+      - -c
+      - |
+        test -s /gw/config.json || printf '{"port":%s,"listenAddress":"0.0.0.0","autoUpdate":false,"logLevel":"info","logRetentionInDays":7}\n' "$$GATEWAY_PORT" > /gw/config.json
+        printf '.:53 {\n    hosts /config/hosts {\n        reload 2s\n        fallthrough\n    }\n    forward . 127.0.0.11 {\n        prefer_udp\n        expire 1s\n    }\n    cache 30\n    errors\n}\n' > /cfg/Corefile
+        test -e /cfg/hosts || printf '# names the gateway resolves to the proxy (written by the console)\n' > /cfg/hosts
+        test -s /cfg/Caddyfile || printf '{\n\tlocal_certs\n\tskip_install_trust\n}\n\nsims-proxy.internal {\n\ttls internal\n\trespond "sims gateway proxy" 200\n}\n' > /cfg/Caddyfile
+        true
+    environment: { GATEWAY_PORT: "${GATEWAY_PORT:-5990}" }
+    volumes: ["gateway-data:/gw", "proxy-config:/cfg"]
+    restart: "no"
+
+  dns:
+    image: coredns/coredns:1.12.1
+    command: ["-conf", "/config/Corefile"]
+    volumes: ["proxy-config:/config:ro"]
+    depends_on: { init: { condition: service_completed_successfully } }
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.242 }
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2-alpine
+    command: ["caddy", "run", "--config", "/sims-proxy/Caddyfile", "--adapter", "caddyfile", "--watch"]
+    # not /etc/caddy: Docker fills an empty volume from the image, and the init would then keep Caddy's sample site
+    volumes: ["proxy-config:/sims-proxy:ro", "proxy-data:/data"]
+    depends_on: { init: { condition: service_completed_successfully } }
+    # the gateway starts once Caddy's local CA exists: Node reads NODE_EXTRA_CA_CERTS only when it starts
+    healthcheck:
+      test: ["CMD", "test", "-s", "/data/caddy/pki/authorities/local/root.crt"]
+      interval: 3s
+      timeout: 2s
+      retries: 40
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.241 }
+    restart: unless-stopped
+
+  gateway:
+    image: ${GATEWAY_IMAGE:-public.ecr.aws/fuuz/build/native-app-device-gateway-server:latest}
+    pull_policy: missing
+    hostname: sims-gateway
+    command: /fuuzdevicegateway/fuuzdevicegateway
+    stop_grace_period: 60s
+    # this computer only: the gateway UI pairs the gateway to a Fuuz account, and the console changes where the gateway sends
+    # its Fuuz traffic and cuts its WAN. SIMS_BIND=0.0.0.0 opens both to the network (a lab machine reached remotely).
+    ports:
+      - "${SIMS_BIND:-127.0.0.1}:${GATEWAY_PORT:-5990}:${GATEWAY_PORT:-5990}"
+      - "${SIMS_BIND:-127.0.0.1}:${CONSOLE_PORT:-4860}:4860"        # the console (shares this network namespace), not the gateway UI
+    environment:
+      NODE_ENV: production
+      NODE_EXTRA_CA_CERTS: /proxy-data/caddy/pki/authorities/local/root.crt
+    dns: [172.30.0.242]
+    volumes:
+      - gateway-data:/root/.fuuzdevicegateway/
+      - gateway-drivers:/fuuzdevicegateway/drivers/
+      - proxy-data:/proxy-data:ro
+    depends_on:
+      init: { condition: service_completed_successfully }
+      proxy: { condition: service_healthy }
+      dns: { condition: service_started }
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.240, aliases: [sims-gateway] }
+      default: {}
+    restart: unless-stopped
+
+  console:
+    image: ${CONSOLE_IMAGE:-ghcr.io/csfuuz/plant-sim-gateway-console:0.3.0}
+    pull_policy: missing
+    network_mode: "service:gateway"
+    cap_add: ["NET_ADMIN"]
+    environment:
+      PORT: 4860
+      GATEWAY_DATA_DIR: /gateway-data
+      PROXY_CONFIG_DIR: /proxy-config
+      PROXY_IP: 172.30.0.241
+      # always cut, whatever the proxy settings: the standard Fuuz clouds
+      CLOUD_HOSTS: ${FUUZ_CLOUD_HOSTS:-}
+    volumes:
+      - gateway-data:/gateway-data
+      - proxy-config:/proxy-config
+    # the console lives in the gateway's network namespace: when the gateway is recreated, compose restarts it too
+    depends_on: { gateway: { condition: service_started, restart: true } }
+    restart: unless-stopped
+
+volumes:
+  gateway-data:
+  gateway-drivers:
+  proxy-config:
+  proxy-data:
+
+networks:
+  plant-floor: { external: true }

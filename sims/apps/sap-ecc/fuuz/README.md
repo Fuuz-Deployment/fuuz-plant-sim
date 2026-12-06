@@ -17,7 +17,7 @@ the ECC's `/sap/bc/soap/rfc` service active in SICF and an RFC user with the BAP
 | Record | Ids |
 |---|---|
 | Devices | `simsSapEccSoap` (HTTP Client, base URL `http://172.30.0.121:8000`, default headers `Authorization: Basic …`, `Content-Type: text/xml`), `simsSapEcc` (SAP RFC, user `RFC_FUUZ`, client `100`, system number `00`, host `172.30.0.121`, language `EN`) |
-| Gateway links | `plant-sim-gateway.simsSapEccSoap`, `plant-sim-gateway.simsSapEcc` |
+| Gateway links | `sims-gateway.simsSapEccSoap`, `sims-gateway.simsSapEcc` |
 | Module | `simsSapEcc` (group `plantSimulators`) |
 | Flows (System), HTTP | `simsSapEccSoapCall`, `simsSapEccSoapOrderList`, `simsSapEccSoapOrderDetail`, `simsSapEccSoapStock`, `simsSapEccSoapConfirm`, `simsSapEccSoapGoodsReceipt` |
 | Flows (System), samples | `simsSapEccSampleP01…P07`, `simsSapEccSampleN01…N07`, `simsSapEccSampleSuite` (see below) |

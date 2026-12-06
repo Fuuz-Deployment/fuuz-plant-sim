@@ -1,5 +1,5 @@
 # plant-sim netctl: cut / restore the WAN of the Fuuz gateway's network namespace (PLAN §9).
-# Runs with `network_mode: service:gateway` and `cap_add: [NET_ADMIN]`. See ../netctl/README.md.
+# Runs with `network_mode: service:gateway` and `cap_add: [NET_ADMIN]`. See ../sims/gateway/console/README.md (moved from netctl/).
 #
 # Build context: external/plant-sim. No npm dependencies: Node built-ins + iptables/ip6tables.
 FROM node:22-alpine
@@ -7,15 +7,15 @@ FROM node:22-alpine
 # iptables (nft backend by default on Alpine; set IPTABLES=iptables-legacy / IP6TABLES=ip6tables-legacy
 # to match a legacy host). ip6tables ships in the iptables package on current Alpine and as its own
 # package on older ones, so install whichever provides it.
-# curl is there for the host test (netctl/README.md): it runs inside the gateway's namespace, and it
+# curl is there for the host test (sims/gateway/console/README.md): it runs inside the gateway's namespace, and it
 # cannot be installed once the WAN is cut.
 RUN apk add --no-cache iptables curl \
  && (command -v ip6tables >/dev/null || apk add --no-cache ip6tables)
 
-WORKDIR /app/netctl
-COPY netctl/package.json ./package.json
-COPY netctl/src ./src
-COPY netctl/README.md ./README.md
+WORKDIR /app/console
+COPY sims/gateway/console/package.json ./package.json
+COPY sims/gateway/console/src ./src
+COPY sims/gateway/console/README.md ./README.md
 
 ENV PORT=4860
 EXPOSE 4860

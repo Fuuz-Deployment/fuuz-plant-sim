@@ -1,0 +1,32 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "pressClutchBrake", "kind": "module", "name": "Mechanical press clutch / brake with brake monitor",
+  "description": "Air-engaged, spring-set combination clutch/brake of a mechanical blanking press. Clutch/brake air 5-6 bar. The brake monitor times every stop from the stop command to crank at rest: 150-200 ms on a healthy 200-300 t press. Light-curtain safety distance is calculated from that time, so the monitor warns above about 220 ms and trips the press above the limit (here 250 ms) as a safety-critical fault. Friction lining wear and spring fatigue (brake fade) raise the stopping time slowly, then fast near the end: the P-F trend detectors look for. In continuous blanking the brake only acts when the press stops, so the time is latched on each state change, i.e. tens of readings a shift.",
+  "industries": ["steel-processing"],
+  "params": { "airBar": 5.6, "stopMsBase": 178, "stopMsWarn": 220, "stopMsLimit": 250 },
+  "signals": [
+    {
+      "name": "ClutchBrakeAir", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "deadband": 0.03,
+      "behavior": { "type": "follow", "target": "param.airBar - 0.2 * running", "lagSec": 3, "noise": { "sigma": 0.03, "pink": true } }
+    },
+    {
+      "name": "BrakeStoppingTime", "dataType": "Double", "unit": "ms", "lo": 0, "hi": 1000, "class": "PROCESS", "decimals": 0, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "stateChange", "value": "param.stopMsBase", "noise": { "sigma": 4 } }
+    },
+    {
+      "name": "BrakeActuations", "dataType": "UInt32", "unit": "stops", "lo": 0, "hi": 4000000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "stateChange", "initial": { "min": 40000, "max": 300000 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "brakeFade", "name": "Press brake fade (lining wear / spring fatigue)", "category": "wear",
+      "mtbfHours": 400, "onsetToPHours": { "min": 50, "max": 120 }, "pfHours": { "min": 60, "max": 160 },
+      "effects": [ { "signal": "BrakeStoppingTime", "mode": "add", "shape": "exp", "magnitude": 95 } ],
+      "atFailure": { "state": "Fault", "reason": "COIL-BREAKDOWN", "durationMin": { "min": 240, "max": 600 }, "alarm": "brakeStopTimeTrip" }
+    }
+  ],
+  "alarms": [
+    { "id": "brakeStopTimeHigh", "code": "BRAKE_STOP_TIME_HIGH", "severity": 3, "text": "Brake stopping time above the warning level (brake monitor)", "when": "sig.BrakeStoppingTime > param.stopMsWarn" },
+    { "id": "brakeStopTimeTrip", "code": "BRAKE_STOP_TIME_TRIP", "severity": 5, "text": "Brake stopping time over the safety-distance limit: press locked out", "trips": true }
+  ]
+}

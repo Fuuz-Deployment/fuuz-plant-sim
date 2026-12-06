@@ -23,7 +23,7 @@ import { multiTrendTransform, timelineTransform, rateTransform } from './charts.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* The PLC is two Fuuz devices: the gateway scans each device's tags as one group at that device's scan rate and publishes
    only changes. simsLogixL83e (1 s): speed, counts, state, alarm, HMI; simsLogixL83eSlow (10 s): set point and recipe. */
-export const DEV = { id: 'simsLogixL83e', slow: 'simsLogixL83eSlow', gateway: 'plant-sim-gateway', driverType: 'plc', driver: 'ethernetIpPlc', subType: 'tagValues' };
+export const DEV = { id: 'simsLogixL83e', slow: 'simsLogixL83eSlow', gateway: 'sims-gateway', driverType: 'plc', driver: 'ethernetIpPlc', subType: 'tagValues' };
 export const FLOW_ID = 'simsLogixLive', FORM = 'logixForm', TABLE = 'logixTags', HIST = 'speedHist';
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false };
 const q = s => JSON.stringify(s);

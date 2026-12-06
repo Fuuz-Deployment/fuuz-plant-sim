@@ -20,7 +20,7 @@ const PKG = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8')).
 const rich = text => ({ blocks: text.split('\n').map((t, i) => ({ key: `b${i}`, text: t, type: 'unstyled', depth: 0, inlineStyleRanges: [], entityRanges: [], data: {} })), entityMap: {} });
 const f = names => [...names, '_customFields._externalId'].map(name => ({ name }));
 const LINTER = { linterOptions: { lintOnSave: true, failOnError: true, ignoreSystemModels: false, ignoreEmptySelections: false,
-  /* the gateway (plant-sim-gateway) is a prerequisite in the target tenant, not package content */
+  /* the gateway (sims-gateway) is a prerequisite in the target tenant, not package content */
   ignoreErrors: { MissingDataModel: false, MissingModelDependency: true, MissingDataModelDependency: false, MissingDataDependency: true, MissingNullableDataDependency: false },
   ignoreWarnings: { InvalidMutationField: false, MissingRequiredField: false, MissingVersion: false, NoDataSelected: false, UnselectedScreen: false } } };
 

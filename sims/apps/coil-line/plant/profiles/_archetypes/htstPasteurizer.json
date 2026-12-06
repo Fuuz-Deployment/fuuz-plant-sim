@@ -1,0 +1,68 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "htstPasteurizer", "kind": "machine", "name": "HTST plate pasteuriser",
+  "description": "Milk HTST, about 10 000 L/h: hold tube at uow.holdC (73.5 C typical) for 15 s, legal minimum 72.0 C below which the flow-diversion valve diverts (and returns to forward flow 0.3 C above it), heating-section fouling builds over a 12-16 h run until CIP, hot water 3-4 C above hold, regen outlet about 66 C, cooled product 3-5 C, pasteurised-over-raw regen pressure 0.3-0.6 bar (must stay above 0.14 bar), heating-section dP about 1.1 bar rising with fouling. Process: continuousFlow (L/min).",
+  "industries": ["food-beverage"], "params": { "holdSetC": 73.5, "legalC": 72, "holdTubeL": 42 },
+  "signals": [
+    {
+      "name": "Flow", "dataType": "Double", "unit": "L/min", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "speed", "lagSec": 5, "noise": { "sigmaPct": 0.3 } }
+    },
+    {
+      "name": "HoldTubeTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
+      "behavior": { "type": "follow", "target": "(uow.holdC > 0 ? uow.holdC : param.holdSetC)", "lagSec": 30, "noise": { "sigma": 0.07 } }
+    },
+    {
+      "name": "HotWaterTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "(uow.holdC > 0 ? uow.holdC : param.holdSetC) + 3.5", "lagSec": 60, "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "RegenRawOutTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "(uow.holdC > 0 ? uow.holdC : param.holdSetC) - 7", "lagSec": 60, "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "CoolingOutletTemp", "dataType": "Double", "unit": "degC", "lo": -5, "hi": 40, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running ? 3.8 : 6", "lagSec": 120, "noise": { "sigma": 0.06 } }
+    },
+    {
+      "name": "RegenDiffPressure", "description": "Pasteurised side minus raw side in the regenerator", "dataType": "Double", "unit": "bar", "lo": -2, "hi": 3,
+      "class": "PROCESS", "decimals": 3, "deadband": 0.01,
+      "behavior": { "type": "follow", "target": "running * 0.45", "lagSec": 30, "noise": { "sigma": 0.008 } }
+    },
+    {
+      "name": "HeatingSectionDp", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 5, "class": "PROCESS", "decimals": 3, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": "running * 1.1", "lagSec": 30, "noise": { "sigma": 0.008 } }
+    },
+    {
+      "name": "HoldTime", "description": "Hold-tube residence time at the current flow (15 s at rate); 0 when the timing pump is stopped or ramping",
+      "dataType": "Double", "unit": "s", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "expr", "expr": "sig.Flow > 50 ? param.holdTubeL / sig.Flow * 60 : 0" }
+    },
+    {
+      "name": "FlowDiverted", "description": "Flow-diversion valve in divert (diverts below the legal minimum, returns to forward flow 0.3 C above it)",
+      "dataType": "Boolean", "class": "STATE", "push": "5m",
+      "behavior": { "type": "expr", "expr": "sig.FlowDiverted ? sig.HoldTubeTemp < param.legalC + 0.3 : sig.HoldTubeTemp < param.legalC" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "heatingPlateFouling", "name": "Heating-section protein fouling", "category": "process", "mtbfHours": 14, "onsetToPHours": { "min": 2, "max": 5 },
+      "pfHours": { "min": 3, "max": 6 },
+      "effects": [
+        { "signal": "HotWaterTemp", "mode": "add", "shape": "exp", "magnitude": 6, "applyTo": "target" },
+        { "signal": "HeatingSectionDp", "mode": "add", "shape": "exp", "magnitude": "running * 0.9", "applyTo": "target" },
+        { "signal": "HoldTubeTemp", "mode": "add", "shape": "exp", "magnitude": -2.5, "applyTo": "target" }
+      ],
+      "quality": [{ "characteristic": "holdTempMin", "shift": -2.5 }], "atFailure": { "reason": "CIP_DUE", "durationMin": { "min": 60, "max": 120 } }
+    },
+    {
+      "id": "regenPlatePinhole", "name": "Regenerator plate pinhole / gasket leak", "category": "structural", "mtbfHours": 8000,
+      "onsetToPHours": { "min": 200, "max": 800 }, "pfHours": { "min": 200, "max": 800 },
+      "effects": [{ "signal": "RegenDiffPressure", "mode": "add", "shape": "linear", "magnitude": "running * -0.4", "applyTo": "target" }],
+      "atFailure": { "reason": "REGEN_LEAK", "durationMin": { "min": 240, "max": 720 }, "alarm": "regenPressureLow" }
+    }
+  ],
+  "alarms": [
+    { "id": "divert", "code": "HTST_DIVERT", "severity": 3, "text": "Hold-tube temperature below legal minimum - flow diverted", "when": "sig.FlowDiverted" },
+    { "id": "regenPressureLow", "code": "HTST_REGEN_DP_LOW", "severity": 5, "text": "Regenerator pressure differential lost - product at risk", "trips": true }
+  ]
+}

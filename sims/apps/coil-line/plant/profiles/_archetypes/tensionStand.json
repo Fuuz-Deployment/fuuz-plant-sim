@@ -1,0 +1,16 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "tensionStand", "kind": "module", "name": "Tension stand (felt pad / belt bridle)",
+  "description": "Pads clamp the strands after the loop so the recoiler can wind tight coils. Strip tension is set at about 10-20 N/mm2 of total section: 14 N/mm2 on 0.6 x 1250 mm gives about 10 kN. Pad cylinder pressure 30-60 bar.",
+  "industries": ["steel-processing"],
+  "params": { "tensionNPerMm2": 14, "padPressureBar": 45 },
+  "signals": [
+    {
+      "name": "StripTension", "dataType": "Double", "unit": "kN", "lo": 0, "hi": 80, "class": "PROCESS", "decimals": 2, "deadband": 0.1, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * param.tensionNPerMm2 * uow.thicknessMm * uow.widthMm / 1000", "lagSec": 2, "noise": { "sigmaPct": 0.12 } }
+    },
+    {
+      "name": "PadPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "running ? param.padPressureBar : 5", "lagSec": 4, "noise": { "sigma": 0.3 } }
+    }
+  ]
+}

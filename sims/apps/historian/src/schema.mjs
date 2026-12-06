@@ -11,18 +11,29 @@
  */
 import { lit } from './questdb.mjs';
 
-export const DDL = [
+/*
+ * Retention: tag_history and events are partitioned by day and carry a QuestDB TTL (HISTORY_TTL_HOURS, default 24), so
+ * the database stays small however long the simulator runs: QuestDB drops a day's partition once all of it is older
+ * than the TTL (so between TTL and TTL + 1 day is kept). 0 keeps everything.
+ */
+export const TTL_TABLES = ['tag_history', 'events'];
+/* a TTL must be a whole number of partitions (days here): 36 hours becomes 48 */
+export const ttlDays = hours => (hours > 0 ? Math.ceil(hours / 24) : 0);
+const ttl = hours => (hours > 0 ? ` TTL ${ttlDays(hours)} DAYS` : '');
+
+export const ddl = (ttlHours = 0) => [
   `CREATE TABLE IF NOT EXISTS tag_history (
     ts TIMESTAMP, site SYMBOL, asset SYMBOL, tag SYMBOL CAPACITY 1024, value DOUBLE, unit SYMBOL, quality SYMBOL, source SYMBOL
-  ) TIMESTAMP(ts) PARTITION BY DAY WAL DEDUP UPSERT KEYS(ts, site, tag)`,
+  ) TIMESTAMP(ts) PARTITION BY DAY${ttl(ttlHours)} WAL DEDUP UPSERT KEYS(ts, site, tag)`,
   `CREATE TABLE IF NOT EXISTS events (
     ts TIMESTAMP, site SYMBOL, asset SYMBOL, tag SYMBOL CAPACITY 1024, kind SYMBOL, state SYMBOL, code SYMBOL, severity INT, message VARCHAR, value DOUBLE, source SYMBOL
-  ) TIMESTAMP(ts) PARTITION BY MONTH WAL DEDUP UPSERT KEYS(ts, site, asset, tag, kind, state)`,
+  ) TIMESTAMP(ts) PARTITION BY DAY${ttl(ttlHours)} WAL DEDUP UPSERT KEYS(ts, site, asset, tag, kind, state)`,
   `CREATE TABLE IF NOT EXISTS tags (
     site SYMBOL, asset SYMBOL, tag SYMBOL, unit SYMBOL, description VARCHAR, data_type SYMBOL, decimals INT, range_lo DOUBLE, range_hi DOUBLE,
     alarm_lo DOUBLE, alarm_hi DOUBLE, source_app SYMBOL, source_protocol SYMBOL, source_endpoint VARCHAR, source_address VARCHAR
   )`
 ];
+export const DDL = ddl(0);
 
 export const TABLES = ['tag_history', 'events', 'tags'];
 
@@ -50,9 +61,15 @@ export function tagInserts(catalog) {
   return out;
 }
 
-export async function ensureSchema(qdb, catalog, { reset = false } = {}) {
+export async function ensureSchema(qdb, catalog, { reset = false, ttlHours = 0 } = {}) {
   if (reset) { for (const t of TABLES) { await qdb.exec(`DROP TABLE IF EXISTS ${t}`); } }
-  for (const sql of DDL) { await qdb.exec(sql.replace(/\s+/g, ' ')); }
+  /* before it had a TTL, events was partitioned by month (a TTL must fit whole partitions): a historian from then is
+     rebuilt once, both tables, so the backfill (which resumes after tag_history's last row) fills its events again */
+  const old = await qdb.rows("SELECT table_name, partitionBy FROM tables() WHERE table_name = 'events'");
+  if (old[0] && old[0].partitionBy !== 'DAY') { for (const t of TTL_TABLES) { await qdb.exec(`DROP TABLE IF EXISTS ${t}`); } }
+  for (const sql of ddl(ttlHours)) { await qdb.exec(sql.replace(/\s+/g, ' ')); }
+  /* an existing table keeps its own TTL: set it to this run's (0 = keep everything) */
+  for (const t of TTL_TABLES) { await qdb.exec(`ALTER TABLE ${t} SET TTL ${ttlDays(ttlHours)} DAYS`); }
   await qdb.exec('TRUNCATE TABLE tags');
   for (const sql of tagInserts(catalog)) { await qdb.exec(sql); }
 }

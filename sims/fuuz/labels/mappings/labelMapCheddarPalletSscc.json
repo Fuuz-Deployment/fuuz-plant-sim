@@ -1666,7 +1666,7 @@
   "payload": {
    "device": "simsCheeseLogix",
    "subscription": "pkgpost_seq",
-   "routingKey": "mfgx.tenant.tenant.deviceSubscription.plc.ethernetIpPlc.simsCheeseLogix.plant-sim-gateway.tagValues.sims.simsCheeseLogix.pkgpost_seq",
+   "routingKey": "mfgx.tenant.tenant.deviceSubscription.plc.ethernetIpPlc.simsCheeseLogix.sims-gateway.tagValues.sims.simsCheeseLogix.pkgpost_seq",
    "topic": null,
    "value": 12,
    "payload": 12,

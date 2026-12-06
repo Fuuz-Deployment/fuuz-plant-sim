@@ -8,7 +8,7 @@
     "icon": "sitemap",
     "description": "Equipment simulators from fuuz-plant-sim (sims/), installed by their Fuuz packages."
   },
-  "gateway": "plant-sim-gateway",
+  "gateway": "sims-gateway",
   "flows": {
     "print": "labelsPrint",
     "onSignal": "labelsOnSignal",

@@ -1,16 +1,16 @@
-# Steel coil processing line (OPC UA). Runs alone:  docker compose -p plant-sims -f apps/coil-line/docker-compose.yml up -d   (from sims/)
-# or with every app:                                docker compose up -d                                                     (from sims/, root compose)
+# Coil processing lines (plant-sim). Runs alone:  docker compose -p plant-sims -f apps/coil-line/docker-compose.yml up -d --build   (from sims/)
+# or with every app:                              docker compose up -d --build                                                   (from sims/, root compose)
 #
-# Image only: the coil-line app (sims/apps/coil-line/src) is not on this branch yet, so this pins the published image the
-# installer runs (ghcr.io/csfuuz/plant-sim-coil-line). Once the source lands, swap `image:` for a `build:` like the other apps.
-#
-# On the plant-floor network: opc.tcp://coil-line:4850/UA/PlantSim (172.30.0.131, alias plant-sim). From the PC:
-# opc.tcp://localhost:4850/UA/PlantSim, config UI http://localhost:7131, plant-sim control API http://localhost:4851.
+# On the plant-floor network the server is opc.tcp://plant-sim:4850/UA/PlantSim (alias plant-sim; also
+# opc.tcp://coil-line:4850/UA/PlantSim, 172.30.0.131:4850): the endpoint the Fuuz gateway device
+# plantSimOpcua already uses. From the PC it is opc.tcp://localhost:4850/UA/PlantSim, also advertised by
+# the server because OPC UA clients reconnect to the endpoint URL the server returns. The plant-sim
+# control API (console, collector, analytics harness) stays on 4851.
 
 services:
   coil-line:
-    image: ${COIL_LINE_IMAGE:-ghcr.io/csfuuz/plant-sim-coil-line:0.2.0}
-    pull_policy: missing
+    build: { context: ../.., dockerfile: apps/coil-line/Dockerfile }
+    image: plant-sim/coil-line:0.1.0
     hostname: coil-line
     environment:
       SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
@@ -32,6 +32,7 @@ services:
       SIM_HOST_LABEL: ${SIM_HOST_LABEL:-}
       SIM_HOST_DESCRIPTION: ${SIM_HOST_DESCRIPTION:-}
       SIM_DOCKER_HOST: ${SIM_DOCKER_HOST:-${COMPUTERNAME:-${HOSTNAME:-}}}
+      SIM_DOCKER_VERSION: ${SIM_DOCKER_VERSION:-}
     ports:
       - "${COIL_LINE_UI_PORT:-7131}:8080"              # config UI + control API
       - "${COIL_LINE_PROTOCOL_PORT:-4850}:4850"        # OPC UA

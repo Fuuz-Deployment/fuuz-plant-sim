@@ -89,7 +89,7 @@ test('GPU heat map: a cell per GPU, colored by temperature, throttling outlined'
 
 test('health rows from the health query', async () => {
   const health = { deviceGatewayDevice: { edges: [{ node: { statusOk: true, statusMessage: 'connected', statusLastUpdatedAt: '2026-12-02T13:00:00Z', deviceMetrics: { functionExecutionTotal: 1029 },
-    deviceGateway: { name: 'plant-sim-gateway', socketActive: true, statusOk: true, applicationVersion: '2026.9.1' }, device: { name: 'sims: MES', active: true, deviceDriver: { name: 'OPCUA Client' } } } }] }, deviceSubscription: { edges: [{}, {}] } };
+    deviceGateway: { name: 'sims-gateway', socketActive: true, statusOk: true, applicationVersion: '2026.9.1' }, device: { name: 'sims: MES', active: true, deviceDriver: { name: 'OPCUA Client' } } } }] }, deviceSubscription: { edges: [{}, {}] } };
   const e = jsonata(healthTransform('simsMesOpcua'));
   e.registerFunction('executeFlow', () => ({ data: { health: JSON.stringify(health) } }));
   const out = await e.evaluate({});

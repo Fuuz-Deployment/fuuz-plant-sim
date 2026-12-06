@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Generates presets/*.json. Edit here, then `npm run make-presets`. Sources for every register: ../PROTOCOL.md.
+ * Generates presets/*.json. Edit here, then `npm run make-presets`. The resulting maps: ../PROTOCOL.md §4.
  *   schneider-link150-pm5560   Link150 gateway, 4 × PowerLogic PM5560 on RS-485 (units 1-4)
  *   abb-acs880-fena21          ACS880-01 drive + FENA-21, ABB Drives Enhanced profile, 16-bit parameter access
  * Addresses here are the 0-based wire address: PM5560 register R → R - 1; FENA register 4xxxxx → xxxxx - 1.
@@ -93,7 +93,7 @@ function meter(p, unit, o) {
   T('VarhDel', 3220, 'float64', expr(`${p}KvarhDel * 1000`), { fmt: 'int64', scale: 1, name: 'reactive energy delivered (INT64)', unit: 'VARh', dec: 0 });
   /* demand (15 min block): present follows the load slowly; peak holds the maximum */
   T('KwDem', 3766, 'float32', { type: 'follow', tag: p + 'Kw', gain: 1, offset: 0, tauS: 300 }, { name: 'active power demand present', unit: 'kW', dec: 2 });
-  T('KwDemPeak', 3770, 'float32', expr(`max(${p}KwDemPeak, ${p}KwDem)`), { name: 'active power demand peak', unit: 'kW', dec: 2, desc: 'Read-only (register list access R); a real meter resets it with command 2015 / 2016 through the command interface, which is not modelled' });
+  T('KwDemPeak', 3770, 'float32', expr(`max(${p}KwDemPeak, ${p}KwDem)`), { name: 'active power demand peak', unit: 'kW', dec: 2, desc: 'Read-only; a real meter resets it through a setup command, which is not modelled' });
   /* harmonics */
   T('ThdIa', 21300, 'float32', walk(o.thdI * 0.7, o.thdI * 1.3, o.thdI, o.thdI / 80), { name: 'THD current A', unit: '%', dec: 2 });
   T('ThdVan', 21330, 'float32', walk(1.2, 3.8, 2.2, 0.02), { name: 'THD voltage A-N', unit: '%', dec: 2, alarms: [{ type: 'hi', limit: 5, deadband: 0.2, delayS: 30, text: `${o.label} voltage THD above 5 % (IEEE 519)` }] });
@@ -123,7 +123,7 @@ const pmUnits = METERS.map(m => pmUnit(m.unit, m.label, m.serial));
 
 const pmPreset = {
   title: 'Link150 gateway + 4 × PM5560',
-  description: 'Schneider Link150 Ethernet gateway with four PowerLogic PM5560 meters on its RS-485 bus (units 1-4): main incomer, Line 3 feeder, air compressor, chiller. Registers from the PM556x public register list.',
+  description: 'Schneider Link150 Ethernet gateway with four PowerLogic PM5560 meters on its RS-485 bus (units 1-4): main incomer, Line 3 feeder, air compressor, chiller.',
   device: { name: 'LINK150-MSB1', description: 'Main switchboard energy gateway', identity: { vendor: 'Schneider Electric', model: 'Link150 (EGX150)', serial: 'LK150-21460077', firmware: '005.000.020' }, updateMs: 1000, timeFactor: 1, seed: '20261129', run: 'run' },
   settings: {
     mode: 'gateway', serialBaud: 19200, serialTimeoutMs: 3000, turnaroundMs: 5, missingUnit: 'exception0B',
@@ -172,7 +172,7 @@ const drvTags = [
   drv('DriveFault', 400401, expr(`${bit(7)} == 1 ? 0 : (DriveFault > 0 ? DriveFault : 0)`), { dt: 'uint16', fmt: 'uint16', name: '04.01 tripping fault', desc: 'ACS880 fault code, e.g. 0x2310 overcurrent; write it to trip the drive' }),
   internal('DriveRunning', expr(RUNNING), { dt: 'bool', name: 'running (derived from the control word and faults)' }),
   /* actual values (01.xx), 16-bit fieldbus scaling */
-  /* ramp function generator (FENA manual, ABB Drives control word): bit 6 RAMP_IN_ZERO = 0 forces its input to zero,
+  /* ramp function generator (ABB Drives profile control word): bit 6 RAMP_IN_ZERO = 0 forces its input to zero,
      bit 4 RAMP_OUT_ZERO = 0 forces its output to zero (the drive ramps to a stop), bit 5 RAMP_HOLD = 0 holds the output */
   internal('DriveSpeedTarget', expr(`DriveRunning && ${bit(4)} == 1 && ${bit(6)} == 1 ? DriveRef1 / 20000 * ${SPD} : 0`), { name: 'speed target (ramp input)', unit: 'rpm' }),
   /* linear ramp, 23.12 / 23.13 acceleration and deceleration time 4 s (0 → 1800 rpm) */
@@ -196,7 +196,7 @@ const drvTags = [
   drv('DriveInvTemp', 400511, expr(`min(100, 42 + DriveCurrent * 0.6 + (DriveAmbient - 30) * 0.8 + gauss(0, 0.4))`), { dt: 'float32', scale: 1, unit: '%', name: '05.11 inverter temperature (% of fault limit)', alarms: [{ type: 'hi', limit: 94, deadband: 1, text: 'A4290 inverter temperature warning' }] }),
   /* scaling parameters (46.xx), readable as the drive has them */
   drv('DriveSpeedScaling', 404601, constant(SPD), { dt: 'uint16', fmt: 'uint16', unit: 'rpm', name: '46.01 speed scaling' }),
-  /* status word last: built from the bits (C = confirmed bit meanings, FENA manual) */
+  /* status word last: built from the bits */
   drv('DriveSw', 400051, expr(
     `(DriveFault == 0 && ${bit(1)} == 1 && ${bit(2)} == 1 ? 1 : 0)` +                          /* 0 RDY_ON */
     ` + (DriveFault == 0 && ${bit(0)} == 1 && ${bit(1)} == 1 && ${bit(2)} == 1 ? 2 : 0)` +       /* 1 RDY_RUN */

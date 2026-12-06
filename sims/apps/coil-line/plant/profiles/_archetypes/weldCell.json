@@ -1,0 +1,63 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "weldCell", "kind": "machine", "name": "Robotic GMAW (MIG) weld cell",
+  "description": "Robotic pulsed-MIG cell, 1.2 mm ER70S-6, Ar/CO2. One cycle = one part. Arc-on about 55 % of the cycle: 200-280 A, 24-28 V, wire 8-11 m/min, gas 15-20 L/min. Contact tips last 2000-3000 arc starts and are changed at every changeover. Process: cyclic, with a robot module. Instances should define quality characteristics weldLegSize and porosityIndex.",
+  "industries": ["metal-fab"], "params": { "weldA": 240, "arcV": 26, "wfsMpm": 9, "gasLpm": 17, "weldsPerPart": 10 },
+  "signals": [
+    {
+      "name": "WeldCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 500, "class": "PROCESS", "decimals": 1, "deadband": 2, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * param.weldA * step(sin(t * 0.21), -0.15)", "lagSec": 0.2, "noise": { "sigma": 4 } }
+    },
+    {
+      "name": "ArcVoltage", "dataType": "Double", "unit": "V", "lo": 0, "hi": 50, "class": "PROCESS", "decimals": 2, "deadband": 0.2,
+      "behavior": { "type": "follow", "target": "running * param.arcV * step(sin(t * 0.21), -0.15)", "lagSec": 0.2, "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "WireFeedSpeed", "dataType": "Double", "unit": "m/min", "lo": 0, "hi": 25, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * param.wfsMpm * step(sin(t * 0.21), -0.15)", "lagSec": 0.3, "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "WireFeedMotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * 2.2 * step(sin(t * 0.21), -0.15)", "lagSec": 0.3, "noise": { "sigma": 0.05 } }
+    },
+    {
+      "name": "GasFlow", "dataType": "Double", "unit": "L/min", "lo": 0, "hi": 40, "class": "PROCESS", "decimals": 1, "deadband": 0.2,
+      "behavior": { "type": "follow", "target": "running * param.gasLpm * step(sin(t * 0.21), -0.15)", "lagSec": 0.5, "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "TipArcStarts", "dataType": "UInt32", "unit": "starts", "lo": 0, "hi": 10000000, "class": "COUNTER",
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.weldsPerPart", "resetOn": "changeoverEnd", "initial": { "min": 0, "max": 500 } }
+    },
+    {
+      "name": "WireConsumed", "dataType": "Double", "unit": "kg", "lo": 0, "hi": 10000000, "class": "COUNTER", "decimals": 3, "deadband": 0.01, "push": "5m",
+      "behavior": { "type": "counter", "rate": "running * step(sin(t * 0.21), -0.15) * param.wfsMpm / 60 * 0.0089" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "contactTipWear", "name": "Contact tip wear (bore ovality)", "category": "tooling",
+      "usageDriven": { "signal": "TipArcStarts", "pAt": 2000, "fAt": 3000 },
+      "effects": [
+        { "signal": "ArcVoltage", "mode": "add", "shape": "noise", "magnitude": 5 },
+        { "signal": "WeldCurrent", "mode": "add", "shape": "noise", "magnitude": 5 }
+      ],
+      "quality": [{ "characteristic": "weldLegSize", "shift": -0.3 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 5, "max": 15 } },
+      "repair": { "resetsSignals": ["TipArcStarts"], "event": "toolChange" }
+    },
+    {
+      "id": "wireFeederSlip", "name": "Wire feeder drive-roll wear / liner drag", "category": "wear", "mtbfHours": 3000,
+      "onsetToPHours": { "min": 48, "max": 200 }, "pfHours": { "min": 48, "max": 200 },
+      "effects": [
+        { "signal": "WireFeedSpeed", "mode": "add", "shape": "noise", "magnitude": 8 },
+        { "signal": "WireFeedSpeed", "mode": "add", "shape": "exp", "magnitude": "running * -0.6", "applyTo": "target" },
+        { "signal": "WireFeedMotorCurrent", "mode": "add", "shape": "exp", "magnitude": "running * 1.2", "applyTo": "target" }
+      ],
+      "quality": [{ "characteristic": "weldLegSize", "shift": -0.4 }], "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 30, "max": 90 } }
+    },
+    {
+      "id": "gasCoverageLoss", "name": "Shielding gas coverage loss (leak / spatter in nozzle)", "category": "process", "mtbfHours": 1500,
+      "onsetToPHours": { "min": 1, "max": 12 }, "pfHours": { "min": 4, "max": 48 },
+      "effects": [{ "signal": "GasFlow", "mode": "mul", "shape": "exp", "magnitude": -0.45, "applyTo": "target" }],
+      "quality": [{ "characteristic": "porosityIndex", "shift": 1.2 }], "atFailure": { "reason": "QUALITY", "durationMin": { "min": 30, "max": 90 } }
+    }
+  ]
+}

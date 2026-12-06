@@ -20,13 +20,13 @@ test('edge package: devices, subscription, flows and models', () => {
   assert.equal(p.devices[0].configuration.headers.Authorization, 'Basic ' + Buffer.from('admin:quest').toString('base64'));
   assert.equal(p.devices[1].configuration.port, 5744);
   assert.equal(p.devices[2].configuration.baseUrl, 'http://127.0.0.1:5744');
-  assert.deepEqual(p.links.map(l => l.id), p.devices.map(d => `plant-sim-gateway.${d.id}`));
+  assert.deepEqual(p.links.map(l => l.id), p.devices.map(d => `sims-gateway.${d.id}`));
   assert.equal(p.subscriptions.length, 1);
   assert.equal(p.subscriptions[0].configuration.path, INGEST_PATH);
   /* every batch is a message of its own: without continuousValues the gateway's store and forward keeps only the
      newest value per subscription, and a cut drops all but the last window (bootcamp-gw, 2026-12-04, two cuts) */
   assert.deepEqual(p.subscriptions[0].configuration, { path: INGEST_PATH, storeAndForward: true, continuousValues: true });
-  assert.equal(p.subscriptions[0].deviceGatewayDeviceId, 'plant-sim-gateway.simsEdgeIngestServer');
+  assert.equal(p.subscriptions[0].deviceGatewayDeviceId, 'sims-gateway.simsEdgeIngestServer');
   assert.deepEqual(p.flows.map(f => [f.id, f.header.dataFlowTypeId, !!f.bindToGateway]),
     [[FLOW_EDGE, 'Edge', true], [FLOW_STORE, 'Integration', false], [FLOW_VOLUME, 'System', false], [FLOW_BACKFILL, 'System', false], ['simsIngestHealth', 'Edge', true]]);
   for (const f of p.flows) { assert.doesNotMatch(f.id, /\d[a-z]/, 'a capital after digits, so Fuuz keeps the id'); }
@@ -56,7 +56,7 @@ test('edge package: Package Builder selections in dependency order, extras for t
   assert.equal(d.definition.id, 'simsEdgeAgg');
   assert.deepEqual(d.selections.map(s => s.modelName), ['ModuleGroup', 'Module', 'DataModel', 'DataModelVersion', 'Device', 'DeviceGatewayDevice', 'DeviceSubscription', 'DataFlow', 'DeviceGatewayDataFlow']);
   assert.deepEqual(d.selections.find(s => s.modelName === 'DataModelVersion').selected.map(s => s.id), ['simsEdgeAggregate_v1', 'simsEdgeAggregateBatch_v1']);
-  assert.deepEqual(d.bindings.map(b => b.id), ['plant-sim-gateway.simsEdgeAggregate', 'plant-sim-gateway.simsIngestHealth']);
+  assert.deepEqual(d.bindings.map(b => b.id), ['sims-gateway.simsEdgeAggregate', 'sims-gateway.simsIngestHealth']);
   const x = extrasVars(build({ passwd: '' }), d);
   assert.equal(x.s.length, 1);
   assert.equal(x.b.length, 2);

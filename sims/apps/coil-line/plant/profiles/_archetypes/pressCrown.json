@@ -1,0 +1,35 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "pressCrown", "kind": "module", "name": "Press crown (crankshaft main bearings, recirculating lube)",
+  "description": "Crown of a straight-side mechanical press: crankshaft main bearings (bronze, recirculating oil) left and right. Bearing temperatures run 20-35 K over ambient at 40-60 SPM; recirculating lube flow about 1-2 L/min per crown. When the lube supply starves (pump wear, blocked distributor) flow drops first and one bearing heats; at about 80-90 C the press is stopped before the bearing scores.",
+  "industries": ["steel-processing"],
+  "params": { "bearingRiseC": 28, "lubeLpm": 1.4 },
+  "signals": [
+    {
+      "name": "CrownBearingTempL", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3, "push": "5m",
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.bearingRiseC", "load": "running * (0.5 + 0.5 * speedPct)", "tauSec": 2400, "noise": { "sigma": 0.12 } }
+    },
+    {
+      "name": "CrownBearingTempR", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3, "push": "5m",
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.bearingRiseC * 1.06", "load": "running * (0.5 + 0.5 * speedPct)", "tauSec": 2400, "noise": { "sigma": 0.12 } }
+    },
+    {
+      "name": "CrownLubeFlow", "dataType": "Double", "unit": "L/min", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": "running ? param.lubeLpm : 0.3 * param.lubeLpm", "lagSec": 20, "noise": { "sigma": 0.025 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "crownLubeStarvation", "name": "Crown bearing lube starvation (pump wear / blocked distributor)", "category": "lubrication",
+      "mtbfHours": 700, "onsetToPHours": { "min": 10, "max": 40 }, "pfHours": { "min": 20, "max": 60 },
+      "effects": [
+        { "signal": "CrownLubeFlow", "mode": "mul", "shape": "linear", "magnitude": -0.6, "applyTo": "target" },
+        { "signal": "CrownBearingTempL", "mode": "add", "shape": "exp", "magnitude": "running * 30", "applyTo": "target" }
+      ],
+      "atFailure": { "state": "Fault", "reason": "COIL-BREAKDOWN", "durationMin": { "min": 120, "max": 360 }, "alarm": "crownBearingOverTemp" },
+      "repair": { "atP": 0.4, "planProb": 0.4 }
+    }
+  ],
+  "alarms": [
+    { "id": "crownBearingOverTemp", "code": "CROWN_BEARING_OVERTEMP", "severity": 4, "text": "Crown main bearing over temperature: press stopped" }
+  ]
+}

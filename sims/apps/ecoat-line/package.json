@@ -1,0 +1,21 @@
+{
+  "name": "@plant-sim/ecoat-line",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "E-coat paint line simulator: pretreatment and electrocoat dip tanks with a hoist schedule and a cure oven on OPC UA, ported from the original e-coat module.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-force-exit --test-reporter=spec --test-timeout=120000 \"test/*.test.mjs\"",
+    "make-preset": "node scripts/make-preset.mjs",
+    "vendor-planner": "node scripts/vendor-planner.mjs"
+  },
+  "dependencies": {
+    "@plant-sim/sim-core": "0.1.0",
+    "node-opcua": "2.186.15"
+  }
+}

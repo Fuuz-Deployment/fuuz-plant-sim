@@ -16,7 +16,7 @@ the tables, backfills the history on first start and appends one value per tag e
 | Line protocol over TCP | `172.30.0.124:9009` (host `:9224`), no auth |
 | Logon | `admin` / `quest` (QuestDB's own defaults; **sim only**) for HTTP (Basic) and PostgreSQL; `HISTORIAN_USER` / `HISTORIAN_PASSWORD` override |
 | Feeder status | `http://localhost:7124/status` (backfill progress, last minute written), `/health`, `/catalog`; high-rate feeder `http://localhost:7127/status`, `/tags` |
-| History | 3 sites, 41 tags, 1-minute samples, the last 28 days (about 1.65 million rows) plus live minutes; events (alarms, stops, communication losses) |
+| History | 3 sites, 41 tags, 1-minute samples, the last 24 hours plus live minutes; events (alarms, stops, communication losses). QuestDB keeps a day (TTL, `HISTORIAN_TTL_HOURS`), so the database stays small however long it runs |
 | High-rate edge data | 96 condition-monitoring tags at 10 Hz (~960 rows/s) in `tag_raw`, kept 4 hours ([below](#high-rate-edge-data)) |
 | Fuuz | [fuuz/](fuuz/README.md): HTTP Client device `simsHistorian`, 6 System flows. [fuuz-edge/](fuuz-edge/README.md): edge data reduction (edge flow aggregating `tag_raw` every 5 minutes, data model `SimsEdgeAggregate`) |
 
@@ -118,7 +118,7 @@ packages reach their on-premise systems:
 |---|---|
 | Name / id | `simsHistorian` |
 | Driver | **HTTP Client** (`HTTPClient`) |
-| Gateway | `plant-sim-gateway` |
+| Gateway | `sims-gateway` |
 | `baseUrl` | `http://172.30.0.124:9000` |
 | `headers` | `{ "Authorization": "Basic YWRtaW46cXVlc3Q=", "Accept": "application/json" }` (`admin:quest`) |
 
@@ -134,8 +134,8 @@ own gateway device (for example `FV1.Temperature`, Modbus input register 1102, f
 `modbus-distillery`) on a schedule and pass it to `simsHistorianWrite` with `site: "BARDSTOWN"`; finally read it back
 with `simsHistorianHistory` (`source: "fuuz"`) next to the feeder's own values.
 
-**Other routes.** The gateway catalog also lists a **`questdb` driver** (type timeseries; installed in this repo's
-`plant-sim-gateway` as of 2026-11-29, see [SIMULATOR-OPPORTUNITIES.md](../../SIMULATOR-OPPORTUNITIES.md) and
+**Other routes.** The gateway catalog also lists a **`questdb` driver** (type timeseries; installed on the development
+gateway as of 2026-11-29, see [SIMULATOR-OPPORTUNITIES.md](../../SIMULATOR-OPPORTUNITIES.md) and
 `contracts/questdb-notes.md` at the repo root): configuration `server`, `ilpPort` 9000, `pgPort` 8812, `user`,
 `password`, `tls`, with a query function over PostgreSQL wire (`$1…$n` parameters) and a line-protocol write. Point it
 at `172.30.0.124` with `admin` / `quest` and it reads this historian too; its request and answer shapes are not
@@ -209,7 +209,8 @@ To leave the high-rate data out, start only the other two services:
 | `HISTORIAN_HTTP_PORT` / `HISTORIAN_PG_PORT` / `HISTORIAN_ILP_PORT` | `9124` / `8824` / `9224` | host ports of QuestDB |
 | `HISTORIAN_FEEDER_PORT` | `7124` | host port of the feeder's status page |
 | `HISTORIAN_USER` / `HISTORIAN_PASSWORD` | `admin` / `quest` | QuestDB HTTP and PostgreSQL logon (the feeder uses it too) |
-| `HISTORIAN_HISTORY_DAYS` | `28` | how far back the first backfill reaches |
+| `HISTORIAN_HISTORY_DAYS` | `28` | how far back the first backfill reaches, never past the TTL |
+| `HISTORIAN_TTL_HOURS` | `24` | QuestDB TTL on `tag_history` and `events` (daily partitions, so rounded up to whole days); older days are dropped. `0` keeps everything. A historian from 0.2.0 (events by month) has both tables rebuilt once |
 | `HISTORIAN_HISTORY_END` | (now) | ISO time to end the history at, for a fixed data set; turns live appending off |
 | `HISTORIAN_LIVE` | `1` | `0`: no live minutes |
 | `HISTORIAN_SEED` | `20261203` | another seed, another (equally plausible) history |

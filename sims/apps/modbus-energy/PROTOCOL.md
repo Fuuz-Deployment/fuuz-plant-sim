@@ -1,77 +1,112 @@
-# modbus-energy: register maps and device behavior, with sources
+# modbus-energy: what the sim implements on Modbus TCP
 
-**C** = confirmed in the cited vendor source · **U** = unconfirmed (our inference; flagged so a capture from a
-real device can correct it). Researched 2026-11-29.
+This describes the sim as its code defines it: `src/server/index.mjs` (protocol), `src/map.mjs` (address space,
+encodings) and `tools/make-presets.mjs` (the two presets). Hand checks are in [ACCEPTANCE.md](ACCEPTANCE.md).
 
-## Sources
-- **[PM-XLSX]** Schneider Electric, `PM556x_PublicModbusRegisterList_10th_August-23.xlsx` (revision sheet up to
-  PM5560 firmware 4.1.8), linked from https://www.se.com/us/en/faqs/FA234017/
-- **[PM-UM]** PM5500 / PM5600 / PM5700 user manual HRB1684301-18 (12/2025),
-  https://www.productinfo.schneider-electric.com/pm5500/595e2aa946e0fb0001f715da/PM5500%20user%20manual/English/HRB1684301-18.pdf
-- **[LINK]** Link150 user guide DOCA0110EN-08, https://download.schneider-electric.com/files?p_Doc_Ref=DOCA0110EN&p_enDocType=User+guide&p_File_Name=DOCA0110EN-08.pdf
-- **[FENA]** ABB FENA-01/-11/-21 Ethernet adapter module user's manual, Rev E,
-  https://library.e.abb.com/public/d6a31af1808043ba8ef53980031041ea/EN_FENA01_11_21_UM_E_A4.pdf
-- **[ACS]** ACS880 primary control program firmware manual 3AUA0000085967 Rev Y (2024-03-07) (third-party mirror;
-  ABB's library refused the download)
-- Community: Schneider FAQ FA332210 (0- vs 1-based lists), Home Assistant iEM3155 thread (manual 3000 → address
-  2999), Schneider community thread on PM5560 FC04, Schneider KB FA252838 (gateway exception 0B).
+## 1. Transport and ports
 
-## 1. PM5560
+- Modbus TCP server on `PROTOCOL_PORT` (default 502); config UI and API on `UI_PORT` (default 8080). In the plant
+  compose, `energy-msb1` is `172.30.0.65:502` (host 5565, UI 7065) and `drive-l3-filler` is `172.30.0.66:502`
+  (host 5566, UI 7066).
+- MBAP framing: the reply copies the transaction id and unit id; protocol id is 0. A frame with a protocol id other
+  than 0, or an MBAP length under 2 or over 254, closes the connection without a reply.
+- Requests on one connection are answered in order, so pipelined requests are fine.
+- Connection limit: `maxConnections` (default 8). When full, `connectionLimit: refuse` resets the new connection
+  and `closeOldest` closes the oldest one. `idleTimeoutS` > 0 closes an idle connection.
 
-| Item | Here | Status |
+## 2. Function codes and exceptions
+
+| FC | Function | Limits |
 |---|---|---|
-| Register numbers (3000 current A … see README table) | as listed | C [PM-XLSX] |
-| Wire address = register − 1 | yes | U, strong (Schneider "PDU + 1" convention, FA332210, HA thread) |
-| Read with FC03 | all data on holding registers | C, weak (community thread) |
-| FC04 | answers zeros (`inputRegisters: 'zero'`) | U (one report that FC04 at 3000 returned 0) |
-| Float32 word order | high word first (ABCD) | U (universal in client configs; not stated by Schneider) |
-| N/A values | INT16 0x8000, INT16U 0xFFFF, INT32 0x80000000, INT32U 0xFFFFFFFF, INT64 0x8000…, FLOAT32 0xFFC00000 | C [PM-XLSX Data Types] |
-| Power factor | "4Q FP PF" float −2..2; the sim's loads are lagging, so the register holds 0..1 (quadrant 1) | encoding C [PM-XLSX]; values ours |
-| Energy | float32 kWh at 2700… (delivered, received), INT64 Wh at 3204… (delivered, received), reactive / apparent | C [PM-XLSX] |
-| Demand | active power present 3766, peak 3770 (float32 kW), both read-only (access R; a real meter resets the peak with command 2015 / 2016, not modelled, so a write gets 02) | C [PM-XLSX]; the 15-min block is approximated by a 300 s lag |
-| THD | current A 21300, voltage A-N 21330 (float32 %) | C [PM-XLSX] |
-| Identity | name 30, model 50, manufacturer 70 (20 registers UTF8 each), product ID 90 = **15235**, serial 130 (uint32), firmware 1637-1640 | C [PM-XLSX]; UTF8 packing 2 chars a register, high byte first: U |
-| System | phases 2014, wires 2015, power system type 2016 (11) | C [PM-XLSX] |
-| Gaps inside a block (e.g. 3034) | N/A filler 0x8000 | U |
-| Addresses outside any block | exception 02 | U |
-| Max registers per read | 125 | U (Modbus limit; consistent with the workbook's 125-register portals) |
-| FC43/14 | VendorName "Schneider Electric", ProductCode "PM5560", revision | U (FC43 passes the meter's TCP filter [PM-UM]; other Schneider meters document it) |
+| 01 / 02 | Read coils / discrete inputs | 1-2000 bits |
+| 03 / 04 | Read holding / input registers | 1-125 registers (or `units[].maxReadWords`) |
+| 05 / 06 | Write single coil / register | coil value FF00 or 0000 |
+| 15 / 16 | Write multiple coils / registers | 1-1968 bits / 1-123 registers, byte count must match |
+| 23 | Read/write multiple registers | read 1-125, write 1-121; the write happens first |
+| 43 / 14 | Read device identification | when `fc43` is on; objects from `units[].identity` |
 
-The PM5560 also has its own Ethernet port (Modbus TCP 502, 32 connections) [PM-UM]. This preset puts the meters
-on RS-485 behind a Link150, which is the other common installation and the one that exercises unit ids.
+`units[].functions` narrows the list for a unit. Exceptions:
+- `01`: function not offered by the unit, or FC43 with `fc43` off or a MEI type other than 14.
+- `02`: start + quantity past 65535; an unmapped address when `units[].unmapped` is `exception`; a write to an
+  unmapped register; a write to a read-only tag (unless `readOnlyWrite: exception04`).
+- `03`: quantity out of range, byte count or PDU length wrong, a value the tag rejects, FC43 read code other than 1-4.
+- `04`: `readOnlyWrite: exception04` on a read-only write, the injected `protocolError` fault, or an internal error.
+- `0A` / `0B`: gateway mode only (section 5).
 
-## 2. Link150 gateway
+FC43 read codes: 1 basic (objects 0-2), 2 regular (0-6), 4 one object (02 if absent). Code 3 (extended) has no
+private objects here, so it is answered at the regular level (Modbus Application Protocol V1.1b3 §6.21). A stream
+starting past the device's last object restarts at object 0.
 
-| Item | Here | Status |
-|---|---|---|
-| Unit id = serial slave address; devices need not be pre-defined | units 1-4 | C [LINK] |
-| Response timeout, factory 3 s (0.1-10 s) | `serialTimeoutMs` 3000 | C [LINK] |
-| Serial defaults 19200 baud, even, 2-wire | `serialBaud` 19200 | C [LINK] |
-| Up to 32 Modbus TCP connections | `maxConnections` 32, refuse when full | C (count) [LINK]; refusal behavior U |
-| No response from a serial device → exception 0B after the timeout | yes | C, weak (KB FA252838) |
-| 0A vs 0B for an unconfigured unit id | 0B after the timeout by default (`missingUnit`) | U |
-| Unit 0 | no reply | U |
-| Bus time | (request + reply + 11 bytes) × 11 bits / baud + 5 ms turnaround, one request at a time | model of RS-485 timing |
+## 3. Encodings
 
-## 3. ACS880 + FENA-21
+- Addresses in the presets are 0-based wire addresses. The presets' own register numbers are wire + 1 (meter) and
+  wire + 400001 (drive).
+- Formats: int16, uint16, int32, uint32, int64, uint64, float32, float64, string (2 characters a register, first in
+  the high byte). Multi-word values follow `units[].wordOrder` (both presets: high word first). `scale` sets
+  raw = value × scale for integer formats.
+- A bad-quality tag reads as the format's N/A value: float32 `0xFFC00000`, int16 `0x8000`, uint16 `0xFFFF`,
+  int32 `0x80000000`, uint32 `0xFFFFFFFF`, int64 `0x8000000000000000`.
+- Inside a unit's `blocks` (0-based ranges), an unmapped register reads the fill value (default `0x8000`), so a
+  read across a gap in a block succeeds. Outside the blocks, `unmapped` decides: `zero`, `ffff` or `exception` (02).
+- `inputRegisters`: `map` (own input-register tags), `zero` (FC04 answers zeros), `mirror` (the holding registers).
 
-| Item | Here | Status |
-|---|---|---|
-| Profile ABB Drives Enhanced (51.02 = 1): CW 400001, REF1 400002, REF2 400003, SW 400051, ACT1 400052, ACT2 400053, DATA IN 400054… | yes | C [FENA] |
-| Wire address = 6-digit register − 400001 | yes | U (standard convention) |
-| Control word bits (OFF1, OFF2, OFF3, INHIBIT_OPERATION, RAMP_*, RESET bit 7, REMOTE_CMD bit 10) and the 0x047E → 0x047F start | yes; the sim runs when bits 0-3 and 10 are set and no fault is active; RAMP_OUT_ZERO (bit 4) = 0 ramps to zero, RAMP_HOLD (bit 5) = 0 holds, RAMP_IN_ZERO (bit 6) = 0 zeroes the ramp input | C [FENA pp.91-95] |
-| Status word bits (0 RDY_ON … 12 EXT_RUN_ENABLE, 15 FBA_ERROR) | bits 0-5, 7-10, 12 modelled; running at setpoint reads 0x1337 | bit meanings C [FENA]; derived values U |
-| Fault reset on a rising edge of bit 7 | yes | C [FENA] |
-| REF1 / ACT1 20000 = 46.01 speed scaling (1800 rpm here); torque 10000 = 46.03 (100 %); power 10000 = 46.04 (30 kW here); current 10000 = 46.05 (45 A here) | yes | scaling rules C [FENA, ACS]; the 46.xx values are this preset's |
-| Parameters 16-bit at 400000 + 100 × group + index (Address mode 0) | 01.01, 01.06, 01.07, 01.10, 01.11 (10 = 1 V), 01.13, 01.14, 01.18-01.20 (kWh 10 = 1, rolls over at 1000), 01.31, 04.01, 05.01, 05.02, 05.10, 05.11 (% of fault limit), 46.01 | C [FENA formula, ACS scalings] |
-| 32-bit parameter area (420000 + 200 × group + 2 × index) | not implemented | — |
-| DATA IN 1-3 mapped (52.01-52.03) to 01.14, 01.07, 01.11 | yes | C as an example [FENA]; mapping is this preset's |
-| Function codes 03, 06, 16, 23, 43/14 | yes; anything else → 01 | list C [FENA]; the 01 reply U |
-| Unmapped register → 02 | yes | U |
-| Write to a read-only register → 04 | yes (`readOnlyWrite: exception04`) | C [FENA pp.114-115: internal error 0x70 "Read-only" is reported with exception 04]; a zero write is also refused here |
-| Two Modbus/TCP connections | yes, a third is refused | count C [FENA]; refusal U |
-| FC43 strings "ABB", "FENA-21", "3.10", "www.abb.com" | yes; read device id code 03 (extended) is answered at the regular level | object ids C [FENA]; strings U; code 03 per Modbus Application Protocol V1.1b3 §6.21 |
-| Ramp | linear, 4 s 0 → 1800 rpm (23.12 / 23.13 set to 4 s in this preset) | our model |
-| Unit id ignored | `unitIdPolicy: any` | U |
-| Fault codes (2310 overcurrent, 4210 IGBT overtemperature, 3220 DC undervoltage), warning A4290 | catalog | codes from [ACS] fault list |
-| Diagnostic registers 400090-400095 (failed FC, internal error code …) | not implemented | C exist [FENA] |
+## 4. Preset address maps
+
+**`schneider-link150-pm5560`** (gateway mode, units 1-4, FC03 holding registers, `inputRegisters: zero`,
+`unmapped: exception`). The same map on every unit; wire addresses:
+
+| Wire | Value | Wire | Value |
+|---|---|---|---|
+| 29 / 49 / 69 | meter name / model / manufacturer (string, 20 words) | 2999-3005, 3009 | current A, B, C, N, avg (float32 A) |
+| 89 | product ID (uint16) | 3019-3031, 3035 | voltage A-B, B-C, C-A, L-L avg, A-N, B-N, C-N, L-N avg |
+| 129 | serial (uint32) | 3053-3059 | active power A, B, C, total (kW) |
+| 1636-1638 | firmware (uint16 ×3) | 3067 / 3075 | reactive (kVAR) / apparent (kVA) power total |
+| 2013-2015 | phases, wires, power system type | 3083 | power factor total (lagging load: 0..1) |
+| 2699 / 2701 | active energy delivered / received (float32 kWh) | 3109 | frequency (Hz) |
+| 2707 / 2715 | reactive / apparent energy delivered | 3203 / 3207 / 3219 | Wh delivered, Wh received, VARh delivered (int64) |
+| 3765 / 3769 | demand present / peak (kW) | 21299 / 21329 | THD current A / voltage A-N (%) |
+
+Blocks: 29-139, 1636-1644, 2013-2016, 2699-2722, 2999-3110, 3199-3250, 3763-3804, 21299-21338. Every register
+is read-only; a write gets 02. FC43 answers vendor, product code, revision, product name and model name per unit.
+
+**`abb-acs880-fena21`** (device mode, unit 1, FC 03, 06, 16, 23, 43 only, `unmapped: exception`,
+`readOnlyWrite: exception04`, `maxConnections` 2, refuse when full). Wire addresses:
+
+| Wire | Value |
+|---|---|
+| 0 / 1 / 2 | control word, reference 1 (speed, ±20000 = ±1800 rpm), reference 2: writable |
+| 50 / 51 / 52 | status word, actual 1 (speed, 20000 = 1800 rpm), actual 2 (torque, 10000 = 100 %) |
+| 53 / 54 / 55 | data in 1-3: output power, motor current, DC voltage |
+| 100 × group + index − 1 | parameters (16-bit; 04.01, 05.01, 05.02 and 46.01 unsigned): 01.01 speed, 01.06 frequency, 01.07 current, 01.10 torque, 01.11 DC voltage, 01.13 output voltage, 01.14 power, 01.18-01.20 GWh / MWh / kWh, 01.31 ambient, 04.01 fault code, 05.01 / 05.02 on / run days, 05.10 board temperature, 05.11 inverter temperature %, 46.01 speed scaling |
+
+The control word runs the drive when bits 0-3 and 10 are set and no fault is active (`0x047F`); `0x047E` ramps
+it to a stop (linear, 4 s for 0 → 1800 rpm). Bit 4 = 0 ramps the output to zero, bit 5 = 0 holds it, bit 6 = 0
+zeroes the ramp input. A fault code written to 04.01 trips the drive; a rising edge on bit 7 clears it. Status
+word bits set by the model: 0 ready on, 1 ready run, 2 ready ref, 3 tripped, 4 / 5 follow control bits 1 / 2,
+7 alarm (inverter temperature ≥ 94 %), 8 at setpoint, 9 remote (control bit 10), 10 above 1700 rpm, 12 always 1.
+
+## 5. Unit ids and edge behavior
+
+**Gateway mode** (`mode: gateway`):
+- Unit 0 (broadcast) gets no reply.
+- A unit id not in `units`: `missingUnit` decides. `exception0B` (default) waits `serialTimeoutMs` (preset: 3000 ms)
+  then answers 0B; `exception0A` answers 0A at once; `silent` sends nothing.
+- A configured unit with `present: false` answers 0B after `serialTimeoutMs`.
+- Requests to the serial bus run one at a time across all connections. Each holds the bus for
+  (request + reply + 11 bytes) × 11 bits / `serialBaud` plus `turnaroundMs` (preset: 19200 baud, 5 ms).
+
+**Device mode** (`mode: device`): `unitIdPolicy: any` answers every unit id (0 and 255 included) as the first unit
+and echoes the id sent; `strict` drops other ids without a reply. A unit with `present: false` sends no reply.
+
+**Faults** from the shared core: power off closes the port; comm loss or flap drops connections; latency delays
+replies; protocol error answers 04; bad quality gives the N/A values above.
+
+## 6. Not implemented
+
+- Modbus RTU / ASCII, and the serial side of the gateway (the bus is timed, not wired).
+- Setup and command registers: identity and configuration registers are constants; demand peak and energy
+  counters cannot be reset over Modbus.
+- Diagnostic registers beyond the maps above; the drive's 32-bit parameter area; parameters not listed.
+- FC 07, 08, 11, 12, 17, 20, 21, 22, 24 and FC43 MEI types other than 14.
+- Coils and discrete inputs (neither preset maps any).
+- Demand intervals: demand present follows the load with a 300 s lag rather than a block calculation.

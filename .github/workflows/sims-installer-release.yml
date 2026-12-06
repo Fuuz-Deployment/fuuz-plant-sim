@@ -1,6 +1,6 @@
-# Publishes the simulator installers: one multi-arch image per installable simulator (linux/amd64 and
-# linux/arm64, so Apple-silicon Macs run the simulator natively), then the installer files as a release of
-# the public repo the installers download from.
+# Publishes the simulator installers: one multi-arch image per installable simulator plus the shared gateway's
+# console (linux/amd64 and linux/arm64, so Apple-silicon Macs run them natively), then the installer files as a
+# release of the public repo the installers download from. The Fuuz gateway image itself is Fuuz's own (:latest).
 #
 #   git tag sims-installer-v0.2.0 && git push origin sims-installer-v0.2.0
 #
@@ -42,7 +42,7 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
-      sims: ${{ steps.sims.outputs.sims }}
+      images: ${{ steps.sims.outputs.images }}
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +52,7 @@ jobs:
           [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version '$v' is not x.y.z"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
       - id: sims
-        run: echo "sims=$(node sims/install/build.mjs --list)" >> "$GITHUB_OUTPUT"
+        run: echo "images=$(node sims/install/build.mjs --images)" >> "$GITHUB_OUTPUT"
 
   image:
     needs: plan
@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        sim: ${{ fromJSON(needs.plan.outputs.sims) }}
+        include: ${{ fromJSON(needs.plan.outputs.images) }}
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
@@ -74,12 +74,12 @@ jobs:
       - name: Image tags
         id: tags
         run: |
-          v='${{ needs.plan.outputs.version }}'; img="ghcr.io/${IMAGE_OWNER,,}/plant-sim-${{ matrix.sim }}"
+          v='${{ needs.plan.outputs.version }}'; img="ghcr.io/${IMAGE_OWNER,,}/plant-sim-${{ matrix.name }}"
           { echo "tags<<EOF"; echo "$img:$v"; echo "$img:${v%.*}"; echo "$img:latest"; echo "EOF"; } >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: sims
-          file: sims/apps/${{ matrix.sim }}/Dockerfile
+          file: sims/${{ matrix.dockerfile }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.tags.outputs.tags }}
@@ -87,8 +87,8 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ env.RELEASE_REPO }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ needs.plan.outputs.version }}
-          cache-from: type=gha,scope=${{ matrix.sim }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.sim }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
   release:
     needs: [plan, image]
@@ -103,12 +103,24 @@ jobs:
           SIMS_RELEASE_REPO: ${{ env.RELEASE_REPO }}
           SIMS_IMAGE_TAG: ${{ needs.plan.outputs.version }}
         run: SIMS_IMAGE_REGISTRY="ghcr.io/${IMAGE_OWNER,,}" node sims/install/build.mjs
+      # customers pull without signing in: a new ghcr.io package starts private, and the release must not go out before
+      # every image it names can be pulled anonymously (this job never logs in to ghcr.io)
+      - name: Every image the installers name can be pulled without signing in
+        run: |
+          missing=""
+          for img in $(grep -hoE 'ghcr\.io/[a-z0-9._/-]+:[A-Za-z0-9._-]+' sims/install/dist/*.compose.yml | sort -u); do
+            if docker manifest inspect "$img" >/dev/null 2>&1; then echo "ok      $img"; else echo "MISSING $img"; missing="$missing $img"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Not pullable without signing in:$missing. Make each package public (ghcr.io package settings → Change visibility) and run this job again."
+            exit 1
+          fi
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
         run: |
           tag="v${{ needs.plan.outputs.version }}"
-          notes="Simulators: $(node sims/install/build.mjs --list). Windows: download and double-click the Install-<simulator>.cmd file. macOS / Linux: see the README. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
+          notes="Simulators: $(node sims/install/build.mjs --list). They share one Fuuz gateway (gateway.compose.yml), installed with the first. Windows: download and double-click the Install-<simulator>.cmd file. macOS / Linux: see the README. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
           if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
           else

@@ -11,7 +11,7 @@
 import { SITE, ROBOTS, TYPES } from '../../apps/mqtt-amr-fleet/src/site.mjs';
 import { REQUEST_FLOW } from './amr-flow.mjs';
 
-const G = 'plant-sim-gateway';
+const G = 'sims-gateway';
 const TEAL = '#00897b', BLUE = '#0288d1', AMBER = '#ed6c02', PURPLE = '#3949ab', GREEN = '#2e7d32';
 
 /* the map as the page needs it: plain numbers, no derived lookups */

@@ -1,0 +1,1891 @@
+{
+  "$schema": "../../contracts/profile.schema.json",
+  "id": "metal-fab",
+  "name": "Metal fabrication & machining (Detroit)",
+  "description": "Job-shop metal fabrication on the real SITE-DETROIT hierarchy: the existing machining cells (MILL-01/02, LATHE-01, GRINDER-01) and assembly line (PRESS-01, TORQUE-STN-01) exactly as in mesIsa95, plus a proposed fabrication area (fiber lasers, press brakes, robotic MIG cells, powder coat line) and a proposed utilities area shared with the steel-processing profile.",
+  "version": "1.0.0",
+  "card": {
+    "tagline": "CNC machining, assembly and sheet-metal fab on the existing Detroit tree",
+    "icon": "precision_manufacturing",
+    "highlights": [
+      "Binds to the real AREA-MACHINING and AREA-ASSEMBLY codes",
+      "Tool wear, spindle bearings, coolant health, press-brake stopping time",
+      "Fiber laser, press brakes, robotic MIG, powder coat"
+    ]
+  },
+  "unitOfWork": {
+    "kind": "order",
+    "label": "Work order",
+    "idPrefix": "WO-",
+    "attributes": [
+      {
+        "name": "id",
+        "type": "string"
+      },
+      {
+        "name": "materialCode",
+        "type": "string"
+      },
+      {
+        "name": "alloy",
+        "type": "string",
+        "description": "material grade"
+      },
+      {
+        "name": "thicknessMm",
+        "type": "number",
+        "unit": "mm",
+        "description": "sheet/plate thickness, or bar diameter for turned/milled stock"
+      }
+    ]
+  },
+  "materials": [
+    {
+      "code": "BAR-AL6061-60",
+      "name": "Aluminium 6061-T6 bar, 60 mm",
+      "weight": 3,
+      "attributes": {
+        "alloy": "6061-T6",
+        "thicknessMm": 60
+      }
+    },
+    {
+      "code": "BAR-1045-50",
+      "name": "Steel 1045 bar, 50 mm",
+      "weight": 2,
+      "attributes": {
+        "alloy": "AISI 1045",
+        "thicknessMm": 50
+      }
+    },
+    {
+      "code": "BAR-4140-40",
+      "name": "Steel 4140 HT bar, 40 mm",
+      "weight": 1,
+      "attributes": {
+        "alloy": "AISI 4140",
+        "thicknessMm": 40
+      }
+    },
+    {
+      "code": "SHEET-CRS-2.0",
+      "name": "Cold-rolled steel sheet 2.0 mm",
+      "weight": 3,
+      "attributes": {
+        "alloy": "CR4",
+        "thicknessMm": 2
+      }
+    },
+    {
+      "code": "SHEET-SS304-1.5",
+      "name": "Stainless 304 sheet 1.5 mm",
+      "weight": 2,
+      "attributes": {
+        "alloy": "304",
+        "thicknessMm": 1.5
+      }
+    },
+    {
+      "code": "PLATE-A36-6",
+      "name": "A36 plate 6 mm",
+      "weight": 1,
+      "attributes": {
+        "alloy": "A36",
+        "thicknessMm": 6
+      }
+    },
+    {
+      "code": "KIT-HUB-ASSY",
+      "name": "Hub assembly kit (housing, bearing, fasteners)",
+      "weight": 2,
+      "attributes": {
+        "alloy": "mixed",
+        "thicknessMm": 0
+      }
+    }
+  ],
+  "products": [
+    {
+      "code": "MF-HOUSING-200",
+      "name": "Gearbox housing (machined)",
+      "materialCodes": [
+        "BAR-AL6061-60"
+      ],
+      "workUnits": [
+        "MILL-01",
+        "MILL-02"
+      ],
+      "toolingCode": "FIX-HSG-200"
+    },
+    {
+      "code": "MF-BRACKET-114",
+      "name": "Mounting bracket (machined)",
+      "materialCodes": [
+        "BAR-1045-50"
+      ],
+      "workUnits": [
+        "MILL-01",
+        "MILL-02"
+      ],
+      "toolingCode": "FIX-BRK-114"
+    },
+    {
+      "code": "MF-SHAFT-40",
+      "name": "Drive shaft",
+      "materialCodes": [
+        "BAR-4140-40",
+        "BAR-1045-50"
+      ],
+      "workUnits": [
+        "LATHE-01"
+      ],
+      "toolingCode": "JAW-40"
+    },
+    {
+      "code": "MF-SHAFT-40-G",
+      "name": "Drive shaft, ground journals",
+      "materialCodes": [
+        "BAR-4140-40"
+      ],
+      "workUnits": [
+        "GRINDER-01"
+      ],
+      "toolingCode": "WHL-A60"
+    },
+    {
+      "code": "MF-HUB-ASSY",
+      "name": "Hub assembly",
+      "materialCodes": [
+        "KIT-HUB-ASSY"
+      ],
+      "workUnits": [
+        "PRESS-01",
+        "TORQUE-STN-01"
+      ],
+      "toolingCode": "NEST-HUB"
+    },
+    {
+      "code": "MF-PANEL-CRS",
+      "name": "Enclosure panel",
+      "materialCodes": [
+        "SHEET-CRS-2.0"
+      ],
+      "workUnits": [
+        "LASER-01",
+        "LASER-02",
+        "BRAKE-01",
+        "BRAKE-02",
+        "BRAKE-03",
+        "PCOAT-01"
+      ],
+      "toolingCode": "PB-V16"
+    },
+    {
+      "code": "MF-COVER-SS",
+      "name": "Stainless cover",
+      "materialCodes": [
+        "SHEET-SS304-1.5"
+      ],
+      "workUnits": [
+        "LASER-01",
+        "LASER-02",
+        "BRAKE-01",
+        "BRAKE-02",
+        "BRAKE-03"
+      ],
+      "toolingCode": "PB-V12"
+    },
+    {
+      "code": "MF-FRAME-WLD",
+      "name": "Welded base frame",
+      "materialCodes": [
+        "PLATE-A36-6"
+      ],
+      "workUnits": [
+        "WELD-01",
+        "WELD-02",
+        "WELD-03",
+        "WELD-04",
+        "PCOAT-01"
+      ],
+      "toolingCode": "FIX-FRM-01"
+    }
+  ],
+  "shifts": {
+    "timeZone": "America/Detroit",
+    "starts": [
+      "06:00",
+      "14:00",
+      "22:00"
+    ],
+    "plannedDownMinPerShift": 30,
+    "weekendsOff": true
+  },
+  "ambient": {
+    "meanC": 21,
+    "dailySwingC": 5
+  },
+  "reasons": {
+    "FIRST_ARTICLE": "First-article setup",
+    "DIE_CHANGE": "Press-brake tool change",
+    "FIXTURE_CHANGE": "Weld fixture change",
+    "SHEET_LOAD": "Sheet load / skeleton removal",
+    "MATERIAL_CHANGE": "Material / thickness change",
+    "PRODUCT_CHANGE": "Product change",
+    "BREAKDOWN": "Breakdown",
+    "ELECTRICAL": "Electrical fault",
+    "HYDRAULIC": "Hydraulic fault",
+    "OVERTEMP": "Over-temperature trip",
+    "FILTER": "Filter change / blocked",
+    "TOOLING": "Tooling change / broken tool",
+    "CONSUMABLE": "Consumable change",
+    "COOLANT": "Coolant maintenance",
+    "SAFETY": "Safety system fault",
+    "QUALITY": "Quality hold",
+    "CHIP_JAM": "Chip jam",
+    "OPERATOR": "Operator stop",
+    "MATERIAL_HANDLING": "Material handling",
+    "SHEET_HANDLING": "Sheet loading",
+    "COLLISION": "Head collision",
+    "WIRE_JAM": "Wire feed jam",
+    "FIXTURE": "Fixture / clamp fault",
+    "JAM": "Jam",
+    "CHANGEOVER": "Changeover",
+    "SETUP": "Setup",
+    "WAIT_MATERIAL": "Waiting for material",
+    "GAUGE_CHECK": "In-process gauge check",
+    "PART_MISLOAD": "Part misload",
+    "CROSS_THREAD": "Cross-thread / NOK rework",
+    "HANGER_JAM": "Hanger jam",
+    "COLOUR_CHANGE": "Colour change",
+    "COOLING_CAPACITY": "Cooling capacity limit",
+    "BREAK": "Planned break",
+    "POWER_QUALITY": "Power quality event",
+    "REFRIGERATION": "Refrigeration fault",
+    "MAINTENANCE": "Planned maintenance",
+    "STARVED": "Starved (line coupling)",
+    "BLOCKED": "Blocked (line coupling)",
+    "MINOR_STOP": "Minor stop"
+  },
+  "sizes": {
+    "S": {
+      "include": [
+        "AREA-MACHINING",
+        "AREA-ASSEMBLY"
+      ],
+      "description": "Existing app equipment only (6 WorkUnits): the first gateway test"
+    },
+    "M": {
+      "include": [
+        "AREA-MACHINING",
+        "AREA-ASSEMBLY",
+        "LINE-LASER",
+        "WC-BRAKE-1",
+        "WC-WELD-1",
+        "LINE-PCOAT",
+        "AREA-UTIL"
+      ],
+      "description": "Existing machining + assembly, one laser, two brakes, two weld cells, powder coat, utilities"
+    },
+    "L": {
+      "include": "*",
+      "description": "Everything: two lasers, three brakes, four weld cells"
+    }
+  },
+  "tree": [
+    {
+      "key": "AREA-MACHINING",
+      "level": "Area",
+      "name": "Machining",
+      "children": [
+        {
+          "key": "LINE-CNC-A",
+          "level": "ProductionLine",
+          "name": "CNC line A",
+          "children": [
+            {
+              "key": "WC-CNC-A1",
+              "level": "WorkCell",
+              "name": "CNC cell A1",
+              "children": [
+                {
+                  "key": "MILL-01",
+                  "level": "WorkUnit",
+                  "name": "Vertical machining center 1",
+                  "machine": {
+                    "archetype": "cncMachiningCenter",
+                    "params": {
+                      "cycleSec": 360
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 20,
+                        "max": 80
+                      },
+                      "setupMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverMin": {
+                        "min": 30,
+                        "max": 60
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "setupReason": "FIRST_ARTICLE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 120,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 6
+                      },
+                      "minorStopReasons": [
+                        "CHIP_JAM",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 1,
+                      "characteristics": [
+                        {
+                          "name": "featureDeviation",
+                          "unit": "um",
+                          "target": 0,
+                          "lsl": -25,
+                          "usl": 25,
+                          "sigma": 5,
+                          "per": "piece",
+                          "sampleEvery": 5
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "SPINDLE-MILL-01",
+                      "level": "EquipmentModule",
+                      "name": "Spindle",
+                      "module": {
+                        "archetype": "cncSpindle",
+                        "params": {
+                          "spindleRpm": 9000,
+                          "maxRpm": 12000
+                        }
+                      }
+                    },
+                    {
+                      "key": "COOLANT-MILL-01",
+                      "level": "EquipmentModule",
+                      "name": "Coolant system",
+                      "module": {
+                        "archetype": "coolantSystem",
+                        "params": {
+                          "coolantPressureBar": 40
+                        }
+                      }
+                    },
+                    {
+                      "key": "PLC-MILL-01",
+                      "level": "ControlModule",
+                      "name": "CNC control",
+                      "module": {
+                        "archetype": "cncControl"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "MILL-02",
+                  "level": "WorkUnit",
+                  "name": "Vertical machining center 2",
+                  "machine": {
+                    "archetype": "cncMachiningCenter",
+                    "params": {
+                      "cycleSec": 300,
+                      "toolLoadPct": 52
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 20,
+                        "max": 80
+                      },
+                      "setupMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverMin": {
+                        "min": 30,
+                        "max": 60
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "setupReason": "FIRST_ARTICLE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 120,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 6
+                      },
+                      "minorStopReasons": [
+                        "CHIP_JAM",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.008,
+                      "startupScrapPieces": 1,
+                      "characteristics": [
+                        {
+                          "name": "featureDeviation",
+                          "unit": "um",
+                          "target": 0,
+                          "lsl": -25,
+                          "usl": 25,
+                          "sigma": 5,
+                          "per": "piece",
+                          "sampleEvery": 5
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "MILL-02-SPINDLE",
+                      "level": "EquipmentModule",
+                      "name": "Spindle",
+                      "module": {
+                        "archetype": "cncSpindle",
+                        "params": {
+                          "spindleRpm": 8000,
+                          "maxRpm": 12000
+                        }
+                      }
+                    },
+                    {
+                      "key": "MILL-02-COOLANT",
+                      "level": "EquipmentModule",
+                      "name": "Coolant system",
+                      "module": {
+                        "archetype": "coolantSystem"
+                      }
+                    },
+                    {
+                      "key": "MILL-02-PLC",
+                      "level": "ControlModule",
+                      "name": "CNC control",
+                      "module": {
+                        "archetype": "cncControl"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-CNC-A2",
+              "level": "WorkCell",
+              "name": "CNC cell A2",
+              "children": [
+                {
+                  "key": "LATHE-01",
+                  "level": "WorkUnit",
+                  "name": "CNC turning center 1",
+                  "machine": {
+                    "archetype": "cncLathe",
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 40,
+                        "max": 220
+                      },
+                      "setupMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverMin": {
+                        "min": 20,
+                        "max": 45
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "setupReason": "FIRST_ARTICLE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 100,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "CHIP_JAM",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.006,
+                      "startupScrapPieces": 1,
+                      "characteristics": [
+                        {
+                          "name": "featureDeviation",
+                          "unit": "um",
+                          "target": 0,
+                          "lsl": -20,
+                          "usl": 20,
+                          "sigma": 4,
+                          "per": "piece",
+                          "sampleEvery": 5
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "LATHE-01-SPINDLE",
+                      "level": "EquipmentModule",
+                      "name": "Main spindle",
+                      "module": {
+                        "archetype": "cncSpindle",
+                        "params": {
+                          "spindleRpm": 2800,
+                          "maxRpm": 4500,
+                          "cutLoadPct": 55
+                        },
+                        "disableSignals": [
+                          "ClampForce"
+                        ],
+                        "disableFailureModes": [
+                          "drawbarSpringFatigue"
+                        ]
+                      }
+                    },
+                    {
+                      "key": "LATHE-01-COOLANT",
+                      "level": "EquipmentModule",
+                      "name": "Coolant system",
+                      "module": {
+                        "archetype": "coolantSystem",
+                        "params": {
+                          "coolantPressureBar": 6
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-CNC-B",
+          "level": "ProductionLine",
+          "name": "CNC line B",
+          "children": [
+            {
+              "key": "WC-CNC-B1",
+              "level": "WorkCell",
+              "name": "CNC cell B1",
+              "children": [
+                {
+                  "key": "GRINDER-01",
+                  "level": "WorkUnit",
+                  "name": "Cylindrical grinder 1",
+                  "machine": {
+                    "archetype": "cncGrinder",
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": "60 / param.cycleSec",
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 50,
+                        "max": 300
+                      },
+                      "setupMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverMin": {
+                        "min": 20,
+                        "max": 40
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "setupReason": "FIRST_ARTICLE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 150,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 4
+                      },
+                      "minorStopReasons": [
+                        "OPERATOR",
+                        "GAUGE_CHECK"
+                      ],
+                      "starvedProb": 0.05
+                    },
+                    "quality": {
+                      "scrapRate": 0.004,
+                      "characteristics": [
+                        {
+                          "name": "featureDeviation",
+                          "unit": "um",
+                          "target": 0,
+                          "lsl": -8,
+                          "usl": 8,
+                          "sigma": 1.5,
+                          "per": "piece",
+                          "sampleEvery": 5
+                        },
+                        {
+                          "name": "surfaceRa",
+                          "unit": "um",
+                          "target": 0.3,
+                          "usl": 0.8,
+                          "sigma": 0.05,
+                          "per": "piece",
+                          "sampleEvery": 10
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "GRINDER-01-SPINDLE",
+                      "level": "EquipmentModule",
+                      "name": "Wheel spindle",
+                      "module": {
+                        "archetype": "cncSpindle",
+                        "params": {
+                          "spindleRpm": 1900,
+                          "maxRpm": 3000,
+                          "cutLoadPct": 35,
+                          "bearingRiseC": 14
+                        },
+                        "disableSignals": [
+                          "ClampForce"
+                        ],
+                        "disableFailureModes": [
+                          "drawbarSpringFatigue"
+                        ]
+                      }
+                    },
+                    {
+                      "key": "GRINDER-01-COOLANT",
+                      "level": "EquipmentModule",
+                      "name": "Coolant and paper-band filter",
+                      "module": {
+                        "archetype": "coolantSystem",
+                        "params": {
+                          "coolantPressureBar": 8,
+                          "concentrationPct": 4
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-ASSEMBLY",
+      "level": "Area",
+      "name": "Assembly",
+      "children": [
+        {
+          "key": "LINE-ASSY-1",
+          "level": "ProductionLine",
+          "name": "Assembly line 1",
+          "line": {
+            "sequence": [
+              "PRESS-01",
+              "TORQUE-STN-01"
+            ],
+            "buffers": [
+              {
+                "after": "PRESS-01",
+                "capacity": 20,
+                "unit": "parts"
+              }
+            ]
+          },
+          "children": [
+            {
+              "key": "WC-ASSY-1A",
+              "level": "WorkCell",
+              "name": "Assembly cell 1A",
+              "children": [
+                {
+                  "key": "PRESS-01",
+                  "level": "WorkUnit",
+                  "name": "Press-fit station 1",
+                  "machine": {
+                    "archetype": "assemblyPress",
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 3,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 300,
+                        "max": 1200
+                      },
+                      "setupMin": {
+                        "min": 5,
+                        "max": 10
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "changeoverReason": "PRODUCT_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 45,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 3
+                      },
+                      "minorStopReasons": [
+                        "PART_MISLOAD",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.05
+                    },
+                    "quality": {
+                      "scrapRate": 0.004,
+                      "characteristics": [
+                        {
+                          "name": "pressForce",
+                          "unit": "kN",
+                          "target": 45,
+                          "lsl": 38,
+                          "usl": 52,
+                          "sigma": 0.8,
+                          "per": "cycle",
+                          "sampleEvery": 5
+                        },
+                        {
+                          "name": "pressDepth",
+                          "unit": "mm",
+                          "target": 120,
+                          "lsl": 119.8,
+                          "usl": 120.2,
+                          "sigma": 0.02,
+                          "per": "cycle",
+                          "sampleEvery": 5
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "PRESS-01-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 180,
+                          "pumpFlaA": 30,
+                          "dutyFactor": 0.45
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-ASSY-1B",
+              "level": "WorkCell",
+              "name": "Assembly cell 1B",
+              "children": [
+                {
+                  "key": "TORQUE-STN-01",
+                  "level": "WorkUnit",
+                  "name": "Nutrunner station 1",
+                  "machine": {
+                    "archetype": "torqueStation",
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 3,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 300,
+                        "max": 1200
+                      },
+                      "setupMin": {
+                        "min": 3,
+                        "max": 8
+                      },
+                      "changeoverMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "changeoverReason": "PRODUCT_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 40,
+                      "minorStopDurationMin": {
+                        "min": 0.5,
+                        "max": 3
+                      },
+                      "minorStopReasons": [
+                        "CROSS_THREAD",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.05
+                    },
+                    "quality": {
+                      "scrapRate": 0.003,
+                      "characteristics": [
+                        {
+                          "name": "jointTorque",
+                          "unit": "Nm",
+                          "target": 45,
+                          "lsl": 42,
+                          "usl": 48,
+                          "sigma": 0.6,
+                          "per": "cycle",
+                          "sampleEvery": 2
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-FAB",
+      "level": "Area",
+      "name": "Sheet metal fabrication",
+      "description": "Proposed fabrication area: cutting, bending, welding and powder coat",
+      "children": [
+        {
+          "key": "LINE-LASER",
+          "level": "ProductionLine",
+          "name": "Laser cutting",
+          "children": [
+            {
+              "key": "WC-LASER-1",
+              "level": "WorkCell",
+              "name": "Laser cell 1",
+              "children": [
+                {
+                  "key": "LASER-01",
+                  "level": "WorkUnit",
+                  "name": "Fiber laser 1 (6 kW)",
+                  "machine": {
+                    "archetype": "fiberLaser",
+                    "params": {
+                      "laserKw": 6
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 0.1667,
+                      "partsPerCycle": 12,
+                      "uowCycles": {
+                        "min": 5,
+                        "max": 40
+                      },
+                      "setupMin": {
+                        "min": 5,
+                        "max": 10
+                      },
+                      "changeoverMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "setupReason": "SHEET_LOAD",
+                      "changeoverReason": "MATERIAL_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 150,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 6
+                      },
+                      "minorStopReasons": [
+                        "SHEET_HANDLING",
+                        "COLLISION"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.01,
+                      "characteristics": [
+                        {
+                          "name": "edgeDross",
+                          "unit": "mm",
+                          "target": 0.05,
+                          "usl": 0.3,
+                          "sigma": 0.03,
+                          "per": "cycle",
+                          "sampleEvery": 2
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-LASER-2",
+              "level": "WorkCell",
+              "name": "Laser cell 2",
+              "children": [
+                {
+                  "key": "LASER-02",
+                  "level": "WorkUnit",
+                  "name": "Fiber laser 2 (12 kW)",
+                  "machine": {
+                    "archetype": "fiberLaser",
+                    "params": {
+                      "laserKw": 12
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 0.1667,
+                      "partsPerCycle": 12,
+                      "uowCycles": {
+                        "min": 5,
+                        "max": 40
+                      },
+                      "setupMin": {
+                        "min": 5,
+                        "max": 10
+                      },
+                      "changeoverMin": {
+                        "min": 10,
+                        "max": 20
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "setupReason": "SHEET_LOAD",
+                      "changeoverReason": "MATERIAL_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 150,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 6
+                      },
+                      "minorStopReasons": [
+                        "SHEET_HANDLING",
+                        "COLLISION"
+                      ],
+                      "starvedProb": 0.04
+                    },
+                    "quality": {
+                      "scrapRate": 0.01,
+                      "characteristics": [
+                        {
+                          "name": "edgeDross",
+                          "unit": "mm",
+                          "target": 0.05,
+                          "usl": 0.3,
+                          "sigma": 0.03,
+                          "per": "cycle",
+                          "sampleEvery": 2
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-BRAKE",
+          "level": "ProductionLine",
+          "name": "Press brakes",
+          "children": [
+            {
+              "key": "WC-BRAKE-1",
+              "level": "WorkCell",
+              "name": "Brake cell 1",
+              "children": [
+                {
+                  "key": "BRAKE-01",
+                  "level": "WorkUnit",
+                  "name": "Press brake 1 (170 t)",
+                  "machine": {
+                    "archetype": "pressBrake",
+                    "params": {
+                      "tonnage": 110
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 2,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 80,
+                        "max": 400
+                      },
+                      "setupMin": {
+                        "min": 8,
+                        "max": 15
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 35
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "changeoverReason": "DIE_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 90,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "MATERIAL_HANDLING",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.06
+                    },
+                    "quality": {
+                      "scrapRate": 0.01,
+                      "startupScrapPieces": 1,
+                      "characteristics": [
+                        {
+                          "name": "bendAngle",
+                          "unit": "deg",
+                          "target": 90,
+                          "lsl": 89.5,
+                          "usl": 90.5,
+                          "sigma": 0.15,
+                          "per": "cycle",
+                          "sampleEvery": 4
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "BRAKE-01-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 250,
+                          "pumpFlaA": 40,
+                          "dutyFactor": 0.5
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "BRAKE-02",
+                  "level": "WorkUnit",
+                  "name": "Press brake 2 (220 t)",
+                  "machine": {
+                    "archetype": "pressBrake",
+                    "params": {
+                      "tonnage": 140
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 2,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 80,
+                        "max": 400
+                      },
+                      "setupMin": {
+                        "min": 8,
+                        "max": 15
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 35
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "changeoverReason": "DIE_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 90,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "MATERIAL_HANDLING",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.06
+                    },
+                    "quality": {
+                      "scrapRate": 0.01,
+                      "startupScrapPieces": 1,
+                      "characteristics": [
+                        {
+                          "name": "bendAngle",
+                          "unit": "deg",
+                          "target": 90,
+                          "lsl": 89.5,
+                          "usl": 90.5,
+                          "sigma": 0.15,
+                          "per": "cycle",
+                          "sampleEvery": 4
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "BRAKE-02-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 250,
+                          "pumpFlaA": 40,
+                          "dutyFactor": 0.5
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-BRAKE-2",
+              "level": "WorkCell",
+              "name": "Brake cell 2",
+              "children": [
+                {
+                  "key": "BRAKE-03",
+                  "level": "WorkUnit",
+                  "name": "Press brake 3 (320 t)",
+                  "machine": {
+                    "archetype": "pressBrake",
+                    "params": {
+                      "tonnage": 210
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 2,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 80,
+                        "max": 400
+                      },
+                      "setupMin": {
+                        "min": 8,
+                        "max": 15
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 35
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "changeoverReason": "DIE_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 90,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 5
+                      },
+                      "minorStopReasons": [
+                        "MATERIAL_HANDLING",
+                        "OPERATOR"
+                      ],
+                      "starvedProb": 0.06
+                    },
+                    "quality": {
+                      "scrapRate": 0.01,
+                      "startupScrapPieces": 1,
+                      "characteristics": [
+                        {
+                          "name": "bendAngle",
+                          "unit": "deg",
+                          "target": 90,
+                          "lsl": 89.5,
+                          "usl": 90.5,
+                          "sigma": 0.15,
+                          "per": "cycle",
+                          "sampleEvery": 4
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "BRAKE-03-HPU",
+                      "level": "EquipmentModule",
+                      "name": "Hydraulic power unit",
+                      "module": {
+                        "archetype": "hydraulicPowerUnit",
+                        "params": {
+                          "workPressureBar": 250,
+                          "pumpFlaA": 40,
+                          "dutyFactor": 0.5
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-WELD",
+          "level": "ProductionLine",
+          "name": "Robotic welding",
+          "children": [
+            {
+              "key": "WC-WELD-1",
+              "level": "WorkCell",
+              "name": "Weld cell 1",
+              "children": [
+                {
+                  "key": "WELD-01",
+                  "level": "WorkUnit",
+                  "name": "Robotic MIG cell 1",
+                  "machine": {
+                    "archetype": "weldCell",
+                    "params": {
+                      "weldA": 240
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 1,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 40,
+                        "max": 250
+                      },
+                      "setupMin": {
+                        "min": 5,
+                        "max": 12
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "changeoverReason": "FIXTURE_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 60,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 4
+                      },
+                      "minorStopReasons": [
+                        "WIRE_JAM",
+                        "FIXTURE"
+                      ],
+                      "starvedProb": 0.05
+                    },
+                    "quality": {
+                      "scrapRate": 0.006,
+                      "characteristics": [
+                        {
+                          "name": "weldLegSize",
+                          "unit": "mm",
+                          "target": 6,
+                          "lsl": 5.5,
+                          "usl": 7,
+                          "sigma": 0.12,
+                          "per": "cycle",
+                          "sampleEvery": 10
+                        },
+                        {
+                          "name": "porosityIndex",
+                          "unit": "",
+                          "target": 0.2,
+                          "usl": 1,
+                          "sigma": 0.1,
+                          "per": "cycle",
+                          "sampleEvery": 10
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "WELD-01-ROBOT",
+                      "level": "EquipmentModule",
+                      "name": "Weld robot",
+                      "module": {
+                        "archetype": "robot",
+                        "params": {
+                          "payloadPct": 45
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "WELD-02",
+                  "level": "WorkUnit",
+                  "name": "Robotic MIG cell 2",
+                  "machine": {
+                    "archetype": "weldCell",
+                    "params": {
+                      "weldA": 260
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 1,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 40,
+                        "max": 250
+                      },
+                      "setupMin": {
+                        "min": 5,
+                        "max": 12
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "changeoverReason": "FIXTURE_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 60,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 4
+                      },
+                      "minorStopReasons": [
+                        "WIRE_JAM",
+                        "FIXTURE"
+                      ],
+                      "starvedProb": 0.05
+                    },
+                    "quality": {
+                      "scrapRate": 0.006,
+                      "characteristics": [
+                        {
+                          "name": "weldLegSize",
+                          "unit": "mm",
+                          "target": 6,
+                          "lsl": 5.5,
+                          "usl": 7,
+                          "sigma": 0.12,
+                          "per": "cycle",
+                          "sampleEvery": 10
+                        },
+                        {
+                          "name": "porosityIndex",
+                          "unit": "",
+                          "target": 0.2,
+                          "usl": 1,
+                          "sigma": 0.1,
+                          "per": "cycle",
+                          "sampleEvery": 10
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "WELD-02-ROBOT",
+                      "level": "EquipmentModule",
+                      "name": "Weld robot",
+                      "module": {
+                        "archetype": "robot",
+                        "params": {
+                          "payloadPct": 45
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "key": "WC-WELD-2",
+              "level": "WorkCell",
+              "name": "Weld cell 2",
+              "children": [
+                {
+                  "key": "WELD-03",
+                  "level": "WorkUnit",
+                  "name": "Robotic MIG cell 3",
+                  "machine": {
+                    "archetype": "weldCell",
+                    "params": {
+                      "weldA": 220
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 1,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 40,
+                        "max": 250
+                      },
+                      "setupMin": {
+                        "min": 5,
+                        "max": 12
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "changeoverReason": "FIXTURE_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 60,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 4
+                      },
+                      "minorStopReasons": [
+                        "WIRE_JAM",
+                        "FIXTURE"
+                      ],
+                      "starvedProb": 0.05
+                    },
+                    "quality": {
+                      "scrapRate": 0.006,
+                      "characteristics": [
+                        {
+                          "name": "weldLegSize",
+                          "unit": "mm",
+                          "target": 6,
+                          "lsl": 5.5,
+                          "usl": 7,
+                          "sigma": 0.12,
+                          "per": "cycle",
+                          "sampleEvery": 10
+                        },
+                        {
+                          "name": "porosityIndex",
+                          "unit": "",
+                          "target": 0.2,
+                          "usl": 1,
+                          "sigma": 0.1,
+                          "per": "cycle",
+                          "sampleEvery": 10
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "WELD-03-ROBOT",
+                      "level": "EquipmentModule",
+                      "name": "Weld robot",
+                      "module": {
+                        "archetype": "robot",
+                        "params": {
+                          "payloadPct": 45
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "key": "WELD-04",
+                  "level": "WorkUnit",
+                  "name": "Robotic MIG cell 4",
+                  "machine": {
+                    "archetype": "weldCell",
+                    "params": {
+                      "weldA": 280
+                    },
+                    "process": {
+                      "type": "cyclic",
+                      "nominalCpm": 1,
+                      "partsPerCycle": 1,
+                      "uowCycles": {
+                        "min": 40,
+                        "max": 250
+                      },
+                      "setupMin": {
+                        "min": 5,
+                        "max": 12
+                      },
+                      "changeoverMin": {
+                        "min": 15,
+                        "max": 30
+                      },
+                      "changeoverEveryUow": {
+                        "min": 1,
+                        "max": 1
+                      },
+                      "changeoverReason": "FIXTURE_CHANGE"
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 60,
+                      "minorStopDurationMin": {
+                        "min": 1,
+                        "max": 4
+                      },
+                      "minorStopReasons": [
+                        "WIRE_JAM",
+                        "FIXTURE"
+                      ],
+                      "starvedProb": 0.05
+                    },
+                    "quality": {
+                      "scrapRate": 0.006,
+                      "characteristics": [
+                        {
+                          "name": "weldLegSize",
+                          "unit": "mm",
+                          "target": 6,
+                          "lsl": 5.5,
+                          "usl": 7,
+                          "sigma": 0.12,
+                          "per": "cycle",
+                          "sampleEvery": 10
+                        },
+                        {
+                          "name": "porosityIndex",
+                          "unit": "",
+                          "target": 0.2,
+                          "usl": 1,
+                          "sigma": 0.1,
+                          "per": "cycle",
+                          "sampleEvery": 10
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "WELD-04-ROBOT",
+                      "level": "EquipmentModule",
+                      "name": "Weld robot",
+                      "module": {
+                        "archetype": "robot",
+                        "params": {
+                          "payloadPct": 45
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "LINE-PCOAT",
+          "level": "ProductionLine",
+          "name": "Powder coat line",
+          "children": [
+            {
+              "key": "WC-PCOAT-1",
+              "level": "WorkCell",
+              "name": "Powder coat cell",
+              "children": [
+                {
+                  "key": "PCOAT-01",
+                  "level": "WorkUnit",
+                  "name": "Powder coating line 1",
+                  "machine": {
+                    "archetype": "powderCoatLine",
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 6,
+                      "rateUnit": "part",
+                      "uowDurationMin": {
+                        "min": 60,
+                        "max": 240
+                      },
+                      "changeoverMin": {
+                        "min": 20,
+                        "max": 45
+                      }
+                    },
+                    "availability": {
+                      "minorStopMtbfMin": 240,
+                      "minorStopDurationMin": {
+                        "min": 2,
+                        "max": 10
+                      },
+                      "minorStopReasons": [
+                        "HANGER_JAM",
+                        "COLOUR_CHANGE"
+                      ],
+                      "starvedProb": 0.08
+                    },
+                    "quality": {
+                      "scrapRate": 0.012,
+                      "characteristics": [
+                        {
+                          "name": "filmThickness",
+                          "unit": "um",
+                          "target": 70,
+                          "lsl": 55,
+                          "usl": 90,
+                          "sigma": 4,
+                          "per": "interval",
+                          "everyMin": 30
+                        },
+                        {
+                          "name": "partMetalTemp",
+                          "unit": "degC",
+                          "target": 188,
+                          "lsl": 180,
+                          "usl": 205,
+                          "sigma": 2,
+                          "per": "interval",
+                          "everyMin": 120
+                        }
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "key": "PCOAT-01-CONV",
+                      "level": "EquipmentModule",
+                      "name": "Overhead conveyor",
+                      "module": {
+                        "archetype": "conveyor",
+                        "params": {
+                          "beltSpeedMpm": 3,
+                          "driveFlaA": 15
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "AREA-UTIL",
+      "level": "Area",
+      "name": "Utilities",
+      "description": "Proposed site utilities area (shared with the steel-processing profile on the same site)",
+      "children": [
+        {
+          "key": "LINE-UTIL",
+          "level": "ProductionLine",
+          "name": "Site utilities",
+          "children": [
+            {
+              "key": "WC-UTIL-AIR",
+              "level": "WorkCell",
+              "name": "Compressor room",
+              "children": [
+                {
+                  "key": "COMP-01",
+                  "level": "WorkUnit",
+                  "name": "Air compressor 1 (110 kW)",
+                  "machine": {
+                    "archetype": "airCompressor",
+                    "params": {
+                      "ratedKw": 110,
+                      "ratedFlowM3min": 19,
+                      "motorFlaA": 190
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 19,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                },
+                {
+                  "key": "COMP-02",
+                  "level": "WorkUnit",
+                  "name": "Air compressor 2 (75 kW, trim)",
+                  "machine": {
+                    "archetype": "airCompressor",
+                    "params": {
+                      "ratedKw": 75,
+                      "ratedFlowM3min": 12.5,
+                      "motorFlaA": 130,
+                      "baseLoadPct": 45
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 12.5,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-UTIL-PWR",
+              "level": "WorkCell",
+              "name": "Main switchgear",
+              "children": [
+                {
+                  "key": "PWR-MAIN",
+                  "level": "WorkUnit",
+                  "name": "Main incomer meter",
+                  "machine": {
+                    "archetype": "plantPowerMeter",
+                    "params": {
+                      "baseKw": 350,
+                      "productionKw": 900,
+                      "ratedCurrentA": 2000
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 35,
+                      "rateUnit": "kWh",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false,
+                    "signals": [
+                      {
+                        "name": "ActivePower",
+                        "dataType": "Double",
+                        "unit": "kW",
+                        "lo": 0,
+                        "hi": 20000,
+                        "class": "PROCESS",
+                        "decimals": 1,
+                        "deadband": 5,
+                        "push": "5m",
+                        "behavior": {
+                          "type": "follow",
+                          "target": "state == 'Fault' ? 0 : param.baseKw + peer.MILL_01.MachinePower + peer.MILL_02.MachinePower + peer.LATHE_01.MachinePower + peer.GRINDER_01.MachinePower + 22 * (peer.PRESS_01.Speed > 0) + 6 * (peer.TORQUE_STN_01.Speed > 0) + (3 * peer.LASER_01.LaserPower + 8 * (peer.LASER_01.Speed > 0)) + (3 * peer.LASER_02.LaserPower + 8 * (peer.LASER_02.Speed > 0)) + 22 * (peer.BRAKE_01.Speed > 0) + 22 * (peer.BRAKE_02.Speed > 0) + 22 * (peer.BRAKE_03.Speed > 0) + (peer.WELD_01.WeldCurrent * peer.WELD_01.ArcVoltage / 850 + 3 * (peer.WELD_01.Speed > 0)) + (peer.WELD_02.WeldCurrent * peer.WELD_02.ArcVoltage / 850 + 3 * (peer.WELD_02.Speed > 0)) + (peer.WELD_03.WeldCurrent * peer.WELD_03.ArcVoltage / 850 + 3 * (peer.WELD_03.Speed > 0)) + (peer.WELD_04.WeldCurrent * peer.WELD_04.ArcVoltage / 850 + 3 * (peer.WELD_04.Speed > 0)) + 180 * (peer.PCOAT_01.Speed > 0) + peer.COMP_01.Power + peer.COMP_02.Power + 0.6 * peer.DC_01.FanMotorCurrent",
+                          "lagSec": 30,
+                          "noise": {
+                            "sigmaPct": 0.3,
+                            "pink": true
+                          }
+                        },
+                        "description": "Incomer active power: base load plus the live draw of every machine on this meter (peer.*)"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "key": "WC-UTIL-DUST",
+              "level": "WorkCell",
+              "name": "Fume extraction",
+              "children": [
+                {
+                  "key": "DC-01",
+                  "level": "WorkUnit",
+                  "name": "Laser / weld fume collector",
+                  "machine": {
+                    "archetype": "dustCollector",
+                    "params": {
+                      "designFlowM3min": 600,
+                      "fanFlaA": 110
+                    },
+                    "process": {
+                      "type": "continuousFlow",
+                      "nominalRate": 600,
+                      "rateUnit": "m3",
+                      "uowDurationMin": {
+                        "min": 1440,
+                        "max": 1440
+                      }
+                    },
+                    "plc": {
+                      "facts": false
+                    },
+                    "followsShifts": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

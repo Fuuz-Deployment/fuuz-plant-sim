@@ -107,6 +107,7 @@ test('anonymous permitted as Observer can read but not write; as Administrator (
   assert.equal(await until(async () => (await adminWrite()) === StatusCodes.Good, 15000, 300), true, 'anonymous as Administrator can write');
   nx.sim.write('SP_PackRate', 110, 'ui');
   nx.sim.setSettings({ anonymous: false, anonymousRole: 'Observer' });
+  await settled(nx);
   /* back to the default: the operator connects again and anonymous is refused, so the next tests find it up */
   assert.ok(await until(async () => {
     try { const o = await ua(nx); await o.close(); } catch { return false; }

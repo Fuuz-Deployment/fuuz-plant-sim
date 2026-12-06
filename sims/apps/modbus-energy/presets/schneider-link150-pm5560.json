@@ -1,6 +1,6 @@
 {
   "title": "Link150 gateway + 4 × PM5560",
-  "description": "Schneider Link150 Ethernet gateway with four PowerLogic PM5560 meters on its RS-485 bus (units 1-4): main incomer, Line 3 feeder, air compressor, chiller. Registers from the PM556x public register list.",
+  "description": "Schneider Link150 Ethernet gateway with four PowerLogic PM5560 meters on its RS-485 bus (units 1-4): main incomer, Line 3 feeder, air compressor, chiller.",
   "device": {
     "name": "LINK150-MSB1",
     "description": "Main switchboard energy gateway",
@@ -1076,7 +1076,7 @@
     {
       "id": "L3KwDemPeak",
       "name": "active power demand peak",
-      "description": "Read-only (register list access R); a real meter resets it with command 2015 / 2016 through the command interface, which is not modelled",
+      "description": "Read-only; a real meter resets it through a setup command, which is not modelled",
       "dataType": "float32",
       "unit": "kW",
       "writable": false,
@@ -1949,7 +1949,7 @@
     {
       "id": "CmpKwDemPeak",
       "name": "active power demand peak",
-      "description": "Read-only (register list access R); a real meter resets it with command 2015 / 2016 through the command interface, which is not modelled",
+      "description": "Read-only; a real meter resets it through a setup command, which is not modelled",
       "dataType": "float32",
       "unit": "kW",
       "writable": false,
@@ -2822,7 +2822,7 @@
     {
       "id": "ChKwDemPeak",
       "name": "active power demand peak",
-      "description": "Read-only (register list access R); a real meter resets it with command 2015 / 2016 through the command interface, which is not modelled",
+      "description": "Read-only; a real meter resets it through a setup command, which is not modelled",
       "dataType": "float32",
       "unit": "kW",
       "writable": false,
@@ -3695,7 +3695,7 @@
     {
       "id": "MainKwDemPeak",
       "name": "active power demand peak",
-      "description": "Read-only (register list access R); a real meter resets it with command 2015 / 2016 through the command interface, which is not modelled",
+      "description": "Read-only; a real meter resets it through a setup command, which is not modelled",
       "dataType": "float32",
       "unit": "kW",
       "writable": false,
