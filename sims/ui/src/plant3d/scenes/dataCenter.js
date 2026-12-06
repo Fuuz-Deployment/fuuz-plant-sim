@@ -30,15 +30,15 @@ export function build(stage, M) {
   add(E.mesh(new THREE.BoxGeometry(10.8, 0.04, 1.4), M.guard), -2, 2.62, -1.1);
   /* busway and manifolds overhead */
   for (const z of [-0.1, -0.7]) { add(E.mesh(new THREE.BoxGeometry(11, 0.18, 0.2), z < -0.4 ? M.paintRed : M.galv), -2, 3.2, z); }
-  const sup = P([[-6.6, 2.2, 0.2], [-6.6, 3.6, 0.2], [2.6, 3.6, 0.2], [2.6, 2.2, 0.2]], { r: 0.08, mat: new THREE.MeshStandardMaterial({ color: COLD, roughness: 0.4 }), flowColor: 0xffffff });
-  const ret = P([[-6.6, 2.2, -1.0], [-6.6, 3.9, -1.0], [2.6, 3.9, -1.0], [2.6, 2.2, -1.0]], { r: 0.08, mat: new THREE.MeshStandardMaterial({ color: HOT, roughness: 0.4 }), flowColor: 0xffffff });
-  const drops = racks.map(r => P([[r.position.x, 3.6, 0.2], [r.position.x, 3.6, -0.9], [r.position.x, 2.3, -0.9]], { r: 0.035, mat: new THREE.MeshStandardMaterial({ color: COLD, roughness: 0.4 }), flowColor: 0xffffff }));
+  const sup = P([[-6.6, 2.2, 0.2], [-6.6, 3.6, 0.2], [2.6, 3.6, 0.2], [2.6, 2.2, 0.2]], { r: 0.08, mat: new THREE.MeshStandardMaterial({ color: COLD, roughness: 0.4 }), flowColor: 0xd8ecff });
+  const ret = P([[-6.6, 2.2, -1.0], [-6.6, 3.9, -1.0], [2.6, 3.9, -1.0], [2.6, 2.2, -1.0]], { r: 0.08, mat: new THREE.MeshStandardMaterial({ color: HOT, roughness: 0.4 }), flowColor: 0xd8ecff });
+  const drops = racks.map(r => P([[r.position.x, 3.6, 0.2], [r.position.x, 3.6, -0.9], [r.position.x, 2.3, -0.9]], { r: 0.035, mat: new THREE.MeshStandardMaterial({ color: COLD, roughness: 0.4 }), flowColor: 0xd8ecff }));
 
   const crah = [1, 2].map(n => add(E2.utilityCabinet(M, { w: 2.2, h: 2.1, d: 0.9 }), -10.6, 0, -3.5 + (n - 1) * 5.5, Math.PI / 2));
   const ups = ['A', 'B'].map((u, i) => add(E2.utilityCabinet(M, { w: 2.6, h: 2.0, d: 0.9, color: 0x2a2d31 }), 5.6 + i * 3.0, 0, -6.6));
   const epms = add(E2.utilityCabinet(M, { w: 0.9, h: 2.0, d: 0.4, color: 0xd6d6d0 }), 6.2, 0, 5.2, -Math.PI / 2);
   const dry = [0, 1].map(i => add(E2.coolingTower(M), 9.6, 0, -1.8 + i * 3.2));
-  const pPlant = P([[3.2, 0.4, -0.4], [8.3, 0.4, -0.4], [8.3, 0.4, 1.4]], { r: 0.1, flowColor: 0xffffff });
+  const pPlant = P([[3.2, 0.4, -0.4], [8.3, 0.4, -0.4], [8.3, 0.4, 1.4]], { r: 0.1, flowColor: 0xd8ecff });
   add(E2.worker(M), -1.6, 0, 2.2, Math.PI);
 
   const t = {

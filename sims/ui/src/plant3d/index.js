@@ -8,7 +8,9 @@ const SCENES = {
   'modbus-distillery': () => import('./scenes/distillery.js'),
   'opcua-food-plant': () => import('./scenes/foodPlant.js'),
   'enip-cheese': () => import('./scenes/cheese.js'),
-  'ai-datacenter': () => import('./scenes/dataCenter.js')
+  'ai-datacenter': () => import('./scenes/dataCenter.js'),
+  'bms-building': () => import('./scenes/bms.js'),
+  'mqtt-auto-plant': () => import('./scenes/autoPlant.js')
 };
 
 let gl;
