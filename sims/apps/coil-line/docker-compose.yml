@@ -1,0 +1,57 @@
+# Steel coil processing line (OPC UA). Runs alone:  docker compose -p plant-sims -f apps/coil-line/docker-compose.yml up -d   (from sims/)
+# or with every app:                                docker compose up -d                                                     (from sims/, root compose)
+#
+# Image only: the coil-line app (sims/apps/coil-line/src) is not on this branch yet, so this pins the published image the
+# installer runs (ghcr.io/csfuuz/plant-sim-coil-line). Once the source lands, swap `image:` for a `build:` like the other apps.
+#
+# On the plant-floor network: opc.tcp://coil-line:4850/UA/PlantSim (172.30.0.131, alias plant-sim). From the PC:
+# opc.tcp://localhost:4850/UA/PlantSim, config UI http://localhost:7131, plant-sim control API http://localhost:4851.
+
+services:
+  coil-line:
+    image: ${COIL_LINE_IMAGE:-ghcr.io/csfuuz/plant-sim-coil-line:0.2.0}
+    pull_policy: missing
+    hostname: coil-line
+    environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
+      DEVICE_NAME: ${COIL_LINE_DEVICE_NAME:-}
+      DEFAULT_PLANT: ${COIL_LINE_PLANT:-steel-processing}
+      DEFAULT_SIZE: ${COIL_LINE_SIZE:-S}
+      SEED: ${COIL_LINE_SEED:-20261004}
+      TIME_FACTOR: ${COIL_LINE_TIME_FACTOR:-1}
+      # QuestDB for live sim_truth / plc_command and POST /backfill (optional; unset = off)
+      QDB_HTTP: ${COIL_LINE_QDB_HTTP:-}
+      ADVERTISE_HOST: ${COIL_LINE_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${COIL_LINE_PROTOCOL_PORT:-4850}
+      # every name a client may use for this server (coil-line, plant-sim and localhost are built in)
+      OPCUA_ALT_HOSTS: plant-sim,172.30.0.131${COIL_LINE_ALT_HOSTS:+,${COIL_LINE_ALT_HOSTS}}
+      # the port-mapped URLs host-side clients use
+      OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${COIL_LINE_PROTOCOL_PORT:-4850}/UA/PlantSim,opc.tcp://${COIL_LINE_ADVERTISE_HOST:-localhost}:${COIL_LINE_PROTOCOL_PORT:-4850}/UA/PlantSim
+      # host identity for the plant-sim console banner (GET /host)
+      SIM_HOST_LABEL: ${SIM_HOST_LABEL:-}
+      SIM_HOST_DESCRIPTION: ${SIM_HOST_DESCRIPTION:-}
+      SIM_DOCKER_HOST: ${SIM_DOCKER_HOST:-${COMPUTERNAME:-${HOSTNAME:-}}}
+    ports:
+      - "${COIL_LINE_UI_PORT:-7131}:8080"              # config UI + control API
+      - "${COIL_LINE_PROTOCOL_PORT:-4850}:4850"        # OPC UA
+      - "${COIL_LINE_CONTROL_PORT:-4851}:4851"         # plant-sim control API
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 15s
+    volumes: ["coil-line-data:/data"]
+    networks:
+      plant-floor:
+        ipv4_address: 172.30.0.131
+        aliases: [plant-sim]
+    restart: unless-stopped
+
+volumes:
+  coil-line-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

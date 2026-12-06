@@ -43,7 +43,11 @@ include:
   # business systems:
   - apps/sap-ecc/docker-compose.yml
   - apps/sap-s4hana/docker-compose.yml
+  - apps/sap-odata-mock/docker-compose.yml
   - apps/historian/docker-compose.yml
+  # process lines (OPC UA; published images until their app source is on this branch):
+  - apps/coil-line/docker-compose.yml
+  - apps/ecoat-line/docker-compose.yml
   # labels:
   - apps/zpl-printer/docker-compose.yml
 

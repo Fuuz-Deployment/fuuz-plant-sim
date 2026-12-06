@@ -1,0 +1,50 @@
+# E-coat paint line (OPC UA). Runs alone:  docker compose -p plant-sims -f apps/ecoat-line/docker-compose.yml up -d   (from sims/)
+# or with every app:                       docker compose up -d                                                      (from sims/, root compose)
+#
+# Image only: the ecoat-line app (sims/apps/ecoat-line/src) is not on this branch yet, so this pins the published image the
+# installer runs (ghcr.io/csfuuz/plant-sim-ecoat-line). ../../../ecoat/ holds the older standalone e-coat module, which needs
+# the MES planner source at build time. Once the app source lands, swap `image:` for a `build:` like the other apps.
+#
+# On the plant-floor network: opc.tcp://ecoat-line:4870/UA/PlantSim (172.30.0.132, alias ecoat-sim). From the PC:
+# opc.tcp://localhost:4870/UA/PlantSim, config UI http://localhost:7132.
+
+services:
+  ecoat-line:
+    image: ${ECOAT_LINE_IMAGE:-ghcr.io/csfuuz/plant-sim-ecoat-line:0.2.0}
+    pull_policy: missing
+    hostname: ecoat-line
+    environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
+      PRESET: ${ECOAT_LINE_PRESET:-ecoat-line}
+      DEVICE_NAME: ${ECOAT_LINE_DEVICE_NAME:-}
+      # first boot only: simulated speed (the SimSpeed node; 60 = one real minute per simulated hour)
+      TIME_FACTOR: ${ECOAT_LINE_TIME_FACTOR:-}
+      ADVERTISE_HOST: ${ECOAT_LINE_ADVERTISE_HOST:-localhost}
+      ADVERTISE_PORT: ${ECOAT_LINE_PROTOCOL_PORT:-4870}
+      # every name a client may use for this server (ecoat-line, ecoat-sim and localhost are built in)
+      OPCUA_ALT_HOSTS: 172.30.0.132${ECOAT_LINE_ALT_HOSTS:+,${ECOAT_LINE_ALT_HOSTS}}
+      # the port-mapped URLs host-side clients use
+      OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${ECOAT_LINE_PROTOCOL_PORT:-4870}/UA/PlantSim,opc.tcp://${ECOAT_LINE_ADVERTISE_HOST:-localhost}:${ECOAT_LINE_PROTOCOL_PORT:-4870}/UA/PlantSim
+    ports:
+      - "${ECOAT_LINE_UI_PORT:-7132}:8080"          # config UI + control API
+      - "${ECOAT_LINE_PROTOCOL_PORT:-4870}:4870"    # OPC UA
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 10s
+    volumes: ["ecoat-line-data:/data"]
+    networks:
+      plant-floor:
+        ipv4_address: 172.30.0.132
+        aliases: [ecoat-sim]
+    restart: unless-stopped
+
+volumes:
+  ecoat-line-data:
+
+networks:
+  plant-floor:
+    name: plant-floor
+    ipam: { config: [ { subnet: 172.30.0.0/24 } ] }

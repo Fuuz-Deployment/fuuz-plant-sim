@@ -3,7 +3,8 @@
 // Docker host. Runs on the host, next to Docker, not in a container: compose resolves the brokers' relative bind
 // mounts and the build contexts against this checkout, which a container would see under another path.
 //
-//   node sims/portal/launcher.mjs          listens on 127.0.0.1:8098 (LAUNCHER_HOST, LAUNCHER_PORT)
+//   node sims/portal/launcher.mjs          listens on 127.0.0.1:8098 (LAUNCHER_HOST, LAUNCHER_PORT); on Windows with
+//                                          Docker Engine in WSL also on the WSL switch address (host.mjs)
 //
 // The portal's Caddy forwards /launcher/* here (gen.mjs). Writes need the token in the x-launcher-token header:
 // LAUNCHER_TOKEN, or the one generated into portal/.launcher-token on first run (gitignored, printed at start).
@@ -18,11 +19,11 @@ import fs from 'node:fs';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { catalog as readCatalog } from './catalog.mjs';
+import { wslHostAddress } from './host.mjs';
 
 const SIMS = fileURLToPath(new URL('..', import.meta.url));
 const COMPOSE = fileURLToPath(new URL('../docker-compose.yml', import.meta.url));
 const PROJECT = process.env.LAUNCHER_PROJECT || 'plant-sims';
-const HOST = process.env.LAUNCHER_HOST || '127.0.0.1';
 const PORT = +(process.env.LAUNCHER_PORT || 8098);
 const DOCKER = process.env.LAUNCHER_DOCKER || 'docker';
 const TOKEN_FILE = fileURLToPath(new URL('.launcher-token', import.meta.url));
@@ -124,11 +125,21 @@ export function createLauncher({ token, simsDir = SIMS, compose = COMPOSE, docke
   return { server, jobs };
 }
 
+/* LAUNCHER_HOST, or 127.0.0.1 plus, on Windows with Docker Engine in WSL, the Windows end of the WSL switch: that is where
+   the portal's container reaches this host (host.mjs), and it is not reachable from the LAN */
+export function listenHosts(env = process.env, wsl = wslHostAddress) {
+  if (env.LAUNCHER_HOST) { return [env.LAUNCHER_HOST]; }
+  const w = wsl();
+  return w ? ['127.0.0.1', w] : ['127.0.0.1'];
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
   const token = loadToken();
   const { server } = createLauncher({ token });
-  server.listen(PORT, HOST, () => {
-    console.log(`launcher on http://${HOST}:${PORT} for compose project ${PROJECT} (${COMPOSE})`);
+  const [first, ...more] = listenHosts();
+  server.listen(PORT, first, () => {
+    for (const h of more) { http.createServer(server.listeners('request')[0]).listen(PORT, h); }
+    console.log(`launcher on ${[first, ...more].map(h => `http://${h}:${PORT}`).join(', ')} for compose project ${PROJECT} (${COMPOSE})`);
     console.log(`token: ${token}   (paste it into the panel once; ${process.env.LAUNCHER_TOKEN ? 'from LAUNCHER_TOKEN' : 'saved in portal/.launcher-token'})`);
   });
 }
