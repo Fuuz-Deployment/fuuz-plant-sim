@@ -72,8 +72,9 @@ function appInfo(simsDir, app) {
   return { title: title ? title.replace(/\s+simulator\b/i, '').trim() : null, protocol: protocol || null };
 }
 
-/* where main.mjs does not name the app (or names a preset) */
-const TITLES = { historian: 'Plant historian' };
+/* where main.mjs does not name the app (or names a preset), or the app is a published image with no source here */
+const TITLES = { historian: 'Plant historian', 'coil-line': 'Steel coil processing line', 'ecoat-line': 'E-coat paint line', 'sap-odata-mock': 'SAP Gateway OData (production orders)' };
+const PROTOCOLS = { 'coil-line': 'OPC UA', 'ecoat-line': 'OPC UA', 'sap-odata-mock': 'SAP OData V2' };
 
 export function catalog(simsDir) {
   return includedFiles(simsDir).flatMap(file => {
@@ -81,8 +82,9 @@ export function catalog(simsDir) {
     let text;
     try { text = fs.readFileSync(path.join(simsDir, file), 'utf8'); } catch { return []; }
     const info = appInfo(simsDir, app);
+    const protocol = info.protocol || PROTOCOLS[app] || null;
     return parseCompose(text, app, file).map(s => ({
-      ...s, title: TITLES[app] || info.title || s.title, protocol: info.protocol, family: familyOf(info.protocol || '', app)
+      ...s, title: TITLES[app] || info.title || s.title, protocol, family: familyOf(protocol || '', app)
     }));
   });
 }

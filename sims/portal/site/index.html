@@ -7,6 +7,7 @@
 <title>Fuuz plant simulators</title>
 <link rel="icon" href="fuuz-mark.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   /* Fuuz brand tokens (fuuz-design: styles.css). Dark-first: depth from surface steps and 1px borders, no shadows.
@@ -176,7 +177,82 @@
   .toast.show { opacity: 1; transform: none; }
   .toast.err { border-color: var(--err); }
   footer { color: var(--faint); font-size: 11.5px; text-align: center; padding: 0 24px 24px; }
-  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } .row.info, .row.three, .row.two, .launch { grid-template-columns: 1fr; } input[type=search] { width: 180px; } }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } .row.info, .row.three, .row.two, .launch { grid-template-columns: 1fr; } input[type=search] { width: 180px; } .launch .jobs { position: static; } }
+
+  /* ── steadiness: the scrollbar's space is always reserved (no sideways jump between short and long tabs), the page
+     keeps at least a screen of height (the footer does not leap up and down), and tabs never wrap ── */
+  html { scrollbar-gutter: stable; }
+  main { min-height: calc(100vh - 150px); }
+  .bar { flex-wrap: wrap; }
+  nav.tabs { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs a { flex: none; white-space: nowrap; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+  .tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* ── MQTT tab ── */
+  .mqtt-top { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 10px; }
+  .mqtt-top table.kv { table-layout: fixed; }
+  .mqtt-top table.kv td:first-child { width: 34%; }
+  .copy { display: flex; gap: 6px; align-items: center; min-width: 0; }
+  .copy code { font: 12px var(--mono); color: var(--text); background: var(--midnight); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+  body[data-view=mqtt] main { min-height: 0; padding-bottom: 10px; }
+  #mqttFrame { max-width: 1680px; margin: 0 auto; padding: 0 24px 24px; }
+  #mqttFrame iframe { display: block; width: 100%; height: calc(100vh - 170px); min-height: 520px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+
+  /* ── phones ── */
+  @media (max-width: 720px) {
+    .bar { padding: 10px 12px; gap: 8px 12px; }
+    .brand { gap: 10px; }
+    .brand img { height: 16px; }
+    .brand .sep { height: 18px; }
+    .brand h1 { font-size: 15px; }
+    .brand .sub { display: none; }
+    .live { font-size: 11px; }
+    .live .long { display: none; }
+    input[type=search] { order: 3; flex: 1 1 100%; width: 100%; font-size: 16px; }   /* 16px: iOS does not zoom on focus */
+    nav.tabs { padding: 0 6px; }
+    main { padding: 12px 12px 40px; min-height: calc(100vh - 170px); }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .kpis .kpi:last-child { grid-column: span 2; }
+    .kpi .value { font-size: 22px; }
+    .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; }
+    .card .stats { flex-wrap: wrap; white-space: normal; row-gap: 6px; }
+    .dev-head h2 { font-size: 19px; }
+    .dev-head .actions { margin-left: 0; width: 100%; }
+    .row.info { grid-template-columns: minmax(0, 1fr); }
+    .notice input { width: 100%; }
+    .toast { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+    footer { padding: 0 12px 16px; }
+    #mqttFrame { padding: 0 12px 16px; }
+    #mqttFrame iframe { height: 75vh; min-height: 420px; }
+    /* the launch catalog: one block per app instead of five squeezed columns */
+    table.catalog, table.catalog tbody { display: block; }
+    table.catalog tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    table.catalog tr:hover td { background: none; }
+    table.catalog th, table.catalog td { border: 0; padding: 0; }
+    table.catalog th:not(:last-child) { display: none; }
+    table.catalog th:last-child { grid-column: 1 / -1; text-align: left; }
+    table.catalog td:nth-child(1) { grid-column: 1; }
+    table.catalog td:nth-child(2) { display: none; }
+    table.catalog td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+    table.catalog td:nth-child(4) { grid-column: 2; grid-row: 1; color: var(--muted); }
+    table.catalog td:nth-child(5) { grid-column: 1 / -1; text-align: left; }
+    table.catalog td:nth-child(5) code { white-space: normal; word-break: break-all; }
+    .row table.list { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .panel h3 { flex-wrap: wrap; }
+    .panel h3 .sub { margin-left: 0; flex-basis: 100%; }
+  }
+  /* touch: tap targets of at least ~40 px */
+  @media (pointer: coarse) {
+    .btn { min-height: 38px; padding: 8px 14px; font-size: 13px; }
+    .btn.go, .btn.go-outline { font-size: 12px; }
+    .chip { min-height: 34px; padding: 6px 13px; }
+    nav.tabs a { min-height: 44px; }
+    .links a, .links code { padding: 7px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -189,6 +265,8 @@
   <nav class="tabs" id="tabs"></nav>
 </header>
 <main id="main"></main>
+<!-- the MQTT explorer lives outside <main> and is only hidden when another tab is open, so switching tabs never reloads it -->
+<div id="mqttFrame" hidden></div>
 <footer id="foot"></footer>
 <div class="toast" id="toast"></div>
 <script>
@@ -208,7 +286,8 @@ const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
 const uiUrl = port => `${location.protocol}//${location.hostname}:${port}/`;
 
 let catalog = [], others = [], generated = null;
-const sims = new Map();                      // key -> sim (one per simulator UI)
+let mqtt = { port: 8096, brokers: [] };      // services.json (gen.mjs, mqtt.mjs): the MQTT explorer's port and the brokers
+const sims = new Map();                     // key -> sim (one per simulator UI)
 let launcher = { state: 'unknown', containers: {}, jobs: [] };
 const kpiHist = { running: [], tags: [], alarms: [], clients: [], faults: [] };
 let family = 'All', route = { view: 'overview' };
@@ -347,7 +426,7 @@ function sparkline(pts, { w = 300, h = 38, color = '#7B5CF0', fill = true } = {}
   const [lo, hi] = extent([{ pts }]); const t0 = pts[0][0], t1 = Math.max(Date.now(), t0 + 1);
   const xy = pts.map(([t, v]) => [((t - t0) / (t1 - t0)) * w, h - 2 - ((v - lo) / (hi - lo)) * (h - 4)]);
   const d = stepPath(xy, w);
-  const id = 'g' + Math.random().toString(36).slice(2, 8);
+  const id = 'g' + (++gradSeq);              // the same id on every redraw, so the DOM patch leaves it alone
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${fill ? `<defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${d}L${w} ${h}L0 ${h}Z" fill="url(#${id})"/>` : ''}<path d="${d}" fill="none" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
 }
 /* the window grows with the history held: from 1 minute up to HIST_S */
@@ -370,9 +449,28 @@ function chartBox(series, opts) { chartSpecs.push({ series, opts }); return `<di
 function drawCharts() { document.querySelectorAll('.chartbox').forEach(el => { const sp = chartSpecs[+el.dataset.chart]; if (sp) { el.innerHTML = chart(sp.series, { ...sp.opts, w: Math.max(200, el.clientWidth) }); } }); }
 
 /* ── rendering ── */
-let pending = false, pendingFull = false;
+/* Each redraw builds the view as HTML, then patches the live DOM to match it instead of replacing it: unchanged nodes
+   stay put, so hover, a half-finished tap, focus, text selection and scroll survive the twice-a-second refresh and the
+   page does not flash or jump. Chart boxes keep their drawn SVG until drawCharts() redraws them at their real width. */
+function morph(el, html) { const t = document.createElement(el.tagName); t.innerHTML = html; patchChildren(el, t); }
+function patchChildren(a, b) {
+  const an = [...a.childNodes], bn = [...b.childNodes];
+  bn.forEach((y, i) => {
+    const x = an[i];
+    if (!x) { a.appendChild(y); return; }
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || (x.nodeType === 1 && x.getAttribute('data-key') !== y.getAttribute('data-key'))) { a.replaceChild(y, x); return; }
+    if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) { x.nodeValue = y.nodeValue; } return; }
+    for (const { name } of [...x.attributes]) { if (!y.hasAttribute(name)) { x.removeAttribute(name); } }
+    for (const { name, value } of [...y.attributes]) { if (x.getAttribute(name) !== value) { x.setAttribute(name, value); } }
+    if (x.tagName === 'BUTTON') { x.disabled = y.hasAttribute('disabled'); }
+    if (x.tagName === 'INPUT' || x.tagName === 'TEXTAREA' || x.hasAttribute('data-chart')) { return; }   // keep typed text and drawn charts
+    patchChildren(x, y);
+  });
+  for (let i = an.length - 1; i >= bn.length; i--) { if (an[i].parentNode === a) { a.removeChild(an[i]); } }
+}
+let pending = false, pendingFull = false, gradSeq = 0;
 function dirty(full = false) { pendingFull = pendingFull || full; if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; const f = pendingFull; pendingFull = false; render(f); }); } }
-let lastFull = 0;
+let lastFull = 0, renderedView = null;
 function render(full) {
   /* values arrive ten times a second; the page redraws at most twice a second unless something structural changed */
   const now = Date.now();
@@ -380,13 +478,14 @@ function render(full) {
   lastFull = now;
   renderTop();
   const v = route.view;
-  chartSpecs = [];
-  const html = v === 'device' ? deviceView() : v === 'launch' ? launchView() : v === 'services' ? servicesView() : overview();
+  chartSpecs = []; gradSeq = 0;
+  const html = v === 'device' ? deviceView() : v === 'launch' ? launchView() : v === 'services' ? servicesView() : v === 'mqtt' ? mqttView() : overview();
   const main = $('#main');
-  const keep = document.activeElement?.id;
-  main.innerHTML = html;
+  const viewKey = v + ':' + (route.key || '');
+  if (renderedView !== viewKey) { main.innerHTML = html; renderedView = viewKey; } else { morph(main, html); }
+  document.body.dataset.view = v;
+  showMqttFrame(v === 'mqtt');
   drawCharts();
-  if (keep && $('#' + keep)) { $('#' + keep).focus(); }
 }
 
 function counts() {
@@ -397,11 +496,11 @@ function counts() {
 function renderTop() {
   const c = counts();
   $('#pulse').className = 'pulse' + (c.live ? '' : ' off');
-  $('#liveText').textContent = c.live ? `Live · ${c.live} of ${c.total} simulators streaming` : 'No simulator answering yet';
-  const tabs = [['overview', '#/', 'Overview', c.live], ['launch', '#/launch', 'Launch', catalog.filter(x => !x.support).length], ['services', '#/services', 'Platform services', others.length]];
+  morph($('#liveText'), c.live ? `Live · ${c.live}<span class="long"> of ${c.total} simulators streaming</span>` : 'No simulator answering yet');
+  const tabs = [['overview', '#/', 'Overview', c.live], ['launch', '#/launch', 'Launch', catalog.filter(x => !x.support).length], ['services', '#/services', 'Platform services', others.length], ['mqtt', '#/mqtt', 'MQTT', mqtt.brokers.length]];
   const devs = [...sims.values()].filter(s => s.conn === 'live');
-  $('#tabs').innerHTML = tabs.map(([v, h, l, n]) => `<a href="${h}" class="${route.view === v ? 'on' : ''}">${l}<span class="count">${n}</span></a>`).join('')
-    + (route.view === 'device' && route.key ? `<a class="on" href="#/sim/${esc(route.key)}">${esc(route.key)}</a>` : '');
+  morph($('#tabs'), tabs.map(([v, h, l, n]) => `<a href="${h}" class="${route.view === v ? 'on' : ''}">${l}<span class="count">${n}</span></a>`).join('')
+    + (route.view === 'device' && route.key ? `<a class="on" href="#/sim/${esc(route.key)}">${esc(route.key)}</a>` : ''));
   $('#where').textContent = `${location.hostname} · ${devs.length} live · ${catalog.filter(x => !x.support).length} in the catalog`;
 }
 
@@ -430,12 +529,12 @@ const rank = s => ({ fault: 0, alarm: 1, stopped: 2, running: 3, starting: 4, id
 function card(sim) {
   const st = status(sim), d = sim.device || {};
   if (sim.conn !== 'live') {
-    return `<div class="card idle s-${st.s}"><div class="head"><span class="dot" style="margin-top:5px"></span><div><span class="name" data-open="${esc(sim.key)}">${esc(sim.title)}</span><div class="meta">${esc(sim.service)} · ${esc(sim.family || sim.protocol || '')} · :${sim.port}</div></div><span class="badge s-${st.s}">${esc(st.label)}</span></div>
+    return `<div class="card idle s-${st.s}" data-key="${esc(sim.key)}"><div class="head"><span class="dot" style="margin-top:5px"></span><div><span class="name" data-open="${esc(sim.key)}">${esc(sim.title)}</span><div class="meta">${esc(sim.service)} · ${esc(sim.family || sim.protocol || '')} · :${sim.port}</div></div><span class="badge s-${st.s}">${esc(st.label)}</span></div>
       <div class="stats">${launcherButtons(sim)}</div></div>`;
   }
   const k = keyTag(sim), t = k ? sim.tags.get(k) : null, h = k ? sim.hist.get(k) : null;
   const col = st.s === 'fault' ? '#F67C83' : st.s === 'alarm' || st.s === 'stopped' ? '#F9BF33' : '#7B5CF0';
-  return `<div class="card s-${st.s}">
+  return `<div class="card s-${st.s}" data-key="${esc(sim.key)}">
     <div class="head"><span class="dot" style="margin-top:5px"></span><div><span class="name" data-open="${esc(sim.key)}" title="${esc(sim.title)}">${esc(d.name || sim.service)}</span><div class="meta">${esc(sim.title)} · ${esc(sim.meta?.app?.protocol || sim.family || '')}</div></div><span class="badge s-${st.s}">${esc(st.label)}</span></div>
     ${sparkline(h, { color: col })}
     <div class="sparklabel"><span>${esc(t ? (t.name || t.id) : 'waiting for values')}</span><b>${t ? esc(fmt(t.value)) + (t.unit ? ' ' + esc(t.unit) : '') : ''}</b></div>
@@ -545,7 +644,7 @@ function launchView() {
   return `${offNotice}${route.askToken ? tokenNotice() : ''}
   <div class="launch" style="margin-top:12px">
     <div class="panel"><h3>Catalog<span class="sub">every simulator in sims/docker-compose.yml, started as compose project plant-sims</span></h3>
-      <table class="list"><tr><th>Simulator</th><th>Family</th><th>Services</th><th>Up</th><th class="r">${launcher.state === 'ok' ? `<button class="btn go" data-launch="up" data-svcs="${esc(catalog.filter(c => c.service !== 'template').map(c => c.service).join(','))}">Launch everything</button>` : ''}</th></tr>${rows}</table></div>
+      <table class="list catalog"><tr><th>Simulator</th><th>Family</th><th>Services</th><th>Up</th><th class="r">${launcher.state === 'ok' ? `<button class="btn go" data-launch="up" data-svcs="${esc(catalog.filter(c => c.service !== 'template').map(c => c.service).join(','))}">Launch everything</button>` : ''}</th></tr>${rows}</table></div>
     <div class="panel jobs"><h3>Jobs<span class="sub">${launcher.state === 'ok' ? 'launcher connected' : 'launcher offline'}</span></h3>
       ${jobs.length ? jobs.map(j => `<div class="job"><div style="display:flex;gap:8px;align-items:center"><span class="badge ${j.state === 'ok' ? 's-running' : j.state === 'failed' ? 's-fault' : 's-starting'}">${esc(j.state)}</span><b style="font-weight:500">${esc(j.op)}</b><span class="sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.services.join(', '))}</span></div>${j.log?.length ? `<pre>${esc(j.log.slice(-8).join('\n'))}</pre>` : ''}</div>`).join('') : '<div class="empty">No jobs yet</div>'}
       <div class="sub" style="margin-top:10px">Token: ${token() ? 'saved in this browser' : 'not set'} · <a href="#" data-token-ask>${token() ? 'change' : 'set'}</a></div></div>
@@ -563,10 +662,49 @@ async function checkOthers() {
   if (route.view === 'services') { dirty(true); }
 }
 
+/* ── MQTT tab: MQTTX Web (open source, Apache-2.0) served by the portal on its own port, the brokers' websockets proxied
+   under /mqtt/<id> on that same port (mqtt.mjs), so the browser needs only the host it already uses ── */
+const mqttxUrl = () => `${location.protocol}//${location.hostname}:${mqtt.port}/`;
+function mqttView() {
+  if (!mqtt.brokers.length) { return '<div class="panel empty">services.json lists no MQTT brokers. Regenerate it with <code>node sims/portal/gen.mjs</code>.</div>'; }
+  const host = location.hostname, wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const row = (label, value) => `<tr><td>${label}</td><td><div class="copy"><code>${esc(value)}</code><button class="btn" data-copy="${esc(value)}">Copy</button></div></td></tr>`;
+  const cards = mqtt.brokers.map(b => {
+    const c = launcher.containers[b.service];
+    const st = c ? (c.state === 'running' ? { s: 's-running', l: 'Running' } : { s: 's-fault', l: c.state }) : launcher.state === 'ok' ? { s: '', l: 'Not started' } : { s: '', l: 'Unknown' };
+    return `<div class="panel" data-key="${esc(b.id)}"><h3><span class="dot ${st.s}"></span>${esc(b.title)}<span class="badge ${st.s}" style="margin-left:auto">${esc(st.l)}</span></h3>
+      <table class="kv">
+        ${row('Websocket URL', `${wsProto}://${host}:${mqtt.port}${b.path}`)}
+        <tr><td>In MQTTX</td><td class="v">Host <b>${wsProto}://${esc(host)}</b> · Port <b>${mqtt.port}</b> · Path <b>${esc(b.path)}</b></td></tr>
+        ${row('MQTT (TCP) on the Docker host', `mqtt://localhost:${b.tcpPort}`)}
+        ${row('On the plant-floor network', `mqtt://${b.service}:1883`)}
+      </table></div>`;
+  }).join('');
+  return `<div class="notice">MQTT explorer: <b>MQTTX Web</b> (open source, Apache-2.0), served by this portal. Add a connection with the
+      websocket settings below, connect, then subscribe to <code>#</code> to see every topic.
+      <a class="btn violet" href="${mqttxUrl()}" target="_blank" rel="noopener">Open full screen ${ext}</a></div>
+    <div class="mqtt-top" style="margin-top:10px">${cards}</div>
+    <div class="eyebrow">Explorer<span class="rule"></span><span class="sub" style="letter-spacing:0;text-transform:none">${esc(mqttxUrl())}</span></div>`;
+}
+/* created on the first visit, then only shown and hidden: the explorer keeps its connections across tab switches */
+function showMqttFrame(on) {
+  const box = $('#mqttFrame');
+  if (on && !box.firstChild) { box.innerHTML = `<iframe src="${mqttxUrl()}" title="MQTTX Web" loading="lazy" allow="clipboard-write"></iframe>`; }
+  box.hidden = !on;
+}
+/* plain http on a tailnet name is not a secure context, so navigator.clipboard may be missing: fall back to a selection */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back */ }
+  const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* none */ }
+  t.remove(); return ok;
+}
+
 /* ── events ── */
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-family],[data-open],[data-launch],[data-act],[data-scen],[data-scen-stop],[data-token-save],[data-token-cancel],[data-token-ask]');
+  const el = e.target.closest('[data-family],[data-open],[data-launch],[data-act],[data-scen],[data-scen-stop],[data-token-save],[data-token-cancel],[data-token-ask],[data-copy]');
   if (!el) { return; }
+  if (el.dataset.copy) { toast(await copyText(el.dataset.copy) ? `Copied ${el.dataset.copy}` : 'Copy failed: select the text instead', false); return; }
   if (el.dataset.family) { family = el.dataset.family; dirty(true); return; }
   if (el.dataset.open) { location.hash = '#/sim/' + el.dataset.open; return; }
   if (el.dataset.launch) { el.disabled = true; await launch(el.dataset.launch, el.dataset.svcs.split(',').filter(Boolean)); return; }
@@ -584,12 +722,15 @@ document.addEventListener('click', async e => {
   if (a === 'commloss') { if (await act(sim, 'POST', '/api/faults', { target: 'device', type: 'commLoss', durationS: 30 })) { toast('Comm loss for 30 seconds: connected clients drop'); } }
 });
 $('#q').addEventListener('input', () => dirty(true));
+/* each tab comes back where you left it; a simulator's page opens at the top */
+const scrollMemo = {};
 function onRoute() {
   const h = location.hash.replace(/^#\/?/, '');
   const m = h.match(/^sim\/(.+)$/);
-  route = { view: m ? 'device' : h === 'launch' ? 'launch' : h === 'services' ? 'services' : 'overview', key: m ? decodeURIComponent(m[1]) : null, askToken: route.askToken };
-  window.scrollTo(0, 0);
-  dirty(true);
+  scrollMemo[route.view + ':' + (route.key || '')] = window.scrollY;
+  route = { view: m ? 'device' : ['launch', 'services', 'mqtt'].includes(h) ? h : 'overview', key: m ? decodeURIComponent(m[1]) : null, askToken: route.askToken };
+  render(true);                               // synchronously, so the new tab and its scroll position appear in one frame
+  window.scrollTo(0, scrollMemo[route.view + ':' + (route.key || '')] || 0);
 }
 window.addEventListener('hashchange', onRoute);
 window.addEventListener('resize', () => drawCharts());
@@ -603,6 +744,7 @@ setInterval(() => dirty(route.view !== 'overview' && route.view !== 'device'), 1
 fetch('services.json', { cache: 'no-store' }).then(r => r.json()).then(j => {
   generated = j.generated;
   catalog = j.catalog || [];
+  if (j.mqtt?.brokers) { mqtt = j.mqtt; }
   for (const c of catalog) { if (c.uiPort) { addSim(c.service, { service: c.service, app: c.app, file: c.file, title: c.title, family: c.family, protocol: c.protocol, port: c.uiPort, ports: c.ports }); } }
   /* running services that the catalog does not know (customer installs, other projects) but that serve a simulator UI */
   for (const s of j.services || []) {

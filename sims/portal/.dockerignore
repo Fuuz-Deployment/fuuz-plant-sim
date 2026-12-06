@@ -1,0 +1,4 @@
+# The portal image needs only the generated Caddyfile and the page (never the launcher token).
+*
+!Caddyfile
+!site

@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { catalog as readCatalog } from './catalog.mjs';
+import { brokers, MQTTX_PORT } from './mqtt.mjs';
 
 const SITE = fileURLToPath(new URL('site/', import.meta.url));
 const SIMS = fileURLToPath(new URL('..', import.meta.url));
@@ -32,7 +33,7 @@ async function servicesJson() {
       title: (app.title || c.title).replace(/ simulator$/i, ''), protocol: app.protocol, version: app.version, metaPort: c.uiPort,
       links: [{ port: c.uiPort, role: 'Simulator UI', primary: true }] });
   }));
-  return { generated: new Date().toISOString(), services, catalog };
+  return { generated: new Date().toISOString(), services, catalog, mqtt: { port: MQTTX_PORT, brokers: brokers() } };
 }
 
 /* the mock launcher: running = answering on its UI port; jobs succeed after a moment and change nothing */
