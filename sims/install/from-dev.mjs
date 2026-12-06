@@ -20,7 +20,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const sims = path.join(here, '..');
 const TAG = '0.3.0';
 const REGISTRY = 'ghcr.io/csfuuz';
-const PKGS = JSON.parse(fs.readFileSync(path.join(sims, 'fuuz', 'packages.json'), 'utf8')).packages;
+/* the packages: fuuz/packages.json, plus the ones an app builds itself ({ package: { id, name, version } } in its own file) */
+const OWN_PKG_FILES = [...fs.readdirSync(path.join(sims, 'apps')).flatMap(a => ['config.json', 'machines.json'].map(f => path.join(sims, 'apps', a, 'fuuz', f))),
+  path.join(sims, 'fuuz', 'labels', 'config.json')].filter(f => fs.existsSync(f));
+const PKGS = [...JSON.parse(fs.readFileSync(path.join(sims, 'fuuz', 'packages.json'), 'utf8')).packages,
+  ...OWN_PKG_FILES.map(f => JSON.parse(fs.readFileSync(f, 'utf8')).package).filter(p => p && p.id && p.version)];
 
 /* title (installer list, Start menu), short (Install-<short>.cmd), the Fuuz package and its dashboard, shared needs */
 export const META = {

@@ -81,7 +81,8 @@ and every host port the simulator, gateway or broker publishes (unless it is alr
 |---|---|
 | `install.ps1`, `install.sh` | the installers; the simulator tables (`$Sims`, `SIMS`) list each simulator's id, title, UI port, host ports, the short name of its `Install-<short>.cmd`, what it needs (`broker`) and, for the two without a Connect page, its health and open paths |
 | `from-dev.mjs` | `node install/from-dev.mjs [sim …]` writes `apps/<sim>/install/docker-compose.yml` from the app's development compose (images only, `fuuz-sim-<sim>`, the `FUUZ_*` Connect settings, brokers configured inline) and prints the table lines for both installers. The two hand-written ones are `enip-logix` and `bms-building`. |
-| `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `gateway.compose.yml`, `broker.compose.yml`, `<sim>.compose.yml` and `Install-<short>.cmd` per simulator. Checks the two tables agree, every compose joins the shared gateway and the gateway image stays `:latest`. `--images` lists what the release builds. `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
+| `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `gateway.compose.yml`, `broker.compose.yml`, `<sim>.compose.yml` and `Install-<short>.cmd` per simulator, and each sim's Fuuz package from `packages/`. Checks the two tables agree, every compose joins the shared gateway and the gateway image stays `:latest`. `--images` lists what the release builds. `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
+| `packages/` | the Fuuz package exports the release ships (`<name>@<version>.fuuz`, built for `sims-gateway`) |
 | `../gateway/install/docker-compose.yml` | the shared gateway stack |
 | `../broker/install/docker-compose.yml` | the shared MQTT broker |
 
@@ -125,14 +126,23 @@ To move, set the repository's Actions variables `SIMS_RELEASE_REPO` and `SIMS_IM
 
 ## Before customers can use it
 
-- **The Fuuz packages** are built for `sims-gateway` (since 2026-12-05; `fuuz/retarget-gateway.mjs` converts older
-  exports made for `plant-sim-gateway` or `sims-logix-gateway`). They still have to be exported again, with a new
-  version each (customers of 0.2.0 already imported the current versions, bound to the old gateways), and their
-  `.fuuz` downloads go in `FUUZ_PACKAGE_URL`.
-- **Every sim now names a Fuuz package.** `openprotocol-torque`, `omron-nx`, `coil-line` and `ecoat-line` got their
-  own 1.0.0 packages (exported from mesIsa95 2026-12-05, linter clean; see [../fuuz/README.md](../fuuz/README.md)).
-  `zpl-printer` points at the Plant Sim Labels package; learners still create the printer device themselves. Their
-  `.fuuz` downloads still have to go in `FUUZ_PACKAGE_URL` like the others.
+- **The Fuuz packages ship with the release.** Put each sim's export in `install/packages/` as
+  `<FUUZ_PACKAGE_NAME>@<FUUZ_PACKAGE_VERSION>.fuuz` (the name Fuuz gives the download). `build.mjs` then:
+  - checks the file is that version and built for `sims-gateway`, with no other gateway id;
+  - copies it into the release as `<name>-<version>.fuuz`, URL-safe;
+  - points the compose's `FUUZ_PACKAGE_URL` at it, so the Connect page offers the download.
+
+  A sim without its file still installs, just without the link, and the build lists those sims. The version comes from
+  `fuuz/packages.json`, or the app's own `fuuz/config.json` (`machines.json` for MTConnect, `fuuz/labels/config.json`
+  for Labels). Re-run `from-dev.mjs` after bumping one.
+- **Which ones ship.** Torque 1.0.0, Coil Line 1.0.0, E-coat Line 1.0.0 and Omron 1.0.1 are in `install/packages`.
+  These are exported from mesIsa95 for `sims-gateway`; see [../fuuz/README.md](../fuuz/README.md).
+
+  The others still need new exports for `sims-gateway`, from mesIsa95, each at a new version: customers of 0.2.0
+  already imported the current ones, bound to the old gateways. Don't ship the `retarget-gateway.mjs` copies of older
+  exports. They carry older copies of the shared dashboard flows, which would replace the newer ones in a tenant that
+  installed a later package. `zpl-printer` points at the Plant Sim Labels package; learners still create the printer
+  device themselves.
 - **ghcr.io packages start private.** The release job stops before publishing until every image it names can be
   pulled without signing in: make each new package public, then run the job again.
 - **Next to the dev stack.** The install composes join `plant-floor` at the fixed addresses the packages' devices use

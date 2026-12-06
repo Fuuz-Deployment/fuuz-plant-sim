@@ -8,6 +8,8 @@
  *   Install-<short>.cmd                           Windows: double-click to install that simulator
  *   gateway.compose.yml                           the shared gateway stack every simulator joins (gateway/install)
  *   broker.compose.yml                            the shared plant-floor MQTT broker (broker/install)
+ *   <package>-<version>.fuuz                      each simulator's Fuuz package, from install/packages (its Connect
+ *                                                 page links to it through FUUZ_PACKAGE_URL)
  *
  *   node install/build.mjs            (from sims/)
  *   node install/build.mjs --list     the simulator ids, as JSON
@@ -20,6 +22,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -48,6 +51,27 @@ const repo = process.env.SIMS_RELEASE_REPO || ps.match(RELEASE_URL)[1];
 const baseUrl = `https://github.com/${repo}/releases/latest/download`;
 const atRepo = text => text.replace(new RegExp(RELEASE_URL.source, 'g'), baseUrl);
 
+/* The Fuuz package a simulator's Connect page offers: install/packages/<FUUZ_PACKAGE_NAME>@<FUUZ_PACKAGE_VERSION>.fuuz,
+   exported for sims-gateway. It ships as a release asset with a URL-safe name, and the compose's FUUZ_PACKAGE_URL
+   points at it. A simulator whose package file isn't there yet still installs, without the download link. */
+const GATEWAY_IDS_ELSEWHERE = ['plant-sim-gateway', 'sims-logix-gateway', 'bootcamp-gw'];
+const missingPackages = [];
+function shipPackage(id, text) {
+  const name = text.match(/FUUZ_PACKAGE_NAME: "?([^"\r\n]*?)"?\s*$/m)?.[1];   /* quoted (generated) or not (bms-building) */
+  const version = text.match(/FUUZ_PACKAGE_VERSION: \$\{FUUZ_PACKAGE_VERSION:-([^}]*)\}/)?.[1];
+  if (!name || !version) { return null; }
+  const src = path.join(here, 'packages', `${name}@${version}.fuuz`);
+  if (!fs.existsSync(src)) { missingPackages.push(`${id} (${name}@${version})`); return null; }
+  const body = zlib.gunzipSync(fs.readFileSync(src)).toString('utf8');   /* a gzipped tar of JSON files */
+  const inside = body.match(/"packageDefinitionVersion":\s*\{[^}]*?"version":\s*"([^"]+)"/)?.[1];
+  if (inside !== version) { throw new Error(`${src}: the package inside is version ${inside}, not ${version}`); }
+  const elsewhere = GATEWAY_IDS_ELSEWHERE.filter(g => body.includes(g));
+  if (elsewhere.length || !body.includes('sims-gateway')) { throw new Error(`${src}: built for ${elsewhere.join(', ') || 'no gateway'}, not sims-gateway (fuuz/retarget-gateway.mjs)`); }
+  const asset = `${name}-${version}`.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '') + '.fuuz';
+  fs.copyFileSync(src, path.join(out, asset));
+  return asset;
+}
+
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 /* the shell list is a double-quoted string, so a literal $ in it is written \$ */
@@ -66,6 +90,8 @@ for (const s of sims) {
   if (!img || img[3] !== s.id) { throw new Error(`${s.id}: the compose image must be \${SIM_IMAGE:-<registry>/plant-sim-${s.id}:<tag>}`); }
   const image = `${process.env.SIMS_IMAGE_REGISTRY || img[2]}/plant-sim-${s.id}:${process.env.SIMS_IMAGE_TAG || img[4]}`;
   text = text.replace(new RegExp(IMAGE.source, 'g'), `$1${image}}`);
+  const pkg = shipPackage(s.id, text);
+  if (pkg) { text = text.replace('FUUZ_PACKAGE_URL: ${FUUZ_PACKAGE_URL:-}', `FUUZ_PACKAGE_URL: \${FUUZ_PACKAGE_URL:-${baseUrl}/${pkg}}`); }
   fs.writeFileSync(path.join(out, `${s.id}.compose.yml`), text);
   /* a double-click launcher: fetches the current install.ps1 and runs it for this simulator */
   const cmd = [
@@ -76,7 +102,7 @@ for (const s of sims) {
     ''
   ].join('\r\n');
   fs.writeFileSync(path.join(out, `Install-${s.short}.cmd`), cmd);
-  console.log(`${s.id}: ${s.title} (UI ${s.ui}) -> Install-${s.short}.cmd, ${image}`);
+  console.log(`${s.id}: ${s.title} (UI ${s.ui}) -> Install-${s.short}.cmd, ${image}${pkg ? `, ${pkg}` : ''}`);
 }
 /* the shared gateway stack: the console image follows the same registry and tag as the simulators */
 const CONSOLE = /(\$\{CONSOLE_IMAGE:-)([\w.-]+(?:\/[\w.-]+)*)\/plant-sim-gateway-console:([\w.-]+)\}/;
@@ -96,3 +122,4 @@ fs.copyFileSync(path.join(here, '..', 'broker', 'install', 'docker-compose.yml')
 fs.writeFileSync(path.join(out, 'install.ps1'), atRepo(ps));
 fs.writeFileSync(path.join(out, 'install.sh'), atRepo(sh).replace(/\r\n/g, '\n'));   /* LF, whatever the checkout */
 console.log(`dist (${baseUrl}): ${fs.readdirSync(out).join(', ')}`);
+if (missingPackages.length) { console.log(`no package file yet (install/packages), so no download link: ${missingPackages.join(', ')}`); }
