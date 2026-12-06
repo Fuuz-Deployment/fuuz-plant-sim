@@ -3,7 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { catalog, parseCompose, familyOf } from '../catalog.mjs';
-import { createLauncher } from '../launcher.mjs';
+import { createLauncher, listenHosts } from '../launcher.mjs';
+import { wslHostAddress } from '../host.mjs';
+import { brokers, caddyRoutes, caddyMqttx, MQTTX_PORT } from '../mqtt.mjs';
+import fs from 'node:fs';
 
 const SIMS = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -20,6 +23,37 @@ test('catalog: every included app, UI ports from the compose defaults, brokers a
   assert.equal(by['historian'].title, 'Plant historian');
   const ui = c.filter(s => s.uiPort).map(s => s.uiPort);
   assert.equal(new Set(ui).size, ui.length, 'two services publish the same UI port');
+  // the template (opt-in profile) is left out: its 7091 overlaps opcua-aerospace's UI
+  const host = c.filter(s => s.service !== 'template').flatMap(s => s.ports);
+  assert.equal(new Set(host).size, host.length, 'two services publish the same host port');
+});
+
+test('catalog: the image-only process lines and the OData mock', () => {
+  const by = Object.fromEntries(catalog(SIMS).map(s => [s.service, s]));
+  assert.equal(by['coil-line'].uiPort, 7131);
+  assert.deepEqual(by['coil-line'].ports, [7131, 4850, 4851]);
+  assert.equal(by['coil-line'].family, 'OPC UA');
+  assert.equal(by['coil-line'].title, 'Steel coil processing line');
+  assert.equal(by['ecoat-line'].uiPort, 7132);
+  assert.equal(by['ecoat-line'].family, 'OPC UA');
+  assert.equal(by['sap-odata-mock'].support, true);
+  assert.deepEqual(by['sap-odata-mock'].ports, [8122]);
+  assert.equal(by['sap-odata-mock'].family, 'Business systems');
+});
+
+test('wslHostAddress: only on Windows with a Docker engine that is not Docker Desktop', () => {
+  const interfaces = { 'Wi-Fi': [{ family: 'IPv4', address: '192.168.1.5', internal: false }], 'vEthernet (WSL (Hyper-V firewall))': [{ family: 'IPv6', address: 'fe80::1', internal: false }, { family: 'IPv4', address: '172.19.112.1', internal: false }] };
+  assert.equal(wslHostAddress({ platform: 'win32', interfaces, os: 'Ubuntu 26.04.1 LTS' }), '172.19.112.1');
+  assert.equal(wslHostAddress({ platform: 'win32', interfaces, os: 'Docker Desktop' }), null);
+  assert.equal(wslHostAddress({ platform: 'win32', interfaces, os: null }), null);
+  assert.equal(wslHostAddress({ platform: 'linux', interfaces, os: 'Ubuntu 26.04.1 LTS' }), null);
+  assert.equal(wslHostAddress({ platform: 'win32', interfaces: { 'Wi-Fi': interfaces['Wi-Fi'] }, os: 'Ubuntu' }), null);
+});
+
+test('launcher listenHosts: LAUNCHER_HOST wins, else loopback plus the WSL address when there is one', () => {
+  assert.deepEqual(listenHosts({ LAUNCHER_HOST: '0.0.0.0' }, () => '172.19.112.1'), ['0.0.0.0']);
+  assert.deepEqual(listenHosts({}, () => '172.19.112.1'), ['127.0.0.1', '172.19.112.1']);
+  assert.deepEqual(listenHosts({}, () => null), ['127.0.0.1']);
 });
 
 test('parseCompose: fixed and variable ports, the first 8080 mapping is the UI', () => {
@@ -70,4 +104,24 @@ test('launcher: token, JSON-only and catalog checks before anything runs', async
     assert.equal(s.docker.ok, false);
     assert.equal(s.jobs.length, 2);
   } finally { l.server.close(); }
+});
+
+test('mqtt: one websocket route per broker, on published ports the catalog knows, and the explorer port is free', () => {
+  const list = brokers({});
+  assert.deepEqual(list.map(b => [b.id, b.path, b.wsPort]), [['factory', '/mqtt/factory', 9001], ['auto', '/mqtt/auto', 9002]]);
+  const by = Object.fromEntries(catalog(SIMS).map(s => [s.service, s]));
+  for (const b of list) { assert.ok(by[b.service].ports.includes(b.wsPort), `${b.service} does not publish ${b.wsPort}`); assert.ok(by[b.service].ports.includes(b.tcpPort)); }
+  assert.ok(!catalog(SIMS).some(s => s.ports.includes(MQTTX_PORT)), `a simulator publishes ${MQTTX_PORT}`);
+  assert.equal(brokers({ AUTO_BROKER_WS_PORT: '9102' })[1].wsPort, 9102);
+  assert.deepEqual(caddyRoutes('up', list), ['\thandle_path /mqtt/factory* {\n\t\treverse_proxy up:9001\n\t}', '\thandle_path /mqtt/auto* {\n\t\treverse_proxy up:9002\n\t}']);
+  const site = caddyMqttx('up', list).join('\n');
+  assert.match(site, /^:8096 \{/);
+  assert.match(site, /root \* \/mqttx/);
+  assert.ok(site.indexOf('/mqtt/auto') < site.indexOf('file_server'), 'broker routes come before the app');
+});
+
+test('brokers: websocket listeners in the baked configs', () => {
+  for (const f of ['apps/mqtt-factory/mosquitto/config/mosquitto.conf', 'apps/mqtt-auto-plant/mosquitto/config/mosquitto.conf']) {
+    assert.match(fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), /^listener 9001\s*\nprotocol websockets/m, f);
+  }
 });
