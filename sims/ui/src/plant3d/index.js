@@ -15,7 +15,10 @@ const SCENES = {
   'i3x-packaging': () => import('./scenes/i3xPackaging.js'),
   'opcua-aerospace': () => import('./scenes/aerospace.js'),
   's7-siemens': () => import('./scenes/s7Line.js'),
-  'mqtt-amr-fleet': () => import('./scenes/amrFleet.js')
+  'mqtt-amr-fleet': () => import('./scenes/amrFleet.js'),
+  'mtconnect-cnc': () => import('./scenes/cncCell.js'),
+  'modbus-fanuc-robot': () => import('./scenes/robotCell.js'),
+  'openprotocol-torque': () => import('./scenes/torqueStation.js')
 };
 
 let gl;
