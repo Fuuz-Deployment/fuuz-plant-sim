@@ -46,7 +46,9 @@ export default function LiveView({ state, notify, onError }) {
   }
   return (
     <Box>
-      <PageHead title="Live View" question={hasOwnView(appId)
+      <PageHead title="Live View" question={show3D
+        ? 'The plant in 3D, live: every machine, lamp, flow and label follows the simulator. Drag to orbit, scroll or pinch to zoom, and tap a machine to change its setpoint.'
+        : hasOwnView(appId)
         ? 'The controller in its cabinet and the process it runs. Every LED, display and the tower light follow the live simulator state. The operator panel works: press START, STOP, RESET or the E-stop, or tap a blue setpoint to change it.'
         : 'A generic controller drawing with live LEDs, tower light and readouts. This simulator has no device-specific drawing yet.'}
         actions={<>

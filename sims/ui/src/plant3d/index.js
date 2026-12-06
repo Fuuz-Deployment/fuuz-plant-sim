@@ -20,7 +20,12 @@ const SCENES = {
   'modbus-fanuc-robot': () => import('./scenes/robotCell.js'),
   'openprotocol-torque': () => import('./scenes/torqueStation.js'),
   'coil-line': () => import('./scenes/coilLine.js'),
-  'ecoat-line': () => import('./scenes/ecoatLine.js')
+  'ecoat-line': () => import('./scenes/ecoatLine.js'),
+  'omron-nx': () => import('./scenes/omronCell.js'),
+  'enip-logix': () => import('./scenes/logixLine.js'),
+  'opcua-mes': () => import('./scenes/mesFloor.js'),
+  'modbus-energy': () => import('./scenes/energy.js'),
+  'zpl-printer': () => import('./scenes/printer.js')
 };
 
 let gl;

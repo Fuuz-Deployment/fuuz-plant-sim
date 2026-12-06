@@ -74,7 +74,7 @@ export default function Plant3D({ scene: sceneModule, s, state, hmi }) {
         <button type="button" onClick={cycle} title="Readouts over the machines: names and status, full readings, or hidden">Tags: {tagsMode === 'full' ? 'readings' : tagsMode === 'compact' ? 'names' : 'off'}</button>
         <button type="button" onClick={() => built.current?.stage?.resetView()} title="Back to the starting view">Reset view</button>
       </div>
-      <div className="p3-hint">Drag to orbit · scroll or pinch to zoom · right-drag or two fingers to pan · tap a vessel to change its setpoint</div>
+      <div className="p3-hint">Drag to orbit · scroll or pinch to zoom · right-drag or two fingers to pan · tap a machine to change its setpoint</div>
     </Box>
   );
 }
