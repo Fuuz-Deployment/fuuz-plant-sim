@@ -12,6 +12,8 @@ services:
     image: plant-sim/mqtt-amr-fleet:0.1.0
     hostname: mqtt-amr-fleet
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${MQTT_AMR_FLEET_PRESET:-acme-columbus-dc}
       DEVICE_NAME: ${MQTT_AMR_FLEET_DEVICE_NAME:-}
       BROKER_URL: ${MQTT_AMR_FLEET_BROKER_URL:-mqtt://mqtt-broker:1883}

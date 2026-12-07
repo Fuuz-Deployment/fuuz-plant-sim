@@ -17,6 +17,8 @@ services:
     <<: *logix
     hostname: logix-l83e
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ab-1756-l83e
       DEVICE_NAME: ${LOGIX_L83E_NAME:-}
       ADVERTISE_HOST: ${LOGIX_ADVERTISE_HOST:-localhost}
@@ -34,6 +36,8 @@ services:
     <<: *logix
     hostname: logix-l330er
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ab-5069-l330er
       DEVICE_NAME: ${LOGIX_L330ER_NAME:-}
       ADVERTISE_HOST: ${LOGIX_ADVERTISE_HOST:-localhost}

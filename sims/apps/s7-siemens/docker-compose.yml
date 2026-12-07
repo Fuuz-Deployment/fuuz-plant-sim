@@ -24,6 +24,8 @@ services:
     <<: *s7
     hostname: s7-1516
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${S7_1516_PRESET:-siemens-1516-3pn}
       DEVICE_NAME: ${S7_1516_DEVICE_NAME:-}
       ADVERTISE_HOST: ${S7_1516_ADVERTISE_HOST:-localhost}
@@ -44,6 +46,8 @@ services:
     <<: *s7
     hostname: s7-1215c
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${S7_1215C_PRESET:-siemens-1215c}
       DEVICE_NAME: ${S7_1215C_DEVICE_NAME:-}
       ADVERTISE_HOST: ${S7_1215C_ADVERTISE_HOST:-localhost}

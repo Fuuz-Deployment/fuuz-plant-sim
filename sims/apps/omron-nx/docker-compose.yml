@@ -22,6 +22,8 @@ services:
     <<: *omron
     hostname: omron-nx102
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${OMRON_NX102_PRESET:-omron-nx102-9000}
       DEVICE_NAME: ${OMRON_NX102_DEVICE_NAME:-}
       TIME_FACTOR: ${OMRON_NX102_TIME_FACTOR:-}
@@ -46,6 +48,8 @@ services:
     <<: *omron
     hostname: omron-cp2e
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${OMRON_CP2E_PRESET:-omron-cp2e-n30dt}
       DEVICE_NAME: ${OMRON_CP2E_DEVICE_NAME:-}
       TIME_FACTOR: ${OMRON_CP2E_TIME_FACTOR:-}

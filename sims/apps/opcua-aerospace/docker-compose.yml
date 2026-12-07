@@ -12,6 +12,8 @@ services:
     image: plant-sim/opcua-aerospace:0.1.0
     hostname: opcua-aerospace
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${OPCUA_AEROSPACE_PRESET:-aerostructures-plant}
       DEVICE_NAME: ${OPCUA_AEROSPACE_DEVICE_NAME:-}
       ADVERTISE_HOST: ${OPCUA_AEROSPACE_ADVERTISE_HOST:-localhost}

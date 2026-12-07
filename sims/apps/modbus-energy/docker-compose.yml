@@ -18,6 +18,8 @@ services:
     <<: *energy
     hostname: energy-msb1
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${ENERGY_MSB1_PRESET:-schneider-link150-pm5560}
       DEVICE_NAME: ${ENERGY_MSB1_NAME:-}
       PROTOCOL_PORT: 502
@@ -34,6 +36,8 @@ services:
     <<: *energy
     hostname: drive-l3-filler
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${DRIVE_L3_FILLER_PRESET:-abb-acs880-fena21}
       DEVICE_NAME: ${DRIVE_L3_FILLER_NAME:-}
       PROTOCOL_PORT: 502

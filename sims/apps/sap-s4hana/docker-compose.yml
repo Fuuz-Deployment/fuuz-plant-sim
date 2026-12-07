@@ -13,6 +13,8 @@ services:
     image: plant-sim/sap-s4hana:0.1.0
     hostname: sap-s4hana
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       SAP_CLIENT: ${SAP_S4_CLIENT:-}
       SAP_SID: ${SAP_S4_SID:-}
       S4_USERS: ${SAP_S4_USERS:-}

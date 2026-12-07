@@ -15,6 +15,8 @@ services:
     <<: *cnc
     hostname: cnc-fanuc-lathe
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${CNC_FANUC_LATHE_PRESET:-fanuc-0i-tf-lathe}
       DEVICE_NAME: ${CNC_FANUC_LATHE_NAME:-}
       PROTOCOL_PORT: 5000
@@ -31,6 +33,8 @@ services:
     <<: *cnc
     hostname: cnc-haas-vf2
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${CNC_HAAS_VF2_PRESET:-haas-vf2-ngc}
       DEVICE_NAME: ${CNC_HAAS_VF2_NAME:-}
       PROTOCOL_PORT: 8082
@@ -47,6 +51,8 @@ services:
     <<: *cnc
     hostname: cnc-haas-st20
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${CNC_HAAS_ST20_PRESET:-haas-st20-ngc}
       DEVICE_NAME: ${CNC_HAAS_ST20_NAME:-}
       PROTOCOL_PORT: 8082
@@ -63,6 +69,8 @@ services:
     <<: *cnc
     hostname: cnc-mori-nhx5000
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${CNC_MORI_NHX5000_PRESET:-mori-nhx5000}
       DEVICE_NAME: ${CNC_MORI_NHX5000_NAME:-}
       PROTOCOL_PORT: 5000

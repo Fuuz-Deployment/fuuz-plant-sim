@@ -24,7 +24,8 @@ npm test                                       # core, template, UI smoke
 node apps/_template/src/main.mjs               # UI on http://localhost:8080, protocol on :7000
 ```
 `UI_PORT`, `PROTOCOL_PORT`, `PRESET`, `STATE_FILE`, `DEVICE_NAME`, `SEED`, `TIME_FACTOR` override
-the defaults (see `core/src/index.mjs`). For UI work: run an app, then `npm run dev -w @plant-sim/sim-ui`
+the defaults (see `core/src/index.mjs`). `SIM_ALLOWED_ORIGINS` and `SIM_API_TOKEN` control who may change a
+simulator through its control API (core/API.md § Access). On a shared network or a customer's PC, set a token. For UI work: run an app, then `npm run dev -w @plant-sim/sim-ui`
 (Vite on :5180, proxying `/api` and `/ws` to `SIM_URL`, default `http://localhost:8080`).
 
 ## Run in Docker
@@ -33,6 +34,21 @@ cd sims
 cp .env.example .env
 docker compose --profile template up -d --build     # template on http://localhost:7090
 ```
+`docker compose up -d --build` (no profile) starts every app in the root compose, including the coil and e-coat
+process lines (published images `ghcr.io/csfuuz/plant-sim-coil-line` / `-ecoat-line`, pinned in their compose files
+until the app source is on this branch; UIs on 7131 / 7132) and the SAP OData mock (http://localhost:8122/health).
+
+**Windows.** The compose files use no bind mounts (broker configs and the portal page are copied into local images),
+so they start from PowerShell against Docker Desktop or against Docker Engine installed inside WSL
+(`DOCKER_HOST=tcp://localhost:2375`). `.gitattributes` keeps every text file LF even with `core.autocrlf=true`.
+With Docker Engine in WSL, note:
+- Published ports answer on the PC's `localhost` only (WSL NAT networking), not on its LAN address. Reach the sims
+  from other machines through the portal on your tailnet, or add `netsh interface portproxy` rules (admin).
+- The launch panel's launcher (portal/launcher.mjs) runs on Windows and is reached from the portal's container at the
+  Windows end of the WSL switch; gen.mjs and the launcher find that address themselves (portal/host.mjs). If Windows
+  Firewall asks, allow Node on that network. Override with `PORTAL_LAUNCHER` / `LAUNCHER_HOST`.
+- `docker compose exec` and attached `docker run` print nothing from Git Bash over the TCP engine; use PowerShell or WSL.
+
 Each device sits on the `plant-floor` network (`172.30.0.0/24`) at a static IP and its real port
 (PLAN.md § 5). To let the Fuuz gateway from `../docker` reach them, add the network to the gateway
 service there (`networks: [default, plant-floor]`, and `plant-floor: { external: true }`), then

@@ -12,6 +12,8 @@ services:
     image: plant-sim/enip-cheese:0.1.0
     hostname: enip-cheese
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${ENIP_CHEESE_PRESET:-ab-1756-l85e-cheese}
       DEVICE_NAME: ${ENIP_CHEESE_DEVICE_NAME:-}
       ADVERTISE_HOST: ${ENIP_CHEESE_ADVERTISE_HOST:-localhost}
