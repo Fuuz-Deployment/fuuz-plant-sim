@@ -25,7 +25,7 @@ x-fuuz: &fuuz
   FUUZ_DEVICES: "simsEnergyMsb1,simsEnergyDrive"
 
 x-energy: &energy
-  image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-modbus-energy:0.3.0}
+  image: ${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-modbus-energy:0.3.0}
   pull_policy: missing
   # the image runs as the non-root `node` user; this lets it bind port 502 inside its own network namespace
   sysctls:

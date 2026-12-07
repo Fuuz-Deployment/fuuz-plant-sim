@@ -9,7 +9,7 @@ import { imageVersion, compareVersions, groupContainers, simState, createManager
 import { createPanel, hostAllowed, pageCatalog, familyOf } from '../panel.mjs';
 
 test('imageVersion reads a release tag and ignores latest and digests', () => {
-  assert.equal(imageVersion('ghcr.io/csfuuz/plant-sim-enip-logix:0.3.0'), '0.3.0');
+  assert.equal(imageVersion('ghcr.io/fuuz-deployment/plant-sim-enip-logix:0.3.0'), '0.3.0');
   assert.equal(imageVersion('localhost:5000/plant-sim-x:v0.3.1'), '0.3.1');
   assert.equal(imageVersion('localhost:5000/plant-sim-x:latest'), null);
   assert.equal(imageVersion('eclipse-mosquitto'), null);

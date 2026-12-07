@@ -13,7 +13,7 @@
 name: fuuz-sim-enip-logix
 
 x-logix: &logix
-  image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-enip-logix:0.3.0}
+  image: ${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-enip-logix:0.3.0}
   pull_policy: missing
   restart: unless-stopped
 

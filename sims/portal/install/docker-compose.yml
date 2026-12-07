@@ -13,7 +13,7 @@ name: fuuz-sims-panel
 
 services:
   panel:
-    image: ${PANEL_IMAGE:-ghcr.io/csfuuz/plant-sim-panel:0.3.0}
+    image: ${PANEL_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-panel:0.3.0}
     pull_policy: missing
     hostname: sims-panel
     environment:

@@ -22,7 +22,7 @@ const BROKER = 'fuuz-sims-broker';
 const SHARED = { gateway: 'fuuz-sims-gateway', broker: BROKER, panel: 'fuuz-sims-panel' };
 const CATALOG_TTL_MS = 5 * 60 * 1000;
 
-/* "ghcr.io/csfuuz/plant-sim-enip-logix:0.3.0" -> "0.3.0"; no version tag (latest, a digest) -> null */
+/* "ghcr.io/fuuz-deployment/plant-sim-enip-logix:0.3.0" -> "0.3.0"; no version tag (latest, a digest) -> null */
 export function imageVersion(ref = '') {
   const m = String(ref).match(/:(v?\d+\.\d+\.\d+(?:[-+][\w.]+)?)$/);
   return m ? m[1].replace(/^v/, '') : null;

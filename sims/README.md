@@ -36,7 +36,7 @@ cp .env.example .env
 docker compose --profile template up -d --build     # template on http://localhost:7090
 ```
 `docker compose up -d --build` (no profile) starts every app in the root compose, including the coil and e-coat
-process lines (published images `ghcr.io/csfuuz/plant-sim-coil-line` / `-ecoat-line`, pinned in their compose files
+process lines (published images `ghcr.io/fuuz-deployment/plant-sim-coil-line` / `-ecoat-line`, pinned in their compose files
 until the app source is on this branch; UIs on 7131 / 7132) and the SAP OData mock (http://localhost:8122/health).
 
 **Windows.** The compose files use no bind mounts (broker configs and the portal page are copied into local images),

@@ -9,7 +9,10 @@
 # Where it publishes is set in the repository's Actions variables, so moving to Fuuz-Marketplace is a
 # settings change (plus the defaults in sims/install, which the README lists):
 #   SIMS_RELEASE_REPO     the public repo the installers download from    (default csFuuz/fuuz-simulators)
-#   SIMS_IMAGE_OWNER      the ghcr.io account or org for the images        (default csfuuz)
+#   SIMS_IMAGE_OWNER      the ghcr.io account or org for the images        (default fuuz-deployment)
+#   SIMS_REGISTRY_USER    the GitHub user SIMS_RELEASE_TOKEN belongs to     (default csFuuz); it must be able to
+#                         create packages in SIMS_IMAGE_OWNER (a member of that org, which allows members to
+#                         create container packages)
 # and one secret:
 #   SIMS_RELEASE_TOKEN    a token that can push packages to that ghcr.io owner and create releases in that repo
 #                         (classic: write:packages + repo; fine-grained: Contents read/write on the repo, and
@@ -35,7 +38,8 @@ concurrency:
 
 env:
   RELEASE_REPO: ${{ vars.SIMS_RELEASE_REPO || 'csFuuz/fuuz-simulators' }}
-  IMAGE_OWNER: ${{ vars.SIMS_IMAGE_OWNER || 'csfuuz' }}
+  IMAGE_OWNER: ${{ vars.SIMS_IMAGE_OWNER || 'fuuz-deployment' }}
+  REGISTRY_USER: ${{ vars.SIMS_REGISTRY_USER || 'csFuuz' }}
   VERSION: ${{ inputs.version || github.ref_name }}
 
 jobs:
@@ -69,7 +73,7 @@ jobs:
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ env.IMAGE_OWNER }}
+          username: ${{ env.REGISTRY_USER }}
           password: ${{ secrets.SIMS_RELEASE_TOKEN }}
       - name: Image tags
         id: tags

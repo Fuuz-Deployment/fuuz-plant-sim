@@ -26,7 +26,7 @@ x-fuuz: &fuuz
 
 services:
   ecoat-line:
-    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-ecoat-line:0.3.0}
+    image: ${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-ecoat-line:0.3.0}
     pull_policy: missing
     hostname: ecoat-line
     environment:

@@ -148,7 +148,7 @@ No installer or panel change: a simulator is in a release when it has `apps/<sim
    `-Status` find it by the label.
 3. Add a row for it to the table in `marketplace/README.md` (what it is, why use it, its Fuuz package).
 4. Write its install compose: add it to `META` in `from-dev.mjs` (title, short name, Fuuz package and dashboard screen)
-   and run `node install/from-dev.mjs <sim>`, or write it by hand: image `${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-<sim>:<tag>}`,
+   and run `node install/from-dev.mjs <sim>`, or write it by hand: image `${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-<sim>:<tag>}`,
    project `fuuz-sim-<sim>`, the `FUUZ_GATEWAY_NAME: sims-gateway` settings, the external `plant-floor` network.
 5. Bind the Fuuz package's devices to `sims-gateway`.
 6. `node install/build.mjs` checks it all. Adding it to the installers' fallback tables is optional.
@@ -171,11 +171,15 @@ It builds one image per simulator (from the descriptors) plus the gateway consol
 linux/arm64, tags them `<version>`, `<major.minor>` and `latest`, runs `build.mjs` with the composes pinned to the
 version, and creates release `v<version>` in the public repo with the files.
 
-It needs the secret `SIMS_RELEASE_TOKEN`: a classic token with `write:packages` and `repo` that belongs to the image
-owner. A new image package starts private on ghcr.io: set it to Public once, in the package's settings.
+It needs the secret `SIMS_RELEASE_TOKEN`: a classic token with `write:packages` and `repo` from a user
+(`SIMS_REGISTRY_USER`, default `csFuuz`) who can create packages in the Fuuz-Deployment org and create releases in the
+public repo. The workflow's own `GITHUB_TOKEN` can't: it only reaches this repository's org. A new image package starts
+private on ghcr.io: set it to Public once, in the package's settings
+(`https://github.com/orgs/Fuuz-Deployment/packages/container/plant-sim-<name>/settings`).
 
-**Where it's hosted.** The installers and images are on the csFuuz account (`csFuuz/fuuz-simulators`, `ghcr.io/csfuuz`).
-To move, set the repository's Actions variables `SIMS_RELEASE_REPO` and `SIMS_IMAGE_OWNER`, and change the defaults in
+**Where it's hosted.** The images are in the Fuuz-Deployment org (`ghcr.io/fuuz-deployment`); the installers and
+release files in `csFuuz/fuuz-simulators`. To move, set the repository's Actions variables `SIMS_RELEASE_REPO`,
+`SIMS_IMAGE_OWNER` and `SIMS_REGISTRY_USER`, and change the defaults in
 `install.ps1`, `install.sh`, `from-dev.mjs` and the gateway compose so a local build agrees.
 
 ## Before customers can use it

@@ -26,7 +26,7 @@
  *
  * Where it is published, so moving to another account is three settings rather than an edit everywhere:
  *   SIMS_RELEASE_REPO     owner/name of the public repo the installers download from   (default: install.ps1's BaseUrl)
- *   SIMS_IMAGE_REGISTRY   where the simulator images are, e.g. ghcr.io/csfuuz           (default: the app compose's)
+ *   SIMS_IMAGE_REGISTRY   where the simulator images are, e.g. ghcr.io/fuuz-deployment           (default: the app compose's)
  *   SIMS_IMAGE_TAG        the image tag the composes pin, e.g. 0.2.0                    (default: the app compose's)
  */
 import fs from 'node:fs';

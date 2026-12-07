@@ -2,7 +2,7 @@
 /*
  * from-dev.mjs: writes a simulator's install compose (apps/<sim>/install/docker-compose.yml, what customers run)
  * from its development compose (apps/<sim>/docker-compose.yml), so the two stay the same simulator:
- *   - images only: `build:` goes, the image becomes ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-<sim>:<tag>}
+ *   - images only: `build:` goes, the image becomes ${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-<sim>:<tag>}
  *   - the project is fuuz-sim-<sim> on the external plant-floor network
  *   - every simulator container gets the Connect to Fuuz settings (FUUZ_*): the shared gateway sims-gateway
  *     (gateway/install) and the sim's Fuuz package, from META below and fuuz/packages.json
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sims = path.join(here, '..');
 const TAG = '0.3.0';
-const REGISTRY = 'ghcr.io/csfuuz';
+const REGISTRY = 'ghcr.io/fuuz-deployment';
 /* the packages: fuuz/packages.json, plus the ones an app builds itself ({ package: { id, name, version } } in its own file) */
 const OWN_PKG_FILES = [...fs.readdirSync(path.join(sims, 'apps')).flatMap(a => ['config.json', 'machines.json'].map(f => path.join(sims, 'apps', a, 'fuuz', f))),
   path.join(sims, 'fuuz', 'labels', 'config.json')].filter(f => fs.existsSync(f));
