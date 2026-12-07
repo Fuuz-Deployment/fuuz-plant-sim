@@ -178,7 +178,7 @@ private on ghcr.io: set it to Public once, in the package's settings
 (`https://github.com/orgs/Fuuz-Deployment/packages/container/plant-sim-<name>/settings`).
 
 **Where it's hosted.** The images are in the Fuuz-Deployment org (`ghcr.io/fuuz-deployment`); the installers and
-release files in `csFuuz/fuuz-simulators`. To move, set the repository's Actions variables `SIMS_RELEASE_REPO`,
+release files in `Fuuz-Deployment/fuuz-simulators` (public). To move, set the repository's Actions variables `SIMS_RELEASE_REPO`,
 `SIMS_IMAGE_OWNER` and `SIMS_REGISTRY_USER`, and change the defaults in
 `install.ps1`, `install.sh`, `from-dev.mjs` and the gateway compose so a local build agrees.
 

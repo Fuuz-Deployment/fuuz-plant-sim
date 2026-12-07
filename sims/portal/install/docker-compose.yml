@@ -17,7 +17,7 @@ services:
     pull_policy: missing
     hostname: sims-panel
     environment:
-      SIMS_RELEASE_BASE: ${SIMS_RELEASE_BASE:-https://github.com/csFuuz/fuuz-simulators/releases/latest/download}
+      SIMS_RELEASE_BASE: ${SIMS_RELEASE_BASE:-https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download}
       PANEL_UPSTREAM: host.docker.internal        # where the simulators' published ports are, seen from this container
       GATEWAY_PORT: ${GATEWAY_PORT:-5990}
       PANEL_PORT: ${PANEL_PORT:-7990}

@@ -26,12 +26,12 @@ installs Docker if you don't have it (it asks first).
 
 | | Windows | macOS / Linux |
 |---|---|---|
-| Pick from a list | download [Install-Simulators.cmd](https://github.com/csFuuz/fuuz-simulators/releases/latest/download/Install-Simulators.cmd) and double-click it | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash` |
-| A bundle | `Install-<Bundle>Bundle.cmd` from the [latest release](https://github.com/csFuuz/fuuz-simulators/releases/latest), e.g. [Install-Bootcamp301Bundle.cmd](https://github.com/csFuuz/fuuz-simulators/releases/latest/download/Install-Bootcamp301Bundle.cmd) | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- --bundle bootcamp-301` |
-| One simulator | `Install-<simulator>.cmd` from the latest release | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- <simulator>` |
-| All of them | [Install-AllSimulators.cmd](https://github.com/csFuuz/fuuz-simulators/releases/latest/download/Install-AllSimulators.cmd) | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- all` |
+| Pick from a list | download [Install-Simulators.cmd](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/Install-Simulators.cmd) and double-click it | `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh \| bash` |
+| A bundle | `Install-<Bundle>Bundle.cmd` from the [latest release](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest), e.g. [Install-Bootcamp301Bundle.cmd](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/Install-Bootcamp301Bundle.cmd) | `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- --bundle bootcamp-301` |
+| One simulator | `Install-<simulator>.cmd` from the latest release | `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- <simulator>` |
+| All of them | [Install-AllSimulators.cmd](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/Install-AllSimulators.cmd) | `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- all` |
 
-Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.ps1)))`, with `-Bundle <bundle>`,
+Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.ps1)))`, with `-Bundle <bundle>`,
 `-Sim <simulator>[,<simulator>]` or `-Sim all`, or nothing to pick from the list.
 
 Then:
