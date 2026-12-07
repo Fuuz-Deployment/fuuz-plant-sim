@@ -13,6 +13,8 @@ services:
     image: plant-sim/opcua-mes:0.1.0
     hostname: opcua-mes
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${OPCUA_MES_PRESET:-mes-plant}
       DEVICE_NAME: ${OPCUA_MES_DEVICE_NAME:-}
       ADVERTISE_HOST: ${OPCUA_MES_ADVERTISE_HOST:-localhost}

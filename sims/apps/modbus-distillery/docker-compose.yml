@@ -11,6 +11,8 @@ services:
     image: plant-sim/modbus-distillery:0.1.0
     hostname: acme-bds-plc01
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${MODBUS_DISTILLERY_PRESET:-acme-bardstown}
       DEVICE_NAME: ${MODBUS_DISTILLERY_DEVICE_NAME:-}
       TIME_FACTOR: ${MODBUS_DISTILLERY_TIME_FACTOR:-}

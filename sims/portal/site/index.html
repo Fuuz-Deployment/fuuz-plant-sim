@@ -3,104 +3,760 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark light">
-<title>Fuuz simulators</title>
+<meta name="color-scheme" content="dark">
+<title>Fuuz plant simulators</title>
+<link rel="icon" href="fuuz-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+  /* Fuuz brand tokens (fuuz-design: styles.css). Dark-first: depth from surface steps and 1px borders, no shadows.
+     Spring Green is action only (primary buttons, focus); running status uses the deep status green. */
   :root {
-    --bg: #0f1216; --panel: #171b21; --line: #262c35; --text: #e6e9ee; --muted: #8b95a3;
-    --accent: #4ea1ff; --up: #3fb950; --down: #f85149; --wait: #6e7681;
-    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
-  }
-  @media (prefers-color-scheme: light) {
-    :root { --bg: #f6f7f9; --panel: #fff; --line: #e1e4e8; --text: #1f2328; --muted: #636c76; --accent: #0969da; }
+    --violet: #4E25E2; --violet-hi: #6A47F0; --deep-violet: #2A0880; --midnight: #05050D; --spring: #4BF486;
+    --raised: #0A0818; --panel: #0C0A1C; --node: #141031; --violet-panel: #1B1442;
+    --border: #221E40; --border-strong: #2E2A52;
+    --text: #FFFFFF; --text-2: #B3B2C1; --muted: #8E8CA1; --faint: #686582;
+    --ok: #3BB96D; --warn: #F9BF33; --err: #F67C83; --info: #5779D2;
+    --c1: #4E25E2; --c2: #5779D2; --c3: #6FEF95; --c4: #F9BF33; --c5: #F67C83; --c6: #FABECC;
+    --display: 'Space Grotesk', 'Inter', system-ui, sans-serif; --body: 'Inter', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    --ease: cubic-bezier(.2,.6,.2,1);
+    font: 13px/1.45 var(--body); color: var(--text); background: var(--midnight);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); }
-  header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line);
-           padding: 14px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  h1 { font-size: 17px; margin: 0; font-weight: 600; }
-  .summary { color: var(--muted); font-variant-numeric: tabular-nums; }
-  input[type=search] { margin-left: auto; width: min(320px, 100%); padding: 7px 10px; border-radius: 6px;
-           border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; }
-  main { padding: 8px 24px 40px; max-width: 1400px; margin: 0 auto; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 24px 0 10px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
-          display: flex; flex-direction: column; gap: 8px; }
-  .card:has(a.main:hover) { border-color: var(--accent); }
-  .top { display: flex; gap: 10px; align-items: flex-start; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--wait); margin-top: 6px; flex: none; }
-  .dot.up { background: var(--up); } .dot.down { background: var(--down); }
-  a.main { color: var(--text); text-decoration: none; font-weight: 600; font-size: 15px; }
-  a.main:hover { color: var(--accent); }
+  body { margin: 0; min-height: 100vh; background: var(--midnight); }
+  a { color: inherit; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 1.5px solid var(--spring); outline-offset: 2px; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ── top bar ───────────────────────────────────────────── */
+  header.top { position: sticky; top: 0; z-index: 5; background: var(--midnight); border-bottom: 1px solid var(--border); }
+  .bar { display: flex; align-items: center; gap: 18px; padding: 12px 24px; }
+  .brand { display: flex; align-items: center; gap: 14px; text-decoration: none; }
+  .brand img { height: 20px; display: block; }
+  .brand .sep { width: 1px; height: 22px; background: var(--border-strong); }
+  .brand h1 { margin: 0; font: 700 17px/1 var(--display); letter-spacing: -0.02em; }
+  .brand h1 em { font-style: normal; color: var(--violet-hi); }
   .sub { color: var(--muted); font-size: 12px; }
-  .sub code { font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .live { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12px; white-space: nowrap; }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(59,185,109,.6); animation: pulse 2s infinite; }
+  .pulse.off { background: var(--faint); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(59,185,109,.5); } 70% { box-shadow: 0 0 0 7px rgba(59,185,109,0); } 100% { box-shadow: 0 0 0 0 rgba(59,185,109,0); } }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } * { transition: none !important; } }
+  input[type=search] { width: 260px; padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--raised); }
+  input[type=search]::placeholder { color: var(--faint); }
+  nav.tabs { display: flex; gap: 2px; padding: 0 20px; }
+  nav.tabs a { display: flex; align-items: center; gap: 7px; padding: 9px 12px 10px; text-decoration: none; color: var(--muted);
+               border-bottom: 2px solid transparent; font-weight: 500; transition: color 120ms var(--ease); }
+  nav.tabs a:hover { color: var(--text); }
+  nav.tabs a.on { color: var(--text); border-bottom-color: var(--violet); }
+  nav.tabs .count { font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--node); color: var(--text-2); }
+
+  main { padding: 18px 24px 48px; max-width: 1680px; margin: 0 auto; }
+  .eyebrow { font: 500 11px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; display: flex; align-items: center; gap: 10px; }
+  .eyebrow:first-child { margin-top: 4px; }
+  .eyebrow .rule { flex: 1; height: 1px; background: var(--border); }
+
+  /* ── panels ────────────────────────────────────────────── */
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .panel h3 { margin: 0 0 10px; font: 500 13px/1.2 var(--display); display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .panel h3 .sub { font: 400 12px var(--body); margin-left: auto; }
+
+  /* KPI strip */
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .kpi { padding: 12px 14px 8px; }
+  .kpi .label { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+  .kpi .value { font: 700 26px/1.15 var(--display); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .value small { font: 400 13px var(--body); color: var(--muted); margin-left: 4px; }
+  .kpi svg { display: block; width: 100%; height: 34px; margin-top: 4px; }
+
+  /* family chips and the sim chip row */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--border-strong); background: var(--raised); color: var(--text-2); border-radius: 999px; padding: 4px 11px;
+          cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; transition: border-color 120ms var(--ease), background 120ms var(--ease); }
+  .chip:hover { border-color: var(--muted); color: var(--text); }
+  .chip.on { background: var(--violet); border-color: var(--violet); color: #fff; }
+  .chip .n { color: inherit; opacity: .7; font-size: 11px; }
+
+  /* status dots and badges */
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; display: inline-block; }
+  .s-running .dot, .dot.s-running { background: var(--ok); }
+  .s-alarm .dot, .dot.s-alarm { background: var(--warn); }
+  .s-stopped .dot, .dot.s-stopped { background: var(--warn); }
+  .s-fault .dot, .dot.s-fault { background: var(--err); }
+  .s-starting .dot, .dot.s-starting { background: var(--info); }
+  .badge { font: 500 10.5px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; padding: 4px 7px; border-radius: 6px; white-space: nowrap;
+           background: var(--node); color: var(--muted); border: 1px solid var(--border-strong); }
+  .badge.s-running { color: var(--ok); border-color: rgba(59,185,109,.35); background: rgba(59,185,109,.08); }
+  .badge.s-alarm, .badge.s-stopped { color: var(--warn); border-color: rgba(249,191,51,.35); background: rgba(249,191,51,.08); }
+  .badge.s-fault { color: var(--err); border-color: rgba(246,124,131,.4); background: rgba(246,124,131,.08); }
+  .badge.s-starting { color: var(--info); border-color: rgba(87,121,210,.4); background: rgba(87,121,210,.1); }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--violet-panel); color: var(--text-2); white-space: nowrap; }
+
+  /* sim cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 8px;
+          transition: border-color 120ms var(--ease), background 120ms var(--ease); min-width: 0; }
+  .card:hover { border-color: var(--border-strong); background: var(--raised); }
+  .card.idle { opacity: .72; }
+  .card .head { display: flex; gap: 10px; align-items: flex-start; }
+  .card .name { font: 700 14px/1.25 var(--display); text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .card .name:hover { color: var(--violet-hi); }
+  .card .meta { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .head > div { min-width: 0; flex: 1; }
+  .card .spark { height: 38px; display: block; width: 100%; }
+  .card .sparklabel { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; margin-top: -4px; }
+  .card .sparklabel b { color: var(--text-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .card .stats { display: flex; gap: 12px; white-space: nowrap; overflow: hidden; color: var(--muted); font-size: 11.5px; border-top: 1px solid var(--border); padding-top: 8px; align-items: center; }
+  .card .stats b { color: var(--text); font-weight: 500; }
+  .card .stats .warn b { color: var(--warn); }
+  .card .stats .actions { margin-left: auto; display: flex; gap: 6px; }
+  .placeholder { height: 38px; display: flex; align-items: center; color: var(--faint); font-size: 12px; border: 1px dashed var(--border); border-radius: 9px; justify-content: center; }
+
+  /* buttons: violet primary, ghost secondary, Spring Green only for Launch (the panel's one action) */
+  .btn { border: 1px solid var(--border-strong); background: var(--raised); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; font-weight: 500;
+         display: inline-flex; align-items: center; gap: 6px; text-decoration: none; white-space: nowrap; transition: border-color 120ms var(--ease), background 120ms var(--ease); }
+  .btn:hover { border-color: var(--muted); background: var(--node); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.violet { background: var(--violet); border-color: var(--violet); color: #fff; }
+  .btn.violet:hover { background: var(--violet-hi); border-color: var(--violet-hi); }
+  .btn.go { background: var(--spring); border-color: var(--spring); color: var(--midnight); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 700; }
+  .btn.go:hover { background: #6FEF95; border-color: #6FEF95; }
+  .btn.go-outline { border-color: var(--spring); color: var(--spring); background: transparent; text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 700; }
+  .btn.danger:hover { border-color: var(--err); color: var(--err); }
+  .btn svg { width: 12px; height: 12px; }
+
+  /* device view */
+  .dev-head { display: flex; align-items: center; gap: 14px; margin: 6px 0 14px; flex-wrap: wrap; }
+  .dev-head h2 { margin: 0; font: 700 22px/1.1 var(--display); letter-spacing: -0.02em; }
+  .dev-head .actions { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+  .row { display: grid; gap: 10px; margin-bottom: 10px; }
+  .row.info { grid-template-columns: minmax(300px, 380px) 1fr; }
+  .row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  table.kv { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.kv td { padding: 4px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table.kv td:first-child { color: var(--muted); width: 38%; padding-right: 10px; }
+  table.kv tr:last-child td { border-bottom: 0; }
+  table.kv td.v { word-break: break-word; }
+  svg.chart { display: block; width: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; font-size: 11.5px; color: var(--text-2); margin-top: 4px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; cursor: default; }
+  .legend i { width: 14px; height: 2px; border-radius: 1px; display: inline-block; }
+  .mini h3 { font-size: 12px; }
+  .mini .val { font: 700 18px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .mini .val small { font: 400 11px var(--body); color: var(--muted); margin-left: 3px; }
+
+  table.list { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.list th { text-align: left; color: var(--muted); font-weight: 500; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--border-strong); }
+  table.list td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  table.list tr:hover td { background: var(--raised); }
+  table.list td.r, table.list th.r { text-align: right; }
+  .empty { color: var(--faint); font-size: 12px; padding: 14px 0; text-align: center; }
+  .sev { font-family: var(--mono); font-size: 11px; color: var(--warn); }
+  .sev.hi { color: var(--err); }
   .links { display: flex; flex-wrap: wrap; gap: 6px; }
-  .links a { font-size: 12px; color: var(--accent); text-decoration: none; border: 1px solid var(--line);
-             border-radius: 4px; padding: 2px 7px; font-variant-numeric: tabular-nums; }
-  .links a:hover { border-color: var(--accent); }
-  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
-  footer { color: var(--muted); font-size: 12px; text-align: center; padding: 0 24px 24px; }
+  .links a, .links code { font: 12px var(--mono); color: var(--text-2); text-decoration: none; border: 1px solid var(--border-strong); border-radius: 6px; padding: 3px 8px; background: var(--raised); }
+  .links a:hover { border-color: var(--violet-hi); color: var(--text); }
+
+  /* launch view */
+  .launch { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 10px; align-items: start; }
+  .launch .jobs { position: sticky; top: 112px; }
+  .jobs .job { border-top: 1px solid var(--border); padding: 8px 0; font-size: 12px; }
+  .jobs .job:first-of-type { border-top: 0; }
+  .jobs pre { margin: 6px 0 0; font: 11px/1.45 var(--mono); color: var(--text-2); background: var(--midnight); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; max-height: 140px; overflow: auto; white-space: pre-wrap; }
+  .notice { border: 1px solid var(--border-strong); background: var(--violet-panel); border-radius: 9px; padding: 10px 12px; font-size: 12px; color: var(--text-2); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .notice code { font: 11.5px var(--mono); color: var(--text); }
+  .notice input { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--midnight); font-family: var(--mono); font-size: 12px; width: 220px; }
+
+  .toast { position: fixed; right: 20px; bottom: 20px; background: var(--node); border: 1px solid var(--border-strong); border-radius: 9px; padding: 10px 14px; font-size: 12px; max-width: 420px; z-index: 10;
+           opacity: 0; transform: translateY(6px); transition: opacity 200ms var(--ease), transform 200ms var(--ease); pointer-events: none; }
+  .toast.show { opacity: 1; transform: none; }
+  .toast.err { border-color: var(--err); }
+  footer { color: var(--faint); font-size: 11.5px; text-align: center; padding: 0 24px 24px; }
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } .row.info, .row.three, .row.two, .launch { grid-template-columns: 1fr; } input[type=search] { width: 180px; } .launch .jobs { position: static; } }
+
+  /* ── steadiness: the scrollbar's space is always reserved (no sideways jump between short and long tabs), the page
+     keeps at least a screen of height (the footer does not leap up and down), and tabs never wrap ── */
+  html { scrollbar-gutter: stable; }
+  main { min-height: calc(100vh - 150px); }
+  .bar { flex-wrap: wrap; }
+  nav.tabs { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs a { flex: none; white-space: nowrap; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+  .tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* ── MQTT tab ── */
+  .mqtt-top { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 10px; }
+  .mqtt-top table.kv { table-layout: fixed; }
+  .mqtt-top table.kv td:first-child { width: 34%; }
+  .copy { display: flex; gap: 6px; align-items: center; min-width: 0; }
+  .copy code { font: 12px var(--mono); color: var(--text); background: var(--midnight); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+  body[data-view=mqtt] main { min-height: 0; padding-bottom: 10px; }
+  #mqttFrame { max-width: 1680px; margin: 0 auto; padding: 0 24px 24px; }
+  #mqttFrame iframe { display: block; width: 100%; height: calc(100vh - 170px); min-height: 520px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+
+  /* ── phones ── */
+  @media (max-width: 720px) {
+    .bar { padding: 10px 12px; gap: 8px 12px; }
+    .brand { gap: 10px; }
+    .brand img { height: 16px; }
+    .brand .sep { height: 18px; }
+    .brand h1 { font-size: 15px; }
+    .brand .sub { display: none; }
+    .live { font-size: 11px; }
+    .live .long { display: none; }
+    input[type=search] { order: 3; flex: 1 1 100%; width: 100%; font-size: 16px; }   /* 16px: iOS does not zoom on focus */
+    nav.tabs { padding: 0 6px; }
+    main { padding: 12px 12px 40px; min-height: calc(100vh - 170px); }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .kpis .kpi:last-child { grid-column: span 2; }
+    .kpi .value { font-size: 22px; }
+    .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; }
+    .card .stats { flex-wrap: wrap; white-space: normal; row-gap: 6px; }
+    .dev-head h2 { font-size: 19px; }
+    .dev-head .actions { margin-left: 0; width: 100%; }
+    .row.info { grid-template-columns: minmax(0, 1fr); }
+    .notice input { width: 100%; }
+    .toast { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+    footer { padding: 0 12px 16px; }
+    #mqttFrame { padding: 0 12px 16px; }
+    #mqttFrame iframe { height: 75vh; min-height: 420px; }
+    /* the launch catalog: one block per app instead of five squeezed columns */
+    table.catalog, table.catalog tbody { display: block; }
+    table.catalog tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    table.catalog tr:hover td { background: none; }
+    table.catalog th, table.catalog td { border: 0; padding: 0; }
+    table.catalog th:not(:last-child) { display: none; }
+    table.catalog th:last-child { grid-column: 1 / -1; text-align: left; }
+    table.catalog td:nth-child(1) { grid-column: 1; }
+    table.catalog td:nth-child(2) { display: none; }
+    table.catalog td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+    table.catalog td:nth-child(4) { grid-column: 2; grid-row: 1; color: var(--muted); }
+    table.catalog td:nth-child(5) { grid-column: 1 / -1; text-align: left; }
+    table.catalog td:nth-child(5) code { white-space: normal; word-break: break-all; }
+    .row table.list { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .panel h3 { flex-wrap: wrap; }
+    .panel h3 .sub { margin-left: 0; flex-basis: 100%; }
+  }
+  /* touch: tap targets of at least ~40 px */
+  @media (pointer: coarse) {
+    .btn { min-height: 38px; padding: 8px 14px; font-size: 13px; }
+    .btn.go, .btn.go-outline { font-size: 12px; }
+    .chip { min-height: 34px; padding: 6px 13px; }
+    nav.tabs a { min-height: 44px; }
+    .links a, .links code { padding: 7px 10px; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>Fuuz simulators</h1>
-  <span class="summary" id="summary">loading…</span>
-  <input type="search" id="q" placeholder="Filter by name, protocol or port" autocomplete="off">
+<header class="top">
+  <div class="bar">
+    <a class="brand" href="#/"><img src="fuuz-logo.svg" alt="Fuuz"><span class="sep"></span><div><h1>Plant <em>Simulators</em></h1><div class="sub" id="where">launch panel</div></div></a>
+    <div class="live"><span class="pulse off" id="pulse"></span><span id="liveText">connecting…</span></div>
+    <input type="search" id="q" placeholder="Filter by name, protocol or port" autocomplete="off">
+  </div>
+  <nav class="tabs" id="tabs"></nav>
 </header>
 <main id="main"></main>
+<!-- the MQTT explorer lives outside <main> and is only hidden when another tab is open, so switching tabs never reloads it -->
+<div id="mqttFrame" hidden></div>
 <footer id="foot"></footer>
+<div class="toast" id="toast"></div>
 <script>
-const host = location.hostname, proto = location.protocol;
-const url = (port) => `${proto}//${host}:${port}/`;
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let services = [];
+'use strict';
+/* ── data ──────────────────────────────────────────────────────────────────────────────────────────────────────
+   services.json (gen.mjs): { services: running at generation time, catalog: every service the root compose starts }.
+   Each simulator streams over its own WebSocket (/probe/<port>/ws, sims/core/API.md): hello + snapshot, then values,
+   device (every 1 s), alarms, faults, clients. The launcher (/launcher/, launcher.mjs) is optional: without it the
+   panel still monitors and drives the sims, and shows the command to start one instead of a Launch button. */
+const HIST_S = 600;                          // seconds of history kept per tag (and drawn on the device charts)
+const COLORS = ['#7B5CF0', '#5779D2', '#6FEF95', '#F9BF33', '#F67C83', '#FABECC'];
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v, d) => { if (v === null || v === undefined) { return '–'; } if (typeof v === 'boolean') { return v ? 'true' : 'false'; } if (typeof v === 'number') { if (!Number.isFinite(v)) { return String(v); } const a = Math.abs(v); const dd = d ?? (a >= 1000 ? 0 : a >= 100 ? 1 : a >= 1 ? 2 : 3); return v.toLocaleString('en-US', { maximumFractionDigits: dd, minimumFractionDigits: 0 }); } if (Array.isArray(v)) { return '[' + v.length + ']'; } return String(v); };
+const dur = s => { s = Math.max(0, Math.floor(s || 0)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
+const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+const uiUrl = port => `${location.protocol}//${location.hostname}:${port}/`;
 
-function render() {
-  const q = document.getElementById('q').value.trim().toLowerCase();
-  const shown = services.filter(s => !q || [s.title, s.service, s.protocol, s.group, ...s.links.map(l => l.port)].join(' ').toLowerCase().includes(q));
-  const groups = [...new Set(shown.map(s => s.group))];
-  document.getElementById('main').innerHTML = shown.length ? groups.map(g => `
-    <h2>${esc(g)}</h2>
-    <div class="grid">${shown.filter(s => s.group === g).map(s => {
-      const main = s.links[0];
-      return `<div class="card" data-id="${esc(s.id)}">
-        <div class="top"><span class="dot" data-port="${main.port}" title="checking"></span>
-          <div><a class="main" href="${url(main.port)}" target="_blank" rel="noopener">${esc(s.title)}</a>
-          <div class="sub"><code>${esc(s.service)}</code>${s.version ? ' · v' + esc(s.version) : ''}</div></div></div>
-        <div class="links">${s.links.map(l => `<a href="${url(l.port)}" target="_blank" rel="noopener" title="${esc(l.role)}">${esc(l.role)} :${l.port}</a>`).join('')}</div>
-      </div>`; }).join('')}</div>`).join('') : '<div class="empty">Nothing matches.</div>';
-  paint();
+let catalog = [], others = [], generated = null;
+let mqtt = { port: 8096, brokers: [] };      // services.json (gen.mjs, mqtt.mjs): the MQTT explorer's port and the brokers
+const sims = new Map();                     // key -> sim (one per simulator UI)
+let launcher = { state: 'unknown', containers: {}, jobs: [] };
+const kpiHist = { running: [], tags: [], alarms: [], clients: [], faults: [] };
+let family = 'All', route = { view: 'overview' };
+const expanded = new Set();                  // launch view: apps whose services are listed
+
+function addSim(key, base) {
+  sims.set(key, { key, ...base, conn: 'idle', meta: null, device: null, tags: new Map(), hist: new Map(), alarms: [], faults: [], clients: [], scenarios: [], scenariosRunning: [], ws: null, retry: 0, lastMsg: 0, keyTag: null });
 }
 
-const state = {};
-function paint() {
-  document.querySelectorAll('.dot').forEach(d => {
-    const v = state[d.dataset.port];
-    d.className = 'dot' + (v === true ? ' up' : v === false ? ' down' : '');
-    d.title = v === true ? 'responding' : v === false ? 'not responding' : 'checking';
+/* ── live feed per simulator ── */
+function connect(sim) {
+  if (sim.ws || !sim.port) { return; }
+  let ws;
+  try { ws = new WebSocket(`${proto}//${location.host}/probe/${sim.port}/ws`); } catch { return schedule(sim); }
+  sim.ws = ws; sim.conn = sim.conn === 'live' ? 'live' : 'connecting';
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch { return; } sim.lastMsg = Date.now(); onMessage(sim, m); };
+  ws.onopen = () => { sim.retry = 0; };
+  ws.onclose = () => { sim.ws = null; sim.conn = 'down'; dirty(); schedule(sim); };
+  ws.onerror = () => { try { ws.close(); } catch { /* closing */ } };
+}
+function schedule(sim) {
+  /* back off; a container the launcher reports as not running is retried slowly */
+  const c = launcher.containers[sim.service];
+  const slow = launcher.state === 'ok' && (!c || c.state !== 'running');
+  sim.retry = Math.min(sim.retry + 1, 6);
+  clearTimeout(sim.timer);
+  sim.timer = setTimeout(() => connect(sim), slow ? 15000 : Math.min(30000, 1500 * 2 ** (sim.retry - 1)));
+}
+function loadSnapshot(sim, snap) {
+  sim.device = snap.device; sim.tags = new Map(snap.tags.map(t => [t.id, t]));
+  sim.alarms = snap.alarms?.active || []; sim.faults = snap.faults?.active || []; sim.clients = snap.clients || [];
+  sim.scenarios = snap.scenarios?.defined || []; sim.scenariosRunning = snap.scenarios?.running || [];
+  const now = Date.now();
+  for (const t of snap.tags) { record(sim, t.id, t.value, now); }
+}
+function onMessage(sim, m) {
+  switch (m.type) {
+    case 'hello': sim.meta = m.meta; loadSnapshot(sim, m.snapshot); sim.conn = 'live'; dirty(true); break;
+    case 'values': { const now = Date.now(); for (const v of m.data) { const t = sim.tags.get(v.id); if (t) { t.value = v.value; t.quality = v.quality; t.ts = v.ts; } record(sim, v.id, v.value, now); } dirty(); break; }
+    case 'device': sim.device = m.data; dirty(); break;
+    case 'alarm': sim.alarms = m.active || []; dirty(true); break;
+    case 'fault': sim.faults = m.active || []; dirty(true); break;
+    case 'client': sim.clients = m.clients || []; dirty(true); break;
+    case 'scenario': sim.scenariosRunning = m.running || []; dirty(true); break;
+    case 'structure': if (m.snapshot) { loadSnapshot(sim, m.snapshot); } else if (m.data?.tag) { if (m.data.op === 'remove') { sim.tags.delete(m.data.tag.id); } else { sim.tags.set(m.data.tag.id, m.data.tag); } } dirty(true); break;
+  }
+}
+/* one point per tag per second, numbers and booleans only */
+function record(sim, id, v, now) {
+  if (typeof v === 'boolean') { v = v ? 1 : 0; }
+  if (typeof v !== 'number' || !Number.isFinite(v)) { return; }
+  let h = sim.hist.get(id);
+  if (!h) { h = []; sim.hist.set(id, h); }
+  const last = h[h.length - 1];
+  if (last && now - last[0] < 1000) { last[1] = v; return; }
+  h.push([now, v]);
+  const cut = now - HIST_S * 1000;
+  while (h.length && h[0][0] < cut) { h.shift(); }
+}
+
+/* the tag that moves the most, relative to its own level: the card's sparkline */
+function keyTag(sim) {
+  const score = id => { const h = sim.hist.get(id); if (!h || h.length < 3) { return 0; } let lo = Infinity, hi = -Infinity, sum = 0; for (const [, v] of h) { lo = Math.min(lo, v); hi = Math.max(hi, v); sum += v; } const t = sim.tags.get(id); const span = t?.range ? (t.range.max - t.range.min) : Math.abs(sum / h.length) + 1; return (hi - lo) / (span || 1) + (t?.dataType === 'bool' ? -1 : 0); };
+  if (sim.keyTag && sim.tags.has(sim.keyTag) && !(Date.now() - (sim.keyAt || 0) > 15000)) { return sim.keyTag; }
+  let best = null, bs = 0;
+  for (const id of sim.hist.keys()) { const s = score(id); if (s > bs * 1.0001) { best = id; bs = s; } }
+  if (!sim.keyTag || !sim.tags.has(sim.keyTag) || bs > score(sim.keyTag) * 1.5) { sim.keyTag = best; }
+  sim.keyAt = Date.now();
+  return sim.keyTag;
+}
+
+/* status: what the badge says, from the live feed first and the container second */
+function status(sim) {
+  const c = launcher.containers[sim.service];
+  if (sim.conn === 'live') {
+    const d = sim.device || {};
+    if (sim.faults.some(f => f.target === 'device') || d.link?.up === false) { return { s: 'fault', label: 'Fault' }; }
+    if (d.running === false || d.run === 'stop') { return { s: 'stopped', label: 'Stopped' }; }
+    if (sim.alarms.length) { return { s: 'alarm', label: `${sim.alarms.length} alarm${sim.alarms.length > 1 ? 's' : ''}` }; }
+    return { s: 'running', label: 'Running' };
+  }
+  if (c && /running|restarting|created/.test(c.state)) { return { s: 'starting', label: c.state === 'running' ? 'Starting' : c.state }; }
+  if (c) { return { s: 'idle', label: 'Exited' }; }
+  if (sim.conn === 'connecting' && !sim.retry) { return { s: 'idle', label: 'Checking' }; }
+  return { s: 'idle', label: launcher.state === 'ok' ? 'Not started' : 'Offline' };
+}
+
+/* ── launcher ── */
+const token = () => localStorage.getItem('fuuzSimsLauncherToken') || '';
+async function pollLauncher() {
+  try {
+    const r = await fetch('launcher/status', { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    if (!r.ok) { throw new Error(); }
+    const j = await r.json();
+    launcher = { state: j.docker?.ok === false ? 'nodocker' : 'ok', error: j.docker?.error, containers: j.containers || {}, jobs: j.jobs || [], mock: j.mock };
+  } catch { launcher = { state: 'off', containers: {}, jobs: launcher.jobs || [] }; }
+  for (const sim of sims.values()) { const c = launcher.containers[sim.service]; if (c?.state === 'running' && !sim.ws && sim.conn !== 'live') { sim.retry = 0; clearTimeout(sim.timer); connect(sim); } }
+  dirty(true);
+}
+async function launch(op, services) {
+  if (!token()) { askToken(); toast('Paste the launcher token first. launcher.mjs prints it when it starts.', true); return; }
+  try {
+    const r = await fetch(`launcher/${op}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-launcher-token': token() }, body: JSON.stringify({ services }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { localStorage.removeItem('fuuzSimsLauncherToken'); askToken(); toast('The launcher refused the token. Paste the current one.', true); return; }
+    if (!r.ok) { toast(j.error || `Launcher answered ${r.status}`, true); return; }
+    toast(`${op === 'up' ? 'Launching' : op === 'stop' ? 'Stopping' : 'Restarting'} ${services.join(', ')}`);
+    pollLauncher(); setTimeout(pollLauncher, 2000);
+  } catch { toast('The launcher is not answering.', true); }
+}
+function askToken() { route.askToken = true; dirty(true); }
+
+/* ── simulator actions (the control API, through the portal) ── */
+/* a simulator started with SIM_API_TOKEN refuses writes without it: asked once, kept in this browser */
+const simToken = () => localStorage.getItem('fuuzSimsApiToken') || '';
+async function act(sim, method, path, body, retried = false) {
+  try {
+    const headers = { ...(body ? { 'content-type': 'application/json' } : {}), ...(simToken() ? { 'x-sim-token': simToken() } : {}) };
+    const r = await fetch(`probe/${sim.port}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && j.code === 'token' && !retried) {
+      const t = prompt(`${sim.service} needs its API token for changes (SIM_API_TOKEN):`);
+      if (t) { localStorage.setItem('fuuzSimsApiToken', t.trim()); return act(sim, method, path, body, true); }
+    }
+    if (!r.ok) { toast(j.error || `${r.status} from ${sim.service}`, true); return null; }
+    return j;
+  } catch { toast(`${sim.service} is not answering`, true); return null; }
+}
+
+/* ── charts (SVG) ── */
+function extent(series) { let lo = Infinity, hi = -Infinity; for (const s of series) { for (const [, v] of s.pts) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } if (!Number.isFinite(lo)) { return [0, 1]; } if (lo === hi) { lo -= 1; hi += 1; } const pad = (hi - lo) * .08; return [lo - pad, hi + pad]; }
+/* values arrive only when they change, so a line holds its last value: a step path, carried on to "now" */
+function stepPath(xy, xEnd) { let d = ''; xy.forEach(([x, y], i) => { d += i ? `H${x.toFixed(1)}V${y.toFixed(1)}` : `M${x.toFixed(1)} ${y.toFixed(1)}`; }); if (xy.length && xEnd !== undefined) { d += `H${xEnd.toFixed(1)}`; } return d; }
+function sparkline(pts, { w = 300, h = 38, color = '#7B5CF0', fill = true } = {}) {
+  if (!pts || pts.length < 1) { return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><line x1="0" x2="${w}" y1="${h - 1}" y2="${h - 1}" stroke="#221E40"/></svg>`; }
+  const [lo, hi] = extent([{ pts }]); const t0 = pts[0][0], t1 = Math.max(Date.now(), t0 + 1);
+  const xy = pts.map(([t, v]) => [((t - t0) / (t1 - t0)) * w, h - 2 - ((v - lo) / (hi - lo)) * (h - 4)]);
+  const d = stepPath(xy, w);
+  const id = 'g' + (++gradSeq);              // the same id on every redraw, so the DOM patch leaves it alone
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${fill ? `<defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${d}L${w} ${h}L0 ${h}Z" fill="url(#${id})"/>` : ''}<path d="${d}" fill="none" stroke="${color}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+/* the window grows with the history held: from 1 minute up to HIST_S */
+function windowOf(series) { let first = Infinity; for (const s of series) { if (s.pts.length) { first = Math.min(first, s.pts[0][0]); } } const age = Number.isFinite(first) ? (Date.now() - first) / 1000 : 0; return age <= 60 ? 60 : age <= 120 ? 120 : age <= 300 ? 300 : HIST_S; }
+function chart(series, { w = 900, h = 220, windowS = windowOf(series) } = {}) {
+  const L = 46, R = 10, T = 8, B = 22, now = Date.now(), t0 = now - windowS * 1000;
+  const vis = series.map(s => ({ ...s, pts: s.pts.filter(p => p[0] >= t0) }));
+  const [lo, hi] = extent(vis);
+  const X = t => L + ((t - t0) / (now - t0)) * (w - L - R), Y = v => T + (1 - (v - lo) / (hi - lo)) * (h - T - B);
+  let g = '';
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4, y = Y(v); g += `<line x1="${L}" x2="${w - R}" y1="${y}" y2="${y}" stroke="#221E40"/><text x="${L - 6}" y="${y + 3.5}" text-anchor="end" fill="#686582" font-size="10">${esc(fmt(v))}</text>`; }
+  const step = windowS >= 600 ? 120 : windowS >= 300 ? 60 : windowS >= 120 ? 30 : 15;
+  for (let s = 0; s <= windowS; s += step) { const t = now - s * 1000, x = X(t); g += `<text x="${x}" y="${h - 6}" text-anchor="middle" fill="#686582" font-size="10">${s ? '-' + (s >= 60 ? (s / 60) + 'm' : s + 's') : 'now'}</text>`; }
+  const lines = vis.map(s => s.pts.length ? `<path d="${stepPath(s.pts.map(p => [X(p[0]), Y(p[1])]), X(now))}" fill="none" stroke="${s.color}" stroke-width="1.6" stroke-linejoin="round"/>` : '').join('');
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" style="height:${h}px">${g}${lines}</svg>`;
+}
+/* charts are drawn after layout, at the width their box really has, so text is never stretched */
+let chartSpecs = [];
+function chartBox(series, opts) { chartSpecs.push({ series, opts }); return `<div class="chartbox" data-chart="${chartSpecs.length - 1}" style="height:${opts.h}px"></div>`; }
+function drawCharts() { document.querySelectorAll('.chartbox').forEach(el => { const sp = chartSpecs[+el.dataset.chart]; if (sp) { el.innerHTML = chart(sp.series, { ...sp.opts, w: Math.max(200, el.clientWidth) }); } }); }
+
+/* ── rendering ── */
+/* Each redraw builds the view as HTML, then patches the live DOM to match it instead of replacing it: unchanged nodes
+   stay put, so hover, a half-finished tap, focus, text selection and scroll survive the twice-a-second refresh and the
+   page does not flash or jump. Chart boxes keep their drawn SVG until drawCharts() redraws them at their real width. */
+function morph(el, html) { const t = document.createElement(el.tagName); t.innerHTML = html; patchChildren(el, t); }
+function patchChildren(a, b) {
+  const an = [...a.childNodes], bn = [...b.childNodes];
+  bn.forEach((y, i) => {
+    const x = an[i];
+    if (!x) { a.appendChild(y); return; }
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || (x.nodeType === 1 && x.getAttribute('data-key') !== y.getAttribute('data-key'))) { a.replaceChild(y, x); return; }
+    if (x.nodeType !== 1) { if (x.nodeValue !== y.nodeValue) { x.nodeValue = y.nodeValue; } return; }
+    for (const { name } of [...x.attributes]) { if (!y.hasAttribute(name)) { x.removeAttribute(name); } }
+    for (const { name, value } of [...y.attributes]) { if (x.getAttribute(name) !== value) { x.setAttribute(name, value); } }
+    if (x.tagName === 'BUTTON') { x.disabled = y.hasAttribute('disabled'); }
+    if (x.tagName === 'INPUT' || x.tagName === 'TEXTAREA' || x.hasAttribute('data-chart')) { return; }   // keep typed text and drawn charts
+    patchChildren(x, y);
   });
-  const vals = services.map(s => state[s.links[0].port]);
-  const up = vals.filter(v => v === true).length, down = vals.filter(v => v === false).length;
-  document.getElementById('summary').textContent = `${services.length} services · ${up} up` + (down ? ` · ${down} down` : '');
+  for (let i = an.length - 1; i >= bn.length; i--) { if (an[i].parentNode === a) { a.removeChild(an[i]); } }
+}
+let pending = false, pendingFull = false, gradSeq = 0;
+function dirty(full = false) { pendingFull = pendingFull || full; if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; const f = pendingFull; pendingFull = false; render(f); }); } }
+let lastFull = 0, renderedView = null;
+function render(full) {
+  /* values arrive ten times a second; the page redraws at most twice a second unless something structural changed */
+  const now = Date.now();
+  if (!full && now - lastFull < 500) { setTimeout(() => dirty(), 500 - (now - lastFull)); return; }
+  lastFull = now;
+  renderTop();
+  const v = route.view;
+  chartSpecs = []; gradSeq = 0;
+  const html = v === 'device' ? deviceView() : v === 'launch' ? launchView() : v === 'services' ? servicesView() : v === 'mqtt' ? mqttView() : overview();
+  const main = $('#main');
+  const viewKey = v + ':' + (route.key || '');
+  if (renderedView !== viewKey) { main.innerHTML = html; renderedView = viewKey; } else { morph(main, html); }
+  document.body.dataset.view = v;
+  showMqttFrame(v === 'mqtt');
+  drawCharts();
 }
 
-async function check() {
-  await Promise.all(services.map(async s => {
-    const p = s.links[0].port;
-    try { const r = await fetch(`/probe/${p}/`, { cache: 'no-store', signal: AbortSignal.timeout(4000) }); state[p] = r.status < 500; }
-    catch { state[p] = false; }
-  }));
-  paint();
+function counts() {
+  let live = 0, running = 0, tags = 0, alarms = 0, clients = 0, faults = 0;
+  for (const s of sims.values()) { if (s.conn !== 'live') { continue; } live++; if (status(s).s === 'running' || status(s).s === 'alarm') { running++; } tags += s.tags.size; alarms += s.alarms.length; clients += s.clients.length; faults += s.faults.length; }
+  return { live, running, tags, alarms, clients, faults, total: sims.size };
 }
+function renderTop() {
+  const c = counts();
+  $('#pulse').className = 'pulse' + (c.live ? '' : ' off');
+  morph($('#liveText'), c.live ? `Live · ${c.live}<span class="long"> of ${c.total} simulators streaming</span>` : 'No simulator answering yet');
+  const tabs = [['overview', '#/', 'Overview', c.live], ['launch', '#/launch', 'Launch', catalog.filter(x => !x.support).length], ['services', '#/services', 'Platform services', others.length], ['mqtt', '#/mqtt', 'MQTT', mqtt.brokers.length]];
+  const devs = [...sims.values()].filter(s => s.conn === 'live');
+  morph($('#tabs'), tabs.map(([v, h, l, n]) => `<a href="${h}" class="${route.view === v ? 'on' : ''}">${l}<span class="count">${n}</span></a>`).join('')
+    + (route.view === 'device' && route.key ? `<a class="on" href="#/sim/${esc(route.key)}">${esc(route.key)}</a>` : ''));
+  $('#where').textContent = `${location.hostname} · ${devs.length} live · ${catalog.filter(x => !x.support).length} in the catalog`;
+}
+
+function filterSims(list) {
+  const q = $('#q').value.trim().toLowerCase();
+  return list.filter(s => (family === 'All' || s.family === family) && (!q || [s.service, s.title, s.family, s.protocol, s.device?.name, s.port].join(' ').toLowerCase().includes(q)));
+}
+
+function overview() {
+  const c = counts();
+  const kp = [['Simulators running', c.running, `of ${c.total}`, 'running', COLORS[0]], ['Tags streaming', c.tags, '', 'tags', COLORS[1]], ['Active alarms', c.alarms, '', 'alarms', COLORS[3]], ['Protocol clients', c.clients, 'connected', 'clients', COLORS[2]], ['Active faults', c.faults, '', 'faults', COLORS[4]]];
+  const all = [...sims.values()];
+  const fams = ['All', ...new Set(all.map(s => s.family).filter(Boolean).sort())];
+  const list = filterSims(all).sort((a, b) => rank(a) - rank(b) || (a.family || '').localeCompare(b.family || '') || a.service.localeCompare(b.service));
+  const live = list.filter(s => s.conn === 'live'), idle = list.filter(s => s.conn !== 'live');
+  return `
+  <div class="kpis">${kp.map(([l, v, sub, k, col]) => `<div class="panel kpi"><div class="label">${l}</div><div class="value">${fmt(v, 0)}<small>${sub}</small></div>${sparkline(kpiHist[k], { h: 34, color: col })}</div>`).join('')}</div>
+  ${route.askToken ? tokenNotice() : ''}
+  <div class="eyebrow">Floor<span class="rule"></span></div>
+  <div class="chips" style="margin-bottom:12px">${fams.map(f => `<button class="chip ${f === family ? 'on' : ''}" data-family="${esc(f)}">${esc(f)}<span class="n">${f === 'All' ? all.length : all.filter(s => s.family === f).length}</span></button>`).join('')}</div>
+  ${live.length ? `<div class="grid">${live.map(card).join('')}</div>` : `<div class="panel empty">No simulator is streaming${list.length ? ' in this filter' : ''}. Launch one from the cards below or the Launch tab.</div>`}
+  ${idle.length ? `<div class="eyebrow">Not running<span class="rule"></span><span class="sub" style="letter-spacing:0;text-transform:none">${idle.length}</span></div><div class="grid">${idle.map(card).join('')}</div>` : ''}`;
+}
+const rank = s => ({ fault: 0, alarm: 1, stopped: 2, running: 3, starting: 4, idle: 5 }[status(s).s] ?? 6);
+
+function card(sim) {
+  const st = status(sim), d = sim.device || {};
+  if (sim.conn !== 'live') {
+    return `<div class="card idle s-${st.s}" data-key="${esc(sim.key)}"><div class="head"><span class="dot" style="margin-top:5px"></span><div><span class="name" data-open="${esc(sim.key)}">${esc(sim.title)}</span><div class="meta">${esc(sim.service)} · ${esc(sim.family || sim.protocol || '')} · :${sim.port}</div></div><span class="badge s-${st.s}">${esc(st.label)}</span></div>
+      <div class="stats">${launcherButtons(sim)}</div></div>`;
+  }
+  const k = keyTag(sim), t = k ? sim.tags.get(k) : null, h = k ? sim.hist.get(k) : null;
+  const col = st.s === 'fault' ? '#F67C83' : st.s === 'alarm' || st.s === 'stopped' ? '#F9BF33' : '#7B5CF0';
+  return `<div class="card s-${st.s}" data-key="${esc(sim.key)}">
+    <div class="head"><span class="dot" style="margin-top:5px"></span><div><span class="name" data-open="${esc(sim.key)}" title="${esc(sim.title)}">${esc(d.name || sim.service)}</span><div class="meta">${esc(sim.title)} · ${esc(sim.meta?.app?.protocol || sim.family || '')}</div></div><span class="badge s-${st.s}">${esc(st.label)}</span></div>
+    ${sparkline(h, { color: col })}
+    <div class="sparklabel"><span>${esc(t ? (t.name || t.id) : 'waiting for values')}</span><b>${t ? esc(fmt(t.value)) + (t.unit ? ' ' + esc(t.unit) : '') : ''}</b></div>
+    <div class="stats"><span class="pill">${esc(d.state || '–')}</span><span><b>${sim.tags.size}</b> tags</span><span><b>${sim.clients.length}</b> clients</span>
+      <span class="actions"><a class="btn" href="${uiUrl(sim.port)}" target="_blank" rel="noopener" title="Open the simulator's config UI">Open ${ext}</a></span></div>
+  </div>`;
+}
+const ext = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4.5 2.5H2.5v7h7v-2M7 2.5h2.5V5M9.5 2.5 5.5 6.5"/></svg>';
+
+function launcherButtons(sim, wide = false) {
+  const c = launcher.containers[sim.service];
+  const svcs = appServices(sim);
+  const running = c && c.state === 'running';
+  if (launcher.state === 'ok') {
+    return running
+      ? `<span class="sub">${esc(c.status)}</span><span class="actions" style="margin-left:auto;display:flex;gap:6px"><button class="btn" data-launch="restart" data-svcs="${esc(sim.service)}">Restart</button><button class="btn danger" data-launch="stop" data-svcs="${esc(sim.service)}">Stop</button></span>`
+      : `<span class="sub">${c ? esc(c.status) : `ports ${esc((sim.ports || [sim.port]).join(', '))}`}</span><span class="actions" style="margin-left:auto"><button class="btn go" data-launch="up" data-svcs="${esc(svcs.join(','))}">Launch</button></span>`;
+  }
+  return `<code class="mono" style="color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="Run in sims/ on the Docker host">docker compose up -d ${esc(svcs.join(' '))}</code>`;
+}
+/* a simulator starts with the support services of its app (a broker, QuestDB) */
+function appServices(sim) { const sup = catalog.filter(c => c.app === sim.app && c.support).map(c => c.service); return [...sup, sim.service]; }
+
+function tokenNotice() {
+  return `<div class="notice" style="margin-top:12px">Launching needs the launcher token. <code>node sims/portal/launcher.mjs</code> prints it when it starts.
+    <input id="tokenIn" placeholder="launcher token" autocomplete="off" spellcheck="false"><button class="btn violet" data-token-save>Save</button><button class="btn" data-token-cancel>Later</button></div>`;
+}
+
+function deviceView() {
+  const sim = sims.get(route.key);
+  if (!sim) { return `<div class="panel empty">No simulator ${esc(route.key)}. <a href="#/">Back to the overview</a></div>`; }
+  const st = status(sim), d = sim.device || {}, m = sim.meta || {};
+  const chipsRow = `<div class="chips" style="margin-bottom:6px">${[...sims.values()].filter(s => s.conn === 'live' || s.key === sim.key).map(s => `<button class="chip ${s.key === sim.key ? 'on' : ''}" data-open="${esc(s.key)}"><span class="dot s-${status(s).s}"></span>${esc(s.device?.name || s.service)}</button>`).join('')}</div>`;
+  if (sim.conn !== 'live') {
+    return `${chipsRow}<div class="dev-head"><h2>${esc(sim.title)}</h2><span class="badge s-${st.s}">${esc(st.label)}</span></div>
+      <div class="panel"><table class="kv"><tr><td>Service</td><td>${esc(sim.service)}</td></tr><tr><td>Family</td><td>${esc(sim.family || '–')}</td></tr><tr><td>Ports</td><td class="mono">${esc((sim.ports || [sim.port]).join(', '))}</td></tr><tr><td>Compose file</td><td class="mono">${esc(sim.file || '–')}</td></tr></table>
+      <div class="stats" style="display:flex;gap:10px;margin-top:12px;align-items:center">${launcherButtons(sim, true)}</div></div>`;
+  }
+  const numeric = [...sim.tags.values()].filter(t => sim.hist.has(t.id) && !t.arrayLength);
+  /* the main chart: the moving tags, normalized to their own range so different units share one axis */
+  const movers = numeric.map(t => { const h = sim.hist.get(t.id); let lo = Infinity, hi = -Infinity; for (const [, v] of h) { lo = Math.min(lo, v); hi = Math.max(hi, v); } return { t, h, lo, hi, s: (hi - lo) / ((t.range ? t.range.max - t.range.min : Math.abs(hi) + 1) || 1) }; }).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+  const top = movers.slice(0, 4);
+  const pick = route.tags?.length ? route.tags.map(id => movers.find(x => x.t.id === id) || numeric.filter(t => t.id === id).map(t => ({ t, h: sim.hist.get(t.id), lo: 0, hi: 1 }))[0]).filter(Boolean) : top;
+  const norm = pick.map((x, i) => { const lo = x.t.range?.min ?? x.lo, hi = x.t.range?.max ?? x.hi, span = (hi - lo) || 1; return { name: x.t.name || x.t.id, color: COLORS[i % COLORS.length], pts: x.h.map(([t, v]) => [t, ((v - lo) / span) * 100]) }; });
+  const minis = movers.slice(pick.length ? 0 : 4).slice(0, 6);
+  const ident = Object.entries(d.identity || {}).slice(0, 5);
+  const ep = typeof m.endpoints === 'object' ? m.endpoints : [];
+  const devFaults = sim.faults.filter(f => f.target === 'device');
+  return `${chipsRow}
+  <div class="dev-head"><span class="dot s-${st.s}" style="width:10px;height:10px"></span><h2>${esc(d.name || sim.service)}</h2><span class="badge s-${st.s}">${esc(st.label)}</span><span class="pill">${esc(d.state || '–')}${d.stateHeld ? ' (held)' : ''}</span><span class="sub">${esc(m.app?.title || sim.title)} · ${esc(m.app?.protocol || '')} · v${esc(m.app?.version || '')}</span>
+    <div class="actions">
+      ${d.run === 'stop' ? `<button class="btn violet" data-act="run">Run controller</button>` : `<button class="btn" data-act="stop">Stop controller</button>`}
+      ${sim.alarms.length ? `<button class="btn" data-act="ack">Acknowledge alarms</button>` : ''}
+      ${sim.faults.length ? `<button class="btn" data-act="clear">Clear ${sim.faults.length} fault${sim.faults.length > 1 ? 's' : ''}</button>` : `<button class="btn danger" data-act="commloss" title="Drop the protocol link for 30 seconds">Comm loss 30 s</button>`}
+      <a class="btn" href="${uiUrl(sim.port)}" target="_blank" rel="noopener">Config UI ${ext}</a>
+    </div></div>
+  <div class="row info">
+    <div class="panel"><h3>Device<span class="sub">${esc(sim.service)}</span></h3><table class="kv">
+      <tr><td>Description</td><td class="v">${esc(d.description || '–')}</td></tr>
+      ${ident.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="v mono">${esc(v)}</td></tr>`).join('')}
+      <tr><td>Model state</td><td class="v">${esc(d.state || '–')} <span class="sub">of ${esc((d.states || []).join(', '))}</span></td></tr>
+      <tr><td>Uptime</td><td class="v num">${dur(d.uptimeS)}</td></tr>
+      <tr><td>Simulated time</td><td class="v num">${dur(d.simTimeS)} <span class="sub">× ${esc(d.timeFactor)}</span></td></tr>
+      <tr><td>Update rate</td><td class="v num">${esc(d.updateMs)} ms</td></tr>
+      <tr><td>Link</td><td class="v">${d.link ? (d.link.up ? 'up' : 'down') + (d.link.latencyMs ? `, ${d.link.latencyMs} ms latency` : '') + (d.link.powered === false ? ', powered off' : '') : '–'}</td></tr>
+      <tr><td>Host</td><td class="v mono">${esc(m.host?.hostname || '–')} ${esc((m.host?.addresses || []).map(a => a.address).join(', '))}</td></tr>
+      <tr><td>Container</td><td class="v">${esc(launcher.containers[sim.service]?.status || (m.host?.container ? 'yes' : 'native'))}</td></tr>
+    </table></div>
+    <div class="panel"><h3>Live trend<span class="sub">each line scaled to its own range (0–100%)</span></h3>${chartBox(norm, { h: 236 })}
+      <div class="legend">${norm.map((s, i) => `<span><i style="background:${s.color}"></i>${esc(s.name)} <b class="num">${esc(fmt(pick[i].t.value))}${pick[i].t.unit ? ' ' + esc(pick[i].t.unit) : ''}</b></span>`).join('') || '<span>Waiting for moving values…</span>'}</div></div>
+  </div>
+  ${minis.length ? `<div class="row three">${minis.map((x, i) => `<div class="panel mini"><h3>${esc(x.t.name || x.t.id)}<span class="sub">${esc(x.t.unit || x.t.dataType)}</span></h3><div class="val">${esc(fmt(x.t.value))}<small>${esc(x.t.unit || '')}</small></div>${chartBox([{ name: x.t.id, color: COLORS[(i + 1) % COLORS.length], pts: x.h }], { h: 120 })}</div>`).join('')}</div>` : ''}
+  <div class="row two">
+    <div class="panel"><h3>Active alarms<span class="sub">${sim.alarms.length}</span></h3>${sim.alarms.length ? `<table class="list"><tr><th>Code</th><th>Text</th><th class="r">Severity</th><th>State</th></tr>${sim.alarms.slice(0, 12).map(a => `<tr><td class="mono">${esc(a.code || a.id || a.key)}</td><td>${esc(a.text || a.message || '')}</td><td class="r"><span class="sev ${a.severity >= 700 ? 'hi' : ''}">${esc(a.severity ?? '')}</span></td><td>${a.acked ? 'acked' : '<span style="color:var(--warn)">unacked</span>'}</td></tr>`).join('')}</table>` : '<div class="empty">No active alarms</div>'}</div>
+    <div class="panel"><h3>Protocol clients<span class="sub">${sim.clients.length}</span></h3>${sim.clients.length ? `<table class="list"><tr><th>Client</th><th>Kind</th><th class="r">Requests</th><th>Since</th></tr>${sim.clients.slice(0, 12).map(c => `<tr><td class="mono">${esc(c.remote || c.address || c.id)}</td><td>${esc(c.kind || c.protocol || '')}</td><td class="r num">${esc(fmt(c.requests ?? c.count ?? '', 0))}</td><td>${c.since || c.connectedAt ? dur((Date.now() - new Date(c.since || c.connectedAt)) / 1000) + ' ago' : '–'}</td></tr>`).join('')}</table>` : '<div class="empty">No client connected. Point a Fuuz gateway at an endpoint below.</div>'}</div>
+  </div>
+  <div class="row two">
+    <div class="panel"><h3>Scenarios<span class="sub">timed fault and process scripts</span></h3>${sim.scenarios.length ? `<table class="list">${sim.scenarios.slice(0, 10).map(s => { const run = sim.scenariosRunning.find(r => r.id === s.id); return `<tr><td><b style="font-weight:500">${esc(s.name || s.id)}</b><div class="sub">${esc(s.description || '')}</div></td><td class="r">${run ? `<button class="btn" data-scen-stop="${esc(s.id)}">Stop</button>` : `<button class="btn violet" data-scen="${esc(s.id)}">Run</button>`}</td></tr>`; }).join('')}</table>` : '<div class="empty">No scenarios in this preset</div>'}</div>
+    <div class="panel"><h3>Endpoints and faults</h3><div class="links">${ep.map(e => `<code title="${esc(e.label)}">${esc(e.url)}</code>`).join('') || '<span class="sub">none listed</span>'}</div>
+      <div style="margin-top:12px">${sim.faults.length ? `<table class="list"><tr><th>Fault</th><th>Target</th><th>Source</th></tr>${sim.faults.map(f => `<tr><td>${esc(f.type)}</td><td class="mono">${esc(f.target)}</td><td>${esc(f.source || '')}</td></tr>`).join('')}</table>` : `<div class="sub">No active faults${devFaults.length ? '' : ''}.</div>`}</div></div>
+  </div>`;
+}
+
+function launchView() {
+  const apps = [...new Set(catalog.map(c => c.app))];
+  const q = $('#q').value.trim().toLowerCase();
+  const offNotice = launcher.state === 'off'
+    ? `<div class="notice">The launcher is not running, so this tab shows the commands to run. Start it on the Docker host with <code>node sims/portal/launcher.mjs</code>, then reload.</div>`
+    : launcher.state === 'nodocker' ? `<div class="notice">The launcher is up but cannot reach Docker: ${esc(launcher.error || '')}</div>`
+    : launcher.mock ? `<div class="notice">Mock launcher (portal/dev.mjs): jobs succeed without starting anything.</div>` : '';
+  const rows = apps.map(app => {
+    const svcs = catalog.filter(c => c.app === app && (!q || [c.service, c.title, c.family, c.protocol, ...c.ports].join(' ').toLowerCase().includes(q)));
+    if (!svcs.length) { return ''; }
+    const main = svcs.filter(s => !s.support), first = svcs[0];
+    const states = svcs.map(s => launcher.containers[s.service]?.state || (sims.get(s.service)?.conn === 'live' ? 'running' : null));
+    const nRun = states.filter(s => s === 'running').length;
+    const all = svcs.map(s => s.service);
+    return `<tr><td><b style="font-weight:500">${esc(first.title)}</b><div class="sub mono">${esc(app)}</div></td><td>${esc(first.family)}</td>
+      <td>${main.map(s => { const sim = sims.get(s.service); const st = sim ? status(sim) : { s: 'idle', label: '' }; return `<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span class="dot s-${st.s}"></span><a href="#/sim/${esc(s.service)}" style="text-decoration:none">${esc(s.service)}</a> <span class="sub mono">:${s.uiPort}</span></div>`; }).join('')}${svcs.filter(s => s.support).map(s => `<div class="sub" style="margin:2px 0 2px 14px">+ ${esc(s.service)} <span class="mono">${esc(s.ports.join(', '))}</span></div>`).join('')}</td>
+      <td class="num">${nRun}/${svcs.length}</td>
+      <td class="r">${launcher.state === 'ok'
+        ? (nRun === svcs.length ? `<button class="btn" data-launch="restart" data-svcs="${esc(all.join(','))}">Restart</button> <button class="btn danger" data-launch="stop" data-svcs="${esc(all.join(','))}">Stop</button>`
+          : `<button class="btn go-outline" data-launch="up" data-svcs="${esc(all.join(','))}">Launch${nRun ? ' rest' : ''}</button>${nRun ? ` <button class="btn danger" data-launch="stop" data-svcs="${esc(all.join(','))}">Stop</button>` : ''}`)
+        : `<code class="mono sub">docker compose up -d ${esc(all.join(' '))}</code>`}</td></tr>`;
+  }).join('');
+  const jobs = (launcher.jobs || []).slice().reverse();
+  return `${offNotice}${route.askToken ? tokenNotice() : ''}
+  <div class="launch" style="margin-top:12px">
+    <div class="panel"><h3>Catalog<span class="sub">every simulator in sims/docker-compose.yml, started as compose project plant-sims</span></h3>
+      <table class="list catalog"><tr><th>Simulator</th><th>Family</th><th>Services</th><th>Up</th><th class="r">${launcher.state === 'ok' ? `<button class="btn go" data-launch="up" data-svcs="${esc(catalog.filter(c => c.service !== 'template').map(c => c.service).join(','))}">Launch everything</button>` : ''}</th></tr>${rows}</table></div>
+    <div class="panel jobs"><h3>Jobs<span class="sub">${launcher.state === 'ok' ? 'launcher connected' : 'launcher offline'}</span></h3>
+      ${jobs.length ? jobs.map(j => `<div class="job"><div style="display:flex;gap:8px;align-items:center"><span class="badge ${j.state === 'ok' ? 's-running' : j.state === 'failed' ? 's-fault' : 's-starting'}">${esc(j.state)}</span><b style="font-weight:500">${esc(j.op)}</b><span class="sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.services.join(', '))}</span></div>${j.log?.length ? `<pre>${esc(j.log.slice(-8).join('\n'))}</pre>` : ''}</div>`).join('') : '<div class="empty">No jobs yet</div>'}
+      <div class="sub" style="margin-top:10px">Token: ${token() ? 'saved in this browser' : 'not set'} · <a href="#" data-token-ask>${token() ? 'change' : 'set'}</a></div></div>
+  </div>`;
+}
+
+const otherState = {};
+function servicesView() {
+  if (!others.length) { return '<div class="panel empty">No other services were running when services.json was generated.</div>'; }
+  const groups = [...new Set(others.map(s => s.group))];
+  return groups.map(g => `<div class="eyebrow">${esc(g)}<span class="rule"></span></div><div class="grid">${others.filter(s => s.group === g).map(s => { const v = otherState[s.links[0].port]; const st = v === true ? 's-running' : v === false ? 's-fault' : ''; return `<div class="card"><div class="head"><span class="dot ${st}" style="margin-top:5px"></span><div><a class="name" href="${uiUrl(s.links[0].port)}" target="_blank" rel="noopener">${esc(s.title)}</a><div class="meta">${esc(s.service)} · ${esc(s.project)}</div></div><span class="badge ${st}">${v === true ? 'Up' : v === false ? 'Down' : 'Checking'}</span></div><div class="links">${s.links.map(l => `<a href="${uiUrl(l.port)}" target="_blank" rel="noopener" title="${esc(l.role)}">${esc(l.role)} :${l.port}</a>`).join('')}</div></div>`; }).join('')}</div>`).join('');
+}
+async function checkOthers() {
+  await Promise.all(others.map(async s => { const p = s.links[0].port; try { const r = await fetch(`probe/${p}/`, { cache: 'no-store', signal: AbortSignal.timeout(4000) }); otherState[p] = r.status < 500; } catch { otherState[p] = false; } }));
+  if (route.view === 'services') { dirty(true); }
+}
+
+/* ── MQTT tab: MQTTX Web (open source, Apache-2.0) served by the portal on its own port, the brokers' websockets proxied
+   under /mqtt/<id> on that same port (mqtt.mjs), so the browser needs only the host it already uses ── */
+const mqttxUrl = () => `${location.protocol}//${location.hostname}:${mqtt.port}/`;
+function mqttView() {
+  if (!mqtt.brokers.length) { return '<div class="panel empty">services.json lists no MQTT brokers. Regenerate it with <code>node sims/portal/gen.mjs</code>.</div>'; }
+  const host = location.hostname, wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const row = (label, value) => `<tr><td>${label}</td><td><div class="copy"><code>${esc(value)}</code><button class="btn" data-copy="${esc(value)}">Copy</button></div></td></tr>`;
+  const cards = mqtt.brokers.map(b => {
+    const c = launcher.containers[b.service];
+    const st = c ? (c.state === 'running' ? { s: 's-running', l: 'Running' } : { s: 's-fault', l: c.state }) : launcher.state === 'ok' ? { s: '', l: 'Not started' } : { s: '', l: 'Unknown' };
+    return `<div class="panel" data-key="${esc(b.id)}"><h3><span class="dot ${st.s}"></span>${esc(b.title)}<span class="badge ${st.s}" style="margin-left:auto">${esc(st.l)}</span></h3>
+      <table class="kv">
+        ${row('Websocket URL', `${wsProto}://${host}:${mqtt.port}${b.path}`)}
+        <tr><td>In MQTTX</td><td class="v">Host <b>${wsProto}://${esc(host)}</b> · Port <b>${mqtt.port}</b> · Path <b>${esc(b.path)}</b></td></tr>
+        ${row('MQTT (TCP) on the Docker host', `mqtt://localhost:${b.tcpPort}`)}
+        ${row('On the plant-floor network', `mqtt://${b.service}:1883`)}
+      </table></div>`;
+  }).join('');
+  return `<div class="notice">MQTT explorer: <b>MQTTX Web</b> (open source, Apache-2.0), served by this portal. Add a connection with the
+      websocket settings below, connect, then subscribe to <code>#</code> to see every topic.
+      <a class="btn violet" href="${mqttxUrl()}" target="_blank" rel="noopener">Open full screen ${ext}</a></div>
+    <div class="mqtt-top" style="margin-top:10px">${cards}</div>
+    <div class="eyebrow">Explorer<span class="rule"></span><span class="sub" style="letter-spacing:0;text-transform:none">${esc(mqttxUrl())}</span></div>`;
+}
+/* created on the first visit, then only shown and hidden: the explorer keeps its connections across tab switches */
+function showMqttFrame(on) {
+  const box = $('#mqttFrame');
+  if (on && !box.firstChild) { box.innerHTML = `<iframe src="${mqttxUrl()}" title="MQTTX Web" loading="lazy" allow="clipboard-write"></iframe>`; }
+  box.hidden = !on;
+}
+/* plain http on a tailnet name is not a secure context, so navigator.clipboard may be missing: fall back to a selection */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back */ }
+  const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* none */ }
+  t.remove(); return ok;
+}
+
+/* ── events ── */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-family],[data-open],[data-launch],[data-act],[data-scen],[data-scen-stop],[data-token-save],[data-token-cancel],[data-token-ask],[data-copy]');
+  if (!el) { return; }
+  if (el.dataset.copy) { toast(await copyText(el.dataset.copy) ? `Copied ${el.dataset.copy}` : 'Copy failed: select the text instead', false); return; }
+  if (el.dataset.family) { family = el.dataset.family; dirty(true); return; }
+  if (el.dataset.open) { location.hash = '#/sim/' + el.dataset.open; return; }
+  if (el.dataset.launch) { el.disabled = true; await launch(el.dataset.launch, el.dataset.svcs.split(',').filter(Boolean)); return; }
+  if ('tokenSave' in el.dataset) { const v = $('#tokenIn').value.trim(); if (v) { localStorage.setItem('fuuzSimsLauncherToken', v); route.askToken = false; toast('Launcher token saved in this browser'); dirty(true); } return; }
+  if ('tokenCancel' in el.dataset) { route.askToken = false; dirty(true); return; }
+  if ('tokenAsk' in el.dataset) { e.preventDefault(); askToken(); return; }
+  const sim = sims.get(route.key);
+  if (!sim) { return; }
+  if (el.dataset.scen) { if (await act(sim, 'POST', `/api/scenarios/${encodeURIComponent(el.dataset.scen)}/run`)) { toast('Scenario started'); } return; }
+  if (el.dataset.scenStop) { await act(sim, 'POST', `/api/scenarios/${encodeURIComponent(el.dataset.scenStop)}/stop`); return; }
+  const a = el.dataset.act;
+  if (a === 'run' || a === 'stop') { await act(sim, 'PUT', '/api/device', { run: a }); }
+  if (a === 'ack') { await act(sim, 'POST', '/api/alarms/ack-all', {}); }
+  if (a === 'clear') { await act(sim, 'DELETE', '/api/faults'); }
+  if (a === 'commloss') { if (await act(sim, 'POST', '/api/faults', { target: 'device', type: 'commLoss', durationS: 30 })) { toast('Comm loss for 30 seconds: connected clients drop'); } }
+});
+$('#q').addEventListener('input', () => dirty(true));
+/* each tab comes back where you left it; a simulator's page opens at the top */
+const scrollMemo = {};
+function onRoute() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const m = h.match(/^sim\/(.+)$/);
+  scrollMemo[route.view + ':' + (route.key || '')] = window.scrollY;
+  route = { view: m ? 'device' : ['launch', 'services', 'mqtt'].includes(h) ? h : 'overview', key: m ? decodeURIComponent(m[1]) : null, askToken: route.askToken };
+  render(true);                               // synchronously, so the new tab and its scroll position appear in one frame
+  window.scrollTo(0, scrollMemo[route.view + ':' + (route.key || '')] || 0);
+}
+window.addEventListener('hashchange', onRoute);
+window.addEventListener('resize', () => drawCharts());
+let toastT;
+function toast(msg, err = false) { const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast' + (err ? ' err' : ''); }, 3500); }
+
+/* KPI history every 2 s, for the strip's sparklines */
+setInterval(() => { const c = counts(), now = Date.now(); for (const k of Object.keys(kpiHist)) { kpiHist[k].push([now, c[k]]); while (kpiHist[k].length > 300) { kpiHist[k].shift(); } } }, 2000);
+setInterval(() => dirty(route.view !== 'overview' && route.view !== 'device'), 1000);
 
 fetch('services.json', { cache: 'no-store' }).then(r => r.json()).then(j => {
-  services = j.services;
-  document.getElementById('foot').textContent = `Service list generated ${new Date(j.generated).toLocaleString()} · status refreshes every 15 s`;
-  render(); check(); setInterval(check, 15000);
-});
-document.getElementById('q').addEventListener('input', render);
+  generated = j.generated;
+  catalog = j.catalog || [];
+  if (j.mqtt?.brokers) { mqtt = j.mqtt; }
+  for (const c of catalog) { if (c.uiPort) { addSim(c.service, { service: c.service, app: c.app, file: c.file, title: c.title, family: c.family, protocol: c.protocol, port: c.uiPort, ports: c.ports }); } }
+  /* running services that the catalog does not know (customer installs, other projects) but that serve a simulator UI */
+  for (const s of j.services || []) {
+    if (s.metaPort && !sims.has(s.service) && ![...sims.values()].some(x => x.port === s.metaPort)) { addSim(s.service, { service: s.service, app: s.project, title: s.title, family: s.family || s.group, protocol: s.protocol, port: s.metaPort, ports: s.links.map(l => l.port) }); }
+    else if (!s.metaPort) { others.push(s); }
+  }
+  $('#foot').textContent = `Catalog from sims/docker-compose.yml · service list generated ${generated ? new Date(generated).toLocaleString('en-US') : 'now'} · live over each simulator's WebSocket`;
+  onRoute();
+  for (const sim of sims.values()) { connect(sim); }
+  pollLauncher(); setInterval(pollLauncher, 5000);
+  checkOthers(); setInterval(checkOthers, 15000);
+}).catch(() => { $('#main').innerHTML = '<div class="panel empty">services.json is missing. Run <code>node sims/portal/gen.mjs</code> on the Docker host.</div>'; });
 </script>
 </body>
 </html>

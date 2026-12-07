@@ -12,6 +12,8 @@ services:
     image: plant-sim/opcua-food-plant:0.1.0
     hostname: opcua-food-plant
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${OPCUA_FOOD_PLANT_PRESET:-dairy-plant}
       DEVICE_NAME: ${OPCUA_FOOD_PLANT_DEVICE_NAME:-}
       ADVERTISE_HOST: ${OPCUA_FOOD_PLANT_ADVERTISE_HOST:-localhost}

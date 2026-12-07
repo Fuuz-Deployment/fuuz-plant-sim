@@ -13,6 +13,8 @@ services:
     image: plant-sim/coil-line:0.1.0
     hostname: coil-line
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       DEVICE_NAME: ${COIL_LINE_DEVICE_NAME:-}
       DEFAULT_PLANT: ${COIL_LINE_PLANT:-steel-processing}
       DEFAULT_SIZE: ${COIL_LINE_SIZE:-S}
@@ -35,6 +37,11 @@ services:
       - "${COIL_LINE_UI_PORT:-7131}:8080"              # config UI + control API
       - "${COIL_LINE_PROTOCOL_PORT:-4850}:4850"        # OPC UA
       - "${COIL_LINE_CONTROL_PORT:-4851}:4851"         # plant-sim control API
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 3s
+      start_period: 15s
     volumes: ["coil-line-data:/data"]
     networks:
       plant-floor:

@@ -1,13 +1,23 @@
 # One landing page for every running simulator, reachable from your tailnet.
 #
 #   node gen.mjs                    # discover the running sims -> site/services.json + Caddyfile
-#   docker compose up -d
+#   docker compose up -d --build    # the page and the Caddyfile are copied into the portal image (no bind mounts)
 #   docker compose logs tailscale   # first run only: open the "To authenticate, visit" link and approve
 #
 # Then browse to http://fuuz-sims/ from any device on your tailnet (MagicDNS), or http://localhost:8099/ here.
 # Each sim keeps its own port: http://fuuz-sims:7011/ reaches the sim on this machine's localhost:7011.
-# After adding or removing simulators: node gen.mjs && docker compose exec portal caddy reload --config /etc/caddy/Caddyfile
-# (a reload, not a restart). If you restart or recreate the tailscale service by hand, restart portal too.
+# After adding or removing simulators: node gen.mjs && docker compose up -d --build   (recreates only the portal
+# container; tailscale and its sign-in stay). If you restart or recreate the tailscale service by hand, restart portal too.
+#
+# Launching from the panel (optional): run the launcher on this Docker host, next to Docker, not in a container:
+#   node sims/portal/launcher.mjs        # prints a token; paste it into the panel once (Launch tab)
+# Caddy forwards /launcher/* to the launcher, at host.docker.internal:8098 by default. On Windows with Docker Engine in
+# WSL (not Docker Desktop) gen.mjs and the launcher use the Windows end of the WSL switch instead (host.mjs).
+# The launcher listens on 127.0.0.1 (plus that WSL address when it applies). If the Launch tab says the launcher is
+# offline while it runs, Caddy cannot reach it from its container: start it with LAUNCHER_HOST=0.0.0.0 (Docker Desktop)
+# or the Docker bridge IP, e.g. 172.17.0.1 (Linux), and set PORTAL_LAUNCHER for gen.mjs to match. The token guards writes.
+# Without it the panel still monitors and drives every sim, and shows the compose command instead of Launch.
+# Working on the page without Docker: node sims/portal/dev.mjs (http://localhost:8097, mock launcher).
 name: fuuz-sims-portal
 
 services:
@@ -18,6 +28,10 @@ services:
       TS_HOSTNAME: ${TS_HOSTNAME:-fuuz-sims}
       TS_AUTHKEY: ${TS_AUTHKEY:-}          # optional; without it, sign in once with the link in the logs
       TS_EXTRA_ARGS: ${TS_EXTRA_ARGS:-}
+      # Tunnel MTU. Tailscale's default (1280) makes 1360-byte WireGuard packets, which are dropped where the Docker
+      # host's own link is smaller: Docker Engine in WSL2 gets eth0 MTU 1280 when Windows runs a VPN (Tailscale itself),
+      # and then only small replies get through (pages stall after the first few hundred bytes). 1200 fits a 1280 link.
+      TS_DEBUG_MTU: ${TS_MTU:-1200}
     # Run tailscaled and `tailscale up` directly rather than the image's containerboot: containerboot gives
     # interactive sign-in 60 s, then exits and the restart issues a new link, so a link is stale before you
     # can approve it. `tailscale up` here waits as long as it takes; the state volume keeps the sign-in.
@@ -31,16 +45,29 @@ services:
     cap_add: [NET_ADMIN]
     devices: [/dev/net/tun:/dev/net/tun]
     volumes: [tailscale-state:/var/lib/tailscale]
-    ports: ["${PORTAL_PORT:-8099}:80"]     # the landing page on this machine too
+    ports:
+      - "${PORTAL_PORT:-8099}:80"          # the landing page on this machine too
+      - "${MQTTX_PORT:-8096}:8096"         # the MQTT explorer (MQTTX Web) and the brokers' websockets under /mqtt/
     extra_hosts: ["host.docker.internal:host-gateway"]   # Linux hosts; Docker Desktop resolves it already
     restart: unless-stopped
 
   portal:
-    image: caddy:2-alpine
+    # gen.mjs output baked in rather than bind-mounted, so this also starts from Windows against a Docker engine that
+    # cannot see Windows paths (Docker Engine in WSL, a remote engine). Rebuilt by `docker compose up -d --build`.
+    build:
+      context: .
+      # The MQTT tab's explorer: MQTTX Web (github.com/emqx/MQTTX, Apache-2.0), its static build copied out of the
+      # official image and served by this Caddy on :8096 (mqtt.mjs). Bump MQTTX_WEB_TAG to update it.
+      args: { MQTTX_WEB_TAG: "${MQTTX_WEB_TAG:-v1.13.3}" }
+      dockerfile_inline: |
+        ARG MQTTX_WEB_TAG
+        FROM emqx/mqttx-web:$${MQTTX_WEB_TAG} AS mqttx
+        FROM caddy:2-alpine
+        COPY --from=mqttx /app /mqttx
+        COPY Caddyfile /etc/caddy/Caddyfile
+        COPY site /srv
+    image: fuuz-sims-portal:local
     network_mode: service:tailscale        # listens on the tailnet address
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./site:/srv:ro
     # sharing tailscale's network namespace means a recreated/restarted tailscale container leaves this one
     # on a dead namespace (nothing answers); restart: true makes compose restart it alongside
     depends_on:

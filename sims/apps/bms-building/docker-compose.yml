@@ -12,6 +12,8 @@ services:
     image: plant-sim/bms-building:0.1.0
     hostname: acme-cmh-b1-bas01
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${BMS_BUILDING_PRESET:-acme-columbus-b1}
       DEVICE_NAME: ${BMS_BUILDING_DEVICE_NAME:-}
       TIME_FACTOR: ${BMS_BUILDING_TIME_FACTOR:-}

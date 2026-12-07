@@ -1,4 +1,6 @@
-# Open Protocol torque controller. Runs alone:   docker compose -f apps/openprotocol-torque/docker-compose.yml up -d --build   (from sims/)
+# Open Protocol torque controller (tightening tool, Atlas Copco Open Protocol on TCP 4545).
+# Runs alone:      docker compose -p plant-sims -f apps/openprotocol-torque/docker-compose.yml up -d --build   (from sims/)
+# With every app:  docker compose up -d --build                                                             (from sims/, root compose)
 #
 # Every app's compose file declares the same `plant-floor` network (identical definitions merge
 # when the root compose includes them). Each device gets a static IP and listens on its REAL
@@ -10,6 +12,8 @@ services:
     image: plant-sim/openprotocol-torque:0.1.0
     hostname: openprotocol-torque
     environment:
+      SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # core/API.md § Access
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
       PRESET: ${OPENPROTOCOL_TORQUE_PRESET:-fastening-station}
       DEVICE_NAME: ${OPENPROTOCOL_TORQUE_DEVICE_NAME:-}
       ADVERTISE_HOST: ${OPENPROTOCOL_TORQUE_ADVERTISE_HOST:-localhost}

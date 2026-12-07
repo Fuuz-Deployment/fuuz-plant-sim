@@ -1,6 +1,48 @@
+# Line endings: LF in every checkout, whatever core.autocrlf says. The simulators, brokers and portal run in Linux
+# containers that read these files as-is (COPY . . in the Dockerfiles, mosquitto configs, the Caddyfile), and a
+# Windows clone with core.autocrlf=true would otherwise hand them CRLF.
+* text=auto eol=lf
+
+# Spelled out for the files the containers read, so they stay LF even if the default above changes.
+*.sh text eol=lf
+*.conf text eol=lf
+Dockerfile* text eol=lf
+*.dockerignore text eol=lf
+.dockerignore text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.js text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.jsx text eol=lf
+*.json text eol=lf
+*.jsonata text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.env.example text eol=lf
+.env.example text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.svg text eol=lf
+*.csv text eol=lf
+*.sql text eol=lf
+*.proto text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+Caddyfile text eol=lf
 # Generated preset files: always LF, so the "up to date with the generator" tests compare like with like on every OS.
 sims/apps/*/presets/*.json text eol=lf
-# Shell scripts run on macOS and Linux (curl | bash): always LF.
-*.sh text eol=lf
-# Fuuz package exports (gzipped tar): never touch line endings.
+
+# Binary: never touched.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.zip binary
 *.fuuz binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
