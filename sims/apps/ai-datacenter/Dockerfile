@@ -2,7 +2,9 @@
 #   docker build -f apps/ai-datacenter/Dockerfile -t plant-sim/ai-datacenter:0.1.0 .
 # The compose file does this for you.
 
-FROM node:22-alpine AS build
+# build on the runner's own platform: the output is plain JS (prebuilt native addons ship for every arch), and
+# running npm and vite under QEMU for arm64 crashes with "Illegal instruction"
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /sims
 COPY . .
 RUN npm ci --no-audit --no-fund \

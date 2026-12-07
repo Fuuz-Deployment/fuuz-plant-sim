@@ -3,7 +3,9 @@
 # The broker is the shared mqtt-broker (apps/mqtt-factory/docker-compose.yml). The MQTT session class (Conn) is
 # imported from apps/mqtt-factory, so its src is copied too.
 
-FROM node:22-alpine AS build
+# build on the runner's own platform: the output is plain JS (prebuilt native addons ship for every arch), and
+# running npm and vite under QEMU for arm64 crashes with "Illegal instruction"
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /sims
 COPY . .
 RUN rm -rf apps/mqtt-factory/mosquitto/certs \
