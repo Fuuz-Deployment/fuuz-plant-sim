@@ -14,8 +14,12 @@
  * The plant is fictional: Riverbend Beverage Co., Columbus plant, Packaging Hall B, Line 3 (PET 500 mL water).
  */
 import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const OUT = new URL('../presets/', import.meta.url);
+/* An optional folder argument writes the preset(s) there instead of presets/ (the tests use a temp folder, so they
+   never rewrite the committed files while other test files read them). */
+const OUT = process.argv[2] ? pathToFileURL(path.resolve(process.argv[2]) + path.sep) : new URL('../presets/', import.meta.url);
 const NS_I3X = 'https://cesmii.org/i3x';
 const NS_ISA95 = 'https://isa.org/isa95';
 const NS_PKG = 'urn:riverbend:packaging:1.0';

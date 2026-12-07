@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validateConfig } from '@plant-sim/sim-core';
@@ -10,17 +12,18 @@ import { validateSettings } from '../src/main.mjs';
 
 const file = new URL('../presets/packaging-line-3.json', import.meta.url);
 
-/* Line endings don't count (a Windows checkout may have CRLF), and the file is put back afterwards, so running
-   the tests never leaves the working tree modified. */
+/* Line endings don't count (a Windows checkout may have CRLF). The generator writes to a temp folder, never over
+   the committed preset, because other test files read it in parallel. */
 const lf = s => s.replace(/\r\n/g, '\n');
 
 test('presets/packaging-line-3.json is up to date with tools/make-presets.mjs', () => {
-  const before = fs.readFileSync(file, 'utf8');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'i3x-preset-'));
   try {
-    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/make-presets.mjs', import.meta.url))]);
-    assert.equal(lf(fs.readFileSync(file, 'utf8')), lf(before), 'run `npm run make-presets` and commit the result');
+    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/make-presets.mjs', import.meta.url)), tmp]);
+    assert.equal(lf(fs.readFileSync(path.join(tmp, 'packaging-line-3.json'), 'utf8')), lf(fs.readFileSync(file, 'utf8')),
+      'run `npm run make-presets` and commit the result');
   } finally {
-    fs.writeFileSync(file, before);
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 

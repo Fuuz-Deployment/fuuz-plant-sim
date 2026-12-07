@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validateConfig } from '@plant-sim/sim-core';
@@ -11,17 +13,18 @@ import { validateSettings } from '../src/main.mjs';
 const PRESETS = ['schneider-link150-pm5560', 'abb-acs880-fena21'];
 const file = id => new URL(`../presets/${id}.json`, import.meta.url);
 
-/* Line endings don't count (a Windows checkout may have CRLF), and the files are put back afterwards, so running
-   the tests never leaves the working tree modified. */
+/* Line endings don't count (a Windows checkout may have CRLF). The generator writes to a temp folder, never over
+   the committed preset, because other test files read it in parallel. */
 const lf = s => s.replace(/\r\n/g, '\n');
 
 test('presets are up to date with tools/make-presets.mjs', () => {
-  const before = PRESETS.map(id => fs.readFileSync(file(id), 'utf8'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'energy-presets-'));
   try {
-    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/make-presets.mjs', import.meta.url))]);
-    assert.deepEqual(PRESETS.map(id => lf(fs.readFileSync(file(id), 'utf8'))), before.map(lf), 'run `npm run make-presets` and commit the result');
+    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/make-presets.mjs', import.meta.url)), tmp]);
+    assert.deepEqual(PRESETS.map(id => lf(fs.readFileSync(path.join(tmp, `${id}.json`), 'utf8'))),
+      PRESETS.map(id => lf(fs.readFileSync(file(id), 'utf8'))), 'run `npm run make-presets` and commit the result');
   } finally {
-    PRESETS.forEach((id, i) => fs.writeFileSync(file(id), before[i]));
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
