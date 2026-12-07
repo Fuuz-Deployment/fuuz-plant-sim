@@ -8,6 +8,10 @@
     install.ps1 -Sim enip-logix                 install (or update) the ControlLogix simulator (and the gateway, the first time)
     install.ps1 -Sim all                        install (or update) every simulator, one after the other (16 GB memory recommended)
     install.ps1 -Sim opcua-mes,enip-logix       install (or update) several simulators
+    install.ps1 -Bundle bootcamp-301            install (or update) a ready-made set of simulators (-List shows the bundles)
+    install.ps1                                 asks which simulators or bundle to install, from a list
+    install.ps1 -Sim panel                      install (or repair) only the launch panel (http://localhost:7990): every
+                                                simulator of the release, live, with Install, Remove and Update buttons
     install.ps1 -Sim enip-logix -Reset          put the simulator back to its first-start settings (the gateway stays paired)
     install.ps1 -Sim historian -WipeData        delete the data a simulator's database holds (it starts again empty; settings kept)
     install.ps1 -Sim enip-logix -Uninstall      stop and remove it (keeps its settings unless -RemoveData)
@@ -34,6 +38,8 @@
 [CmdletBinding()]
 param(
   [string]$Sim,
+  [string]$Bundle,                 # one or more bundles (comma-separated), from the release's catalog.json
+  [switch]$NoPanel,                # do not install the launch panel
   [switch]$Uninstall,
   [switch]$RemoveData,
   [switch]$RemoveImages,
@@ -47,7 +53,8 @@ param(
   [string]$BaseUrl = 'https://github.com/csFuuz/fuuz-simulators/releases/latest/download',
   [string]$ComposeFile,            # use a local simulator compose file instead of downloading one (testing)
   [string]$GatewayComposeFile,     # use a local gateway compose file instead of downloading one (testing)
-  [string]$BrokerComposeFile       # use a local broker compose file instead of downloading one (testing)
+  [string]$BrokerComposeFile,      # use a local broker compose file instead of downloading one (testing)
+  [string]$PanelComposeFile        # use a local launch panel compose file instead of downloading one (testing)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -110,6 +117,31 @@ $Gw = @{ Title = 'Fuuz sims gateway'; Project = 'fuuz-sims-gateway'; Ports = @($
 # the shared MQTT broker (broker.compose.yml), started with the first simulator that needs it (Needs = 'broker')
 $Broker = @{ Title = 'Plant-floor MQTT broker'; Project = 'fuuz-sims-broker'; Ports = @(1883, 9001) }
 
+# the launch panel (panel.compose.yml): installed with the first simulator; installs, removes and updates them later
+$PanelPort = if ($env:PANEL_PORT) { [int]$env:PANEL_PORT } else { 7990 }
+$Panel = @{ Title = 'Simulator launch panel'; Project = 'fuuz-sims-panel'; Ports = @($PanelPort); Url = "http://localhost:$PanelPort/#/launch"; Health = "http://localhost:$PanelPort/health" }
+
+# The release's simulators and bundles (catalog.json, made from each simulator's descriptor): a simulator added to the
+# release installs without a new installer. The table above is the fallback when the release can't be read.
+$Bundles = [ordered]@{}
+if (-not $ComposeFile -and -not $Status) {
+  try {
+    $cat = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "$BaseUrl/catalog.json"
+    if (@($cat.sims).Count) {
+      $fromRelease = [ordered]@{}
+      foreach ($c in @($cat.sims)) {
+        if ("$($c.id)" -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') { continue }
+        $e = @{ Title = "$($c.title)"; Ui = [int]$c.ui; Ports = @($c.ports | ForEach-Object { [int]$_ }); Short = "$($c.short)" }
+        if (@($c.needs).Count) { $e.Needs = @($c.needs | ForEach-Object { "$_" }) }
+        if ($c.health) { $e.Health = "$($c.health)"; $e.Open = "$($c.open)" }
+        $fromRelease[$c.id] = $e
+      }
+      $Sims = $fromRelease
+    }
+    foreach ($b in @($cat.bundles)) { if ($b.id) { $Bundles["$($b.id)"] = @{ Title = "$($b.title)"; Description = "$($b.description)"; Sims = @($b.sims | ForEach-Object { "$_" }) } } }
+  } catch { }
+}
+
 $Root = Join-Path $env:LOCALAPPDATA 'FuuzSims'
 $Log = Join-Path $Root 'install.log'
 $ResumeKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
@@ -144,25 +176,61 @@ function Quiet {
 }
 
 if ($List) {
-  foreach ($k in $Sims.Keys) { Say ("  {0,-16} {1}" -f $k, $Sims[$k].Title) }
-  Say ("  {0,-16} {1} (installed with the first simulator)" -f 'gateway', $Gw.Title)
+  Say '  Simulators:'
+  foreach ($k in $Sims.Keys) { Say ("    {0,-20} {1}" -f $k, $Sims[$k].Title) }
+  if ($Bundles.Count) { Say '  Bundles (-Bundle <id>):'; foreach ($k in $Bundles.Keys) { Say ("    {0,-20} {1}: {2}" -f $k, $Bundles[$k].Title, ($Bundles[$k].Sims -join ', ')) } }
+  Say ("  {0,-22} {1} (installed with the first simulator)" -f 'gateway', $Gw.Title)
+  Say ("  {0,-22} {1}, {2} (installed with the first simulator)" -f 'panel', $Panel.Title, $Panel.Url)
   exit 0
 }
+# no simulator named: ask, from a numbered list of the bundles and the simulators
+function Select-Sims {
+  if ($Yes) { Say 'Which simulators? -Sim <name>[,<name>], -Sim all, or -Bundle <bundle>. -List shows them.'; exit 2 }
+  $bids = @($Bundles.Keys); $ids = @($Sims.Keys)
+  Write-Host ''; Write-Host '  Install which simulators?' -ForegroundColor White
+  if ($bids.Count) {
+    Write-Host ''; Write-Host '  Bundles'
+    for ($i = 0; $i -lt $bids.Count; $i++) { $b = $Bundles[$bids[$i]]; Say ("   b{0,-3} {1,-36} {2} simulators: {3}" -f ($i + 1), $b.Title, $b.Sims.Count, ($b.Sims -join ', ')) }
+  }
+  Write-Host ''; Write-Host '  Simulators'
+  for ($i = 0; $i -lt $ids.Count; $i++) { Say ("   {0,-4} {1,-20} {2}" -f ($i + 1), $ids[$i], $Sims[$ids[$i]].Title) }
+  Write-Host ''
+  $a = Read-Host '    Numbers (e.g. 1 4 7), a bundle (b1), names, or all'
+  $out = @()
+  foreach ($w in @("$a" -split '[,\s]+' | Where-Object { $_ })) {
+    $n = 0
+    if ($w -eq 'all') { return 'all' }
+    elseif ($w -match '^b(\d+)$' -and [int]$Matches[1] -ge 1 -and [int]$Matches[1] -le $bids.Count) { $out += $Bundles[$bids[[int]$Matches[1] - 1]].Sims }
+    elseif ([int]::TryParse($w, [ref]$n) -and $n -ge 1 -and $n -le $ids.Count) { $out += $ids[$n - 1] }
+    elseif ($Sims.Contains($w)) { $out += $w }
+    elseif ($Bundles.Contains($w)) { $out += $Bundles[$w].Sims }
+    else { Say "Unknown: $w. -List shows them."; exit 2 }
+  }
+  if (-not $out.Count) { Say 'Nothing picked.'; exit 2 }
+  return (@($out | Select-Object -Unique) -join ',')
+}
 $Action = if ($UpdateGateway) { 'update-gateway' } elseif ($Status) { 'status' } elseif ($Uninstall) { 'uninstall' } elseif ($Reset) { 'reset' } elseif ($WipeData) { 'wipe-data' } else { 'install' }
+if ($Action -eq 'install' -and $Bundle) {
+  foreach ($b in @($Bundle -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+    if (-not $Bundles.Contains($b)) { $why = if (-not $Bundles.Count) { " This release lists no bundles (could not read $BaseUrl/catalog.json)." } else { '' }; Say "Unknown bundle '$b'.$why -List shows them."; exit 2 }
+    $Sim = (@(@($Sim -split ',' | Where-Object { $_ }) + $Bundles[$b].Sims) -join ',')
+  }
+}
+if ($Action -eq 'install' -and -not $Sim) { $Sim = Select-Sims }
 if ($Action -in 'install', 'uninstall', 'reset', 'wipe-data') {
   if (-not $Sim) { Say 'Which simulator? Run with -Sim <name>. -List shows them.'; exit 2 }
-  if ($Action -eq 'wipe-data' -and $Sim -in 'gateway', 'broker') { Say "-WipeData is for a simulator (or all). The gateway's queue is in its console: $Sim keeps no database."; exit 2 }
+  if ($Action -eq 'wipe-data' -and $Sim -in 'gateway', 'broker', 'panel') { Say "-WipeData is for a simulator (or all). The gateway's queue is in its console: $Sim keeps no database."; exit 2 }
   if ($Action -eq 'install' -and $Sim -match ',') {
     $bad = @($Sim -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $Sims.Contains($_) })
     if ($bad.Count) { Say "Unknown simulator '$($bad -join "', '")'. -List shows them."; exit 2 }
   } else {
-    $ok = $Sims.Contains($Sim) -or $Sim -eq 'all' -or $Sim -eq 'gateway' -or ($Sim -eq 'broker' -and $Action -ne 'install')
+    $ok = $Sims.Contains($Sim) -or $Sim -eq 'all' -or $Sim -eq 'gateway' -or $Sim -eq 'panel' -or ($Sim -eq 'broker' -and $Action -ne 'install')
     if (-not $ok) { Say "Unknown simulator '$Sim'. -List shows them."; exit 2 }
   }
 }
 # the simulators this install run starts: one, a comma-separated list, or all of them
 $Targets = @()
-if ($Action -eq 'install' -and $Sim -ne 'gateway') {
+if ($Action -eq 'install' -and $Sim -notin 'gateway', 'panel') {
   $Targets = if ($Sim -eq 'all') { @($Sims.Keys) } else { @($Sim -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique) }
 }
 if ($ComposeFile -and $Targets.Count -gt 1) { Say '-ComposeFile is for one simulator.'; exit 2 }
@@ -204,6 +272,10 @@ function Get-Project([string]$id) {
     return @{ Id = 'gateway'; Title = $Gw.Title; Name = $Gw.Project; Dir = (Join-Path $Root 'gateway'); Asset = 'gateway.compose.yml'; Local = $GatewayComposeFile; Ports = $Gw.Ports
               Shortcuts = @(@{ Name = 'Fuuz sims gateway'; Url = $Gw.Url }, @{ Name = 'Fuuz sims gateway console'; Url = $Gw.Console }) }
   }
+  if ($id -eq 'panel') {
+    return @{ Id = 'panel'; Title = $Panel.Title; Name = $Panel.Project; Dir = (Join-Path $Root 'panel'); Asset = 'panel.compose.yml'; Local = $PanelComposeFile; Ports = $Panel.Ports
+              Health = $Panel.Health; Shortcuts = @(@{ Name = 'Fuuz simulators launch panel'; Url = $Panel.Url }) }
+  }
   if ($id -eq 'broker') {
     return @{ Id = 'broker'; Title = $Broker.Title; Name = $Broker.Project; Dir = (Join-Path $Root 'broker'); Asset = 'broker.compose.yml'; Local = $BrokerComposeFile; Ports = $Broker.Ports; Shortcuts = @() }
   }
@@ -215,7 +287,7 @@ function Get-Project([string]$id) {
             Health = "http://localhost:$($i.Ui)$health"; Connect = -not $i.Open; Needs = @($i.Needs | Where-Object { $_ })
             Shortcuts = @(@{ Name = ($i.Title -replace '[\\/:*?"<>|]', '-'); Url = "http://localhost:$($i.Ui)$open" }) }
 }
-function Get-Shared { return @('broker', 'gateway') }       # removed after the simulators, in this order
+function Get-Shared { return @('broker', 'panel', 'gateway') }       # removed after the simulators, in this order
 # the shared projects the installed simulators still need
 function Get-Needed { return @(Get-Installed | ForEach-Object { $Sims[$_].Needs } | Where-Object { $_ } | Sort-Object -Unique) }
 # start a shared project (the gateway, the broker) unless it is already running
@@ -364,12 +436,12 @@ function Remove-Project($p, [bool]$data, [bool]$images) {
 # ── status ─────────────────────────────────────────────────────────────────────────────────────
 if ($Action -eq 'status') {
   Need-Docker
-  foreach ($id in @('gateway', 'broker') + @($Sims.Keys)) {
+  foreach ($id in @('gateway', 'panel', 'broker') + @($Sims.Keys)) {
     $p = Get-Project $id
     $rows = @(& docker ps -a --filter (Get-Label $p) --format '{{.State}} {{.Names}}' | Where-Object { $_ -notmatch '-(init|[a-z-]*sysctl)-[0-9]+$' })   # not the one-shot setup containers
     if (-not $rows.Count) { if ($id -eq 'gateway') { Say ("  {0,-16} not installed" -f $id) }; continue }
     $up = @($rows | Where-Object { $_ -like 'running *' }).Count
-    $where = switch ($id) { 'gateway' { "$($Gw.Url)  console $($Gw.Console)" } 'broker' { 'mqtt://localhost:1883' } default { $p.Shortcuts[0].Url } }
+    $where = switch ($id) { 'gateway' { "$($Gw.Url)  console $($Gw.Console)" } 'broker' { 'mqtt://localhost:1883' } 'panel' { $Panel.Url } default { $p.Shortcuts[0].Url } }
     Say ("  {0,-16} {1}/{2} running   {3}" -f $id, $up, $rows.Count, $where)
     $db = @(Get-DatabaseVolumes $p)
     $si = Get-SignIn $p
@@ -575,6 +647,29 @@ else { Ok "$($Gw.Url) (update it with -UpdateGateway)" }
 if (-not (Wait-Http $Gw.Url 'the gateway' 90)) { Fail "The gateway did not answer on $($Gw.Url). See: docker compose -p $($gp.Name) logs" }
 Ok "gateway running: $($Gw.Url)"
 
+# ── the launch panel (every simulator of the release, live; Install, Remove and Update later without this installer) ──
+$env:SIMS_RELEASE_BASE = $BaseUrl      # where the panel reads the catalog and the composes: this installer's release
+$PanelOk = $false
+if (-not $NoPanel -or $Sim -eq 'panel') {
+  $pp = Get-Project 'panel'
+  $there = [bool]$pp.Local
+  if (-not $there) { try { $null = Invoke-WebRequest -UseBasicParsing -Method Head -TimeoutSec 20 -Uri "$BaseUrl/$($pp.Asset)"; $there = $true } catch { } }
+  if (-not $there) { Warn "This release has no launch panel ($($pp.Asset))." }
+  else {
+    if (Test-Running $pp) { Step $pp.Title; Get-Compose $pp; Ensure-Network; Start-Project $pp; Add-Shortcuts $pp }    # every run: the release's panel (an update when it has a newer one)
+    else { $null = Start-Shared 'panel' 'launch panel' }
+    if (Wait-Http $Panel.Health 'the launch panel' 30) { Ok "launch panel: $($Panel.Url)"; $PanelOk = $true }
+    else { Warn "The launch panel did not answer. See: docker compose -p $($pp.Name) logs" }
+  }
+}
+if ($Sim -eq 'panel') {
+  if (-not $PanelOk) { Fail 'The launch panel did not start.' }
+  Write-Host ''
+  Write-Host "  Launch panel: $($Panel.Url)" -ForegroundColor Green
+  if (-not $NoBrowser) { Start-Process $Panel.Url }
+  Done
+}
+
 if ($Sim -eq 'gateway') {
   Write-Host ''
   Write-Host "  Gateway installed. Pair it in Fuuz as sims-gateway: $($Gw.Url)" -ForegroundColor Green
@@ -622,11 +717,12 @@ if ($Targets.Count -gt 1) {
   Write-Host ''
   Write-Host "  Next: pair the gateway once in Fuuz as sims-gateway: $($Gw.Url)" -ForegroundColor Green
   Write-Host '  Then open each simulator''s page above and follow its Connect to Fuuz steps (install its package).' -ForegroundColor Green
+  if ($PanelOk) { Write-Host "  Launch panel (all of them live; install, remove and update more): $($Panel.Url)" -ForegroundColor Green }
   Write-Host ''
   Write-Host "  Gateway console: $($Gw.Console)" -ForegroundColor DarkGray
   Write-Host "  Status:          run this installer with -Status" -ForegroundColor DarkGray
   Write-Host "  Remove them:     run this installer with -Sim all -Uninstall (add -RemoveImages to free the disk space)" -ForegroundColor DarkGray
-  if (-not $NoBrowser) { Start-Process $Gw.Url }
+  if (-not $NoBrowser) { if ($PanelOk) { Start-Process $Panel.Url } else { Start-Process $Gw.Url } }
   Done
 }
 
@@ -641,6 +737,7 @@ $signIn = Get-SignIn $p
 if ($signIn) { Write-Host "  Sign in:    $signIn" -ForegroundColor Green }
 Write-Host ''
 Write-Host "  Gateway:    $($Gw.Url)  (one for every simulator; console $($Gw.Console))" -ForegroundColor DarkGray
+if ($PanelOk) { Write-Host "  Panel:      $($Panel.Url)  (install, remove and update simulators)" -ForegroundColor DarkGray }
 Write-Host "  Reset it:   run this installer with -Reset" -ForegroundColor DarkGray
 Write-Host "  Remove it:  run this installer with -Uninstall (add -RemoveImages to free the disk space)" -ForegroundColor DarkGray
 if (-not $NoBrowser) { Start-Process $Url }

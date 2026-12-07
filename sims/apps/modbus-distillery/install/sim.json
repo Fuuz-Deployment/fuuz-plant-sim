@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "modbus-distillery",
+  "title": "Bourbon distillery (Modbus TCP)",
+  "ui": 7093,
+  "ports": [
+    7093,
+    5593
+  ],
+  "short": "Distillery",
+  "needs": [],
+  "bundles": [
+    "process"
+  ]
+}

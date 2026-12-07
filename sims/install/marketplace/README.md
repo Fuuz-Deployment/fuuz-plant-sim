@@ -20,16 +20,19 @@ All of them share one Fuuz device gateway, which you pair once.
 
 ## Install
 
-You need a 64-bit Windows 10 or 11, macOS or Linux computer with 8 GB of memory (16 GB to run them all) and 10 GB
-of free disk. The installer installs Docker if you don't have it (it asks first).
+One installer for all of them: you pick what you want, and it downloads only that. You need a 64-bit Windows 10 or
+11, macOS or Linux computer with 8 GB of memory (16 GB to run many at once) and 10 GB of free disk. The installer
+installs Docker if you don't have it (it asks first).
 
 | | Windows | macOS / Linux |
 |---|---|---|
-| One simulator | download `Install-<simulator>.cmd` from the [latest release](https://github.com/csFuuz/fuuz-simulators/releases/latest) and double-click it | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- <simulator>` |
-| All of them | download [Install-AllSimulators.cmd](https://github.com/csFuuz/fuuz-simulators/releases/latest/download/Install-AllSimulators.cmd) and double-click it | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- all` |
+| Pick from a list | download [Install-Simulators.cmd](https://github.com/csFuuz/fuuz-simulators/releases/latest/download/Install-Simulators.cmd) and double-click it | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash` |
+| A bundle | `Install-<Bundle>Bundle.cmd` from the [latest release](https://github.com/csFuuz/fuuz-simulators/releases/latest), e.g. [Install-Bootcamp301Bundle.cmd](https://github.com/csFuuz/fuuz-simulators/releases/latest/download/Install-Bootcamp301Bundle.cmd) | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- --bundle bootcamp-301` |
+| One simulator | `Install-<simulator>.cmd` from the latest release | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- <simulator>` |
+| All of them | [Install-AllSimulators.cmd](https://github.com/csFuuz/fuuz-simulators/releases/latest/download/Install-AllSimulators.cmd) | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- all` |
 
-Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.ps1))) -Sim all`
-(or `-Sim <simulator>`, or several: `-Sim opcua-mes,enip-logix`).
+Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.ps1)))`, with `-Bundle <bundle>`,
+`-Sim <simulator>[,<simulator>]` or `-Sim all`, or nothing to pick from the list.
 
 Then:
 
@@ -37,9 +40,29 @@ Then:
 2. Open a simulator's page. Its **Connect to Fuuz** steps link to its Fuuz package, the role to give yourself and
    its dashboard.
 
-Run the installer again to update. `-Status` / `--status` shows what is running, `-Reset` / `--reset` starts a
-simulator over, and `-Sim all -Uninstall -RemoveData -RemoveImages` / `all --uninstall --remove-data
---remove-images` removes everything.
+## The launch panel
+
+The installer also starts the launch panel at **http://localhost:7990**. It lists every simulator in the current
+release, shows the installed ones live (state, tags, alarms, clients), and has **Install**, **Remove**, **Start**,
+**Stop** and **Update** buttons for each, plus **Install bundle**. It checks the release the simulators came from
+for a newer version and shows **Update available** with the version, so after the first install you rarely need
+the installer again. New simulators added to a release show up in the panel and the installer's list by
+themselves.
+
+The installer still does everything from the command line: `-Status` / `--status` shows what is running, `-Reset` /
+`--reset` starts a simulator over, and `-Sim all -Uninstall -RemoveData -RemoveImages` / `all --uninstall
+--remove-data --remove-images` removes everything. Running it again updates what you name.
+
+## Bundles
+
+| Bundle | For | Simulators |
+|---|---|---|
+| `bootcamp-301` | Everything the Fuuz Bootcamp 301 integration courses use | zpl-printer, opcua-food-plant, opcua-mes, sap-s4hana, historian, enip-logix, mqtt-factory, enip-cheese |
+| `discrete` | Discrete manufacturing and MES: machining, robots, fastening, assembly, an MES | opcua-mes, mtconnect-cnc, modbus-fanuc-robot, openprotocol-torque, mqtt-auto-plant, opcua-aerospace, coil-line, zpl-printer |
+| `process` | Process and batch: food, dairy, cheese, distilling, painting, packaging, a historian | opcua-food-plant, enip-cheese, modbus-distillery, ecoat-line, omron-nx, historian |
+| `protocols` | Protocols starter: one simulator per common plant protocol | opcua-food-plant, enip-logix, modbus-energy, s7-siemens, mqtt-factory, mtconnect-cnc, openprotocol-torque, i3x-packaging |
+| `business` | Business systems: SAP ECC, S/4HANA and Gateway OData, with an MES | sap-ecc, sap-s4hana, sap-odata-mock, opcua-mes |
+| `facilities` | Facilities and energy: building management, an AI data center, energy meters | bms-building, ai-datacenter, modbus-energy |
 
 ## The simulators
 

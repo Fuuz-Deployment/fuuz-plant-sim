@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "zpl-printer",
+  "title": "ZPL label printer",
+  "ui": 7126,
+  "ports": [
+    7126,
+    9126
+  ],
+  "short": "ZPLPrinter",
+  "needs": [],
+  "bundles": [
+    "bootcamp-301",
+    "discrete"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "i3x-packaging",
+  "title": "i3X packaging line (CESMII i3X)",
+  "ui": 7071,
+  "ports": [
+    7071,
+    8071
+  ],
+  "short": "i3XPackaging",
+  "needs": [],
+  "bundles": [
+    "protocols"
+  ]
+}

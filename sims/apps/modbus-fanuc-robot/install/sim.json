@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "modbus-fanuc-robot",
+  "title": "FANUC robot (Modbus TCP)",
+  "ui": 7061,
+  "ports": [
+    7061,
+    5502
+  ],
+  "short": "FanucRobot",
+  "needs": [],
+  "bundles": [
+    "discrete"
+  ]
+}

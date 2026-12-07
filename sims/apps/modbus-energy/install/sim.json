@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "modbus-energy",
+  "title": "Energy meters and drive (Modbus TCP)",
+  "ui": 7065,
+  "ports": [
+    7065,
+    5565,
+    7066,
+    5566
+  ],
+  "short": "Energy",
+  "needs": [],
+  "bundles": [
+    "protocols",
+    "facilities"
+  ]
+}

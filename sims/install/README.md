@@ -10,8 +10,11 @@ simulator installed after that is read through it.
 
 | | Windows 10 / 11 | macOS | Linux |
 |---|---|---|---|
-| Easiest | double-click `Install-<simulator>.cmd` (e.g. `Install-ControlLogix.cmd`), or `Install-AllSimulators.cmd` for every one | paste the one-liner in Terminal | paste the one-liner |
-| One-liner | `& ([scriptblock]::Create((irm <base>/install.ps1))) -Sim enip-logix` (PowerShell) | `curl -fsSL <base>/install.sh \| bash -s -- enip-logix` | same as macOS |
+| Easiest | double-click `Install-Simulators.cmd` and pick from the list, `Install-<Bundle>Bundle.cmd` (e.g. `Install-Bootcamp301Bundle.cmd`), `Install-<simulator>.cmd`, or `Install-AllSimulators.cmd` | paste the one-liner in Terminal | paste the one-liner |
+| One-liner | `& ([scriptblock]::Create((irm <base>/install.ps1)))` with nothing (pick from a list), `-Bundle bootcamp-301` or `-Sim enip-logix` (PowerShell) | `curl -fsSL <base>/install.sh \| bash -s -- [--bundle bootcamp-301 \| enip-logix]` | same as macOS |
+
+The installer downloads only what was picked. It also starts the **launch panel** (`http://localhost:7990`), where the
+customer installs, removes, starts, stops and updates simulators afterwards without the installer (see below).
 
 Then the browser opens `http://localhost:<ui port>/#connect`:
 
@@ -40,8 +43,12 @@ Nothing here signs in to Fuuz or holds a token: the password goes to the gateway
 | `-Sim <sim> -Uninstall [-RemoveData] [-RemoveImages]` | `<sim> --uninstall [--remove-data] [--remove-images]` | remove a simulator; its settings stay unless `-RemoveData`, its image unless `-RemoveImages`. The broker goes with the last simulator that used it. |
 | `-Sim all -Uninstall -RemoveData -RemoveImages` | `all --uninstall --remove-data --remove-images` | remove everything (simulators, broker, gateway, their data and images) and free the disk space |
 | `-Sim gateway` | `gateway` | install or repair only the gateway |
+| (nothing) | (nothing) | a numbered list of the release's simulators and bundles to pick from: numbers, `b<n>` for a bundle, names, or `all` |
+| `-Bundle <bundle>` | `--bundle <bundle>` | install or update a ready-made set (`-List` shows them) |
+| `-Sim panel` | `panel` | install or repair only the launch panel |
+| `-NoPanel` | `--no-panel` | don't start the launch panel |
 | `-Status` | `--status` | what is installed and running, and the images on disk |
-| `-List` | `--list` | the simulators |
+| `-List` | `--list` | the simulators and bundles of the release |
 
 Also: `-Yes` / `--yes` (unattended), `-NoBrowser` / `--no-browser`, and for testing `-ComposeFile`,
 `-GatewayComposeFile`, `-BrokerComposeFile` (local files instead of the release's). `GATEWAY_PORT` and `CONSOLE_PORT`
@@ -77,11 +84,49 @@ first simulator that needs it (the MQTT factory and the AMR fleet).
 Also checked: 64-bit Windows 10 2004+, 8 GB memory (warning), 10 GB free disk, Linux-containers mode, Compose v2,
 and every host port the simulator, gateway or broker publishes (unless it is already that project running).
 
+## Where the list of simulators comes from
+
+The installers don't carry the list. At start they read the release's `catalog.json` (PowerShell) or `sims.txt` and
+`bundles.txt` (shell), so a simulator added to a release shows up in the picker, `-List`, `-Sim <id>`, bundles and the
+launch panel **without a new installer**: a customer's old `Install-Simulators.cmd` fetches the current `install.ps1`
+anyway, and an old `install.sh` reads the new lists. The tables inside the installers are only a fallback for when the
+release can't be reached.
+
+Each simulator describes itself in `apps/<sim>/install/sim.json` (schema `sim.schema.json`):
+
+```json
+{ "id": "zpl-printer", "title": "ZPL label printer", "ui": 7126, "ports": [7126, 9126], "short": "ZPLPrinter",
+  "needs": [], "bundles": ["bootcamp-301", "discrete"] }
+```
+
+`needs` is `["broker"]` for a simulator that publishes to the shared MQTT broker; `health` and `open` are the paths to
+check and open for one without a Connect page. Bundles are named and described in `bundles.json`; which simulators are
+in one is in each simulator's `bundles`, so adding a simulator to a bundle touches only that simulator. `build.mjs`
+checks the descriptors (ids, titles, unique short names and ports) and writes `catalog.json`, `sims.txt` and
+`bundles.txt` from them.
+
+## The launch panel (`panel.compose.yml`, project `fuuz-sims-panel`)
+
+The page of `../portal` (the development launch panel) in installed mode (`portal/panel.mjs`, `portal/manager.mjs`),
+on `http://localhost:7990`. Every simulator of the release, live, with **Install**, **Update**, **Start**/**Stop**,
+**Restart** and **Remove** per simulator, **Install** per bundle, and **Update all**.
+
+- It reads `catalog.json` from `SIMS_RELEASE_BASE`, which the installer sets to the release it came from, every
+  5 minutes and on **Check for updates**. A simulator whose image tag is older than the catalog's is shown as
+  `0.3.0 → 0.3.1` with an **Update** button: the new compose is downloaded, the new image pulled, the container
+  recreated (its settings volume stays) and the old image removed, exactly as the installer does. So a simulator the
+  installer put there can be updated or removed in the panel, and the other way round.
+- It drives Docker through `/var/run/docker.sock`, so it answers only requests for `localhost` / `127.0.0.1` (any other
+  Host is refused, against DNS rebinding), takes writes only as JSON from its own origin, publishes on `127.0.0.1` only
+  (`SIMS_BIND`), and touches only the release's simulators (`fuuz-sim-<id>`) and the shared broker.
+- It can't replace itself while it runs: when the release has a newer panel it says so, and any run of the installer
+  updates it (every run refreshes the panel).
+
 ## Files
 
 | File | |
 |---|---|
-| `install.ps1`, `install.sh` | the installers; the simulator tables (`$Sims`, `SIMS`) list each simulator's id, title, UI port, host ports, the short name of its `Install-<short>.cmd`, what it needs (`broker`) and, for the two without a Connect page, its health and open paths |
+| `install.ps1`, `install.sh` | the installers; their simulator tables (`$Sims`, `SIMS`) are the fallback when the release's catalog can't be read, and list each simulator's id, title, UI port, host ports, the short name of its `Install-<short>.cmd`, what it needs (`broker`) and, for the two without a Connect page, its health and open paths |
 | `from-dev.mjs` | `node install/from-dev.mjs [sim …]` writes `apps/<sim>/install/docker-compose.yml` from the app's development compose (images only, `fuuz-sim-<sim>`, the `FUUZ_*` Connect settings, brokers configured inline) and prints the table lines for both installers. The two hand-written ones are `enip-logix` and `bms-building`. |
 | `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `gateway.compose.yml`, `broker.compose.yml`, `<sim>.compose.yml` and `Install-<short>.cmd` per simulator, `Install-AllSimulators.cmd`, the public README and marketplace manifest, and each sim's Fuuz package from `packages/`. Checks the two tables agree, every compose joins the shared gateway and the gateway image stays `:latest`. `--images` lists what the release builds. `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
 | `packages/` | the Fuuz package exports the release ships (`<name>@<version>.fuuz`, built for `sims-gateway`) |
@@ -94,14 +139,19 @@ Installed to `%LOCALAPPDATA%\FuuzSims\<sim | gateway | broker>` (Windows) or `~/
 
 ## Adding a simulator
 
-1. If it keeps a database that grows (a historian, a time-series store), give that service the label
+No installer or panel change: a simulator is in a release when it has `apps/<sim>/install/sim.json` and
+`apps/<sim>/install/docker-compose.yml`.
+
+1. Write `apps/<sim>/install/sim.json` (see above), with the bundles it belongs to.
+2. If it keeps a database that grows (a historian, a time-series store), give that service the label
    `fuuz.sims.database-volumes: <volume>[,<volume>]` and a retention (a TTL) so it stays bounded; `-WipeData` and
    `-Status` find it by the label.
-2. Add a row for it to the table in `marketplace/README.md` (what it is, why use it, its Fuuz package).
-3. Add it to `META` in `from-dev.mjs` (title, short name, Fuuz package and dashboard screen) and run
-   `node install/from-dev.mjs <sim>`; review the compose it writes.
-4. Paste the printed lines into `$Sims` in `install.ps1` and `SIMS` in `install.sh`.
+3. Add a row for it to the table in `marketplace/README.md` (what it is, why use it, its Fuuz package).
+4. Write its install compose: add it to `META` in `from-dev.mjs` (title, short name, Fuuz package and dashboard screen)
+   and run `node install/from-dev.mjs <sim>`, or write it by hand: image `${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-<sim>:<tag>}`,
+   project `fuuz-sim-<sim>`, the `FUUZ_GATEWAY_NAME: sims-gateway` settings, the external `plant-floor` network.
 5. Bind the Fuuz package's devices to `sims-gateway`.
+6. `node install/build.mjs` checks it all. Adding it to the installers' fallback tables is optional.
 
 ## Ports
 
@@ -117,7 +167,7 @@ have them. The gateway uses 5990 and the console 4860; the broker 1883 and 9001.
 git tag sims-installer-v0.3.0 && git push origin sims-installer-v0.3.0
 ```
 
-It builds one image per simulator in `$Sims` plus the gateway console (`build.mjs --images`) for linux/amd64 and
+It builds one image per simulator (from the descriptors) plus the gateway console and the launch panel (`build.mjs --images`) for linux/amd64 and
 linux/arm64, tags them `<version>`, `<major.minor>` and `latest`, runs `build.mjs` with the composes pinned to the
 version, and creates release `v<version>` in the public repo with the files.
 

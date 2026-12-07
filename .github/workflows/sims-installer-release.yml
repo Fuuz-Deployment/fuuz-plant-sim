@@ -132,7 +132,7 @@ jobs:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
         run: |
           tag="v${{ needs.plan.outputs.version }}"
-          notes="Simulators: $(node sims/install/build.mjs --list). They share one Fuuz gateway (gateway.compose.yml), installed with the first. Windows: download and double-click the Install-<simulator>.cmd file. macOS / Linux: see the README. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
+          notes="Simulators: $(node sims/install/build.mjs --list). They share one Fuuz gateway (gateway.compose.yml), installed with the first. Windows: download and double-click Install-Simulators.cmd to pick from a list (or Install-<bundle>Bundle.cmd, Install-<simulator>.cmd). The launch panel at http://localhost:7990 installs, removes and updates them afterwards. macOS / Linux: see the README. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
           if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
           else

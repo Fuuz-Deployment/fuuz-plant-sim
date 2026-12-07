@@ -7,6 +7,12 @@
  *   <sim>.compose.yml                             each simulator's compose (apps/<sim>/install/docker-compose.yml)
  *   Install-<short>.cmd                           Windows: double-click to install that simulator
  *   Install-AllSimulators.cmd                     Windows: double-click to install every simulator
+ *   Install-Simulators.cmd                        Windows: double-click to pick simulators or a bundle from a list
+ *   Install-<Bundle>Bundle.cmd                    Windows: double-click to install one bundle (bundles.json)
+ *   catalog.json                                  every simulator and bundle, the release version and the images: the
+ *                                                 installers' picker and the launch panel read it (the panel also
+ *                                                 compares it with what is installed to offer updates)
+ *   panel.compose.yml                             the launch panel (portal/install), installed with the first simulator
  *   README.md, fuuz.marketplace.json              the public repo's front page and its Fuuz Marketplace manifest
                                                  (install/marketplace; the release workflow commits them there)
  *   gateway.compose.yml                           the shared gateway stack every simulator joins (gateway/install)
@@ -32,17 +38,53 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const apps = path.join(here, '..', 'apps');
 const out = path.join(here, 'dist');
 
-/* the simulator list lives in install.ps1 ($Sims); install.sh ($SIMS) must list the same ids */
+/* The simulators: one descriptor each, apps/<sim>/install/sim.json (sim.schema.json), next to its install compose. The
+   release's catalog.json and sims.txt are made from them, and the installers and the launch panel read those at run
+   time, so a simulator added here installs with the installers and the panel that are already out there.
+   install.ps1 ($Sims) and install.sh ($SIMS) also carry a table, used only when the release can't be read: where they
+   list a simulator they must agree with its descriptor. */
 const ps = fs.readFileSync(path.join(here, 'install.ps1'), 'utf8');
 const sh = fs.readFileSync(path.join(here, 'install.sh'), 'utf8');
-const sims = [...ps.matchAll(/^\s+'([a-z0-9-]+)' = @\{ Title = '([^']+)'; Ui = (\d+); Ports = @\(([^)]*)\); Short = '([A-Za-z0-9-]+)'(?:; Needs = @\(([^)]*)\))?(?:; Health = '([^']*)'; Open = '([^']*)')? \}/gm)]
+const KEYS = new Set(['$schema', 'id', 'title', 'ui', 'ports', 'short', 'needs', 'bundles', 'health', 'open']);
+export function readDescriptor(file) {
+  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const bad = m => { throw new Error(`${file}: ${m} (sim.schema.json)`); };
+  for (const k of Object.keys(d)) { if (!KEYS.has(k)) { bad(`unknown field ${k}`); } }
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(d.id || '') || d.id !== path.basename(path.dirname(path.dirname(file)))) { bad('id must be the app folder name'); }
+  if (typeof d.title !== 'string' || !d.title || d.title.length > 80 || /[|'"\\$`]/.test(d.title)) { bad("title: up to 80 characters, no | ' \" \\ $ or `"); }
+  const port = x => Number.isInteger(x) && x > 0 && x < 65536;
+  if (!port(d.ui) || !Array.isArray(d.ports) || !d.ports.length || !d.ports.every(port) || !d.ports.includes(d.ui)) { bad('ui and ports: host ports, ports including ui'); }
+  if (!/^[A-Za-z0-9]+$/.test(d.short || '')) { bad('short: letters and digits'); }
+  if (d.needs && (!Array.isArray(d.needs) || d.needs.some(n => n !== 'broker'))) { bad('needs: only "broker"'); }
+  if (d.bundles && !Array.isArray(d.bundles)) { bad('bundles: a list of bundle ids'); }
+  if ((d.health === undefined) !== (d.open === undefined)) { bad('health and open go together'); }
+  for (const k of ['health', 'open']) { if (d[k] !== undefined && (typeof d[k] !== 'string' || !d[k].startsWith('/') || /[|'"\\`\s]/.test(d[k]))) { bad(`${k}: a path`); } }
+  return { id: d.id, title: d.title, ui: d.ui, ports: d.ports, short: d.short, needs: d.needs || [], bundles: d.bundles || [], health: d.health || '', open: d.open || '' };
+}
+const sims = fs.readdirSync(apps).filter(a => fs.existsSync(path.join(apps, a, 'install', 'sim.json'))).sort()
+  .map(a => readDescriptor(path.join(apps, a, 'install', 'sim.json')));
+if (!sims.length) { throw new Error('no simulator descriptors (apps/<sim>/install/sim.json)'); }
+for (const [k, list] of [['short', sims.map(s => s.short)], ['ui', sims.map(s => s.ui)], ['port', sims.flatMap(s => s.ports)]]) {
+  const dup = list.filter((x, i) => list.indexOf(x) !== i);
+  if (dup.length) { throw new Error(`two simulators share ${k} ${[...new Set(dup)].join(', ')}: they could not be installed together`); }
+}
+/* the installers' fallback tables */
+const psSims = [...ps.matchAll(/^\s+'([a-z0-9-]+)' = @\{ Title = '([^']+)'; Ui = (\d+); Ports = @\(([^)]*)\); Short = '([A-Za-z0-9-]+)'(?:; Needs = @\(([^)]*)\))?(?:; Health = '([^']*)'; Open = '([^']*)')? \}/gm)]
   .map(m => ({ id: m[1], title: m[2], ui: +m[3], ports: m[4].split(',').map(x => +x), short: m[5],
     needs: (m[6] || '').split(',').map(x => x.trim().replace(/'/g, '')).filter(Boolean), health: m[7] || '', open: m[8] || '' }));
-if (!sims.length) { throw new Error('no simulators found in install.ps1 $Sims (each needs Title, Ui, Ports and Short)'); }
+for (const t of psSims) {
+  const s = sims.find(x => x.id === t.id);
+  if (!s) { throw new Error(`install.ps1 $Sims lists ${t.id}, which has no apps/${t.id}/install/sim.json`); }
+  if (s.title !== t.title || s.ui !== t.ui || s.ports.join() !== t.ports.join() || s.short !== t.short || s.needs.join() !== t.needs.join() || s.health !== t.health || s.open !== t.open) {
+    throw new Error(`install.ps1 $Sims does not match apps/${t.id}/install/sim.json for ${t.id}`);
+  }
+}
+if (process.argv.includes('--list')) { console.log(JSON.stringify(sims.map(s => s.id))); process.exit(0); }
 if (process.argv.includes('--list')) { console.log(JSON.stringify(sims.map(s => s.id))); process.exit(0); }
 if (process.argv.includes('--images')) {
   console.log(JSON.stringify([
     { name: 'gateway-console', dockerfile: 'gateway/console/Dockerfile' },
+    { name: 'panel', dockerfile: 'portal/Dockerfile' },
     ...sims.map(s => ({ name: s.id, dockerfile: `apps/${s.id}/Dockerfile` }))
   ]));
   process.exit(0);
@@ -51,7 +93,8 @@ if (process.argv.includes('--images')) {
 const RELEASE_URL = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/latest\/download/;
 const IMAGE = /(\$\{SIM_IMAGE:-)([\w.-]+(?:\/[\w.-]+)*)\/plant-sim-([a-z0-9-]+):([\w.-]+)\}/;
 const repo = process.env.SIMS_RELEASE_REPO || ps.match(RELEASE_URL)[1];
-const baseUrl = `https://github.com/${repo}/releases/latest/download`;
+/* SIMS_BASE_URL: anywhere else that serves these files (an end-to-end test serves dist/ itself) */
+const baseUrl = (process.env.SIMS_BASE_URL || `https://github.com/${repo}/releases/latest/download`).replace(/\/+$/, '');
 const atRepo = text => text.replace(new RegExp(RELEASE_URL.source, 'g'), baseUrl);
 
 /* The Fuuz package a simulator's Connect page offers: install/packages/<FUUZ_PACKAGE_NAME>@<FUUZ_PACKAGE_VERSION>.fuuz,
@@ -79,11 +122,12 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 /* the shell list is a double-quoted string, so a literal $ in it is written \$ */
 const shSims = [...sh.matchAll(/^SIMS="([^"]*)"/gm)][0][1].replace(/\\\$/g, '$').split('\n').map(l => l.split('|'));
+for (const l of shSims) { if (!sims.some(s => s.id === l[0])) { throw new Error(`install.sh SIMS lists ${l[0]}, which has no apps/${l[0]}/install/sim.json`); } }
 if (/(^|[^\\])\$/m.test([...sh.matchAll(/^SIMS="([^"]*)"/gm)][0][1])) { throw new Error('install.sh SIMS: write a literal $ as \\$ (the list is a double-quoted string)'); }
 for (const s of sims) {
   const line = shSims.find(l => l[0] === s.id);
-  if (!line || line[1] !== s.title || +line[2] !== s.ui || line[3].split(' ').map(Number).join() !== s.ports.join()
-    || (line[4] || '') !== s.needs.join(' ') || (line[5] || '') !== s.health || (line[6] || '') !== s.open) { throw new Error(`install.sh SIMS does not match install.ps1 for ${s.id}`); }
+  if (line && (line[1] !== s.title || +line[2] !== s.ui || line[3].split(' ').map(Number).join() !== s.ports.join()
+    || (line[4] || '') !== s.needs.join(' ') || (line[5] || '') !== s.health || (line[6] || '') !== s.open)) { throw new Error(`install.sh SIMS does not match apps/${s.id}/install/sim.json for ${s.id}`); }
   const compose = path.join(apps, s.id, 'install', 'docker-compose.yml');
   if (!fs.existsSync(compose)) { throw new Error(`missing ${compose}`); }
   let text = fs.readFileSync(compose, 'utf8');
@@ -94,6 +138,8 @@ for (const s of sims) {
   const image = `${process.env.SIMS_IMAGE_REGISTRY || img[2]}/plant-sim-${s.id}:${process.env.SIMS_IMAGE_TAG || img[4]}`;
   text = text.replace(new RegExp(IMAGE.source, 'g'), `$1${image}}`);
   const pkg = shipPackage(s.id, text);
+  s.image = image; s.package = pkg ? `${baseUrl}/${pkg}` : null;
+  s.packageName = text.match(/FUUZ_PACKAGE_NAME: "?([^"\r\n]*?)"?\s*$/m)?.[1] || null;
   if (pkg) { text = text.replace('FUUZ_PACKAGE_URL: ${FUUZ_PACKAGE_URL:-}', `FUUZ_PACKAGE_URL: \${FUUZ_PACKAGE_URL:-${baseUrl}/${pkg}}`); }
   fs.writeFileSync(path.join(out, `${s.id}.compose.yml`), text);
   /* a double-click launcher: fetches the current install.ps1 and runs it for this simulator */
@@ -115,12 +161,51 @@ fs.writeFileSync(path.join(out, 'Install-AllSimulators.cmd'), [
   'if errorlevel 1 pause',
   ''
 ].join('\r\n'));
+/* a double-click launcher that asks which simulators (or which bundle) to install, and one per bundle */
+const launcherCmd = (title, arg) => [
+  '@echo off', `title ${title}`,
+  `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm '${baseUrl}/install.ps1')))${arg ? ' ' + arg : ''}"`,
+  'if errorlevel 1 pause', ''
+].join('\r\n');
+fs.writeFileSync(path.join(out, 'Install-Simulators.cmd'), launcherCmd('Install Fuuz equipment simulators', ''));
+const bundles = JSON.parse(fs.readFileSync(path.join(here, 'bundles.json'), 'utf8')).bundles;
+for (const s of sims) { for (const b of s.bundles) { if (!bundles.some(x => x.id === b)) { throw new Error(`apps/${s.id}/install/sim.json: bundle ${b} is not in install/bundles.json`); } } }
+for (const b of bundles) {
+  if (!/^[a-z0-9-]+$/.test(b.id) || ['all', 'gateway', 'broker', 'panel'].includes(b.id) || sims.some(s => s.id === b.id)) { throw new Error(`bundles.json: bundle id ${b.id} clashes or is not lowercase letters, digits and -`); }
+  b.sims = sims.filter(s => s.bundles.includes(b.id)).map(s => s.id);
+  if (!b.sims.length) { throw new Error(`bundles.json: no simulator's descriptor puts it in bundle ${b.id}`); }
+  b.short = b.id.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('') + 'Bundle';   /* Install-Bootcamp301Bundle.cmd */
+  fs.writeFileSync(path.join(out, `Install-${b.short}.cmd`), launcherCmd(`Install the Fuuz ${b.title} simulators`, `-Bundle ${b.id}`));
+}
+/* the launch panel: its compose, pinned like the simulators', and pointed at this release for its catalog and updates */
+const PANEL = /(\$\{PANEL_IMAGE:-)([\w.-]+(?:\/[\w.-]+)*)\/plant-sim-panel:([\w.-]+)\}/;
+let panel = fs.readFileSync(path.join(here, '..', 'portal', 'install', 'docker-compose.yml'), 'utf8');
+const pi = panel.match(PANEL);
+if (!pi) { throw new Error('portal/install/docker-compose.yml: the image must be ${PANEL_IMAGE:-<registry>/plant-sim-panel:<tag>}'); }
+const panelImage = `${process.env.SIMS_IMAGE_REGISTRY || pi[2]}/plant-sim-panel:${process.env.SIMS_IMAGE_TAG || pi[3]}`;
+panel = atRepo(panel.replace(PANEL, `$1${panelImage}}`));
+if (!panel.includes(`\${SIMS_RELEASE_BASE:-${baseUrl}}`)) { throw new Error('portal/install/docker-compose.yml: SIMS_RELEASE_BASE must default to the release download URL'); }
+fs.writeFileSync(path.join(out, 'panel.compose.yml'), panel);
+/* catalog.json: what the picker and the panel offer, and the version the panel compares installed images with */
+const version = process.env.SIMS_IMAGE_TAG || pi[3];
+fs.writeFileSync(path.join(out, 'catalog.json'), JSON.stringify({
+  version, base: baseUrl, source: `https://github.com/${repo}`,
+  panel: { image: panelImage, port: 7990 },
+  sims: sims.map(s => ({ id: s.id, title: s.title, ui: s.ui, ports: s.ports, short: s.short, needs: s.needs, health: s.health || null, open: s.open || null,
+    image: s.image, package: s.package, packageName: s.packageName, bundles: s.bundles })),
+  bundles: bundles.map(({ id, title, description, sims: ids }) => ({ id, title, description, sims: ids }))
+}, null, 1) + '\n');
+/* the same, as plain lines for install.sh (no JSON parser on a stock Mac): sims.txt in the format of its SIMS table,
+   bundles.txt as id|title|sim sim ... */
+fs.writeFileSync(path.join(out, 'sims.txt'), sims.map(s => [s.id, s.title, s.ui, s.ports.join(' '), s.needs.join(' '), s.health, s.open].join('|')).join('\n') + '\n');
+fs.writeFileSync(path.join(out, 'bundles.txt'), bundles.map(b => [b.id, b.title, b.sims.join(' ')].join('|')).join('\n') + '\n');
 /* the public repo's README and Fuuz Marketplace manifest (the release workflow commits them to its default branch) */
 const market = path.join(here, 'marketplace');
 const manifest = JSON.parse(fs.readFileSync(path.join(market, 'fuuz.marketplace.json'), 'utf8'));
 if (manifest.schemaVersion !== 1 || !/^[a-z0-9-]{2,60}$/.test(manifest.id) || !manifest.hosting?.edge?.supported) { throw new Error('install/marketplace/fuuz.marketplace.json: schemaVersion 1, an id, and edge hosting'); }
 const readme = fs.readFileSync(path.join(market, 'README.md'), 'utf8');
 for (const s of sims) { if (!readme.includes(`\`${s.id}\``)) { throw new Error(`install/marketplace/README.md: ${s.id} is not in the simulator table`); } }
+for (const b of bundles) { if (!readme.includes(`\`${b.id}\``)) { throw new Error(`install/marketplace/README.md: bundle ${b.id} is not in the bundle table`); } }
 fs.writeFileSync(path.join(out, 'README.md'), atRepo(readme).split('https://github.com/csFuuz/fuuz-simulators/').join(`https://github.com/${repo}/`));
 fs.writeFileSync(path.join(out, 'fuuz.marketplace.json'), JSON.stringify(manifest, null, 2) + '\n');
 /* the shared gateway stack: the console image follows the same registry and tag as the simulators */

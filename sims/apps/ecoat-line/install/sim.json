@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "ecoat-line",
+  "title": "E-coat paint line (OPC UA)",
+  "ui": 7132,
+  "ports": [
+    7132,
+    4870
+  ],
+  "short": "EcoatLine",
+  "needs": [],
+  "bundles": [
+    "process"
+  ]
+}

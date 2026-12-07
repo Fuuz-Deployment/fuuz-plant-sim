@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "s7-siemens",
+  "title": "Siemens S7 PLCs (S7comm + OPC UA)",
+  "ui": 7041,
+  "ports": [
+    7041,
+    102,
+    4941,
+    7042,
+    10242,
+    4942
+  ],
+  "short": "SiemensS7",
+  "needs": [],
+  "bundles": [
+    "protocols"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "omron-nx",
+  "title": "Omron NX / NJ / CP2E (OPC UA + Modbus TCP)",
+  "ui": 7045,
+  "ports": [
+    7045,
+    5545,
+    4945,
+    7046,
+    5546
+  ],
+  "short": "Omron",
+  "needs": [],
+  "bundles": [
+    "process"
+  ]
+}

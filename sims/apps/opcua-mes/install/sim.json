@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "opcua-mes",
+  "title": "MES (OPC UA)",
+  "ui": 7012,
+  "ports": [
+    7012,
+    4842
+  ],
+  "short": "MES",
+  "needs": [],
+  "bundles": [
+    "bootcamp-301",
+    "discrete",
+    "business"
+  ]
+}

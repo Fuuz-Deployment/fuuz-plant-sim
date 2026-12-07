@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "sap-ecc",
+  "title": "SAP ECC 6.0",
+  "ui": 7121,
+  "ports": [
+    7121,
+    8121,
+    3321
+  ],
+  "short": "SAPECC",
+  "needs": [],
+  "bundles": [
+    "business"
+  ]
+}

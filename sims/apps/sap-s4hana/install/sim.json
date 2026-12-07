@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "sap-s4hana",
+  "title": "SAP S/4HANA",
+  "ui": 7123,
+  "ports": [
+    7123,
+    8123
+  ],
+  "short": "SAPS4HANA",
+  "needs": [],
+  "bundles": [
+    "bootcamp-301",
+    "business"
+  ]
+}

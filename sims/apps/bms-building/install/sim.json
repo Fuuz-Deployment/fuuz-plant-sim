@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "bms-building",
+  "title": "Building management system (Modbus TCP + OPC UA)",
+  "ui": 7111,
+  "ports": [
+    7111,
+    5611,
+    4911
+  ],
+  "short": "BMS",
+  "needs": [],
+  "bundles": [
+    "facilities"
+  ]
+}
