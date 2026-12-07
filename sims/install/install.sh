@@ -213,8 +213,15 @@ use_project() {
 }
 compose() { $DOCKER compose -p "$P_NAME" -f "$P_DIR/docker-compose.yml" "$@"; }
 running() { [ -n "$($DOCKER ps -q --filter "$P_LABEL")" ]; }
-# a container of the project that is not running (after a Docker restart, say): the stack needs `up` again
-stopped() { [ -n "$($DOCKER ps -aq --filter "$P_LABEL" --filter status=exited --filter status=created --filter status=dead)" ]; }
+# a container of the project that is not running (after a Docker restart, say): the stack needs `up` again. A one-off
+# container that finished its job (restart "no", exit code 0, such as the gateway's init) does not count: re-applying the
+# stack for it would recreate the paired gateway whenever the release's compose file differs from the installed one
+stopped() {
+  ids="$($DOCKER ps -aq --filter "$P_LABEL" --filter status=exited --filter status=created --filter status=dead)"
+  [ -n "$ids" ] || return 1
+  # shellcheck disable=SC2086
+  $DOCKER inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.HostConfig.RestartPolicy.Name}}' $ids | grep -Eqv '^exited 0 (no)?$'
+}
 # the shared projects the installed simulators still need
 needed() { installed | while read -r id; do sim_line "$id" | cut -d'|' -f5 | tr ' ' '\n'; done | grep . | sort -u || true; }
 start_shared() {  # id what: start a shared project (the gateway, the broker) unless it is already running

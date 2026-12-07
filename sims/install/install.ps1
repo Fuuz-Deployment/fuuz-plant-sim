@@ -308,8 +308,15 @@ function Compose($p, [string[]]$a) {
 }
 function Get-Label($p) { "label=com.docker.compose.project=$($p.Name)" }
 function Test-Running($p) { return (@(& docker ps -q --filter (Get-Label $p)).Count -gt 0) }
-# a container of the project that is not running (after a Docker restart, say): the stack needs `up` again
-function Test-Stopped($p) { return (@(& docker ps -aq --filter (Get-Label $p) --filter status=exited --filter status=created --filter status=dead).Count -gt 0) }
+# a container of the project that is not running (after a Docker restart, say): the stack needs `up` again. A one-off
+# container that finished its job (restart "no", exit code 0, such as the gateway's init) does not count: re-applying the
+# stack for it would recreate the paired gateway whenever the release's compose file differs from the installed one
+function Test-Stopped($p) {
+  $ids = @(& docker ps -aq --filter (Get-Label $p) --filter status=exited --filter status=created --filter status=dead)
+  if (-not $ids.Count) { return $false }
+  $why = @(& docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.HostConfig.RestartPolicy.Name}}' @ids)
+  return (@($why | Where-Object { $_ -notmatch '^exited 0 (no)?$' }).Count -gt 0)
+}
 function Get-Installed { return @($Sims.Keys | Where-Object { (Test-Path (Join-Path (Join-Path $Root $_) 'docker-compose.yml')) -or @(& docker ps -aq --filter "label=com.docker.compose.project=fuuz-sim-$_").Count }) }
 # the image ids a project's containers run, to remove the ones an update or uninstall leaves behind
 function Get-ProjectImages($p) {
