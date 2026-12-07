@@ -4,8 +4,9 @@ Small simulators that each act like one kind of real equipment, on its native pr
 in its own container, with a configuration UI. Plan and decisions: [PLAN.md](PLAN.md). Per-app
 protocol research: `apps/<app>/PROTOCOL.md`.
 
-**Status (wave 0 done):** the shared core, the config UI, the template app, workspace, Docker and
-the plant-floor network. The seven protocol apps come in waves 1 and 2.
+**What each simulator is and why to use it:** [install/marketplace/README.md](install/marketplace/README.md) (also the
+front page of the public installer repo and the Fuuz Marketplace listing). Installing them on a customer's computer:
+[install/README.md](install/README.md). Their Fuuz packages: [fuuz/README.md](fuuz/README.md).
 
 | Folder | What |
 |---|---|

@@ -6,6 +6,9 @@
  *   install.ps1, install.sh                       the installers (one for every simulator)
  *   <sim>.compose.yml                             each simulator's compose (apps/<sim>/install/docker-compose.yml)
  *   Install-<short>.cmd                           Windows: double-click to install that simulator
+ *   Install-AllSimulators.cmd                     Windows: double-click to install every simulator
+ *   README.md, fuuz.marketplace.json              the public repo's front page and its Fuuz Marketplace manifest
+                                                 (install/marketplace; the release workflow commits them there)
  *   gateway.compose.yml                           the shared gateway stack every simulator joins (gateway/install)
  *   broker.compose.yml                            the shared plant-floor MQTT broker (broker/install)
  *   <package>-<version>.fuuz                      each simulator's Fuuz package, from install/packages (its Connect
@@ -104,6 +107,22 @@ for (const s of sims) {
   fs.writeFileSync(path.join(out, `Install-${s.short}.cmd`), cmd);
   console.log(`${s.id}: ${s.title} (UI ${s.ui}) -> Install-${s.short}.cmd, ${image}${pkg ? `, ${pkg}` : ''}`);
 }
+/* a double-click launcher for every simulator at once */
+fs.writeFileSync(path.join(out, 'Install-AllSimulators.cmd'), [
+  '@echo off',
+  'title Install every Fuuz equipment simulator',
+  `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm '${baseUrl}/install.ps1'))) -Sim all"`,
+  'if errorlevel 1 pause',
+  ''
+].join('\r\n'));
+/* the public repo's README and Fuuz Marketplace manifest (the release workflow commits them to its default branch) */
+const market = path.join(here, 'marketplace');
+const manifest = JSON.parse(fs.readFileSync(path.join(market, 'fuuz.marketplace.json'), 'utf8'));
+if (manifest.schemaVersion !== 1 || !/^[a-z0-9-]{2,60}$/.test(manifest.id) || !manifest.hosting?.edge?.supported) { throw new Error('install/marketplace/fuuz.marketplace.json: schemaVersion 1, an id, and edge hosting'); }
+const readme = fs.readFileSync(path.join(market, 'README.md'), 'utf8');
+for (const s of sims) { if (!readme.includes(`\`${s.id}\``)) { throw new Error(`install/marketplace/README.md: ${s.id} is not in the simulator table`); } }
+fs.writeFileSync(path.join(out, 'README.md'), atRepo(readme).split('https://github.com/csFuuz/fuuz-simulators/').join(`https://github.com/${repo}/`));
+fs.writeFileSync(path.join(out, 'fuuz.marketplace.json'), JSON.stringify(manifest, null, 2) + '\n');
 /* the shared gateway stack: the console image follows the same registry and tag as the simulators */
 const CONSOLE = /(\$\{CONSOLE_IMAGE:-)([\w.-]+(?:\/[\w.-]+)*)\/plant-sim-gateway-console:([\w.-]+)\}/;
 let gw = fs.readFileSync(path.join(here, '..', 'gateway', 'install', 'docker-compose.yml'), 'utf8');

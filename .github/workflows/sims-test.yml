@@ -75,6 +75,14 @@ jobs:
         run: npm run test:labels
       - name: Fuuz package and installer builders
         run: npm run check:builders
+      - name: Installer scripts parse (install.ps1 on Windows, install.sh on Linux)
+        shell: pwsh
+        run: |
+          if ($IsWindows) {
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/install/install.ps1", [ref]$null, [ref]$errs)
+            if ($errs) { $errs | ForEach-Object { Write-Host "::error file=sims/install/install.ps1,line=$($_.Extent.StartLineNumber)::$($_.Message)" }; exit 1 }
+          } else { bash -n install/install.sh; if ($LASTEXITCODE) { exit 1 } }
       - name: Tests leave the working tree clean
         shell: bash
         run: |

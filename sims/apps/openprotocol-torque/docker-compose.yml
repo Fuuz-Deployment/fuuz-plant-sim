@@ -1,5 +1,4 @@
-# Template app. Runs alone:   docker compose -f apps/openprotocol-torque/docker-compose.yml up -d --build   (from sims/)
-# or with every app:          docker compose --profile template up -d --build                    (from sims/, root compose)
+# Open Protocol torque controller. Runs alone:   docker compose -f apps/openprotocol-torque/docker-compose.yml up -d --build   (from sims/)
 #
 # Every app's compose file declares the same `plant-floor` network (identical definitions merge
 # when the root compose includes them). Each device gets a static IP and listens on its REAL

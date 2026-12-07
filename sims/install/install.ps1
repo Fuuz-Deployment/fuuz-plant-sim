@@ -6,6 +6,8 @@
   (after a restart, for example) and updates an installed simulator to the current images.
 
     install.ps1 -Sim enip-logix                 install (or update) the ControlLogix simulator (and the gateway, the first time)
+    install.ps1 -Sim all                        install (or update) every simulator, one after the other (16 GB memory recommended)
+    install.ps1 -Sim opcua-mes,enip-logix       install (or update) several simulators
     install.ps1 -Sim enip-logix -Reset          put the simulator back to its first-start settings (the gateway stays paired)
     install.ps1 -Sim historian -WipeData        delete the data a simulator's database holds (it starts again empty; settings kept)
     install.ps1 -Sim enip-logix -Uninstall      stop and remove it (keeps its settings unless -RemoveData)
@@ -16,7 +18,7 @@
     install.ps1 -Status                         what is installed and running
     install.ps1 -List                           the simulators you can install
 
-  -Sim also takes 'all' (every installed simulator) with -Reset, -WipeData and -Uninstall. -RemoveImages also frees the disk
+  -Sim also takes 'all': every simulator when installing, every installed simulator with -Reset, -WipeData and -Uninstall. -RemoveImages also frees the disk
   space of the images (several GB with many simulators). Resetting or removing the gateway's data unpairs it.
 
   One-liner (what the Fuuz Marketplace shows), from a normal PowerShell window:
@@ -150,15 +152,26 @@ $Action = if ($UpdateGateway) { 'update-gateway' } elseif ($Status) { 'status' }
 if ($Action -in 'install', 'uninstall', 'reset', 'wipe-data') {
   if (-not $Sim) { Say 'Which simulator? Run with -Sim <name>. -List shows them.'; exit 2 }
   if ($Action -eq 'wipe-data' -and $Sim -in 'gateway', 'broker') { Say "-WipeData is for a simulator (or all). The gateway's queue is in its console: $Sim keeps no database."; exit 2 }
-  $ok = $Sims.Contains($Sim) -or ($Sim -eq 'all' -and $Action -ne 'install') -or $Sim -eq 'gateway' -or ($Sim -eq 'broker' -and $Action -ne 'install')
-  if (-not $ok) { Say "Unknown simulator '$Sim'. -List shows them."; exit 2 }
+  if ($Action -eq 'install' -and $Sim -match ',') {
+    $bad = @($Sim -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $Sims.Contains($_) })
+    if ($bad.Count) { Say "Unknown simulator '$($bad -join "', '")'. -List shows them."; exit 2 }
+  } else {
+    $ok = $Sims.Contains($Sim) -or $Sim -eq 'all' -or $Sim -eq 'gateway' -or ($Sim -eq 'broker' -and $Action -ne 'install')
+    if (-not $ok) { Say "Unknown simulator '$Sim'. -List shows them."; exit 2 }
+  }
 }
+# the simulators this install run starts: one, a comma-separated list, or all of them
+$Targets = @()
+if ($Action -eq 'install' -and $Sim -ne 'gateway') {
+  $Targets = if ($Sim -eq 'all') { @($Sims.Keys) } else { @($Sim -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique) }
+}
+if ($ComposeFile -and $Targets.Count -gt 1) { Say '-ComposeFile is for one simulator.'; exit 2 }
 
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 try { Start-Transcript -Path $Log -Append | Out-Null } catch { }
 
 Write-Host ''
-$heading = if ($Sims.Contains($Sim)) { "Fuuz equipment simulator: $($Sims[$Sim].Title)" } else { 'Fuuz equipment simulators' }
+$heading = if ($Sims.Contains($Sim)) { "Fuuz equipment simulator: $($Sims[$Sim].Title)" } elseif ($Targets.Count -gt 1) { "Fuuz equipment simulators: $($Targets.Count) to install" } else { 'Fuuz equipment simulators' }
 Write-Host "  $heading" -ForegroundColor White
 Write-Host '  ------------------------------------------------------------'
 
@@ -471,11 +484,14 @@ if ($build -lt 19041) { Fail "Windows 10 version 2004 (build 19041) or newer is 
 Ok "$($os.Caption) (build $build)"
 
 $memGb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
-if ($memGb -lt 8) { Warn "$memGb GB of memory: 8 GB or more is recommended for Docker." } else { Ok "$memGb GB memory" }
+if ($memGb -lt 8) { Warn "$memGb GB of memory: 8 GB or more is recommended for Docker." }
+elseif ($Targets.Count -gt 5 -and $memGb -lt 16) { Warn "$memGb GB of memory: 16 GB or more is recommended to run $($Targets.Count) simulators at once." }
+else { Ok "$memGb GB memory" }
 
 $sysDrive = Get-PSDrive -Name ($env:SystemDrive.TrimEnd(':'))
 $freeGb = [math]::Round($sysDrive.Free / 1GB, 1)
-if ($freeGb -lt 10) { Fail "Only $freeGb GB free on $($env:SystemDrive). At least 10 GB is needed for Docker and the simulator." }
+$needGb = 10 + [math]::Max(0, $Targets.Count - 1)    # about 1 GB per extra simulator image
+if ($freeGb -lt $needGb) { Fail "Only $freeGb GB free on $($env:SystemDrive). At least $needGb GB is needed for Docker and the simulators." }
 Ok "$freeGb GB free on $($env:SystemDrive)"
 
 # ── 2. docker ──────────────────────────────────────────────────────────────────────────────────
@@ -529,7 +545,7 @@ if (Test-DockerEngine) {
     # continue after the restart, by itself
     $self = if ($env:FUUZ_SIMS_CHILD) { $null } else { $PSCommandPath }    # the one-liner's copy in TEMP is not kept
     $cmd = if ($self) { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$self`" -Sim $Sim" }
-           else { "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"& ([scriptblock]::Create((irm '$BaseUrl/install.ps1'))) -Sim $Sim`"" }
+           else { "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"& ([scriptblock]::Create((irm '$BaseUrl/install.ps1'))) -Sim '$Sim'`"" }
     Set-ItemProperty -Path $ResumeKey -Name $ResumeName -Value $cmd
     Say ''
     Warn 'Windows needs a restart to finish installing WSL. The installer continues by itself after you sign in again.'
@@ -567,24 +583,55 @@ if ($Sim -eq 'gateway') {
   Done
 }
 
-# ── 4. the simulator ───────────────────────────────────────────────────────────────────────────
-$p = Get-Project $Sim
-foreach ($n in $p.Needs) { if ($n -eq 'broker') { $null = Start-Shared 'broker' 'shared plant-floor MQTT broker' } }
-Step 'Checking ports'
-Test-Ports $p
+# ── 4. the simulators ──────────────────────────────────────────────────────────────────────────
+# Install-Sim starts one simulator and leaves its project in $script:Installed; it stops the run on a port clash (Fail),
+# and leaves $null when the simulator started but did not answer, so an install of several goes on with the others.
+# (Called with | Out-Null: the helpers' pipeline output must not become its result.)
+function Install-Sim([string]$id) {
+  $script:Installed = $null
+  $p = Get-Project $id
+  if ($Targets.Count -gt 1) { Step "$($p.Title) ($id)" }
+  foreach ($n in $p.Needs) { if ($n -eq 'broker') { $null = Start-Shared 'broker' 'shared plant-floor MQTT broker' } }
+  Step 'Checking ports'
+  Test-Ports $p
 
-Step 'Getting the simulator'
-Get-Compose $p
-Ensure-Network
+  Step 'Getting the simulator'
+  Get-Compose $p
+  Ensure-Network
 
-Step 'Starting the simulator'
-Start-Project $p
-# 0.2.0 and earlier ran a gateway per simulator: that gateway is gone (--remove-orphans); drop its volumes too
-foreach ($v in 'gateway-data', 'gateway-drivers') { $null = Quiet docker volume rm "$($p.Name)_$v"; if ($LASTEXITCODE -eq 0) { Ok "removed the old per-simulator gateway's $v" } }
-if (-not (Wait-Http $p.Health 'the simulator')) { Fail "The simulator did not answer on port $($p.Ui). See: docker compose -p $($p.Name) logs" }
-Ok 'simulator running'
-Add-Shortcuts $p
+  Step 'Starting the simulator'
+  Start-Project $p
+  # 0.2.0 and earlier ran a gateway per simulator: that gateway is gone (--remove-orphans); drop its volumes too
+  foreach ($v in 'gateway-data', 'gateway-drivers') { $null = Quiet docker volume rm "$($p.Name)_$v"; if ($LASTEXITCODE -eq 0) { Ok "removed the old per-simulator gateway's $v" } }
+  if (-not (Wait-Http $p.Health 'the simulator')) {
+    if ($Targets.Count -gt 1) { Warn "$($p.Title) did not answer on port $($p.Ui). See: docker compose -p $($p.Name) logs"; return }
+    Fail "The simulator did not answer on port $($p.Ui). See: docker compose -p $($p.Name) logs"
+  }
+  Ok 'simulator running'
+  Add-Shortcuts $p
+  $script:Installed = $p
+}
 
+if ($Targets.Count -gt 1) {
+  $started = @(); $failed = @()
+  foreach ($id in $Targets) { Install-Sim $id | Out-Null; if ($script:Installed) { $started += $script:Installed } else { $failed += $id } }
+  Write-Host ''
+  Write-Host "  Installed $($started.Count) of $($Targets.Count) simulators:" -ForegroundColor Green
+  foreach ($p in $started) { Write-Host ("    {0,-44} {1}" -f $p.Title, $p.Shortcuts[0].Url) -ForegroundColor Green }
+  if ($failed.Count) { Warn "Did not answer: $($failed -join ', '). Run this installer again with -Sim $($failed -join ',') to retry." }
+  Write-Host ''
+  Write-Host "  Next: pair the gateway once in Fuuz as sims-gateway: $($Gw.Url)" -ForegroundColor Green
+  Write-Host '  Then open each simulator''s page above and follow its Connect to Fuuz steps (install its package).' -ForegroundColor Green
+  Write-Host ''
+  Write-Host "  Gateway console: $($Gw.Console)" -ForegroundColor DarkGray
+  Write-Host "  Status:          run this installer with -Status" -ForegroundColor DarkGray
+  Write-Host "  Remove them:     run this installer with -Sim all -Uninstall (add -RemoveImages to free the disk space)" -ForegroundColor DarkGray
+  if (-not $NoBrowser) { Start-Process $Gw.Url }
+  Done
+}
+
+Install-Sim $Targets[0] | Out-Null
+$p = $script:Installed
 $Url = $p.Shortcuts[0].Url
 Write-Host ''
 if ($p.Connect) { Write-Host '  Installed. Next: connect it to Fuuz. Your browser opens the steps at' -ForegroundColor Green }

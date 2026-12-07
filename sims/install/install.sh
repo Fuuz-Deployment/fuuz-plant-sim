@@ -5,6 +5,8 @@
 # simulator's "Connect to Fuuz" page in the browser. Safe to run again: it updates an installed simulator.
 #
 #   install.sh enip-logix                  install (or update) the ControlLogix simulator (and the gateway, the first time)
+#   install.sh all                         install (or update) every simulator, one after the other (16 GB memory recommended)
+#   install.sh opcua-mes,enip-logix        install (or update) several simulators
 #   install.sh enip-logix --reset          put the simulator back to its first-start settings (the gateway stays paired)
 #   install.sh historian --wipe-data       delete the data a simulator's database holds (it starts again empty; settings kept)
 #   install.sh enip-logix --uninstall      stop and remove it (keeps its settings unless --remove-data)
@@ -97,19 +99,30 @@ done
 sim_line() { printf '%s\n' "$SIMS" | grep "^$1|" || true; }
 case "$ACTION" in install|uninstall|reset|wipe-data)
   [ -n "$SIM" ] || { say "Which simulator? install.sh <name>. --list shows them."; exit 2; }
-  if [ "$SIM" != gateway ] && ! { { [ "$SIM" = all ] || [ "$SIM" = broker ]; } && [ "$ACTION" != install ]; } && [ -z "$(sim_line "$SIM")" ]; then
+  if [ "$ACTION" = install ] && [ "${SIM#*,}" != "$SIM" ]; then
+    for id in $(printf '%s' "$SIM" | tr ',' ' '); do [ -n "$(sim_line "$id")" ] || { say "Unknown simulator '$id'. --list shows them."; exit 2; }; done
+  elif [ "$SIM" != gateway ] && [ "$SIM" != all ] && ! { [ "$SIM" = broker ] && [ "$ACTION" != install ]; } && [ -z "$(sim_line "$SIM")" ]; then
     say "Unknown simulator '$SIM'. --list shows them."; exit 2
   fi
   if [ "$ACTION" = wipe-data ] && { [ "$SIM" = gateway ] || [ "$SIM" = broker ]; }; then
     say "--wipe-data is for a simulator (or all). The gateway's queue is in its console: $SIM keeps no database."; exit 2
   fi;;
 esac
+# the simulators this install run starts: one, a comma-separated list, or all of them
+TARGETS=""
+if [ "$ACTION" = install ] && [ "$SIM" != gateway ]; then
+  if [ "$SIM" = all ]; then TARGETS="$(printf '%s\n' "$SIMS" | cut -d'|' -f1 | tr '\n' ' ')"
+  else TARGETS="$(printf '%s' "$SIM" | tr ',' '\n' | awk 'NF && !seen[$0]++' | tr '\n' ' ')"; fi
+fi
+TARGET_COUNT=$(printf '%s\n' $TARGETS | grep -c . || true)
+[ -n "$COMPOSE_FILE" ] && [ "$TARGET_COUNT" -gt 1 ] && { say '--compose-file is for one simulator.'; exit 2; }
 OS="$(uname -s)"
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 DOCKER="docker"   # becomes "sudo docker" on Linux until the user's docker group membership takes effect
 
 HEADING='Fuuz equipment simulators'
 [ -n "$(sim_line "$SIM")" ] && IFS='|' read -r _ HEADING _ _ <<<"$(sim_line "$SIM")" && HEADING="Fuuz equipment simulator: $HEADING"
+[ "$TARGET_COUNT" -gt 1 ] && HEADING="Fuuz equipment simulators: $TARGET_COUNT to install"
 printf '\n  %s\n  ------------------------------------------------------------\n' "$HEADING"
 
 engine_up() { $DOCKER version --format '{{.Server.Version}}' >/dev/null 2>&1; }
@@ -348,9 +361,12 @@ case "$OS" in
   Linux)  ok "$( (. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME") || echo Linux) ($ARCH)"; MEM_GB=$(( $(awk '/MemTotal/ {print $2}' /proc/meminfo) / 1048576 ));;
   *) fail "This installer is for macOS and Linux. On Windows use install.ps1.";;
 esac
-[ "$MEM_GB" -lt 8 ] && warn "$MEM_GB GB of memory: 8 GB or more is recommended for Docker." || ok "$MEM_GB GB memory"
+if [ "$MEM_GB" -lt 8 ]; then warn "$MEM_GB GB of memory: 8 GB or more is recommended for Docker."
+elif [ "$TARGET_COUNT" -gt 5 ] && [ "$MEM_GB" -lt 16 ]; then warn "$MEM_GB GB of memory: 16 GB or more is recommended to run $TARGET_COUNT simulators at once."
+else ok "$MEM_GB GB memory"; fi
 FREE_GB=$(df -Pk "$HOME" | awk 'NR==2 {print int($4/1048576)}')
-[ "$FREE_GB" -lt 10 ] && fail "Only $FREE_GB GB free. At least 10 GB is needed for Docker and the simulator."
+NEED_GB=10; [ "$TARGET_COUNT" -gt 1 ] && NEED_GB=$((9 + TARGET_COUNT))   # about 1 GB per extra simulator image
+[ "$FREE_GB" -lt "$NEED_GB" ] && fail "Only $FREE_GB GB free. At least $NEED_GB GB is needed for Docker and the simulators."
 ok "$FREE_GB GB free"
 
 # ── 2. docker ──────────────────────────────────────────────────────────────────────────────────
@@ -420,28 +436,54 @@ if [ "$SIM" = gateway ]; then
   printf '\n  \033[32mGateway installed. Pair it in Fuuz as sims-gateway: %s\n  Console (Fuuz connection / proxy, WAN cut): %s\033[0m\n' "$GW_URL" "$GW_CONSOLE"
   URL="$GW_URL"
 else
-  # ── 4. the simulator ─────────────────────────────────────────────────────────────────────────
-  for n in $(sim_line "$SIM" | cut -d'|' -f5); do [ "$n" = broker ] && start_shared broker 'shared plant-floor MQTT broker'; done
-  use_project "$SIM"
-  step 'Checking ports'
-  check_ports
-  step 'Getting the simulator'
-  get_compose
-  ensure_network
-  step 'Starting the simulator'
-  start_project
-  # 0.2.0 and earlier ran a gateway per simulator: that gateway is gone (--remove-orphans); drop its volumes too
-  for v in gateway-data gateway-drivers; do $DOCKER volume rm "${P_NAME}_$v" >/dev/null 2>&1 && ok "removed the old per-simulator gateway's $v"; done; true
-  wait_http "$P_HEALTH" 'the simulator' || fail "The simulator did not answer on port $P_UI. See: docker compose -p $P_NAME logs"
-  ok 'simulator running'
-  URL="$P_URL"
-  if [ "$P_CONNECT" = 1 ]; then printf '\n  \033[32mInstalled. Next: connect it to Fuuz. Your browser opens the steps at\n  %s\033[0m\n' "$URL"
-  else printf '\n  \033[32mInstalled. It answers at\n  %s\033[0m\n' "$URL"; fi
-  si="$(sign_in)"; [ -z "$si" ] || printf '  \033[32mSign in:    %s\033[0m\n' "$si"
-  say ''
-  say "  Gateway:    $GW_URL  (one for every simulator; console $GW_CONSOLE)"
-  say "  Reset it:   run this installer with --reset"
-  say "  Remove it:  run this installer with --uninstall (add --remove-images to free the disk space)"
+  # ── 4. the simulators ────────────────────────────────────────────────────────────────────────
+  # install_sim <id>: starts one simulator; stops the run on a port clash (fail); returns 1 when it started but did not
+  # answer, so an install of several goes on with the others
+  install_sim() {
+    for n in $(sim_line "$1" | cut -d'|' -f5); do [ "$n" = broker ] && start_shared broker 'shared plant-floor MQTT broker'; done
+    use_project "$1"
+    [ "$TARGET_COUNT" -gt 1 ] && step "$P_TITLE ($1)"
+    step 'Checking ports'
+    check_ports
+    step 'Getting the simulator'
+    get_compose
+    ensure_network
+    step 'Starting the simulator'
+    start_project
+    # 0.2.0 and earlier ran a gateway per simulator: that gateway is gone (--remove-orphans); drop its volumes too
+    for v in gateway-data gateway-drivers; do $DOCKER volume rm "${P_NAME}_$v" >/dev/null 2>&1 && ok "removed the old per-simulator gateway's $v"; done; true
+    if ! wait_http "$P_HEALTH" 'the simulator'; then
+      [ "$TARGET_COUNT" -gt 1 ] && { warn "$P_TITLE did not answer on port $P_UI. See: docker compose -p $P_NAME logs"; return 1; }
+      fail "The simulator did not answer on port $P_UI. See: docker compose -p $P_NAME logs"
+    fi
+    ok 'simulator running'
+  }
+
+  if [ "$TARGET_COUNT" -gt 1 ]; then
+    STARTED="" FAILED=""
+    for id in $TARGETS; do
+      if install_sim "$id"; then STARTED="$STARTED$(printf '    %-44s %s' "$P_TITLE" "$P_URL")
+"; else FAILED="${FAILED:+$FAILED,}$id"; fi
+    done
+    printf '\n  \033[32mInstalled %s of %s simulators:\n%s\033[0m' "$(printf '%s' "$STARTED" | grep -c .)" "$TARGET_COUNT" "$STARTED"
+    [ -z "$FAILED" ] || warn "Did not answer: $FAILED. Run this installer again with $FAILED to retry."
+    printf '\n  \033[32mNext: pair the gateway once in Fuuz as sims-gateway: %s\n  Then open each simulator'"'"'s page above and follow its Connect to Fuuz steps (install its package).\033[0m\n' "$GW_URL"
+    say ''
+    say "  Gateway console: $GW_CONSOLE"
+    say "  Status:          run this installer with --status"
+    say "  Remove them:     run this installer with all --uninstall (add --remove-images to free the disk space)"
+    URL="$GW_URL"
+  else
+    install_sim "${TARGETS%% *}"
+    URL="$P_URL"
+    if [ "$P_CONNECT" = 1 ]; then printf '\n  \033[32mInstalled. Next: connect it to Fuuz. Your browser opens the steps at\n  %s\033[0m\n' "$URL"
+    else printf '\n  \033[32mInstalled. It answers at\n  %s\033[0m\n' "$URL"; fi
+    si="$(sign_in)"; [ -z "$si" ] || printf '  \033[32mSign in:    %s\033[0m\n' "$si"
+    say ''
+    say "  Gateway:    $GW_URL  (one for every simulator; console $GW_CONSOLE)"
+    say "  Reset it:   run this installer with --reset"
+    say "  Remove it:  run this installer with --uninstall (add --remove-images to free the disk space)"
+  fi
 fi
 if [ "$NO_BROWSER" = 0 ]; then
   if [ "$OS" = Darwin ]; then open "$URL"; elif command -v xdg-open >/dev/null; then xdg-open "$URL" >/dev/null 2>&1 || true; fi

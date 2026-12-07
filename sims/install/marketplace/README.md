@@ -1,0 +1,79 @@
+# Fuuz Plant Simulators
+
+Realistic plant-floor equipment and business systems that run on your own computer, in Docker, so you can build,
+test, demo and teach Fuuz integrations without access to a real plant. Each simulator acts like one kind of real
+equipment, on its native protocol and port (OPC UA, EtherNet/IP, Modbus TCP, S7comm, MQTT and Sparkplug B,
+MTConnect, Open Protocol, CESMII i3X, SAP BAPI and OData, ZPL), with a web page to watch it run and to inject faults.
+All of them share one Fuuz device gateway, which you pair once.
+
+## Why use them
+
+- **Build before the plant is ready.** Write and test flows, device subscriptions and screens against equipment
+  that answers like the real thing, with the vendor's own tag names, data types and error codes.
+- **Demo with no hardware.** Every simulator runs a believable process (a dairy, a bourbon distillery, a steel
+  coil line, an auto assembly plant, an AI data center...) with shifts, states, alarms and scenarios, and a Fuuz
+  package with a live dashboard for most of them.
+- **Teach and train.** Fuuz Bootcamp 301 runs on these simulators: learners connect, map, cut the network and
+  check their own work.
+- **Test the hard cases.** Drop the link, add latency, inject protocol errors and alarms, then show store and
+  forward and how Fuuz recovers.
+
+## Install
+
+You need a 64-bit Windows 10 or 11, macOS or Linux computer with 8 GB of memory (16 GB to run them all) and 10 GB
+of free disk. The installer installs Docker if you don't have it (it asks first).
+
+| | Windows | macOS / Linux |
+|---|---|---|
+| One simulator | download `Install-<simulator>.cmd` from the [latest release](https://github.com/csFuuz/fuuz-simulators/releases/latest) and double-click it | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- <simulator>` |
+| All of them | download [Install-AllSimulators.cmd](https://github.com/csFuuz/fuuz-simulators/releases/latest/download/Install-AllSimulators.cmd) and double-click it | `curl -fsSL https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- all` |
+
+Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/csFuuz/fuuz-simulators/releases/latest/download/install.ps1))) -Sim all`
+(or `-Sim <simulator>`, or several: `-Sim opcua-mes,enip-logix`).
+
+Then:
+
+1. Open the gateway at http://localhost:5990, sign in to Fuuz and pair it as **`sims-gateway`** (only once).
+2. Open a simulator's page. Its **Connect to Fuuz** steps link to its Fuuz package, the role to give yourself and
+   its dashboard.
+
+Run the installer again to update. `-Status` / `--status` shows what is running, `-Reset` / `--reset` starts a
+simulator over, and `-Sim all -Uninstall -RemoveData -RemoveImages` / `all --uninstall --remove-data
+--remove-images` removes everything.
+
+## The simulators
+
+| Simulator | What it is | Why use it | Fuuz package |
+|---|---|---|---|
+| `opcua-food-plant` | A fluid-milk dairy on OPC UA: silos, an HTST pasteurizer (a food-safety CCP), a PackML filling line, CIP, refrigeration, utilities. 173 tags | The everyday OPC UA plant: subscriptions, OEE, label printing off the filler. Bootcamp courses 1, 4 and 11 | Plant Sim OPC UA Food Plant |
+| `opcua-mes` | An on-premise MES over OPC UA: jobs on four work centers | Pull jobs and counts from an MES, calculate OEE, buffer through a network cut. Bootcamp courses 2, 7 and 9 | Plant Sim OPC UA MES |
+| `opcua-aerospace` | An AS9100 aerostructures plant: composite cleanroom, autoclaves, 5-axis machining, C-scan, CMM, serialized traceability | Regulated, serialized manufacturing with first-article inspection and NCRs | Plant Sim Aerospace Plant |
+| `coil-line` | A steel service center: roll-forming, cut-to-length and slitting lines with coils, jobs and shifts | Discrete metals processing with jobs, coils, cut lines and line coupling | Plant Sim Coil Line |
+| `ecoat-line` | A nine-tank pretreatment and e-coat dip line with hoists and a cure oven | Process and batch data from a paint shop | Plant Sim E-coat Line |
+| `enip-logix` | An Allen-Bradley ControlLogix 5580 on EtherNet/IP: tags, UDTs, program-scoped tags | Read and write a Rockwell PLC both ways. Bootcamp course 5 | Plant Sim ControlLogix EtherNet-IP |
+| `enip-cheese` | A cheese make room run by one ControlLogix | A whole process behind one Rockwell controller, with alarms to notify on. Bootcamp course 8 | Plant Sim Cheese Plant |
+| `s7-siemens` | Siemens S7-1500, S7-1200 and S7-300 CPUs on S7comm, with the CPU's OPC UA server | Connect to Siemens PLCs with an S7 driver or over OPC UA | Plant Sim Siemens S7 (OPC UA) |
+| `omron-nx` | An Omron NX / NJ / CP2E flow wrapper cell with checkweigher and reject gate (OPC UA + Modbus TCP) | Packaging machine data from Omron controllers | Plant Sim Omron Flow Wrapper |
+| `modbus-distillery` | A Kentucky bourbon distillery on one Modbus TCP PLC, grain mill to bottling | A full process plant on plain Modbus registers | Plant Sim Distillery |
+| `modbus-energy` | Energy meters and a drive with the vendors' own register maps | Energy monitoring and drive data over Modbus | Plant Sim Energy (Meters + Drive) |
+| `modbus-fanuc-robot` | A FANUC R-30iB Plus robot controller (SNPX, Modbus TCP) running pick-and-place | Robot status, UOP signals and alarms | Plant Sim FANUC Robot (Modbus TCP) |
+| `bms-building` | A two-floor office and light-assembly building: air handlers, zones, plant, lighting, meters (Modbus TCP + OPC UA) | Building and facilities data next to production | Plant Sim Building Management |
+| `ai-datacenter` | An AI pod: 4 liquid-cooled NVIDIA GB200 NVL72 racks, CDUs, CRAHs, UPS and PUE | Data center power and cooling, where one failure shows everywhere | Plant Sim AI Data Center |
+| `mqtt-factory` | A factory of 10 devices publishing Sparkplug B, UNS JSON and VDA 5050 | MQTT, Sparkplug B and a Unified Namespace. Bootcamp course 6 | Plant Sim MQTT Factory |
+| `mqtt-auto-plant` | A vehicle assembly plant feeding a UNS and Sparkplug B from its own broker | An OEM-style Unified Namespace with andon, line states and VINs | Plant Sim Auto Assembly Plant |
+| `mqtt-amr-fleet` | Ten autonomous mobile robots (VDA 5050 over MQTT) and their fleet manager's REST API | Intralogistics: robot state, missions and fleet KPIs | Plant Sim AMR Fleet |
+| `mtconnect-cnc` | CNC machines served as MTConnect agents | Machine monitoring on MTConnect, which Fuuz reads with flows | Plant Sim MTConnect CNCs |
+| `openprotocol-torque` | A wheel-hub fastening station: a nutrunner on an Open Protocol torque controller | Bolt-by-bolt torque traceability tied to the VIN | Plant Sim Torque Station (Open Protocol) |
+| `i3x-packaging` | A CESMII i3X 1.0 server over a bottling and packaging line | Contextualized data from an i3X platform: types, hierarchy, relationships | Plant Sim i3X Packaging Line |
+| `historian` | A QuestDB historian holding four weeks of history from three of the plants | Read history from and write values to an on-premise historian. Bootcamp course 4 | Plant Sim Historian |
+| `zpl-printer` | A 4-inch industrial thermal label printer on raw TCP 9100 that shows what it printed | Design and print labels from Fuuz. Bootcamp course 1 | Plant Sim Labels |
+| `sap-ecc` | SAP ECC 6.0 with real BAPI and RFC interfaces and persistent data | ERP integration over BAPIs: orders, confirmations, goods movements | Plant Sim SAP ECC |
+| `sap-s4hana` | On-premise S/4HANA over SAP Gateway: the released `API_*` OData services, with embedded EWM | Push and pull orders and confirmations with S/4HANA. Bootcamp courses 3 and 11 | Plant Sim SAP S/4HANA |
+| `sap-odata-mock` | An ECC with SAP Gateway serving production orders over OData V2 | The SAP OData path in Fuuz without an SAP system | none (use the SAP flows) |
+
+Each simulator's page (its Connect to Fuuz steps, tags, alarms and scenarios) opens at `http://localhost:<port>`
+once it is installed; the installer prints each address.
+
+## Support
+
+Fuuz: https://www.fuuz.com. These simulators are for development, demos and training, not for production use.

@@ -115,6 +115,18 @@ jobs:
             echo "::error::Not pullable without signing in:$missing. Make each package public (ghcr.io package settings → Change visibility) and run this job again."
             exit 1
           fi
+      # the public repo's front page and its Fuuz Marketplace manifest: the marketplace reads both from the default
+      # branch and at each release tag, so they are committed there before the release (and its tag) is created
+      - name: Update the public repo's README and marketplace manifest
+        env:
+          GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
+        run: |
+          for f in README.md fuuz.marketplace.json; do
+            sha="$(gh api "repos/$RELEASE_REPO/contents/$f" --jq .sha 2>/dev/null || true)"
+            args=(-f message="$f for v${{ needs.plan.outputs.version }}" -f content="$(base64 -w0 "sims/install/dist/$f")")
+            [ -n "$sha" ] && args+=(-f sha="$sha")
+            gh api -X PUT "repos/$RELEASE_REPO/contents/$f" "${args[@]}" --jq '.commit.sha'
+          done
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}

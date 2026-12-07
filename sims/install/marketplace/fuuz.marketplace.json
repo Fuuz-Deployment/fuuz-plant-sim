@@ -1,0 +1,15 @@
+{
+  "$schema": "https://marketplace.fuuz.com/schema/fuuz.marketplace.v1.json",
+  "schemaVersion": 1,
+  "id": "plant-simulators",
+  "name": "Fuuz Plant Simulators",
+  "type": "tool",
+  "tagline": "25 realistic plant machines and business systems (OPC UA, EtherNet/IP, Modbus, S7, MQTT, MTConnect, SAP) in Docker on your computer, on one Fuuz gateway.",
+  "categories": ["Manufacturing", "Developer tools"],
+  "hosting": {
+    "cloud":  { "supported": false, "minVersion": "", "notes": "" },
+    "onprem": { "supported": false, "minVersion": "", "notes": "" },
+    "edge":   { "supported": true,  "minVersion": "", "notes": "Runs on any Windows, macOS or Linux computer with Docker; connects to Fuuz Cloud or On-premise through the Fuuz device gateway it installs" }
+  },
+  "dependsOn": []
+}

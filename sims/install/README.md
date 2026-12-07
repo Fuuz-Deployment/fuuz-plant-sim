@@ -10,7 +10,7 @@ simulator installed after that is read through it.
 
 | | Windows 10 / 11 | macOS | Linux |
 |---|---|---|---|
-| Easiest | double-click `Install-<simulator>.cmd` (e.g. `Install-ControlLogix.cmd`) | paste the one-liner in Terminal | paste the one-liner |
+| Easiest | double-click `Install-<simulator>.cmd` (e.g. `Install-ControlLogix.cmd`), or `Install-AllSimulators.cmd` for every one | paste the one-liner in Terminal | paste the one-liner |
 | One-liner | `& ([scriptblock]::Create((irm <base>/install.ps1))) -Sim enip-logix` (PowerShell) | `curl -fsSL <base>/install.sh \| bash -s -- enip-logix` | same as macOS |
 
 Then the browser opens `http://localhost:<ui port>/#connect`:
@@ -30,6 +30,8 @@ Nothing here signs in to Fuuz or holds a token: the password goes to the gateway
 | Windows (`install.ps1`) | macOS / Linux (`install.sh`) | Does |
 |---|---|---|
 | `-Sim <sim>` | `<sim>` | install or update a simulator (and the gateway / broker it needs, if they are not running) |
+| `-Sim all` | `all` | install or update every simulator, one after the other, then open the gateway to pair it once (16 GB memory recommended; a simulator that does not answer is listed at the end and the others go on) |
+| `-Sim <sim>,<sim>` | `<sim>,<sim>` | install or update the simulators named |
 | `-Sim <sim> -Reset` | `<sim> --reset` | back to its first-start settings (its volumes are recreated); the gateway stays paired |
 | `-Sim all -Reset` | `all --reset` | every installed simulator back to first start: a learner's "start over" on the PC |
 | `-Sim gateway -Reset` | `gateway --reset` | forget the gateway's pairing, queue and proxy settings (asks first); pair it again in Fuuz |
@@ -81,8 +83,9 @@ and every host port the simulator, gateway or broker publishes (unless it is alr
 |---|---|
 | `install.ps1`, `install.sh` | the installers; the simulator tables (`$Sims`, `SIMS`) list each simulator's id, title, UI port, host ports, the short name of its `Install-<short>.cmd`, what it needs (`broker`) and, for the two without a Connect page, its health and open paths |
 | `from-dev.mjs` | `node install/from-dev.mjs [sim …]` writes `apps/<sim>/install/docker-compose.yml` from the app's development compose (images only, `fuuz-sim-<sim>`, the `FUUZ_*` Connect settings, brokers configured inline) and prints the table lines for both installers. The two hand-written ones are `enip-logix` and `bms-building`. |
-| `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `gateway.compose.yml`, `broker.compose.yml`, `<sim>.compose.yml` and `Install-<short>.cmd` per simulator, and each sim's Fuuz package from `packages/`. Checks the two tables agree, every compose joins the shared gateway and the gateway image stays `:latest`. `--images` lists what the release builds. `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
+| `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `gateway.compose.yml`, `broker.compose.yml`, `<sim>.compose.yml` and `Install-<short>.cmd` per simulator, `Install-AllSimulators.cmd`, the public README and marketplace manifest, and each sim's Fuuz package from `packages/`. Checks the two tables agree, every compose joins the shared gateway and the gateway image stays `:latest`. `--images` lists what the release builds. `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
 | `packages/` | the Fuuz package exports the release ships (`<name>@<version>.fuuz`, built for `sims-gateway`) |
+| `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `plant-simulators`, Edge). `build.mjs` checks every simulator is in the README's table; the release workflow commits both to the public repo before it creates the release |
 | `../gateway/install/docker-compose.yml` | the shared gateway stack |
 | `../broker/install/docker-compose.yml` | the shared MQTT broker |
 
@@ -94,10 +97,11 @@ Installed to `%LOCALAPPDATA%\FuuzSims\<sim | gateway | broker>` (Windows) or `~/
 1. If it keeps a database that grows (a historian, a time-series store), give that service the label
    `fuuz.sims.database-volumes: <volume>[,<volume>]` and a retention (a TTL) so it stays bounded; `-WipeData` and
    `-Status` find it by the label.
-2. Add it to `META` in `from-dev.mjs` (title, short name, Fuuz package and dashboard screen) and run
+2. Add a row for it to the table in `marketplace/README.md` (what it is, why use it, its Fuuz package).
+3. Add it to `META` in `from-dev.mjs` (title, short name, Fuuz package and dashboard screen) and run
    `node install/from-dev.mjs <sim>`; review the compose it writes.
-3. Paste the printed lines into `$Sims` in `install.ps1` and `SIMS` in `install.sh`.
-4. Bind the Fuuz package's devices to `sims-gateway`.
+4. Paste the printed lines into `$Sims` in `install.ps1` and `SIMS` in `install.sh`.
+5. Bind the Fuuz package's devices to `sims-gateway`.
 
 ## Ports
 
