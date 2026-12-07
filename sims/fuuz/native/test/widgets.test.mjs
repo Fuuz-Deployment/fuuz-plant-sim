@@ -53,7 +53,7 @@ test('lamp, progress bar', async () => {
   assert.match(await run(lampPill(row('l'), { on: 'Open', off: 'Shut' }), rows([{ id: 'l', num: 1 }])), /Open/);
   assert.match(await run(lampPill(row('l'), { on: 'Open', off: 'Shut' }), rows([{ id: 'l', num: 0 }])), /Shut/);
   const bar = await run(progressBar(row('p'), { min: 0, max: 9, unit: '%', dp: 2 }), rows([{ id: 'p', num: 5.75, updated: '10:00:00' }]));
-  assert.match(bar, /5\.75/); assert.match(bar, /scale 0–9 %/); assert.match(bar, /width='255\.6'/);
+  assert.match(bar, /5\.75/); assert.match(bar, /scale 0–9 %/); assert.match(bar, /width='191\.7'/);   /* 5.75 of 0-9 on a 300-wide bar */
 });
 
 test('bit grid: alarm bits red when on, others green, off gray', async () => {

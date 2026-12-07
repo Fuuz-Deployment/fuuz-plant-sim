@@ -45,7 +45,7 @@ export function statusPill({ text, color }) {
   $t := ${text};
   $c0 := ${color};
   $c := $exists($c0) and $c0 != "" ? $c0 : $kw($t);
-  ${svgOpen(320, 40)} & ${pillExpr('$t', '$c', '1', '3', 15)} & "</svg>"
+  ${svgOpen(220, 30)} & ${pillExpr('$t', '$c', '1', '1', 13)} & "</svg>"
 )`;
 }
 /* the pill for a value row: label from the map (row.state), color from the layout map, else the kit's words */
@@ -69,11 +69,11 @@ export function progressBar(rowExpr, { min = 0, max = 100, unit = '', dp = 1 }) 
   $n := $r.num;
   $has := $type($n) = "number";
   $p := $has ? ($n < ${min} ? 0 : ($n > ${max} ? 100 : 100 * ($n - ${min}) / ${(max - min) || 1})) : 0;
-  ${svgOpen(400, 76)}
+  ${svgOpen(300, 76)}
   & "<text x='0' y='26' font-size='26' fill='currentColor'>" & ($has ? $formatNumber($n, ${q(pic)}) : "—") & "<tspan font-size='14' fill-opacity='0.7' dx='4'>${unit}</tspan></text>"
-  & "<rect x='0' y='40' width='${isPct ? 340 : 400}' height='10' rx='5' fill='currentColor' fill-opacity='0.12'/>"
-  & "<rect x='0' y='40' width='" & $formatNumber($p * ${isPct ? 3.4 : 4}, "0.0") & "' height='10' rx='5' fill='${TONES.info}'/>"
-  ${isPct ? `& "<text x='400' y='49' text-anchor='end' font-size='13' font-weight='600' fill='currentColor'>" & ($has ? $formatNumber($p, "0") & " %" : "") & "</text>"` : ''}
+  & "<rect x='0' y='40' width='${isPct ? 250 : 300}' height='10' rx='5' fill='currentColor' fill-opacity='0.12'/>"
+  & "<rect x='0' y='40' width='" & $formatNumber($p * ${isPct ? 2.5 : 3}, "0.0") & "' height='10' rx='5' fill='${TONES.info}'/>"
+  ${isPct ? `& "<text x='300' y='49' text-anchor='end' font-size='13' font-weight='600' fill='currentColor'>" & ($has ? $formatNumber($p, "0") & " %" : "") & "</text>"` : ''}
   & "<text x='0' y='70' font-size='12' fill='currentColor' fill-opacity='0.65'>" & $x(${q(scale ? scale + ' · ' : '')} & ($exists($r) ? "updated " & $r.updated : "waiting for data")) & "</text>"
   & "</svg>"
 )`;

@@ -12,8 +12,11 @@ const arr = v => `$type(${v}) = "array" ? ${v} : ($exists(${v}) ? [${v}] : [])`;
    expression for the live value, which carries a series that has not changed inside the window across it */
 export function multiTrendTransform({ rows, series, spanS = 120, H = 240, W = 960, min = null, max = null }) {
   /* the SVG element sizes a chart from its viewBox ratio at the element's height, so W should match the card width */
-  const L = 52, R = 12, T = 12, B = 26;
-  const ser = JSON.stringify(series.map(s => ({ key: s.key, label: s.label, color: s.color, dash: s.dash || '', step: !!s.step, area: !!s.area })));
+  /* two or more series: the legend gets its own band above the plot, each entry spaced by its label's length */
+  const L = 52, R = 12, T = series.length > 1 ? 30 : 12, B = 26;
+  let lx = L + 8;
+  const ser = JSON.stringify(series.map(s => { const x = lx; lx += 40 + String(s.label || s.key).length * 7;
+    return { key: s.key, label: s.label, color: s.color, dash: s.dash || '', step: !!s.step, area: !!s.area, lx: x }; }));
   const cur = series.map(s => `"${s.key}": ${s.current || 'null'}`).join(', ');
   return `(
   $all := $filter(${rows}, function($e) { $type($e.ms) = "number" });
@@ -82,7 +85,7 @@ export function multiTrendTransform({ rows, series, spanS = 120, H = 240, W = 96
   $xs := $join($map([0..3], function($g) {
     "<text x='" & $n(${L} + ${W - L - R} * $g / 3) & "' y='${H - 6}' text-anchor='middle' font-size='12' fill='currentColor' fill-opacity='0.72'>" & ($g = 3 ? "now" : "-" & $string($round(($span / 1000) * (1 - $g / 3))) & "s") & "</text>" }));
   $legend := $count($S) < 2 ? "" : $join($map($S, function($s, $i) {
-    "<line x1='" & $string(${L + 8} + $i * 150) & "' x2='" & $string(${L + 30} + $i * 150) & "' y1='${T + 6}' y2='${T + 6}' stroke='" & $s.color & "' stroke-width='2'" & ($s.dash ? " stroke-dasharray='" & $s.dash & "'" : "") & "/><text x='" & $string(${L + 36} + $i * 150) & "' y='${T + 10}' font-size='12' fill='currentColor' fill-opacity='0.85'>" & $s.label & "</text>" }));
+    "<line x1='" & $string($s.lx) & "' x2='" & $string($s.lx + 22) & "' y1='10' y2='10' stroke='" & $s.color & "' stroke-width='2'" & ($s.dash ? " stroke-dasharray='" & $s.dash & "'" : "") & "/><text x='" & $string($s.lx + 28) & "' y='14' font-size='12' fill='currentColor' fill-opacity='0.85'>" & $s.label & "</text>" }));
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${W} ${H}' preserveAspectRatio='none' width='100%' height='100%' style='display:block;width:100%;height:100%;font-family:Roboto,Helvetica Neue,Arial,sans-serif'>"
   & $grid & "<line x1='${L}' x2='${W - R}' y1='${H - B}' y2='${H - B}' stroke='currentColor' stroke-opacity='0.45' stroke-width='1' vector-effect='non-scaling-stroke'/>" & $xs
   & ($paths = "" ? "<text x='${(W + L) / 2}' y='${H / 2}' text-anchor='middle' font-size='13' fill='currentColor' fill-opacity='0.72'>Waiting for data</text>" : $paths) & $legend

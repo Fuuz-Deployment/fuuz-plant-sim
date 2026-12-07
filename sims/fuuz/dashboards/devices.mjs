@@ -57,8 +57,7 @@ export const DEVICES = [
       { title: 'Pasteuriser and CIP', cols: 'g4', widgets: [
         { type: 'lamp', key: 'HTST_ForwardFlow', label: 'HTST forward flow', on: 'Forward flow', off: 'No flow', color: GREEN },
         { type: 'lamp', key: 'HTST_Divert', label: 'HTST divert valve', on: 'Diverting', off: 'Closed', color: RED },
-        { type: 'kpi', key: 'CIP_PhaseHold', label: 'CIP phase hold', unit: 's' },
-        { type: 'kpi', key: 'SILO1_Level', label: 'Silo 1 level', unit: '%', dp: 1 } ] },
+        { type: 'kpi', key: 'CIP_PhaseHold', label: 'CIP phase hold', unit: 's' } ] },
       { title: 'Trends', cols: 'g2', widgets: [
         { type: 'trend', label: 'Temperatures', unit: '°C', series: [{ key: 'RCV_MilkTemp', label: 'Raw milk', color: TEAL }, { key: 'COLD_RoomTemp', label: 'Cold room', color: BLUE }] },
         { type: 'trend', label: 'Checkweigher', unit: 'g', series: [{ key: 'CW_ActualWeight', label: 'Actual weight', color: PURPLE }] },
@@ -211,7 +210,7 @@ function mtc(key, deviceId, screenId, screen, route, title, subtitle, chips, gau
   };
 }
 const HAAS = (max) => [
-  { type: 'gauge', key: 'v:SpindleSpeed', label: 'Spindle speed', unit: 'rpm', min: 0, max, dp: 0, bands: [[0, TEAL], [Math.round(max * 0.85), AMBER], [Math.round(max * 0.95), RED]] }, { type: 'gauge', key: 'v:SpindleSpeedOverride', label: 'Spindle override', unit: '%', min: 0, max: 200, dp: 0, bands: [[0, AMBER], [80, TEAL], [120, AMBER], [150, RED]] },
+  { type: 'gauge', key: 'v:SpindleSpeed', label: 'Spindle speed', unit: 'rpm', min: 0, max: Math.round(max * 1.1 / 100) * 100, dp: 0, bands: [[0, TEAL], [Math.round(max * 0.85), AMBER], [max, RED]] }, { type: 'gauge', key: 'v:SpindleSpeedOverride', label: 'Spindle override', unit: '%', min: 0, max: 200, dp: 0, bands: [[0, AMBER], [80, TEAL], [120, AMBER], [150, RED]] },
   { type: 'gauge', key: 'v:FeedrateOverride', label: 'Feed override', unit: '%', min: 0, max: 200, dp: 0, bands: [[0, AMBER], [80, TEAL], [120, AMBER], [150, RED]] }, { type: 'kpi', key: 'v:ThisCycle', label: 'This cycle', unit: 's' }];
 const HAAS_TRENDS = [
   { type: 'trend', label: 'Spindle', series: [{ key: 'v:SpindleSpeed', label: 'Speed rpm', color: TEAL }] },

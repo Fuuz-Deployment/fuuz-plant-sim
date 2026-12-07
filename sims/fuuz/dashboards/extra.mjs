@@ -262,7 +262,7 @@ const TORQUE = {
    REAL / UDINT lower word first (CDAB). Blocks: tools/fuuz-wire-omron.mjs (OMRON_BLOCKS). ───────────────────────── */
 const OMRON_STATE = { 0: ['Stopped', GREY], 1: ['Running', GREEN], 2: ['Starved', AMBER], 3: ['Blocked', AMBER], 4: ['Faulted', RED], 5: ['Film splice', BLUE] };
 const OMRON_ALARMS = ['E-stop', 'Guard door open', 'Infeed jam', 'Registration mark lost', 'Jaw temperature low', 'Consecutive rejects', 'Film reel low', 'Air pressure low',
-  'bit 8', 'bit 9', 'bit 10', 'bit 11', 'bit 12', 'bit 13', 'Controller minor fault', 'Controller major fault'];
+  '', '', '', '', '', '' /* bits 8-13 spare */, 'Controller minor fault', 'Controller major fault'];
 const OMRON_CODES = { 0: ['No alarm', GREEN], 1: ['E-stop', RED], 2: ['Guard door open', RED], 101: ['Infeed jam', RED], 102: ['Registration mark lost', RED], 103: ['Jaw temperature low', AMBER],
   104: ['Consecutive rejects', AMBER], 201: ['Film reel low', AMBER], 203: ['Air pressure low', AMBER], 900: ['Controller major fault', RED], 901: ['Controller minor fault', AMBER] };
 const ONOFF = { true: ['On', GREEN], false: ['Off', GREY] };
