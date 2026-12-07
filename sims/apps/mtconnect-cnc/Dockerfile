@@ -3,7 +3,9 @@
 # Build context is sims/:
 #   docker build -f apps/mtconnect-cnc/Dockerfile -t plant-sim/mtconnect-cnc:0.1.0 .
 
-FROM node:22-alpine AS build
+# build on the runner's own platform: the output is plain JS (prebuilt native addons ship for every arch), and
+# running npm and vite under QEMU for arm64 crashes with "Illegal instruction"
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /sims
 COPY . .
 RUN npm ci --no-audit --no-fund \

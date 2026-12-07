@@ -3,7 +3,9 @@
 # The broker is a separate service (eclipse-mosquitto) in docker-compose.yml. The Sparkplug / UNS
 # layer is imported from apps/mqtt-factory, so its src and proto are copied too.
 
-FROM node:22-alpine AS build
+# build on the runner's own platform: the output is plain JS (prebuilt native addons ship for every arch), and
+# running npm and vite under QEMU for arm64 crashes with "Illegal instruction"
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /sims
 COPY . .
 RUN rm -rf apps/mqtt-factory/mosquitto/certs \

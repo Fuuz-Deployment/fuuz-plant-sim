@@ -3,7 +3,9 @@
 # The compose file does this for you. The ZPL renderer is the app's own copy (src/render.mjs, kept identical
 # to fuuz/labels/lib/render.mjs by test/render-sync.test.mjs), so the image needs nothing outside this app.
 
-FROM node:22-alpine AS build
+# build on the runner's own platform: the output is plain JS (prebuilt native addons ship for every arch), and
+# running npm and vite under QEMU for arm64 crashes with "Illegal instruction"
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /sims
 COPY . .
 RUN npm ci --no-audit --no-fund \

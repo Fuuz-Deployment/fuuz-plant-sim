@@ -3,7 +3,9 @@
 #   docker build -f apps/sap-odata-mock/Dockerfile -t plant-sim/sap-odata-mock:0.1.0 .
 # The compose file does this for you.
 
-FROM node:22-alpine AS build
+# build on the runner's own platform: the output is plain JS (prebuilt native addons ship for every arch), and
+# running npm and vite under QEMU for arm64 crashes with "Illegal instruction"
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /sims
 # the ECC engine (seed + BAPIs) makes the data; it has no npm dependencies of its own
 COPY apps/sap-ecc/src ./apps/sap-ecc/src
