@@ -1,0 +1,35 @@
+{
+  "$comment": "Ready-made sets of simulators: their titles and descriptions. Which simulators are in a bundle is in each simulator's descriptor (apps/<sim>/install/sim.json, \"bundles\"), so adding a simulator to a bundle touches only that simulator. build.mjs writes the release's catalog.json, sims.txt and bundles.txt from both.",
+  "bundles": [
+    {
+      "id": "bootcamp-301",
+      "title": "Bootcamp 301",
+      "description": "Everything the Fuuz Bootcamp 301 integration courses use: labels, OEE, ERP push and pull, historian, PLC read and write, MQTT mapping, notifications and store and forward."
+    },
+    {
+      "id": "discrete",
+      "title": "Discrete manufacturing and MES",
+      "description": "Machining, robots, fastening, assembly and an MES: jobs, counts, OEE and traceability on a discrete line."
+    },
+    {
+      "id": "process",
+      "title": "Process and batch",
+      "description": "Food, dairy, cheese, distilling, painting and packaging: batches, CIP, recipes, quality checks and a historian."
+    },
+    {
+      "id": "protocols",
+      "title": "Protocols starter",
+      "description": "One simulator for each common plant protocol: OPC UA, EtherNet/IP, Modbus TCP, Siemens S7, MQTT and Sparkplug B, MTConnect, Open Protocol and CESMII i3X."
+    },
+    {
+      "id": "business",
+      "title": "Business systems",
+      "description": "SAP ECC (BAPI), SAP S/4HANA and SAP Gateway OData, with an MES to connect them to."
+    },
+    {
+      "id": "facilities",
+      "title": "Facilities and energy",
+      "description": "A building management system, an AI data center pod and energy meters: utilities, power and cooling next to production."
+    }
+  ]
+}

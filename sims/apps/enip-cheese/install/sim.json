@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "enip-cheese",
+  "title": "Cheese plant (ControlLogix EtherNet/IP)",
+  "ui": 7092,
+  "ports": [
+    7092,
+    44892
+  ],
+  "short": "CheesePlant",
+  "needs": [],
+  "bundles": [
+    "bootcamp-301",
+    "process"
+  ]
+}

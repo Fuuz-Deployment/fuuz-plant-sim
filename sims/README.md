@@ -4,8 +4,9 @@ Small simulators that each act like one kind of real equipment, on its native pr
 in its own container, with a configuration UI. Plan and decisions: [PLAN.md](PLAN.md). Per-app
 protocol research: `apps/<app>/PROTOCOL.md`.
 
-**Status (wave 0 done):** the shared core, the config UI, the template app, workspace, Docker and
-the plant-floor network. The seven protocol apps come in waves 1 and 2.
+**What each simulator is and why to use it:** [install/marketplace/README.md](install/marketplace/README.md) (also the
+front page of the public installer repo and the Fuuz Marketplace listing). Installing them on a customer's computer:
+[install/README.md](install/README.md). Their Fuuz packages: [fuuz/README.md](fuuz/README.md).
 
 | Folder | What |
 |---|---|
@@ -35,7 +36,7 @@ cp .env.example .env
 docker compose --profile template up -d --build     # template on http://localhost:7090
 ```
 `docker compose up -d --build` (no profile) starts every app in the root compose, including the coil and e-coat
-process lines (published images `ghcr.io/csfuuz/plant-sim-coil-line` / `-ecoat-line`, pinned in their compose files
+process lines (published images `ghcr.io/fuuz-deployment/plant-sim-coil-line` / `-ecoat-line`, pinned in their compose files
 until the app source is on this branch; UIs on 7131 / 7132) and the SAP OData mock (http://localhost:8122/health).
 
 **Windows.** The compose files use no bind mounts (broker configs and the portal page are copied into local images),

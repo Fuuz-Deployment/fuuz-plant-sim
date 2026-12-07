@@ -79,8 +79,9 @@ test('sample: contiguous sequences, next / first / last, OUT_OF_RANGE, the 333 r
   assert.equal(oor.status, 400);
   assert.equal(oor.xml.MTConnectError.Errors.Error[0].errorCode, 'OUT_OF_RANGE');
   assert.equal((await get(A() + '/sample?count=0')).status, 400);
-  /* current?at= inside the buffer */
-  const at = +h.firstSequence + 5;
+  /* current?at= inside the buffer: near its newest end, read fresh, as the oldest entries keep being evicted (a slow
+     runner took long enough between reading h and asking that firstSequence + 5 had already left the ring) */
+  const at = +header((await current()).xml).lastSequence - 5;
   const atDoc = await get(A() + '/current?at=' + at);
   assert.equal(atDoc.status, 200);
   assert.ok(observations(atDoc.xml).every(o => o.seq <= at));

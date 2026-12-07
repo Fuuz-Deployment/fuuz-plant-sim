@@ -14,7 +14,7 @@ name: fuuz-sim-bms-building
 
 services:
   bms-building:
-    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-bms-building:0.3.0}
+    image: ${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-bms-building:0.3.0}
     pull_policy: missing
     restart: unless-stopped
     hostname: acme-cmh-b1-bas01

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "historian",
+  "title": "Plant historian (QuestDB)",
+  "ui": 9124,
+  "ports": [
+    9124,
+    8824,
+    9224,
+    7124,
+    7127
+  ],
+  "short": "Historian",
+  "needs": [],
+  "bundles": [
+    "bootcamp-301",
+    "process"
+  ],
+  "health": "/",
+  "open": "/"
+}

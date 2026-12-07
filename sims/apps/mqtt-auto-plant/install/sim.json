@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "mqtt-auto-plant",
+  "title": "Automotive assembly plant (MQTT)",
+  "ui": 7094,
+  "ports": [
+    1885,
+    7094
+  ],
+  "short": "AutoPlant",
+  "needs": [],
+  "bundles": [
+    "discrete"
+  ]
+}

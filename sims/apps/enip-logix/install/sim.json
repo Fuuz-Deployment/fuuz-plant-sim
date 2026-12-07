@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "enip-logix",
+  "title": "Allen-Bradley ControlLogix (EtherNet/IP)",
+  "ui": 7031,
+  "ports": [
+    7031,
+    7032,
+    44818,
+    44819
+  ],
+  "short": "ControlLogix",
+  "needs": [],
+  "bundles": [
+    "bootcamp-301",
+    "protocols"
+  ]
+}

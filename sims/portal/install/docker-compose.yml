@@ -1,0 +1,43 @@
+# The launch panel: what the installer (sims/install) runs on a customer's computer, next to the shared gateway.
+# One page at http://localhost:7990 that lists every simulator of the release, shows the installed ones live, and
+# installs, removes and updates them (panel.mjs). Images only, nothing to build.
+#
+# It drives Docker through the engine's socket, so it binds to this computer only (127.0.0.1) and answers only
+# requests addressed to localhost (no other site can drive it from your browser). SIMS_BIND=0.0.0.0 opens it to the
+# network: anyone who reaches the port can then install and remove simulators.
+#
+# SIMS_RELEASE_BASE is where it reads catalog.json (the simulators, bundles and the current version) and the
+# simulators' compose files: the release the installer came from.
+
+name: fuuz-sims-panel
+
+services:
+  panel:
+    image: ${PANEL_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-panel:0.3.0}
+    pull_policy: missing
+    hostname: sims-panel
+    environment:
+      SIMS_RELEASE_BASE: ${SIMS_RELEASE_BASE:-https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download}
+      PANEL_UPSTREAM: host.docker.internal        # where the simulators' published ports are, seen from this container
+      GATEWAY_PORT: ${GATEWAY_PORT:-5990}
+      PANEL_PORT: ${PANEL_PORT:-7990}
+    ports:
+      - "${SIMS_BIND:-127.0.0.1}:${PANEL_PORT:-7990}:7990"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # the Docker engine it installs and removes simulators on
+      - panel-data:/data                            # the compose files of what it installed
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks:
+      plant-floor: { ipv4_address: 172.30.0.239 }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7990/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  panel-data:
+
+networks:
+  plant-floor: { external: true }

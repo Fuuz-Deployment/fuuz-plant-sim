@@ -26,7 +26,7 @@ x-fuuz: &fuuz
 
 services:
   opcua-food-plant:
-    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-opcua-food-plant:0.3.0}
+    image: ${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-opcua-food-plant:0.3.0}
     pull_policy: missing
     hostname: opcua-food-plant
     environment:

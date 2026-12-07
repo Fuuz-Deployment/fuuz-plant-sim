@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "openprotocol-torque",
+  "title": "Torque controller (Open Protocol)",
+  "ui": 7101,
+  "ports": [
+    7101,
+    4545
+  ],
+  "short": "Torque",
+  "needs": [],
+  "bundles": [
+    "discrete",
+    "protocols"
+  ]
+}

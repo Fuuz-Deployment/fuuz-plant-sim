@@ -8,10 +8,14 @@
 #
 # Where it publishes is set in the repository's Actions variables, so moving to Fuuz-Marketplace is a
 # settings change (plus the defaults in sims/install, which the README lists):
-#   SIMS_RELEASE_REPO     the public repo the installers download from    (default csFuuz/fuuz-simulators)
-#   SIMS_IMAGE_OWNER      the ghcr.io account or org for the images        (default csfuuz)
+#   SIMS_RELEASE_REPO     the public repo the installers download from    (default Fuuz-Deployment/fuuz-simulators)
+#   SIMS_IMAGE_OWNER      the ghcr.io account or org for the images        (default fuuz-deployment)
+#   SIMS_REGISTRY_USER    the GitHub user SIMS_RELEASE_TOKEN belongs to     (default csFuuz); it must be able to
+#                         create packages in SIMS_IMAGE_OWNER (a member of that org, which allows members to
+#                         create container packages)
 # and one secret:
-#   SIMS_RELEASE_TOKEN    a token that can push packages to that ghcr.io owner and create releases in that repo
+#   SIMS_RELEASE_TOKEN    a token that can create releases in that repo, and push packages to that ghcr.io owner
+#                         when this repository is not in the owner's org (in it, GITHUB_TOKEN pushes the images)
 #                         (classic: write:packages + repo; fine-grained: Contents read/write on the repo, and
 #                         a classic token is still needed for ghcr.io packages)
 # A new image package starts private on ghcr.io: make it public once, in the package's settings.
@@ -28,14 +32,16 @@ on:
 
 permissions:
   contents: read
+  packages: write      # the images, with this workflow's own token, when this repository is in the image owner's org
 
 concurrency:
   group: sims-installer-release
   cancel-in-progress: false
 
 env:
-  RELEASE_REPO: ${{ vars.SIMS_RELEASE_REPO || 'csFuuz/fuuz-simulators' }}
-  IMAGE_OWNER: ${{ vars.SIMS_IMAGE_OWNER || 'csfuuz' }}
+  RELEASE_REPO: ${{ vars.SIMS_RELEASE_REPO || 'Fuuz-Deployment/fuuz-simulators' }}
+  IMAGE_OWNER: ${{ vars.SIMS_IMAGE_OWNER || 'fuuz-deployment' }}
+  REGISTRY_USER: ${{ vars.SIMS_REGISTRY_USER || 'csFuuz' }}
   VERSION: ${{ inputs.version || github.ref_name }}
 
 jobs:
@@ -69,8 +75,10 @@ jobs:
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ env.IMAGE_OWNER }}
-          password: ${{ secrets.SIMS_RELEASE_TOKEN }}
+          # in the image owner's org (Fuuz-Deployment) this workflow's own token can push the images; from anywhere
+          # else it takes SIMS_RELEASE_TOKEN of SIMS_REGISTRY_USER (expression == ignores case)
+          username: ${{ github.repository_owner == env.IMAGE_OWNER && github.actor || env.REGISTRY_USER }}
+          password: ${{ github.repository_owner == env.IMAGE_OWNER && secrets.GITHUB_TOKEN || secrets.SIMS_RELEASE_TOKEN }}
       - name: Image tags
         id: tags
         run: |
@@ -115,12 +123,24 @@ jobs:
             echo "::error::Not pullable without signing in:$missing. Make each package public (ghcr.io package settings → Change visibility) and run this job again."
             exit 1
           fi
+      # the public repo's front page and its Fuuz Marketplace manifest: the marketplace reads both from the default
+      # branch and at each release tag, so they are committed there before the release (and its tag) is created
+      - name: Update the public repo's README and marketplace manifest
+        env:
+          GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
+        run: |
+          for f in README.md fuuz.marketplace.json; do
+            sha="$(gh api "repos/$RELEASE_REPO/contents/$f" --jq .sha 2>/dev/null || true)"
+            args=(-f message="$f for v${{ needs.plan.outputs.version }}" -f content="$(base64 -w0 "sims/install/dist/$f")")
+            [ -n "$sha" ] && args+=(-f sha="$sha")
+            gh api -X PUT "repos/$RELEASE_REPO/contents/$f" "${args[@]}" --jq '.commit.sha'
+          done
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
         run: |
           tag="v${{ needs.plan.outputs.version }}"
-          notes="Simulators: $(node sims/install/build.mjs --list). They share one Fuuz gateway (gateway.compose.yml), installed with the first. Windows: download and double-click the Install-<simulator>.cmd file. macOS / Linux: see the README. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
+          notes="Simulators: $(node sims/install/build.mjs --list). They share one Fuuz gateway (gateway.compose.yml), installed with the first. Windows: download and double-click Install-Simulators.cmd to pick from a list (or Install-<bundle>Bundle.cmd, Install-<simulator>.cmd). The launch panel at http://localhost:7990 installs, removes and updates them afterwards. macOS / Linux: see the README. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
           if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
           else

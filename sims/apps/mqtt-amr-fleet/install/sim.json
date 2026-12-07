@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "mqtt-amr-fleet",
+  "title": "AMR fleet (VDA 5050 over MQTT)",
+  "ui": 7053,
+  "ports": [
+    7053,
+    8053
+  ],
+  "short": "AMRFleet",
+  "needs": [
+    "broker"
+  ],
+  "bundles": []
+}

@@ -66,7 +66,7 @@ services:
     restart: unless-stopped
 
   historian-feeder:
-    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-historian:0.3.0}
+    image: ${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-historian:0.3.0}
     pull_policy: missing
     hostname: historian-feeder
     environment:
@@ -90,7 +90,7 @@ services:
   # (~960 rows/s) into QuestDB table tag_raw, kept HF_TTL_HOURS (QuestDB TTL drops older hourly partitions).
   # Same image as the feeder, another entry point. Status on host 7127.
   historian-hf:
-    image: ${SIM_IMAGE:-ghcr.io/csfuuz/plant-sim-historian:0.3.0}
+    image: ${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-historian:0.3.0}
     pull_policy: missing
     hostname: historian-hf
     command: ["node", "src/hf-feeder.mjs"]

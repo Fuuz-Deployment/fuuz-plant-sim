@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "ai-datacenter",
+  "title": "AI data center (GB200 NVL72 pod)",
+  "ui": 7081,
+  "ports": [
+    7081,
+    5581,
+    9481,
+    9491,
+    8481,
+    6881
+  ],
+  "short": "AIDataCenter",
+  "needs": [],
+  "bundles": [
+    "facilities"
+  ]
+}

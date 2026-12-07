@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "opcua-aerospace",
+  "title": "Aerostructures plant (OPC UA)",
+  "ui": 7091,
+  "ports": [
+    7091,
+    4891
+  ],
+  "short": "Aerospace",
+  "needs": [],
+  "bundles": [
+    "discrete"
+  ]
+}

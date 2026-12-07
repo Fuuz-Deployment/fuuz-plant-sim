@@ -164,7 +164,9 @@
 
   /* launch view */
   .launch { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 10px; align-items: start; }
-  .launch .jobs { position: sticky; top: 112px; }
+  .launch > .jobs { position: sticky; top: 112px; }
+  .catalog a svg { width: 11px; height: 11px; vertical-align: -1px; }
+  .catalog td.r .btn + .btn { margin-left: 4px; }
   .jobs .job { border-top: 1px solid var(--border); padding: 8px 0; font-size: 12px; }
   .jobs .job:first-of-type { border-top: 0; }
   .jobs pre { margin: 6px 0 0; font: 11px/1.45 var(--mono); color: var(--text-2); background: var(--midnight); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; max-height: 140px; overflow: auto; white-space: pre-wrap; }
@@ -312,6 +314,7 @@ function schedule(sim) {
   /* back off; a container the launcher reports as not running is retried slowly */
   const c = launcher.containers[sim.service];
   const slow = launcher.state === 'ok' && (!c || c.state !== 'running');
+  if (launcher.mode === 'installed' && !c) { sim.retry = 0; return; }
   sim.retry = Math.min(sim.retry + 1, 6);
   clearTimeout(sim.timer);
   sim.timer = setTimeout(() => connect(sim), slow ? 15000 : Math.min(30000, 1500 * 2 ** (sim.retry - 1)));
@@ -372,29 +375,31 @@ function status(sim) {
   if (c && /running|restarting|created/.test(c.state)) { return { s: 'starting', label: c.state === 'running' ? 'Starting' : c.state }; }
   if (c) { return { s: 'idle', label: 'Exited' }; }
   if (sim.conn === 'connecting' && !sim.retry) { return { s: 'idle', label: 'Checking' }; }
-  return { s: 'idle', label: launcher.state === 'ok' ? 'Not started' : 'Offline' };
+  return { s: 'idle', label: launcher.state !== 'ok' ? 'Offline' : launcher.mode === 'installed' ? 'Not installed' : 'Not started' };
 }
 
 /* ── launcher ── */
 const token = () => localStorage.getItem('fuuzSimsLauncherToken') || '';
-async function pollLauncher() {
+async function pollLauncher(refresh = false) {
   try {
-    const r = await fetch('launcher/status', { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    const r = await fetch('launcher/status' + (refresh ? '?refresh=1' : ''), { cache: 'no-store', signal: AbortSignal.timeout(6000) });
     if (!r.ok) { throw new Error(); }
     const j = await r.json();
-    launcher = { state: j.docker?.ok === false ? 'nodocker' : 'ok', error: j.docker?.error, containers: j.containers || {}, jobs: j.jobs || [], mock: j.mock };
-  } catch { launcher = { state: 'off', containers: {}, jobs: launcher.jobs || [] }; }
+    launcher = { state: j.docker?.ok === false ? 'nodocker' : 'ok', error: j.docker?.error, containers: j.containers || {}, jobs: j.jobs || [], mock: j.mock,
+      mode: j.mode || 'dev', tokenRequired: j.tokenRequired !== false, release: j.release, rsims: j.sims || [], bundles: j.bundles || [], shared: j.shared || {}, updates: j.updates || 0 };
+  } catch { launcher = { state: 'off', containers: {}, jobs: launcher.jobs || [], mode: launcher.mode, tokenRequired: launcher.tokenRequired, rsims: launcher.rsims || [], bundles: launcher.bundles || [] }; }
   for (const sim of sims.values()) { const c = launcher.containers[sim.service]; if (c?.state === 'running' && !sim.ws && sim.conn !== 'live') { sim.retry = 0; clearTimeout(sim.timer); connect(sim); } }
   dirty(true);
 }
-async function launch(op, services) {
-  if (!token()) { askToken(); toast('Paste the launcher token first. launcher.mjs prints it when it starts.', true); return; }
+const OP_LABEL = { up: 'Launching', start: 'Starting', stop: 'Stopping', restart: 'Restarting', install: 'Installing', update: 'Updating', remove: 'Removing' };
+async function launch(op, services, opts = {}) {
+  if (launcher.tokenRequired !== false && !token()) { askToken(); toast('Paste the launcher token first. launcher.mjs prints it when it starts.', true); return; }
   try {
-    const r = await fetch(`launcher/${op}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-launcher-token': token() }, body: JSON.stringify({ services }) });
+    const r = await fetch(`launcher/${op}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-launcher-token': token() }, body: JSON.stringify({ services, sims: services, ...opts }) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) { localStorage.removeItem('fuuzSimsLauncherToken'); askToken(); toast('The launcher refused the token. Paste the current one.', true); return; }
     if (!r.ok) { toast(j.error || `Launcher answered ${r.status}`, true); return; }
-    toast(`${op === 'up' ? 'Launching' : op === 'stop' ? 'Stopping' : 'Restarting'} ${services.join(', ')}`);
+    toast(`${OP_LABEL[op] || op} ${services.join(', ')}${launcher.mode === 'installed' ? ': follow it under Jobs' : ''}`);
     pollLauncher(); setTimeout(pollLauncher, 2000);
   } catch { toast('The launcher is not answering.', true); }
 }
@@ -497,7 +502,9 @@ function renderTop() {
   const c = counts();
   $('#pulse').className = 'pulse' + (c.live ? '' : ' off');
   morph($('#liveText'), c.live ? `Live · ${c.live}<span class="long"> of ${c.total} simulators streaming</span>` : 'No simulator answering yet');
-  const tabs = [['overview', '#/', 'Overview', c.live], ['launch', '#/launch', 'Launch', catalog.filter(x => !x.support).length], ['services', '#/services', 'Platform services', others.length], ['mqtt', '#/mqtt', 'MQTT', mqtt.brokers.length]];
+  const tabs = [['overview', '#/', 'Overview', c.live], ['launch', '#/launch', launcher.updates ? 'Launch · updates' : 'Launch', catalog.filter(x => !x.support).length]];
+  if (others.length || launcher.mode !== 'installed') { tabs.push(['services', '#/services', 'Platform services', others.length]); }
+  if (mqtt.brokers.length || launcher.mode !== 'installed') { tabs.push(['mqtt', '#/mqtt', 'MQTT', mqtt.brokers.length]); }
   const devs = [...sims.values()].filter(s => s.conn === 'live');
   morph($('#tabs'), tabs.map(([v, h, l, n]) => `<a href="${h}" class="${route.view === v ? 'on' : ''}">${l}<span class="count">${n}</span></a>`).join('')
     + (route.view === 'device' && route.key ? `<a class="on" href="#/sim/${esc(route.key)}">${esc(route.key)}</a>` : ''));
@@ -548,6 +555,14 @@ function launcherButtons(sim, wide = false) {
   const c = launcher.containers[sim.service];
   const svcs = appServices(sim);
   const running = c && c.state === 'running';
+  if (launcher.state === 'ok' && launcher.mode === 'installed') {
+    const r = launcher.rsims.find(x => x.id === sim.service);
+    if (r && !r.installed) { return `<span class="sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">ports ${esc((r.ports || []).join(', '))}</span><span class="actions" style="margin-left:auto"><button class="btn go" data-launch="install" data-svcs="${esc(sim.service)}">Install</button></span>`; }
+    const upd = r?.update ? `<button class="btn violet" data-launch="update" data-svcs="${esc(sim.service)}" title="${esc(r.version)} → ${esc(r.latest)}">Update</button>` : '';
+    return running
+      ? `<span class="sub">${esc(c.status)}</span><span class="actions" style="margin-left:auto;display:flex;gap:6px">${upd}<button class="btn" data-launch="restart" data-svcs="${esc(sim.service)}">Restart</button><button class="btn danger" data-launch="stop" data-svcs="${esc(sim.service)}">Stop</button></span>`
+      : `<span class="sub">${c ? esc(c.status) : ''}</span><span class="actions" style="margin-left:auto;display:flex;gap:6px">${upd}<button class="btn go" data-launch="start" data-svcs="${esc(sim.service)}">Start</button></span>`;
+  }
   if (launcher.state === 'ok') {
     return running
       ? `<span class="sub">${esc(c.status)}</span><span class="actions" style="margin-left:auto;display:flex;gap:6px"><button class="btn" data-launch="restart" data-svcs="${esc(sim.service)}">Restart</button><button class="btn danger" data-launch="stop" data-svcs="${esc(sim.service)}">Stop</button></span>`
@@ -619,6 +634,7 @@ function deviceView() {
 }
 
 function launchView() {
+  if (launcher.mode === 'installed') { return installedView(); }
   const apps = [...new Set(catalog.map(c => c.app))];
   const q = $('#q').value.trim().toLowerCase();
   const offNotice = launcher.state === 'off'
@@ -648,6 +664,66 @@ function launchView() {
     <div class="panel jobs"><h3>Jobs<span class="sub">${launcher.state === 'ok' ? 'launcher connected' : 'launcher offline'}</span></h3>
       ${jobs.length ? jobs.map(j => `<div class="job"><div style="display:flex;gap:8px;align-items:center"><span class="badge ${j.state === 'ok' ? 's-running' : j.state === 'failed' ? 's-fault' : 's-starting'}">${esc(j.state)}</span><b style="font-weight:500">${esc(j.op)}</b><span class="sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.services.join(', '))}</span></div>${j.log?.length ? `<pre>${esc(j.log.slice(-8).join('\n'))}</pre>` : ''}</div>`).join('') : '<div class="empty">No jobs yet</div>'}
       <div class="sub" style="margin-top:10px">Token: ${token() ? 'saved in this browser' : 'not set'} · <a href="#" data-token-ask>${token() ? 'change' : 'set'}</a></div></div>
+  </div>`;
+}
+
+/* ── installed mode (panel.mjs on a customer's computer): the release's simulators, installed or not, with
+   install / update / remove, bundles, and the update check against the release they came from ── */
+let removeData = false;
+function installedView() {
+  const L = launcher, rel = L.release || {}, q = $('#q').value.trim().toLowerCase();
+  const list = (L.rsims || []).filter(s => !q || [s.id, s.title, ...(s.bundles || []), ...(s.ports || [])].join(' ').toLowerCase().includes(q));
+  const notice = L.state === 'off' ? `<div class="notice">The launch panel is not answering. Run the installer again, or <code>docker compose -p fuuz-sims-panel up -d</code>.</div>`
+    : L.state === 'nodocker' ? `<div class="notice">The panel cannot reach Docker: ${esc(L.error || '')}. Start Docker, then reload.</div>`
+    : rel.error ? `<div class="notice">Could not check the release for updates: ${esc(rel.error)}. Showing the last list it got.</div>` : '';
+  const busy = new Set((L.jobs || []).filter(j => j.state === 'queued' || j.state === 'running').flatMap(j => j.sims || j.services || []));
+  const stateBadge = s => {
+    if (busy.has(s.id)) { return '<span class="badge s-starting">Working</span>'; }
+    if (!s.installed) { return '<span class="badge">Not installed</span>'; }
+    const live = sims.get(s.id); const st = live ? status(live) : null;
+    if (st && st.s !== 'idle') { return `<span class="badge s-${st.s}">${esc(st.label)}</span>`; }
+    return s.state === 'running' ? `<span class="badge s-running">${s.health === 'unhealthy' ? 'Unhealthy' : 'Running'}</span>` : s.state === 'partial' ? '<span class="badge s-alarm">Partly up</span>' : `<span class="badge s-stopped">${esc(s.state || 'Stopped')}</span>`;
+  };
+  const actions = s => {
+    const id = esc(s.id), dis = busy.has(s.id) ? ' disabled' : '';
+    if (!s.installed) { return `<button class="btn go-outline" data-launch="install" data-svcs="${id}"${dis}>Install</button>`; }
+    const run = s.state === 'running' || s.state === 'partial';
+    return [s.update ? `<button class="btn violet" data-launch="update" data-svcs="${id}"${dis}>Update</button>` : '',
+      run ? `<button class="btn" data-launch="restart" data-svcs="${id}"${dis}>Restart</button><button class="btn" data-launch="stop" data-svcs="${id}"${dis}>Stop</button>`
+        : `<button class="btn go-outline" data-launch="start" data-svcs="${id}"${dis}>Start</button>`,
+      `<button class="btn danger" data-remove="${id}"${dis}>Remove</button>`].join(' ');
+  };
+  const open = s => s.installed ? `<a href="${uiUrl(s.ui)}${esc((s.open || '/').replace(/^\//, ''))}" target="_blank" rel="noopener" class="sub mono">:${s.ui} ${ext}</a>` : `<span class="sub mono">:${s.ui}</span>`;
+  const version = s => !s.installed ? `<span class="sub">${esc(s.latest || '')}</span>`
+    : s.update ? `<span class="pill" style="background:rgba(249,191,51,.12);color:var(--warn)" title="A newer version is in the release">${esc(s.version || '?')} → ${esc(s.latest)}</span>`
+    : `<span class="sub">${esc(s.version || '?')}</span>`;
+  const rows = list.map(s => `<tr data-key="${esc(s.id)}"><td><b style="font-weight:500">${sims.has(s.id) && s.installed ? `<a href="#/sim/${esc(s.id)}" style="text-decoration:none">${esc(s.title)}</a>` : esc(s.title)}</b><div class="sub mono">${esc(s.id)}${(s.bundles || []).length ? ' · ' + esc(s.bundles.join(', ')) : ''}</div></td>
+    <td>${open(s)}</td><td>${stateBadge(s)}</td><td>${version(s)}</td><td class="r" style="white-space:nowrap">${actions(s)}</td></tr>`).join('');
+  const installed = (L.rsims || []).filter(s => s.installed);
+  const bundleRows = (L.bundles || []).map(b => {
+    const members = b.sims || [], have = members.filter(id => installed.some(s => s.id === id)).length;
+    const missing = members.filter(id => !installed.some(s => s.id === id));
+    return `<div class="job"><div style="display:flex;gap:8px;align-items:center"><b style="font-weight:500">${esc(b.title)}</b><span class="sub">${have}/${members.length} installed</span>
+      <span style="margin-left:auto">${missing.length ? `<button class="btn go-outline" data-launch="install" data-svcs="${esc(missing.join(','))}">Install${have ? ' the rest' : ''}</button>` : '<span class="badge s-running">Installed</span>'}</span></div>
+      <div class="sub" style="margin-top:4px">${esc(b.description || '')}</div><div class="sub mono" style="margin-top:4px">${esc(members.join(', '))}</div></div>`;
+  }).join('');
+  const updatable = installed.filter(s => s.update).map(s => s.id);
+  const jobs = (L.jobs || []).slice().reverse();
+  const shared = Object.entries(L.shared || {}).map(([k, v]) => `<span class="pill">${esc(k)}: ${esc(v?.state || 'not installed')}</span>`).join(' ');
+  const pu = L.shared?.panel?.update ? `<div class="notice" style="margin-top:12px">A newer launch panel (${esc(L.shared.panel.latest)}) is in the release. Run the installer again (any simulator, or <code>panel</code>) to update it; nothing else changes.</div>` : '';
+  return `${notice}${pu}
+  <div class="notice" style="margin-top:12px">
+    <span>Release <b>${esc(rel.version || '?')}</b>${rel.checkedAt ? ` · checked ${esc(new Date(rel.checkedAt).toLocaleTimeString('en-US'))}` : ''} · ${installed.length} of ${(L.rsims || []).length} installed${updatable.length ? ` · <b style="color:var(--warn)">${updatable.length} update${updatable.length > 1 ? 's' : ''} available</b>` : ''}</span>
+    <span style="margin-left:auto;display:flex;gap:6px">${updatable.length ? `<button class="btn violet" data-launch="update" data-svcs="${esc(updatable.join(','))}">Update all</button>` : ''}<button class="btn" data-refresh>Check for updates</button></span></div>
+  <div class="launch" style="margin-top:12px">
+    <div class="panel"><h3>Simulators<span class="sub">from ${esc(rel.source || rel.base || 'the release')}</span></h3>
+      <table class="list catalog"><tr><th>Simulator</th><th>Page</th><th>State</th><th>Version</th><th class="r"><label class="sub" style="font-weight:400;text-transform:none;letter-spacing:0"><input type="checkbox" data-remove-data ${removeData ? 'checked' : ''}> Remove deletes its data</label></th></tr>${rows || '<tr><td colspan="5" class="empty">No simulator matches</td></tr>'}</table></div>
+    <div>
+      <div class="panel jobs"><h3>Bundles<span class="sub">ready-made sets</span></h3>${bundleRows || '<div class="empty">No bundles in this release</div>'}</div>
+      <div class="panel jobs" style="margin-top:12px"><h3>Jobs<span class="sub">${L.state === 'ok' ? 'one at a time' : 'panel offline'}</span></h3>
+        ${jobs.length ? jobs.map(j => `<div class="job"><div style="display:flex;gap:8px;align-items:center"><span class="badge ${j.state === 'ok' ? 's-running' : j.state === 'failed' ? 's-fault' : 's-starting'}">${esc(j.state)}</span><b style="font-weight:500">${esc(j.op)}</b><span class="sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((j.sims || j.services || []).join(', '))}</span></div>${j.error ? `<div class="sub" style="color:var(--err)">${esc(j.error)}</div>` : ''}${j.log?.length ? `<pre>${esc(j.log.slice(-8).join('\n'))}</pre>` : ''}</div>`).join('') : '<div class="empty">No jobs yet</div>'}
+        <div class="sub" style="margin-top:10px">Shared: ${shared || 'none'}</div></div>
+    </div>
   </div>`;
 }
 
@@ -702,11 +778,17 @@ async function copyText(text) {
 
 /* ── events ── */
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-family],[data-open],[data-launch],[data-act],[data-scen],[data-scen-stop],[data-token-save],[data-token-cancel],[data-token-ask],[data-copy]');
+  const el = e.target.closest('[data-family],[data-open],[data-launch],[data-remove],[data-remove-data],[data-refresh],[data-act],[data-scen],[data-scen-stop],[data-token-save],[data-token-cancel],[data-token-ask],[data-copy]');
   if (!el) { return; }
   if (el.dataset.copy) { toast(await copyText(el.dataset.copy) ? `Copied ${el.dataset.copy}` : 'Copy failed: select the text instead', false); return; }
   if (el.dataset.family) { family = el.dataset.family; dirty(true); return; }
   if (el.dataset.open) { location.hash = '#/sim/' + el.dataset.open; return; }
+  if ('removeData' in el.dataset) { removeData = el.checked; return; }
+  if ('refresh' in el.dataset) { el.disabled = true; await pollLauncher(true); toast(launcher.updates ? `${launcher.updates} update${launcher.updates > 1 ? 's' : ''} available` : `Up to date with release ${launcher.release?.version || ''}`); return; }
+  if (el.dataset.remove) {
+    if (!confirm(`Remove ${el.dataset.remove}? ${removeData ? 'Its data is deleted too.' : 'Its data is kept, so installing it again picks up where it left off.'}`)) { return; }
+    el.disabled = true; await launch('remove', [el.dataset.remove], { removeData }); return;
+  }
   if (el.dataset.launch) { el.disabled = true; await launch(el.dataset.launch, el.dataset.svcs.split(',').filter(Boolean)); return; }
   if ('tokenSave' in el.dataset) { const v = $('#tokenIn').value.trim(); if (v) { localStorage.setItem('fuuzSimsLauncherToken', v); route.askToken = false; toast('Launcher token saved in this browser'); dirty(true); } return; }
   if ('tokenCancel' in el.dataset) { route.askToken = false; dirty(true); return; }
@@ -753,8 +835,9 @@ fetch('services.json', { cache: 'no-store' }).then(r => r.json()).then(j => {
   }
   $('#foot').textContent = `Catalog from sims/docker-compose.yml · service list generated ${generated ? new Date(generated).toLocaleString('en-US') : 'now'} · live over each simulator's WebSocket`;
   onRoute();
-  for (const sim of sims.values()) { connect(sim); }
-  pollLauncher(); setInterval(pollLauncher, 5000);
+  if (j.mode !== 'installed') { for (const sim of sims.values()) { connect(sim); } }
+  else { launcher.mode = 'installed'; $('#foot').textContent = 'Launch panel · simulators of the installed release · live over each simulator\'s WebSocket'; }
+  pollLauncher(); setInterval(() => pollLauncher(), 5000);
   checkOthers(); setInterval(checkOthers, 15000);
 }).catch(() => { $('#main').innerHTML = '<div class="panel empty">services.json is missing. Run <code>node sims/portal/gen.mjs</code> on the Docker host.</div>'; });
 </script>

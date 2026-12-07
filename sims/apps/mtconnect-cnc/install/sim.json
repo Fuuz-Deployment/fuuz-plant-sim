@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "mtconnect-cnc",
+  "title": "CNC machines (MTConnect)",
+  "ui": 7021,
+  "ports": [
+    7021,
+    5021,
+    7022,
+    5022,
+    7023,
+    5023,
+    7024,
+    5024
+  ],
+  "short": "MTConnectCNC",
+  "needs": [],
+  "bundles": [
+    "discrete",
+    "protocols"
+  ]
+}

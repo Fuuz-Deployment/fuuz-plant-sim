@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "coil-line",
+  "title": "Steel coil processing line (OPC UA)",
+  "ui": 7131,
+  "ports": [
+    7131,
+    4850,
+    4851
+  ],
+  "short": "CoilLine",
+  "needs": [],
+  "bundles": [
+    "discrete"
+  ]
+}

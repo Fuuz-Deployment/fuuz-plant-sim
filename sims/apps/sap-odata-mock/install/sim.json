@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../install/sim.schema.json",
+  "id": "sap-odata-mock",
+  "title": "SAP Gateway OData (production orders)",
+  "ui": 8122,
+  "ports": [
+    8122
+  ],
+  "short": "SAPOData",
+  "needs": [],
+  "bundles": [
+    "business"
+  ],
+  "health": "/health",
+  "open": "/sap/opu/odata/sap/ZPP_PRODORD_SRV/$metadata"
+}
