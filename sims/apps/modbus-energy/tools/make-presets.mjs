@@ -6,8 +6,12 @@
  * Addresses here are the 0-based wire address: PM5560 register R → R - 1; FENA register 4xxxxx → xxxxx - 1.
  */
 import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const OUT = new URL('../presets/', import.meta.url);
+/* An optional folder argument writes the preset(s) there instead of presets/ (the tests use a temp folder, so they
+   never rewrite the committed files while other test files read them). */
+const OUT = process.argv[2] ? pathToFileURL(path.resolve(process.argv[2]) + path.sep) : new URL('../presets/', import.meta.url);
 const R = reg => reg - 1;                /* Schneider register number → wire address */
 const H = reg => reg - 400001;           /* ABB 6-digit holding register → wire address */
 

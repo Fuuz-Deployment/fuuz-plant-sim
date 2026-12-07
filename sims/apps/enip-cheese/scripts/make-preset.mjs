@@ -9,6 +9,8 @@
  * so keep the ids. Setpoints and HMI bits are writable. Numbers: see ../PROTOCOL.md §2.
  */
 import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const S = 'STRING';
 const m = (name, type, dims) => (dims ? { name, type, dims } : { name, type });
@@ -359,7 +361,9 @@ const preset = {
   settings: SETTINGS
 };
 
-const out = new URL('../presets/', import.meta.url);
+/* An optional folder argument writes the preset(s) there instead of presets/ (the tests use a temp folder, so they
+   never rewrite the committed files while other test files read them). */
+const out = process.argv[2] ? pathToFileURL(path.resolve(process.argv[2]) + path.sep) : new URL('../presets/', import.meta.url);
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(new URL('ab-1756-l85e-cheese.json', out), JSON.stringify(preset, null, 2) + '\n');
 console.log(`preset written: ${tags.length} tags (${tags.filter(t => !t.address.internal).length} in the controller), ${ALARMS.length} alarms, ${SCENARIOS.length} scenarios`);
