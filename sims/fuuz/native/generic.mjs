@@ -162,6 +162,11 @@ const card = (extra = {}) => box({ flexDirection: 'column', flexWrap: false, pad
 const TONE = { '#2e7d32': 'ok', '#00897b': 'ok', '#ed6c02': 'warning', '#d32f2f': 'error' };
 const SERIES = { '#2e7d32': '#188B3F', '#00897b': '#00897B', '#ed6c02': '#CC7824', '#d32f2f': '#D92C26', '#0288d1': '#0072B2', '#3949ab': '#3949AB', '#757575': '#6B6B6B' };
 const esc = s => String(s ?? '').replace(/[*_`#[\]]/g, m => '\\' + m);
+/* card bases (each grows to fill its row): a quarter of a 1600 px screen with the side menu, a half, the full row;
+   and the status pill height (a 220 x 30 view box) */
+const W_UNIT = '240px', W_HALF = '560px', W_FULL = '100%', PILL_H = '38px';
+/* split n cards into rows of at most `per`, as evenly as they go: 5 at 4 per row is 3 + 2, 7 is 4 + 3, never 4 + 1 */
+export const balance = (n, per) => { const rows = Math.ceil(n / per), out = []; for (let r = 0; r < rows; r++) { out.push(Math.floor(n / rows) + (r < n % rows ? 1 : 0)); } return out; };
 
 export function nativeTab(d) {
   const n = names(d), cfg = nativeCfg(d);
@@ -181,9 +186,11 @@ export function nativeTab(d) {
   /* header */
   /* wraps, so a long subtitle (AI data center) moves LAST UPDATE to its own line instead of running into it */
   add('hdr', node('Container', box({ alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: true, margin: 8, width: 'auto' }), 'NHeader', 'page', ['hdrText', 'updated'], true));
-  add('hdrText', node('Container', box({ flexDirection: 'column', flexWrap: false, gap: '2px', flexGrow: true, width: '520px', style: { minWidth: 0 } }), 'NHeaderText', 'hdr', ['title', 'sub'], true));
+  /* what the machine is (subtitle), then how it is wired (protocol chips, device, gateway) on a quieter line */
+  add('hdrText', node('Container', box({ flexDirection: 'column', flexWrap: false, gap: '2px', flexGrow: true, width: '520px', style: { minWidth: 0 } }), 'NHeaderText', 'hdr', ['title', 'sub', 'meta'], true));
   add('title', node('DisplayText', fixed('title', '## ' + esc(d.title)), 'NTitle', 'hdrText'));
-  add('sub', node('DisplayText', fixed('sub', esc([d.subtitle, ...(d.chips || [])].filter(Boolean).join(' · ') + ` · ${d.device} on ${d.gateway}`), { fontSize: 'body2' }), 'NSubtitle', 'hdrText'));
+  add('sub', node('DisplayText', fixed('sub', esc(d.subtitle || ''), { fontSize: 'body2' }), 'NSubtitle', 'hdrText'));
+  add('meta', node('DisplayText', fixed('meta', esc([...(d.chips || []), `${d.device} on ${d.gateway}`].filter(Boolean).join(' · ')), { fontSize: 'caption' }), 'NMeta', 'hdrText'));
   add('updated', node('DisplayText', text('LAST UPDATE', 'lastUpdate', { width: '120px', fontSize: 'body1' }), 'NLastUpdate', 'hdr'));
 
   /* a value from a row, or a fixed caption: DisplayText bound to the value table */
@@ -200,9 +207,9 @@ export function nativeTab(d) {
 
   /* device health: the HTML tab's four cards, from a hidden table the screen reloads every 15 s */
   const healthCard = (key, title, pillTx, textTx, ctx) => {
-    const c = add('h_' + key, node('Container', card({ width: 'calc(25% - 16px)', flexGrow: false, gap: '6px', style: { minWidth: '220px' } }), 'NHealth' + key, 'healthSec', ['h_' + key + 't', 'h_' + key + 'p', 'h_' + key + 'x'], true));
-    add('h_' + key + 't', node('DisplayText', fixed('h_' + key + 't', '**' + title + '**', { fontSize: 'subtitle1' }), 'NHealth' + key + 'Title', c));
-    add('h_' + key + 'p', node('SVGInput', { ...svg('h_' + key + 'p', pillTx, '44px', ctx[0]), inputSVG: { ...svg('h_' + key + 'p', pillTx, '44px', ctx[0]).inputSVG, __dynamicFields: { payload: null, context: ctx } } }, 'NHealth' + key + 'Pill', c));
+    const c = add('h_' + key, node('Container', card({ width: W_UNIT, flexGrow: true, gap: '6px', style: { minWidth: W_UNIT } }), 'NHealth' + key, 'healthSec', ['h_' + key + 't', 'h_' + key + 'p', 'h_' + key + 'x'], true));
+    add('h_' + key + 't', node('DisplayText', fixed('h_' + key + 't', esc(title.toUpperCase()), { fontSize: 'caption' }), 'NHealth' + key + 'Title', c));
+    add('h_' + key + 'p', node('SVGInput', { ...svg('h_' + key + 'p', pillTx, PILL_H, ctx[0]), inputSVG: { ...svg('h_' + key + 'p', pillTx, PILL_H, ctx[0]).inputSVG, __dynamicFields: { payload: null, context: ctx } } }, 'NHealth' + key + 'Pill', c));
     add('h_' + key + 'x', node('DisplayText', dyn(' ', 'h_' + key + 'x', textTx, ctx, { labelPosition: { id: 'null', label: 'None' }, format: 'markdown', fontSize: 'body2' }), 'NHealth' + key + 'Text', c));
     return c;
   };
@@ -222,70 +229,97 @@ export function nativeTab(d) {
     `( $s := ${SROW}; $k := ${reporting}; $k & ${q(subsKeys.length ? ` of ${subsKeys.length} subscriptions reporting` : ' values')} & "  \\n" & ($exists($s) ? "last message " & $s.updated : "no message yet since the tab opened") )`,
     [T_CTX, HL_CTX]));
   add('healthT', node('DisplayText', fixed('healthT', '### Device health', { fontSize: 'h6' }), 'NHealthTitle', 'page'));
-  add('healthSec', node('Container', box({ gap: '0px', alignItems: 'flex-start' }), 'NHealthSection', 'page', hCards, true));
+  add('healthSec', node('Container', box({ gap: '0px', alignItems: 'stretch' }), 'NHealthSection', 'page', hCards, true));
 
-  const sections = ['healthT', 'healthSec'];
+  /* The grid. A Container width in calc() is ignored (the card shrinks to its content: the four health cards broke 3 + 1
+     and every trend sat alone in its row), so each card has a px basis and grows to fill its row, as logix.mjs does.
+     Rows are built here, balanced by the section's cols (g4: 7 tiles are 4 + 3, never 4 + 3 + ... + 1). */
+  const sections = [];
   let wi = 0;
   for (const [si, s] of (d.sections || []).entries()) {
-    const kids = [];
-    const cardOf = (id, width, minWidth, nodes) => add(id, node('Container', card({ width, flexGrow: false, gap: '4px', style: { minWidth } }), 'N' + id, 'sec' + si, nodes, true));
-    const title = (id, lbl) => add(id + 'h', node('DisplayText', fixed(id + 'h', '**' + esc(lbl) + '**', { fontSize: 'subtitle1' }), 'N' + id + 'Title', id));
+    const kids = [], span = {};
+    const cardOf = (id, width, minWidth, nodes) => {
+      span[id] = width === W_FULL ? 'full' : width === W_HALF ? 'half' : 'unit';
+      return add(id, node('Container', card({ width, flexGrow: true, gap: '4px', style: width === W_FULL ? { minWidth: 0, maxWidth: 'calc(100% - 16px)' } : { minWidth: width } }), 'N' + id, 'sec' + si, nodes, true));
+    };
+    /* every card label alike: the small caps caption the KPI tiles use */
+    const title = (id, lbl) => add(id + 'h', node('DisplayText', fixed(id + 'h', esc(String(lbl || '').toUpperCase()), { fontSize: 'caption' }), 'N' + id + 'Title', id));
     for (const w of s.widgets || []) {
       const id = 'w' + (wi++);
       const meta = cfg.labels[w.key] || {};
       const lbl = (w.label || meta.label || w.key || '').toUpperCase();
       if (['kpi', 'counter', 'text'].includes(w.type) && w.key) {
-        kids.push(cardOf(id, 'calc(25% - 16px)', '170px', [id + 't', id + 'c']));
+        kids.push(cardOf(id, W_UNIT, W_UNIT, [id + 't', id + 'c']));
         add(id + 't', node('DisplayText', fromRow(lbl, id, w.key, 'value', w.type === 'text' ? { fontSize: 'h6' } : {}), 'N' + id + 'Text', id));
         add(id + 'c', node('DisplayText', caption(id + 'c', updated(w.key)), 'N' + id + 'Caption', id));
       } else if ((w.type === 'state' || w.type === 'lamp') && w.key) {
         /* the kit's StatusPill: the layout's color for the state, or its words (Running, Fault, Idle) */
-        kids.push(cardOf(id, 'calc(25% - 16px)', '170px', [id + 'h', id + 'p', id + 'c']));
+        kids.push(cardOf(id, W_UNIT, W_UNIT, [id + 'h', id + 'p', id + 'c']));
         add(id + 'h', node('DisplayText', fixed(id + 'h', esc(lbl), { fontSize: 'caption' }), 'N' + id + 'Label', id));
         const tx = w.type === 'lamp' ? lampPill(rowOf(w.key), { on: w.on, off: w.off, color: w.color }) : statePill(rowOf(w.key), colorsOf(w.key));
-        add(id + 'p', node('SVGInput', svg(id + 'p', tx, '44px', T_CTX), 'N' + id + 'Pill', id));
+        add(id + 'p', node('SVGInput', svg(id + 'p', tx, PILL_H, T_CTX), 'N' + id + 'Pill', id));
         add(id + 'c', node('DisplayText', caption(id + 'c', updated(w.key, w.type === 'state')), 'N' + id + 'Caption', id));
       } else if (w.type === 'progress' && w.key) {
-        kids.push(cardOf(id, 'calc(25% - 16px)', '220px', [id + 'h', id + 'g']));
+        kids.push(cardOf(id, W_UNIT, W_UNIT, [id + 'h', id + 'g']));
         title(id, w.label || meta.label);
         add(id + 'g', node('SVGInput', svg(id + 'g', progressBar(rowOf(w.key), { min: w.min ?? 0, max: w.max ?? 100, unit: w.unit || meta.unit || '', dp: w.dp ?? meta.dp ?? 1 }), '80px', T_CTX), 'N' + id + 'Bar', id));
       } else if (w.type === 'bits' && w.key) {
-        const g = bitGrid(rowOf(w.key), { names: w.names || [], alarm: w.alarm || [] });
-        kids.push(cardOf(id, 'calc(50% - 16px)', '420px', [id + 'h', id + 'g', id + 'c']));
+        const g = bitGrid(rowOf(w.key), { names: w.names || [], alarm: w.alarm || [] }, 1200);
+        kids.push(cardOf(id, W_FULL, W_FULL, [id + 'h', id + 'g', id + 'c']));
         title(id, w.label || meta.label);
         add(id + 'g', node('SVGInput', svg(id + 'g', g.transform, g.height + 6 + 'px', T_CTX), 'N' + id + 'Bits', id));
         add(id + 'c', node('DisplayText', caption(id + 'c', updated(w.key)), 'N' + id + 'Caption', id));
       } else if (w.type === 'conditions') {
-        kids.push(cardOf(id, 'calc(50% - 16px)', '420px', [id + 'h', id + 'g']));
+        kids.push(cardOf(id, W_HALF, W_HALF, [id + 'h', id + 'g']));
         title(id, w.label || 'Active conditions');
         add(id + 'g', node('SVGInput', svg(id + 'g', conditionList(rowOf('condList')), '150px', T_CTX), 'N' + id + 'Conditions', id));
       } else if (w.type === 'uns') {
-        kids.push(cardOf(id, 'calc(100% - 16px)', '420px', [id + 'h', id + 'g']));
+        kids.push(cardOf(id, W_FULL, W_FULL, [id + 'h', id + 'g']));
         title(id, w.label || 'Unified Namespace');
         add(id + 'g', node('SVGInput', svg(id + 'g', unsCards(`$components.${n.table}.data`, { max: w.max || 8 }), '640px', T_CTX), 'N' + id + 'Uns', id));
       } else if (w.type === 'heatmap') {
         const hm = heatMap(rowOf('g:temps'), rowOf('g:thr'), { racks: w.racks, trays: w.trays, perTray: w.perTray });
-        kids.push(cardOf(id, 'calc(100% - 16px)', '420px', [id + 'h', id + 'g']));
+        kids.push(cardOf(id, W_FULL, W_FULL, [id + 'h', id + 'g']));
         title(id, (w.label || 'GPU heat map') + ' · temperature');
         add(id + 'g', node('SVGInput', svg(id + 'g', hm.transform, hm.height + 'px', T_CTX), 'N' + id + 'Heat', id));
       } else if (w.type === 'gauge' && w.key) {
         const bands = (w.bands || []).map((b, i, a) => ({ from: Math.max(w.min ?? 0, b[0]), to: i + 1 < a.length ? a[i + 1][0] : (w.max ?? 100), tone: TONE[b[1]] || 'info' })).filter(b => b.to > b.from);
-        kids.push(cardOf(id, 'calc(25% - 16px)', '260px', [id + 'h', id + 'g']));
+        kids.push(cardOf(id, W_UNIT, W_UNIT, [id + 'h', id + 'g']));
         title(id, w.label || meta.label);
-        add(id + 'g', node('SVGInput', svg(id + 'g', gaugeTransform({ value: row(w.key, 'num'), min: w.min ?? 0, max: w.max ?? 100, unit: w.unit || meta.unit || '', label: '', ranges: bands, decimals: w.dp ?? 1 }), '210px', T_CTX), 'N' + id + 'Gauge', id));
+        add(id + 'g', node('SVGInput', svg(id + 'g', gaugeTransform({ value: row(w.key, 'num'), min: w.min ?? 0, max: w.max ?? 100, unit: w.unit || meta.unit || '', label: '', ranges: bands, decimals: w.dp ?? 1 }), '180px', T_CTX), 'N' + id + 'Gauge', id));
       } else if (w.type === 'trend' && (w.series || []).length) {
-        kids.push(cardOf(id, 'calc(50% - 16px)', '420px', [id + 'h', id + 'g']));
-        add(id + 'h', node('DisplayText', fixed(id + 'h', '**' + esc(w.label) + '**' + (w.unit ? ' · ' + esc(w.unit) : '') + ' · last 2 minutes', { fontSize: 'subtitle1' }), 'N' + id + 'Title', id));
-        add(id + 'g', node('SVGInput', svg(id + 'g', multiTrendTransform({ rows: H_ROWS, spanS: 120, H: 220, min: w.min ?? null, max: w.max ?? null,
-          series: w.series.map((s, i) => ({ key: s.key, label: s.label || s.key, color: SERIES[s.color] || s.color || ['#0072B2', '#CC7824', '#056130'][i % 3], step: !!s.step, area: i === 0 && w.series.length === 1 })) }), '220px', H_CTX), 'N' + id + 'Trend', id));
+        kids.push(cardOf(id, W_HALF, W_HALF, [id + 'h', id + 'g']));
+        title(id, w.label + (w.unit ? ' · ' + w.unit : ''));
+        add(id + 'g', node('SVGInput', svg(id + 'g', multiTrendTransform({ rows: H_ROWS, spanS: 120, H: 200, W: 640, min: w.min ?? null, max: w.max ?? null,
+          series: w.series.map((s, i) => ({ key: s.key, label: s.label || s.key, color: SERIES[s.color] || s.color || ['#0072B2', '#CC7824', '#056130'][i % 3], step: !!s.step, area: i === 0 && w.series.length === 1 })) }), '200px', H_CTX), 'N' + id + 'Trend', id));
       }
     }
     if (!kids.length) { continue; }
     add('secT' + si, node('DisplayText', fixed('secT' + si, '### ' + esc(s.title), { fontSize: 'h6' }), 'NSectionTitle' + si, 'page'));
-    /* a 4-column grid like the HTML tab (a row of 8 tiles was 7 + 1), and tiles keep their own height beside a gauge */
-    add('sec' + si, node('Container', box({ gap: '0px', alignItems: 'flex-start' }), 'NSection' + si, 'page', kids, true));
+    /* rows: a full-width card alone; runs of the others balanced by the section's cols (half cards are two to a row);
+       every card in a row stretches to the row's height */
+    const per = { g1: 1, g2: 2, g3: 3, g4: 4 }[s.cols] || 4;
+    const rows = [];
+    let run = [];
+    const flush = () => {
+      if (!run.length) { return; }
+      const n = run.some(k => span[k] === 'half') ? Math.min(per, 2) : per;
+      let at = 0;
+      for (const c of balance(run.length, n)) { rows.push(run.slice(at, at + c)); at += c; }
+      run = [];
+    };
+    for (const k of kids) { if (span[k] === 'full') { flush(); rows.push([k]); } else { run.push(k); } }
+    flush();
+    const rowIds = rows.map((r, ri) => {
+      const rid = 'sec' + si + 'r' + ri;
+      for (const k of r) { des[k].parent = rid; }
+      return add(rid, node('Container', box({ gap: '0px', alignItems: 'stretch', flexWrap: true }), 'NSection' + si + 'Row' + ri, 'sec' + si, r, true));
+    });
+    add('sec' + si, node('Container', box({ gap: '0px', flexDirection: 'column', flexWrap: false }), 'NSection' + si, 'page', rowIds, true));
     sections.push('secT' + si, 'sec' + si);
   }
+  /* device health is for whoever set the device up: after the machine, before the raw values */
+  sections.push('healthT', 'healthSec');
 
   /* device health, every 15 s while the tab is open (the Screen's interval reloads the hidden health table) */
   const hdev = d.healthDevice || d.device;
@@ -296,14 +330,14 @@ export function nativeTab(d) {
   /* every value: the starting read, then upserted live */
   const seed = seedDevices(d);
   const seedTx = seed.length ? '$append([], [' + seed.map(dev => `$executeFlow("${SEED_FLOW}", { "device": ${q(dev)}, "dash": ${q(d.device)} }).data.rows`).join(', ') + '])' : '[]';
-  add('tableCard', node('Container', card({ width: 'auto' }), 'NTableCard', 'page', [n.table, 'histBox'], true));
+  add('tableCard', node('Container', card({ width: 'auto', style: { maxWidth: 'calc(100% - 16px)' } }), 'NTableCard', 'page', [n.table, 'histBox'], true));
   /* tall enough for every row, so the grid doesn't scroll itself and cut off its last row (Robot) */
-  const tableH = String(Math.min(1200, 64 + (Object.keys(cfg.labels).length + 4) * 42));
+  const tableH = String(Math.min(1200, 64 + (Object.keys(cfg.labels).length + 4) * 30));
   add(n.table, node('Table', { margin: 0, width: '100%', height: tableH, flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: tableRows(seedTx), remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
     selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: 'All values' }, n.table, 'tableCard', ['cTag', 'cKey', 'cVal', 'cUpd'], true));
-  add('cTag', node('TableColumn', { label: 'Value', format: 'text', sortable: true, dataPath: 'tag', field: 'tag', width: '300px', query: {} }, 'NColName', n.table));
-  add('cKey', node('TableColumn', { label: 'Key', format: 'text', sortable: true, dataPath: 'key', field: 'key', width: '260px', query: {} }, 'NColKey', n.table));
-  add('cVal', node('TableColumn', { label: 'Current', format: 'text', sortable: false, dataPath: 'value', field: 'value', width: '260px', query: {} }, 'NColValue', n.table));
+  add('cTag', node('TableColumn', { label: 'Value', format: 'text', sortable: true, dataPath: 'tag', field: 'tag', width: '340px', query: {} }, 'NColName', n.table));
+  add('cKey', node('TableColumn', { label: 'Key', format: 'text', sortable: true, dataPath: 'key', field: 'key', width: '240px', query: {} }, 'NColKey', n.table));
+  add('cVal', node('TableColumn', { label: 'Current', format: 'text', sortable: false, dataPath: 'value', field: 'value', width: '420px', query: {} }, 'NColValue', n.table));
   add('cUpd', node('TableColumn', { label: 'Updated', format: 'text', sortable: true, dataPath: 'updated', field: 'updated', width: '120px', query: {} }, 'NColUpdated', n.table));
   /* the history table is never shown (a 1px box): it only holds the samples the trends draw */
   add('histBox', node('Container', box({ height: '1px', overflow: 'hidden', margin: 0 }), 'NHistoryBox', 'tableCard', [n.hist, n.health], true));

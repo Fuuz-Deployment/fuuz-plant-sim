@@ -143,3 +143,20 @@ test('Open Protocol through the standard TCP Socket driver: a base64 MID 0061 ch
   const skip = decodeNode(dev('simsTorqueSt10'), { topic, value: b64(start0002({ controllerName: 'TQ-ST10' })) });
   assert.ok(!skip.rows.some(x => x.id === 'results' || x.id.startsWith('r:')), 'a start acknowledge adds no result rows');
 });
+
+test('layout: rows balance by the section cols (no row of one under a full row), and every card sits in a row', async () => {
+  const { balance } = await import('../generic.mjs');
+  assert.deepEqual(balance(5, 4), [3, 2]);
+  assert.deepEqual(balance(7, 4), [4, 3]);
+  assert.deepEqual(balance(8, 4), [4, 4]);
+  assert.deepEqual(balance(9, 4), [3, 3, 3]);
+  assert.deepEqual(balance(3, 2), [2, 1]);
+  for (const d of DEVICES) {
+    const des = nativeTab(d).props.design;
+    for (const [id, nd] of Object.entries(des)) {
+      if (/^w\d+$/.test(id)) { assert.match(nd.parent, /^sec\d+r\d+$/, `${d.device}: ${id} is in a section row`); assert.ok(!/calc\(/.test(nd.props.width), `${d.device}: ${id} width is px or %`); }
+    }
+    const page = des.page.nodes;
+    assert.ok(page.indexOf('healthSec') > page.indexOf('hdr') && page.indexOf('healthSec') < page.indexOf('tableCard'), 'health sits after the sections');
+  }
+});
