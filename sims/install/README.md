@@ -171,9 +171,11 @@ It builds one image per simulator (from the descriptors) plus the gateway consol
 linux/arm64, tags them `<version>`, `<major.minor>` and `latest`, runs `build.mjs` with the composes pinned to the
 version, and creates release `v<version>` in the public repo with the files.
 
-It needs the secret `SIMS_RELEASE_TOKEN`: a classic token with `write:packages` and `repo` from a user
-(`SIMS_REGISTRY_USER`, default `csFuuz`) who can create packages in the Fuuz-Deployment org and create releases in the
-public repo. The workflow's own `GITHUB_TOKEN` can't: it only reaches this repository's org. A new image package starts
+It needs the secret `SIMS_RELEASE_TOKEN`: a token that can create releases in the public repo
+(`Fuuz-Deployment/fuuz-simulators`; fine-grained, Contents read/write). With this repository in the Fuuz-Deployment
+org, the workflow's own `GITHUB_TOKEN` pushes the images (the org must let Actions create packages). Run from
+another owner, `SIMS_RELEASE_TOKEN` must also be a classic token with `write:packages` of a user
+(`SIMS_REGISTRY_USER`, default `csFuuz`) who can create packages in Fuuz-Deployment. A new image package starts
 private on ghcr.io: set it to Public once, in the package's settings
 (`https://github.com/orgs/Fuuz-Deployment/packages/container/plant-sim-<name>/settings`).
 

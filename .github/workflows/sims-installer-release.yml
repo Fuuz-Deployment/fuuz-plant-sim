@@ -14,7 +14,8 @@
 #                         create packages in SIMS_IMAGE_OWNER (a member of that org, which allows members to
 #                         create container packages)
 # and one secret:
-#   SIMS_RELEASE_TOKEN    a token that can push packages to that ghcr.io owner and create releases in that repo
+#   SIMS_RELEASE_TOKEN    a token that can create releases in that repo, and push packages to that ghcr.io owner
+#                         when this repository is not in the owner's org (in it, GITHUB_TOKEN pushes the images)
 #                         (classic: write:packages + repo; fine-grained: Contents read/write on the repo, and
 #                         a classic token is still needed for ghcr.io packages)
 # A new image package starts private on ghcr.io: make it public once, in the package's settings.
@@ -31,6 +32,7 @@ on:
 
 permissions:
   contents: read
+  packages: write      # the images, with this workflow's own token, when this repository is in the image owner's org
 
 concurrency:
   group: sims-installer-release
@@ -73,8 +75,10 @@ jobs:
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ env.REGISTRY_USER }}
-          password: ${{ secrets.SIMS_RELEASE_TOKEN }}
+          # in the image owner's org (Fuuz-Deployment) this workflow's own token can push the images; from anywhere
+          # else it takes SIMS_RELEASE_TOKEN of SIMS_REGISTRY_USER (expression == ignores case)
+          username: ${{ github.repository_owner == env.IMAGE_OWNER && github.actor || env.REGISTRY_USER }}
+          password: ${{ github.repository_owner == env.IMAGE_OWNER && secrets.GITHUB_TOKEN || secrets.SIMS_RELEASE_TOKEN }}
       - name: Image tags
         id: tags
         run: |
