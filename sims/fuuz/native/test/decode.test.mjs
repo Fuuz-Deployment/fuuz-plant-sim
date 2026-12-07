@@ -62,6 +62,17 @@ test('AI data center: GPU summary from the HTTP stream', () => {
   assert.match(by.gpu.state, /^288 GPUs/);
 });
 
+test('AMR: the fleet manager kpi message becomes k:<field> rows; other fleet topics do not', () => {
+  const t = 'mfgx.tenant.x.deviceSubscription.mqtt.mqttClient.simsAmrFleetMqtt.sims-gateway.mqttTopics.sims.simsAmrFleetMqtt.fleet';
+  const r = decodeNode(dev('simsAmrFleetMqtt'), { topic: t, value: { topic: 'acme/columbus-dc/fleet/kpi', message: '{"availabilityPct":90,"utilizationPct":61.5,"site":"COL"}' } });
+  assert.ok(r.rows.some(x => x.id === 'k:availabilityPct' && x.num === 90));
+  assert.ok(r.rows.some(x => x.id === 'k:utilizationPct' && x.num === 61.5));
+  assert.ok(!r.rows.some(x => x.id === 'k:site'));
+  assert.ok(r.hist.some(x => x.k === 'k:utilizationPct'));   /* in a trend */
+  const m = decodeNode(dev('simsAmrFleetMqtt'), { topic: t, value: { topic: 'acme/columbus-dc/fleet/missions', message: '{"queueLength":3}' } });
+  assert.ok(!m.rows.some(x => x.id.startsWith('k:')));
+});
+
 test('MQTT UNS: the topic becomes a uns:<area>/<device>/<metric> key', () => {
   const r = decodeNode(dev('simsMqttFactory'), { topic: 'mfgx.tenant.x.deviceSubscription.mqtt.mqttClient.simsMqttFactory.sims-gateway.mqttTopics.sims.simsMqttFactory.uns',
     value: { topic: 'acme/detroit/molding/IMM-01/cycleTime', message: '{"value":31.2,"quality":"Good"}' } });

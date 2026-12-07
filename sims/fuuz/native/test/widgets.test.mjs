@@ -119,3 +119,12 @@ test('Live stream card: reporting count and last message from the heartbeat row'
   const pill = await jsonata(des.h_streamp.props.inputSVG.__transform).evaluate({}, { components: { [tbl]: { data: [{ id: '__stream', ms: Date.now(), updated: '10:11:12' }] } } });
   assert.match(pill, /Streaming/);
 });
+
+test('trend: a series that has not changed since the page opened is drawn flat from its live value', async () => {
+  const { multiTrendTransform } = await import('../charts.mjs');
+  const tx = multiTrendTransform({ rows: `$components.h.data`, series: [{ key: 'a', label: 'A', color: '#000', current: row('a') + '.num' }, { key: 'b', label: 'B', color: '#111' }] });
+  const svg = await run(tx, { components: { h: { data: [] }, [T]: { data: [{ id: 'a', num: 55 }] } } });
+  assert.ok(!/Waiting for data/.test(svg));
+  assert.equal((svg.match(/stroke='#000'/g) || []).length, 2);   /* legend + line */
+  assert.match(await run(tx, { components: { h: { data: [] }, [T]: { data: [] } } }), /Waiting for data/);
+});

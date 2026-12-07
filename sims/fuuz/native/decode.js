@@ -130,6 +130,15 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
       out.push({ key: 'uns:' + parts.slice(base).join('/'), value: val });
     }
   }
+  /* AMR fleet (VDA 5050 + fleet manager): the fleet manager's kpi message, every number as k:<field> */
+  function amr(C, v, out) {
+    if (!v || !v.topic) { return; }
+    var fp = C.amrFleet || 'acme/columbus-dc/fleet';
+    if (str(v.topic) !== fp + '/kpi') { return; }
+    var j = v.parsedValue; if ((!j || typeof j !== 'object') && typeof v.message === 'string') { j = parse(v.message); }
+    if (!j || typeof j !== 'object' || isArr(j)) { return; }
+    for (var f in j) { if (j.hasOwnProperty(f) && typeof j[f] === 'number' && fin(j[f])) { out.push({ key: 'k:' + f, value: j[f] }); } }
+  }
   function body(m) { return m && m.body && typeof m.body === 'object' ? m.body : m; }
   function mtc(m, out) {
     var s = body(m); if (!s || typeof s !== 'object') { return; }
@@ -188,6 +197,7 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
     out.push({ key: key, value: kind === 'mqtt' ? (v && v.topic ? v.topic : v) : v });
     derive(C, key, val, out);
     if (kind === 'mqtt') { mqtt(C, key, val, out); }
+    if (kind === 'amr') { amr(C, val, out); }
     return out;
   };
 

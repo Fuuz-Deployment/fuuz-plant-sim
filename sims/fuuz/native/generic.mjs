@@ -50,7 +50,7 @@ export function nativeCfg(d) {
   for (const ds of Object.values(d.derive || {})) { for (const x of ds) { labels[x.key] = labels[x.key] || { label: x.label || x.key, map: label(x.map) }; } }
   const trend = {};
   for (const w of widgets(d)) { if (w.type === 'trend') { for (const s of w.series || []) { trend[s.key] = 1; } } }
-  return { kind: d.kind, derive: d.derive, uns: d.uns, flatten: d.flatten, streams: streamsOf(d).map(s => ({ device: s.device, subKey: s.subKey, kind: s.kind })), labels, trend };
+  return { kind: d.kind, derive: d.derive, uns: d.uns, flatten: d.flatten, amrFleet: d.amr?.fleetPrefix, streams: streamsOf(d).map(s => ({ device: s.device, subKey: s.subKey, kind: s.kind })), labels, trend };
 }
 /* devices the starting-value read covers: register / tag / node streams (MQTT and HTTP endpoints have nothing to read) */
 export const seedDevices = d => [...new Set(streamsOf(d).filter(s => !s.subKey && !s.subscription && !['mqtt', 'mtc', 'json'].includes(s.kind)).map(s => s.device))];
@@ -180,7 +180,7 @@ export function nativeTab(d) {
   const fromRow = (lbl, id, key, field, extra = {}) => text(lbl, 'v_' + id, { ...extra,
     data: { __transform: `( $v := ${row(key, field)}; $exists($v) ? $v : "—" )`, __dynamicFields: { payload: null, context: [`components.${n.table}.data`] }, __cacheKey: 'v' + id, __remote: false } });
   const svg = (id, transform, height, ctx) => ({ padding: 0, width: '100%', height, validation: { required: false }, uniqueValidationEnabled: false, visible: true, type: 'svg', useFlexGrow: true,
-    inputSVG: { __transform: transform, __dynamicFields: { payload: null, context: [ctx] }, __cacheKey: id, __remote: false, __fallbackValue: null } });
+    inputSVG: { __transform: transform, __dynamicFields: { payload: null, context: [].concat(ctx) }, __cacheKey: id, __remote: false, __fallbackValue: null } });
   const H_ROWS = `$components.${n.hist}.data`, H_CTX = `components.${n.hist}.data`, T_CTX = `components.${n.table}.data`;
 
   /* header */
@@ -291,7 +291,7 @@ export function nativeTab(d) {
         kids.push(cardOf(id, W_HALF, W_HALF, [id + 'h', id + 'g']));
         title(id, w.label + (w.unit ? ' · ' + w.unit : ''));
         add(id + 'g', node('SVGInput', svg(id + 'g', multiTrendTransform({ rows: H_ROWS, spanS: 120, H: 200, W: 640, min: w.min ?? null, max: w.max ?? null,
-          series: w.series.map((s, i) => ({ key: s.key, label: s.label || s.key, color: SERIES[s.color] || s.color || ['#0072B2', '#CC7824', '#056130'][i % 3], step: !!s.step, area: i === 0 && w.series.length === 1 })) }), '200px', H_CTX), 'N' + id + 'Trend', id));
+          series: w.series.map((s, i) => ({ key: s.key, label: s.label || s.key, color: SERIES[s.color] || s.color || ['#0072B2', '#CC7824', '#056130'][i % 3], step: !!s.step, area: i === 0 && w.series.length === 1, current: row(s.key, 'num') })) }), '200px', [H_CTX, T_CTX]), 'N' + id + 'Trend', id));
       }
     }
     if (!kids.length) { continue; }

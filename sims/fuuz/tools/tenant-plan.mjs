@@ -25,6 +25,8 @@ import { flow as renderFlow, screen, FLOW_ID } from '../dashboards/build.mjs';
 import { liveFlow, seedFlow, names } from '../native/generic.mjs';
 import { updateDoc } from '../dashboards/access.mjs';
 import { handshakeFlow, keepAliveFlow, commandFlow } from '../drivers/open-protocol/flows.mjs';
+import { AMR_FLOWS } from '../dashboards/amr-flow.mjs';
+import { SITE_FLOW, siteFlow } from '../dashboards/bms-site.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -36,6 +38,10 @@ const CFG = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'packages.json'), '
 
 /* the packages' own flows, by id: { id, name, type, moduleId, description, nodes, bindToGateway } */
 const OWN = Object.fromEntries([handshakeFlow(), keepAliveFlow(), commandFlow()].map(f => [f.id, f]));
+/* the dashboards' own System flows: the AMR mission request (amr-flow.mjs) and the BMS site context (bms-site.mjs) */
+const sys = (id, moduleId, description, nodes) => ({ id, header: { name: id, dataFlowTypeId: 'System', moduleId, description }, nodes });
+for (const x of AMR_FLOWS) { OWN[x.id] = sys(x.id, x.moduleId, x.description, x.flow().nodes); }
+OWN[SITE_FLOW] = sys(SITE_FLOW, 'simsBms', 'BMS dashboard Site section: the NWS observation and 7-day forecast, Google News headlines and OpenStreetMap tiles for the building, fetched through the HTTP connections simsBmsNws, simsBmsGoogleNews and simsBmsOsmTiles.', siteFlow().nodes);
 const asPlan = (id, f) => ({ id, name: f.header.name, type: f.header.dataFlowTypeId, moduleId: f.header.moduleId, description: f.header.description, nodes: f.nodes, bindToGateway: Boolean(f.bindToGateway) });
 
 /* 1. wire: fuuz-wire.mjs --emit, read back */
