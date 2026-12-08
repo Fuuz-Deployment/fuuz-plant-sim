@@ -64,7 +64,8 @@ export async function start({
   };
 
   const server = http.createServer((req, res) => {
-    const url = new URL(req.url, 'http://x');
+    let url;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     if (url.pathname === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return; }
     if (url.pathname === '/' ) {
       res.writeHead(200, { 'content-type': 'application/json' });

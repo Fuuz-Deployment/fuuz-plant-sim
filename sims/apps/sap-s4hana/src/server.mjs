@@ -93,9 +93,11 @@ export async function start({
 
   const server = http.createServer(async (req, res) => {
     const chunks = [];
-    for await (const c of req) { chunks.push(c); }
+    let size = 0;   /* read before logon, so capped: an endless POST must not fill the container's memory */
+    for await (const c of req) { size += c.length; if (size > 8e6) { res.writeHead(413, { 'content-type': 'text/plain', connection: 'close' }); res.end('request entity too large'); req.destroy(); return; } chunks.push(c); }
     const body = Buffer.concat(chunks).toString('utf8');
-    const url = new URL(req.url, 'http://x');
+    let url;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     const t0 = clock();
     const note = (u, status, service = '', p = url.pathname, error = null) => {
       if (onRequest) { try { onRequest({ user: u?.user || '', method: req.method, service, path: p + url.search, status, ms: clock() - t0, remote: req.socket.remoteAddress, error }); } catch { /* the hook must not break a request */ } }

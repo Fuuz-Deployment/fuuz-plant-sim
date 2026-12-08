@@ -105,3 +105,15 @@ test('connection limit: the n+1th COTP connect is refused', async () => {
   a.sock.destroy(); b.sock.destroy();
   p.sim.setSettings({ maxConnections: 16 });
 });
+
+test('a truncated or empty-TSAP connect request closes that socket and the server keeps serving', async () => {
+  for (const bad of [Buffer.from([3, 0, 0, 7, 0x02, 0xE0, 0]), tpkt(Buffer.from([0x08, 0xE0, 0, 0, 0, 1, 0, 0xC2, 0]))]) {
+    const sock = net.connect(p.port, '127.0.0.1');
+    sock.on('error', () => {});
+    await new Promise(r => sock.once('connect', r));
+    sock.write(bad);
+    await Promise.race([new Promise(r => sock.once('close', r)), wait(1500)]);
+    sock.destroy();
+  }
+  const ok = await conn(1, 1); assert.equal(ok.cc[1], 0xD0, 'still accepts a good connect'); ok.sock.destroy();
+});

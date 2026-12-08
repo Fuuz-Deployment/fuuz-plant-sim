@@ -36,7 +36,9 @@ export function loadToken(env = process.env, file = TOKEN_FILE) {
   return t;
 }
 
-const sameToken = (a, b) => typeof a === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+/* hashed first, so timingSafeEqual always gets equal-length inputs (a raw compare threw on a non-ASCII header) */
+const digest = v => crypto.createHash('sha256').update(String(v)).digest();
+const sameToken = (a, b) => typeof a === 'string' && typeof b === 'string' && crypto.timingSafeEqual(digest(a), digest(b));
 
 /* docker ps -a, as { service: { state, status, health, project } } (the plant-sims project wins over others) */
 function containers(docker = DOCKER) {
@@ -92,7 +94,7 @@ export function createLauncher({ token, simsDir = SIMS, compose = COMPOSE, docke
   const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
   const view = j => ({ id: j.id, op: j.op, services: j.services, state: j.state, exitCode: j.exitCode, command: j.command, log: j.log.slice(-40), queuedAt: j.queuedAt, startedAt: j.startedAt, endedAt: j.endedAt });
 
-  const server = http.createServer(async (req, res) => {
+  const handle = async (req, res) => {
     let url;
     try { url = new URL(req.url, 'http://x'); } catch { return send(res, 400, { error: 'bad request' }); }
     const p = url.pathname.replace(/^\/launcher/, '') || '/';
@@ -121,6 +123,10 @@ export function createLauncher({ token, simsDir = SIMS, compose = COMPOSE, docke
       return send(res, 202, { job: view(job) });
     }
     return send(res, 404, { error: 'not found' });
+  };
+  /* no request may end the launcher: an unexpected error answers 500 */
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch(e => { try { if (!res.headersSent) { send(res, 500, { error: e?.message || 'internal error' }); } else { res.destroy(); } } catch { res.destroy(); } });
   });
   return { server, jobs };
 }

@@ -13,6 +13,7 @@
  * The executor is injected (createNetctl({exec})) so tests run the whole service against an
  * in-memory iptables model; production uses child_process.execFile on iptables / ip6tables.
  */
+import crypto from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,6 +50,9 @@ export function createNetctl({
   cloudHosts = process.env.CLOUD_HOSTS || '', resolve = undefined,
   buffer = createBufferMonitor(),
   proxy = null,
+  /* who may use the console: CONSOLE_TOKEN (optional; writes then need it in x-console-token) and CONSOLE_ALLOWED_HOSTS
+     (extra names the console answers to, comma separated, besides localhost, IP addresses and private names) */
+  access = { token: process.env.CONSOLE_TOKEN || null, hosts: String(process.env.CONSOLE_ALLOWED_HOSTS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean) },
   /* where a pending auto-restore is kept, so a console restart during a drill does not leave the WAN cut for good */
   restoreFile = process.env.PROXY_CONFIG_DIR ? path.join(process.env.PROXY_CONFIG_DIR, 'wan-restore.json') : null,
   fsx = fs
@@ -176,7 +180,8 @@ export function createNetctl({
   }
 
   function handler(req, res) {
-    const url = new URL(req.url, 'http://x');
+    let url;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     const send = (code, obj) => {
       res.writeHead(code, {
         /* no CORS headers: only the console's own page (same origin) calls this API, and `*` would let any web page the
@@ -185,7 +190,12 @@ export function createNetctl({
       });
       res.end(code === 204 ? undefined : JSON.stringify(obj));
     };
+    const health = req.method === 'GET' && (url.pathname === '/' || url.pathname === '/health');
+    /* a public name pointed at this machine (DNS rebinding) reaches the console as its own origin: answer only to
+       names that cannot be a public site */
+    if (!health && !hostAllowed(req.headers?.host, access?.hosts)) { return send(403, { error: 'open the console by this computer\'s own name or address (CONSOLE_ALLOWED_HOSTS adds names)' }); }
     if (req.method === 'OPTIONS') { return send(204); }
+    if (req.method !== 'GET' && access?.token && !sameSecret(req.headers?.['x-console-token'], access.token)) { return send(401, { error: 'this console needs its token for changes (CONSOLE_TOKEN)', code: 'token' }); }
     /* a write from another site's page (a form or a text/plain fetch needs no preflight) carries its Origin: refuse it */
     if (req.method !== 'GET' && !sameOrigin(req)) { return send(403, { error: 'cross-site request refused: use the console page, or a client that sends no Origin' }); }
     let body = '';
@@ -248,6 +258,15 @@ export async function main() {
    So: when every interface but loopback has gone for two checks in a row, exit, and the restart policy starts the
    console again inside the gateway's current namespace. Off when the console started without a network (tests, a
    laptop) or with NETNS_WATCH=0. */
+/* localhost, an IP address, a single-label name or a private suffix: a name no public site can have */
+export const privateHost = h => h === 'localhost' || /^[\d.]+$/.test(h) || h.includes(':') || !h.includes('.') || /\.(local|lan|internal|home\.arpa|ts\.net|localhost)$/.test(h);
+export const hostAllowed = (host, extra = []) => {
+  const h = String(host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+  return privateHost(h) || (extra || []).includes(h);
+};
+const digest = v => crypto.createHash('sha256').update(String(v)).digest();
+export const sameSecret = (a, b) => typeof a === 'string' && typeof b === 'string' && crypto.timingSafeEqual(digest(a), digest(b));
+
 /* a request with no Origin (curl, the gateway, scripts) or with the console's own host as its Origin */
 export const sameOrigin = req => {
   const o = req.headers?.origin;

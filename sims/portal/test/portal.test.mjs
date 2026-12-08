@@ -85,6 +85,7 @@ test('launcher: token, JSON-only and catalog checks before anything runs', async
   const { l, base, post, calls } = await launcher();
   try {
     assert.equal((await post('/up', { services: ['omron-nx102'] }, { 'x-launcher-token': 'nope' })).status, 401);
+    assert.equal((await post('/up', { services: ['omron-nx102'] }, { 'x-launcher-token': 'tok-12\u00e9' })).status, 401, 'same length, other byte length: refused, not a crash');
     assert.equal((await fetch(base + '/up', { method: 'POST', headers: { 'content-type': 'text/plain', 'x-launcher-token': 'tok-123' }, body: '{"services":["omron-nx102"]}' })).status, 415);
     assert.equal((await post('/up', { services: ['omron-nx102; rm -rf /'] })).status, 400);
     assert.equal((await post('/up', { services: [] })).status, 400);

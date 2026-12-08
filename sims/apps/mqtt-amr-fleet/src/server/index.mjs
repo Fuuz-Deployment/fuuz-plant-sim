@@ -286,7 +286,8 @@ export class FleetPublisher {
       position: { x: r.x, y: r.y, theta: r.theta, mapId: SITE.mapId, initialized: !r.lost }, speed: r.v, node: r.node, missionId: r.mission?.id || null, orderId: r.order && !r.order.done ? r.order.orderId : null,
       loads: r.loads, errors: f.errors(r), distanceM: Math.round(r.distance), missionsDone: r.missionsDone, batteryHealth: r.soh, chargeCycles: r.cycles });
     this.http = http.createServer((req, res) => {
-      const u = new URL(req.url, 'http://x');
+      let u;   /* a malformed request line answers 400 and must not end the process */
+      try { u = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
       const p = u.pathname.replace(/\/+$/, '');
       if (this.sim.log.on) { this.sim.log.add({ dir: 'in', summary: `REST ${req.method} ${p}` }); }
       const l = this.sim.link();

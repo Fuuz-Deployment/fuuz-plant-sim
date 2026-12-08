@@ -393,7 +393,7 @@ async function pollLauncher(refresh = false) {
 }
 const OP_LABEL = { up: 'Launching', start: 'Starting', stop: 'Stopping', restart: 'Restarting', install: 'Installing', update: 'Updating', remove: 'Removing' };
 async function launch(op, services, opts = {}) {
-  if (launcher.tokenRequired !== false && !token()) { askToken(); toast('Paste the launcher token first. launcher.mjs prints it when it starts.', true); return; }
+  if (launcher.tokenRequired !== false && !token()) { askToken(); toast(launcher.mode === 'installed' ? 'Paste the panel token first (PANEL_TOKEN, set where the panel was installed).' : 'Paste the launcher token first. launcher.mjs prints it when it starts.', true); return; }
   try {
     const r = await fetch(`launcher/${op}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-launcher-token': token() }, body: JSON.stringify({ services, sims: services, ...opts }) });
     const j = await r.json().catch(() => ({}));

@@ -95,6 +95,7 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 1
       if (code === 0xC1) { calling = val; } else if (code === 0xC2) { called = val; } else if (code === 0xC0) { tpdu = val; }
       i += 2 + len;
     }
+    if (called && !called.length) { called = null; }   /* an empty called-TSAP parameter is no TSAP */
     const hi = called ? called[0] : 0, lo = called ? called[called.length - 1] : 0;
     const rack = lo >> 5, slot = lo & 0x1F;
     c.tsap = called ? '0x' + called.toString('hex').toUpperCase() : null;
@@ -319,13 +320,20 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 1
         const frame = c.buf.subarray(4, len);
         c.buf = c.buf.subarray(len);
         const type = frame[1] & 0xF0;
-        if (type === 0xE0) { onCR(sock, c, frame); continue; }
+        if (type === 0xE0) {
+          /* a connect request shorter than its fixed part, or one that fails to parse, closes that socket only */
+          if (frame.length < 7) { sock.destroy(); return; }
+          try { onCR(sock, c, frame); } catch (e) { log('error', c, 'bad connect request, closing: ' + e.message); sock.destroy(); return; }
+          continue;
+        }
         if (type === 0x80) { sock.end(); return; }                     /* DR from the client */
         if (type === 0xF0) {
           if (!c.cotp) { sock.destroy(); return; }
           c.seg.push(frame.subarray(1 + frame[0]));
+          c.segBytes = (c.segBytes || 0) + frame.length;
+          if (c.segBytes > 65536) { log('error', c, 'S7 PDU larger than 64 KB, closing'); sock.destroy(); return; }   /* segments without an end */
           if (frame[2] & 0x80) {                                         /* EOT: the S7 PDU is complete */
-            const pdu = Buffer.concat(c.seg); c.seg = [];
+            const pdu = Buffer.concat(c.seg); c.seg = []; c.segBytes = 0;
             c.chain = c.chain.then(() => onS7(sock, c, pdu)).catch(e => { log('error', c, 'handler failed: ' + e.message); });
           }
         }

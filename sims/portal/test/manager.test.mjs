@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { imageVersion, compareVersions, groupContainers, simState, createManager, project } from '../manager.mjs';
 import { createPanel, hostAllowed, pageCatalog, familyOf } from '../panel.mjs';
 
@@ -61,6 +62,12 @@ function fakeDocker(initial = {}) {
     if (args[0] === 'network') { return args[1] === 'inspect' ? (projects.__net ? 0 : 1) : ((projects.__net = []), 0); }
     if (args[0] === 'image') { return 0; }
     if (args[0] === 'compose') {
+      if (args.includes('config')) {   /* Docker's normalised view of the compose file: what the policy check reads */
+        const p = args[2], id = p.replace('fuuz-sim-', '');
+        const image = p === 'fuuz-sims-broker' ? 'eclipse-mosquitto:2.1.4-alpine' : `ghcr.io/fuuz-deployment/plant-sim-${id}:0.3.1`;
+        fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify(projects.__config?.(p) || { name: p, services: { [id]: { image, volumes: [{ type: 'volume', source: `${id}-data`, target: '/data' }] } } }));
+        return 0;
+      }
       const p = args[2], op = args.find(a => ['up', 'down', 'pull', 'start', 'stop', 'restart'].includes(a));
       if (op === 'up') { const id = p.replace('fuuz-sim-', ''); const img = p === 'fuuz-sims-broker' ? 'eclipse-mosquitto:2' : CATALOG.sims.find(s => s.id === id).image; projects[p] = [{ service: id, image: img, state: 'running' }]; }
       if (op === 'down') { delete projects[p]; }
@@ -179,4 +186,60 @@ test('panel: Host, Origin and JSON checks, status and install', async t => {
   const http = await import('node:http');
   const code = await new Promise(r => http.get({ host: '127.0.0.1', port, path: '/launcher/status', headers: { host: 'attacker.example' } }, res => { res.resume(); r(res.statusCode); }));
   assert.equal(code, 403);
+});
+
+test('panel: with PANEL_TOKEN, installs and removals need the token; status says so', async t => {
+  const d = fakeDocker();
+  const m = createManager({ base: 'http://rel', dataDir: tmp(), run: d.run, fetchImpl: fakeFetch() });
+  const server = createPanel({ manager: m, upstream: '127.0.0.1', token: 'panel-tok' });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const post = (headers = {}) => fetch(url + '/launcher/install', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: '{"sims":["a"]}' });
+  assert.equal((await (await fetch(url + '/launcher/status')).json()).tokenRequired, true);
+  assert.equal((await post()).status, 401);
+  assert.equal((await post({ 'x-launcher-token': 'panel-toé' })).status, 401);
+  assert.equal((await post({ origin: 'null', 'x-launcher-token': 'panel-tok' })).status, 403);
+  assert.equal((await post({ 'x-launcher-token': 'panel-tok' })).status, 202);
+  await settle(m);
+});
+
+test('install refuses a compose file that fails its checksum or the policy, and keeps the one in use', async () => {
+  const d = fakeDocker(), dir = tmp();
+  const good = 'name: fuuz-sim-a\n';
+  const hash = t => crypto.createHash('sha256').update(t).digest('hex');
+  let served = good, cat = { ...structuredClone(CATALOG), files: { 'a.compose.yml': { sha256: hash(good) } } };
+  const fetchImpl = async url => {
+    const name = url.split('/').pop();
+    if (name === 'catalog.json') { return { ok: true, status: 200, json: async () => structuredClone(cat) }; }
+    return { ok: true, status: 200, text: async () => served };
+  };
+  const m = createManager({ base: 'http://rel', dataDir: dir, run: d.run, fetchImpl });
+  await m.enqueue('install', ['a']); await settle(m);
+  assert.equal(m.jobs.at(-1).state, 'ok', m.jobs.at(-1).log.join('\n'));
+  assert.ok(m.jobs.at(-1).log.some(l => /checksum and contents checked/.test(l)));
+  const file = path.join(dir, 'a', 'docker-compose.yml');
+  const ups = () => d.calls.filter(c => / up /.test(c)).length, n = ups();
+
+  served = good + '# changed on the way\n';
+  await m.enqueue('update', ['a']); await settle(m);
+  assert.equal(m.jobs.at(-1).state, 'failed');
+  assert.match(m.jobs.at(-1).error, /does not match the release's checksum/);
+
+  cat = structuredClone(CATALOG);   /* an older release without checksums: the policy still applies */
+  d.projects.__config = p => ({ name: p, services: { a: { image: 'ghcr.io/fuuz-deployment/plant-sim-a:0.3.1', privileged: true, volumes: [{ type: 'bind', source: '/', target: '/host' }] } } });
+  await m.enqueue('update', ['a']); await settle(m);
+  assert.equal(m.jobs.at(-1).state, 'failed');
+  assert.match(m.jobs.at(-1).error, /asks for more than a simulator may have.*privileged/);
+  assert.equal(fs.readFileSync(file, 'utf8'), good, 'the compose file in use is untouched');
+  assert.equal(ups(), n, 'nothing was started');
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'a')), ['docker-compose.yml'], 'no leftovers');
+});
+
+test('catalog: entries whose id is not a plain simulator id are dropped', async () => {
+  const d = fakeDocker();
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ ...structuredClone(CATALOG), sims: [...CATALOG.sims, { id: '../../etc', title: 'x', image: 'r/x:1' }, { id: 'A B', title: 'y' }, null] }) });
+  const m = createManager({ base: 'http://rel', dataDir: tmp(), run: d.run, fetchImpl });
+  assert.deepEqual((await m.status()).sims.map(s => s.id), ['a', 'b', 'c']);
+  await assert.rejects(m.enqueue('install', ['../../etc']), /must name simulators/);
 });

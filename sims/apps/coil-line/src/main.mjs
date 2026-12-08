@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { startSim, presetStore } from '@plant-sim/sim-core';
+import { startSim, presetStore, apiSecurity, accessCheck } from '@plant-sim/sim-core';
 import { PlantBridge } from './bridge.mjs';
 import { startServer } from './server/index.mjs';
 import { controlRoutes, createApi } from './engine/api.mjs';
@@ -139,7 +139,8 @@ export async function main(overrides = {}) {
   /* overrides.controlPort: a port (0 = any free one) or null (off); else CONTROL_PORT */
   const cport = overrides.controlPort !== undefined ? overrides.controlPort : (controlPort(env) || null);
   if (cport !== null) {
-    control = createApi(bridge.live, { afterWrite: () => bridge.publish(false) });
+    const security = apiSecurity(env);   /* the same access rules as the UI port's API: SIM_ALLOWED_ORIGINS, SIM_API_TOKEN */
+    control = createApi(bridge.live, { afterWrite: () => bridge.publish(false), access: req => accessCheck(req, security) });
     await new Promise((res, rej) => { control.once('error', rej); control.listen(cport, env.UI_HOST || '0.0.0.0', res); });
     log(`[coil-line] plant-sim control API on :${control.address().port}`);
   }

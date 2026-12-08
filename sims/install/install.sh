@@ -267,11 +267,27 @@ volume_bytes() { local k; k="$($DOCKER run --rm -v "$1:/v:ro" busybox:1.37 du -s
 volumes_bytes() { local v t=0; for v in "$@"; do t=$(( t + $(volume_bytes "$v") )); done; echo "$t"; }
 size() { awk -v b="$1" 'BEGIN { if (b >= 1073741824) printf "%.1f GB", b / 1073741824; else printf "%d MB", b / 1048576 }'; }
 
+# The release's SHA256SUMS, read once. A download is checked against it when the release has one and this computer has
+# sha256sum or shasum; a file the list does not name (a local compose file, an older release) is not checked.
+SUMS="" SUMS_READ=0
+sha_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'; elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'; fi; }
+checksum_ok() {   # file, release asset name
+  local want got
+  if [ "$SUMS_READ" = 0 ]; then SUMS_READ=1; SUMS="$(curl -fsSL -m 20 "$BASE_URL/SHA256SUMS" 2>/dev/null || true)"; fi
+  [ -n "$SUMS" ] || return 0
+  want="$(printf '%s\n' "$SUMS" | awk -v f="$2" '$2 == f { print $1; exit }')"
+  [ -n "$want" ] || return 0
+  got="$(sha_of "$1")"
+  [ -n "$got" ] || return 0
+  [ "$got" = "$want" ]
+}
 get_compose() {
   mkdir -p "$P_DIR"
   if [ -n "$P_LOCAL" ]; then cp "$P_LOCAL" "$P_DIR/docker-compose.yml"
   else   # to a temp file first, so a failed download never leaves a broken compose
-    curl -fsSL -o "$P_DIR/docker-compose.yml.download" "$BASE_URL/$P_ASSET" && mv -f "$P_DIR/docker-compose.yml.download" "$P_DIR/docker-compose.yml"       || { rm -f "$P_DIR/docker-compose.yml.download"; fail "Could not download $BASE_URL/$P_ASSET. Check the internet connection and try again."; }
+    curl -fsSL -o "$P_DIR/docker-compose.yml.download" "$BASE_URL/$P_ASSET" || { rm -f "$P_DIR/docker-compose.yml.download"; fail "Could not download $BASE_URL/$P_ASSET. Check the internet connection and try again."; }
+    checksum_ok "$P_DIR/docker-compose.yml.download" "$P_ASSET" || { rm -f "$P_DIR/docker-compose.yml.download"; fail "$P_ASSET does not match the release's checksum (SHA256SUMS): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."; }
+    mv -f "$P_DIR/docker-compose.yml.download" "$P_DIR/docker-compose.yml"
   fi
   ok "$P_DIR/docker-compose.yml"
 }

@@ -16,6 +16,8 @@ import http from 'node:http';
 import { parse, evaluate, promValue, PromQLError } from './promql.mjs';
 import { DRIVER, FB_TOTAL_MIB, GPU_MODEL, MEM_MHZ, RACKS, TRAYS, GPUS_PER_TRAY, REASON, hostName } from '../model.mjs';
 
+const safeDecode = v => { try { return decodeURIComponent(v); } catch { return v; } };
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ── metric series from the model ── */
@@ -122,8 +124,9 @@ function face(sim, name, port, handler) {
     c?.request();
     if (l.latencyMs) { await sleep(l.latencyMs); }
     if (!sim.link().up) { req.socket.destroy(); return; }
-    const url = new URL(req.url, 'http://x');
-    if (sim.log.on) { sim.log.add({ dir: 'in', client: c?.id, summary: `${name} ${req.method} ${url.pathname}${url.search.length > 1 ? ' ' + decodeURIComponent(url.search).slice(0, 160) : ''}` }); }
+    let url;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
+    if (sim.log.on) { sim.log.add({ dir: 'in', client: c?.id, summary: `${name} ${req.method} ${url.pathname}${url.search.length > 1 ? ' ' + safeDecode(url.search).slice(0, 160) : ''}` }); }
     if (l.error) { c?.error('injected protocol error'); res.writeHead(503, { 'Content-Type': 'text/plain' }); res.end('Service Unavailable\n'); return; }
     let body = '';
     if (req.method === 'POST') { for await (const ch of req) { body += ch; if (body.length > 1e6) { break; } } }
@@ -305,7 +308,8 @@ export async function startHttp(sim, ports = {}) {
   /* slurmrestd */
   const meta = () => ({ plugin: { type: 'openapi/slurmctld', name: 'Slurm OpenAPI slurmctld', data_parser: 'data_parser/v0.0.41' }, client: { source: '', user: 'fuuz', group: 'fuuz' }, slurm: { version: { major: '24', micro: '4', minor: '11' }, release: '24.11.4', cluster: 'aipod1' } });
   const slurm = face(sim, 'slurmrestd', ports.slurm ?? 6820, req => {
-    const url = new URL(req.url, 'http://x');
+    let url;
+    try { url = new URL(req.url, 'http://x'); } catch { return { status: 400, type: 'text/plain', body: 'Bad Request' }; }
     const s = model().settings();
     if (s.slurmRequireToken && !req.headers['x-slurm-user-token']) { return { status: 401, type: 'text/plain', body: 'Authentication failure' }; }
     const snap = model().snapshot();

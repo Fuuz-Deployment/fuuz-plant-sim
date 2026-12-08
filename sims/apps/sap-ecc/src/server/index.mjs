@@ -229,7 +229,8 @@ export async function startServer(sim, sys, { port = 8000, host = '0.0.0.0', idl
   };
 
   const onRequest = (req, res) => {
-    const url = new URL(req.url, 'http://x');
+    let url;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     if (req.method === 'OPTIONS') { return send(res, 204, ''); }
     Promise.resolve().then(() => routes(req, res, url)).catch(e => {
       if (e instanceof RfcError) { return send(res, e.http || 500, { error: e.rfc }); }

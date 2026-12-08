@@ -14,11 +14,21 @@
 #                         create packages in SIMS_IMAGE_OWNER (a member of that org, which allows members to
 #                         create container packages)
 # and one secret:
-#   SIMS_RELEASE_TOKEN    a token that can create releases in that repo, and push packages to that ghcr.io owner
-#                         when this repository is not in the owner's org (in it, GITHUB_TOKEN pushes the images)
-#                         (classic: write:packages + repo; fine-grained: Contents read/write on the repo, and
-#                         a classic token is still needed for ghcr.io packages)
+#   SIMS_RELEASE_TOKEN    a token that can create releases in that repo. Use a fine-grained token limited to that one
+#                         repository with Contents read/write: testers run what this token can publish, so it
+#                         should be able to do nothing else. In the image owner's org (the usual case) the images
+#                         are pushed with this workflow's own GITHUB_TOKEN and the secret is never given to the
+#                         image job; only from outside that org does it also need write:packages (a classic token).
 # A new image package starts private on ghcr.io: make it public once, in the package's settings.
+#
+# What a release must pass before anything is published:
+#   - the commit is on main (a tag or a manual run from another branch stops in `plan`)
+#   - the `sims tests` workflow passes on that commit
+#   - the version is x.y.z, or x.y.z-rc.N for a pre-release: testers on "latest" do not get a pre-release, and it does
+#     not move the images' :latest and :x.y tags
+#   - the version is not published yet, unless the run sets `replace` (a manual run only): a published version's files
+#     and image tags are otherwise never overwritten
+# Third-party actions are pinned to a commit (the tag is in the comment); update them deliberately.
 name: sims installer release
 
 on:
@@ -27,12 +37,15 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version, e.g. 0.2.0 (images get this tag, the release is v<version>)'
+        description: 'Version, e.g. 0.2.0 or 0.2.0-rc.1 (images get this tag, the release is v<version>)'
         required: true
+      replace:
+        description: 'Replace a version that is already published (its files and image tags are overwritten)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  packages: write      # the images, with this workflow's own token, when this repository is in the image owner's org
 
 concurrency:
   group: sims-installer-release
@@ -50,29 +63,58 @@ jobs:
     outputs:
       images: ${{ steps.sims.outputs.images }}
       version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - id: version
         run: |
           v="${VERSION#sims-installer-v}"; v="${v#v}"
-          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version '$v' is not x.y.z"; exit 1; }
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "::error::version '$v' is not x.y.z or x.y.z-rc.N"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [[ "$v" == *-rc.* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+      - name: The commit is on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_SHA is not on main. Releases are cut from main: merge first, then tag or run from main."; exit 1; }
+      - name: The version is not published yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPLACE: ${{ inputs.replace && 'true' || 'false' }}
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          # the release repo is public, so this workflow's own token can read it
+          code="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$RELEASE_REPO/releases/tags/v$V" || echo 000)"
+          case "$code" in
+            404) echo "v$V is new" ;;
+            200) if [ "$REPLACE" = true ]; then echo "::warning::v$V is already published and will be replaced (replace was set)"; else echo "::error::v$V is already published in $RELEASE_REPO. Pick the next version, or run by hand with 'replace' to overwrite it."; exit 1; fi ;;
+            *) echo "::error::could not check $RELEASE_REPO for v$V (HTTP $code)"; exit 1 ;;
+          esac
       - id: sims
         run: echo "images=$(node sims/install/build.mjs --images)" >> "$GITHUB_OUTPUT"
 
-  image:
+  # the same checks a pull request gets, on the commit being released
+  tests:
     needs: plan
+    uses: ./.github/workflows/sims-test.yml
+
+  image:
+    needs: [plan, tests]
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write      # the images, with this workflow's own token, when this repository is in the image owner's org
     strategy:
       fail-fast: true
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.images) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           # in the image owner's org (Fuuz-Deployment) this workflow's own token can push the images; from anywhere
@@ -81,10 +123,16 @@ jobs:
           password: ${{ github.repository_owner == env.IMAGE_OWNER && secrets.GITHUB_TOKEN || secrets.SIMS_RELEASE_TOKEN }}
       - name: Image tags
         id: tags
+        env:
+          V: ${{ needs.plan.outputs.version }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+          NAME: ${{ matrix.name }}
         run: |
-          v='${{ needs.plan.outputs.version }}'; img="ghcr.io/${IMAGE_OWNER,,}/plant-sim-${{ matrix.name }}"
-          { echo "tags<<EOF"; echo "$img:$v"; echo "$img:${v%.*}"; echo "$img:latest"; echo "EOF"; } >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@v6
+          img="ghcr.io/${IMAGE_OWNER,,}/plant-sim-$NAME"
+          # a pre-release gets its own tag only: :latest and :x.y stay on the last full release
+          if [ "$PRERELEASE" = true ]; then { echo "tags<<EOF"; echo "$img:$V"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+          else { echo "tags<<EOF"; echo "$img:$V"; echo "$img:${V%.*}"; echo "$img:latest"; echo "EOF"; } >> "$GITHUB_OUTPUT"; fi
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: sims
           file: sims/${{ matrix.dockerfile }}
@@ -102,8 +150,8 @@ jobs:
     needs: [plan, image]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Build the installer files
@@ -126,6 +174,7 @@ jobs:
       # the public repo's front page and its Fuuz Marketplace manifest: the marketplace reads both from the default
       # branch and at each release tag, so they are committed there before the release (and its tag) is created
       - name: Update the public repo's README and marketplace manifest
+        if: needs.plan.outputs.prerelease != 'true'      # the front page describes the last full release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
         run: |
@@ -138,11 +187,14 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
+          V: ${{ needs.plan.outputs.version }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
         run: |
-          tag="v${{ needs.plan.outputs.version }}"
+          tag="v$V"
+          flags=(); [ "$PRERELEASE" = true ] && flags+=(--prerelease)
           notes="Simulators: $(node sims/install/build.mjs --list). They share one Fuuz gateway (gateway.compose.yml), installed with the first. Windows: download and double-click Install-Simulators.cmd to pick from a list (or Install-<bundle>Bundle.cmd, Install-<simulator>.cmd). The launch panel at http://localhost:7990 installs, removes and updates them afterwards. macOS / Linux: see the README. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
           if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
           else
-            gh release create "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --title "$tag" --notes "$notes"
+            gh release create "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --title "$tag" --notes "$notes" "${flags[@]}"
           fi

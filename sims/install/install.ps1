@@ -37,8 +37,8 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$Sim,
-  [string]$Bundle,                 # one or more bundles (comma-separated), from the release's catalog.json
+  [string[]]$Sim,                  # one or more simulators: -Sim a,b (an array at a PowerShell prompt) or -Sim "a,b"
+  [string[]]$Bundle,                 # one or more bundles (comma-separated), from the release's catalog.json
   [switch]$NoPanel,                # do not install the launch panel
   [switch]$Uninstall,
   [switch]$RemoveData,
@@ -69,14 +69,18 @@ if (-not $PSCommandPath -and -not $env:FUUZ_SIMS_CHILD) {
   $pass = @()
   foreach ($k in $PSBoundParameters.Keys) {
     $v = $PSBoundParameters[$k]
-    if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v) { $pass += "-$k" } } else { $pass += "-$k"; $pass += "$v" }
+    if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v) { $pass += "-$k" } } else { $pass += "-$k"; $pass += (@($v) -join ',') }   # a list (-Sim a,b) goes on as "a,b"
   }
   $env:FUUZ_SIMS_CHILD = '1'
   try { & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $tmp @pass } finally { Remove-Item Env:FUUZ_SIMS_CHILD -ErrorAction SilentlyContinue }
   $global:LASTEXITCODE = $LASTEXITCODE
   return
 }
-if ($Sim) { $Sim = $Sim.ToLower() }
+# -Sim a,b typed at a PowerShell prompt is an array (Windows PowerShell refuses to bind one to a [string] parameter);
+# -File and the .cmd launchers pass the text "a,b". Either way the rest of the script works with one comma-separated
+# string, so both parameters are re-declared as [string] here. The same for -Bundle.
+[string]$Sim = (@((@($Sim) -join ',').ToLower() -split '[,\s]+' | Where-Object { $_ }) -join ',')
+[string]$Bundle = (@((@($Bundle) -join ',') -split '[,\s]+' | Where-Object { $_ }) -join ',')
 
 # ── the simulators ─────────────────────────────────────────────────────────────────────────────
 # ui: the simulator UI port (the Connect page); ports: every host port the compose publishes;
@@ -372,13 +376,33 @@ function Get-VolumeSize([string]$v) {
 }
 function Format-Size([int64]$b) { if ($b -ge 1GB) { '{0:N1} GB' -f ($b / 1GB) } else { '{0:N0} MB' -f ($b / 1MB) } }
 
+# The release's SHA256SUMS, read once: file name -> sha256. A download is checked against it when the release has one;
+# a file the list does not name (a local compose file, an older release) is not checked.
+$script:Sums = $null
+function Get-Sums {
+  if ($null -eq $script:Sums) {
+    $script:Sums = @{}
+    try {
+      $t = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -Uri "$BaseUrl/SHA256SUMS").Content
+      if ($t -is [byte[]]) { $t = [Text.Encoding]::UTF8.GetString($t) }
+      foreach ($l in ($t -split "`n")) { if ($l -match '^([0-9a-fA-F]{64})\s+\*?(\S+)\s*$') { $script:Sums[$Matches[2]] = $Matches[1].ToLower() } }
+    } catch { }
+  }
+  return $script:Sums
+}
 function Get-Compose($p) {
   New-Item -ItemType Directory -Force -Path $p.Dir | Out-Null
   $compose = Join-Path $p.Dir 'docker-compose.yml'
   if ($p.Local) { Copy-Item -Force $p.Local $compose }
   else {
-    try { Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$($p.Asset)" -OutFile "$compose.download"; Move-Item -Force "$compose.download" $compose }
+    try { Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$($p.Asset)" -OutFile "$compose.download" }
     catch { Remove-Item -Force "$compose.download" -ErrorAction SilentlyContinue; Fail "Could not download $BaseUrl/$($p.Asset) : $($_.Exception.Message). Check the internet connection (and proxy) and try again." }
+    $want = (Get-Sums)[$p.Asset]
+    if ($want -and (Get-FileHash -Algorithm SHA256 -LiteralPath "$compose.download").Hash.ToLower() -ne $want) {
+      Remove-Item -Force "$compose.download" -ErrorAction SilentlyContinue
+      Fail "$($p.Asset) does not match the release's checksum (SHA256SUMS): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."
+    }
+    Move-Item -Force "$compose.download" $compose
   }
   Ok $compose
 }

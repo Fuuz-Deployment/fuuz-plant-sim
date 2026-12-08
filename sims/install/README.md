@@ -119,6 +119,9 @@ on `http://localhost:7990`. Every simulator of the release, live, with **Install
 - It drives Docker through `/var/run/docker.sock`, so it answers only requests for `localhost` / `127.0.0.1` (any other
   Host is refused, against DNS rebinding), takes writes only as JSON from its own origin, publishes on `127.0.0.1` only
   (`SIMS_BIND`), and touches only the release's simulators (`fuuz-sim-<id>`) and the shared broker.
+  To open it to the network on purpose, set `SIMS_BIND=0.0.0.0` together with `PANEL_ALLOWED_HOSTS` (the names or
+  addresses people open it by) and `PANEL_TOKEN` (installs, removals and updates then need the token; the page asks
+  for it).
 - It can't replace itself while it runs: when the release has a newer panel it says so, and any run of the installer
   updates it (every run refreshes the panel).
 
@@ -158,6 +161,9 @@ No installer or panel change: a simulator is in a release when it has `apps/<sim
 Each simulator keeps the host ports of the development stack (PLAN.md § 5); `-List` and the tables in the installers
 have them. The gateway uses 5990 and the console 4860; the broker 1883 and 9001. The gateway UI and the console answer on this computer only
 (`127.0.0.1`); set `SIMS_BIND=0.0.0.0` in the gateway's environment to reach them from another machine.
+The console answers only to this computer's own names (localhost, an IP address, a private name such as `.local` or
+`.ts.net`; `CONSOLE_ALLOWED_HOSTS` adds others). Set `CONSOLE_TOKEN` when you open it to the network: cutting the WAN
+and changing the proxy then need the token, and the console page asks for it.
 
 ## Releasing
 
@@ -170,6 +176,20 @@ git tag sims-installer-v0.3.0 && git push origin sims-installer-v0.3.0
 It builds one image per simulator (from the descriptors) plus the gateway console and the launch panel (`build.mjs --images`) for linux/amd64 and
 linux/arm64, tags them `<version>`, `<major.minor>` and `latest`, runs `build.mjs` with the composes pinned to the
 version, and creates release `v<version>` in the public repo with the files.
+
+Before anything is published the workflow checks that the commit is on `main`, runs the `sims tests` workflow on it,
+and refuses a version that is already published (a manual run with **replace** overwrites one on purpose). A version
+`x.y.z-rc.N` is a pre-release: it gets its own image tag and a GitHub pre-release, `latest` (what the one-liners and
+the panel read) stays on the last full release, and testers try it with
+`-BaseUrl https://github.com/Fuuz-Deployment/fuuz-simulators/releases/download/v<version>`.
+
+**Checksums.** `build.mjs` writes `SHA256SUMS` (every file of the release, for `sha256sum -c`) and puts the SHA-256
+of each compose file in `catalog.json` (`files`). The installers check each compose file they download against
+`SHA256SUMS`; the panel checks it against the catalog, and then checks what the file asks Docker for
+(`portal/policy.mjs`: images of the release's registry, named volumes, ports; no host mounts, host namespaces,
+capabilities or builds) before it pulls or starts anything. The checksums come from the same release as the files,
+so they catch a damaged or partly replaced download, not a release that was replaced as a whole: that is what the
+narrow release token and the policy check are for.
 
 It needs the secret `SIMS_RELEASE_TOKEN`: a token that can create releases in the public repo
 (`Fuuz-Deployment/fuuz-simulators`; fine-grained, Contents read/write). With this repository in the Fuuz-Deployment
