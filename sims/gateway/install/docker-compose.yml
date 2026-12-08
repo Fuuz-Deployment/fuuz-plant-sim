@@ -42,7 +42,7 @@ services:
       - sh
       - -c
       - |
-        printf '%s\n' "$$SIMS_WATCHDOG_SH" > /gw/sims-watchdog.sh
+        printf '%s' "$$SIMS_WATCHDOG_SH" > /gw/sims-watchdog.sh
         test -s /gw/config.json || printf '{"port":%s,"listenAddress":"0.0.0.0","autoUpdate":false,"logLevel":"info","logRetentionInDays":7}\n' "$$GATEWAY_PORT" > /gw/config.json
         printf '.:53 {\n    hosts /config/hosts {\n        reload 2s\n        fallthrough\n    }\n    forward . 127.0.0.11 {\n        prefer_udp\n        expire 1s\n    }\n    cache 30\n    errors\n}\n' > /cfg/Corefile
         test -e /cfg/hosts || printf '# names the gateway resolves to the proxy (written by the console)\n' > /cfg/hosts

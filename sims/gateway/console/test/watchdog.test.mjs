@@ -52,7 +52,7 @@ test('docker-compose.yml embeds the current watchdog.sh', () => {
   assert.equal(embed(compose, script), compose, 'run node gateway/install/embed-watchdog.mjs from sims/');
   assert.equal(extract(compose), script.replace(/\r\n/g, '\n'));
   assert.match(compose, /test: \["CMD", "sh", "\/root\/\.fuuzdevicegateway\/sims-watchdog\.sh"\]/);
-  assert.match(compose, /printf '%s\\n' "\$\$SIMS_WATCHDOG_SH" > \/gw\/sims-watchdog\.sh/);
+  assert.match(compose, /printf '%s' "\$\$SIMS_WATCHDOG_SH" > \/gw\/sims-watchdog\.sh/);
 });
 
 test('no logs, or healthy devices: healthy', { skip }, () => {
