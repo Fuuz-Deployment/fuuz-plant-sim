@@ -37,8 +37,8 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$Sim,
-  [string]$Bundle,                 # one or more bundles (comma-separated), from the release's catalog.json
+  [string[]]$Sim,                  # one or more simulators: -Sim a,b (an array at a PowerShell prompt) or -Sim "a,b"
+  [string[]]$Bundle,                 # one or more bundles (comma-separated), from the release's catalog.json
   [switch]$NoPanel,                # do not install the launch panel
   [switch]$Uninstall,
   [switch]$RemoveData,
@@ -69,17 +69,18 @@ if (-not $PSCommandPath -and -not $env:FUUZ_SIMS_CHILD) {
   $pass = @()
   foreach ($k in $PSBoundParameters.Keys) {
     $v = $PSBoundParameters[$k]
-    if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v) { $pass += "-$k" } } else { $pass += "-$k"; $pass += "$v" }
+    if ($v -is [System.Management.Automation.SwitchParameter]) { if ($v) { $pass += "-$k" } } else { $pass += "-$k"; $pass += (@($v) -join ',') }   # a list (-Sim a,b) goes on as "a,b"
   }
   $env:FUUZ_SIMS_CHILD = '1'
   try { & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $tmp @pass } finally { Remove-Item Env:FUUZ_SIMS_CHILD -ErrorAction SilentlyContinue }
   $global:LASTEXITCODE = $LASTEXITCODE
   return
 }
-# -Sim a,b typed in PowerShell arrives as an array, which a [string] parameter joins with spaces ("a b"); -File and
-# the .cmd launchers pass the text "a,b". Both become one comma-separated list here. The same for -Bundle.
-if ($Sim) { $Sim = (@($Sim.ToLower() -split '[,\s]+' | Where-Object { $_ }) -join ',') }
-if ($Bundle) { $Bundle = (@($Bundle -split '[,\s]+' | Where-Object { $_ }) -join ',') }
+# -Sim a,b typed at a PowerShell prompt is an array (Windows PowerShell refuses to bind one to a [string] parameter);
+# -File and the .cmd launchers pass the text "a,b". Either way the rest of the script works with one comma-separated
+# string, so both parameters are re-declared as [string] here. The same for -Bundle.
+[string]$Sim = (@((@($Sim) -join ',').ToLower() -split '[,\s]+' | Where-Object { $_ }) -join ',')
+[string]$Bundle = (@((@($Bundle) -join ',') -split '[,\s]+' | Where-Object { $_ }) -join ',')
 
 # ── the simulators ─────────────────────────────────────────────────────────────────────────────
 # ui: the simulator UI port (the Connect page); ports: every host port the compose publishes;
