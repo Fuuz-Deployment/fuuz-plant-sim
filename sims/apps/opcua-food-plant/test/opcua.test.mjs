@@ -13,7 +13,7 @@ import { main } from '../src/main.mjs';
 
 const { OPCUAClient, AttributeIds, StatusCodes, DataType, constructEventFilter, TimestampsToReturn } = opcua;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'food-'));
-const PORT = 48000 + Math.floor(Math.random() * 1000);
+const PORT = await new Promise((res, rej) => { const s = net.createServer().once('error', rej).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); }); });   /* a free port, so parallel test files never collide */
 const URL_ = `opc.tcp://localhost:${PORT}/UA/FoodPlant`;
 const ROOT = 'ns=1;s=ENT-ACME/SITE-DETROIT';
 const N = rel => `${ROOT}/${rel}`;

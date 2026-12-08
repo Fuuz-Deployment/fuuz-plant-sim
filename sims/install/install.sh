@@ -527,7 +527,7 @@ export SIMS_RELEASE_BASE="$BASE_URL"     # where the panel reads the catalog and
 PANEL_OK=0
 if [ "$NO_PANEL" = 0 ] || [ "$SIM" = panel ]; then
   use_project panel
-  if [ -z "$P_LOCAL" ] && ! curl -fsSLI -m 20 -o /dev/null "$BASE_URL/$P_ASSET" 2>/dev/null; then warn "This release has no launch panel ($P_ASSET)."
+  if [ -z "$P_LOCAL" ] && ! curl -fsSL -m 20 -o /dev/null "$BASE_URL/$P_ASSET" 2>/dev/null; then warn "This release has no launch panel ($P_ASSET)."
   elif running; then step "$P_TITLE"; get_compose; ensure_network; start_project; PANEL_OK=1    # every run: the release's panel (an update when it has a newer one)
   else start_shared panel 'launch panel'; PANEL_OK=1; fi
   if [ "$PANEL_OK" = 1 ]; then wait_http "$P_HEALTH" 'the launch panel' 30 && ok "launch panel: $PANEL_URL" || { warn "The launch panel did not answer. See: docker compose -p $P_NAME logs"; PANEL_OK=0; }; fi

@@ -696,7 +696,7 @@ $PanelOk = $false
 if (-not $NoPanel -or $Sim -eq 'panel') {
   $pp = Get-Project 'panel'
   $there = [bool]$pp.Local
-  if (-not $there) { try { $null = Invoke-WebRequest -UseBasicParsing -Method Head -TimeoutSec 20 -Uri "$BaseUrl/$($pp.Asset)"; $there = $true } catch { } }
+  if (-not $there) { try { $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -Uri "$BaseUrl/$($pp.Asset)"; $there = $true } catch { } }
   if (-not $there) { Warn "This release has no launch panel ($($pp.Asset))." }
   else {
     if (Test-Running $pp) { Step $pp.Title; Get-Compose $pp; Ensure-Network; Start-Project $pp; Add-Shortcuts $pp }    # every run: the release's panel (an update when it has a newer one)
