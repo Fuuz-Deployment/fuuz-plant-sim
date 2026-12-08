@@ -176,7 +176,8 @@ export function createNetctl({
   }
 
   function handler(req, res) {
-    const url = new URL(req.url, 'http://x');
+    let url;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     const send = (code, obj) => {
       res.writeHead(code, {
         /* no CORS headers: only the console's own page (same origin) calls this API, and `*` would let any web page the

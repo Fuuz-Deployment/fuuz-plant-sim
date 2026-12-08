@@ -85,7 +85,8 @@ export async function runHf(env = process.env) {
     rowsPerDay: Math.round(model.tags.length * 86400000 / model.periodMs), backfill: null, written: 0, lastTs: null, error: null
   };
   const server = http.createServer((req, res) => {
-    const u = new URL(req.url, 'http://x');
+    let u;   /* a malformed request line answers 400 and must not end the process */
+    try { u = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body, null, 1)); };
     if (u.pathname === '/health') { return send(status.state === 'ready' || status.state === 'live' ? 200 : 503, { state: status.state }); }
     if (u.pathname === '/status' || u.pathname === '/') { return send(200, status); }

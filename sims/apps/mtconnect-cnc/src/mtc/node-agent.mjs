@@ -231,9 +231,11 @@ export class NodeAgent {
    * The front server (server/index.mjs) has already applied faults, latency and client tracking.
    */
   handle(req, res, hooks = {}) {
-    const url = new URL(req.url, 'http://x');
+    let url;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     const q = Object.fromEntries(url.searchParams);
-    let p = decodeURIComponent(url.pathname).replace(/\/+$/, '') || '/';
+    let p;
+    try { p = decodeURIComponent(url.pathname).replace(/\/+$/, '') || '/'; } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     const send = (status, body) => { res.writeHead(status, { 'Content-Type': 'text/xml', 'Cache-Control': 'private, max-age=0' }); res.end(body); };
     try {
       /* device prefix: /<name>/… or /<uuid>/… (a Haas name may contain a slash: VF-5/50) */

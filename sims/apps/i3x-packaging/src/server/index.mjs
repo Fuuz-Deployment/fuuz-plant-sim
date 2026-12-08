@@ -297,7 +297,8 @@ export async function startServer(sim, opts = {}) {
     const client = conns.get(req.socket);
     client?.request();
     const t0 = Date.now();
-    const url = new URL(req.url, 'http://x');
+    let url;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     if (sim.log.on) { sim.log.add({ dir: 'in', client: client?.id, summary: `${req.method} ${url.pathname}${url.search}` }); }
     res.on('finish', () => { if (sim.log.on) { sim.log.add({ dir: res.statusCode >= 400 ? 'error' : 'out', client: client?.id, summary: `${res.statusCode} ${req.method} ${url.pathname} (${Date.now() - t0} ms)` }); } });
     if (req.method === 'OPTIONS') {

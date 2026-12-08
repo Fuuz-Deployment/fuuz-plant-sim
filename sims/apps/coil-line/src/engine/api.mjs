@@ -109,7 +109,8 @@ export function createApi(sim, opts = {}) {
   });
 
   const handler = async (req, res) => {
-    const url = new URL(req.url, 'http://x');
+    let url;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
     if (req.method === 'GET' && url.pathname === '/stream') { return stream(sim, req, res); }
     const r = routes.find(x => x.method === req.method && x.rx.test(url.pathname));
