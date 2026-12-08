@@ -76,7 +76,10 @@ if (-not $PSCommandPath -and -not $env:FUUZ_SIMS_CHILD) {
   $global:LASTEXITCODE = $LASTEXITCODE
   return
 }
-if ($Sim) { $Sim = $Sim.ToLower() }
+# -Sim a,b typed in PowerShell arrives as an array, which a [string] parameter joins with spaces ("a b"); -File and
+# the .cmd launchers pass the text "a,b". Both become one comma-separated list here. The same for -Bundle.
+if ($Sim) { $Sim = (@($Sim.ToLower() -split '[,\s]+' | Where-Object { $_ }) -join ',') }
+if ($Bundle) { $Bundle = (@($Bundle -split '[,\s]+' | Where-Object { $_ }) -join ',') }
 
 # ── the simulators ─────────────────────────────────────────────────────────────────────────────
 # ui: the simulator UI port (the Connect page); ports: every host port the compose publishes;
