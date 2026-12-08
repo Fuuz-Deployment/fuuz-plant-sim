@@ -102,7 +102,8 @@ export const DEVICES = [
     configuration: { ip: '172.30.0.31', slot: 0, scanRateSeconds: 10 },
     async subscriptions(tags) {
       const chosen = pick(tags.filter(t => LOGIX_TYPE[t.dataType] && !t.arrayLength && t.address?.tagPath), [/^Line_SpeedSP$/, /^Recipe_Name$/]);
-      return chosen.map(t => ({ t, row: { ...sub(this.id, t.id, t.address.tagPath, 'tagValues', { tag: t.address.tagPath, type: LOGIX_TYPE[t.dataType], storeAndForward: false, continuousValues: true }, `Logix ${t.address.tagPath} (${LOGIX_TYPE[t.dataType]}), slow scan group`), updateFrequencySeconds: 10 } }));
+      /* subscription names are unique in a tenant, and the fast device may already have these tags: the name says which group */
+      return chosen.map(t => ({ t, row: { ...sub(this.id, t.id, `${t.address.tagPath} (slow scan)`, 'tagValues', { tag: t.address.tagPath, type: LOGIX_TYPE[t.dataType], storeAndForward: false, continuousValues: true }, `Logix ${t.address.tagPath} (${LOGIX_TYPE[t.dataType]}), slow scan group`), updateFrequencySeconds: 10 } }));
     }
   },
   {
