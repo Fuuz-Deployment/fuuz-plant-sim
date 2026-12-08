@@ -271,3 +271,27 @@ test('a console restart during a timed cut keeps the auto-restore; a failed IPv6
   await assert.rejects(c.apply({ state: 'down', mode: 'drop' }), /no REJECT target/);
   assert.equal(c.state.state, 'down', 'IPv4 is cut: reported as down');
 });
+
+test('HTTP: answers only to private host names, and changes need the token when one is set', async () => {
+  const m = createModel();
+  const n = createNetctl({ exec: m.exec, bins, log: quiet, access: { token: 'c0nsole-tok', hosts: ['plant.example.com'] } });
+  const server = http.createServer(n.handler);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  /* fetch cannot set Host, so raw requests */
+  const raw = (method, p, headers = {}, body = '') => new Promise((res, rej) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path: p, headers: { 'content-type': 'application/json', ...headers } }, x => { let d = ''; x.on('data', c => { d += c; }); x.on('end', () => res({ status: x.statusCode, body: d })); });
+    r.on('error', rej); r.end(body);
+  });
+  try {
+    assert.equal((await raw('GET', '/wan', { host: 'evil.example.net' })).status, 403, 'a public name pointed here (DNS rebinding)');
+    assert.equal((await raw('GET', '/health', { host: 'evil.example.net' })).status, 200, 'the health probe stays open');
+    for (const host of ['localhost:4860', '192.168.1.20:4860', 'fuuz-sims', 'pc.tail1234.ts.net', 'plant.example.com']) { assert.equal((await raw('GET', '/wan', { host })).status, 200, host); }
+    const down = JSON.stringify({ state: 'down', mode: 'drop' });
+    assert.equal((await raw('POST', '/wan', {}, down)).status, 401);
+    assert.equal((await raw('POST', '/wan', { 'x-console-token': 'c0nsole-toé' }, down)).status, 401, 'same length, other bytes: refused, no crash');
+    assert.equal(n.state.state, 'up');
+    assert.equal((await raw('POST', '/wan', { 'x-console-token': 'c0nsole-tok' }, down)).status, 200);
+    assert.equal((await raw('GET', '//')).status, 400, 'a malformed request line');
+  } finally { await n.apply({ state: 'up' }).catch(() => {}); server.close(); }
+});

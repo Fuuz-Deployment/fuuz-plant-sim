@@ -87,8 +87,19 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&l
 const t = s => s ? new Date(s).toLocaleTimeString() : '–';
 const age = s => s == null ? '–' : s < 120 ? Math.round(s) + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h';
 const rate = r => r == null ? '–' : r.toFixed(1);
+/* a change: with the console's token when it asks for one (CONSOLE_TOKEN), kept for this browser tab */
+const tok = { get: () => { try { return sessionStorage.getItem('consoleToken') || ''; } catch { return ''; } }, set: v => { try { sessionStorage.setItem('consoleToken', v); } catch {} } };
+async function change(path, method, body) {
+  const go = () => fetch(path, { method, headers:{ 'content-type':'application/json', ...(tok.get() ? { 'x-console-token': tok.get() } : {}) }, body: JSON.stringify(body) });
+  let r = await go();
+  if (r.status === 401) {
+    const v = window.prompt('This console needs its token for changes (CONSOLE_TOKEN):');
+    if (v) { tok.set(v.trim()); r = await go(); }
+  }
+  return r;
+}
 async function post(body) {
-  await fetch('wan', { method:'POST', headers:{ 'content-type':'application/json' }, body: JSON.stringify(body) });
+  await change('wan', 'POST', body);
   tick();
 }
 $('cut').onclick = () => post({ state:'down', mode:'drop', autoRestoreSec: 900 });
@@ -105,7 +116,7 @@ function penable() { const on = pmode() === 'proxy'; pf.forEach(k => { $(k).disa
 document.querySelectorAll('input[name=pmode]').forEach(r => { r.onchange = penable; });
 $('psave').onclick = async () => {
   const body = { mode: pmode() }; pf.forEach(k => { body[k] = $(k).value; });
-  const r = await fetch('proxy', { method:'PUT', headers:{ 'content-type':'application/json' }, body: JSON.stringify(body) });
+  const r = await change('proxy', 'PUT', body);
   const j = await r.json();
   if (!r.ok) { $('pState').innerHTML = '<span class="err">' + esc(j.error) + '</span>'; return; }
   pshow(j); $('pState').innerHTML = '<span class="ok">Saved.</span> ' + $('pState').innerHTML;

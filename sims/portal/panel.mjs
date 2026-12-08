@@ -14,6 +14,7 @@
 //
 // It drives Docker, so it answers only requests addressed to this computer (Host localhost / 127.0.0.1, or
 // PANEL_ALLOWED_HOSTS), and writes only with a JSON body and no foreign Origin: another web page can't drive it.
+import crypto from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
 import fs from 'node:fs';
@@ -55,7 +56,10 @@ export function hostAllowed(hostHeader, allowed) {
   return allowed.includes(h);
 }
 
-export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstream = 'host.docker.internal', allowedHosts = ['localhost', '127.0.0.1', '::1'] } = {}) {
+const digest = v => crypto.createHash('sha256').update(String(v)).digest();
+const sameToken = (a, b) => typeof a === 'string' && typeof b === 'string' && crypto.timingSafeEqual(digest(a), digest(b));
+
+export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstream = 'host.docker.internal', allowedHosts = ['localhost', '127.0.0.1', '::1'], token = null } = {}) {
   const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
   const probePorts = async () => new Set(((await manager.catalog())?.sims || []).map(s => s.ui));
 
@@ -98,7 +102,7 @@ export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstre
       if (req.method === 'GET' && (p === '/launcher/status' || p === '/launcher/installed')) {
         const st = await manager.status({ refresh: url.searchParams.has('refresh') });
         const containers = Object.fromEntries(st.sims.filter(s => s.installed).map(s => [s.id, { service: s.id, state: s.state === 'partial' ? 'running' : s.state, status: s.status, health: s.health }]));
-        return send(res, 200, { mode: 'installed', tokenRequired: false, project: 'fuuz-sim-*', ...st, containers });
+        return send(res, 200, { mode: 'installed', tokenRequired: !!token, project: 'fuuz-sim-*', ...st, containers });
       }
       const jm = p.match(/^\/launcher\/jobs\/([\w-]+)$/);
       if (req.method === 'GET' && jm) { const j = manager.jobs.find(x => x.id === jm[1]); return j ? send(res, 200, manager.view(j)) : send(res, 404, { error: 'no job' }); }
@@ -106,7 +110,11 @@ export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstre
       if (req.method === 'POST' && om) {
         /* JSON only (a cross-site form can't send it without a preflight, which this server never answers), same origin */
         if (!(req.headers['content-type'] || '').startsWith('application/json')) { return send(res, 415, { error: 'JSON only' }); }
-        if (req.headers.origin && !hostAllowed(new URL(req.headers.origin).host, allowedHosts)) { return send(res, 403, { error: 'foreign origin' }); }
+        let oh = null;
+        if (req.headers.origin) { try { oh = new URL(req.headers.origin).host; } catch { return send(res, 403, { error: 'foreign origin' }); } }
+        if (oh !== null && !hostAllowed(oh, allowedHosts)) { return send(res, 403, { error: 'foreign origin' }); }
+        /* PANEL_TOKEN (optional): installs, removals and updates then need it, for a panel opened to the network */
+        if (token && !sameToken(req.headers['x-launcher-token'], token)) { return send(res, 401, { error: 'panel token missing or wrong (PANEL_TOKEN)', code: 'token' }); }
         let body = '';
         for await (const c of req) { body += c; if (body.length > 1e5) { return send(res, 413, { error: 'too large' }); } }
         let j;
@@ -144,7 +152,7 @@ export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstre
 if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
   const manager = createManager({ base: process.env.SIMS_RELEASE_BASE, dataDir: process.env.PANEL_DATA || '/data' });
   const allowed = ['localhost', '127.0.0.1', '::1', ...String(process.env.PANEL_ALLOWED_HOSTS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)];
-  const server = createPanel({ manager, upstream: process.env.PANEL_UPSTREAM || 'host.docker.internal', allowedHosts: allowed });
+  const server = createPanel({ manager, upstream: process.env.PANEL_UPSTREAM || 'host.docker.internal', allowedHosts: allowed, token: process.env.PANEL_TOKEN || null });
   const port = +(process.env.PANEL_LISTEN_PORT || 7990);
   server.listen(port, '0.0.0.0', () => console.log(`panel on :${port}, release ${process.env.SIMS_RELEASE_BASE}, simulators at ${process.env.PANEL_UPSTREAM || 'host.docker.internal'}`));
   // node as PID 1 ignores SIGTERM unless it listens for it: `docker stop` then waits 10 s and kills the panel (exit 137).

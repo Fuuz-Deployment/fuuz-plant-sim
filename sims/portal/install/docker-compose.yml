@@ -21,6 +21,10 @@ services:
       PANEL_UPSTREAM: host.docker.internal        # where the simulators' published ports are, seen from this container
       GATEWAY_PORT: ${GATEWAY_PORT:-5990}
       PANEL_PORT: ${PANEL_PORT:-7990}
+      # with SIMS_BIND=0.0.0.0: the names or addresses people open the panel by (comma separated), and a token that
+      # installs, removals and updates then need. Without them a panel opened to the network refuses browsers.
+      PANEL_ALLOWED_HOSTS: ${PANEL_ALLOWED_HOSTS:-}
+      PANEL_TOKEN: ${PANEL_TOKEN:-}
     ports:
       - "${SIMS_BIND:-127.0.0.1}:${PANEL_PORT:-7990}:7990"
     volumes:

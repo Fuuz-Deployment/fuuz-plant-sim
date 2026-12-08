@@ -212,3 +212,15 @@ test('device fault commLoss drops the client connection', async () => {
   sim.clearFault(f.id);
   await c.close();
 });
+
+test('control port: a page on another site cannot change the plant; scripts and same-host pages still can', async () => {
+  const call = headers => fetch(API + '/params', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: '{}' });
+  const foreign = await call({ origin: 'https://example.com' });
+  assert.equal(foreign.status, 403);
+  assert.equal(foreign.headers.get('access-control-allow-origin'), null);
+  assert.equal((await fetch(API + '/params', { method: 'OPTIONS', headers: { origin: 'https://example.com' } })).status, 403);
+  assert.notEqual((await call({})).status, 403, 'no Origin: a script, the collector');
+  const own = await call({ origin: new URL(API).origin.replace(/:\d+$/, ':8099') });
+  assert.notEqual(own.status, 403, 'the same machine name on another port (the portal)');
+  assert.equal((await fetch(API + '/health', { headers: { origin: 'https://example.com' } })).headers.get('access-control-allow-origin'), null);
+});

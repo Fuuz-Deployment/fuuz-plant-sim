@@ -1,5 +1,5 @@
 /*
- * api.mjs — the plant-sim control API (contracts/control-api.md). Plain node:http, JSON, open CORS,
+ * api.mjs — the plant-sim control API (contracts/control-api.md). Plain node:http, JSON, CORS per opts.access (open without it),
  * no auth (a simulator on a private compose network). Errors are {error} with 400/404/409.
  *
  * Ported from plant-sim (sim/src/api.mjs). The route table is exported (controlRoutes) so the app
@@ -15,12 +15,15 @@ import { hostInfo } from './host.mjs';
 const STARTED_AT = Date.now();
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version; } catch { return null; } })();
 
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
+const CORS_BASE = { 'access-control-allow-headers': 'content-type, x-sim-token, authorization', 'access-control-allow-methods': 'GET,POST,OPTIONS', vary: 'origin' };
+/* without an access check (the engine used on its own, tests) the API stays open to any origin, as plant-sim's was */
+const OPEN = { 'access-control-allow-origin': '*', ...CORS_BASE };
+const corsOf = res => res.cors || OPEN;
 
 function send(res, code, obj, type = 'application/json') {
   if (res.headersSent) { return; }
   const body = type === 'application/json' ? JSON.stringify(obj) : obj;
-  res.writeHead(code, { 'content-type': type + (type.startsWith('text/') ? '; charset=utf-8' : ''), ...CORS });
+  res.writeHead(code, { 'content-type': type + (type.startsWith('text/') ? '; charset=utf-8' : ''), ...corsOf(res) });
   res.end(body);
 }
 
@@ -111,7 +114,17 @@ export function createApi(sim, opts = {}) {
   const handler = async (req, res) => {
     let url;   /* a malformed request line answers 400 and must not end the process */
     try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
-    if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+    /* opts.access(req) → { origin, allowed, deny } (the core's accessCheck): browsers only from this machine's own name or
+       SIM_ALLOWED_ORIGINS, and writes need SIM_API_TOKEN when one is set. Scripts and the collector send no Origin. */
+    if (opts.access) {
+      const a = opts.access(req);
+      res.cors = a.origin && a.allowed ? { 'access-control-allow-origin': a.origin, ...CORS_BASE } : {};
+      if (req.method === 'OPTIONS') { res.writeHead(a.allowed ? 204 : 403, res.cors); return res.end(); }
+      if (a.deny) { return send(res, a.deny[0], a.deny[1]); }
+      /* a JSON body only: a page on another site can post text/plain without a preflight */
+      if (req.method === 'POST' && a.origin && !/^application\/json\b/i.test(req.headers['content-type'] || '')) { return send(res, 415, { error: 'send application/json' }); }
+    }
+    if (req.method === 'OPTIONS') { res.writeHead(204, corsOf(res)); return res.end(); }
     if (req.method === 'GET' && url.pathname === '/stream') { return stream(sim, req, res); }
     const r = routes.find(x => x.method === req.method && x.rx.test(url.pathname));
     if (!r) {
@@ -136,7 +149,7 @@ export function createApi(sim, opts = {}) {
 
 /* SSE: state every wall second, plus event / fact / command / plant as they happen */
 function stream(sim, req, res) {
-  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', ...CORS });
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', ...corsOf(res) });
   res.write('retry: 2000\n\n');
   const write = (type, data) => {
     if (res.writableLength > 4e6) { return; }   /* slow client: drop rather than buffer without bound */

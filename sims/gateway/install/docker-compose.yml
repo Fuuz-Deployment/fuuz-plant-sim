@@ -109,6 +109,10 @@ services:
       PROXY_IP: 172.30.0.241
       # always cut, whatever the proxy settings: the standard Fuuz clouds
       CLOUD_HOSTS: ${FUUZ_CLOUD_HOSTS:-}
+      # optional: changes (WAN cut, proxy settings) then need this token; set it when SIMS_BIND opens the console to the network
+      CONSOLE_TOKEN: ${CONSOLE_TOKEN:-}
+      # extra names the console answers to, besides localhost, IP addresses and private names (.local, .lan, .ts.net)
+      CONSOLE_ALLOWED_HOSTS: ${CONSOLE_ALLOWED_HOSTS:-}
     volumes:
       - gateway-data:/gateway-data
       - proxy-config:/proxy-config

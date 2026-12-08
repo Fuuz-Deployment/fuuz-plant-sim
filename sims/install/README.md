@@ -119,6 +119,9 @@ on `http://localhost:7990`. Every simulator of the release, live, with **Install
 - It drives Docker through `/var/run/docker.sock`, so it answers only requests for `localhost` / `127.0.0.1` (any other
   Host is refused, against DNS rebinding), takes writes only as JSON from its own origin, publishes on `127.0.0.1` only
   (`SIMS_BIND`), and touches only the release's simulators (`fuuz-sim-<id>`) and the shared broker.
+  To open it to the network on purpose, set `SIMS_BIND=0.0.0.0` together with `PANEL_ALLOWED_HOSTS` (the names or
+  addresses people open it by) and `PANEL_TOKEN` (installs, removals and updates then need the token; the page asks
+  for it).
 - It can't replace itself while it runs: when the release has a newer panel it says so, and any run of the installer
   updates it (every run refreshes the panel).
 
@@ -158,6 +161,9 @@ No installer or panel change: a simulator is in a release when it has `apps/<sim
 Each simulator keeps the host ports of the development stack (PLAN.md § 5); `-List` and the tables in the installers
 have them. The gateway uses 5990 and the console 4860; the broker 1883 and 9001. The gateway UI and the console answer on this computer only
 (`127.0.0.1`); set `SIMS_BIND=0.0.0.0` in the gateway's environment to reach them from another machine.
+The console answers only to this computer's own names (localhost, an IP address, a private name such as `.local` or
+`.ts.net`; `CONSOLE_ALLOWED_HOSTS` adds others). Set `CONSOLE_TOKEN` when you open it to the network: cutting the WAN
+and changing the proxy then need the token, and the console page asks for it.
 
 ## Releasing
 

@@ -180,3 +180,19 @@ test('panel: Host, Origin and JSON checks, status and install', async t => {
   const code = await new Promise(r => http.get({ host: '127.0.0.1', port, path: '/launcher/status', headers: { host: 'attacker.example' } }, res => { res.resume(); r(res.statusCode); }));
   assert.equal(code, 403);
 });
+
+test('panel: with PANEL_TOKEN, installs and removals need the token; status says so', async t => {
+  const d = fakeDocker();
+  const m = createManager({ base: 'http://rel', dataDir: tmp(), run: d.run, fetchImpl: fakeFetch() });
+  const server = createPanel({ manager: m, upstream: '127.0.0.1', token: 'panel-tok' });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const post = (headers = {}) => fetch(url + '/launcher/install', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: '{"sims":["a"]}' });
+  assert.equal((await (await fetch(url + '/launcher/status')).json()).tokenRequired, true);
+  assert.equal((await post()).status, 401);
+  assert.equal((await post({ 'x-launcher-token': 'panel-toé' })).status, 401);
+  assert.equal((await post({ origin: 'null', 'x-launcher-token': 'panel-tok' })).status, 403);
+  assert.equal((await post({ 'x-launcher-token': 'panel-tok' })).status, 202);
+  await settle(m);
+});
