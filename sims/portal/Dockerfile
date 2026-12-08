@@ -5,7 +5,7 @@
 FROM node:22-alpine
 RUN apk add --no-cache docker-cli docker-cli-compose
 WORKDIR /app
-COPY portal/manager.mjs portal/panel.mjs ./
+COPY portal/manager.mjs portal/panel.mjs portal/policy.mjs ./
 COPY portal/site ./site
 ENV NODE_ENV=production PANEL_PORT=7990 PANEL_DATA=/data
 RUN mkdir -p /data

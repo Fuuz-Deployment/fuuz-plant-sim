@@ -375,13 +375,33 @@ function Get-VolumeSize([string]$v) {
 }
 function Format-Size([int64]$b) { if ($b -ge 1GB) { '{0:N1} GB' -f ($b / 1GB) } else { '{0:N0} MB' -f ($b / 1MB) } }
 
+# The release's SHA256SUMS, read once: file name -> sha256. A download is checked against it when the release has one;
+# a file the list does not name (a local compose file, an older release) is not checked.
+$script:Sums = $null
+function Get-Sums {
+  if ($null -eq $script:Sums) {
+    $script:Sums = @{}
+    try {
+      $t = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -Uri "$BaseUrl/SHA256SUMS").Content
+      if ($t -is [byte[]]) { $t = [Text.Encoding]::UTF8.GetString($t) }
+      foreach ($l in ($t -split "`n")) { if ($l -match '^([0-9a-fA-F]{64})\s+\*?(\S+)\s*$') { $script:Sums[$Matches[2]] = $Matches[1].ToLower() } }
+    } catch { }
+  }
+  return $script:Sums
+}
 function Get-Compose($p) {
   New-Item -ItemType Directory -Force -Path $p.Dir | Out-Null
   $compose = Join-Path $p.Dir 'docker-compose.yml'
   if ($p.Local) { Copy-Item -Force $p.Local $compose }
   else {
-    try { Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$($p.Asset)" -OutFile "$compose.download"; Move-Item -Force "$compose.download" $compose }
+    try { Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$($p.Asset)" -OutFile "$compose.download" }
     catch { Remove-Item -Force "$compose.download" -ErrorAction SilentlyContinue; Fail "Could not download $BaseUrl/$($p.Asset) : $($_.Exception.Message). Check the internet connection (and proxy) and try again." }
+    $want = (Get-Sums)[$p.Asset]
+    if ($want -and (Get-FileHash -Algorithm SHA256 -LiteralPath "$compose.download").Hash.ToLower() -ne $want) {
+      Remove-Item -Force "$compose.download" -ErrorAction SilentlyContinue
+      Fail "$($p.Asset) does not match the release's checksum (SHA256SUMS): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."
+    }
+    Move-Item -Force "$compose.download" $compose
   }
   Ok $compose
 }

@@ -177,6 +177,20 @@ It builds one image per simulator (from the descriptors) plus the gateway consol
 linux/arm64, tags them `<version>`, `<major.minor>` and `latest`, runs `build.mjs` with the composes pinned to the
 version, and creates release `v<version>` in the public repo with the files.
 
+Before anything is published the workflow checks that the commit is on `main`, runs the `sims tests` workflow on it,
+and refuses a version that is already published (a manual run with **replace** overwrites one on purpose). A version
+`x.y.z-rc.N` is a pre-release: it gets its own image tag and a GitHub pre-release, `latest` (what the one-liners and
+the panel read) stays on the last full release, and testers try it with
+`-BaseUrl https://github.com/Fuuz-Deployment/fuuz-simulators/releases/download/v<version>`.
+
+**Checksums.** `build.mjs` writes `SHA256SUMS` (every file of the release, for `sha256sum -c`) and puts the SHA-256
+of each compose file in `catalog.json` (`files`). The installers check each compose file they download against
+`SHA256SUMS`; the panel checks it against the catalog, and then checks what the file asks Docker for
+(`portal/policy.mjs`: images of the release's registry, named volumes, ports; no host mounts, host namespaces,
+capabilities or builds) before it pulls or starts anything. The checksums come from the same release as the files,
+so they catch a damaged or partly replaced download, not a release that was replaced as a whole: that is what the
+narrow release token and the policy check are for.
+
 It needs the secret `SIMS_RELEASE_TOKEN`: a token that can create releases in the public repo
 (`Fuuz-Deployment/fuuz-simulators`; fine-grained, Contents read/write). With this repository in the Fuuz-Deployment
 org, the workflow's own `GITHUB_TOKEN` pushes the images (the org must let Actions create packages). Run from

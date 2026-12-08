@@ -11,6 +11,7 @@
 //            image tag is older is offered an update.
 // dataDir    where the compose files of what this panel installed are kept (a volume)
 // run        (args, onLine) -> exit code of `docker <args>`; replaceable in tests
+import { composeViolations, sha256, SIM_ID } from './policy.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -66,7 +67,8 @@ export function simState(containers = []) {
   return { state, health: unhealthy ? 'unhealthy' : containers.some(c => c.health === 'health: starting') ? 'starting' : containers.some(c => c.health === 'healthy') ? 'healthy' : null, status: main.status };
 }
 
-export function createManager({ base, dataDir = '/data', docker = 'docker', run, fetchImpl = globalThis.fetch, now = Date.now } = {}) {
+export function createManager({ base, dataDir = '/data', docker = 'docker', run, fetchImpl = globalThis.fetch, now = Date.now,
+  registries = String(process.env.SIMS_IMAGE_REGISTRY || 'ghcr.io/fuuz-deployment').split(',').map(x => x.trim()).filter(Boolean) } = {}) {
   if (!base) { throw new Error('no release base URL (SIMS_RELEASE_BASE)'); }
   base = base.replace(/\/+$/, '');
   fs.mkdirSync(dataDir, { recursive: true });
@@ -91,6 +93,8 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
       if (!r.ok) { throw new Error(`catalog.json: HTTP ${r.status}`); }
       const c = await r.json();
       if (!Array.isArray(c.sims) || !c.version) { throw new Error('catalog.json has no sims or version'); }
+      /* ids become folder and project names: anything that is not a plain id is not a simulator of ours */
+      c.sims = c.sims.filter(x => x && typeof x.id === 'string' && SIM_ID.test(x.id));
       cat = c; catAt = now(); catError = null;
       fs.writeFileSync(path.join(dataDir, 'catalog.json'), JSON.stringify(c));
     } catch (e) {
@@ -135,13 +139,31 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
     };
   }
 
-  async function download(file, dest) {
+  /* a compose file of the release, checked before it replaces the one in use: its SHA-256 against the catalog's (when
+     the release lists them), then what it asks Docker for (policy.mjs). A file that fails either is never written to
+     `dest`, so the simulator's current compose file and containers stay as they are. */
+  async function download(file, dest, { job = null, k = null, p = 'fuuz-sim-check' } = {}) {
     const r = await fetchImpl(`${base}/${file}`, { signal: AbortSignal.timeout(30000) });
     if (!r.ok) { throw new Error(`${base}/${file}: HTTP ${r.status}`); }
     const text = await r.text();
+    const want = k?.files?.[file]?.sha256 || null;
+    if (want && sha256(text) !== String(want).toLowerCase()) { throw new Error(`${file} does not match the release's checksum (expected ${want}, got ${sha256(text)}): not installed`); }
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest + '.download', text);
-    fs.renameSync(dest + '.download', dest);
+    const tmp = dest + '.download';
+    fs.writeFileSync(tmp, text);
+    try {
+      /* Docker's own reading of the file (variables, anchors and short forms resolved), written to a file so that
+         warnings on the output do not mix into it */
+      const view = dest + '.config.json';
+      const c = await capture(['compose', '-p', p, '-f', tmp, 'config', '--format', 'json', '-o', view]);
+      if (c.code !== 0) { fs.rmSync(view, { force: true }); throw new Error(`${file} is not a compose file Docker accepts: ${c.out.split('\n').slice(-2).join(' ')}`); }
+      let config;
+      try { config = JSON.parse(fs.readFileSync(view, 'utf8')); } catch { throw new Error(`${file}: could not read Docker's view of the compose file`); } finally { fs.rmSync(view, { force: true }); }
+      const bad = composeViolations(config, { registries });
+      if (bad.length) { throw new Error(`${file} asks for more than a simulator may have, not installed: ${bad.slice(0, 4).join('; ')}`); }
+    } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+    fs.renameSync(tmp, dest);
+    job?.log.push(`${file}: ${want ? 'checksum and ' : ''}contents checked`);
   }
 
   async function ensureNetwork(job) {
@@ -174,7 +196,7 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
     const list = (await containers()).projects?.[BROKER] || [];
     if (simState(list)?.state === 'running') { return; }
     const file = path.join(dataDir, 'broker', 'docker-compose.yml');
-    await download('broker.compose.yml', file);
+    await download('broker.compose.yml', file, { job, k: await catalog(), p: BROKER });
     await compose(job, BROKER, file, ['up', '-d', '--remove-orphans']);
   }
 
@@ -182,7 +204,7 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
   async function install(job, id, k) {
     const s = k.sims.find(x => x.id === id);
     const file = path.join(dataDir, id, 'docker-compose.yml');
-    await download(`${id}.compose.yml`, file);
+    await download(`${id}.compose.yml`, file, { job, k, p: project(id) });
     await ensureNetwork(job);
     if ((s.needs || []).includes('broker')) { await startBroker(job); }
     const before = await projectImages(project(id));

@@ -29,6 +29,7 @@
  *   SIMS_IMAGE_REGISTRY   where the simulator images are, e.g. ghcr.io/fuuz-deployment           (default: the app compose's)
  *   SIMS_IMAGE_TAG        the image tag the composes pin, e.g. 0.2.0                    (default: the app compose's)
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -184,6 +185,10 @@ const pi = panel.match(PANEL);
 if (!pi) { throw new Error('portal/install/docker-compose.yml: the image must be ${PANEL_IMAGE:-<registry>/plant-sim-panel:<tag>}'); }
 const panelImage = `${process.env.SIMS_IMAGE_REGISTRY || pi[2]}/plant-sim-panel:${process.env.SIMS_IMAGE_TAG || pi[3]}`;
 panel = atRepo(panel.replace(PANEL, `$1${panelImage}}`));
+/* the registry the panel accepts simulators' images from follows the registry they are published to */
+const REG = /(\$\{SIMS_IMAGE_REGISTRY:-)[^}]+\}/;
+if (!REG.test(panel)) { throw new Error('portal/install/docker-compose.yml: SIMS_IMAGE_REGISTRY must default to the images\' registry'); }
+panel = panel.replace(REG, `$1${process.env.SIMS_IMAGE_REGISTRY || pi[2]}}`);
 if (!panel.includes(`\${SIMS_RELEASE_BASE:-${baseUrl}}`)) { throw new Error('portal/install/docker-compose.yml: SIMS_RELEASE_BASE must default to the release download URL'); }
 fs.writeFileSync(path.join(out, 'panel.compose.yml'), panel);
 /* catalog.json: what the picker and the panel offer, and the version the panel compares installed images with */
@@ -225,5 +230,14 @@ fs.writeFileSync(path.join(out, 'gateway.compose.yml'), gw);
 fs.copyFileSync(path.join(here, '..', 'broker', 'install', 'docker-compose.yml'), path.join(out, 'broker.compose.yml'));
 fs.writeFileSync(path.join(out, 'install.ps1'), atRepo(ps));
 fs.writeFileSync(path.join(out, 'install.sh'), atRepo(sh).replace(/\r\n/g, '\n'));   /* LF, whatever the checkout */
+/* Checksums. catalog.json lists the SHA-256 of every compose file (the launch panel checks a download against it before
+   it uses the file), and SHA256SUMS lists every file of the release, in the format `sha256sum -c` and `shasum -a 256 -c`
+   read (the installers check the compose files they download; anyone can check the rest by hand). */
+const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex');
+const catalogFile = path.join(out, 'catalog.json');
+const cat = JSON.parse(fs.readFileSync(catalogFile, 'utf8'));
+cat.files = Object.fromEntries(fs.readdirSync(out).filter(n => n.endsWith('.compose.yml')).sort().map(n => [n, { sha256: sha256(n) }]));
+fs.writeFileSync(catalogFile, JSON.stringify(cat, null, 1) + '\n');
+fs.writeFileSync(path.join(out, 'SHA256SUMS'), fs.readdirSync(out).filter(n => n !== 'SHA256SUMS').sort().map(n => `${sha256(n)}  ${n}`).join('\n') + '\n');
 console.log(`dist (${baseUrl}): ${fs.readdirSync(out).join(', ')}`);
 if (missingPackages.length) { console.log(`no package file yet (install/packages), so no download link: ${missingPackages.join(', ')}`); }
