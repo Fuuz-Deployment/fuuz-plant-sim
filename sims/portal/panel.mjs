@@ -147,5 +147,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(proces
   const server = createPanel({ manager, upstream: process.env.PANEL_UPSTREAM || 'host.docker.internal', allowedHosts: allowed });
   const port = +(process.env.PANEL_LISTEN_PORT || 7990);
   server.listen(port, '0.0.0.0', () => console.log(`panel on :${port}, release ${process.env.SIMS_RELEASE_BASE}, simulators at ${process.env.PANEL_UPSTREAM || 'host.docker.internal'}`));
+  // node as PID 1 ignores SIGTERM unless it listens for it: `docker stop` then waits 10 s and kills the panel (exit 137).
+  // A job that is running (a compose pull/up) is a child process of its own; Docker's next start shows its result.
+  for (const s of ['SIGINT', 'SIGTERM']) { process.once(s, () => { server.close(); process.exit(0); }); }
   manager.catalog().then(c => console.log(c ? `catalog ${c.version}: ${c.sims.length} simulators, ${c.bundles?.length || 0} bundles` : 'no catalog yet'));
 }
