@@ -168,6 +168,52 @@ const W_UNIT = '240px', W_HALF = '560px', W_FULL = '100%', PILL_H = '38px';
 /* split n cards into rows of at most `per`, as evenly as they go: 5 at 4 per row is 3 + 2, 7 is 4 + 3, never 4 + 1 */
 export const balance = (n, per) => { const rows = Math.ceil(n / per), out = []; for (let r = 0; r < rows; r++) { out.push(Math.floor(n / rows) + (r < n % rows ? 1 : 0)); } return out; };
 
+/* ── device health: four cards (Device, Device on gateway, Gateway, Live stream), shared by every Native tab ──────
+   Adds 'healthT' and 'healthSec' (parent 'page': put both in the page's children) and the hidden health table
+   <health> (parent 'histBox'), through the caller's add(id, element). The Screen needs healthInterval(health), and
+   the live flow must upsert a "__stream" heartbeat row ({ id, ms, updated }) into <table> with every message. */
+export const healthInterval = health => ({ action: `$components.${health}.fn.search()`, interval: 15 });
+export function healthSection({ device, form, table, health, subsKeys = [] }, add) {
+  const text = (lbl, dataPath, extra = {}) => ({ type: 'display', label: lbl, labelPosition: { id: 'column', label: 'Top' }, formElement: form, dataPath, target: { dataPath: null },
+    width: '100%', height: 'auto', padding: 0, labelFontSize: 'caption', fontSize: 'h5', validation: { required: false }, visible: true, ...extra });
+  const fixed = (key, md, extra = {}) => text(' ', key, { labelPosition: { id: 'null', label: 'None' }, format: 'markdown', fontSize: 'body1',
+    data: { __transform: q(md), __dynamicFields: { payload: null, context: [] }, __cacheKey: key, __remote: false }, ...extra });
+  const dyn = (lbl, id, tx, ctx, extra = {}) => text(lbl, 'v_' + id, { ...extra, data: { __transform: tx, __dynamicFields: { payload: null, context: ctx }, __cacheKey: 'v' + id, __remote: false } });
+  const svg = (id, transform, height, ctx) => ({ padding: 0, width: '100%', height, validation: { required: false }, uniqueValidationEnabled: false, visible: true, type: 'svg', useFlexGrow: true,
+    inputSVG: { __transform: transform, __dynamicFields: { payload: null, context: [].concat(ctx) }, __cacheKey: id, __remote: false, __fallbackValue: null } });
+  const n = { table, health }, T_CTX = `components.${table}.data`;
+  const HL_CTX = `components.${n.health}.data`;
+
+  /* device health: the HTML tab's four cards, from a hidden table the screen reloads every 15 s */
+  const healthCard = (key, title, pillTx, textTx, ctx) => {
+    const c = add('h_' + key, node('Container', card({ width: W_UNIT, flexGrow: true, gap: '6px', style: { minWidth: W_UNIT } }), 'NHealth' + key, 'healthSec', ['h_' + key + 't', 'h_' + key + 'p', 'h_' + key + 'x'], true));
+    add('h_' + key + 't', node('DisplayText', fixed('h_' + key + 't', esc(title.toUpperCase()), { fontSize: 'caption' }), 'NHealth' + key + 'Title', c));
+    add('h_' + key + 'p', node('SVGInput', { ...svg('h_' + key + 'p', pillTx, PILL_H, ctx[0]), inputSVG: { ...svg('h_' + key + 'p', pillTx, PILL_H, ctx[0]).inputSVG, __dynamicFields: { payload: null, context: ctx } } }, 'NHealth' + key + 'Pill', c));
+    add('h_' + key + 'x', node('DisplayText', dyn(' ', 'h_' + key + 'x', textTx, ctx, { labelPosition: { id: 'null', label: 'None' }, format: 'markdown', fontSize: 'body2' }), 'NHealth' + key + 'Text', c));
+    return c;
+  };
+  const hRow = id => `$components.${n.health}.data[id = ${q(id)}]`;
+  const hCards = ['dev', 'link', 'gw'].map((k, i) => healthCard(k, ['Device', 'Device on gateway', 'Gateway'][i],
+    statusPill({ text: `( $h := ${hRow(k)}; $exists($h) ? $h.status : "Checking" )`, color: `( $h := ${hRow(k)}; $exists($h) ? $h.color : ${q(TONES.neutral)} )` }),
+    `( $h := ${hRow(k)}; $exists($h) ? $h.text : "Checking…" )`, [HL_CTX]));
+  /* live stream: the heartbeat row the live flow writes with every message; the health reload re-evaluates it every 15 s */
+  const SROW = `$components.${n.table}.data[id = "__stream"]`;
+  const fresh = `( $s := ${SROW}; $exists($s) and $millis() - $s.ms < 30000 )`;
+  const reporting = subsKeys.length
+    ? `$count($filter($components.${n.table}.data, function($e) { $e.id in ${q(subsKeys)} }))`
+    : `$count($components.${n.table}.data[id != "__stream"])`;
+  hCards.push(healthCard('stream', 'Live stream',
+    statusPill({ text: `( $s := ${SROW}; $not($exists($s)) ? "Waiting" : (${fresh} ? "Streaming" : "Quiet") )`, color: `( ${fresh} ? ${q(TONES.ok)} : ${q(TONES.warning)} )` }),
+    `( $s := ${SROW}; $k := ${reporting}; $k & ${q(subsKeys.length ? ` of ${subsKeys.length} subscriptions reporting` : ' values')} & "  \\n" & ($exists($s) ? "last message " & $s.updated : "no message yet since the tab opened") )`,
+    [T_CTX, HL_CTX]));
+  add('healthT', node('DisplayText', fixed('healthT', '### Device health', { fontSize: 'h6' }), 'NHealthTitle', 'page'));
+  add('healthSec', node('Container', box({ gap: '0px', alignItems: 'stretch' }), 'NHealthSection', 'page', hCards, true));
+  add(health, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: tableRows(healthTransform(device)), remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: ' ' }, health, 'histBox', ['hlId'], true));
+  add('hlId', node('TableColumn', { label: 'id', format: 'text', sortable: false, dataPath: 'id', field: 'id', query: {} }, 'NHealthId', health));
+  return ['healthT', 'healthSec'];
+}
+
 export function nativeTab(d) {
   const n = names(d), cfg = nativeCfg(d);
   const des = {};
@@ -203,33 +249,7 @@ export function nativeTab(d) {
     const m = (d.sections || []).flatMap(s => s.widgets || []).find(w => w.key === key && w.map)?.map || (d.subs || {})[key]?.map || {};
     return Object.fromEntries(Object.values(m).filter(Array.isArray).map(([lb, c]) => [lb, toneOf(c)]));
   };
-  const HL_CTX = `components.${n.health}.data`;
-
-  /* device health: the HTML tab's four cards, from a hidden table the screen reloads every 15 s */
-  const healthCard = (key, title, pillTx, textTx, ctx) => {
-    const c = add('h_' + key, node('Container', card({ width: W_UNIT, flexGrow: true, gap: '6px', style: { minWidth: W_UNIT } }), 'NHealth' + key, 'healthSec', ['h_' + key + 't', 'h_' + key + 'p', 'h_' + key + 'x'], true));
-    add('h_' + key + 't', node('DisplayText', fixed('h_' + key + 't', esc(title.toUpperCase()), { fontSize: 'caption' }), 'NHealth' + key + 'Title', c));
-    add('h_' + key + 'p', node('SVGInput', { ...svg('h_' + key + 'p', pillTx, PILL_H, ctx[0]), inputSVG: { ...svg('h_' + key + 'p', pillTx, PILL_H, ctx[0]).inputSVG, __dynamicFields: { payload: null, context: ctx } } }, 'NHealth' + key + 'Pill', c));
-    add('h_' + key + 'x', node('DisplayText', dyn(' ', 'h_' + key + 'x', textTx, ctx, { labelPosition: { id: 'null', label: 'None' }, format: 'markdown', fontSize: 'body2' }), 'NHealth' + key + 'Text', c));
-    return c;
-  };
-  const hRow = id => `$components.${n.health}.data[id = ${q(id)}]`;
-  const hCards = ['dev', 'link', 'gw'].map((k, i) => healthCard(k, ['Device', 'Device on gateway', 'Gateway'][i],
-    statusPill({ text: `( $h := ${hRow(k)}; $exists($h) ? $h.status : "Checking" )`, color: `( $h := ${hRow(k)}; $exists($h) ? $h.color : ${q(TONES.neutral)} )` }),
-    `( $h := ${hRow(k)}; $exists($h) ? $h.text : "Checking…" )`, [HL_CTX]));
-  /* live stream: the heartbeat row the live flow writes with every message; the health reload re-evaluates it every 15 s */
-  const subsKeys = Object.keys(d.subs || {});
-  const SROW = `$components.${n.table}.data[id = "__stream"]`;
-  const fresh = `( $s := ${SROW}; $exists($s) and $millis() - $s.ms < 30000 )`;
-  const reporting = subsKeys.length
-    ? `$count($filter($components.${n.table}.data, function($e) { $e.id in ${q(subsKeys)} }))`
-    : `$count($components.${n.table}.data[id != "__stream"])`;
-  hCards.push(healthCard('stream', 'Live stream',
-    statusPill({ text: `( $s := ${SROW}; $not($exists($s)) ? "Waiting" : (${fresh} ? "Streaming" : "Quiet") )`, color: `( ${fresh} ? ${q(TONES.ok)} : ${q(TONES.warning)} )` }),
-    `( $s := ${SROW}; $k := ${reporting}; $k & ${q(subsKeys.length ? ` of ${subsKeys.length} subscriptions reporting` : ' values')} & "  \\n" & ($exists($s) ? "last message " & $s.updated : "no message yet since the tab opened") )`,
-    [T_CTX, HL_CTX]));
-  add('healthT', node('DisplayText', fixed('healthT', '### Device health', { fontSize: 'h6' }), 'NHealthTitle', 'page'));
-  add('healthSec', node('Container', box({ gap: '0px', alignItems: 'stretch' }), 'NHealthSection', 'page', hCards, true));
+  healthSection({ device: d.healthDevice || d.device, form: n.form, table: n.table, health: n.health, subsKeys: Object.keys(d.subs || {}) }, add);
 
   /* The grid. A Container width in calc() is ignored (the card shrinks to its content: the four health cards broke 3 + 1
      and every trend sat alone in its row), so each card has a px basis and grows to fill its row, as logix.mjs does.
@@ -321,11 +341,6 @@ export function nativeTab(d) {
   /* device health is for whoever set the device up: after the machine, before the raw values */
   sections.push('healthT', 'healthSec');
 
-  /* device health, every 15 s while the tab is open (the Screen's interval reloads the hidden health table) */
-  const hdev = d.healthDevice || d.device;
-  add(n.health, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: tableRows(healthTransform(hdev)), remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
-    selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: ' ' }, n.health, 'histBox', ['hlId'], true));
-  add('hlId', node('TableColumn', { label: 'id', format: 'text', sortable: false, dataPath: 'id', field: 'id', query: {} }, 'NHealthId', n.health));
 
   /* every value: the starting read, then upserted live */
   const seed = seedDevices(d);
@@ -350,6 +365,6 @@ export function nativeTab(d) {
   des.form = node('Form', { query: { api: 'Application', query: null, dataPath: 'edges[0]', dataTransform: { transform: '{ "lastUpdate": "—" }', remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, dataChangeIndicatorSize: 'normal' },
     blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' }, n.form, 'ROOT', ['page'], true);
   des.ROOT = node('Screen', { padding: 8, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true,
-    shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', intervals: [{ action: `$components.${n.health}.fn.search()`, interval: 15 }], screenDataFlowIds: [n.flow], pageLoadDataFlowIds: [] }, 'NativeScreen', null, ['form'], true);
+    shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', intervals: [healthInterval(n.health)], screenDataFlowIds: [n.flow], pageLoadDataFlowIds: [] }, 'NativeScreen', null, ['form'], true);
   return { type: 'canvas', name: 'Native', tabTitle: 'Native', props: { design: des } };
 }

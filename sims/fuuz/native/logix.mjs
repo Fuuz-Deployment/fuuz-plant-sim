@@ -19,12 +19,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gaugeTransform, LIGHT } from './svg.mjs';
 import { multiTrendTransform, timelineTransform, rateTransform } from './charts.mjs';
+import { healthSection, healthInterval } from './generic.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* The PLC is two Fuuz devices: the gateway scans each device's tags as one group at that device's scan rate and publishes
    only changes. simsLogixL83e (1 s): speed, counts, state, alarm, HMI; simsLogixL83eSlow (10 s): set point and recipe. */
 export const DEV = { id: 'simsLogixL83e', slow: 'simsLogixL83eSlow', gateway: 'sims-gateway', driverType: 'plc', driver: 'ethernetIpPlc', subType: 'tagValues' };
-export const FLOW_ID = 'simsLogixLive', FORM = 'logixForm', TABLE = 'logixTags', HIST = 'speedHist';
+export const FLOW_ID = 'simsLogixLive', FORM = 'logixForm', TABLE = 'logixTags', HIST = 'speedHist', HEALTH = 'logixHealth';
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false };
 const q = s => JSON.stringify(s);
 const ref = id => ({ id, name: id, label: id });
@@ -51,7 +52,9 @@ export function flow(gateway = DEV.gateway) {
       { id: 'setAt', name: 'Set last update', type: 'setFieldValue', logging: LOG, data: {
         screenElementTransform: q(FORM), fieldTransform: q('lastUpdate'), valueTransform: '$fromMillis($toMillis(at), "[H01]:[m01]:[s01]")', nextNodes: [] } },
       { id: 'row', name: 'Upsert tag row', type: 'changeTableData', logging: LOG, data: {
-        screenElementTransform: q(TABLE), action: 'upsertRows', rowsTransform: '[{ "id": key, "tag": key, "value": $string(value), "num": $type(value) = "number" ? value : null, "updated": $fromMillis($toMillis(at), "[H01]:[m01]:[s01]") }]', nextNodes: [] } },
+        screenElementTransform: q(TABLE), action: 'upsertRows', rowsTransform: '( $t := $fromMillis($toMillis(at), "[H01]:[m01]:[s01]"); [{ "id": key, "tag": key, "value": $string(value), "num": $type(value) = "number" ? value : null, "updated": $t },'
+          /* the heartbeat row the Device health section's Live stream card reads (generic.mjs healthSection) */
+          + ' { "id": "__stream", "tag": "Last message", "value": $t, "ms": $toMillis(at), "updated": $t }] )', nextNodes: [] } },
       /* setFieldValue writes the form as it loaded plus the one field, so state that accumulates lives in tables
          (upsertRows merges): one history row per tag per second, 120 slots each, read by the trends and timeline */
       { id: 'hist', name: 'Tag sample to history', type: 'changeTableData', logging: LOG, data: {
@@ -158,7 +161,7 @@ export function design(gateway = DEV.gateway) {
     { key: 'Line_Speed', label: 'Speed', color: LIGHT.series[0], area: true },
     { key: 'Line_SpeedSP', label: 'Set point', color: LIGHT.series[1], dash: '6 4', step: true, current: tagRow('Line_SpeedSP', 'num') }] }), '240px', H_CTX), 'SpeedTrend', 'trendCard'));
   /* the history table: never shown (a 1px box), it only holds the samples the charts draw */
-  add('histBox', node('Container', box({ height: '1px', overflow: 'hidden', margin: 0 }), 'HistoryBox', 'trendCard', [HIST], true));
+  add('histBox', node('Container', box({ height: '1px', overflow: 'hidden', margin: 0 }), 'HistoryBox', 'trendCard', [HIST, HEALTH], true));
 
   /* row 2: performance (speed as % of set point) and good count with its throughput */
   add('perfCard', node('Container', card({ width: '320px', flexGrow: false }), 'PerfCard', 'charts2', ['perfTitle', 'perf'], true));
@@ -186,6 +189,9 @@ export function design(gateway = DEV.gateway) {
   add('hV', node('TableColumn', { label: 'v', format: 'text', sortable: false, dataPath: 'v', field: 'v', query: {} }, 'HistV', HIST));
   add('charts', node('Container', box(), 'Charts', 'page', ['gaugeCard', 'trendCard'], true));
 
+  /* device health (the same four cards as every other Native tab): after the machine, before the raw tags */
+  const health = healthSection({ device: DEV.id, form: FORM, table: TABLE, health: HEALTH, subsKeys: TAGS.map(([t]) => t.replace(/\./g, '_')) }, add);
+
   /* tag table: starting rows from the read flow, then upserted live by the screen flow */
   add('tableCard', node('Container', card({ width: 'auto' }), 'TableCard', 'page', [TABLE], true));
   add(TABLE, node('Table', { margin: 0, width: '100%', height: '340', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: `( $rows := $executeFlow("${READ_FLOW_ID}", {}).rows; { "edges": $append($append([], edges.node), $rows) } )`, remote: true }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
@@ -195,10 +201,10 @@ export function design(gateway = DEV.gateway) {
   add('cUpd', node('TableColumn', { label: 'Updated', format: 'text', sortable: true, dataPath: 'updated', field: 'updated', width: '160px', query: {} }, 'ColUpdated', TABLE));
 
   /* one column container carries the spacing (the Form itself has no gap) */
-  add('page', node('Container', box({ flexDirection: 'column', flexWrap: false }), 'Page', 'form', ['hdr', 'kpis', 'charts', 'charts2', 'charts3', 'tableCard'], true));
+  add('page', node('Container', box({ flexDirection: 'column', flexWrap: false }), 'Page', 'form', ['hdr', 'kpis', 'charts', 'charts2', 'charts3', ...health, 'tableCard'], true));
   d.form = node('Form', { query: formQuery, blockNavigationWhenDirty: false, enableConfirmOnDataChanged: false, flexGrow: false, flexShrink: false, height: 'auto' }, FORM, 'ROOT', ['page'], true);
   d.ROOT = node('Screen', { padding: 8, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false, flexGrow: true,
-    shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', intervals: [], screenDataFlowIds: [FLOW_ID], pageLoadDataFlowIds: [] }, 'LogixNativeScreen', null, ['form'], true);
+    shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: false, background: 'default', intervals: [healthInterval(HEALTH)], screenDataFlowIds: [FLOW_ID], pageLoadDataFlowIds: [] }, 'LogixNativeScreen', null, ['form'], true);
 
   /* the event console tab as the working dashboards have it (a DisplayText bound to a form on another tab broke it:
      "ce is not a function"); the container's label is the title */

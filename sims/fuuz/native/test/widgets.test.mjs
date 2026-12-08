@@ -128,3 +128,29 @@ test('trend: a series that has not changed since the page opened is drawn flat f
   assert.equal((svg.match(/stroke='#000'/g) || []).length, 2);   /* legend + line */
   assert.match(await run(tx, { components: { h: { data: [] }, [T]: { data: [] } } }), /Waiting for data/);
 });
+
+test('every dashboard screen\'s Native tab has the Device health section and reloads it (ControlLogix included)', async () => {
+  const { screen } = await import('../../dashboards/build.mjs');
+  for (const d of DEVICES) {
+    const s = screen(d);
+    const tabs = (s.components || s.props?.components || s.design?.components || []);
+    const native = tabs.find(t => t.name === 'Native');
+    assert.ok(native, `${d.device}: no Native tab`);
+    const des = native.props.design;
+    for (const k of ['dev', 'link', 'gw', 'stream']) { assert.ok(des['h_' + k], `${d.device}: no ${k} health card`); }
+    assert.ok(des.page.nodes.includes('healthSec'), `${d.device}: health section not on the page`);
+    const health = des.ROOT.props.intervals.map(i => i.action.match(/\$components\.(\w+)\.fn/)?.[1]).find(Boolean);
+    assert.ok(health && des[health]?.type.resolvedName === 'Table', `${d.device}: no health table reload`);
+    for (const [id, nd] of Object.entries(des)) { if (nd.parent && nd.parent !== 'ROOT') { assert.ok(des[nd.parent], `${d.device}: ${id} has no parent ${nd.parent}`); } }
+  }
+});
+
+test('ControlLogix live flow writes the __stream heartbeat row the Live stream card reads', async () => {
+  const { flow } = await import('../logix.mjs');
+  const tx = flow().nodes.find(x => x.id === 'row').data.rowsTransform;
+  const out = await jsonata(tx).evaluate({ key: 'Line_Speed', value: 212.5, at: '2026-12-08T10:11:12.000Z' });
+  assert.equal(out.length, 2);
+  assert.equal(out[0].id, 'Line_Speed');
+  assert.equal(out[1].id, '__stream');
+  assert.equal(typeof out[1].ms, 'number');
+});
