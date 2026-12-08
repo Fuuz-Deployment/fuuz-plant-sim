@@ -317,7 +317,19 @@ function Test-Stopped($p) {
   $why = @(& docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.HostConfig.RestartPolicy.Name}}' @ids)
   return (@($why | Where-Object { $_ -notmatch '^exited 0 (no)?$' }).Count -gt 0)
 }
-function Get-Installed { return @($Sims.Keys | Where-Object { (Test-Path (Join-Path (Join-Path $Root $_) 'docker-compose.yml')) -or @(& docker ps -aq --filter "label=com.docker.compose.project=fuuz-sim-$_").Count }) }
+# installed = Docker has containers for it (compose project fuuz-sim-<id>), the same test the launch panel uses. The panel
+# keeps its compose files in its own volume, so a folder under $Root says nothing: the panel may have removed the simulator
+# since, or installed it without one
+function Get-Installed {
+  $projects = @(& docker ps -a --filter 'label=com.docker.compose.project' --format '{{.Label "com.docker.compose.project"}}' | Sort-Object -Unique)
+  return @($Sims.Keys | Where-Object { $projects -contains "fuuz-sim-$_" })
+}
+# before acting on an installed simulator: its compose file, from the release when the launch panel installed it
+function Use-Installed($p) {
+  if (-not @(& docker ps -aq --filter (Get-Label $p)).Count) { Warn "$($p.Id) is not installed"; return $false }
+  if (-not (Test-Path (Join-Path $p.Dir 'docker-compose.yml'))) { Get-Compose $p }
+  return $true
+}
 # the image ids a project's containers run, to remove the ones an update or uninstall leaves behind
 function Get-ProjectImages($p) {
   $c = @(& docker ps -aq --filter (Get-Label $p))
@@ -515,7 +527,7 @@ if ($Action -eq 'reset') {
   if ($Sim -eq 'gateway' -and -not (Ask 'Reset the gateway? This deletes its pairing, queue and proxy settings; pair it again in Fuuz afterwards.' $false)) { Done }
   foreach ($id in $ids) {
     $p = Get-Project $id
-    if (-not (Test-Path (Join-Path $p.Dir 'docker-compose.yml'))) { Warn "$id is not installed"; continue }
+    if (-not (Use-Installed $p)) { continue }
     Step "Resetting $($p.Title)"
     try { Compose $p @('down', '-v', '--remove-orphans') } catch { Fail $_.Exception.Message }
     Ensure-Network
@@ -535,7 +547,7 @@ if ($Action -eq 'wipe-data') {
   $any = $false
   foreach ($id in $ids) {
     $p = Get-Project $id
-    if (-not (Test-Path (Join-Path $p.Dir 'docker-compose.yml'))) { Warn "$id is not installed"; continue }
+    if (-not (Use-Installed $p)) { continue }
     $vols = @(Get-DatabaseVolumes $p)
     if (-not $vols.Count) { if ($Sim -ne 'all') { Say "    $($p.Title) keeps no database: nothing to wipe. (-Reset puts it back to its first-start settings.)" }; continue }
     $any = $true

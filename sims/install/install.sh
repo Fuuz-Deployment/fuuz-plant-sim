@@ -233,8 +233,16 @@ start_shared() {  # id what: start a shared project (the gateway, the broker) un
   ensure_network
   start_project
 }
-installed() { printf '%s\n' "$SIMS" | while IFS='|' read -r id _; do
-  { [ -f "$ROOT/$id/docker-compose.yml" ] || [ -n "$($DOCKER ps -aq --filter "label=com.docker.compose.project=fuuz-sim-$id")" ]; } && echo "$id"; done; true; }
+# installed = Docker has containers for it (compose project fuuz-sim-<id>), the same test the launch panel uses. The panel
+# keeps its compose files in its own volume, so a folder under $ROOT says nothing: the panel may have removed the simulator
+# since, or installed it without one
+installed() { local projects; projects="$($DOCKER ps -a --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}' | sort -u)"
+  printf '%s\n' "$SIMS" | while IFS='|' read -r id _; do printf '%s\n' "$projects" | grep -qxF "fuuz-sim-$id" && echo "$id"; done; true; }
+# before acting on an installed simulator: its compose file, from the release when the launch panel installed it
+use_installed() {
+  [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] || { warn "$P_ID is not installed"; return 1; }
+  [ -f "$P_DIR/docker-compose.yml" ] || get_compose
+}
 # the image id each of the project's containers runs (not its tag), to remove what an update or uninstall leaves behind
 project_images() { local c; c="$($DOCKER ps -aq --filter "$P_LABEL")"; [ -z "$c" ] || $DOCKER inspect -f '{{.Image}}' $c | sort -u; }
 remove_images() {  # ids on stdin -> prints the bytes freed
@@ -382,7 +390,7 @@ case "$ACTION" in
     if [ "$SIM" = gateway ]; then ask 'Reset the gateway? This deletes its pairing, queue and proxy settings; pair it again in Fuuz afterwards.' n || exit 0; fi
     for id in $ids; do
       use_project "$id"
-      [ -f "$P_DIR/docker-compose.yml" ] || { warn "$id is not installed"; continue; }
+      use_installed || continue
       step "Resetting $P_TITLE"
       compose down -v --remove-orphans || fail 'docker compose down failed'
       ensure_network
@@ -399,7 +407,7 @@ case "$ACTION" in
     any=0
     for id in $ids; do
       use_project "$id"
-      [ -f "$P_DIR/docker-compose.yml" ] || { warn "$id is not installed"; continue; }
+      use_installed || continue
       vols="$(database_volumes)"
       if [ -z "$vols" ]; then [ "$SIM" = all ] || say "    $P_TITLE keeps no database: nothing to wipe. (--reset puts it back to its first-start settings.)"; continue; fi
       any=1
