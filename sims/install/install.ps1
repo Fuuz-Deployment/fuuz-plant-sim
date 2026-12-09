@@ -192,6 +192,11 @@ function Show-Access {
   else {
     Warn "Network: remote access is on: the simulators, the gateway and the panel answer other computers on $($env:SIMS_BIND) (-LocalOnly closes them)."
     Warn 'Anyone who reaches this computer can then change the simulators. The panel answers other computers only with PANEL_ALLOWED_HOSTS and PANEL_TOKEN set.'
+    # a Docker engine of its own inside WSL (DOCKER_HOST=tcp://…), not Docker Desktop: its ports reach Windows' localhost
+    # only, behind WSL's NAT, so other computers get nothing on this computer's LAN or Tailscale address
+    if ("$env:DOCKER_HOST" -like 'tcp://*') {
+      Warn "Docker is reached at $env:DOCKER_HOST. If that is an engine inside WSL rather than Docker Desktop, other computers reach the ports only through WSL mirrored networking (networkingMode=mirrored in .wslconfig) or a port proxy per port (netsh interface portproxy, as administrator)."
+    }
   }
 }
 $ResumeKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
