@@ -71,6 +71,17 @@ The pairing, the store-and-forward queue and the proxy settings live in its volu
 (`broker.compose.yml`, project `fuuz-sims-broker`, `mqtt-broker` at 172.30.0.51, ports 1883 and 9001) starts with the
 first simulator that needs it (the MQTT factory and the AMR fleet).
 
+**Watchdog.** Two Fuuz gateway drivers can stop for good: the Modbus TCP driver after its simulator restarts ("Modbus
+client is disconnected" on every scan) and the TCP socket driver (torque) after a connection reset (nothing reaches
+Fuuz while the device still answers). Only a gateway restart brings them back. The gateway's healthcheck
+([../gateway/install/watchdog.sh](../gateway/install/watchdog.sh), embedded in the compose file) reads the drivers'
+logs every 30 s and restarts the gateway after 5 minutes stuck; the pairing is kept. A second restart within 6 hours
+waits 30 minutes, and each one after that waits twice as long (at most 4 hours), so a simulator that is really gone
+cannot keep restarting it. While a driver is stuck, `docker ps` and the launch panel show the gateway as unhealthy;
+`docker inspect --format "{{json .State.Health}}" fuuz-sims-gateway-gateway-1` says which device, and every restart is
+listed in `sims-watchdog.log` in the gateway's data volume. Set `SIMS_WATCHDOG=report` (reports, never restarts) or
+`off` before starting the stack to change it.
+
 ## Docker
 
 | Found | Does |
