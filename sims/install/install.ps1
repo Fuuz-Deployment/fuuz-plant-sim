@@ -21,6 +21,17 @@
     install.ps1 -UpdateGateway                  pull the latest Fuuz gateway (it never updates itself in Docker)
     install.ps1 -Status                         what is installed and running
     install.ps1 -List                           the simulators you can install
+    install.ps1 -Sim enip-logix -Port 8080      the launch panel's port (default 7990, asked the first time): the one web port
+                                                every simulator's page is reachable on (http://localhost:<port>/probe/<UI port>/)
+    install.ps1 -RemoteAccess                   open the simulators, the gateway and the panel to other computers (a Fuuz
+                                                gateway or OPC UA client on another machine, an instructor's browser, Tailscale)
+    install.ps1 -LocalOnly                      back to this computer only (the default)
+    (-Port, -RemoteAccess and -LocalOnly are remembered for later runs and the launch panel's installs; alone, the last
+    two re-apply every installed simulator)
+
+  Network: everything publishes its ports on this computer's loopback (127.0.0.1) only. A Fuuz gateway installed here
+  (the shared sims-gateway) reaches the simulators over the Docker network plant-floor at their usual addresses and
+  ports, and browsers and tools on this computer use localhost. Other computers reach nothing until -RemoteAccess.
 
   -Sim also takes 'all': every simulator when installing, every installed simulator with -Reset, -WipeData and -Uninstall. -RemoveImages also frees the disk
   space of the images (several GB with many simulators). Resetting or removing the gateway's data unpairs it.
@@ -50,6 +61,9 @@ param(
   [switch]$List,
   [switch]$Yes,                    # do not ask (unattended); Docker Desktop's license is still shown
   [switch]$NoBrowser,
+  [int]$Port,                      # the launch panel's port (remembered)
+  [switch]$RemoteAccess,           # publish every port on all interfaces (SIMS_BIND=0.0.0.0, remembered)
+  [switch]$LocalOnly,              # publish on this computer only again (SIMS_BIND=127.0.0.1, the default)
   [string]$BaseUrl = 'https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download',
   [string]$ComposeFile,            # use a local simulator compose file instead of downloading one (testing)
   [string]$GatewayComposeFile,     # use a local gateway compose file instead of downloading one (testing)
@@ -122,6 +136,7 @@ $Gw = @{ Title = 'Fuuz sims gateway'; Project = 'fuuz-sims-gateway'; Ports = @($
 $Broker = @{ Title = 'Plant-floor MQTT broker'; Project = 'fuuz-sims-broker'; Ports = @(1883, 9001) }
 
 # the launch panel (panel.compose.yml): installed with the first simulator; installs, removes and updates them later
+$PanelPortFromEnv = $env:PANEL_PORT    # set in the environment: wins over the saved one
 $PanelPort = if ($env:PANEL_PORT) { [int]$env:PANEL_PORT } else { 7990 }
 $Panel = @{ Title = 'Simulator launch panel'; Project = 'fuuz-sims-panel'; Ports = @($PanelPort); Url = "http://localhost:$PanelPort/#/launch"; Health = "http://localhost:$PanelPort/health" }
 
@@ -148,6 +163,37 @@ if (-not $ComposeFile -and -not $Status) {
 
 $Root = Join-Path $env:LOCALAPPDATA 'FuuzSims'
 $Log = Join-Path $Root 'install.log'
+
+# ── this computer's choices, kept between runs (settings.env): the panel's port and where ports are published ──────
+$Settings = Join-Path $Root 'settings.env'
+$FirstRun = -not (Test-Path $Settings)
+function Get-Saved([string]$k) {
+  if (-not (Test-Path $Settings)) { return $null }
+  $l = @(Get-Content $Settings | Where-Object { $_ -match "^$k=([0-9.]+)\s*$" } | Select-Object -Last 1)
+  if ($l.Count -and $l[0] -match "^$k=([0-9.]+)") { return $Matches[1] } else { return $null }
+}
+if ($Port) { $PanelPort = $Port } elseif (-not $PanelPortFromEnv -and (Get-Saved 'PANEL_PORT')) { $PanelPort = [int](Get-Saved 'PANEL_PORT') }
+if ($PanelPort -lt 1024 -or $PanelPort -gt 65535) { Write-Host "    -Port: a port number from 1024 to 65535, not $PanelPort" -ForegroundColor Red; exit 2 }
+$SimsBind = if ($RemoteAccess) { '0.0.0.0' } elseif ($LocalOnly) { '127.0.0.1' } elseif ($env:SIMS_BIND) { $env:SIMS_BIND } elseif (Get-Saved 'SIMS_BIND') { Get-Saved 'SIMS_BIND' } else { '127.0.0.1' }
+if ($SimsBind -notmatch '^\d{1,3}(\.\d{1,3}){3}$') { Write-Host "    SIMS_BIND must be an IPv4 address (127.0.0.1, or 0.0.0.0 for every interface), not '$SimsBind'" -ForegroundColor Red; exit 2 }
+function Set-PanelPort([int]$n) {
+  $script:PanelPort = $n
+  $script:Panel = @{ Title = 'Simulator launch panel'; Project = 'fuuz-sims-panel'; Ports = @($n); Url = "http://localhost:$n/#/launch"; Health = "http://localhost:$n/health" }
+  $env:PANEL_PORT = "$n"
+}
+Set-PanelPort $PanelPort
+$env:SIMS_BIND = $SimsBind             # docker compose reads both (every compose: ${SIMS_BIND:-127.0.0.1}; the panel: ${PANEL_PORT})
+function Save-Settings {
+  New-Item -ItemType Directory -Force -Path $Root | Out-Null
+  Set-Content -Path $Settings -Encoding ASCII -Value @('# written by install.ps1: -Port, -RemoteAccess / -LocalOnly', "PANEL_PORT=$PanelPort", "SIMS_BIND=$($env:SIMS_BIND)")
+}
+function Show-Access {
+  if ($env:SIMS_BIND -eq '127.0.0.1') { Say '    Network: this computer only (127.0.0.1). -RemoteAccess opens the simulators to other computers.' }
+  else {
+    Warn "Network: remote access is on: the simulators, the gateway and the panel answer other computers on $($env:SIMS_BIND) (-LocalOnly closes them)."
+    Warn 'Anyone who reaches this computer can then change the simulators. The panel answers other computers only with PANEL_ALLOWED_HOSTS and PANEL_TOKEN set.'
+  }
+}
 $ResumeKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
 $ResumeName = 'FuuzSimsInstall'
 $Menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Fuuz Simulators'
@@ -214,6 +260,8 @@ function Select-Sims {
   return (@($out | Select-Object -Unique) -join ',')
 }
 $Action = if ($UpdateGateway) { 'update-gateway' } elseif ($Status) { 'status' } elseif ($Uninstall) { 'uninstall' } elseif ($Reset) { 'reset' } elseif ($WipeData) { 'wipe-data' } else { 'install' }
+# -RemoteAccess / -LocalOnly / -Port with nothing to install: apply them to what is installed
+if ($Action -eq 'install' -and -not $Sim -and -not $Bundle -and ($RemoteAccess -or $LocalOnly -or $Port)) { $Action = 'access' }
 if ($Action -eq 'install' -and $Bundle) {
   foreach ($b in @($Bundle -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
     if (-not $Bundles.Contains($b)) { $why = if (-not $Bundles.Count) { " This release lists no bundles (could not read $BaseUrl/catalog.json)." } else { '' }; Say "Unknown bundle '$b'.$why -List shows them."; exit 2 }
@@ -297,7 +345,13 @@ function Get-Needed { return @(Get-Installed | ForEach-Object { $Sims[$_].Needs 
 # start a shared project (the gateway, the broker) unless it is already running
 function Start-Shared([string]$id, [string]$what) {
   $sp = Get-Project $id
-  if ((Test-Path (Join-Path $sp.Dir 'docker-compose.yml')) -and (Test-Running $sp) -and -not (Test-Stopped $sp)) { Step $sp.Title; Ok 'running'; return $false }
+  if ((Test-Path (Join-Path $sp.Dir 'docker-compose.yml')) -and (Test-Running $sp) -and -not (Test-Stopped $sp)) {
+    Step $sp.Title
+    # the broker takes the release's compose while it runs (compose recreates it only when that changed); the paired
+    # gateway is left alone (-Sim gateway repairs it)
+    if ($id -eq 'broker') { Get-Compose $sp; Ensure-Network; Start-Project $sp } else { Ok 'running' }
+    return $false
+  }
   Step "Starting the $what"
   Test-Ports $sp
   Get-Compose $sp                     # the current stack definition (a failed or older install may have left another)
@@ -325,7 +379,9 @@ function Test-Stopped($p) {
 # keeps its compose files in its own volume, so a folder under $Root says nothing: the panel may have removed the simulator
 # since, or installed it without one
 function Get-Installed {
-  $projects = @(& docker ps -a --filter 'label=com.docker.compose.project' --format '{{.Label "com.docker.compose.project"}}' | Sort-Object -Unique)
+  # {{.Labels}}, not {{.Label "…"}}: Windows PowerShell 5.1 drops the inner double quotes when it passes the template to
+  # docker (`function "com" not defined`), and the list came back empty
+  $projects = @(& docker ps -a --filter 'label=com.docker.compose.project' --format '{{.Labels}}' | ForEach-Object { if ("$_" -match '(?:^|,)com\.docker\.compose\.project=([^,]+)') { $Matches[1] } } | Sort-Object -Unique)
   return @($Sims.Keys | Where-Object { $projects -contains "fuuz-sim-$_" })
 }
 # before acting on an installed simulator: its compose file, from the release when the launch panel installed it
@@ -476,9 +532,29 @@ function Remove-Project($p, [bool]$data, [bool]$images) {
   Remove-Shortcuts $p
 }
 
+# ── -RemoteAccess / -LocalOnly / -Port alone: save them and re-apply every installed project ───────────
+if ($Action -eq 'access') {
+  Need-Docker
+  Save-Settings
+  $env:SIMS_RELEASE_BASE = $BaseUrl
+  foreach ($id in @('gateway', 'broker', 'panel') + @(Get-Installed)) {
+    $p = Get-Project $id
+    if (-not @(& docker ps -aq --filter (Get-Label $p)).Count) { continue }
+    Step $p.Title
+    Get-Compose $p                    # the release's compose: one installed before SIMS_BIND publishes on every interface
+    Ensure-Network
+    Start-Project $p
+    if ($id -eq 'panel') { Add-Shortcuts $p }
+  }
+  Show-Access
+  Say "    Launch panel: $($Panel.Url)"
+  Done
+}
+
 # ── status ─────────────────────────────────────────────────────────────────────────────────────
 if ($Action -eq 'status') {
   Need-Docker
+  Show-Access
   foreach ($id in @('gateway', 'panel', 'broker') + @($Sims.Keys)) {
     $p = Get-Project $id
     $rows = @(& docker ps -a --filter (Get-Label $p) --format '{{.State}} {{.Names}}' | Where-Object { $_ -notmatch '-(init|[a-z-]*sysctl)-[0-9]+$' })   # not the one-shot setup containers
@@ -682,6 +758,22 @@ if ("$cv" -match '^v?(\d+)\.(\d+)' -and ([int]$Matches[1] -lt 2 -or ([int]$Match
 $osType = Quiet docker info --format '{{.OSType}}'
 if ($osType -ne 'linux') { Fail 'Docker is in Windows-containers mode. Right-click the Docker icon, choose "Switch to Linux containers...", and run this installer again.' }
 
+# ── the first install asks the two network choices (later runs keep them; -Port / -RemoteAccess change them) ──
+if ($FirstRun -and -not $Yes -and -not $Port -and -not $RemoteAccess -and -not $LocalOnly -and -not $PanelPortFromEnv) {
+  Step 'Network'
+  Say '    The launch panel serves every simulator''s page on one port of this computer.'
+  $a = Read-Host "    Port for the launch panel [$PanelPort]"
+  if (-not [string]::IsNullOrWhiteSpace($a)) {
+    $n = 0
+    if (-not [int]::TryParse($a.Trim(), [ref]$n) -or $n -lt 1024 -or $n -gt 65535) { Fail "Pick a port from 1024 to 65535, not '$a'." }
+    Set-PanelPort $n
+  }
+  Say '    The simulators answer only this computer, which is all a Fuuz gateway installed here needs. Remote access opens'
+  Say '    them to other computers too (a gateway or client on another machine, an instructor checking this one).'
+  if (Ask 'Allow remote access?' $false) { $env:SIMS_BIND = '0.0.0.0' }
+}
+Save-Settings
+
 # ── 3. the shared gateway ──────────────────────────────────────────────────────────────────────
 $gp = Get-Project 'gateway'
 if ($Sim -eq 'gateway' -and (Test-Running $gp)) { Step $gp.Title; Get-Compose $gp; Ensure-Network; Start-Project $gp }    # repair
@@ -689,6 +781,7 @@ elseif (Start-Shared 'gateway' 'shared Fuuz gateway (the first time downloads ab
 else { Ok "$($Gw.Url) (update it with -UpdateGateway)" }
 if (-not (Wait-Http $Gw.Url 'the gateway' 90)) { Fail "The gateway did not answer on $($Gw.Url). See: docker compose -p $($gp.Name) logs" }
 Ok "gateway running: $($Gw.Url)"
+Show-Access
 
 # ── the launch panel (every simulator of the release, live; Install, Remove and Update later without this installer) ──
 $env:SIMS_RELEASE_BASE = $BaseUrl      # where the panel reads the catalog and the composes: this installer's release
@@ -700,7 +793,17 @@ if (-not $NoPanel -or $Sim -eq 'panel') {
   if (-not $there) { Warn "This release has no launch panel ($($pp.Asset))." }
   else {
     if (Test-Running $pp) { Step $pp.Title; Get-Compose $pp; Ensure-Network; Start-Project $pp; Add-Shortcuts $pp }    # every run: the release's panel (an update when it has a newer one)
-    else { $null = Start-Shared 'panel' 'launch panel' }
+    else {
+      if (Get-NetTCPConnection -State Listen -LocalPort $PanelPort -ErrorAction SilentlyContinue) {    # another program has the panel's port
+        Warn "Port $PanelPort, the launch panel's, is in use by another program."
+        if ($Yes) { Fail 'Pick another port for the launch panel: run this installer again with -Port <port>.' }
+        $a = Read-Host '    Another port for the launch panel'
+        $n = 0
+        if (-not [int]::TryParse("$a".Trim(), [ref]$n) -or $n -lt 1024 -or $n -gt 65535) { Fail "Not a port number: '$a'. Run this installer again with -Port <port>." }
+        Set-PanelPort $n; Save-Settings
+      }
+      $null = Start-Shared 'panel' 'launch panel'
+    }
     if (Wait-Http $Panel.Health 'the launch panel' 30) { Ok "launch panel: $($Panel.Url)"; $PanelOk = $true }
     else { Warn "The launch panel did not answer. See: docker compose -p $($pp.Name) logs" }
   }

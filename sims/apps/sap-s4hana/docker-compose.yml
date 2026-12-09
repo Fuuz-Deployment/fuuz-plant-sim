@@ -25,8 +25,8 @@ services:
       ADVERTISE_HOST: ${SAP_S4_ADVERTISE_HOST:-localhost}
       ADVERTISE_PORT: ${SAP_S4_PORT:-8123}
     ports:
-      - "${SAP_S4_UI_PORT:-7123}:8080"
-      - "${SAP_S4_PORT:-8123}:8000"
+      - "${SIMS_BIND:-127.0.0.1}:${SAP_S4_UI_PORT:-7123}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${SAP_S4_PORT:-8123}:8000"
     volumes:
       - sap-s4hana-data:/data
     networks:

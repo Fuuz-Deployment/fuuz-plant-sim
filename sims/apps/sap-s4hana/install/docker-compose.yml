@@ -23,6 +23,8 @@ x-fuuz: &fuuz
   FUUZ_DASHBOARD_ROUTE: ""
   FUUZ_ROLE: Plant Simulators
   FUUZ_DEVICES: ""
+  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # browser origins allowed to change the simulator (core/API.md § Access)
+  SIM_API_TOKEN: ${SIM_API_TOKEN:-}               # optional: changes then need this token
 
 services:
   sap-s4hana:
@@ -41,8 +43,8 @@ services:
       ADVERTISE_HOST: ${SAP_S4_ADVERTISE_HOST:-localhost}
       ADVERTISE_PORT: ${SAP_S4_PORT:-8123}
     ports:
-      - "${SAP_S4_UI_PORT:-7123}:8080"
-      - "${SAP_S4_PORT:-8123}:8000"
+      - "${SIMS_BIND:-127.0.0.1}:${SAP_S4_UI_PORT:-7123}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${SAP_S4_PORT:-8123}:8000"
     volumes:
       - sap-s4hana-data:/data
     networks:

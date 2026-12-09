@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 // Discovers the running simulators and writes the portal's config:
 //   site/services.json  what the landing page lists
-//   Caddyfile           the landing page on :80, plus one listener per sim port that forwards to the same
-//                       port on the Docker host, so http://<tailnet-name>:7011 is the sim on localhost:7011
+//   Caddyfile           the landing page on :80 (each sim's page under /probe/<port>/), plus one listener per sim
+//                       port, so http://<tailnet-name>:7011 is the sim on localhost:7011
+//
+// Caddy reaches each sim over the plant-floor network (its address and container port), which the portal joins: the
+// sims publish their ports on the Docker host's loopback only (SIMS_BIND), and a container can't reach those on a Linux
+// engine (Docker in WSL, a Linux server). A service that is not on plant-floor (the older ../docker stack) is reached
+// at its port on the Docker host, as before. PORTAL_VIA=host reaches every sim that way (sims started with SIMS_BIND=0.0.0.0).
 //
 //   node sims/portal/gen.mjs            then   docker compose -f sims/portal/docker-compose.yml up -d --build
 //
@@ -21,6 +26,7 @@ import { brokers, caddyRoutes, caddyMqttx, MQTTX_PORT } from './mqtt.mjs';
 
 const PROJECTS = (process.env.PORTAL_PROJECTS || 'plant-sims,plant-sim,sap-s4hana,sims-historian,sims-zpl-printer,bootcamp-gw').split(',');
 const UPSTREAM = process.env.PORTAL_UPSTREAM || 'host.docker.internal';
+const VIA_HOST = process.env.PORTAL_VIA === 'host';
 // the launcher (launcher.mjs) runs on the Docker host; the panel reaches it at /launcher/. On Windows with Docker Engine
 // in WSL that host is not host.docker.internal (host.mjs); PORTAL_LAUNCHER overrides either way.
 const LAUNCHER = process.env.PORTAL_LAUNCHER || `${wslHostAddress() || UPSTREAM}:${process.env.LAUNCHER_PORT || 8098}`;
@@ -56,15 +62,24 @@ async function probe(port, path = '/') {
   } catch { return null; }
 }
 
+/* host port -> "address:container port" on plant-floor, where the portal's Caddy reaches it */
+const targets = new Map();
+function plantFloorIp(id) {
+  try { return execFileSync('docker', ['inspect', '-f', '{{with index .NetworkSettings.Networks "plant-floor"}}{{.IPAddress}}{{end}}', id], { encoding: 'utf8' }).trim() || null; } catch { return null; }
+}
+
 const services = [];
 for (const c of ps) {
   const project = label(c, 'com.docker.compose.project');
   if (!PROJECTS.includes(project) && !project.startsWith('fuuz-sim-')) continue;
-  // "0.0.0.0:7011->8080/tcp" and ranges like "0.0.0.0:5700-5750->5700-5750/tcp"
-  const maps = [...c.Ports.matchAll(/0\.0\.0\.0:(\d+)(?:-(\d+))?->(\d+)(?:-\d+)?\/tcp/g)].flatMap(m => {
+  // "127.0.0.1:7011->8080/tcp" (SIMS_BIND's default), "0.0.0.0:7011->8080/tcp", ranges like "0.0.0.0:5700-5750->5700-5750/tcp"
+  const seen = new Set();
+  const maps = [...c.Ports.matchAll(/(?:0\.0\.0\.0|127\.0\.0\.1):(\d+)(?:-(\d+))?->(\d+)(?:-\d+)?\/tcp/g)].flatMap(m => {
     const lo = +m[1], hi = +(m[2] || m[1]), c0 = +m[3];
     return Array.from({ length: hi - lo + 1 }, (_, i) => ({ host: lo + i, container: c0 + i }));
-  });
+  }).filter(m => !seen.has(m.host) && seen.add(m.host));
+  const ip = plantFloorIp(c.ID);
+  for (const m of maps) { if (ip && !targets.has(m.host)) { targets.set(m.host, `${ip}:${m.container}`); } }
   const links = [];
   for (const m of maps) {
     const r = await probe(m.host);
@@ -94,6 +109,8 @@ for (const s of services) {
 }
 // the catalog's UI ports too, so a simulator launched from the panel is reachable without regenerating
 const ports = [...new Set([...services.flatMap(s => s.links.map(l => l.port)), ...catalog.filter(c => c.uiPort).map(c => c.uiPort)])].sort((a, b) => a - b);
+for (const c of catalog) { for (const [h, cp] of Object.entries(c.targets || {})) { if (c.ip && !targets.has(+h)) { targets.set(+h, `${c.ip}:${cp}`); } } }
+const to = p => (!VIA_HOST && targets.get(p)) || `${UPSTREAM}:${p}`;
 if (ports.includes(80)) throw new Error('a service publishes port 80, which the portal uses');
 
 if (ports.includes(MQTTX_PORT)) throw new Error(`a service publishes port ${MQTTX_PORT}, which the portal's MQTT explorer uses`);
@@ -105,13 +122,13 @@ const caddy = [
   '{', '\tauto_https off', '}', '',
   ':80 {',
   '\troot * /srv',
-  ...ports.map(p => `\thandle_path /probe/${p}/* {\n\t\treverse_proxy ${UPSTREAM}:${p}\n\t}`),
+  ...ports.map(p => `\tredir /probe/${p} /probe/${p}/ 301\n\thandle_path /probe/${p}/* {\n\t\treverse_proxy ${to(p)}\n\t}`),
   `\thandle_path /launcher/* {\n\t\treverse_proxy ${LAUNCHER}\n\t}`,
-  ...caddyRoutes(UPSTREAM, mqtt),
+  ...caddyRoutes(VIA_HOST ? UPSTREAM : null, mqtt),
   '\thandle {', '\t\theader /services.json Cache-Control no-store', '\t\tfile_server', '\t}',
   '}', '',
-  ...caddyMqttx(UPSTREAM, mqtt), '',
-  ...ports.map(p => `:${p} {\n\treverse_proxy ${UPSTREAM}:${p}\n}`), '',
+  ...caddyMqttx(VIA_HOST ? UPSTREAM : null, mqtt), '',
+  ...ports.map(p => `:${p} {\n\treverse_proxy ${to(p)}\n}`), '',
 ].join('\n');
 
 fs.mkdirSync(new URL('site/', here), { recursive: true });

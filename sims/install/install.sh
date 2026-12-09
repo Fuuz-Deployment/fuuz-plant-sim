@@ -20,6 +20,17 @@
 #   install.sh --update-gateway            pull the latest Fuuz gateway (it never updates itself in Docker)
 #   install.sh --status                    what is installed and running
 #   install.sh --list                      the simulators you can install
+#   install.sh enip-logix --port 8080      the launch panel's port (default 7990, asked the first time): the one web port
+#                                          every simulator's page is reachable on (http://localhost:<port>/probe/<UI port>/)
+#   install.sh --remote-access             open the simulators, the gateway and the panel to other computers (a Fuuz
+#                                          gateway or OPC UA client on another machine, an instructor's browser, Tailscale)
+#   install.sh --local-only                back to this computer only (the default)
+#   (--port, --remote-access and --local-only are remembered for later runs and the launch panel's installs; alone, the
+#   last two re-apply every installed simulator)
+#
+# Network: everything publishes its ports on this computer's loopback (127.0.0.1) only. A Fuuz gateway installed here
+# (the shared sims-gateway) reaches the simulators over the Docker network plant-floor at their usual addresses and
+# ports, and browsers and tools on this computer use localhost. Other computers reach nothing until --remote-access.
 #
 # One-liner (what the Fuuz Marketplace shows):
 #   curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix
@@ -31,7 +42,7 @@ set -euo pipefail
 
 BASE_URL="${FUUZ_SIMS_BASE_URL:-https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download}"
 ROOT="${FUUZ_SIMS_HOME:-$HOME/.fuuz-sims}"
-SIM="" BUNDLE="" NO_PANEL=0 PANEL_COMPOSE_FILE="" ACTION=install REMOVE_DATA=0 REMOVE_IMAGES=0 YES=0 NO_BROWSER=0 COMPOSE_FILE="" GATEWAY_COMPOSE_FILE="" BROKER_COMPOSE_FILE=""
+SIM="" BUNDLE="" ACCESS="" PORT_ARG="" NO_PANEL=0 PANEL_COMPOSE_FILE="" ACTION=install REMOVE_DATA=0 REMOVE_IMAGES=0 YES=0 NO_BROWSER=0 COMPOSE_FILE="" GATEWAY_COMPOSE_FILE="" BROKER_COMPOSE_FILE=""
 
 # ── the simulators: id|title|ui port|host ports ───────────────────────────────────────────────
 SIMS="ai-datacenter|AI data center (GB200 NVL72 pod)|7081|7081 5581 9481 9491 8481 6881|||
@@ -67,6 +78,7 @@ GW_PROJECT=fuuz-sims-gateway
 GW_URL="http://localhost:$GATEWAY_PORT"
 GW_CONSOLE="http://localhost:$CONSOLE_PORT/ui"
 # the launch panel (panel.compose.yml): installed with the first simulator; installs, removes and updates them later
+PANEL_PORT_FROM_ENV="${PANEL_PORT:-}"   # set in the environment: wins over the saved one
 PANEL_PORT="${PANEL_PORT:-7990}"
 PANEL_URL="http://localhost:$PANEL_PORT/#/launch"
 BUNDLES=""
@@ -101,11 +113,29 @@ while [ $# -gt 0 ]; do
     --gateway-compose-file) GATEWAY_COMPOSE_FILE="$2"; shift;;
     --broker-compose-file) BROKER_COMPOSE_FILE="$2"; shift;;
     --base-url) BASE_URL="$2"; shift;;
+    --port) PORT_ARG="${2:-}"; shift;;
+    --remote-access) ACCESS=remote;;
+    --local-only) ACCESS=local;;
     -*) fail "unknown option $1";;
     *) SIM="$1";;
   esac
   shift
 done
+# ── this computer's choices, kept between runs (settings.env): the panel's port and where ports are published ──────
+SETTINGS="$ROOT/settings.env"
+saved() { [ -f "$SETTINGS" ] && sed -n "s/^$1=\([0-9.]*\)\$/\1/p" "$SETTINGS" | tail -1; true; }
+FIRST_RUN=1; [ -f "$SETTINGS" ] && FIRST_RUN=0
+if [ -n "$PORT_ARG" ]; then PANEL_PORT="$PORT_ARG"; elif [ -z "$PANEL_PORT_FROM_ENV" ] && [ -n "$(saved PANEL_PORT)" ]; then PANEL_PORT="$(saved PANEL_PORT)"; fi
+case "$ACCESS" in remote) SIMS_BIND=0.0.0.0;; local) SIMS_BIND=127.0.0.1;; *) SIMS_BIND="${SIMS_BIND:-$(saved SIMS_BIND)}"; SIMS_BIND="${SIMS_BIND:-127.0.0.1}";; esac
+case "$PANEL_PORT" in ''|*[!0-9]*) fail "--port: a port number (1024-65535), not '$PANEL_PORT'";; esac
+{ [ "$PANEL_PORT" -ge 1024 ] && [ "$PANEL_PORT" -le 65535 ]; } || fail "--port: a port number from 1024 to 65535, not $PANEL_PORT"
+printf '%s' "$SIMS_BIND" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' || fail "SIMS_BIND must be an IPv4 address (127.0.0.1, or 0.0.0.0 for every interface), not '$SIMS_BIND'"
+PANEL_URL="http://localhost:$PANEL_PORT/#/launch"
+export SIMS_BIND PANEL_PORT
+save_settings() { mkdir -p "$ROOT" && printf '# written by install.sh: --port, --remote-access / --local-only\nPANEL_PORT=%s\nSIMS_BIND=%s\n' "$PANEL_PORT" "$SIMS_BIND" > "$SETTINGS"; }
+access_note() { if [ "$SIMS_BIND" = 127.0.0.1 ]; then say '    Network: this computer only (127.0.0.1). --remote-access opens the simulators to other computers.'
+  else warn "Network: remote access is on: the simulators, the gateway and the panel answer other computers on $SIMS_BIND (--local-only closes them)."
+    warn 'Anyone who reaches this computer can then change the simulators. The panel answers other computers only with PANEL_ALLOWED_HOSTS and PANEL_TOKEN set.'; fi; }
 sim_line() { printf '%s\n' "$SIMS" | grep "^$1|" || true; }
 bundle_line() { printf '%s\n' "$BUNDLES" | grep "^$1|" || true; }
 # The release's simulators and bundles (catalog.json, also as plain lines in sims.txt and bundles.txt, which need no
@@ -152,6 +182,8 @@ if [ "$ACTION" = install ] && [ -n "$BUNDLE" ]; then
     SIM="${SIM:+$SIM,}$(bundle_line "$b" | cut -d'|' -f3 | tr ' ' ',')"
   done
 fi
+# --remote-access / --local-only / --port with nothing to install: apply them to what is installed
+[ "$ACTION" = install ] && [ -z "$SIM" ] && { [ -n "$ACCESS" ] || [ -n "$PORT_ARG" ]; } && ACTION=access
 [ "$ACTION" = install ] && [ -z "$SIM" ] && pick
 case "$ACTION" in install|uninstall|reset|wipe-data)
   [ -n "$SIM" ] || { say "Which simulator? install.sh <name>. --list shows them."; exit 2; }
@@ -211,7 +243,9 @@ use_project() {
   fi
   P_LABEL="label=com.docker.compose.project=$P_NAME"
 }
-compose() { $DOCKER compose -p "$P_NAME" -f "$P_DIR/docker-compose.yml" "$@"; }
+# the settings go into the project's .env too (Compose reads it from the compose file's folder), so they hold when the
+# docker command runs through sudo, which drops the environment
+compose() { [ -d "$P_DIR" ] && printf 'SIMS_BIND=%s\nPANEL_PORT=%s\n' "$SIMS_BIND" "$PANEL_PORT" > "$P_DIR/.env"; $DOCKER compose -p "$P_NAME" -f "$P_DIR/docker-compose.yml" "$@"; }
 running() { [ -n "$($DOCKER ps -q --filter "$P_LABEL")" ]; }
 # a container of the project that is not running (after a Docker restart, say): the stack needs `up` again. A one-off
 # container that finished its job (restart "no", exit code 0, such as the gateway's init) does not count: re-applying the
@@ -226,7 +260,13 @@ stopped() {
 needed() { installed | while read -r id; do sim_line "$id" | cut -d'|' -f5 | tr ' ' '\n'; done | grep . | sort -u || true; }
 start_shared() {  # id what: start a shared project (the gateway, the broker) unless it is already running
   use_project "$1"
-  if [ -f "$P_DIR/docker-compose.yml" ] && running && ! stopped; then step "$P_TITLE"; ok running; return 0; fi
+  if [ -f "$P_DIR/docker-compose.yml" ] && running && ! stopped; then
+    step "$P_TITLE"
+    # the broker takes the release's compose while it runs (compose recreates it only when that changed); the paired
+    # gateway is left alone (install.sh gateway repairs it)
+    if [ "$1" = broker ]; then get_compose; ensure_network; start_project; else ok running; fi
+    return 0
+  fi
   step "Starting the $2"
   check_ports
   get_compose                          # the current stack definition (a failed or older install may have left another)
@@ -291,13 +331,15 @@ get_compose() {
   fi
   ok "$P_DIR/docker-compose.yml"
 }
+port_busy() {
+  if command -v ss >/dev/null 2>&1; then ss -ltn "sport = :$1" | grep -q LISTEN   # Linux
+  elif command -v lsof >/dev/null 2>&1; then lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1   # macOS
+  else return 1; fi
+}
 check_ports() {
   if running; then ok "in use by this install: $P_PORTS"; return; fi
   local BUSY="" p
-  for p in $P_PORTS; do
-    if command -v ss >/dev/null 2>&1; then ss -ltn "sport = :$p" | grep -q LISTEN && BUSY="$BUSY $p"   # Linux
-    elif command -v lsof >/dev/null 2>&1; then lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1 && BUSY="$BUSY $p"; fi   # macOS
-  done
+  for p in $P_PORTS; do port_busy "$p" && BUSY="$BUSY $p"; done
   [ -n "$BUSY" ] && fail "Port(s)$BUSY are already in use. Stop whatever uses them (an older simulator or gateway?) and run this installer again."
   ok "free: $P_PORTS"
 }
@@ -345,8 +387,25 @@ remove_project() {
 }
 
 case "$ACTION" in
+  access)   # --remote-access / --local-only / --port alone: save them and re-apply every installed project
+    need_docker
+    save_settings
+    export SIMS_RELEASE_BASE="$BASE_URL"
+    for id in gateway broker panel $(installed); do
+      use_project "$id"
+      [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] || continue
+      step "$P_TITLE"
+      get_compose                      # the release's compose: one installed before SIMS_BIND publishes on every interface
+      ensure_network
+      start_project
+    done
+    access_note
+    say "    Launch panel: $PANEL_URL"
+    exit 0;;
+
   status)
     need_docker
+    access_note
     for id in gateway panel broker $(printf '%s\n' "$SIMS" | cut -d'|' -f1); do
       use_project "$id"
       rows="$($DOCKER ps -a --filter "$P_LABEL" --format '{{.State}} {{.Names}}' | grep -vE -- '-(init|[a-z-]*sysctl)-[0-9]+$' || true)"
@@ -443,6 +502,23 @@ case "$ACTION" in
     exit 0;;
 esac
 
+# ── 0. the first install asks the two network choices (later runs keep them; --port / --remote-access change them) ──
+if [ "$FIRST_RUN" = 1 ] && [ "$YES" = 0 ] && [ -r /dev/tty ] && [ -z "$PORT_ARG" ] && [ -z "$ACCESS" ] && [ -z "$PANEL_PORT_FROM_ENV" ]; then
+  step 'Network'
+  say "    The launch panel serves every simulator's page on one port of this computer."
+  read -r -p "    Port for the launch panel [$PANEL_PORT]: " a </dev/tty || a=""
+  if [ -n "$a" ]; then
+    case "$a" in *[!0-9]*) fail "Not a port number: $a";; esac
+    { [ "$a" -ge 1024 ] && [ "$a" -le 65535 ]; } || fail "Pick a port from 1024 to 65535."
+    PANEL_PORT="$a"; PANEL_URL="http://localhost:$PANEL_PORT/#/launch"
+  fi
+  say '    The simulators answer only this computer, which is all a Fuuz gateway installed here needs. Remote access opens'
+  say '    them to other computers too (a gateway or client on another machine, an instructor checking this one).'
+  ask 'Allow remote access?' n && SIMS_BIND=0.0.0.0
+  export SIMS_BIND PANEL_PORT
+fi
+save_settings
+
 # ── 1. this computer ───────────────────────────────────────────────────────────────────────────
 step 'Checking this computer'
 ARCH="$(uname -m)"
@@ -521,6 +597,7 @@ if [ "$SIM" = gateway ] && running; then step "$P_TITLE"; get_compose; ensure_ne
 else start_shared gateway 'shared Fuuz gateway (the first time downloads about 700 MB)'; fi
 wait_http "$GW_URL" 'the gateway' 90 || fail "The gateway did not answer on $GW_URL. See: docker compose -p $GW_PROJECT logs"
 ok "gateway running: $GW_URL (update it with --update-gateway)"
+access_note
 
 # ── the launch panel (every simulator of the release, live; Install, Remove and Update later without this installer) ──
 export SIMS_RELEASE_BASE="$BASE_URL"     # where the panel reads the catalog and the composes: this installer's release
@@ -529,7 +606,16 @@ if [ "$NO_PANEL" = 0 ] || [ "$SIM" = panel ]; then
   use_project panel
   if [ -z "$P_LOCAL" ] && ! curl -fsSL -m 20 -o /dev/null "$BASE_URL/$P_ASSET" 2>/dev/null; then warn "This release has no launch panel ($P_ASSET)."
   elif running; then step "$P_TITLE"; get_compose; ensure_network; start_project; PANEL_OK=1    # every run: the release's panel (an update when it has a newer one)
-  else start_shared panel 'launch panel'; PANEL_OK=1; fi
+  else
+    if port_busy "$PANEL_PORT"; then    # another program has the panel's port: pick another one
+      warn "Port $PANEL_PORT, the launch panel's, is in use by another program."
+      [ "$YES" = 0 ] && [ -r /dev/tty ] || fail "Pick another port for the launch panel: run this installer again with --port <port>."
+      read -r -p "    Another port for the launch panel: " a </dev/tty || a=""
+      case "$a" in ''|*[!0-9]*) fail "Not a port number: '$a'. Run this installer again with --port <port>.";; esac
+      PANEL_PORT="$a"; PANEL_URL="http://localhost:$PANEL_PORT/#/launch"; export PANEL_PORT; save_settings; use_project panel
+    fi
+    start_shared panel 'launch panel'; PANEL_OK=1
+  fi
   if [ "$PANEL_OK" = 1 ]; then wait_http "$P_HEALTH" 'the launch panel' 30 && ok "launch panel: $PANEL_URL" || { warn "The launch panel did not answer. See: docker compose -p $P_NAME logs"; PANEL_OK=0; }; fi
 fi
 

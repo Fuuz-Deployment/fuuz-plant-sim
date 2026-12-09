@@ -26,8 +26,8 @@ services:
       ADVERTISE_HOST: ${ENERGY_ADVERTISE_HOST:-localhost}
       ADVERTISE_PORT: ${ENERGY_MSB1_MODBUS_PORT:-5565}
     ports:
-      - "${ENERGY_MSB1_UI_PORT:-7065}:8080"
-      - "${ENERGY_MSB1_MODBUS_PORT:-5565}:502"
+      - "${SIMS_BIND:-127.0.0.1}:${ENERGY_MSB1_UI_PORT:-7065}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${ENERGY_MSB1_MODBUS_PORT:-5565}:502"
     volumes: ["energy-msb1-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.65 }
@@ -44,8 +44,8 @@ services:
       ADVERTISE_HOST: ${ENERGY_ADVERTISE_HOST:-localhost}
       ADVERTISE_PORT: ${DRIVE_L3_FILLER_MODBUS_PORT:-5566}
     ports:
-      - "${DRIVE_L3_FILLER_UI_PORT:-7066}:8080"
-      - "${DRIVE_L3_FILLER_MODBUS_PORT:-5566}:502"
+      - "${SIMS_BIND:-127.0.0.1}:${DRIVE_L3_FILLER_UI_PORT:-7066}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${DRIVE_L3_FILLER_MODBUS_PORT:-5566}:502"
     volumes: ["drive-l3-filler-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.66 }

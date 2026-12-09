@@ -35,9 +35,9 @@ services:
       OPCUA_ALT_HOSTS: s7-1516,172.30.0.41
       OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${S7_1516_OPCUA_HOST_PORT:-4941},opc.tcp://${S7_1516_ADVERTISE_HOST:-localhost}:${S7_1516_OPCUA_HOST_PORT:-4941}
     ports:
-      - "${S7_1516_UI_PORT:-7041}:8080"
-      - "${S7_1516_HOST_PORT:-102}:102"
-      - "${S7_1516_OPCUA_HOST_PORT:-4941}:4840"   # OPC UA
+      - "${SIMS_BIND:-127.0.0.1}:${S7_1516_UI_PORT:-7041}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${S7_1516_HOST_PORT:-102}:102"
+      - "${SIMS_BIND:-127.0.0.1}:${S7_1516_OPCUA_HOST_PORT:-4941}:4840"   # OPC UA
     volumes: ["s7-1516-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.41 }
@@ -57,9 +57,9 @@ services:
       OPCUA_ALT_HOSTS: s7-1215c,172.30.0.42
       OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${S7_1215C_OPCUA_HOST_PORT:-4942},opc.tcp://${S7_1215C_ADVERTISE_HOST:-localhost}:${S7_1215C_OPCUA_HOST_PORT:-4942}
     ports:
-      - "${S7_1215C_UI_PORT:-7042}:8080"
-      - "${S7_1215C_HOST_PORT:-10242}:102"
-      - "${S7_1215C_OPCUA_HOST_PORT:-4942}:4840"  # OPC UA
+      - "${SIMS_BIND:-127.0.0.1}:${S7_1215C_UI_PORT:-7042}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${S7_1215C_HOST_PORT:-10242}:102"
+      - "${SIMS_BIND:-127.0.0.1}:${S7_1215C_OPCUA_HOST_PORT:-4942}:4840"  # OPC UA
     volumes: ["s7-1215c-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.42 }

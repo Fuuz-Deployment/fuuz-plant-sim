@@ -23,8 +23,8 @@ services:
       # the port-mapped URLs host-side clients use
       OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${OPCUA_FOOD_PLANT_PROTOCOL_PORT:-4841}/UA/FoodPlant,opc.tcp://${OPCUA_FOOD_PLANT_ADVERTISE_HOST:-localhost}:${OPCUA_FOOD_PLANT_PROTOCOL_PORT:-4841}/UA/FoodPlant
     ports:
-      - "${OPCUA_FOOD_PLANT_UI_PORT:-7011}:8080"        # config UI + control API
-      - "${OPCUA_FOOD_PLANT_PROTOCOL_PORT:-4841}:4840"  # OPC UA
+      - "${SIMS_BIND:-127.0.0.1}:${OPCUA_FOOD_PLANT_UI_PORT:-7011}:8080"        # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${OPCUA_FOOD_PLANT_PROTOCOL_PORT:-4841}:4840"  # OPC UA
     volumes: ["opcua-food-plant-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.11 }

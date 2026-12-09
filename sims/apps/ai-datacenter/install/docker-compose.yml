@@ -23,6 +23,8 @@ x-fuuz: &fuuz
   FUUZ_DASHBOARD_ROUTE: "/simsAidc/plantSimAiDataCenterDashboard"
   FUUZ_ROLE: Plant Simulators
   FUUZ_DEVICES: ""
+  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # browser origins allowed to change the simulator (core/API.md § Access)
+  SIM_API_TOKEN: ${SIM_API_TOKEN:-}               # optional: changes then need this token
 
 services:
   ai-datacenter:
@@ -42,12 +44,12 @@ services:
     sysctls:
       net.ipv4.ip_unprivileged_port_start: 0
     ports:
-      - "${AI_DATACENTER_UI_PORT:-7081}:8080"          # config UI + control API
-      - "${AI_DATACENTER_MODBUS_PORT:-5581}:502"       # Modbus TCP
-      - "${AI_DATACENTER_DCGM_PORT:-9481}:9400"        # dcgm-exporter
-      - "${AI_DATACENTER_PROM_PORT:-9491}:9090"        # Prometheus API
-      - "${AI_DATACENTER_REDFISH_PORT:-8481}:80"       # Redfish
-      - "${AI_DATACENTER_SLURM_PORT:-6881}:6820"       # slurmrestd
+      - "${SIMS_BIND:-127.0.0.1}:${AI_DATACENTER_UI_PORT:-7081}:8080"          # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${AI_DATACENTER_MODBUS_PORT:-5581}:502"       # Modbus TCP
+      - "${SIMS_BIND:-127.0.0.1}:${AI_DATACENTER_DCGM_PORT:-9481}:9400"        # dcgm-exporter
+      - "${SIMS_BIND:-127.0.0.1}:${AI_DATACENTER_PROM_PORT:-9491}:9090"        # Prometheus API
+      - "${SIMS_BIND:-127.0.0.1}:${AI_DATACENTER_REDFISH_PORT:-8481}:80"       # Redfish
+      - "${SIMS_BIND:-127.0.0.1}:${AI_DATACENTER_SLURM_PORT:-6881}:6820"       # slurmrestd
     volumes: ["ai-datacenter-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.81 }

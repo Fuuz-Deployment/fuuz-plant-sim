@@ -4,8 +4,12 @@
 // development setup gets from gen.mjs, Caddy and launcher.mjs, but for the simulators of a release:
 //
 //   GET  /                         the page;  /services.json  the release's simulators as the page's catalog
-//   ANY  /probe/<port>/...         a simulator's UI, control API and live feed (WebSocket), on <port> of the Docker host
-//                                  (only the UI ports of the release's simulators)
+//   ANY  /probe/<port>/...         a simulator's UI, control API and live feed (WebSocket): the simulator whose UI is
+//                                  published on <port> (only the release's simulators), reached over the plant-floor
+//                                  network at its catalog `upstream` (address:container port). The sims' own ports are
+//                                  bound to this computer's loopback, which a container can't reach on a Linux engine,
+//                                  and this way every simulator's page is reachable through the panel's one port.
+//                                  A catalog without `upstream` (older releases): <port> on the Docker host.
 //   GET  /launcher/status          installed mode: { mode, release, sims [installed, version, latest, update...],
 //                                  bundles, containers, jobs }   (manager.mjs; ?refresh=1 checks the release again)
 //   POST /launcher/<op>            { sims: [id], removeData? }; op = install | update | remove | start | stop | restart
@@ -56,12 +60,24 @@ export function hostAllowed(hostHeader, allowed) {
   return allowed.includes(h);
 }
 
+/* the Host a simulator sees: the name the panel was opened by (already checked), on the simulator's UI port, so the
+   simulator's own Origin check (same private host name) accepts the page the panel serves */
+const simHost = (req, port) => { const h = String(req.headers.host || 'localhost').replace(/:\d+$/, ''); return `${h || 'localhost'}:${port}`; };
+
 const digest = v => crypto.createHash('sha256').update(String(v)).digest();
 const sameToken = (a, b) => typeof a === 'string' && typeof b === 'string' && crypto.timingSafeEqual(digest(a), digest(b));
 
-export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstream = 'host.docker.internal', allowedHosts = ['localhost', '127.0.0.1', '::1'], token = null } = {}) {
+/* the addresses a catalog `upstream` may name: the plant-floor network's */
+export const PLANT_FLOOR_UPSTREAM = /^(172\.30\.0\.\d{1,3}):(\d{1,5})$/;
+
+export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstream = 'host.docker.internal', allowedHosts = ['localhost', '127.0.0.1', '::1'], token = null, upstreams = PLANT_FLOOR_UPSTREAM } = {}) {
   const send = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
-  const probePorts = async () => new Set(((await manager.catalog())?.sims || []).map(s => s.ui));
+  /* UI port -> { host, port } the panel connects to */
+  const probeTargets = async () => new Map(((await manager.catalog())?.sims || []).map(s => {
+    /* only plant-floor addresses (upstreams): the catalog can't point the panel anywhere else */
+    const m = String(s.upstream || '').match(upstreams);
+    return [s.ui, m ? { host: m[1], port: +m[2] } : { host: upstream, port: s.ui }];
+  }));
 
   function serveFile(res, rel) {
     const file = path.join(siteDir, path.normalize(rel).replace(/^(\.\.[/\\])+/, ''));
@@ -73,8 +89,8 @@ export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstre
     });
   }
 
-  function proxy(req, res, port, rest) {
-    const up = http.request({ host: upstream, port, method: req.method, path: rest || '/', headers: { ...req.headers, host: `localhost:${port}` }, timeout: 15000 }, r => {
+  function proxy(req, res, port, target, rest) {
+    const up = http.request({ host: target.host, port: target.port, method: req.method, path: rest || '/', headers: { ...req.headers, host: simHost(req, port) }, timeout: 15000 }, r => {
       res.writeHead(r.statusCode || 502, r.headers); r.pipe(res);
     });
     up.on('timeout', () => up.destroy(new Error('timeout')));
@@ -91,9 +107,12 @@ export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstre
     try {
       const pm = p.match(/^\/probe\/(\d+)(\/.*)?$/);
       if (pm) {
-        if (!(await probePorts()).has(+pm[1])) { return send(res, 404, { error: 'not a simulator port' }); }
+        const target = (await probeTargets()).get(+pm[1]);
+        if (!target) { return send(res, 404, { error: 'not a simulator port' }); }
+        /* the simulator's page loads its assets relative to its own path: /probe/<port> needs the trailing slash */
+        if (!pm[2] && (req.method === 'GET' || req.method === 'HEAD')) { res.writeHead(301, { location: `/probe/${pm[1]}/${url.search}` }); return res.end(); }
         if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin && !hostAllowed(new URL(req.headers.origin).host, allowedHosts)) { return send(res, 403, { error: 'foreign origin' }); }
-        return proxy(req, res, +pm[1], (pm[2] || '/') + url.search);
+        return proxy(req, res, +pm[1], target, (pm[2] || '/') + url.search);
       }
       if (req.method === 'GET' && p === '/services.json') {
         const cat = await manager.catalog();
@@ -134,10 +153,11 @@ export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstre
     const bad = () => { sock.end('HTTP/1.1 403 Forbidden\r\n\r\n'); };
     if (!m || !hostAllowed(req.headers.host, allowedHosts)) { return bad(); }
     if (req.headers.origin) { try { if (!hostAllowed(new URL(req.headers.origin).host, allowedHosts)) { return bad(); } } catch { return bad(); } }
-    if (!(await probePorts()).has(+m[1])) { return bad(); }
+    const target = (await probeTargets()).get(+m[1]);
+    if (!target) { return bad(); }
     const port = +m[1];
-    const up = net.connect(port, upstream, () => {
-      const headers = { ...req.headers, host: `localhost:${port}` };
+    const up = net.connect(target.port, target.host, () => {
+      const headers = { ...req.headers, host: simHost(req, port) };
       delete headers.origin;    /* the simulator checks Origin against its own host; the panel already checked it */
       up.write(`${req.method} ${m[2] || '/'} HTTP/1.1\r\n` + Object.entries(headers).map(([k, v]) => `${k}: ${v}`).join('\r\n') + '\r\n\r\n');
       if (head?.length) { up.write(head); }

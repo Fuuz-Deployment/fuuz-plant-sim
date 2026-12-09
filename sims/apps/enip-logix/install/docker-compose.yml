@@ -41,8 +41,8 @@ services:
       ADVERTISE_PORT: ${L83E_PORT:-44818}
       ADVERTISE_IP: 172.30.0.31
     ports:
-      - "${UI_PORT:-7031}:8080"
-      - "${L83E_PORT:-44818}:44818/tcp"
+      - "${SIMS_BIND:-127.0.0.1}:${UI_PORT:-7031}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${L83E_PORT:-44818}:44818/tcp"
     volumes: ["l83e-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.31 }
@@ -57,8 +57,8 @@ services:
       ADVERTISE_PORT: ${L330ER_PORT:-44819}
       ADVERTISE_IP: 172.30.0.32
     ports:
-      - "${L330ER_UI_PORT:-7032}:8080"
-      - "${L330ER_PORT:-44819}:44818/tcp"
+      - "${SIMS_BIND:-127.0.0.1}:${L330ER_UI_PORT:-7032}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${L330ER_PORT:-44819}:44818/tcp"
     volumes: ["l330er-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.32 }

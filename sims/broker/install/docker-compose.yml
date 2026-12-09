@@ -22,8 +22,8 @@ services:
         printf 'persistence true\npersistence_location /mosquitto/data/\nautosave_interval 60\nlog_dest stdout\nlog_type error\nlog_type warning\nlog_type notice\nconnection_messages true\nmax_queued_messages 10000\nallow_anonymous true\nlistener 1883\nlistener 9001\nprotocol websockets\n' > /tmp/mosquitto.conf
         exec mosquitto -c /tmp/mosquitto.conf
     ports:
-      - "${MQTT_BROKER_PORT:-1883}:1883"          # MQTT
-      - "${MQTT_BROKER_WS_PORT:-9001}:9001"       # MQTT over websockets
+      - "${SIMS_BIND:-127.0.0.1}:${MQTT_BROKER_PORT:-1883}:1883"          # MQTT
+      - "${SIMS_BIND:-127.0.0.1}:${MQTT_BROKER_WS_PORT:-9001}:9001"       # MQTT over websockets
     volumes: ["broker-data:/mosquitto/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.51 }

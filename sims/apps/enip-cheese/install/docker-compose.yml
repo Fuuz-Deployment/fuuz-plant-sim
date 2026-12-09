@@ -23,6 +23,8 @@ x-fuuz: &fuuz
   FUUZ_DASHBOARD_ROUTE: "/simsCheese/plantSimCheesePlantDashboard"
   FUUZ_ROLE: Plant Simulators
   FUUZ_DEVICES: "simsCheeseLogix"
+  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # browser origins allowed to change the simulator (core/API.md § Access)
+  SIM_API_TOKEN: ${SIM_API_TOKEN:-}               # optional: changes then need this token
 
 services:
   enip-cheese:
@@ -37,8 +39,8 @@ services:
       ADVERTISE_PORT: ${ENIP_CHEESE_HOST_PORT:-44892}
       ADVERTISE_IP: ${ENIP_CHEESE_ADVERTISE_IP:-172.30.0.92}
     ports:
-      - "${ENIP_CHEESE_UI_PORT:-7092}:8080"            # config UI + control API
-      - "${ENIP_CHEESE_HOST_PORT:-44892}:44818/tcp"    # EtherNet/IP (TCP only from the host)
+      - "${SIMS_BIND:-127.0.0.1}:${ENIP_CHEESE_UI_PORT:-7092}:8080"            # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${ENIP_CHEESE_HOST_PORT:-44892}:44818/tcp"    # EtherNet/IP (TCP only from the host)
     volumes: ["enip-cheese-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.92 }

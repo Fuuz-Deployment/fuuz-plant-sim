@@ -25,8 +25,8 @@ services:
       # the port-mapped URLs host-side clients use
       OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${ECOAT_LINE_PROTOCOL_PORT:-4870}/UA/PlantSim,opc.tcp://${ECOAT_LINE_ADVERTISE_HOST:-localhost}:${ECOAT_LINE_PROTOCOL_PORT:-4870}/UA/PlantSim
     ports:
-      - "${ECOAT_LINE_UI_PORT:-7132}:8080"          # config UI + control API
-      - "${ECOAT_LINE_PROTOCOL_PORT:-4870}:4870"    # OPC UA
+      - "${SIMS_BIND:-127.0.0.1}:${ECOAT_LINE_UI_PORT:-7132}:8080"          # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${ECOAT_LINE_PROTOCOL_PORT:-4870}:4870"    # OPC UA
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
       interval: 15s

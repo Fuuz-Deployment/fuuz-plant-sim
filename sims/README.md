@@ -50,6 +50,10 @@ With Docker Engine in WSL, note:
   Firewall asks, allow Node on that network. Override with `PORTAL_LAUNCHER` / `LAUNCHER_HOST`.
 - `docker compose exec` and attached `docker run` print nothing from Git Bash over the TCP engine; use PowerShell or WSL.
 
+Every published port is bound to `${SIMS_BIND:-127.0.0.1}`: this PC only. `SIMS_BIND=0.0.0.0` in `.env` (or the
+environment) opens them to the network. The portal (`portal/`) joins `plant-floor` and reaches the sims there, so it
+and its tailnet name work either way.
+
 Each device sits on the `plant-floor` network (`172.30.0.0/24`) at a static IP and its real port
 (PLAN.md § 5). To let the Fuuz gateway from `../docker` reach them, add the network to the gateway
 service there (`networks: [default, plant-floor]`, and `plant-floor: { external: true }`), then

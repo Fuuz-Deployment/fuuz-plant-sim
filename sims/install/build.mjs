@@ -62,6 +62,17 @@ export function readDescriptor(file) {
   for (const k of ['health', 'open']) { if (d[k] !== undefined && (typeof d[k] !== 'string' || !d[k].startsWith('/') || /[|'"\\`\s]/.test(d[k]))) { bad(`${k}: a path`); } }
   return { id: d.id, title: d.title, ui: d.ui, ports: d.ports, short: d.short, needs: d.needs || [], bundles: d.bundles || [], health: d.health || '', open: d.open || '' };
 }
+/* Where the launch panel reaches a simulator's UI from its own container: the UI service's plant-floor address and the
+   container port behind the published UI port ("172.30.0.93:8080"). The panel proxies the page there over the Docker
+   network, so it works while the published ports are bound to this computer's loopback only. */
+export function uiUpstream(text, ui) {
+  for (const block of text.split(/^(?=  [a-z0-9-]+:\n)/m)) {
+    const m = block.match(new RegExp(`^\\s+- "\\$\\{SIMS_BIND:-127\\.0\\.0\\.1\\}:\\$\\{[A-Z0-9_]+:-${ui}\\}:(\\d+)(?:/tcp)?"`, 'm'));
+    const ip = block.match(/ipv4_address: (172\.30\.0\.\d+)/)?.[1];
+    if (m && ip) { return `${ip}:${m[1]}`; }
+  }
+  return null;
+}
 const sims = fs.readdirSync(apps).filter(a => fs.existsSync(path.join(apps, a, 'install', 'sim.json'))).sort()
   .map(a => readDescriptor(path.join(apps, a, 'install', 'sim.json')));
 if (!sims.length) { throw new Error('no simulator descriptors (apps/<sim>/install/sim.json)'); }
@@ -132,7 +143,11 @@ for (const s of sims) {
   const compose = path.join(apps, s.id, 'install', 'docker-compose.yml');
   if (!fs.existsSync(compose)) { throw new Error(`missing ${compose}`); }
   let text = fs.readFileSync(compose, 'utf8');
-  if (!new RegExp(`"\\$\\{[A-Z0-9_]+:-${s.ui}\\}:\\d+"`).test(text)) { throw new Error(`${s.id}: the compose publishes no port ${s.ui}`); }
+  /* every published port is on this computer only unless SIMS_BIND opens it (the installers' remote access option) */
+  const open = text.match(/^\s+- "?\$\{[A-Z0-9_]+:-\d+\}:\d+[^\n]*/m);
+  if (open) { throw new Error(`${s.id}: publishes a port without the bind address: ${open[0].trim()} (write "\${SIMS_BIND:-127.0.0.1}:\${…}:…")`); }
+  s.upstream = uiUpstream(text, s.ui);
+  if (!s.upstream) { throw new Error(`${s.id}: the compose publishes no port ${s.ui} (as "\${SIMS_BIND:-127.0.0.1}:\${X:-${s.ui}}:<port>", on a service with a plant-floor ipv4_address)`); }
   if (s.needs.includes('broker') && /^\s+mqtt-broker:/m.test(text)) { throw new Error(`${s.id}: uses the shared broker, so it must not run its own mqtt-broker`); }
   const img = text.match(IMAGE);
   if (!img || img[3] !== s.id) { throw new Error(`${s.id}: the compose image must be \${SIM_IMAGE:-<registry>/plant-sim-${s.id}:<tag>}`); }
@@ -196,7 +211,7 @@ const version = process.env.SIMS_IMAGE_TAG || pi[3];
 fs.writeFileSync(path.join(out, 'catalog.json'), JSON.stringify({
   version, base: baseUrl, source: `https://github.com/${repo}`,
   panel: { image: panelImage, port: 7990 },
-  sims: sims.map(s => ({ id: s.id, title: s.title, ui: s.ui, ports: s.ports, short: s.short, needs: s.needs, health: s.health || null, open: s.open || null,
+  sims: sims.map(s => ({ id: s.id, title: s.title, ui: s.ui, upstream: s.upstream, ports: s.ports, short: s.short, needs: s.needs, health: s.health || null, open: s.open || null,
     image: s.image, package: s.package, packageName: s.packageName, bundles: s.bundles })),
   bundles: bundles.map(({ id, title, description, sims: ids }) => ({ id, title, description, sims: ids }))
 }, null, 1) + '\n');

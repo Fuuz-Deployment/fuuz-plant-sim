@@ -18,8 +18,8 @@ services:
     hostname: auto-broker
     command: ["mosquitto", "-c", "/mosquitto/config/mosquitto.conf"]
     ports:
-      - "${AUTO_BROKER_PORT:-1885}:1883"          # MQTT
-      - "${AUTO_BROKER_WS_PORT:-9002}:9001"       # MQTT over websockets (the launch panel's MQTT explorer)
+      - "${SIMS_BIND:-127.0.0.1}:${AUTO_BROKER_PORT:-1885}:1883"          # MQTT
+      - "${SIMS_BIND:-127.0.0.1}:${AUTO_BROKER_WS_PORT:-9002}:9001"       # MQTT over websockets (the launch panel's MQTT explorer)
     volumes:
       - auto-broker-data:/mosquitto/data           # retained UNS values survive a broker restart
     networks:
@@ -37,7 +37,7 @@ services:
       DEVICE_NAME: ${MQTT_AUTO_PLANT_DEVICE_NAME:-}
       BROKER_URL: ${MQTT_AUTO_PLANT_BROKER_URL:-mqtt://auto-broker:1883}
     ports:
-      - "${MQTT_AUTO_PLANT_UI_PORT:-7094}:8080"     # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${MQTT_AUTO_PLANT_UI_PORT:-7094}:8080"     # config UI + control API
     volumes: ["mqtt-auto-plant-data:/data"]
     depends_on: { auto-broker: { condition: service_started } }
     networks:

@@ -2,7 +2,10 @@
 // Read straight from the compose files, so it needs no Docker: the launch panel lists what can be launched,
 // gen.mjs adds the UI ports to the Caddyfile, and launcher.mjs only starts services named here.
 //
-//   catalog(simsDir) -> [{ app, file, title, service, uiPort, ports: [host ports], support }]
+//   catalog(simsDir) -> [{ app, file, title, service, uiPort, ports: [host ports], ip, targets: { host port: container
+//                          port }, support }]
+// ip is the service's plant-floor address: the portal's Caddy reaches it there (ip:container port), because the
+// published ports are bound to the Docker host's loopback (SIMS_BIND), which a container can't reach on a Linux engine.
 //
 // `support` marks services with no config UI (brokers, QuestDB): started with their app, not listed on their own.
 // Parsing is line-based on purpose: the compose files are written by hand in one style, and a YAML parser would
@@ -10,8 +13,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PORT = /^\s+-\s+"?\$\{(\w+):-(\d+)\}:(\d+)(?:\/\w+)?"?/;   // - "${X_UI_PORT:-7045}:8080"   # comment
-const FIXED = /^\s+-\s+"?(\d+):(\d+)(?:\/\w+)?"?/;               // - "1883:1883"
+const BIND = String.raw`(?:\$\{SIMS_BIND:-[\d.]+\}:|[\d.]+:)?`;   // ${SIMS_BIND:-127.0.0.1}: or 127.0.0.1:
+const PORT = new RegExp(String.raw`^\s+-\s+"?${BIND}\$\{(\w+):-(\d+)\}:(\d+)(?:\/\w+)?"?`);   // - "${SIMS_BIND:-127.0.0.1}:${X_UI_PORT:-7045}:8080"
+const FIXED = new RegExp(String.raw`^\s+-\s+"?${BIND}(\d+):(\d+)(?:\/\w+)?"?`);               // - "1883:1883"
 
 export function includedFiles(simsDir) {
   const root = fs.readFileSync(path.join(simsDir, 'docker-compose.yml'), 'utf8');
@@ -31,15 +35,17 @@ export function parseCompose(text, app, file) {
     if (/^\S/.test(line)) { inServices = /^services:\s*$/.test(line); cur = null; inPorts = false; continue; }
     if (!inServices) { continue; }
     const svc = line.match(/^ {2}([\w.-]+):\s*$/);
-    if (svc) { cur = { app, file, title: titleOf(text, app), service: svc[1], uiPort: null, ports: [] }; out.push(cur); inPorts = false; continue; }
+    if (svc) { cur = { app, file, title: titleOf(text, app), service: svc[1], uiPort: null, ports: [], ip: null, targets: {} }; out.push(cur); inPorts = false; continue; }
     if (!cur) { continue; }
+    const ip = line.match(/^\s+(?:plant-floor:\s*\{\s*)?ipv4_address:\s*(172\.30\.0\.\d+)/);
+    if (ip) { cur.ip = ip[1]; }
     if (/^ {4}ports:\s*$/.test(line)) { inPorts = true; continue; }
     if (/^ {4}\S/.test(line)) { inPorts = false; continue; }
     if (!inPorts) { continue; }
     const m = line.match(PORT);
-    if (m) { const host = +m[2]; if (!cur.ports.includes(host)) { cur.ports.push(host); } if (+m[3] === 8080 && !cur.uiPort) { cur.uiPort = host; } continue; }
+    if (m) { const host = +m[2]; if (!cur.ports.includes(host)) { cur.ports.push(host); cur.targets[host] = +m[3]; } if (+m[3] === 8080 && !cur.uiPort) { cur.uiPort = host; } continue; }
     const f = line.match(FIXED);
-    if (f) { const host = +f[1]; if (!cur.ports.includes(host)) { cur.ports.push(host); } if (+f[2] === 8080 && !cur.uiPort) { cur.uiPort = host; } }
+    if (f) { const host = +f[1]; if (!cur.ports.includes(host)) { cur.ports.push(host); cur.targets[host] = +f[2]; } if (+f[2] === 8080 && !cur.uiPort) { cur.uiPort = host; } }
   }
   for (const s of out) { s.support = !s.uiPort; }
   return out;

@@ -23,8 +23,8 @@ services:
       # the port-mapped URLs host-side clients use
       OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${OPCUA_AEROSPACE_PROTOCOL_PORT:-4891}/UA/Aerospace,opc.tcp://${OPCUA_AEROSPACE_ADVERTISE_HOST:-localhost}:${OPCUA_AEROSPACE_PROTOCOL_PORT:-4891}/UA/Aerospace
     ports:
-      - "${OPCUA_AEROSPACE_UI_PORT:-7091}:8080"        # config UI + control API
-      - "${OPCUA_AEROSPACE_PROTOCOL_PORT:-4891}:4840"  # OPC UA
+      - "${SIMS_BIND:-127.0.0.1}:${OPCUA_AEROSPACE_UI_PORT:-7091}:8080"        # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${OPCUA_AEROSPACE_PROTOCOL_PORT:-4891}:4840"  # OPC UA
     volumes: ["opcua-aerospace-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.91 }

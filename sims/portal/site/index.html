@@ -286,6 +286,8 @@ const fmt = (v, d) => { if (v === null || v === undefined) { return '–'; } if 
 const dur = s => { s = Math.max(0, Math.floor(s || 0)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
 const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
 const uiUrl = port => `${location.protocol}//${location.hostname}:${port}/`;
+/* a simulator's own page, through this page's port (/probe/<port>/): the one port the panel needs, whatever the sims publish */
+const simUrl = port => new URL(`probe/${port}/`, location.href.replace(/#.*$/, '')).href;
 
 let catalog = [], others = [], generated = null;
 let mqtt = { port: 8096, brokers: [] };      // services.json (gen.mjs, mqtt.mjs): the MQTT explorer's port and the brokers
@@ -546,7 +548,7 @@ function card(sim) {
     ${sparkline(h, { color: col })}
     <div class="sparklabel"><span>${esc(t ? (t.name || t.id) : 'waiting for values')}</span><b>${t ? esc(fmt(t.value)) + (t.unit ? ' ' + esc(t.unit) : '') : ''}</b></div>
     <div class="stats"><span class="pill">${esc(d.state || '–')}</span><span><b>${sim.tags.size}</b> tags</span><span><b>${sim.clients.length}</b> clients</span>
-      <span class="actions"><a class="btn" href="${uiUrl(sim.port)}" target="_blank" rel="noopener" title="Open the simulator's config UI">Open ${ext}</a></span></div>
+      <span class="actions"><a class="btn" href="${simUrl(sim.port)}" target="_blank" rel="noopener" title="Open the simulator's config UI">Open ${ext}</a></span></div>
   </div>`;
 }
 const ext = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4.5 2.5H2.5v7h7v-2M7 2.5h2.5V5M9.5 2.5 5.5 6.5"/></svg>';
@@ -604,7 +606,7 @@ function deviceView() {
       ${d.run === 'stop' ? `<button class="btn violet" data-act="run">Run controller</button>` : `<button class="btn" data-act="stop">Stop controller</button>`}
       ${sim.alarms.length ? `<button class="btn" data-act="ack">Acknowledge alarms</button>` : ''}
       ${sim.faults.length ? `<button class="btn" data-act="clear">Clear ${sim.faults.length} fault${sim.faults.length > 1 ? 's' : ''}</button>` : `<button class="btn danger" data-act="commloss" title="Drop the protocol link for 30 seconds">Comm loss 30 s</button>`}
-      <a class="btn" href="${uiUrl(sim.port)}" target="_blank" rel="noopener">Config UI ${ext}</a>
+      <a class="btn" href="${simUrl(sim.port)}" target="_blank" rel="noopener">Config UI ${ext}</a>
     </div></div>
   <div class="row info">
     <div class="panel"><h3>Device<span class="sub">${esc(sim.service)}</span></h3><table class="kv">
@@ -693,7 +695,7 @@ function installedView() {
         : `<button class="btn go-outline" data-launch="start" data-svcs="${id}"${dis}>Start</button>`,
       `<button class="btn danger" data-remove="${id}"${dis}>Remove</button>`].join(' ');
   };
-  const open = s => s.installed ? `<a href="${uiUrl(s.ui)}${esc((s.open || '/').replace(/^\//, ''))}" target="_blank" rel="noopener" class="sub mono">:${s.ui} ${ext}</a>` : `<span class="sub mono">:${s.ui}</span>`;
+  const open = s => s.installed ? `<a href="${s.open ? uiUrl(s.ui) + esc(s.open.replace(/^\//, '')) : simUrl(s.ui)}" target="_blank" rel="noopener" class="sub mono">:${s.ui} ${ext}</a>` : `<span class="sub mono">:${s.ui}</span>`;
   const version = s => !s.installed ? `<span class="sub">${esc(s.latest || '')}</span>`
     : s.update ? `<span class="pill" style="background:rgba(249,191,51,.12);color:var(--warn)" title="A newer version is in the release">${esc(s.version || '?')} → ${esc(s.latest)}</span>`
     : `<span class="sub">${esc(s.version || '?')}</span>`;

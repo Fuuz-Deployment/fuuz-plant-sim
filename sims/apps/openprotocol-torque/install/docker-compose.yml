@@ -23,6 +23,8 @@ x-fuuz: &fuuz
   FUUZ_DASHBOARD_ROUTE: "/simsTorque/plantSimTorqueStationDashboard"
   FUUZ_ROLE: Plant Simulators
   FUUZ_DEVICES: "simsTorqueSt10"
+  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # browser origins allowed to change the simulator (core/API.md § Access)
+  SIM_API_TOKEN: ${SIM_API_TOKEN:-}               # optional: changes then need this token
 
 services:
   openprotocol-torque:
@@ -35,8 +37,8 @@ services:
       DEVICE_NAME: ${OPENPROTOCOL_TORQUE_DEVICE_NAME:-}
       ADVERTISE_HOST: ${OPENPROTOCOL_TORQUE_ADVERTISE_HOST:-localhost}
     ports:
-      - "${OPENPROTOCOL_TORQUE_UI_PORT:-7101}:8080"        # config UI + control API
-      - "${OPENPROTOCOL_TORQUE_PROTOCOL_PORT:-4545}:4545"  # Open Protocol (MID 0001 / 0060 / 0061 …)
+      - "${SIMS_BIND:-127.0.0.1}:${OPENPROTOCOL_TORQUE_UI_PORT:-7101}:8080"        # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${OPENPROTOCOL_TORQUE_PROTOCOL_PORT:-4545}:4545"  # Open Protocol (MID 0001 / 0060 / 0061 …)
     volumes: ["openprotocol-torque-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.101 }
