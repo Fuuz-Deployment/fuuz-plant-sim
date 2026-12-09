@@ -23,9 +23,9 @@ services:
       ECC_RESEED: ${SAP_ECC_RESEED:-0}
       ECC_RFC_PASSWORD: ${SAP_ECC_RFC_PASSWORD:-}
     ports:
-      - "${SAP_ECC_UI_PORT:-7121}:8080"        # config UI + control API + object browser
-      - "${SAP_ECC_RFC_PORT:-8121}:8000"       # RFC endpoint (JSON, node-rfc shaped)
-      - "${SAP_ECC_GATEWAY_PORT:-3321}:3300"   # classic RFC (gateway sapgw00; open-rfc / node-rfc)
+      - "${SIMS_BIND:-127.0.0.1}:${SAP_ECC_UI_PORT:-7121}:8080"        # config UI + control API + object browser
+      - "${SIMS_BIND:-127.0.0.1}:${SAP_ECC_RFC_PORT:-8121}:8000"       # RFC endpoint (JSON, node-rfc shaped)
+      - "${SIMS_BIND:-127.0.0.1}:${SAP_ECC_GATEWAY_PORT:-3321}:3300"   # classic RFC (gateway sapgw00; open-rfc / node-rfc)
     volumes: ["sap-ecc-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.121 }

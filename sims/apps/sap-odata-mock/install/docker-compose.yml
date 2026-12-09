@@ -27,7 +27,7 @@ services:
       ODATA_PASSWORD: ${SAP_ODATA_PASSWORD:-}
       LOG_REQUESTS: ${SAP_ODATA_LOG_REQUESTS:-0}
     ports:
-      - "${SAP_ODATA_PORT:-8122}:8000"
+      - "${SIMS_BIND:-127.0.0.1}:${SAP_ODATA_PORT:-8122}:8000"
     networks:
       plant-floor: { ipv4_address: 172.30.0.122 }
     restart: unless-stopped

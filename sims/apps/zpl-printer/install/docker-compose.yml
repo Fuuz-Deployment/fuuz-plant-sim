@@ -23,6 +23,8 @@ x-fuuz: &fuuz
   FUUZ_DASHBOARD_ROUTE: "/simsLabels/plantSimLabelDesigns"
   FUUZ_ROLE: Plant Simulators
   FUUZ_DEVICES: ""
+  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # browser origins allowed to change the simulator (core/API.md § Access)
+  SIM_API_TOKEN: ${SIM_API_TOKEN:-}               # optional: changes then need this token
 
 services:
   zpl-printer:
@@ -35,8 +37,8 @@ services:
       DEVICE_NAME: ${ZPL_PRINTER_DEVICE_NAME:-}
       ADVERTISE_HOST: ${ZPL_PRINTER_ADVERTISE_HOST:-localhost}
     ports:
-      - "${ZPL_PRINTER_UI_PORT:-7126}:8080"            # config UI + control API + /api/labels
-      - "${ZPL_PRINTER_PROTOCOL_PORT:-9126}:9100"      # raw TCP, ZPL (^XA … ^XZ, ~HS); host 9126, as 9100 is often taken on a PC
+      - "${SIMS_BIND:-127.0.0.1}:${ZPL_PRINTER_UI_PORT:-7126}:8080"            # config UI + control API + /api/labels
+      - "${SIMS_BIND:-127.0.0.1}:${ZPL_PRINTER_PROTOCOL_PORT:-9126}:9100"      # raw TCP, ZPL (^XA … ^XZ, ~HS); host 9126, as 9100 is often taken on a PC
     volumes: ["zpl-printer-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.126 }

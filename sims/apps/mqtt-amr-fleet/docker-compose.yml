@@ -19,8 +19,8 @@ services:
       BROKER_URL: ${MQTT_AMR_FLEET_BROKER_URL:-mqtt://mqtt-broker:1883}
       REST_PORT: "8090"
     ports:
-      - "${MQTT_AMR_FLEET_UI_PORT:-7053}:8080"       # config UI + control API
-      - "${MQTT_AMR_FLEET_REST_PORT:-8053}:8090"     # fleet manager REST API
+      - "${SIMS_BIND:-127.0.0.1}:${MQTT_AMR_FLEET_UI_PORT:-7053}:8080"       # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${MQTT_AMR_FLEET_REST_PORT:-8053}:8090"     # fleet manager REST API
     volumes: ["mqtt-amr-fleet-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.53 }

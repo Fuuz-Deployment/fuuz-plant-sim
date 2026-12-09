@@ -23,6 +23,8 @@ x-fuuz: &fuuz
   FUUZ_DASHBOARD_ROUTE: "/simsMes/plantSimMesDashboard"
   FUUZ_ROLE: Plant Simulators
   FUUZ_DEVICES: "simsMesOpcua"
+  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # browser origins allowed to change the simulator (core/API.md § Access)
+  SIM_API_TOKEN: ${SIM_API_TOKEN:-}               # optional: changes then need this token
 
 services:
   opcua-mes:
@@ -38,8 +40,8 @@ services:
       PLANT_FLOOR_HOST: opcua-mes
       OPCUA_ALT_HOSTS: 172.30.0.12${OPCUA_MES_ALT_HOSTS:+,${OPCUA_MES_ALT_HOSTS}}
     ports:
-      - "${OPCUA_MES_UI_PORT:-7012}:8080"         # config UI + control API
-      - "${OPCUA_MES_OPCUA_PORT:-4842}:4840"      # OPC UA
+      - "${SIMS_BIND:-127.0.0.1}:${OPCUA_MES_UI_PORT:-7012}:8080"         # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${OPCUA_MES_OPCUA_PORT:-4842}:4840"      # OPC UA
     volumes: ["opcua-mes-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.12 }

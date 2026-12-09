@@ -109,9 +109,9 @@ function convert(id) {
   }).join('');
   /* anchors (x-logix: &logix) carry the image: the environments are still per service, done above */
 
-  const ui = meta.ui ? [meta.ui] : [...t.matchAll(/"\$\{[A-Z0-9_]+:-(\d+)\}:8080"/g)].map(m => +m[1]);
+  const ui = meta.ui ? [meta.ui] : [...t.matchAll(/"(?:\$\{SIMS_BIND:-127\.0\.0\.1\}:)?\$\{[A-Z0-9_]+:-(\d+)\}:8080"/g)].map(m => +m[1]);
   if (!ui.length) { throw new Error(`${id}: no UI port (…:8080)`); }
-  const ports = [...new Set([...t.matchAll(/"\$\{[A-Z0-9_]+:-(\d+)\}:\d+(?:\/(?:tcp|udp))?"/g)].map(m => +m[1]))];
+  const ports = [...new Set([...t.matchAll(/"(?:\$\{SIMS_BIND:-127\.0\.0\.1\}:)?\$\{[A-Z0-9_]+:-(\d+)\}:\d+(?:\/(?:tcp|udp))?"/g)].map(m => +m[1]))];
 
   const fuuz = [
     'x-fuuz: &fuuz',
@@ -124,6 +124,8 @@ function convert(id) {
     `  FUUZ_DASHBOARD_ROUTE: "${meta.screen ? `/${meta.pkg}/${meta.screen}` : ''}"`,
     '  FUUZ_ROLE: Plant Simulators',
     `  FUUZ_DEVICES: "${(p?.devices?.map(d => d.id) || [p?.device]).filter(Boolean).join(',')}"`,
+    '  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # browser origins allowed to change the simulator (core/API.md § Access)',
+    '  SIM_API_TOKEN: ${SIM_API_TOKEN:-}               # optional: changes then need this token',
     ''
   ].join('\n');
 

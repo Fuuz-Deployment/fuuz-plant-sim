@@ -47,9 +47,9 @@ services:
       # about 400 MB instead of about 600 MB (measured in the 2026-12-02 install test run)
       JVM_PREPEND: ${HISTORIAN_JVM:--Xms128m -Xmx384m}
     ports:
-      - "${HISTORIAN_HTTP_PORT:-9124}:9000"
-      - "${HISTORIAN_PG_PORT:-8824}:8812"
-      - "${HISTORIAN_ILP_PORT:-9224}:9009"
+      - "${SIMS_BIND:-127.0.0.1}:${HISTORIAN_HTTP_PORT:-9124}:9000"
+      - "${SIMS_BIND:-127.0.0.1}:${HISTORIAN_PG_PORT:-8824}:8812"
+      - "${SIMS_BIND:-127.0.0.1}:${HISTORIAN_ILP_PORT:-9224}:9009"
     ulimits:
       nofile: { soft: 1048576, hard: 1048576 }
     healthcheck:
@@ -80,7 +80,7 @@ services:
       SEED: ${HISTORIAN_SEED:-20261203}
       RESET: ${HISTORIAN_RESET:-0}
     ports:
-      - "${HISTORIAN_FEEDER_PORT:-7124}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${HISTORIAN_FEEDER_PORT:-7124}:8080"
     depends_on: { historian: { condition: service_healthy } }
     networks:
       plant-floor: { ipv4_address: 172.30.0.125 }
@@ -105,7 +105,7 @@ services:
       HF_SEED: ${HISTORIAN_SEED:-20261203}
       HF_RESET: ${HISTORIAN_RESET:-0}
     ports:
-      - "${HISTORIAN_HF_PORT:-7127}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${HISTORIAN_HF_PORT:-7127}:8080"
     depends_on: { historian: { condition: service_healthy } }
     networks:
       plant-floor: { ipv4_address: 172.30.0.127 }

@@ -43,9 +43,9 @@ services:
     sysctls:
       net.ipv4.ip_unprivileged_port_start: 0
     ports:
-      - "${UI_PORT:-7111}:8080"
-      - "${MODBUS_PORT:-5611}:502"
-      - "${OPCUA_PORT:-4911}:4840"
+      - "${SIMS_BIND:-127.0.0.1}:${UI_PORT:-7111}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${MODBUS_PORT:-5611}:502"
+      - "${SIMS_BIND:-127.0.0.1}:${OPCUA_PORT:-4911}:4840"
     volumes: ["bms-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.111 }

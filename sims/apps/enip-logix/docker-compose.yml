@@ -25,9 +25,9 @@ services:
       ADVERTISE_PORT: ${LOGIX_L83E_HOST_PORT:-44818}
       ADVERTISE_IP: ${LOGIX_L83E_ADVERTISE_IP:-172.30.0.31}
     ports:
-      - "${LOGIX_L83E_UI_PORT:-7031}:8080"
-      - "${LOGIX_L83E_HOST_PORT:-44818}:44818/tcp"
-      - "${LOGIX_L83E_HOST_PORT:-44818}:44818/udp"
+      - "${SIMS_BIND:-127.0.0.1}:${LOGIX_L83E_UI_PORT:-7031}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${LOGIX_L83E_HOST_PORT:-44818}:44818/tcp"
+      - "${SIMS_BIND:-127.0.0.1}:${LOGIX_L83E_HOST_PORT:-44818}:44818/udp"
     volumes: ["logix-l83e-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.31 }
@@ -44,8 +44,8 @@ services:
       ADVERTISE_PORT: ${LOGIX_L330ER_HOST_PORT:-44819}
       ADVERTISE_IP: ${LOGIX_L330ER_ADVERTISE_IP:-172.30.0.32}
     ports:
-      - "${LOGIX_L330ER_UI_PORT:-7032}:8080"
-      - "${LOGIX_L330ER_HOST_PORT:-44819}:44818/tcp"
+      - "${SIMS_BIND:-127.0.0.1}:${LOGIX_L330ER_UI_PORT:-7032}:8080"
+      - "${SIMS_BIND:-127.0.0.1}:${LOGIX_L330ER_HOST_PORT:-44819}:44818/tcp"
     volumes: ["logix-l330er-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.32 }

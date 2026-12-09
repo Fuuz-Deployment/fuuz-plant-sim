@@ -5,7 +5,11 @@
 #   docker compose logs tailscale   # first run only: open the "To authenticate, visit" link and approve
 #
 # Then browse to http://fuuz-sims/ from any device on your tailnet (MagicDNS), or http://localhost:8099/ here.
-# Each sim keeps its own port: http://fuuz-sims:7011/ reaches the sim on this machine's localhost:7011.
+# Each sim keeps its own port: http://fuuz-sims:7011/ reaches the sim on this machine's localhost:7011, and every sim's
+# page is also on the one port, under http://fuuz-sims/probe/7011/.
+# The portal joins the plant-floor network and reaches the sims there (gen.mjs): their published ports are bound to this
+# machine's loopback only (SIMS_BIND, default 127.0.0.1), which a container can't reach on a Linux engine. Start the sims
+# (or the installer's gateway) first, so the plant-floor network exists.
 # After adding or removing simulators: node gen.mjs && docker compose up -d --build   (recreates only the portal
 # container; tailscale and its sign-in stay). If you restart or recreate the tailscale service by hand, restart portal too.
 #
@@ -46,9 +50,12 @@ services:
     devices: [/dev/net/tun:/dev/net/tun]
     volumes: [tailscale-state:/var/lib/tailscale]
     ports:
-      - "${PORTAL_PORT:-8099}:80"          # the landing page on this machine too
-      - "${MQTTX_PORT:-8096}:8096"         # the MQTT explorer (MQTTX Web) and the brokers' websockets under /mqtt/
+      - "${SIMS_BIND:-127.0.0.1}:${PORTAL_PORT:-8099}:80"          # the landing page on this machine too
+      - "${SIMS_BIND:-127.0.0.1}:${MQTTX_PORT:-8096}:8096"         # the MQTT explorer (MQTTX Web) and the brokers' websockets under /mqtt/
     extra_hosts: ["host.docker.internal:host-gateway"]   # Linux hosts; Docker Desktop resolves it already
+    networks:
+      default: {}
+      plant-floor: { ipv4_address: 172.30.0.238 }   # the sims and brokers, at their plant-floor addresses
     restart: unless-stopped
 
   portal:
@@ -76,3 +83,6 @@ services:
 
 volumes:
   tailscale-state:
+
+networks:
+  plant-floor: { external: true }

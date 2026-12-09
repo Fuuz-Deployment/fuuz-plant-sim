@@ -66,6 +66,29 @@ test('parseCompose: fixed and variable ports, the first 8080 mapping is the UI',
   assert.equal(b.support, true);
 });
 
+test('parseCompose: ports bound by SIMS_BIND, and the plant-floor address the portal reaches them at', () => {
+  const yml = ['# Thing', 'services:', '  a:', '    ports:', '      - "${SIMS_BIND:-127.0.0.1}:${A_UI:-7001}:8080"   # ui', '      - "${SIMS_BIND:-127.0.0.1}:${A_MB:-5501}:502"', '      - "127.0.0.1:1883:1883"',
+    '    networks:', '      plant-floor: { ipv4_address: 172.30.0.7 }', '  b:', '    networks:', '      plant-floor:', '        ipv4_address: 172.30.0.8'].join('\n');
+  const [a, b] = parseCompose(yml, 'thing', 'apps/thing/docker-compose.yml');
+  assert.equal(a.uiPort, 7001);
+  assert.deepEqual(a.ports, [7001, 5501, 1883]);
+  assert.deepEqual(a.targets, { 7001: 8080, 5501: 502, 1883: 1883 });
+  assert.equal(a.ip, '172.30.0.7');
+  assert.equal(b.ip, '172.30.0.8');
+});
+
+test('every published port of the sims, the broker and the portal is bound by SIMS_BIND (this computer only by default)', () => {
+  const root = new URL('../../', import.meta.url);
+  const files = [...fs.readdirSync(new URL('apps/', root)).flatMap(a => [`apps/${a}/docker-compose.yml`, `apps/${a}/install/docker-compose.yml`]),
+    'broker/install/docker-compose.yml', 'gateway/install/docker-compose.yml', 'portal/docker-compose.yml', 'portal/install/docker-compose.yml'].filter(f => fs.existsSync(new URL(f, root)));
+  assert.ok(files.length > 40);
+  for (const f of files) {
+    for (const line of fs.readFileSync(new URL(f, root), 'utf8').split('\n')) {
+      if (/^\s+- "?(\$\{[A-Z0-9_]+:-\d+\}|\d+):\d+/.test(line)) { assert.fail(`${f}: ${line.trim()} publishes on every interface; prefix it with \${SIMS_BIND:-127.0.0.1}:`); }
+    }
+  }
+});
+
 test('familyOf', () => {
   assert.equal(familyOf('OPC UA + Modbus TCP'), 'OPC UA + Modbus');
   assert.equal(familyOf('SAP OData V2 (S/4HANA, EWM)'), 'Business systems');

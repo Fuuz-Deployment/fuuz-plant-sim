@@ -23,6 +23,8 @@ x-fuuz: &fuuz
   FUUZ_DASHBOARD_ROUTE: "/simsRobot/plantSimFanucRobotDashboard"
   FUUZ_ROLE: Plant Simulators
   FUUZ_DEVICES: "simsRobotModbus"
+  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # browser origins allowed to change the simulator (core/API.md § Access)
+  SIM_API_TOKEN: ${SIM_API_TOKEN:-}               # optional: changes then need this token
 
 services:
   modbus-fanuc-robot:
@@ -41,8 +43,8 @@ services:
     sysctls:
       net.ipv4.ip_unprivileged_port_start: 0
     ports:
-      - "${MODBUS_FANUC_ROBOT_UI_PORT:-7061}:8080"         # config UI + control API
-      - "${MODBUS_FANUC_ROBOT_PROTOCOL_PORT:-5502}:502"    # Modbus TCP
+      - "${SIMS_BIND:-127.0.0.1}:${MODBUS_FANUC_ROBOT_UI_PORT:-7061}:8080"         # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${MODBUS_FANUC_ROBOT_PROTOCOL_PORT:-5502}:502"    # Modbus TCP
     volumes: ["modbus-fanuc-robot-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.61 }

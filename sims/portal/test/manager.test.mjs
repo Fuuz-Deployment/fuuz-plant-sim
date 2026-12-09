@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { imageVersion, compareVersions, groupContainers, simState, createManager, project } from '../manager.mjs';
-import { createPanel, hostAllowed, pageCatalog, familyOf } from '../panel.mjs';
+import { createPanel, hostAllowed, pageCatalog, familyOf, PLANT_FLOOR_UPSTREAM } from '../panel.mjs';
 
 test('imageVersion reads a release tag and ignores latest and digests', () => {
   assert.equal(imageVersion('ghcr.io/fuuz-deployment/plant-sim-enip-logix:0.3.0'), '0.3.0');
@@ -186,6 +186,31 @@ test('panel: Host, Origin and JSON checks, status and install', async t => {
   const http = await import('node:http');
   const code = await new Promise(r => http.get({ host: '127.0.0.1', port, path: '/launcher/status', headers: { host: 'attacker.example' } }, res => { res.resume(); r(res.statusCode); }));
   assert.equal(code, 403);
+});
+
+test('panel: /probe/<ui port>/ reaches the simulator at its catalog upstream (the plant-floor network), only there', async t => {
+  const http = await import('node:http');
+  const seen = [];
+  const sim = http.createServer((q, r) => { seen.push({ url: q.url, host: q.headers.host }); r.end('sim page'); });
+  await new Promise(r => sim.listen(0, '127.0.0.1', r));
+  t.after(() => sim.close());
+  const simPort = sim.address().port;
+  const manager = { catalog: async () => ({ sims: [{ id: 'a', ui: 7093, upstream: `127.0.0.1:${simPort}` }, { id: 'b', ui: 7094, upstream: `evil.example:${simPort}` }] }) };
+  const server = createPanel({ manager, upstream: '127.0.0.1', upstreams: /^(127\.0\.0\.1):(\d+)$/ });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const redirect = await fetch(url + '/probe/7093?x=1', { redirect: 'manual' });
+  assert.equal(redirect.status, 301, 'the page loads its assets relative to its path: the trailing slash matters');
+  assert.equal(redirect.headers.get('location'), '/probe/7093/?x=1');
+  const r = await fetch(url + '/probe/7093/assets/app.js?v=2');
+  assert.equal(await r.text(), 'sim page');
+  assert.deepEqual(seen[0], { url: '/assets/app.js?v=2', host: `127.0.0.1:7093` }, 'the prefix is stripped; Host is the panel\'s name on the UI port');
+  /* an upstream outside the allowed network is ignored: the UI port on the Docker host instead (nothing there here) */
+  assert.equal((await fetch(url + '/probe/7094/')).status, 502);
+  assert.equal(seen.length, 1);
+  assert.ok(PLANT_FLOOR_UPSTREAM.test('172.30.0.93:8080'));
+  assert.ok(!PLANT_FLOOR_UPSTREAM.test('10.0.0.1:8080'));
 });
 
 test('panel: with PANEL_TOKEN, installs and removals need the token; status says so', async t => {

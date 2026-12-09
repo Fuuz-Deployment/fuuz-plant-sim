@@ -37,9 +37,9 @@ services:
       OPCUA_ALT_HOSTS: omron-nx102,172.30.0.45
       OPCUA_ADVERTISED_ENDPOINTS: opc.tcp://localhost:${OMRON_NX102_OPCUA_PORT:-4945}/,opc.tcp://${OMRON_NX102_ADVERTISE_HOST:-localhost}:${OMRON_NX102_OPCUA_PORT:-4945}/
     ports:
-      - "${OMRON_NX102_UI_PORT:-7045}:8080"       # config UI + control API
-      - "${OMRON_NX102_MODBUS_PORT:-5545}:502"    # Modbus TCP
-      - "${OMRON_NX102_OPCUA_PORT:-4945}:4840"    # OPC UA
+      - "${SIMS_BIND:-127.0.0.1}:${OMRON_NX102_UI_PORT:-7045}:8080"       # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${OMRON_NX102_MODBUS_PORT:-5545}:502"    # Modbus TCP
+      - "${SIMS_BIND:-127.0.0.1}:${OMRON_NX102_OPCUA_PORT:-4945}:4840"    # OPC UA
     volumes: ["omron-nx102-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.45 }
@@ -56,8 +56,8 @@ services:
       ADVERTISE_HOST: ${OMRON_CP2E_ADVERTISE_HOST:-localhost}
       ADVERTISE_MODBUS_PORT: ${OMRON_CP2E_MODBUS_PORT:-5546}
     ports:
-      - "${OMRON_CP2E_UI_PORT:-7046}:8080"        # config UI + control API
-      - "${OMRON_CP2E_MODBUS_PORT:-5546}:502"     # Modbus TCP
+      - "${SIMS_BIND:-127.0.0.1}:${OMRON_CP2E_UI_PORT:-7046}:8080"        # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${OMRON_CP2E_MODBUS_PORT:-5546}:502"     # Modbus TCP
     volumes: ["omron-cp2e-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.46 }

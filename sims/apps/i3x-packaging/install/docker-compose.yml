@@ -23,6 +23,8 @@ x-fuuz: &fuuz
   FUUZ_DASHBOARD_ROUTE: "/simsI3x/plantSimI3XPackagingLineDashboard"
   FUUZ_ROLE: Plant Simulators
   FUUZ_DEVICES: ""
+  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # browser origins allowed to change the simulator (core/API.md § Access)
+  SIM_API_TOKEN: ${SIM_API_TOKEN:-}               # optional: changes then need this token
 
 services:
   i3x-line3:
@@ -38,8 +40,8 @@ services:
       ADVERTISE_HOST: ${I3X_ADVERTISE_HOST:-localhost}
       ADVERTISE_PORT: ${I3X_LINE3_API_PORT:-8071}
     ports:
-      - "${I3X_LINE3_UI_PORT:-7071}:8080"     # config UI + control API
-      - "${I3X_LINE3_API_PORT:-8071}:8000"    # i3X REST API (/v1)
+      - "${SIMS_BIND:-127.0.0.1}:${I3X_LINE3_UI_PORT:-7071}:8080"     # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${I3X_LINE3_API_PORT:-8071}:8000"    # i3X REST API (/v1)
     volumes: ["i3x-line3-data:/data"]
     networks:
       plant-floor: { ipv4_address: 172.30.0.71 }

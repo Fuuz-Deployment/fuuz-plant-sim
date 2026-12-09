@@ -23,6 +23,8 @@ x-fuuz: &fuuz
   FUUZ_DASHBOARD_ROUTE: "/simsCoilLine/plantSimCoilLineDashboard"
   FUUZ_ROLE: Plant Simulators
   FUUZ_DEVICES: "simsCoilLine"
+  SIM_ALLOWED_ORIGINS: ${SIM_ALLOWED_ORIGINS:-}   # browser origins allowed to change the simulator (core/API.md § Access)
+  SIM_API_TOKEN: ${SIM_API_TOKEN:-}               # optional: changes then need this token
 
 services:
   coil-line:
@@ -50,9 +52,9 @@ services:
       SIM_DOCKER_HOST: ${SIM_DOCKER_HOST:-${COMPUTERNAME:-${HOSTNAME:-}}}
       SIM_DOCKER_VERSION: ${SIM_DOCKER_VERSION:-}
     ports:
-      - "${COIL_LINE_UI_PORT:-7131}:8080"              # config UI + control API
-      - "${COIL_LINE_PROTOCOL_PORT:-4850}:4850"        # OPC UA
-      - "${COIL_LINE_CONTROL_PORT:-4851}:4851"         # plant-sim control API
+      - "${SIMS_BIND:-127.0.0.1}:${COIL_LINE_UI_PORT:-7131}:8080"              # config UI + control API
+      - "${SIMS_BIND:-127.0.0.1}:${COIL_LINE_PROTOCOL_PORT:-4850}:4850"        # OPC UA
+      - "${SIMS_BIND:-127.0.0.1}:${COIL_LINE_CONTROL_PORT:-4851}:4851"         # plant-sim control API
     volumes: ["coil-line-data:/data"]
     networks:
       plant-floor:
