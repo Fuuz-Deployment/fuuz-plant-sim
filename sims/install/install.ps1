@@ -384,6 +384,18 @@ function Get-Installed {
   $projects = @(& docker ps -a --filter 'label=com.docker.compose.project' --format '{{.Labels}}' | ForEach-Object { if ("$_" -match '(?:^|,)com\.docker\.compose\.project=([^,]+)') { $Matches[1] } } | Sort-Object -Unique)
   return @($Sims.Keys | Where-Object { $projects -contains "fuuz-sim-$_" })
 }
+# what -Sim all -Uninstall removes: the installed simulators, and the ones the launch panel removed earlier (its Remove
+# keeps the data) or an older install left a folder or Start menu shortcut for. Their volumes count only with -RemoveData
+function Get-Leftover([bool]$data) {
+  $installed = @(Get-Installed)
+  $vols = @()
+  if ($data) { $vols = @(& docker volume ls --filter 'label=com.docker.compose.project' --format '{{.Labels}}' | ForEach-Object { if ("$_" -match '(?:^|,)com\.docker\.compose\.project=([^,]+)') { $Matches[1] } } | Sort-Object -Unique) }
+  return @($Sims.Keys | Where-Object {
+    $p = Get-Project $_
+    ($installed -contains $_) -or ($vols -contains $p.Name) -or (Test-Path $p.Dir) -or
+      @($p.Shortcuts | Where-Object { Test-Path (Join-Path $Menu "$($_.Name).url") }).Count
+  })
+}
 # before acting on an installed simulator: its compose file, from the release when the launch panel installed it
 function Use-Installed($p) {
   if (-not @(& docker ps -aq --filter (Get-Label $p)).Count) { Warn "$($p.Id) is not installed"; return $false }
@@ -516,7 +528,7 @@ function Start-Project($p) {
 function Remove-Project($p, [bool]$data, [bool]$images) {
   Step "Removing $($p.Title)"
   $imgs = Get-ProjectImages $p
-  if (Test-Path (Join-Path $p.Dir 'docker-compose.yml')) { try { Compose $p @('down', '--remove-orphans') } catch { Warn $_.Exception.Message } }
+  if ((Test-Path (Join-Path $p.Dir 'docker-compose.yml')) -and @(& docker ps -aq --filter (Get-Label $p)).Count) { try { Compose $p @('down', '--remove-orphans') } catch { Warn $_.Exception.Message } }
   # by the compose project label too, so this works when the install folder is already gone (an earlier uninstall)
   $left = @(& docker ps -aq --filter (Get-Label $p))
   if ($left.Count) { & docker rm -f @left | Out-Null }
@@ -602,13 +614,13 @@ if ($Action -eq 'update-gateway') {
 if ($Action -eq 'uninstall') {
   if (-not (Test-DockerEngine)) { Warn 'Docker is not running: nothing to stop' }
   else {
-    $ids = if ($Sim -eq 'all') { @(Get-Installed) + @(Get-Shared) } else { @($Sim) }
+    $ids = if ($Sim -eq 'all') { @(Get-Leftover $RemoveData.IsPresent) + @(Get-Shared) } else { @($Sim) }
     if ($Sim -eq 'gateway' -and (Get-Installed).Count) { Warn "Simulators still use the gateway: $((Get-Installed) -join ', '). They keep running but cannot reach Fuuz." }
     if ($Sim -eq 'broker' -and (Get-Needed) -contains 'broker') { Warn 'Installed simulators still publish to the broker; they keep running but their MQTT data stops.' }
     foreach ($id in $ids) {
       $p = Get-Project $id
-      $there = (Test-Path $p.Dir) -or @(& docker ps -aq --filter (Get-Label $p)).Count
-      if ($there -or $Sim -ne 'all') { Remove-Project $p $RemoveData.IsPresent $RemoveImages.IsPresent }
+      $there = (Test-Path $p.Dir) -or @(& docker ps -aq --filter (Get-Label $p)).Count -or ($RemoveData -and @(& docker volume ls -q --filter (Get-Label $p)).Count)
+      if ($there -or $Sim -ne 'all' -or $Sims.Contains($id)) { Remove-Project $p $RemoveData.IsPresent $RemoveImages.IsPresent }
     }
     # a simulator's uninstall leaves the broker if no other installed simulator needs it, so remove it too
     if ($Sims.Contains($Sim) -and $Sims[$Sim].Needs -and (Get-Needed) -notcontains 'broker' -and (Test-Path (Get-Project 'broker').Dir)) {

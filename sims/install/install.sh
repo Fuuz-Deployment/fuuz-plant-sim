@@ -278,6 +278,14 @@ start_shared() {  # id what: start a shared project (the gateway, the broker) un
 # since, or installed it without one
 installed() { local projects; projects="$($DOCKER ps -a --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}' | sort -u)"
   printf '%s\n' "$SIMS" | while IFS='|' read -r id _; do printf '%s\n' "$projects" | grep -qxF "fuuz-sim-$id" && echo "$id"; done; true; }
+# what --sim all --uninstall removes: the installed simulators, and the ones the launch panel removed earlier (its Remove
+# keeps the data) or an older install left a folder for. Their volumes count only with --remove-data
+leftover() { local projects vols=''
+  projects="$($DOCKER ps -a --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}' | sort -u)"
+  [ "$REMOVE_DATA" = 1 ] && vols="$($DOCKER volume ls --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}' | sort -u)"
+  printf '%s\n' "$SIMS" | while IFS='|' read -r id _; do
+    { printf '%s\n%s\n' "$projects" "$vols" | grep -qxF "fuuz-sim-$id" || [ -d "$ROOT/$id" ]; } && echo "$id"
+  done; true; }
 # before acting on an installed simulator: its compose file, from the release when the launch panel installed it
 use_installed() {
   [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] || { warn "$P_ID is not installed"; return 1; }
@@ -373,7 +381,7 @@ remove_project() {
   step "Removing $P_TITLE"
   local imgs left vols f
   imgs="$(project_images)"
-  [ -f "$P_DIR/docker-compose.yml" ] && { compose down --remove-orphans || warn 'compose down failed'; }
+  [ -f "$P_DIR/docker-compose.yml" ] && [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] && { compose down --remove-orphans || warn 'compose down failed'; }
   # by the compose project label too, so this works when the install folder is already gone (an earlier uninstall)
   left="$($DOCKER ps -aq --filter "$P_LABEL")"; [ -n "$left" ] && $DOCKER rm -f $left >/dev/null
   ok 'containers removed'
@@ -447,11 +455,11 @@ case "$ACTION" in
 
   uninstall)
     if find_engine; then
-      ids="$SIM"; [ "$SIM" = all ] && ids="$(installed) broker panel gateway"
+      ids="$SIM"; [ "$SIM" = all ] && ids="$(leftover) broker panel gateway"
       [ "$SIM" = gateway ] && [ -n "$(installed)" ] && warn "Simulators still use the gateway: $(installed | tr '\n' ' ')- they keep running but cannot reach Fuuz."
       for id in $ids; do
         use_project "$id"
-        if [ "$SIM" != all ] || [ -d "$P_DIR" ] || [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ]; then remove_project; fi
+        if [ "$SIM" != all ] || [ -n "$(sim_line "$id")" ] || [ -d "$P_DIR" ] || [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ]; then remove_project; fi
       done
       # a simulator's uninstall leaves the broker if no other installed simulator needs it, so remove it too
       if [ -n "$(sim_line "$SIM")" ] && [ -d "$ROOT/broker" ] && ! needed | grep -qx broker; then use_project broker; remove_project; fi
