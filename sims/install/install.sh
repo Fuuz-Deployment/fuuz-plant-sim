@@ -205,6 +205,17 @@ fi
 TARGET_COUNT=$(printf '%s\n' $TARGETS | grep -c . || true)
 [ -n "$COMPOSE_FILE" ] && [ "$TARGET_COUNT" -gt 1 ] && { say '--compose-file is for one simulator.'; exit 2; }
 OS="$(uname -s)"
+# macOS: Docker Desktop puts its CLI in ~/.docker/bin unless it was given the password for /usr/local/bin, and adds that
+# folder to PATH only in ~/.zprofile (or the profile of the shell it saw), so bash, a Terminal opened before Docker was
+# set up, or Docker Desktop installed by this run finds no docker. OrbStack and Rancher Desktop keep theirs apart too.
+docker_path() {
+  [ "$OS" = Darwin ] || return 0
+  command -v docker >/dev/null 2>&1 && return 0
+  local d; for d in "$HOME/.docker/bin" /usr/local/bin /opt/homebrew/bin "$HOME/.orbstack/bin" "$HOME/.rd/bin" /Applications/Docker.app/Contents/Resources/bin; do
+    [ -x "$d/docker" ] && { PATH="$d:$PATH"; export PATH; return 0; }
+  done; return 0
+}
+docker_path
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 DOCKER="docker"   # becomes "sudo docker" on Linux until the user's docker group membership takes effect
 
@@ -216,7 +227,7 @@ printf '\n  %s\n  ------------------------------------------------------------\n
 engine_up() { $DOCKER version --format '{{.Server.Version}}' >/dev/null 2>&1; }
 wait_engine() {
   local n=0; printf '    waiting for Docker to start'
-  while [ $n -lt "${1:-150}" ]; do engine_up && { printf '\n'; return 0; }; printf '.'; sleep 2; n=$((n + 1)); done
+  while [ $n -lt "${1:-150}" ]; do docker_path; engine_up && { printf '\n'; return 0; }; printf '.'; sleep 2; n=$((n + 1)); done
   printf '\n'; return 1
 }
 find_engine() { command -v docker >/dev/null 2>&1 && { engine_up || { [ "$OS" = Linux ] && DOCKER="sudo docker" && engine_up; }; }; }
