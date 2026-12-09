@@ -345,7 +345,13 @@ function Get-Needed { return @(Get-Installed | ForEach-Object { $Sims[$_].Needs 
 # start a shared project (the gateway, the broker) unless it is already running
 function Start-Shared([string]$id, [string]$what) {
   $sp = Get-Project $id
-  if ((Test-Path (Join-Path $sp.Dir 'docker-compose.yml')) -and (Test-Running $sp) -and -not (Test-Stopped $sp)) { Step $sp.Title; Ok 'running'; return $false }
+  if ((Test-Path (Join-Path $sp.Dir 'docker-compose.yml')) -and (Test-Running $sp) -and -not (Test-Stopped $sp)) {
+    Step $sp.Title
+    # the broker takes the release's compose while it runs (compose recreates it only when that changed); the paired
+    # gateway is left alone (-Sim gateway repairs it)
+    if ($id -eq 'broker') { Get-Compose $sp; Ensure-Network; Start-Project $sp } else { Ok 'running' }
+    return $false
+  }
   Step "Starting the $what"
   Test-Ports $sp
   Get-Compose $sp                     # the current stack definition (a failed or older install may have left another)
@@ -373,7 +379,9 @@ function Test-Stopped($p) {
 # keeps its compose files in its own volume, so a folder under $Root says nothing: the panel may have removed the simulator
 # since, or installed it without one
 function Get-Installed {
-  $projects = @(& docker ps -a --filter 'label=com.docker.compose.project' --format '{{.Label "com.docker.compose.project"}}' | Sort-Object -Unique)
+  # {{.Labels}}, not {{.Label "…"}}: Windows PowerShell 5.1 drops the inner double quotes when it passes the template to
+  # docker (`function "com" not defined`), and the list came back empty
+  $projects = @(& docker ps -a --filter 'label=com.docker.compose.project' --format '{{.Labels}}' | ForEach-Object { if ("$_" -match '(?:^|,)com\.docker\.compose\.project=([^,]+)') { $Matches[1] } } | Sort-Object -Unique)
   return @($Sims.Keys | Where-Object { $projects -contains "fuuz-sim-$_" })
 }
 # before acting on an installed simulator: its compose file, from the release when the launch panel installed it
@@ -532,8 +540,8 @@ if ($Action -eq 'access') {
   foreach ($id in @('gateway', 'broker', 'panel') + @(Get-Installed)) {
     $p = Get-Project $id
     if (-not @(& docker ps -aq --filter (Get-Label $p)).Count) { continue }
-    if (-not (Use-Installed $p)) { continue }
     Step $p.Title
+    Get-Compose $p                    # the release's compose: one installed before SIMS_BIND publishes on every interface
     Ensure-Network
     Start-Project $p
     if ($id -eq 'panel') { Add-Shortcuts $p }

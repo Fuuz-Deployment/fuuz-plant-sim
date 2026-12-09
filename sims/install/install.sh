@@ -260,7 +260,13 @@ stopped() {
 needed() { installed | while read -r id; do sim_line "$id" | cut -d'|' -f5 | tr ' ' '\n'; done | grep . | sort -u || true; }
 start_shared() {  # id what: start a shared project (the gateway, the broker) unless it is already running
   use_project "$1"
-  if [ -f "$P_DIR/docker-compose.yml" ] && running && ! stopped; then step "$P_TITLE"; ok running; return 0; fi
+  if [ -f "$P_DIR/docker-compose.yml" ] && running && ! stopped; then
+    step "$P_TITLE"
+    # the broker takes the release's compose while it runs (compose recreates it only when that changed); the paired
+    # gateway is left alone (install.sh gateway repairs it)
+    if [ "$1" = broker ]; then get_compose; ensure_network; start_project; else ok running; fi
+    return 0
+  fi
   step "Starting the $2"
   check_ports
   get_compose                          # the current stack definition (a failed or older install may have left another)
@@ -388,8 +394,8 @@ case "$ACTION" in
     for id in gateway broker panel $(installed); do
       use_project "$id"
       [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] || continue
-      use_installed || continue
       step "$P_TITLE"
+      get_compose                      # the release's compose: one installed before SIMS_BIND publishes on every interface
       ensure_network
       start_project
     done

@@ -195,7 +195,9 @@ test('panel: /probe/<ui port>/ reaches the simulator at its catalog upstream (th
   await new Promise(r => sim.listen(0, '127.0.0.1', r));
   t.after(() => sim.close());
   const simPort = sim.address().port;
-  const manager = { catalog: async () => ({ sims: [{ id: 'a', ui: 7093, upstream: `127.0.0.1:${simPort}` }, { id: 'b', ui: 7094, upstream: `evil.example:${simPort}` }] }) };
+  /* a port nothing listens on, for the fallback (the UI port on the Docker host) */
+  const free = await new Promise(r => { const s = http.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const manager = { catalog: async () => ({ sims: [{ id: 'a', ui: 7093, upstream: `127.0.0.1:${simPort}` }, { id: 'b', ui: free, upstream: `evil.example:${simPort}` }] }) };
   const server = createPanel({ manager, upstream: '127.0.0.1', upstreams: /^(127\.0\.0\.1):(\d+)$/ });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => server.close());
@@ -207,7 +209,7 @@ test('panel: /probe/<ui port>/ reaches the simulator at its catalog upstream (th
   assert.equal(await r.text(), 'sim page');
   assert.deepEqual(seen[0], { url: '/assets/app.js?v=2', host: `127.0.0.1:7093` }, 'the prefix is stripped; Host is the panel\'s name on the UI port');
   /* an upstream outside the allowed network is ignored: the UI port on the Docker host instead (nothing there here) */
-  assert.equal((await fetch(url + '/probe/7094/')).status, 502);
+  assert.equal((await fetch(url + `/probe/${free}/`)).status, 502);
   assert.equal(seen.length, 1);
   assert.ok(PLANT_FLOOR_UPSTREAM.test('172.30.0.93:8080'));
   assert.ok(!PLANT_FLOOR_UPSTREAM.test('10.0.0.1:8080'));
