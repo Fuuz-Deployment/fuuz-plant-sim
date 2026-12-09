@@ -470,7 +470,9 @@ case "$ACTION" in
       [ "$SIM" = gateway ] && [ -n "$(installed)" ] && warn "Simulators still use the gateway: $(installed | tr '\n' ' ')- they keep running but cannot reach Fuuz."
       for id in $ids; do
         use_project "$id"
-        if [ "$SIM" != all ] || [ -n "$(sim_line "$id")" ] || [ -d "$P_DIR" ] || [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ]; then remove_project; fi
+        # the shared projects too when only their volumes are left (an earlier uninstall kept the data): --remove-data deletes them
+        if [ "$SIM" != all ] || [ -n "$(sim_line "$id")" ] || [ -d "$P_DIR" ] || [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] \
+          || { [ "$REMOVE_DATA" = 1 ] && [ -n "$($DOCKER volume ls -q --filter "$P_LABEL")" ]; }; then remove_project; fi
       done
       # a simulator's uninstall leaves the broker if no other installed simulator needs it, so remove it too
       if [ -n "$(sim_line "$SIM")" ] && [ -d "$ROOT/broker" ] && ! needed | grep -qx broker; then use_project broker; remove_project; fi
