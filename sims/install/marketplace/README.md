@@ -1,4 +1,4 @@
-# Fuuz Plant Simulators
+# Fuuz Factory Simulation Suite
 
 Realistic plant-floor equipment and business systems that run on your own computer, in Docker, so you can build,
 test, demo and teach Fuuz integrations without access to a real plant. Each simulator acts like one kind of real
