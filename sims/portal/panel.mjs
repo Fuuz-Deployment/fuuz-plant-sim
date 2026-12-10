@@ -91,7 +91,11 @@ export function createPanel({ manager, siteDir = path.join(HERE, 'site'), upstre
 
   function proxy(req, res, port, target, rest) {
     const up = http.request({ host: target.host, port: target.port, method: req.method, path: rest || '/', headers: { ...req.headers, host: simHost(req, port) }, timeout: 15000 }, r => {
-      res.writeHead(r.statusCode || 502, r.headers); r.pipe(res);
+      /* a redirect to one of the simulator's own paths (the historian's QuestDB sends / to /index.html) stays under its
+         /probe/<port>/, or the browser lands on the panel's page */
+      const headers = { ...r.headers };
+      if (typeof headers.location === 'string' && /^\/(?!\/)/.test(headers.location)) { headers.location = `/probe/${port}${headers.location}`; }
+      res.writeHead(r.statusCode || 502, headers); r.pipe(res);
     });
     up.on('timeout', () => up.destroy(new Error('timeout')));
     up.on('error', () => { if (!res.headersSent) { send(res, 502, { error: `nothing answers on port ${port}` }); } else { res.destroy(); } });
