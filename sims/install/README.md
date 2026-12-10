@@ -160,7 +160,7 @@ on `http://localhost:7990` (or the port picked at install, `-Port`). Every simul
 | `../broker/install/docker-compose.yml` | the shared MQTT broker |
 
 Installed to `%LOCALAPPDATA%\FuuzSims\<sim | gateway | broker>` (Windows) or `~/.fuuz-sims/…`; compose projects
-`fuuz-sim-<sim>`, `fuuz-sims-gateway`, `fuuz-sims-broker`; Start menu shortcuts on Windows (Fuuz Simulators).
+`fuuz-sim-<sim>`, `fuuz-sims-gateway`, `fuuz-sims-broker`; Start menu shortcuts on Windows (Factory Simulation Suite).
 
 ## Adding a simulator
 
