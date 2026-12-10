@@ -20,7 +20,10 @@ Then the browser opens `http://localhost:<ui port>/#connect`:
 
 1. **Simulator running** (checked live)
 2. **Gateway running** (checked live: the simulator calls `sims-gateway` on the plant-floor network)
-3. **Pair the gateway**: open `http://localhost:5990`, sign in to Fuuz, name it exactly `sims-gateway` (copy button).
+3. **Pair the gateway**: open `http://localhost:5990`, sign in to Fuuz (email, password, domain), pick the tenant and keep
+   the suggested gateway user email (**Create/Log in user** creates that user). The ID is always `sims-gateway`, the
+   container's host name; there is nothing to type. One tenant per gateway: a second `sims-gateway` in a tenant takes
+   over the first one's devices.
    Only the first time: later simulators find it paired.
 4. **Install the Fuuz package** (download link, or the Marketplace listing)
 5. **Give yourself the Plant Simulators role**
