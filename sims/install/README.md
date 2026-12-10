@@ -13,6 +13,11 @@ simulator installed after that is read through it.
 | Easiest | double-click `Install-Simulators.cmd` and pick from the list, `Install-<Bundle>Bundle.cmd` (e.g. `Install-Bootcamp301Bundle.cmd`), `Install-<simulator>.cmd`, or `Install-AllSimulators.cmd` | paste the one-liner in Terminal | paste the one-liner |
 | One-liner | `& ([scriptblock]::Create((irm <base>/install.ps1)))` with nothing (pick from a list), `-Bundle bootcamp-301` or `-Sim enip-logix` (PowerShell) | `curl -fsSL <base>/install.sh \| bash -s -- [--bundle bootcamp-301 \| enip-logix]` | same as macOS |
 
+How Docker, permissions, restarts, install folders, shortcuts, memory, the gateway on Apple silicon and ARM, and
+remote access differ between the three is in the public README's
+[Windows, macOS and Linux](marketplace/README.md#windows-macos-and-linux) table, and the simulators' Troubleshooting
+tab (`ui/src/tabs/Troubleshooting.jsx`) gives the same fixes per system. Change them with the installers.
+
 The installer downloads only what was picked. It also starts the **launch panel** (`http://localhost:7990`), where the
 customer installs, removes, starts, stops and updates simulators afterwards without the installer (see below).
 
@@ -94,6 +99,7 @@ listed in `sims-watchdog.log` in the gateway's data volume. Set `SIMS_WATCHDOG=r
 | Nothing, Windows | asks, shows the Docker Desktop license terms (free under 250 employees and USD 10M revenue), checks virtualization, installs WSL 2 if missing (one restart; the installer resumes after sign-in via RunOnce), installs Docker Desktop silently (`--accept-license --backend=wsl-2`), starts it |
 | Nothing, macOS | asks, shows the license terms, downloads the right `Docker.dmg` (Apple silicon / Intel), installs with `install --accept-license`, starts it |
 | Nothing, Linux | asks, installs Docker Engine with Docker's script (get.docker.com; free, no Desktop license), adds the user to the `docker` group |
+| Linux on ARM (arm64) | nothing more: the Fuuz gateway image is amd64 only and Docker Engine there does not emulate it, so the gateway exits with `exec format error` until the amd64 emulator is installed (`docker run --privileged --rm tonistiigi/binfmt --install amd64`). Docker Desktop on Apple silicon emulates it by itself (slower) |
 
 Also checked: 64-bit Windows 10 2004+, 8 GB memory (warning), 10 GB free disk, Linux-containers mode, Compose v2,
 and every host port the simulator, gateway or broker publishes (unless it is already that project running).
