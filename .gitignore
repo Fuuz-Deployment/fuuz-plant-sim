@@ -38,3 +38,4 @@ sims/apps/mtconnect-cnc/fuuz/test-gateway/.gatewaydata/
 **/.env
 !**/.env.example
 **/.gatewaydata/
+sims/install/listings/
