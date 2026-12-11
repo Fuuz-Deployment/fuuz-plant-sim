@@ -9,6 +9,10 @@
  *   Install-AllSimulators.cmd                     Windows: double-click to install every simulator
  *   Install-Simulators.cmd                        Windows: double-click to pick simulators or a bundle from a list
  *   Install-<Bundle>Bundle.cmd                    Windows: double-click to install one bundle (bundles.json)
+ *   Install-<Bundle>Bundle-macOS.zip              macOS: unzip, then double-click the .command inside (zipped so it
+ *                                                 keeps its run permission); also for AllSimulators and Simulators
+ *   Install-<Bundle>Bundle-Linux.zip              Linux: unzip, then double-click (or Run as a Program) the .sh
+ *                                                 inside; it opens a terminal window if it has none
  *   catalog.json                                  every simulator and bundle, the release version and the images: the
  *                                                 installers' picker and the launch panel read it (the panel also
  *                                                 compares it with what is installed to offer updates)
@@ -196,6 +200,61 @@ for (const b of bundles) {
   b.short = b.id.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('') + 'Bundle';   /* Install-Bootcamp301Bundle.cmd */
   fs.writeFileSync(path.join(out, `Install-${b.short}.cmd`), launcherCmd(`Install the Fuuz ${b.title} simulators`, `-Bundle ${b.id}`));
 }
+/* macOS and Linux double-click launchers, for the same three kinds of Windows .cmd: one per bundle, every simulator, and
+   the picker. Each downloads the current install.sh to a temporary file and runs it in a terminal, so its questions
+   (install Docker? which simulators?) can be answered, then waits for a key so the window stays readable. A browser
+   drops a downloaded file's run permission, so each goes in a zip that keeps it (Archive Utility and unzip restore
+   it). The files are not signed: the first time, macOS asks to confirm in System Settings, Privacy & Security
+   (Open Anyway), and some Linux file managers ask to run it or need Run as a Program. */
+const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) { c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; } return c >>> 0; });
+const crc32 = buf => { let c = 0xffffffff; for (const b of buf) { c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); } return (c ^ 0xffffffff) >>> 0; };
+/* a zip of one executable file (mode 0755, made on Unix), with a fixed date so a rebuild gives the same bytes */
+function zipExecutable(name, text) {
+  const data = Buffer.from(text, 'utf8'), packed = zlib.deflateRawSync(data), fname = Buffer.from(name, 'utf8');
+  const crc = crc32(data), time = 0, date = ((2026 - 1980) << 9) | (1 << 5) | 1;
+  const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0800, 6);
+  local.writeUInt16LE(8, 8); local.writeUInt16LE(time, 10); local.writeUInt16LE(date, 12); local.writeUInt32LE(crc, 14);
+  local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(fname.length, 26);
+  const central = Buffer.alloc(46); central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE((3 << 8) | 20, 4); central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(0x0800, 8); central.writeUInt16LE(8, 10); central.writeUInt16LE(time, 12); central.writeUInt16LE(date, 14);
+  central.writeUInt32LE(crc, 16); central.writeUInt32LE(packed.length, 20); central.writeUInt32LE(data.length, 24); central.writeUInt16LE(fname.length, 28);
+  central.writeUInt32LE((0o100755 << 16) >>> 0, 38);
+  const offset = 30 + fname.length + packed.length, size = 46 + fname.length;
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(size, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([local, fname, packed, central, fname, end]);
+}
+const unixLauncher = (title, arg, linux) => [
+  '#!/bin/bash',
+  `# ${title}: downloads the current installer and runs it${arg ? ` with ${arg}` : ''}.`,
+  ...(linux ? [
+    '# Double-clicked with no terminal: open one and run this file in it.',
+    'if [ ! -t 0 ] && [ -z "${FUUZ_SIMS_IN_TERMINAL:-}" ]; then',
+    '  export FUUZ_SIMS_IN_TERMINAL=1; me="$(readlink -f "$0")"',
+    '  for t in x-terminal-emulator gnome-terminal konsole xfce4-terminal mate-terminal tilix kitty alacritty xterm; do',
+    '    command -v "$t" >/dev/null 2>&1 || continue',
+    '    case "$t" in gnome-terminal|mate-terminal|tilix) exec "$t" -- bash "$me" ;; *) exec "$t" -e bash "$me" ;; esac',
+    '  done',
+    '  command -v notify-send >/dev/null 2>&1 && notify-send "Fuuz simulators" "No terminal app found: open a terminal and run $me"',
+    '  exit 1',
+    'fi'
+  ] : []),
+  `printf '\\n  ${title}\\n\\n'`,
+  'tmp="$(mktemp "${TMPDIR:-/tmp}/fuuz-sims-install.XXXXXX")" || exit 1',
+  `if curl -fsSL '${baseUrl}/install.sh' -o "$tmp"; then bash "$tmp"${arg ? ' ' + arg : ''}; status=$?; else status=1; echo '  Could not download the installer: check the internet connection and try again.'; fi`,
+  'rm -f "$tmp"',
+  `printf '\\n  Done. Press any key to close this window.'; { read -r -n 1 -s </dev/tty; } 2>/dev/null; echo`,
+  'exit $status',
+  ''
+].join('\n');
+const unixLaunchers = (short, title, arg) => {
+  fs.writeFileSync(path.join(out, `Install-${short}-macOS.zip`), zipExecutable(`Install-${short}.command`, unixLauncher(title, arg, false)));
+  fs.writeFileSync(path.join(out, `Install-${short}-Linux.zip`), zipExecutable(`Install-${short}.sh`, unixLauncher(title, arg, true)));
+};
+unixLaunchers('AllSimulators', 'Install every Fuuz equipment simulator', 'all');
+unixLaunchers('Simulators', 'Install Fuuz equipment simulators', '');
+for (const b of bundles) { unixLaunchers(b.short, `Install the Fuuz ${b.title} simulators`, `--bundle ${b.id}`); }
+
 /* the launch panel: its compose, pinned like the simulators', and pointed at this release for its catalog and updates */
 const PANEL = /(\$\{PANEL_IMAGE:-)([\w.-]+(?:\/[\w.-]+)*)\/plant-sim-panel:([\w.-]+)\}/;
 let panel = fs.readFileSync(path.join(here, '..', 'portal', 'install', 'docker-compose.yml'), 'utf8');

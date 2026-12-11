@@ -10,7 +10,7 @@ simulator installed after that is read through it.
 
 | | Windows 10 / 11 | macOS | Linux |
 |---|---|---|---|
-| Easiest | double-click `Install-Simulators.cmd` and pick from the list, `Install-<Bundle>Bundle.cmd` (e.g. `Install-Bootcamp301Bundle.cmd`), `Install-<simulator>.cmd`, or `Install-AllSimulators.cmd` | paste the one-liner in Terminal | paste the one-liner |
+| Easiest | double-click `Install-Simulators.cmd` and pick from the list, `Install-<Bundle>Bundle.cmd` (e.g. `Install-Bootcamp301Bundle.cmd`), `Install-<simulator>.cmd`, or `Install-AllSimulators.cmd` | download `Install-<Bundle>Bundle-macOS.zip` (or `Install-Simulators-macOS.zip`, `Install-AllSimulators-macOS.zip`), double-click it, then double-click the `.command` inside. The first time, macOS says it can't verify the file: click **Done**, open System Settings → **Privacy & Security**, click **Open Anyway** and confirm (on macOS 14 and earlier: right-click the file → **Open**) | download `Install-<Bundle>Bundle-Linux.zip` (or the Simulators or AllSimulators one), unzip it and double-click the `.sh` inside; it opens a terminal window. If the file manager opens it as text instead, right-click → **Run as a Program** (GNOME Files: Preferences → Executable Text Files → **Ask what to do**) |
 | One-liner | `& ([scriptblock]::Create((irm <base>/install.ps1)))` with nothing (pick from a list), `-Bundle bootcamp-301` or `-Sim enip-logix` (PowerShell) | `curl -fsSL <base>/install.sh \| bash -s -- [--bundle bootcamp-301 \| enip-logix]` | same as macOS |
 
 How Docker, permissions, restarts, install folders, shortcuts, memory, the gateway on Apple silicon and ARM, and

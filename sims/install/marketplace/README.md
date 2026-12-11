@@ -24,12 +24,18 @@ One installer for all of them: you pick what you want, and it downloads only tha
 11, macOS or Linux computer with 8 GB of memory (16 GB to run many at once) and 10 GB of free disk. The installer
 installs Docker if you don't have it (it asks first).
 
-| | Windows | macOS / Linux |
-|---|---|---|
-| Pick from a list | download [Install-Simulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators.cmd) and double-click it | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash` |
-| A bundle | `Install-<Bundle>Bundle.cmd` from the [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest), e.g. [Install-Bootcamp301Bundle.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle.cmd) | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash -s -- --bundle bootcamp-301` |
-| One simulator | `Install-<simulator>.cmd` from the latest release | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash -s -- <simulator>` |
-| All of them | [Install-AllSimulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators.cmd) | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash -s -- all` |
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Pick from a list | [Install-Simulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators.cmd): double-click it | [Install-Simulators-macOS.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators-macOS.zip): double-click it, then the `.command` inside | [Install-Simulators-Linux.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators-Linux.zip): unzip, double-click the `.sh` inside |
+| A bundle | `Install-<Bundle>Bundle.cmd` from the [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest), e.g. [Install-Bootcamp301Bundle.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle.cmd) | `Install-<Bundle>Bundle-macOS.zip`, e.g. [Install-Bootcamp301Bundle-macOS.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle-macOS.zip) | `Install-<Bundle>Bundle-Linux.zip`, e.g. [Install-Bootcamp301Bundle-Linux.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle-Linux.zip) |
+| One simulator | `Install-<simulator>.cmd` from the latest release | the list above, or the one-liner below | the list above, or the one-liner below |
+| All of them | [Install-AllSimulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators.cmd) | [Install-AllSimulators-macOS.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators-macOS.zip) | [Install-AllSimulators-Linux.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators-Linux.zip) |
+
+The macOS and Linux files aren't signed. The first time on a Mac, macOS says it can't verify the file: click **Done**,
+open System Settings → **Privacy & Security**, click **Open Anyway** and confirm (on macOS 14 and earlier, right-click
+the file → **Open**). On Linux, if the file manager opens the `.sh` as text, right-click it → **Run as a Program**.
+Or use the one-liner in Terminal: `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh | bash -s -- --bundle bootcamp-301`
+(a simulator id, `all`, or nothing to pick from a list, in place of `--bundle bootcamp-301`).
 
 Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.ps1)))`, with `-Bundle <bundle>`,
 `-Sim <simulator>[,<simulator>]` or `-Sim all`, or nothing to pick from the list.
@@ -49,7 +55,7 @@ the computer and how you run the installer:
 
 | | Windows 10 / 11 | macOS | Linux |
 |---|---|---|---|
-| Run the installer | double-click a `.cmd` (if Windows warns that it came from the internet: **More info** → **Run anyway**), or the PowerShell one-liner | the `curl` one-liner in Terminal | the `curl` one-liner in a terminal |
+| Run the installer | double-click a `.cmd` (if Windows warns that it came from the internet: **More info** → **Run anyway**), or the PowerShell one-liner | double-click a `-macOS.zip`, then the `.command` inside (the first time, macOS can't verify it: **Done**, then System Settings → **Privacy & Security** → **Open Anyway**; on macOS 14 and earlier, right-click → **Open**), or the `curl` one-liner in Terminal | unzip a `-Linux.zip` and double-click the `.sh` inside, which opens a terminal (or right-click → **Run as a Program**), or the `curl` one-liner in a terminal |
 | Docker it installs, if there is none (it asks first) | Docker Desktop, plus WSL 2 if missing. Windows asks for administrator permission and may need **one restart**; the installer carries on by itself after you sign in again | Docker Desktop (about 700 MB, the build for Apple silicon or Intel). Your Mac password is asked for | Docker Engine, with Docker's own script and `sudo`. You are added to the `docker` group: log out and back in to use `docker` without `sudo` |
 | Docker's license | Docker Desktop: free under 250 employees and USD 10 million revenue, a paid subscription above that | same as Windows | Docker Engine is free and open source |
 | Docker engines it also uses | any running one: Docker Desktop, Rancher Desktop, Docker Engine inside WSL | Docker Desktop, OrbStack, Colima, Rancher Desktop | Docker Engine, Docker Desktop for Linux |
