@@ -201,7 +201,8 @@ function Show-Access {
 }
 $ResumeKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
 $ResumeName = 'FuuzSimsInstall'
-$Menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Fuuz Simulators'
+$Menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Factory Simulation Suite'
+$OldMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Fuuz Simulators'   # before release 0.3.4; it held only these shortcuts
 
 function Say([string]$m) { Write-Host $m }
 function Step([string]$m) { Write-Host ''; Write-Host "==> $m" -ForegroundColor Cyan }
@@ -331,7 +332,7 @@ function Get-Project([string]$id) {
   }
   if ($id -eq 'panel') {
     return @{ Id = 'panel'; Title = $Panel.Title; Name = $Panel.Project; Dir = (Join-Path $Root 'panel'); Asset = 'panel.compose.yml'; Local = $PanelComposeFile; Ports = $Panel.Ports
-              Health = $Panel.Health; Shortcuts = @(@{ Name = 'Fuuz simulators launch panel'; Url = $Panel.Url }) }
+              Health = $Panel.Health; Shortcuts = @(@{ Name = 'Factory Simulation Suite launch panel'; Url = $Panel.Url }) }
   }
   if ($id -eq 'broker') {
     return @{ Id = 'broker'; Title = $Broker.Title; Name = $Broker.Project; Dir = (Join-Path $Root 'broker'); Asset = 'broker.compose.yml'; Local = $BrokerComposeFile; Ports = $Broker.Ports; Shortcuts = @() }
@@ -503,13 +504,15 @@ function Wait-Http([string]$url, [string]$what, [int]$tries = 60) {
   return $false
 }
 function Add-Shortcuts($p) {
+  if (Test-Path $OldMenu) { Remove-Item -Recurse -Force $OldMenu -ErrorAction SilentlyContinue }   # moved to the new name
   New-Item -ItemType Directory -Force -Path $Menu | Out-Null
   foreach ($s in $p.Shortcuts) { Set-Content -Path (Join-Path $Menu "$($s.Name).url") -Value "[InternetShortcut]`r`nURL=$($s.Url)`r`n" -Encoding ASCII }
-  Ok ("Start menu: Fuuz Simulators > " + (($p.Shortcuts | ForEach-Object { $_.Name }) -join ', '))
+  Ok ("Start menu: Factory Simulation Suite > " + (($p.Shortcuts | ForEach-Object { $_.Name }) -join ', '))
 }
 function Remove-Shortcuts($p) {
   foreach ($s in $p.Shortcuts) { Remove-Item -Force (Join-Path $Menu "$($s.Name).url") -ErrorAction SilentlyContinue }
   if (-not (Get-ChildItem $Menu -ErrorAction SilentlyContinue)) { Remove-Item $Menu -ErrorAction SilentlyContinue }
+  if (Test-Path $OldMenu) { Remove-Item -Recurse -Force $OldMenu -ErrorAction SilentlyContinue }
 }
 function Ensure-Network {
   $null = Quiet docker network inspect plant-floor

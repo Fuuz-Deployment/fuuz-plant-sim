@@ -1,4 +1,4 @@
-# Fuuz Plant Simulators
+# Fuuz Factory Simulation Suite
 
 Realistic plant-floor equipment and business systems that run on your own computer, in Docker, so you can build,
 test, demo and teach Fuuz integrations without access to a real plant. Each simulator acts like one kind of real
@@ -36,7 +36,9 @@ Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deploy
 
 Then:
 
-1. Open the gateway at http://localhost:5990, sign in to Fuuz and pair it as **`sims-gateway`** (only once).
+1. Open the gateway at http://localhost:5990 and sign in with your Fuuz email, password and domain. On the next screen
+   pick your tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as **`sims-gateway`**
+   (only once, one tenant per gateway).
 2. Open a simulator's page. Its **Connect to Fuuz** steps link to its Fuuz package, the role to give yourself and
    its dashboard.
 

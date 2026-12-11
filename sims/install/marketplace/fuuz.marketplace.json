@@ -1,8 +1,8 @@
 {
   "$schema": "https://marketplace.fuuz.com/schema/fuuz.marketplace.v1.json",
   "schemaVersion": 1,
-  "id": "plant-simulators",
-  "name": "Fuuz Plant Simulators",
+  "id": "factory-simulation-suite",
+  "name": "Fuuz Factory Simulation Suite",
   "type": "tool",
   "tagline": "25 realistic plant machines and business systems (OPC UA, EtherNet/IP, Modbus, S7, MQTT, MTConnect, SAP) in Docker on your computer, on one Fuuz gateway.",
   "categories": ["Manufacturing", "Developer tools"],

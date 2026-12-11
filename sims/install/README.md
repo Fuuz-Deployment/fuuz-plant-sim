@@ -20,7 +20,10 @@ Then the browser opens `http://localhost:<ui port>/#connect`:
 
 1. **Simulator running** (checked live)
 2. **Gateway running** (checked live: the simulator calls `sims-gateway` on the plant-floor network)
-3. **Pair the gateway**: open `http://localhost:5990`, sign in to Fuuz, name it exactly `sims-gateway` (copy button).
+3. **Pair the gateway**: open `http://localhost:5990`, sign in to Fuuz (email, password, domain), pick the tenant and keep
+   the suggested gateway user email (**Create/Log in user** creates that user). The ID is always `sims-gateway`, the
+   container's host name; there is nothing to type. One tenant per gateway: a second `sims-gateway` in a tenant takes
+   over the first one's devices.
    Only the first time: later simulators find it paired.
 4. **Install the Fuuz package** (download link, or the Marketplace listing)
 5. **Give yourself the Plant Simulators role**
@@ -152,12 +155,12 @@ on `http://localhost:7990` (or the port picked at install, `-Port`). Every simul
 | `from-dev.mjs` | `node install/from-dev.mjs [sim …]` writes `apps/<sim>/install/docker-compose.yml` from the app's development compose (images only, `fuuz-sim-<sim>`, the `FUUZ_*` Connect settings, brokers configured inline) and prints the table lines for both installers. The two hand-written ones are `enip-logix` and `bms-building`. |
 | `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `gateway.compose.yml`, `broker.compose.yml`, `<sim>.compose.yml` and `Install-<short>.cmd` per simulator, `Install-AllSimulators.cmd`, the public README and marketplace manifest, and each sim's Fuuz package from `packages/`. Checks the two tables agree, every compose joins the shared gateway and the gateway image stays `:latest`. `--images` lists what the release builds. `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
 | `packages/` | the Fuuz package exports the release ships (`<name>@<version>.fuuz`, built for `sims-gateway`) |
-| `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `plant-simulators`, Edge). `build.mjs` checks every simulator is in the README's table; the release workflow commits both to the public repo before it creates the release |
+| `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `factory-simulation-suite`, Edge). `build.mjs` checks every simulator is in the README's table; the release workflow commits both to the public repo before it creates the release |
 | `../gateway/install/docker-compose.yml` | the shared gateway stack |
 | `../broker/install/docker-compose.yml` | the shared MQTT broker |
 
 Installed to `%LOCALAPPDATA%\FuuzSims\<sim | gateway | broker>` (Windows) or `~/.fuuz-sims/…`; compose projects
-`fuuz-sim-<sim>`, `fuuz-sims-gateway`, `fuuz-sims-broker`; Start menu shortcuts on Windows (Fuuz Simulators).
+`fuuz-sim-<sim>`, `fuuz-sims-gateway`, `fuuz-sims-broker`; Start menu shortcuts on Windows (Factory Simulation Suite).
 
 ## Adding a simulator
 
