@@ -139,6 +139,8 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            SIM_VERSION=${{ needs.plan.outputs.version }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ env.RELEASE_REPO }}
             org.opencontainers.image.revision=${{ github.sha }}

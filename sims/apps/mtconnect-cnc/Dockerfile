@@ -17,6 +17,9 @@ RUN npm ci --no-audit --no-fund \
 FROM mtconnect/agent:2.8.0.6 AS cppagent
 
 FROM node:22-alpine
+# the release this image belongs to (the release workflow passes it); the page header shows it
+ARG SIM_VERSION=
+ENV SIM_VERSION=${SIM_VERSION}
 ENV NODE_ENV=production \
     UI_PORT=8080 \
     STATE_FILE=/data/config.json \

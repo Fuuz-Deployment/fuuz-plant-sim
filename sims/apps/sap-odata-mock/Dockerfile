@@ -16,6 +16,9 @@ COPY apps/sap-odata-mock ./apps/sap-odata-mock
 RUN node apps/sap-odata-mock/tools/make-mockdata.mjs
 
 FROM node:22-alpine
+# the release this image belongs to (the release workflow passes it); the page header shows it
+ARG SIM_VERSION=
+ENV SIM_VERSION=${SIM_VERSION}
 ENV NODE_ENV=production PORT=8000
 WORKDIR /app
 COPY --from=build /sims/apps/sap-odata-mock/package.json ./
