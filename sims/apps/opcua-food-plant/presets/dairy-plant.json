@@ -2202,6 +2202,20 @@
       "description": "Andon light, written by the MES: OFF, RED, AMBER, BLUE or WHITE, with _FLASH once acknowledged"
     },
     {
+      "id": "Filler_Mes_GoodCount",
+      "name": "FILLER01.Mes.GoodCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "expr",
+        "expr": "Filler_ProdProcessedCount - Filler_ProdDefectiveCount"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/GoodCount"
+      },
+      "unit": "Bottles",
+      "description": "Good units: ProdProcessedCount minus ProdDefectiveCount"
+    },
+    {
       "id": "Filler_Mes_Heartbeat",
       "name": "FILLER01.Mes.Heartbeat",
       "dataType": "int32",
@@ -2302,6 +2316,20 @@
       "writable": true,
       "maxLength": 16,
       "description": "Andon light, written by the MES: OFF, RED, AMBER, BLUE or WHITE, with _FLASH once acknowledged"
+    },
+    {
+      "id": "Capper_Mes_GoodCount",
+      "name": "CAPPER01.Mes.GoodCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "expr",
+        "expr": "Capper_ProdProcessedCount - Capper_ProdDefectiveCount"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes/GoodCount"
+      },
+      "unit": "Bottles",
+      "description": "Good units: ProdProcessedCount minus ProdDefectiveCount"
     },
     {
       "id": "Capper_Mes_Heartbeat",

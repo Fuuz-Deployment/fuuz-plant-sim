@@ -3,7 +3,7 @@
 A fluid-milk dairy on OPC UA: receiving and silos, an HTST pasteurizer (a food-safety CCP with
 flow diversion), separator, homogenizer, batch tanks, a CIP skid, a PackML filling line (filler,
 capper, case packer, palletizer), checkweigher, metal detector, cold storage, ammonia
-refrigeration, boiler and utilities. 187 tags in the `dairy-plant` preset. Research behind it:
+refrigeration, boiler and utilities. 189 tags in the `dairy-plant` preset. Research behind it:
 [PROTOCOL.md](PROTOCOL.md). Checklist for real clients: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 ## Connect
@@ -35,8 +35,8 @@ EngineeringUnits). StatusCode follows the tag quality; SourceTimestamp is when t
 expose to its MES on top of PackML. The MES writes `OrderNumber`, `OrderProduct` and `OrderIdealCycleTime` (seconds
 per unit), then sets `OrderReq`; the machine answers on `OrderAck`, true while `OrderReq` is set and the order has a
 number (within one update, 1 s), and drops it when the MES drops `OrderReq`. The MES writes `AndonLight` (`OFF`,
-`RED`, `AMBER`, `BLUE` or `WHITE`, with `_FLASH` once acknowledged). `Heartbeat` counts up once a second while the
-controller runs. A simulator installed before these tags existed gets them from **Reset to preset**.
+`RED`, `AMBER`, `BLUE` or `WHITE`, with `_FLASH` once acknowledged). `GoodCount` is `ProdProcessedCount` minus
+`ProdDefectiveCount`. `Heartbeat` counts up once a second while the controller runs. A simulator installed before these tags existed gets them from **Reset to preset**.
 
 **PackML commands:** call the methods (`Start` takes `Parameter`, an empty PackMLDescriptorDataType
 array is fine), or write `CommandRequest`: 1 Reset, 2 Start, 3 Stop, 4 Hold, 5 Unhold, 6 Suspend,

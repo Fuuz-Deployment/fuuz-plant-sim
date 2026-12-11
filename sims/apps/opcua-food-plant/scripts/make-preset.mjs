@@ -138,7 +138,8 @@ for (const m of MACHINES) {
 /* MES interface on the filler and capper: what a plant's line standard asks a machine to expose to its MES on top of
  * PackML. The MES downloads an order (number, product, ideal cycle time) and sets OrderReq; the machine acknowledges
  * on OrderAck while the request is up and the order has a number, and drops it when the MES drops the request. The
- * MES also drives the machine's andon light, and reads a heartbeat that counts every second while the PLC runs. */
+ * MES also drives the machine's andon light, and reads a good count and a heartbeat that counts every second while the
+ * PLC runs. */
 for (const m of MACHINES.filter(x => x.key === 'Filler' || x.key === 'Capper')) {
   const p = m.path + '/Mes';
   const k = m.key + '_Mes_';
@@ -149,6 +150,7 @@ for (const m of MACHINES.filter(x => x.key === 'Filler' || x.key === 'Capper')) 
   mes('OrderReq', 'bool', { type: 'manual', value: false }, { writable: true, description: 'Order download request: the MES writes the order, then sets this' });
   mes('OrderAck', 'bool', { type: 'expr', expr: `${k}OrderReq && ${k}OrderNumber != ''` }, { description: 'The machine took the order: true while OrderReq is set and the order has a number' });
   mes('AndonLight', 'string', { type: 'manual', value: 'OFF' }, { writable: true, maxLength: 16, description: 'Andon light, written by the MES: OFF, RED, AMBER, BLUE or WHITE, with _FLASH once acknowledged' });
+  mes('GoodCount', 'int32', { type: 'expr', expr: `${m.key}_ProdProcessedCount - ${m.key}_ProdDefectiveCount` }, { unit: m.unit, description: 'Good units: ProdProcessedCount minus ProdDefectiveCount' });
   mes('Heartbeat', 'int32', { type: 'counter', ratePerS: 1, rollover: 2147483647 }, { description: 'Counts up once a second while the controller runs' });
 }
 f('Filler_BowlLevel','AREA-PACKAGING/LINE-FILL1/FILLER01/BowlLevel', '%', walk(55, 80, 68, 0.3), { decimals: 1, alarms: [{ type: 'lo', limit: 20, severity: 500, text: 'Filler bowl level low' }] });

@@ -120,6 +120,7 @@ test('MES interface: order download handshake, andon light and heartbeat on the 
     assert.equal(await w(c.session, 'AndonLight', DataType.String, 'RED_FLASH'), StatusCodes.Good);
     assert.equal(sim.get('Capper_Mes_AndonLight').value, 'RED_FLASH');
     assert.equal(await w(c.session, 'OrderAck', DataType.Boolean, true), StatusCodes.BadNotWritable);
+    assert.ok(await until(() => sim.get('Capper_Mes_GoodCount').value === sim.get('Capper_ProdProcessedCount').value - sim.get('Capper_ProdDefectiveCount').value, 3000), 'GoodCount = processed - defective');
     const hb0 = (await read(c.session, MES + '/Heartbeat')).value.value;
     assert.ok(await until(async () => (await read(c.session, MES + '/Heartbeat')).value.value > hb0, 4000), 'heartbeat counts');
   } finally { await c.close(); }
