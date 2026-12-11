@@ -161,7 +161,7 @@ on `http://localhost:7990` (or the port picked at install, `-Port`). Every simul
 | `from-dev.mjs` | `node install/from-dev.mjs [sim …]` writes `apps/<sim>/install/docker-compose.yml` from the app's development compose (images only, `fuuz-sim-<sim>`, the `FUUZ_*` Connect settings, brokers configured inline) and prints the table lines for both installers. The two hand-written ones are `enip-logix` and `bms-building`. |
 | `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `gateway.compose.yml`, `broker.compose.yml`, `<sim>.compose.yml` and `Install-<short>.cmd` per simulator, `Install-AllSimulators.cmd`, the public README and marketplace manifest, and each sim's Fuuz package from `packages/`. Checks the two tables agree, every compose joins the shared gateway and the gateway image stays `:latest`. `--images` lists what the release builds. `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
 | `packages/` | the Fuuz package exports the release ships (`<name>@<version>.fuuz`, built for `sims-gateway`) |
-| `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `factory-simulation-suite`, Edge). `build.mjs` checks every simulator is in the README's table; the release workflow commits both to the public repo before it creates the release |
+| `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `factory-simulation-suite`, Edge). `build.mjs` checks every simulator is in the README's table; the release workflow commits both to the public repo before it creates the release Also `listing.json` + `images/` (the suite's whole listing page). `marketplace/packages.mjs` writes one listing per Fuuz package into `install/listings/` (README, manifest, listing, banner from `marketplace/banners/<sim>.png`); the release workflow publishes each to its own public repo `Fuuz-Deployment/factory-sim-<package>` with a plain `vX.Y.Z` tag per package version |
 | `../gateway/install/docker-compose.yml` | the shared gateway stack |
 | `../broker/install/docker-compose.yml` | the shared MQTT broker |
 
@@ -177,7 +177,7 @@ No installer or panel change: a simulator is in a release when it has `apps/<sim
 2. If it keeps a database that grows (a historian, a time-series store), give that service the label
    `fuuz.sims.database-volumes: <volume>[,<volume>]` and a retention (a TTL) so it stays bounded; `-WipeData` and
    `-Status` find it by the label.
-3. Add a row for it to the table in `marketplace/README.md` (what it is, why use it, its Fuuz package).
+3. Add a row for it to the table in `marketplace/README.md` (what it is, why use it, its Fuuz package). If it has a Fuuz package, add a 1600 x 900 banner `marketplace/banners/<sim>.png` (at most 1 MB) and create its public repo `Fuuz-Deployment/factory-sim-<package>` (`node install/marketplace/packages.mjs --list` names it).
 4. Write its install compose: add it to `META` in `from-dev.mjs` (title, short name, Fuuz package and dashboard screen)
    and run `node install/from-dev.mjs <sim>`, or write it by hand: image `${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-<sim>:<tag>}`,
    project `fuuz-sim-<sim>`, the `FUUZ_GATEWAY_NAME: sims-gateway` settings, the external `plant-floor` network.
