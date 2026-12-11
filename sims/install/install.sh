@@ -33,14 +33,14 @@
 # ports, and browsers and tools on this computer use localhost. Other computers reach nothing until --remote-access.
 #
 # One-liner (what the Fuuz Marketplace shows):
-#   curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh | bash -s -- enip-logix
+#   curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh | bash -s -- enip-logix
 #
 # Docker: uses whatever Docker engine is already there (Docker Desktop, OrbStack, Colima, Rancher Desktop,
 # Docker Engine). If there is none it installs Docker Desktop on macOS (asks first) and Docker Engine on
 # Linux (the free, open-source engine; asks first, needs sudo).
 set -euo pipefail
 
-BASE_URL="${FUUZ_SIMS_BASE_URL:-https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download}"
+BASE_URL="${FUUZ_SIMS_BASE_URL:-https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download}"
 ROOT="${FUUZ_SIMS_HOME:-$HOME/.fuuz-sims}"
 SIM="" BUNDLE="" ACCESS="" PORT_ARG="" NO_PANEL=0 PANEL_COMPOSE_FILE="" ACTION=install REMOVE_DATA=0 REMOVE_IMAGES=0 YES=0 NO_BROWSER=0 COMPOSE_FILE="" GATEWAY_COMPOSE_FILE="" BROKER_COMPOSE_FILE=""
 
