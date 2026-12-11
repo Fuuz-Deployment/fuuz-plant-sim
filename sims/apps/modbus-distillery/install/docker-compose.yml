@@ -18,7 +18,7 @@ x-fuuz: &fuuz
   FUUZ_GATEWAY_URL: http://localhost:${GATEWAY_PORT:-5990}
   FUUZ_GATEWAY_PROBE: http://sims-gateway:${GATEWAY_PORT:-5990}
   FUUZ_PACKAGE_NAME: "Plant Sim Distillery"
-  FUUZ_PACKAGE_VERSION: ${FUUZ_PACKAGE_VERSION:-1.1.1}
+  FUUZ_PACKAGE_VERSION: ${FUUZ_PACKAGE_VERSION:-1.1.2}
   FUUZ_PACKAGE_URL: ${FUUZ_PACKAGE_URL:-}
   FUUZ_DASHBOARD_ROUTE: "/simsDistillery/plantSimDistilleryDashboard"
   FUUZ_ROLE: Plant Simulators

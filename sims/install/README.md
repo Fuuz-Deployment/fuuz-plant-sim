@@ -264,14 +264,16 @@ release files in `Fuuz-Deployment/factory-simulation-suite` (public). To move, s
   A sim without its file still installs, just without the link, and the build lists those sims. The version comes from
   `fuuz/packages.json`, or the app's own `fuuz/config.json` (`machines.json` for MTConnect, `fuuz/labels/config.json`
   for Labels). Re-run `from-dev.mjs` after bumping one.
-- **Which ones ship.** Torque 1.0.0, Coil Line 1.0.0, E-coat Line 1.0.0 and Omron 1.0.1 are in `install/packages`.
-  These are exported from mesIsa95 for `sims-gateway`; see [../fuuz/README.md](../fuuz/README.md).
-
-  The others still need new exports for `sims-gateway`, from mesIsa95, each at a new version: customers of 0.2.0
-  already imported the current ones, bound to the old gateways. Don't ship the `retarget-gateway.mjs` copies of older
-  exports. They carry older copies of the shared dashboard flows, which would replace the newer ones in a tenant that
-  installed a later package. `zpl-printer` points at the Plant Sim Labels package; learners still create the printer
-  device themselves.
+- **Which ones ship.** Every equipment simulator's package is in `install/packages`, exported from mesIsa95 for
+  `sims-gateway` (see [../fuuz/README.md](../fuuz/README.md)): Torque 1.0.0, Coil Line 1.0.0, E-coat Line 1.0.0 and
+  Omron 1.0.1 (2026-12-05), and on 2026-12-11 new versions of the 16 exported before the gateway rename (Food Plant,
+  MES, FANUC Robot, MQTT Factory 1.3.2; Aerospace, Cheese, Distillery, Auto Assembly, Energy, Siemens S7 1.1.2;
+  AMR Fleet 1.2.3; Building Management 1.0.1; AI Data Center, i3X Packaging 1.1.3; MTConnect CNCs 1.2.3; ControlLogix
+  1.3.1). The build's gateway check ignores `description` text, where version notes still name the old gateways.
+  SAP ECC, SAP S/4HANA and Labels have no package file yet. Don't ship `retarget-gateway.mjs` copies of older exports:
+  they carry older copies of the shared dashboard flows, which would replace the newer ones in a tenant that installed
+  a later package. `zpl-printer` points at the Plant Sim Labels package; learners still create the printer device
+  themselves.
 - **ghcr.io packages start private.** The release job stops before publishing until every image it names can be
   pulled without signing in: make each new package public, then run the job again.
 - **Next to the dev stack.** The install composes join `plant-floor` at the fixed addresses the packages' devices use

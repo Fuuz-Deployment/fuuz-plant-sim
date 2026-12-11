@@ -3,6 +3,9 @@
 # The compose file does this for you; the historian itself is the stock questdb/questdb image.
 
 FROM node:22-alpine
+# the release this image belongs to (the release workflow passes it); the page header shows it
+ARG SIM_VERSION=
+ENV SIM_VERSION=${SIM_VERSION}
 ENV NODE_ENV=production STATUS_PORT=8080
 WORKDIR /app
 # no runtime npm dependencies; the tag catalog is pre-built from the simulators' presets (tools/make-catalog.mjs)

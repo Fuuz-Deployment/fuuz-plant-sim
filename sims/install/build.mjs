@@ -123,7 +123,10 @@ function shipPackage(id, text) {
   const body = zlib.gunzipSync(fs.readFileSync(src)).toString('utf8');   /* a gzipped tar of JSON files */
   const inside = body.match(/"packageDefinitionVersion":\s*\{[^}]*?"version":\s*"([^"]+)"/)?.[1];
   if (inside !== version) { throw new Error(`${src}: the package inside is version ${inside}, not ${version}`); }
-  const elsewhere = GATEWAY_IDS_ELSEWHERE.filter(g => body.includes(g));
+  /* descriptions are prose (version history such as "Devices moved from plant-sim-gateway to sims-gateway"), not
+     bindings, so they don't count; ids, deviceGatewayId and topic names do */
+  const bindings = body.replace(/"description":\s*"(?:[^"\\]|\\.)*"/g, '');
+  const elsewhere = GATEWAY_IDS_ELSEWHERE.filter(g => bindings.includes(g));
   if (elsewhere.length || !body.includes('sims-gateway')) { throw new Error(`${src}: built for ${elsewhere.join(', ') || 'no gateway'}, not sims-gateway (fuuz/retarget-gateway.mjs)`); }
   const asset = `${name}-${version}`.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '') + '.fuuz';
   fs.copyFileSync(src, path.join(out, asset));
