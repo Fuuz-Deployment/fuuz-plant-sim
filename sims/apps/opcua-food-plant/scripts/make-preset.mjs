@@ -135,7 +135,23 @@ for (const m of MACHINES) {
   mt('EquipmentBlocked', 'EquipmentBlocked', 'bool', false);
   mt('EquipmentStarved', 'EquipmentStarved', 'bool', false);
 }
-f('Filler_BowlLevel', 'AREA-PACKAGING/LINE-FILL1/FILLER01/BowlLevel', '%', walk(55, 80, 68, 0.3), { decimals: 1, alarms: [{ type: 'lo', limit: 20, severity: 500, text: 'Filler bowl level low' }] });
+/* MES interface on the filler and capper: what a plant's line standard asks a machine to expose to its MES on top of
+ * PackML. The MES downloads an order (number, product, ideal cycle time) and sets OrderReq; the machine acknowledges
+ * on OrderAck while the request is up and the order has a number, and drops it when the MES drops the request. The
+ * MES also drives the machine's andon light, and reads a heartbeat that counts every second while the PLC runs. */
+for (const m of MACHINES.filter(x => x.key === 'Filler' || x.key === 'Capper')) {
+  const p = m.path + '/Mes';
+  const k = m.key + '_Mes_';
+  const mes = (id, dataType, generator, x = {}) => tags.push({ id: k + id, name: m.name + '.Mes.' + id, dataType, generator, address: { path: p + '/' + id }, ...x });
+  mes('OrderNumber', 'string', { type: 'manual', value: '' }, { writable: true, maxLength: 32, description: 'Order number, written by the MES' });
+  mes('OrderProduct', 'string', { type: 'manual', value: '' }, { writable: true, maxLength: 32, description: 'Product code of the order, written by the MES' });
+  mes('OrderIdealCycleTime', 'float32', { type: 'manual', value: Math.round(6000 / m.designSpeed) / 100 }, { writable: true, unit: 's', decimals: 2, description: 'Ideal seconds per unit for the order, written by the MES' });
+  mes('OrderReq', 'bool', { type: 'manual', value: false }, { writable: true, description: 'Order download request: the MES writes the order, then sets this' });
+  mes('OrderAck', 'bool', { type: 'expr', expr: `${k}OrderReq && ${k}OrderNumber != ''` }, { description: 'The machine took the order: true while OrderReq is set and the order has a number' });
+  mes('AndonLight', 'string', { type: 'manual', value: 'OFF' }, { writable: true, maxLength: 16, description: 'Andon light, written by the MES: OFF, RED, AMBER, BLUE or WHITE, with _FLASH once acknowledged' });
+  mes('Heartbeat', 'int32', { type: 'counter', ratePerS: 1, rollover: 2147483647 }, { description: 'Counts up once a second while the controller runs' });
+}
+f('Filler_BowlLevel','AREA-PACKAGING/LINE-FILL1/FILLER01/BowlLevel', '%', walk(55, 80, 68, 0.3), { decimals: 1, alarms: [{ type: 'lo', limit: 20, severity: 500, text: 'Filler bowl level low' }] });
 f('Filler_ProductTemp', 'AREA-PACKAGING/LINE-FILL1/FILLER01/ProductTemp', 'degC', walk(2.8, 5.5, 3.9, 0.03));
 f('Filler_FillVolume', 'AREA-PACKAGING/LINE-FILL1/FILLER01/FillVolume', 'mL', walk(1000, 1012, 1005, 0.4), { decimals: 1 });
 
