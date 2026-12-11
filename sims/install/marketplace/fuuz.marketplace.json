@@ -10,5 +10,6 @@
     "onprem": { "supported": false, "minVersion": "", "notes": "" },
     "edge":   { "supported": true,  "minVersion": "", "notes": "Runs on any Windows, macOS or Linux computer with Docker; connects to Fuuz Cloud or On-premise through the Fuuz device gateway it installs" }
   },
+  "package": { "asset": "plant-sim-opc-ua-food-plant-*.fuuz" },
   "dependsOn": []
 }
