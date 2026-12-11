@@ -42,6 +42,27 @@ Then:
 2. Open a simulator's page. Its **Connect to Fuuz** steps link to its Fuuz package, the role to give yourself and
    its dashboard.
 
+### Windows, macOS and Linux
+
+The simulators, the gateway and the steps in Fuuz are the same everywhere. What differs is how Docker gets onto
+the computer and how you run the installer:
+
+| | Windows 10 / 11 | macOS | Linux |
+|---|---|---|---|
+| Run the installer | double-click a `.cmd` (if Windows warns that it came from the internet: **More info** → **Run anyway**), or the PowerShell one-liner | the `curl` one-liner in Terminal | the `curl` one-liner in a terminal |
+| Docker it installs, if there is none (it asks first) | Docker Desktop, plus WSL 2 if missing. Windows asks for administrator permission and may need **one restart**; the installer carries on by itself after you sign in again | Docker Desktop (about 700 MB, the build for Apple silicon or Intel). Your Mac password is asked for | Docker Engine, with Docker's own script and `sudo`. You are added to the `docker` group: log out and back in to use `docker` without `sudo` |
+| Docker's license | Docker Desktop: free under 250 employees and USD 10 million revenue, a paid subscription above that | same as Windows | Docker Engine is free and open source |
+| Docker engines it also uses | any running one: Docker Desktop, Rancher Desktop, Docker Engine inside WSL | Docker Desktop, OrbStack, Colima, Rancher Desktop | Docker Engine, Docker Desktop for Linux |
+| Where it keeps its files | `%LOCALAPPDATA%\FuuzSims` | `~/.fuuz-sims` | `~/.fuuz-sims` |
+| Shortcuts | Start menu → **Fuuz Simulators** (launch panel, gateway, each simulator) | none: use the launch panel, http://localhost:7990 | none: use the launch panel |
+| After the computer restarts | start Docker Desktop, or turn on its *Start Docker Desktop when you sign in* | same as Windows | Docker Engine starts by itself (`sudo systemctl enable --now docker` if it does not) |
+| Memory for many simulators | Docker gets half the computer's memory by default (WSL 2): raise `memory=` under `[wsl2]` in `%UserProfile%\.wslconfig` | Docker Desktop → Settings → Resources → Memory | no limit with Docker Engine |
+| The Fuuz gateway | runs natively on Intel/AMD | runs emulated on Apple silicon (keep Docker Desktop's *Use Rosetta for x86_64/amd64 emulation* on): run at most 4 simulators at once | on ARM (a Raspberry Pi, an ARM server) install the emulator once first: `docker run --privileged --rm tonistiigi/binfmt --install amd64` |
+| Other computers reaching the simulators (`-RemoteAccess` / `--remote-access`) | allow Docker in Windows Defender Firewall. With Docker Engine inside WSL instead of Docker Desktop, it takes WSL mirrored networking or a `netsh interface portproxy` rule | allow Docker in System Settings → Network → Firewall | Docker opens the ports itself, ahead of ufw or firewalld |
+
+On a Linux machine without a desktop (a server you reach over SSH) no browser opens: forward the ports and open them
+on your own computer, e.g. `ssh -L 7990:localhost:7990 -L 5990:localhost:5990 <server>`.
+
 ## The launch panel
 
 The installer also starts the launch panel at **http://localhost:7990**. It lists every simulator in the current
@@ -53,7 +74,11 @@ themselves.
 
 The installer still does everything from the command line: `-Status` / `--status` shows what is running, `-Reset` /
 `--reset` starts a simulator over, and `-Sim all -Uninstall -RemoveData -RemoveImages` / `all --uninstall
---remove-data --remove-images` removes everything. Running it again updates what you name.
+--remove-data --remove-images` removes everything. Running it again updates what you name. To run it with one of
+these options (put any other option in place of `-Status` / `--status`):
+
+- **Windows** (PowerShell): `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.ps1))) -Status`
+- **macOS and Linux**: `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh | bash -s -- --status`
 
 ## Bundles
 
