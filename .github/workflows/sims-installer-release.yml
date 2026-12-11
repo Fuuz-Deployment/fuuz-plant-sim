@@ -186,9 +186,10 @@ jobs:
           put() {   # put <file in this repo> <path in the public repo>
             sha="$(gh api "repos/$RELEASE_REPO/contents/$2" --jq .sha 2>/dev/null || true)"
             if [ -n "$sha" ] && [ "$sha" = "$(git hash-object "$1")" ]; then echo "same    $2"; return; fi
-            args=(-f message="$2 for v${{ needs.plan.outputs.version }}" -f content="$(base64 -w0 "$1")")
-            [ -n "$sha" ] && args+=(-f sha="$sha")
-            gh api -X PUT "repos/$RELEASE_REPO/contents/$2" "${args[@]}" --jq '"updated " + .content.path'
+            # the body goes through a file: a base64 image is too long for a command-line argument
+            jq -n --arg m "$2 for v${{ needs.plan.outputs.version }}" --rawfile c <(base64 -w0 "$1") --arg s "$sha" \
+              '{message: $m, content: $c} + (if $s != "" then {sha: $s} else {} end)' > "$RUNNER_TEMP/put.json"
+            gh api -X PUT "repos/$RELEASE_REPO/contents/$2" --input "$RUNNER_TEMP/put.json" --jq '"updated " + .content.path'
           }
           for f in README.md fuuz.marketplace.json; do put "sims/install/dist/$f" "$f"; done
           put sims/install/marketplace/listing.json marketplace/listing.json
