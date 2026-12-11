@@ -67,7 +67,7 @@
         "plc",
         "simulator"
       ],
-      "subscriptionPrefix": "sims.logix",
+      "subscriptionPrefix": "sims",
       "native": {
         "flows": [
           "simsLogixLive",
