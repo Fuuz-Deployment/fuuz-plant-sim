@@ -8,7 +8,7 @@
 #
 # Where it publishes is set in the repository's Actions variables, so moving to Fuuz-Marketplace is a
 # settings change (plus the defaults in sims/install, which the README lists):
-#   SIMS_RELEASE_REPO     the public repo the installers download from    (default Fuuz-Deployment/fuuz-simulators)
+#   SIMS_RELEASE_REPO     the public repo the installers download from    (default Fuuz-Deployment/factory-simulation-suite)
 #   SIMS_IMAGE_OWNER      the ghcr.io account or org for the images        (default fuuz-deployment)
 #   SIMS_REGISTRY_USER    the GitHub user SIMS_RELEASE_TOKEN belongs to     (default csFuuz); it must be able to
 #                         create packages in SIMS_IMAGE_OWNER (a member of that org, which allows members to
@@ -52,7 +52,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELEASE_REPO: ${{ vars.SIMS_RELEASE_REPO || 'Fuuz-Deployment/fuuz-simulators' }}
+  RELEASE_REPO: ${{ vars.SIMS_RELEASE_REPO || 'Fuuz-Deployment/factory-simulation-suite' }}
   IMAGE_OWNER: ${{ vars.SIMS_IMAGE_OWNER || 'fuuz-deployment' }}
   REGISTRY_USER: ${{ vars.SIMS_REGISTRY_USER || 'csFuuz' }}
   VERSION: ${{ inputs.version || github.ref_name }}

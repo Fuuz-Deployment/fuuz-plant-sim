@@ -22,7 +22,7 @@ services:
     pull_policy: missing
     hostname: sims-panel
     environment:
-      SIMS_RELEASE_BASE: ${SIMS_RELEASE_BASE:-https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download}
+      SIMS_RELEASE_BASE: ${SIMS_RELEASE_BASE:-https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download}
       SIMS_IMAGE_REGISTRY: ${SIMS_IMAGE_REGISTRY:-ghcr.io/fuuz-deployment}   # the only registry simulators' images may come from
       PANEL_UPSTREAM: host.docker.internal        # where the simulators' published ports are, for a catalog without `upstream`
       SIMS_BIND: ${SIMS_BIND:-127.0.0.1}          # where the simulators it installs publish their ports (as the installers do)

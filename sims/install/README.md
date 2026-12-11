@@ -230,7 +230,7 @@ Before anything is published the workflow checks that the commit is on `main`, r
 and refuses a version that is already published (a manual run with **replace** overwrites one on purpose). A version
 `x.y.z-rc.N` is a pre-release: it gets its own image tag and a GitHub pre-release, `latest` (what the one-liners and
 the panel read) stays on the last full release, and testers try it with
-`-BaseUrl https://github.com/Fuuz-Deployment/fuuz-simulators/releases/download/v<version>`.
+`-BaseUrl https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/download/v<version>`.
 
 **Checksums.** `build.mjs` writes `SHA256SUMS` (every file of the release, for `sha256sum -c`) and puts the SHA-256
 of each compose file in `catalog.json` (`files`). The installers check each compose file they download against
@@ -241,7 +241,7 @@ so they catch a damaged or partly replaced download, not a release that was repl
 narrow release token and the policy check are for.
 
 It needs the secret `SIMS_RELEASE_TOKEN`: a token that can create releases in the public repo
-(`Fuuz-Deployment/fuuz-simulators`; fine-grained, Contents read/write). With this repository in the Fuuz-Deployment
+(`Fuuz-Deployment/factory-simulation-suite`; fine-grained, Contents read/write). With this repository in the Fuuz-Deployment
 org, the workflow's own `GITHUB_TOKEN` pushes the images (the org must let Actions create packages). Run from
 another owner, `SIMS_RELEASE_TOKEN` must also be a classic token with `write:packages` of a user
 (`SIMS_REGISTRY_USER`, default `csFuuz`) who can create packages in Fuuz-Deployment. A new image package starts
@@ -249,7 +249,7 @@ private on ghcr.io: set it to Public once, in the package's settings
 (`https://github.com/orgs/Fuuz-Deployment/packages/container/plant-sim-<name>/settings`).
 
 **Where it's hosted.** The images are in the Fuuz-Deployment org (`ghcr.io/fuuz-deployment`); the installers and
-release files in `Fuuz-Deployment/fuuz-simulators` (public). To move, set the repository's Actions variables `SIMS_RELEASE_REPO`,
+release files in `Fuuz-Deployment/factory-simulation-suite` (public). To move, set the repository's Actions variables `SIMS_RELEASE_REPO`,
 `SIMS_IMAGE_OWNER` and `SIMS_REGISTRY_USER`, and change the defaults in
 `install.ps1`, `install.sh`, `from-dev.mjs` and the gateway compose so a local build agrees.
 

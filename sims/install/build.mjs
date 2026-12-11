@@ -226,7 +226,7 @@ if (manifest.schemaVersion !== 1 || !/^[a-z0-9-]{2,60}$/.test(manifest.id) || !m
 const readme = fs.readFileSync(path.join(market, 'README.md'), 'utf8');
 for (const s of sims) { if (!readme.includes(`\`${s.id}\``)) { throw new Error(`install/marketplace/README.md: ${s.id} is not in the simulator table`); } }
 for (const b of bundles) { if (!readme.includes(`\`${b.id}\``)) { throw new Error(`install/marketplace/README.md: bundle ${b.id} is not in the bundle table`); } }
-fs.writeFileSync(path.join(out, 'README.md'), atRepo(readme).split('https://github.com/Fuuz-Deployment/fuuz-simulators/').join(`https://github.com/${repo}/`));
+fs.writeFileSync(path.join(out, 'README.md'), atRepo(readme).split('https://github.com/Fuuz-Deployment/factory-simulation-suite/').join(`https://github.com/${repo}/`));
 fs.writeFileSync(path.join(out, 'fuuz.marketplace.json'), JSON.stringify(manifest, null, 2) + '\n');
 /* the shared gateway stack: the console image follows the same registry and tag as the simulators */
 const CONSOLE = /(\$\{CONSOLE_IMAGE:-)([\w.-]+(?:\/[\w.-]+)*)\/plant-sim-gateway-console:([\w.-]+)\}/;

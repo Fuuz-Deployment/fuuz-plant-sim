@@ -37,7 +37,7 @@
   space of the images (several GB with many simulators). Resetting or removing the gateway's data unpairs it.
 
   One-liner (what the Fuuz Marketplace shows), from a normal PowerShell window:
-    & ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.ps1))) -Sim enip-logix
+    & ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.ps1))) -Sim enip-logix
 
   What it does, in order: checks Windows, virtualization, memory, disk and ports; installs WSL 2 and
   Docker Desktop only if no Docker engine is found (asks first; may need one restart, after which it
@@ -64,7 +64,7 @@ param(
   [int]$Port,                      # the launch panel's port (remembered)
   [switch]$RemoteAccess,           # publish every port on all interfaces (SIMS_BIND=0.0.0.0, remembered)
   [switch]$LocalOnly,              # publish on this computer only again (SIMS_BIND=127.0.0.1, the default)
-  [string]$BaseUrl = 'https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download',
+  [string]$BaseUrl = 'https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download',
   [string]$ComposeFile,            # use a local simulator compose file instead of downloading one (testing)
   [string]$GatewayComposeFile,     # use a local gateway compose file instead of downloading one (testing)
   [string]$BrokerComposeFile,      # use a local broker compose file instead of downloading one (testing)

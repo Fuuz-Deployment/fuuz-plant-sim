@@ -26,12 +26,12 @@ installs Docker if you don't have it (it asks first).
 
 | | Windows | macOS / Linux |
 |---|---|---|
-| Pick from a list | download [Install-Simulators.cmd](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/Install-Simulators.cmd) and double-click it | `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh \| bash` |
-| A bundle | `Install-<Bundle>Bundle.cmd` from the [latest release](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest), e.g. [Install-Bootcamp301Bundle.cmd](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/Install-Bootcamp301Bundle.cmd) | `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- --bundle bootcamp-301` |
-| One simulator | `Install-<simulator>.cmd` from the latest release | `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- <simulator>` |
-| All of them | [Install-AllSimulators.cmd](https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/Install-AllSimulators.cmd) | `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh \| bash -s -- all` |
+| Pick from a list | download [Install-Simulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators.cmd) and double-click it | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash` |
+| A bundle | `Install-<Bundle>Bundle.cmd` from the [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest), e.g. [Install-Bootcamp301Bundle.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle.cmd) | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash -s -- --bundle bootcamp-301` |
+| One simulator | `Install-<simulator>.cmd` from the latest release | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash -s -- <simulator>` |
+| All of them | [Install-AllSimulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators.cmd) | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash -s -- all` |
 
-Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.ps1)))`, with `-Bundle <bundle>`,
+Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.ps1)))`, with `-Bundle <bundle>`,
 `-Sim <simulator>[,<simulator>]` or `-Sim all`, or nothing to pick from the list.
 
 Then:
@@ -54,7 +54,7 @@ the computer and how you run the installer:
 | Docker's license | Docker Desktop: free under 250 employees and USD 10 million revenue, a paid subscription above that | same as Windows | Docker Engine is free and open source |
 | Docker engines it also uses | any running one: Docker Desktop, Rancher Desktop, Docker Engine inside WSL | Docker Desktop, OrbStack, Colima, Rancher Desktop | Docker Engine, Docker Desktop for Linux |
 | Where it keeps its files | `%LOCALAPPDATA%\FuuzSims` | `~/.fuuz-sims` | `~/.fuuz-sims` |
-| Shortcuts | Start menu → **Fuuz Simulators** (launch panel, gateway, each simulator) | none: use the launch panel, http://localhost:7990 | none: use the launch panel |
+| Shortcuts | Start menu → **Factory Simulation Suite** (launch panel, gateway, each simulator) | none: use the launch panel, http://localhost:7990 | none: use the launch panel |
 | After the computer restarts | start Docker Desktop, or turn on its *Start Docker Desktop when you sign in* | same as Windows | Docker Engine starts by itself (`sudo systemctl enable --now docker` if it does not) |
 | Memory for many simulators | Docker gets half the computer's memory by default (WSL 2): raise `memory=` under `[wsl2]` in `%UserProfile%\.wslconfig` | Docker Desktop → Settings → Resources → Memory | no limit with Docker Engine |
 | The Fuuz gateway | runs natively on Intel/AMD | runs emulated on Apple silicon (keep Docker Desktop's *Use Rosetta for x86_64/amd64 emulation* on): run at most 4 simulators at once | on ARM (a Raspberry Pi, an ARM server) install the emulator once first: `docker run --privileged --rm tonistiigi/binfmt --install amd64` |
@@ -77,8 +77,8 @@ The installer still does everything from the command line: `-Status` / `--status
 --remove-data --remove-images` removes everything. Running it again updates what you name. To run it with one of
 these options (put any other option in place of `-Status` / `--status`):
 
-- **Windows** (PowerShell): `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.ps1))) -Status`
-- **macOS and Linux**: `curl -fsSL https://github.com/Fuuz-Deployment/fuuz-simulators/releases/latest/download/install.sh | bash -s -- --status`
+- **Windows** (PowerShell): `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.ps1))) -Status`
+- **macOS and Linux**: `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh | bash -s -- --status`
 
 ## Bundles
 
