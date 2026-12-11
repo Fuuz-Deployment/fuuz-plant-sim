@@ -175,17 +175,24 @@ jobs:
           fi
       # the public repo's front page and its Fuuz Marketplace manifest: the marketplace reads both from the default
       # branch and at each release tag, so they are committed there before the release (and its tag) is created
-      - name: Update the public repo's README and marketplace manifest
+      # marketplace/ (listing.json + images/) is the whole listing page; "Check repo" on marketplace.fuuz.com/submit
+      # and "Reload from repo" read it (validate: curl -X POST --data-binary @listing.json
+      # https://marketplace.fuuz.com/api/template/validate)
+      - name: Update the public repo's README, marketplace manifest and listing
         if: needs.plan.outputs.prerelease != 'true'      # the front page describes the last full release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
         run: |
-          for f in README.md fuuz.marketplace.json; do
-            sha="$(gh api "repos/$RELEASE_REPO/contents/$f" --jq .sha 2>/dev/null || true)"
-            args=(-f message="$f for v${{ needs.plan.outputs.version }}" -f content="$(base64 -w0 "sims/install/dist/$f")")
+          put() {   # put <file in this repo> <path in the public repo>
+            sha="$(gh api "repos/$RELEASE_REPO/contents/$2" --jq .sha 2>/dev/null || true)"
+            if [ -n "$sha" ] && [ "$sha" = "$(git hash-object "$1")" ]; then echo "same    $2"; return; fi
+            args=(-f message="$2 for v${{ needs.plan.outputs.version }}" -f content="$(base64 -w0 "$1")")
             [ -n "$sha" ] && args+=(-f sha="$sha")
-            gh api -X PUT "repos/$RELEASE_REPO/contents/$f" "${args[@]}" --jq '.commit.sha'
-          done
+            gh api -X PUT "repos/$RELEASE_REPO/contents/$2" "${args[@]}" --jq '"updated " + .content.path'
+          }
+          for f in README.md fuuz.marketplace.json; do put "sims/install/dist/$f" "$f"; done
+          put sims/install/marketplace/listing.json marketplace/listing.json
+          for f in sims/install/marketplace/images/*; do put "$f" "marketplace/images/$(basename "$f")"; done
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
