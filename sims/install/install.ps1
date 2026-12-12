@@ -186,7 +186,7 @@ if ($Market -and -not $ComposeFile -and -not $Status) {
       $id = "$($s.id)"
       if ($id -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$' -or "$($s.version)" -ne $ver -or "$($s.compose.file)" -ne "$id.compose.yml" -or "$($s.compose.sha256)" -notmatch '^[0-9a-fA-F]{64}$') { continue }
       $approved = $null
-      try { $rec = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "$($Market.TrimEnd('/'))/api/listings/$lid"; $approved = @($rec.versions | Where-Object { "$($_.tag)" -eq $tag })[0].commit } catch { }
+      try { $rec = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "$($Market.TrimEnd('/'))/api/listings/$lid"; $recv = if ($rec.listing) { $rec.listing.versions } else { $rec.versions }; $approved = @($recv | Where-Object { "$($_.tag)" -eq $tag })[0].commit } catch { }
       if ("$($s.commit)" -notmatch '^[0-9a-f]{40}$' -or "$($s.commit)" -cne "$approved") {
         Write-Host "    [!]  $lid ${tag}: its release is not the commit Fuuz approved, so it is skipped" -ForegroundColor Yellow; continue
       }
