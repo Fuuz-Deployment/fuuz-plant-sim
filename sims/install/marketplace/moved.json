@@ -1,0 +1,4 @@
+{
+  "$comment": "Simulators that build, test and release from their own repo (Fuuz-Deployment/factory-sim-<name>), which now owns its README, listing and Fuuz package. The suite release no longer writes to those repos (packages.mjs skips them). Once a simulator's own release is approved on the Fuuz Marketplace, the panel and installers take it from there; then its source can leave this repo.",
+  "sims": ["modbus-distillery"]
+}
