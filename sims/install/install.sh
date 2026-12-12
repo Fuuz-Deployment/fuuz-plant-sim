@@ -172,7 +172,10 @@ sync_shortcuts() {  # after an install: add (or, when turned off, remove) the tw
     1) [ -d "$ROOT/panel" ] && add_shortcut "$SC_PANEL" panel "$PANEL_URL" 'Fuuz simulators: install, start, stop and update them'
        [ -d "$ROOT/gateway" ] && add_shortcut "$SC_GATEWAY" gateway "$GW_URL" 'The Fuuz gateway the simulators share: pair it and see its devices'
        ok "desktop shortcuts: $SC_PANEL, $SC_GATEWAY";;
-    0) remove_shortcut "$SC_PANEL" panel; remove_shortcut "$SC_GATEWAY" gateway;;
+    0) local had="" f
+       while IFS= read -r f; do if [ -e "$f" ]; then had=1; fi; done < <(shortcut_files "$SC_PANEL" panel; shortcut_files "$SC_GATEWAY" gateway)
+       remove_shortcut "$SC_PANEL" panel; remove_shortcut "$SC_GATEWAY" gateway
+       [ -n "$had" ] && ok 'Desktop shortcuts removed';;
   esac; true
 }
 access_note() { if [ "$SIMS_BIND" = 127.0.0.1 ]; then say '    Network: this computer only (127.0.0.1). --remote-access opens the simulators to other computers.'
@@ -449,21 +452,25 @@ remove_project() {
 }
 
 case "$ACTION" in
-  access)   # --remote-access / --local-only / --port alone: save them and re-apply every installed project
-    need_docker
+  access)   # --remote-access / --local-only / --port alone: save them and re-apply every running project
     save_settings
+    # --desktop-shortcuts / --no-desktop-shortcuts alone: only the shortcuts change, no container is touched
+    if [ -z "$ACCESS" ] && [ -z "$PORT_ARG" ]; then step 'Shortcuts'; sync_shortcuts; exit 0; fi
+    need_docker
     export SIMS_RELEASE_BASE="$BASE_URL"
+    FAILED=""
     for id in gateway broker panel $(installed); do
       use_project "$id"
-      [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] || continue
+      running || continue              # only what runs: a stopped or never-started one picks the setting up when it starts
       step "$P_TITLE"
       get_compose                      # the release's compose: one installed before SIMS_BIND publishes on every interface
       ensure_network
-      start_project
+      if ! compose up -d --remove-orphans; then warn "$P_TITLE: docker compose up failed"; FAILED="${FAILED:+$FAILED, }$P_TITLE"; fi
     done
-    sync_shortcuts                   # a new panel port, or --desktop-shortcuts / --no-desktop-shortcuts alone
+    sync_shortcuts                   # a new panel port, or --desktop-shortcuts / --no-desktop-shortcuts with it
     access_note
     say "    Launch panel: $PANEL_URL"
+    [ -n "$FAILED" ] && { warn "Not updated: $FAILED. See: docker compose -p <project> logs"; exit 1; }
     exit 0;;
 
   status)

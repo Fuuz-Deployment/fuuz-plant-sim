@@ -521,14 +521,15 @@ $Desktop = [Environment]::GetFolderPath('Desktop')
 function Get-DesktopShortcuts { return @(@{ Id = 'panel'; Name = 'Factory Simulation Suite'; Url = $Panel.Url }, @{ Id = 'gateway'; Name = 'Fuuz Gateway (sims-gateway)'; Url = $Gw.Url }) }
 function Sync-DesktopShortcuts {   # after an install: add them (only for what is installed), or remove them when turned off
   if (-not $DesktopChoice -or -not $Desktop) { return }
-  $names = @()
+  $names = @(); $removed = 0
   foreach ($s in Get-DesktopShortcuts) {
     $f = Join-Path $Desktop "$($s.Name).url"
     if ($DesktopChoice -eq '1' -and (Test-Path (Join-Path $Root $s.Id))) {
       Set-Content -Path $f -Value "[InternetShortcut]`r`nURL=$($s.Url)`r`n" -Encoding ASCII; $names += $s.Name
-    } else { Remove-Item -Force $f -ErrorAction SilentlyContinue }
+    } elseif (Test-Path $f) { Remove-Item -Force $f -ErrorAction SilentlyContinue; $removed++ }
   }
   if ($names.Count) { Ok ("Desktop: " + ($names -join ', ')) }
+  if ($removed) { Ok 'Desktop shortcuts removed' }
 }
 function Remove-Shortcuts($p) {
   foreach ($s in Get-DesktopShortcuts) { if ($s.Id -eq $p.Id -and $Desktop) { Remove-Item -Force (Join-Path $Desktop "$($s.Name).url") -ErrorAction SilentlyContinue } }
@@ -576,21 +577,29 @@ function Remove-Project($p, [bool]$data, [bool]$images) {
 
 # ── -RemoteAccess / -LocalOnly / -Port alone: save them and re-apply every installed project ───────────
 if ($Action -eq 'access') {
-  Need-Docker
   Save-Settings
+  # -DesktopShortcuts / -NoDesktopShortcuts alone: only the shortcuts change, no container is touched
+  if (-not ($RemoteAccess -or $LocalOnly -or $Port)) {
+    Step 'Shortcuts'
+    Sync-DesktopShortcuts
+    Done
+  }
+  Need-Docker
   $env:SIMS_RELEASE_BASE = $BaseUrl
+  $failed = @()
   foreach ($id in @('gateway', 'broker', 'panel') + @(Get-Installed)) {
     $p = Get-Project $id
-    if (-not @(& docker ps -aq --filter (Get-Label $p)).Count) { continue }
+    if (-not (Test-Running $p)) { continue }   # only what runs: a stopped or never-started one picks the setting up when it starts
     Step $p.Title
     Get-Compose $p                    # the release's compose: one installed before SIMS_BIND publishes on every interface
     Ensure-Network
-    Start-Project $p
+    try { Compose $p @('up', '-d', '--remove-orphans') } catch { Warn "$($p.Title): $($_.Exception.Message)"; $failed += $p.Title; continue }
     if ($id -eq 'panel') { Add-Shortcuts $p }
   }
-  Sync-DesktopShortcuts             # a new panel port, or -DesktopShortcuts / -NoDesktopShortcuts alone
+  Sync-DesktopShortcuts             # a new panel port, or -DesktopShortcuts / -NoDesktopShortcuts with it
   Show-Access
   Say "    Launch panel: $($Panel.Url)"
+  if ($failed.Count) { Warn "Not updated: $($failed -join ', '). See: docker compose -p <project> logs"; try { Stop-Transcript | Out-Null } catch { }; exit 1 }
   Done
 }
 
