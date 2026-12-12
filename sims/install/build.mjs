@@ -230,6 +230,14 @@ const readme = fs.readFileSync(path.join(market, 'README.md'), 'utf8');
 for (const s of sims) { if (!readme.includes(`\`${s.id}\``)) { throw new Error(`install/marketplace/README.md: ${s.id} is not in the simulator table`); } }
 for (const b of bundles) { if (!readme.includes(`\`${b.id}\``)) { throw new Error(`install/marketplace/README.md: bundle ${b.id} is not in the bundle table`); } }
 fs.writeFileSync(path.join(out, 'README.md'), atRepo(readme).split('https://github.com/Fuuz-Deployment/factory-simulation-suite/').join(`https://github.com/${repo}/`));
+/* package.from names the simulator whose Fuuz package the listing's checks read: the marketplace finds only a .fuuz
+   committed to the repo (package.path), so the release workflow commits that file next to the manifest */
+if (manifest.package?.from) {
+  const s = sims.find(x => x.id === manifest.package.from);
+  const version = s?.package?.match(/-(\d+\.\d+\.\d+)\.fuuz$/)?.[1];
+  if (!version || !s.packageName) { throw new Error(`install/marketplace/fuuz.marketplace.json: package.from ${manifest.package.from} has no Fuuz package`); }
+  manifest.package = { path: `${s.packageName}@${version}.fuuz` };
+}
 fs.writeFileSync(path.join(out, 'fuuz.marketplace.json'), JSON.stringify(manifest, null, 2) + '\n');
 /* the shared gateway stack: the console image follows the same registry and tag as the simulators */
 const CONSOLE = /(\$\{CONSOLE_IMAGE:-)([\w.-]+(?:\/[\w.-]+)*)\/plant-sim-gateway-console:([\w.-]+)\}/;
