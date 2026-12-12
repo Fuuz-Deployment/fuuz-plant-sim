@@ -20,7 +20,7 @@
 #   install.sh --update-gateway            pull the latest Fuuz gateway (it never updates itself in Docker)
 #   install.sh --status                    what is installed and running
 #   install.sh --list                      the simulators you can install
-#   install.sh --desktop-shortcuts         add desktop shortcuts to the launch panel and the gateway (asked the first
+#   install.sh --desktop-shortcuts         add desktop shortcuts to the launch panel, the gateway and its console (asked the first
 #                                          time; --no-desktop-shortcuts removes them). Remembered
 #   install.sh enip-logix --port 8080      the launch panel's port (default 7990, asked the first time): the one web port
 #                                          every simulator's page is reachable on (http://localhost:<port>/probe/<UI port>/)
@@ -139,10 +139,10 @@ export SIMS_BIND PANEL_PORT
 DESKTOP_SHORTCUTS="${SHORTCUTS_ARG:-$(saved DESKTOP_SHORTCUTS)}"   # 1 add, 0 none, empty: not asked yet
 save_settings() { mkdir -p "$ROOT" && printf '# written by install.sh: --port, --remote-access / --local-only, --desktop-shortcuts\nPANEL_PORT=%s\nSIMS_BIND=%s\n%s' "$PANEL_PORT" "$SIMS_BIND" "${DESKTOP_SHORTCUTS:+DESKTOP_SHORTCUTS=$DESKTOP_SHORTCUTS
 }" > "$SETTINGS"; }
-# ── desktop shortcuts to the launch panel and the gateway (asked once; --desktop-shortcuts / --no-desktop-shortcuts) ──
+# ── desktop shortcuts to the launch panel, the gateway and its console (asked once; --desktop-shortcuts / --no-desktop-shortcuts) ──
 # macOS: .webloc files on the Desktop. Linux: .desktop launchers on the desktop and in the applications menu
 # (~/.local/share/applications), marked trusted for GNOME. Both open the page in the default browser.
-SC_PANEL='Factory Simulation Suite' SC_GATEWAY='Fuuz Gateway (sims-gateway)'
+SC_PANEL='Factory Simulation Suite' SC_GATEWAY='Fuuz Gateway (sims-gateway)' SC_CONSOLE='Fuuz Gateway Console (sims-gateway)'
 desktop_dir() { if [ "$OS" = Linux ] && command -v xdg-user-dir >/dev/null 2>&1; then xdg-user-dir DESKTOP; else printf '%s\n' "$HOME/Desktop"; fi; }
 shortcut_files() {  # every file a shortcut named $1 may have, one per line
   local d; d="$(desktop_dir)"
@@ -167,14 +167,15 @@ remove_shortcut() {  # remove_shortcut <name> <key>
   local f
   while IFS= read -r f; do rm -f "$f"; done < <(shortcut_files "$1" "$2")
 }
-sync_shortcuts() {  # after an install: add (or, when turned off, remove) the two shortcuts
+sync_shortcuts() {  # after an install: add (or, when turned off, remove) the three shortcuts
   case "$DESKTOP_SHORTCUTS" in
     1) [ -d "$ROOT/panel" ] && add_shortcut "$SC_PANEL" panel "$PANEL_URL" 'Fuuz simulators: install, start, stop and update them'
        [ -d "$ROOT/gateway" ] && add_shortcut "$SC_GATEWAY" gateway "$GW_URL" 'The Fuuz gateway the simulators share: pair it and see its devices'
-       ok "desktop shortcuts: $SC_PANEL, $SC_GATEWAY";;
+       [ -d "$ROOT/gateway" ] && add_shortcut "$SC_CONSOLE" gateway-console "$GW_CONSOLE" 'The gateway console: its Fuuz connection, proxy and WAN cut'
+       ok "desktop shortcuts: $SC_PANEL, $SC_GATEWAY, $SC_CONSOLE";;
     0) local had="" f
-       while IFS= read -r f; do if [ -e "$f" ]; then had=1; fi; done < <(shortcut_files "$SC_PANEL" panel; shortcut_files "$SC_GATEWAY" gateway)
-       remove_shortcut "$SC_PANEL" panel; remove_shortcut "$SC_GATEWAY" gateway
+       while IFS= read -r f; do if [ -e "$f" ]; then had=1; fi; done < <(shortcut_files "$SC_PANEL" panel; shortcut_files "$SC_GATEWAY" gateway; shortcut_files "$SC_CONSOLE" gateway-console)
+       remove_shortcut "$SC_PANEL" panel; remove_shortcut "$SC_GATEWAY" gateway; remove_shortcut "$SC_CONSOLE" gateway-console
        [ -n "$had" ] && ok 'Desktop shortcuts removed';;
   esac; true
 }
@@ -452,7 +453,7 @@ remove_project() {
   else say '    The simulator settings are kept (Docker volumes). --remove-data deletes them.'; fi
   if [ "$REMOVE_IMAGES" = 1 ]; then f="$(printf '%s\n' "$imgs" | remove_images)"; ok "images removed ($(size "$f") freed)"; fi
   rm -rf "$P_DIR"
-  case "$P_ID" in panel) remove_shortcut "$SC_PANEL" panel;; gateway) remove_shortcut "$SC_GATEWAY" gateway;; esac; true
+  case "$P_ID" in panel) remove_shortcut "$SC_PANEL" panel;; gateway) remove_shortcut "$SC_GATEWAY" gateway; remove_shortcut "$SC_CONSOLE" gateway-console;; esac; true
 }
 
 case "$ACTION" in
@@ -603,7 +604,7 @@ if [ "$FIRST_RUN" = 1 ] && [ "$YES" = 0 ] && [ -r /dev/tty ] && [ -z "$PORT_ARG"
 fi
 if [ -z "$DESKTOP_SHORTCUTS" ] && [ "$YES" = 0 ] && [ -r /dev/tty ]; then
   step 'Shortcuts'
-  ask 'Add desktop shortcuts to the launch panel and the Fuuz gateway?' && DESKTOP_SHORTCUTS=1 || DESKTOP_SHORTCUTS=0
+  ask 'Add desktop shortcuts to the launch panel, the Fuuz gateway and its console?' && DESKTOP_SHORTCUTS=1 || DESKTOP_SHORTCUTS=0
 fi
 save_settings
 

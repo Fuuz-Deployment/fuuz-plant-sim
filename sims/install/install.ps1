@@ -43,7 +43,7 @@
   Docker Desktop only if no Docker engine is found (asks first; may need one restart, after which it
   continues by itself); starts the shared gateway (%LOCALAPPDATA%\FuuzSims\gateway) if it is not running;
   downloads the simulator's compose file to %LOCALAPPDATA%\FuuzSims\<sim>; starts the simulator; adds
-  Start menu shortcuts (and, if you say yes the first time, desktop shortcuts to the launch panel and the gateway);
+  Start menu shortcuts (and, if you say yes the first time, desktop shortcuts to the launch panel, the gateway and its console);
   opens http://localhost:<port>/#connect.
   A log is written to %LOCALAPPDATA%\FuuzSims\install.log.
 #>
@@ -65,7 +65,7 @@ param(
   [int]$Port,                      # the launch panel's port (remembered)
   [switch]$RemoteAccess,           # publish every port on all interfaces (SIMS_BIND=0.0.0.0, remembered)
   [switch]$LocalOnly,              # publish on this computer only again (SIMS_BIND=127.0.0.1, the default)
-  [switch]$DesktopShortcuts,       # add desktop shortcuts to the launch panel and the gateway (asked the first time; remembered)
+  [switch]$DesktopShortcuts,       # add desktop shortcuts to the launch panel, the gateway and its console (asked the first time; remembered)
   [switch]$NoDesktopShortcuts,     # remove them, and don't add them again (remembered)
   [string]$BaseUrl = 'https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download',
   [string]$ComposeFile,            # use a local simulator compose file instead of downloading one (testing)
@@ -517,9 +517,10 @@ function Add-Shortcuts($p) {
   foreach ($s in $p.Shortcuts) { Set-Content -Path (Join-Path $Menu "$($s.Name).url") -Value "[InternetShortcut]`r`nURL=$($s.Url)`r`n" -Encoding ASCII }
   Ok ("Start menu: Factory Simulation Suite > " + (($p.Shortcuts | ForEach-Object { $_.Name }) -join ', '))
 }
-# desktop shortcuts to the launch panel and the gateway (Internet shortcuts: they open in the default browser)
+# desktop shortcuts to the launch panel, the gateway and its console (Internet shortcuts: they open in the default browser)
 $Desktop = [Environment]::GetFolderPath('Desktop')
-function Get-DesktopShortcuts { return @(@{ Id = 'panel'; Name = 'Factory Simulation Suite'; Url = $Panel.Url }, @{ Id = 'gateway'; Name = 'Fuuz Gateway (sims-gateway)'; Url = $Gw.Url }) }
+function Get-DesktopShortcuts { return @(@{ Id = 'panel'; Name = 'Factory Simulation Suite'; Url = $Panel.Url }, @{ Id = 'gateway'; Name = 'Fuuz Gateway (sims-gateway)'; Url = $Gw.Url },
+                                        @{ Id = 'gateway'; Name = 'Fuuz Gateway Console (sims-gateway)'; Url = $Gw.Console }) }
 function Sync-DesktopShortcuts {   # after an install: add them (only for what is installed), or remove them when turned off
   if (-not $DesktopChoice -or -not $Desktop) { return }
   $names = @(); $removed = 0
@@ -830,7 +831,7 @@ if ($FirstRun -and -not $Yes -and -not $Port -and -not $RemoteAccess -and -not $
 if (-not $DesktopChoice -and -not $Yes) {
   Step 'Shortcuts'
   Say '    The Start menu gets a Factory Simulation Suite folder either way.'
-  $script:DesktopChoice = if (Ask 'Add desktop shortcuts to the launch panel and the Fuuz gateway?' $true) { '1' } else { '0' }
+  $script:DesktopChoice = if (Ask 'Add desktop shortcuts to the launch panel, the Fuuz gateway and its console?' $true) { '1' } else { '0' }
 }
 Save-Settings
 
