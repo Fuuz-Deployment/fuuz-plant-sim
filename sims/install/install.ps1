@@ -168,7 +168,9 @@ if (-not $ComposeFile -and -not $Status) {
 # lives in its own repo (Fuuz-Deployment/factory-sim-<name>, also its listing id); the listing's latest approved tag is
 # the version, and that release's sim.json (made by the SDK's fuuz-sim-build) describes it. An approved simulator
 # replaces the release table's entry of the same id; its compose file comes from its own release, checked against the
-# SHA-256 in its sim.json. Bundles follow what each simulator's sim.json names.
+# SHA-256 in its sim.json (the compose pins its image by digest). sim.json's commit must be the one the listing's record
+# says Fuuz approved for that version, so a release changed after approval is skipped. Bundles follow what each
+# simulator's sim.json names.
 $Market = if ($null -ne $env:SIMS_MARKETPLACE) { $env:SIMS_MARKETPLACE } else { 'https://marketplace.fuuz.com' }
 $MarketOwner = if ($env:SIMS_MARKET_OWNER) { $env:SIMS_MARKET_OWNER } else { 'Fuuz-Deployment' }
 if ($Market -and -not $ComposeFile -and -not $Status) {
@@ -183,6 +185,11 @@ if ($Market -and -not $ComposeFile -and -not $Status) {
       try { $s = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "$base/sim.json" } catch { continue }   # a package-only release
       $id = "$($s.id)"
       if ($id -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$' -or "$($s.version)" -ne $ver -or "$($s.compose.file)" -ne "$id.compose.yml" -or "$($s.compose.sha256)" -notmatch '^[0-9a-fA-F]{64}$') { continue }
+      $approved = $null
+      try { $rec = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "$($Market.TrimEnd('/'))/api/listings/$lid"; $approved = @($rec.versions | Where-Object { "$($_.tag)" -eq $tag })[0].commit } catch { }
+      if ("$($s.commit)" -notmatch '^[0-9a-f]{40}$' -or "$($s.commit)" -cne "$approved") {
+        Write-Host "    [!]  $lid ${tag}: its release is not the commit Fuuz approved, so it is skipped" -ForegroundColor Yellow; continue
+      }
       $e = @{ Title = "$($s.title)"; Ui = [int]$s.ui; Ports = @($s.ports | ForEach-Object { [int]$_ }); Short = "$($s.short)"; Base = $base; Sha = "$($s.compose.sha256)".ToLower() }
       if (@($s.needs).Count) { $e.Needs = @($s.needs | ForEach-Object { "$_" }) }
       if ($s.health) { $e.Health = "$($s.health)"; $e.Open = "$($s.open)" }
