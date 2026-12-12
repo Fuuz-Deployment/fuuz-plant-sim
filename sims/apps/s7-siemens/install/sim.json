@@ -14,6 +14,7 @@
   "short": "SiemensS7",
   "needs": [],
   "bundles": [
+    "mes-developer",
     "protocols"
   ]
 }

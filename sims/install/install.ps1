@@ -43,7 +43,8 @@
   Docker Desktop only if no Docker engine is found (asks first; may need one restart, after which it
   continues by itself); starts the shared gateway (%LOCALAPPDATA%\FuuzSims\gateway) if it is not running;
   downloads the simulator's compose file to %LOCALAPPDATA%\FuuzSims\<sim>; starts the simulator; adds
-  Start menu shortcuts; opens http://localhost:<port>/#connect.
+  Start menu shortcuts (and, if you say yes the first time, desktop shortcuts to the launch panel and the gateway);
+  opens http://localhost:<port>/#connect.
   A log is written to %LOCALAPPDATA%\FuuzSims\install.log.
 #>
 [CmdletBinding()]
@@ -64,6 +65,8 @@ param(
   [int]$Port,                      # the launch panel's port (remembered)
   [switch]$RemoteAccess,           # publish every port on all interfaces (SIMS_BIND=0.0.0.0, remembered)
   [switch]$LocalOnly,              # publish on this computer only again (SIMS_BIND=127.0.0.1, the default)
+  [switch]$DesktopShortcuts,       # add desktop shortcuts to the launch panel and the gateway (asked the first time; remembered)
+  [switch]$NoDesktopShortcuts,     # remove them, and don't add them again (remembered)
   [string]$BaseUrl = 'https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download',
   [string]$ComposeFile,            # use a local simulator compose file instead of downloading one (testing)
   [string]$GatewayComposeFile,     # use a local gateway compose file instead of downloading one (testing)
@@ -183,9 +186,13 @@ function Set-PanelPort([int]$n) {
 }
 Set-PanelPort $PanelPort
 $env:SIMS_BIND = $SimsBind             # docker compose reads both (every compose: ${SIMS_BIND:-127.0.0.1}; the panel: ${PANEL_PORT})
+# desktop shortcuts: '1' add, '0' none, $null not asked yet
+$DesktopChoice = if ($DesktopShortcuts) { '1' } elseif ($NoDesktopShortcuts) { '0' } else { Get-Saved 'DESKTOP_SHORTCUTS' }
 function Save-Settings {
   New-Item -ItemType Directory -Force -Path $Root | Out-Null
-  Set-Content -Path $Settings -Encoding ASCII -Value @('# written by install.ps1: -Port, -RemoteAccess / -LocalOnly', "PANEL_PORT=$PanelPort", "SIMS_BIND=$($env:SIMS_BIND)")
+  $lines = @('# written by install.ps1: -Port, -RemoteAccess / -LocalOnly, -DesktopShortcuts', "PANEL_PORT=$PanelPort", "SIMS_BIND=$($env:SIMS_BIND)")
+  if ($DesktopChoice) { $lines += "DESKTOP_SHORTCUTS=$DesktopChoice" }
+  Set-Content -Path $Settings -Encoding ASCII -Value $lines
 }
 function Show-Access {
   if ($env:SIMS_BIND -eq '127.0.0.1') { Say '    Network: this computer only (127.0.0.1). -RemoteAccess opens the simulators to other computers.' }
@@ -267,7 +274,7 @@ function Select-Sims {
 }
 $Action = if ($UpdateGateway) { 'update-gateway' } elseif ($Status) { 'status' } elseif ($Uninstall) { 'uninstall' } elseif ($Reset) { 'reset' } elseif ($WipeData) { 'wipe-data' } else { 'install' }
 # -RemoteAccess / -LocalOnly / -Port with nothing to install: apply them to what is installed
-if ($Action -eq 'install' -and -not $Sim -and -not $Bundle -and ($RemoteAccess -or $LocalOnly -or $Port)) { $Action = 'access' }
+if ($Action -eq 'install' -and -not $Sim -and -not $Bundle -and ($RemoteAccess -or $LocalOnly -or $Port -or $DesktopShortcuts -or $NoDesktopShortcuts)) { $Action = 'access' }
 if ($Action -eq 'install' -and $Bundle) {
   foreach ($b in @($Bundle -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
     if (-not $Bundles.Contains($b)) { $why = if (-not $Bundles.Count) { " This release lists no bundles (could not read $BaseUrl/catalog.json)." } else { '' }; Say "Unknown bundle '$b'.$why -List shows them."; exit 2 }
@@ -509,7 +516,23 @@ function Add-Shortcuts($p) {
   foreach ($s in $p.Shortcuts) { Set-Content -Path (Join-Path $Menu "$($s.Name).url") -Value "[InternetShortcut]`r`nURL=$($s.Url)`r`n" -Encoding ASCII }
   Ok ("Start menu: Factory Simulation Suite > " + (($p.Shortcuts | ForEach-Object { $_.Name }) -join ', '))
 }
+# desktop shortcuts to the launch panel and the gateway (Internet shortcuts: they open in the default browser)
+$Desktop = [Environment]::GetFolderPath('Desktop')
+function Get-DesktopShortcuts { return @(@{ Id = 'panel'; Name = 'Factory Simulation Suite'; Url = $Panel.Url }, @{ Id = 'gateway'; Name = 'Fuuz Gateway (sims-gateway)'; Url = $Gw.Url }) }
+function Sync-DesktopShortcuts {   # after an install: add them (only for what is installed), or remove them when turned off
+  if (-not $DesktopChoice -or -not $Desktop) { return }
+  $names = @(); $removed = 0
+  foreach ($s in Get-DesktopShortcuts) {
+    $f = Join-Path $Desktop "$($s.Name).url"
+    if ($DesktopChoice -eq '1' -and (Test-Path (Join-Path $Root $s.Id))) {
+      Set-Content -Path $f -Value "[InternetShortcut]`r`nURL=$($s.Url)`r`n" -Encoding ASCII; $names += $s.Name
+    } elseif (Test-Path $f) { Remove-Item -Force $f -ErrorAction SilentlyContinue; $removed++ }
+  }
+  if ($names.Count) { Ok ("Desktop: " + ($names -join ', ')) }
+  if ($removed) { Ok 'Desktop shortcuts removed' }
+}
 function Remove-Shortcuts($p) {
+  foreach ($s in Get-DesktopShortcuts) { if ($s.Id -eq $p.Id -and $Desktop) { Remove-Item -Force (Join-Path $Desktop "$($s.Name).url") -ErrorAction SilentlyContinue } }
   foreach ($s in $p.Shortcuts) { Remove-Item -Force (Join-Path $Menu "$($s.Name).url") -ErrorAction SilentlyContinue }
   if (-not (Get-ChildItem $Menu -ErrorAction SilentlyContinue)) { Remove-Item $Menu -ErrorAction SilentlyContinue }
   if (Test-Path $OldMenu) { Remove-Item -Recurse -Force $OldMenu -ErrorAction SilentlyContinue }
@@ -554,20 +577,29 @@ function Remove-Project($p, [bool]$data, [bool]$images) {
 
 # ── -RemoteAccess / -LocalOnly / -Port alone: save them and re-apply every installed project ───────────
 if ($Action -eq 'access') {
-  Need-Docker
   Save-Settings
+  # -DesktopShortcuts / -NoDesktopShortcuts alone: only the shortcuts change, no container is touched
+  if (-not ($RemoteAccess -or $LocalOnly -or $Port)) {
+    Step 'Shortcuts'
+    Sync-DesktopShortcuts
+    Done
+  }
+  Need-Docker
   $env:SIMS_RELEASE_BASE = $BaseUrl
+  $failed = @()
   foreach ($id in @('gateway', 'broker', 'panel') + @(Get-Installed)) {
     $p = Get-Project $id
-    if (-not @(& docker ps -aq --filter (Get-Label $p)).Count) { continue }
+    if (-not (Test-Running $p)) { continue }   # only what runs: a stopped or never-started one picks the setting up when it starts
     Step $p.Title
     Get-Compose $p                    # the release's compose: one installed before SIMS_BIND publishes on every interface
     Ensure-Network
-    Start-Project $p
+    try { Compose $p @('up', '-d', '--remove-orphans') } catch { Warn "$($p.Title): $($_.Exception.Message)"; $failed += $p.Title; continue }
     if ($id -eq 'panel') { Add-Shortcuts $p }
   }
+  Sync-DesktopShortcuts             # a new panel port, or -DesktopShortcuts / -NoDesktopShortcuts with it
   Show-Access
   Say "    Launch panel: $($Panel.Url)"
+  if ($failed.Count) { Warn "Not updated: $($failed -join ', '). See: docker compose -p <project> logs"; try { Stop-Transcript | Out-Null } catch { }; exit 1 }
   Done
 }
 
@@ -792,6 +824,11 @@ if ($FirstRun -and -not $Yes -and -not $Port -and -not $RemoteAccess -and -not $
   Say '    them to other computers too (a gateway or client on another machine, an instructor checking this one).'
   if (Ask 'Allow remote access?' $false) { $env:SIMS_BIND = '0.0.0.0' }
 }
+if (-not $DesktopChoice -and -not $Yes) {
+  Step 'Shortcuts'
+  Say '    The Start menu gets a Factory Simulation Suite folder either way.'
+  $script:DesktopChoice = if (Ask 'Add desktop shortcuts to the launch panel and the Fuuz gateway?' $true) { '1' } else { '0' }
+}
 Save-Settings
 
 # ── 3. the shared gateway ──────────────────────────────────────────────────────────────────────
@@ -828,6 +865,8 @@ if (-not $NoPanel -or $Sim -eq 'panel') {
     else { Warn "The launch panel did not answer. See: docker compose -p $($pp.Name) logs" }
   }
 }
+Sync-DesktopShortcuts
+
 if ($Sim -eq 'panel') {
   if (-not $PanelOk) { Fail 'The launch panel did not start.' }
   Write-Host ''

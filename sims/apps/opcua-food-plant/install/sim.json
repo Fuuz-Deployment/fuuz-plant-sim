@@ -10,6 +10,7 @@
   "short": "FoodPlant",
   "needs": [],
   "bundles": [
+    "mes-developer",
     "bootcamp-301",
     "process",
     "protocols"

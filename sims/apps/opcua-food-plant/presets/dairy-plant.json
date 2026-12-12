@@ -2114,6 +2114,238 @@
       }
     },
     {
+      "id": "Filler_Mes_OrderNumber",
+      "name": "FILLER01.Mes.OrderNumber",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/OrderNumber"
+      },
+      "writable": true,
+      "maxLength": 32,
+      "description": "Order number, written by the MES"
+    },
+    {
+      "id": "Filler_Mes_OrderProduct",
+      "name": "FILLER01.Mes.OrderProduct",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/OrderProduct"
+      },
+      "writable": true,
+      "maxLength": 32,
+      "description": "Product code of the order, written by the MES"
+    },
+    {
+      "id": "Filler_Mes_OrderIdealCycleTime",
+      "name": "FILLER01.Mes.OrderIdealCycleTime",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0.2
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/OrderIdealCycleTime"
+      },
+      "writable": true,
+      "unit": "s",
+      "decimals": 2,
+      "description": "Ideal seconds per unit for the order, written by the MES"
+    },
+    {
+      "id": "Filler_Mes_OrderReq",
+      "name": "FILLER01.Mes.OrderReq",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/OrderReq"
+      },
+      "writable": true,
+      "description": "Order download request: the MES writes the order, then sets this"
+    },
+    {
+      "id": "Filler_Mes_OrderAck",
+      "name": "FILLER01.Mes.OrderAck",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "Filler_Mes_OrderReq && Filler_Mes_OrderNumber != ''"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/OrderAck"
+      },
+      "description": "The machine took the order: true while OrderReq is set and the order has a number"
+    },
+    {
+      "id": "Filler_Mes_AndonLight",
+      "name": "FILLER01.Mes.AndonLight",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "OFF"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/AndonLight"
+      },
+      "writable": true,
+      "maxLength": 16,
+      "description": "Andon light, written by the MES: OFF, RED, AMBER, BLUE or WHITE, with _FLASH once acknowledged"
+    },
+    {
+      "id": "Filler_Mes_GoodCount",
+      "name": "FILLER01.Mes.GoodCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "expr",
+        "expr": "Filler_ProdProcessedCount - Filler_ProdDefectiveCount"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/GoodCount"
+      },
+      "unit": "Bottles",
+      "description": "Good units: ProdProcessedCount minus ProdDefectiveCount"
+    },
+    {
+      "id": "Filler_Mes_Heartbeat",
+      "name": "FILLER01.Mes.Heartbeat",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 1,
+        "rollover": 2147483647
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/FILLER01/Mes/Heartbeat"
+      },
+      "description": "Counts up once a second while the controller runs"
+    },
+    {
+      "id": "Capper_Mes_OrderNumber",
+      "name": "CAPPER01.Mes.OrderNumber",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes/OrderNumber"
+      },
+      "writable": true,
+      "maxLength": 32,
+      "description": "Order number, written by the MES"
+    },
+    {
+      "id": "Capper_Mes_OrderProduct",
+      "name": "CAPPER01.Mes.OrderProduct",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes/OrderProduct"
+      },
+      "writable": true,
+      "maxLength": 32,
+      "description": "Product code of the order, written by the MES"
+    },
+    {
+      "id": "Capper_Mes_OrderIdealCycleTime",
+      "name": "CAPPER01.Mes.OrderIdealCycleTime",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0.2
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes/OrderIdealCycleTime"
+      },
+      "writable": true,
+      "unit": "s",
+      "decimals": 2,
+      "description": "Ideal seconds per unit for the order, written by the MES"
+    },
+    {
+      "id": "Capper_Mes_OrderReq",
+      "name": "CAPPER01.Mes.OrderReq",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes/OrderReq"
+      },
+      "writable": true,
+      "description": "Order download request: the MES writes the order, then sets this"
+    },
+    {
+      "id": "Capper_Mes_OrderAck",
+      "name": "CAPPER01.Mes.OrderAck",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "Capper_Mes_OrderReq && Capper_Mes_OrderNumber != ''"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes/OrderAck"
+      },
+      "description": "The machine took the order: true while OrderReq is set and the order has a number"
+    },
+    {
+      "id": "Capper_Mes_AndonLight",
+      "name": "CAPPER01.Mes.AndonLight",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "OFF"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes/AndonLight"
+      },
+      "writable": true,
+      "maxLength": 16,
+      "description": "Andon light, written by the MES: OFF, RED, AMBER, BLUE or WHITE, with _FLASH once acknowledged"
+    },
+    {
+      "id": "Capper_Mes_GoodCount",
+      "name": "CAPPER01.Mes.GoodCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "expr",
+        "expr": "Capper_ProdProcessedCount - Capper_ProdDefectiveCount"
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes/GoodCount"
+      },
+      "unit": "Bottles",
+      "description": "Good units: ProdProcessedCount minus ProdDefectiveCount"
+    },
+    {
+      "id": "Capper_Mes_Heartbeat",
+      "name": "CAPPER01.Mes.Heartbeat",
+      "dataType": "int32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 1,
+        "rollover": 2147483647
+      },
+      "address": {
+        "path": "AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes/Heartbeat"
+      },
+      "description": "Counts up once a second while the controller runs"
+    },
+    {
       "id": "Filler_BowlLevel",
       "name": "FILLER01.BowlLevel",
       "dataType": "float32",

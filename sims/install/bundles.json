@@ -7,6 +7,11 @@
       "description": "Everything the Fuuz Bootcamp 301 integration courses use: labels, OEE, ERP push and pull, historian, PLC read and write, MQTT mapping, notifications and store and forward."
     },
     {
+      "id": "mes-developer",
+      "title": "MES developer course",
+      "description": "Everything the Fuuz MES developer course uses: a PackML filling line with an MES interface, a brownfield ControlLogix, a Siemens S7 packaging line to wire on the Line Setup page, and SAP S/4HANA for orders and confirmations."
+    },
+    {
       "id": "discrete",
       "title": "Discrete manufacturing and MES",
       "description": "Machining, robots, fastening, assembly and an MES: jobs, counts, OEE and traceability on a discrete line."
