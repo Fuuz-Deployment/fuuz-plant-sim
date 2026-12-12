@@ -20,6 +20,8 @@
 #   install.sh --update-gateway            pull the latest Fuuz gateway (it never updates itself in Docker)
 #   install.sh --status                    what is installed and running
 #   install.sh --list                      the simulators you can install
+#   install.sh --desktop-shortcuts         add desktop shortcuts to the launch panel and the gateway (asked the first
+#                                          time; --no-desktop-shortcuts removes them). Remembered
 #   install.sh enip-logix --port 8080      the launch panel's port (default 7990, asked the first time): the one web port
 #                                          every simulator's page is reachable on (http://localhost:<port>/probe/<UI port>/)
 #   install.sh --remote-access             open the simulators, the gateway and the panel to other computers (a Fuuz
@@ -42,7 +44,7 @@ set -euo pipefail
 
 BASE_URL="${FUUZ_SIMS_BASE_URL:-https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download}"
 ROOT="${FUUZ_SIMS_HOME:-$HOME/.fuuz-sims}"
-SIM="" BUNDLE="" ACCESS="" PORT_ARG="" NO_PANEL=0 PANEL_COMPOSE_FILE="" ACTION=install REMOVE_DATA=0 REMOVE_IMAGES=0 YES=0 NO_BROWSER=0 COMPOSE_FILE="" GATEWAY_COMPOSE_FILE="" BROKER_COMPOSE_FILE=""
+SIM="" BUNDLE="" ACCESS="" PORT_ARG="" SHORTCUTS_ARG="" NO_PANEL=0 PANEL_COMPOSE_FILE="" ACTION=install REMOVE_DATA=0 REMOVE_IMAGES=0 YES=0 NO_BROWSER=0 COMPOSE_FILE="" GATEWAY_COMPOSE_FILE="" BROKER_COMPOSE_FILE=""
 
 # ── the simulators: id|title|ui port|host ports ───────────────────────────────────────────────
 SIMS="ai-datacenter|AI data center (GB200 NVL72 pod)|7081|7081 5581 9481 9491 8481 6881|||
@@ -116,6 +118,8 @@ while [ $# -gt 0 ]; do
     --port) PORT_ARG="${2:-}"; shift;;
     --remote-access) ACCESS=remote;;
     --local-only) ACCESS=local;;
+    --desktop-shortcuts) SHORTCUTS_ARG=1;;
+    --no-desktop-shortcuts) SHORTCUTS_ARG=0;;
     -*) fail "unknown option $1";;
     *) SIM="$1";;
   esac
@@ -132,7 +136,45 @@ case "$PANEL_PORT" in ''|*[!0-9]*) fail "--port: a port number (1024-65535), not
 printf '%s' "$SIMS_BIND" | grep -Eq '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' || fail "SIMS_BIND must be an IPv4 address (127.0.0.1, or 0.0.0.0 for every interface), not '$SIMS_BIND'"
 PANEL_URL="http://localhost:$PANEL_PORT/#/launch"
 export SIMS_BIND PANEL_PORT
-save_settings() { mkdir -p "$ROOT" && printf '# written by install.sh: --port, --remote-access / --local-only\nPANEL_PORT=%s\nSIMS_BIND=%s\n' "$PANEL_PORT" "$SIMS_BIND" > "$SETTINGS"; }
+DESKTOP_SHORTCUTS="${SHORTCUTS_ARG:-$(saved DESKTOP_SHORTCUTS)}"   # 1 add, 0 none, empty: not asked yet
+save_settings() { mkdir -p "$ROOT" && printf '# written by install.sh: --port, --remote-access / --local-only, --desktop-shortcuts\nPANEL_PORT=%s\nSIMS_BIND=%s\n%s' "$PANEL_PORT" "$SIMS_BIND" "${DESKTOP_SHORTCUTS:+DESKTOP_SHORTCUTS=$DESKTOP_SHORTCUTS
+}" > "$SETTINGS"; }
+# ── desktop shortcuts to the launch panel and the gateway (asked once; --desktop-shortcuts / --no-desktop-shortcuts) ──
+# macOS: .webloc files on the Desktop. Linux: .desktop launchers on the desktop and in the applications menu
+# (~/.local/share/applications), marked trusted for GNOME. Both open the page in the default browser.
+SC_PANEL='Factory Simulation Suite' SC_GATEWAY='Fuuz Gateway (sims-gateway)'
+desktop_dir() { if [ "$OS" = Linux ] && command -v xdg-user-dir >/dev/null 2>&1; then xdg-user-dir DESKTOP; else printf '%s\n' "$HOME/Desktop"; fi; }
+shortcut_files() {  # every file a shortcut named $1 may have, one per line
+  local d; d="$(desktop_dir)"
+  if [ "$OS" = Darwin ]; then printf '%s\n' "$d/$1.webloc"
+  else printf '%s\n' "$d/fuuz-sims-$2.desktop" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/fuuz-sims-$2.desktop"; fi
+}
+add_shortcut() {  # add_shortcut <name> <key> <url> <comment>
+  local d f; d="$(desktop_dir)"
+  if [ "$OS" = Darwin ]; then
+    [ -d "$d" ] || return 0
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>URL</key>\n\t<string>%s</string>\n</dict>\n</plist>\n' "$3" > "$d/$1.webloc"
+    return 0
+  fi
+  while IFS= read -r f; do
+    [ -d "$(dirname "$f")" ] || { case "$f" in */applications/*) mkdir -p "$(dirname "$f")";; *) continue;; esac; }
+    printf '[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nExec=xdg-open "%s"\nIcon=web-browser\nTerminal=false\nCategories=Development;\n' "$1" "$4" "$3" > "$f"
+    chmod +x "$f"
+    command -v gio >/dev/null 2>&1 && gio set "$f" metadata::trusted true >/dev/null 2>&1 || true
+  done < <(shortcut_files "$1" "$2")
+}
+remove_shortcut() {  # remove_shortcut <name> <key>
+  local f
+  while IFS= read -r f; do rm -f "$f"; done < <(shortcut_files "$1" "$2")
+}
+sync_shortcuts() {  # after an install: add (or, when turned off, remove) the two shortcuts
+  case "$DESKTOP_SHORTCUTS" in
+    1) [ -d "$ROOT/panel" ] && add_shortcut "$SC_PANEL" panel "$PANEL_URL" 'Fuuz simulators: install, start, stop and update them'
+       [ -d "$ROOT/gateway" ] && add_shortcut "$SC_GATEWAY" gateway "$GW_URL" 'The Fuuz gateway the simulators share: pair it and see its devices'
+       ok "desktop shortcuts: $SC_PANEL, $SC_GATEWAY";;
+    0) remove_shortcut "$SC_PANEL" panel; remove_shortcut "$SC_GATEWAY" gateway;;
+  esac; true
+}
 access_note() { if [ "$SIMS_BIND" = 127.0.0.1 ]; then say '    Network: this computer only (127.0.0.1). --remote-access opens the simulators to other computers.'
   else warn "Network: remote access is on: the simulators, the gateway and the panel answer other computers on $SIMS_BIND (--local-only closes them)."
     warn 'Anyone who reaches this computer can then change the simulators. The panel answers other computers only with PANEL_ALLOWED_HOSTS and PANEL_TOKEN set.'; fi; }
@@ -183,7 +225,7 @@ if [ "$ACTION" = install ] && [ -n "$BUNDLE" ]; then
   done
 fi
 # --remote-access / --local-only / --port with nothing to install: apply them to what is installed
-[ "$ACTION" = install ] && [ -z "$SIM" ] && { [ -n "$ACCESS" ] || [ -n "$PORT_ARG" ]; } && ACTION=access
+[ "$ACTION" = install ] && [ -z "$SIM" ] && { [ -n "$ACCESS" ] || [ -n "$PORT_ARG" ] || [ -n "$SHORTCUTS_ARG" ]; } && ACTION=access
 [ "$ACTION" = install ] && [ -z "$SIM" ] && pick
 case "$ACTION" in install|uninstall|reset|wipe-data)
   [ -n "$SIM" ] || { say "Which simulator? install.sh <name>. --list shows them."; exit 2; }
@@ -403,6 +445,7 @@ remove_project() {
   else say '    The simulator settings are kept (Docker volumes). --remove-data deletes them.'; fi
   if [ "$REMOVE_IMAGES" = 1 ]; then f="$(printf '%s\n' "$imgs" | remove_images)"; ok "images removed ($(size "$f") freed)"; fi
   rm -rf "$P_DIR"
+  case "$P_ID" in panel) remove_shortcut "$SC_PANEL" panel;; gateway) remove_shortcut "$SC_GATEWAY" gateway;; esac; true
 }
 
 case "$ACTION" in
@@ -418,6 +461,7 @@ case "$ACTION" in
       ensure_network
       start_project
     done
+    sync_shortcuts                   # a new panel port, or --desktop-shortcuts / --no-desktop-shortcuts alone
     access_note
     say "    Launch panel: $PANEL_URL"
     exit 0;;
@@ -538,6 +582,10 @@ if [ "$FIRST_RUN" = 1 ] && [ "$YES" = 0 ] && [ -r /dev/tty ] && [ -z "$PORT_ARG"
   ask 'Allow remote access?' n && SIMS_BIND=0.0.0.0
   export SIMS_BIND PANEL_PORT
 fi
+if [ -z "$DESKTOP_SHORTCUTS" ] && [ "$YES" = 0 ] && [ -r /dev/tty ]; then
+  step 'Shortcuts'
+  ask 'Add desktop shortcuts to the launch panel and the Fuuz gateway?' && DESKTOP_SHORTCUTS=1 || DESKTOP_SHORTCUTS=0
+fi
 save_settings
 
 # ── 1. this computer ───────────────────────────────────────────────────────────────────────────
@@ -639,6 +687,8 @@ if [ "$NO_PANEL" = 0 ] || [ "$SIM" = panel ]; then
   fi
   if [ "$PANEL_OK" = 1 ]; then wait_http "$P_HEALTH" 'the launch panel' 30 && ok "launch panel: $PANEL_URL" || { warn "The launch panel did not answer. See: docker compose -p $P_NAME logs"; PANEL_OK=0; }; fi
 fi
+
+sync_shortcuts
 
 if [ "$SIM" = panel ]; then
   [ "$PANEL_OK" = 1 ] || fail 'The launch panel did not start.'

@@ -59,6 +59,7 @@ Nothing here signs in to Fuuz or holds a token: the password goes to the gateway
 | `-List` | `--list` | the simulators and bundles of the release |
 | `-Port <port>` | `--port <port>` | the launch panel's port (default 7990; the first install asks). Remembered |
 | `-RemoteAccess` | `--remote-access` | open every port to other computers (`SIMS_BIND=0.0.0.0`): see **Network** below. Remembered; alone, it re-applies everything installed |
+| `-DesktopShortcuts` / `-NoDesktopShortcuts` | `--desktop-shortcuts` / `--no-desktop-shortcuts` | add (or remove) desktop shortcuts to the launch panel and the gateway. The first install asks; the answer is remembered. Windows: `.url` files on the Desktop; macOS: `.webloc` files on the Desktop; Linux: `.desktop` launchers on the desktop and in the applications menu. Alone, it applies to what is installed |
 | `-LocalOnly` | `--local-only` | back to this computer only (the default). Remembered; alone, it re-applies everything installed |
 
 Also: `-Yes` / `--yes` (unattended), `-NoBrowser` / `--no-browser`, and for testing `-ComposeFile`,
