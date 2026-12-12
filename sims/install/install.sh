@@ -232,8 +232,12 @@ fi
 [ "$ACTION" = install ] && [ -z "$SIM" ] && pick
 case "$ACTION" in install|uninstall|reset|wipe-data)
   [ -n "$SIM" ] || { say "Which simulator? install.sh <name>. --list shows them."; exit 2; }
-  if [ "$ACTION" = install ] && [ "${SIM#*,}" != "$SIM" ]; then
-    for id in $(printf '%s' "$SIM" | tr ',' ' '); do [ -n "$(sim_line "$id")" ] || { say "Unknown simulator '$id'. --list shows them."; exit 2; }; done
+  if [ "${SIM#*,}" != "$SIM" ]; then
+    # a list holds simulators; an uninstall list may also name the gateway, panel and broker
+    for id in $(printf '%s' "$SIM" | tr ',' ' '); do
+      [ -n "$(sim_line "$id")" ] || { [ "$ACTION" = uninstall ] && case "$id" in gateway|panel|broker) true;; *) false;; esac; } \
+        || { say "Unknown simulator '$id'. --list shows them."; exit 2; }
+    done
   elif [ "$SIM" != gateway ] && [ "$SIM" != panel ] && [ "$SIM" != all ] && ! { [ "$SIM" = broker ] && [ "$ACTION" != install ]; } && [ -z "$(sim_line "$SIM")" ]; then
     say "Unknown simulator '$SIM'. --list shows them."; exit 2
   fi
@@ -517,8 +521,14 @@ case "$ACTION" in
 
   uninstall)
     if find_engine; then
-      ids="$SIM"; [ "$SIM" = all ] && ids="$(leftover) broker panel gateway"
-      [ "$SIM" = gateway ] && [ -n "$(installed)" ] && warn "Simulators still use the gateway: $(installed | tr '\n' ' ')- they keep running but cannot reach Fuuz."
+      # a list: its simulators first, then the gateway, panel or broker it names
+      ids=""; shared=""
+      for id in $(printf '%s' "$SIM" | tr ',' '\n' | awk 'NF && !seen[$0]++'); do
+        if [ -n "$(sim_line "$id")" ]; then ids="$ids $id"; else shared="$shared $id"; fi
+      done
+      ids="${ids# }$shared"; [ "$SIM" = all ] && ids="$(leftover) broker panel gateway"
+      still="$(installed | while read -r i; do case " $ids " in *" $i "*) ;; *) printf '%s ' "$i";; esac; done)"
+      if [ "$SIM" != all ] && [ -n "$still" ]; then case " $ids " in *" gateway "*) warn "Simulators still use the gateway: $still- they keep running but cannot reach Fuuz.";; esac; fi
       for id in $ids; do
         use_project "$id"
         # the shared projects too when only their volumes are left (an earlier uninstall kept the data): --remove-data deletes them
@@ -526,14 +536,16 @@ case "$ACTION" in
           || { [ "$REMOVE_DATA" = 1 ] && [ -n "$($DOCKER volume ls -q --filter "$P_LABEL")" ]; }; then remove_project; fi
       done
       # a simulator's uninstall leaves the broker if no other installed simulator needs it, so remove it too
-      if [ -n "$(sim_line "$SIM")" ] && [ -d "$ROOT/broker" ] && ! needed | grep -qx broker; then use_project broker; remove_project; fi
+      if [ "$SIM" != all ] && [ -d "$ROOT/broker" ] && ! needed | grep -qx broker; then
+        for id in $ids; do [ -n "$(sim_line "$id")" ] && { use_project broker; remove_project; break; }; done
+      fi
       [ "$SIM" = all ] && [ "$REMOVE_IMAGES" = 0 ] && say '    The images are kept (faster to reinstall). --remove-images deletes them.'
     else warn 'Docker is not running: nothing to stop'; fi
     ok 'removed'; exit 0;;
 
   reset)
     need_docker
-    ids="$SIM"; [ "$SIM" = all ] && ids="$(installed)"
+    ids="$(printf '%s' "$SIM" | tr ',' ' ')"; [ "$SIM" = all ] && ids="$(installed)"
     if [ "$SIM" = gateway ]; then ask 'Reset the gateway? This deletes its pairing, queue and proxy settings; pair it again in Fuuz afterwards.' n || exit 0; fi
     for id in $ids; do
       use_project "$id"
@@ -550,7 +562,7 @@ case "$ACTION" in
 
   wipe-data)  # empty a simulator's database (when it has grown too big); its settings are kept
     need_docker
-    ids="$SIM"; [ "$SIM" = all ] && ids="$(installed)"
+    ids="$(printf '%s' "$SIM" | tr ',' ' ')"; [ "$SIM" = all ] && ids="$(installed)"
     any=0
     for id in $ids; do
       use_project "$id"

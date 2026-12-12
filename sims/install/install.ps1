@@ -285,8 +285,9 @@ if ($Action -eq 'install' -and -not $Sim) { $Sim = Select-Sims }
 if ($Action -in 'install', 'uninstall', 'reset', 'wipe-data') {
   if (-not $Sim) { Say 'Which simulator? Run with -Sim <name>. -List shows them.'; exit 2 }
   if ($Action -eq 'wipe-data' -and $Sim -in 'gateway', 'broker', 'panel') { Say "-WipeData is for a simulator (or all). The gateway's queue is in its console: $Sim keeps no database."; exit 2 }
-  if ($Action -eq 'install' -and $Sim -match ',') {
-    $bad = @($Sim -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $Sims.Contains($_) })
+  if ($Sim -match ',') {
+    # a list holds simulators; an uninstall list may also name the gateway, panel and broker
+    $bad = @($Sim -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $Sims.Contains($_) -and -not ($Action -eq 'uninstall' -and $_ -in 'gateway', 'panel', 'broker') })
     if ($bad.Count) { Say "Unknown simulator '$($bad -join "', '")'. -List shows them."; exit 2 }
   } else {
     $ok = $Sims.Contains($Sim) -or $Sim -eq 'all' -or $Sim -eq 'gateway' -or $Sim -eq 'panel' -or ($Sim -eq 'broker' -and $Action -ne 'install')
@@ -654,16 +655,18 @@ if ($Action -eq 'update-gateway') {
 if ($Action -eq 'uninstall') {
   if (-not (Test-DockerEngine)) { Warn 'Docker is not running: nothing to stop' }
   else {
-    $ids = if ($Sim -eq 'all') { @(Get-Leftover $RemoveData.IsPresent) + @(Get-Shared) } else { @($Sim) }
-    if ($Sim -eq 'gateway' -and (Get-Installed).Count) { Warn "Simulators still use the gateway: $((Get-Installed) -join ', '). They keep running but cannot reach Fuuz." }
-    if ($Sim -eq 'broker' -and (Get-Needed) -contains 'broker') { Warn 'Installed simulators still publish to the broker; they keep running but their MQTT data stops.' }
+    $ids = if ($Sim -eq 'all') { @(Get-Leftover $RemoveData.IsPresent) + @(Get-Shared) }
+           else { $l = @($Sim -split ',' | Select-Object -Unique); @($l | Where-Object { $Sims.Contains($_) }) + @($l | Where-Object { -not $Sims.Contains($_) }) }
+    $still = @(Get-Installed | Where-Object { $ids -notcontains $_ })
+    if ($Sim -ne 'all' -and $ids -contains 'gateway' -and $still.Count) { Warn "Simulators still use the gateway: $($still -join ', '). They keep running but cannot reach Fuuz." }
+    if ($Sim -ne 'all' -and $ids -contains 'broker' -and @($still | Where-Object { $Sims[$_].Needs }).Count) { Warn 'Installed simulators still publish to the broker; they keep running but their MQTT data stops.' }
     foreach ($id in $ids) {
       $p = Get-Project $id
       $there = (Test-Path $p.Dir) -or @(& docker ps -aq --filter (Get-Label $p)).Count -or ($RemoveData -and @(& docker volume ls -q --filter (Get-Label $p)).Count)
       if ($there -or $Sim -ne 'all' -or $Sims.Contains($id)) { Remove-Project $p $RemoveData.IsPresent $RemoveImages.IsPresent }
     }
     # a simulator's uninstall leaves the broker if no other installed simulator needs it, so remove it too
-    if ($Sims.Contains($Sim) -and $Sims[$Sim].Needs -and (Get-Needed) -notcontains 'broker' -and (Test-Path (Get-Project 'broker').Dir)) {
+    if ($Sim -ne 'all' -and @($ids | Where-Object { $Sims.Contains($_) -and $Sims[$_].Needs }).Count -and (Get-Needed) -notcontains 'broker' -and (Test-Path (Get-Project 'broker').Dir)) {
       Remove-Project (Get-Project 'broker') $RemoveData.IsPresent $RemoveImages.IsPresent
     }
     if (-not $RemoveImages -and $Sim -eq 'all') { Say '    The images are kept (faster to reinstall). -RemoveImages deletes them.' }
@@ -675,7 +678,7 @@ if ($Action -eq 'uninstall') {
 # ── reset ──────────────────────────────────────────────────────────────────────────────────────
 if ($Action -eq 'reset') {
   Need-Docker
-  $ids = if ($Sim -eq 'all') { @(Get-Installed) } else { @($Sim) }
+  $ids = if ($Sim -eq 'all') { @(Get-Installed) } else { @($Sim -split ',' | Select-Object -Unique) }
   if ($Sim -eq 'gateway' -and -not (Ask 'Reset the gateway? This deletes its pairing, queue and proxy settings; pair it again in Fuuz afterwards.' $false)) { Done }
   foreach ($id in $ids) {
     $p = Get-Project $id
@@ -695,7 +698,7 @@ if ($Action -eq 'reset') {
 # ── wipe a simulator's database (when it has grown too big) ────────────────────────────────────
 if ($Action -eq 'wipe-data') {
   Need-Docker
-  $ids = if ($Sim -eq 'all') { @(Get-Installed) } else { @($Sim) }
+  $ids = if ($Sim -eq 'all') { @(Get-Installed) } else { @($Sim -split ',' | Select-Object -Unique) }
   $any = $false
   foreach ($id in $ids) {
     $p = Get-Project $id
