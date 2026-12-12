@@ -187,9 +187,11 @@ access_note() { if [ "$SIMS_BIND" = 127.0.0.1 ]; then say '    Network: this com
 sim_line() { printf '%s\n' "$SIMS" | grep "^$1|" || true; }
 # The Fuuz Marketplace's approved simulators. Each lives in its own repo (MARKET_OWNER/factory-sim-<name>, also its
 # listing id); the listing's latest approved tag is the version, and that release's sim.txt (made by the SDK's
-# fuuz-sim-build) describes it: id|title|ui|ports|needs|health|open|version|compose sha256|bundles. An approved simulator
-# replaces the release table's line of the same id, and gets two more fields there: |<its release URL>|<compose sha256>,
-# so its compose file comes from its own release. Bundles follow what each simulator's sim.txt names.
+# fuuz-sim-build) describes it: id|title|ui|ports|needs|health|open|version|compose sha256|bundles|commit. The commit
+# must be the one the listing's record says Fuuz approved for that version, so a release changed after approval is
+# skipped. An approved simulator replaces the release table's line of the same id, and gets two more fields there:
+# |<its release URL>|<compose sha256>, so its compose file comes from its own release (the compose pins its image by
+# digest). Bundles follow what each simulator's sim.txt names.
 market_listings() {   # the listings JSON on stdin -> "<listing id> <tag>" for factory-sim-* listings at a vX.Y.Z tag
   tr '{' '\n' | awk '
     /^[[:space:]]*$/ { next }
@@ -198,15 +200,23 @@ market_listings() {   # the listings JSON on stdin -> "<listing id> <tag>" for f
         t = $0; sub(/^[[:space:]]*"tag"[[:space:]]*:[[:space:]]*"/, "", t); sub(/".*/, "", t); print cur, t; cur = "" }
       prev = $0 }'
 }
+approved_commit() {   # <listing id> <tag> -> the commit the listing's record says Fuuz approved for that tag
+  curl -fsSL -m 20 "$MARKET/api/listings/$1" 2>/dev/null | tr ',{}' '\n\n\n' | awk -v want="$2" '
+    /^[[:space:]]*"tag"[[:space:]]*:/ { t = $0; sub(/^[[:space:]]*"tag"[[:space:]]*:[[:space:]]*"/, "", t); sub(/".*/, "", t); cur = t }
+    /^[[:space:]]*"commit"[[:space:]]*:[[:space:]]*"[0-9a-f]{40}"/ { if (cur == want) { c = $0; sub(/^[[:space:]]*"commit"[[:space:]]*:[[:space:]]*"/, "", c); sub(/".*/, "", c); print c; exit } }'
+}
 market_sims() {
   [ -n "$MARKET" ] || return 0
-  local js lid tag base line id ver sha bundles b
+  local js lid tag base line id ver sha bundles commit b
   js="$(curl -fsSL -m 20 "$MARKET/api/listings" 2>/dev/null)" || return 0
   while read -r lid tag; do
     base="https://github.com/$MARKET_OWNER/$lid/releases/download/$tag"
     line="$(curl -fsSL -m 20 "$base/sim.txt" 2>/dev/null | head -1 | tr -d '\r')" || continue   # no sim.txt: a package-only release
-    IFS='|' read -r id _ _ _ _ _ _ ver sha bundles <<<"$line"
+    IFS='|' read -r id _ _ _ _ _ _ ver sha bundles commit <<<"$line"
     printf '%s' "$id" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' && [ "v$ver" = "$tag" ] && printf '%s' "$sha" | grep -Eq '^[0-9a-f]{64}$' || continue
+    if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$' || [ "$commit" != "$(approved_commit "$lid" "$tag")" ]; then
+      warn "$lid $tag: its release is not the commit Fuuz approved, so it is skipped"; continue
+    fi
     SIMS="$(printf '%s\n' "$SIMS" | grep -v "^$id|" || true)
 $(printf '%s' "$line" | cut -d'|' -f1-7)|$base|$sha"
     BUNDLES="$(printf '%s\n' "$BUNDLES" | awk -F'|' -v id="$id" -v want=" $bundles " 'BEGIN { OFS = "|" } NF >= 3 {

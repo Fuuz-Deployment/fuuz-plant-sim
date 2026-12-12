@@ -13,6 +13,7 @@ test('imageVersion reads a release tag and ignores latest and digests', () => {
   assert.equal(imageVersion('ghcr.io/fuuz-deployment/plant-sim-enip-logix:0.3.0'), '0.3.0');
   assert.equal(imageVersion('localhost:5000/plant-sim-x:v0.3.1'), '0.3.1');
   assert.equal(imageVersion('localhost:5000/plant-sim-x:latest'), null);
+  assert.equal(imageVersion(`ghcr.io/fuuz-deployment/plant-sim-x:1.4.0@sha256:${'e'.repeat(64)}`), '1.4.0');
   assert.equal(imageVersion('eclipse-mosquitto'), null);
 });
 
@@ -283,11 +284,12 @@ import { checkSim, marketSims, mergeCatalog } from '../market.mjs';
 
 const MARKET = 'https://market.test';
 const REL = 'https://github.com/Fuuz-Deployment/factory-sim-a/releases/download/v1.2.0';
-const A_COMPOSE = 'name: fuuz-sim-a\nservices:\n  a:\n    image: ghcr.io/fuuz-deployment/plant-sim-a:1.2.0\n';
+const A_COMMIT = 'a1'.repeat(20);
+const A_COMPOSE = `name: fuuz-sim-a\nservices:\n  a:\n    image: ghcr.io/fuuz-deployment/plant-sim-a:1.2.0@sha256:${'d'.repeat(64)}\n`;
 const A_SIM = {
   schemaVersion: 1, id: 'a', title: 'Sim A (OPC UA)', ui: 7001, ports: [7001, 4840], short: 'A', needs: [], bundles: ['x'], health: null, open: null,
-  version: '1.2.0', repo: 'https://github.com/Fuuz-Deployment/factory-sim-a', base: REL, upstream: '172.30.0.10:8080',
-  image: 'ghcr.io/fuuz-deployment/plant-sim-a:1.2.0', compose: { file: 'a.compose.yml', sha256: crypto.createHash('sha256').update(A_COMPOSE).digest('hex') },
+  version: '1.2.0', commit: A_COMMIT, repo: 'https://github.com/Fuuz-Deployment/factory-sim-a', base: REL, upstream: '172.30.0.10:8080',
+  image: `ghcr.io/fuuz-deployment/plant-sim-a:1.2.0@sha256:${'d'.repeat(64)}`, compose: { file: 'a.compose.yml', sha256: crypto.createHash('sha256').update(A_COMPOSE).digest('hex') },
   package: `${REL}/plant-sim-a-1.0.0.fuuz`, packageName: 'Plant Sim A'
 };
 const LISTINGS = { ok: true, listings: [
@@ -296,9 +298,10 @@ const LISTINGS = { ok: true, listings: [
   { id: 'si-units', latest: { tag: 'v1.0.0' } },                  /* not a simulator */
   { id: 'factory-sim-odd', latest: { tag: 'latest' } }            /* not a plain version */
 ] };
-const marketFetch = ({ sim = A_SIM, compose = A_COMPOSE, listings = LISTINGS, seen = [] } = {}) => async url => {
+const marketFetch = ({ sim = A_SIM, compose = A_COMPOSE, listings = LISTINGS, approved = A_COMMIT, seen = [] } = {}) => async url => {
   seen.push(url);
   if (url === `${MARKET}/api/listings`) { return { ok: true, status: 200, json: async () => structuredClone(listings) }; }
+  if (url === `${MARKET}/api/listings/factory-sim-a`) { return { ok: true, status: 200, json: async () => ({ ok: true, listing: { id: 'factory-sim-a', versions: [{ tag: 'v1.2.0', commit: approved }, { tag: 'v1.1.0', commit: 'f'.repeat(40) }] } }) }; }
   if (url === `${REL}/sim.json`) { return { ok: true, status: 200, json: async () => structuredClone(sim) }; }
   if (url === `${REL}/a.compose.yml`) { return { ok: true, status: 200, text: async () => compose }; }
   if (url.startsWith('https://')) { return { ok: false, status: 404, json: async () => ({}), text: async () => '' }; }
@@ -316,9 +319,20 @@ test('marketSims: approved factory-sim-* listings with a sim.json in their relea
   assert.deepEqual(await marketSims({ market: '' }), { sims: [], error: null, listings: 0 });
 });
 
+test('marketSims: a release built from another commit than the one Fuuz approved is refused', async () => {
+  const m = await marketSims({ market: MARKET, fetchImpl: marketFetch({ approved: 'b2'.repeat(20) }), cacheDir: tmp() });
+  assert.deepEqual(m.sims, []);
+  assert.match(m.error, /factory-sim-a: .*not the approved/);
+  const none = await marketSims({ market: MARKET, fetchImpl: marketFetch({ approved: null }), cacheDir: tmp() });
+  assert.match(none.error, /no approved commit/);
+});
+
 test('checkSim: a release can only describe itself', () => {
-  const ctx = { owner: 'Fuuz-Deployment', listing: 'factory-sim-a', version: '1.2.0' };
+  const ctx = { owner: 'Fuuz-Deployment', listing: 'factory-sim-a', version: '1.2.0', commit: A_COMMIT };
   assert.equal(checkSim(A_SIM, ctx).id, 'a');
+  assert.throws(() => checkSim({ ...A_SIM, commit: 'b2'.repeat(20) }, ctx), /not the approved/);
+  assert.throws(() => checkSim({ ...A_SIM, commit: undefined }, ctx), /not the approved/);
+  assert.throws(() => checkSim(A_SIM, { ...ctx, commit: null }), /no approved commit/);
   assert.throws(() => checkSim({ ...A_SIM, version: '1.3.0' }, ctx), /not the approved/);
   assert.throws(() => checkSim({ ...A_SIM, base: 'https://github.com/evil/x/releases/download/v1.2.0' }, ctx), /not this release/);
   assert.throws(() => checkSim({ ...A_SIM, id: '../x' }, ctx), /simulator id/);
@@ -327,8 +341,9 @@ test('checkSim: a release can only describe itself', () => {
 });
 
 test('mergeCatalog: an approved simulator replaces the suite\'s entry; bundles follow the descriptors', () => {
-  const c = mergeCatalog(CATALOG, [{ ...checkSim(A_SIM, { owner: 'Fuuz-Deployment', listing: 'factory-sim-a', version: '1.2.0' }), bundles: [] },
-    { ...checkSim({ ...A_SIM, id: 'n', compose: { ...A_SIM.compose, file: 'n.compose.yml' }, bundles: ['x'] }, { owner: 'Fuuz-Deployment', listing: 'factory-sim-a', version: '1.2.0' }) }]);
+  const ctx = { owner: 'Fuuz-Deployment', listing: 'factory-sim-a', version: '1.2.0', commit: A_COMMIT };
+  const c = mergeCatalog(CATALOG, [{ ...checkSim(A_SIM, ctx), bundles: [] },
+    { ...checkSim({ ...A_SIM, id: 'n', compose: { ...A_SIM.compose, file: 'n.compose.yml' }, bundles: ['x'] }, ctx) }]);
   assert.deepEqual(c.sims.map(s => [s.id, s.source]), [['a', 'marketplace'], ['b', 'suite'], ['c', 'suite'], ['n', 'marketplace']]);
   assert.deepEqual(c.bundles[0].sims, ['b', 'n'], 'a left bundle x in its new release; n joined it');
 });
