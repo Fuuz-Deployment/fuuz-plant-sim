@@ -1,0 +1,51 @@
+/* Fuuz printed read-document: Midnight header band in the marketplace cover style, light reading ground. Letter. */
+@page{size:Letter;margin:0}
+*{box-sizing:border-box;margin:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:400 9.6pt/1.42 Inter,sans-serif;color:#05050D;background:#fff}
+.page{width:8.5in;height:11in;position:relative;overflow:hidden;page-break-after:always;display:flex;flex-direction:column}
+.page:last-child{page-break-after:auto}
+.band{position:relative;background:radial-gradient(ellipse 520px 300px at 640px 120px,#2a1a7a 0%,#1a1150 40%,#0b0926 75%,#07061a 100%);color:#fff;padding:.34in .55in .28in;overflow:hidden;flex:none}
+.band svg.cubes{position:absolute;right:-10px;top:-14px;height:calc(100% + 28px);width:auto;opacity:.95}
+.band .logo{height:20px;display:block;margin-bottom:.16in}
+.band .logo svg{height:20px;width:auto;display:block}
+.band .eb{display:flex;align-items:center;gap:10px;font:700 8.5pt/1 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#F9BF33;margin-bottom:8px}
+.band .eb:before{content:"";width:28px;height:2.5px;border-radius:2px;background:#F9BF33}
+.band h1{font:700 23pt/1.08 'Space Grotesk',Inter,sans-serif;letter-spacing:-.02em;max-width:4.9in;position:relative}
+.band h1 em{font-style:normal;color:#8F74FF}
+.band p{color:#D9D9E0;max-width:4.6in;margin-top:7px;font-size:9.6pt;position:relative}
+.band .bar,.foot .bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,#4E25E2,#5779D2 50%,#4BF486)}
+.body{padding:.2in .55in .05in;flex:1;display:flex;flex-direction:column;gap:.12in;min-height:0}
+.slim{background:#07061a;color:#fff;padding:.2in .55in .18in;position:relative;flex:none;display:flex;justify-content:space-between;align-items:center}
+.slim .logo svg{height:15px;width:auto;display:block}
+.slim span{font:700 8pt/1 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#B3B2C1}
+h2{font:700 12.5pt/1.2 'Space Grotesk',Inter,sans-serif;letter-spacing:-.015em;margin-bottom:5px}
+h2 em{font-style:normal;color:#4E25E2}
+h3{font:500 10pt/1.25 'Space Grotesk',Inter,sans-serif;margin-bottom:3px}
+h3 em{font-style:normal;color:#4E25E2}
+.card p{font-size:8.8pt;line-height:1.38}
+p+p{margin-top:5px}
+b{font-weight:700}
+code{font:9pt/1.3 'JetBrains Mono',ui-monospace,monospace;background:#F2EEFE;border-radius:4px;padding:0 3px}
+a{color:#4E25E2;text-decoration:none}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:.2in}
+.cols3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.14in}
+.card{background:#F2F1F7;border-radius:10px;padding:10px 12px}
+.card .k{font:700 7.5pt/1 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#4E25E2;margin-bottom:5px}
+ol.steps{list-style:none;padding:0;counter-reset:s;display:grid;gap:6px}
+ol.steps li{counter-increment:s;padding-left:26px;position:relative}
+ol.steps li:before{content:counter(s);position:absolute;left:0;top:0;width:18px;height:18px;border-radius:50%;background:#4E25E2;color:#fff;font:700 8.5pt/18px 'Space Grotesk',sans-serif;text-align:center}
+ul.tight{padding-left:1.1em}
+ul.tight li{margin:2px 0}
+table{width:100%;border-collapse:collapse;font-size:8.3pt;line-height:1.28}
+th{font:700 7.5pt/1.2 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#423F63;text-align:left;padding:5px 6px;border-bottom:1.5px solid #05050D}
+td{padding:3.4px 6px;border-bottom:1px solid #D9D9E0;vertical-align:top}
+tr.grp td{background:#F2EEFE;font:700 7.5pt/1.2 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#4E25E2;padding:4px 6px}
+td.n{white-space:nowrap}
+.pill{display:inline-block;font:700 7pt/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;border-radius:99px;padding:3px 7px;white-space:nowrap}
+.pill.ok{background:#DDF9E8;color:#1E7A47}
+.pill.wip{background:#FEF3D6;color:#8A6100}
+.pill.no{background:#ECEBF2;color:#423F63}
+.muted{color:#686582}
+.note{font-size:9pt;color:#423F63}
+.foot{flex:none;position:relative;padding:.08in .55in .18in;font-size:8pt;color:#686582;display:flex;justify-content:space-between}
