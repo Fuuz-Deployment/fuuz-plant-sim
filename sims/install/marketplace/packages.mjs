@@ -32,6 +32,8 @@ const SUITE_LISTING = 'factory-simulation-suite';
 const MIN_FUUZ = '2026.12.0';
 
 const catalog = JSON.parse(fs.readFileSync(path.join(dist, 'catalog.json'), 'utf8'));
+/* simulators that release from their own repo: that repo owns its listing files, so the suite never writes there */
+const moved = new Set(JSON.parse(fs.readFileSync(path.join(here, 'moved.json'), 'utf8')).sims);
 const readme = fs.readFileSync(path.join(here, 'README.md'), 'utf8');
 
 /* "What it is" and "Why use it" for each simulator, from the README's simulator table */
@@ -70,7 +72,7 @@ const list = process.argv.includes('--list');
 if (!list) { fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true }); }
 const made = [];
 for (const s of catalog.sims) {
-  if (!s.package) continue;
+  if (!s.package || moved.has(s.id)) continue;
   const asset = s.package.split('/').pop();                               // plant-sim-opc-ua-food-plant-1.3.2.fuuz
   const m = asset.match(/^plant-sim-(.+)-(\d+\.\d+\.\d+)\.fuuz$/);
   if (!m) throw new Error(`${s.id}: unexpected package asset name ${asset}`);

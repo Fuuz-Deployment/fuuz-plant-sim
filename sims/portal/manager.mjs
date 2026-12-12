@@ -9,9 +9,14 @@
 // base       where the release's files are (catalog.json, <sim>.compose.yml, broker.compose.yml): SIMS_RELEASE_BASE,
 //            the release the installer came from. catalog.json says which version is current: a simulator whose
 //            image tag is older is offered an update.
+// market     the Fuuz Marketplace (SIMS_MARKETPLACE, default https://marketplace.fuuz.com; empty = off): every approved
+//            factory-sim-* listing is a simulator released from its own repo, at the version Fuuz approved
+//            (market.mjs). It replaces the release catalog's entry of the same id, and its compose file comes from
+//            its own release. So new simulators and new versions of one need no new suite release.
 // dataDir    where the compose files of what this panel installed are kept (a volume)
 // run        (args, onLine) -> exit code of `docker <args>`; replaceable in tests
 import { composeViolations, sha256, SIM_ID } from './policy.mjs';
+import { marketSims, mergeCatalog } from './market.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -68,13 +73,14 @@ export function simState(containers = []) {
 }
 
 export function createManager({ base, dataDir = '/data', docker = 'docker', run, fetchImpl = globalThis.fetch, now = Date.now,
-  registries = String(process.env.SIMS_IMAGE_REGISTRY || 'ghcr.io/fuuz-deployment').split(',').map(x => x.trim()).filter(Boolean) } = {}) {
+  registries = String(process.env.SIMS_IMAGE_REGISTRY || 'ghcr.io/fuuz-deployment').split(',').map(x => x.trim()).filter(Boolean),
+  market = process.env.SIMS_MARKETPLACE ?? 'https://marketplace.fuuz.com', marketOwner = process.env.SIMS_MARKET_OWNER || 'Fuuz-Deployment' } = {}) {
   if (!base) { throw new Error('no release base URL (SIMS_RELEASE_BASE)'); }
   base = base.replace(/\/+$/, '');
   fs.mkdirSync(dataDir, { recursive: true });
   const jobs = [];
   let busy = false;
-  let cat = null, catAt = 0, catError = null;
+  let cat = null, catAt = 0, catError = null, suiteCat = null, market$ = null, marketError = null;
 
   const runDocker = run || ((args, onLine = () => {}) => new Promise(resolve => {
     const p = spawn(docker, args, { cwd: dataDir });
@@ -95,12 +101,23 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
       if (!Array.isArray(c.sims) || !c.version) { throw new Error('catalog.json has no sims or version'); }
       /* ids become folder and project names: anything that is not a plain id is not a simulator of ours */
       c.sims = c.sims.filter(x => x && typeof x.id === 'string' && SIM_ID.test(x.id));
-      cat = c; catAt = now(); catError = null;
+      suiteCat = c; catError = null;
       fs.writeFileSync(path.join(dataDir, 'catalog.json'), JSON.stringify(c));
     } catch (e) {
-      catError = e.message; catAt = now();
-      if (!cat) { try { cat = JSON.parse(fs.readFileSync(path.join(dataDir, 'catalog.json'), 'utf8')); } catch { /* none yet */ } }
+      catError = e.message;
+      if (!suiteCat) { try { suiteCat = JSON.parse(fs.readFileSync(path.join(dataDir, 'catalog.json'), 'utf8')); } catch { /* none yet */ } }
     }
+    /* the marketplace's approved simulators; the last good list (on disk too) when it can't be read */
+    try {
+      const m = await marketSims({ market, owner: marketOwner, fetchImpl, cacheDir: path.join(dataDir, 'market') });
+      market$ = m.sims; marketError = m.error;
+      fs.writeFileSync(path.join(dataDir, 'market.json'), JSON.stringify(m.sims));
+    } catch (e) {
+      marketError = e.message;
+      if (!market$) { try { market$ = JSON.parse(fs.readFileSync(path.join(dataDir, 'market.json'), 'utf8')); } catch { /* none yet */ } }
+    }
+    catAt = now();
+    cat = (suiteCat || market$?.length) ? mergeCatalog(suiteCat || { sims: [], bundles: [] }, market$ || []) : null;
     return cat;
   }
 
@@ -118,9 +135,9 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
       const st = simState(list);
       const versions = [...new Set(list.map(x => imageVersion(x.image)).filter(Boolean))];
       const installed = versions.sort(compareVersions)[0] || null;    /* the oldest, if a project mixes images */
-      const latest = imageVersion(s.image) || k.version;
+      const latest = s.version || imageVersion(s.image) || k.version;
       return {
-        id: s.id, title: s.title, ui: s.ui, ports: s.ports, bundles: s.bundles || [], needs: s.needs || [], open: s.open || null,
+        id: s.id, source: s.source || 'suite', listing: s.listing || null, title: s.title, ui: s.ui, ports: s.ports, bundles: s.bundles || [], needs: s.needs || [], open: s.open || null,
         installed: !!list.length, state: st?.state || null, health: st?.health || null, status: st?.status || null,
         version: installed, latest, update: !!(list.length && installed && latest && compareVersions(installed, latest) < 0),
         managedHere: fs.existsSync(path.join(dataDir, s.id, 'docker-compose.yml'))
@@ -133,6 +150,7 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
     if (shared.panel) { Object.assign(shared.panel, { version: panelNow, latest: panelLatest, update: !!(panelNow && panelLatest && compareVersions(panelNow, panelLatest) < 0) }); }
     return {
       release: { base, version: k?.version || null, source: k?.source || null, checkedAt: catAt ? new Date(catAt).toISOString() : null, error: catError },
+      marketplace: { url: market || null, sims: (k?.sims || []).filter(s => s.source === 'marketplace').length, error: marketError },
       docker: c.error ? { ok: false, error: c.error } : { ok: true },
       sims, bundles: k?.bundles || [], shared, updates: sims.filter(s => s.update).length,
       jobs: jobs.slice(-10).map(view)
@@ -142,11 +160,11 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
   /* a compose file of the release, checked before it replaces the one in use: its SHA-256 against the catalog's (when
      the release lists them), then what it asks Docker for (policy.mjs). A file that fails either is never written to
      `dest`, so the simulator's current compose file and containers stay as they are. */
-  async function download(file, dest, { job = null, k = null, p = 'fuuz-sim-check' } = {}) {
-    const r = await fetchImpl(`${base}/${file}`, { signal: AbortSignal.timeout(30000) });
-    if (!r.ok) { throw new Error(`${base}/${file}: HTTP ${r.status}`); }
+  async function download(file, dest, { job = null, k = null, p = 'fuuz-sim-check', from = base, sha = null } = {}) {
+    const r = await fetchImpl(`${from}/${file}`, { signal: AbortSignal.timeout(30000) });
+    if (!r.ok) { throw new Error(`${from}/${file}: HTTP ${r.status}`); }
     const text = await r.text();
-    const want = k?.files?.[file]?.sha256 || null;
+    const want = sha || k?.files?.[file]?.sha256 || null;
     if (want && sha256(text) !== String(want).toLowerCase()) { throw new Error(`${file} does not match the release's checksum (expected ${want}, got ${sha256(text)}): not installed`); }
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     const tmp = dest + '.download';
@@ -204,7 +222,9 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
   async function install(job, id, k) {
     const s = k.sims.find(x => x.id === id);
     const file = path.join(dataDir, id, 'docker-compose.yml');
-    await download(`${id}.compose.yml`, file, { job, k, p: project(id) });
+    /* a marketplace simulator's compose comes from its own release, checked against its sim.json */
+    if (s.source === 'marketplace') { await download(s.compose.file, file, { job, k, p: project(id), from: s.base, sha: s.compose.sha256 }); }
+    else { await download(`${id}.compose.yml`, file, { job, k, p: project(id) }); }
     await ensureNetwork(job);
     if ((s.needs || []).includes('broker')) { await startBroker(job); }
     const before = await projectImages(project(id));

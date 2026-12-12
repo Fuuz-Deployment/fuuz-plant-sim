@@ -277,3 +277,84 @@ test('catalog: entries whose id is not a plain simulator id are dropped', async 
   assert.deepEqual((await m.status()).sims.map(s => s.id), ['a', 'b', 'c']);
   await assert.rejects(m.enqueue('install', ['../../etc']), /must name simulators/);
 });
+
+/* ── the Fuuz Marketplace: approved factory-sim-* listings, each simulator released from its own repo ── */
+import { checkSim, marketSims, mergeCatalog } from '../market.mjs';
+
+const MARKET = 'https://market.test';
+const REL = 'https://github.com/Fuuz-Deployment/factory-sim-a/releases/download/v1.2.0';
+const A_COMPOSE = 'name: fuuz-sim-a\nservices:\n  a:\n    image: ghcr.io/fuuz-deployment/plant-sim-a:1.2.0\n';
+const A_SIM = {
+  schemaVersion: 1, id: 'a', title: 'Sim A (OPC UA)', ui: 7001, ports: [7001, 4840], short: 'A', needs: [], bundles: ['x'], health: null, open: null,
+  version: '1.2.0', repo: 'https://github.com/Fuuz-Deployment/factory-sim-a', base: REL, upstream: '172.30.0.10:8080',
+  image: 'ghcr.io/fuuz-deployment/plant-sim-a:1.2.0', compose: { file: 'a.compose.yml', sha256: crypto.createHash('sha256').update(A_COMPOSE).digest('hex') },
+  package: `${REL}/plant-sim-a-1.0.0.fuuz`, packageName: 'Plant Sim A'
+};
+const LISTINGS = { ok: true, listings: [
+  { id: 'factory-sim-a', latest: { tag: 'v1.2.0' } },
+  { id: 'factory-sim-pkg-only', latest: { tag: 'v1.0.0' } },     /* a package released before its simulator moved: no sim.json */
+  { id: 'si-units', latest: { tag: 'v1.0.0' } },                  /* not a simulator */
+  { id: 'factory-sim-odd', latest: { tag: 'latest' } }            /* not a plain version */
+] };
+const marketFetch = ({ sim = A_SIM, compose = A_COMPOSE, listings = LISTINGS, seen = [] } = {}) => async url => {
+  seen.push(url);
+  if (url === `${MARKET}/api/listings`) { return { ok: true, status: 200, json: async () => structuredClone(listings) }; }
+  if (url === `${REL}/sim.json`) { return { ok: true, status: 200, json: async () => structuredClone(sim) }; }
+  if (url === `${REL}/a.compose.yml`) { return { ok: true, status: 200, text: async () => compose }; }
+  if (url.startsWith('https://')) { return { ok: false, status: 404, json: async () => ({}), text: async () => '' }; }
+  return fakeFetch()(url);
+};
+
+test('marketSims: approved factory-sim-* listings with a sim.json in their release; checked; cached', async () => {
+  const dir = tmp(), seen = [];
+  const m = await marketSims({ market: MARKET, fetchImpl: marketFetch({ seen }), cacheDir: dir });
+  assert.deepEqual(m.sims.map(s => [s.id, s.version, s.source, s.listing]), [['a', '1.2.0', 'marketplace', 'factory-sim-a']]);
+  assert.equal(m.error, null);
+  assert.ok(!seen.some(u => u.includes('si-units') || u.includes('factory-sim-odd')), 'only factory-sim-* listings at vX.Y.Z are read');
+  const again = await marketSims({ market: MARKET, fetchImpl: async url => { if (url.endsWith('/api/listings')) { return { ok: true, status: 200, json: async () => LISTINGS }; } throw new Error('offline'); }, cacheDir: dir });
+  assert.equal(again.sims[0].id, 'a', 'a release\'s sim.json is read from the cache afterwards');
+  assert.deepEqual(await marketSims({ market: '' }), { sims: [], error: null, listings: 0 });
+});
+
+test('checkSim: a release can only describe itself', () => {
+  const ctx = { owner: 'Fuuz-Deployment', listing: 'factory-sim-a', version: '1.2.0' };
+  assert.equal(checkSim(A_SIM, ctx).id, 'a');
+  assert.throws(() => checkSim({ ...A_SIM, version: '1.3.0' }, ctx), /not the approved/);
+  assert.throws(() => checkSim({ ...A_SIM, base: 'https://github.com/evil/x/releases/download/v1.2.0' }, ctx), /not this release/);
+  assert.throws(() => checkSim({ ...A_SIM, id: '../x' }, ctx), /simulator id/);
+  assert.throws(() => checkSim({ ...A_SIM, compose: { file: 'other.yml', sha256: A_SIM.compose.sha256 } }, ctx), /compose/);
+  assert.throws(() => checkSim({ ...A_SIM, package: 'https://elsewhere/x.fuuz' }, ctx), /package/);
+});
+
+test('mergeCatalog: an approved simulator replaces the suite\'s entry; bundles follow the descriptors', () => {
+  const c = mergeCatalog(CATALOG, [{ ...checkSim(A_SIM, { owner: 'Fuuz-Deployment', listing: 'factory-sim-a', version: '1.2.0' }), bundles: [] },
+    { ...checkSim({ ...A_SIM, id: 'n', compose: { ...A_SIM.compose, file: 'n.compose.yml' }, bundles: ['x'] }, { owner: 'Fuuz-Deployment', listing: 'factory-sim-a', version: '1.2.0' }) }]);
+  assert.deepEqual(c.sims.map(s => [s.id, s.source]), [['a', 'marketplace'], ['b', 'suite'], ['c', 'suite'], ['n', 'marketplace']]);
+  assert.deepEqual(c.bundles[0].sims, ['b', 'n'], 'a left bundle x in its new release; n joined it');
+});
+
+test('manager: a marketplace simulator installs from its own release, checked against its sim.json', async () => {
+  const d = fakeDocker(), dir = tmp();
+  const m = createManager({ base: 'http://rel', dataDir: dir, run: d.run, fetchImpl: marketFetch(), market: MARKET });
+  const st = await m.status();
+  const a = st.sims.find(s => s.id === 'a');
+  assert.deepEqual([a.source, a.listing, a.latest], ['marketplace', 'factory-sim-a', '1.2.0']);
+  assert.deepEqual(st.marketplace, { url: MARKET, sims: 1, error: null });
+  await m.enqueue('install', ['a']); await settle(m);
+  assert.equal(m.jobs.at(-1).state, 'ok', m.jobs.at(-1).log.join('\n'));
+  assert.equal(fs.readFileSync(path.join(dir, 'a', 'docker-compose.yml'), 'utf8'), A_COMPOSE);
+
+  const bad = createManager({ base: 'http://rel', dataDir: tmp(), run: d.run, fetchImpl: marketFetch({ compose: A_COMPOSE + '    privileged: true\n' }), market: MARKET });
+  await bad.enqueue('install', ['a']); await settle(bad);
+  assert.equal(bad.jobs.at(-1).state, 'failed');
+  assert.match(bad.jobs.at(-1).error, /checksum/);
+});
+
+test('manager: the marketplace unreachable keeps the last good list; the suite catalog still works', async () => {
+  const dir = tmp();
+  await createManager({ base: 'http://rel', dataDir: dir, run: fakeDocker().run, fetchImpl: marketFetch(), market: MARKET }).status();
+  const off = async url => (url.startsWith(MARKET) || url.startsWith('https://')) ? (() => { throw new Error('offline'); })() : fakeFetch()(url);
+  const st = await createManager({ base: 'http://rel', dataDir: dir, run: fakeDocker().run, fetchImpl: off, market: MARKET }).status();
+  assert.equal(st.sims.find(s => s.id === 'a').source, 'marketplace');
+  assert.match(st.marketplace.error, /offline/);
+});
