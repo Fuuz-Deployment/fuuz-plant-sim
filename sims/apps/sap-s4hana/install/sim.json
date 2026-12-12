@@ -10,6 +10,7 @@
   "short": "SAPS4HANA",
   "needs": [],
   "bundles": [
+    "mes-developer",
     "bootcamp-301",
     "business"
   ]

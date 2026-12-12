@@ -24,12 +24,18 @@ One installer for all of them: you pick what you want, and it downloads only tha
 11, macOS or Linux computer with 8 GB of memory (16 GB to run many at once) and 10 GB of free disk. The installer
 installs Docker if you don't have it (it asks first).
 
-| | Windows | macOS / Linux |
-|---|---|---|
-| Pick from a list | download [Install-Simulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators.cmd) and double-click it | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash` |
-| A bundle | `Install-<Bundle>Bundle.cmd` from the [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest), e.g. [Install-Bootcamp301Bundle.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle.cmd) | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash -s -- --bundle bootcamp-301` |
-| One simulator | `Install-<simulator>.cmd` from the latest release | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash -s -- <simulator>` |
-| All of them | [Install-AllSimulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators.cmd) | `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh \| bash -s -- all` |
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Pick from a list | [Install-Simulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators.cmd): double-click it | [Install-Simulators-macOS.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators-macOS.zip): double-click it, then the `.command` inside | [Install-Simulators-Linux.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators-Linux.zip): unzip, double-click the `.sh` inside |
+| A bundle | `Install-<Bundle>Bundle.cmd` from the [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest), e.g. [Install-Bootcamp301Bundle.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle.cmd) | `Install-<Bundle>Bundle-macOS.zip`, e.g. [Install-Bootcamp301Bundle-macOS.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle-macOS.zip) | `Install-<Bundle>Bundle-Linux.zip`, e.g. [Install-Bootcamp301Bundle-Linux.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle-Linux.zip) |
+| One simulator | `Install-<simulator>.cmd` from the latest release | the list above, or the one-liner below | the list above, or the one-liner below |
+| All of them | [Install-AllSimulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators.cmd) | [Install-AllSimulators-macOS.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators-macOS.zip) | [Install-AllSimulators-Linux.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators-Linux.zip) |
+
+The macOS and Linux files aren't signed. The first time on a Mac, macOS says it can't verify the file: click **Done**,
+open System Settings → **Privacy & Security**, click **Open Anyway** and confirm (on macOS 14 and earlier, right-click
+the file → **Open**). On Linux, if the file manager opens the `.sh` as text, right-click it → **Run as a Program**.
+Or use the one-liner in Terminal: `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh | bash -s -- --bundle bootcamp-301`
+(a simulator id, `all`, or nothing to pick from a list, in place of `--bundle bootcamp-301`).
 
 Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.ps1)))`, with `-Bundle <bundle>`,
 `-Sim <simulator>[,<simulator>]` or `-Sim all`, or nothing to pick from the list.
@@ -49,12 +55,12 @@ the computer and how you run the installer:
 
 | | Windows 10 / 11 | macOS | Linux |
 |---|---|---|---|
-| Run the installer | double-click a `.cmd` (if Windows warns that it came from the internet: **More info** → **Run anyway**), or the PowerShell one-liner | the `curl` one-liner in Terminal | the `curl` one-liner in a terminal |
+| Run the installer | double-click a `.cmd` (if Windows warns that it came from the internet: **More info** → **Run anyway**), or the PowerShell one-liner | double-click a `-macOS.zip`, then the `.command` inside (the first time, macOS can't verify it: **Done**, then System Settings → **Privacy & Security** → **Open Anyway**; on macOS 14 and earlier, right-click → **Open**), or the `curl` one-liner in Terminal | unzip a `-Linux.zip` and double-click the `.sh` inside, which opens a terminal (or right-click → **Run as a Program**), or the `curl` one-liner in a terminal |
 | Docker it installs, if there is none (it asks first) | Docker Desktop, plus WSL 2 if missing. Windows asks for administrator permission and may need **one restart**; the installer carries on by itself after you sign in again | Docker Desktop (about 700 MB, the build for Apple silicon or Intel). Your Mac password is asked for | Docker Engine, with Docker's own script and `sudo`. You are added to the `docker` group: log out and back in to use `docker` without `sudo` |
 | Docker's license | Docker Desktop: free under 250 employees and USD 10 million revenue, a paid subscription above that | same as Windows | Docker Engine is free and open source |
 | Docker engines it also uses | any running one: Docker Desktop, Rancher Desktop, Docker Engine inside WSL | Docker Desktop, OrbStack, Colima, Rancher Desktop | Docker Engine, Docker Desktop for Linux |
 | Where it keeps its files | `%LOCALAPPDATA%\FuuzSims` | `~/.fuuz-sims` | `~/.fuuz-sims` |
-| Shortcuts | Start menu → **Factory Simulation Suite** (launch panel, gateway, each simulator) | none: use the launch panel, http://localhost:7990 | none: use the launch panel |
+| Shortcuts | Start menu → **Factory Simulation Suite** (launch panel, gateway, each simulator); the first install asks whether to add desktop shortcuts to the launch panel and the gateway | the first install asks whether to add desktop shortcuts to the launch panel and the gateway (`.webloc` files) | the first install asks whether to add launchers for the launch panel and the gateway, on the desktop and in the applications menu |
 | After the computer restarts | start Docker Desktop, or turn on its *Start Docker Desktop when you sign in* | same as Windows | Docker Engine starts by itself (`sudo systemctl enable --now docker` if it does not) |
 | Memory for many simulators | Docker gets half the computer's memory by default (WSL 2): raise `memory=` under `[wsl2]` in `%UserProfile%\.wslconfig` | Docker Desktop → Settings → Resources → Memory | no limit with Docker Engine |
 | The Fuuz gateway | runs natively on Intel/AMD | runs emulated on Apple silicon (keep Docker Desktop's *Use Rosetta for x86_64/amd64 emulation* on): run at most 4 simulators at once | on ARM (a Raspberry Pi, an ARM server) install the emulator once first: `docker run --privileged --rm tonistiigi/binfmt --install amd64` |
@@ -85,6 +91,7 @@ these options (put any other option in place of `-Status` / `--status`):
 | Bundle | For | Simulators |
 |---|---|---|
 | `bootcamp-301` | Everything the Fuuz Bootcamp 301 integration courses use | zpl-printer, opcua-food-plant, opcua-mes, sap-s4hana, historian, enip-logix, mqtt-factory, enip-cheese |
+| `mes-developer` | Everything the Fuuz MES developer course uses | opcua-food-plant, enip-logix, s7-siemens, sap-s4hana |
 | `discrete` | Discrete manufacturing and MES: machining, robots, fastening, assembly, an MES | opcua-mes, mtconnect-cnc, modbus-fanuc-robot, openprotocol-torque, mqtt-auto-plant, opcua-aerospace, coil-line, zpl-printer |
 | `process` | Process and batch: food, dairy, cheese, distilling, painting, packaging, a historian | opcua-food-plant, enip-cheese, modbus-distillery, ecoat-line, omron-nx, historian |
 | `protocols` | Protocols starter: one simulator per common plant protocol | opcua-food-plant, enip-logix, modbus-energy, s7-siemens, mqtt-factory, mtconnect-cnc, openprotocol-torque, i3x-packaging |
@@ -95,7 +102,7 @@ these options (put any other option in place of `-Status` / `--status`):
 
 | Simulator | What it is | Why use it | Fuuz package |
 |---|---|---|---|
-| `opcua-food-plant` | A fluid-milk dairy on OPC UA: silos, an HTST pasteurizer (a food-safety CCP), a PackML filling line, CIP, refrigeration, utilities. 173 tags | The everyday OPC UA plant: subscriptions, OEE, label printing off the filler. Bootcamp courses 1, 4 and 11 | Plant Sim OPC UA Food Plant |
+| `opcua-food-plant` | A fluid-milk dairy on OPC UA: silos, an HTST pasteurizer (a food-safety CCP), a PackML filling line with an MES interface (order download handshake, andon light, good count, heartbeat), CIP, refrigeration, utilities. 189 tags | The everyday OPC UA plant: subscriptions, OEE, label printing off the filler, MES order download. Bootcamp courses 1, 4 and 11, and the MES developer course | Plant Sim OPC UA Food Plant |
 | `opcua-mes` | An on-premise MES over OPC UA: jobs on four work centers | Pull jobs and counts from an MES, calculate OEE, buffer through a network cut. Bootcamp courses 2, 7 and 9 | Plant Sim OPC UA MES |
 | `opcua-aerospace` | An AS9100 aerostructures plant: composite cleanroom, autoclaves, 5-axis machining, C-scan, CMM, serialized traceability | Regulated, serialized manufacturing with first-article inspection and NCRs | Plant Sim Aerospace Plant |
 | `coil-line` | A steel service center: roll-forming, cut-to-length and slitting lines with coils, jobs and shifts | Discrete metals processing with jobs, coils, cut lines and line coupling | Plant Sim Coil Line |

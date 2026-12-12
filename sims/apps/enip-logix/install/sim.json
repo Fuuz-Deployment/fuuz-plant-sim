@@ -12,6 +12,7 @@
   "short": "ControlLogix",
   "needs": [],
   "bundles": [
+    "mes-developer",
     "bootcamp-301",
     "protocols"
   ]

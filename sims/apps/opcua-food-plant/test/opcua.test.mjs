@@ -103,6 +103,29 @@ test('writes: writable tag goes to the core, read-only is BadNotWritable', async
   } finally { await c.close(); }
 });
 
+test('MES interface: order download handshake, andon light and heartbeat on the capper', async () => {
+  const MES = N('AREA-PACKAGING/LINE-FILL1/CAPPER01/Mes');
+  const w = (s, id, dataType, value) => s.write({ nodeId: MES + '/' + id, attributeId: AttributeIds.Value, value: { value: { dataType, value } } });
+  const c = await open();
+  try {
+    assert.equal((await read(c.session, MES + '/OrderAck')).value.value, false);
+    assert.equal(await w(c.session, 'OrderNumber', DataType.String, 'WO-1001'), StatusCodes.Good);
+    assert.equal(await w(c.session, 'OrderProduct', DataType.String, 'MILK-1L'), StatusCodes.Good);
+    assert.equal(await w(c.session, 'OrderIdealCycleTime', DataType.Float, 0.25), StatusCodes.Good);
+    assert.equal(await w(c.session, 'OrderReq', DataType.Boolean, true), StatusCodes.Good);
+    assert.ok(await until(async () => (await read(c.session, MES + '/OrderAck')).value.value === true, 3000), 'OrderAck follows OrderReq');
+    assert.equal(await w(c.session, 'OrderReq', DataType.Boolean, false), StatusCodes.Good);
+    assert.ok(await until(async () => (await read(c.session, MES + '/OrderAck')).value.value === false, 3000), 'OrderAck drops with OrderReq');
+    assert.equal(sim.get('Capper_Mes_OrderNumber').value, 'WO-1001');
+    assert.equal(await w(c.session, 'AndonLight', DataType.String, 'RED_FLASH'), StatusCodes.Good);
+    assert.equal(sim.get('Capper_Mes_AndonLight').value, 'RED_FLASH');
+    assert.equal(await w(c.session, 'OrderAck', DataType.Boolean, true), StatusCodes.BadNotWritable);
+    assert.ok(await until(() => sim.get('Capper_Mes_GoodCount').value === sim.get('Capper_ProdProcessedCount').value - sim.get('Capper_ProdDefectiveCount').value, 3000), 'GoodCount = processed - defective');
+    const hb0 = (await read(c.session, MES + '/Heartbeat')).value.value;
+    assert.ok(await until(async () => (await read(c.session, MES + '/Heartbeat')).value.value > hb0, 4000), 'heartbeat counts');
+  } finally { await c.close(); }
+});
+
 test('PackML: methods on the nested state machines, the flat mirror and CommandRequest', async () => {
   const c = await open();
   const pk = 'ns=1;s=PackML/FILLER01-BaseStateMachine-MachineState-ExecuteState';
