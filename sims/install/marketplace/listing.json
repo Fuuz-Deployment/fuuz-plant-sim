@@ -3,21 +3,52 @@
   "visibility": "public",
   "overview": {
     "tagline": "25 realistic plant machines and business systems that run in Docker on your own computer and connect to Fuuz through one device gateway.",
-    "categories": ["Manufacturing", "Developer tools"],
-    "heroImage": { "image": "images/main.png", "alt": "Live View of the Allen-Bradley ControlLogix packaging line simulator: its control cabinet, operator panel and conveyor stations" },
-    "description": "Realistic plant-floor equipment and business systems that run on your own computer, so you can build, test, demo and teach Fuuz integrations without access to a real plant. Each simulator acts like one kind of real equipment on its native protocol: OPC UA, EtherNet/IP, Modbus TCP, S7comm, MQTT and Sparkplug B, MTConnect, Open Protocol, CESMII i3X, SAP BAPI and OData, and ZPL.\n\nEvery simulator runs a believable process, such as a dairy, a bourbon distillery, a steel coil line, an auto assembly plant or an AI data center, with shifts, states, alarms and scenarios. Most come with a Fuuz package that adds its devices and a live dashboard to your tenant.\n\nOne installer for Windows, macOS and Linux lets you pick single simulators or ready-made bundles, including the one Fuuz Bootcamp 301 uses. A launch panel on your computer installs, updates and removes them afterwards. All of them share one Fuuz device gateway, which you pair with your tenant once.",
+    "categories": [
+      "Manufacturing",
+      "Developer tools"
+    ],
+    "mainImage": {
+      "file": "images/main.png",
+      "alt": "Live View of the Allen-Bradley ControlLogix packaging line simulator: its control cabinet, operator panel and conveyor stations"
+    },
+    "description": [
+      "Realistic plant-floor equipment and business systems that run on your own computer, so you can build, test, demo and teach Fuuz integrations without access to a real plant. Each simulator acts like one kind of real equipment on its native protocol: OPC UA, EtherNet/IP, Modbus TCP, S7comm, MQTT and Sparkplug B, MTConnect, Open Protocol, CESMII i3X, SAP BAPI and OData, and ZPL.",
+      "Every simulator runs a believable process, such as a dairy, a bourbon distillery, a steel coil line, an auto assembly plant or an AI data center, with shifts, states, alarms and scenarios. Most come with a Fuuz package that adds its devices and a live dashboard to your tenant.",
+      "One installer for Windows, macOS and Linux lets you pick single simulators or ready-made bundles, including the one Fuuz Bootcamp 301 uses. A launch panel on your computer installs, updates and removes them afterwards. All of them share one Fuuz device gateway, which you pair with your tenant once."
+    ],
     "highlights": [
-      { "title": "Equipment that answers like the real thing", "body": "Native protocols and ports, the vendor's own tag names, data types and error codes, and a web page per machine to watch it run." },
-      { "title": "Build, demo and teach with no hardware", "body": "Write and test flows, device subscriptions and screens before the plant is ready, and run Fuuz Bootcamp 301 on your own computer." },
-      { "title": "Test the hard cases", "body": "Drop the link, add latency, inject protocol errors and alarms, then show store and forward and how Fuuz recovers." }
+      {
+        "title": "Equipment that answers like the real thing",
+        "body": "Native protocols and ports, the vendor's own tag names, data types and error codes, and a web page per machine to watch it run."
+      },
+      {
+        "title": "Build, demo and teach with no hardware",
+        "body": "Write and test flows, device subscriptions and screens before the plant is ready, and run Fuuz Bootcamp 301 on your own computer."
+      },
+      {
+        "title": "Test the hard cases",
+        "body": "Drop the link, add latency, inject protocol errors and alarms, then show store and forward and how Fuuz recovers."
+      }
     ],
     "screenshots": [
-      { "image": "images/screenshot-1.png", "caption": "The launch panel: every simulator running on this computer, with live values, alarms and protocol clients" },
-      { "image": "images/screenshot-2.png", "caption": "Install, update and remove simulators and bundles from the launch panel" },
-      { "image": "images/screenshot-3.png", "caption": "The simulators' devices in Fuuz, all served by one paired device gateway" }
+      {
+        "file": "images/screenshot-1.png",
+        "caption": "The launch panel: every simulator running on this computer, with live values, alarms and protocol clients"
+      },
+      {
+        "file": "images/screenshot-2.png",
+        "caption": "Install, update and remove simulators and bundles from the launch panel"
+      },
+      {
+        "file": "images/screenshot-3.png",
+        "caption": "The simulators' devices in Fuuz, all served by one paired device gateway"
+      }
     ]
   },
-  "pricing": { "model": "free", "detail": "No cost." },
+  "pricing": {
+    "model": "free",
+    "detail": "No cost."
+  },
   "support": {
     "email": "sales@fuuz.com",
     "url": "",
@@ -38,10 +69,22 @@
       "A Fuuz tenant you can sign in to, with a role that allows Gateway Access"
     ],
     "steps": [
-      { "text": "Windows: download Install-Simulators.cmd from the latest release and double-click it (if Windows warns that it came from the internet, click More info, then Run anyway). macOS or Linux: run the one-line curl command from the README in a terminal.", "image": "" },
-      { "text": "Pick the simulators or bundles you want from the list. The installer downloads only those, plus the shared Fuuz device gateway, and opens the launch panel at http://localhost:7990.", "image": "" },
-      { "text": "Open the gateway at http://localhost:5990 and sign in with your Fuuz email, password and domain. Pick your tenant, keep the suggested gateway user email and click Create/Log in user. It pairs as sims-gateway, once per tenant.", "image": "" },
-      { "text": "Open a simulator's page from the launch panel. Its Connect to Fuuz steps link to its Fuuz package, the role to give yourself and its dashboard.", "image": "" }
+      {
+        "text": "Windows: download Install-Simulators.cmd from the latest release and double-click it (if Windows warns that it came from the internet, click More info, then Run anyway). macOS or Linux: run the one-line curl command from the README in a terminal.",
+        "image": ""
+      },
+      {
+        "text": "Pick the simulators or bundles you want from the list. The installer downloads only those, plus the shared Fuuz device gateway, and opens the launch panel at http://localhost:7990.",
+        "image": ""
+      },
+      {
+        "text": "Open the gateway at http://localhost:5990 and sign in with your Fuuz email, password and domain. Pick your tenant, keep the suggested gateway user email and click Create/Log in user. It pairs as sims-gateway, once per tenant.",
+        "image": ""
+      },
+      {
+        "text": "Open a simulator's page from the launch panel. Its Connect to Fuuz steps link to its Fuuz package, the role to give yourself and its dashboard.",
+        "image": ""
+      }
     ],
     "after": "In Fuuz, go to Development, then Edge Gateway, then Gateways: sims-gateway shows Status Ok. Each installed package's devices start streaming, and its dashboard shows live values. Use the launch panel to start, stop, update or remove simulators later."
   }

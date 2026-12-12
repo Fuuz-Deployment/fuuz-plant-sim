@@ -184,13 +184,24 @@ jobs:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
         run: |
           put() {   # put <file in this repo> <path in the public repo>
-            sha="$(gh api "repos/$RELEASE_REPO/contents/$2" --jq .sha 2>/dev/null || true)"
+            u="$(jq -rn --arg p "$2" '$p | split("/") | map(@uri) | join("/")')"
+            sha="$(gh api "repos/$RELEASE_REPO/contents/$u" --jq .sha 2>/dev/null || true)"
             if [ -n "$sha" ] && [ "$sha" = "$(git hash-object "$1")" ]; then echo "same    $2"; return; fi
             # the body goes through a file: a base64 image is too long for a command-line argument
             jq -n --arg m "$2 for v${{ needs.plan.outputs.version }}" --rawfile c <(base64 -w0 "$1") --arg s "$sha" \
               '{message: $m, content: $c} + (if $s != "" then {sha: $s} else {} end)' > "$RUNNER_TEMP/put.json"
-            gh api -X PUT "repos/$RELEASE_REPO/contents/$2" --input "$RUNNER_TEMP/put.json" --jq '"updated " + .content.path'
+            gh api -X PUT "repos/$RELEASE_REPO/contents/$u" --input "$RUNNER_TEMP/put.json" --jq '"updated " + .content.path'
           }
+          # the .fuuz the manifest names (package.path): the marketplace's checks find only committed packages
+          pkg="$(jq -r '.package.path // empty' sims/install/dist/fuuz.marketplace.json)"
+          if [ -n "$pkg" ]; then
+            put "sims/install/packages/$pkg" "$pkg"
+            gh api "repos/$RELEASE_REPO/contents/" --jq '.[] | select(.type == "file" and (.name | endswith(".fuuz"))) | [.name, .sha] | @tsv' |
+              while IFS=$'\t' read -r name sha; do
+                [ "$name" = "$pkg" ] && continue
+                gh api -X DELETE "repos/$RELEASE_REPO/contents/$(jq -rn --arg p "$name" '$p|@uri')" -f message="Remove $name" -f sha="$sha" --jq '"removed " + "'"$name"'"'
+              done
+          fi
           for f in README.md fuuz.marketplace.json; do put "sims/install/dist/$f" "$f"; done
           put sims/install/marketplace/listing.json marketplace/listing.json
           for f in sims/install/marketplace/images/*; do put "$f" "marketplace/images/$(basename "$f")"; done
@@ -218,18 +229,32 @@ jobs:
         run: |
           node sims/install/marketplace/packages.mjs
           put() {   # put <repo> <file here> <path there>
-            sha="$(gh api "repos/$1/contents/$3" --jq .sha 2>/dev/null || true)"
+            u="$(jq -rn --arg p "$3" '$p | split("/") | map(@uri) | join("/")')"
+            sha="$(gh api "repos/$1/contents/$u" --jq .sha 2>/dev/null || true)"
             if [ -n "$sha" ] && [ "$sha" = "$(git hash-object "$2")" ]; then return; fi
             jq -n --arg m "$3 for $tag" --rawfile c <(base64 -w0 "$2") --arg s "$sha" \
               '{message: $m, content: $c} + (if $s != "" then {sha: $s} else {} end)' > "$RUNNER_TEMP/put.json"
-            gh api -X PUT "repos/$1/contents/$3" --input "$RUNNER_TEMP/put.json" --jq '"updated " + .content.path'
+            gh api -X PUT "repos/$1/contents/$u" --input "$RUNNER_TEMP/put.json" --jq '"updated " + .content.path'
           }
           missing=""
           for dir in sims/install/listings/*/; do
             repo="$(jq -r .repo "$dir/release.json")"; tag="$(jq -r .tag "$dir/release.json")"; asset="$(jq -r .asset "$dir/release.json")"
             if ! gh api "repos/$repo" --jq .full_name >/dev/null 2>&1; then missing="$missing $repo"; continue; fi
             echo "== $repo $tag"
-            for f in README.md fuuz.marketplace.json marketplace/listing.json marketplace/images/main.png; do put "$repo" "$dir$f" "$f"; done
+            file="$(jq -r .file "$dir/release.json")"
+            for f in README.md fuuz.marketplace.json marketplace/listing.json marketplace/images/main.png "$file"; do put "$repo" "$dir$f" "$f"; done
+            # only the current version's .fuuz stays at the root (the marketplace reads the committed package)
+            gh api "repos/$repo/contents/" --jq '.[] | select(.type == "file" and (.name | endswith(".fuuz"))) | [.name, .sha] | @tsv' |
+              while IFS=$'\t' read -r name sha; do
+                [ "$name" = "$file" ] && continue
+                gh api -X DELETE "repos/$repo/contents/$(jq -rn --arg p "$name" '$p|@uri')" -f message="Remove $name" -f sha="$sha" --jq '"removed " + "'"$name"'"'
+              done
+            # a tag made before its .fuuz was committed (0.3.6) moves to the commit that has it: the marketplace reads
+            # the package at each tag
+            if gh release view "$tag" --repo "$repo" >/dev/null 2>&1 &&
+               ! gh api "repos/$repo/contents/$(jq -rn --arg p "$file" '$p|@uri')?ref=$tag" --jq .sha >/dev/null 2>&1; then
+              echo "moving $tag to the commit with $file"; gh release delete "$tag" --repo "$repo" --cleanup-tag --yes
+            fi
             if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
               echo "release $tag already there"
             else
