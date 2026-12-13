@@ -7,10 +7,10 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
-import { createHfModel } from '../src/hf-model.mjs';
-import { rawLine } from '../src/hf-feeder.mjs';
-import { startStub, writeIlp } from './stub.mjs';
-import { httpClientDevice } from './lib.mjs';
+import { createHfModel } from '../../../.sims/historian/src/hf-model.mjs';
+import { rawLine } from '../../../.sims/historian/src/hf-feeder.mjs';
+import { startStub, writeIlp } from '../../../.sims/historian/test/stub.mjs';
+import { httpClientDevice } from '../../../.sims/historian/test/lib.mjs';
 import {
   build, historianDevice, QUERY_TRANSFORM, SHAPE_TRANSFORM, EDGE_FAIL_TRANSFORM, PARSE_TRANSFORM, AGG_VARIABLES, BATCH_VARIABLES,
   LOG_TRANSFORM, VOLUME_TRANSFORM, VOLUME_VARIABLES, FLOW_EDGE, BACKFILL_TRANSFORM, BACKFILL_RESPONSE

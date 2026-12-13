@@ -6,7 +6,8 @@
  *   node package.mjs                 writes dist/package-definition.json
  *   node package.mjs --emit <dir>    also writes package.graphql + package.variables.json for the API Explorer
  *
- * Selections: the module group and module, the SAP RFC device and its gateway link, the System flows. No screens
+ * Selections: the module group and module, the HTTP Client (SOAP) device and its gateway link, the System flows (the
+ * SAP RFC variant is left out until the gateway's sapRfc driver installs: build.mjs). No screens
  * or dashboard yet (sims/fuuz/dashboards belongs to another branch). The device configuration carries the RFC
  * password, so export the package only from a tenant whose device holds a password you are willing to ship.
  */

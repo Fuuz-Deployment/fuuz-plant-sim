@@ -15,8 +15,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { main } from '../../apps/openprotocol-torque/src/main.mjs';
-import { result0061, split, parseHeader } from '../../apps/openprotocol-torque/src/server/openprotocol.mjs';
+import { main } from '../../.sims/openprotocol-torque/src/main.mjs';
+import { result0061, split, parseHeader } from '../../.sims/openprotocol-torque/src/server/openprotocol.mjs';
 
 const require = createRequire(import.meta.url);
 let openProtocol = null;

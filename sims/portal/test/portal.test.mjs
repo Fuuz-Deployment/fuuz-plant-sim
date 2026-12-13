@@ -23,8 +23,7 @@ test('catalog: every included app, UI ports from the compose defaults, brokers a
   assert.equal(by['historian'].title, 'Plant historian');
   const ui = c.filter(s => s.uiPort).map(s => s.uiPort);
   assert.equal(new Set(ui).size, ui.length, 'two services publish the same UI port');
-  // the template (opt-in profile) is left out: its 7091 overlaps opcua-aerospace's UI
-  const host = c.filter(s => s.service !== 'template').flatMap(s => s.ports);
+  const host = c.flatMap(s => s.ports);
   assert.equal(new Set(host).size, host.length, 'two services publish the same host port');
 });
 
@@ -79,9 +78,10 @@ test('parseCompose: ports bound by SIMS_BIND, and the plant-floor address the po
 
 test('every published port of the sims, the broker and the portal is bound by SIMS_BIND (this computer only by default)', () => {
   const root = new URL('../../', import.meta.url);
-  const files = [...fs.readdirSync(new URL('apps/', root)).flatMap(a => [`apps/${a}/docker-compose.yml`, `apps/${a}/install/docker-compose.yml`]),
+  const fetched = fs.existsSync(new URL('.sims/', root)) ? fs.readdirSync(new URL('.sims/', root)) : [];
+  const files = [...fetched.flatMap(a => [`.sims/${a}/docker-compose.yml`, `.sims/${a}/install/docker-compose.yml`]),
     'broker/install/docker-compose.yml', 'gateway/install/docker-compose.yml', 'portal/docker-compose.yml', 'portal/install/docker-compose.yml'].filter(f => fs.existsSync(new URL(f, root)));
-  assert.ok(files.length > 40);
+  assert.ok(files.length >= 4 + 2 * fetched.length);
   for (const f of files) {
     for (const line of fs.readFileSync(new URL(f, root), 'utf8').split('\n')) {
       if (/^\s+- "?(\$\{[A-Z0-9_]+:-\d+\}|\d+):\d+/.test(line)) { assert.fail(`${f}: ${line.trim()} publishes on every interface; prefix it with \${SIMS_BIND:-127.0.0.1}:`); }
@@ -121,9 +121,9 @@ test('launcher: token, JSON-only and catalog checks before anything runs', async
     assert.equal(j.state, 'ok');
     assert.deepEqual(calls[0].slice(-4), ['up', '-d', 'omron-nx102', 'omron-cp2e']);
     assert.ok(calls[0].includes('plant-sims'));
-    await post('/stop', { services: ['template'] });
+    await post('/stop', { services: ['omron-cp2e'] });
     await new Promise(res => setTimeout(res, 30));
-    assert.deepEqual(calls[1].slice(-4), ['--profile', 'template', 'stop', 'template']);
+    assert.deepEqual(calls[1].slice(-2), ['stop', 'omron-cp2e']);
     const s = await (await fetch(base + '/status')).json();
     assert.equal(s.docker.ok, false);
     assert.equal(s.jobs.length, 2);
@@ -145,7 +145,7 @@ test('mqtt: one websocket route per broker, on published ports the catalog knows
 });
 
 test('brokers: websocket listeners in the baked configs', () => {
-  for (const f of ['apps/mqtt-factory/mosquitto/config/mosquitto.conf', 'apps/mqtt-auto-plant/mosquitto/config/mosquitto.conf']) {
+  for (const f of ['.sims/mqtt-factory/mosquitto/config/mosquitto.conf', '.sims/mqtt-auto-plant/mosquitto/config/mosquitto.conf']) {
     assert.match(fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), /^listener 9001\s*\nprotocol websockets/m, f);
   }
 });

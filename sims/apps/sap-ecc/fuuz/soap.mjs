@@ -38,8 +38,11 @@ export const CALL_PRELUDE = `
   $call := function($fn, $p, $cookie) { (
     $r := $executeDeviceFunction({ "deviceId": ${JSON.stringify(SOAP_DEVICE)}, "functionId": "HTTPRequest", "functionTimeoutSeconds": ${+cfg.timeoutSeconds || 30},
       "request": { "type": "POST", "path": ${JSON.stringify(PATH)}, "headers": $cookie ? { "Cookie": $cookie } : {}, "data": $env($fn, $p), "responseType": "text" } });
-    $r.error ? $error($fn & ": " & ($type($r.error) = "string" ? $r.error : ($exists($r.error.message) ? $r.error.message : $string($r.error)))) : (
-      $res := $r.response;
+    /* the HTTP Client driver answers a non-2xx status (a SOAP fault is HTTP 500) as an HttpError with the response in
+       error.jse_info.response: that is an answer from SAP, not a transport failure */
+    $er := $type($r.error) = "object" and $exists($r.error.jse_info.response.statusCode) ? $r.error.jse_info.response : undefined;
+    $r.error and $not($exists($er)) ? $error($fn & ": " & ($type($r.error) = "string" ? $r.error : ($exists($r.error.message) ? $r.error.message : $string($r.error)))) : (
+      $res := $exists($er) ? $er : $r.response;
       $body := $type($res.body) = "string" ? $res.body : ($type($res.data) = "string" ? $res.data : $string($res.body));
       $res.statusCode = 401 ? $error($fn & ": logon failed (HTTP 401): check the device's user, password and client") :
       $res.statusCode >= 502 ? $error($fn & ": SAP system not reachable (HTTP " & $res.statusCode & ")") : (

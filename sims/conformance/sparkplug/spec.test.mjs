@@ -22,7 +22,7 @@ import { loadSpec, Checker, aedesRecorder, fakeV5Broker, validateEdgeNodes, deco
 const spec = loadSpec();
 const covered = new Set();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const APPS = new URL('../../apps/', import.meta.url);
+const APPS = new URL('../../.sims/', import.meta.url);
 
 /* events is the live log; from = first index to look at (the log keeps growing while we wait) */
 async function waitFor(events, pred, ms = 8000, what = 'condition', from = 0) {

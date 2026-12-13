@@ -1,6 +1,10 @@
 # SAP ECC → Fuuz package (`simsSapEcc`)
 
-Six System flows that read and write ECC objects with real BAPI calls, in two variants over the same calls:
+Six System flows that read and write ECC objects with real BAPI calls, in two variants over the same calls.
+
+**The package (0.4.0 and later) ships the HTTP variant only.** The gateway's sapRfc driver does not install today, and a
+device linked to it makes the gateway reinstall drivers and resync about every 2 seconds, which drops the HTTP device's
+calls too. `SAP_ECC_RFC=1 node build.mjs` (or `build({ rfc: true })`) builds the RFC variant back in for when it does.
 
 ```
 HTTP variant (runs today)

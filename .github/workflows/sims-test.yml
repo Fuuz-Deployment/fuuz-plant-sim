@@ -1,10 +1,11 @@
 # Runs on each pull request that touches sims/ and on every push to main. The same commands run locally from sims/:
-#   npm run test:all        what the `test` job runs (workspace tests, Fuuz tests, the SAP OData mock, builders)
+#   npm run fetch-sims all  once: each simulator's source at the release sources.json pins (into sims/.sims, not in git)
+#   npm run test:all        what the `test` job runs (gateway console, Fuuz packages, label app, panel, builders)
 #   npm run conformance     what the `conformance` job runs (after `node conformance/setup.mjs` once)
 #
-# test         Linux and Windows, because the simulators are developed on Windows and run in Linux containers.
-#              On Linux the Python second clients (pycomm3, pylogix, pymodbus, python-snap7, asyncua) are installed,
-#              so those tests run instead of skipping. The cppagent Docker test is off here; conformance covers it.
+# The simulators themselves live in their own repos (Fuuz-Deployment/factory-sim-*), which test them; here they are
+# fetched so the Fuuz packages, the panel and the conformance suite are tested against the released simulators.
+# test         Linux and Windows: the suite's installers, panel and Fuuz packages.
 # conformance  Linux only: the sims against the specs, official schemas and test kits (Docker for the Sparkplug TCK
 #              and cppagent). Checks that need something missing skip with the reason; they never pass silently.
 # Both jobs end by checking that the tests left the working tree clean.
@@ -52,26 +53,15 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: sims/package-lock.json
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
-        if: runner.os == 'Linux'
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: sims/conformance/requirements.txt
-      - name: Python second clients (sims/.venv-test)
-        if: runner.os == 'Linux'
-        run: |
-          python -m venv .venv-test
-          .venv-test/bin/python -m pip install -q -r conformance/requirements.txt
       - run: npm ci
-      - name: Workspace tests (core, ui, every app)
+      - name: The simulators, at the releases sources.json pins
+        run: node tools/fetch-sims.mjs all
+      - name: Gateway console
         run: npm test
       - name: Fuuz native dashboards and gateway drivers
         run: npm run test:fuuz
-      - name: SAP OData mock (its own npm install)
-        run: npm run test:odata
-      - name: Plant historian (its own npm install)
-        run: npm run test:historian
+      - name: Fuuz packages (SAP ECC, S/4HANA, historian)
+        run: npm run test:apps
       - name: Plant Sim Labels app
         run: npm run test:labels
       - name: Launch panel, launcher and compose policy
@@ -119,7 +109,7 @@ jobs:
           path: sims/conformance/.cache
           key: conformance-cache-${{ hashFiles('sims/conformance/setup.mjs', 'sims/conformance/specs/SOURCES.md') }}
       - run: npm ci
-      - name: Setup (npm deps, Python venv, pinned upstream checkouts)
+      - name: Setup (the simulators, npm deps, Python venv, pinned upstream checkouts)
         run: node conformance/setup.mjs
       - name: Conformance suite
         run: npm run conformance

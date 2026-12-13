@@ -42,3 +42,6 @@ sims/install/listings/
 
 # the marketplace explainers are published with the suite (install/marketplace/docs)
 !sims/install/marketplace/docs/*.pdf
+
+# simulator source fetched from each sim's own repo by sims/tools/fetch-sims.mjs (pinned in sims/sources.json)
+sims/.sims/

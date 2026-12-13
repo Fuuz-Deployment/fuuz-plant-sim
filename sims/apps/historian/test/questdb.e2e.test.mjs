@@ -10,9 +10,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowSuite } from './flows.mjs';
-import { questdbBackend, questdbWanted, TO, model, M1 } from './lib.mjs';
-import { run, lastFed } from '../src/feeder.mjs';
-import { runHf, ensureHfSchema, fillRaw, rawApplied, lastRaw } from '../src/hf-feeder.mjs';
+import { questdbBackend, questdbWanted, TO, model, M1 } from '../../../.sims/historian/test/lib.mjs';
+import { run, lastFed } from '../../../.sims/historian/src/feeder.mjs';
+import { runHf, ensureHfSchema, fillRaw, rawApplied, lastRaw } from '../../../.sims/historian/src/hf-feeder.mjs';
 import { edgeSuite, edgeModel, RAW_FROM, RAW_TO } from './edge.mjs';
 
 const how = questdbWanted();

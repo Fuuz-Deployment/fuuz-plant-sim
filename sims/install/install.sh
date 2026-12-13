@@ -49,32 +49,10 @@ MARKET_OWNER="${SIMS_MARKET_OWNER:-Fuuz-Deployment}"
 ROOT="${FUUZ_SIMS_HOME:-$HOME/.fuuz-sims}"
 SIM="" BUNDLE="" ACCESS="" PORT_ARG="" SHORTCUTS_ARG="" NO_PANEL=0 PANEL_COMPOSE_FILE="" ACTION=install REMOVE_DATA=0 REMOVE_IMAGES=0 YES=0 NO_BROWSER=0 COMPOSE_FILE="" GATEWAY_COMPOSE_FILE="" BROKER_COMPOSE_FILE=""
 
-# ── the simulators: id|title|ui port|host ports ───────────────────────────────────────────────
-SIMS="ai-datacenter|AI data center (GB200 NVL72 pod)|7081|7081 5581 9481 9491 8481 6881|||
-bms-building|Building management system (Modbus TCP + OPC UA)|7111|7111 5611 4911|||
-coil-line|Steel coil processing line (OPC UA)|7131|7131 4850 4851|||
-ecoat-line|E-coat paint line (OPC UA)|7132|7132 4870|||
-enip-cheese|Cheese plant (ControlLogix EtherNet/IP)|7092|7092 44892|||
-enip-logix|Allen-Bradley ControlLogix (EtherNet/IP)|7031|7031 7032 44818 44819|||
-historian|Plant historian (QuestDB)|9124|9124 8824 9224 7124 7127||/|/
-i3x-packaging|i3X packaging line (CESMII i3X)|7071|7071 8071|||
-modbus-distillery|Bourbon distillery (Modbus TCP)|7093|7093 5593|||
-modbus-energy|Energy meters and drive (Modbus TCP)|7065|7065 5565 7066 5566|||
-modbus-fanuc-robot|FANUC robot (Modbus TCP)|7061|7061 5502|||
-mqtt-amr-fleet|AMR fleet (VDA 5050 over MQTT)|7053|7053 8053|broker||
-mqtt-auto-plant|Automotive assembly plant (MQTT)|7094|1885 7094|||
-mqtt-factory|MQTT factory (Sparkplug B, UNS)|7051|7051|broker||
-mtconnect-cnc|CNC machines (MTConnect)|7021|7021 5021 7022 5022 7023 5023 7024 5024|||
-omron-nx|Omron NX / NJ / CP2E (OPC UA + Modbus TCP)|7045|7045 5545 4945 7046 5546|||
-opcua-aerospace|Aerostructures plant (OPC UA)|7091|7091 4891|||
-opcua-food-plant|Food plant (OPC UA)|7011|7011 4841|||
-opcua-mes|MES (OPC UA)|7012|7012 4842|||
-openprotocol-torque|Torque controller (Open Protocol)|7101|7101 4545|||
-s7-siemens|Siemens S7 PLCs (S7comm + OPC UA)|7041|7041 102 4941 7042 10242 4942|||
-sap-ecc|SAP ECC 6.0|7121|7121 8121 3321|||
-sap-odata-mock|SAP Gateway OData (production orders)|8122|8122||/health|/sap/opu/odata/sap/ZPP_PRODORD_SRV/\$metadata
-sap-s4hana|SAP S/4HANA|7123|7123 8123|||
-zpl-printer|ZPL label printer|7126|7126 9126|||"
+# ── the simulators: id|title|ui port|host ports|needs|health|open[|release URL|compose sha256] ───────────────────
+# Empty here and in the release: every simulator comes from the Fuuz Marketplace (market_sims, below), at the version
+# Fuuz approved, from its own repo's release.
+SIMS=""
 
 # ── the shared gateway (gateway.compose.yml): the Fuuz device gateway, its console and its proxy ──
 GATEWAY_PORT="${GATEWAY_PORT:-5990}"
@@ -186,6 +164,11 @@ access_note() { if [ "$SIMS_BIND" = 127.0.0.1 ]; then say '    Network: this com
   else warn "Network: remote access is on: the simulators, the gateway and the panel answer other computers on $SIMS_BIND (--local-only closes them)."
     warn 'Anyone who reaches this computer can then change the simulators. The panel answers other computers only with PANEL_ALLOWED_HOSTS and PANEL_TOKEN set.'; fi; }
 sim_line() { printf '%s\n' "$SIMS" | grep "^$1|" || true; }
+# a simulator to remove, check or reset that the lists don't name (the marketplace unreachable, or it was delisted):
+# known by its install folder or its compose project, with its id for a title; with --compose-file, any id
+local_sim() { printf '%s' "$1" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' && case "$1" in gateway|panel|broker|all) false;; *) true;; esac \
+  && { [ -d "$ROOT/$1" ] || [ -n "$(docker ps -aq --filter "label=com.docker.compose.project=fuuz-sim-$1" 2>/dev/null)" ]; }; }
+sim_or_local() { local l; l="$(sim_line "$1")"; if [ -n "$l" ]; then printf '%s\n' "$l"; elif { [ "$ACTION" != install ] && local_sim "$1"; } || { [ -n "$COMPOSE_FILE" ] && printf '%s' "$1" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$'; }; then printf '%s|%s||||||\n' "$1" "$1"; fi; }
 # The Fuuz Marketplace's approved simulators. Each lives in its own repo (MARKET_OWNER/factory-sim-<name>, also its
 # listing id); the listing's latest approved tag is the version, and that release's sim.txt (made by the SDK's
 # fuuz-sim-build) describes it: id|title|ui|ports|needs|health|open|version|compose sha256|bundles|commit. The commit
@@ -209,7 +192,7 @@ approved_commit() {   # <listing id> <tag> -> the commit the listing's record sa
 market_sims() {
   [ -n "$MARKET" ] || return 0
   local js lid tag base line id ver sha bundles commit b
-  js="$(curl -fsSL -m 20 "$MARKET/api/listings" 2>/dev/null)" || return 0
+  js="$(curl -fsSL -m 20 "$MARKET/api/listings" 2>/dev/null)" || { warn "Could not reach the Fuuz Marketplace ($MARKET), where the simulators come from: check the internet connection and try again."; return 0; }
   while read -r lid tag; do
     base="https://github.com/$MARKET_OWNER/$lid/releases/download/$tag"
     line="$(curl -fsSL -m 20 "$base/sim.txt" 2>/dev/null | head -1 | tr -d '\r')" || continue   # no sim.txt: a package-only release
@@ -228,11 +211,9 @@ $(printf '%s' "$line" | cut -d'|' -f1-7)|$base|$sha"
   SIMS="$(printf '%s\n' "$SIMS" | grep . | sort)"
 }
 bundle_line() { printf '%s\n' "$BUNDLES" | grep "^$1|" || true; }
-# The release's simulators and bundles (catalog.json, also as plain lines in sims.txt and bundles.txt, which need no
-# JSON parser): a simulator added to the release installs without a new installer. The table above is the fallback.
-if [ -z "$COMPOSE_FILE" ] && [ "$ACTION" != status ]; then
-  t="$(curl -fsSL -m 20 "$BASE_URL/sims.txt" 2>/dev/null || true)"
-  printf '%s\n' "$t" | grep -q '^[a-z0-9-]*|[^|]*|[0-9]' && SIMS="$t"
+# The release's bundles (bundles.txt: id|title|, plain lines that need no JSON parser); their simulators are filled in
+# from what each marketplace simulator's sim.txt names
+if [ "$ACTION" != status ]; then
   BUNDLES="$(curl -fsSL -m 20 "$BASE_URL/bundles.txt" 2>/dev/null | grep '^[a-z0-9-]*|' || true)"
   market_sims
 fi
@@ -281,10 +262,10 @@ case "$ACTION" in install|uninstall|reset|wipe-data)
   if [ "${SIM#*,}" != "$SIM" ]; then
     # a list holds simulators; an uninstall list may also name the gateway, panel and broker
     for id in $(printf '%s' "$SIM" | tr ',' ' '); do
-      [ -n "$(sim_line "$id")" ] || { [ "$ACTION" = uninstall ] && case "$id" in gateway|panel|broker) true;; *) false;; esac; } \
+      [ -n "$(sim_or_local "$id")" ] || { [ "$ACTION" = uninstall ] && case "$id" in gateway|panel|broker) true;; *) false;; esac; } \
         || { say "Unknown simulator '$id'. --list shows them."; exit 2; }
     done
-  elif [ "$SIM" != gateway ] && [ "$SIM" != panel ] && [ "$SIM" != all ] && ! { [ "$SIM" = broker ] && [ "$ACTION" != install ]; } && [ -z "$(sim_line "$SIM")" ]; then
+  elif [ "$SIM" != gateway ] && [ "$SIM" != panel ] && [ "$SIM" != all ] && ! { [ "$SIM" = broker ] && [ "$ACTION" != install ]; } && [ -z "$(sim_or_local "$SIM")" ]; then
     say "Unknown simulator '$SIM'. --list shows them."; exit 2
   fi
   if [ "$ACTION" = wipe-data ] && { [ "$SIM" = gateway ] || [ "$SIM" = broker ] || [ "$SIM" = panel ]; }; then
@@ -346,10 +327,15 @@ use_project() {
   else
     # health / open: for the few without the simulator UI (its Connect to Fuuz page) on the UI port
     # P_BASE / P_SHA: a marketplace simulator's own release and its compose file's SHA-256 (empty for the suite's)
-    IFS='|' read -r _ P_TITLE P_UI P_PORTS P_NEEDS P_HEALTH P_OPEN P_BASE P_SHA <<<"$(sim_line "$1")"
+    IFS='|' read -r _ P_TITLE P_UI P_PORTS P_NEEDS P_HEALTH P_OPEN P_BASE P_SHA <<<"$(sim_or_local "$1")"
     P_CONNECT=1; [ -n "$P_OPEN" ] && P_CONNECT=0
     P_NAME="fuuz-sim-$1"; P_DIR="$ROOT/$1"; P_ASSET="$1.compose.yml"; P_LOCAL="$COMPOSE_FILE"
     P_URL="http://localhost:$P_UI${P_OPEN:-/#connect}"; P_HEALTH="http://localhost:$P_UI${P_HEALTH:-/api/health}"
+    if [ -z "$P_UI" ]; then   # a simulator the lists don't name: what Docker publishes for it
+      P_PORTS="$($DOCKER ps --filter "label=com.docker.compose.project=$P_NAME" --format '{{.Ports}}' 2>/dev/null \
+        | tr ',' '\n' | sed -n 's/.*:\([0-9]*\)->.*/\1/p' | sort -un | tr '\n' ' ' | sed 's/ $//' || true)"
+      P_URL="ports ${P_PORTS:-none}"; P_HEALTH=""
+    fi
   fi
   P_LABEL="label=com.docker.compose.project=$P_NAME"
 }
@@ -386,17 +372,16 @@ start_shared() {  # id what: start a shared project (the gateway, the broker) un
 # installed = Docker has containers for it (compose project fuuz-sim-<id>), the same test the launch panel uses. The panel
 # keeps its compose files in its own volume, so a folder under $ROOT says nothing: the panel may have removed the simulator
 # since, or installed it without one
-installed() { local projects; projects="$($DOCKER ps -a --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}' | sort -u)"
-  printf '%s\n' "$SIMS" | while IFS='|' read -r id _; do printf '%s\n' "$projects" | grep -qxF "fuuz-sim-$id" && echo "$id"; done; true; }
+installed() { $DOCKER ps -a --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}' \
+  | sed -n 's/^fuuz-sim-\([a-z0-9-]*\)$/\1/p' | sort -u; true; }
 # what --sim all --uninstall removes: the installed simulators, and the ones the launch panel removed earlier (its Remove
 # keeps the data) or an older install left a folder for. Their volumes count only with --remove-data
 leftover() { local projects vols=''
   projects="$($DOCKER ps -a --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}' | sort -u)"
   [ "$REMOVE_DATA" = 1 ] && vols="$({ $DOCKER volume ls --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}'
     $DOCKER volume ls -q | sed -n 's/^\(fuuz-sim-[a-z0-9-]*\)_.*/\1/p'; } | sort -u)"
-  printf '%s\n' "$SIMS" | while IFS='|' read -r id _; do
-    { printf '%s\n%s\n' "$projects" "$vols" | grep -qxF "fuuz-sim-$id" || [ -d "$ROOT/$id" ]; } && echo "$id"
-  done; true; }
+  { printf '%s\n%s\n' "$projects" "$vols" | sed -n 's/^fuuz-sim-\([a-z0-9-]*\)$/\1/p'
+    for d in "$ROOT"/*/; do [ -d "$d" ] && basename "$d"; done | grep -vxE 'gateway|panel|broker' | grep -E '^[a-z0-9]+(-[a-z0-9]+)*$'; } | sort -u; true; }
 # before acting on an installed simulator: its compose file, from the release when the launch panel installed it
 use_installed() {
   [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] || { warn "$P_ID is not installed"; return 1; }
@@ -539,7 +524,7 @@ case "$ACTION" in
   status)
     need_docker
     access_note
-    for id in gateway panel broker $(printf '%s\n' "$SIMS" | cut -d'|' -f1); do
+    for id in gateway panel broker $({ printf '%s\n' "$SIMS" | cut -d'|' -f1; installed; } | grep . | sort -u); do
       use_project "$id"
       rows="$($DOCKER ps -a --filter "$P_LABEL" --format '{{.State}} {{.Names}}' | grep -vE -- '-(init|[a-z-]*sysctl)-[0-9]+$' || true)"
       if [ -z "$rows" ]; then [ "$id" = gateway ] && printf '  %-16s not installed\n' "$id"; continue; fi
@@ -583,7 +568,7 @@ case "$ACTION" in
       # a list: its simulators first, then the gateway, panel or broker it names
       ids=""; shared=""
       for id in $(printf '%s' "$SIM" | tr ',' '\n' | awk 'NF && !seen[$0]++'); do
-        if [ -n "$(sim_line "$id")" ]; then ids="$ids $id"; else shared="$shared $id"; fi
+        if [ -n "$(sim_or_local "$id")" ]; then ids="$ids $id"; else shared="$shared $id"; fi
       done
       ids="${ids# }$shared"; [ "$SIM" = all ] && ids="$(leftover) broker panel gateway"
       still="$(installed | while read -r i; do case " $ids " in *" $i "*) ;; *) printf '%s ' "$i";; esac; done)"
@@ -591,12 +576,12 @@ case "$ACTION" in
       for id in $ids; do
         use_project "$id"
         # the shared projects too when only their volumes are left (an earlier uninstall kept the data): --remove-data deletes them
-        if [ "$SIM" != all ] || [ -n "$(sim_line "$id")" ] || [ -d "$P_DIR" ] || [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] \
+        if [ "$SIM" != all ] || [ -n "$(sim_or_local "$id")" ] || [ -d "$P_DIR" ] || [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] \
           || { [ "$REMOVE_DATA" = 1 ] && [ -n "$(project_volumes)" ]; }; then remove_project; fi
       done
       # a simulator's uninstall leaves the broker if no other installed simulator needs it, so remove it too
       if [ "$SIM" != all ] && [ -d "$ROOT/broker" ] && ! needed | grep -qx broker; then
-        for id in $ids; do [ -n "$(sim_line "$id")" ] && { use_project broker; remove_project; break; }; done
+        for id in $ids; do [ -n "$(sim_or_local "$id")" ] && { use_project broker; remove_project; break; }; done
       fi
       [ "$SIM" = all ] && [ "$REMOVE_IMAGES" = 0 ] && say '    The images are kept (faster to reinstall). --remove-images deletes them.'
     else warn 'Docker is not running: nothing to stop'; fi
@@ -792,7 +777,7 @@ else
     start_project
     # 0.2.0 and earlier ran a gateway per simulator: that gateway is gone (--remove-orphans); drop its volumes too
     for v in gateway-data gateway-drivers; do $DOCKER volume rm "${P_NAME}_$v" >/dev/null 2>&1 && ok "removed the old per-simulator gateway's $v"; done; true
-    if ! wait_http "$P_HEALTH" 'the simulator'; then
+    if [ -n "$P_HEALTH" ] && ! wait_http "$P_HEALTH" 'the simulator'; then   # none: --compose-file for a simulator the lists don't name
       [ "$TARGET_COUNT" -gt 1 ] && { warn "$P_TITLE did not answer on port $P_UI. See: docker compose -p $P_NAME logs"; return 1; }
       fail "The simulator did not answer on port $P_UI. See: docker compose -p $P_NAME logs"
     fi

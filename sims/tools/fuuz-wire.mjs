@@ -155,7 +155,8 @@ DEVICES.push(...lineDevices(sub));
 
 /* dry-run checks against the running sims (host ports) */
 async function checkOpcua(port, nodeIds, resourcePath) {
-  const { OPCUAClient, AttributeIds } = await import('node-opcua');
+  /* only these live checks need an OPC UA client, so it is not a dependency of sims/: npm i --no-save node-opcua */
+  const { OPCUAClient, AttributeIds } = await import('node-opcua').catch(() => { throw new Error('node-opcua is not installed: npm i --no-save node-opcua (from sims/)'); });
   const c = OPCUAClient.create({ endpointMustExist: false, connectionStrategy: { maxRetry: 1 } });
   const url = `opc.tcp://localhost:${port}`;
   await c.connect(url + (resourcePath || (port === 4841 ? '/UA/FoodPlant' : '/UA/MES')));

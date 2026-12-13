@@ -19,7 +19,7 @@ const FIXED = new RegExp(String.raw`^\s+-\s+"?${BIND}(\d+):(\d+)(?:\/\w+)?"?`); 
 
 export function includedFiles(simsDir) {
   const root = fs.readFileSync(path.join(simsDir, 'docker-compose.yml'), 'utf8');
-  return [...root.matchAll(/^\s+-\s+(apps\/[\w-]+\/docker-compose\.yml)\s*$/gm)].map(m => m[1]);
+  return [...root.matchAll(/^\s+-\s+((?:apps|\.sims)\/[\w-]+\/docker-compose\.yml)\s*$/gm)].map(m => m[1]);
 }
 
 /* the first comment line of a compose file, cleaned of "Runs alone: ..." */
@@ -72,7 +72,7 @@ export function familyOf(protocol = '', app = '') {
 /* the app's own title and protocol, from the startSim({ app: { title, protocol } }) in its main.mjs */
 function appInfo(simsDir, app) {
   let src = '';
-  try { src = fs.readFileSync(path.join(simsDir, 'apps', app, 'src', 'main.mjs'), 'utf8'); } catch { /* none */ }
+  try { src = fs.readFileSync(path.join(simsDir, '.sims', app, 'src', 'main.mjs'), 'utf8'); } catch { /* none (not fetched: node tools/fetch-sims.mjs all) */ }
   const title = (src.match(/title:\s*'([^']+)'/) || [])[1];
   const protocol = (src.match(/protocol:\s*'([^']+)'/) || [])[1];
   return { title: title ? title.replace(/\s+simulator\b/i, '').trim() : null, protocol: protocol || null };

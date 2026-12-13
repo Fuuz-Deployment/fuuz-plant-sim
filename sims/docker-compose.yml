@@ -1,11 +1,12 @@
 # plant-sims: the equipment simulators, one container per device, on one plant-floor network.
 #
 #   cd sims && cp .env.example .env
-#   docker compose up -d --build                 # every app listed below
-#   docker compose --profile template up -d      # + the template app (for trying the core)
+#   node tools/fetch-sims.mjs all                # each simulator's source, from its own repo (sources.json), into .sims/
+#   docker compose up -d --build                 # every app listed below, built from that source
 #
 # Separate from the `plant-sim` stack in ../docker (different project, ports and network), so both
-# run side by side. Port and IP plan: PLAN.md § 5. Each app's compose file also runs on its own.
+# run side by side. Port and IP plan: PLAN.md § 5. Each app's compose file also runs on its own. For development
+# only: the installers and the launch panel install the released simulators from the Fuuz Marketplace.
 #
 # The Fuuz gateway (../docker) reaches the devices at their plant-floor IPs and native ports once
 # it joins the network: add `plant-floor: { external: true }` to its networks (HOST notes in README).
@@ -13,44 +14,43 @@
 name: plant-sims
 
 include:
-  - apps/_template/docker-compose.yml
   # wave 1 (add as each app lands):
-  - apps/opcua-food-plant/docker-compose.yml
-  - apps/opcua-mes/docker-compose.yml
-  - apps/modbus-fanuc-robot/docker-compose.yml
-  - apps/mqtt-factory/docker-compose.yml
+  - .sims/opcua-food-plant/docker-compose.yml
+  - .sims/opcua-mes/docker-compose.yml
+  - .sims/modbus-fanuc-robot/docker-compose.yml
+  - .sims/mqtt-factory/docker-compose.yml
   # wave 2:
-  - apps/mtconnect-cnc/docker-compose.yml
-  - apps/s7-siemens/docker-compose.yml
-  - apps/enip-logix/docker-compose.yml
+  - .sims/mtconnect-cnc/docker-compose.yml
+  - .sims/s7-siemens/docker-compose.yml
+  - .sims/enip-logix/docker-compose.yml
   # wave 3:
-  - apps/i3x-packaging/docker-compose.yml
-  - apps/ai-datacenter/docker-compose.yml
-  - apps/modbus-energy/docker-compose.yml
+  - .sims/i3x-packaging/docker-compose.yml
+  - .sims/ai-datacenter/docker-compose.yml
+  - .sims/modbus-energy/docker-compose.yml
   # factories:
-  - apps/opcua-aerospace/docker-compose.yml
-  - apps/enip-cheese/docker-compose.yml
-  - apps/modbus-distillery/docker-compose.yml
-  - apps/mqtt-auto-plant/docker-compose.yml
+  - .sims/opcua-aerospace/docker-compose.yml
+  - .sims/enip-cheese/docker-compose.yml
+  - .sims/modbus-distillery/docker-compose.yml
+  - .sims/mqtt-auto-plant/docker-compose.yml
   # AMR fleet (VDA 5050 on the shared mqtt-broker):
-  - apps/mqtt-amr-fleet/docker-compose.yml
+  - .sims/mqtt-amr-fleet/docker-compose.yml
   # assembly:
-  - apps/openprotocol-torque/docker-compose.yml
+  - .sims/openprotocol-torque/docker-compose.yml
   # Omron (OPC UA + Modbus TCP):
-  - apps/omron-nx/docker-compose.yml
+  - .sims/omron-nx/docker-compose.yml
   # buildings (Modbus TCP + OPC UA):
-  - apps/bms-building/docker-compose.yml
+  - .sims/bms-building/docker-compose.yml
   # business systems:
-  - apps/sap-ecc/docker-compose.yml
-  - apps/sap-s4hana/docker-compose.yml
-  - apps/sap-odata-mock/docker-compose.yml
-  - apps/historian/docker-compose.yml
+  - .sims/sap-ecc/docker-compose.yml
+  - .sims/sap-s4hana/docker-compose.yml
+  - .sims/sap-odata-mock/docker-compose.yml
+  - .sims/historian/docker-compose.yml
   # coil processing and paint (OPC UA). They keep the aliases plant-sim and ecoat-sim (the MES's device endpoints) and
   # host ports 4850, 4851 and 4870, so stop the older root stack's plant-sim and ecoat-sim before bringing these up.
-  - apps/coil-line/docker-compose.yml
-  - apps/ecoat-line/docker-compose.yml
+  - .sims/coil-line/docker-compose.yml
+  - .sims/ecoat-line/docker-compose.yml
   # labels:
-  - apps/zpl-printer/docker-compose.yml
+  - .sims/zpl-printer/docker-compose.yml
 
 networks:
   plant-floor:

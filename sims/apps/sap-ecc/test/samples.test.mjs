@@ -10,7 +10,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
 import { XMLParser } from 'fast-xml-parser';
-import { start } from './lib.mjs';
+import { start } from '../../../.sims/sap-ecc/test/lib.mjs';
 import { build } from '../fuuz/build.mjs';
 import { soapDevice, SOAP_DEVICE } from '../fuuz/soap.mjs';
 import { SAMPLES, SUITE_ID, WRITES, sampleFlow, suiteFlow } from '../fuuz/samples.mjs';
@@ -35,7 +35,9 @@ async function runSample(id, payload = {}, { unreachable = false } = {}) {
     if (unreachable) { return { error: { message: 'connect ECONNREFUSED 172.30.0.121:8000' } }; }
     const r = await fetch(new URL(request.path, t.base).href, { method: request.type, headers: { ...dev.configuration.headers, ...request.headers }, body: request.data });
     const sc = r.headers.get('set-cookie');
-    return { response: { statusCode: r.status, headers: sc ? { 'set-cookie': [sc] } : {}, body: await r.text() } };
+    const res = { statusCode: r.status, headers: sc ? { 'set-cookie': [sc] } : {}, body: await r.text() };
+    /* as the HTTP Client driver does: a non-2xx status (a SOAP fault is HTTP 500) comes back as an HttpError */
+    return r.ok ? { response: res } : { error: { name: 'HttpError', message: `HTTP ${r.status}`, jse_info: { response: res } } };
   });
   let out;
   try {

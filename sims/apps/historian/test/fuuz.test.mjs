@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { build, WORK } from '../fuuz/build.mjs';
 import { packageDefinition } from '../fuuz/package.mjs';
 import { flowSuite } from './flows.mjs';
-import { stubBackend } from './lib.mjs';
+import { stubBackend } from '../../../.sims/historian/test/lib.mjs';
 
 test('the package: one HTTP Client device on the gateway and six System flows', () => {
   const p = build({ passwd: 'quest' });

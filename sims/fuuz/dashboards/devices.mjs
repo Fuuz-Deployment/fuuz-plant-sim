@@ -13,7 +13,7 @@
  *   streams  [{kind, driverType, driver, device, subType, subKey}]   several subscriptions on one page (default: the device)
  *   derive   also { u32 } (high word first), { bits: n } (word → bool[n]), { invalid: 0x8000 } (bad-quality sentinel → no value)
  */
-import { allPoints } from '../../apps/ai-datacenter/src/points.mjs';
+import { allPoints } from '../../.sims/ai-datacenter/src/points.mjs';
 
 const G = 'sims-gateway';
 const AIDC_POINTS = allPoints();

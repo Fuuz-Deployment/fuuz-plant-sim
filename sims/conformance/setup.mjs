@@ -4,6 +4,7 @@
  *
  *   node setup.mjs
  *
+ *   0. ../.sims           every simulator at the release ../sources.json pins (tools/fetch-sims.mjs all)
  *   1. npm ci here (ajv, ajv-formats) and in openprotocol/ (node-open-protocol, GPL-3.0, test tool only)
  *   2. sims/.venv-test with requirements.txt (python -m venv; uses `python` or SIMS_PYTHON_BOOTSTRAP)
  *   3. .cache/i3X           CESMII i3X repo at the pinned commit (CESMII's own conformance suite)
@@ -26,6 +27,8 @@ function run(label, cmd, args, opts = {}) {
   if (r.status !== 0) { failed.push(label); }
   return r.status === 0;
 }
+
+run('simulators', process.execPath, [path.join(SIMS, 'tools', 'fetch-sims.mjs'), 'all']);
 
 for (const dir of [HERE, path.join(HERE, 'openprotocol')]) {
   if (!fs.existsSync(path.join(dir, 'node_modules'))) {

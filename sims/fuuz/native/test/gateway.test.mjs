@@ -14,8 +14,9 @@ test('packages, dashboards and install composes all use the installer\'s gateway
   const pk = JSON.parse(fs.readFileSync(path.join(sims, 'fuuz', 'packages.json'), 'utf8')).packages;
   for (const p of pk) { assert.ok(!p.gateway || p.gateway === DEFAULT_GATEWAY, `packages.json ${p.name || p.id}: gateway ${p.gateway}`); }
   for (const d of DEVICES) { assert.equal(d.gateway, DEFAULT_GATEWAY, `dashboards/devices.mjs ${d.device}`); }
-  for (const app of fs.readdirSync(path.join(sims, 'apps'))) {
-    const f = path.join(sims, 'apps', app, 'install', 'docker-compose.yml');
+  /* the simulators' install composes, where their source is fetched (node tools/fetch-sims.mjs) */
+  for (const app of fs.existsSync(path.join(sims, '.sims')) ? fs.readdirSync(path.join(sims, '.sims')) : []) {
+    const f = path.join(sims, '.sims', app, 'install', 'docker-compose.yml');
     if (!fs.existsSync(f)) { continue; }
     for (const m of fs.readFileSync(f, 'utf8').matchAll(/FUUZ_GATEWAY_NAME:\s*"?([^"\s]+)/g)) { assert.equal(m[1], DEFAULT_GATEWAY, `${app} install compose`); }
   }

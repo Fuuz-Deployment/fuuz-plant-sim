@@ -2,54 +2,30 @@
   "name": "plant-sims",
   "version": "0.1.0",
   "private": true,
-  "description": "Equipment simulators (one app per protocol / device type) on a shared core and config UI. See PLAN.md.",
+  "description": "The Factory Simulation Suite: installers, launch panel, shared gateway and broker, and the simulators' Fuuz packages. Each simulator lives in its own repo (sources.json).",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "workspaces": [
-    "core",
-    "ui",
-    "gateway/console",
-    "apps/_template",
-    "apps/opcua-food-plant",
-    "apps/opcua-mes",
-    "apps/modbus-fanuc-robot",
-    "apps/mqtt-factory",
-    "apps/mtconnect-cnc",
-    "apps/s7-siemens",
-    "apps/enip-logix",
-    "apps/i3x-packaging",
-    "apps/ai-datacenter",
-    "apps/modbus-energy",
-    "apps/opcua-aerospace",
-    "apps/enip-cheese",
-    "apps/modbus-distillery",
-    "apps/mqtt-auto-plant",
-    "apps/mqtt-amr-fleet",
-    "apps/openprotocol-torque",
-    "apps/omron-nx",
-    "apps/bms-building",
-    "apps/sap-ecc",
-    "apps/sap-s4hana",
-    "apps/zpl-printer",
-    "apps/coil-line",
-    "apps/ecoat-line"
+    "gateway/console"
   ],
   "scripts": {
-    "build": "npm run build -w @plant-sim/sim-ui",
     "test": "npm test --workspaces --if-present",
     "test:fuuz": "node --test \"fuuz/native/test/*.test.mjs\" \"fuuz/drivers/*/test/*.test.mjs\"",
-    "test:odata": "npm ci --prefix apps/sap-odata-mock --workspaces=false --no-audit --no-fund && npm test --prefix apps/sap-odata-mock",
-    "test:s4": "npm test -w @plant-sim/sap-s4hana",
-    "test:historian": "npm ci --prefix apps/historian --workspaces=false --no-audit --no-fund && npm test --prefix apps/historian",
     "test:labels": "node --test \"fuuz/labels/test/*.test.mjs\"",
+    "test:apps": "node --test \"apps/*/test/*.test.mjs\"",
+    "test:historian:e2e": "node -e \"process.env.HISTORIAN_E2E='1'; require('node:child_process').execFileSync(process.execPath, ['--test', 'apps/historian/test/questdb.e2e.test.mjs'], { stdio: 'inherit', env: process.env })\"",
     "test:portal": "node --test \"portal/test/*.test.mjs\"",
     "portal:dev": "node portal/dev.mjs",
     "portal:launcher": "node portal/launcher.mjs",
     "check:builders": "node fuuz/package.mjs && node apps/ai-datacenter/fuuz/package.mjs && node apps/i3x-packaging/fuuz/package.mjs && node apps/mtconnect-cnc/fuuz/package.mjs && node apps/sap-ecc/fuuz/package.mjs && node apps/sap-s4hana/fuuz/build.mjs && node apps/sap-s4hana/fuuz/package.mjs && node apps/historian/fuuz/build.mjs && node apps/historian/fuuz/package.mjs && node apps/historian/fuuz-edge/build.mjs && node apps/historian/fuuz-edge/package.mjs && node fuuz/labels/build.mjs && node fuuz/labels/package.mjs && node install/build.mjs",
-    "test:all": "npm test && npm run test:fuuz && npm run test:odata && npm run test:historian && npm run test:labels && npm run test:portal && npm run check:builders",
-    "new-app": "node tools/new-app.mjs",
-    "conformance": "node conformance/run.mjs"
+    "test:all": "npm test && npm run test:fuuz && npm run test:apps && npm run test:labels && npm run test:portal && npm run check:builders",
+    "conformance": "node conformance/run.mjs",
+    "fetch-sims": "node tools/fetch-sims.mjs"
+  },
+  "devDependencies": {
+    "fast-xml-parser": "5.12.1",
+    "jsonata": "2.3.0"
   }
 }

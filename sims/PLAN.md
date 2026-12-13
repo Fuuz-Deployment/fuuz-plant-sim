@@ -1,5 +1,8 @@
 # Equipment simulators: plan
 
+> **2026-12:** history. Each simulator now lives in its own repo (`Fuuz-Deployment/factory-sim-*`, pinned in
+> `sources.json`) and builds on the SDK (`@fuuz-sims/sdk`); the core, UI, template and apps named below moved there.
+
 **Status:** plan v2.1, 2026-11-28. Revised after protocol research and a second, deep-search pass
 on the values v2 left unconfirmed (each app's `PROTOCOL.md`). Nothing built yet. Awaiting sign-off.
 
@@ -153,7 +156,7 @@ security None.
 ## 4. The seven simulators
 
 ### 4.1 `opcua-food-plant`: OPC UA, dairy and packaging plant
-Detail: [apps/opcua-food-plant/PROTOCOL.md](apps/opcua-food-plant/PROTOCOL.md) (also holds the
+Detail: [apps/opcua-food-plant/PROTOCOL.md](https://github.com/Fuuz-Deployment/factory-sim-opc-ua-food-plant/blob/v1.4.2/PROTOCOL.md) (also holds the
 OPC UA client notes shared with the MES).
 - **Server:** node-opcua, PackML nodeset loaded from node-opcua's bundled nodesets (no download).
   Security None + Basic256Sha256, anonymous + username. **Session and subscription limits copied
@@ -185,7 +188,7 @@ OPC UA client notes shared with the MES).
   (Python) as the independent client; UaExpert by hand.
 
 ### 4.2 `opcua-mes`: OPC UA, on-premise MES
-Detail: [apps/opcua-mes/PROTOCOL.md](apps/opcua-mes/PROTOCOL.md).
+Detail: [apps/opcua-mes/PROTOCOL.md](https://github.com/Fuuz-Deployment/factory-sim-opc-ua-mes/blob/v1.4.2/PROTOCOL.md).
 - **Server:** node-opcua with the bundled ISA-95 Job Control V2 nodeset, laid out as Machinery
   Job Management (`JobManagement` › `JobOrderControl` + `JobOrderResults`).
 - **Methods:** Store, StoreAndStart, Start, Update, Stop, Cancel, Clear, Pause, Resume, Abort,
@@ -208,7 +211,7 @@ Detail: [apps/opcua-mes/PROTOCOL.md](apps/opcua-mes/PROTOCOL.md).
   events, the variable dispatch path.
 
 ### 4.3 `mtconnect-cnc`: MTConnect CNCs
-Detail: [apps/mtconnect-cnc/PROTOCOL.md](apps/mtconnect-cnc/PROTOCOL.md).
+Detail: [apps/mtconnect-cnc/PROTOCOL.md](https://github.com/Fuuz-Deployment/factory-sim-mtconnect-cncs/blob/v1.3.2/PROTOCOL.md).
 - **Design, two agent back ends behind one adapter model:**
   - **FANUC and Mori presets:** the official MTConnect C++ agent (`mtconnect/agent:2.8.0.6`,
     Apache-2.0) copied into our image, serving probe / current / sample / assets with real
@@ -254,7 +257,7 @@ Detail: [apps/mtconnect-cnc/PROTOCOL.md](apps/mtconnect-cnc/PROTOCOL.md).
   public demo agent.
 
 ### 4.4 `enip-logix`: Allen-Bradley ControlLogix and CompactLogix
-Detail: [apps/enip-logix/PROTOCOL.md](apps/enip-logix/PROTOCOL.md) (byte-level).
+Detail: [apps/enip-logix/PROTOCOL.md](https://github.com/Fuuz-Deployment/factory-sim-controllogix-ethernet-ip/blob/v1.4.2/PROTOCOL.md) (byte-level).
 - **Our own Node server.** libplctag's `ab_server` and cpppo are test-grade with fixed tags.
 - **Reply format is strict:** clients parse at fixed offsets (pylogix, pycomm3), so replies carry
   exactly the standard two CPF items and echo the sender context and the connected sequence count.
@@ -302,7 +305,7 @@ Detail: [apps/enip-logix/PROTOCOL.md](apps/enip-logix/PROTOCOL.md) (byte-level).
   and whose controller-status values come straight from the Identity object.
 
 ### 4.5 `s7-siemens`: Siemens S7comm
-Detail: [apps/s7-siemens/PROTOCOL.md](apps/s7-siemens/PROTOCOL.md).
+Detail: [apps/s7-siemens/PROTOCOL.md](https://github.com/Fuuz-Deployment/factory-sim-siemens-s7-opc-ua/blob/v1.2.2/PROTOCOL.md).
 - **Our own S7comm server in plain Node** (~1–2k lines + tests). Snap7, python-snap7 3.x and
   Wireshark's dissector are the references and test oracles. Snap7 is rejected because its identity
   is a compiled-in CPU 315-2 PN/DP ("SNAP7-SERVER", which PLC4X would treat as an S7-300 for every
@@ -342,7 +345,7 @@ Detail: [apps/s7-siemens/PROTOCOL.md](apps/s7-siemens/PROTOCOL.md).
   read / write each type, multi-var, SZL identity, STOP, PUT/GET off, wrong slot.
 
 ### 4.6 `mqtt-factory`: MQTT simulation factory
-Detail: [apps/mqtt-factory/PROTOCOL.md](apps/mqtt-factory/PROTOCOL.md).
+Detail: [apps/mqtt-factory/PROTOCOL.md](https://github.com/Fuuz-Deployment/factory-sim-mqtt-factory/blob/v1.4.2/PROTOCOL.md).
 - **Containers:** `eclipse-mosquitto:2.1.4-alpine` (1883, 8883 TLS, 9001 websockets; anonymous or
   password) and the factory publisher + UI. An external broker URL can replace Mosquitto.
 - **Default factory: 10 devices, ~10 metrics each, every value published every 10 s** (all
@@ -372,7 +375,7 @@ Detail: [apps/mqtt-factory/PROTOCOL.md](apps/mqtt-factory/PROTOCOL.md).
   Wave 3: the Sparkplug TCK (HiveMQ CE + extension) and Ignition MQTT Engine.
 
 ### 4.7 `modbus-fanuc-robot`: FANUC R-30iB Plus over Modbus TCP
-Detail: [apps/modbus-fanuc-robot/PROTOCOL.md](apps/modbus-fanuc-robot/PROTOCOL.md).
+Detail: [apps/modbus-fanuc-robot/PROTOCOL.md](https://github.com/Fuuz-Deployment/factory-sim-fanuc-robot-modbus-tcp/blob/v1.4.2/PROTOCOL.md).
 - **Real device:** the Modbus TCP server in the R-30iB "HMI device" function (option R800,
   `$SNPX_PARAM.$NUM_MODBUS` > 0, port 502). Function codes **1, 2, 3, 4, 5, 6, 15, 16 only**;
   anything else (FC 23 included) gets exception 01.

@@ -1,0 +1,155 @@
+{
+  "$comment": "Every Factory Simulation Suite simulator, released from its own repo Fuuz-Deployment/<repo> (also its Fuuz Marketplace listing id). The suite ships no simulators: the installers and the launch panel take each one from the marketplace at its approved version. tag is the source that tools/fetch-sims.mjs checks out into .sims/<id> for this repo's tests and builders (the Fuuz packages, conformance); title and short name the Install-<short>.cmd launchers the release builds. node tools/fetch-sims.mjs --check compares them with the marketplace.",
+  "sims": {
+    "ai-datacenter": {
+      "repo": "factory-sim-ai-data-center",
+      "tag": "v1.2.2",
+      "title": "AI data center (GB200 NVL72 pod)",
+      "short": "AIDataCenter"
+    },
+    "bms-building": {
+      "repo": "factory-sim-building-management",
+      "tag": "v1.1.2",
+      "title": "Building management system (Modbus TCP + OPC UA)",
+      "short": "BMS"
+    },
+    "coil-line": {
+      "repo": "factory-sim-coil-line",
+      "tag": "v1.1.2",
+      "title": "Steel coil processing line (OPC UA)",
+      "short": "CoilLine"
+    },
+    "ecoat-line": {
+      "repo": "factory-sim-e-coat-line",
+      "tag": "v1.1.2",
+      "title": "E-coat paint line (OPC UA)",
+      "short": "EcoatLine"
+    },
+    "enip-cheese": {
+      "repo": "factory-sim-cheese-plant",
+      "tag": "v1.2.2",
+      "title": "Cheese plant (ControlLogix EtherNet/IP)",
+      "short": "CheesePlant"
+    },
+    "enip-logix": {
+      "repo": "factory-sim-controllogix-ethernet-ip",
+      "tag": "v1.4.2",
+      "title": "Allen-Bradley ControlLogix (EtherNet/IP)",
+      "short": "ControlLogix"
+    },
+    "historian": {
+      "repo": "factory-sim-historian",
+      "tag": "v1.0.1",
+      "title": "Plant historian (QuestDB)",
+      "short": "Historian"
+    },
+    "i3x-packaging": {
+      "repo": "factory-sim-i3x-packaging-line",
+      "tag": "v1.2.2",
+      "title": "i3X packaging line (CESMII i3X)",
+      "short": "i3XPackaging"
+    },
+    "modbus-distillery": {
+      "repo": "factory-sim-distillery",
+      "tag": "v1.2.2",
+      "title": "Bourbon distillery (Modbus TCP)",
+      "short": "Distillery"
+    },
+    "modbus-energy": {
+      "repo": "factory-sim-energy-meters-drive",
+      "tag": "v1.2.2",
+      "title": "Energy meters and drive (Modbus TCP)",
+      "short": "Energy"
+    },
+    "modbus-fanuc-robot": {
+      "repo": "factory-sim-fanuc-robot-modbus-tcp",
+      "tag": "v1.4.2",
+      "title": "FANUC robot (Modbus TCP)",
+      "short": "FanucRobot"
+    },
+    "mqtt-amr-fleet": {
+      "repo": "factory-sim-amr-fleet",
+      "tag": "v1.3.2",
+      "title": "AMR fleet (VDA 5050 over MQTT)",
+      "short": "AMRFleet"
+    },
+    "mqtt-auto-plant": {
+      "repo": "factory-sim-auto-assembly-plant",
+      "tag": "v1.2.2",
+      "title": "Automotive assembly plant (MQTT)",
+      "short": "AutoPlant"
+    },
+    "mqtt-factory": {
+      "repo": "factory-sim-mqtt-factory",
+      "tag": "v1.4.2",
+      "title": "MQTT factory (Sparkplug B, UNS)",
+      "short": "MqttFactory"
+    },
+    "mtconnect-cnc": {
+      "repo": "factory-sim-mtconnect-cncs",
+      "tag": "v1.3.2",
+      "title": "CNC machines (MTConnect)",
+      "short": "MTConnectCNC"
+    },
+    "omron-nx": {
+      "repo": "factory-sim-omron-flow-wrapper",
+      "tag": "v1.1.2",
+      "title": "Omron NX / NJ / CP2E (OPC UA + Modbus TCP)",
+      "short": "Omron"
+    },
+    "opcua-aerospace": {
+      "repo": "factory-sim-aerospace-plant",
+      "tag": "v1.2.2",
+      "title": "Aerostructures plant (OPC UA)",
+      "short": "Aerospace"
+    },
+    "opcua-food-plant": {
+      "repo": "factory-sim-opc-ua-food-plant",
+      "tag": "v1.4.2",
+      "title": "Food plant (OPC UA)",
+      "short": "FoodPlant"
+    },
+    "opcua-mes": {
+      "repo": "factory-sim-opc-ua-mes",
+      "tag": "v1.4.2",
+      "title": "MES (OPC UA)",
+      "short": "MES"
+    },
+    "openprotocol-torque": {
+      "repo": "factory-sim-torque-station-open-protocol",
+      "tag": "v1.1.2",
+      "title": "Torque controller (Open Protocol)",
+      "short": "Torque"
+    },
+    "s7-siemens": {
+      "repo": "factory-sim-siemens-s7-opc-ua",
+      "tag": "v1.2.2",
+      "title": "Siemens S7 PLCs (S7comm + OPC UA)",
+      "short": "SiemensS7"
+    },
+    "sap-ecc": {
+      "repo": "factory-sim-sap-ecc",
+      "tag": "v1.0.1",
+      "title": "SAP ECC 6.0",
+      "short": "SAPECC"
+    },
+    "sap-odata-mock": {
+      "repo": "factory-sim-sap-odata-mock",
+      "tag": "v1.0.1",
+      "title": "SAP Gateway OData (production orders)",
+      "short": "SAPOData"
+    },
+    "sap-s4hana": {
+      "repo": "factory-sim-sap-s4hana",
+      "tag": "v1.0.1",
+      "title": "SAP S/4HANA",
+      "short": "SAPS4HANA"
+    },
+    "zpl-printer": {
+      "repo": "factory-sim-zpl-printer",
+      "tag": "v1.0.1",
+      "title": "ZPL label printer",
+      "short": "ZPLPrinter"
+    }
+  }
+}

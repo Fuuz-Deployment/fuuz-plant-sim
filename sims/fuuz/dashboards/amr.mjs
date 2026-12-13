@@ -8,7 +8,7 @@
  * the screen's native request form, whose inline flow runs `amr.requestFlow`, see build.mjs), amrrobots (one row per robot), amrmissions {which:
  * queue|active}, amralerts (active robot errors, closed aisles, chargers), amrevents (fleet event log), tree source 'amr'.
  */
-import { SITE, ROBOTS, TYPES } from '../../apps/mqtt-amr-fleet/src/site.mjs';
+import { SITE, ROBOTS, TYPES } from '../../.sims/mqtt-amr-fleet/src/site.mjs';
 import { REQUEST_FLOW } from './amr-flow.mjs';
 
 const G = 'sims-gateway';

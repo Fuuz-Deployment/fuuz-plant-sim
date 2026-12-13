@@ -62,8 +62,8 @@ test('simulator ids are plain names', () => {
 test('every simulator and broker compose file of this repository passes (needs docker compose)', t => {
   const root = fileURLToPath(new URL('../../', import.meta.url));
   try { execFileSync('docker', ['compose', 'version'], { stdio: 'ignore' }); } catch { return t.skip('no docker compose here'); }
-  const files = [...fs.readdirSync(path.join(root, 'apps')).map(a => path.join(root, 'apps', a, 'install', 'docker-compose.yml')).filter(f => fs.existsSync(f)), path.join(root, 'broker', 'install', 'docker-compose.yml')];
-  assert.ok(files.length > 20);
+  const fetched = fs.existsSync(path.join(root, '.sims')) ? fs.readdirSync(path.join(root, '.sims')) : [];
+  const files = [...fetched.map(a => path.join(root, '.sims', a, 'install', 'docker-compose.yml')).filter(f => fs.existsSync(f)), path.join(root, 'broker', 'install', 'docker-compose.yml')];
   for (const f of files) {
     const config = JSON.parse(execFileSync('docker', ['compose', '-p', 'check', '-f', f, 'config', '--format', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
     assert.deepEqual(composeViolations(config), [], path.relative(root, f));

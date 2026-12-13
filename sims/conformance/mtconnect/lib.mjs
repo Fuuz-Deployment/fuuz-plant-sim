@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const SIMS = path.resolve(HERE, '..', '..');
-export const APP = path.join(SIMS, 'apps', 'mtconnect-cnc');
+/* the simulator's source at its pinned release (node tools/fetch-sims.mjs) */
+export const APP = path.join(SIMS, '.sims', 'mtconnect-cnc');
 export const SPECS = path.resolve(HERE, '..', 'specs', 'mtconnect');
 export const CACHE = path.resolve(HERE, '..', '.cache', 'mtconnect');
 export const PRESETS = fs.readdirSync(path.join(APP, 'presets')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
@@ -137,7 +138,7 @@ export const IMAGE = process.env.MTC_IMAGE || 'plant-sim/mtconnect-cnc:0.1.0';
 export function dockerSkipReason() {
   if (process.env.MTC_DOCKER_TEST === '0') { return 'MTC_DOCKER_TEST=0'; }
   try { execFileSync('docker', ['image', 'inspect', IMAGE], { stdio: 'ignore', timeout: 20000 }); return null; } catch {
-    return `docker or the image ${IMAGE} is not available (build it from sims/: docker build -f apps/mtconnect-cnc/Dockerfile -t ${IMAGE} .)`;
+    return `docker or the image ${IMAGE} is not available (build it from sims/.sims/mtconnect-cnc: docker build -t ${IMAGE} .)`;
   }
 }
 
@@ -146,7 +147,7 @@ export async function startContainer(presetName, idx) {
   const uiPort = 17400 + idx * 2, agPort = 17401 + idx * 2;
   try { execFileSync('docker', ['rm', '-f', name], { stdio: 'ignore' }); } catch { /* none */ }
   /* the image's node_modules and cppagent, with this working tree's app sources and presets (MTC_CONF_MOUNT=0: the image as built) */
-  const mounts = process.env.MTC_CONF_MOUNT === '0' ? [] : ['src', 'presets'].flatMap(d => ['--mount', `type=bind,source=${path.join(APP, d)},target=/sims/apps/mtconnect-cnc/${d},readonly`]);
+  const mounts = process.env.MTC_CONF_MOUNT === '0' ? [] : ['src', 'presets'].flatMap(d => ['--mount', `type=bind,source=${path.join(APP, d)},target=/app/${d},readonly`]);
   execFileSync('docker', ['run', '-d', '--name', name, ...mounts, '-e', `PRESET=${presetName}`, '-e', 'PROTOCOL_PORT=5000', '-p', `127.0.0.1:${uiPort}:8080`, '-p', `127.0.0.1:${agPort}:5000`, IMAGE], { stdio: 'ignore' });
   const A = `http://127.0.0.1:${agPort}`;
   let ok = false;

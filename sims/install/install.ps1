@@ -100,35 +100,10 @@ if (-not $PSCommandPath -and -not $env:FUUZ_SIMS_CHILD) {
 [string]$Bundle = (@((@($Bundle) -join ',') -split '[,\s]+' | Where-Object { $_ }) -join ',')
 
 # ── the simulators ─────────────────────────────────────────────────────────────────────────────
-# ui: the simulator UI port (the Connect page); ports: every host port the compose publishes;
-# short: the name in its Windows launcher, Install-<short>.cmd
-$Sims = [ordered]@{
-  'ai-datacenter' = @{ Title = 'AI data center (GB200 NVL72 pod)'; Ui = 7081; Ports = @(7081, 5581, 9481, 9491, 8481, 6881); Short = 'AIDataCenter' }
-  'bms-building' = @{ Title = 'Building management system (Modbus TCP + OPC UA)'; Ui = 7111; Ports = @(7111, 5611, 4911); Short = 'BMS' }
-  'coil-line' = @{ Title = 'Steel coil processing line (OPC UA)'; Ui = 7131; Ports = @(7131, 4850, 4851); Short = 'CoilLine' }
-  'ecoat-line' = @{ Title = 'E-coat paint line (OPC UA)'; Ui = 7132; Ports = @(7132, 4870); Short = 'EcoatLine' }
-  'enip-cheese' = @{ Title = 'Cheese plant (ControlLogix EtherNet/IP)'; Ui = 7092; Ports = @(7092, 44892); Short = 'CheesePlant' }
-  'enip-logix' = @{ Title = 'Allen-Bradley ControlLogix (EtherNet/IP)'; Ui = 7031; Ports = @(7031, 7032, 44818, 44819); Short = 'ControlLogix' }
-  'historian' = @{ Title = 'Plant historian (QuestDB)'; Ui = 9124; Ports = @(9124, 8824, 9224, 7124, 7127); Short = 'Historian'; Health = '/'; Open = '/' }
-  'i3x-packaging' = @{ Title = 'i3X packaging line (CESMII i3X)'; Ui = 7071; Ports = @(7071, 8071); Short = 'i3XPackaging' }
-  'modbus-distillery' = @{ Title = 'Bourbon distillery (Modbus TCP)'; Ui = 7093; Ports = @(7093, 5593); Short = 'Distillery' }
-  'modbus-energy' = @{ Title = 'Energy meters and drive (Modbus TCP)'; Ui = 7065; Ports = @(7065, 5565, 7066, 5566); Short = 'Energy' }
-  'modbus-fanuc-robot' = @{ Title = 'FANUC robot (Modbus TCP)'; Ui = 7061; Ports = @(7061, 5502); Short = 'FanucRobot' }
-  'mqtt-amr-fleet' = @{ Title = 'AMR fleet (VDA 5050 over MQTT)'; Ui = 7053; Ports = @(7053, 8053); Short = 'AMRFleet'; Needs = @('broker') }
-  'mqtt-auto-plant' = @{ Title = 'Automotive assembly plant (MQTT)'; Ui = 7094; Ports = @(1885, 7094); Short = 'AutoPlant' }
-  'mqtt-factory' = @{ Title = 'MQTT factory (Sparkplug B, UNS)'; Ui = 7051; Ports = @(7051); Short = 'MqttFactory'; Needs = @('broker') }
-  'mtconnect-cnc' = @{ Title = 'CNC machines (MTConnect)'; Ui = 7021; Ports = @(7021, 5021, 7022, 5022, 7023, 5023, 7024, 5024); Short = 'MTConnectCNC' }
-  'omron-nx' = @{ Title = 'Omron NX / NJ / CP2E (OPC UA + Modbus TCP)'; Ui = 7045; Ports = @(7045, 5545, 4945, 7046, 5546); Short = 'Omron' }
-  'opcua-aerospace' = @{ Title = 'Aerostructures plant (OPC UA)'; Ui = 7091; Ports = @(7091, 4891); Short = 'Aerospace' }
-  'opcua-food-plant' = @{ Title = 'Food plant (OPC UA)'; Ui = 7011; Ports = @(7011, 4841); Short = 'FoodPlant' }
-  'opcua-mes' = @{ Title = 'MES (OPC UA)'; Ui = 7012; Ports = @(7012, 4842); Short = 'MES' }
-  'openprotocol-torque' = @{ Title = 'Torque controller (Open Protocol)'; Ui = 7101; Ports = @(7101, 4545); Short = 'Torque' }
-  's7-siemens' = @{ Title = 'Siemens S7 PLCs (S7comm + OPC UA)'; Ui = 7041; Ports = @(7041, 102, 4941, 7042, 10242, 4942); Short = 'SiemensS7' }
-  'sap-ecc' = @{ Title = 'SAP ECC 6.0'; Ui = 7121; Ports = @(7121, 8121, 3321); Short = 'SAPECC' }
-  'sap-odata-mock' = @{ Title = 'SAP Gateway OData (production orders)'; Ui = 8122; Ports = @(8122); Short = 'SAPOData'; Health = '/health'; Open = '/sap/opu/odata/sap/ZPP_PRODORD_SRV/$metadata' }
-  'sap-s4hana' = @{ Title = 'SAP S/4HANA'; Ui = 7123; Ports = @(7123, 8123); Short = 'SAPS4HANA' }
-  'zpl-printer' = @{ Title = 'ZPL label printer'; Ui = 7126; Ports = @(7126, 9126); Short = 'ZPLPrinter' }
-}
+# None are built in: every simulator comes from the Fuuz Marketplace (below), each from its own repo's release. An entry
+# has Title; Ui (the simulator UI port, its Connect page); Ports (every host port its compose publishes); Short (the name
+# in its Windows launcher, Install-<short>.cmd); and optionally Needs, Health, Open, and Base / Sha (its release)
+$Sims = [ordered]@{}
 
 # ── the shared gateway (gateway.compose.yml): the Fuuz device gateway, its console and its proxy ──
 $GatewayPort = if ($env:GATEWAY_PORT) { [int]$env:GATEWAY_PORT } else { 5990 }
@@ -143,23 +118,11 @@ $PanelPortFromEnv = $env:PANEL_PORT    # set in the environment: wins over the s
 $PanelPort = if ($env:PANEL_PORT) { [int]$env:PANEL_PORT } else { 7990 }
 $Panel = @{ Title = 'Simulator launch panel'; Project = 'fuuz-sims-panel'; Ports = @($PanelPort); Url = "http://localhost:$PanelPort/#/launch"; Health = "http://localhost:$PanelPort/health" }
 
-# The release's simulators and bundles (catalog.json, made from each simulator's descriptor): a simulator added to the
-# release installs without a new installer. The table above is the fallback when the release can't be read.
+# The release's bundles (catalog.json): their simulators are filled in from what each marketplace simulator's sim.json names
 $Bundles = [ordered]@{}
-if (-not $ComposeFile -and -not $Status) {
+if (-not $Status) {
   try {
     $cat = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "$BaseUrl/catalog.json"
-    if (@($cat.sims).Count) {
-      $fromRelease = [ordered]@{}
-      foreach ($c in @($cat.sims)) {
-        if ("$($c.id)" -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$') { continue }
-        $e = @{ Title = "$($c.title)"; Ui = [int]$c.ui; Ports = @($c.ports | ForEach-Object { [int]$_ }); Short = "$($c.short)" }
-        if (@($c.needs).Count) { $e.Needs = @($c.needs | ForEach-Object { "$_" }) }
-        if ($c.health) { $e.Health = "$($c.health)"; $e.Open = "$($c.open)" }
-        $fromRelease[$c.id] = $e
-      }
-      $Sims = $fromRelease
-    }
     foreach ($b in @($cat.bundles)) { if ($b.id) { $Bundles["$($b.id)"] = @{ Title = "$($b.title)"; Description = "$($b.description)"; Sims = @($b.sims | ForEach-Object { "$_" }) } } }
   } catch { }
 }
@@ -173,7 +136,7 @@ if (-not $ComposeFile -and -not $Status) {
 # simulator's sim.json names.
 $Market = if ($null -ne $env:SIMS_MARKETPLACE) { $env:SIMS_MARKETPLACE } else { 'https://marketplace.fuuz.com' }
 $MarketOwner = if ($env:SIMS_MARKET_OWNER) { $env:SIMS_MARKET_OWNER } else { 'Fuuz-Deployment' }
-if ($Market -and -not $ComposeFile -and -not $Status) {
+if ($Market -and -not $Status) {
   try {
     $listings = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "$($Market.TrimEnd('/'))/api/listings"
     foreach ($l in @($listings.listings)) {
@@ -201,7 +164,7 @@ if ($Market -and -not $ComposeFile -and -not $Status) {
         $Bundles[$b].Sims = $list
       }
     }
-  } catch { }
+  } catch { Write-Host "    [!]  Could not read the Fuuz Marketplace ($Market), so no simulators can be installed: $($_.Exception.Message)" -ForegroundColor Yellow }
 }
 
 $Root = Join-Path $env:LOCALAPPDATA 'FuuzSims'
@@ -315,6 +278,23 @@ function Select-Sims {
 $Action = if ($UpdateGateway) { 'update-gateway' } elseif ($Status) { 'status' } elseif ($Uninstall) { 'uninstall' } elseif ($Reset) { 'reset' } elseif ($WipeData) { 'wipe-data' } else { 'install' }
 # -RemoteAccess / -LocalOnly / -Port with nothing to install: apply them to what is installed
 if ($Action -eq 'install' -and -not $Sim -and -not $Bundle -and ($RemoteAccess -or $LocalOnly -or $Port -or $DesktopShortcuts -or $NoDesktopShortcuts)) { $Action = 'access' }
+# A simulator the lists don't name (the marketplace unreachable, or it was delisted) can still be checked, removed or
+# reset: known by its compose project, its install folder or (with -RemoveData) its volumes, with its id for a title.
+# With -ComposeFile, the one simulator named installs from that file whatever its id
+function Add-LocalSim([string]$id) {
+  if ($id -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$' -or $id -in 'gateway', 'panel', 'broker', 'all' -or $Sims.Contains($id)) { return }
+  $script:Sims[$id] = @{ Title = $id; Ui = 0; Ports = @(); Short = $id }
+}
+if ($Action -ne 'install') {
+  $local = @()
+  try {
+    $local += @(& docker ps -a --filter 'label=com.docker.compose.project' --format '{{.Labels}}' 2>$null | ForEach-Object { if ("$_" -match '(?:^|,)com\.docker\.compose\.project=fuuz-sim-([a-z0-9-]+)(?:,|$)') { $Matches[1] } })
+    if ($RemoveData) { $local += @(& docker volume ls -q 2>$null | ForEach-Object { if ("$_" -match '^fuuz-sim-([a-z0-9-]+)_') { $Matches[1] } }) }
+  } catch { }
+  if (Test-Path $Root) { $local += @(Get-ChildItem -Directory $Root | ForEach-Object { $_.Name }) }
+  foreach ($id in @($local | Sort-Object -Unique)) { Add-LocalSim $id }
+}
+if ($Action -eq 'install' -and $ComposeFile -and $Sim -and $Sim -notmatch ',') { Add-LocalSim $Sim }
 if ($Action -eq 'install' -and $Bundle) {
   foreach ($b in @($Bundle -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
     if (-not $Bundles.Contains($b)) { $why = if (-not $Bundles.Count) { " This release lists no bundles (could not read $BaseUrl/catalog.json)." } else { '' }; Say "Unknown bundle '$b'.$why -List shows them."; exit 2 }
@@ -386,6 +366,11 @@ function Get-Project([string]$id) {
     return @{ Id = 'broker'; Title = $Broker.Title; Name = $Broker.Project; Dir = (Join-Path $Root 'broker'); Asset = 'broker.compose.yml'; Local = $BrokerComposeFile; Ports = $Broker.Ports; Shortcuts = @() }
   }
   $i = $Sims[$id]
+  if (-not $i.Ui) {      # a simulator the lists don't name: what Docker publishes for it
+    $ports = @(@(& docker ps --filter "label=com.docker.compose.project=fuuz-sim-$id" --format '{{.Ports}}' 2>$null) -split ',' | ForEach-Object { if ("$_" -match ':(\d+)->') { [int]$Matches[1] } } | Sort-Object -Unique)
+    return @{ Id = $id; Title = $i.Title; Name = "fuuz-sim-$id"; Dir = (Join-Path $Root $id); Asset = "$id.compose.yml"; Local = $ComposeFile; Ports = @(); Ui = 0
+              Health = $null; Connect = $false; Needs = @(); Where = $(if ($ports.Count) { "ports $($ports -join ' ')" } else { 'ports none' }); Shortcuts = @() }
+  }
   # Health / Open: for the few without the simulator UI (its Connect to Fuuz page) on Ui
   $health = if ($i.Health) { $i.Health } else { '/api/health' }
   $open = if ($i.Open) { $i.Open } else { '/#connect' }
@@ -660,7 +645,7 @@ if ($Action -eq 'status') {
     $rows = @(& docker ps -a --filter (Get-Label $p) --format '{{.State}} {{.Names}}' | Where-Object { $_ -notmatch '-(init|[a-z-]*sysctl)-[0-9]+$' })   # not the one-shot setup containers
     if (-not $rows.Count) { if ($id -eq 'gateway') { Say ("  {0,-16} not installed" -f $id) }; continue }
     $up = @($rows | Where-Object { $_ -like 'running *' }).Count
-    $where = switch ($id) { 'gateway' { "$($Gw.Url)  console $($Gw.Console)" } 'broker' { 'mqtt://localhost:1883' } 'panel' { $Panel.Url } default { $p.Shortcuts[0].Url } }
+    $where = switch ($id) { 'gateway' { "$($Gw.Url)  console $($Gw.Console)" } 'broker' { 'mqtt://localhost:1883' } 'panel' { $Panel.Url } default { if ($p.Where) { $p.Where } else { $p.Shortcuts[0].Url } } }
     Say ("  {0,-16} {1}/{2} running   {3}" -f $id, $up, $rows.Count, $where)
     $db = @(Get-DatabaseVolumes $p)
     $si = Get-SignIn $p
@@ -761,7 +746,7 @@ if ($Action -eq 'wipe-data') {
     if ($LASTEXITCODE -ne 0) { Warn "could not delete $($vols -join ', ') (in use?)" }
     Ensure-Network
     Start-Project $p
-    if (-not (Wait-Http $p.Health $id)) { Fail "$id did not come back. See: docker compose -p $($p.Name) logs" }
+    if ($p.Health -and -not (Wait-Http $p.Health $id)) { Fail "$id did not come back. See: docker compose -p $($p.Name) logs" }
     Ok "database wiped ($(Format-Size $size) freed); it fills again from now"
   }
   if ($Sim -eq 'all' -and -not $any) { Say '    None of the installed simulators keeps a database.' }
@@ -953,7 +938,7 @@ function Install-Sim([string]$id) {
   Start-Project $p
   # 0.2.0 and earlier ran a gateway per simulator: that gateway is gone (--remove-orphans); drop its volumes too
   foreach ($v in 'gateway-data', 'gateway-drivers') { $null = Quiet docker volume rm "$($p.Name)_$v"; if ($LASTEXITCODE -eq 0) { Ok "removed the old per-simulator gateway's $v" } }
-  if (-not (Wait-Http $p.Health 'the simulator')) {
+  if ($p.Health -and -not (Wait-Http $p.Health 'the simulator')) {   # none: -ComposeFile for a simulator the lists don't name
     if ($Targets.Count -gt 1) { Warn "$($p.Title) did not answer on port $($p.Ui). See: docker compose -p $($p.Name) logs"; return }
     Fail "The simulator did not answer on port $($p.Ui). See: docker compose -p $($p.Name) logs"
   }

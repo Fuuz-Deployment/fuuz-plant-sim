@@ -36,6 +36,10 @@ export const SAMPLES = [
     expect: 'ok, at least one stock row with a number', check: '$r.ok = true and $r.count > 0 and $type($r.stock[0].quantity) = "number"' },
   { id: 'simsSapS4SampleP05Confirm', kind: 'positive', work: 'simsSapS4Confirm', calls: ['POST ProdnOrdConf2'],
     title: 'Confirm yield on an operation of a released order (posts data)', input: { order: '1000003', operation: '0010', yield: 1, text: 'Fuuz sample P05' },
+    /* the system's own users complete orders (TECO) as they run, the seeded 1000003 too: without an order in the request,
+       confirm 1000003 while it is still open, else the first released order that is, else 1000003 anyway */
+    pick: 'order', pickFrom: { work: 'simsSapS4OrderList', input: { plant: '1000', status: 'REL' },
+      path: '( $open := orders[$not("TECO" in status) and $not("CNF" in status) and $not("DLV" in status) and confirmed < quantity]; $exists($open[order = "1000003"]) ? "1000003" : $open[0].order )' },
     expect: 'ok, a confirmation number and counter', check: '$r.ok = true and $r.confirmation != "" and $r.counter != ""' },
   { id: 'simsSapS4SampleP06TransferPosting', kind: 'positive', work: 'simsSapS4GoodsMovement', calls: ['POST A_MaterialDocumentHeader'],
     title: 'Transfer stock between storage locations, movement type 311 (posts data)',
@@ -76,7 +80,10 @@ const head = s => `"case": ${JSON.stringify(s.id)}, "kind": ${JSON.stringify(s.k
 /* the work transform with the sample input under the request payload, then the check */
 export const sampleCallTransform = id => {
   const s = byId[id];
-  return `( $r := $merge([${JSON.stringify(s.input)}, $type($) = "object" ? $ : {}]).${transformOf(s.work)};
+  const input = !s.pick ? JSON.stringify(s.input) : `( $in := $type($) = "object" ? $ : {}; $exists($lookup($in, ${JSON.stringify(s.pick)})) ? ${JSON.stringify(s.input)} : (
+    $p := (${JSON.stringify(s.pickFrom.input)}.${transformOf(s.pickFrom.work)}).${s.pickFrom.path};
+    $exists($p) ? $merge([${JSON.stringify(s.input)}, { ${JSON.stringify(s.pick)}: $p }]) : ${JSON.stringify(s.input)} ) )`;
+  return `( $r := $merge([${input}, $type($) = "object" ? $ : {}]).${transformOf(s.work)};
   { ${head(s)}, "pass": (${s.check}) = true, "result": $r } )`;
 };
 /* the catch path: SAP not reachable, logon failed, or a transform error */
