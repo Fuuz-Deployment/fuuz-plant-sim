@@ -110,8 +110,12 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
     /* the marketplace's approved simulators; the last good list (on disk too) when it can't be read */
     try {
       const m = await marketSims({ market, owner: marketOwner, fetchImpl, cacheDir: path.join(dataDir, 'market') });
-      market$ = m.sims; marketError = m.error;
-      fs.writeFileSync(path.join(dataDir, 'market.json'), JSON.stringify(m.sims));
+      if (!market$) { try { market$ = JSON.parse(fs.readFileSync(path.join(dataDir, 'market.json'), 'utf8')); } catch { /* none yet */ } }
+      /* a simulator that could not be read this time keeps its last good entry, so it can still be updated or removed */
+      const got = new Set(m.sims.map(s => s.id));
+      const kept = m.error ? (market$ || []).filter(s => !got.has(s.id)) : [];
+      market$ = [...m.sims, ...kept].sort((a, b) => a.id.localeCompare(b.id)); marketError = m.error;
+      fs.writeFileSync(path.join(dataDir, 'market.json'), JSON.stringify(market$));
     } catch (e) {
       marketError = e.message;
       if (!market$) { try { market$ = JSON.parse(fs.readFileSync(path.join(dataDir, 'market.json'), 'utf8')); } catch { /* none yet */ } }
@@ -143,6 +147,18 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
         managedHere: fs.existsSync(path.join(dataDir, s.id, 'docker-compose.yml'))
       };
     });
+    /* installed simulators the list does not have (the marketplace unreachable on a first start, or a listing gone):
+       still shown, so they can be stopped, started or removed */
+    const listed = new Set(sims.map(s => project(s.id)));
+    for (const [p, list] of Object.entries(projects)) {
+      const id = p.startsWith('fuuz-sim-') ? p.slice('fuuz-sim-'.length) : null;
+      if (!id || !SIM_ID.test(id) || listed.has(p)) { continue; }
+      const st = simState(list);
+      sims.push({ id, source: 'unlisted', listing: null, title: id, ui: null, ports: [], bundles: [], needs: [], open: null,
+        installed: true, state: st?.state || null, health: st?.health || null, status: st?.status || null,
+        version: [...new Set(list.map(x => imageVersion(x.image)).filter(Boolean))].sort(compareVersions)[0] || null, latest: null, update: false,
+        managedHere: fs.existsSync(path.join(dataDir, id, 'docker-compose.yml')) });
+    }
     const shared = Object.fromEntries(Object.entries(SHARED).map(([k2, p]) => [k2, simState(projects[p] || [])]));
     /* the panel can't recreate itself mid-request: a newer one in the release is offered through the installer */
     const panelNow = (projects[SHARED.panel] || []).map(x => imageVersion(x.image)).find(Boolean) || null;
@@ -274,7 +290,7 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
     job.state = 'running'; job.startedAt = new Date(now()).toISOString();
     try {
       const k = await catalog({ refresh: job.op === 'update' || job.op === 'install' });
-      if (!k) { throw new Error(`no catalog from ${base}`); }
+      if (!k && ['install', 'update'].includes(job.op)) { throw new Error(`no catalog from ${base}`); }
       for (const id of job.sims) {
         job.current = id;
         job.log.push(`── ${job.op} ${id}`);
@@ -296,6 +312,11 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
     if (!OPS[op]) { throw Object.assign(new Error(`unknown operation ${op}`), { code: 400 }); }
     const k = await catalog();
     const known = new Set((k?.sims || []).map(s => s.id));
+    /* stop, start, restart and remove also take an installed simulator the list does not have (see status) */
+    if (!['install', 'update'].includes(op)) {
+      const projects = (await containers()).projects || {};
+      for (const p of Object.keys(projects)) { const id = p.slice('fuuz-sim-'.length); if (p.startsWith('fuuz-sim-') && SIM_ID.test(id)) { known.add(id); } }
+    }
     const list = [...new Set(Array.isArray(ids) ? ids : [])];
     const unknown = list.filter(id => typeof id !== 'string' || !known.has(id));
     if (!list.length || unknown.length) { throw Object.assign(new Error(`sims must name simulators of the release${unknown.length ? ': not ' + unknown.join(', ') : ''}`), { code: 400 }); }
