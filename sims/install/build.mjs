@@ -186,9 +186,9 @@ fs.writeFileSync(path.join(out, 'catalog.json'), JSON.stringify({
   sims: [],
   bundles: bundles.map(({ id, title, description, sims: ids }) => ({ id, title, description, sims: ids }))
 }, null, 1) + '\n');
-/* the same, as plain lines for install.sh (no JSON parser on a stock Mac): sims.txt in the format of its SIMS table,
-   bundles.txt as id|title|sim sim ... */
-fs.writeFileSync(path.join(out, 'sims.txt'), '');
+/* the bundles as plain lines for install.sh (no JSON parser on a stock Mac): bundles.txt as id|title|, filled from each
+   marketplace simulator's sim.txt. No sims.txt: the simulators come from the marketplace, and an empty asset can't be
+   uploaded to a release (HTTP 400 Bad Content-Length); installers before 0.3.12 keep their own table without it */
 fs.writeFileSync(path.join(out, 'bundles.txt'), bundles.map(b => [b.id, b.title, ''].join('|')).join('\n') + '\n');
 /* the public repo's README and Fuuz Marketplace manifest (the release workflow commits them to its default branch) */
 const market = path.join(here, 'marketplace');
