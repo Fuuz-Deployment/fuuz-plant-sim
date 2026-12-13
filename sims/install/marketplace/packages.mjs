@@ -104,13 +104,18 @@ for (const p of packages) {
   const pkgFile = `${p.package}@${version}.fuuz`;              // committed at the repo root, as the marketplace finds it
   const { sel, version: pv } = selections(file);
   if (pv !== version) throw new Error(`${pkgFile}: its definition says version ${pv}`);
-  const simName = p.package.replace(/^Plant Sim /, 'Factory Sim ');   // Part 1's listing name
-  const name = `${simName} Package`;
+  const simName = p.simName || p.package.replace(/^Plant Sim /, 'Factory Sim ');   // Part 1's listing name
+  const name = `${p.package.replace(/^Plant Sim /, 'Factory Sim ')} Package`;
   const screens = sel.Screen || [], routes = sel.Route || [], roles = sel.Role || [];
   const devices = (sel.Device || []).length, subs = (sel.DeviceSubscription || []).length, flows = (sel.DataFlow || []).length;
   const role = roles[0] || 'Plant Simulators';
   const dash = routes[0] || screens[0] || 'its dashboard';
-  const inside = [plural(devices, 'device'), subs && plural(subs, 'device subscription'), flows && plural(flows, 'data flow'),
+  const hasDash = screens.length > 0;
+  /* the last install step: open the dashboard, or (a package of flows only) run them */
+  const suite = (sel.DataFlow || []).some(f => /SampleSuite$/.test(f)) ? ' (its sample suite checks every call)' : '';
+  const lastStep = p.lastStep || (hasDash ? `Give yourself the **${role}** role, then open **${dash}**.` : `Run its flows from **Data Flows**${suite}, or call them from your own flows, screens or the API.`);
+  const offer = p.offer || (hasDash ? 'devices, flows and a live dashboard' : 'devices and ready-to-call flows');
+  const inside = [devices && plural(devices, 'device'), subs && plural(subs, 'device subscription'), flows && plural(flows, 'data flow'),
     screens.length && plural(screens.length, 'screen')].filter(Boolean);
 
   const dir = path.join(out, id);
@@ -136,7 +141,8 @@ The package adds ${listList(inside)} to your tenant, bound to the device gateway
    tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as \`sims-gateway\`.
 4. Install this package into the same tenant from the Fuuz Marketplace, or import
    [${pkgFile}](${encodeURI(pkgFile)}) from this repo.
-5. Give yourself the **${role}** role, then open **${dash}**. The simulator's own page (from the launch panel) walks
+${p.note ? `5. ${p.note}
+6` : '5'}. ${lastStep} The simulator's own page (from the launch panel) walks
    through the same steps under **Connect to Fuuz**.
 
 ## What's inside
@@ -150,7 +156,7 @@ and training, not for production use.
 
   fs.writeFileSync(path.join(dir, 'fuuz.marketplace.json'), JSON.stringify({
     schemaVersion: 1, id, name, type: 'app',
-    tagline: cut(`Part 2: devices, flows and a live dashboard in Fuuz for the ${p.title} simulator (Part 1) of the Factory Simulation Suite.`, 160),
+    tagline: cut(`Part 2: ${offer} in Fuuz for the ${p.title} simulator (Part 1) of the Factory Simulation Suite.`, 160),
     categories: ['Manufacturing'],
     hosting: {
       cloud: { supported: true, minVersion: MIN_FUUZ, notes: `Needs Part 1, the ${simName} simulator, and the suite's gateway paired as sims-gateway` },
@@ -165,7 +171,7 @@ and training, not for production use.
     schemaVersion: 1,
     visibility: 'public',
     overview: {
-      tagline: cut(`Part 2 of 2: devices, flows and a live dashboard in your Fuuz tenant for the ${simName} simulator.`, 160),
+      tagline: cut(`Part 2 of 2: ${offer} in your Fuuz tenant for the ${simName} simulator.`, 160),
       categories: ['Manufacturing'],
       mainImage: { file: 'images/main.png', alt: `${name}: the Fuuz package for the ${p.title} simulator` },
       description: [
@@ -175,7 +181,8 @@ and training, not for production use.
       ],
       highlights: [
         { title: 'Ready-made devices on sims-gateway', body: cut(`${listList(inside)}, already pointed at the simulator's ports on the suite's device gateway.`, 200) },
-        { title: 'A live dashboard', body: cut(`${dash}: the simulator's values, states and alarms streaming into Fuuz as soon as the package is installed.`, 200) },
+        p.highlight ? p.highlight : hasDash ? { title: 'A live dashboard', body: cut(`${dash}: the simulator's values, states and alarms streaming into Fuuz as soon as the package is installed.`, 200) }
+          : { title: 'Flows to call', body: cut(`${plural(flows, 'System flow')} you call from your own flows, screens or the API, the same calls a real system answers.`, 200) },
         { title: 'Part 2 of 2', body: cut(`Needs Part 1, the ${simName} simulator, running on a computer with the Factory Simulation Suite.`, 200) },
       ],
       screenshots: [],
@@ -185,7 +192,8 @@ and training, not for production use.
     security: {
       residency: 'Only in your Fuuz environment. The simulator runs on your computer and sends its data through your own device gateway.',
       external: false, externalDetail: '', certs: '',
-      notes: 'The package adds devices, flows, screens and a role. It holds no credentials; the simulator ports listen only on your computer (localhost) by default.',
+      notes: p.credentials ? `The package adds devices and flows. ${p.credentials} The simulator ports listen only on your computer (localhost) by default.`
+        : 'The package adds devices, flows, screens and a role. It holds no credentials; the simulator ports listen only on your computer (localhost) by default.',
     },
     install: {
       prerequisites: [
@@ -197,7 +205,8 @@ and training, not for production use.
         { text: `Install the Factory Simulation Suite once (${SUITE}#install), then install the ${simName} simulator from its launch panel at http://localhost:7990.`, image: '' },
         { text: 'Open the gateway at http://localhost:5990, sign in with your Fuuz email, password and domain, pick this tenant and click Create/Log in user. It pairs as sims-gateway.', image: '' },
         { text: `Install this package (${pkgFile}) into the same tenant.`, image: '' },
-        { text: cut(`Give yourself the ${role} role, then open ${dash}.`, 300), image: '' },
+        ...(p.note ? [{ text: cut(p.note.replace(/\*\*/g, '').replace(/`/g, ''), 300), image: '' }] : []),
+        { text: cut(lastStep.replace(/\*\*/g, ''), 300), image: '' },
       ],
       after: cut(`In Fuuz, Development > Edge Gateway > Gateways shows sims-gateway with Status Ok, and the package's devices start streaming. ${dash} shows live values. The simulator's own page (launch panel, http://localhost:7990) lists the same steps under Connect to Fuuz.`, 600),
     },
