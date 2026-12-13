@@ -203,6 +203,16 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
     }
   }
 
+  /* compose down --volumes only deletes the volumes Compose labeled as its own; one with the project's name that was
+     made another way (restored from a backup, an older Docker) stays, so delete those by name too */
+  async function dropVolumes(job, p) {
+    const r = await capture(['volume', 'ls', '-q']);
+    if (r.code !== 0) { return; }
+    for (const v of r.out.split('\n').map(l => l.trim()).filter(l => l.startsWith(`${p}_`))) {
+      if ((await capture(['volume', 'rm', v])).code === 0) { job.log.push(`removed volume ${v}`); }
+    }
+  }
+
   async function compose(job, p, file, args) {
     const a = ['compose', '-p', p, ...(file ? ['-f', file] : []), ...args];
     job.log.push('$ docker ' + a.join(' '));
@@ -237,6 +247,7 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
   async function remove(job, id, { removeData = false } = {}) {
     const images = await projectImages(project(id));
     await compose(job, project(id), null, ['down', '--remove-orphans', ...(removeData ? ['--volumes'] : [])]);
+    if (removeData) { await dropVolumes(job, project(id)); }
     await dropImages(job, images);
     fs.rmSync(path.join(dataDir, id), { recursive: true, force: true });
     /* the broker goes with the last simulator that used it */

@@ -421,6 +421,9 @@ function Compose($p, [string[]]$a) {
   if ($LASTEXITCODE -ne 0) { throw "docker compose $($a -join ' ') failed (exit $LASTEXITCODE)" }
 }
 function Get-Label($p) { "label=com.docker.compose.project=$($p.Name)" }
+# a project's volumes: the ones Compose labeled, and any named <project>_<volume> that was made another way (restored
+# from a backup, an older Docker), which Compose then uses without labeling
+function Get-ProjectVolumes($p) { @(@(& docker volume ls -q --filter (Get-Label $p)) + @(& docker volume ls -q | Where-Object { "$_".StartsWith("$($p.Name)_") }) | Where-Object { $_ } | Sort-Object -Unique) }
 function Test-Running($p) { return (@(& docker ps -q --filter (Get-Label $p)).Count -gt 0) }
 # a container of the project that is not running (after a Docker restart, say): the stack needs `up` again. A one-off
 # container that finished its job (restart "no", exit code 0, such as the gateway's init) does not count: re-applying the
@@ -445,7 +448,7 @@ function Get-Installed {
 function Get-Leftover([bool]$data) {
   $installed = @(Get-Installed)
   $vols = @()
-  if ($data) { $vols = @(& docker volume ls --filter 'label=com.docker.compose.project' --format '{{.Labels}}' | ForEach-Object { if ("$_" -match '(?:^|,)com\.docker\.compose\.project=([^,]+)') { $Matches[1] } } | Sort-Object -Unique) }
+  if ($data) { $vols = @(@(& docker volume ls --filter 'label=com.docker.compose.project' --format '{{.Labels}}' | ForEach-Object { if ("$_" -match '(?:^|,)com\.docker\.compose\.project=([^,]+)') { $Matches[1] } }) + @(& docker volume ls -q | ForEach-Object { if ("$_" -match '^(fuuz-sim-[a-z0-9-]+)_') { $Matches[1] } }) | Sort-Object -Unique) }
   return @($Sims.Keys | Where-Object {
     $p = Get-Project $_
     ($installed -contains $_) -or ($vols -contains $p.Name) -or (Test-Path $p.Dir) -or
@@ -610,7 +613,7 @@ function Remove-Project($p, [bool]$data, [bool]$images) {
   if ($left.Count) { & docker rm -f @left | Out-Null }
   Ok 'containers removed'
   if ($data) {
-    $vols = @(& docker volume ls -q --filter (Get-Label $p))
+    $vols = @(Get-ProjectVolumes $p)
     if ($vols.Count) { & docker volume rm @vols | Out-Null }
     if ($p.Id -eq 'gateway') { Ok 'gateway pairing deleted (pair it again after the next install)' } elseif ($p.Id -eq 'broker') { Ok 'retained broker messages deleted' } else { Ok 'simulator settings deleted' }
   } elseif ($p.Id -eq 'gateway') { Say '    The gateway pairing is kept (Docker volumes). -RemoveData deletes it.' }
@@ -706,7 +709,7 @@ if ($Action -eq 'uninstall') {
     if ($Sim -ne 'all' -and $ids -contains 'broker' -and @($still | Where-Object { $Sims[$_].Needs }).Count) { Warn 'Installed simulators still publish to the broker; they keep running but their MQTT data stops.' }
     foreach ($id in $ids) {
       $p = Get-Project $id
-      $there = (Test-Path $p.Dir) -or @(& docker ps -aq --filter (Get-Label $p)).Count -or ($RemoveData -and @(& docker volume ls -q --filter (Get-Label $p)).Count)
+      $there = (Test-Path $p.Dir) -or @(& docker ps -aq --filter (Get-Label $p)).Count -or ($RemoveData -and @(Get-ProjectVolumes $p).Count)
       if ($there -or $Sim -ne 'all' -or $Sims.Contains($id)) { Remove-Project $p $RemoveData.IsPresent $RemoveImages.IsPresent }
     }
     # a simulator's uninstall leaves the broker if no other installed simulator needs it, so remove it too
