@@ -50,6 +50,7 @@ const CATALOG = {
   bundles: [{ id: 'x', title: 'X', description: 'a and b', sims: ['a', 'b'] }]
 };
 
+const cid = (p, c) => crypto.createHash('sha256').update(`${p}/${c.service}`).digest('hex').slice(0, 12);
 /* a fake Docker engine: compose up/down change the projects; every call is recorded */
 function fakeDocker(initial = {}) {
   const projects = structuredClone(initial), calls = [];
@@ -59,7 +60,15 @@ function fakeDocker(initial = {}) {
       for (const [p, list] of Object.entries(projects)) { for (const c of list) { onLine(ps(p, c.service, c.image, c.state)); } }
       return 0;
     }
-    if (args[0] === 'ps') { const p = args[args.indexOf('--filter') + 1].split('=').pop(); for (const c of projects[p] || []) { onLine(c.image); } return 0; }
+    if (args[0] === 'ps') { const p = args[args.indexOf('--filter') + 1].split('=').pop(); for (const c of projects[p] || []) { onLine(args.includes('-aq') ? cid(p, c) : c.image); } return 0; }
+    if (args[0] === 'rm') {   /* containers by id; -v takes their anonymous volumes (c.anon) with them */
+      for (const [p, list] of Object.entries(projects)) {
+        if (p.startsWith('__')) { continue; }
+        for (const c of [...list]) { if (args.includes(cid(p, c))) { list.splice(list.indexOf(c), 1); if (args.includes('-v') && c.anon) { projects.__volumes = (projects.__volumes || []).filter(v => v !== c.anon); } } }
+        if (!list.length) { delete projects[p]; }
+      }
+      return 0;
+    }
     if (args[0] === 'network') { return args[1] === 'inspect' ? (projects.__net ? 0 : 1) : ((projects.__net = []), 0); }
     if (args[0] === 'image') { return 0; }
     if (args[0] === 'volume') {   /* projects.__volumes: volumes that exist, Compose-labeled or not */
@@ -413,4 +422,15 @@ test('manager: a simulator the marketplace could not be read for this time keeps
   assert.match(st.marketplace.error, /factory-sim-a: HTTP 502/);
   assert.equal(st.sims.find(s => s.id === 'a').source, 'marketplace');
   assert.equal(st.marketplace.sims, 1);
+});
+
+test('remove also deletes the containers\' anonymous volumes (the broker image\'s /mosquitto/log), never a named one', async () => {
+  const anonB = 'f'.repeat(64);
+  const d = fakeDocker({ 'fuuz-sim-b': [{ service: 'b', image: 'r/b:0.3.1', state: 'running' }], 'fuuz-sims-broker': [{ service: 'broker', image: 'eclipse-mosquitto:2', state: 'running', anon: anonB }], __volumes: [anonB, 'fuuz-sim-b_b-data'] });
+  const m = createManager({ base: 'http://rel', dataDir: tmp(), run: d.run, fetchImpl: fakeFetch() });
+  await m.enqueue('remove', ['b']); await settle(m);
+  assert.equal(m.jobs.at(-1).state, 'ok', m.jobs.at(-1).log.join('\n'));
+  assert.equal(d.projects['fuuz-sims-broker'], undefined, 'the broker goes with the last simulator that used it');
+  assert.deepEqual(d.projects.__volumes, ['fuuz-sim-b_b-data'], 'its anonymous volume went with it; the data volume stays');
+  assert.ok(d.calls.some(c => c.startsWith('rm -f -v ')));
 });

@@ -260,8 +260,19 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
     await dropImages(job, before.filter(i => !after.includes(i)));
   }
 
+  /* a project's containers with their anonymous volumes (an image's own VOLUME, like mosquitto's /mosquitto/log, which
+     compose down leaves behind); named volumes, the data, are not touched */
+  async function dropContainers(job, p) {
+    const r = await capture(['ps', '-aq', '--filter', `label=com.docker.compose.project=${p}`]);
+    const ids = r.code === 0 ? r.out.split('\n').map(x => x.trim()).filter(x => /^[0-9a-f]{12,64}$/.test(x)) : [];
+    if (!ids.length) { return; }
+    job.log.push(`$ docker rm -f -v ${ids.join(' ')}`);
+    await runDocker(['rm', '-f', '-v', ...ids], l => job.log.push(l));
+  }
+
   async function remove(job, id, { removeData = false } = {}) {
     const images = await projectImages(project(id));
+    await dropContainers(job, project(id));
     await compose(job, project(id), null, ['down', '--remove-orphans', ...(removeData ? ['--volumes'] : [])]);
     if (removeData) { await dropVolumes(job, project(id)); }
     await dropImages(job, images);
@@ -270,7 +281,7 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
     const k = await catalog();
     const projects = (await containers()).projects || {};
     const stillNeeded = (k?.sims || []).some(s => (s.needs || []).includes('broker') && projects[project(s.id)]?.length);
-    if (!stillNeeded && projects[BROKER]?.length) { await compose(job, BROKER, null, ['down', '--remove-orphans']); }
+    if (!stillNeeded && projects[BROKER]?.length) { await dropContainers(job, BROKER); await compose(job, BROKER, null, ['down', '--remove-orphans']); }
   }
 
   const OPS = {
