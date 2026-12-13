@@ -205,6 +205,8 @@ jobs:
           for f in README.md fuuz.marketplace.json; do put "sims/install/dist/$f" "$f"; done
           put sims/install/marketplace/listing.json marketplace/listing.json
           for f in sims/install/marketplace/images/*; do put "$f" "marketplace/images/$(basename "$f")"; done
+          # the two explainers the README and listing link to (marketplace/docs: how it works, Fuuz packages per simulator)
+          for f in sims/install/marketplace/docs/*.pdf; do put "$f" "docs/$(basename "$f")"; done
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
@@ -219,9 +221,11 @@ jobs:
           else
             gh release create "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --title "$tag" --notes "$notes" "${flags[@]}"
           fi
-      # one marketplace listing per Fuuz package (install/marketplace/packages.mjs): each lives in its own public repo,
-      # Fuuz-Deployment/factory-sim-<package>, with a plain vX.Y.Z tag per package version (marketplace auto-approve
-      # takes only plain tags). A repo that doesn't exist yet is skipped with a warning (create it, then re-run).
+      # one marketplace listing per Fuuz package, Part 2 of each simulator (install/marketplace/packages.mjs): each lives
+      # in its own public repo, Fuuz-Deployment/factory-pkg-<slug>, with a plain vX.Y.Z tag per package version
+      # (marketplace auto-approve takes only plain tags). The simulator itself (Part 1) is listed from its own repo,
+      # Fuuz-Deployment/factory-sim-<slug>, which this step never writes to. A repo that doesn't exist yet is skipped
+      # with a warning (create it, then re-run).
       - name: Publish each package's marketplace repo
         if: needs.plan.outputs.prerelease != 'true'
         env:
@@ -258,7 +262,7 @@ jobs:
             if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
               echo "release $tag already there"
             else
-              gh release create "$tag" "sims/install/dist/$asset" --repo "$repo" --title "$(jq -r .title "$dir/release.json")" --notes "$(jq -r .notes "$dir/release.json")" --latest
+              gh release create "$tag" "$dir$asset" --repo "$repo" --title "$(jq -r .title "$dir/release.json")" --notes "$(jq -r .notes "$dir/release.json")" --latest
             fi
           done
           if [ -n "$missing" ]; then echo "::warning::No repo (or no access with SIMS_RELEASE_TOKEN) for:$missing. Create them public in Fuuz-Deployment, give the token access, and run this job again."; fi

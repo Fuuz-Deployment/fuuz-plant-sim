@@ -2,35 +2,40 @@
   "schemaVersion": 1,
   "visibility": "public",
   "overview": {
-    "tagline": "25 realistic plant machines and business systems that run in Docker on your own computer and connect to Fuuz through one device gateway.",
+    "tagline": "Run realistic plant machines and business systems in Docker on your computer: the installer, launch panel and Fuuz gateway that every Factory Sim runs on.",
     "categories": [
       "Manufacturing",
       "Developer tools"
     ],
     "mainImage": {
       "file": "images/main.png",
-      "alt": "Live View of the Allen-Bradley ControlLogix packaging line simulator: its control cabinet, operator panel and conveyor stations"
+      "alt": "Factory Simulation Suite cover: the Fuuz logo and an isometric cube cluster"
     },
     "description": [
-      "Realistic plant-floor equipment and business systems that run on your own computer, so you can build, test, demo and teach Fuuz integrations without access to a real plant. Each simulator acts like one kind of real equipment on its native protocol: OPC UA, EtherNet/IP, Modbus TCP, S7comm, MQTT and Sparkplug B, MTConnect, Open Protocol, CESMII i3X, SAP BAPI and OData, and ZPL.",
-      "Every simulator runs a believable process, such as a dairy, a bourbon distillery, a steel coil line, an auto assembly plant or an AI data center, with shifts, states, alarms and scenarios. Most come with a Fuuz package that adds its devices and a live dashboard to your tenant.",
-      "One installer for Windows, macOS and Linux lets you pick single simulators or ready-made bundles, including the one Fuuz Bootcamp 301 uses. A launch panel on your computer installs, updates and removes them afterwards. All of them share one Fuuz device gateway, which you pair with your tenant once."
+      "The Factory Simulation Suite puts realistic plant equipment and business systems on your own computer, so you can build, test, demo and teach Fuuz integrations without a real plant. It carries the installer for Windows, macOS and Linux, the launch panel, the shared Fuuz device gateway (sims-gateway) and a plant-floor MQTT broker. You install it once.",
+      "Every simulator now has two listings of its own. Part 1 is the simulator, for example Factory Sim OPC UA Food Plant: one machine or system in Docker on its native protocol (OPC UA, EtherNet/IP, Modbus TCP, S7, MQTT and Sparkplug B, MTConnect, Open Protocol, CESMII i3X, SAP), with a web page to watch it and inject faults. Part 2 is its Fuuz package: devices, flows and a live dashboard for your tenant.",
+      "The installer and launch panel list every simulator Fuuz has approved on this marketplace and install it from its own release, at the approved version. Before installing, they check the release's commit, the compose file's SHA-256 and the image digest against what Fuuz approved, so a changed release never installs. Each simulator updates on its own, and new ones appear without a new suite release.",
+      "Historian, SAP ECC, SAP S/4HANA, the ZPL label printer and SAP Gateway OData still install with the suite until their Fuuz packages and listings are ready. The Documentation tab links two short explainers: how the suite works, and which Fuuz package goes with each simulator."
     ],
     "highlights": [
       {
-        "title": "Equipment that answers like the real thing",
-        "body": "Native protocols and ports, the vendor's own tag names, data types and error codes, and a web page per machine to watch it run."
+        "title": "Install once, add simulators any time",
+        "body": "One installer and a launch panel at localhost:7990 install, update and remove each simulator, singly or as bundles such as Bootcamp 301."
       },
       {
-        "title": "Build, demo and teach with no hardware",
-        "body": "Write and test flows, device subscriptions and screens before the plant is ready, and run Fuuz Bootcamp 301 on your own computer."
+        "title": "Every version reviewed by Fuuz",
+        "body": "Simulators install only at the version Fuuz approved, checked against its commit, compose SHA-256 and image digest."
       },
       {
-        "title": "Test the hard cases",
-        "body": "Drop the link, add latency, inject protocol errors and alarms, then show store and forward and how Fuuz recovers."
+        "title": "Simulator plus Fuuz package",
+        "body": "Part 1 runs the equipment on your computer; Part 2 adds its devices, flows and live dashboard to your tenant through one paired gateway."
       }
     ],
     "screenshots": [
+      {
+        "file": "images/screenshot-4.png",
+        "caption": "How it works: the suite on your computer, the two listings per simulator, and your Fuuz tenant"
+      },
       {
         "file": "images/screenshot-1.png",
         "caption": "The launch panel: every simulator running on this computer, with live values, alarms and protocol clients"
@@ -60,21 +65,21 @@
     "external": false,
     "externalDetail": "",
     "certs": "",
-    "notes": "Simulator ports listen only on your computer (localhost) by default. The installer downloads the simulators and the Fuuz device gateway from GitHub and its container registry, and Docker if you allow it. The gateway signs in to Fuuz with a gateway user it creates in the tenant you pick; your password is not stored."
+    "notes": "Simulator ports listen only on your computer (localhost) by default. The installer and launch panel download the suite from GitHub, each simulator from the release Fuuz approved on this marketplace (image pinned by digest), and Docker if you allow it. The gateway signs in to Fuuz with a gateway user it creates in the tenant you pick; your password is not stored."
   },
   "install": {
     "prerequisites": [
       "A 64-bit Windows 10 or 11, macOS or Linux computer with 8 GB of memory (16 GB to run many simulators at once) and 10 GB of free disk",
       "Docker. The installer installs Docker Desktop (Windows, macOS) or Docker Engine (Linux) if you don't have it, and asks first",
-      "A Fuuz tenant you can sign in to, with a role that allows Gateway Access"
+      "A Fuuz tenant you can sign in to, with a role that allows Gateway Access and installing packages"
     ],
     "steps": [
       {
-        "text": "Windows: download Install-Simulators.cmd from the latest release and double-click it (if Windows warns that it came from the internet, click More info, then Run anyway). macOS or Linux: run the one-line curl command from the README in a terminal.",
+        "text": "Windows: download Install-Simulators.cmd from the latest release and double-click it (if Windows warns, click More info, then Run anyway). macOS or Linux: run the one-line curl command from the README in a terminal.",
         "image": ""
       },
       {
-        "text": "Pick the simulators or bundles you want from the list. The installer downloads only those, plus the shared Fuuz device gateway, and opens the launch panel at http://localhost:7990.",
+        "text": "Pick simulators or a bundle from the list. It shows every simulator Fuuz has approved, and the installer downloads each one from its own approved release, plus the shared gateway. The launch panel opens at http://localhost:7990.",
         "image": ""
       },
       {
@@ -82,10 +87,10 @@
         "image": ""
       },
       {
-        "text": "Open a simulator's page from the launch panel. Its Connect to Fuuz steps link to its Fuuz package, the role to give yourself and its dashboard.",
+        "text": "For each simulator, install its Fuuz package (Part 2, the Factory Sim ... Package listing) into the same tenant from the Fuuz Marketplace. Its dashboard shows live values.",
         "image": ""
       }
     ],
-    "after": "In Fuuz, go to Development, then Edge Gateway, then Gateways: sims-gateway shows Status Ok. Each installed package's devices start streaming, and its dashboard shows live values. Use the launch panel to start, stop, update or remove simulators later."
+    "after": "In Fuuz, go to Development, then Edge Gateway, then Gateways: sims-gateway shows Status Ok. Each installed package's devices start streaming and its dashboard shows live values. Use the launch panel to add, update or remove simulators later: it shows Update when Fuuz approves a new version."
   }
 }

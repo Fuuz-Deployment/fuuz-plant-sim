@@ -3,13 +3,30 @@
   "id": "factory-simulation-suite",
   "name": "Factory Simulation Suite",
   "type": "tool",
-  "tagline": "25 realistic plant machines and business systems (OPC UA, EtherNet/IP, Modbus, S7, MQTT, MTConnect, SAP) in Docker on your computer, on one Fuuz gateway.",
-  "categories": ["Manufacturing", "Developer tools"],
+  "tagline": "The installer, launch panel and shared Fuuz gateway for the Factory Sim simulators: realistic plant machines and business systems in Docker on your computer.",
+  "categories": [
+    "Manufacturing",
+    "Developer tools"
+  ],
   "hosting": {
-    "cloud":  { "supported": false, "minVersion": "", "notes": "" },
-    "onprem": { "supported": false, "minVersion": "", "notes": "" },
-    "edge":   { "supported": true,  "minVersion": "", "notes": "Runs on any Windows, macOS or Linux computer with Docker; connects to Fuuz Cloud or On-premise through the Fuuz device gateway it installs" }
+    "cloud": {
+      "supported": false,
+      "minVersion": "",
+      "notes": ""
+    },
+    "onprem": {
+      "supported": false,
+      "minVersion": "",
+      "notes": ""
+    },
+    "edge": {
+      "supported": true,
+      "minVersion": "",
+      "notes": "Runs on any Windows, macOS or Linux computer with Docker; connects to Fuuz Cloud or On-premise through the Fuuz device gateway it installs"
+    }
   },
-  "package": { "from": "opcua-food-plant" },
+  "package": {
+    "from": "opcua-food-plant"
+  },
   "dependsOn": []
 }
