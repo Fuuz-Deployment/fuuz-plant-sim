@@ -214,6 +214,17 @@ export function healthSection({ device, form, table, health, subsKeys = [] }, ad
   return ['healthT', 'healthSec'];
 }
 
+/* the history rows plus one "__rate" sample per finished second: how many messages (decode.js "__msg:" samples) arrived in it */
+export const rateRows = rows => `(
+  $all := $append([], ${rows});
+  $m := $filter($all, function($e) { $type($e.k) = "string" and $substring($e.k, 0, 6) = "__msg:" and $type($e.ms) = "number" });
+  $m := $append([], $m);
+  $cur := $floor($millis() / 1000);
+  $secs := $distinct($map($m, function($e) { $floor($e.ms / 1000) }));
+  $secs := $filter($append([], $secs), function($s) { $s < $cur });
+  $append($all, $map($append([], $secs), function($s) { { "k": "__rate", "ms": $s * 1000 + 999, "v": $count($filter($m, function($e) { $floor($e.ms / 1000) = $s })) } }))
+)`;
+
 export function nativeTab(d) {
   const n = names(d), cfg = nativeCfg(d);
   const des = {};
@@ -310,7 +321,7 @@ export function nativeTab(d) {
       } else if (w.type === 'trend' && (w.series || []).length) {
         kids.push(cardOf(id, W_HALF, W_HALF, [id + 'h', id + 'g']));
         title(id, w.label + (w.unit ? ' · ' + w.unit : ''));
-        add(id + 'g', node('SVGInput', svg(id + 'g', multiTrendTransform({ rows: H_ROWS, spanS: 120, H: 200, W: 640, min: w.min ?? null, max: w.max ?? null,
+        add(id + 'g', node('SVGInput', svg(id + 'g', multiTrendTransform({ rows: w.series.some(s => s.key === '__rate') ? rateRows(H_ROWS) : H_ROWS, spanS: 120, H: 200, W: 640, min: w.min ?? null, max: w.max ?? null,
           series: w.series.map((s, i) => ({ key: s.key, label: s.label || s.key, color: SERIES[s.color] || s.color || ['#0072B2', '#CC7824', '#056130'][i % 3], step: !!s.step, area: i === 0 && w.series.length === 1, current: row(s.key, 'num') })) }), '200px', [H_CTX, T_CTX]), 'N' + id + 'Trend', id));
       }
     }

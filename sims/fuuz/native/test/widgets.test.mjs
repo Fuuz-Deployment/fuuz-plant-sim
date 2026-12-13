@@ -154,3 +154,26 @@ test('ControlLogix live flow writes the __stream heartbeat row the Live stream c
   assert.equal(out[1].id, '__stream');
   assert.equal(typeof out[1].ms, 'number');
 });
+
+test('UNS cards: a long metric path is cut from the left so it never runs into its value; the full path is the hover title', async () => {
+  const long = 'InjectionUnit_1/TemperatureZone_1/Actual';
+  const svg = await run(unsCards(`$components.${T}.data`), rows([{ id: `uns:molding/imm-03/${long}`, value: '231.456789' }]));
+  assert.match(svg, new RegExp(`<title>${long}</title>`));
+  const shown = svg.match(/<\/title>([^<]*)<\/text>/)[1];
+  assert.ok(shown.startsWith('…') && shown.length < long.length && long.endsWith(shown.slice(1)), shown);
+  assert.ok(shown.length * 6.7 + '231.456789'.length * 7.4 + 10 <= (1000 - 36) / 4 - 28);
+});
+
+test('MQTT Factory Native tab: the messages-per-second trend counts "__msg:" samples per finished second', async () => {
+  const d = DEVICES.find(x => x.device === 'simsMqttFactory');
+  const des = nativeTab(d).props.design;
+  const tx = Object.values(des).find(nd => nd.props?.inputSVG?.__transform?.includes('__msg:'))?.props.inputSVG.__transform;
+  assert.ok(tx, 'no rate trend');
+  const n = names(d), now = Date.now(), s0 = Math.floor(now / 1000) - 5;
+  const hist = [];
+  for (let s = 0; s < 4; s++) { for (let i = 0; i < 3 + s; i++) { hist.push({ id: `__msg:uns:a/b/m${i}_${s}`, k: `__msg:uns:a/b/m${i}`, ms: (s0 + s) * 1000 + 100 + i, v: 1 }); } }
+  const svg = await run(tx, { components: { [n.hist]: { data: hist }, [n.table]: { data: [] } } });
+  assert.ok(!/Waiting for data/.test(svg), 'still waiting');
+  assert.match(svg, /<path/);
+  assert.match(await run(tx, { components: { [n.hist]: { data: [] }, [n.table]: { data: [] } } }), /Waiting for data/);
+});

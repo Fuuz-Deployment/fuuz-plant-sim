@@ -171,3 +171,13 @@ test('layout: rows balance by the section cols (no row of one under a full row),
     assert.ok(page.indexOf('healthSec') > page.indexOf('hdr') && page.indexOf('healthSec') < page.indexOf('tableCard'), 'health sits after the sections');
   }
 });
+
+test('MQTT Factory: every message adds one "__msg:" sample for the messages-per-second trend; devices without one add none', () => {
+  const t = 'mfgx.tenant.x.deviceSubscription.mqtt.mqttClient.simsMqttFactory.sims-gateway.mqttTopics.sims.simsMqttFactory.uns';
+  const r = decodeNode(dev('simsMqttFactory'), { topic: t, value: { topic: 'acme/detroit/molding/IMM-01/cycleTime', message: '{"value":31.2}' } });
+  const m = r.hist.filter(h => h.k.startsWith('__msg:'));
+  assert.equal(m.length, 1);
+  assert.match(m[0].k, /uns:molding\/IMM-01\/cycleTime/);
+  const f = decodeNode(dev('simsFoodPlantOpcua'), { ...H, topic: 'mfgx.tenant.x.deviceSubscription.opcua.opcuaClient.simsFoodPlantOpcua.sims-gateway.nodeValues.sims.simsFoodPlantOpcua.CIP_ReturnConductivity', value: { value: 0.35 } });
+  assert.ok(!f.hist.some(h => h.k.startsWith('__msg:')));
+});

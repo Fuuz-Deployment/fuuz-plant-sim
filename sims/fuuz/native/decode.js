@@ -241,6 +241,12 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
       rows.push(row);
       if ((C.trend || {})[p.key]) { hist.push({ k: p.key, v: n, s: meta.map && meta.map[str(p.value)] != null ? meta.map[str(p.value)] : str(p.value) }); }
     }
+    /* a message-rate trend (layout key __rate): one sample per message, named by the keys it carried, so the chart
+       can count messages per second from the history table (generic.mjs rateRows); one per key per second at most */
+    if ((C.trend || {}).__rate && pairs.length) {
+      var ks = []; for (var k in seen) { if (seen.hasOwnProperty(k)) { ks.push(k); } }
+      hist.push({ k: '__msg:' + ks.sort().join('|'), v: 1, s: '' });
+    }
     return { rows: rows, hist: hist };
   };
 })();
