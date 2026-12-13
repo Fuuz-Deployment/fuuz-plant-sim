@@ -32,14 +32,19 @@ async function run(flowId, input, mode = 'kept') {
   try { return { out: await expr.evaluate(input), calls }; } catch (e) { return { thrown: e.message, calls }; } finally { if (conn) { sys.close(conn); } }
 }
 
-test('the package: an HTTP Client (SOAP) and a SAP RFC device, twelve work flows, 14 samples and their suite', () => {
+test('the package: an HTTP Client (SOAP) device, six work flows, 14 samples and their suite; no SAP RFC device', () => {
   const p = build({ passwd: 'x' });
-  assert.deepEqual(p.devices.map(d => d.deviceDriverId), ['HTTPClient', 'sapRfc']);
-  assert.deepEqual(Object.keys(p.devices[1].configuration).sort(), ['ahost', 'ashost', 'client', 'lang', 'options', 'passwd', 'sysnr', 'user']);
-  assert.equal(p.flows.length, 12 + 14 + 1);
+  assert.deepEqual(p.devices.map(d => d.deviceDriverId), ['HTTPClient']);
+  assert.deepEqual(p.links.map(l => l.deviceId), ['simsSapEccSoap']);
+  assert.equal(p.flows.length, 6 + 14 + 1);
+  assert.ok(!p.flows.some(f => f.nodes.some(n => n.name === 'Call SAP ECC (SAP RFC device)')), 'no flow calls the SAP RFC device');
+  const r = build({ passwd: 'x', rfc: true });
+  assert.deepEqual(r.devices.map(d => d.deviceDriverId), ['HTTPClient', 'sapRfc']);
+  assert.deepEqual(Object.keys(r.devices[1].configuration).sort(), ['ahost', 'ashost', 'client', 'lang', 'options', 'passwd', 'sysnr', 'user']);
+  assert.equal(r.flows.length, 12 + 14 + 1);
   for (const f of p.flows) { assert.equal(f.header.dataFlowTypeId, 'System'); }
   assert.deepEqual(p.flows[0].nodes.map(n => n.type), ['request', 'tryCatch', 'transform', 'xmlToJson', 'transform', 'response']);
-  assert.deepEqual(p.flows[6].nodes.map(n => n.type), ['request', 'tryCatch', 'transform', 'transform', 'response']);
+  assert.deepEqual(r.flows[6].nodes.map(n => n.type), ['request', 'tryCatch', 'transform', 'transform', 'response']);
   assert.match(build({ passwd: '<SAP_ECC_RFC_PASSWORD>' }).devices[0].configuration.headers.Authorization, /^Basic <base64 of RFC_FUUZ:SAP_ECC_RFC_PASSWORD>$/);
 });
 
