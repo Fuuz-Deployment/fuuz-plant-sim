@@ -164,6 +164,46 @@ if (-not $ComposeFile -and -not $Status) {
   } catch { }
 }
 
+# The Fuuz Marketplace's approved simulators (SIMS_MARKETPLACE, default https://marketplace.fuuz.com; empty = off). Each
+# lives in its own repo (Fuuz-Deployment/factory-sim-<name>, also its listing id); the listing's latest approved tag is
+# the version, and that release's sim.json (made by the SDK's fuuz-sim-build) describes it. An approved simulator
+# replaces the release table's entry of the same id; its compose file comes from its own release, checked against the
+# SHA-256 in its sim.json (the compose pins its image by digest). sim.json's commit must be the one the listing's record
+# says Fuuz approved for that version, so a release changed after approval is skipped. Bundles follow what each
+# simulator's sim.json names.
+$Market = if ($null -ne $env:SIMS_MARKETPLACE) { $env:SIMS_MARKETPLACE } else { 'https://marketplace.fuuz.com' }
+$MarketOwner = if ($env:SIMS_MARKET_OWNER) { $env:SIMS_MARKET_OWNER } else { 'Fuuz-Deployment' }
+if ($Market -and -not $ComposeFile -and -not $Status) {
+  try {
+    $listings = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "$($Market.TrimEnd('/'))/api/listings"
+    foreach ($l in @($listings.listings)) {
+      $lid = "$($l.id)"; $tag = "$($l.latest.tag)"
+      if ($lid -notmatch '^factory-sim-[a-z0-9]+(-[a-z0-9]+)*$') { continue }
+      if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') { continue }
+      $ver = $Matches[1]
+      $base = "https://github.com/$MarketOwner/$lid/releases/download/$tag"
+      try { $s = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "$base/sim.json" } catch { continue }   # a package-only release
+      $id = "$($s.id)"
+      if ($id -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$' -or "$($s.version)" -ne $ver -or "$($s.compose.file)" -ne "$id.compose.yml" -or "$($s.compose.sha256)" -notmatch '^[0-9a-fA-F]{64}$') { continue }
+      $approved = $null
+      try { $rec = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "$($Market.TrimEnd('/'))/api/listings/$lid"; $recv = if ($rec.listing) { $rec.listing.versions } else { $rec.versions }; $approved = @($recv | Where-Object { "$($_.tag)" -eq $tag })[0].commit } catch { }
+      if ("$($s.commit)" -notmatch '^[0-9a-f]{40}$' -or "$($s.commit)" -cne "$approved") {
+        Write-Host "    [!]  $lid ${tag}: its release is not the commit Fuuz approved, so it is skipped" -ForegroundColor Yellow; continue
+      }
+      $e = @{ Title = "$($s.title)"; Ui = [int]$s.ui; Ports = @($s.ports | ForEach-Object { [int]$_ }); Short = "$($s.short)"; Base = $base; Sha = "$($s.compose.sha256)".ToLower() }
+      if (@($s.needs).Count) { $e.Needs = @($s.needs | ForEach-Object { "$_" }) }
+      if ($s.health) { $e.Health = "$($s.health)"; $e.Open = "$($s.open)" }
+      $Sims[$id] = $e
+      $named = @($s.bundles | ForEach-Object { "$_" })
+      foreach ($b in @($Bundles.Keys)) {
+        $list = @($Bundles[$b].Sims | Where-Object { $_ -ne $id })
+        if ($named -contains $b) { $list += $id }
+        $Bundles[$b].Sims = $list
+      }
+    }
+  } catch { }
+}
+
 $Root = Join-Path $env:LOCALAPPDATA 'FuuzSims'
 $Log = Join-Path $Root 'install.log'
 
@@ -349,7 +389,9 @@ function Get-Project([string]$id) {
   # Health / Open: for the few without the simulator UI (its Connect to Fuuz page) on Ui
   $health = if ($i.Health) { $i.Health } else { '/api/health' }
   $open = if ($i.Open) { $i.Open } else { '/#connect' }
+  # Base / Sha: a marketplace simulator's own release and its compose file's SHA-256 (none for the release's own)
   return @{ Id = $id; Title = $i.Title; Name = "fuuz-sim-$id"; Dir = (Join-Path $Root $id); Asset = "$id.compose.yml"; Local = $ComposeFile; Ports = $i.Ports; Ui = $i.Ui
+            Base = $i.Base; Sha = $i.Sha
             Health = "http://localhost:$($i.Ui)$health"; Connect = -not $i.Open; Needs = @($i.Needs | Where-Object { $_ })
             Shortcuts = @(@{ Name = ($i.Title -replace '[\\/:*?"<>|]', '-'); Url = "http://localhost:$($i.Ui)$open" }) }
 }
@@ -477,9 +519,10 @@ function Get-Compose($p) {
   $compose = Join-Path $p.Dir 'docker-compose.yml'
   if ($p.Local) { Copy-Item -Force $p.Local $compose }
   else {
-    try { Invoke-WebRequest -UseBasicParsing -Uri "$BaseUrl/$($p.Asset)" -OutFile "$compose.download" }
-    catch { Remove-Item -Force "$compose.download" -ErrorAction SilentlyContinue; Fail "Could not download $BaseUrl/$($p.Asset) : $($_.Exception.Message). Check the internet connection (and proxy) and try again." }
-    $want = (Get-Sums)[$p.Asset]
+    $from = if ($p.Base) { $p.Base } else { $BaseUrl }
+    try { Invoke-WebRequest -UseBasicParsing -Uri "$from/$($p.Asset)" -OutFile "$compose.download" }
+    catch { Remove-Item -Force "$compose.download" -ErrorAction SilentlyContinue; Fail "Could not download $from/$($p.Asset) : $($_.Exception.Message). Check the internet connection (and proxy) and try again." }
+    $want = if ($p.Sha) { $p.Sha } else { (Get-Sums)[$p.Asset] }
     if ($want -and (Get-FileHash -Algorithm SHA256 -LiteralPath "$compose.download").Hash.ToLower() -ne $want) {
       Remove-Item -Force "$compose.download" -ErrorAction SilentlyContinue
       Fail "$($p.Asset) does not match the release's checksum (SHA256SUMS): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."

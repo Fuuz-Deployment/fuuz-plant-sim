@@ -43,6 +43,9 @@
 set -euo pipefail
 
 BASE_URL="${FUUZ_SIMS_BASE_URL:-https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download}"
+# the Fuuz Marketplace: its approved factory-sim-* listings are simulators released from their own repos (empty = off)
+MARKET="${SIMS_MARKETPLACE-https://marketplace.fuuz.com}"
+MARKET_OWNER="${SIMS_MARKET_OWNER:-Fuuz-Deployment}"
 ROOT="${FUUZ_SIMS_HOME:-$HOME/.fuuz-sims}"
 SIM="" BUNDLE="" ACCESS="" PORT_ARG="" SHORTCUTS_ARG="" NO_PANEL=0 PANEL_COMPOSE_FILE="" ACTION=install REMOVE_DATA=0 REMOVE_IMAGES=0 YES=0 NO_BROWSER=0 COMPOSE_FILE="" GATEWAY_COMPOSE_FILE="" BROKER_COMPOSE_FILE=""
 
@@ -183,6 +186,47 @@ access_note() { if [ "$SIMS_BIND" = 127.0.0.1 ]; then say '    Network: this com
   else warn "Network: remote access is on: the simulators, the gateway and the panel answer other computers on $SIMS_BIND (--local-only closes them)."
     warn 'Anyone who reaches this computer can then change the simulators. The panel answers other computers only with PANEL_ALLOWED_HOSTS and PANEL_TOKEN set.'; fi; }
 sim_line() { printf '%s\n' "$SIMS" | grep "^$1|" || true; }
+# The Fuuz Marketplace's approved simulators. Each lives in its own repo (MARKET_OWNER/factory-sim-<name>, also its
+# listing id); the listing's latest approved tag is the version, and that release's sim.txt (made by the SDK's
+# fuuz-sim-build) describes it: id|title|ui|ports|needs|health|open|version|compose sha256|bundles|commit. The commit
+# must be the one the listing's record says Fuuz approved for that version, so a release changed after approval is
+# skipped. An approved simulator replaces the release table's line of the same id, and gets two more fields there:
+# |<its release URL>|<compose sha256>, so its compose file comes from its own release (the compose pins its image by
+# digest). Bundles follow what each simulator's sim.txt names.
+market_listings() {   # the listings JSON on stdin -> "<listing id> <tag>" for factory-sim-* listings at a vX.Y.Z tag
+  tr '{' '\n' | awk '
+    /^[[:space:]]*$/ { next }
+    /^[[:space:]]*"id"[[:space:]]*:/ { cur = ""; if ($0 ~ /^[[:space:]]*"id"[[:space:]]*:[[:space:]]*"factory-sim-[a-z0-9-]+"/) { cur = $0; sub(/^[[:space:]]*"id"[[:space:]]*:[[:space:]]*"/, "", cur); sub(/".*/, "", cur) } }
+    { if (cur != "" && prev ~ /"latest"[[:space:]]*:[[:space:]]*$/ && $0 ~ /^[[:space:]]*"tag"[[:space:]]*:[[:space:]]*"v[0-9]+\.[0-9]+\.[0-9]+"/) {
+        t = $0; sub(/^[[:space:]]*"tag"[[:space:]]*:[[:space:]]*"/, "", t); sub(/".*/, "", t); print cur, t; cur = "" }
+      prev = $0 }'
+}
+approved_commit() {   # <listing id> <tag> -> the commit the listing's record says Fuuz approved for that tag
+  curl -fsSL -m 20 "$MARKET/api/listings/$1" 2>/dev/null | tr ',{}' '\n\n\n' | awk -v want="$2" '
+    /^[[:space:]]*"tag"[[:space:]]*:/ { t = $0; sub(/^[[:space:]]*"tag"[[:space:]]*:[[:space:]]*"/, "", t); sub(/".*/, "", t); cur = t }
+    /^[[:space:]]*"commit"[[:space:]]*:[[:space:]]*"[0-9a-f]{40}"/ { if (cur == want) { c = $0; sub(/^[[:space:]]*"commit"[[:space:]]*:[[:space:]]*"/, "", c); sub(/".*/, "", c); print c; exit } }'
+}
+market_sims() {
+  [ -n "$MARKET" ] || return 0
+  local js lid tag base line id ver sha bundles commit b
+  js="$(curl -fsSL -m 20 "$MARKET/api/listings" 2>/dev/null)" || return 0
+  while read -r lid tag; do
+    base="https://github.com/$MARKET_OWNER/$lid/releases/download/$tag"
+    line="$(curl -fsSL -m 20 "$base/sim.txt" 2>/dev/null | head -1 | tr -d '\r')" || continue   # no sim.txt: a package-only release
+    IFS='|' read -r id _ _ _ _ _ _ ver sha bundles commit <<<"$line"
+    printf '%s' "$id" | grep -Eq '^[a-z0-9]+(-[a-z0-9]+)*$' && [ "v$ver" = "$tag" ] && printf '%s' "$sha" | grep -Eq '^[0-9a-f]{64}$' || continue
+    if ! printf '%s' "$commit" | grep -Eq '^[0-9a-f]{40}$' || [ "$commit" != "$(approved_commit "$lid" "$tag")" ]; then
+      warn "$lid $tag: its release is not the commit Fuuz approved, so it is skipped"; continue
+    fi
+    SIMS="$(printf '%s\n' "$SIMS" | grep -v "^$id|" || true)
+$(printf '%s' "$line" | cut -d'|' -f1-7)|$base|$sha"
+    BUNDLES="$(printf '%s\n' "$BUNDLES" | awk -F'|' -v id="$id" -v want=" $bundles " 'BEGIN { OFS = "|" } NF >= 3 {
+      n = split($3, a, " "); out = ""; for (i = 1; i <= n; i++) { if (a[i] != id) { out = out (out == "" ? "" : " ") a[i] } }
+      if (index(want, " " $1 " ")) { out = out (out == "" ? "" : " ") id }
+      $3 = out; print }')"
+  done < <(printf '%s' "$js" | market_listings)
+  SIMS="$(printf '%s\n' "$SIMS" | grep . | sort)"
+}
 bundle_line() { printf '%s\n' "$BUNDLES" | grep "^$1|" || true; }
 # The release's simulators and bundles (catalog.json, also as plain lines in sims.txt and bundles.txt, which need no
 # JSON parser): a simulator added to the release installs without a new installer. The table above is the fallback.
@@ -190,6 +234,7 @@ if [ -z "$COMPOSE_FILE" ] && [ "$ACTION" != status ]; then
   t="$(curl -fsSL -m 20 "$BASE_URL/sims.txt" 2>/dev/null || true)"
   printf '%s\n' "$t" | grep -q '^[a-z0-9-]*|[^|]*|[0-9]' && SIMS="$t"
   BUNDLES="$(curl -fsSL -m 20 "$BASE_URL/bundles.txt" 2>/dev/null | grep '^[a-z0-9-]*|' || true)"
+  market_sims
 fi
 if [ "$ACTION" = list ]; then
   say '  Simulators:'; printf '%s\n' "$SIMS" | while IFS='|' read -r id title _; do printf '    %-20s %s\n' "$id" "$title"; done
@@ -287,17 +332,21 @@ need_docker() { find_engine || fail 'Docker is not running. Start it and try aga
 use_project() {
   P_ID="$1"
   if [ "$1" = gateway ]; then
+    P_BASE=""; P_SHA=""
     P_TITLE='Fuuz sims gateway'; P_NAME=$GW_PROJECT; P_DIR="$ROOT/gateway"; P_ASSET=gateway.compose.yml; P_LOCAL="$GATEWAY_COMPOSE_FILE"
     P_PORTS="$GATEWAY_PORT $CONSOLE_PORT"; P_UI=""; P_URL="$GW_URL"; P_HEALTH="$GW_URL"; P_NEEDS=""; P_CONNECT=0
   elif [ "$1" = panel ]; then
+    P_BASE=""; P_SHA=""
     P_TITLE='Simulator launch panel'; P_NAME=fuuz-sims-panel; P_DIR="$ROOT/panel"; P_ASSET=panel.compose.yml; P_LOCAL="$PANEL_COMPOSE_FILE"
     P_PORTS="$PANEL_PORT"; P_UI="$PANEL_PORT"; P_URL="$PANEL_URL"; P_HEALTH="http://localhost:$PANEL_PORT/health"; P_NEEDS=""; P_CONNECT=0
   elif [ "$1" = broker ]; then
+    P_BASE=""; P_SHA=""
     P_TITLE='Plant-floor MQTT broker'; P_NAME=fuuz-sims-broker; P_DIR="$ROOT/broker"; P_ASSET=broker.compose.yml; P_LOCAL="$BROKER_COMPOSE_FILE"
     P_PORTS="1883 9001"; P_UI=""; P_URL="mqtt://localhost:1883"; P_HEALTH=""; P_NEEDS=""; P_CONNECT=0
   else
     # health / open: for the few without the simulator UI (its Connect to Fuuz page) on the UI port
-    IFS='|' read -r _ P_TITLE P_UI P_PORTS P_NEEDS P_HEALTH P_OPEN <<<"$(sim_line "$1")"
+    # P_BASE / P_SHA: a marketplace simulator's own release and its compose file's SHA-256 (empty for the suite's)
+    IFS='|' read -r _ P_TITLE P_UI P_PORTS P_NEEDS P_HEALTH P_OPEN P_BASE P_SHA <<<"$(sim_line "$1")"
     P_CONNECT=1; [ -n "$P_OPEN" ] && P_CONNECT=0
     P_NAME="fuuz-sim-$1"; P_DIR="$ROOT/$1"; P_ASSET="$1.compose.yml"; P_LOCAL="$COMPOSE_FILE"
     P_URL="http://localhost:$P_UI${P_OPEN:-/#connect}"; P_HEALTH="http://localhost:$P_UI${P_HEALTH:-/api/health}"
@@ -394,8 +443,13 @@ get_compose() {
   mkdir -p "$P_DIR"
   if [ -n "$P_LOCAL" ]; then cp "$P_LOCAL" "$P_DIR/docker-compose.yml"
   else   # to a temp file first, so a failed download never leaves a broken compose
-    curl -fsSL -o "$P_DIR/docker-compose.yml.download" "$BASE_URL/$P_ASSET" || { rm -f "$P_DIR/docker-compose.yml.download"; fail "Could not download $BASE_URL/$P_ASSET. Check the internet connection and try again."; }
-    checksum_ok "$P_DIR/docker-compose.yml.download" "$P_ASSET" || { rm -f "$P_DIR/docker-compose.yml.download"; fail "$P_ASSET does not match the release's checksum (SHA256SUMS): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."; }
+    local from="${P_BASE:-$BASE_URL}" got
+    curl -fsSL -o "$P_DIR/docker-compose.yml.download" "$from/$P_ASSET" || { rm -f "$P_DIR/docker-compose.yml.download"; fail "Could not download $from/$P_ASSET. Check the internet connection and try again."; }
+    if [ -n "$P_SHA" ]; then   # a marketplace simulator: its release's sim.txt names the compose file's SHA-256
+      got="$(sha_of "$P_DIR/docker-compose.yml.download")"
+      [ -z "$got" ] || [ "$got" = "$P_SHA" ] || { rm -f "$P_DIR/docker-compose.yml.download"; fail "$P_ASSET does not match its release's checksum (sim.txt): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."; }
+    fi
+    [ -n "$P_SHA" ] || checksum_ok "$P_DIR/docker-compose.yml.download" "$P_ASSET" || { rm -f "$P_DIR/docker-compose.yml.download"; fail "$P_ASSET does not match the release's checksum (SHA256SUMS): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."; }
     mv -f "$P_DIR/docker-compose.yml.download" "$P_DIR/docker-compose.yml"
   fi
   ok "$P_DIR/docker-compose.yml"

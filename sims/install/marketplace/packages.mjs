@@ -1,19 +1,27 @@
 #!/usr/bin/env node
-/* One marketplace listing per simulator Fuuz package (Scott, 2026-12-11: list the installer AND each package).
+/* One Fuuz Marketplace listing per simulator Fuuz package: Part 2 of each simulator (Scott, 2026-12-12).
  *
- * marketplace.fuuz.com builds one listing per GitHub repo, from fuuz.marketplace.json at the repo's root and the one
- * .fuuz on each release (tags must be plain vX.Y.Z for auto-approve). So each package gets its own public repo,
- * Fuuz-Deployment/<listing id>, and this script writes what goes in it, from a built install/dist (node install/build.mjs):
+ * Every simulator has two listings:
+ *   Part 1, the simulator:    Fuuz-Deployment/factory-sim-<slug>   its own repo, source, image and release (the suite's
+ *                                                                  launch panel and installers install it from there)
+ *   Part 2, its Fuuz package: Fuuz-Deployment/factory-pkg-<slug>   written by this script, published by the suite's
+ *                                                                  release workflow ("Publish each package's marketplace repo")
  *
- *   install/listings/<id>/README.md                    the repo's front page (the listing's Documentation tab)
- *   install/listings/<id>/fuuz.marketplace.json        the manifest: type app, cloud + on-premise, the release's .fuuz
- *   install/listings/<id>/marketplace/listing.json     every listing tab (checked by POST /api/template/validate)
- *   install/listings/<id>/marketplace/images/main.png  the banner, from install/marketplace/banners/<sim>.png
- *   install/listings/<id>/<Package Name>@<version>.fuuz the package, committed at the root (the marketplace's checks find
- *                                                      only committed .fuuz files, not release assets)
- *   install/listings/<id>/release.json                 { tag, title, notes, asset }: what the release workflow publishes
+ * marketplace.fuuz.com builds one listing per GitHub repo, from fuuz.marketplace.json at the repo's root, the .fuuz
+ * committed there (its checks find only committed packages) and a plain vX.Y.Z tag per version (auto-approve takes only
+ * plain tags). The packages are listed in packages.json (simulator, slug, package name); each one whose
+ * install/packages/<package>@<version>.fuuz exists is published at its highest version. This script never writes to a
+ * factory-sim-* repo.
  *
- *   node install/marketplace/packages.mjs [--list]     --list prints "<id> <repo> <tag> <asset>" per package
+ *   install/listings/<id>/README.md                     the repo's front page (the listing's Documentation tab)
+ *   install/listings/<id>/fuuz.marketplace.json         the manifest: type app, cloud + on-premise, the committed .fuuz
+ *   install/listings/<id>/marketplace/listing.json      every listing tab (checked by POST /api/template/validate)
+ *   install/listings/<id>/marketplace/images/main.png   the cover, from install/marketplace/banners/<sim>.png
+ *   install/listings/<id>/<Package Name>@<version>.fuuz the package, committed at the root
+ *   install/listings/<id>/<asset>                       the same file under a URL-safe name, for the GitHub release
+ *   install/listings/<id>/release.json                  { repo, tag, asset, file, title, notes }: what the workflow publishes
+ *
+ *   node install/marketplace/packages.mjs [--list]      --list prints "<id> <repo> <tag> <asset>" per package
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,16 +30,15 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));           // sims/install/marketplace
 const install = path.dirname(here);
-const dist = path.join(install, 'dist');
 const out = path.join(install, 'listings');
 const ORG = 'Fuuz-Deployment';
 const SUITE = 'https://github.com/Fuuz-Deployment/factory-simulation-suite';
-const SUITE_LISTING = 'factory-simulation-suite';
+const MARKET = 'https://marketplace.fuuz.com/apps/';
 /* the Fuuz release the packages were built and tested on (their own manifest says platformVersion 4.0.0, which the
    marketplace doesn't read as a Fuuz version) */
 const MIN_FUUZ = '2026.12.0';
 
-const catalog = JSON.parse(fs.readFileSync(path.join(dist, 'catalog.json'), 'utf8'));
+const { packages } = JSON.parse(fs.readFileSync(path.join(here, 'packages.json'), 'utf8'));
 const readme = fs.readFileSync(path.join(here, 'README.md'), 'utf8');
 
 /* "What it is" and "Why use it" for each simulator, from the README's simulator table */
@@ -55,11 +62,23 @@ function selections(file) {
         const labels = (s.selected || []).map(x => x.label || x.id);
         sel[s.modelName] = [...new Set([...(sel[s.modelName] || []), ...labels])];
       }
-      return { sel, manifestName: def.packageDefinition?.name, version: def.packageDefinitionVersion?.version };
+      return { sel, version: def.packageDefinitionVersion?.version };
     }
     o += 512 + Math.ceil(size / 512) * 512;
   }
   throw new Error(`${file}: no definition.json`);
+}
+
+const semver = v => v.split('.').map(Number);
+const newer = (a, b) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; } return false; };
+/* the highest <package>@<version>.fuuz in install/packages, or null */
+function latestFile(name) {
+  let best = null;
+  for (const f of fs.readdirSync(path.join(install, 'packages'))) {
+    const m = f.match(/^(.+)@(\d+\.\d+\.\d+)\.fuuz$/);
+    if (m && m[1] === name && (!best || newer(m[2], best.version))) best = { file: path.join(install, 'packages', f), version: m[2] };
+  }
+  return best;
 }
 
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -69,73 +88,73 @@ const listList = a => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')
 const list = process.argv.includes('--list');
 if (!list) { fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true }); }
 const made = [];
-for (const s of catalog.sims) {
-  if (!s.package) continue;
-  const asset = s.package.split('/').pop();                               // plant-sim-opc-ua-food-plant-1.3.2.fuuz
-  const m = asset.match(/^plant-sim-(.+)-(\d+\.\d+\.\d+)\.fuuz$/);
-  if (!m) throw new Error(`${s.id}: unexpected package asset name ${asset}`);
-  const [, slug, version] = m;
-  const id = `factory-sim-${slug}`;
+for (const p of packages) {
+  const found = latestFile(p.package);
+  if (!found) continue;                                                  // not built yet: no listing
+  const { file, version } = found;
+  const id = `factory-pkg-${p.slug}`;
+  const simListing = `factory-sim-${p.slug}`;
   const repo = `${ORG}/${id}`;
   const tag = `v${version}`;
+  const asset = `${p.package}-${version}`.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-+|-+$/g, '') + '.fuuz';
   if (list) { console.log(`${id} ${repo} ${tag} ${asset}`); continue; }
 
-  const row = rows[s.id];
-  if (!row) throw new Error(`${s.id}: not in the simulator table of install/marketplace/README.md`);
-  const file = path.join(dist, asset);
-  const pkgFile = `${s.packageName}@${version}.fuuz`;          // committed at the repo root, as the marketplace finds it
+  const row = rows[p.sim];
+  if (!row) throw new Error(`${p.sim}: not in the simulator table of install/marketplace/README.md`);
+  const pkgFile = `${p.package}@${version}.fuuz`;              // committed at the repo root, as the marketplace finds it
   const { sel, version: pv } = selections(file);
-  if (pv !== version) throw new Error(`${asset}: its definition says version ${pv}`);
-  const name = s.packageName.replace(/^Plant Sim /, 'Factory Sim ');
+  if (pv !== version) throw new Error(`${pkgFile}: its definition says version ${pv}`);
+  const simName = p.package.replace(/^Plant Sim /, 'Factory Sim ');   // Part 1's listing name
+  const name = `${simName} Package`;
   const screens = sel.Screen || [], routes = sel.Route || [], roles = sel.Role || [];
   const devices = (sel.Device || []).length, subs = (sel.DeviceSubscription || []).length, flows = (sel.DataFlow || []).length;
   const role = roles[0] || 'Plant Simulators';
   const dash = routes[0] || screens[0] || 'its dashboard';
   const inside = [plural(devices, 'device'), subs && plural(subs, 'device subscription'), flows && plural(flows, 'data flow'),
     screens.length && plural(screens.length, 'screen')].filter(Boolean);
-  const bundleCmd = `-Sim ${s.id}`;
-  const shCmd = `curl -fsSL ${SUITE}/releases/latest/download/install.sh | bash -s -- ${s.id}`;
 
   const dir = path.join(out, id);
   fs.mkdirSync(path.join(dir, 'marketplace', 'images'), { recursive: true });
 
   fs.writeFileSync(path.join(dir, 'README.md'), `# ${name}
 
+**Part 2 of 2: the Fuuz package.** It installs into your Fuuz tenant and connects it to the **${p.title}**
+simulator (\`${p.sim}\`), which is [Part 1, ${simName}](${MARKET}${simListing}) and runs in Docker on your own computer.
+
 ${row.what}. ${row.why}.
 
-This is the Fuuz package for the **${s.title}** simulator (\`${s.id}\`) of the [Factory Simulation Suite](${SUITE}):
-realistic plant machines and business systems that run in Docker on your own computer. It adds to your Fuuz tenant
-${listList(inside)}, bound to the device gateway the suite installs and pairs as \`sims-gateway\`.
+The package adds ${listList(inside)} to your tenant, bound to the device gateway the
+[Factory Simulation Suite](${MARKET}factory-simulation-suite) installs and pairs as \`sims-gateway\`.
 
 ## Install
 
-1. Install the simulator with the Factory Simulation Suite installer: on Windows download
-   [Install-${s.short}.cmd](${SUITE}/releases/latest/download/Install-${s.short}.cmd) and double-click it, or in PowerShell
-   \`& ([scriptblock]::Create((irm ${SUITE}/releases/latest/download/install.ps1))) ${bundleCmd}\`. On macOS or Linux:
-   \`${shCmd}\`.
-2. Pair the gateway once: open http://localhost:5990, sign in with your Fuuz email, password and domain, pick your
+1. Install the Factory Simulation Suite once ([how](${SUITE}#install)): its installer for Windows, macOS or Linux sets up
+   Docker, the launch panel and the shared Fuuz device gateway.
+2. Install the simulator, [${simName}](${MARKET}${simListing}): in the launch panel at http://localhost:7990 click
+   **Install** on it, or pick it in the installer's list.
+3. Pair the gateway once: open http://localhost:5990, sign in with your Fuuz email, password and domain, pick your
    tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as \`sims-gateway\`.
-3. Install this package into the same tenant from the Fuuz Marketplace, or import
+4. Install this package into the same tenant from the Fuuz Marketplace, or import
    [${pkgFile}](${encodeURI(pkgFile)}) from this repo.
-4. Give yourself the **${role}** role, then open **${dash}**. The simulator's own page (from the launch panel at
-   http://localhost:7990) walks through the same steps under **Connect to Fuuz**.
+5. Give yourself the **${role}** role, then open **${dash}**. The simulator's own page (from the launch panel) walks
+   through the same steps under **Connect to Fuuz**.
 
 ## What's inside
 
 ${[['Devices', sel.Device], ['Screens', screens], ['Routes', routes], ['Data flows', sel.DataFlow], ['Roles', roles]]
   .filter(([, v]) => v && v.length).map(([k, v]) => `- ${k}: ${v.join(', ')}`).join('\n')}
 ${subs ? `- Device subscriptions: ${subs}\n` : ''}
-Version ${version}. Built from [fuuz-plant-sim](https://github.com/Fuuz-Deployment/fuuz-plant-sim) and released with
-Factory Simulation Suite ${catalog.version}. For development, demos and training, not for production use.
+Version ${version}. Built in [fuuz-plant-sim](https://github.com/Fuuz-Deployment/fuuz-plant-sim). For development, demos
+and training, not for production use.
 `);
 
   fs.writeFileSync(path.join(dir, 'fuuz.marketplace.json'), JSON.stringify({
     schemaVersion: 1, id, name, type: 'app',
-    tagline: cut(`Devices and a live dashboard in Fuuz for the ${s.title} simulator of the Factory Simulation Suite.`, 160),
+    tagline: cut(`Part 2: devices, flows and a live dashboard in Fuuz for the ${p.title} simulator (Part 1) of the Factory Simulation Suite.`, 160),
     categories: ['Manufacturing'],
     hosting: {
-      cloud: { supported: true, minVersion: MIN_FUUZ, notes: `Needs the ${s.id} simulator and its device gateway, paired as sims-gateway` },
-      onprem: { supported: true, minVersion: MIN_FUUZ, notes: `Needs the ${s.id} simulator and its device gateway, paired as sims-gateway` },
+      cloud: { supported: true, minVersion: MIN_FUUZ, notes: `Needs Part 1, the ${simName} simulator, and the suite's gateway paired as sims-gateway` },
+      onprem: { supported: true, minVersion: MIN_FUUZ, notes: `Needs Part 1, the ${simName} simulator, and the suite's gateway paired as sims-gateway` },
       edge: { supported: false, minVersion: '', notes: '' },
     },
     package: { path: pkgFile },
@@ -146,18 +165,18 @@ Factory Simulation Suite ${catalog.version}. For development, demos and training
     schemaVersion: 1,
     visibility: 'public',
     overview: {
-      tagline: cut(`${row.what}: devices and a live dashboard in Fuuz for this Factory Simulation Suite simulator.`, 160),
+      tagline: cut(`Part 2 of 2: devices, flows and a live dashboard in your Fuuz tenant for the ${simName} simulator.`, 160),
       categories: ['Manufacturing'],
-      mainImage: { file: 'images/main.png', alt: `${name}: the ${s.title} simulator, a Fuuz package` },
+      mainImage: { file: 'images/main.png', alt: `${name}: the Fuuz package for the ${p.title} simulator` },
       description: [
-        cut(`${row.what}. This package connects it to Fuuz: it adds ${listList(inside)} to your tenant, bound to the device gateway the Factory Simulation Suite installs and pairs as sims-gateway.`, 700),
-        cut(`Use it to ${row.why.charAt(0).toLowerCase() + row.why.slice(1)}. The simulator runs in Docker on your own computer, on its native protocol and port, with a web page to watch it run and to inject faults, so you can build, test, demo and teach without a real plant.`, 700),
-        'Install the simulator with the Factory Simulation Suite installer (Windows, macOS or Linux), pair its gateway with your tenant once, then install this package into the same tenant.',
+        cut(`Part 2 of 2. This Fuuz package connects your tenant to the ${p.title} simulator, which is Part 1 (the ${simName} listing) and runs in Docker on your own computer. It adds ${listList(inside)}, bound to the device gateway the Factory Simulation Suite installs and pairs as sims-gateway.`, 700),
+        cut(`The simulator: ${row.what.charAt(0).toLowerCase() + row.what.slice(1)}. Use it for ${row.why.charAt(0).toLowerCase() + row.why.slice(1)}.`, 700),
+        'Order of install: the Factory Simulation Suite once (installer, launch panel, gateway), then the simulator from the launch panel, pair the gateway with your tenant once, then this package into the same tenant.',
       ],
       highlights: [
         { title: 'Ready-made devices on sims-gateway', body: cut(`${listList(inside)}, already pointed at the simulator's ports on the suite's device gateway.`, 200) },
         { title: 'A live dashboard', body: cut(`${dash}: the simulator's values, states and alarms streaming into Fuuz as soon as the package is installed.`, 200) },
-        { title: 'Equipment that answers like the real thing', body: cut(row.why + '.', 200) },
+        { title: 'Part 2 of 2', body: cut(`Needs Part 1, the ${simName} simulator, running on a computer with the Factory Simulation Suite.`, 200) },
       ],
       screenshots: [],
     },
@@ -170,12 +189,12 @@ Factory Simulation Suite ${catalog.version}. For development, demos and training
     },
     install: {
       prerequisites: [
-        `The ${s.title} simulator, installed with the Factory Simulation Suite installer (${SUITE})`,
+        cut(`Part 1, the ${simName} simulator, installed from the Factory Simulation Suite's launch panel or installer`, 160),
         'The suite\'s Fuuz device gateway paired with this tenant as sims-gateway (http://localhost:5990, one tenant per gateway)',
         'A Fuuz role that allows installing packages',
       ],
       steps: [
-        { text: `Install the simulator: on Windows run Install-${s.short}.cmd from the Factory Simulation Suite's latest release; on macOS or Linux run: ${shCmd}`, image: '' },
+        { text: `Install the Factory Simulation Suite once (${SUITE}#install), then install the ${simName} simulator from its launch panel at http://localhost:7990.`, image: '' },
         { text: 'Open the gateway at http://localhost:5990, sign in with your Fuuz email, password and domain, pick this tenant and click Create/Log in user. It pairs as sims-gateway.', image: '' },
         { text: `Install this package (${pkgFile}) into the same tenant.`, image: '' },
         { text: cut(`Give yourself the ${role} role, then open ${dash}.`, 300), image: '' },
@@ -185,14 +204,15 @@ Factory Simulation Suite ${catalog.version}. For development, demos and training
   };
   fs.writeFileSync(path.join(dir, 'marketplace', 'listing.json'), JSON.stringify(listing, null, 2) + '\n');
 
-  const banner = path.join(here, 'banners', `${s.id}.png`);
-  if (!fs.existsSync(banner)) throw new Error(`${banner}: missing (each package listing needs a 16:9 banner, at most 1 MB)`);
+  const banner = path.join(here, 'banners', `${p.sim}.png`);
+  if (!fs.existsSync(banner)) throw new Error(`${banner}: missing (each package listing needs a 16:9 cover, at most 1 MB)`);
   fs.copyFileSync(banner, path.join(dir, 'marketplace', 'images', 'main.png'));
   fs.copyFileSync(file, path.join(dir, pkgFile));
+  fs.copyFileSync(file, path.join(dir, asset));
 
   fs.writeFileSync(path.join(dir, 'release.json'), JSON.stringify({
     repo, tag, asset, file: pkgFile, title: `${name} ${version}`,
-    notes: `${name} ${version}, the Fuuz package for the ${s.title} simulator, released with Factory Simulation Suite ${catalog.version}. Install the simulator from ${SUITE}, pair its gateway as sims-gateway, then install this package into the same tenant.`,
+    notes: `${name} ${version}: Part 2 of 2, the Fuuz package for the ${p.title} simulator. Install the Factory Simulation Suite and the simulator (Part 1, ${MARKET}${simListing}), pair the gateway as sims-gateway, then install this package into the same tenant.`,
   }, null, 2) + '\n');
   made.push(id);
 }

@@ -108,6 +108,26 @@ listed in `sims-watchdog.log` in the gateway's data volume. Set `SIMS_WATCHDOG=r
 Also checked: 64-bit Windows 10 2004+, 8 GB memory (warning), 10 GB free disk, Linux-containers mode, Compose v2,
 and every host port the simulator, gateway or broker publishes (unless it is already that project running).
 
+## Simulators from their own repos (the Fuuz Marketplace)
+
+Simulators are moving out of this repo, one at a time, into their own public repos `Fuuz-Deployment/factory-sim-<name>`
+(topic `fuuz-factory-sim`), built on the [SDK](https://github.com/Fuuz-Deployment/factory-sim-sdk). Each repo is also
+the simulator's Fuuz Marketplace listing (the listing id is the repo name) and releases on its own: a `vX.Y.Z` tag runs
+its tests, pushes `ghcr.io/fuuz-deployment/plant-sim-<id>:X.Y.Z` and publishes `sim.json`, `sim.txt`,
+`<id>.compose.yml` and its `.fuuz` (made by the SDK's `fuuz-sim-build`).
+
+The installers and the launch panel ask the marketplace (`SIMS_MARKETPLACE`, default `https://marketplace.fuuz.com`;
+empty turns it off) for its published `factory-sim-*` listings and the latest version Fuuz approved for each, then read
+that version's `sim.json` (PowerShell, the panel) or `sim.txt` (shell). An approved simulator replaces this release's
+entry of the same id: its compose file comes from its own release, checked against the SHA-256 in `sim.json`, and the
+bundles it names are the ones it is in. A listing whose approved version has no `sim.json` (a Fuuz package released
+before the simulator moved) is skipped, and this release's entry stays. So **a new simulator, or a new version of one,
+needs no suite release**: it is offered once Fuuz approves it.
+
+`marketplace/moved.json` lists the simulators that release from their own repo. The suite release no longer writes
+their listing files (`packages.mjs` skips them). Once a moved simulator's own release is approved, its source and its
+entry here can go.
+
 ## Where the list of simulators comes from
 
 The installers don't carry the list. At start they read the release's `catalog.json` (PowerShell) or `sims.txt` and
@@ -270,7 +290,12 @@ release files in `Fuuz-Deployment/factory-simulation-suite` (public). To move, s
   Omron 1.0.1 (2026-12-05), and on 2026-12-11 new versions of the 16 exported before the gateway rename (Food Plant,
   MES, FANUC Robot, MQTT Factory 1.3.2; Aerospace, Cheese, Distillery, Auto Assembly, Energy, Siemens S7 1.1.2;
   AMR Fleet 1.2.3; Building Management 1.0.1; AI Data Center, i3X Packaging 1.1.3; MTConnect CNCs 1.2.3; ControlLogix
-  1.3.1). The build's gateway check ignores `description` text, where version notes still name the old gateways.
+  1.3.1). On 2026-12-12 every one got a patch version (Food Plant, MES, FANUC Robot, MQTT Factory 1.3.3; ControlLogix
+  1.3.2; Aerospace, Cheese, Distillery, Auto Assembly, Energy, Siemens S7 1.1.3; AMR Fleet, MTConnect CNCs 1.2.4; AI
+  Data Center, i3X Packaging 1.1.4; Building Management, Omron 1.0.2; Torque, Coil Line, E-coat Line 1.0.1) whose
+  subscriptions a package flow creates, so packages that share a subscription type install side by side (see
+  "Known issue: the installer rejects a second package" in [../fuuz/README.md](../fuuz/README.md)). Run a new export
+  through `fuuz/subscriptions-via-flow.mjs` before putting it here. The build's gateway check ignores `description` text, where version notes still name the old gateways.
   SAP ECC, SAP S/4HANA and Labels have no package file yet. Don't ship `retarget-gateway.mjs` copies of older exports:
   they carry older copies of the shared dashboard flows, which would replace the newer ones in a tenant that installed
   a later package. `zpl-printer` points at the Plant Sim Labels package; learners still create the printer device
