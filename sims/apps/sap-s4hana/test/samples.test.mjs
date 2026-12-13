@@ -6,7 +6,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
-import { start, httpClientDevice } from './lib.mjs';
+import { start, httpClientDevice } from '../../../.sims/sap-s4hana/test/lib.mjs';
 import { build, device } from '../fuuz/build.mjs';
 import { SAMPLES, SUITE_ID, WRITES, sampleFlow, suiteFlow } from '../fuuz/samples.mjs';
 

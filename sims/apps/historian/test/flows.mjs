@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
 import { device, transformOf, FAIL_TRANSFORM } from '../fuuz/build.mjs';
-import { model, catalog, M0, M1, FROM, TO, httpClientDevice } from './lib.mjs';
+import { model, catalog, M0, M1, FROM, TO, httpClientDevice } from '../../../.sims/historian/test/lib.mjs';
 
 export function flowSuite(label, startBackend, { skip = false } = {}) {
   let b;

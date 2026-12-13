@@ -31,7 +31,7 @@ export async function probe(port, probes, { timeout = 5 } = {}) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
-const mod = rel => import(new URL('../../apps/' + rel, import.meta.url).href);
+const mod = rel => import(new URL('../../.sims/' + rel, import.meta.url).href);
 const tmpState = prefix => { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); return { dir: d, file: path.join(d, 'c.json') }; };
 
 /*

@@ -3,6 +3,16 @@
   "private": true,
   "description": "Internal conformance suite: checks the simulators against authoritative specs, schemas and official test kits. Not a workspace and never shipped. Run `node setup.mjs` once, then `npm test` (or `npm run conformance` from sims/).",
   "type": "module",
-  "scripts": { "setup": "node setup.mjs", "test": "node run.mjs" },
-  "devDependencies": { "ajv": "8.20.0", "ajv-formats": "3.0.1" }
+  "scripts": {
+    "setup": "node setup.mjs",
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "aedes": "1.2.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "mqtt": "5.16.1",
+    "mqtt-packet": "9.0.2",
+    "protobufjs": "8.8.1"
+  }
 }

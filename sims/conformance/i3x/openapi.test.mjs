@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startApp, request, openStream, sleep } from '../../apps/i3x-packaging/test/lib.mjs';
+import { startApp, request, openStream, sleep } from '../../.sims/i3x-packaging/test/lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SPEC = path.join(HERE, '..', 'specs', 'i3x', 'openapi.json');

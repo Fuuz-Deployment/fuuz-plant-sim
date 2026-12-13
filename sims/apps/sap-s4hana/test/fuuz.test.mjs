@@ -5,7 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
-import { start, httpClientDevice, imStock } from './lib.mjs';
+import { start, httpClientDevice, imStock } from '../../../.sims/sap-s4hana/test/lib.mjs';
 import { build, device, transformOf, WORK, FAIL_TRANSFORM } from '../fuuz/build.mjs';
 import { packageDefinition } from '../fuuz/package.mjs';
 

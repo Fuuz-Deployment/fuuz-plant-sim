@@ -81,7 +81,6 @@ export function createLauncher({ token, simsDir = SIMS, compose = COMPOSE, docke
     busy = true;
     job.state = 'running'; job.startedAt = new Date().toISOString();
     const args = ['compose', '-p', project, '-f', compose];
-    if (job.services.includes('template')) { args.push('--profile', 'template'); }
     if (job.op === 'up') { args.push('up', '-d', ...job.services); } else { args.push(job.op, ...job.services); }
     job.command = 'docker ' + args.join(' ');
     const code = await runDocker(args, line => { job.log.push(line); if (job.log.length > 300) { job.log.shift(); } });

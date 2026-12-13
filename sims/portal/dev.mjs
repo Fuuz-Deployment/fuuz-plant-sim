@@ -5,7 +5,7 @@
 //
 // Does what the portal's Caddy does: serves site/, forwards /probe/<port>/* to localhost:<port>, and /launcher/*
 // to LAUNCHER_URL (a running launcher.mjs). services.json is built on each request from the catalog, by probing
-// each UI port on localhost, so a sim started with `UI_PORT=7045 node apps/omron-nx/src/main.mjs` shows up.
+// each UI port on localhost, so a sim started with `UI_PORT=7045 node .sims/omron-nx/src/main.mjs` shows up.
 // Without LAUNCHER_URL a mock launcher answers: it reports what answers as running and accepts any job.
 import http from 'node:http';
 import net from 'node:net';

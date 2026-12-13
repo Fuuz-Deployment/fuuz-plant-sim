@@ -18,8 +18,8 @@ import net from 'node:net';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { main } from '../../apps/openprotocol-torque/src/main.mjs';
-import * as codec from '../../apps/openprotocol-torque/src/server/openprotocol.mjs';
+import { main } from '../../.sims/openprotocol-torque/src/main.mjs';
+import * as codec from '../../.sims/openprotocol-torque/src/server/openprotocol.mjs';
 import { HANDSHAKE_JSONATA, COMMAND_JSONATA, keepAliveFlow } from '../../fuuz/drivers/open-protocol/flows.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

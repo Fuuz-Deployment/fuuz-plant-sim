@@ -10,7 +10,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
 import { XMLParser } from 'fast-xml-parser';
-import { start } from './lib.mjs';
+import { start } from '../../../.sims/sap-ecc/test/lib.mjs';
 import { build } from '../fuuz/build.mjs';
 import { soapDevice, SOAP_DEVICE } from '../fuuz/soap.mjs';
 import { SAMPLES, SUITE_ID, WRITES, sampleFlow, suiteFlow } from '../fuuz/samples.mjs';

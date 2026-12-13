@@ -8,7 +8,7 @@ import { dataMappings } from '../build.mjs';
 import { runFlow } from './engine.mjs';
 import { FORMATS, SOURCES, subscriptionId } from '../formats/index.mjs';
 import { renderZpl } from '../lib/render.mjs';
-import { validVin } from '../../../apps/mqtt-auto-plant/src/vin.mjs';
+import { validVin } from '../../../.sims/mqtt-auto-plant/src/vin.mjs';
 
 const NOW = '2026-12-03T14:05:00.000Z';
 const fmt = (b, v) => (b.format ? CORE.formatValue(v, b.format) : v === null || v === undefined ? v : String(v));

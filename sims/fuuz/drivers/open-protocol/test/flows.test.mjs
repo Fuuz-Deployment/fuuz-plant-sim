@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { createRequire } from 'node:module';
 import { HANDSHAKE_JSONATA, COMMAND_JSONATA, handshakeFlow, keepAliveFlow, commandFlow, handshakeDeviceConfig, OP_DEVICE } from '../flows.mjs';
-import { frame, start0002, result0061, accept0005 } from '../../../../apps/openprotocol-torque/src/server/openprotocol.mjs';
+import { frame, start0002, result0061, accept0005 } from '../../../../.sims/openprotocol-torque/src/server/openprotocol.mjs';
 
 const jsonata = createRequire(import.meta.url)('jsonata');
 const session = jsonata(HANDSHAKE_JSONATA);
@@ -88,7 +88,7 @@ test('against the simulator: a driver-like client is started, subscribed, kept a
 });
 
 test('recovery and edge cases: a session that never started is started; split frames are not misread; bad commands fail', async () => {
-  const { error0004 } = await import('../../../../apps/openprotocol-torque/src/server/openprotocol.mjs');
+  const { error0004 } = await import('../../../../.sims/openprotocol-torque/src/server/openprotocol.mjs');
   /* the keep-alive's MID 0060 on a session that never started: 0004 not started (97) -> start it */
   assert.equal(await run(b64(error0004(60, 97))), frame(1));
   assert.equal(await run(b64(error0004(62, 97))), frame(1));

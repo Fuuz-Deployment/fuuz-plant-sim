@@ -118,25 +118,24 @@ its tests, pushes `ghcr.io/fuuz-deployment/plant-sim-<id>:X.Y.Z` and publishes `
 
 The installers and the launch panel ask the marketplace (`SIMS_MARKETPLACE`, default `https://marketplace.fuuz.com`;
 empty turns it off) for its published `factory-sim-*` listings and the latest version Fuuz approved for each, then read
-that version's `sim.json` (PowerShell, the panel) or `sim.txt` (shell). An approved simulator replaces this release's
-entry of the same id: its compose file comes from its own release, checked against the SHA-256 in `sim.json`, and the
-bundles it names are the ones it is in. A listing whose approved version has no `sim.json` (a Fuuz package released
-before the simulator moved) is skipped, and this release's entry stays. So **a new simulator, or a new version of one,
-needs no suite release**: it is offered once Fuuz approves it.
+that version's `sim.json` (PowerShell, the panel) or `sim.txt` (shell). Its compose file comes from its own release,
+checked against the SHA-256 in `sim.json`, and the bundles it names are the ones it is in. A listing whose approved
+version has no `sim.json` is skipped. So **a new simulator, or a new version of one, needs no suite release**: it is
+offered once Fuuz approves it.
 
-`marketplace/moved.json` lists the simulators that release from their own repo. The suite release no longer writes
-their listing files (`packages.mjs` skips them). Once a moved simulator's own release is approved, its source and its
-entry here can go.
+This release ships no simulators. `../sources.json` lists every one (id, repo, the tag this repo's Fuuz package
+builders and tests use, title and short name); `node tools/fetch-sims.mjs` checks their source out into `.sims/` for
+those, and `node tools/fetch-sims.mjs --check` compares the tags with what the marketplace approved.
 
 ## Where the list of simulators comes from
 
-The installers don't carry the list. At start they read the release's `catalog.json` (PowerShell) or `sims.txt` and
-`bundles.txt` (shell), so a simulator added to a release shows up in the picker, `-List`, `-Sim <id>`, bundles and the
-launch panel **without a new installer**: a customer's old `Install-Simulators.cmd` fetches the current `install.ps1`
-anyway, and an old `install.sh` reads the new lists. The tables inside the installers are only a fallback for when the
-release can't be reached.
+The installers don't carry the list, and neither does the release: they ask the marketplace, as above. The release's
+`catalog.json` (PowerShell, the panel) and `bundles.txt` (shell) name the bundles; each simulator's own `sim.json`
+says which bundles it is in. The tables inside the installers (`$Sims`, `SIMS`) are empty: with the marketplace
+unreachable there is nothing approved to install, and the installer says so. An older installer reads the same lists,
+so a customer's old `Install-Simulators.cmd` keeps working.
 
-Each simulator describes itself in `apps/<sim>/install/sim.json` (schema `sim.schema.json`):
+A simulator describes itself in its own repo's `install/sim.json` (schema: the SDK's `sim.schema.json`):
 
 ```json
 { "id": "zpl-printer", "title": "ZPL label printer", "ui": 7126, "ports": [7126, 9126], "short": "ZPLPrinter",
@@ -144,10 +143,7 @@ Each simulator describes itself in `apps/<sim>/install/sim.json` (schema `sim.sc
 ```
 
 `needs` is `["broker"]` for a simulator that publishes to the shared MQTT broker; `health` and `open` are the paths to
-check and open for one without a Connect page. Bundles are named and described in `bundles.json`; which simulators are
-in one is in each simulator's `bundles`, so adding a simulator to a bundle touches only that simulator. `build.mjs`
-checks the descriptors (ids, titles, unique short names and ports) and writes `catalog.json`, `sims.txt` and
-`bundles.txt` from them.
+check and open for one without a Connect page. Bundles are named and described in `bundles.json`.
 
 ## The launch panel (`panel.compose.yml`, project `fuuz-sims-panel`)
 
@@ -179,9 +175,8 @@ on `http://localhost:7990` (or the port picked at install, `-Port`). Every simul
 | File | |
 |---|---|
 | `install.ps1`, `install.sh` | the installers; their simulator tables (`$Sims`, `SIMS`) are the fallback when the release's catalog can't be read, and list each simulator's id, title, UI port, host ports, the short name of its `Install-<short>.cmd`, what it needs (`broker`) and, for the two without a Connect page, its health and open paths |
-| `from-dev.mjs` | `node install/from-dev.mjs [sim …]` writes `apps/<sim>/install/docker-compose.yml` from the app's development compose (images only, `fuuz-sim-<sim>`, the `FUUZ_*` Connect settings, brokers configured inline) and prints the table lines for both installers. The two hand-written ones are `enip-logix` and `bms-building`. |
-| `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `gateway.compose.yml`, `broker.compose.yml`, `<sim>.compose.yml` and `Install-<short>.cmd` per simulator, `Install-AllSimulators.cmd`, the public README and marketplace manifest, and each sim's Fuuz package from `packages/`. Checks the two tables agree, every compose joins the shared gateway and the gateway image stays `:latest`. `--images` lists what the release builds. `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
-| `packages/` | the Fuuz package exports the release ships (`<name>@<version>.fuuz`, built for `sims-gateway`) |
+| `build.mjs` | `node install/build.mjs` → `install/dist/`: both installers, `gateway.compose.yml`, `broker.compose.yml`, `panel.compose.yml`, `Install-<short>.cmd` per simulator (`../sources.json`), the bundle and all-simulator launchers, `catalog.json` (bundles, no simulators), the public README and marketplace manifest. Checks the installers' simulator tables stay empty and the gateway image stays `:latest`. `--images` lists what the release builds (the panel and the gateway console). `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
+| `packages/` | the simulators' Fuuz package exports (`<name>@<version>.fuuz`, built for `sims-gateway`): `marketplace/packages.mjs` publishes each to its own `factory-pkg-<slug>` listing repo (Part 2) |
 | `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `factory-simulation-suite`, Edge). `build.mjs` checks every simulator is in the README's table; the release workflow commits both to the public repo before it creates the release Also `listing.json` + `images/` (the suite's whole listing page). `marketplace/packages.mjs` writes one listing per Fuuz package into `install/listings/` (README, manifest, listing, banner from `marketplace/banners/<sim>.png`); the release workflow publishes each to its own public repo `Fuuz-Deployment/factory-sim-<package>` with a plain `vX.Y.Z` tag per package version |
 | `../gateway/install/docker-compose.yml` | the shared gateway stack |
 | `../broker/install/docker-compose.yml` | the shared MQTT broker |
@@ -191,19 +186,14 @@ Installed to `%LOCALAPPDATA%\FuuzSims\<sim | gateway | broker>` (Windows) or `~/
 
 ## Adding a simulator
 
-No installer or panel change: a simulator is in a release when it has `apps/<sim>/install/sim.json` and
-`apps/<sim>/install/docker-compose.yml`.
+No installer, panel or suite release change. Start a repo `Fuuz-Deployment/factory-sim-<name>` from the SDK's
+template (`factory-sim-sdk`), release it (`vX.Y.Z`), list it on the Fuuz Marketplace (the listing id is the repo
+name) and approve the version: the installers and the panel offer it from then on. Then, here:
 
-1. Write `apps/<sim>/install/sim.json` (see above), with the bundles it belongs to.
-2. If it keeps a database that grows (a historian, a time-series store), give that service the label
-   `fuuz.sims.database-volumes: <volume>[,<volume>]` and a retention (a TTL) so it stays bounded; `-WipeData` and
-   `-Status` find it by the label.
-3. Add a row for it to the table in `marketplace/README.md` (what it is, why use it, its Fuuz package). If it has a Fuuz package, add a 1600 x 900 banner `marketplace/banners/<sim>.png` (at most 1 MB) and create its public repo `Fuuz-Deployment/factory-sim-<package>` (`node install/marketplace/packages.mjs --list` names it).
-4. Write its install compose: add it to `META` in `from-dev.mjs` (title, short name, Fuuz package and dashboard screen)
-   and run `node install/from-dev.mjs <sim>`, or write it by hand: image `${SIM_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-<sim>:<tag>}`,
-   project `fuuz-sim-<sim>`, the `FUUZ_GATEWAY_NAME: sims-gateway` settings, the external `plant-floor` network.
-5. Bind the Fuuz package's devices to `sims-gateway`.
-6. `node install/build.mjs` checks it all. Adding it to the installers' fallback tables is optional.
+1. Add it to `../sources.json` (repo, tag, title, short), so the release builds its `Install-<short>.cmd`.
+2. Add a row for it to the table in `marketplace/README.md`.
+3. If it has a Fuuz package, add it to `marketplace/packages.json` with its export in `packages/` and a 1600 x 900
+   banner `marketplace/banners/<sim>.png`, and create its public repo `Fuuz-Deployment/factory-pkg-<slug>`.
 
 ## Ports
 
@@ -272,19 +262,14 @@ private on ghcr.io: set it to Public once, in the package's settings
 **Where it's hosted.** The images are in the Fuuz-Deployment org (`ghcr.io/fuuz-deployment`); the installers and
 release files in `Fuuz-Deployment/factory-simulation-suite` (public). To move, set the repository's Actions variables `SIMS_RELEASE_REPO`,
 `SIMS_IMAGE_OWNER` and `SIMS_REGISTRY_USER`, and change the defaults in
-`install.ps1`, `install.sh`, `from-dev.mjs` and the gateway compose so a local build agrees.
+`install.ps1`, `install.sh` and the gateway compose so a local build agrees.
 
 ## Before customers can use it
 
-- **The Fuuz packages ship with the release.** Put each sim's export in `install/packages/` as
-  `<FUUZ_PACKAGE_NAME>@<FUUZ_PACKAGE_VERSION>.fuuz` (the name Fuuz gives the download). `build.mjs` then:
-  - checks the file is that version and built for `sims-gateway`, with no other gateway id;
-  - copies it into the release as `<name>-<version>.fuuz`, URL-safe;
-  - points the compose's `FUUZ_PACKAGE_URL` at it, so the Connect page offers the download.
-
-  A sim without its file still installs, just without the link, and the build lists those sims. The version comes from
-  `fuuz/packages.json`, or the app's own `fuuz/config.json` (`machines.json` for MTConnect, `fuuz/labels/config.json`
-  for Labels). Re-run `from-dev.mjs` after bumping one.
+- **The Fuuz packages are their own listings.** Put each simulator's export in `install/packages/` as
+  `<name>@<version>.fuuz` (the name Fuuz gives the download, built for `sims-gateway`); `marketplace/packages.mjs`
+  publishes the highest version of each to its `factory-pkg-<slug>` repo when the suite releases. The simulator's
+  Connect page links to its package listing (set in the simulator's own repo).
 - **Which ones ship.** Every equipment simulator's package is in `install/packages`, exported from mesIsa95 for
   `sims-gateway` (see [../fuuz/README.md](../fuuz/README.md)): Torque 1.0.0, Coil Line 1.0.0, E-coat Line 1.0.0 and
   Omron 1.0.1 (2026-12-05), and on 2026-12-11 new versions of the 16 exported before the gateway rename (Food Plant,
