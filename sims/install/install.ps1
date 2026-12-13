@@ -118,6 +118,7 @@ $PanelPortFromEnv = $env:PANEL_PORT    # set in the environment: wins over the s
 $PanelPort = if ($env:PANEL_PORT) { [int]$env:PANEL_PORT } else { 7990 }
 $Panel = @{ Title = 'Simulator launch panel'; Project = 'fuuz-sims-panel'; Ports = @($PanelPort); Url = "http://localhost:$PanelPort/#/launch"; Health = "http://localhost:$PanelPort/health" }
 
+$MarketDown = $false
 # The release's bundles (catalog.json): their simulators are filled in from what each marketplace simulator's sim.json names
 $Bundles = [ordered]@{}
 if (-not $Status) {
@@ -164,7 +165,7 @@ if ($Market -and -not $Status) {
         $Bundles[$b].Sims = $members
       }
     }
-  } catch { Write-Host "    [!]  Could not read the Fuuz Marketplace ($Market), so no simulators can be installed: $($_.Exception.Message)" -ForegroundColor Yellow }
+  } catch { $MarketDown = $true; Write-Host "    [!]  Could not read the Fuuz Marketplace ($Market), so no simulators can be installed: $($_.Exception.Message)" -ForegroundColor Yellow }
 }
 
 $Root = Join-Path $env:LOCALAPPDATA 'FuuzSims'
@@ -232,6 +233,17 @@ function Ask([string]$q, [bool]$default = $true) {
   $a = Read-Host "    $q $hint"
   if ([string]::IsNullOrWhiteSpace($a)) { return $default }
   return $a.Trim().ToLower().StartsWith('y')
+}
+# an id the list doesn't have: a typo, or (the marketplace unreachable) every simulator
+function Unknown-Sim([string]$id) {
+  if ($MarketDown) { Say "Can't $($Action -replace '-', ' ') '$id' now: the Fuuz Marketplace, which lists the simulators, did not answer (see above)." }
+  else { Say "Unknown simulator '$id'. -List shows them." }
+  exit 2
+}
+# a browser page; where none can open (over SSH, as a service) the install still succeeded, so say where it is instead
+function Open-Url([string]$u) {
+  if ($NoBrowser -or -not $u) { return }
+  try { Start-Process $u -ErrorAction Stop } catch { Say "    Open $u in a browser." }
 }
 function Done { try { Stop-Transcript | Out-Null } catch { }; exit 0 }
 # run a native command with its error output hidden. Windows PowerShell 5.1 turns redirected error output into a
@@ -308,10 +320,10 @@ if ($Action -in 'install', 'uninstall', 'reset', 'wipe-data') {
   if ($Sim -match ',') {
     # a list holds simulators; an uninstall list may also name the gateway, panel and broker
     $bad = @($Sim -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $Sims.Contains($_) -and -not ($Action -eq 'uninstall' -and $_ -in 'gateway', 'panel', 'broker') })
-    if ($bad.Count) { Say "Unknown simulator '$($bad -join "', '")'. -List shows them."; exit 2 }
+    if ($bad.Count) { Unknown-Sim ($bad -join "', '") }
   } else {
     $ok = $Sims.Contains($Sim) -or $Sim -eq 'all' -or $Sim -eq 'gateway' -or $Sim -eq 'panel' -or ($Sim -eq 'broker' -and $Action -ne 'install')
-    if (-not $ok) { Say "Unknown simulator '$Sim'. -List shows them."; exit 2 }
+    if (-not $ok) { Unknown-Sim $Sim }
   }
 }
 # the simulators this install run starts: one, a comma-separated list, or all of them
@@ -709,6 +721,15 @@ if ($Action -eq 'uninstall') {
       Remove-Project (Get-Project 'broker') $RemoveData.IsPresent $RemoveImages.IsPresent
     }
     if (-not $RemoveImages -and $Sim -eq 'all') { Say '    The images are kept (faster to reinstall). -RemoveImages deletes them.' }
+    # everything: the plant-floor network (unless something else still uses it) and this computer's settings
+    if ($Sim -eq 'all' -and $RemoveData) {
+      $null = Quiet docker network inspect plant-floor
+      if ($LASTEXITCODE -eq 0) {
+        $null = Quiet docker network rm plant-floor
+        if ($LASTEXITCODE -eq 0) { Ok 'network plant-floor removed' } else { Warn 'The Docker network plant-floor is still used by other containers, so it is kept.' }
+      }
+      if (Test-Path $Settings) { Remove-Item -Force $Settings; Ok 'settings removed' }
+    }
   }
   Ok 'removed'
   Done
@@ -830,7 +851,7 @@ if (Test-DockerEngine) {
     # continue after the restart, by itself
     $self = if ($env:FUUZ_SIMS_CHILD) { $null } else { $PSCommandPath }    # the one-liner's copy in TEMP is not kept
     $cmd = if ($self) { "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$self`" -Sim $Sim" }
-           else { "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"& ([scriptblock]::Create((irm '$BaseUrl/install.ps1'))) -Sim '$Sim'`"" }
+           else { "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"& ([scriptblock]::Create((irm '$BaseUrl/install.ps1'))) -Sim '$Sim'; exit `$LASTEXITCODE`"" }
     Set-ItemProperty -Path $ResumeKey -Name $ResumeName -Value $cmd
     Say ''
     Warn 'Windows needs a restart to finish installing WSL. The installer continues by itself after you sign in again.'
@@ -913,7 +934,7 @@ if ($Sim -eq 'panel') {
   if (-not $PanelOk) { Fail 'The launch panel did not start.' }
   Write-Host ''
   Write-Host "  Launch panel: $($Panel.Url)" -ForegroundColor Green
-  if (-not $NoBrowser) { Start-Process $Panel.Url }
+  Open-Url $Panel.Url
   Done
 }
 
@@ -921,7 +942,7 @@ if ($Sim -eq 'gateway') {
   Write-Host ''
   Write-Host "  Gateway installed. Pair it in Fuuz as sims-gateway: $($Gw.Url)" -ForegroundColor Green
   Write-Host "  Console (Fuuz connection / proxy, WAN cut): $($Gw.Console)" -ForegroundColor Green
-  if (-not $NoBrowser) { Start-Process $Gw.Url }
+  Open-Url $Gw.Url
   Done
 }
 
@@ -969,7 +990,7 @@ if ($Targets.Count -gt 1) {
   Write-Host "  Gateway console: $($Gw.Console)" -ForegroundColor DarkGray
   Write-Host "  Status:          run this installer with -Status" -ForegroundColor DarkGray
   Write-Host "  Remove them:     run this installer with -Sim all -Uninstall (add -RemoveImages to free the disk space)" -ForegroundColor DarkGray
-  if (-not $NoBrowser) { if ($PanelOk) { Start-Process $Panel.Url } else { Start-Process $Gw.Url } }
+  if ($PanelOk) { Open-Url $Panel.Url } else { Open-Url $Gw.Url }
   Done
 }
 
@@ -987,5 +1008,5 @@ Write-Host "  Gateway:    $($Gw.Url)  (one for every simulator; console $($Gw.Co
 if ($PanelOk) { Write-Host "  Panel:      $($Panel.Url)  (install, remove and update simulators)" -ForegroundColor DarkGray }
 Write-Host "  Reset it:   run this installer with -Reset" -ForegroundColor DarkGray
 Write-Host "  Remove it:  run this installer with -Uninstall (add -RemoveImages to free the disk space)" -ForegroundColor DarkGray
-if (-not $NoBrowser) { Start-Process $Url }
+Open-Url $Url
 Done

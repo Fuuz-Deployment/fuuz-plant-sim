@@ -43,3 +43,10 @@ test('the .cmd launchers pass install.ps1\'s exit code on, so a failure stays on
   assert.ok(lines.length >= 3, `found ${lines.length} launcher lines`);
   for (const l of lines) { assert.match(l, /; exit \$LASTEXITCODE"`/, l.trim()); }
 });
+
+// a browser page that can't open (over SSH, as a service) failed a finished install (exit 1, the .cmd window paused):
+// every page opens through Open-Url, which says where it is instead
+test('install.ps1 opens browser pages only through Open-Url', () => {
+  const bad = src.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => /Start-Process\s+\$\S*Url\b/i.test(l.replace(/#.*$/, '')) && !/function Open-Url|try \{ Start-Process \$u/.test(l));
+  assert.deepEqual(bad.map(([n, l]) => `line ${n}: ${l.trim()}`), []);
+});

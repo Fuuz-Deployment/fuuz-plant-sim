@@ -595,6 +595,15 @@ case "$ACTION" in
         for id in $ids; do [ -n "$(sim_or_local "$id")" ] && { use_project broker; remove_project; break; }; done
       fi
       [ "$SIM" = all ] && [ "$REMOVE_IMAGES" = 0 ] && say '    The images are kept (faster to reinstall). --remove-images deletes them.'
+      # everything: the plant-floor network (unless something else still uses it) and this computer's settings
+      if [ "$SIM" = all ] && [ "$REMOVE_DATA" = 1 ]; then
+        if $DOCKER network inspect plant-floor >/dev/null 2>&1; then
+          if $DOCKER network rm plant-floor >/dev/null 2>&1; then ok 'network plant-floor removed'
+          else warn 'The Docker network plant-floor is still used by other containers, so it is kept.'; fi
+        fi
+        if [ -f "$SETTINGS" ]; then rm -f "$SETTINGS"; ok 'settings removed'; fi
+        rmdir "$ROOT" 2>/dev/null || true
+      fi
     else warn 'Docker is not running: nothing to stop'; fi
     ok 'removed'; exit 0;;
 

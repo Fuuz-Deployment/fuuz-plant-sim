@@ -281,7 +281,12 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
     const k = await catalog();
     const projects = (await containers()).projects || {};
     const stillNeeded = (k?.sims || []).some(s => (s.needs || []).includes('broker') && projects[project(s.id)]?.length);
-    if (!stillNeeded && projects[BROKER]?.length) { await dropContainers(job, BROKER); await compose(job, BROKER, null, ['down', '--remove-orphans']); }
+    /* with remove-data, its data goes too, as install.sh and install.ps1 do */
+    if (!stillNeeded && projects[BROKER]?.length) {
+      await dropContainers(job, BROKER);
+      await compose(job, BROKER, null, ['down', '--remove-orphans', ...(removeData ? ['--volumes'] : [])]);
+      if (removeData) { await dropVolumes(job, BROKER); }
+    }
   }
 
   const OPS = {

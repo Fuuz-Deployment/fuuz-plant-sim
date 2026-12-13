@@ -434,3 +434,15 @@ test('remove also deletes the containers\' anonymous volumes (the broker image\'
   assert.deepEqual(d.projects.__volumes, ['fuuz-sim-b_b-data'], 'its anonymous volume went with it; the data volume stays');
   assert.ok(d.calls.some(c => c.startsWith('rm -f -v ')));
 });
+
+test('remove with data also deletes the broker\'s data when the broker goes with the last simulator that used it', async () => {
+  const d = fakeDocker({ 'fuuz-sim-b': [{ service: 'b', image: 'r/b:0.3.1', state: 'running' }], 'fuuz-sims-broker': [{ service: 'broker', image: 'eclipse-mosquitto:2', state: 'running' }], __volumes: ['fuuz-sims-broker_broker-data', 'fuuz-sim-b_b-data'] });
+  const m = createManager({ base: 'http://rel', dataDir: tmp(), run: d.run, fetchImpl: fakeFetch() });
+  await m.enqueue('remove', ['b'], { removeData: true }); await settle(m);
+  assert.equal(m.jobs.at(-1).state, 'ok', m.jobs.at(-1).log.join('\n'));
+  assert.deepEqual(d.projects.__volumes, []);
+  const keep = fakeDocker({ 'fuuz-sim-b': [{ service: 'b', image: 'r/b:0.3.1', state: 'running' }], 'fuuz-sims-broker': [{ service: 'broker', image: 'eclipse-mosquitto:2', state: 'running' }], __volumes: ['fuuz-sims-broker_broker-data'] });
+  const m2 = createManager({ base: 'http://rel', dataDir: tmp(), run: keep.run, fetchImpl: fakeFetch() });
+  await m2.enqueue('remove', ['b']); await settle(m2);
+  assert.deepEqual(keep.projects.__volumes, ['fuuz-sims-broker_broker-data'], 'without remove-data the broker keeps its data');
+});
