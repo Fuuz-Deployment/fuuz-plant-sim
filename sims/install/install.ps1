@@ -159,9 +159,9 @@ if ($Market -and -not $Status) {
       $Sims[$id] = $e
       $named = @($s.bundles | ForEach-Object { "$_" })
       foreach ($b in @($Bundles.Keys)) {
-        $list = @($Bundles[$b].Sims | Where-Object { $_ -ne $id })
-        if ($named -contains $b) { $list += $id }
-        $Bundles[$b].Sims = $list
+        $members = @($Bundles[$b].Sims | Where-Object { $_ -ne $id })
+        if ($named -contains $b) { $members += $id }
+        $Bundles[$b].Sims = $members
       }
     }
   } catch { Write-Host "    [!]  Could not read the Fuuz Marketplace ($Market), so no simulators can be installed: $($_.Exception.Message)" -ForegroundColor Yellow }

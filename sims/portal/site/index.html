@@ -388,7 +388,7 @@ async function pollLauncher(refresh = false) {
     if (!r.ok) { throw new Error(); }
     const j = await r.json();
     launcher = { state: j.docker?.ok === false ? 'nodocker' : 'ok', error: j.docker?.error, containers: j.containers || {}, jobs: j.jobs || [], mock: j.mock,
-      mode: j.mode || 'dev', tokenRequired: j.tokenRequired !== false, release: j.release, rsims: j.sims || [], bundles: j.bundles || [], shared: j.shared || {}, updates: j.updates || 0 };
+      mode: j.mode || 'dev', tokenRequired: j.tokenRequired !== false, release: j.release, rsims: j.sims || [], bundles: j.bundles || [], marketplace: j.marketplace || null, shared: j.shared || {}, updates: j.updates || 0 };
   } catch { launcher = { state: 'off', containers: {}, jobs: launcher.jobs || [], mode: launcher.mode, tokenRequired: launcher.tokenRequired, rsims: launcher.rsims || [], bundles: launcher.bundles || [] }; }
   for (const sim of sims.values()) { const c = launcher.containers[sim.service]; if (c?.state === 'running' && !sim.ws && sim.conn !== 'live') { sim.retry = 0; clearTimeout(sim.timer); connect(sim); } }
   dirty(true);
@@ -678,6 +678,8 @@ function installedView() {
   const notice = L.state === 'off' ? `<div class="notice">The launch panel is not answering. Run the installer again, or <code>docker compose -p fuuz-sims-panel up -d</code>.</div>`
     : L.state === 'nodocker' ? `<div class="notice">The panel cannot reach Docker: ${esc(L.error || '')}. Start Docker, then reload.</div>`
     : rel.error ? `<div class="notice">Could not check the release for updates: ${esc(rel.error)}. Showing the last list it got.</div>` : '';
+  const mk = L.marketplace || {}, unlisted = (L.rsims || []).filter(s => s.source === 'unlisted').length;
+  const marketNotice = mk.error && L.state === 'ok' ? `<div class="notice"${notice ? ' style="margin-top:12px"' : ''}><span>Could not read every simulator from the Fuuz Marketplace (${esc(mk.url || '')}): ${esc(mk.error)}. ${mk.sims ? `Showing the ${mk.sims} it could read or had before.` : 'No simulators can be installed until it answers.'}${unlisted ? ` Installed ones it could not read can still be stopped or removed.` : ''} Check this computer's internet connection.</span><button class="btn" data-refresh style="margin-left:auto">Check again</button></div>` : '';
   const busy = new Set((L.jobs || []).filter(j => j.state === 'queued' || j.state === 'running').flatMap(j => j.sims || j.services || []));
   const stateBadge = s => {
     if (busy.has(s.id)) { return '<span class="badge s-starting">Working</span>'; }
@@ -695,8 +697,8 @@ function installedView() {
         : `<button class="btn go-outline" data-launch="start" data-svcs="${id}"${dis}>Start</button>`,
       `<button class="btn danger" data-remove="${id}"${dis}>Remove</button>`].join(' ');
   };
-  const open = s => s.installed ? `<a href="${s.open ? uiUrl(s.ui) + esc(s.open.replace(/^\//, '')) : simUrl(s.ui)}" target="_blank" rel="noopener" class="sub mono">:${s.ui} ${ext}</a>` : `<span class="sub mono">:${s.ui}</span>`;
-  const version = s => !s.installed ? `<span class="sub">${esc(s.latest || '')}</span>`
+  const open = s => !s.ui ? '<span class="sub">–</span>' : s.installed ? `<a href="${s.open ? uiUrl(s.ui) + esc(s.open.replace(/^\//, '')) : simUrl(s.ui)}" target="_blank" rel="noopener" class="sub mono">:${s.ui} ${ext}</a>` : `<span class="sub mono">:${s.ui}</span>`;
+  const version = s => s.source === 'unlisted' ? `<span class="sub" title="Not in the marketplace list right now">${esc(s.version || '?')} · not listed</span>` : !s.installed ? `<span class="sub">${esc(s.latest || '')}</span>`
     : s.update ? `<span class="pill" style="background:rgba(249,191,51,.12);color:var(--warn)" title="A newer version is in the release">${esc(s.version || '?')} → ${esc(s.latest)}</span>`
     : `<span class="sub">${esc(s.version || '?')}</span>`;
   const rows = list.map(s => `<tr data-key="${esc(s.id)}"><td><b style="font-weight:500">${sims.has(s.id) && s.installed ? `<a href="#/sim/${esc(s.id)}" style="text-decoration:none">${esc(s.title)}</a>` : esc(s.title)}</b><div class="sub mono">${esc(s.id)}${(s.bundles || []).length ? ' · ' + esc(s.bundles.join(', ')) : ''}</div></td>
@@ -705,6 +707,7 @@ function installedView() {
   const bundleRows = (L.bundles || []).map(b => {
     const members = b.sims || [], have = members.filter(id => installed.some(s => s.id === id)).length;
     const missing = members.filter(id => !installed.some(s => s.id === id));
+    if (!members.length) { return `<div class="job"><div style="display:flex;gap:8px;align-items:center"><b style="font-weight:500">${esc(b.title)}</b><span class="sub" style="margin-left:auto">No simulators listed right now</span></div><div class="sub" style="margin-top:4px">${esc(b.description || '')}</div></div>`; }
     return `<div class="job"><div style="display:flex;gap:8px;align-items:center"><b style="font-weight:500">${esc(b.title)}</b><span class="sub">${have}/${members.length} installed</span>
       <span style="margin-left:auto">${missing.length ? `<button class="btn go-outline" data-launch="install" data-svcs="${esc(missing.join(','))}">Install${have ? ' the rest' : ''}</button>` : '<span class="badge s-running">Installed</span>'}</span></div>
       <div class="sub" style="margin-top:4px">${esc(b.description || '')}</div><div class="sub mono" style="margin-top:4px">${esc(members.join(', '))}</div></div>`;
@@ -713,7 +716,7 @@ function installedView() {
   const jobs = (L.jobs || []).slice().reverse();
   const shared = Object.entries(L.shared || {}).map(([k, v]) => `<span class="pill">${esc(k)}: ${esc(v?.state || 'not installed')}</span>`).join(' ');
   const pu = L.shared?.panel?.update ? `<div class="notice" style="margin-top:12px">A newer launch panel (${esc(L.shared.panel.latest)}) is in the release. Run the installer again (any simulator, or <code>panel</code>) to update it; nothing else changes.</div>` : '';
-  return `${notice}${pu}
+  return `${notice}${marketNotice}${pu}
   <div class="notice" style="margin-top:12px">
     <span>Release <b>${esc(rel.version || '?')}</b>${rel.checkedAt ? ` · checked ${esc(new Date(rel.checkedAt).toLocaleTimeString('en-US'))}` : ''} · ${installed.length} of ${(L.rsims || []).length} installed${updatable.length ? ` · <b style="color:var(--warn)">${updatable.length} update${updatable.length > 1 ? 's' : ''} available</b>` : ''}</span>
     <span style="margin-left:auto;display:flex;gap:6px">${updatable.length ? `<button class="btn violet" data-launch="update" data-svcs="${esc(updatable.join(','))}">Update all</button>` : ''}<button class="btn" data-refresh>Check for updates</button></span></div>

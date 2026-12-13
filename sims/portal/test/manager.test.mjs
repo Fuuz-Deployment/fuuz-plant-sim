@@ -386,3 +386,31 @@ test('manager: the marketplace unreachable keeps the last good list; the suite c
   assert.equal(st.sims.find(s => s.id === 'a').source, 'marketplace');
   assert.match(st.marketplace.error, /offline/);
 });
+
+test('manager: an installed simulator the list does not have is still shown and can be stopped or removed, not installed', async () => {
+  const d = fakeDocker({ 'fuuz-sim-z': [{ service: 'z', image: 'ghcr.io/fuuz-deployment/plant-sim-z:1.0.0', state: 'running' }] });
+  const offline = async () => { throw new Error('offline'); };
+  const m = createManager({ base: 'http://rel', dataDir: tmp(), run: d.run, fetchImpl: offline, market: MARKET });
+  const st = await m.status();
+  assert.match(st.marketplace.error, /offline/);
+  const z = st.sims.find(s => s.id === 'z');
+  assert.deepEqual([z.source, z.installed, z.state, z.version, z.update], ['unlisted', true, 'running', '1.0.0', false]);
+  await assert.rejects(m.enqueue('install', ['z']), /not z/);
+  await m.enqueue('stop', ['z']); await settle(m);
+  assert.equal(d.projects['fuuz-sim-z'][0].state, 'exited');
+  const job = await m.enqueue('remove', ['z'], { removeData: true }); await settle(m);
+  assert.equal(m.jobs.find(j => j.id === job.id).state, 'ok');
+  assert.equal(d.projects['fuuz-sim-z'], undefined);
+  assert.equal((await m.status()).sims.some(s => s.id === 'z'), false);
+});
+
+test('manager: a simulator the marketplace could not be read for this time keeps its last good entry', async () => {
+  const dir = tmp();
+  await createManager({ base: 'http://rel', dataDir: dir, run: fakeDocker().run, fetchImpl: marketFetch(), market: MARKET }).status();
+  fs.rmSync(path.join(dir, 'market'), { recursive: true, force: true });   /* no cached sim.json: it must be fetched again */
+  const flaky = async url => url === `${REL}/sim.json` ? { ok: false, status: 502, json: async () => ({}) } : marketFetch()(url);
+  const st = await createManager({ base: 'http://rel', dataDir: dir, run: fakeDocker().run, fetchImpl: flaky, market: MARKET }).status();
+  assert.match(st.marketplace.error, /factory-sim-a: HTTP 502/);
+  assert.equal(st.sims.find(s => s.id === 'a').source, 'marketplace');
+  assert.equal(st.marketplace.sims, 1);
+});
