@@ -125,27 +125,52 @@ a custom field `newDate` on AccessControlPolicy that has no DataModelCustomField
 installed with `--drop-models AccessControlPolicy,AccessControlPolicyGroup,AccessControlPolicyGroupAccessControlPolicy,Role,RoleAccessControlPolicyGroup`
 (the records are identical in every package). Report it to Fuuz.
 
-## Known issue: the installer rejects a second package with the same subscription type
+## Known issue: the installer rejects a second package with the same subscription type (worked around since 2026-12-12)
 
 `DeviceSubscriptionWhereUniqueInput` lists `deviceSubscriptionTypeId` as a unique key on its own (with `id`,
 `name` and `fullyQualifiedTopicName`). It can't be meant literally: every OPC UA subscription in a tenant has
 type `nodeValues`. The database doesn't enforce it, but the package installer does: it refuses a package
 whose subscriptions share a type with subscriptions already in the tenant, "Cannot create DeviceSubscription
 data: *n* documents have conflicting unique fields", *n* being how many already exist. In mesIsa88Development,
-MES 1.0.0 failed this way after Food Plant had installed (both `nodeValues`). It applies to every driver: a
-Logix package fails the same way in a tenant that already has PLC tag subscriptions. OPC UA has no second
-subscription type, so a package can't avoid it; it needs a platform fix (report to Fuuz).
+MES 1.0.0 failed this way after Food Plant had installed (both `nodeValues`); in mesCourseBundleTest (2026-12-12)
+Siemens S7 1.1.2 failed after Food Plant 1.3.2 with *n* = 11, Food Plant's 11 subscriptions. It applies to every
+driver: a Logix package fails the same way in a tenant that already has PLC tag subscriptions. Ids and names are
+unique across every package in `install/packages` (checked 2026-12-12); the type is required, so a package can't
+avoid the clash with its subscriptions as records. It still needs a platform fix (report to Fuuz). The installer
+also leaves an errored install's Route, Device and DeviceGatewayDevice behind.
 
-Workaround, used for every package in mesIsa88Development on 2026-11-29:
+**The packages work around it** (every package in `install/packages` from these versions on: Food Plant, MES,
+FANUC Robot, MQTT Factory 1.3.3; ControlLogix 1.3.2; Aerospace, Cheese, Distillery, Auto Assembly, Energy,
+Siemens S7 1.1.3; AMR Fleet, MTConnect CNCs 1.2.4; AI Data Center, i3X Packaging 1.1.4; Building Management, Omron
+1.0.2; Torque, Coil Line, E-coat Line 1.0.1). [`subscriptions-via-flow.mjs`](subscriptions-via-flow.mjs) rewrites an
+export: it drops the DeviceSubscription records and adds a Document flow, `<package id>Subscriptions`, in the
+package's module. The flow fires on a Create or Update of one of the package's DeviceGatewayDevice links and
+creates whichever of the package's subscriptions don't exist yet, with the same ids and fields, through
+`createDeviceSubscription` (which has no such check). The paired gateway updates a link's status each time it
+reports on the device, so the subscriptions appear within about a minute of installing with the gateway running,
+or as soon as the gateway is paired. The install itself creates the link too, but a flow installed in the same
+package isn't listening yet at that moment (2-3 s later), so don't count on that event. Tested in
+mesCourseBundleTest on 2026-12-12: S7 1.1.3 installed `completed` next to Food Plant and ControlLogix and got all
+24 subscriptions on its link's next update; an upgrade from a version that shipped the subscriptions as records
+kept them.
+
+After exporting a new version from the Package Builder, run it through the script before committing it:
+
+```
+node fuuz/subscriptions-via-flow.mjs --out <dir> --bump 1.2.3 "<export>.fuuz"   # or --bump patch|minor
+```
+
+Subscriptions are no longer package records, so uninstalling a package leaves them: delete them first, or the
+gateway link can't be removed. A subscription you delete by hand comes back at the gateway's next status report;
+deactivate the flow to stop that.
+
+Older exports (before the versions above) need the manual workaround, used for every package in mesIsa88Development on 2026-11-29:
 1. Install the package. It creates the Device and DeviceGatewayDevice, then fails on the subscriptions.
 2. Create the package's subscriptions with `createDeviceSubscription(payload: [{create: {...}}])`, with the same ids and fields
    as the source tenant, but leave out `fullyQualifiedTopicName`: the platform builds it with the target tenant's id.
    The gateway link must already exist (step 1), because the topic name is built from it.
 3. Install the package again. Existing records go through the installer's update path, which doesn't make the
    uniqueness check, so the rest (flow, screens, routes, role and policies) installs and the stage reaches `completed`.
-
-Upgrades never hit the bug: once the subscriptions exist, a newer version of the package only updates them.
-That's how the 1.2.0 native packages and MTConnect 1.1.0 installed cleanly over 1.1.0 in mesIsa88Development.
 
 ## Releases 2026-12-05 (exported from mesIsa95, each linter clean)
 

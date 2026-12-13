@@ -290,7 +290,12 @@ release files in `Fuuz-Deployment/factory-simulation-suite` (public). To move, s
   Omron 1.0.1 (2026-12-05), and on 2026-12-11 new versions of the 16 exported before the gateway rename (Food Plant,
   MES, FANUC Robot, MQTT Factory 1.3.2; Aerospace, Cheese, Distillery, Auto Assembly, Energy, Siemens S7 1.1.2;
   AMR Fleet 1.2.3; Building Management 1.0.1; AI Data Center, i3X Packaging 1.1.3; MTConnect CNCs 1.2.3; ControlLogix
-  1.3.1). The build's gateway check ignores `description` text, where version notes still name the old gateways.
+  1.3.1). On 2026-12-12 every one got a patch version (Food Plant, MES, FANUC Robot, MQTT Factory 1.3.3; ControlLogix
+  1.3.2; Aerospace, Cheese, Distillery, Auto Assembly, Energy, Siemens S7 1.1.3; AMR Fleet, MTConnect CNCs 1.2.4; AI
+  Data Center, i3X Packaging 1.1.4; Building Management, Omron 1.0.2; Torque, Coil Line, E-coat Line 1.0.1) whose
+  subscriptions a package flow creates, so packages that share a subscription type install side by side (see
+  "Known issue: the installer rejects a second package" in [../fuuz/README.md](../fuuz/README.md)). Run a new export
+  through `fuuz/subscriptions-via-flow.mjs` before putting it here. The build's gateway check ignores `description` text, where version notes still name the old gateways.
   SAP ECC, SAP S/4HANA and Labels have no package file yet. Don't ship `retarget-gateway.mjs` copies of older exports:
   they carry older copies of the shared dashboard flows, which would replace the newer ones in a tenant that installed
   a later package. `zpl-printer` points at the Plant Sim Labels package; learners still create the printer device
