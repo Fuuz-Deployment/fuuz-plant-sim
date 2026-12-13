@@ -34,3 +34,12 @@ test('install.ps1 wraps an if/switch/foreach that yields an array in @( ) before
   });
   assert.deepEqual(bad, [], 'an unwrapped array from a statement:\n' + bad.join('\n'));
 });
+
+// powershell -Command exits 0 whatever the script's $LASTEXITCODE, so a .cmd launcher's `if errorlevel 1 pause` never
+// ran and the window closed on an error before it could be read. Each launcher ends its command with exit $LASTEXITCODE.
+test('the .cmd launchers pass install.ps1\'s exit code on, so a failure stays on screen', () => {
+  const build = fs.readFileSync(new URL('../../install/build.mjs', import.meta.url), 'utf8');
+  const lines = build.split('\n').filter(l => l.includes('powershell.exe') && l.includes('-Command'));
+  assert.ok(lines.length >= 3, `found ${lines.length} launcher lines`);
+  for (const l of lines) { assert.match(l, /; exit \$LASTEXITCODE"`/, l.trim()); }
+});
