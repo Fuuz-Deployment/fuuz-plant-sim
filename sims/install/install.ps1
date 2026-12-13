@@ -592,10 +592,15 @@ function Start-Project($p) {
 function Remove-Project($p, [bool]$data, [bool]$images) {
   Step "Removing $($p.Title)"
   $imgs = Get-ProjectImages $p
-  if ((Test-Path (Join-Path $p.Dir 'docker-compose.yml')) -and @(& docker ps -aq --filter (Get-Label $p)).Count) { try { Compose $p @('down', '--remove-orphans') } catch { Warn $_.Exception.Message } }
+  # rm -v first: an image's own VOLUMEs (anonymous, like mosquitto's /mosquitto/log) go with their containers; named
+  # volumes (the data) stay unless -RemoveData
+  if ((Test-Path (Join-Path $p.Dir 'docker-compose.yml')) -and @(& docker ps -aq --filter (Get-Label $p)).Count) {
+    try { Compose $p @('rm', '-s', '-f', '-v') } catch { }
+    try { Compose $p @('down', '--remove-orphans') } catch { Warn $_.Exception.Message }
+  }
   # by the compose project label too, so this works when the install folder is already gone (an earlier uninstall)
   $left = @(& docker ps -aq --filter (Get-Label $p))
-  if ($left.Count) { & docker rm -f @left | Out-Null }
+  if ($left.Count) { & docker rm -f -v @left | Out-Null }
   Ok 'containers removed'
   if ($data) {
     $vols = @(Get-ProjectVolumes $p)

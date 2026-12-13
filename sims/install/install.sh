@@ -192,7 +192,7 @@ approved_commit() {   # <listing id> <tag> -> the commit the listing's record sa
 market_sims() {
   [ -n "$MARKET" ] || return 0
   local js lid tag base line id ver sha bundles commit b
-  js="$(curl -fsSL -m 20 "$MARKET/api/listings" 2>/dev/null)" || { warn "Could not reach the Fuuz Marketplace ($MARKET), where the simulators come from: check the internet connection and try again."; return 0; }
+  js="$(curl -fsSL -m 20 "$MARKET/api/listings" 2>/dev/null)" || { MARKET_DOWN=1; warn "Could not reach the Fuuz Marketplace ($MARKET), where the simulators come from: check the internet connection and try again."; return 0; }
   while read -r lid tag; do
     base="https://github.com/$MARKET_OWNER/$lid/releases/download/$tag"
     line="$(curl -fsSL -m 20 "$base/sim.txt" 2>/dev/null | head -1 | tr -d '\r')" || continue   # no sim.txt: a package-only release
@@ -209,6 +209,13 @@ $(printf '%s' "$line" | cut -d'|' -f1-7)|$base|$sha"
       $3 = out; print }')"
   done < <(printf '%s' "$js" | market_listings)
   SIMS="$(printf '%s\n' "$SIMS" | grep . | sort)"
+}
+MARKET_DOWN=""
+# an id the list doesn't have: a typo, or (the marketplace unreachable) every simulator
+unknown_sim() {
+  if [ -n "$MARKET_DOWN" ]; then say "Can't $ACTION '$1' now: the Fuuz Marketplace, which lists the simulators, did not answer (see above)."
+  else say "Unknown simulator '$1'. --list shows them."; fi
+  exit 2
 }
 bundle_line() { printf '%s\n' "$BUNDLES" | grep "^$1|" || true; }
 # The release's bundles (bundles.txt: id|title|, plain lines that need no JSON parser); their simulators are filled in
@@ -263,10 +270,10 @@ case "$ACTION" in install|uninstall|reset|wipe-data)
     # a list holds simulators; an uninstall list may also name the gateway, panel and broker
     for id in $(printf '%s' "$SIM" | tr ',' ' '); do
       [ -n "$(sim_or_local "$id")" ] || { [ "$ACTION" = uninstall ] && case "$id" in gateway|panel|broker) true;; *) false;; esac; } \
-        || { say "Unknown simulator '$id'. --list shows them."; exit 2; }
+        || unknown_sim "$id"
     done
   elif [ "$SIM" != gateway ] && [ "$SIM" != panel ] && [ "$SIM" != all ] && ! { [ "$SIM" = broker ] && [ "$ACTION" != install ]; } && [ -z "$(sim_or_local "$SIM")" ]; then
-    say "Unknown simulator '$SIM'. --list shows them."; exit 2
+    unknown_sim "$SIM"
   fi
   if [ "$ACTION" = wipe-data ] && { [ "$SIM" = gateway ] || [ "$SIM" = broker ] || [ "$SIM" = panel ]; }; then
     say "--wipe-data is for a simulator (or all). The gateway's queue is in its console: $SIM keeps no database."; exit 2
@@ -426,16 +433,17 @@ checksum_ok() {   # file, release asset name
   [ "$got" = "$want" ]
 }
 get_compose() {
+  local fresh=""; [ -d "$P_DIR" ] || fresh=1
   mkdir -p "$P_DIR"
   if [ -n "$P_LOCAL" ]; then cp "$P_LOCAL" "$P_DIR/docker-compose.yml"
   else   # to a temp file first, so a failed download never leaves a broken compose
     local from="${P_BASE:-$BASE_URL}" got
-    curl -fsSL -o "$P_DIR/docker-compose.yml.download" "$from/$P_ASSET" || { rm -f "$P_DIR/docker-compose.yml.download"; fail "Could not download $from/$P_ASSET. Check the internet connection and try again."; }
+    curl -fsSL -o "$P_DIR/docker-compose.yml.download" "$from/$P_ASSET" || { rm -f "$P_DIR/docker-compose.yml.download"; [ -z "$fresh" ] || rmdir "$P_DIR" 2>/dev/null; fail "Could not download $from/$P_ASSET. Check the internet connection and try again."; }
     if [ -n "$P_SHA" ]; then   # a marketplace simulator: its release's sim.txt names the compose file's SHA-256
       got="$(sha_of "$P_DIR/docker-compose.yml.download")"
-      [ -z "$got" ] || [ "$got" = "$P_SHA" ] || { rm -f "$P_DIR/docker-compose.yml.download"; fail "$P_ASSET does not match its release's checksum (sim.txt): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."; }
+      [ -z "$got" ] || [ "$got" = "$P_SHA" ] || { rm -f "$P_DIR/docker-compose.yml.download"; [ -z "$fresh" ] || rmdir "$P_DIR" 2>/dev/null; fail "$P_ASSET does not match its release's checksum (sim.txt): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."; }
     fi
-    [ -n "$P_SHA" ] || checksum_ok "$P_DIR/docker-compose.yml.download" "$P_ASSET" || { rm -f "$P_DIR/docker-compose.yml.download"; fail "$P_ASSET does not match the release's checksum (SHA256SUMS): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."; }
+    [ -n "$P_SHA" ] || checksum_ok "$P_DIR/docker-compose.yml.download" "$P_ASSET" || { rm -f "$P_DIR/docker-compose.yml.download"; [ -z "$fresh" ] || rmdir "$P_DIR" 2>/dev/null; fail "$P_ASSET does not match the release's checksum (SHA256SUMS): the download was damaged or changed on the way. Nothing was installed from it. Try again, and if it repeats, report it."; }
     mv -f "$P_DIR/docker-compose.yml.download" "$P_DIR/docker-compose.yml"
   fi
   ok "$P_DIR/docker-compose.yml"
@@ -485,9 +493,11 @@ remove_project() {
   step "Removing $P_TITLE"
   local imgs left vols f
   imgs="$(project_images)"
-  [ -f "$P_DIR/docker-compose.yml" ] && [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] && { compose down --remove-orphans || warn 'compose down failed'; }
+  # rm -v first: an image's own VOLUMEs (anonymous, like mosquitto's /mosquitto/log) go with their containers; named
+  # volumes (the data) stay unless --remove-data
+  [ -f "$P_DIR/docker-compose.yml" ] && [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] && { compose rm -s -f -v >/dev/null 2>&1; compose down --remove-orphans || warn 'compose down failed'; }
   # by the compose project label too, so this works when the install folder is already gone (an earlier uninstall)
-  left="$($DOCKER ps -aq --filter "$P_LABEL")"; [ -n "$left" ] && $DOCKER rm -f $left >/dev/null
+  left="$($DOCKER ps -aq --filter "$P_LABEL")"; [ -n "$left" ] && $DOCKER rm -f -v $left >/dev/null
   ok 'containers removed'
   if [ "$REMOVE_DATA" = 1 ]; then
     vols="$(project_volumes)"; [ -n "$vols" ] && $DOCKER volume rm $vols >/dev/null
@@ -571,7 +581,8 @@ case "$ACTION" in
         if [ -n "$(sim_or_local "$id")" ]; then ids="$ids $id"; else shared="$shared $id"; fi
       done
       ids="${ids# }$shared"; [ "$SIM" = all ] && ids="$(leftover) broker panel gateway"
-      still="$(installed | while read -r i; do case " $ids " in *" $i "*) ;; *) printf '%s ' "$i";; esac; done)"
+      # (pattern) in a case inside $( ): macOS's bash 3.2 reads a bare pattern's ) as the end of the substitution
+      still="$(installed | while read -r i; do case " $ids " in (*" $i "*) ;; (*) printf '%s ' "$i";; esac; done)"
       if [ "$SIM" != all ] && [ -n "$still" ]; then case " $ids " in *" gateway "*) warn "Simulators still use the gateway: $still- they keep running but cannot reach Fuuz.";; esac; fi
       for id in $ids; do
         use_project "$id"
