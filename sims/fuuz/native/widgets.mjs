@@ -152,8 +152,12 @@ export function unsCards(rowsExpr, { max = 8, cols = 4 } = {}) {
       & "<text x='14' y='24' font-size='16' font-weight='500' fill='currentColor'>" & $x($dn) & "</text>"
       & "<text x='${cw - 14}' y='24' text-anchor='end' font-size='12' fill='currentColor' fill-opacity='0.6'>" & $x($M[0].area) & " · " & $count($M) & "</text>"
       & $join($map($M, function($m, $j) { $j < ${max} ? (
-          "<text x='14' y='" & (52 + $j * 19) & "' font-size='12.5' fill='currentColor' fill-opacity='0.7'>" & $x($m.m) & "</text>"
-          & "<text x='${cw - 14}' y='" & (52 + $j * 19) & "' text-anchor='end' font-size='12.5' font-weight='500' fill='currentColor'>" & $x($substring($string($m.v), 0, 18)) & "</text>"
+          /* the value keeps its room; a long metric path is cut from the left (its last parts say most), full path on hover */
+          $vs := $substring($string($m.v), 0, 18);
+          $room := $max([4, $floor((${cw - 28} - 10 - $length($vs) * 7.4) / 6.7)]);
+          $nm := $length($m.m) > $room ? "…" & $substring($m.m, $length($m.m) - $room + 1) : $m.m;
+          "<text x='14' y='" & (52 + $j * 19) & "' font-size='12.5' fill='currentColor' fill-opacity='0.7'><title>" & $x($m.m) & "</title>" & $x($nm) & "</text>"
+          & "<text x='${cw - 14}' y='" & (52 + $j * 19) & "' text-anchor='end' font-size='12.5' font-weight='500' fill='currentColor'>" & $x($vs) & "</text>"
         ) : "" }), "")
       & "</g>"
     ) }), "")
