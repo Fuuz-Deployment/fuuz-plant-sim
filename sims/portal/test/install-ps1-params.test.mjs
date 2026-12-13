@@ -22,3 +22,15 @@ test('install.ps1 never assigns to one of its [switch] parameters (variable name
   });
   assert.deepEqual(bad, [], 'assigns a switch parameter:\n' + bad.join('\n'));
 });
+
+// `$x = if (...) { @(...) } else { ... }` unrolls the branch's array: one item comes back as a plain string, so
+// `$x[0]` is its first letter. Up to v0.3.13 that hit $Targets: every single-simulator Windows install asked for
+// c.compose.yml instead of coil-line's. An if/switch/foreach whose branches make arrays must be wrapped: @(if ...).
+test('install.ps1 wraps an if/switch/foreach that yields an array in @( ) before assigning it', () => {
+  const bad = [];
+  src.split('\n').forEach((line, i) => {
+    const code = line.replace(/#.*$/, '');
+    if (/^\s*\$\w+\s*=\s*(if|switch|foreach)\b/i.test(code) && /\{\s*@\(/.test(code)) { bad.push(`line ${i + 1}: ${line.trim()}`); }
+  });
+  assert.deepEqual(bad, [], 'an unwrapped array from a statement:\n' + bad.join('\n'));
+});
