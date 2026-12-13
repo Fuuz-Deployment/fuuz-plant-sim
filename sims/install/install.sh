@@ -392,7 +392,8 @@ installed() { local projects; projects="$($DOCKER ps -a --filter label=com.docke
 # keeps the data) or an older install left a folder for. Their volumes count only with --remove-data
 leftover() { local projects vols=''
   projects="$($DOCKER ps -a --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}' | sort -u)"
-  [ "$REMOVE_DATA" = 1 ] && vols="$($DOCKER volume ls --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}' | sort -u)"
+  [ "$REMOVE_DATA" = 1 ] && vols="$({ $DOCKER volume ls --filter label=com.docker.compose.project --format '{{.Label "com.docker.compose.project"}}'
+    $DOCKER volume ls -q | sed -n 's/^\(fuuz-sim-[a-z0-9-]*\)_.*/\1/p'; } | sort -u)"
   printf '%s\n' "$SIMS" | while IFS='|' read -r id _; do
     { printf '%s\n%s\n' "$projects" "$vols" | grep -qxF "fuuz-sim-$id" || [ -d "$ROOT/$id" ]; } && echo "$id"
   done; true; }
@@ -492,6 +493,9 @@ start_project() {  # compose up, then drop the images the old containers ran
   if [ -n "$old" ]; then f="$(printf '%s\n' "$old" | remove_images)"; [ "$f" -gt 0 ] && ok "removed the previous images ($(size "$f"))"; fi
   true
 }
+# a project's volumes: the ones Compose labeled, and any named <project>_<volume> that was made another way (restored
+# from a backup, an older Docker), which Compose then uses without labeling
+project_volumes() { { $DOCKER volume ls -q --filter "$P_LABEL"; $DOCKER volume ls -q | awk -v p="${P_NAME}_" 'index($0, p) == 1'; } | sort -u; }
 remove_project() {
   step "Removing $P_TITLE"
   local imgs left vols f
@@ -501,7 +505,7 @@ remove_project() {
   left="$($DOCKER ps -aq --filter "$P_LABEL")"; [ -n "$left" ] && $DOCKER rm -f $left >/dev/null
   ok 'containers removed'
   if [ "$REMOVE_DATA" = 1 ]; then
-    vols="$($DOCKER volume ls -q --filter "$P_LABEL")"; [ -n "$vols" ] && $DOCKER volume rm $vols >/dev/null
+    vols="$(project_volumes)"; [ -n "$vols" ] && $DOCKER volume rm $vols >/dev/null
     [ "$P_ID" = gateway ] && ok 'gateway pairing deleted (pair it again after the next install)' || { [ "$P_ID" = broker ] && ok 'retained broker messages deleted'; } || ok 'simulator settings deleted'
   elif [ "$P_ID" = gateway ]; then say '    The gateway pairing is kept (Docker volumes). --remove-data deletes it.'
   else say '    The simulator settings are kept (Docker volumes). --remove-data deletes them.'; fi
@@ -588,7 +592,7 @@ case "$ACTION" in
         use_project "$id"
         # the shared projects too when only their volumes are left (an earlier uninstall kept the data): --remove-data deletes them
         if [ "$SIM" != all ] || [ -n "$(sim_line "$id")" ] || [ -d "$P_DIR" ] || [ -n "$($DOCKER ps -aq --filter "$P_LABEL")" ] \
-          || { [ "$REMOVE_DATA" = 1 ] && [ -n "$($DOCKER volume ls -q --filter "$P_LABEL")" ]; }; then remove_project; fi
+          || { [ "$REMOVE_DATA" = 1 ] && [ -n "$(project_volumes)" ]; }; then remove_project; fi
       done
       # a simulator's uninstall leaves the broker if no other installed simulator needs it, so remove it too
       if [ "$SIM" != all ] && [ -d "$ROOT/broker" ] && ! needed | grep -qx broker; then

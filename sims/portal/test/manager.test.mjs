@@ -62,6 +62,11 @@ function fakeDocker(initial = {}) {
     if (args[0] === 'ps') { const p = args[args.indexOf('--filter') + 1].split('=').pop(); for (const c of projects[p] || []) { onLine(c.image); } return 0; }
     if (args[0] === 'network') { return args[1] === 'inspect' ? (projects.__net ? 0 : 1) : ((projects.__net = []), 0); }
     if (args[0] === 'image') { return 0; }
+    if (args[0] === 'volume') {   /* projects.__volumes: volumes that exist, Compose-labeled or not */
+      const vols = projects.__volumes || [];
+      if (args[1] === 'ls') { vols.forEach(v => onLine(v)); return 0; }
+      if (args[1] === 'rm') { const i = vols.indexOf(args[2]); if (i < 0) { return 1; } vols.splice(i, 1); return 0; }
+    }
     if (args[0] === 'compose') {
       if (args.includes('config')) {   /* Docker's normalised view of the compose file: what the policy check reads */
         const p = args[2], id = p.replace('fuuz-sim-', '');
@@ -128,6 +133,14 @@ test('install pulls the compose file from the release, starts the broker when ne
   assert.equal(d.projects['fuuz-sim-b'], undefined);
   assert.equal(d.projects['fuuz-sims-broker'], undefined, 'the broker goes with the last sim that needs it');
   assert.ok(!fs.existsSync(path.join(dir, 'b')));
+});
+
+test('remove with data also deletes volumes named for the project that Compose did not label (restored from a backup)', async () => {
+  const d = fakeDocker({ 'fuuz-sim-b': [{ service: 'b', image: 'r/b:0.3.1', state: 'running' }] });
+  d.projects.__volumes = ['fuuz-sim-b_b-data', 'fuuz-sim-bb_data', 'fuuz-sims-broker_data', 'other'];
+  const m = createManager({ base: 'http://rel/', dataDir: tmp(), run: d.run, fetchImpl: fakeFetch() });
+  await m.enqueue('remove', ['b'], { removeData: true }); await settle(m);
+  assert.deepEqual(d.projects.__volumes, ['fuuz-sim-bb_data', 'fuuz-sims-broker_data', 'other']);
 });
 
 test('enqueue accepts only the release\'s simulators and known operations', async () => {
