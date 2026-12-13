@@ -22,3 +22,24 @@ test('install.ps1 never assigns to one of its [switch] parameters (variable name
   });
   assert.deepEqual(bad, [], 'assigns a switch parameter:\n' + bad.join('\n'));
 });
+
+// `$x = if (...) { @(...) } else { ... }` unrolls the branch's array: one item comes back as a plain string, so
+// `$x[0]` is its first letter. Up to v0.3.13 that hit $Targets: every single-simulator Windows install asked for
+// c.compose.yml instead of coil-line's. An if/switch/foreach whose branches make arrays must be wrapped: @(if ...).
+test('install.ps1 wraps an if/switch/foreach that yields an array in @( ) before assigning it', () => {
+  const bad = [];
+  src.split('\n').forEach((line, i) => {
+    const code = line.replace(/#.*$/, '');
+    if (/^\s*\$\w+\s*=\s*(if|switch|foreach)\b/i.test(code) && /\{\s*@\(/.test(code)) { bad.push(`line ${i + 1}: ${line.trim()}`); }
+  });
+  assert.deepEqual(bad, [], 'an unwrapped array from a statement:\n' + bad.join('\n'));
+});
+
+// powershell -Command exits 0 whatever the script's $LASTEXITCODE, so a .cmd launcher's `if errorlevel 1 pause` never
+// ran and the window closed on an error before it could be read. Each launcher ends its command with exit $LASTEXITCODE.
+test('the .cmd launchers pass install.ps1\'s exit code on, so a failure stays on screen', () => {
+  const build = fs.readFileSync(new URL('../../install/build.mjs', import.meta.url), 'utf8');
+  const lines = build.split('\n').filter(l => l.includes('powershell.exe') && l.includes('-Command'));
+  assert.ok(lines.length >= 3, `found ${lines.length} launcher lines`);
+  for (const l of lines) { assert.match(l, /; exit \$LASTEXITCODE"`/, l.trim()); }
+});

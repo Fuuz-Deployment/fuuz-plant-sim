@@ -81,7 +81,7 @@ for (const s of sims) {
   const cmd = [
     '@echo off',
     `title Install the Fuuz ${s.title} simulator`,
-    `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm '${baseUrl}/install.ps1'))) -Sim ${s.id}"`,
+    `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm '${baseUrl}/install.ps1'))) -Sim ${s.id}; exit $LASTEXITCODE"`,
     'if errorlevel 1 pause',
     ''
   ].join('\r\n');
@@ -92,14 +92,14 @@ for (const s of sims) {
 fs.writeFileSync(path.join(out, 'Install-AllSimulators.cmd'), [
   '@echo off',
   'title Install every Fuuz equipment simulator',
-  `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm '${baseUrl}/install.ps1'))) -Sim all"`,
+  `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm '${baseUrl}/install.ps1'))) -Sim all; exit $LASTEXITCODE"`,
   'if errorlevel 1 pause',
   ''
 ].join('\r\n'));
 /* a double-click launcher that asks which simulators (or which bundle) to install, and one per bundle */
 const launcherCmd = (title, arg) => [
   '@echo off', `title ${title}`,
-  `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm '${baseUrl}/install.ps1')))${arg ? ' ' + arg : ''}"`,
+  `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm '${baseUrl}/install.ps1')))${arg ? ' ' + arg : ''}; exit $LASTEXITCODE"`,
   'if errorlevel 1 pause', ''
 ].join('\r\n');
 fs.writeFileSync(path.join(out, 'Install-Simulators.cmd'), launcherCmd('Install Fuuz equipment simulators', ''));
