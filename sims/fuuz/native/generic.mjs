@@ -104,7 +104,10 @@ export function liveFlow(d) {
     { id: 'msg', name: 'Message into context', type: 'setContext', logging: LOG, data: { nextNodes: ['decode'], transform: '{ "msg": $ }' } },
     { id: 'decode', name: 'Decode message', type: 'javascriptTransform', logging: LOG, data: { nextNodes: ['stamp'], transform:
       'var C = ' + JSON.stringify(nativeCfg(d)) + ';\n' + DECODE_JS + '\nreturn NATIVE_ROWS(C, NATIVE_DECODE(C, $state.context.msg));' } },
-    { id: 'stamp', name: 'Stamp time', type: 'transform', logging: LOG, data: { transform: STAMP, nextNodes: ['setAt', 'rows', 'hist'] } },
+    { id: 'stamp', name: 'Stamp time', type: 'transform', logging: LOG, data: { transform: STAMP, nextNodes: ['setAt', 'rows', 'hasHist'] } },
+    /* most messages carry no trend key: an empty upsert still counts as a change of the history table and redraws every
+       trend, which on a busy broker (auto plant, ~250 messages a burst) kept the tiles from redrawing for half a minute */
+    { id: 'hasHist', name: 'Any trend samples?', type: 'ifElse', logging: LOG, data: { transform: '$count($.hist) > 0', onTrueNextNodes: ['hist'], onFalseNextNodes: [] } },
     { id: 'setAt', name: 'Set last update', type: 'setFieldValue', logging: LOG, data: { screenElementTransform: q(n.form), fieldTransform: q('lastUpdate'), valueTransform: 'at', nextNodes: [] } },
     { id: 'rows', name: 'Upsert value rows', type: 'changeTableData', logging: LOG, data: { screenElementTransform: q(n.table), action: 'upsertRows', rowsTransform: 'rows', nextNodes: [] } },
     { id: 'hist', name: 'Upsert trend samples', type: 'changeTableData', logging: LOG, data: { screenElementTransform: q(n.hist), action: 'upsertRows', rowsTransform: 'hist', nextNodes: [] } }

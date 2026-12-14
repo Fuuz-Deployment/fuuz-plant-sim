@@ -116,6 +116,19 @@ test('the JSONata stamp step: rows get the time, samples get a 2-minute slot id,
   assert.deepEqual(empty.rows.map(r => r.id), ['__stream']);
 });
 
+test('the live flow upserts trend samples only when a message has some (an empty upsert redraws every trend)', async () => {
+  const f = liveFlow(dev('simsFoodPlantOpcua'));
+  const by = Object.fromEntries(f.nodes.map(n => [n.id, n]));
+  assert.ok(!by.stamp.data.nextNodes.includes('hist'), 'stamp goes through the check, not straight to the history upsert');
+  const gate = by[by.stamp.data.nextNodes.find(id => by[id].type === 'ifElse')];
+  assert.deepEqual(gate.data.onTrueNextNodes, ['hist']);
+  assert.deepEqual(gate.data.onFalseNextNodes, []);
+  const stamp = jsonata(by.stamp.data.transform), test = jsonata(gate.data.transform);
+  assert.equal(await test.evaluate(await stamp.evaluate({ rows: [{ id: 'a' }], hist: [] })), false);
+  assert.equal(await test.evaluate(await stamp.evaluate({ rows: [{ id: 'a' }], hist: [{ k: 'a', v: 1 }] })), true);
+  for (const n of f.nodes) { for (const k of [].concat(n.data.nextNodes || [], n.data.onTrueNextNodes || [], n.data.onFalseNextNodes || [])) { assert.ok(by[k], `${n.id} -> missing ${k}`); } }
+});
+
 test('every dashboard device gets a native tab and a live flow', () => {
   for (const d of DEVICES) {
     const t = nativeTab(d);
