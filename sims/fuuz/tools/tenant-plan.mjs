@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { DEVICES } from '../dashboards/devices.mjs';
 import { flow as renderFlow, screen, FLOW_ID } from '../dashboards/build.mjs';
 import { liveFlow, seedFlow, names } from '../native/generic.mjs';
-import { MODEL, stored, storeFlow } from '../native/last-values.mjs';
+import { MODEL, stored, storeFlow, storeSystemFlow } from '../native/last-values.mjs';
 import { updateDoc } from '../dashboards/access.mjs';
 import { handshakeFlow, keepAliveFlow, commandFlow } from '../drivers/open-protocol/flows.mjs';
 import { AMR_FLOWS } from '../dashboards/amr-flow.mjs';
@@ -60,9 +60,11 @@ const flows = [];
 if (argv.includes('--render')) { flows.push({ id: FLOW_ID, name: FLOW_ID, type: 'System', moduleId: 'simsShared', description: 'Renders the live dashboard page for a plant simulator device (sims/fuuz/dashboards). Request {device, theme}; returns {data:{markdown}}, an iframe srcdoc the screen shows in a DisplayText.', nodes: renderFlow([]).nodes }); }
 if (argv.includes('--seed')) { const f = seedFlow(DEVICES); flows.push(asPlan(f.header.name, f)); }
 for (const d of dash.filter(x => x.device !== 'simsLogixL83e')) { flows.push(asPlan(names(d).flow, liveFlow(d))); }
-/* MQTT dashboards keep their last values (native/last-values.mjs): the PlantSimNativeValue model, then a store flow each */
+/* MQTT dashboards keep their last values (native/last-values.mjs): the PlantSimNativeValue model, the shared store flow,
+   then an Edge collector each */
 const keep = dash.filter(stored);
-for (const d of keep) { const f = storeFlow(d); flows.push(asPlan(f.header.name, f)); }
+if (keep.length) { const f = storeSystemFlow(DEVICES); flows.push(asPlan(f.header.name, f)); }
+for (const d of keep) { const f = storeFlow(d); flows.push(asPlan(f.header.name, f)); }   /* Edge, bound to the gateway */
 const dataModels = keep.length ? [MODEL] : [];
 for (const p of CFG.packages.filter(p => (p.devices || [{ id: p.device }]).some(x => ids.includes(x.id)))) {
   for (const f of p.flows || []) { if (!OWN[f]) { throw new Error(`${p.id}: no builder here for flow ${f}`); } flows.push(asPlan(f, OWN[f])); }
