@@ -176,8 +176,8 @@
 
   .toast { position: fixed; right: 20px; bottom: 20px; background: var(--node); border: 1px solid var(--border-strong); border-radius: 9px; padding: 10px 14px; font-size: 12px; max-width: 420px; z-index: 10;
            opacity: 0; transform: translateY(6px); transition: opacity 200ms var(--ease), transform 200ms var(--ease); pointer-events: none; }
-  .toast.show { opacity: 1; transform: none; }
-  .toast.err { border-color: var(--err); }
+  .toast.show { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }
+  .toast.err { border-color: var(--err); border-left-width: 4px; max-width: 560px; }
   footer { color: var(--faint); font-size: 11.5px; text-align: center; padding: 0 24px 24px; }
   @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } .row.info, .row.three, .row.two, .launch { grid-template-columns: 1fr; } input[type=search] { width: 180px; } .launch .jobs { position: static; } }
 
@@ -270,7 +270,7 @@
 <!-- the MQTT explorer lives outside <main> and is only hidden when another tab is open, so switching tabs never reloads it -->
 <div id="mqttFrame" hidden></div>
 <footer id="foot"></footer>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 'use strict';
 /* ── data ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -392,7 +392,26 @@ async function pollLauncher(refresh = false) {
   } catch { launcher = { state: 'off', containers: {}, jobs: launcher.jobs || [], mode: launcher.mode, tokenRequired: launcher.tokenRequired, rsims: launcher.rsims || [], bundles: launcher.bundles || [] }; }
   for (const sim of sims.values()) { const c = launcher.containers[sim.service]; if (c?.state === 'running' && !sim.ws && sim.conn !== 'live') { sim.retry = 0; clearTimeout(sim.timer); connect(sim); } }
   dirty(true);
+  reportJobs();
 }
+/* jobs this page started: their outcome as a toast (a failure stays until clicked), polled quickly until each ends */
+const watched = new Map();                   // job id -> { op, services, at }
+let watchT;
+function reportJobs() {
+  for (const j of launcher.jobs || []) {
+    const w = watched.get(j.id);
+    if (!w || (j.state !== 'ok' && j.state !== 'failed')) { continue; }
+    watched.delete(j.id);
+    const what = `${OP_DONE[w.op] || w.op} ${w.services.join(', ')}`;
+    if (j.state === 'failed') { toast(`${what} failed: ${j.error || (j.log || []).filter(Boolean).slice(-1)[0] || 'see Jobs'}`, true, true); }
+    else { toast(`${what}: done`); }
+  }
+  /* a job the status no longer lists, or one the launcher lost on a restart, stops being watched after 15 minutes */
+  for (const [id, w] of watched) { if (Date.now() - w.at > 15 * 60 * 1000) { watched.delete(id); } }
+  clearTimeout(watchT);
+  if (watched.size) { watchT = setTimeout(() => pollLauncher(), 1500); }
+}
+const OP_DONE = { up: 'Launch', start: 'Start', stop: 'Stop', restart: 'Restart', install: 'Install', update: 'Update', remove: 'Remove' };
 const OP_LABEL = { up: 'Launching', start: 'Starting', stop: 'Stopping', restart: 'Restarting', install: 'Installing', update: 'Updating', remove: 'Removing' };
 async function launch(op, services, opts = {}) {
   if (launcher.tokenRequired !== false && !token()) { askToken(); toast(launcher.mode === 'installed' ? 'Paste the panel token first (PANEL_TOKEN, set where the panel was installed).' : 'Paste the launcher token first. launcher.mjs prints it when it starts.', true); return; }
@@ -401,8 +420,9 @@ async function launch(op, services, opts = {}) {
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) { localStorage.removeItem('fuuzSimsLauncherToken'); askToken(); toast('The launcher refused the token. Paste the current one.', true); return; }
     if (!r.ok) { toast(j.error || `Launcher answered ${r.status}`, true); return; }
-    toast(`${OP_LABEL[op] || op} ${services.join(', ')}${launcher.mode === 'installed' ? ': follow it under Jobs' : ''}`);
-    pollLauncher(); setTimeout(pollLauncher, 2000);
+    if (j.job?.id) { watched.set(j.job.id, { op, services, at: Date.now() }); }
+    toast(`${OP_LABEL[op] || op} ${services.join(', ')}…`);
+    pollLauncher();
   } catch { toast('The launcher is not answering.', true); }
 }
 function askToken() { route.askToken = true; dirty(true); }
@@ -822,7 +842,9 @@ function onRoute() {
 window.addEventListener('hashchange', onRoute);
 window.addEventListener('resize', () => drawCharts());
 let toastT;
-function toast(msg, err = false) { const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast' + (err ? ' err' : ''); }, 3500); }
+$('#toast').addEventListener('click', e => e.currentTarget.classList.remove('show'));
+/* sticky: stays until clicked (a failed job's reason is too long to read in a few seconds) */
+function toast(msg, err = false, sticky = false) { const t = $('#toast'); t.textContent = msg; t.title = sticky ? 'Click to close' : ''; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toastT); if (!sticky) { toastT = setTimeout(() => { t.className = 'toast' + (err ? ' err' : ''); }, err ? 8000 : 3500); } }
 
 /* KPI history every 2 s, for the strip's sparklines */
 setInterval(() => { const c = counts(), now = Date.now(); for (const k of Object.keys(kpiHist)) { kpiHist[k].push([now, c[k]]); while (kpiHist[k].length > 300) { kpiHist[k].shift(); } } }, 2000);

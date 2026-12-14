@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { imageVersion, compareVersions, groupContainers, simState, createManager, project } from '../manager.mjs';
+import { imageVersion, compareVersions, groupContainers, simState, createManager, project, publishedPorts, clashMessage } from '../manager.mjs';
 import { createPanel, hostAllowed, pageCatalog, familyOf, PLANT_FLOOR_UPSTREAM } from '../panel.mjs';
 
 test('imageVersion reads a release tag and ignores latest and digests', () => {
@@ -24,8 +24,8 @@ test('compareVersions orders major.minor.patch and pre-releases', () => {
   assert.equal(compareVersions('1.0.0-rc.1', '1.0.0'), -1);
 });
 
-const ps = (projectName, service, image, state = 'running', status = 'Up 2 minutes (healthy)') =>
-  JSON.stringify({ Labels: `com.docker.compose.project=${projectName},com.docker.compose.service=${service}`, Names: `${projectName}-${service}-1`, State: state, Status: status, Image: image });
+const ps = (projectName, service, image, state = 'running', status = 'Up 2 minutes (healthy)', ports = '') =>
+  JSON.stringify({ Labels: `com.docker.compose.project=${projectName},com.docker.compose.service=${service}`, Names: `${projectName}-${service}-1`, State: state, Status: status, Image: image, Ports: ports });
 
 test('groupContainers and simState', () => {
   const g = groupContainers([ps('fuuz-sim-a', 'a', 'r/a:0.3.0'), ps('fuuz-sim-b', 'b', 'r/b:0.3.0', 'exited', 'Exited (137) 1 minute ago'), 'not json', JSON.stringify({ Labels: '' })].join('\n'));
@@ -57,7 +57,7 @@ function fakeDocker(initial = {}) {
   const run = async (args, onLine = () => {}) => {
     calls.push(args.join(' '));
     if (args[0] === 'ps' && args.includes('{{json .}}')) {
-      for (const [p, list] of Object.entries(projects)) { for (const c of list) { onLine(ps(p, c.service, c.image, c.state)); } }
+      for (const [p, list] of Object.entries(projects)) { if (p.startsWith('__')) { continue; } for (const c of list) { onLine(ps(p, c.service, c.image, c.state, undefined, c.ports)); } }
       return 0;
     }
     if (args[0] === 'ps') { const p = args[args.indexOf('--filter') + 1].split('=').pop(); for (const c of projects[p] || []) { onLine(args.includes('-aq') ? cid(p, c) : c.image); } return 0; }
@@ -445,4 +445,55 @@ test('remove with data also deletes the broker\'s data when the broker goes with
   const m2 = createManager({ base: 'http://rel', dataDir: tmp(), run: keep.run, fetchImpl: fakeFetch() });
   await m2.enqueue('remove', ['b']); await settle(m2);
   assert.deepEqual(keep.projects.__volumes, ['fuuz-sims-broker_broker-data'], 'without remove-data the broker keeps its data');
+});
+
+test('publishedPorts reads host ports, ranges and IPv6 out of docker ps, not exposed-only ones', () => {
+  assert.deepEqual(publishedPorts('0.0.0.0:7010->8080/tcp, [::]:7010->8080/tcp, 127.0.0.1:502-503->502-503/tcp, 9000/tcp').sort((a, b) => a - b), [502, 503, 7010]);
+  assert.deepEqual(publishedPorts(''), []);
+  assert.deepEqual(publishedPorts(undefined), []);
+});
+
+test('clashMessage names the container, its compose project and the command that frees the port', () => {
+  const m = clashMessage('a', [{ container: 'plant-sims-a-1', project: 'plant-sims', ports: [7001, 4840] }, { container: 'stray', project: null, ports: [4840] }]);
+  assert.match(m, /^Ports 4840, 7001 of a are already in use: /);
+  assert.match(m, /plant-sims-a-1 \(compose project plant-sims\) holds 7001, 4840/);
+  assert.match(m, /docker compose -p plant-sims stop and docker stop stray/);
+});
+
+test('start, restart and update stop before Docker when another running container holds a port, and say which', async () => {
+  const d = fakeDocker({
+    'fuuz-sim-a': [{ service: 'a', image: 'r/a:0.3.0', state: 'exited', ports: '' }],
+    'plant-sims': [{ service: 'opcua-a', image: 'local/a:dev', state: 'running', ports: '127.0.0.1:7001->8080/tcp, 127.0.0.1:4840->4840/tcp' }],
+    'plant-sims-old': [{ service: 'gone', image: 'local/a:dev', state: 'exited', ports: '127.0.0.1:7001->8080/tcp' }]
+  });
+  const errors = [];
+  const m = createManager({ base: 'http://rel', dataDir: tmp(), run: d.run, fetchImpl: fakeFetch(), log: { log() {}, error: e => errors.push(e) } });
+  for (const op of ['start', 'restart', 'update']) {
+    await m.enqueue(op, ['a']); await settle(m);
+    const j = m.jobs.at(-1);
+    assert.equal(j.state, 'failed', op);
+    assert.match(j.error, /Ports 4840, 7001 of a are already in use: plant-sims-opcua-a-1 \(compose project plant-sims\)/, op);
+    assert.doesNotMatch(j.error, /plant-sims-old/, 'a stopped container holds no port');
+    assert.ok(!d.calls.some(c => c.startsWith(`compose -p fuuz-sim-a ${op}`) || c.startsWith('compose -p fuuz-sim-a -f')), `${op}: compose not run`);
+  }
+  assert.equal(errors.length, 3, 'each failure is logged on the server');
+  assert.match(errors[0], /^job \w+ start a FAILED at a: Ports 4840, 7001 of a/);
+
+  /* its own containers' ports are not a clash: once the other stack is stopped, start goes through */
+  d.projects['plant-sims'][0].state = 'exited';
+  d.projects['fuuz-sim-a'][0].ports = '127.0.0.1:7001->8080/tcp';
+  await m.enqueue('start', ['a']); await settle(m);
+  assert.equal(m.jobs.at(-1).state, 'ok', m.jobs.at(-1).log.join('\n'));
+  assert.ok(m.jobs.at(-1).log.includes('ports free: 7001, 4840'));
+});
+
+test('a failed compose step reports Docker\'s own reason, not only its exit code', async () => {
+  const d = fakeDocker({ 'fuuz-sim-a': [{ service: 'a', image: 'r/a:0.3.1', state: 'exited' }] });
+  const run = async (args, onLine) => {
+    if (args[0] === 'compose' && args.includes('start')) { onLine(' Container fuuz-sim-a-a-1  Starting'); onLine('Error response from daemon: driver failed programming external connectivity: Bind for 127.0.0.1:7001 failed: port is already allocated'); return 1; }
+    return d.run(args, onLine);
+  };
+  const m = createManager({ base: 'http://rel', dataDir: tmp(), run, fetchImpl: fakeFetch(), log: null });
+  await m.enqueue('start', ['a']); await settle(m);
+  assert.match(m.jobs.at(-1).error, /^docker compose start failed \(exit 1\): Error response from daemon: .*port is already allocated$/);
 });
