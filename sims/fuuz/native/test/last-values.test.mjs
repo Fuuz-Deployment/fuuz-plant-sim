@@ -59,7 +59,11 @@ test('the store flow end to end: decode a batch, stamp it, merge it with the sto
   const old = { [MODEL_ID]: { edges: [{ node: { id: d.device, data: JSON.stringify({
     rows: [{ id: 'uns:molding/IMM-01/cycleTime', num: 30, ms: now - 50000 }, { id: 'uns:molding/IMM-09/cycleTime', num: 44, ms: now - 50000 }, { id: '__stream', ms: now - 1 }],
     hist: [{ k: 'x', v: 1, ms: now - HIST_MS - 5000 }, { k: 'y', v: 2, ms: now - 60000 }] }) } }] } };
-  const merged = runJs(by.merge.data.transform, { batch, old });
+  /* the flow context is read-only to a script: freeze the batch as the platform does */
+  const deepFreeze = o => { if (o && typeof o === 'object') { Object.values(o).forEach(deepFreeze); Object.freeze(o); } return o; };
+  const merged = runJs(by.merge.data.transform, { batch: deepFreeze(JSON.parse(JSON.stringify({ ...batch, hist: [...batch.hist, { k: 'z', v: 3, s: '3', ms: now }] }))), old });
+  assert.ok(merged.hist.every(h => typeof h.id === 'string' && h.id.length), 'every stored sample has an id');
+  assert.ok(merged.hist.some(h => h.id === 'z_' + (Math.floor(now / 1000) % 120)), 'the new batch keeps its own samples');
   const row = id => merged.rows.find(r => r.id === id);
   assert.equal(row('uns:molding/IMM-01/cycleTime').num, 31.2, 'the new value wins');
   assert.equal(row('uns:molding/IMM-09/cycleTime').num, 44, 'a value not in this batch is kept');
