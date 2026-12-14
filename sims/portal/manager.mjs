@@ -60,6 +60,26 @@ export function groupContainers(lines) {
   return out;
 }
 
+/* the host ports a `docker ps` Ports column publishes: "0.0.0.0:7010->8080/tcp, [::]:7010->8080/tcp,
+   127.0.0.1:502-503->502-503/tcp" -> [7010, 502, 503]; exposed-only ports ("8080/tcp") publish nothing */
+export function publishedPorts(ports = '') {
+  const out = new Set();
+  for (const m of String(ports).matchAll(/:(\d+)(?:-(\d+))?->/g)) {
+    const a = +m[1], b = m[2] ? +m[2] : a;
+    for (let x = a; x <= b && x - a < 1000; x++) { out.add(x); }
+  }
+  return [...out];
+}
+
+/* what a port clash looks like to the person: which container (and compose project) holds which port, and how to free it */
+export function clashMessage(id, clashes) {
+  const all = [...new Set(clashes.flatMap(c => c.ports))].sort((a, b) => a - b);
+  const who = clashes.map(c => `${c.container}${c.project ? ` (compose project ${c.project})` : ''} holds ${c.ports.join(', ')}`).join('; ');
+  const cmds = [...new Set(clashes.map(c => c.project ? `docker compose -p ${c.project} stop` : `docker stop ${c.container}`))];
+  const fix = `Stop that first, then try again: ${cmds.join(' and ')}`;
+  return `Port${all.length > 1 ? 's' : ''} ${all.join(', ')} of ${id} ${all.length > 1 ? 'are' : 'is'} already in use: ${who}. ${fix}`;
+}
+
 /* one simulator's state from its project's containers: running only if every one runs */
 export function simState(containers = []) {
   if (!containers.length) { return null; }
@@ -72,7 +92,7 @@ export function simState(containers = []) {
   return { state, health: unhealthy ? 'unhealthy' : containers.some(c => c.health === 'health: starting') ? 'starting' : containers.some(c => c.health === 'healthy') ? 'healthy' : null, status: main.status };
 }
 
-export function createManager({ base, dataDir = '/data', docker = 'docker', run, fetchImpl = globalThis.fetch, now = Date.now,
+export function createManager({ base, dataDir = '/data', docker = 'docker', run, fetchImpl = globalThis.fetch, now = Date.now, log = console,
   registries = String(process.env.SIMS_IMAGE_REGISTRY || 'ghcr.io/fuuz-deployment').split(',').map(x => x.trim()).filter(Boolean),
   market = process.env.SIMS_MARKETPLACE ?? 'https://marketplace.fuuz.com', marketOwner = process.env.SIMS_MARKET_OWNER || 'Fuuz-Deployment' } = {}) {
   if (!base) { throw new Error('no release base URL (SIMS_RELEASE_BASE)'); }
@@ -232,9 +252,37 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
   async function compose(job, p, file, args) {
     const a = ['compose', '-p', p, ...(file ? ['-f', file] : []), ...args];
     job.log.push('$ docker ' + a.join(' '));
-    const code = await runDocker(a, l => { job.log.push(l); if (job.log.length > 400) { job.log.splice(0, job.log.length - 400); } });
-    if (code !== 0) { throw new Error(`docker compose ${args[0]} failed (exit ${code})`); }
+    const out = [];
+    const code = await runDocker(a, l => { out.push(l); job.log.push(l); if (job.log.length > 400) { job.log.splice(0, job.log.length - 400); } });
+    if (code !== 0) {
+      /* Docker's own reason (a port already allocated, an image not found) is what the person needs, not the exit code */
+      const why = out.slice().reverse().find(l => /error|failed|allocated|denied|not found|no such|conflict/i.test(l));
+      throw new Error(`docker compose ${args[0]} failed (exit ${code})${why ? ': ' + why.trim().slice(0, 400) : ''}`);
+    }
   }
+
+  /* the installers' port check (install.sh check_ports, install.ps1), done the way a container can: the host ports the
+     simulator publishes, against what every other running container publishes. A clash (most often the plant-sims stack
+     started from the repo, on the same ports) fails the job with the container that holds the port, before Docker is
+     asked to start anything. A port held by a program outside Docker is not seen here; Docker's own error names it. */
+  async function checkPorts(job, id, k) {
+    const ports = (k?.sims || []).find(s => s.id === id)?.ports || [];
+    if (!ports.length) { return; }
+    const r = await capture(['ps', '--format', '{{json .}}']);
+    if (r.code !== 0) { return; }
+    const own = project(id), clashes = [];
+    for (const line of r.out.split('\n').filter(Boolean)) {
+      let c; try { c = JSON.parse(line); } catch { continue; }
+      if (c.State && c.State !== 'running') { continue; }
+      const p = label(c.Labels, 'com.docker.compose.project') || null;
+      if (p === own) { continue; }
+      const held = publishedPorts(c.Ports).filter(x => ports.includes(x));
+      if (held.length) { clashes.push({ container: c.Names, project: p, ports: held }); }
+    }
+    if (clashes.length) { throw new Error(clashMessage(id, clashes)); }
+    job.log.push(`ports free: ${ports.join(', ')}`);
+  }
+  const PORT_CHECKED = new Set(['install', 'update', 'start', 'restart']);
 
   async function startBroker(job) {
     const list = (await containers()).projects?.[BROKER] || [];
@@ -310,12 +358,16 @@ export function createManager({ base, dataDir = '/data', docker = 'docker', run,
       for (const id of job.sims) {
         job.current = id;
         job.log.push(`── ${job.op} ${id}`);
+        if (PORT_CHECKED.has(job.op)) { await checkPorts(job, id, k); }
         await OPS[job.op](job, id, k, job.opts);
         job.done.push(id);
       }
       job.state = 'ok';
+      log?.log?.(`job ${job.id} ${job.op} ${job.sims.join(', ')}: ok`);
     } catch (e) {
       job.state = 'failed'; job.error = e.message; job.log.push(`failed: ${e.message}`);
+      /* on the server too (docker logs fuuz-sims-panel-panel-1), not only in the page's job history */
+      log?.error?.(`job ${job.id} ${job.op} ${job.sims.join(', ')} FAILED${job.current ? ` at ${job.current}` : ''}: ${e.message}`);
     }
     job.current = null; job.endedAt = new Date(now()).toISOString();
     busy = false;
