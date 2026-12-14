@@ -11,8 +11,10 @@
  *   NATIVE_DECODE(C, msg, stream)  -> [{ key, value }]      C: the device's native config (generic.mjs nativeCfg)
  *   NATIVE_SEED(C, seed)           -> [{ key, value }]      seed: { subscriptionKey: raw value read through the gateway }
  *   NATIVE_ROWS(C, pairs)          -> { rows, hist }        table rows (label, display value, number) and trend samples
+ *   NATIVE_BATCH(C, msgs)          -> { rows, hist }        one message, or the array a Collect node emits, decoded into
+ *                                                           one upsert: a row or sample that comes again keeps its last value
  */
-var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
+var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS, NATIVE_BATCH;
 (function () {
   var HAS_JSON = typeof JSON !== 'undefined' && JSON && typeof JSON.parse === 'function';
   function isArr(x) { return !!x && typeof x === 'object' && typeof x.length === 'number' && typeof x.splice === 'function'; }
@@ -246,6 +248,17 @@ var NATIVE_DECODE, NATIVE_SEED, NATIVE_ROWS;
     if ((C.trend || {}).__rate && pairs.length) {
       var ks = []; for (var k in seen) { if (seen.hasOwnProperty(k)) { ks.push(k); } }
       hist.push({ k: '__msg:' + ks.sort().join('|'), v: 1, s: '' });
+    }
+    return { rows: rows, hist: hist };
+  };
+
+  NATIVE_BATCH = function (C, msgs) {
+    if (!isArr(msgs)) { return NATIVE_ROWS(C, NATIVE_DECODE(C, msgs)); }
+    var rows = [], hist = [], ri = {}, hi = {};
+    for (var i = 0; i < msgs.length; i++) {
+      var r = NATIVE_ROWS(C, NATIVE_DECODE(C, msgs[i])), j;
+      for (j = 0; j < r.rows.length; j++) { var w = r.rows[j]; if (ri.hasOwnProperty(w.id)) { rows[ri[w.id]] = w; } else { ri[w.id] = rows.length; rows.push(w); } }
+      for (j = 0; j < r.hist.length; j++) { var h = r.hist[j]; if (hi.hasOwnProperty(h.k)) { hist[hi[h.k]] = h; } else { hi[h.k] = hist.length; hist.push(h); } }
     }
     return { rows: rows, hist: hist };
   };

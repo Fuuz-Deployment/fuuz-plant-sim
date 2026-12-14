@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { gaugeTransform } from './svg.mjs';
 import { multiTrendTransform } from './charts.mjs';
 import { TONES, toneOf, statusPill, statePill, lampPill, progressBar, bitGrid, conditionList, unsCards, heatMap } from './widgets.mjs';
+import { stored, STORED_QUERY, STORED_READ } from './last-values.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DECODE_JS = fs.readFileSync(path.join(HERE, 'decode.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.trim()).filter(Boolean).join('\n');
@@ -70,7 +71,14 @@ export function seedFlow(devices) {
     description: 'Native dashboard tabs: the starting values of a simulator device (simsDeviceDashboard seedOnly read through the gateway), decoded into value rows. Request {device, dash}.' },
     nodes: [
       { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
-      { id: 'ctx', name: 'Capture device', type: 'setContext', logging: LOG, data: { nextNodes: ['try'], transform: '{ "device": $string($.device), "dash": $exists($.dash) ? $string($.dash) : $string($.device) }' } },
+      { id: 'ctx', name: 'Capture device', type: 'setContext', logging: LOG, data: { nextNodes: ['smode'], transform: '{ "device": $exists($.device) ? $string($.device) : $string($.dash), "dash": $exists($.dash) ? $string($.dash) : $string($.device), "stored": $.stored = true }' } },
+      /* an MQTT dashboard has nothing to read once: its last values, kept by <device>LastValues (last-values.mjs) */
+      { id: 'smode', name: 'Stored values?', type: 'ifElse', logging: LOG, data: { transform: '$state.context.stored = true', onTrueNextNodes: ['stry'], onFalseNextNodes: ['try'] } },
+      { id: 'stry', name: 'Try stored values', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['sq'], catchNextNodes: ['snone'] } },
+      { id: 'sq', name: 'Read stored values', type: 'query', logging: LOG, data: { api: 'application', query: STORED_QUERY,
+        variablesTransform: '{ "w": { "id": { "_eq": $state.context.dash } } }', nextNodes: ['sresp'] } },
+      { id: 'sresp', name: 'Stored values response', type: 'response', logging: LOG, data: { nextNodes: [], responseTransform: '{ "data": ' + STORED_READ + ' }' } },
+      { id: 'snone', name: 'No stored values', type: 'response', logging: LOG, data: { nextNodes: [], responseTransform: '{ "data": { "rows": [], "hist": [] } }' } },
       { id: 'try', name: 'Try device read', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['read'], catchNextNodes: ['none'] } },
       /* a JavaScript node sees $state.context, not the payload: the read goes into the context */
       { id: 'read', name: 'Read starting values', type: 'mergeContext', logging: LOG, data: { nextNodes: ['decode'], transform: '{ "seed": $executeFlow("simsDeviceDashboard", { "device": $state.context.device, "seedOnly": true }).data.seed }' } },
@@ -93,17 +101,23 @@ const STAMP = `(
     "hist": $append([], $map($append([], hist), function($h) { $merge([$h, { "id": $h.k & "_" & $slot, "ms": $ms }]) }))
   }
 )`;
+/* MQTT sources stream many topics through one wildcard subscription: their live flows decode a second at a time */
+export const BATCH_MS = 1000;
+export const batched = d => streamsOf(d).some(s => ['mqtt', 'amr'].includes(s.kind || d.kind));
 export function liveFlow(d) {
   const n = names(d);
   const ss = streamsOf(d);
   const nodes = ss.map((s, i) => ({ id: 'ds' + i, name: 'Subscription ' + (s.subKey || s.device), type: 'deviceSubscription', logging: LOG, data: {
     deviceDriverType: ref(s.driverType), driver: ref(s.driver), device: ref(s.device), deviceGateway: ref(d.gateway),
-    deviceSubscriptionType: { id: s.subType, label: s.subType }, deviceSubscription: ref(s.subscription || (s.subKey ? `sims.${s.device}.${s.subKey}` : '#')), nextNodes: ['msg'] } }));
+    deviceSubscriptionType: { id: s.subType, label: s.subType }, deviceSubscription: ref(s.subscription || (s.subKey ? `sims.${s.device}.${s.subKey}` : '#')), nextNodes: [batched(d) ? 'collect' : 'msg'] } }));
+  /* a busy broker (the auto plant sends ~250 messages a burst) gets one table upsert a second instead of one a message:
+     each upsert redraws every tile, and that kept a freshly opened tab from filling for half a minute */
+  if (batched(d)) { nodes.push({ id: 'collect', name: 'Collect a second of messages', type: 'collect', logging: LOG, data: { batchCount: 1000, batchTimeMs: BATCH_MS, payloadCombinationStrategy: 'index', contextCombinationStrategy: 'first', nextNodes: ['msg'] } }); }
   nodes.push(
     /* a JavaScript node sees $state.context, not the payload, and its return value is the next payload */
     { id: 'msg', name: 'Message into context', type: 'setContext', logging: LOG, data: { nextNodes: ['decode'], transform: '{ "msg": $ }' } },
     { id: 'decode', name: 'Decode message', type: 'javascriptTransform', logging: LOG, data: { nextNodes: ['stamp'], transform:
-      'var C = ' + JSON.stringify(nativeCfg(d)) + ';\n' + DECODE_JS + '\nreturn NATIVE_ROWS(C, NATIVE_DECODE(C, $state.context.msg));' } },
+      'var C = ' + JSON.stringify(nativeCfg(d)) + ';\n' + DECODE_JS + '\nreturn NATIVE_BATCH(C, $state.context.msg);' } },
     { id: 'stamp', name: 'Stamp time', type: 'transform', logging: LOG, data: { transform: STAMP, nextNodes: ['setAt', 'rows', 'hasHist'] } },
     /* most messages carry no trend key: an empty upsert still counts as a change of the history table and redraws every
        trend, which on a busy broker (auto plant, ~250 messages a burst) kept the tiles from redrawing for half a minute */
@@ -358,7 +372,10 @@ export function nativeTab(d) {
 
   /* every value: the starting read, then upserted live */
   const seed = seedDevices(d);
-  const seedTx = seed.length ? '$append([], [' + seed.map(dev => `$executeFlow("${SEED_FLOW}", { "device": ${q(dev)}, "dash": ${q(d.device)} }).data.rows`).join(', ') + '])' : '[]';
+  const keep = stored(d);
+  const storedTx = part => `$append([], $executeFlow("${SEED_FLOW}", { "dash": ${q(d.device)}, "stored": true }).data.${part})`;
+  /* an MQTT dashboard (AMR included: kind amr) has nothing a gateway read returns: it starts from its stored values */
+  const seedTx = keep ? storedTx('rows') : seed.length ? '$append([], [' + seed.map(dev => `$executeFlow("${SEED_FLOW}", { "device": ${q(dev)}, "dash": ${q(d.device)} }).data.rows`).join(', ') + '])' : '[]';
   add('tableCard', node('Container', card({ width: 'auto', style: { maxWidth: 'calc(100% - 16px)' } }), 'NTableCard', 'page', [n.table, 'histBox'], true));
   /* tall enough for every row, so the grid doesn't scroll itself and cut off its last row (Robot) */
   const tableH = String(Math.min(1200, 64 + (Object.keys(cfg.labels).length + 4) * 30));
@@ -370,7 +387,7 @@ export function nativeTab(d) {
   add('cUpd', node('TableColumn', { label: 'Updated', format: 'text', sortable: true, dataPath: 'updated', field: 'updated', width: '120px', query: {} }, 'NColUpdated', n.table));
   /* the history table is never shown (a 1px box): it only holds the samples the trends draw */
   add('histBox', node('Container', box({ height: '1px', overflow: 'hidden', margin: 0 }), 'NHistoryBox', 'tableCard', [n.hist, n.health], true));
-  add(n.hist, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: { transform: tableRows('[]'), remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
+  add(n.hist, node('Table', { margin: 0, width: '100%', height: '1', flexGrow: false, query: { api: 'Application', query: null, dataPath: 'edges', dataTransform: keep ? { transform: tableRows(storedTx('hist')), remote: true } : { transform: tableRows('[]'), remote: false }, dataSubscription: { enabled: false }, autoLoad: true, fields: ['id'], disableDataChangeIndicator: true, filterPredicate: {} },
     selectable: 'none', showToolPanels: false, showStatusBar: false, enableGrouping: false, enableCharts: false, showColumnMenu: false, hideTableHeader: false, tableName: ' ' }, n.hist, 'histBox', ['hMs', 'hV'], true));
   add('hMs', node('TableColumn', { label: 'ms', format: 'text', sortable: false, dataPath: 'ms', field: 'ms', query: {} }, 'NHistMs', n.hist));
   add('hV', node('TableColumn', { label: 'v', format: 'text', sortable: false, dataPath: 'v', field: 'v', query: {} }, 'NHistV', n.hist));

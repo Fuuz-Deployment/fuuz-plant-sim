@@ -10,6 +10,7 @@
  *   flows     each device's Native-tab live flow, plus its package's own flows (packages.json flows: the torque
  *             session, keep-alive and command flows from drivers/open-protocol), with their gateway bindings
  *   screens   each device's dashboard screen
+ *   models    PlantSimNativeValue, when a dashboard keeps its last values (the MQTT ones, native/last-values.mjs)
  *   --render  also the shared render flow simsDeviceDashboard   --seed  the shared Native seed flow (every device)
  *   --access  the routes of these dashboards, and the shared role menu and policy rewritten for every dashboard
  *
@@ -23,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { DEVICES } from '../dashboards/devices.mjs';
 import { flow as renderFlow, screen, FLOW_ID } from '../dashboards/build.mjs';
 import { liveFlow, seedFlow, names } from '../native/generic.mjs';
+import { MODEL, stored, storeFlow } from '../native/last-values.mjs';
 import { updateDoc } from '../dashboards/access.mjs';
 import { handshakeFlow, keepAliveFlow, commandFlow } from '../drivers/open-protocol/flows.mjs';
 import { AMR_FLOWS } from '../dashboards/amr-flow.mjs';
@@ -58,13 +60,17 @@ const flows = [];
 if (argv.includes('--render')) { flows.push({ id: FLOW_ID, name: FLOW_ID, type: 'System', moduleId: 'simsShared', description: 'Renders the live dashboard page for a plant simulator device (sims/fuuz/dashboards). Request {device, theme}; returns {data:{markdown}}, an iframe srcdoc the screen shows in a DisplayText.', nodes: renderFlow([]).nodes }); }
 if (argv.includes('--seed')) { const f = seedFlow(DEVICES); flows.push(asPlan(f.header.name, f)); }
 for (const d of dash.filter(x => x.device !== 'simsLogixL83e')) { flows.push(asPlan(names(d).flow, liveFlow(d))); }
+/* MQTT dashboards keep their last values (native/last-values.mjs): the PlantSimNativeValue model, then a store flow each */
+const keep = dash.filter(stored);
+for (const d of keep) { const f = storeFlow(d); flows.push(asPlan(f.header.name, f)); }
+const dataModels = keep.length ? [MODEL] : [];
 for (const p of CFG.packages.filter(p => (p.devices || [{ id: p.device }]).some(x => ids.includes(x.id)))) {
   for (const f of p.flows || []) { if (!OWN[f]) { throw new Error(`${p.id}: no builder here for flow ${f}`); } flows.push(asPlan(f, OWN[f])); }
 }
 const screens = dash.map(d => ({ id: d.screenId, name: d.screen, moduleId: d.module, description: `Live dashboard for ${d.device}: device health, every metric, live streaming values and the native event console.`, design: screen(d) }));
 const modules = [...new Set([...dash.map(d => d.module), ...flows.map(f => f.moduleId)])];
 
-const plan = { gateway: CFG.gateway, modules, wire, flows, screens, access: argv.includes('--access') ? updateDoc(ids) : null };
+const plan = { gateway: CFG.gateway, modules, wire, dataModels, flows, screens, access: argv.includes('--access') ? updateDoc(ids) : null };
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'plan.json'), JSON.stringify(plan));
-console.log(`plan.json: ${wire.devices.length} devices, ${wire.subscriptions.length} subscriptions, ${flows.length} flows (${flows.map(f => f.id).join(', ')}), ${screens.length} screens${plan.access ? ', access' : ''}`);
+console.log(`plan.json: ${wire.devices.length} devices, ${wire.subscriptions.length} subscriptions, ${dataModels.length} data models, ${flows.length} flows (${flows.map(f => f.id).join(', ')}), ${screens.length} screens${plan.access ? ', access' : ''}`);
