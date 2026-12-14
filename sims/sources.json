@@ -105,7 +105,7 @@
     },
     "opcua-food-plant": {
       "repo": "factory-sim-opc-ua-food-plant",
-      "tag": "v1.4.2",
+      "tag": "v1.4.4",
       "title": "Food plant (OPC UA)",
       "short": "FoodPlant"
     },
