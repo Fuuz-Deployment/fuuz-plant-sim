@@ -194,3 +194,25 @@ test('MQTT Factory: every message adds one "__msg:" sample for the messages-per-
   const f = decodeNode(dev('simsFoodPlantOpcua'), { ...H, topic: 'mfgx.tenant.x.deviceSubscription.opcua.opcuaClient.simsFoodPlantOpcua.sims-gateway.nodeValues.sims.simsFoodPlantOpcua.CIP_ReturnConductivity', value: { value: 0.35 } });
   assert.ok(!f.hist.some(h => h.k.startsWith('__msg:')));
 });
+
+test('MQTT live flows collect a second of messages and decode the batch into one upsert; other devices do not', () => {
+  const t = 'mfgx.tenant.x.deviceSubscription.mqtt.mqttClient.simsMqttFactory.sims-gateway.mqttTopics.sims.simsMqttFactory.uns';
+  const msg = (topic, v) => ({ topic: t, value: { topic, message: JSON.stringify({ value: v }) } });
+  const r = decodeNode(dev('simsMqttFactory'), [msg('acme/detroit/molding/IMM-01/cycleTime', 31.2), msg('acme/detroit/molding/IMM-02/cycleTime', 29.9), msg('acme/detroit/molding/IMM-01/cycleTime', 30.5)]);
+  const ids = r.rows.map(x => x.id);
+  assert.equal(new Set(ids).size, ids.length, 'one row per key');
+  assert.equal(r.rows.find(x => x.id === 'uns:molding/IMM-01/cycleTime').num, 30.5, 'the last message wins');
+  assert.equal(r.rows.find(x => x.id === 'uns:molding/IMM-02/cycleTime').num, 29.9);
+  /* the messages-per-second trend still counts the messages: one "__msg:" sample per distinct message */
+  assert.equal(r.hist.filter(h => h.k.startsWith('__msg:')).length, 2);
+  assert.equal(new Set(r.hist.map(h => h.k)).size, r.hist.length, 'one sample per key (the history id is key + second)');
+  /* a single message still decodes as before */
+  assert.equal(decodeNode(dev('simsMqttFactory'), msg('acme/detroit/molding/IMM-01/cycleTime', 31.2)).rows.find(x => x.id === 'uns:molding/IMM-01/cycleTime').num, 31.2);
+  for (const d of DEVICES) {
+    const f = liveFlow(d), by = Object.fromEntries(f.nodes.map(n => [n.id, n]));
+    const mq = ['simsMqttFactory', 'simsAutoPlantMqtt', 'simsAmrFleetMqtt'].includes(d.device);
+    assert.equal(!!by.collect, mq, d.device);
+    for (const n of f.nodes.filter(x => x.type === 'deviceSubscription')) { assert.deepEqual(n.data.nextNodes, [mq ? 'collect' : 'msg'], d.device); }
+    if (mq) { assert.deepEqual(by.collect.data.nextNodes, ['msg']); assert.equal(by.collect.data.batchTimeMs, 1000); assert.ok(by.collect.data.batchCount >= 2 && by.collect.data.batchCount <= 1000); }
+  }
+});

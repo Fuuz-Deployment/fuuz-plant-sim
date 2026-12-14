@@ -93,17 +93,23 @@ const STAMP = `(
     "hist": $append([], $map($append([], hist), function($h) { $merge([$h, { "id": $h.k & "_" & $slot, "ms": $ms }]) }))
   }
 )`;
+/* MQTT sources stream many topics through one wildcard subscription: their live flows decode a second at a time */
+export const BATCH_MS = 1000;
+export const batched = d => streamsOf(d).some(s => ['mqtt', 'amr'].includes(s.kind || d.kind));
 export function liveFlow(d) {
   const n = names(d);
   const ss = streamsOf(d);
   const nodes = ss.map((s, i) => ({ id: 'ds' + i, name: 'Subscription ' + (s.subKey || s.device), type: 'deviceSubscription', logging: LOG, data: {
     deviceDriverType: ref(s.driverType), driver: ref(s.driver), device: ref(s.device), deviceGateway: ref(d.gateway),
-    deviceSubscriptionType: { id: s.subType, label: s.subType }, deviceSubscription: ref(s.subscription || (s.subKey ? `sims.${s.device}.${s.subKey}` : '#')), nextNodes: ['msg'] } }));
+    deviceSubscriptionType: { id: s.subType, label: s.subType }, deviceSubscription: ref(s.subscription || (s.subKey ? `sims.${s.device}.${s.subKey}` : '#')), nextNodes: [batched(d) ? 'collect' : 'msg'] } }));
+  /* a busy broker (the auto plant sends ~250 messages a burst) gets one table upsert a second instead of one a message:
+     each upsert redraws every tile, and that kept a freshly opened tab from filling for half a minute */
+  if (batched(d)) { nodes.push({ id: 'collect', name: 'Collect a second of messages', type: 'collect', logging: LOG, data: { batchCount: 1000, batchTimeMs: BATCH_MS, payloadCombinationStrategy: 'index', contextCombinationStrategy: 'first', nextNodes: ['msg'] } }); }
   nodes.push(
     /* a JavaScript node sees $state.context, not the payload, and its return value is the next payload */
     { id: 'msg', name: 'Message into context', type: 'setContext', logging: LOG, data: { nextNodes: ['decode'], transform: '{ "msg": $ }' } },
     { id: 'decode', name: 'Decode message', type: 'javascriptTransform', logging: LOG, data: { nextNodes: ['stamp'], transform:
-      'var C = ' + JSON.stringify(nativeCfg(d)) + ';\n' + DECODE_JS + '\nreturn NATIVE_ROWS(C, NATIVE_DECODE(C, $state.context.msg));' } },
+      'var C = ' + JSON.stringify(nativeCfg(d)) + ';\n' + DECODE_JS + '\nreturn NATIVE_BATCH(C, $state.context.msg);' } },
     { id: 'stamp', name: 'Stamp time', type: 'transform', logging: LOG, data: { transform: STAMP, nextNodes: ['setAt', 'rows', 'hasHist'] } },
     /* most messages carry no trend key: an empty upsert still counts as a change of the history table and redraws every
        trend, which on a busy broker (auto plant, ~250 messages a burst) kept the tiles from redrawing for half a minute */
