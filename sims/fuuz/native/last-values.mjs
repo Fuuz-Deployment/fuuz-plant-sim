@@ -53,7 +53,8 @@ var all = [].concat(prev.rows || [], b.rows || []);
 for (i = 0; i < all.length; i++) { r = all[i]; if (!r || r.id === undefined || r.id === '__stream') { continue; } if (ri.hasOwnProperty(r.id)) { rows[ri[r.id]] = r; } else { ri[r.id] = rows.length; rows.push(r); } }
 var newest = b.ms || 0, hist = [], hi = {}, h;
 var hs = [].concat(prev.hist || [], b.hist || []);
-for (i = 0; i < hs.length; i++) { h = hs[i]; if (!h || typeof h.ms !== 'number' || h.ms < newest - ${HIST_MS}) { continue; } h.id = h.k + '_' + (Math.floor(h.ms / 1000) % 120); if (hi.hasOwnProperty(h.id)) { hist[hi[h.id]] = h; } else { hi[h.id] = hist.length; hist.push(h); } }
+/* new objects: the batch's samples come from the flow context and are read-only there (setting h.id did nothing) */
+for (i = 0; i < hs.length; i++) { var x = hs[i]; if (!x || typeof x.ms !== 'number' || x.ms < newest - ${HIST_MS}) { continue; } h = { id: x.k + '_' + (Math.floor(x.ms / 1000) % 120), k: x.k, v: x.v, s: x.s, ms: x.ms }; if (hi.hasOwnProperty(h.id)) { hist[hi[h.id]] = h; } else { hi[h.id] = hist.length; hist.push(h); } }
 return { rows: rows, hist: hist, count: rows.length };`;
 
 export function storeFlow(d) {
