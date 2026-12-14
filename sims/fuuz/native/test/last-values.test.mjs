@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { DEVICES } from '../../dashboards/devices.mjs';
 import { liveFlow, seedFlow, nativeTab, names } from '../generic.mjs';
-import { MODEL, MODEL_ID, STORE_MS, HIST_MS, stored, storeFlow, STORED_READ } from '../last-values.mjs';
+import { MODEL, MODEL_ID, STORE_MS, HIST_MS, stored, storeFlow, storeSystemFlow, STORE_FLOW, STORED_READ } from '../last-values.mjs';
 
 const jsonata = createRequire(import.meta.url)('jsonata');
 const dev = id => DEVICES.find(d => d.device === id);
@@ -37,22 +37,32 @@ test('the model: one record per dashboard, the data as a JSON string', () => {
   assert.equal(m.fields[0].type, 'ID!');
 });
 
-test('the store flow listens to the same subscriptions as the live flow and writes every 10 s', () => {
+test('the gateway collector listens to the same subscriptions as the live flow and hands 10 s of messages to the store', async () => {
   for (const id of MQTT) {
     const d = dev(id), f = storeFlow(d), by = refsResolve(f);
-    assert.equal(f.header.dataFlowTypeId, 'System');
+    /* on the gateway: ~52 messages a second as platform executions fell minutes behind */
+    assert.equal(f.header.dataFlowTypeId, 'Edge');
+    assert.equal(f.bindToGateway, true);
     const subs = n => n.filter(x => x.type === 'deviceSubscription').map(x => x.data.deviceSubscription.id);
     assert.deepEqual(subs(f.nodes), subs(liveFlow(d).nodes), id);
     assert.equal(by.collect.data.batchTimeMs, STORE_MS);
-    assert.match(by.save.data.mutation, /upsertPlantSimNativeValue/);
+    assert.equal(by.send.data.flowId, STORE_FLOW);
+    assert.ok(!f.nodes.some(n => ['query', 'mutate', 'javascriptTransform'].includes(n.type)), 'no platform calls or scripts on the gateway');
+    const body = await jsonata(by.send.data.payloadTransform).evaluate([{ a: 1 }, { a: 2 }]);
+    assert.equal(body.dash, d.device); assert.equal(body.msgs.length, 2);
   }
+  const s = storeSystemFlow(DEVICES), by = refsResolve(s);
+  assert.equal(s.header.name, STORE_FLOW); assert.equal(s.header.dataFlowTypeId, 'System');
+  assert.match(by.save.data.mutation, /upsertPlantSimNativeValue/);
 });
 
 test('the store flow end to end: decode a batch, stamp it, merge it with the stored record, write one upsert', async () => {
-  const d = dev('simsMqttFactory'), by = Object.fromEntries(storeFlow(d).nodes.map(n => [n.id, n]));
+  const d = dev('simsMqttFactory'), by = Object.fromEntries(storeSystemFlow(DEVICES).nodes.map(n => [n.id, n]));
+  const ctx0 = JSON.parse(JSON.stringify(await jsonata(by.ctx.data.transform).evaluate({ dash: d.device, msgs: [] })));
+  assert.deepEqual(ctx0, { dash: d.device, msg: [] });
   const t = 'mfgx.tenant.x.deviceSubscription.mqtt.mqttClient.simsMqttFactory.sims-gateway.mqttTopics.sims.simsMqttFactory.uns';
   const msg = (topic, v) => ({ topic: t, value: { topic, message: JSON.stringify({ value: v }) } });
-  const decoded = runJs(by.decode.data.transform, { msg: [msg('acme/detroit/molding/IMM-01/cycleTime', 31.2), msg('acme/detroit/molding/IMM-02/cycleTime', 29.9)] });
+  const decoded = runJs(by.decode.data.transform, { dash: d.device, msg: [msg('acme/detroit/molding/IMM-01/cycleTime', 31.2), msg('acme/detroit/molding/IMM-02/cycleTime', 29.9)] });
   const batch = (await jsonata(by.stamp.data.transform).evaluate(decoded)).batch;
   assert.ok(batch.rows.every(r => r.ms === batch.ms) && batch.rows.length >= 2);
   const now = batch.ms;
@@ -61,7 +71,7 @@ test('the store flow end to end: decode a batch, stamp it, merge it with the sto
     hist: [{ k: 'x', v: 1, ms: now - HIST_MS - 5000 }, { k: 'y', v: 2, ms: now - 60000 }] }) } }] } };
   /* the flow context is read-only to a script: freeze the batch as the platform does */
   const deepFreeze = o => { if (o && typeof o === 'object') { Object.values(o).forEach(deepFreeze); Object.freeze(o); } return o; };
-  const merged = runJs(by.merge.data.transform, { batch: deepFreeze(JSON.parse(JSON.stringify({ ...batch, hist: [...batch.hist, { k: 'z', v: 3, s: '3', ms: now }] }))), old });
+  const merged = runJs(by.merge.data.transform, { dash: d.device, batch: deepFreeze(JSON.parse(JSON.stringify({ ...batch, hist: [...batch.hist, { k: 'z', v: 3, s: '3', ms: now }] }))), old });
   assert.ok(merged.hist.every(h => typeof h.id === 'string' && h.id.length), 'every stored sample has an id');
   assert.ok(merged.hist.some(h => h.id === 'z_' + (Math.floor(now / 1000) % 120)), 'the new batch keeps its own samples');
   const row = id => merged.rows.find(r => r.id === id);
@@ -72,7 +82,7 @@ test('the store flow end to end: decode a batch, stamp it, merge it with the sto
   assert.ok(!merged.hist.some(h => h.k === 'x'), 'samples older than the trends span are dropped');
   assert.ok(merged.hist.some(h => h.k === 'y' && /^y_\d+$/.test(h.id)));
   assert.equal(merged.count, merged.rows.length);
-  const vars = JSON.parse(JSON.stringify(await jsonata(by.save.data.variablesTransform).evaluate(merged)));
+  const vars = JSON.parse(JSON.stringify(await jsonata(by.save.data.variablesTransform).evaluate(merged, { state: { context: { dash: d.device } } })));
   const p = vars.p[0];
   assert.deepEqual(p.where, { id: d.device });
   assert.equal(p.create.id, d.device);
