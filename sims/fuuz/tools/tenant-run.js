@@ -5,7 +5,7 @@
  *   await runPlan('http://127.0.0.1:8765/plan.json', { api: 'https://api.<tenant host>/application', token })
  *
  * Steps, each skipped when its records exist: modules → devices → gateway links → subscriptions (created only, never
- * updated; a null topic stops the run) → flows (create, then a new minor version, deployed with the previous ones
+ * updated; a null topic stops the run) → data models (created and deployed once) → flows (create, then a new minor version, deployed with the previous ones
  * stopped; Edge flows bound to the gateway) → screens (create, new minor version, deploy) → access (routes, role
  * menu, policy). Returns a log.
  */
@@ -42,6 +42,25 @@ window.runPlan = async function runPlan(url, { gq }) {
     if (bad.length) { throw new Error('null topic: ' + bad.map(s => s.id).join(',')); }
   }
   log.push(`wire: devices +${plan.wire.devices.filter(d => !devs.has(d.id)).length}, links +${plan.wire.links.filter(l => !links.has(l.id)).length}, subscriptions +${newSubs.length}`);
+
+  /* data models: created and deployed once, never changed here (a new field is a new version, by hand) */
+  for (const m of plan.dataModels || []) {
+    if (await one('dataModel', m.dataModel.id)) { log.push(`data model ${m.dataModel.id} exists`); continue; }
+    const { id, name, description, dataModelKindId } = m.dataModel;
+    await create('DataModel', [{ id, name, description, dataModelKindId }]);
+    const v = await create('DataModelVersion', [{ dataModelId: id, number: m.version.number, description: m.version.description, dataModelTypeId: m.version.dataModelTypeId, modelDefinition: m.version.modelDefinition }]);
+    const vid = v.createDataModelVersion[0].id;
+    await gq('mutation($p:[DeployDataModelVersionPayloadInput!]!){ deployDataModelVersion(payload:$p){ id } }', { p: [{ dataModelVersionId: vid, mappingExpression: '$' }] });
+    /* the flows below query and write it: wait until it is deployed (provisioning takes a few seconds) */
+    let st = '';
+    for (let i = 0; i < 40 && st !== 'deployed'; i++) {
+      await new Promise(r => setTimeout(r, 1500));
+      st = (await q('dataModelDeployment', { dataModelVersionId: { _eq: vid } }, 'dataModelDeploymentStatusId'))[0]?.dataModelDeploymentStatusId || '';
+      if (st === 'errored') { throw new Error(`data model ${id}: deployment errored`); }
+    }
+    if (st !== 'deployed') { throw new Error(`data model ${id}: not deployed after 60 s (${st || 'no deployment'})`); }
+    log.push(`data model ${id} 1 deployed`);
+  }
 
   /* flows */
   for (const f of plan.flows) {
