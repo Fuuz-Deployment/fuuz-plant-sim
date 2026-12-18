@@ -21,6 +21,15 @@ gateway starts reading it, with no other setup.
 | `simsOmron`: Plant Sim Omron Flow Wrapper | [omron-nx](https://github.com/Fuuz-Deployment/factory-sim-omron-flow-wrapper) | `simsOmronNx102Modbus` and `simsOmronCp2eModbus` (modbusTCP, .45 / .46) + `simsOmronNx102Opcua` (opcuaClient, anonymous) | 3 + 3 register blocks (status, set points, bits), 4 nodes (alarm text and code, mode, error status) |
 | `simsCoilLine`: Plant Sim Coil Line | [coil-line](https://github.com/Fuuz-Deployment/factory-sim-coil-line) | `simsCoilLine` (opcuaClient, 172.30.0.131:4850) | 24 nodes (RF01, RF02, CTL01, SL01) |
 | `simsEcoat`: Plant Sim E-coat Line | [ecoat-line](https://github.com/Fuuz-Deployment/factory-sim-e-coat-line) | `simsEcoatLine` (opcuaClient, 172.30.0.132:4870) | 24 nodes (dip line, tanks, hoists, cure oven) |
+| `simsEngine<Plant>`: Plant Sim Engine Aerospace Structures, Food and Beverage, Metal Fabrication, Injection Moulding, Steel Mini-mill, Steel Coil Processing | the plant-sim engine on this computer ([sim/](../../sim), or the fuuz-sim executable), running that plant type at size S | `simsEngine<Plant>` (opcuaClient, `host.docker.internal:4850`) | 16 to 28 nodes: per machine its state, good and scrap counts and first process value |
+
+The engine packages are one per shipped plant type because the engine serves one plant at a time: install the one
+for the plant you run (a subscription to a plant that isn't running would only report BadNodeIdUnknown). The engine
+runs on the host, not on `plant-floor`, so the device uses `host.docker.internal`; the shared gateway compose maps
+that name on Linux, and Docker Desktop resolves it already. The nodes come from the repo's profiles
+([tools/fuuz-wire-engine.mjs](../tools/fuuz-wire-engine.mjs)); after a profile change, run
+`node tools/fuuz-wire-engine.mjs --write-packages` (`native/test/engine.test.mjs` fails until the entries match). Custom plants built with fuuz-sim are not covered
+by a package.
 
 The coil and e-coat packages are separate from the MES wiring of the same servers (`plantSimOpcua` / `ecoatSimOpcua`,
 subscriptions `ps.*`), which they don't touch. The ZPL printer has no package of its own: its Connect page installs
