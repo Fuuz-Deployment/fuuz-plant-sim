@@ -51,7 +51,7 @@ function runtimeDir(home) {
   fs.renameSync(tmp, dir);
   /* keep only this version's runtime */
   for (const d of fs.readdirSync(path.join(home, 'runtime'))) { if (d !== id) { fs.rmSync(path.join(home, 'runtime', d), { recursive: true, force: true }); } }
-  console.log('[fuuz-sim] unpacked runtime ' + id + ' in ' + (Date.now() - t0) + ' ms');
+  console.error('[fuuz-sim] unpacked runtime ' + id + ' in ' + (Date.now() - t0) + ' ms');
   return dir;
 }
 

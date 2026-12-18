@@ -6,8 +6,17 @@ catalogue inside. No Node, Docker or npm on the customer's computer.
 ```
 fuuz-sim                       # opens the console; pick a plant there
 fuuz-sim --plant food-beverage --size S --time-factor 30
+fuuz-sim mcp-config            # how to connect Claude (or another MCP client) to build plants
+fuuz-sim types                 # any plant-sim command: new, save, validate, preview, start, inject, …
 fuuz-sim --help
 ```
+
+Two ways in:
+- **Pick a plant.** The console lists the shipped plants and the user's own, marked Custom.
+- **Build one with an AI assistant.** `fuuz-sim mcp` is an MCP server over stdio. The client starts
+  it; `fuuz-sim mcp-config` prints the exact setup for Claude Code and Claude Desktop. The assistant
+  reads the vocabulary, builds a plant into `<data>/plants/`, validates it, starts it on the running
+  sim and injects failures to show they work. The console lists the new plant without a restart.
 
 | | Default |
 |---|---|
@@ -15,6 +24,7 @@ fuuz-sim --help
 | control API | http://localhost:4851 (`--api-port`), same as the Docker stack |
 | OPC UA | opc.tcp://<host>:4850/UA/PlantSim (`--opcua-port`), same as the Docker stack |
 | data | `%LOCALAPPDATA%\FuuzSim`, `~/Library/Application Support/FuuzSim`, `~/.local/share/fuuz-sim` (`FUUZ_SIM_HOME`) |
+| your plants | `<data>/plants/profiles/<id>/profile.json`, `<data>/plants/profiles/_archetypes/<id>.json`; the schemas are kept in `<data>/plants/contracts/` for editors |
 
 ## How it is built
 - `src/launcher.cjs` is the code inside the executable, a Node single executable application.
@@ -24,7 +34,10 @@ fuuz-sim --help
 
   Loading from disk keeps every path the bundled code computes true. node-opcua finds its nodeset
   XML beside its own source, and the backfill worker and the DDL are found beside `sim/src`.
-- `src/app.mjs` is `sim/src/main.mjs`'s start-up, plus a console server:
+- `src/app.mjs` dispatches: no command or `serve` runs the sim; `mcp` serves `cli/src/mcp.mjs`;
+  `mcp-config` prints client setup; any `cli/src/cli.mjs` command runs that command. All of them
+  read the catalogue as [the packed plants, `<data>/plants`] and write only to the second.
+- Serving is `sim/src/main.mjs`'s start-up, plus a console server:
   - it serves the `ui/` build;
   - it hands `/api/sim/*` to the control API in-process;
   - it answers `/api/{qdb,collector,harness,netctl}` with 503, because those parts run only in the
@@ -69,11 +82,15 @@ The smoke test checks:
 In the browser, the console's Plant, Floor and live tabs work. The Historian says "QuestDB is not
 reachable".
 
+## Step 2: custom plants and the MCP server (2026-12-18)
+`test/smoke.mjs` now also starts `fuuz-sim mcp` as a client would and, through MCP tools, creates a
+plant in the home's plants folder, validates it, checks the running console lists it as custom,
+starts it, injects a failure mode and reads the machine back. It then runs `fuuz-sim types --json`
+and `fuuz-sim mcp-config`. Windows: pass (24 tools; executable 89 MB).
+
 ## What it does not do yet
-- **Custom plants.** The catalogue is the packed one. User plants in `<data>/plants/` need the
-  resolver to read a second profiles folder. That folder is also where an agent will write through
-  the CLI or MCP server.
-- **The CLI** (PR #101) and an MCP server are not inside yet.
+- **Starting the sim from the assistant.** The live tools need fuuz-sim running; when it is not,
+  they say so and the assistant asks the user to start it.
 - **QuestDB and the historian, the collector, analytics and netctl.** They stay in the Docker stack.
 - **The device simulators** (Logix, FANUC, S7, MTConnect, …). They live in their own repos on a
   different core, and each one needs porting in as a protocol module.

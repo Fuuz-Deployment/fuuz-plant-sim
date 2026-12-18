@@ -9,11 +9,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadCatalog, resolvePlant } from '../../contracts/lib/resolve.mjs';
 
-const EMPTY = () => ({ archetypes: new Map(), profiles: new Map(), bindings: new Map(), snapshot: null });
+const EMPTY = () => ({ archetypes: new Map(), profiles: new Map(), bindings: new Map(), snapshot: null, conflicts: [] });
 
 export function safeCatalog(root) {
   try {
-    if (!fs.existsSync(path.join(root, 'profiles'))) { return { ...EMPTY(), error: 'no profiles/ under ' + root }; }
+    const first = Array.isArray(root) ? root[0] : root;
+    if (!fs.existsSync(path.join(first, 'profiles'))) { return { ...EMPTY(), error: 'no profiles/ under ' + first }; }
     return { ...loadCatalog(root), error: null };
   } catch (e) {
     return { ...EMPTY(), error: 'catalogue did not load: ' + e.message };
@@ -43,7 +44,7 @@ export function plantTypes(root) {
       try { sizes[s] = resolvePlant({ profile: p, archetypes: cat.archetypes, binding: cat.bindings.get(p.id) || null, size: s }).counts; }
       catch (e) { error = e.message; }
     }
-    out.push({ id: p.id, name: p.name, description: p.description || '', card: p.card || null, unitOfWork: { kind: p.unitOfWork?.kind, label: p.unitOfWork?.label }, bound: cat.bindings.has(p.id), sizes, ...(error ? { error } : {}) });
+    out.push({ id: p.id, name: p.name, description: p.description || '', card: p.card || null, unitOfWork: { kind: p.unitOfWork?.kind, label: p.unitOfWork?.label }, bound: cat.bindings.has(p.id), custom: !!p._custom, sizes, ...(error ? { error } : {}) });
   }
   return { types: out, error: cat.error };
 }

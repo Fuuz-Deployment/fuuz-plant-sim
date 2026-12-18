@@ -39,6 +39,7 @@ export function validateAll({ root = ROOT, only = null } = {}) {
   const err = (where, msg) => report.errors.push(where + ': ' + msg);
   const warn = (where, msg) => report.warnings.push(where + ': ' + msg);
   const raw = f => JSON.parse(fs.readFileSync(f, 'utf8'));
+  for (const c of cat.conflicts || []) { err(c.kind + ' ' + c.id, c.file + ' uses an id that ' + c.existing + ' already has: pick another id'); }
   const schemaErrors = (v, where) => (v.errors || []).forEach(e => err(where, 'schema ' + (e.instancePath || '/') + ' ' + e.message + (e.params && e.params.additionalProperty ? ' (' + e.params.additionalProperty + ')' : '')));
 
   /* expression check: parses, and every identifier is a known root (and, where checkable, a known name) */

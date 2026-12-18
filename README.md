@@ -30,7 +30,9 @@ docker compose --profile local-collect up -d   # + local collector (OPC UA → Q
 ## Author a plant type
 `node cli/bin/plant-sim.mjs` lists archetypes, scaffolds a plant, validates and lints it, previews it at each
 size, starts it on the running sim, and injects failure modes and sensor faults. Every command has `--json`.
-See [cli/README.md](cli/README.md). Agents follow `.claude/skills/plant-sim-authoring/SKILL.md`.
+See [cli/README.md](cli/README.md). Agents follow `.claude/skills/plant-sim-authoring/SKILL.md`, or
+connect over MCP (`node cli/bin/plant-sim.mjs mcp`; in the single executable, `fuuz-sim mcp-config`
+prints the setup, see [binary/README.md](binary/README.md)).
 
 ```bash
 node cli/bin/plant-sim.mjs new plant my-plant --name "My plant"
@@ -73,4 +75,4 @@ node cli/bin/plant-sim.mjs start my-plant --size S --time-factor 60
 | `analytics/` | rollups, algorithms, harness, scoring | F |
 | `edge/`, `tools/reconcile.mjs` | edge/cloud flow JSON, Fuuz model drafts, deploy runbook | G |
 | `test/` | integration | H |
-| `cli/` | `plant-sim` CLI: author and check plant types, drive the running sim (`--json` for agents) | lead |
+| `cli/` | `plant-sim` CLI: author and check plant types, drive the running sim (`--json` for agents); `plant-sim mcp` serves it as MCP tools | lead |

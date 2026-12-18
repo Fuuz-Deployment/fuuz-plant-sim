@@ -21,8 +21,28 @@ Needs Node 22 and `npm install` in `contracts/` (ajv). It has no dependencies of
 | `lint [--profile id] [--strict]` | validate plus advice: size S under ~150 tags, every size under the sim's 2000 OPC UA sessions (the Fuuz gateway opens one per point). `--strict` fails on warnings. |
 | `new plant <id> [--from <plantType>] [--name ".."]` | a starter plant (utilities area: compressor + chiller) or a copy of a shipped one, in `profiles/<id>/profile.json` |
 | `new archetype <id> --from <archetype>` | a copy of an archetype to edit, in `profiles/_archetypes/<id>.json` |
+| `profile <plantType>` | one plant type's profile document |
+| `save plant\|archetype <file.json\|->` | write a whole document under its id, then validate it. An invalid document is still saved, and the result lists why it will not run. |
+| `delete plant\|archetype <id>` | remove one; an archetype a plant still uses is refused |
 
 `new` never overwrites without `--force`. `--root <dir>` (or `PLANT_SIM_ROOT`) points at another checkout.
+
+### Custom plants (the fuuz-sim binary)
+In the binary the catalogue is two folders: the shipped plants, then the user's own
+(`<data>/plants/`, same layout: `profiles/<id>/profile.json`, `profiles/_archetypes/<id>.json`).
+`new`, `save` and `delete` write only to the user's folder. A shipped plant or archetype cannot be
+changed or deleted (`READ_ONLY`); copy it under a new id. A file in the user's folder that reuses a
+shipped id is ignored and reported by `validate`. Paths in results start `custom:` for the user's
+folder. `contracts/lib/resolve.mjs` `loadCatalog` takes the list of folders.
+
+## MCP server
+`plant-sim mcp` (or `fuuz-sim mcp` in the binary) serves the same commands as MCP tools over stdio:
+`authoring_reference`, `list_archetypes`, `get_plant`, `create_plant`, `save_plant`,
+`validate_plant`, `preview_plant`, `start_plant`, `inject_failure`, `get_machine` and the rest
+(`src/mcp.mjs` `TOOLS`). Each tool returns the `--json` document of its command, so the CLI and the
+tools cannot drift apart. The server's instructions carry the authoring workflow, so a client needs
+no skill file. `save_plant` takes the whole profile document, so a client without file access can
+build a plant.
 
 ## Live (control API)
 Default `http://localhost:4851`; `--api <url>` or `PLANT_SIM_API` overrides it.
@@ -53,7 +73,7 @@ Default `http://localhost:4851`; `--api <url>` or `PLANT_SIM_API` overrides it.
 | 5 | file error (for example `new` would overwrite) |
 
 ## Tests
-- `npm test`: the authoring commands against the repo and a scratch root, and the live commands against a stub control API.
+- `npm test`: the authoring commands against the repo and a scratch root, a custom folder over the shipped plants, the MCP server over stdio, and the live commands against a stub control API.
 - `npm run e2e`: the real engine (needs `npm install` in `sim/`). It scaffolds a plant, starts the sim on ports 4950/4951, applies the plant at x600, injects a failure mode and a COMMS fault, and checks the results.
 
 The agent workflow is in `.claude/skills/plant-sim-authoring/SKILL.md`.

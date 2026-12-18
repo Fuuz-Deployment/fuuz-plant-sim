@@ -41,11 +41,14 @@ export const COMMANDS = {
   schema: { group: 'author', run: author.schema, help: 'schema <archetype|profile|binding>   print a JSON schema' },
   archetypes: { group: 'author', run: author.archetypes, help: 'archetypes [--kind machine|module] [--industry x]   list reusable machine and module types' },
   archetype: { group: 'author', run: author.archetype, help: 'archetype <id>             one archetype: params, signals, failure modes' },
-  types: { group: 'author', run: author.types, help: 'types                      plant types in profiles/, with tag counts per size' },
+  types: { group: 'author', run: author.types, help: 'types                      plant types, with tag counts per size (custom = your own)' },
+  profile: { group: 'author', run: author.profile, help: 'profile <plantType>        one plant type\'s profile document' },
   preview: { group: 'author', run: author.preview, help: 'preview <plantType> [--size S|M|L] [--tags]   resolve a plant offline: nodes, machines, failure modes, counts' },
   validate: { group: 'author', run: author.validate, help: 'validate [--profile id]    schema + semantic checks (contracts/validate.mjs); exit 1 on errors' },
   lint: { group: 'author', run: author.lint, help: 'lint [--profile id] [--strict]   validate plus authoring advice; --strict fails on warnings too' },
   new: { group: 'author', run: author.scaffold, help: 'new plant <id> [--from <plantType>] [--name "..."]  |  new archetype <id> --from <archetype>   scaffold files (never overwrites without --force)' },
+  save: { group: 'author', run: author.save, help: 'save <plant|archetype> <file.json|->   write a whole document under its id, then validate it (saved even when invalid)' },
+  delete: { group: 'author', run: author.remove, help: 'delete <plant|archetype> <id>   remove one of your own (shipped ones cannot be deleted)' },
   status: { group: 'live', run: live.status, help: 'status                     health, active plant, sim time and each machine\'s state' },
   start: { group: 'live', run: live.start, help: 'start <plantType> [--size M] [--seed n] [--time-factor x] [--no-wait]   apply a plant to the running sim' },
   speed: { group: 'live', run: live.speed, help: 'speed <factor>             sim time factor, 0.1-600' },
@@ -59,8 +62,8 @@ export const COMMANDS = {
   tags: { group: 'live', run: live.tags, help: 'tags [--subscription A|B|none] [--format csv]   the active plant\'s tag list' }
 };
 
-export function helpText() {
-  const lines = ['plant-sim <command> [args] [--json] [--root <repo>] [--api <url>]', '', 'Authoring (offline, reads the repo):'];
+export function helpText(prog = 'plant-sim') {
+  const lines = [prog + ' <command> [args] [--json]' + (prog === 'plant-sim' ? ' [--root <repo>]' : '') + ' [--api <url>]', '', 'Authoring (offline, no sim needed):'];
   for (const c of Object.values(COMMANDS)) { if (c.group === 'author') { lines.push('  ' + c.help); } }
   lines.push('', 'Live (control API, default http://localhost:4851, or PLANT_SIM_API):');
   for (const c of Object.values(COMMANDS)) { if (c.group === 'live') { lines.push('  ' + c.help); } }
@@ -82,13 +85,16 @@ export async function run(argv, io = {}) {
     try { parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true }); }
     catch (e) { throw usageError(e.message); }
     const { values: opts, positionals } = parsed;
-    if (!name || opts.help && !COMMANDS[name]) { out(helpText()); return name || opts.help ? EXIT.OK : EXIT.USAGE; }
+    const prog = io.prog || 'plant-sim';
+    if (!name || opts.help && !COMMANDS[name]) { out(helpText(prog)); return name || opts.help ? EXIT.OK : EXIT.USAGE; }
     const cmd = COMMANDS[name];
-    if (!cmd) { throw usageError('unknown command ' + name + ' (plant-sim --help)'); }
+    if (!cmd) { throw usageError('unknown command ' + name + ' (' + prog + ' --help)'); }
     if (opts.help) { out(cmd.help); return EXIT.OK; }
+    /* io.roots / io.writeRoot: the binary's built-in plants plus the user's folder; else one repo */
+    const repo = path.resolve(opts.root || env.PLANT_SIM_ROOT || REPO_ROOT);
+    const roots = io.roots || [repo];
     const ctx = {
-      args: positionals.slice(1), opts,
-      root: path.resolve(opts.root || env.PLANT_SIM_ROOT || REPO_ROOT),
+      args: positionals.slice(1), opts, prog, roots, writeRoot: io.writeRoot || roots[roots.length - 1], input: io.input, hint: io.hint,
       api: (opts.api || env.PLANT_SIM_API || 'http://localhost:4851').replace(/\/+$/, ''),
       fetch: io.fetch || globalThis.fetch
     };

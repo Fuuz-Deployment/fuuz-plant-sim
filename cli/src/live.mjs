@@ -13,7 +13,7 @@ async function call(ctx, method, route, body) {
       signal: AbortSignal.timeout(15000)
     });
   } catch (e) {
-    throw new CliError('UNREACHABLE', EXIT.UNREACHABLE, 'sim not reachable at ' + ctx.api + ' (' + (e.cause?.code || e.message) + '). Is it running? (docker compose up -d in docker/, or --api <url>)');
+    throw new CliError('UNREACHABLE', EXIT.UNREACHABLE, 'sim not reachable at ' + ctx.api + ' (' + (e.cause?.code || e.message) + '). Is it running? ' + (ctx.hint || '(docker compose up -d in docker/, or --api <url>)'));
   }
   const raw = await res.text();
   let data = raw;

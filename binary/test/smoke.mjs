@@ -3,7 +3,8 @@
  *   node test/smoke.mjs [path/to/fuuz-sim(.exe)]
  * Starts it twice on spare ports with a throwaway home (first start unpacks, second reuses), then:
  * the console page, /api/sim/health through the console, a plant swap, an OPC UA read of a live
- * signal, and a clean stop.
+ * signal, and a clean stop. Then the AI path: `fuuz-sim mcp` builds a custom plant into the home's
+ * plants folder and runs it on the live sim, and the plant-sim commands run as `fuuz-sim <command>`.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -42,6 +43,37 @@ async function stop(run) {
   for (let i = 0; i < 40 && run.p.exitCode === null; i++) { await sleep(250); }
   if (run.p.exitCode === null) { run.p.kill(); }
 }
+
+/* `fuuz-sim mcp` as an MCP client would start it */
+function mcp() {
+  const p = spawn(exe, ['mcp', '--api-port', String(P.api)], { env: { ...process.env, FUUZ_SIM_HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] });
+  let buf = '';
+  let id = 0;
+  const waiting = new Map();
+  p.stdout.on('data', d => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const msg = JSON.parse(buf.slice(0, i)); /* stdout must be protocol only */
+      buf = buf.slice(i + 1);
+      waiting.get(msg.id)?.(msg);
+    }
+  });
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const n = ++id;
+    waiting.set(n, m => (m.error ? reject(new Error(method + ': ' + m.error.message)) : resolve(m.result)));
+    p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method, params }) + '\n');
+  });
+  const call = async (name, args = {}) => { const r = await request('tools/call', { name, arguments: args }); const doc = JSON.parse(r.content[0].text); if (r.isError) { throw new Error(name + ': ' + JSON.stringify(doc.error)); } return doc.data; };
+  return { request, call, close: () => new Promise(r => { p.on('exit', r); p.stdin.end(); }) };
+}
+
+const runExe = (...args) => new Promise(resolve => {
+  const p = spawn(exe, args, { env: { ...process.env, FUUZ_SIM_HOME: home } });
+  let out = '';
+  p.stdout.on('data', d => { out += d; });
+  p.on('exit', code => resolve({ code, out }));
+});
 
 const json = async (url, init) => { const r = await fetch(url, init); const b = await r.json(); if (!r.ok) { throw new Error(url + ' ' + r.status + ' ' + JSON.stringify(b)); } return b; };
 
@@ -86,6 +118,31 @@ try {
   console.log('second start (unpacked already): ready in ' + await run.ready + ' ms');
   h = await json(CONSOLE + '/api/sim/health');
   assert.equal(h.plant.type, 'food-beverage', 'the plant choice survives a restart');
+
+  /* the AI path: an MCP client builds a custom plant and runs it on the live sim */
+  const m = mcp();
+  const init = await m.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '0' } });
+  assert.equal(init.serverInfo.name, 'fuuz-sim');
+  const { tools } = await m.request('tools/list');
+  console.log('mcp: ' + tools.length + ' tools');
+  await m.call('create_plant', { id: 'smoke-plant', name: 'Smoke plant' });
+  assert.ok(fs.existsSync(path.join(home, 'plants', 'profiles', 'smoke-plant', 'profile.json')), 'saved in the home plants folder');
+  assert.equal((await m.call('validate_plant', { plantType: 'smoke-plant' })).valid, true);
+  const listed = (await json(CONSOLE + '/api/sim/plant-types')).find(t => t.id === 'smoke-plant');
+  assert.equal(listed?.custom, true, 'the running console lists the new plant without a restart');
+  await m.call('start_plant', { plantType: 'smoke-plant', size: 'M', timeFactor: 60 });
+  const st = await m.call('sim_status');
+  assert.equal(st.plant?.type ?? st.health?.plant?.type, 'smoke-plant', JSON.stringify(st).slice(0, 400));
+  await m.call('inject_failure', { machine: st.machines[0].code, failureMode: (await m.call('preview_plant', { plantType: 'smoke-plant' })).machines[0].failureModes[0].id, startP: 0.8 });
+  const mach = await m.call('get_machine', { machine: st.machines[0].code });
+  console.log('mcp: built smoke-plant, running ' + st.machines.map(x => x.code).join(', ') + '; ' + st.machines[0].code + ' active failures ' + JSON.stringify(mach.activeFailures ?? mach.machine?.activeFailures ?? '?'));
+  await m.close();
+
+  const cli = await runExe('types', '--json');
+  assert.equal(cli.code, 0);
+  assert.ok(JSON.parse(cli.out).data.some(t => t.id === 'smoke-plant' && t.custom), 'fuuz-sim types sees it');
+  const cfg = await runExe('mcp-config');
+  assert.ok(cfg.out.includes('mcpServers') && cfg.out.includes(path.basename(exe)), cfg.out);
   await stop(run);
   console.log('SMOKE OK');
 } catch (e) {

@@ -17,7 +17,8 @@ read `ok`, `data`, `error.code` and the exit code (0 ok, 1 invalid, 2 usage, 3 s
    when nothing fits, and start from the closest one: `plant-sim new archetype <id> --from <closest>`.
 3. **Start the plant**: `plant-sim new plant <id> --name "..."`. That gives a valid utilities
    starter (compressor and chiller). Use `--from <shipped plant>` to start from a similar plant instead.
-4. **Edit** `profiles/<id>/profile.json`. Build the tree as Area → ProductionLine/ProcessCell →
+4. **Edit** `profiles/<id>/profile.json` (or `plant-sim profile <id> --json`, change it, and
+   `plant-sim save plant <file> --json`). Build the tree as Area → ProductionLine/ProcessCell →
    (WorkCell) → WorkUnit machine → EquipmentModule modules. Set the `process` to match how the
    machine makes product:
    - `continuousStrip`: coil lines

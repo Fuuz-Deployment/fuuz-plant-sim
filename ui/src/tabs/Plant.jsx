@@ -48,6 +48,7 @@ function Catalog() {
               </div>
               <div className="tagline">{t.card?.tagline || t.description}</div>
               <div className="meta">
+                {t.custom ? <Badge kind="custom" title="Your own plant type, from your plants folder">Custom</Badge> : null}
                 {t.bound ? <Badge kind="bound" title="Has a binding to mesIsa95 Equipment codes">Bound</Badge>
                   : <Badge kind="unbound" title="No binding file yet: codes are profile keys">Unbound</Badge>}
                 <Badge kind="neutral" title="Unit of work">{t.unitOfWork?.label || t.unitOfWork?.kind}</Badge>
