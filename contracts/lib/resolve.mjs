@@ -291,32 +291,51 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
   };
 }
 
-/* Read every archetype, profile and binding under the plant-sim root. */
+/*
+ * Read every archetype, profile and binding under the plant-sim root.
+ *
+ * root may be a list: [built-in root, custom root, ...]. The first is the shipped catalogue and must
+ * have profiles/; later ones (a user's own plants folder) are optional and add to it. A later root may
+ * not reuse an id an earlier one has: that entry is skipped and listed in conflicts, so a custom file
+ * can never change a shipped plant or archetype. Each entry carries _root (its folder) and _custom
+ * (true when it came from a later root). The hierarchy snapshot comes from the first root only.
+ */
 export function loadCatalog(root) {
+  const roots = Array.isArray(root) ? root : [root];
   const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
   const archetypes = new Map();
-  const aDir = path.join(root, 'profiles', '_archetypes');
-  if (fs.existsSync(aDir)) {
-    for (const f of fs.readdirSync(aDir).filter(x => x.endsWith('.json')).sort()) {
-      const a = readJson(path.join(aDir, f));
-      archetypes.set(a.id, { ...a, _file: path.join(aDir, f) });
-    }
-  }
   const profiles = new Map();
-  const pDir = path.join(root, 'profiles');
-  for (const d of fs.readdirSync(pDir).filter(x => !x.startsWith('_')).sort()) {
-    const f = path.join(pDir, d, 'profile.json');
-    if (fs.existsSync(f)) { profiles.set(readJson(f).id, { ...readJson(f), _file: f, _dir: d }); }
-  }
   const bindings = new Map();
-  const bDir = path.join(root, 'hierarchy', 'bindings');
-  if (fs.existsSync(bDir)) {
-    for (const f of fs.readdirSync(bDir).filter(x => x.endsWith('.json')).sort()) {
-      const b = readJson(path.join(bDir, f));
-      bindings.set(b.plantType, { ...b, _file: path.join(bDir, f) });
+  const conflicts = [];
+  const add = (map, id, entry, what) => {
+    if (map.has(id)) { conflicts.push({ kind: what, id, file: entry._file, existing: map.get(id)._file }); return; }
+    map.set(id, entry);
+  };
+  roots.forEach((r, i) => {
+    const meta = { _root: r, _custom: i > 0 };
+    const aDir = path.join(r, 'profiles', '_archetypes');
+    if (fs.existsSync(aDir)) {
+      for (const f of fs.readdirSync(aDir).filter(x => x.endsWith('.json')).sort()) {
+        const a = readJson(path.join(aDir, f));
+        add(archetypes, a.id, { ...a, _file: path.join(aDir, f), ...meta }, 'archetype');
+      }
     }
-  }
-  const snapFile = path.join(root, 'hierarchy', 'mesIsa95.equipment.json');
+    const pDir = path.join(r, 'profiles');
+    if (i === 0 || fs.existsSync(pDir)) {
+      for (const d of fs.readdirSync(pDir).filter(x => !x.startsWith('_')).sort()) {
+        const f = path.join(pDir, d, 'profile.json');
+        if (fs.existsSync(f)) { const p = readJson(f); add(profiles, p.id, { ...p, _file: f, _dir: d, ...meta }, 'profile'); }
+      }
+    }
+    const bDir = path.join(r, 'hierarchy', 'bindings');
+    if (fs.existsSync(bDir)) {
+      for (const f of fs.readdirSync(bDir).filter(x => x.endsWith('.json')).sort()) {
+        const b = readJson(path.join(bDir, f));
+        add(bindings, b.plantType, { ...b, _file: path.join(bDir, f), ...meta }, 'binding');
+      }
+    }
+  });
+  const snapFile = path.join(roots[0], 'hierarchy', 'mesIsa95.equipment.json');
   const snapshot = fs.existsSync(snapFile) ? readJson(snapFile) : null;
-  return { archetypes, profiles, bindings, snapshot };
+  return { archetypes, profiles, bindings, snapshot, conflicts };
 }

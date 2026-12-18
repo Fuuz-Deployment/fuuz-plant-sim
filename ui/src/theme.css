@@ -188,6 +188,7 @@ button, input, select { font: inherit; color: inherit; }
 .badge.bound    { color: var(--ok); background: var(--ok-soft); }
 .badge.active   { color: var(--accent-ink); background: var(--accent); }
 .badge.neutral  { color: var(--text-2); background: var(--surface-3); }
+.badge.custom   { color: var(--info); background: var(--info-soft); }
 .badge.mes      { color: var(--info); background: var(--info-soft); }
 .badge.auto     { color: var(--text-2); background: var(--surface-3); }
 .badge.mock     { color: var(--warn); background: var(--warn-soft); }
