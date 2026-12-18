@@ -1,0 +1,105 @@
+/*
+ * cli.mjs — the plant-sim command line (README.md in this folder).
+ *
+ * Two halves:
+ *   - authoring (author.mjs): reads profiles/ and hierarchy/ from the repo, no sim needed.
+ *   - live (live.mjs): drives a running sim through its control API (contracts/control-api.md).
+ *
+ * The contract for agents: with --json, stdout carries exactly one JSON document,
+ *   { ok: true,  command, data }                       on success
+ *   { ok: false, command, error: { code, message, details? } }  on failure
+ * and the exit code says what kind of failure it was (EXIT below). Without --json the same data
+ * is printed for people.
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import * as author from './author.mjs';
+import * as live from './live.mjs';
+
+import { EXIT, CliError, usageError } from './errors.mjs';
+export { EXIT, CliError, usageError };
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+const OPTIONS = {
+  json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+  root: { type: 'string' }, api: { type: 'string' },
+  profile: { type: 'string' }, size: { type: 'string' }, seed: { type: 'string' },
+  strict: { type: 'boolean' }, tags: { type: 'boolean' },
+  from: { type: 'string' }, name: { type: 'string' }, force: { type: 'boolean' },
+  kind: { type: 'string' }, industry: { type: 'string' },
+  'time-factor': { type: 'string' }, 'no-wait': { type: 'boolean' },
+  'start-p': { type: 'string' }, 'pf-hours': { type: 'string' }, hold: { type: 'boolean' },
+  path: { type: 'string' }, machine: { type: 'string' }, fault: { type: 'string' }, 'hold-sec': { type: 'string' },
+  limit: { type: 'string' }, 'since-seq': { type: 'string' }, subscription: { type: 'string' }, format: { type: 'string' }
+};
+
+/* name → { run(ctx), help, group } */
+export const COMMANDS = {
+  ref: { group: 'author', run: author.ref, help: 'ref                        authoring reference: levels, behaviours, process types, expression names and functions, enums (from the schemas)' },
+  schema: { group: 'author', run: author.schema, help: 'schema <archetype|profile|binding>   print a JSON schema' },
+  archetypes: { group: 'author', run: author.archetypes, help: 'archetypes [--kind machine|module] [--industry x]   list reusable machine and module types' },
+  archetype: { group: 'author', run: author.archetype, help: 'archetype <id>             one archetype: params, signals, failure modes' },
+  types: { group: 'author', run: author.types, help: 'types                      plant types in profiles/, with tag counts per size' },
+  preview: { group: 'author', run: author.preview, help: 'preview <plantType> [--size S|M|L] [--tags]   resolve a plant offline: nodes, machines, failure modes, counts' },
+  validate: { group: 'author', run: author.validate, help: 'validate [--profile id]    schema + semantic checks (contracts/validate.mjs); exit 1 on errors' },
+  lint: { group: 'author', run: author.lint, help: 'lint [--profile id] [--strict]   validate plus authoring advice; --strict fails on warnings too' },
+  new: { group: 'author', run: author.scaffold, help: 'new plant <id> [--from <plantType>] [--name "..."]  |  new archetype <id> --from <archetype>   scaffold files (never overwrites without --force)' },
+  status: { group: 'live', run: live.status, help: 'status                     health, active plant, sim time and each machine\'s state' },
+  start: { group: 'live', run: live.start, help: 'start <plantType> [--size M] [--seed n] [--time-factor x] [--no-wait]   apply a plant to the running sim' },
+  speed: { group: 'live', run: live.speed, help: 'speed <factor>             sim time factor, 0.1-600' },
+  pause: { group: 'live', run: live.pause, help: 'pause' },
+  resume: { group: 'live', run: live.resume, help: 'resume' },
+  machine: { group: 'live', run: live.machine, help: 'machine <code>             one machine: state, signals with quality, recent events' },
+  inject: { group: 'live', run: live.inject, help: 'inject <machine> <failureMode> [--start-p 0..1] [--pf-hours h] [--hold]   start a failure mode episode' },
+  clear: { group: 'live', run: live.clear, help: 'clear <machine> [failureMode]   clear failure modes on a machine' },
+  'sensor-fault': { group: 'live', run: live.sensorFault, help: 'sensor-fault (--path p | --machine m) --fault COMMS|STALE|FLATLINE|DRIFT|SPIKE|COUNTER_RESET [--hold-sec n]   hold is in SIM seconds (at x600, 600 s is one real second)' },
+  events: { group: 'live', run: live.events, help: 'events [--machine m] [--since-seq n] [--limit n]' },
+  tags: { group: 'live', run: live.tags, help: 'tags [--subscription A|B|none] [--format csv]   the active plant\'s tag list' }
+};
+
+export function helpText() {
+  const lines = ['plant-sim <command> [args] [--json] [--root <repo>] [--api <url>]', '', 'Authoring (offline, reads the repo):'];
+  for (const c of Object.values(COMMANDS)) { if (c.group === 'author') { lines.push('  ' + c.help); } }
+  lines.push('', 'Live (control API, default http://localhost:4851, or PLANT_SIM_API):');
+  for (const c of Object.values(COMMANDS)) { if (c.group === 'live') { lines.push('  ' + c.help); } }
+  lines.push('', 'Exit codes: 0 ok, 1 invalid plant, 2 usage, 3 sim unreachable, 4 sim API error, 5 file error.');
+  return lines.join('\n');
+}
+
+/**
+ * Run one command. Returns the exit code; never calls process.exit (tests call this in-process).
+ * io = { stdout(text), stderr(text), env, fetch }
+ */
+export async function run(argv, io = {}) {
+  const out = io.stdout || (s => process.stdout.write(s + '\n'));
+  const env = io.env || process.env;
+  let parsed;
+  const wantJson = argv.includes('--json');
+  const name = argv.find(a => !a.startsWith('-')) || null;
+  try {
+    try { parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true }); }
+    catch (e) { throw usageError(e.message); }
+    const { values: opts, positionals } = parsed;
+    if (!name || opts.help && !COMMANDS[name]) { out(helpText()); return name || opts.help ? EXIT.OK : EXIT.USAGE; }
+    const cmd = COMMANDS[name];
+    if (!cmd) { throw usageError('unknown command ' + name + ' (plant-sim --help)'); }
+    if (opts.help) { out(cmd.help); return EXIT.OK; }
+    const ctx = {
+      args: positionals.slice(1), opts,
+      root: path.resolve(opts.root || env.PLANT_SIM_ROOT || REPO_ROOT),
+      api: (opts.api || env.PLANT_SIM_API || 'http://localhost:4851').replace(/\/+$/, ''),
+      fetch: io.fetch || globalThis.fetch
+    };
+    const res = await cmd.run(ctx);
+    if (opts.json) { out(JSON.stringify({ ok: res.exit === undefined || res.exit === EXIT.OK, command: name, data: res.data, ...(res.error ? { error: res.error } : {}) }, null, 2)); }
+    else { out(res.text ?? JSON.stringify(res.data, null, 2)); }
+    return res.exit ?? EXIT.OK;
+  } catch (e) {
+    const err = e instanceof CliError ? e : new CliError('INTERNAL', EXIT.IO, e.message);
+    if (wantJson) { out(JSON.stringify({ ok: false, command: name, error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } }, null, 2)); }
+    else { (io.stderr || (s => process.stderr.write(s + '\n')))('plant-sim: ' + err.message); }
+    return err.exit;
+  }
+}

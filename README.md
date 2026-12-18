@@ -27,6 +27,17 @@ docker compose up -d                           # sim :4850/:4851, QuestDB :9000/
 docker compose --profile local-collect up -d   # + local collector (OPC UA → QuestDB) while there is no gateway
 ```
 
+## Author a plant type
+`node cli/bin/plant-sim.mjs` lists archetypes, scaffolds a plant, validates and lints it, previews it at each
+size, starts it on the running sim, and injects failure modes and sensor faults. Every command has `--json`.
+See [cli/README.md](cli/README.md). Agents follow `.claude/skills/plant-sim-authoring/SKILL.md`.
+
+```bash
+node cli/bin/plant-sim.mjs new plant my-plant --name "My plant"
+node cli/bin/plant-sim.mjs lint --profile my-plant
+node cli/bin/plant-sim.mjs start my-plant --size S --time-factor 60
+```
+
 ## Build rules (every agent, every wave)
 1. **Contracts are law.** Build against `contracts/*`. If a contract is wrong or missing something,
    **stop and report it** with a concrete proposed change. Do not quietly diverge. Changing a
@@ -62,3 +73,4 @@ docker compose --profile local-collect up -d   # + local collector (OPC UA → Q
 | `analytics/` | rollups, algorithms, harness, scoring | F |
 | `edge/`, `tools/reconcile.mjs` | edge/cloud flow JSON, Fuuz model drafts, deploy runbook | G |
 | `test/` | integration | H |
+| `cli/` | `plant-sim` CLI: author and check plant types, drive the running sim (`--json` for agents) | lead |
