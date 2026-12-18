@@ -54,4 +54,3 @@ read `ok`, `data`, `error.code` and the exit code (0 ok, 1 invalid, 2 usage, 3 s
 - MES Equipment codes come from `hierarchy/bindings/<id>.json` against the mesIsa95 snapshot. A new
   plant is UNBOUND until someone writes that binding. Never write to a Fuuz tenant from this
   workflow.
-- Do not copy code or YAML from other simulators (Miravo is AGPL). Ideas only.
