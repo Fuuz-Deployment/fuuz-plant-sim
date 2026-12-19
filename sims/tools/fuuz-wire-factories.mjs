@@ -44,7 +44,7 @@ export const factoryDevices = sub => [
   },
   {
     id: 'simsCheeseLogix', name: 'sims: ACME Creamery cheese plant (ControlLogix 1756-L85E)', driver: 'ethernetIpPlc', uiPort: 7092,
-    configuration: { ip: 'host.docker.internal', slot: 0, scanRateSeconds: 1 },   /* the simulator on this computer (its EtherNet/IP host port is 44892: see fuuz-wire.mjs's simsLogixL83e) */
+    configuration: { ip: '198.18.0.92', slot: 0, scanRateSeconds: 1 },   /* the cheese plant's own fixed address on this computer, port 44818 (see fuuz-wire.mjs's simsLogixL83e) */
     async subscriptions() {
       /* [key, tag, type, scope] from apps/enip-cheese/README.md "Fuuz subscriptions" */
       const face = [

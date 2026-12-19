@@ -3,18 +3,19 @@
 Each simulator that connects to Fuuz through a native gateway driver has its own Fuuz package. Install a package in
 any tenant whose device gateway (id `sims-gateway`) can reach that simulator, and the gateway starts reading it, with no
 other setup. The simulators run on the user's computer in the fuuz-sim app; the gateway runs in Docker next to them and
-reaches each one at `host.docker.internal:<its host port>`. MQTT devices go to the shared broker, `mqtt-broker:1883`, on
+reaches each one at `host.docker.internal:<its host port>`, and each EtherNet/IP PLC at its own fixed address on
+the computer (198.18.0.31 or 198.18.0.92, port 44818). MQTT devices go to the shared broker, `mqtt-broker:1883`, on
 the gateway's `plant-floor` network (the simulators publish to it at `mqtt://localhost:1883`).
 
 | Package | Simulator | Device (driver) | Subscriptions |
 |---|---|---|---|
 | `simsFoodPlant`: Plant Sim OPC UA Food Plant | [opcua-food-plant](https://github.com/Fuuz-Deployment/factory-sim-opc-ua-food-plant) | `simsFoodPlantOpcua` (opcuaClient) | 11 nodes |
 | `simsMes`: Plant Sim OPC UA MES | [opcua-mes](https://github.com/Fuuz-Deployment/factory-sim-opc-ua-mes) | `simsMesOpcua` (opcuaClient) | 12 nodes |
-| `simsLogix`: Plant Sim ControlLogix EtherNet-IP | [enip-logix](https://github.com/Fuuz-Deployment/factory-sim-controllogix-ethernet-ip) | `simsLogixL83e` (ethernetIpPlc) | 8 tags |
+| `simsLogix`: Plant Sim ControlLogix EtherNet-IP | [enip-logix](https://github.com/Fuuz-Deployment/factory-sim-controllogix-ethernet-ip) | `simsLogixL83e` (ethernetIpPlc, 198.18.0.31) | 8 tags |
 | `simsRobot`: Plant Sim FANUC Robot (Modbus TCP) | [modbus-fanuc-robot](https://github.com/Fuuz-Deployment/factory-sim-fanuc-robot-modbus-tcp) | `simsRobotModbus` (modbusTCP) | 6 register blocks |
 | `simsMqtt`: Plant Sim MQTT Factory | [mqtt-factory](https://github.com/Fuuz-Deployment/factory-sim-mqtt-factory) | `simsMqttFactory` (mqttClient) | 2 topics (UNS, Sparkplug B) |
 | `simsAerospace`: Plant Sim Aerospace Plant | [opcua-aerospace](https://github.com/Fuuz-Deployment/factory-sim-aerospace-plant) | `simsAerospaceOpcua` (opcuaClient) | 18 nodes |
-| `simsCheese`: Plant Sim Cheese Plant | [enip-cheese](https://github.com/Fuuz-Deployment/factory-sim-cheese-plant) | `simsCheeseLogix` (ethernetIpPlc, host.docker.internal) | 18 tags |
+| `simsCheese`: Plant Sim Cheese Plant | [enip-cheese](https://github.com/Fuuz-Deployment/factory-sim-cheese-plant) | `simsCheeseLogix` (ethernetIpPlc, 198.18.0.92) | 18 tags |
 | `simsDistillery`: Plant Sim Distillery | [modbus-distillery](https://github.com/Fuuz-Deployment/factory-sim-distillery) | `simsDistilleryModbus` (modbusTCP) | 8 register blocks |
 | `simsAutoPlant`: Plant Sim Auto Assembly Plant | [mqtt-auto-plant](https://github.com/Fuuz-Deployment/factory-sim-auto-assembly-plant) | `simsAutoPlantMqtt` (mqttClient, broker `mqtt-broker`) | 2 topics (UNS, Sparkplug B) |
 | `simsAmr`: Plant Sim AMR Fleet | [mqtt-amr-fleet](https://github.com/Fuuz-Deployment/factory-sim-amr-fleet) | `simsAmrFleetMqtt` (mqttClient, broker `mqtt-broker`) + `simsAmrFleetRest` (HTTPClient, mission requests via flow `simsAmrMissionRequest`) | 5 topics (VDA 5050 state, visualization, connection, factsheet; fleet manager) |
@@ -67,8 +68,10 @@ listen to it from any flow with a Device Subscription node.
   pair it, so it can't ship in a package. The packages' linter options therefore ignore the gateway dependency checks
   (`MissingModelDependency` and `MissingDataDependency`), and every other check stays on. To test in a second tenant,
   pair [../apps/mtconnect-cnc/fuuz/test-gateway](../apps/mtconnect-cnc/fuuz/test-gateway/docker-compose.yml).
-- The simulator running on the gateway's computer (the fuuz-sim app, or its source). The Logix device addresses the
-  PLC as `host.docker.internal`, on EtherNet/IP's standard port 44818: the driver has no port setting.
+- The simulator running on the gateway's computer (the fuuz-sim app, or its source). The ethernetIpPlc driver takes
+  an IP and a slot, no host name or port (it always dials 44818), so each PLC has a fixed address of its own on that
+  computer: the Logix devices name 198.18.0.31, the cheese plant's 198.18.0.92. Those addresses have to exist there
+  ([../install/README.md](../install/README.md), "The EtherNet/IP PLCs have fixed IP addresses of their own").
 
 ## Install
 In the target tenant, open **Fuuz Packages → Manual Installation**, then drop the package's `.fuuz` file into

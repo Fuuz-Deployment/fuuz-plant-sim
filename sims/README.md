@@ -4,7 +4,8 @@ The simulators themselves live in their own repos, one per simulator (`Fuuz-Depl
 offered on the Fuuz Marketplace once Fuuz approves its release. They run on the user's computer in the **fuuz-sim** app
 (Windows, macOS, Linux: a setup wizard, a dashboard and an MCP server); its installer is not released yet. The Fuuz
 device gateway (`sims-gateway`) and the plant-floor MQTT broker stay in Docker next to them, and the gateway reaches each
-simulator at `host.docker.internal:<host port>`. This folder holds what ships around them:
+simulator at `host.docker.internal:<host port>`, except the EtherNet/IP PLCs, which have fixed addresses of their own on
+the computer (198.18.0.31, .32 and .92, port 44818: [install/README.md](install/README.md)). This folder holds what ships around them:
 
 | Folder | What |
 |---|---|

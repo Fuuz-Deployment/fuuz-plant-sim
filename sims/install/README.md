@@ -50,6 +50,30 @@ host-gateway`, so it also works with Docker Engine on Linux), so each Fuuz packa
 port, e.g. `host.docker.internal:5593` for the distillery's Modbus TCP. With Docker Engine inside WSL instead of Docker
 Desktop, `host.docker.internal` is the WSL VM, not Windows: run fuuz-sim inside WSL there.
 
+**The EtherNet/IP PLCs have fixed IP addresses of their own.** Fuuz's `ethernetIpPlc` driver takes only an `ip` and a
+`slot`, with no host name and no port: it always dials `<ip>:44818`. So each PLC simulator listens on 44818 of its own
+address on the computer, and its package's devices name that address:
+
+| PLC | Simulator | Address | Fuuz devices |
+|---|---|---|---|
+| ControlLogix 1756-L83E | [factory-sim-controllogix-ethernet-ip](https://github.com/Fuuz-Deployment/factory-sim-controllogix-ethernet-ip) | 198.18.0.31:44818 | `simsLogixL83e`, `simsLogixL83eSlow` |
+| CompactLogix 5069-L330ER | the same simulator | 198.18.0.32:44818 | none in the package |
+| ControlLogix 1756-L85E (cheese plant) | [factory-sim-cheese-plant](https://github.com/Fuuz-Deployment/factory-sim-cheese-plant) | 198.18.0.92:44818 | `simsCheeseLogix` |
+
+198.18.0.0/15 is the RFC 2544 benchmarking block: not routed and not used by home or office networks, and clear of
+`plant-floor` (172.30.0.0/24). The addresses go on the computer's loopback interface; adding them needs administrator
+rights once:
+
+| OS | Add (administrator) | Remove | After a restart |
+|---|---|---|---|
+| Windows | `New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress 198.18.0.31 -PrefixLength 32 -SkipAsSource $true` (PowerShell as administrator; again for .32 and .92) | `Remove-NetIPAddress -IPAddress 198.18.0.31 -Confirm:$false` | kept |
+| macOS | `sudo ifconfig lo0 alias 198.18.0.31/32` (again for .32 and .92) | `sudo ifconfig lo0 -alias 198.18.0.31` | gone: add them again |
+| Linux | `sudo ip addr add 198.18.0.31/32 dev lo` (again for .32 and .92) | `sudo ip addr del 198.18.0.31/32 dev lo` | gone: add them again |
+
+From a container, a packet to 198.18.0.x leaves through the container's default route to the host, which owns the
+address. Checked on Windows 11 with Docker Engine inside WSL (where `host.docker.internal` does not reach Windows): a
+container on `plant-floor` reached 198.18.0.31, .32 and .92 on 44818 with the addresses on `Loopback Pseudo-Interface 1`.
+
 The shared MQTT broker (`broker.compose.yml`, project `fuuz-sims-broker`, `mqtt-broker` at 172.30.0.51, ports 1883 and
 9001) is for the simulators that publish MQTT (the MQTT factory, the AMR fleet and the auto assembly plant): they connect to
 `mqtt://localhost:1883`, and the packages' MQTT devices reach the same broker from the gateway by its container name,
