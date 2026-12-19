@@ -16,7 +16,19 @@ clock at a time factor above 1.
 | GET | `/plant-types` | | `[{id, name, description, card, unitOfWork:{kind,label}, bound, sizes:{S:counts, M:counts, L?:counts}}]` (counts = resolver `counts`) |
 | GET | `/plant-types/:id/preview` | `?size=M&tags=0` | `{plantType, size, enterprise, site, counts, nodes:[{key,code,status,level,name,path,parentCode}], machines:[{code,name,archetype,archetypeName,mode,process:{type},modules:[{code,name,archetype}],failureModes:[{id,name,category,moduleCode}]}], tags?}` |
 | GET | `/plant` | | the active plant: `{type, size, seed, appliedAt, startSimTime, counts, nodes, machines}` (same shapes as preview) or `null` |
-| POST | `/plant` | `{type, size, seed?, timeFactor?, faultRate?, noise?, modes?:{<code>:'autonomous'\|'mesDriven'}}` | `202 {type,size,seed,counts}`. Swaps the active plant: stops the engine, rebuilds the OPC UA address space, and persists the selection to `/data/plant.json` so a restart resumes it. |
+| POST | `/plant` | `{type, size, seed?, timeFactor?, faultRate?, noise?, modes?:{<code>:'autonomous'\|'mesDriven'}}` | `202 {type,size,seed,counts}`. Swaps the active plant: stops the engine, syncs the OPC UA address space (only the NodeIds that differ change; subscriptions on the rest keep streaming), and persists the selection to `/data/plant.json` so a restart resumes it. |
+
+## OPC UA server
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/opcua` | `{endpoint, listening, port, sessions, subscriptions, monitoredItems, nodes, lastBuild:{at, plant, nodes, added, kept, replaced, removed}, limits, rejectedWrites:{total, byReason:{'not-writable','out-of-range','type-mismatch','unknown','invalid-argument'}, nodes, last}}` |
+
+`sessions` / `subscriptions` / `monitoredItems` are live counts from the OPC UA server. `lastBuild` is the last
+address-space sync (a `POST /plant` changes only the NodeIds that differ, namespace.md § Re-applying a plant).
+`rejectedWrites` counts the client writes our validator refused, by reason (namespace.md § Writes). Writes that
+node-opcua refuses before our code runs (a read-only node, a Variant of the wrong built-in type) are answered with
+BadNotWritable / BadTypeMismatch but not counted here. The server log shows the first refusal per node at once and
+at most one summary line per 10 s after that.
 
 ## Live state
 | Method | Path | Returns |
@@ -60,7 +72,7 @@ OPC UA wire.
 | GET | `/scenarios` | | `[{machine, moduleCode, failureMode, name, category, usageDriven, active, p, phase, truthId}]` |
 | POST | `/scenarios/inject` | `{machine, failureMode, startP?:0..1, pfHours?:number, hold?:bool}` | starts the failure mode now (manual), writes `sim_truth`. `hold` freezes progress (a demo pin). → `{truthId}` |
 | POST | `/scenarios/clear` | `{machine, failureMode?}` | repair: clears one or all, fires `repair:<id>` |
-| POST | `/sensor-fault` | `{path?\|machine?, fault, holdSec}` | `fault` ∈ COMMS, STALE, FLATLINE, DRIFT, SPIKE, COUNTER_RESET, NONE |
+| POST | `/sensor-fault` | `{path?\|machine?, fault, holdSec, params?, add?}` or `{path?\|machine?, effects:[{fault, holdSec?, params?}], add?}` | `fault` ∈ COMMS, STALE, FLATLINE, DRIFT, SPIKE, COUNTER_RESET, STUCK, NOISE, OUTLIER, QUANTIZE, DEADBAND, GAP, NONE (profile.md § Sensor faults and effects). Replaces the tag's injected effects unless `add: true` (then they compose, worst quality wins). Numeric effects skip String/Boolean signals. A bad `params` value is a 400 and changes nothing. NONE clears every injected effect. → `{paths}` |
 | POST | `/machines/:code/mode` | `{mode}` | autonomous ↔ mesDriven at runtime |
 | POST | `/nodes/:code/enabled` | `{enabled: bool}` | **Machinery on demand (v1.3).** `:code` is any machine or ancestor node (area, line, cell); the setting applies to every machine below it. A disabled machine finishes its current piece, emits a `Stop` fact, then sits in **PlannedDown** with reason role **DISABLED**, with `running` = 0, so behaviours cool and coast. Its OPC UA nodes **stay**, so gateway subscriptions remain valid. Enabling resumes it as Idle → Starting. **Instant, with no address-space rebuild.** Persisted per plant type in STATE_FILE, so switching type and back restores the set. → `{code, enabled, machines:[codes]}` |
 

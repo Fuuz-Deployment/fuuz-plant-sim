@@ -24,6 +24,9 @@ const ROOT = path.join(HERE, '..');
 /* Roots an expression may read (contracts/profile.md § Expression context). */
 export const CONTEXT_ROOTS = new Set(['speed', 'speedPct', 'running', 'state', 'load', 'ambient', 't', 'hour', 'shift', 'phase', 'uow', 'job', 'param', 'sig', 'wu', 'sp', 'cutLength', 'peer', 'product', 'roof']);
 
+/* signal.sensor: every profile sensor effect is numeric (sim/src/sensor.mjs PROFILE_EFFECTS) */
+const sensorErrors = s => ((s.sensor || []).length && (s.dataType === 'String' || s.dataType === 'Boolean') ? [s.name + ': sensor effects (' + s.sensor.map(e => e.type).join(', ') + ') need a numeric signal, not ' + s.dataType] : []);
+
 export function validateAll({ root = ROOT, only = null } = {}) {
   const ajv = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true });
   const load = f => JSON.parse(fs.readFileSync(path.join(HERE, f), 'utf8'));
@@ -91,6 +94,7 @@ export function validateAll({ root = ROOT, only = null } = {}) {
       if (s.dataType === 'String' && s.class !== 'STRING') { err(where, s.name + ': String dataType must be class STRING'); }
       if (s.class === 'COUNTER' && s.push === '5m') { /* fine: counters are pushed as deltas */ }
       if (typeof s.lo === 'number' && typeof s.hi === 'number' && s.hi <= s.lo) { err(where, s.name + ': hi must be > lo'); }
+      for (const e of sensorErrors(s)) { err(where, e); }
     }
     const alarmIds = new Set((a.alarms || []).map(x => x.id));
     for (const f of a.failureModes || []) {
@@ -170,6 +174,7 @@ export function validateAll({ root = ROOT, only = null } = {}) {
       const sp = new Set(m.process.type === 'batch' ? m.process.phases.flatMap(ph => Object.keys(ph.setpoints || {})) : []);
       const sigNames = new Set(m.signals.map(s => s.name));
       if (sigNames.size !== m.signals.length) { err(w, 'duplicate signal names after overrides'); }
+      for (const e of [...m.signals, ...m.modules.flatMap(x => x.signals)].flatMap(sensorErrors)) { err(w, e); }
       walkExprs(w, { signals: m.signals, process: m.process, quality: m.quality, failureModes: m.failureModes.filter(f => !f.moduleKey), alarms: m.alarms.filter(x => !x.moduleKey) },
         { sig: sigNames, wu: wuNames, param: new Set(Object.keys(m.params)), uow: uowAttrs, sp, product: productAttrs, peer: peerNames });
       for (const f of m.failureModes.filter(x => !x.moduleKey)) { for (const e of f.effects) { if (!sigNames.has(e.signal)) { err(w, f.id + ': effect on unknown signal ' + e.signal); } } }

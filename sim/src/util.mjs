@@ -12,7 +12,8 @@ export const Q = {
 export const signedQ = q => q | 0;
 export const qualityName = q => (q === 0 ? 'Good' : ((q >>> 30) === 1 ? 'Uncertain' : ((q >>> 31) ? 'Bad' : 'Good')));
 
-export const SENSOR_FAULTS = ['COMMS', 'STALE', 'FLATLINE', 'DRIFT', 'SPIKE', 'COUNTER_RESET'];
+/* sensor-quality effects (sim/src/sensor.mjs): the original six faults, then the composable effects */
+export const SENSOR_FAULTS = ['COMMS', 'STALE', 'FLATLINE', 'DRIFT', 'SPIKE', 'COUNTER_RESET', 'STUCK', 'NOISE', 'OUTLIER', 'QUANTIZE', 'DEADBAND', 'GAP'];
 
 export const iso = ms => new Date(ms).toISOString();
 export const clamp = (x, lo, hi) => (x < lo ? lo : (x > hi ? hi : x));

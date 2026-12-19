@@ -65,6 +65,20 @@ mutate('failure-mode effect on a missing signal', (rd, wr) => { const a = rd(A);
 mutate('module archetype used as a machine', (rd, wr) => { const p = rd(P); p.tree[0].children[0].children[0].children[0].machine.archetype = 'formingStands'; wr(P, p); }, /is a module, not a machine/);
 mutate('schema violation (bad signal name)', (rd, wr) => { const a = rd(A); a.signals[0].name = 'lower_case'; wr(A, a); }, /schema .*pattern/);
 mutate('unknown uow attribute', (rd, wr) => { const a = rd(A); a.signals[0].behavior.target = 'uow.colour * 2'; wr(A, a); }, /uow\.colour is not a unitOfWork attribute/);
+mutate('unknown sensor effect type', (rd, wr) => { const a = rd(A); a.signals[0].sensor = [{ type: 'WOBBLE' }]; wr(A, a); }, /schema .*sensor/);
+mutate('sensor effect on a Boolean signal', (rd, wr) => { const a = rd(A); Object.assign(a.signals[0], { dataType: 'Boolean', class: 'STATE', sensor: [{ type: 'QUANTIZE', step: 1 }] }); wr(A, a); }, /sensor effects \(QUANTIZE\) need a numeric signal/);
+{
+  /* a numeric signal may carry the instrument model */
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plant-sim-contract-'));
+  fs.cpSync(FIX, tmp, { recursive: true });
+  const a = JSON.parse(fs.readFileSync(path.join(tmp, A), 'utf8'));
+  const dbl = a.signals.find(x => x.dataType === 'Double');
+  dbl.sensor = [{ type: 'NOISE', sigmaPct: 0.5 }, { type: 'QUANTIZE', step: 0.01 }, { type: 'DEADBAND', pct: 0.2 }];
+  fs.writeFileSync(path.join(tmp, A), JSON.stringify(a));
+  const r = validateAll({ root: tmp });
+  fs.rmSync(tmp, { recursive: true, force: true });
+  check(r.errors.length === 0, 'accepts: signal.sensor on a Double signal', r.errors.join(' | '));
+}
 
 console.log(failures ? '\n' + failures + ' FAILED' : '\nall checks passed');
 process.exit(failures ? 1 : 0);

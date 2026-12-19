@@ -13,7 +13,8 @@
 import { Rng } from './rng.mjs';
 import { Machine } from './machine.mjs';
 import { buildLines, couplingBefore, buffersAfter } from './coupling.mjs';
-import { Q, LocalTime, hhmm, iso, SENSOR_FAULTS } from './util.mjs';
+import { LocalTime, hhmm, iso, SENSOR_FAULTS } from './util.mjs';
+import { EFFECTS, makeEffect, addEffect, clearEffects, runChain, applicable } from './sensor.mjs';
 
 const SEQ_EPOCH = Date.UTC(2020, 0, 1);
 /* Fact/event seq base for a fresh run: seconds since 2020-01-01 of the start sim time. A re-applied
@@ -128,6 +129,15 @@ export class Engine {
     for (const m of this.machines) { m.init(this.now); }
     for (const m of this.machines) { m._refreshCtx(this.now); m.publishStd(this.now); }
     for (const s of this.signals) { this._publish(s, s.out, this.now); }
+    /* per-signal sensor effects from the profile (signal.sensor: the instrument model), after the first sample */
+    this._st = { v: 0, q: 0, holdTs: false, skip: false };
+    for (const s of this.signals) {
+      for (const e of Array.isArray(s.def?.sensor) ? s.def.sensor : []) {
+        const type = String(e.type || '').toUpperCase();
+        if (!applicable(type, s)) { this.warn(s.tag.path + ': sensor effect ' + type + ' does not apply to a ' + s.tag.dataType + ' signal'); continue; }
+        addEffect(s, makeEffect(this, s, type, { by: 'profile', params: e }));
+      }
+    }
   }
 
   on(type, fn) { this.listeners[type].push(fn); return () => { this.listeners[type] = this.listeners[type].filter(f => f !== fn); }; }
@@ -211,40 +221,24 @@ export class Engine {
   }
 
   /* ───────────────────────────── tag store ───────────────────────────── */
+  /* one sample of a profile signal → the tag store, through the sensor-effect chain when it has one (sensor.mjs) */
   _publish(s, v, t) {
-    let q = 0;
-    const f = s.fault;
-    if (f) {
-      if (t >= f.until) { s.fault = null; }
-      else {
-        switch (f.type) {
-          case 'COMMS': if (f.frozen === undefined) { f.frozen = this.val[s.i]; } v = f.frozen; q = Q.BadNotConnected | 0; break;
-          case 'STALE': if (f.frozen === undefined) { f.frozen = this.val[s.i]; } v = f.frozen; q = Q.UncertainLastUsableValue | 0; break;
-          case 'FLATLINE': if (f.frozen === undefined) { f.frozen = this.val[s.i]; } v = f.frozen; q = Q.Uncertain | 0; break;
-          case 'DRIFT':
-            if (typeof v === 'number') {
-              f.drift = (f.drift || 0) + s.span * 0.01 * (s.dt / 60) * (f.dir || 1);
-              v = v + f.drift;
-              if (s.quant) { v = Math.round(v * s.quant) / s.quant; }
-              if (v < s.lo || v > s.hi) { q = Q.BadOutOfRange | 0; }
-            } else { s.fault = null; }
-            break;
-          case 'SPIKE':
-            if (typeof v === 'number') { v = (f.dir || 1) > 0 ? s.hi + s.span * (0.2 + 0.8 * this.rSensor.next()) : s.lo - s.span * (0.2 + 0.8 * this.rSensor.next()); if (s.quant) { v = Math.round(v * s.quant) / s.quant; } if (s.isInt) { v = Math.max(0, Math.round(v)); } }
-            s.fault = null;
-            break;
-          case 'COUNTER_RESET':
-            if (typeof v === 'number') { s.counterOffset = s.out; }
-            s.fault = null;
-            break;
-        }
-      }
+    if (s.counterOffset && typeof v === 'number') { v -= s.counterOffset; }   /* COUNTER_RESET: published = x − offset */
+    if (s.fx === null) {
+      this.val[s.i] = v;
+      this.q[s.i] = 0;
+      this.ts[s.i] = t;
+      if (this.sink) { this.sink.sample(s.i, t, v, 0); }
+      return;
     }
-    if (s.counterOffset && q === 0 && typeof v === 'number' && (!f || f.type === 'COUNTER_RESET')) { v -= s.counterOffset; }
-    this.val[s.i] = v;
-    this.q[s.i] = q;
-    this.ts[s.i] = t;
-    if (this.sink) { this.sink.sample(s.i, t, v, q); }
+    const st = this._st || (this._st = { v: 0, q: 0, holdTs: false, skip: false });
+    st.v = v; st.q = 0; st.holdTs = false; st.skip = false;
+    runChain(this, s, st, t);
+    if (st.skip) { return; }   /* GAP / DEADBAND: no new sample; value, quality and timestamp stay */
+    this.val[s.i] = st.v;
+    this.q[s.i] = st.q;
+    if (!st.holdTs) { this.ts[s.i] = t; }   /* STALE / COMMS: the source timestamp stays at the last good sample */
+    if (this.sink) { this.sink.sample(s.i, t, st.v, st.q); }
   }
 
   setStd(i, v, t) {
@@ -276,15 +270,31 @@ export class Engine {
     }
   }
 
-  _startSensorFault(s, fault, holdMs, t, by) {
-    if (fault === 'NONE') { s.fault = null; return; }
-    s.fault = { type: fault, since: t, until: fault === 'SPIKE' || fault === 'COUNTER_RESET' ? Infinity : t + Math.max(holdMs, this.stepMs), dir: this.rSensor.next() < 0.5 ? -1 : 1, by };
+  /* one fault on one signal; replaces its injected effects (add = true keeps them: the chain composes) */
+  _startSensorFault(s, fault, holdMs, t, by, { add = false, params = {} } = {}) {
+    if (fault === 'NONE') { clearEffects(s); return; }
+    const fx = makeEffect(this, s, fault, { holdMs, t, by, params });
+    if (!add) { clearEffects(s); }
+    addEffect(s, fx);
   }
 
-  /* control API: { path? | machine?, fault, holdSec } → affected paths */
-  injectSensorFault({ path, machine, fault, holdSec = 300 }) {
-    const f = String(fault || '').toUpperCase();
-    if (f !== 'NONE' && !SENSOR_FAULTS.includes(f)) { throw Object.assign(new Error('fault must be one of ' + SENSOR_FAULTS.join(', ') + ', NONE'), { status: 400 }); }
+  /*
+   * control API: { path? | machine?, fault, holdSec, params?, add? } or { path? | machine?, effects: [{fault, holdSec?,
+   * params?}], add? } → affected paths. Without add, the new effects replace the tag's injected ones (as the single
+   * fault always did); with add they join its chain. NONE clears every injected effect (profile effects stay).
+   */
+  injectSensorFault({ path, machine, fault, holdSec = 300, params, add = false, effects }) {
+    const bad = msg => Object.assign(new Error(msg), { status: 400 });
+    const list = Array.isArray(effects) ? effects : [{ fault, holdSec, params }];
+    if (!list.length) { throw bad('effects is empty'); }
+    const want = list.map(x => {
+      const f = String(x?.fault ?? x?.type ?? '').toUpperCase();
+      if (f !== 'NONE' && !SENSOR_FAULTS.includes(f)) { throw bad('fault must be one of ' + SENSOR_FAULTS.join(', ') + ', NONE'); }
+      const p = x?.params && typeof x.params === 'object' ? x.params : {};
+      if (f !== 'NONE' && EFFECTS[f].params) { EFFECTS[f].params(p, { span: 1 }); }   /* throws 400 on a bad parameter, before anything changes */
+      return { f, holdMs: Math.max(0, Number(x?.holdSec ?? holdSec) || 0) * 1000, params: p };
+    });
+    if (want.length > 1 && want.some(x => x.f === 'NONE')) { throw bad('NONE cannot be combined with other effects'); }
     let targets;
     if (path) {
       const s = this.signalByPath.get(path);
@@ -298,20 +308,23 @@ export class Engine {
       if (!m) { throw Object.assign(new Error('unknown machine ' + machine), { status: 404 }); }
       targets = m.signals;
     } else { throw Object.assign(new Error('path or machine is required'), { status: 400 }); }
-    const holdMs = Math.max(0, Number(holdSec) || 0) * 1000;
     const out = [];
     for (const s of targets) {
-      if (f === 'DRIFT' || f === 'SPIKE') { if (s.isString || s.isBool) { continue; } }
-      if (f === 'COUNTER_RESET' && (s.isString || s.isBool)) { continue; }
-      this._startSensorFault(s, f, holdMs, this.now, 'manual');
+      const fit = want.filter(x => x.f === 'NONE' || applicable(x.f, s));   /* numeric effects skip String/Boolean signals */
+      if (!fit.length) { continue; }
+      fit.forEach((x, k) => this._startSensorFault(s, x.f, x.holdMs, this.now, 'manual', { add: add || k > 0, params: x.params }));
       out.push(s.tag.path);
     }
     return out;
   }
 
+  /* MachineSummary.sensorFaults: the injected / random effects (not the profile's instrument model) */
   sensorFaultsFor(m) {
     const out = [];
-    for (const s of m.signals) { if (s.fault) { out.push({ path: s.tag.path, fault: s.fault.type, until: Number.isFinite(s.fault.until) ? iso(s.fault.until) : null }); } }
+    for (const s of m.signals) {
+      if (!s.fx) { continue; }
+      for (const fx of s.fx) { if (fx.by !== 'profile') { out.push({ path: s.tag.path, fault: fx.type, until: Number.isFinite(fx.until) ? iso(fx.until) : null }); } }
+    }
     return out;
   }
 

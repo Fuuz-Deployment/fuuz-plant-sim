@@ -100,7 +100,7 @@ export class SignalRt {
     this.x = 0;             /* behaviour state (true, pre-noise) */
     this.out = 0;           /* last computed (true) output */
     this.counterOffset = 0; /* COUNTER_RESET sensor fault: published = x - offset */
-    this.fault = null;      /* active sensor fault { type, until, frozen, drift } */
+    this.fx = null;         /* active sensor-quality effects, in stage order (sensor.mjs); null = clean */
   }
 
   /* initial state; called once after the scope context is populated */
