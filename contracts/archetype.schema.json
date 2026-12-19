@@ -94,6 +94,57 @@
         }
       }
     },
+    "sensorEffect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "NOISE",
+            "QUANTIZE",
+            "DEADBAND",
+            "GAP",
+            "OUTLIER"
+          ]
+        },
+        "sigma": {
+          "type": "number",
+          "minimum": 0,
+          "description": "NOISE: absolute gaussian sigma (× the noise tunable)"
+        },
+        "sigmaPct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "NOISE: sigma as % of (hi - lo); default 1"
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "QUANTIZE: resolution in the signal's unit; default (hi - lo) / 100"
+        },
+        "abs": {
+          "type": "number",
+          "minimum": 0,
+          "description": "DEADBAND: report only changes larger than this (the transmitter's report-by-exception)"
+        },
+        "pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "DEADBAND: as % of (hi - lo); default 1"
+        },
+        "p": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "GAP: probability a sample is dropped (default 0.3); OUTLIER: probability of a wild sample (default 0.01)"
+        }
+      }
+    },
     "noise": {
       "type": "object",
       "additionalProperties": false,
@@ -197,6 +248,13 @@
         },
         "behavior": {
           "$ref": "#/$defs/behavior"
+        },
+        "sensor": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sensorEffect"
+          },
+          "description": "The instrument model: sensor-quality effects always applied to this numeric signal after its behaviour (sim/src/sensor.mjs, contracts/profile.md § Sensor effects). Faults (COMMS, STALE, DRIFT …) are injected at runtime, not configured here."
         }
       }
     },

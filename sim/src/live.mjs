@@ -201,6 +201,9 @@ export class LiveSim {
     };
   }
 
+  /* GET /opcua: sessions, subscriptions, monitored items, address-space sync stats, rejected writes (contracts/control-api.md) */
+  opcuaStatus() { return this.opcua ? this.opcua.status() : null; }
+
   requireEngine() { if (!this.engine) { throw httpError(409, 'no active plant (POST /plant first)'); } return this.engine; }
 
   plantView() {

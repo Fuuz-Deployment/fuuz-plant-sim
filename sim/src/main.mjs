@@ -37,19 +37,32 @@ export async function startServer({
   await sim.startup();
   sim.start();
   const api = createApi(sim);
-  await new Promise((resolve, reject) => { api.once('error', reject); api.listen(controlPort, resolve); });
+  try {
+    await new Promise((resolve, reject) => { api.once('error', reject); api.listen(controlPort, resolve); });
+  } catch (e) {
+    await sim.shutdown();
+    await opcua.stop();
+    if (e.code === 'EADDRINUSE') {
+      throw Object.assign(new Error('control API port ' + controlPort + ' is already in use (EADDRINUSE): another plant-sim is probably running. Stop it (Windows: netstat -ano | findstr :' + controlPort + ' then taskkill /PID <pid> /F; Linux/macOS: lsof -i :' + controlPort + ') or set CONTROL_PORT to a free port.'), { code: 'EADDRINUSE', port: controlPort });
+    }
+    throw e;
+  }
   logger('[api] control API on :' + controlPort + ', plant root ' + plantRoot + (qdbHttp ? ', QuestDB ' + qdbHttp : ', no QuestDB (QDB_HTTP unset)'));
-  const stop = async () => {
+  /* idempotent: a second stop() (SIGINT then SIGTERM, a test's after()) waits for the first */
+  let stopping = null;
+  const stop = () => stopping || (stopping = (async () => {
     await sim.shutdown();
     await new Promise(r => api.close(() => r()));
     api.closeAllConnections?.();
     await opcua.stop();
-  };
+  })());
   return { sim, opcua, api, stop };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const srv = await startServer();
+  let srv;
+  try { srv = await startServer(); }
+  catch (e) { log('[sim] cannot start: ' + e.message); process.exit(1); }
   let stopping = false;
   for (const sig of ['SIGTERM', 'SIGINT']) {
     process.on(sig, async () => {

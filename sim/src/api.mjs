@@ -40,6 +40,8 @@ export function createApi(sim) {
   route('GET', '/health', () => sim.health());
   /* host identity for the console banner (contracts/control-api.md § Host) */
   route('GET', '/host', () => hostInfo({ startedAt: STARTED_AT, version: VERSION, plant: sim.health().plant }));
+  /* OPC UA server: sessions, subscriptions, monitored items, nodes, last address-space sync, rejected writes */
+  route('GET', '/opcua', () => sim.opcuaStatus());
   route('GET', '/plant-types', () => plantTypes(sim.root).types);
   route('GET', '/plant-types/:id/preview', ({ params, q }) => {
     const { plant } = loadPlant(sim.root, params.id, q.get('size') || 'M');

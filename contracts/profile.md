@@ -209,17 +209,41 @@ Each failure mode has three phases: **onset** → (`onsetToPHours`) → **P**, d
 - Every onset writes `sim_truth` (onset, P time, F time, cleared time, affected tag paths). **The
   engine never lets the analytics read it.**
 
-## Sensor faults (engine-level, every plant type)
-| Fault | Effect |
-|---|---|
-| COMMS | Bad_NotConnected; the value freezes |
-| STALE | Uncertain_LastUsableValue; the value freezes |
-| FLATLINE | Uncertain; the value is stuck at a plausible value |
-| DRIFT | the value creeps by 1% of the span per minute until Bad_OutOfRange |
-| SPIKE | one wild sample that is still Good |
-| COUNTER_RESET | the counter jumps to 0 |
+## Sensor faults and effects (engine-level, every plant type)
+Each profile signal has a **chain** of sensor-quality effects between its true value and what is published
+(`sim/src/sensor.mjs`). The chain runs in a fixed stage order whatever order effects were added in, and the
+**worst quality wins** (Good < Uncertain < Uncertain_LastUsableValue < Bad_OutOfRange < Bad_NotConnected).
+Timestamps follow contracts/timestamps.md.
 
-Random at a low rate (tunable `noise`/`faultRate`), injectable per tag or per machine. These are
+| Effect | Stage | Effect | Source timestamp | Params (`params` on the API, fields in `signal.sensor`) |
+|---|---|---|---|---|
+| COUNTER_RESET | 0 | the counter jumps to 0 and counts on from there (one-shot) | moves | |
+| DRIFT | 1 | the value creeps by `pctPerMin` (1) % of the span per minute; Bad_OutOfRange once outside lo–hi | moves | `pctPerMin` |
+| NOISE | 1 | extra gaussian noise, × the `noise` tunable; Good | moves | `sigma` or `sigmaPct` (1) |
+| OUTLIER | 1 | each sample is wild with probability `p` (0.01); Good | moves | `p` |
+| SPIKE | 1 | one wild sample that is still Good (one-shot) | moves | |
+| FLATLINE | 2 | Uncertain; the value is stuck at a plausible value | moves | |
+| STUCK | 2 | the **silent** failure: the value is stuck, quality stays **Good** | moves | |
+| QUANTIZE | 3 | the value snaps to `step` (span / 100) | moves | `step` |
+| DEADBAND | 3 | a change within `abs` (or `pct` % of span, 1) is not reported at all | stays (nothing published) | `abs` or `pct` |
+| STALE | 4 | Uncertain_LastUsableValue; the value freezes | **frozen** at the last good sample | |
+| COMMS | 4 | Bad_NotConnected; the value freezes | **frozen** at the last good sample | |
+| GAP | 5 | each sample is dropped with probability `p` (0.3): nothing is published | stays (nothing published) | `p` |
+
+Random at a low rate (tunable `noise`/`faultRate`), injectable per tag or per machine (`POST /sensor-fault`,
+contracts/control-api.md). An injection **replaces** the tag's injected effects unless `add: true`, which joins the
+chain (e.g. DRIFT, then COMMS on top). The random process draws only the original six faults. SPIKE draws from the
+engine's sensor stream as it always did; NOISE, OUTLIER and GAP each draw from their own stream forked by tag path,
+type and start time, so a run stays a function of the seed. Effect state is plain data on the signal; the engine
+does not persist sensor faults across a restart (neither did the single-fault engine).
+
+**Instrument model in the profile** (`signal.sensor`, archetype.schema.json `$defs/sensorEffect`): a numeric signal
+may list permanent NOISE, QUANTIZE, DEADBAND, GAP and OUTLIER effects, e.g.
+`"sensor": [{ "type": "QUANTIZE", "step": 0.1 }, { "type": "DEADBAND", "abs": 0.2 }]`. They are always on, are not
+reported as faults (`MachineSummary.sensorFaults`), survive `fault: NONE`, and draw nothing from the sensor stream.
+`validate.mjs` rejects them on String / Boolean signals. Faults (COMMS, STALE, DRIFT, STUCK …) are runtime only.
+
+These are
 **data-quality** faults, separate from failure modes. They exist so the analytics learn not to
 call a dead sensor a dying bearing.
 

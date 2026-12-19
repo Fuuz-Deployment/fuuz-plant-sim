@@ -1131,10 +1131,11 @@ export class Machine {
   /* ───────────────────────────── PLC commands (contracts/plc-interface.md) ───────────────────────────── */
   /* The mailbox write: raw JSON string. Returns { processed, status, message } */
   writeRequest(raw, t, source = 'opcua') {
-    this.cmdRequest = typeof raw === 'string' ? raw : JSON.stringify(raw);
     let req;
     try { req = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return { processed: false, error: 'request is not JSON: ' + e.message }; }
     if (!req || typeof req !== 'object' || !Number.isFinite(Number(req.seq))) { return { processed: false, error: 'request needs a numeric seq' }; }
+    /* a refused write leaves the mailbox as it was; an accepted one (even an ignored repeat) is what the PLC holds */
+    this.cmdRequest = typeof raw === 'string' ? raw : JSON.stringify(raw);
     const seq = Number(req.seq);
     if (seq <= this.cmdLastSeq) { return { processed: false, ignored: true, seq, message: 'repeat (seq ' + seq + ' <= LastSeq ' + this.cmdLastSeq + ')' }; }
     const type = String(req.type || '');
