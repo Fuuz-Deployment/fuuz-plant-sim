@@ -14,7 +14,7 @@
     "id": "simsHistorian",
     "name": "sims: plant historian (QuestDB REST, HTTP Client)",
     "$comment": "baseUrl is QuestDB's HTTP port on plant-floor. The Basic auth header is built from user and HISTORIAN_PASSWORD when the package is built for a tenant; dist/ carries a placeholder. The simulator's password is quest (QuestDB's default; sim only).",
-    "baseUrl": "http://172.30.0.124:9000",
+    "baseUrl": "http://host.docker.internal:9124",
     "user": "admin",
     "writeSource": "fuuz"
   },

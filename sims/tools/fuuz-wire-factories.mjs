@@ -7,7 +7,7 @@
 export const factoryDevices = sub => [
   {
     id: 'simsDistilleryModbus', name: 'sims: ACME Distilling bourbon distillery (Productivity PLC, Modbus TCP)', driver: 'modbusTCP', uiPort: 7093,
-    configuration: { host: 'modbus-distillery', port: 502, scanRateSeconds: 1 },
+    configuration: { host: 'host.docker.internal', port: 5593, scanRateSeconds: 1 },
     async subscriptions() {
       /* register blocks from apps/modbus-distillery/README.md "Fuuz subscriptions" (0-based; 32-bit values low word first) */
       const blocks = [
@@ -25,7 +25,7 @@ export const factoryDevices = sub => [
   },
   {
     id: 'simsAerospaceOpcua', name: 'sims: ACME Aerostructures plant (OPC UA)', driver: 'opcuaClient', uiPort: 7091, opcuaPort: 4891, opcuaPath: '/UA/Aerospace',
-    configuration: { endpoint: 'opc.tcp://opcua-aerospace:4840/UA/Aerospace', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
+    configuration: { endpoint: 'opc.tcp://host.docker.internal:4891/UA/Aerospace', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
     async subscriptions() {
       /* [key, path under ENT-ACME/SITE-WICHITA] from apps/opcua-aerospace/README.md "Fuuz subscriptions" (one OPC UA session each) */
       const face = [
@@ -44,7 +44,7 @@ export const factoryDevices = sub => [
   },
   {
     id: 'simsCheeseLogix', name: 'sims: ACME Creamery cheese plant (ControlLogix 1756-L85E)', driver: 'ethernetIpPlc', uiPort: 7092,
-    configuration: { ip: '172.30.0.92', slot: 0, scanRateSeconds: 1 },   /* the static plant-floor IP, as for simsLogixL83e */
+    configuration: { ip: 'host.docker.internal', slot: 0, scanRateSeconds: 1 },   /* the simulator on this computer (its EtherNet/IP host port is 44892: see fuuz-wire.mjs's simsLogixL83e) */
     async subscriptions() {
       /* [key, tag, type, scope] from apps/enip-cheese/README.md "Fuuz subscriptions" */
       const face = [
@@ -60,7 +60,7 @@ export const factoryDevices = sub => [
   },
   {
     id: 'simsAutoPlantMqtt', name: 'sims: ACME Motors auto assembly plant (MQTT UNS + Sparkplug)', driver: 'mqttClient', uiPort: 7094,
-    configuration: { brokerUrl: 'mqtt://auto-broker:1883' },
+    configuration: { brokerUrl: 'mqtt://host.docker.internal:1885' },
     async subscriptions() {
       return [
         { t: { id: 'uns' }, row: sub(this.id, 'uns', 'acme/spartanburg/#', 'mqttTopics', { topics: ['acme/spartanburg/#'], storeAndForward: false, continuousValues: false, payloadEncoding: 'json' }, 'UNS JSON: every metric of every shop (press, body, paint, GA, EOL, plant), retained, every 5 s') },

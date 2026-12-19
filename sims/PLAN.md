@@ -2,6 +2,10 @@
 
 > **2026-12:** history. Each simulator now lives in its own repo (`Fuuz-Deployment/factory-sim-*`, pinned in
 > `sources.json`) and builds on the SDK (`@fuuz-sims/sdk`); the core, UI, template and apps named below moved there.
+> The simulators no longer run in Docker: they run on the user's computer in the fuuz-sim app, each on the host port
+> in the table of § 5, and the Fuuz gateway (still in Docker, with the shared MQTT broker) reaches them at
+> `host.docker.internal:<host port>`. The containers, compose files and `plant-floor` addresses below are how they ran
+> before; `plant-floor` now holds only the gateway (.240–.242) and the broker (.51).
 
 **Status:** plan v2.1, 2026-11-28. Revised after protocol research and a second, deep-search pass
 on the values v2 left unconfirmed (each app's `PROTOCOL.md`). Nothing built yet. Awaiting sign-off.
@@ -411,7 +415,7 @@ Detail: [apps/modbus-fanuc-robot/PROTOCOL.md](https://github.com/Fuuz-Deployment
 - **Tests:** modbus-serial client, pymodbus, mbpoll: every function code, exception 01 for FC 23,
   word order, UOP handshake.
 
-## 5. Docker and networking
+## 5. Docker and networking (history: the host port column is what the simulators use now)
 
 - **One container per device instance.** MQTT adds the broker; the CNC image bundles cppagent.
 - **A shared `plant-floor` network** (bridge `172.30.0.0/24`, static IPs). Each device listens on

@@ -1,37 +1,38 @@
 # Fuuz Factory Simulation Suite
 
-Realistic plant-floor equipment and business systems that run on your own computer, in Docker, so you can build,
-test, demo and teach Fuuz integrations without access to a real plant. Each simulator acts like one kind of real
-equipment, on its native protocol and port (OPC UA, EtherNet/IP, Modbus TCP, S7comm, MQTT and Sparkplug B,
-MTConnect, Open Protocol, CESMII i3X, SAP BAPI and OData, ZPL), with a web page to watch it run and to inject faults.
-All of them share one Fuuz device gateway, which you pair once.
+Realistic plant-floor equipment and business systems that run on your own computer, so you can build, test, demo and
+teach Fuuz integrations without access to a real plant. Each simulator acts like one kind of real equipment, on its
+native protocol and port (OPC UA, EtherNet/IP, Modbus TCP, S7comm, MQTT and Sparkplug B, MTConnect, Open Protocol,
+CESMII i3X, SAP BAPI and OData, ZPL), with a web page to watch it run and to inject faults. All of them share one Fuuz
+device gateway, which you pair once.
 
 **Two short explainers:** [How the suite works](docs/Factory-Simulation-Suite-How-It-Works.pdf) and
 [Fuuz packages for each simulator](docs/Factory-Simulation-Suite-Fuuz-Packages.pdf) (PDF, 2 pages each).
 
 ## How it works
 
+The simulators run on your computer in the **fuuz-sim** app (Windows, macOS, Linux): a setup wizard, a dashboard to
+turn each simulator on and off, and an MCP server. This listing provides the two shared services that run in Docker
+next to them: the Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker.
+
 Three kinds of Fuuz Marketplace listing work together:
 
 | Listing | What it is | Where it runs |
 |---|---|---|
-| **Factory Simulation Suite** (this one) | The installers for Windows, macOS and Linux, the launch panel, the shared Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker. You install it once; it carries no simulators of its own | your computer |
-| **Part 1: a simulator**, e.g. [Factory Sim OPC UA Food Plant](https://marketplace.fuuz.com/apps/factory-sim-opc-ua-food-plant) | One machine or business system, in Docker, from its own repo and release (`Fuuz-Deployment/factory-sim-<name>`) | your computer |
+| **Factory Simulation Suite** (this one) | The shared Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker. You set it up once; it carries no simulators of its own | Docker on your computer |
+| **Part 1: a simulator**, e.g. [Factory Sim OPC UA Food Plant](https://marketplace.fuuz.com/apps/factory-sim-opc-ua-food-plant) | One machine or business system, from its own repo and release (`Fuuz-Deployment/factory-sim-<name>`) | your computer, in the fuuz-sim app |
 | **Part 2: its Fuuz package**, e.g. [Factory Sim OPC UA Food Plant Package](https://marketplace.fuuz.com/apps/factory-pkg-opc-ua-food-plant) | The devices, subscriptions, flows and live dashboard for that simulator, bound to `sims-gateway` (`Fuuz-Deployment/factory-pkg-<name>`) | your Fuuz tenant |
 
-1. The installer and the launch panel list every simulator (Part 1) that Fuuz has **approved** on the marketplace, at
-   the approved version.
-2. Before installing one, they check its release against what Fuuz approved: the commit it was built from, the
-   SHA-256 of its compose file, and its Docker image, pinned by digest. A release that changed after approval is
-   skipped with a warning and never installs.
+1. The simulators listen on your computer's own ports. The gateway, in Docker, reaches them at
+   `host.docker.internal:<port>`, so each package's devices name the simulator's port on your computer.
+2. Simulators that publish MQTT (the MQTT factory, the AMR fleet) connect to the broker at `mqtt://localhost:1883`;
+   the packages' MQTT devices reach the same broker from the gateway as `mqtt-broker:1883`.
 3. You pair the gateway with your tenant once, then install each simulator's Fuuz package (Part 2) into that tenant
    from the marketplace. Its dashboard goes live straight away.
-4. Every simulator and every package has its own version. When Fuuz approves a new version, the launch panel shows
-   **Update** for that simulator only, and a new simulator shows up as soon as its listing is approved, with no new
-   suite release.
+4. Every simulator and every package has its own version and updates on its own.
 
 Historian, SAP ECC, SAP S/4HANA, the ZPL label printer and SAP Gateway OData have their own repos and releases but no
-listings yet, because their Fuuz packages are still being built. Until they are listed, the suite installs them itself.
+listings yet, because their Fuuz packages are still being built.
 
 ## Why use them
 
@@ -47,73 +48,55 @@ listings yet, because their Fuuz packages are still being built. Until they are 
 
 ## Install
 
-One installer for all of them: you pick what you want, and it downloads only that. You need a 64-bit Windows 10 or
-11, macOS or Linux computer with 8 GB of memory (16 GB to run many at once) and 10 GB of free disk. The installer
-installs Docker if you don't have it (it asks first).
+**The simulators:** the fuuz-sim installer (Factory Simulation Suite) for Windows, macOS and Linux runs them: pick
+the simulators you want in the setup wizard and turn them on in the dashboard. The installer is not released yet.
 
-| | Windows | macOS | Linux |
-|---|---|---|---|
-| Pick from a list | [Install-Simulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators.cmd): double-click it | [Install-Simulators-macOS.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators-macOS.zip): double-click it, then the `.command` inside | [Install-Simulators-Linux.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Simulators-Linux.zip): unzip, double-click the `.sh` inside |
-| A bundle | `Install-<Bundle>Bundle.cmd` from the [latest release](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest), e.g. [Install-Bootcamp301Bundle.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle.cmd) | `Install-<Bundle>Bundle-macOS.zip`, e.g. [Install-Bootcamp301Bundle-macOS.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle-macOS.zip) | `Install-<Bundle>Bundle-Linux.zip`, e.g. [Install-Bootcamp301Bundle-Linux.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-Bootcamp301Bundle-Linux.zip) |
-| One simulator | `Install-<simulator>.cmd` from the latest release | the list above, or the one-liner below | the list above, or the one-liner below |
-| All of them | [Install-AllSimulators.cmd](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators.cmd) | [Install-AllSimulators-macOS.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators-macOS.zip) | [Install-AllSimulators-Linux.zip](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/Install-AllSimulators-Linux.zip) |
+**The gateway and the broker** run in Docker (Docker Desktop on Windows and macOS, Docker Engine or Docker Desktop on
+Linux; OrbStack, Colima and Rancher Desktop work too). Each is one compose file in the suite's release:
+[gateway.compose.yml](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/gateway.compose.yml)
+and [broker.compose.yml](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/broker.compose.yml).
+With both files in one folder:
 
-The macOS and Linux files aren't signed. The first time on a Mac, macOS says it can't verify the file: click **Done**,
-open System Settings → **Privacy & Security**, click **Open Anyway** and confirm (on macOS 14 and earlier, right-click
-the file → **Open**). On Linux, if the file manager opens the `.sh` as text, right-click it → **Run as a Program**.
-Or use the one-liner in Terminal: `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh | bash -s -- --bundle bootcamp-301`
-(a simulator id, `all`, or nothing to pick from a list, in place of `--bundle bootcamp-301`).
+```
+docker network create --subnet 172.30.0.0/24 plant-floor
+docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d
+docker compose -p fuuz-sims-broker -f broker.compose.yml up -d
+```
 
-Or, in PowerShell: `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.ps1)))`, with `-Bundle <bundle>`,
-`-Sim <simulator>[,<simulator>]` or `-Sim all`, or nothing to pick from the list.
+The broker is needed only for the simulators that publish MQTT. Both listen only on this computer (127.0.0.1):
+
+| Service | Address |
+|---|---|
+| Fuuz device gateway (`sims-gateway`) | http://localhost:5990 |
+| Gateway console (WAN cut and restore, store and forward, proxy settings) | http://localhost:4860/ui |
+| MQTT broker | mqtt://localhost:1883, websockets on 9001 |
 
 Then:
 
 1. Open the gateway at http://localhost:5990 and sign in with your Fuuz email, password and domain. On the next screen
    pick your tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as **`sims-gateway`**
    (only once, one tenant per gateway).
-2. Open a simulator's page. Its **Connect to Fuuz** steps link to its Fuuz package, the role to give yourself and
-   its dashboard.
+2. Open a simulator's page from the fuuz-sim dashboard. Its **Connect to Fuuz** steps link to its Fuuz package, the
+   role to give yourself and its dashboard.
 
-### Windows, macOS and Linux
+To update the gateway: `docker compose -p fuuz-sims-gateway -f gateway.compose.yml pull gateway && docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d`.
+The pairing lives in the gateway's data volume: `down` keeps it, `down -v` forgets it.
 
-The simulators, the gateway and the steps in Fuuz are the same everywhere. What differs is how Docker gets onto
-the computer and how you run the installer:
+### The gateway on each computer
 
 | | Windows 10 / 11 | macOS | Linux |
 |---|---|---|---|
-| Run the installer | double-click a `.cmd` (if Windows warns that it came from the internet: **More info** → **Run anyway**), or the PowerShell one-liner | double-click a `-macOS.zip`, then the `.command` inside (the first time, macOS can't verify it: **Done**, then System Settings → **Privacy & Security** → **Open Anyway**; on macOS 14 and earlier, right-click → **Open**), or the `curl` one-liner in Terminal | unzip a `-Linux.zip` and double-click the `.sh` inside, which opens a terminal (or right-click → **Run as a Program**), or the `curl` one-liner in a terminal |
-| Docker it installs, if there is none (it asks first) | Docker Desktop, plus WSL 2 if missing. Windows asks for administrator permission and may need **one restart**; the installer carries on by itself after you sign in again | Docker Desktop (about 700 MB, the build for Apple silicon or Intel). Your Mac password is asked for | Docker Engine, with Docker's own script and `sudo`. You are added to the `docker` group: log out and back in to use `docker` without `sudo` |
 | Docker's license | Docker Desktop: free under 250 employees and USD 10 million revenue, a paid subscription above that | same as Windows | Docker Engine is free and open source |
-| Docker engines it also uses | any running one: Docker Desktop, Rancher Desktop, Docker Engine inside WSL | Docker Desktop, OrbStack, Colima, Rancher Desktop | Docker Engine, Docker Desktop for Linux |
-| Where it keeps its files | `%LOCALAPPDATA%\FuuzSims` | `~/.fuuz-sims` | `~/.fuuz-sims` |
-| Shortcuts | Start menu → **Factory Simulation Suite** (launch panel, gateway, each simulator); the first install asks whether to add desktop shortcuts to the launch panel, the gateway and its console | the first install asks whether to add desktop shortcuts to the launch panel, the gateway and its console (`.webloc` files) | the first install asks whether to add launchers for the launch panel, the gateway and its console, on the desktop and in the applications menu |
 | After the computer restarts | start Docker Desktop, or turn on its *Start Docker Desktop when you sign in* | same as Windows | Docker Engine starts by itself (`sudo systemctl enable --now docker` if it does not) |
-| Memory for many simulators | Docker gets half the computer's memory by default (WSL 2): raise `memory=` under `[wsl2]` in `%UserProfile%\.wslconfig` | Docker Desktop → Settings → Resources → Memory | no limit with Docker Engine |
-| The Fuuz gateway | runs natively on Intel/AMD | runs emulated on Apple silicon (keep Docker Desktop's *Use Rosetta for x86_64/amd64 emulation* on): run at most 4 simulators at once | on ARM (a Raspberry Pi, an ARM server) install the emulator once first: `docker run --privileged --rm tonistiigi/binfmt --install amd64` |
-| Other computers reaching the simulators (`-RemoteAccess` / `--remote-access`) | allow Docker in Windows Defender Firewall. With Docker Engine inside WSL instead of Docker Desktop, it takes WSL mirrored networking or a `netsh interface portproxy` rule | allow Docker in System Settings → Network → Firewall | Docker opens the ports itself, ahead of ufw or firewalld |
+| The Fuuz gateway image | runs natively on Intel/AMD | runs emulated on Apple silicon (keep Docker Desktop's *Use Rosetta for x86_64/amd64 emulation* on) | on ARM (a Raspberry Pi, an ARM server) install the emulator once first: `docker run --privileged --rm tonistiigi/binfmt --install amd64` |
+| Reaching the simulators on the host | the compose file maps `host.docker.internal` to this computer. With Docker Engine inside WSL instead of Docker Desktop, that name is the WSL VM, not Windows: run fuuz-sim inside WSL there | the compose file maps `host.docker.internal` to this computer | the compose file maps `host.docker.internal` to this computer (`host-gateway`) |
 
 On a Linux machine without a desktop (a server you reach over SSH) no browser opens: forward the ports and open them
-on your own computer, e.g. `ssh -L 7990:localhost:7990 -L 5990:localhost:5990 <server>`.
-
-## The launch panel
-
-The installer also starts the launch panel at **http://localhost:7990**. It lists every simulator Fuuz has approved
-on the marketplace, shows the installed ones live (state, tags, alarms, clients), and has **Install**, **Remove**,
-**Start**, **Stop** and **Update** buttons for each, plus **Install bundle**. When Fuuz approves a newer version of a
-simulator, the panel shows **Update available** with the version, so after the first install you rarely need the
-installer again. New simulators show up in the panel and the installer's list as soon as their listing is approved.
-The panel keeps each simulator's descriptor once it has read it, so installed versions keep working offline.
-
-The installer still does everything from the command line: `-Status` / `--status` shows what is running, `-Reset` /
-`--reset` starts a simulator over, and `-Sim all -Uninstall -RemoveData -RemoveImages` / `all --uninstall
---remove-data --remove-images` removes everything. Running it again updates what you name. To run it with one of
-these options (put any other option in place of `-Status` / `--status`):
-
-- **Windows** (PowerShell): `& ([scriptblock]::Create((irm https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.ps1))) -Status`
-- **macOS and Linux**: `curl -fsSL https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/install.sh | bash -s -- --status`
+on your own computer, e.g. `ssh -L 5990:localhost:5990 -L 4860:localhost:4860 <server>`.
 
 ## Bundles
+
+The setup wizard offers these bundles:
 
 | Bundle | For | Simulators |
 |---|---|---|
@@ -156,7 +139,7 @@ these options (put any other option in place of `-Status` / `--status`):
 | `sap-odata-mock` | An ECC with SAP Gateway serving production orders over OData V2 | The SAP OData path in Fuuz without an SAP system | [Factory Sim SAP OData](https://marketplace.fuuz.com/apps/factory-sim-sap-odata-mock) | none (use your own flows) |
 
 Each simulator's page (its Connect to Fuuz steps, tags, alarms and scenarios) opens at `http://localhost:<port>`
-once it is installed; the installer prints each address.
+while it runs; the fuuz-sim dashboard links each one.
 
 ## Support
 

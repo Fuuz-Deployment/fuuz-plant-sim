@@ -14,7 +14,7 @@
     "id": "simsEdgeHistorian",
     "name": "sims: edge historian raw data (QuestDB REST, HTTP Client)",
     "$comment": "The same QuestDB as the simsHistorian package, its own device so this package installs alone. The Basic auth header is built from user and HISTORIAN_PASSWORD at install (dist/ carries a placeholder); the sim's password is quest.",
-    "baseUrl": "http://172.30.0.124:9000",
+    "baseUrl": "http://host.docker.internal:9124",
     "user": "admin",
     "table": "tag_raw"
   },

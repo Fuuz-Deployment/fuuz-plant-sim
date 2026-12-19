@@ -14,8 +14,12 @@ node client-check.mjs opc.tcp://localhost:4870/UA/PlantSim 25     # connects as 
 ```
 `client-check.mjs` passes on this machine: 133 tags read Good, hoist positions change, rectifier current follows the carrier and is zero when the tank is empty, e-coat pH and conductivity stay in range, a subscription delivers changes, `SimSpeed` is writable.
 
-## Putting it on the plant sim (needs your OK: it adds a container to your Docker stack)
-1. `docker-compose.ecoat.yml` adds one service, `ecoat-sim`, to the `plant-sim` project network (the coil sim and the gateway are not touched).
+The released e-coat line simulator is its own repo now (`Fuuz-Deployment/factory-sim-e-coat-line`) and runs in the
+fuuz-sim app; this folder is the module it started from.
+
+## Putting it on the plant sim
+1. Run it on this computer as above (`npm start` is `node ecoat-sim.mjs`; it listens on 4870). The Fuuz gateway, in
+   Docker, reaches it at `opc.tcp://host.docker.internal:4870/UA/PlantSim`.
 2. `TENANT_HELPER=<path to the MES app's seed/tenant.cjs> node wire-tenant.cjs` is a dry run; adding `--apply` with `ECOAT_ALLOW_TENANT_WRITES=1` creates the device `ecoatSimOpcua`, the gateway link `plant-sim-gateway.ecoatSimOpcua` and 130 subscriptions `ps.<unit>.<module>.<signal>` in the tenant. Dry run by default.
 3. Edge mapping rules (state to equipment state history, and so on) come after that, through the Edge Mapping screens.
 

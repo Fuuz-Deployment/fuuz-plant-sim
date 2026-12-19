@@ -2,7 +2,7 @@
  * fuuz-wire-bms.mjs: the Fuuz device and subscriptions for the building management system simulator
  * (apps/bms-building), appended to fuuz-wire.mjs's DEVICES (same shape as fuuz-wire-factories.mjs).
  *
- * One modbusTCP device on the controller's fixed plant-floor address (the installer's compose uses the same one),
+ * One modbusTCP device on the controller's host port on this computer (host.docker.internal:5611, from the gateway),
  * and one subscription per register block of the README's point map. 32-bit values are high word first (ABCD):
  * the gateway passes the raw words (swapEndianness false) and the dashboards decode them.
  */
@@ -23,7 +23,7 @@ export const BMS_BLOCKS = [
 export const bmsDevices = sub => [
   {
     id: 'simsBmsModbus', name: 'sims: ACME Columbus Building 1 BMS (building automation controller, Modbus TCP)', driver: 'modbusTCP', uiPort: 7111,
-    configuration: { host: '172.30.0.111', port: 502, scanRateSeconds: 1 },
+    configuration: { host: 'host.docker.internal', port: 5611, scanRateSeconds: 1 },
     async subscriptions() {
       return BMS_BLOCKS.map(([key, registerType, address, length, d]) => ({ t: { id: key }, row: sub(this.id, key, `${registerType} ${address}+${length}`, 'modbusValues', { address, length, registerType, swapEndianness: false, storeAndForward: false, continuousValues: true }, d) }));
     }

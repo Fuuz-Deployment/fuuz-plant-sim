@@ -32,7 +32,7 @@ async function runSample(id, payload = {}, { unreachable = false } = {}) {
     assert.equal(deviceId, SOAP_DEVICE);
     assert.equal(functionId, 'HTTPRequest');
     calls.push(request.data.match(/<urn:([A-Z_0-9]+)/)[1]);
-    if (unreachable) { return { error: { message: 'connect ECONNREFUSED 172.30.0.121:8000' } }; }
+    if (unreachable) { return { error: { message: 'connect ECONNREFUSED host.docker.internal:8121' } }; }
     const r = await fetch(new URL(request.path, t.base).href, { method: request.type, headers: { ...dev.configuration.headers, ...request.headers }, body: request.data });
     const sc = r.headers.get('set-cookie');
     const res = { statusCode: r.status, headers: sc ? { 'set-cookie': [sc] } : {}, body: await r.text() };

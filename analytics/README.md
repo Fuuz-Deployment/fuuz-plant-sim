@@ -41,7 +41,7 @@ the newest signal_raw time) · `SCHEDULE_SEC` 300 (0 = off) · `MAX_CHUNK_MIN` 6
 watermark when a stream has none; default now − 1 h) · `FAST_CATCHUP=1` (drain back-to-back) ·
 `SINK_FILE` · `NETCTL_URL` (http://gateway:4860; empty = no WAN probe) · `FACTS_FORWARD_RATE` 50 rows/s ·
 `FACTS_EVERY_SEC` 10 (0 = off) · `QDB_VOLUME` /qdb. Always `TZ=UTC`. Docker: `docker/Dockerfile.harness`
-(sets `SIM_URL=http://plant-sim:4851`, `SINK_FILE=/data/sink.jsonl`; compose mounts the QuestDB volume
+(sets `SIM_URL=http://host.docker.internal:4851`, the engine on this computer, `SINK_FILE=/data/sink.jsonl`; compose mounts the QuestDB volume
 read-only at `/qdb`).
 
 ## Edge store monitoring and the offline model (contract v1.3)

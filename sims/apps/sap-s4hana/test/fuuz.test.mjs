@@ -25,7 +25,7 @@ async function run(id, input, opts = {}) {
 test('the package: one HTTP Client device on the gateway, nine work flows, 14 samples and the suite', () => {
   const p = build({ passwd: 'x' });
   assert.deepEqual(p.devices.map(d => [d.id, d.deviceDriverId]), [['simsSapS4', 'HTTPClient']]);
-  assert.equal(p.devices[0].configuration.baseUrl, 'http://172.30.0.123:8000');
+  assert.equal(p.devices[0].configuration.baseUrl, 'http://host.docker.internal:8123');
   assert.equal(p.devices[0].configuration.headers.Authorization, 'Basic ' + Buffer.from('RFC_FUUZ:x').toString('base64'));
   assert.deepEqual(p.links, [{ id: 'sims-gateway.simsSapS4', deviceGatewayId: 'sims-gateway', deviceId: 'simsSapS4' }]);
   assert.equal(p.flows.length, Object.keys(WORK).length + 14 + 1);
@@ -126,7 +126,7 @@ test('EWM: create and confirm in one flow, confirm with DIFF, pick a delivery an
 
 test('SAP not reachable or logon refused: the flow throws, the catch path answers ok false', async () => {
   const u = await run('simsSapS4OrderList', {}, { unreachable: true });
-  assert.match(u.thrown, /ECONNREFUSED 172\.30\.0\.123:8000/);
+  assert.match(u.thrown, /ECONNREFUSED host\.docker\.internal:8123/);
   assert.deepEqual({ ...u.out }, { ok: false, error: u.thrown });
   const e = jsonata(transformOf('simsSapS4Stock'));
   e.registerFunction('executeDeviceFunction', httpClientDevice(t, device('wrong-password')));

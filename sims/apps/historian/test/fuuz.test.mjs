@@ -12,7 +12,7 @@ import { stubBackend } from '../../../.sims/historian/test/lib.mjs';
 test('the package: one HTTP Client device on the gateway and six System flows', () => {
   const p = build({ passwd: 'quest' });
   assert.deepEqual(p.devices.map(d => [d.id, d.deviceDriverId]), [['simsHistorian', 'HTTPClient']]);
-  assert.equal(p.devices[0].configuration.baseUrl, 'http://172.30.0.124:9000');
+  assert.equal(p.devices[0].configuration.baseUrl, 'http://host.docker.internal:9124');
   assert.equal(p.devices[0].configuration.headers.Authorization, 'Basic ' + Buffer.from('admin:quest').toString('base64'));
   assert.deepEqual(p.links, [{ id: 'sims-gateway.simsHistorian', deviceGatewayId: 'sims-gateway', deviceId: 'simsHistorian' }]);
   assert.deepEqual(p.flows.map(f => f.id), Object.keys(WORK));

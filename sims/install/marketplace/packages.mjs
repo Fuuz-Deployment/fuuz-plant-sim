@@ -2,8 +2,8 @@
 /* One Fuuz Marketplace listing per simulator Fuuz package: Part 2 of each simulator (Scott, 2026-12-12).
  *
  * Every simulator has two listings:
- *   Part 1, the simulator:    Fuuz-Deployment/factory-sim-<slug>   its own repo, source, image and release (the suite's
- *                                                                  launch panel and installers install it from there)
+ *   Part 1, the simulator:    Fuuz-Deployment/factory-sim-<slug>   its own repo, source and release (the fuuz-sim app
+ *                                                                  runs it on the user's computer)
  *   Part 2, its Fuuz package: Fuuz-Deployment/factory-pkg-<slug>   written by this script, published by the suite's
  *                                                                  release workflow ("Publish each package's marketplace repo")
  *
@@ -124,26 +124,28 @@ for (const p of packages) {
   fs.writeFileSync(path.join(dir, 'README.md'), `# ${name}
 
 **Part 2 of 2: the Fuuz package.** It installs into your Fuuz tenant and connects it to the **${p.title}**
-simulator (\`${p.sim}\`), which is [Part 1, ${simName}](${MARKET}${simListing}) and runs in Docker on your own computer.
+simulator (\`${p.sim}\`), which is [Part 1, ${simName}](${MARKET}${simListing}) and runs on your computer in the fuuz-sim
+app (Windows, macOS, Linux).
 
 ${row.what}. ${row.why}.
 
-The package adds ${listList(inside)} to your tenant, bound to the device gateway the
-[Factory Simulation Suite](${MARKET}factory-simulation-suite) installs and pairs as \`sims-gateway\`.
+The package adds ${listList(inside)} to your tenant, bound to the Fuuz device gateway (sims-gateway) of the
+[Factory Simulation Suite](${MARKET}factory-simulation-suite), which runs in Docker next to the simulator and reaches it
+on your computer's ports.
 
 ## Install
 
-1. Install the Factory Simulation Suite once ([how](${SUITE}#install)): its installer for Windows, macOS or Linux sets up
-   Docker, the launch panel and the shared Fuuz device gateway.
-2. Install the simulator, [${simName}](${MARKET}${simListing}): in the launch panel at http://localhost:7990 click
-   **Install** on it, or pick it in the installer's list.
+1. Start the Factory Simulation Suite's shared Fuuz device gateway once ([how](${SUITE}#install)): one compose file in
+   Docker.
+2. Run the simulator, [${simName}](${MARKET}${simListing}), in the fuuz-sim app: pick it in the setup wizard and turn
+   it on in the dashboard.
 3. Pair the gateway once: open http://localhost:5990, sign in with your Fuuz email, password and domain, pick your
    tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as \`sims-gateway\`.
 4. Install this package into the same tenant from the Fuuz Marketplace, or import
    [${pkgFile}](${encodeURI(pkgFile)}) from this repo.
 ${p.note ? `5. ${p.note}
-6` : '5'}. ${lastStep} The simulator's own page (from the launch panel) walks
-   through the same steps under **Connect to Fuuz**.
+6` : '5'}. ${lastStep} The simulator's own page (from the fuuz-sim dashboard)
+   walks through the same steps under **Connect to Fuuz**.
 
 ## What's inside
 
@@ -175,15 +177,15 @@ and training, not for production use.
       categories: ['Manufacturing'],
       mainImage: { file: 'images/main.png', alt: `${name}: the Fuuz package for the ${p.title} simulator` },
       description: [
-        cut(`Part 2 of 2. This Fuuz package connects your tenant to the ${p.title} simulator, which is Part 1 (the ${simName} listing) and runs in Docker on your own computer. It adds ${listList(inside)}, bound to the device gateway the Factory Simulation Suite installs and pairs as sims-gateway.`, 700),
+        cut(`Part 2 of 2. This Fuuz package connects your tenant to the ${p.title} simulator, which is Part 1 (the ${simName} listing) and runs on your computer in the fuuz-sim app (Windows, macOS, Linux). It adds ${listList(inside)}, bound to the Factory Simulation Suite's Fuuz device gateway (sims-gateway), which reaches the simulator on your computer's ports.`, 700),
         cut(`The simulator: ${row.what.charAt(0).toLowerCase() + row.what.slice(1)}. Use it for ${row.why.charAt(0).toLowerCase() + row.why.slice(1)}.`, 700),
-        'Order of install: the Factory Simulation Suite once (installer, launch panel, gateway), then the simulator from the launch panel, pair the gateway with your tenant once, then this package into the same tenant.',
+        'Order of install: the Factory Simulation Suite\'s gateway once (Docker), the simulator in the fuuz-sim app, pair the gateway with your tenant once, then this package into the same tenant.',
       ],
       highlights: [
         { title: 'Ready-made devices on sims-gateway', body: cut(`${listList(inside)}, already pointed at the simulator's ports on the suite's device gateway.`, 200) },
         p.highlight ? p.highlight : hasDash ? { title: 'A live dashboard', body: cut(`${dash}: the simulator's values, states and alarms streaming into Fuuz as soon as the package is installed.`, 200) }
           : { title: 'Flows to call', body: cut(`${plural(flows, 'System flow')} you call from your own flows, screens or the API, the same calls a real system answers.`, 200) },
-        { title: 'Part 2 of 2', body: cut(`Needs Part 1, the ${simName} simulator, running on a computer with the Factory Simulation Suite.`, 200) },
+        { title: 'Part 2 of 2', body: cut(`Needs Part 1, the ${simName} simulator, running in the fuuz-sim app next to the Factory Simulation Suite's gateway.`, 200) },
       ],
       screenshots: [],
     },
@@ -197,18 +199,18 @@ and training, not for production use.
     },
     install: {
       prerequisites: [
-        cut(`Part 1, the ${simName} simulator, installed from the Factory Simulation Suite's launch panel or installer`, 160),
+        cut(`Part 1, the ${simName} simulator, running in the fuuz-sim app`, 160),
         'The suite\'s Fuuz device gateway paired with this tenant as sims-gateway (http://localhost:5990, one tenant per gateway)',
         'A Fuuz role that allows installing packages',
       ],
       steps: [
-        { text: `Install the Factory Simulation Suite once (${SUITE}#install), then install the ${simName} simulator from its launch panel at http://localhost:7990.`, image: '' },
+        { text: `Start the Factory Simulation Suite's gateway once (${SUITE}#install), then turn on the ${simName} simulator in the fuuz-sim app.`, image: '' },
         { text: 'Open the gateway at http://localhost:5990, sign in with your Fuuz email, password and domain, pick this tenant and click Create/Log in user. It pairs as sims-gateway.', image: '' },
         { text: `Install this package (${pkgFile}) into the same tenant.`, image: '' },
         ...(p.note ? [{ text: cut(p.note.replace(/\*\*/g, '').replace(/`/g, ''), 300), image: '' }] : []),
         { text: cut(lastStep.replace(/\*\*/g, ''), 300), image: '' },
       ],
-      after: cut(`In Fuuz, Development > Edge Gateway > Gateways shows sims-gateway with Status Ok, and the package's devices start streaming. ${dash} shows live values. The simulator's own page (launch panel, http://localhost:7990) lists the same steps under Connect to Fuuz.`, 600),
+      after: cut(`In Fuuz, Development > Edge Gateway > Gateways shows sims-gateway with Status Ok, and the package's devices start streaming. ${dash} shows live values. The simulator's own page (from the fuuz-sim dashboard) lists the same steps under Connect to Fuuz.`, 600),
     },
   };
   fs.writeFileSync(path.join(dir, 'marketplace', 'listing.json'), JSON.stringify(listing, null, 2) + '\n');

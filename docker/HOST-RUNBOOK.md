@@ -17,21 +17,29 @@ what you see for each.
 ```bash
 cp .env.example .env
 ```
-In `.env`, set `SIM_EXTRA_HOSTS` to the PC's Tailscale names, so OPC UA clients on the tailnet accept
-the endpoint the server advertises:
+Leave it at its defaults.
+
+The engine runs on the PC itself, not in this stack: in the fuuz-sim app, or from source (Node 22):
+```bash
+cd ../sim && npm ci
+STATE_FILE=./plant.json DEFAULT_PLANT=steel-processing npm start     # OPC UA :4850, control API :4851
 ```
-SIM_EXTRA_HOSTS=<pc-name>.<tailnet>.ts.net,<pc-name>,100.x.y.z
+For OPC UA clients on the tailnet, start it with `OPCUA_ALT_HOSTS` set to its default list plus the PC's Tailscale
+names, so they accept the endpoint the server advertises:
 ```
-Leave everything else at its default. The default plant is `steel-processing`, size `S` (RF01, RF02,
-CTL01, SL01, about 211 tags), at real time (factor 1), seed 20261004.
+OPCUA_ALT_HOSTS=plant-sim,localhost,127.0.0.1,host.docker.internal,<pc-name>.<tailnet>.ts.net,<pc-name>,100.x.y.z
+```
+`QDB_HTTP=http://localhost:9000` sends sim_truth and backfill to this stack's QuestDB. The default plant is
+`steel-processing`, size `S` (RF01, RF02, CTL01, SL01, about 211 tags), at real time (factor 1), seed 20261004.
 
 ## 2. Build and start the local stack (no Fuuz)
 ```bash
 docker compose --profile local-collect up -d --build
 docker compose ps
 ```
-This starts: `plant-sim` (OPC UA + control API), `questdb`, `ui` (console), `harness` (analytics + edge store monitoring), and `collector`
-(OPC UA → QuestDB, standing in for the gateway until the edge flows exist).
+This starts `questdb`, `ui` (console), `harness` (analytics + edge store monitoring), and `collector`
+(OPC UA → QuestDB, standing in for the gateway until the edge flows exist). They reach the engine on the PC at
+`host.docker.internal:4850` / `:4851`.
 
 Verify:
 | Check | Expect |
@@ -51,7 +59,7 @@ curl http://localhost:4851/backfill/<jobId>
 ## 3. Tailscale
 Every port is published on all interfaces, so tailnet peers reach the PC directly:
 - console `http://<pc-name>:8085`, sim API `http://<pc-name>:4851`
-- OPC UA `opc.tcp://<pc-name>.<tailnet>.ts.net:4850/UA/PlantSim` (works only with `SIM_EXTRA_HOSTS` set)
+- OPC UA `opc.tcp://<pc-name>.<tailnet>.ts.net:4850/UA/PlantSim` (works only with those names in `OPCUA_ALT_HOSTS`)
 - QuestDB `http://<pc-name>:9000`, PG `<pc-name>:8812`
 
 If a peer cannot connect, allow the ports inbound on the Tailscale interface in the Windows firewall.
@@ -160,7 +168,7 @@ Check it after `POST /wan {"state":"down"}`:
 - the gateway UI shows it disconnected within a minute;
 - from netctl, which shares the gateway's network,
   `docker compose exec netctl curl -sk --max-time 5 https://api.<fuuz-host>.mfgx.localhost/health`
-  fails, while `curl -s http://plant-sim:4851/health` still answers.
+  fails, while `curl -s http://host.docker.internal:4851/health` (the engine on the PC) still answers.
 
 1. Create the state folders, and the proxy's CA and cert:
    ```bash
@@ -208,16 +216,16 @@ Check it after `POST /wan {"state":"down"}`:
 **Stop after pairing.** Devices, subscriptions A/B, models and flows are Phase F steps. Each has its
 own approval, and the runbook for them (`edge/DEPLOY.md`) is still being written. If Craig wants
 first light now, these are **read-only** checks once he approves creating two devices:
-- `plantSimOpcua`: OPCUA Client, endpoint `opc.tcp://plant-sim:4850/UA/PlantSim`, security None,
+- `plantSimOpcua`: OPCUA Client, endpoint `opc.tcp://host.docker.internal:4850/UA/PlantSim`, security None,
   anonymous. Browse `ENT-ACME/SITE-DETROIT/AREA-ROLLFORM`.
 - `plantSimQuestdb`: QuestDB, server `questdb`, ilpPort 9000, pgPort 8812, user `admin`, password
   `quest`, TLS off. Run its `status` function.
 
 ## 5. Day to day
 ```bash
-docker compose --profile local-collect --profile gateway logs -f plant-sim collector
+docker compose --profile local-collect --profile gateway logs -f collector
 docker compose --profile local-collect --profile gateway down        # stop, keep data
-docker compose --profile local-collect --profile gateway down -v     # stop and WIPE QuestDB + sim state
+docker compose --profile local-collect --profile gateway down -v     # stop and WIPE QuestDB
 ```
 - To change plant type, use the console's Plant tab, or `POST /plant`. After a swap, gateway
   subscriptions must be re-pointed (the tag lists change).

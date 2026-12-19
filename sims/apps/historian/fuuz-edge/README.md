@@ -116,7 +116,7 @@ device, then stores the batches with the store flow's two upserts, and answers:
 | `ingest.port` | `5744` | the gateway's HTTP Server port (MTConnect 5741, i3X 5743, AI pod 5742) |
 | `volumeWindows` | `288` | default window count for `simsEdgeAggregateVolume` |
 
-The rate and tag count are settings of the `historian-hf` container (`HISTORIAN_HF_ASSETS`, `HISTORIAN_HF_RATE_HZ`,
+The rate and tag count are settings of the historian's `historian-hf` feeder (`HISTORIAN_HF_ASSETS`, `HISTORIAN_HF_RATE_HZ`,
 `HISTORIAN_HF_TTL_HOURS`), not of the package.
 
 ## Install
@@ -136,8 +136,8 @@ To create the records in a tenant without a `.fuuz` file, for example in a train
 3. In Package Builder, open **Plant Sim Edge Aggregation**, lint it, then choose **Download as .fuuz File**.
 
 **Prerequisites in the target tenant:**
-- A device gateway with id `sims-gateway` (or retargeted with `SIMS_GATEWAY`) on `plant-floor`.
-- The historian running with its `historian-hf` container.
+- A device gateway with id `sims-gateway` (or retargeted with `SIMS_GATEWAY`) that reaches the historian on this computer.
+- The historian running with its `historian-hf` feeder.
 - The gateway's image is never pinned: use `:latest`.
 
 ## The exercise

@@ -5,7 +5,7 @@
 > **Sibling dependencies (clone next to this repo, never copy in):**
 > - `csFuuz/fuuz-isa95-mes`: the **isa95-pure-mes** app. The simulator uses its Equipment codes (snapshot in `hierarchy/`), and `ecoat/` builds from its Process Configuration planner (`PROCESS_CONFIG_SRC`, see `ecoat/README.md`).
 > - The **mesIsa95** Fuuz tenant (self-hosted). Connection settings go in `docker/.env` (gitignored): `FUUZ_API_URL`, `FUUZ_TENANT`, `FUUZ_API_KEY`. The URLs in the docs are placeholders (`<fuuz-host>`, `<tailnet>`, `<pc-name>`).
-> - Docker (Desktop on Windows) to run the stack. Nothing here writes to the tenant unless you explicitly run the tools that do.
+> - Docker (Desktop on Windows) for the edge stack in `docker/` (QuestDB, console, harness, collector) and the Fuuz gateway; the engine itself runs on the host. Nothing here writes to the tenant unless you explicitly run the tools that do.
 > - `ecoat/` is the e-coat line OPC UA simulator, moved here from `isa95-pure-mes/screens/processConfiguration/plantsim`. Its `wire-tenant.cjs` is a dry run unless `--apply` and `ECOAT_ALLOW_TENANT_WRITES=1` are both given.
 
 A local plant simulator for the **isa95-pure-mes** app on **mesIsa95**. Pick a plant type and it
@@ -20,10 +20,25 @@ store-and-forward, and the rest every 5 minutes.
 - **Nothing goes to Fuuz until the local build is signed off.** `tools/pull-hierarchy.mjs` is
   read-only.
 
-## Run (host, docker)
+## Run
+The engine (`sim/`) runs on this computer, not in Docker. Users get it in the fuuz-sim app: the fuuz-sim installer
+(Factory Simulation Suite) for Windows, macOS and Linux runs it; pick it in the setup wizard and turn it on in the
+dashboard. The installer is not released yet.
+
+From source (Node 22 or later):
+```bash
+cd sim && npm ci
+STATE_FILE=./plant.json DEFAULT_PLANT=steel-processing npm start   # OPC UA :4850 (/UA/PlantSim), control API :4851
+```
+It reads `OPCUA_PORT` (4850), `CONTROL_PORT` (4851), `STATE_FILE` (the saved plant choice; set it, the default is
+`/data/plant.json`), `DEFAULT_PLANT`, `DEFAULT_SIZE` (S), `SEED`, `TIME_FACTOR` (1), `OPCUA_ALT_HOSTS` (extra host names
+the OPC UA endpoint advertises, comma list), `QDB_HTTP` (QuestDB's HTTP address, e.g. `http://localhost:9000`, for
+sim_truth and backfill) and `SIM_HOST_LABEL` / `SIM_HOST_DESCRIPTION` (the console's host banner).
+
+The edge stack around it stays in Docker and reaches the engine at `host.docker.internal`:
 ```bash
 cd docker && cp .env.example .env
-docker compose up -d                           # sim :4850/:4851, QuestDB :9000/:8812, console :8085, harness :4853
+docker compose up -d                           # QuestDB :9000/:8812, console :8085, harness :4853
 docker compose --profile local-collect up -d   # + local collector (OPC UA → QuestDB) while there is no gateway
 ```
 

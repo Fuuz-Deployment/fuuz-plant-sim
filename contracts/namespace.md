@@ -1,9 +1,10 @@
 # Namespace
 
 ## OPC UA
-- Endpoint: `opc.tcp://plant-sim:4850/UA/PlantSim` (from the host: `opc.tcp://localhost:4850/UA/PlantSim`).
-  Alternate hostnames: `plant-sim, localhost, 127.0.0.1, host.docker.internal`.
-- Security: None/None, anonymous. It is a lab simulator on a private compose network, and the point
+- Endpoint: `opc.tcp://localhost:4850/UA/PlantSim` on this computer; a Fuuz gateway in Docker uses
+  `opc.tcp://host.docker.internal:4850/UA/PlantSim`.
+  Alternate hostnames: `plant-sim, localhost, 127.0.0.1, host.docker.internal` (`OPCUA_ALT_HOSTS`).
+- Security: None/None, anonymous. It is a lab simulator on this computer, and the point
   is to exercise the gateway's OPC UA client, not certificates. This matches the ACE sim.
 - Namespace URI `urn:plant-sim`, which is index **1** on this server.
 - **Browse path** = the MES app's Equipment codes, from the Enterprise down:

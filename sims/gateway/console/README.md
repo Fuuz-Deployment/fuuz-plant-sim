@@ -40,7 +40,7 @@ ranges keeps flowing, so:
 
 | Keeps working | Dies |
 |---|---|
-| every simulator on the plant-floor network (172.30.0.0/24: OPC UA, Modbus, EtherNet/IP, MQTT, the historian) | the gateway's link to Fuuz (`api.<your-tenant>.fuuz.app`, and a proxied Fuuz) |
+| every simulator on this computer (`host.docker.internal`, a private address) and the broker on the plant-floor network (172.30.0.0/24) | the gateway's link to Fuuz (`api.<your-tenant>.fuuz.app`, and a proxied Fuuz) |
 | Docker's embedded DNS (127.0.0.11), so names still resolve | an **already open** cloud WebSocket: its outbound packets are dropped too |
 | the gateway UI on :5990 and the console on :4860 from this computer's browser (replies to inbound connections are allowed whatever their source) | any other public egress, IPv4 and IPv6 |
 

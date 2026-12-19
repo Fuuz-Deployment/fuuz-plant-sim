@@ -16,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 test('edge package: devices, subscription, flows and models', () => {
   const p = build({ passwd: 'quest' });
   assert.deepEqual(p.devices.map(d => [d.id, d.deviceDriverId]), [['simsEdgeHistorian', 'HTTPClient'], ['simsEdgeIngestServer', 'HTTPServer'], ['simsEdgeIngestClient', 'HTTPClient']]);
-  assert.equal(p.devices[0].configuration.baseUrl, 'http://172.30.0.124:9000');
+  assert.equal(p.devices[0].configuration.baseUrl, 'http://host.docker.internal:9124');
   assert.equal(p.devices[0].configuration.headers.Authorization, 'Basic ' + Buffer.from('admin:quest').toString('base64'));
   assert.equal(p.devices[1].configuration.port, 5744);
   assert.equal(p.devices[2].configuration.baseUrl, 'http://127.0.0.1:5744');

@@ -11,7 +11,7 @@ FROM node:22-alpine
 ENV NODE_ENV=production \
     TZ=UTC \
     PORT=4853 \
-    SIM_URL=http://plant-sim:4851 \
+    SIM_URL=http://host.docker.internal:4851 \
     SCHEDULE_SEC=300 \
     MAX_CHUNK_MIN=60 \
     SINK_FILE=/data/sink.jsonl \

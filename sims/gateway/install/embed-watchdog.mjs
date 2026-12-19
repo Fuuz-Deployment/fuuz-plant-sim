@@ -1,6 +1,6 @@
 /*
- * Copies watchdog.sh into docker-compose.yml (the init service's SIMS_WATCHDOG_SH), the one file the installer
- * downloads for the gateway stack. Run from sims/ after editing watchdog.sh:
+ * Copies watchdog.sh into docker-compose.yml (the init service's SIMS_WATCHDOG_SH), the one file users download
+ * for the gateway stack. Run from sims/ after editing watchdog.sh:
  *
  *   node gateway/install/embed-watchdog.mjs           rewrite the compose file
  *   node gateway/install/embed-watchdog.mjs --check   exit 1 if the compose file holds another version (the tests run this)

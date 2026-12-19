@@ -13,7 +13,7 @@
   "i3x": {
     "deviceId": "simsI3xLine3",
     "name": "sims: i3X packaging line (CESMII i3X 1.0, HTTP Client)",
-    "baseUrl": "http://172.30.0.71:8000",
+    "baseUrl": "http://host.docker.internal:8071",
     "apiPath": "/v1"
   },
   "elements": {

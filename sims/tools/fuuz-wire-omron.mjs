@@ -3,10 +3,10 @@
  * fuuz-wire.mjs's DEVICES (same shape as fuuz-wire-extra.mjs). Subscription ids are sims.<device>.<key>; the Modbus keys
  * are the ones fuuz/dashboards/extra.mjs (OMRON) decodes. Generated only: nothing here talks to a tenant by itself.
  *
- *   simsOmronNx102Modbus  modbusTCP    172.30.0.45:502   the flow wrapper's DM / W blocks (holding = D, coils = W bits)
- *   simsOmronNx102Opcua   opcuaClient  opc.tcp://172.30.0.45:4840/  Basic256Sha256 SignAndEncrypt + user name, as a real
+ *   simsOmronNx102Modbus  modbusTCP    host.docker.internal:5545  the flow wrapper's DM / W blocks (holding = D, coils = W bits)
+ *   simsOmronNx102Opcua   opcuaClient  opc.tcp://host.docker.internal:4945/ Basic256Sha256 SignAndEncrypt + user name, as a real
  *                                      NX102 at unit 1.68 requires (anonymous prohibited, None off)
- *   simsOmronCp2eModbus   modbusTCP    172.30.0.46:502   the CP2E persona (Modbus server FB, same map)
+ *   simsOmronCp2eModbus   modbusTCP    host.docker.internal:5546  the CP2E persona (Modbus server FB, same map)
  *
  * The NX102's OPC UA server allows 5 sessions and the gateway opens one per subscription, so the OPC UA
  * device gets 4 subscriptions; the process values come over Modbus in three block reads.
@@ -33,16 +33,16 @@ const modbusSubs = (sub, device, label) => OMRON_BLOCKS.map(([key, registerType,
 export const omronDevices = sub => [
   {
     id: 'simsOmronNx102Modbus', name: 'sims: Omron NX102-9000 flow wrapper (Modbus TCP server program)', driver: 'modbusTCP', uiPort: 7045,
-    description: 'Omron NX102-9000 flow wrapper simulator (sims/apps/omron-nx, 172.30.0.45:502), its Modbus TCP server program: holding registers = DM words D0-D117, coils = Work bits W0-W2; REAL and UDINT values lower word first.',
-    configuration: { host: '172.30.0.45', port: 502, scanRateSeconds: 1 },
+    description: 'Omron NX102-9000 flow wrapper simulator (sims/apps/omron-nx, host.docker.internal:5545), its Modbus TCP server program: holding registers = DM words D0-D117, coils = Work bits W0-W2; REAL and UDINT values lower word first.',
+    configuration: { host: 'host.docker.internal', port: 5545, scanRateSeconds: 1 },
     async subscriptions() { return modbusSubs(sub, this.id, 'NX102'); }
   },
   {
     id: 'simsOmronNx102Opcua', name: 'sims: Omron NX102-9000 flow wrapper (built-in OPC UA server)', driver: 'opcuaClient', uiPort: 7045,
-    description: 'The same NX102-9000 (sims/apps/omron-nx) through the CPU’s built-in OPC UA server, opc.tcp://172.30.0.45:4840/, Basic256Sha256 SignAndEncrypt with anonymous login: the alarm text and code, the controller mode and its error status.',
+    description: 'The same NX102-9000 (sims/apps/omron-nx) through the CPU’s built-in OPC UA server, opc.tcp://host.docker.internal:4945/, Basic256Sha256 SignAndEncrypt with anonymous login: the alarm text and code, the controller mode and its error status.',
     configuration: {
-      endpoint: 'opc.tcp://172.30.0.45:4840/', applicationName: 'FuuzDeviceGateway', securityMode: 'SignAndEncrypt', securityPolicy: 'Basic256Sha256',
-      userTokenType: 'Anonymous' /* no password in Fuuz: the plant-sim NX102 permits anonymous login (docker-compose OPCUA_ANONYMOUS) */
+      endpoint: 'opc.tcp://host.docker.internal:4945/', applicationName: 'FuuzDeviceGateway', securityMode: 'SignAndEncrypt', securityPolicy: 'Basic256Sha256',
+      userTokenType: 'Anonymous' /* no password in Fuuz: the plant-sim NX102 permits anonymous login (its OPCUA_ANONYMOUS setting) */
     },
     async subscriptions() {
       return OMRON_NODES.map(([key, nodeId, d]) => ({ t: { id: key },
@@ -51,8 +51,8 @@ export const omronDevices = sub => [
   },
   {
     id: 'simsOmronCp2eModbus', name: 'sims: Omron CP2E-N30DT-D flow wrapper (Modbus TCP server FB)', driver: 'modbusTCP', uiPort: 7046,
-    description: 'Omron CP2E-N30DT-D flow wrapper simulator (sims/apps/omron-nx, 172.30.0.46:502), its Modbus TCP server function block: the same DM / Work map as the NX102.',
-    configuration: { host: '172.30.0.46', port: 502, scanRateSeconds: 1 },
+    description: 'Omron CP2E-N30DT-D flow wrapper simulator (sims/apps/omron-nx, host.docker.internal:5546), its Modbus TCP server function block: the same DM / Work map as the NX102.',
+    configuration: { host: 'host.docker.internal', port: 5546, scanRateSeconds: 1 },
     async subscriptions() { return modbusSubs(sub, this.id, 'CP2E'); }
   }
 ];

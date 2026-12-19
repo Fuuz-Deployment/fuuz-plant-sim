@@ -3,7 +3,7 @@
   "id": "factory-simulation-suite",
   "name": "Factory Simulation Suite",
   "type": "tool",
-  "tagline": "The installer, launch panel and shared Fuuz gateway for the Factory Sim simulators: realistic plant machines and business systems in Docker on your computer.",
+  "tagline": "The shared Fuuz device gateway (sims-gateway) and MQTT broker, in Docker, for the Factory Sim simulators: realistic plant machines and business systems that run on your computer in the fuuz-sim app.",
   "categories": [
     "Manufacturing",
     "Developer tools"
@@ -22,7 +22,7 @@
     "edge": {
       "supported": true,
       "minVersion": "",
-      "notes": "Runs on any Windows, macOS or Linux computer with Docker; connects to Fuuz Cloud or On-premise through the Fuuz device gateway it installs"
+      "notes": "The simulators run on your computer in the fuuz-sim app (Windows, macOS, Linux); the Fuuz device gateway (sims-gateway) and the MQTT broker run in Docker next to them and connect to Fuuz Cloud or On-premise"
     }
   },
   "package": {

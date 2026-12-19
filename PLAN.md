@@ -62,8 +62,9 @@ the link is down. Local collection never stops, because edge flows run on the ga
 | Console UI | **8085** | ACE UI 8081, SigNoz 8080 |
 | **Fuuz gateway** | **5700-5750** | profile `gateway`. Port set in `.gatewaydata/appData/config.json`. ACE is 5500, parity-lab 5600. |
 
-**Networks:** `plant` is the compose default and holds the sim, QuestDB, UI and gateway. The gateway
-reaches `plant-sim:4850` and `questdb:9000` by name.
+**Networks:** `plant` is the compose default and holds QuestDB, the UI and the gateway. The engine runs on the
+host (the fuuz-sim app, or `sim/` from source), and the gateway reaches it at `host.docker.internal:4850`;
+it reaches `questdb:9000` by name.
 
 ## 3. Layout
 

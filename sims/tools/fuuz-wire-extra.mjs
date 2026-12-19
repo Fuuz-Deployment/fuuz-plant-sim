@@ -27,8 +27,8 @@ export const extraDevices = sub => [
      flow that answers the session (fuuz/drivers/open-protocol/flows.mjs); the results arrive as base64 chunks */
   {
     id: 'simsTorqueSt10', name: 'sims: Torque controller ST-10 (Open Protocol)', driver: 'tcpSocket', uiPort: 7101,
-    description: 'Open Protocol torque controller simulator TQ-ST10 (sims/apps/openprotocol-torque, 172.30.0.101:4545) on the standard TCP Socket driver. The Edge flow simsTorqueOpenProtocol answers the session (start, subscribe to results, acknowledge each one), simsTorqueKeepAlive writes every 10 s, and simsTorqueCommand sends commands (disable / enable the tool, select a parameter set, set a batch size). The results subscription carries every chunk as base64.',
-    configuration: handshakeDeviceConfig('172.30.0.101'),
+    description: 'Open Protocol torque controller simulator TQ-ST10 (sims/apps/openprotocol-torque, host.docker.internal:4545) on the standard TCP Socket driver. The Edge flow simsTorqueOpenProtocol answers the session (start, subscribe to results, acknowledge each one), simsTorqueKeepAlive writes every 10 s, and simsTorqueCommand sends commands (disable / enable the tool, select a parameter set, set a batch size). The results subscription carries every chunk as base64.',
+    configuration: handshakeDeviceConfig('host.docker.internal'),
     async subscriptions() {
       return [{ t: { id: 'results' }, row: sub(this.id, 'results', 'Tightening results', 'tcpSocketReceiveData', { storeAndForward: false, continuousValues: true },
         'Every chunk the controller sends (base64): MID 0061 tightening results, plus the session replies the dashboards skip') }];
@@ -36,7 +36,7 @@ export const extraDevices = sub => [
   },
   {
     id: 'simsS7Opcua', name: 'sims: Siemens S7-1516 line PLC (built-in OPC UA server)', driver: 'opcuaClient', uiPort: 7041,
-    configuration: { endpoint: 'opc.tcp://172.30.0.41:4840', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
+    configuration: { endpoint: 'opc.tcp://host.docker.internal:4941', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
     async subscriptions() {
       return S7_KEYS.map(key => S7_NODES.find(n => n.key === key)).map(n => ({ t: { id: n.key },
         /* name: the TIA symbol, e.g. "Line"."OEE"."OEE" (the dashboard tree splits it on '.') */
@@ -45,7 +45,7 @@ export const extraDevices = sub => [
   },
   {
     id: 'simsEnergyMsb1', name: 'sims: MSB-1 main incomer (Schneider Link150 + PowerLogic PM5560, Modbus TCP)', driver: 'modbusTCP', uiPort: 7065,
-    configuration: { host: '172.30.0.65', port: 502, scanRateSeconds: 2 },   /* static plant-floor IP; 2 s: the meters share a 19200-baud bus */
+    configuration: { host: 'host.docker.internal', port: 5565, scanRateSeconds: 2 },   /* 2 s: the meters share a 19200-baud bus */
     async subscriptions() {
       /* PM5560 register blocks (README "The meters"), wire address = register - 1, float32 high word first */
       return holding(sub, this.id, [
@@ -61,7 +61,7 @@ export const extraDevices = sub => [
   },
   {
     id: 'simsEnergyDrive', name: 'sims: Line 3 filler drive (ABB ACS880 + FENA-21, Modbus TCP)', driver: 'modbusTCP', uiPort: 7066,
-    configuration: { host: '172.30.0.66', port: 502, scanRateSeconds: 1 },
+    configuration: { host: 'host.docker.internal', port: 5566, scanRateSeconds: 1 },
     async subscriptions() {
       /* FENA-21, ABB Drives Enhanced profile (README "The drive"): FC3 only; keep reads on mapped registers */
       return holding(sub, this.id, [

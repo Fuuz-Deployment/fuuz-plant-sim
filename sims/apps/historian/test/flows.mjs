@@ -158,7 +158,7 @@ export function flowSuite(label, startBackend, { skip = false } = {}) {
     assert.match(r.thrown, /refused the logon \(HTTP 401\)/);
     assert.deepEqual({ ...r.out }, { ok: false, error: r.thrown });
     const u = await run('simsHistorianTags', {}, { unreachable: true });
-    assert.match(u.thrown, /ECONNREFUSED 172\.30\.0\.124:9000/);
+    assert.match(u.thrown, /ECONNREFUSED host\.docker\.internal:9124/);
   });
   return () => b;
 }

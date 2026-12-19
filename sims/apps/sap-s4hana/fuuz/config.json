@@ -14,7 +14,7 @@
     "id": "simsSapS4",
     "name": "sims: SAP S/4HANA S4H/100 (OData V2, HTTP Client)",
     "$comment": "baseUrl is the system's ICM HTTP(S) port. The Basic auth header is built from user and SAP_S4_PASSWORD when the package is built for a tenant; dist/ carries a placeholder.",
-    "baseUrl": "http://172.30.0.123:8000",
+    "baseUrl": "http://host.docker.internal:8123",
     "root": "/sap/opu/odata/sap/",
     "client": "100",
     "user": "RFC_FUUZ",

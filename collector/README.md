@@ -86,7 +86,7 @@ rows wait in the buffer.
   "service": "plant-sim-collector",
   "now": "2026-10-04T15:40:02.114Z", "startedAt": "…", "uptimeSec": 9,
   "opcua": {
-    "endpoint": "opc.tcp://plant-sim:4850/UA/PlantSim",
+    "endpoint": "opc.tcp://host.docker.internal:4850/UA/PlantSim",
     "connected": true, "reconnects": 0, "namespaceIndex": 1,
     "subscribedTags": 54,            // A tags + fact rings currently monitored
     "monitoredItems": 54, "badItems": 0,
@@ -95,7 +95,7 @@ rows wait in the buffer.
   },
   "plant": { "type": "steel-processing", "size": "S", "seed": 20261004, "appliedAt": "…" },   // null = no active plant
   "plantSwaps": 0,
-  "control": { "url": "http://plant-sim:4851", "up": true, "lastError": null, "lastPollAt": "…" },
+  "control": { "url": "http://host.docker.internal:4851", "up": true, "lastError": null, "lastPollAt": "…" },
   "questdb": {
     "url": "http://questdb:9000",
     "up": true,                       // null until the first write attempt
