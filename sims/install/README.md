@@ -158,7 +158,11 @@ Put each simulator's export in `install/packages/` as `<name>@<version>.fuuz` (t
 for `sims-gateway`); `marketplace/packages.mjs` publishes the highest version of each to its `factory-pkg-<slug>` repo
 when the suite releases. Run a new export through `fuuz/subscriptions-via-flow.mjs` before putting it here (see "Known
 issue: the installer rejects a second package" in [../fuuz/README.md](../fuuz/README.md)). Their devices must reach the
-simulators at `host.docker.internal:<host port>`, as the simulators' own repos ship them: the packages here are older
-exports until each simulator's new version is copied in. SAP ECC, SAP S/4HANA and Labels have no package file yet.
+simulators at `host.docker.internal:<host port>` (the EtherNet/IP PLCs at their own fixed addresses, above), and the
+files here are the same packages the simulators' own repos ship at the root: Food Plant 1.3.5; MES, FANUC Robot, MQTT
+Factory 1.3.4; ControlLogix 1.3.3; Aerospace, Cheese, Distillery, Auto Assembly, Energy, Siemens S7 1.1.4; AMR Fleet,
+MTConnect CNCs 1.2.5; AI Data Center, i3X Packaging 1.1.5; Building Management, Omron 1.0.3; Torque, Coil Line, E-coat
+Line 1.0.2; Historian 0.2.0 (from factory-pkg-historian). The ones with device subscriptions create them with their
+package flow. SAP ECC, SAP S/4HANA and Labels have no package file yet.
 Don't ship `retarget-gateway.mjs` copies of older exports: they carry older copies of the shared dashboard flows, which
 would replace the newer ones in a tenant that installed a later package.
