@@ -13,7 +13,7 @@ export const amrDevices = sub => [
   {
     /* the fleet manager's REST API, for the dashboard's mission requests (flow simsAmrMissionRequest); no subscriptions */
     id: 'simsAmrFleetRest', name: 'sims: ACME Columbus DC fleet manager REST API (HTTP Client)', driver: 'HTTPClient', uiPort: 7053,
-    configuration: { baseUrl: 'http://172.30.0.53:8090', headers: { Accept: 'application/json', 'Content-Type': 'application/json' } },
+    configuration: { baseUrl: 'http://host.docker.internal:8053', headers: { Accept: 'application/json', 'Content-Type': 'application/json' } },
     async subscriptions() { return []; }
   },
   {

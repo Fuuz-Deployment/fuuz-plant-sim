@@ -137,7 +137,7 @@ export function design(gateway = DEV.gateway) {
   add('hdr', node('Container', box({ alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: false, margin: 8, width: 'auto' }), 'Header', 'page', ['hdrText', 'updated'], true));
   add('hdrText', node('Container', box({ flexDirection: 'column', flexWrap: false, gap: '2px', flexGrow: true, width: 'auto' }), 'HeaderText', 'hdr', ['title', 'sub'], true));
   add('title', node('DisplayText', fixedText('title', '## Packaging Line · ControlLogix 1756-L83E'), 'Title', 'hdrText'));
-  add('sub', node('DisplayText', fixedText('sub', `EtherNet/IP · ethernetIpPlc · slot 0 · 172.30.0.31 · gateway ${gateway}`, { fontSize: 'body2' }), 'Subtitle', 'hdrText'));
+  add('sub', node('DisplayText', fixedText('sub', `EtherNet/IP · ethernetIpPlc · slot 0 · host.docker.internal · gateway ${gateway}`, { fontSize: 'body2' }), 'Subtitle', 'hdrText'));
   add('updated', node('DisplayText', text('LAST UPDATE', 'lastUpdate', { width: '120px', fontSize: 'body1' }), 'LastUpdate', 'hdr'));
 
   /* KPI tiles: equal width, wrap on narrow screens */

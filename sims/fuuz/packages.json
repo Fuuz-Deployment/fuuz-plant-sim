@@ -60,7 +60,7 @@
       "name": "Plant Sim ControlLogix EtherNet-IP",
       "version": "1.3.2",
       "versionNotes": "1.3.2: the device subscriptions are created by the package's simsLogixSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.1: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). Also: two scan groups on the PLC (simsLogixL83e at 1 s, simsLogixL83eSlow at 10 s for Line.SpeedSP and Recipe.Name); the shared sims-gateway; and a native dashboard screen (route /simsLogix/plantSimControlLogixNative) with three tabs: the HTML dashboard, a native canvas tab (KPI tiles, speed and performance gauges, speed vs set point and good count trends with throughput, line state timeline, tag table; fed by the simsLogixLive screen flow, no page-side tokens) and the Event Console. The Plant Simulators policy covers the new screen and its simsLogixRead flow. 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
-      "description": "Allen-Bradley ControlLogix 1756-L83E (sims/apps/enip-logix) as two ethernetIpPlc devices on one PLC (static plant-floor IP 172.30.0.31, slot 0): simsLogixL83e scans 6 tags every 1 s, simsLogixL83eSlow scans the set point and recipe every 10 s. The gateway reads each device’s tags as one group per scan and publishes only changes.",
+      "description": "Allen-Bradley ControlLogix 1756-L83E (sims/apps/enip-logix) as two ethernetIpPlc devices on one PLC (host.docker.internal, slot 0): simsLogixL83e scans 6 tags every 1 s, simsLogixL83eSlow scans the set point and recipe every 10 s. The gateway reads each device’s tags as one group per scan and publishes only changes.",
       "tags": [
         "ethernet-ip",
         "logix",
@@ -184,7 +184,7 @@
       "id": "simsCheese",
       "name": "Plant Sim Cheese Plant",
       "version": "1.1.3",
-      "description": "Cheddar and mozzarella plant on a ControlLogix 1756-L85E over EtherNet-IP (sims/apps/enip-cheese): the ethernetIpPlc device (static plant-floor IP 172.30.0.92, slot 0) and 18 tag subscriptions across reception, HTST, vats, cheddaring, brine, ripening and packaging.",
+      "description": "Cheddar and mozzarella plant on a ControlLogix 1756-L85E over EtherNet-IP (sims/apps/enip-cheese): the ethernetIpPlc device (host.docker.internal, slot 0) and 18 tag subscriptions across reception, HTST, vats, cheddaring, brine, ripening and packaging.",
       "tags": [
         "ethernetip",
         "food",
@@ -241,7 +241,7 @@
       "id": "simsAutoPlant",
       "name": "Plant Sim Auto Assembly Plant",
       "version": "1.1.3",
-      "description": "Automotive OEM vehicle assembly plant over MQTT (sims/apps/mqtt-auto-plant): the mqttClient device on its own broker (auto-broker) and 2 topic subscriptions, UNS JSON and Sparkplug B, across press, body, paint, general assembly with andon, end-of-line test and OEE.",
+      "description": "Automotive OEM vehicle assembly plant over MQTT (sims/apps/mqtt-auto-plant): the mqttClient device on the shared broker (mqtt-broker:1883) and 2 topic subscriptions, UNS JSON and Sparkplug B, across press, body, paint, general assembly with andon, end-of-line test and OEE.",
       "tags": [
         "mqtt",
         "sparkplug",
@@ -410,7 +410,7 @@
       "name": "Plant Sim Torque Station (Open Protocol)",
       "version": "1.0.1",
       "versionNotes": "1.0.1: the device subscriptions are created by the package's simsTorqueSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.0: first release. The torque controller on the standard TCP Socket driver: the Open Protocol session, keep-alive and command flows, the results subscription and a live dashboard.",
-      "description": "Open Protocol torque controller (sims/apps/openprotocol-torque): the TCP Socket device simsTorqueSt10 at 172.30.0.101:4545 and its results subscription (every tightening, MID 0061, as base64 chunks). Three flows speak Open Protocol over the standard driver: simsTorqueOpenProtocol (Edge, the session: start, subscribe, acknowledge), simsTorqueKeepAlive (Edge, a write every 10 s) and simsTorqueCommand (System: disable / enable the tool, select a parameter set, set a batch size).",
+      "description": "Open Protocol torque controller (sims/apps/openprotocol-torque): the TCP Socket device simsTorqueSt10 at host.docker.internal:4545 and its results subscription (every tightening, MID 0061, as base64 chunks). Three flows speak Open Protocol over the standard driver: simsTorqueOpenProtocol (Edge, the session: start, subscribe, acknowledge), simsTorqueKeepAlive (Edge, a write every 10 s) and simsTorqueCommand (System: disable / enable the tool, select a parameter set, set a batch size).",
       "tags": [
         "open-protocol",
         "tcp",

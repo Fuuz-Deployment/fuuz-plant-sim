@@ -14,8 +14,8 @@
     "id": "simsSapEcc",
     "name": "sims: SAP ECC 6.0 EC1/100 (SAP RFC)",
     "$comment": "The logon a real ECC needs. ahost is the driver form's field; ashost is what node-rfc and the SAP NW RFC SDK read (the driver passes the whole configuration through), so both are set. passwd: SAP_ECC_RFC_PASSWORD at install time, else the simulator preset's.",
-    "ashost": "172.30.0.121",
-    "sysnr": "00",
+    "ashost": "host.docker.internal",
+    "sysnr": "21",
     "client": "100",
     "user": "RFC_FUUZ",
     "lang": "EN",
@@ -41,7 +41,7 @@
     "$comment": "HTTP variant: RFC over SOAP through an HTTP Client device. baseUrl is the ECC's ICM HTTP(S) port; the Basic auth header is built at install from device.user and SAP_ECC_RFC_PASSWORD.",
     "deviceId": "simsSapEccSoap",
     "name": "sims: SAP ECC 6.0 EC1/100 (RFC over SOAP, HTTP Client)",
-    "baseUrl": "http://172.30.0.121:8000",
+    "baseUrl": "http://host.docker.internal:8121",
     "path": "/sap/bc/soap/rfc"
   }
 }

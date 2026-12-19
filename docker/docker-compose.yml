@@ -1,10 +1,13 @@
-# plant-sim — local plant simulator + edge store + (later) Fuuz gateway for mesIsa95.
+# plant-sim: the edge stack around the plant engine (QuestDB, console, analytics harness, local collector) and the
+# Fuuz gateway for mesIsa95. The engine itself (sim/) runs on this computer, not here: the fuuz-sim app, or from
+# source (`cd sim && npm ci && npm start`, OPC UA :4850, control API :4851). Every service here reaches it at
+# host.docker.internal.
 #
 # A NEW compose project, deliberately separate from `ace` (external/ace-engine/docker): own ports,
 # own networks, own volumes, so both stacks run side by side. Port map: ../PLAN.md § 2.
 #
 #   cp .env.example .env
-#   docker compose up -d --build                      # sim + QuestDB + console + analytics harness
+#   docker compose up -d --build                      # QuestDB + console + analytics harness
 #   docker compose --profile local-collect up -d      # + local collector (OPC UA -> QuestDB, no Fuuz needed)
 #   docker compose --profile gateway up -d            # + Fuuz gateway + netctl (pairs to mesIsa95)
 # Exact host steps, Tailscale and gateway pairing: HOST-RUNBOOK.md (this folder).
@@ -13,41 +16,12 @@
 # dedup keys make it harmless, but it doubles ingest work and muddies the latency numbers.
 #
 # Service ownership (wave 1/2 agents fill in the Dockerfiles they own):
-#   plant-sim  → agent A (sim/)          questdb, collector, netctl → agent B
-#   ui         → agent C (ui/)           harness → agent F (analytics/)   gateway → agent G
+#   questdb, collector, netctl → agent B     ui → agent C (ui/)
+#   harness → agent F (analytics/)           gateway → agent G
 
 name: plant-sim
 
 services:
-  # ── the plant: OPC UA server + control API ────────────────────────────────────────────────
-  plant-sim:
-    build: { context: .., dockerfile: docker/Dockerfile.sim }
-    hostname: plant-sim
-    ports: ["4850:4850", "4851:4851"]
-    environment:
-      OPCUA_PORT: 4850
-      CONTROL_PORT: 4851
-      # OPC UA clients match the endpoint URL they are given; advertise every name a client may use.
-      # SIM_EXTRA_HOSTS adds e.g. the PC's Tailscale MagicDNS name and 100.x address (comma list).
-      OPCUA_ALT_HOSTS: plant-sim,localhost,127.0.0.1,host.docker.internal${SIM_EXTRA_HOSTS:+,${SIM_EXTRA_HOSTS}}
-      STATE_FILE: /data/plant.json
-      DEFAULT_PLANT: ${SIM_DEFAULT_PLANT:-steel-processing}
-      DEFAULT_SIZE: ${SIM_DEFAULT_SIZE:-S}
-      SEED: ${SIM_SEED:-20261004}
-      TIME_FACTOR: ${SIM_TIME_FACTOR:-1}
-      # backfill and sim_truth go straight to QuestDB over ILP-over-HTTP
-      QDB_HTTP: http://questdb:9000
-      # Host identity for the console's "LIVE SIMULATOR on <hardware>" banner (GET /host). The container
-      # cannot see the PC, so compose passes it in. The default label is the Docker host's own name
-      # (COMPUTERNAME on Windows, HOSTNAME where the shell exports it).
-      SIM_HOST_LABEL: ${SIM_HOST_LABEL:-}
-      SIM_HOST_DESCRIPTION: ${SIM_HOST_DESCRIPTION:-}
-      SIM_DOCKER_HOST: ${SIM_DOCKER_HOST:-${COMPUTERNAME:-${HOSTNAME:-}}}
-      SIM_DOCKER_VERSION: ${SIM_DOCKER_VERSION:-}
-    volumes: ["sim-data:/data"]
-    depends_on: { questdb: { condition: service_started } }
-    restart: unless-stopped
-
   # ── edge store ────────────────────────────────────────────────────────────────────────────
   questdb:
     image: questdb/questdb:10.0.1
@@ -90,11 +64,12 @@ services:
     build: { context: .., dockerfile: docker/Dockerfile.collector }
     ports: ["4852:4852"]
     environment:
-      OPCUA_ENDPOINT: opc.tcp://plant-sim:4850/UA/PlantSim
-      SIM_CONTROL: http://plant-sim:4851
+      OPCUA_ENDPOINT: opc.tcp://host.docker.internal:4850/UA/PlantSim
+      SIM_CONTROL: http://host.docker.internal:4851
       QDB_HTTP: http://questdb:9000
       CONTROL_PORT: 4852
-    depends_on: { plant-sim: { condition: service_started }, questdb: { condition: service_started } }
+    extra_hosts: ["host.docker.internal:host-gateway"]   # the engine on this computer
+    depends_on: { questdb: { condition: service_started } }
     restart: unless-stopped
 
   # ── analytics harness: runs exactly what the 5-min edge flow will run ─────────────────────
@@ -105,9 +80,11 @@ services:
       QDB_HTTP: http://questdb:9000
       QDB_PG: postgres://${QDB_USER:-admin}:${QDB_PASSWORD:-quest}@questdb:8812/qdb
       PORT: 4853
+      SIM_URL: http://host.docker.internal:4851   # the engine's control API on this computer
       # link state for the offline model: a WAN cut via netctl stops local forwarding too
       NETCTL_URL: http://gateway:4860
       FACTS_FORWARD_RATE: ${FACTS_FORWARD_RATE:-50}
+    extra_hosts: ["host.docker.internal:host-gateway"]
     # read-only view of QuestDB's volume, for disk use and headroom (statfs) in /ingest
     volumes: ["qdb-data:/qdb:ro", "harness-data:/data"]
     depends_on: { questdb: { condition: service_started } }
@@ -117,7 +94,7 @@ services:
   ui:
     build: { context: .., dockerfile: docker/Dockerfile.ui }
     ports: ["8085:8080"]   # ACE console is 8081, SigNoz 8080
-    depends_on: { plant-sim: { condition: service_started } }
+    extra_hosts: ["host.docker.internal:host-gateway"]   # nginx proxies /api/sim to the engine on this computer
     restart: unless-stopped
 
   # ── Fuuz API proxy (developer-box tenants) ───────────────────────────────────────────────
@@ -212,7 +189,6 @@ services:
     restart: unless-stopped
 
 volumes:
-  sim-data:
   qdb-data:
   harness-data:
   fuuz-proxy-data:

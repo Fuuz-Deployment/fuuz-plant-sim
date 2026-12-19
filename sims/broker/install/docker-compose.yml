@@ -1,12 +1,13 @@
-# The shared plant-floor MQTT broker: one Eclipse Mosquitto for the simulators that publish to `mqtt-broker`
-# (the MQTT factory and the AMR fleet). Images only, nothing to build. The installer (sims/install) downloads this
-# file and starts it with the first simulator that needs it:
+# The shared plant-floor MQTT broker: one Eclipse Mosquitto for the simulators that publish MQTT (the MQTT factory, the
+# AMR fleet and the auto assembly plant). Images only, nothing to build. Released as broker.compose.yml (sims/install/build.mjs):
 #
-#   docker compose -p fuuz-sims-broker up -d
+#   docker network create --subnet 172.30.0.0/24 plant-floor     (once, shared with the gateway)
+#   docker compose -p fuuz-sims-broker -f broker.compose.yml up -d
 #
-# Anonymous MQTT on 1883 and MQTT over websockets on 9001, at mqtt-broker / 172.30.0.51 on the plant-floor network,
-# where the Fuuz packages' MQTT devices connect. Retained messages persist in the broker-data volume.
-# (The automotive plant has its own broker, auto-broker, in its own compose.)
+# Anonymous MQTT on 1883 and MQTT over websockets on 9001. The simulators run on this computer (the fuuz-sim app) and
+# publish to mqtt://localhost:1883; the ports are published on 127.0.0.1 only (SIMS_BIND=0.0.0.0 opens them to the
+# network). The Fuuz packages' MQTT devices reach it from the gateway as mqtt-broker:1883 (172.30.0.51 on the
+# plant-floor network). Retained messages persist in the broker-data volume.
 
 name: fuuz-sims-broker
 

@@ -57,7 +57,7 @@ test('flow shapes: session and keep-alive are Edge flows on the gateway, the com
   const w = c.nodes.find(n => n.id === 'write').data;
   assert.equal(w.deviceIdTransform, '"dev1"'); assert.equal(w.functionIdTransform, '"tcpWrite"');
   assert.equal(keepAliveFlow().nodes.find(n => n.id === 'write').data.deviceIdTransform, JSON.stringify(OP_DEVICE));
-  assert.deepEqual(handshakeDeviceConfig('172.30.0.101'), { host: '172.30.0.101', port: 4545, dataFlowId: h.id, writeOnConnect: true });
+  assert.deepEqual(handshakeDeviceConfig('host.docker.internal'), { host: 'host.docker.internal', port: 4545, dataFlowId: h.id, writeOnConnect: true });
 });
 
 test('against the simulator: a driver-like client is started, subscribed, kept alive, commanded and receives a tightening', async t => {

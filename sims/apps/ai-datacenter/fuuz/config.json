@@ -10,8 +10,8 @@
     "icon": "sitemap",
     "description": "Equipment simulators from fuuz-plant-sim (sims/), installed by their Fuuz packages."
   },
-  "modbus": { "deviceId": "simsAidcModbus", "name": "sims: AI pod EPMS / BMS gateway (Modbus TCP)", "host": "ai-datacenter", "port": 502, "scanRateSeconds": 1 },
-  "prometheus": { "deviceId": "simsAidcPrometheus", "name": "sims: AI pod Prometheus (HTTP Client)", "baseUrl": "http://ai-datacenter:9090" },
+  "modbus": { "deviceId": "simsAidcModbus", "name": "sims: AI pod EPMS / BMS gateway (Modbus TCP)", "host": "host.docker.internal", "port": 5581, "scanRateSeconds": 1 },
+  "prometheus": { "deviceId": "simsAidcPrometheus", "name": "sims: AI pod Prometheus (HTTP Client)", "baseUrl": "http://host.docker.internal:9491" },
   "pollCron": "* * * * *",
   "pollEverySeconds": 5,
   "ingest": { "port": 5742, "path": "/aidc/gpu", "key": "gpu" },

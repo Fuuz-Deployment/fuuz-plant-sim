@@ -1,11 +1,11 @@
 # Runs on each pull request that touches sims/ and on every push to main. The same commands run locally from sims/:
 #   npm run fetch-sims all  once: each simulator's source at the release sources.json pins (into sims/.sims, not in git)
-#   npm run test:all        what the `test` job runs (gateway console, Fuuz packages, label app, panel, builders)
+#   npm run test:all        what the `test` job runs (gateway console, Fuuz packages, label app, builders)
 #   npm run conformance     what the `conformance` job runs (after `node conformance/setup.mjs` once)
 #
 # The simulators themselves live in their own repos (Fuuz-Deployment/factory-sim-*), which test them; here they are
-# fetched so the Fuuz packages, the panel and the conformance suite are tested against the released simulators.
-# test         Linux and Windows: the suite's installers, panel and Fuuz packages.
+# fetched so the Fuuz packages and the conformance suite are tested against the released simulators.
+# test         Linux and Windows: the gateway console, the Fuuz packages and the release builders.
 # conformance  Linux only: the sims against the specs, official schemas and test kits (Docker for the Sparkplug TCK
 #              and cppagent). Checks that need something missing skip with the reason; they never pass silently.
 # Both jobs end by checking that the tests left the working tree clean.
@@ -68,18 +68,8 @@ jobs:
         run: npm run test:apps
       - name: Plant Sim Labels app
         run: npm run test:labels
-      - name: Launch panel, launcher and compose policy
-        run: npm run test:portal
-      - name: Fuuz package and installer builders
+      - name: Fuuz package and release builders
         run: npm run check:builders
-      - name: Installer scripts parse (install.ps1 on Windows, install.sh on Linux)
-        shell: pwsh
-        run: |
-          if ($IsWindows) {
-            $errs = $null
-            [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/install/install.ps1", [ref]$null, [ref]$errs)
-            if ($errs) { $errs | ForEach-Object { Write-Host "::error file=sims/install/install.ps1,line=$($_.Extent.StartLineNumber)::$($_.Message)" }; exit 1 }
-          } else { bash -n install/install.sh; if ($LASTEXITCODE) { exit 1 } }
       - name: Tests leave the working tree clean
         shell: bash
         run: |

@@ -44,7 +44,7 @@ const SIZE = opt('--size', 'M');
 
 const DEVICE = 'plantSimOpcua';
 const LINK = `${GATEWAY}.${DEVICE}`;
-const ENDPOINT = 'opc.tcp://plant-sim:4850/UA/PlantSim';
+const ENDPOINT = 'opc.tcp://host.docker.internal:4850/UA/PlantSim';   /* the engine on this computer, from the gateway in Docker */
 
 /* ── tenant access ── */
 function tenant() {

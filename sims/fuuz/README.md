@@ -1,8 +1,10 @@
 # Fuuz packages for the simulators
 
 Each simulator that connects to Fuuz through a native gateway driver has its own Fuuz package. Install a package in
-any tenant whose device gateway (id `sims-gateway`) can reach that simulator on the `plant-floor` network, and the
-gateway starts reading it, with no other setup.
+any tenant whose device gateway (id `sims-gateway`) can reach that simulator, and the gateway starts reading it, with no
+other setup. The simulators run on the user's computer in the fuuz-sim app; the gateway runs in Docker next to them and
+reaches each one at `host.docker.internal:<its host port>`. MQTT devices go to the shared broker, `mqtt-broker:1883`, on
+the gateway's `plant-floor` network (the simulators publish to it at `mqtt://localhost:1883`).
 
 | Package | Simulator | Device (driver) | Subscriptions |
 |---|---|---|---|
@@ -12,30 +14,30 @@ gateway starts reading it, with no other setup.
 | `simsRobot`: Plant Sim FANUC Robot (Modbus TCP) | [modbus-fanuc-robot](https://github.com/Fuuz-Deployment/factory-sim-fanuc-robot-modbus-tcp) | `simsRobotModbus` (modbusTCP) | 6 register blocks |
 | `simsMqtt`: Plant Sim MQTT Factory | [mqtt-factory](https://github.com/Fuuz-Deployment/factory-sim-mqtt-factory) | `simsMqttFactory` (mqttClient) | 2 topics (UNS, Sparkplug B) |
 | `simsAerospace`: Plant Sim Aerospace Plant | [opcua-aerospace](https://github.com/Fuuz-Deployment/factory-sim-aerospace-plant) | `simsAerospaceOpcua` (opcuaClient) | 18 nodes |
-| `simsCheese`: Plant Sim Cheese Plant | [enip-cheese](https://github.com/Fuuz-Deployment/factory-sim-cheese-plant) | `simsCheeseLogix` (ethernetIpPlc, 172.30.0.92) | 18 tags |
+| `simsCheese`: Plant Sim Cheese Plant | [enip-cheese](https://github.com/Fuuz-Deployment/factory-sim-cheese-plant) | `simsCheeseLogix` (ethernetIpPlc, host.docker.internal) | 18 tags |
 | `simsDistillery`: Plant Sim Distillery | [modbus-distillery](https://github.com/Fuuz-Deployment/factory-sim-distillery) | `simsDistilleryModbus` (modbusTCP) | 8 register blocks |
-| `simsAutoPlant`: Plant Sim Auto Assembly Plant | [mqtt-auto-plant](https://github.com/Fuuz-Deployment/factory-sim-auto-assembly-plant) | `simsAutoPlantMqtt` (mqttClient, broker `auto-broker`) | 2 topics (UNS, Sparkplug B) |
+| `simsAutoPlant`: Plant Sim Auto Assembly Plant | [mqtt-auto-plant](https://github.com/Fuuz-Deployment/factory-sim-auto-assembly-plant) | `simsAutoPlantMqtt` (mqttClient, broker `mqtt-broker`) | 2 topics (UNS, Sparkplug B) |
 | `simsAmr`: Plant Sim AMR Fleet | [mqtt-amr-fleet](https://github.com/Fuuz-Deployment/factory-sim-amr-fleet) | `simsAmrFleetMqtt` (mqttClient, broker `mqtt-broker`) + `simsAmrFleetRest` (HTTPClient, mission requests via flow `simsAmrMissionRequest`) | 5 topics (VDA 5050 state, visualization, connection, factsheet; fleet manager) |
-| `simsBms`: Plant Sim Building Management | [bms-building](https://github.com/Fuuz-Deployment/factory-sim-building-management) | `simsBmsModbus` (modbusTCP, 172.30.0.111:502) | 11 register blocks (building, AHU-1, AHU-2, zones ×2, plant, lighting, meters, status, setpoints, commands) |
-| `simsTorque`: Plant Sim Torque Station (Open Protocol) | [openprotocol-torque](https://github.com/Fuuz-Deployment/factory-sim-torque-station-open-protocol) | `simsTorqueSt10` (tcpSocket, 172.30.0.101:4545) + Edge flows `simsTorqueOpenProtocol` (session) and `simsTorqueKeepAlive`, bound to the gateway; flow `simsTorqueCommand` | 1 (tightening results, MID 0061) |
-| `simsOmron`: Plant Sim Omron Flow Wrapper | [omron-nx](https://github.com/Fuuz-Deployment/factory-sim-omron-flow-wrapper) | `simsOmronNx102Modbus` and `simsOmronCp2eModbus` (modbusTCP, .45 / .46) + `simsOmronNx102Opcua` (opcuaClient, anonymous) | 3 + 3 register blocks (status, set points, bits), 4 nodes (alarm text and code, mode, error status) |
-| `simsCoilLine`: Plant Sim Coil Line | [coil-line](https://github.com/Fuuz-Deployment/factory-sim-coil-line) | `simsCoilLine` (opcuaClient, 172.30.0.131:4850) | 24 nodes (RF01, RF02, CTL01, SL01) |
-| `simsEcoat`: Plant Sim E-coat Line | [ecoat-line](https://github.com/Fuuz-Deployment/factory-sim-e-coat-line) | `simsEcoatLine` (opcuaClient, 172.30.0.132:4870) | 24 nodes (dip line, tanks, hoists, cure oven) |
+| `simsBms`: Plant Sim Building Management | [bms-building](https://github.com/Fuuz-Deployment/factory-sim-building-management) | `simsBmsModbus` (modbusTCP, host.docker.internal:5611) | 11 register blocks (building, AHU-1, AHU-2, zones ×2, plant, lighting, meters, status, setpoints, commands) |
+| `simsTorque`: Plant Sim Torque Station (Open Protocol) | [openprotocol-torque](https://github.com/Fuuz-Deployment/factory-sim-torque-station-open-protocol) | `simsTorqueSt10` (tcpSocket, host.docker.internal:4545) + Edge flows `simsTorqueOpenProtocol` (session) and `simsTorqueKeepAlive`, bound to the gateway; flow `simsTorqueCommand` | 1 (tightening results, MID 0061) |
+| `simsOmron`: Plant Sim Omron Flow Wrapper | [omron-nx](https://github.com/Fuuz-Deployment/factory-sim-omron-flow-wrapper) | `simsOmronNx102Modbus` and `simsOmronCp2eModbus` (modbusTCP, host.docker.internal:5545 / :5546) + `simsOmronNx102Opcua` (opcuaClient, anonymous) | 3 + 3 register blocks (status, set points, bits), 4 nodes (alarm text and code, mode, error status) |
+| `simsCoilLine`: Plant Sim Coil Line | [coil-line](https://github.com/Fuuz-Deployment/factory-sim-coil-line) | `simsCoilLine` (opcuaClient, host.docker.internal:4850) | 24 nodes (RF01, RF02, CTL01, SL01) |
+| `simsEcoat`: Plant Sim E-coat Line | [ecoat-line](https://github.com/Fuuz-Deployment/factory-sim-e-coat-line) | `simsEcoatLine` (opcuaClient, host.docker.internal:4870) | 24 nodes (dip line, tanks, hoists, cure oven) |
 | `simsEngine<Plant>`: Plant Sim Engine Aerospace Structures, Food and Beverage, Metal Fabrication, Injection Moulding, Steel Mini-mill, Steel Coil Processing | the plant-sim engine on this computer ([sim/](../../sim), or the fuuz-sim executable), running that plant type at size S | `simsEngine<Plant>` (opcuaClient, `host.docker.internal:4850`) | 16 to 28 nodes: per machine its state, good and scrap counts and first process value |
 
 The engine packages are one per shipped plant type because the engine serves one plant at a time: install the one
 for the plant you run (a subscription to a plant that isn't running would only report BadNodeIdUnknown). The engine
-runs on the host, not on `plant-floor`, so the device uses `host.docker.internal`; the shared gateway compose maps
+runs on the host like every simulator, so the device uses `host.docker.internal`; the shared gateway compose maps
 that name on Linux, and Docker Desktop resolves it already. The nodes come from the repo's profiles
 ([tools/fuuz-wire-engine.mjs](../tools/fuuz-wire-engine.mjs)); after a profile change, run
 `node tools/fuuz-wire-engine.mjs --write-packages` (`native/test/engine.test.mjs` fails until the entries match). Custom plants built with fuuz-sim are not covered
 by a package.
 
-Where the engine and the Docker engine run matters. With Docker Desktop (Windows or macOS) and the engine on the same
-computer, `host.docker.internal` reaches it. On Linux, `host-gateway` is the Docker host, so run the engine there. A
+Where the simulators and the Docker engine run matters. With Docker Desktop (Windows or macOS) and the simulators on the
+same computer, `host.docker.internal` reaches them. On Linux, `host-gateway` is the Docker host, so run them there. A
 Docker engine installed inside WSL (no Docker Desktop) is a Linux host of its own: `host-gateway` is the WSL VM, not
 Windows, so either run the Linux build of fuuz-sim inside WSL, or point `host.docker.internal` at Windows
-(`172.x.x.1` of the WSL switch) and allow TCP 4850 in Windows Firewall from that subnet. Machines start Idle for a
+(`172.x.x.1` of the WSL switch) and allow the simulators' ports (the engine's 4850) in Windows Firewall from that subnet. Machines start Idle for a
 random 0 to 10 minutes after a plant is applied, so a fresh dashboard can show no movement at first.
 
 `node tools/engine-e2e.mjs --exe <fuuz-sim> [--cycles 3]` installs, tests and uninstalls the engine several times: a
@@ -61,12 +63,12 @@ they need no module. The data appears on the subscriptions' topics; in Fuuz, wat
 listen to it from any flow with a Device Subscription node.
 
 ## Prerequisites in the target tenant
-- A device gateway with id **`sims-gateway`** on the `plant-floor` network. A gateway registers itself when you
+- A device gateway with id **`sims-gateway`** (the suite's `gateway.compose.yml`, [../install/README.md](../install/README.md)). A gateway registers itself when you
   pair it, so it can't ship in a package. The packages' linter options therefore ignore the gateway dependency checks
   (`MissingModelDependency` and `MissingDataDependency`), and every other check stays on. To test in a second tenant,
   pair [../apps/mtconnect-cnc/fuuz/test-gateway](../apps/mtconnect-cnc/fuuz/test-gateway/docker-compose.yml).
-- The simulator running on `plant-floor`, from `sims/docker-compose.yml`. The Logix device addresses the PLC by its
-  static plant-floor IP, `172.30.0.31`.
+- The simulator running on the gateway's computer (the fuuz-sim app, or its source). The Logix device addresses the
+  PLC as `host.docker.internal`, on EtherNet/IP's standard port 44818: the driver has no port setting.
 
 ## Install
 In the target tenant, open **Fuuz Packages → Manual Installation**, then drop the package's `.fuuz` file into

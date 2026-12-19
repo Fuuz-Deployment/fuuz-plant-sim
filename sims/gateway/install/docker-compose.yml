@@ -1,9 +1,10 @@
 # The shared sims gateway: one Fuuz device gateway for every simulator on this computer, with its console and proxy.
-# Images only, nothing to build. The installer (sims/install) downloads this file and starts it once, before the first
-# simulator; every simulator after that joins it on the plant-floor network.
+# Images only, nothing to build. Released as gateway.compose.yml (sims/install/build.mjs). The simulators run on this
+# computer in the fuuz-sim app, and the gateway reaches them on the host's ports at host.docker.internal (extra_hosts
+# below); the shared MQTT broker (broker.compose.yml) joins it on the plant-floor network as mqtt-broker.
 #
-#   docker network create --subnet 172.30.0.0/24 plant-floor     (once, shared by the gateway and every simulator)
-#   docker compose -p fuuz-sims-gateway up -d
+#   docker network create --subnet 172.30.0.0/24 plant-floor     (once, shared by the gateway and the broker)
+#   docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d
 #   pair it at http://localhost:5990 as sims-gateway; the console is http://localhost:4860/ui
 #
 # Services (fixed plant-floor addresses .240-.242 are reserved for this stack):
@@ -25,7 +26,7 @@
 # sims-watchdog.log. SIMS_WATCHDOG=report only reports, SIMS_WATCHDOG=off turns it off.
 #
 # Update the gateway:  docker compose -p fuuz-sims-gateway pull gateway && docker compose -p fuuz-sims-gateway up -d
-#   (or run the installer with -UpdateGateway, which also clears the old drivers so the new gateway downloads its own).
+#   (to make the new gateway download its own drivers, remove the gateway-drivers volume before `up`).
 # The pairing lives in the gateway-data volume: `down` keeps it, `down -v` forgets it.
 
 name: fuuz-sims-gateway

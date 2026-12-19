@@ -3,7 +3,7 @@
  *   - Device ecoatSimOpcua (driver opcuaClient) pointing at the module's endpoint on the compose network
  *   - the gateway link plant-sim-gateway.ecoatSimOpcua
  *   - one DeviceSubscription per tag in tags.json (the Sim control tags are left out)
- * node wire-tenant.cjs                      dry run   |   --apply   writes   |   --endpoint opc.tcp://ecoat-sim:4870/UA/PlantSim
+ * node wire-tenant.cjs                      dry run   |   --apply   writes   |   --endpoint opc.tcp://host.docker.internal:4870/UA/PlantSim
  * Do this only once the module is running and reachable from the gateway container: subscriptions to a server the gateway cannot reach just error. Idempotent. */
 const fs = require('fs'), path = require('path');
 // The tenant GraphQL helper lives with the MES app (csFuuz/fuuz-isa95-mes, screens/processConfiguration/seed/tenant.cjs). Point TENANT_HELPER at it.
@@ -12,7 +12,7 @@ const { gql } = require(path.resolve(process.env.TENANT_HELPER));
 const APPLY = process.argv.includes('--apply');
 if (APPLY && process.env.ECOAT_ALLOW_TENANT_WRITES !== '1') { console.error('--apply writes to the tenant. Set ECOAT_ALLOW_TENANT_WRITES=1 as well to confirm. Nothing was written.'); process.exit(1); }
 const ei = process.argv.indexOf('--endpoint');
-const ENDPOINT = ei > 0 ? process.argv[ei + 1] : 'opc.tcp://ecoat-sim:4870/UA/PlantSim';
+const ENDPOINT = ei > 0 ? process.argv[ei + 1] : 'opc.tcp://host.docker.internal:4870/UA/PlantSim';
 const tags = JSON.parse(fs.readFileSync(path.join(__dirname, 'tags.json'), 'utf8')).filter(t => t.unit !== 'Sim');
 const nodes = (c) => c.edges.map(e => e.node);
 const have = (model, id) => gql(`query($i:String!){ x: ${model}(first:1, where:{id:{_eq:$i}}){ edges{ node{ id } } } }`, { i: id }).x.edges.length > 0;

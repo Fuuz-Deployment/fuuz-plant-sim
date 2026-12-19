@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /*
- * plant-sim collector — entry point. Configuration is environment only (docker-compose.yml).
+ * plant-sim collector — entry point. Configuration is environment only (defaults below; docker/docker-compose.yml
+ * points it at the engine on the host, host.docker.internal, and at its questdb service).
  *
- *   OPCUA_ENDPOINT   opc.tcp://plant-sim:4850/UA/PlantSim
- *   SIM_CONTROL      http://plant-sim:4851
- *   QDB_HTTP         http://questdb:9000        (ILP over HTTP + /exec)
+ *   OPCUA_ENDPOINT   opc.tcp://localhost:4850/UA/PlantSim
+ *   SIM_CONTROL      http://localhost:4851
+ *   QDB_HTTP         http://localhost:9000      (ILP over HTTP + /exec)
  *   CONTROL_PORT     4852
  *   FLUSH_MS 1000 · BATCH_ROWS 5000 · MAX_BUFFER_ROWS 200000 (signals) · MAX_EVENT_ROWS 50000
  *   BACKOFF_MAX_MS 30000 · PLANT_POLL_MS 5000 · HEARTBEAT_MS 0 (off) · PUBLISHING_MS 1000

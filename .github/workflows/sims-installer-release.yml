@@ -1,21 +1,23 @@
-# Publishes the simulator installers: one multi-arch image per installable simulator plus the shared gateway's
-# console (linux/amd64 and linux/arm64, so Apple-silicon Macs run them natively), then the installer files as a
-# release of the public repo the installers download from. The Fuuz gateway image itself is Fuuz's own (:latest).
+# Publishes the Factory Simulation Suite's shared Docker services: the gateway console image (linux/amd64 and
+# linux/arm64, so Apple-silicon Macs run it natively), then gateway.compose.yml and broker.compose.yml as a release of
+# the public suite repo, its README, marketplace manifest and listing, and each Fuuz package's marketplace repo. The
+# simulators are not in it: they run on the user's computer in the fuuz-sim app, each released from its own repo. The
+# Fuuz gateway image itself is Fuuz's own (:latest).
 #
-#   git tag sims-installer-v0.2.0 && git push origin sims-installer-v0.2.0
+#   git tag sims-installer-v1.0.0 && git push origin sims-installer-v1.0.0   (the tag keeps its old name; 1.0.0 is the first without installers)
 #
-# or run it by hand (Actions → sims installer release → Run workflow) with a version.
+# or run it by hand (Actions → sims release (gateway, broker, listings) → Run workflow) with a version.
 #
 # Where it publishes is set in the repository's Actions variables, so moving to Fuuz-Marketplace is a
-# settings change (plus the defaults in sims/install, which the README lists):
-#   SIMS_RELEASE_REPO     the public repo the installers download from    (default Fuuz-Deployment/factory-simulation-suite)
-#   SIMS_IMAGE_OWNER      the ghcr.io account or org for the images        (default fuuz-deployment)
+# settings change (plus the defaults in sims/install/build.mjs):
+#   SIMS_RELEASE_REPO     the public suite repo                           (default Fuuz-Deployment/factory-simulation-suite)
+#   SIMS_IMAGE_OWNER      the ghcr.io account or org for the image         (default fuuz-deployment)
 #   SIMS_REGISTRY_USER    the GitHub user SIMS_RELEASE_TOKEN belongs to     (default csFuuz); it must be able to
 #                         create packages in SIMS_IMAGE_OWNER (a member of that org, which allows members to
 #                         create container packages)
 # and one secret:
 #   SIMS_RELEASE_TOKEN    a token that can create releases in that repo. Use a fine-grained token limited to that one
-#                         repository with Contents read/write: testers run what this token can publish, so it
+#                         repository with Contents read/write: users run what this token can publish, so it
 #                         should be able to do nothing else. In the image owner's org (the usual case) the images
 #                         are pushed with this workflow's own GITHUB_TOKEN and the secret is never given to the
 #                         image job; only from outside that org does it also need write:packages (a classic token).
@@ -29,7 +31,7 @@
 #   - the version is not published yet, unless the run sets `replace` (a manual run only): a published version's files
 #     and image tags are otherwise never overwritten
 # Third-party actions are pinned to a commit (the tag is in the comment); update them deliberately.
-name: sims installer release
+name: sims release (gateway, broker, listings)
 
 on:
   push:
@@ -156,14 +158,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - name: Build the installer files
+      - name: Build the release files (gateway and broker compose, README, manifest)
         env:
           SIMS_RELEASE_REPO: ${{ env.RELEASE_REPO }}
           SIMS_IMAGE_TAG: ${{ needs.plan.outputs.version }}
         run: SIMS_IMAGE_REGISTRY="ghcr.io/${IMAGE_OWNER,,}" node sims/install/build.mjs
-      # customers pull without signing in: a new ghcr.io package starts private, and the release must not go out before
+      # users pull without signing in: a new ghcr.io package starts private, and the release must not go out before
       # every image it names can be pulled anonymously (this job never logs in to ghcr.io)
-      - name: Every image the installers name can be pulled without signing in
+      - name: Every image the compose files name can be pulled without signing in
         run: |
           missing=""
           for img in $(grep -hoE 'ghcr\.io/[a-z0-9._/-]+:[A-Za-z0-9._-]+' sims/install/dist/*.compose.yml | sort -u); do
@@ -215,7 +217,7 @@ jobs:
         run: |
           tag="v$V"
           flags=(); [ "$PRERELEASE" = true ] && flags+=(--prerelease)
-          notes="Simulators: $(node sims/install/build.mjs --list). They share one Fuuz gateway (gateway.compose.yml), installed with the first. Windows: download and double-click Install-Simulators.cmd to pick from a list (or Install-<bundle>Bundle.cmd, Install-<simulator>.cmd). The launch panel at http://localhost:7990 installs, removes and updates them afterwards. macOS / Linux: see the README. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
+          notes="The shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml), in Docker, for the simulators that run in the fuuz-sim app. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
           if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
           else

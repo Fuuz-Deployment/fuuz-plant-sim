@@ -16,7 +16,7 @@ address and logon.
 
 | Setting | Value |
 |---|---|
-| `baseUrl` | `http://172.30.0.124:9000` (the historian on `plant-floor`; from a gateway that is not on that network, `http://<docker host>:9124`) |
+| `baseUrl` | `http://host.docker.internal:9124` (the historian's QuestDB HTTP port on this computer, as the gateway in Docker reaches it; from a gateway on another computer, `http://<this computer>:9124`) |
 | `headers` | `Authorization: Basic YWRtaW46cXVlc3Q=` (user `admin`, password `quest`: the simulator's QuestDB defaults), `Accept: application/json` |
 
 `dist/fuuz-historian.json` carries a placeholder instead of the password; `build()` (used when installing into a

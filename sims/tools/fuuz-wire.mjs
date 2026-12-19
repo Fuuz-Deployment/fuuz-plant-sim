@@ -65,7 +65,7 @@ const sub = (device, key, name, type, configuration, description) => ({
 export const DEVICES = [
   {
     id: 'simsFoodPlantOpcua', name: 'sims: OPC UA food plant', driver: 'opcuaClient', uiPort: 7011, opcuaPort: 4841,
-    configuration: { endpoint: 'opc.tcp://opcua-food-plant:4840/UA/FoodPlant', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
+    configuration: { endpoint: 'opc.tcp://host.docker.internal:4841/UA/FoodPlant', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
     async subscriptions(tags, settings) {
       const ent = settings.enterprise || settings.enterpriseCode || 'ENT-ACME';
       const site = settings.site || settings.siteCode || 'SITE-DETROIT';
@@ -75,7 +75,7 @@ export const DEVICES = [
   },
   {
     id: 'simsMesOpcua', name: 'sims: OPC UA MES', driver: 'opcuaClient', uiPort: 7012, opcuaPort: 4842,
-    configuration: { endpoint: 'opc.tcp://opcua-mes:4840/UA/MES', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
+    configuration: { endpoint: 'opc.tcp://host.docker.internal:4842/UA/MES', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
     async subscriptions(tags) {
       const chosen = pick(tags, [/^Info_DatabaseOnline/, /^Info_JobOrderCount/, /^Info_MesTime/, /^MIX01_State/, /^MIX01_JobOrderID|^MIX01_Job/, /^MIX01_QtyGood/, /^MIX01_QtyScrap/, /^MIX01_OEE/, /^FILL01_QtyGood/, /^FILL01_OEE/, /^Shift_Name|^Shift_/, /^Job01_State/, /^Job01_WorkCenter/]);
       return chosen.map(t => ({ t, row: sub(this.id, t.id, t.address.path, 'nodeValues', { nodes: [`ns=1;s=${t.address.path}`], storeAndForward: false, continuousValues: true }, `MES ${t.id} (${t.dataType})`) }));
@@ -83,7 +83,7 @@ export const DEVICES = [
   },
   {
     id: 'simsLogixL83e', name: 'sims: ControlLogix 1756-L83E', driver: 'ethernetIpPlc', uiPort: 7031,
-    configuration: { ip: '172.30.0.31', slot: 0, scanRateSeconds: 1 },  /* the field is an IP address: the static plant-floor IP */
+    configuration: { ip: 'host.docker.internal', slot: 0, scanRateSeconds: 1 },  /* the simulator on this computer, EtherNet/IP on the standard port 44818 */
     async subscriptions(tags) {
       const ok = tags.filter(t => LOGIX_TYPE[t.dataType] && !t.arrayLength && t.address?.tagPath && !/\[/.test(t.address.tagPath));
       /* the fast scan group (1 s); the set point and recipe are on simsLogixL83eSlow (10 s) */
@@ -100,7 +100,7 @@ export const DEVICES = [
     /* The same PLC as a second device. The driver reads every tag of a device as one group at the device's scanRateSeconds
        and publishes only changes, so a separate device is how tags get a different scan rate. */
     id: 'simsLogixL83eSlow', name: 'sims: ControlLogix 1756-L83E (slow scan)', driver: 'ethernetIpPlc', uiPort: 7031,
-    configuration: { ip: '172.30.0.31', slot: 0, scanRateSeconds: 10 },
+    configuration: { ip: 'host.docker.internal', slot: 0, scanRateSeconds: 10 },
     async subscriptions(tags) {
       const chosen = pick(tags.filter(t => LOGIX_TYPE[t.dataType] && !t.arrayLength && t.address?.tagPath), [/^Line_SpeedSP$/, /^Recipe_Name$/]);
       /* subscription names are unique in a tenant, and the fast device may already have these tags: the name says which group */
@@ -109,7 +109,7 @@ export const DEVICES = [
   },
   {
     id: 'simsRobotModbus', name: 'sims: FANUC R-30iB Plus (Modbus TCP)', driver: 'modbusTCP', uiPort: 7061,
-    configuration: { host: 'modbus-fanuc-robot', port: 502, scanRateSeconds: 1 },
+    configuration: { host: 'host.docker.internal', port: 5502, scanRateSeconds: 1 },
     async subscriptions() {
       /* blocks, as an integrator would read them (FANUC fixed tables, 0-based wire addresses) */
       const blocks = [
