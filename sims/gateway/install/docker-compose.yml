@@ -230,6 +230,8 @@ services:
     # the plant-sim engine (the fuuz-sim executable, or the Docker stack's plant-sim) runs on this computer, not on
     # plant-floor: its packages (simsEngine*) reach it at host.docker.internal:4850. Docker Desktop resolves that name
     # already; this maps it on Linux too.
+    # A Docker engine inside WSL (no Docker Desktop) maps it to the WSL VM, not Windows: run fuuz-sim inside WSL there
+    # (sims/fuuz/README.md).
     extra_hosts: ["host.docker.internal:host-gateway"]
     volumes:
       - gateway-data:/root/.fuuzdevicegateway/

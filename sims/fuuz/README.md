@@ -31,6 +31,18 @@ that name on Linux, and Docker Desktop resolves it already. The nodes come from 
 `node tools/fuuz-wire-engine.mjs --write-packages` (`native/test/engine.test.mjs` fails until the entries match). Custom plants built with fuuz-sim are not covered
 by a package.
 
+Where the engine and the Docker engine run matters. With Docker Desktop (Windows or macOS) and the engine on the same
+computer, `host.docker.internal` reaches it. On Linux, `host-gateway` is the Docker host, so run the engine there. A
+Docker engine installed inside WSL (no Docker Desktop) is a Linux host of its own: `host-gateway` is the WSL VM, not
+Windows, so either run the Linux build of fuuz-sim inside WSL, or point `host.docker.internal` at Windows
+(`172.x.x.1` of the WSL switch) and allow TCP 4850 in Windows Firewall from that subnet. Machines start Idle for a
+random 0 to 10 minutes after a plant is applied, so a fresh dashboard can show no movement at first.
+
+`node tools/engine-e2e.mjs --exe <fuuz-sim> [--cycles 3]` installs, tests and uninstalls the engine several times: a
+fresh home each cycle, every plant applied, every node of its package read twice from a container set up like the
+shared gateway (`plant-floor`, its DNS, its `extra_hosts`, the packages' own endpoint), then the process stopped, its
+ports free and its home deleted. `--no-docker` reads from this computer instead; `--host-ip` overrides `host-gateway`.
+
 The coil and e-coat packages are separate from the MES wiring of the same servers (`plantSimOpcua` / `ecoatSimOpcua`,
 subscriptions `ps.*`), which they don't touch. The ZPL printer has no package of its own: its Connect page installs
 Plant Sim Labels ([labels/](labels/)), and learners create the printer device.
