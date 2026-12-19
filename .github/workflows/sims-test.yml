@@ -52,12 +52,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: sims/package-lock.json
+          cache-dependency-path: |
+            sims/package-lock.json
+            sim/package-lock.json
       - run: npm ci
       - name: The simulators, at the releases sources.json pins
         run: node tools/fetch-sims.mjs all
       - name: Gateway console
         run: npm test
+      - name: The plant engine's packages (its test boots the real engine)
+        run: npm ci --prefix ../sim
       - name: Fuuz native dashboards and gateway drivers
         run: npm run test:fuuz
       - name: Fuuz packages (SAP ECC, S/4HANA, historian)

@@ -566,6 +566,256 @@
           ]
         }
       ]
+    },
+    {
+      "id": "simsEngineAerospace",
+      "name": "Plant Sim Engine Aerospace Structures",
+      "version": "1.0.0",
+      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the aerospace plant type at size S, over OPC UA at host.docker.internal:4850, with 20 node subscriptions and a live dashboard.",
+      "description": "The plant-sim engine on this computer running the aerospace plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEngineAerospace at opc.tcp://host.docker.internal:4850/UA/PlantSim and 20 node subscriptions across HMC-5AX-01, HMC-5AX-02, LAYUP-CR-01, AUTOCLAVE-01, CMM-01 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
+      "tags": [
+        "opcua",
+        "plant-sim",
+        "engine",
+        "aerospace",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsEngineAerospace",
+          "subscriptions": [
+            "HMC5AX01_State",
+            "HMC5AX01_Good",
+            "HMC5AX01_Scrap",
+            "HMC5AX01_CycleTime",
+            "HMC5AX02_State",
+            "HMC5AX02_Good",
+            "HMC5AX02_Scrap",
+            "HMC5AX02_CycleTime",
+            "LAYUPCR01_State",
+            "LAYUPCR01_Good",
+            "LAYUPCR01_Scrap",
+            "LAYUPCR01_RoomTemp",
+            "AUTOCLAVE01_State",
+            "AUTOCLAVE01_Good",
+            "AUTOCLAVE01_Scrap",
+            "AUTOCLAVE01_AirTemp",
+            "CMM01_State",
+            "CMM01_Good",
+            "CMM01_Scrap",
+            "CMM01_LabTemp"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simsEngineFoodBeverage",
+      "name": "Plant Sim Engine Food and Beverage",
+      "version": "1.0.0",
+      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the food-beverage plant type at size S, over OPC UA at host.docker.internal:4850, with 28 node subscriptions and a live dashboard.",
+      "description": "The plant-sim engine on this computer running the food-beverage plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEngineFoodBeverage at opc.tcp://host.docker.internal:4850/UA/PlantSim and 28 node subscriptions across MIXER-1, OVEN-1, COOLER-1, BAGGER-1, HTST-1, FILLER-1, CIP-1 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
+      "tags": [
+        "opcua",
+        "plant-sim",
+        "engine",
+        "food-beverage",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsEngineFoodBeverage",
+          "subscriptions": [
+            "MIXER1_State",
+            "MIXER1_Good",
+            "MIXER1_Scrap",
+            "MIXER1_MixerSpeed",
+            "OVEN1_State",
+            "OVEN1_Good",
+            "OVEN1_Scrap",
+            "OVEN1_Zone1Temp",
+            "COOLER1_State",
+            "COOLER1_Good",
+            "COOLER1_Scrap",
+            "COOLER1_AirTemp",
+            "BAGGER1_State",
+            "BAGGER1_Good",
+            "BAGGER1_Scrap",
+            "BAGGER1_SlicerMotorCurrent",
+            "HTST1_State",
+            "HTST1_Good",
+            "HTST1_Scrap",
+            "HTST1_Flow",
+            "FILLER1_State",
+            "FILLER1_Good",
+            "FILLER1_Scrap",
+            "FILLER1_FillVolume",
+            "CIP1_State",
+            "CIP1_Good",
+            "CIP1_Scrap",
+            "CIP1_SupplyTemp"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simsEngineMetalFab",
+      "name": "Plant Sim Engine Metal Fabrication",
+      "version": "1.0.0",
+      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the metal-fab plant type at size S, over OPC UA at host.docker.internal:4850, with 24 node subscriptions and a live dashboard.",
+      "description": "The plant-sim engine on this computer running the metal-fab plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEngineMetalFab at opc.tcp://host.docker.internal:4850/UA/PlantSim and 24 node subscriptions across MILL-01, MILL-02, LATHE-01, GRINDER-01, PRESS-01, TORQUE-STN-01 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
+      "tags": [
+        "opcua",
+        "plant-sim",
+        "engine",
+        "metal-fab",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsEngineMetalFab",
+          "subscriptions": [
+            "MILL01_State",
+            "MILL01_Good",
+            "MILL01_Scrap",
+            "MILL01_CycleTime",
+            "MILL02_State",
+            "MILL02_Good",
+            "MILL02_Scrap",
+            "MILL02_CycleTime",
+            "LATHE01_State",
+            "LATHE01_Good",
+            "LATHE01_Scrap",
+            "LATHE01_CycleTime",
+            "GRINDER01_State",
+            "GRINDER01_Good",
+            "GRINDER01_Scrap",
+            "GRINDER01_CycleTime",
+            "PRESS01_State",
+            "PRESS01_Good",
+            "PRESS01_Scrap",
+            "PRESS01_PeakForce",
+            "TORQUESTN01_State",
+            "TORQUESTN01_Good",
+            "TORQUESTN01_Scrap",
+            "TORQUESTN01_FinalTorque"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simsEnginePlasticsMolding",
+      "name": "Plant Sim Engine Injection Moulding",
+      "version": "1.0.0",
+      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the plastics-molding plant type at size S, over OPC UA at host.docker.internal:4850, with 20 node subscriptions and a live dashboard.",
+      "description": "The plant-sim engine on this computer running the plastics-molding plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEnginePlasticsMolding at opc.tcp://host.docker.internal:4850/UA/PlantSim and 20 node subscriptions across IMM-01, IMM-02, IMM-03, IMM-04, DRYER-01 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
+      "tags": [
+        "opcua",
+        "plant-sim",
+        "engine",
+        "plastics-molding",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsEnginePlasticsMolding",
+          "subscriptions": [
+            "IMM01_State",
+            "IMM01_Good",
+            "IMM01_Scrap",
+            "IMM01_CycleTime",
+            "IMM02_State",
+            "IMM02_Good",
+            "IMM02_Scrap",
+            "IMM02_CycleTime",
+            "IMM03_State",
+            "IMM03_Good",
+            "IMM03_Scrap",
+            "IMM03_CycleTime",
+            "IMM04_State",
+            "IMM04_Good",
+            "IMM04_Scrap",
+            "IMM04_CycleTime",
+            "DRYER01_State",
+            "DRYER01_Good",
+            "DRYER01_Scrap",
+            "DRYER01_DewPoint"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simsEngineSteelMill",
+      "name": "Plant Sim Engine Steel Mini-mill",
+      "version": "1.0.0",
+      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the steel-mill plant type at size S, over OPC UA at host.docker.internal:4850, with 16 node subscriptions and a live dashboard.",
+      "description": "The plant-sim engine on this computer running the steel-mill plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEngineSteelMill at opc.tcp://host.docker.internal:4850/UA/PlantSim and 16 node subscriptions across EAF-1, LF-1, CCM-1, DC-MIL-01 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
+      "tags": [
+        "opcua",
+        "plant-sim",
+        "engine",
+        "steel-mill",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsEngineSteelMill",
+          "subscriptions": [
+            "EAF1_State",
+            "EAF1_Good",
+            "EAF1_Scrap",
+            "EAF1_ActivePower",
+            "LF1_State",
+            "LF1_Good",
+            "LF1_Scrap",
+            "LF1_ActivePower",
+            "CCM1_State",
+            "CCM1_Good",
+            "CCM1_Scrap",
+            "CCM1_CastingSpeed",
+            "DCMIL01_State",
+            "DCMIL01_Good",
+            "DCMIL01_Scrap",
+            "DCMIL01_Airflow"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simsEngineSteelProcessing",
+      "name": "Plant Sim Engine Steel Coil Processing",
+      "version": "1.0.0",
+      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the steel-processing plant type at size S, over OPC UA at host.docker.internal:4850, with 16 node subscriptions and a live dashboard.",
+      "description": "The plant-sim engine on this computer running the steel-processing plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEngineSteelProcessing at opc.tcp://host.docker.internal:4850/UA/PlantSim and 16 node subscriptions across RF01, RF02, CTL01, SL01 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
+      "tags": [
+        "opcua",
+        "plant-sim",
+        "engine",
+        "steel-processing",
+        "simulator"
+      ],
+      "devices": [
+        {
+          "id": "simsEngineSteelProcessing",
+          "subscriptions": [
+            "RF01_State",
+            "RF01_Good",
+            "RF01_Scrap",
+            "RF01_LineSpeed",
+            "RF02_State",
+            "RF02_Good",
+            "RF02_Scrap",
+            "RF02_LineSpeed",
+            "CTL01_State",
+            "CTL01_Good",
+            "CTL01_Scrap",
+            "CTL01_LineSpeed",
+            "SL01_State",
+            "SL01_Good",
+            "SL01_Scrap",
+            "SL01_LineSpeed"
+          ]
+        }
+      ]
     }
   ],
   "versionNotes": "1.1.0: a live dashboard screen for the device (route, module, the shared simsDeviceDashboard render flow), the shared Plant Simulators role with its policy group and policy, and subscriptions that publish every scan. 1.0.0: the device, its gateway link and its subscriptions."

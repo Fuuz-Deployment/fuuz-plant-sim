@@ -21,6 +21,27 @@ gateway starts reading it, with no other setup.
 | `simsOmron`: Plant Sim Omron Flow Wrapper | [omron-nx](https://github.com/Fuuz-Deployment/factory-sim-omron-flow-wrapper) | `simsOmronNx102Modbus` and `simsOmronCp2eModbus` (modbusTCP, .45 / .46) + `simsOmronNx102Opcua` (opcuaClient, anonymous) | 3 + 3 register blocks (status, set points, bits), 4 nodes (alarm text and code, mode, error status) |
 | `simsCoilLine`: Plant Sim Coil Line | [coil-line](https://github.com/Fuuz-Deployment/factory-sim-coil-line) | `simsCoilLine` (opcuaClient, 172.30.0.131:4850) | 24 nodes (RF01, RF02, CTL01, SL01) |
 | `simsEcoat`: Plant Sim E-coat Line | [ecoat-line](https://github.com/Fuuz-Deployment/factory-sim-e-coat-line) | `simsEcoatLine` (opcuaClient, 172.30.0.132:4870) | 24 nodes (dip line, tanks, hoists, cure oven) |
+| `simsEngine<Plant>`: Plant Sim Engine Aerospace Structures, Food and Beverage, Metal Fabrication, Injection Moulding, Steel Mini-mill, Steel Coil Processing | the plant-sim engine on this computer ([sim/](../../sim), or the fuuz-sim executable), running that plant type at size S | `simsEngine<Plant>` (opcuaClient, `host.docker.internal:4850`) | 16 to 28 nodes: per machine its state, good and scrap counts and first process value |
+
+The engine packages are one per shipped plant type because the engine serves one plant at a time: install the one
+for the plant you run (a subscription to a plant that isn't running would only report BadNodeIdUnknown). The engine
+runs on the host, not on `plant-floor`, so the device uses `host.docker.internal`; the shared gateway compose maps
+that name on Linux, and Docker Desktop resolves it already. The nodes come from the repo's profiles
+([tools/fuuz-wire-engine.mjs](../tools/fuuz-wire-engine.mjs)); after a profile change, run
+`node tools/fuuz-wire-engine.mjs --write-packages` (`native/test/engine.test.mjs` fails until the entries match). Custom plants built with fuuz-sim are not covered
+by a package.
+
+Where the engine and the Docker engine run matters. With Docker Desktop (Windows or macOS) and the engine on the same
+computer, `host.docker.internal` reaches it. On Linux, `host-gateway` is the Docker host, so run the engine there. A
+Docker engine installed inside WSL (no Docker Desktop) is a Linux host of its own: `host-gateway` is the WSL VM, not
+Windows, so either run the Linux build of fuuz-sim inside WSL, or point `host.docker.internal` at Windows
+(`172.x.x.1` of the WSL switch) and allow TCP 4850 in Windows Firewall from that subnet. Machines start Idle for a
+random 0 to 10 minutes after a plant is applied, so a fresh dashboard can show no movement at first.
+
+`node tools/engine-e2e.mjs --exe <fuuz-sim> [--cycles 3]` installs, tests and uninstalls the engine several times: a
+fresh home each cycle, every plant applied, every node of its package read twice from a container set up like the
+shared gateway (`plant-floor`, its DNS, its `extra_hosts`, the packages' own endpoint), then the process stopped, its
+ports free and its home deleted. `--no-docker` reads from this computer instead; `--host-ip` overrides `host-gateway`.
 
 The coil and e-coat packages are separate from the MES wiring of the same servers (`plantSimOpcua` / `ecoatSimOpcua`,
 subscriptions `ps.*`), which they don't touch. The ZPL printer has no package of its own: its Connect page installs

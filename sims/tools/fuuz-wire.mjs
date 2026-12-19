@@ -30,6 +30,7 @@ import { amrDevices } from './fuuz-wire-amr.mjs';
 import { omronDevices } from './fuuz-wire-omron.mjs';
 import { bmsDevices } from './fuuz-wire-bms.mjs';
 import { lineDevices } from './fuuz-wire-lines.mjs';
+import { engineDevices } from './fuuz-wire-engine.mjs';
 import { modbusDevice, MODBUS_BLOCKS, modbusSubscription } from '../apps/ai-datacenter/fuuz/build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -152,6 +153,8 @@ DEVICES.push(...omronDevices(sub));
 DEVICES.push(...bmsDevices(sub));
 /* the coil processing plant and the e-coat line (tools/fuuz-wire-lines.mjs) */
 DEVICES.push(...lineDevices(sub));
+/* the plant-sim engine on this computer, one device per shipped plant type (fuuz-wire-engine.mjs) */
+DEVICES.push(...engineDevices(sub));
 
 /* dry-run checks against the running sims (host ports) */
 async function checkOpcua(port, nodeIds, resourcePath) {
