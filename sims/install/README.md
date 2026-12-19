@@ -51,7 +51,7 @@ port, e.g. `host.docker.internal:5593` for the distillery's Modbus TCP. With Doc
 Desktop, `host.docker.internal` is the WSL VM, not Windows: run fuuz-sim inside WSL there.
 
 The shared MQTT broker (`broker.compose.yml`, project `fuuz-sims-broker`, `mqtt-broker` at 172.30.0.51, ports 1883 and
-9001) is for the simulators that publish MQTT (the MQTT factory and the AMR fleet): they connect to
+9001) is for the simulators that publish MQTT (the MQTT factory, the AMR fleet and the auto assembly plant): they connect to
 `mqtt://localhost:1883`, and the packages' MQTT devices reach the same broker from the gateway by its container name,
 `mqtt-broker:1883`, on the `plant-floor` network.
 

@@ -25,7 +25,7 @@ Three kinds of Fuuz Marketplace listing work together:
 
 1. The simulators listen on your computer's own ports. The gateway, in Docker, reaches them at
    `host.docker.internal:<port>`, so each package's devices name the simulator's port on your computer.
-2. Simulators that publish MQTT (the MQTT factory, the AMR fleet) connect to the broker at `mqtt://localhost:1883`;
+2. Simulators that publish MQTT (the MQTT factory, the AMR fleet, the auto assembly plant) connect to the broker at `mqtt://localhost:1883`;
    the packages' MQTT devices reach the same broker from the gateway as `mqtt-broker:1883`.
 3. You pair the gateway with your tenant once, then install each simulator's Fuuz package (Part 2) into that tenant
    from the marketplace. Its dashboard goes live straight away.

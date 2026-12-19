@@ -1,5 +1,5 @@
-# The shared plant-floor MQTT broker: one Eclipse Mosquitto for the simulators that publish MQTT (the MQTT factory and
-# the AMR fleet). Images only, nothing to build. Released as broker.compose.yml (sims/install/build.mjs):
+# The shared plant-floor MQTT broker: one Eclipse Mosquitto for the simulators that publish MQTT (the MQTT factory, the
+# AMR fleet and the auto assembly plant). Images only, nothing to build. Released as broker.compose.yml (sims/install/build.mjs):
 #
 #   docker network create --subnet 172.30.0.0/24 plant-floor     (once, shared with the gateway)
 #   docker compose -p fuuz-sims-broker -f broker.compose.yml up -d

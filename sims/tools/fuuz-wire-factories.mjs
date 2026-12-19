@@ -60,7 +60,7 @@ export const factoryDevices = sub => [
   },
   {
     id: 'simsAutoPlantMqtt', name: 'sims: ACME Motors auto assembly plant (MQTT UNS + Sparkplug)', driver: 'mqttClient', uiPort: 7094,
-    configuration: { brokerUrl: 'mqtt://host.docker.internal:1885' },
+    configuration: { brokerUrl: 'mqtt://mqtt-broker:1883' },   /* the shared broker, as for simsMqttFactory */
     async subscriptions() {
       return [
         { t: { id: 'uns' }, row: sub(this.id, 'uns', 'acme/spartanburg/#', 'mqttTopics', { topics: ['acme/spartanburg/#'], storeAndForward: false, continuousValues: false, payloadEncoding: 'json' }, 'UNS JSON: every metric of every shop (press, body, paint, GA, EOL, plant), retained, every 5 s') },
