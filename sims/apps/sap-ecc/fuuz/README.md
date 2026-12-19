@@ -9,7 +9,7 @@ calls too. `SAP_ECC_RFC=1 node build.mjs` (or `build({ rfc: true })`) builds the
 ```
 HTTP variant (runs today)
   Fuuz System flow ── HTTPRequest ──▶ HTTP Client simsSapEccSoap ──▶ ECC ICF /sap/bc/soap/rfc   (RFC over SOAP)
-                                       http://172.30.0.121:8000         Basic auth, sap-client=100
+                                       http://host.docker.internal:8121 Basic auth, sap-client=100
 
 SAP RFC variant (later)
   Fuuz System flow ── remoteSystemCallCall ──▶ SAP RFC simsSapEcc (gateway sapRfc driver) ──▶ ECC, RFC
@@ -20,7 +20,7 @@ the ECC's `/sap/bc/soap/rfc` service active in SICF and an RFC user with the BAP
 
 | Record | Ids |
 |---|---|
-| Devices | `simsSapEccSoap` (HTTP Client, base URL `http://172.30.0.121:8000`, default headers `Authorization: Basic …`, `Content-Type: text/xml`), `simsSapEcc` (SAP RFC, user `RFC_FUUZ`, client `100`, system number `00`, host `172.30.0.121`, language `EN`) |
+| Devices | `simsSapEccSoap` (HTTP Client, base URL `http://host.docker.internal:8121`, default headers `Authorization: Basic …`, `Content-Type: text/xml`), `simsSapEcc` (SAP RFC, user `RFC_FUUZ`, client `100`, system number `21`, host `host.docker.internal`, language `EN`) |
 | Gateway links | `sims-gateway.simsSapEccSoap`, `sims-gateway.simsSapEcc` |
 | Module | `simsSapEcc` (group `plantSimulators`) |
 | Flows (System), HTTP | `simsSapEccSoapCall`, `simsSapEccSoapOrderList`, `simsSapEccSoapOrderDetail`, `simsSapEccSoapStock`, `simsSapEccSoapConfirm`, `simsSapEccSoapGoodsReceipt` |
