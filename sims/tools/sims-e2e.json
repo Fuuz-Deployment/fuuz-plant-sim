@@ -1,0 +1,76 @@
+{
+  "$comment": "The simulators tools/sims-e2e.mjs installs, tests and uninstalls. repo: Fuuz-Deployment/<repo>; ref: the branch to test (git: origin/<ref> of <root>/<repo>; github: the branch's tarball). Devices come from the simulator's Fuuz package (the repo root's '<fuuz.package>@<fuuz.packageVersion>.fuuz', else this repo's install/packages copy). calls: HTTP requests a device's flows build in JSONata (not literal in a flow node), as the flows send them. extra: what Fuuz is documented to call where no package names a device. In strings, ${NAME} is the simulator's sim.json env value. startTimeoutSec: how long health may take (default 120).",
+  "sims": [
+    { "repo": "factory-sim-aerospace-plant", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-ai-data-center", "ref": "wt/pkg-lineage" },
+    {
+      "repo": "factory-sim-amr-fleet", "ref": "wt/pkg-lineage",
+      "calls": { "simsAmrFleetRest": [{ "method": "GET", "path": "/api/v1/mission-options", "expect": "json" }] }
+    },
+    { "repo": "factory-sim-auto-assembly-plant", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-building-management", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-coil-line", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-distillery", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-e-coat-line", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-energy-meters-drive", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-fanuc-robot-modbus-tcp", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-i3x-packaging-line", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-mqtt-factory", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-mtconnect-cncs", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-omron-flow-wrapper", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-opc-ua-food-plant", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-opc-ua-mes", "ref": "wt/pkg-lineage" },
+    {
+      "repo": "factory-sim-siemens-s7-opc-ua", "ref": "wt/pkg-lineage",
+      "extra": [{ "id": "s7comm-1516", "kind": "s7", "host": "host.docker.internal", "port": "${S7_1516_PROTOCOL_PORT}", "rack": 0, "slot": 1, "note": "S7comm on the 1516's protocol port (no package device; python-snap7)" }]
+    },
+    { "repo": "factory-sim-torque-station-open-protocol", "ref": "wt/pkg-lineage" },
+    { "repo": "factory-sim-controllogix-ethernet-ip", "ref": "wt/no-docker-docs" },
+    { "repo": "factory-sim-cheese-plant", "ref": "wt/no-docker-docs" },
+    {
+      "repo": "factory-sim-historian", "ref": "wt/no-docker-docs", "startTimeoutSec": 900,
+      "calls": {
+        "simsHistorian": [
+          { "method": "GET", "path": "/api/v3/query_sql?db=historian_catalog&format=json&q=SELECT%20site%2C%20asset%2C%20tag%2C%20unit%20FROM%20tags%20ORDER%20BY%20site%2C%20tag%20LIMIT%2020", "expect": "rows" },
+          { "method": "GET", "path": "/api/v3/query_sql?db=historian&format=json&q=SELECT%20DISTINCT%20ON%20(site%2C%20tag)%20time%20AS%20ts%2C%20site%2C%20asset%2C%20tag%2C%20value%2C%20unit%2C%20quality%20FROM%20tag_history%20ORDER%20BY%20site%2C%20tag%2C%20time%20DESC", "expect": "rows" },
+          { "method": "GET", "path": "/api/v3/query_sql?db=historian&format=json&q=SELECT%20time%20AS%20ts%2C%20site%2C%20asset%2C%20tag%2C%20kind%2C%20state%20FROM%20events%20ORDER%20BY%20time%20DESC%20LIMIT%2020", "expect": "rows" },
+          { "method": "GET", "path": "/api/v3/query_sql?db=historian&format=json&q=SELECT%20date_bin(INTERVAL%20'1%20hour'%2C%20time)%20AS%20ts%2C%20avg(value)%20AS%20value%2C%20count(value)%20AS%20samples%20FROM%20tag_history%20WHERE%20time%20%3E%20now()%20-%20INTERVAL%20'1%20day'%20GROUP%20BY%201%20ORDER%20BY%201", "expect": "rows" }
+        ]
+      }
+    },
+    {
+      "repo": "factory-sim-sap-ecc", "ref": "wt/pkg-version",
+      "calls": {
+        "simsSapEccSoap": [
+          { "method": "POST", "path": "/sap/bc/soap/rfc?sap-client=100", "expect": "soap", "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap-env:Envelope xmlns:soap-env=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap-env:Body><urn:BAPI_MATERIAL_GET_DETAIL xmlns:urn=\"urn:sap-com:document:sap:rfc:functions\"><MATERIAL>100001</MATERIAL><PLANT>1000</PLANT></urn:BAPI_MATERIAL_GET_DETAIL></soap-env:Body></soap-env:Envelope>" },
+          { "method": "POST", "path": "/sap/bc/soap/rfc?sap-client=100", "expect": "contains:<WA>", "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap-env:Envelope xmlns:soap-env=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap-env:Body><urn:RFC_READ_TABLE xmlns:urn=\"urn:sap-com:document:sap:rfc:functions\"><QUERY_TABLE>MARD</QUERY_TABLE><DELIMITER>|</DELIMITER><ROWCOUNT>5</ROWCOUNT></urn:RFC_READ_TABLE></soap-env:Body></soap-env:Envelope>" }
+        ]
+      }
+    },
+    {
+      "repo": "factory-sim-sap-odata-mock", "ref": "main",
+      "extra": [{
+        "id": "odata", "kind": "http", "baseUrl": "http://host.docker.internal:${PORT}", "basicAuthFromEnv": "ODATA_USERS", "headers": { "Accept": "application/json" },
+        "note": "No package: an HTTP Client device at host.docker.internal:<port> (README, Connect it to Fuuz)",
+        "calls": [
+          { "method": "GET", "path": "/sap/opu/odata/sap/ZPP_PRODORD_SRV/$metadata", "expect": "contains:ProductionOrderSet" },
+          { "method": "GET", "path": "/sap/opu/odata/sap/ZPP_PRODORD_SRV/ProductionOrderSet?$top=5&$format=json", "expect": "odata" },
+          { "method": "GET", "path": "/sap/opu/odata/sap/ZPP_PRODORD_SRV/MaterialSet?$top=5&$format=json", "expect": "odata" }
+        ]
+      }]
+    },
+    {
+      "repo": "factory-sim-sap-s4hana", "ref": "wt/pkg-version",
+      "calls": {
+        "simsSapS4": [
+          { "method": "GET", "path": "/sap/opu/odata/sap/API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2?$filter=ProductionPlant%20eq%20'1000'&$top=5&$format=json", "expect": "odata" },
+          { "method": "GET", "path": "/sap/opu/odata/sap/API_PRODUCT_SRV/A_Product('100001')?$expand=to_Plant&$format=json", "expect": "odata" }
+        ]
+      }
+    },
+    {
+      "repo": "factory-sim-zpl-printer", "ref": "main",
+      "extra": [{ "id": "zpl", "kind": "zpl", "host": "host.docker.internal", "port": "${PROTOCOL_PORT}", "api": "http://host.docker.internal:${UI_PORT}", "note": "A label on the raw ZPL port, then found in the printer's /api/labels (README, Connect it to Fuuz)" }]
+    }
+  ]
+}
