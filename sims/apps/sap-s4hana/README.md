@@ -28,7 +28,7 @@ runs in Docker and reaches them on the host at `http://host.docker.internal:8123
 
 ### Run from source (for developers)
 
-Node.js 22 or later:
+Node.js 22.18 or later (it runs the TypeScript directly; the workspace `npm run typecheck` type-checks it):
 
 ```
 npm ci

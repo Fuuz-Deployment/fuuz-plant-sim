@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { start as startServer, SEED_FILE } from '../src/server.mjs';
+import { start as startServer, SEED_FILE } from '../src/server.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const basic = (u, p = 'Fuuz-Sim-1') => 'Basic ' + Buffer.from(`${u}:${p}`).toString('base64');

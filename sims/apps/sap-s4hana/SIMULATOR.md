@@ -19,7 +19,7 @@ and plant 1000's storage location 0003 is managed by the embedded EWM warehouse 
 Install: the fuuz-sim installer (Factory Simulation Suite) for Windows, macOS and Linux runs this simulator;
 pick SAP S/4HANA in the setup wizard and turn it on in the dashboard.
 
-Run from source (Node.js 22 or later):
+Run from source (Node.js 22.18 or later, which runs the TypeScript directly; `npm run typecheck` in the workspace type-checks it):
 
 ```
 npm ci
@@ -28,7 +28,7 @@ npm test
 ```
 
 Without those variables the UI is on 8080 and the OData services on 8000. `npm run start:odata-only`
-(`node src/server.mjs`) runs the OData system alone, without the UI, on `PORT` (8000).
+(`node src/server.ts`) runs the OData system alone, without the UI, on `PORT` (8000).
 
 ## Services and entity sets
 

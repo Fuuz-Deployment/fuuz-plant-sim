@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
- * server.mjs: the simulated S/4HANA system's ICM HTTP port. In front of every OData service, what SAP Gateway on an
+ * server.ts: the simulated S/4HANA system's ICM HTTP port. In front of every OData service, what SAP Gateway on an
  * on-premise S/4HANA does (adapted from apps/sap-odata-mock):
  *
- *   /sap/opu/odata/sap/<SERVICE>/…   the services (src/odata.mjs, src/services.mjs)
+ *   /sap/opu/odata/sap/<SERVICE>/…   the services (src/odata.ts, src/services.ts)
  *   Basic auth                       users from S4_USERS; 401 with SAP's realm otherwise
  *   APIKey header (optional)         S4_APIKEY set: a request with "APIKey: <key>" is let in as user APIKEY, role
  *                                    S4_APIKEY_ROLE (read), like the SAP Business Accelerator Hub sandbox
@@ -16,73 +16,93 @@
  *   /sim/reset (POST), /sim/ewm/stock (GET)    simulator-only: back to the seed; bin stock (full / any user)
  *
  * Environment: PORT (8000), SAP_CLIENT (100), SAP_SID (S4H), S4_USERS ("USER:password:full|read,…"),
- *              S4_PASSWORD (overrides every user's password), S4_APIKEY, S4_APIKEY_ROLE, LOG_REQUESTS=1.
+ *              S4_PASSWORD (overrides every user's password), S4_APIKEY, S4_APIKEY_ROLE, LOG_REQUESTS=1
+ *              (checked by schemas.ts decodeEnv).
  * State: in memory, from data/ecc-plant-1000.json (tools/make-seed.mjs); gone on restart.
  *
- * src/main.mjs runs this inside the simulator framework (config UI on 8080) and passes three hooks:
+ * src/main.ts runs this inside the simulator framework (config UI on 8080) and passes three hooks:
  *   users     a function, so the users come from the Protocol settings
  *   gate      (req) -> null (go on) | 'drop' (destroy the socket) | { status, body, headers }: power, comm loss, faults
  *   onRequest ({ user, method, service, path, status, ms, remote, error }) after each answered request
  */
 import http from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Engine, ODATA_ROOT } from './odata.mjs';
-import { HANDLERS } from './services.mjs';
-import { buildWorld, WAREHOUSE } from './world.mjs';
-import { errorBody, ODataError } from './edm.mjs';
+import { Engine, ODATA_ROOT } from './odata.ts';
+import type { User } from './odata.ts';
+import { HANDLERS } from './services.ts';
+import { buildWorld, WAREHOUSE } from './world.ts';
+import type { World } from './world.ts';
+import { errorBody, errorMessageOf, ODataError } from './edm.ts';
+import { decodeEnv, decodeSeed, decodeServiceSchema, parseUsers } from './schemas.ts';
+
+export { parseUsers };
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 export const SEED_FILE = path.join(ROOT, 'data', 'ecc-plant-1000.json');
 const MODIFY = new Set(['POST', 'PUT', 'PATCH', 'MERGE', 'DELETE']);
 
-export function parseUsers(spec, passwordOverride) {
-  return new Map(String(spec || '').split(',').map(s => s.trim()).filter(Boolean).map(s => {
-    const [user, password, role = 'full'] = s.split(':');
-    return [user.toUpperCase(), { user: user.toUpperCase(), password: passwordOverride || password, role }];
-  }));
+/* what the gate hook answers instead of the request: a status, a text or JSON body, headers */
+export interface GateAnswer { status: number; body: unknown; headers?: Record<string, string> }
+/* one answered request, for the onRequest hook */
+export interface RequestNote { user: string; method: string; service: string; path: string; status: number; ms: number; remote: string | undefined; error: string | null | undefined }
+export interface StartOptions {
+  port?: number; host?: string; client?: string; sid?: string;
+  users?: Map<string, User> | (() => Map<string, User>);
+  apiKey?: string; apiKeyRole?: string; seedFile?: string; logRequests?: boolean; clock?: () => number;
+  gate?: ((req: IncomingMessage) => Promise<'drop' | GateAnswer | null> | 'drop' | GateAnswer | null) | null;
+  onRequest?: ((r: RequestNote) => void) | null;
+  accept?: () => boolean;
+}
+export interface S4Server {
+  server: http.Server; port: number; world: { S: World }; engine: Engine; reset(): void; stop(): Promise<void>;
 }
 
-export async function start({
-  port = +(process.env.PORT || 8000), host = process.env.HOST || '0.0.0.0',
-  client = process.env.SAP_CLIENT || '100', sid = process.env.SAP_SID || 'S4H',
-  users = parseUsers(process.env.S4_USERS || 'RFC_FUUZ:Fuuz-Sim-1:full,RFC_READ:Fuuz-Sim-1:read', process.env.S4_PASSWORD),
-  apiKey = process.env.S4_APIKEY || '', apiKeyRole = process.env.S4_APIKEY_ROLE || 'read',
-  seedFile = SEED_FILE, logRequests = process.env.LOG_REQUESTS === '1', clock = () => Date.now(),
-  gate = null, onRequest = null, accept = () => true
-} = {}) {
+export async function start(opts: StartOptions = {}): Promise<S4Server> {
+  const env = decodeEnv(process.env);
+  const {
+    port = +(env.PORT || 8000), host = env.HOST || '0.0.0.0',
+    client = env.SAP_CLIENT || '100', sid = env.SAP_SID || 'S4H',
+    users = parseUsers(env.S4_USERS || 'RFC_FUUZ:Fuuz-Sim-1:full,RFC_READ:Fuuz-Sim-1:read', env.S4_PASSWORD),
+    apiKey = env.S4_APIKEY || '', apiKeyRole = env.S4_APIKEY_ROLE || 'read',
+    seedFile = SEED_FILE, logRequests = env.LOG_REQUESTS === '1', clock = () => Date.now(),
+    gate = null, onRequest = null, accept = () => true
+  } = opts;
   const userMap = () => (typeof users === 'function' ? users() : users);
   if (!fs.existsSync(seedFile)) { throw new Error(`${seedFile} is missing: run node tools/make-seed.mjs (from the app folder, inside the sims checkout)`); }
-  const seed = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
-  const schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'service', 'schema.json'), 'utf8'));
+  const seed = decodeSeed(JSON.parse(fs.readFileSync(seedFile, 'utf8')), seedFile);
+  const schemaFile = path.join(ROOT, 'service', 'schema.json');
+  const schema = decodeServiceSchema(JSON.parse(fs.readFileSync(schemaFile, 'utf8')), schemaFile);
   const world = { S: buildWorld(seed, { now: clock() }) };
   const engine = new Engine({ schema, handlers: HANDLERS, world, metadataDir: path.join(ROOT, 'service'), clock });
   const realm = `SAP NetWeaver Application Server [${sid}/${client}]`;
-  const tokens = new Map();   /* token -> user */
+  const tokens = new Map<string, string>();   /* token -> user */
   const reset = () => { world.S = buildWorld(seed, { now: clock() }); tokens.clear(); };
 
-  const send = (res, status, body, headers = {}) => {
+  const send = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
     const text = typeof body === 'string' ? body : JSON.stringify(body);
     res.writeHead(status, { 'content-type': 'application/json', ...headers });
     res.end(res.req.method === 'HEAD' ? undefined : text);
   };
-  const challenge = (res, text) => send(res, 401, text, { 'www-authenticate': `Basic realm="${realm}"`, 'content-type': 'text/plain' });
+  const challenge = (res: ServerResponse, text: string) => send(res, 401, text, { 'www-authenticate': `Basic realm="${realm}"`, 'content-type': 'text/plain' });
 
   /* who is calling: Basic user, or the API key; null after answering 401 */
-  const logon = (req, res, url) => {
+  const logon = (req: IncomingMessage, res: ServerResponse, url: URL): User | null => {
     const c = url.searchParams.get('sap-client') || req.headers['sap-client'];
-    if (c && c !== client) { challenge(res, `Logon failed: client ${c} is not available in this system`); return null; }
+    if (c && c !== client) { challenge(res, `Logon failed: client ${String(c)} is not available in this system`); return null; }
     const m = /^Basic (.+)$/i.exec(req.headers.authorization || '');
     if (m) {
-      const [name, ...pw] = Buffer.from(m[1], 'base64').toString('utf8').split(':');
+      const [name = '', ...pw] = Buffer.from(m[1] as string, 'base64').toString('utf8').split(':');
       const u = name && userMap().get(name.toUpperCase());
       if (!u || u.password !== pw.join(':')) { challenge(res, 'Logon failed'); return null; }
       return u;
     }
-    const key = req.headers.apikey;
+    const key = req.headers['apikey'];
     if (key !== undefined && apiKey) {
       if (key !== apiKey) { send(res, 401, { fault: { faultstring: 'Invalid ApiKey', detail: { errorcode: 'oauth.v2.InvalidApiKey' } } }); return null; }
       return { user: 'APIKEY', role: apiKeyRole };
@@ -92,20 +112,21 @@ export async function start({
   };
 
   const server = http.createServer(async (req, res) => {
-    const chunks = [];
+    const chunks: Buffer[] = [];
     let size = 0;   /* read before logon, so capped: an endless POST must not fill the process's memory */
-    for await (const c of req) { size += c.length; if (size > 8e6) { res.writeHead(413, { 'content-type': 'text/plain', connection: 'close' }); res.end('request entity too large'); req.destroy(); return; } chunks.push(c); }
+    for await (const c of req as AsyncIterable<Buffer>) { size += c.length; if (size > 8e6) { res.writeHead(413, { 'content-type': 'text/plain', connection: 'close' }); res.end('request entity too large'); req.destroy(); return; } chunks.push(c); }
     const body = Buffer.concat(chunks).toString('utf8');
-    let url;   /* a malformed request line answers 400 and must not end the process */
-    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
+    let url: URL;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url as string, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); res.end('bad request'); return; }
+    const method = req.method as string;
     const t0 = clock();
-    const note = (u, status, service = '', p = url.pathname, error = null) => {
-      if (onRequest) { try { onRequest({ user: u?.user || '', method: req.method, service, path: p + url.search, status, ms: clock() - t0, remote: req.socket.remoteAddress, error }); } catch { /* the hook must not break a request */ } }
+    const note = (u: User | null, status: number, service = '', p = url.pathname, error: string | null | undefined = null) => {
+      if (onRequest) { try { onRequest({ user: u?.user || '', method, service, path: p + url.search, status, ms: clock() - t0, remote: req.socket.remoteAddress, error }); } catch { /* the hook must not break a request */ } }
     };
     if (gate && url.pathname !== '/health') {
       const g = await gate(req);
       if (g === 'drop') { req.socket.destroy(); return; }
-      if (g) { send(res, g.status, g.body, g.headers || {}); note(null, g.status, '', url.pathname, typeof g.body === 'string' ? g.body : g.body?.error?.message?.value || ''); return; }
+      if (g) { send(res, g.status, g.body, g.headers || {}); note(null, g.status, '', url.pathname, typeof g.body === 'string' ? g.body : errorMessageOf(g.body) || ''); return; }
     }
     const origin = `http://${req.headers.host || 'localhost'}`;
     try {
@@ -122,13 +143,13 @@ export async function start({
       if (url.pathname.startsWith('/sim/')) {
         const u = logon(req, res, url);
         if (!u) { return; }
-        if (url.pathname === '/sim/reset' && req.method === 'POST') {
+        if (url.pathname === '/sim/reset' && method === 'POST') {
           if (u.role !== 'full') { send(res, 403, { error: 'reset needs a full user' }); return; }
           reset();
           send(res, 200, { ok: true, reset: true });
           return;
         }
-        if (url.pathname === '/sim/ewm/stock' && req.method === 'GET') {
+        if (url.pathname === '/sim/ewm/stock' && method === 'GET') {
           const S = world.S;
           const product = url.searchParams.get('product'), bin = url.searchParams.get('bin');
           send(res, 200, { warehouse: WAREHOUSE, stock: S.binStock.filter(q => (!product || q.Product === product) && (!bin || q.StorageBin === bin)).map(q => ({ ...q })) });
@@ -139,7 +160,7 @@ export async function start({
       }
       if (!url.pathname.startsWith(ODATA_ROOT)) { send(res, 404, 'Not found', { 'content-type': 'text/plain' }); return; }
       const rest = url.pathname.slice(ODATA_ROOT.length);
-      const service = rest.split('/')[0].split(';')[0].toUpperCase();
+      const service = (rest.split('/')[0] as string).split(';')[0]!.toUpperCase();
       if (!engine.services().includes(service)) {
         send(res, 404, errorBody(new ODataError(404, '/IWFND/MED/170', `No service found for namespace '/SAP/', name '${service}', version '0001'`), service));
         return;
@@ -150,35 +171,35 @@ export async function start({
 
       /* CSRF, as SAP Gateway does it */
       const asked = String(req.headers['x-csrf-token'] || '');
-      const headers = { dataserviceversion: '2.0' };
-      if (!MODIFY.has(req.method) && asked.toLowerCase() === 'fetch') {
+      const headers: Record<string, string> = { dataserviceversion: '2.0' };
+      if (!MODIFY.has(method) && asked.toLowerCase() === 'fetch') {
         const token = crypto.randomBytes(18).toString('base64');
         tokens.set(token, u.user);
         headers['x-csrf-token'] = token;
         headers['set-cookie'] = `SAP_SESSIONID_${sid}_${client}=${crypto.randomBytes(16).toString('hex')}; path=/; HttpOnly`;
       }
-      if (MODIFY.has(req.method) && (!asked || tokens.get(asked) !== u.user)) {
+      if (MODIFY.has(method) && (!asked || tokens.get(asked) !== u.user)) {
         res.writeHead(403, { 'x-csrf-token': 'Required', 'content-type': 'text/plain' });
         res.end('CSRF token validation failed');
         note(u, 403, service, rest.slice(service.length), 'CSRF token validation failed');
         return;
       }
-      if (logRequests) { console.log(`${new Date().toISOString()} ${u.user} ${req.method} ${req.url}`); }
+      if (logRequests) { console.log(`${new Date().toISOString()} ${u.user} ${method} ${req.url}`); }
       let p = rest.slice(service.length);
       try { p = decodeURIComponent(p); } catch { /* keep it as sent */ }
-      const r = await engine.handle({ method: req.method, service, path: p, query: url.searchParams, headers: req.headers, body, user: u, origin });
-      note(u, r.status, service, p, r.status >= 400 ? (typeof r.body === 'object' ? r.body?.error?.message?.value : String(r.body).slice(0, 200)) : null);
+      const r = await engine.handle({ method, service, path: p, query: url.searchParams, headers: req.headers, body, user: u, origin });
+      note(u, r.status, service, p, r.status >= 400 ? (typeof r.body === 'object' ? errorMessageOf(r.body) : String(r.body).slice(0, 200)) : null);
       const out = typeof r.body === 'string' ? r.body : JSON.stringify(r.body);
       res.writeHead(r.status, { ...headers, ...r.headers });
-      res.end(req.method === 'HEAD' || r.status === 204 ? undefined : out);
+      res.end(method === 'HEAD' || r.status === 204 ? undefined : out);
     } catch (e) {
-      send(res, 500, errorBody(new ODataError(500, '/IWFND/CM_BEC/026', `Internal error: ${e.message}`)));
+      send(res, 500, errorBody(new ODataError(500, '/IWFND/CM_BEC/026', `Internal error: ${(e as Error).message}`)));
     }
   });
   server.on('connection', s => { if (!accept()) { s.destroy(); } });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
-  const actual = server.address().port;
-  return { server, port: actual, world, engine, reset, stop: () => new Promise(r => { server.closeAllConnections?.(); server.close(() => r()); }) };
+  await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
+  const actual = (server.address() as AddressInfo).port;
+  return { server, port: actual, world, engine, reset, stop: () => new Promise<void>(r => { server.closeAllConnections?.(); server.close(() => r()); }) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

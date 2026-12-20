@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 import { basic, ROOT } from './lib.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 's4sim-'));

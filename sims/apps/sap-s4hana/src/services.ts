@@ -1,37 +1,40 @@
 /*
- * services.mjs: what each entity set reads and which changes it takes. rows(S) gives the set's rows (stored, or
+ * services.ts: what each entity set reads and which changes it takes. rows(S) gives the set's rows (stored, or
  * derived from the state); create / update / remove and the function imports call the business logic and answer
  * { row, warnings }. A set without create / update / remove answers 501, as a Gateway service whose data provider
  * does not implement the method.
  */
-import { STATUS, STORAGE_TYPES } from './world.mjs';
-import { r3 } from './edm.mjs';
-import { postGoodsMovement } from './logic/mm.mjs';
-import { confirm, cancel, release, teco, changeOrder } from './logic/pp.mjs';
-import { createTask, confirmTask, piCreate, piCount, piPost, postGoodsIssue } from './logic/ewm.mjs';
+import { STATUS, STORAGE_TYPES } from './world.ts';
+import type { Order, Row, World } from './world.ts';
+import { r3 } from './edm.ts';
+import type { Body, ServiceHandlers } from './odata.ts';
+import { postGoodsMovement } from './logic/mm.ts';
+import { confirm, cancel, release, teco, changeOrder } from './logic/pp.ts';
+import { createTask, confirmTask, piCreate, piCount, piPost, postGoodsIssue } from './logic/ewm.ts';
 
-const statusRows = S => S.orders.flatMap(o => o._status.filter(c => STATUS[c]).map(c => ({
-  ManufacturingOrder: o.ManufacturingOrder, StatusCode: STATUS[c][0], IsUserStatus: false, StatusShortName: c, StatusName: STATUS[c][1], _v: o._v, _ts: o._ts
-})));
+const statusRows = (S: World): Row[] => S.orders.flatMap(o => o._status.flatMap(c => {
+  const st = STATUS[c];
+  return st ? [{ ManufacturingOrder: o.ManufacturingOrder, StatusCode: st[0], IsUserStatus: false, StatusShortName: c, StatusName: st[1], _v: o._v, _ts: o._ts }] : [];
+}));
 
-const materialStock = S => {
-  const seen = new Map();
+const materialStock = (S: World): Row[] => {
+  const seen = new Map<string, Row>();
   for (const s of S.stock) { if (!seen.has(s.Material)) { seen.set(s.Material, { Material: s.Material, MaterialBaseUnit: s.MaterialBaseUnit, _v: 1, _ts: 0 }); } }
   return [...seen.values()];
 };
 
 /* bins with what is in them (empty, weight, last movement) */
-const bins = S => S.bins.map(b => {
+const bins = (S: World): Row[] => S.bins.map(b => {
   const q = S.binStock.filter(x => x.StorageBin === b.StorageBin && x.Quantity > 1e-9);
   const kg = q.reduce((n, x) => n + x.Quantity * (S.mat[x.Product]?.net || 0), 0);
   return { ...b, StorageBinIsEmpty: q.length === 0, StorageBinIsFull: STORAGE_TYPES[b.StorageType]?.role === 'stock' && kg >= b.LoadCapacityOfStorageBin, WeightOfMaterialsInStorageBin: r3(kg),
     StorageBinOccupiedVolume: 0, EWMStorBinNumberOfHndlgUnits: 0 };
 });
 
-export const HANDLERS = {
+export const HANDLERS: Record<string, ServiceHandlers> = {
   API_PRODUCTION_ORDER_2_SRV: {
     sets: {
-      A_ProductionOrder_2: { rows: S => S.orders, update: (S, ctx, row, patch) => changeOrder(S, ctx, row, patch) },
+      A_ProductionOrder_2: { rows: S => S.orders, update: (S, ctx, row, patch) => changeOrder(S, ctx, row as Order, patch) },
       A_ProductionOrderOperation_2: { rows: S => S.operations },
       A_ProductionOrderItem_2: { rows: S => S.orderItems },
       A_ProductionOrderStatus_2: { rows: statusRows }
@@ -57,7 +60,7 @@ export const HANDLERS = {
         rows: S => S.matDocs,
         create: (S, ctx, b) => {
           const { to_MaterialDocumentItem: items = [], ...head } = b;
-          return { row: postGoodsMovement(S, ctx, head, items).header, warnings: [] };
+          return { row: postGoodsMovement(S, ctx, head, items as Body[]).header, warnings: [] };
         }
       },
       A_MaterialDocumentItem: { rows: S => S.matDocItems }

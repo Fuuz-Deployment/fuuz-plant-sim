@@ -7,9 +7,9 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildWorld } from '../src/world.mjs';
-import { PlantActivity } from '../src/activity.mjs';
-import { SEED_FILE } from '../src/server.mjs';
+import { buildWorld } from '../src/world.ts';
+import { PlantActivity } from '../src/activity.ts';
+import { SEED_FILE } from '../src/server.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 if (!fs.existsSync(SEED_FILE)) { execFileSync(process.execPath, [path.join(HERE, '..', 'tools', 'make-seed.mjs')], { stdio: 'inherit' }); }

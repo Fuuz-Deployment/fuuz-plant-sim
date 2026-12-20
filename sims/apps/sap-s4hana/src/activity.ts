@@ -1,5 +1,5 @@
 /*
- * activity.mjs: the plant's own SAP users, so the system has fresh data without a client posting anything.
+ * activity.ts: the plant's own SAP users, so the system has fresh data without a client posting anything.
  * Every step does one piece of work through the same business logic the OData services use (src/logic/*), so
  * statuses, material documents, bin stock and deliveries stay consistent with what an integration sees:
  *
@@ -22,38 +22,50 @@
  * activityKeepDone completed orders and goods-issued deliveries are kept, with their operations, components,
  * confirmations, material documents and warehouse tasks. The seeded data is never removed.
  */
-import { alpha, pad, r3, todayMs, stamp14 } from './edm.mjs';
-import { applyOrderFlags, applyOperationFlags, touch, STORAGE_TYPES, EWM_SLOC, PLANT, WAREHOUSE } from './world.mjs';
-import { postGoodsMovement } from './logic/mm.mjs';
-import { confirm, release, teco } from './logic/pp.mjs';
-import { createTask, confirmTask, postGoodsIssue, quant } from './logic/ewm.mjs';
+import { alpha, pad, r3, todayMs, stamp14 } from './edm.ts';
+import { applyOrderFlags, applyOperationFlags, touch, STORAGE_TYPES, EWM_SLOC, PLANT, WAREHOUSE } from './world.ts';
+import type { Component, Delivery, DeliveryItem, MatInfo, Operation, Order, OrderItem, Row, World } from './world.ts';
+import type { Ctx } from './odata.ts';
+import { postGoodsMovement } from './logic/mm.ts';
+import { confirm, release, teco } from './logic/pp.ts';
+import { createTask, confirmTask, postGoodsIssue, quant } from './logic/ewm.ts';
 
 export const ACTIVITY_DEFAULTS = { activity: true, activityIntervalS: 20, activityMaxOpenOrders: 6, activityMaxOpenDeliveries: 3, activityKeepDone: 100 };
+/* the defaults with the settings over them: settings values come as saved (numbers, or numeric strings from a form) */
+export type ActivityConfig = { [K in keyof typeof ACTIVITY_DEFAULTS]: unknown };
+/* a line in the activity feed */
+export interface Note { user: string; text: string; ok: boolean }
+type Step = { user: string; text: string };
+interface OrderTemplate { order: Order; item: OrderItem; ops: Operation[]; comps: Component[] }
+interface DeliveryTemplate { head: Delivery; item: DeliveryItem }
+interface Templates { orders: OrderTemplate[]; delivery: DeliveryTemplate | null }
+
 const DAY = 864e5;
-const num = n => +n || 0;
-const isOpen = o => !o._status.includes('TECO') && !o._status.includes('DLFL') && !o._status.includes('CLSD');
-const opsOf = (S, no) => S.operations.filter(op => op.ManufacturingOrder === no).sort((a, b) => (a.ManufacturingOrderOperation < b.ManufacturingOrderOperation ? -1 : 1));
-const maxOf = (rows, f) => rows.reduce((m, r) => Math.max(m, num(f(r))), 0);
-const strip = row => Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_v' && k !== '_ts'));
+const num = (n: unknown) => Number(n) || 0;
+const isOpen = (o: Order) => !o._status.includes('TECO') && !o._status.includes('DLFL') && !o._status.includes('CLSD');
+const opsOf = (S: World, no: string) => S.operations.filter(op => op.ManufacturingOrder === no).sort((a, b) => (a.ManufacturingOrderOperation < b.ManufacturingOrderOperation ? -1 : 1));
+const maxOf = <T>(rows: readonly T[], f: (r: T) => unknown) => rows.reduce((m, r) => Math.max(m, num(f(r))), 0);
+const strip = <T extends Row>(row: T): T => Object.fromEntries(Object.entries(row).filter(([k]) => k !== '_v' && k !== '_ts')) as T;
 
 /* the seeded orders, one per material, as copied at the start (before anyone changes them) */
-function templates(S) {
-  const by = new Map();
+function templates(S: World): Templates {
+  const by = new Map<string, OrderTemplate>();
   for (const o of S.orders) {
     if (o._status.includes('DLFL') || by.has(o.Material)) { continue; }
     by.set(o.Material, {
       order: structuredClone(strip(o)),
-      item: structuredClone(strip(S.orderItems.find(i => i.ManufacturingOrder === o.ManufacturingOrder) || {})),
+      item: structuredClone(strip(S.orderItems.find(i => i.ManufacturingOrder === o.ManufacturingOrder) || ({} as OrderItem))),
       ops: opsOf(S, o.ManufacturingOrder).map(op => structuredClone(strip(op))),
       comps: S.components.filter(c => c.ManufacturingOrder === o.ManufacturingOrder).map(c => structuredClone(c))
     });
   }
-  const dlv = S.deliveries[0] ? { head: structuredClone(strip(S.deliveries[0])), item: structuredClone(strip(S.deliveryItems.find(i => i.DeliveryDocument === S.deliveries[0].DeliveryDocument))) } : null;
+  const d0 = S.deliveries[0];
+  const dlv = d0 ? { head: structuredClone(strip(d0)), item: structuredClone(strip(S.deliveryItems.find(i => i.DeliveryDocument === d0.DeliveryDocument) as DeliveryItem)) } : null;
   return { orders: [...by.values()], delivery: dlv };
 }
 
 /* a new production order, copied from a template, in status CRTD */
-export function createOrder(S, ctx, t, qty) {
+export function createOrder(S: World, ctx: Ctx, t: OrderTemplate, qty: number): Order {
   const now = ctx.now, today = todayMs(now);
   const no = String(maxOf(S.orders, o => o.ManufacturingOrder) + 1);
   const aufpl = pad(maxOf(S.operations, op => op.OrderInternalBillOfOperations) + 1, 10);
@@ -87,10 +99,10 @@ export function createOrder(S, ctx, t, qty) {
 }
 
 /* a new outbound delivery for one finished product, copied from a template */
-export function createDelivery(S, ctx, t, material, qty) {
+export function createDelivery(S: World, ctx: Ctx, t: DeliveryTemplate, material: string, qty: number): string {
   const now = ctx.now, today = todayMs(now);
   const no = String(S.seq.delivery++);
-  const m = S.mat[material] || {};
+  const m: Partial<MatInfo> = S.mat[material] || {};
   const item = touch({
     ...structuredClone(t.item), DeliveryDocument: no, DeliveryDocumentItem: '000010', DeliveryDocumentItemText: m.text || '', Material: material, MaterialGroup: m.group || '',
     Plant: PLANT, StorageLocation: EWM_SLOC, ActualDeliveryQuantity: qty, DeliveryQuantityUnit: m.unit || 'EA', BaseUnit: m.unit || 'EA', ActualDeliveredQtyInBaseUnit: qty,
@@ -108,19 +120,40 @@ export function createDelivery(S, ctx, t, material, qty) {
   }, now));
   return no;
 }
-const hhmm = ms => { const d = new Date(ms); return `PT${String(d.getUTCHours()).padStart(2, '0')}H${String(d.getUTCMinutes()).padStart(2, '0')}M00S`; };
+const hhmm = (ms: number) => { const d = new Date(ms); return `PT${String(d.getUTCHours()).padStart(2, '0')}H${String(d.getUTCMinutes()).padStart(2, '0')}M00S`; };
 
 /* free stock of a component in its storage location */
-const slocStock = (S, m, l) => S.stock.find(s => s.Material === m && s.Plant === PLANT && s.StorageLocation === l && s.InventoryStockType === '01')?.MatlWrhsStkQtyInMatlBaseUnit || 0;
+const slocStock = (S: World, m: string, l: string) => S.stock.find(s => s.Material === m && s.Plant === PLANT && s.StorageLocation === l && s.InventoryStockType === '01')?.MatlWrhsStkQtyInMatlBaseUnit || 0;
+
+export interface PlantActivityOptions {
+  world: () => World;
+  settings: () => Record<string, unknown> | null | undefined;
+  note?: (n: Note) => void;
+  rng?: () => number;
+  clock?: () => number;
+}
 
 export class PlantActivity {
+  world: () => World;
+  settings: () => Record<string, unknown> | null | undefined;
+  note: (n: Note) => void;
+  rng: () => number;
+  clock: () => number;
+  S: World | null;
+  t: Templates | null;
+  turn: number;
+  steps: number;
+  failures: number;
+  seed!: { orders: Set<string>; deliveries: Set<string>; docs: Set<string> };
+
   /* world: () => S (the live state; replaced on reset); settings: () => sim settings; note: ({ user, text, ok }) */
-  constructor({ world, settings, note = () => {}, rng = Math.random, clock = () => Date.now() }) {
+  constructor({ world, settings, note = () => {}, rng = Math.random, clock = () => Date.now() }: PlantActivityOptions) {
     this.world = world; this.settings = settings; this.note = note; this.rng = rng; this.clock = clock;
     this.S = null; this.t = null; this.turn = 0; this.steps = 0; this.failures = 0;
   }
-  cfg() { return { ...ACTIVITY_DEFAULTS, ...Object.fromEntries(Object.entries(this.settings() || {}).filter(([k, v]) => k in ACTIVITY_DEFAULTS && v !== undefined && v !== '')) }; }
-  state() {
+  cfg(): ActivityConfig { return { ...ACTIVITY_DEFAULTS, ...Object.fromEntries(Object.entries(this.settings() || {}).filter(([k, v]) => k in ACTIVITY_DEFAULTS && v !== undefined && v !== '')) }; }
+  private tpl(): Templates { return this.t as Templates; }
+  state(): World {
     const S = this.world();
     if (S !== this.S) {
       this.S = S; this.t = templates(S);
@@ -130,8 +163,8 @@ export class PlantActivity {
   }
 
   /* keep the newest activityKeepDone completed orders and deliveries the activity made; drop the rest with what hangs on them */
-  prune(S) {
-    const keep = Math.max(10, +this.cfg().activityKeepDone || 100);
+  prune(S: World): number {
+    const keep = Math.max(10, Number(this.cfg().activityKeepDone) || 100);
     const ordersDone = S.orders.filter(o => !this.seed.orders.has(o.ManufacturingOrder) && o._status.includes('TECO'));
     const dropO = new Set(ordersDone.slice(0, Math.max(0, ordersDone.length - keep)).map(o => o.ManufacturingOrder));
     const dlvDone = S.deliveries.filter(d => !this.seed.deliveries.has(d.DeliveryDocument) && d.OverallGoodsMovementStatus === 'C');
@@ -143,7 +176,7 @@ export class PlantActivity {
     if (!dropO.size && !dropD.size && !dropL.size) { return 0; }
     const groups = new Set(S.operations.filter(op => dropO.has(op.ManufacturingOrder)).map(op => op._group));
     const docs = new Set([...dropL, ...S.matDocItems.filter(i => !this.seed.docs.has(i.MaterialDocument) && (dropO.has(i.ManufacturingOrder) || dropD.has(i.Delivery))).map(i => i.MaterialDocument)]);
-    const keepRow = (list, drop) => { const n = list.length; const out = list.filter(r => !drop(r)); list.length = 0; list.push(...out); return n - out.length; };
+    const keepRow = <T>(list: T[], drop: (r: T) => boolean) => { const n = list.length; const out = list.filter(r => !drop(r)); list.length = 0; list.push(...out); return n - out.length; };
     keepRow(S.orders, o => dropO.has(o.ManufacturingOrder));
     keepRow(S.orderItems, i => dropO.has(i.ManufacturingOrder));
     keepRow(S.operations, op => dropO.has(op.ManufacturingOrder));
@@ -161,19 +194,20 @@ export class PlantActivity {
     keepRow(S.whOrders, o => orders.has(o.WarehouseOrder) && !S.whTasks.some(t => t.WarehouseOrder === o.WarehouseOrder));
     return dropO.size + dropD.size + dropL.size;
   }
-  pick(list) { return list[Math.floor(this.rng() * list.length) % Math.max(1, list.length)]; }
-  between(lo, hi, step = 5) { return Math.max(step, Math.round((lo + this.rng() * (hi - lo)) / step) * step); }
+  pick<T>(list: readonly T[]): T | undefined { return list[Math.floor(this.rng() * list.length) % Math.max(1, list.length)]; }
+  between(lo: number, hi: number, step = 5): number { return Math.max(step, Math.round((lo + this.rng() * (hi - lo)) / step) * step); }
 
   /* one step: the first action (in turn) that finds work does it. Returns the note, or null if nothing to do. */
-  step() {
+  step(): Note | null {
     const S = this.state();
     const now = this.clock();
-    const actions = [this.confirmTasks, this.confirmOps, this.receipt, this.putaway, this.pickDelivery, this.goodsIssue, this.releaseOrder, this.createOrder, this.createDelivery, this.completeOrder];
+    const actions: Array<(S: World, now: number) => Step | null> = [this.confirmTasks, this.confirmOps, this.receipt, this.putaway, this.pickDelivery, this.goodsIssue, this.releaseOrder, this.createOrder, this.createDelivery, this.completeOrder];
     for (let i = 0; i < actions.length; i++) {
-      const a = actions[(this.turn + i) % actions.length];
-      let r;
-      try { r = a.call(this, S, now); } catch (e) {
+      const a = actions[(this.turn + i) % actions.length] as (S: World, now: number) => Step | null;
+      let r: Step | null;
+      try { r = a.call(this, S, now); } catch (err) {
         this.failures++;
+        const e = err as { user?: string; message?: string };
         const n = { user: e.user || 'SYSTEM', text: `${a.name}: ${e.message}`, ok: false };
         this.note(n);
         continue;
@@ -187,19 +221,19 @@ export class PlantActivity {
     this.turn = (this.turn + 1) % actions.length;
     return null;
   }
-  ctx(user, now) { return { user, now }; }
+  ctx(user: string, now: number): Ctx { return { user, now }; }
 
   /* ── production ─────────────────────────────────────────────────────────────────────────── */
-  createOrder(S, now) {
+  createOrder(S: World, now: number): Step | null {
     const c = this.cfg();
-    if (S.orders.filter(o => isOpen(o) && !o._status.includes('DLV')).length >= c.activityMaxOpenOrders) { return null; }
-    const t = this.pick(this.t.orders);
+    if (S.orders.filter(o => isOpen(o) && !o._status.includes('DLV')).length >= Number(c.activityMaxOpenOrders)) { return null; }
+    const t = this.pick(this.tpl().orders);
     if (!t) { return null; }
     const qty = this.between(t.order.TotalQuantity * 0.5, t.order.TotalQuantity * 1.5, 10);
     const o = createOrder(S, this.ctx('PLANNER01', now), t, qty);
     return { user: 'PLANNER01', text: `created production order ${o.ManufacturingOrder}: ${qty} ${o.ProductionUnit} of ${o.Material} (${S.mat[o.Material]?.text || ''})` };
   }
-  releaseOrder(S, now) {
+  releaseOrder(S: World, now: number): Step | null {
     const o = S.orders.find(x => x._status.includes('CRTD') && !x._status.includes('DLFL'));
     if (!o) { return null; }
     const ctx = this.ctx('PLANNER01', now);
@@ -216,15 +250,16 @@ export class PlantActivity {
     }
     return { user: 'PLANNER01', text: `released order ${o.ManufacturingOrder}${doc ? `; components issued, material document ${doc}` : ''}` };
   }
-  confirmOps(S, now) {
+  confirmOps(S: World, now: number): Step | null {
     for (const o of S.orders.filter(x => x._status.includes('REL') && isOpen(x) && !x._status.includes('CNF'))) {
       const ops = opsOf(S, o.ManufacturingOrder);
       for (let i = 0; i < ops.length; i++) {
-        const op = ops[i];
+        const op = ops[i] as Operation;
+        const prev = ops[i - 1];
         if (op._status.includes('CNF')) { continue; }
-        const cap = i === 0 ? o.TotalQuantity : ops[i - 1].OpTotalConfirmedYieldQty;
+        const cap = i === 0 || !prev ? o.TotalQuantity : prev.OpTotalConfirmedYieldQty;
         const left = r3(cap - op.OpTotalConfirmedYieldQty);
-        const prevDone = i === 0 || ops[i - 1]._status.includes('CNF');
+        const prevDone = i === 0 || !!prev?._status.includes('CNF');
         if (left <= 0) { if (prevDone) { continue; } else { break; } }
         const chunk = Math.min(left, this.between(o.TotalQuantity * 0.2, o.TotalQuantity * 0.5, 5));
         const final = prevDone && r3(op.OpTotalConfirmedYieldQty + chunk) >= o.TotalQuantity - 1e-9;
@@ -233,16 +268,16 @@ export class PlantActivity {
           this.ensureStock(S, now, c.Material, c.StorageLocation, r3(c.Required * chunk / (o.TotalQuantity || 1)));
         }
         const r = confirm(S, this.ctx('OPER07', now), { OrderID: o.ManufacturingOrder, OrderOperation: op.ManufacturingOrderOperation, ConfirmationYieldQuantity: chunk, FinalConfirmationType: final ? '1' : '' });
-        return { user: 'OPER07', text: `confirmed ${chunk} ${o.ProductionUnit} on order ${o.ManufacturingOrder} operation ${op.ManufacturingOrderOperation} (${op.WorkCenter})${final ? ', final' : ''}; confirmation ${alpha(r.row.ConfirmationGroup)}/${+r.row.ConfirmationCount}` };
+        return { user: 'OPER07', text: `confirmed ${chunk} ${o.ProductionUnit} on order ${o.ManufacturingOrder} operation ${op.ManufacturingOrderOperation} (${op.WorkCenter})${final ? ', final' : ''}; confirmation ${alpha(r.row.ConfirmationGroup)}/${Number(r.row.ConfirmationCount)}` };
       }
     }
     return null;
   }
-  receipt(S, now) {
+  receipt(S: World, now: number): Step | null {
     for (const o of S.orders.filter(x => x._status.includes('REL') && isOpen(x) && !x._status.includes('DLV'))) {
       const ops = opsOf(S, o.ManufacturingOrder);
-      const item = S.orderItems.find(i => i.ManufacturingOrder === o.ManufacturingOrder);
-      const made = ops.length ? ops[ops.length - 1].OpTotalConfirmedYieldQty : 0;
+      const item = S.orderItems.find(i => i.ManufacturingOrder === o.ManufacturingOrder) as OrderItem;
+      const made = ops.length ? (ops[ops.length - 1] as Operation).OpTotalConfirmedYieldQty : 0;
       const due = r3(made - item.MfgOrderItemGoodsReceiptQty);
       if (due <= 0) { continue; }
       const doc = postGoodsMovement(S, this.ctx('WHSE01', now), { GoodsMovementCode: '02', MaterialDocumentHeaderText: `GR order ${o.ManufacturingOrder}` }, [{
@@ -253,14 +288,14 @@ export class PlantActivity {
     }
     return null;
   }
-  completeOrder(S, now) {
+  completeOrder(S: World, now: number): Step | null {
     const o = S.orders.find(x => isOpen(x) && x._status.includes('DLV') && x._status.includes('CNF'));
     if (!o) { return null; }
     teco(S, this.ctx('PLANNER01', now), o.ManufacturingOrder);
     return { user: 'PLANNER01', text: `technically completed order ${o.ManufacturingOrder}` };
   }
   /* a supplier delivery (501) when a component would run short */
-  ensureStock(S, now, material, sloc, need) {
+  ensureStock(S: World, now: number, material: string, sloc: string, need: number): void {
     const have = slocStock(S, material, sloc);
     if (have >= need - 1e-9) { return; }
     const qty = Math.max(this.between(need * 4, need * 8, 50), 200);
@@ -271,15 +306,15 @@ export class PlantActivity {
   }
 
   /* ── warehouse ──────────────────────────────────────────────────────────────────────────── */
-  bins(S, role) { return S.bins.filter(b => STORAGE_TYPES[b.StorageType]?.role === role); }
-  busy(S, bin) { return S.whTasks.some(t => t.WarehouseTaskStatus === '' && (t.SourceStorageBin === bin || t.DestinationStorageBin === bin)); }
-  putaway(S, now) {
+  bins(S: World, role: string) { return S.bins.filter(b => STORAGE_TYPES[b.StorageType]?.role === role); }
+  busy(S: World, bin: string): boolean { return S.whTasks.some(t => t.WarehouseTaskStatus === '' && (t.SourceStorageBin === bin || t.DestinationStorageBin === bin)); }
+  putaway(S: World, now: number): Step | null {
     const gr = this.bins(S, 'gr')[0]?.StorageBin;
     const q = S.binStock.find(x => x.StorageBin === gr && r3(x.Quantity - x.Reserved) > 0);
     if (!q) { return null; }
-    const ok = b => !b.StorageBinIsBlockedForPutaway && !b.StorageBinIsBlockedDueToPInv;
+    const ok = (b: { StorageBinIsBlockedForPutaway: boolean; StorageBinIsBlockedDueToPInv: boolean }) => !b.StorageBinIsBlockedForPutaway && !b.StorageBinIsBlockedDueToPInv;
     const stock = this.bins(S, 'stock').filter(ok);
-    const own = stock.filter(b => quant(S, b.StorageBin, q.Product)?.Quantity > 0);
+    const own = stock.filter(b => (quant(S, b.StorageBin, q.Product)?.Quantity ?? 0) > 0);
     const empty = stock.filter(b => !S.binStock.some(x => x.StorageBin === b.StorageBin && x.Quantity > 0));
     const dst = this.pick(own.length ? own : empty.length ? empty : stock);
     if (!dst) { return null; }
@@ -287,8 +322,8 @@ export class PlantActivity {
     const r = createTask(S, this.ctx('WHSE01', now), { Warehouse: WAREHOUSE, ProductName: q.Product, TargetQuantityInBaseUnit: qty, SourceStorageBin: gr, DestinationStorageBin: dst.StorageBin });
     return { user: 'WHSE01', text: `putaway task ${r.row.WarehouseTask}: ${qty} of ${q.Product} from ${gr} to ${dst.StorageBin}` };
   }
-  confirmTasks(S, now) {
-    const minAge = Math.max(1, this.cfg().activityIntervalS) * 1000;
+  confirmTasks(S: World, now: number): Step | null {
+    const minAge = Math.max(1, Number(this.cfg().activityIntervalS)) * 1000;
     const t = S.whTasks.find(x => x.WarehouseTaskStatus === '' && now - x.CreationDateTime >= minAge);
     if (!t) { return null; }
     confirmTask(S, this.ctx('WHSE01', now), { Warehouse: t.Warehouse, WarehouseTask: t.WarehouseTask, WarehouseTaskItem: t.WarehouseTaskItem });
@@ -296,24 +331,24 @@ export class PlantActivity {
   }
 
   /* ── shipping ───────────────────────────────────────────────────────────────────────────── */
-  freeInStock(S, product) {
+  freeInStock(S: World, product: string): Array<{ bin: string; free: number }> {
     return this.bins(S, 'stock').filter(b => !b.StorageBinIsBlockedForRemoval && !b.StorageBinIsBlockedDueToPInv)
-      .map(b => ({ b, q: quant(S, b.StorageBin, product) })).filter(x => x.q && x.q.Quantity - x.q.Reserved > 1e-9)
-      .map(x => ({ bin: x.b.StorageBin, free: r3(x.q.Quantity - x.q.Reserved) }));
+      .flatMap(b => { const q = quant(S, b.StorageBin, product); return q && q.Quantity - q.Reserved > 1e-9 ? [{ bin: b.StorageBin, free: r3(q.Quantity - q.Reserved) }] : []; });
   }
-  createDelivery(S, now) {
+  createDelivery(S: World, now: number): Step | null {
     const c = this.cfg();
-    if (!this.t.delivery || S.deliveries.filter(d => d.OverallGoodsMovementStatus !== 'C').length >= c.activityMaxOpenDeliveries) { return null; }
-    const committed = p => S.deliveryItems.filter(i => i.Material === p && i.GoodsMovementStatus !== 'C').reduce((n, i) => n + i.ActualDeliveryQuantity - i._picked, 0);
+    const t = this.tpl().delivery;
+    if (!t || S.deliveries.filter(d => d.OverallGoodsMovementStatus !== 'C').length >= Number(c.activityMaxOpenDeliveries)) { return null; }
+    const committed = (p: string) => S.deliveryItems.filter(i => i.Material === p && i.GoodsMovementStatus !== 'C').reduce((n, i) => n + i.ActualDeliveryQuantity - i._picked, 0);
     /* ship only from a buffer: the rack keeps some stock, so the warehouse never runs empty */
     const fert = S.products.filter(p => p.ProductType === 'FERT').map(p => ({ p: p.Product, free: r3(this.freeInStock(S, p.Product).reduce((n, x) => n + x.free, 0) - committed(p.Product)) })).filter(x => x.free >= 60);
     const f = this.pick(fert);
     if (!f) { return null; }
     const qty = Math.min(Math.floor(f.free / 2 / 5) * 5, this.between(10, 60, 5));
-    const no = createDelivery(S, this.ctx('SHIP03', now), this.t.delivery, f.p, qty);
+    const no = createDelivery(S, this.ctx('SHIP03', now), t, f.p, qty);
     return { user: 'SHIP03', text: `created outbound delivery ${no}: ${qty} of ${f.p} (${S.mat[f.p]?.text || ''})` };
   }
-  pickDelivery(S, now) {
+  pickDelivery(S: World, now: number): Step | null {
     const gi = this.bins(S, 'gi')[0]?.StorageBin;
     for (const d of S.deliveries.filter(x => x.OverallGoodsMovementStatus !== 'C')) {
       for (const i of S.deliveryItems.filter(x => x.DeliveryDocument === d.DeliveryDocument && x.GoodsMovementStatus !== 'C')) {
@@ -324,12 +359,12 @@ export class PlantActivity {
         if (!src) { continue; }
         const qty = Math.min(left, src.free);
         const r = createTask(S, this.ctx('WHSE01', now), { Warehouse: WAREHOUSE, ProductName: i.Material, TargetQuantityInBaseUnit: qty, SourceStorageBin: src.bin, DestinationStorageBin: gi, Delivery: i.DeliveryDocument, DeliveryItem: i.DeliveryDocumentItem });
-        return { user: 'WHSE01', text: `picking task ${r.row.WarehouseTask} for delivery ${i.DeliveryDocument}/${+i.DeliveryDocumentItem}: ${qty} of ${i.Material} from ${src.bin} to ${gi}` };
+        return { user: 'WHSE01', text: `picking task ${r.row.WarehouseTask} for delivery ${i.DeliveryDocument}/${Number(i.DeliveryDocumentItem)}: ${qty} of ${i.Material} from ${src.bin} to ${gi}` };
       }
     }
     return null;
   }
-  goodsIssue(S, now) {
+  goodsIssue(S: World, now: number): Step | null {
     const d = S.deliveries.find(x => x.OverallGoodsMovementStatus !== 'C' && x.OverallPickingStatus === 'C');
     if (!d) { return null; }
     const r = postGoodsIssue(S, this.ctx('SHIP03', now), d.DeliveryDocument);
