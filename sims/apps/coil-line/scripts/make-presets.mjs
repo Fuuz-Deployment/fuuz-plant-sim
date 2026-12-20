@@ -1,6 +1,6 @@
 /*
  * make-presets.mjs — writes presets/steel-processing-{S,M,L}.json from the plant catalogue (plant/):
- * the resolved plant's tags as core tags (src/tags.ts), settings.plant, device identity.
+ * the resolved plant's tags as core tags (src/tags.mjs), settings.plant, device identity.
  *
  *   node scripts/make-presets.mjs            (from apps/coil-line; npm run make-presets)
  *
@@ -10,8 +10,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPlant } from '../src/engine/plant.ts';
-import { coreTagsFor } from '../src/tags.ts';
+import { loadPlant } from '../src/engine/plant.mjs';
+import { coreTagsFor } from '../src/tags.mjs';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOT = path.join(APP, 'plant');
