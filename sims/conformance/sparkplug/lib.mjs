@@ -13,7 +13,7 @@
  *                      walks the log and asserts the Edge Node / Device statements per session
  *
  * Payloads are decoded with protobufjs and the Eclipse Tahu sparkplug_b.proto, independently of the
- * simulators' own codec (apps/mqtt-factory/src/sparkplug.mjs).
+ * simulators' own codec (apps/mqtt-factory/src/sparkplug.ts).
  */
 import fs from 'node:fs';
 import net from 'node:net';
@@ -75,7 +75,7 @@ export class Checker {
 }
 
 /* ── Sparkplug payload decoding (Eclipse Tahu proto, vendored in apps/mqtt-factory, EPL-2.0) ── */
-const PROTO = new URL('../../.sims/mqtt-factory/proto/sparkplug_b.proto', import.meta.url);
+const PROTO = new URL('../../apps/mqtt-factory/proto/sparkplug_b.proto', import.meta.url);
 const root = protobuf.parse(fs.readFileSync(PROTO, 'utf8'), { keepCase: true }).root;
 export const Payload = root.lookupType('org.eclipse.tahu.protobuf.Payload');
 export const decode = buf => Payload.toObject(Payload.decode(buf), { longs: Number, bytes: Buffer, defaults: false });

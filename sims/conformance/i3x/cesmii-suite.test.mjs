@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { startApp, sleep } from '../../.sims/i3x-packaging/test/lib.mjs';
+import { startApp, sleep } from '../../apps/i3x-packaging/test/lib.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.join(HERE, '..', '.cache', 'i3X');

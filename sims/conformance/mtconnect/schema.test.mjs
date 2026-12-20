@@ -9,8 +9,8 @@
  *   adapter link is down (all UNAVAILABLE) and while an alarm is active, and the error documents NO_DEVICE,
  *   OUT_OF_RANGE (from, at, count), INVALID_XPATH, INVALID_REQUEST, ASSET_NOT_FOUND. For the cppagent presets also
  *   the Devices.xml we write for cppagent.
- * Part 2, Docker: each cppagent preset in the real image (cppagent 2.8.0.6 fed by our SHDR adapter), with this working
- *   tree's src/ and presets/ mounted over the image's (MTC_CONF_MOUNT=0 to test the image as built).
+ * Part 2, Docker: each cppagent preset in the real image (cppagent 2.8.0.6 fed by our SHDR adapter), as built
+ *   (MTC_CONF_MOUNT=1 mounts this working tree's src/ and presets/ over the image's).
  *
  * Skips: Part 1 and 2 need Python with xmlschema (sims/.venv-test or MTC_PYTHON); Part 2 needs Docker and the image
  * plant-sim/mtconnect-cnc:0.1.0 (MTC_IMAGE; MTC_DOCKER_TEST=0 skips it).
@@ -108,7 +108,7 @@ for (const p of PRESETS) {
       for (const d of docs.filter(x => / \d{3}$/.test(x.name))) { d.expectSchema = `MTConnectError_${v}`; }
       /* the Devices.xml we would hand cppagent (cppagent presets only) */
       if (cfg.settings.agentBackend === 'cppagent') {
-        const { CppAgent } = await import(new URL('file:///' + path.join(APP, 'src', 'mtc', 'cppagent.mjs').replace(/\\/g, '/')).href);
+        const { CppAgent } = await import(new URL('file:///' + path.join(APP, 'src', 'mtc', 'cppagent.ts').replace(/\\/g, '/')).href);
         const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mtc-devxml-'));
         const ca = new CppAgent({ dir: tmp, port: 5099, shdrPort: 7878, settings: () => app.ctx.sim.cfg.settings, feed: app.ctx.server.feed, log: () => {} });
         docs.push({ name: `${p} cppagent Devices.xml`, text: fs.readFileSync(ca.writeFiles(), 'utf8'), expectSchema: `MTConnectDevices_${v}` });
