@@ -9,7 +9,7 @@
     },
     { "app": "mqtt-auto-plant", "source": "factory-sim-auto-assembly-plant@e4c30d0" },
     { "app": "bms-building", "source": "factory-sim-building-management@f858153" },
-    { "app": "coil-line", "source": "factory-sim-coil-line@a428607" },
+    { "app": "coil-line", "source": "factory-sim-coil-line@db62f4e" },
     { "app": "modbus-distillery", "source": "factory-sim-distillery@5b8b976" },
     { "repo": "factory-sim-e-coat-line", "ref": "wt/pkg-lineage" },
     { "app": "modbus-energy", "source": "factory-sim-energy-meters-drive@b8ecda4" },
