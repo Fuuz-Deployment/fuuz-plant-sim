@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { TOOLS } from '../src/mcp.mjs';
+import { TOOLS, frontmatter, SKILLS_EXTENSION } from '../src/mcp.mjs';
+import crypto from 'node:crypto';
 import { COMMANDS } from '../src/cli.mjs';
 
 const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,7 +72,7 @@ test('handshake, tool list, and a build loop over stdio', async () => {
     assert.match(init.instructions, /save_plant/);
     c.notify('notifications/initialized');
     const old = await c.request('initialize', { protocolVersion: '1999-01-01', capabilities: {}, clientInfo: { name: 'x', version: '0' } });
-    assert.equal(old.protocolVersion, '2025-06-18');
+    assert.equal(old.protocolVersion, '2025-11-25', 'an unknown version gets the newest of the initialize era');
     assert.deepEqual(await c.request('ping'), {});
 
     const { tools } = await c.request('tools/list');
@@ -104,6 +105,64 @@ test('handshake, tool list, and a build loop over stdio', async () => {
 
     await assert.rejects(c.request('tools/call', { name: 'nope', arguments: {} }), e => e.code === -32602);
     await assert.rejects(c.request('no/such/method'), e => e.code === -32601);
+    assert.deepEqual(c.stray, []);
+  } finally { await c.close(); }
+});
+
+/* the MCP spec's own channels for instructions and skills: initialize (2025-11-25), server/discover
+   (2026-07-28), the Skills extension (skills/list, skills/get, resources/read of skill://), and the
+   resource and prompt fallbacks */
+test('instructions and the authoring skill, over both protocol eras', async () => {
+  const skillFile = path.join(REPO, '.claude', 'skills', 'plant-sim-authoring', 'SKILL.md');
+  const raw = fs.readFileSync(skillFile);
+  const c = client({ PLANT_SIM_ROOT: scratchRoot(), PLANT_SIM_API: 'http://127.0.0.1:9' });
+  try {
+    const init = await c.request('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '0' } });
+    assert.equal(init.protocolVersion, '2025-11-25');
+    assert.match(init.instructions, /plant-sim-authoring/);
+    assert.ok(init.capabilities.resources && init.capabilities.prompts);
+    assert.deepEqual(init.capabilities.extensions, { [SKILLS_EXTENSION]: {} });
+
+    const meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': { name: 'test', version: '0' }, 'io.modelcontextprotocol/clientCapabilities': {} };
+    const disc = await c.request('server/discover', { _meta: meta });
+    assert.equal(disc.resultType, 'complete');
+    assert.deepEqual(disc.supportedVersions, ['2026-07-28']);
+    assert.match(disc.instructions, /save_plant/);
+    assert.equal(disc._meta['io.modelcontextprotocol/serverInfo'].name, 'plant-sim');
+    assert.ok(disc.capabilities.resources, 'the Skills extension needs resources');
+    assert.ok(disc.capabilities.extensions[SKILLS_EXTENSION]);
+    assert.ok(disc.ttlMs >= 0 && ['public', 'private'].includes(disc.cacheScope));
+
+    const list = await c.request('skills/list', { _meta: meta });
+    assert.equal(list.resultType, 'complete');
+    assert.ok(list.ttlMs >= 0 && list.cacheScope);
+    const skill = list.skills.find(s => s.frontmatter.name === 'plant-sim-authoring');
+    assert.ok(skill, JSON.stringify(list.skills));
+    assert.equal(skill.uri, 'skill://plant-sim-authoring/SKILL.md');
+    assert.deepEqual(skill.frontmatter, frontmatter(raw.toString('utf8')));
+    assert.ok(skill.frontmatter.description.length > 20);
+    const main = skill.resources.find(r => r.uri === skill.uri);
+    assert.equal(main.size, raw.length);
+    assert.equal(main.digest, 'sha256:' + crypto.createHash('sha256').update(raw).digest('hex'));
+    assert.deepEqual((await c.request('skills/get', { _meta: meta, uri: skill.uri })).skill, skill);
+    await assert.rejects(c.request('skills/get', { _meta: meta, uri: 'skill://nope/SKILL.md' }), e => e.code === -32602);
+
+    const read = await c.request('resources/read', { _meta: meta, uri: skill.uri });
+    assert.equal(read.contents[0].text, raw.toString('utf8'));
+    assert.equal(read.contents[0].mimeType, 'text/markdown');
+    await assert.rejects(c.request('resources/read', { _meta: meta, uri: 'skill://nope/SKILL.md' }), e => e.code === -32602);
+    await assert.rejects(c.request('resources/read', { uri: 'skill://nope/SKILL.md' }), e => e.code === -32002, 'the 2025 code without the 2026 _meta');
+    await assert.rejects(c.request('tools/list', { _meta: { ...meta, 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } }), /Unsupported protocol version/);
+
+    const res = await c.request('resources/list');
+    assert.ok(res.resources.some(r => r.uri === skill.uri && r.mimeType === 'text/markdown'));
+    assert.equal(res.resultType, undefined, 'no 2026 fields in the 2025 era');
+    const prompts = await c.request('prompts/list');
+    assert.deepEqual(prompts.prompts.map(p => p.name), ['plant-sim-authoring']);
+    const prompt = await c.request('prompts/get', { name: 'plant-sim-authoring' });
+    assert.equal(prompt.messages[0].role, 'user');
+    assert.ok(prompt.messages[0].content.text.includes('# Authoring a plant type'));
+    assert.equal((await c.request('tools/list', { _meta: meta })).resultType, 'complete');
     assert.deepEqual(c.stray, []);
   } finally { await c.close(); }
 });

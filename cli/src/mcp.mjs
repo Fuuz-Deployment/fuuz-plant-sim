@@ -5,14 +5,44 @@
  * document that `--json` prints, so the CLI and the MCP server cannot drift apart. Authoring tools
  * read and write files (ctx.roots, ctx.writeRoot); live tools call the running sim's control API.
  *
- * Only what MCP clients need is implemented: initialize, ping, tools/list, tools/call, and empty
- * resources/prompts lists. stdout carries protocol messages only: anything else goes to stderr.
+ * Both protocol eras of the MCP specification (https://modelcontextprotocol.io/specification):
+ * - 2025-11-25 and earlier: the `initialize` handshake. InitializeResult carries `instructions`
+ *   (basic/lifecycle, "Initialization") and serverInfo (Implementation: name, version, title,
+ *   description, websiteUrl).
+ * - 2026-07-28 (the latest revision): no handshake. Each request names its version in
+ *   _meta["io.modelcontextprotocol/protocolVersion"]; `server/discover` returns supportedVersions,
+ *   capabilities, `instructions` and _meta["io.modelcontextprotocol/serverInfo"] (server/discover).
+ *   Results carry resultType "complete"; list and read results also ttlMs and cacheScope
+ *   (server/utilities/caching). Over stdio a dual-era client probes server/discover first and
+ *   falls back to initialize (basic/transports/stdio), so this server answers both.
+ *
+ * Skills, so a client gets the authoring guide and not just the tools:
+ * - the Skills extension, io.modelcontextprotocol/skills (modelcontextprotocol.io/extensions/skills,
+ *   SEP-2640, defined against 2026-07-28): declared in capabilities.extensions next to
+ *   `resources`; skills/list and skills/get return { uri, frontmatter, resources: [{ uri, digest
+ *   "sha256:<hex>", size }] }, and the files are read with resources/read at skill://<name>/<path>.
+ *   Legacy initialize declares it too, in capabilities.extensions (extensions/overview).
+ * - resources (server/resources): the same skill:// files in resources/list and resources/read,
+ *   for clients without the extension;
+ * - prompts (server/prompts): one prompt per skill whose message is its SKILL.md, for clients that
+ *   only surface prompts.
+ * The skills are the folders of ctx.skillsDir (default: the repo's .claude/skills), each with a
+ * SKILL.md that starts with YAML frontmatter (name, description).
+ *
+ * stdout carries protocol messages only: anything else goes to stderr.
  */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { COMMANDS, EXIT, CliError } from './cli.mjs';
 import { SENSOR_FAULTS } from './author.mjs';
 
-const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+/* the initialize era, newest first; and the per-request era */
+export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+export const MODERN_VERSIONS = ['2026-07-28'];
+export const SKILLS_EXTENSION = 'io.modelcontextprotocol/skills';
+const META = 'io.modelcontextprotocol/';
 
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const num = (description, extra = {}) => ({ type: 'number', description, ...extra });
@@ -158,6 +188,8 @@ To build a custom plant from the user's description:
 5. start_plant at size S, sim_status, then inject_failure on each failure mode that matters and get_machine to confirm the effect signals move. A plant that was only validated has not been shown to behave.
 6. Tell the user what you built, what you checked, and the OPC UA endpoint (sim_status) to point their gateway at.
 
+The plant-sim-authoring skill has the full guide: read it first (skills/list and skills/get, the resource skill://plant-sim-authoring/SKILL.md, or the prompt plant-sim-authoring).
+
 Rules: expressions use only the functions in authoring_reference (no JavaScript); every machine needs at least one failure mode; shipped plants are read-only, so copy one under a new id to change it; ask before delete_plant. Live tools need fuuz-sim running: if they report it unreachable, ask the user to start it.`;
 
 /* run one tool: the CLI command with a ctx built from the tool arguments */
@@ -181,36 +213,112 @@ export async function callTool(name, args, base) {
  * Serve MCP on a pair of streams. base = { roots, writeRoot, api, fetch, prog, hint }; info =
  * { name, version }. Resolves when input ends.
  */
+/* ── skills ── */
+
+/* the YAML frontmatter of a SKILL.md: top-level `key: value` lines (quoted or plain) */
+export function frontmatter(text) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text);
+  if (!m) { return null; }
+  const out = {};
+  for (const line of m[1].split(/\r?\n/)) {
+    const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
+    if (kv) { out[kv[1]] = kv[2].replace(/^(["'])(.*)\1$/, '$2'); }
+  }
+  return out;
+}
+
+const MIME = { '.md': 'text/markdown', '.json': 'application/json', '.txt': 'text/plain', '.mjs': 'text/javascript', '.js': 'text/javascript', '.yaml': 'application/yaml', '.yml': 'application/yaml' };
+
+/* every skill under dir: { name, uri, frontmatter, body, files: [{ uri, rel, file, size, digest, mimeType }] } */
+export function loadSkills(dir) {
+  if (!dir || !fs.existsSync(dir)) { return []; }
+  const skills = [];
+  for (const name of fs.readdirSync(dir).sort()) {
+    const root = path.join(dir, name), main = path.join(root, 'SKILL.md');
+    if (!fs.existsSync(main)) { continue; }
+    const text = fs.readFileSync(main, 'utf8');
+    const fm = frontmatter(text);
+    if (!fm?.name || !fm.description) { continue; }
+    const files = [];
+    const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) { walk(f); } else { files.push(f); } } };
+    walk(root);
+    const base = 'skill://' + fm.name + '/';
+    skills.push({
+      name: fm.name, uri: base + 'SKILL.md', frontmatter: fm, body: text.replace(/^---[\s\S]*?\r?\n---\r?\n?/, ''),
+      files: files.sort().map(f => {
+        const buf = fs.readFileSync(f), rel = path.relative(root, f).split(path.sep).join('/');
+        return { uri: base + rel, rel, file: f, size: buf.length, digest: 'sha256:' + crypto.createHash('sha256').update(buf).digest('hex'), mimeType: MIME[path.extname(f).toLowerCase()] || 'application/octet-stream' };
+      })
+    });
+  }
+  return skills;
+}
+
+const skillEntry = s => ({ uri: s.uri, frontmatter: s.frontmatter, resources: s.files.map(f => ({ uri: f.uri, digest: f.digest, size: f.size })) });
+const DEFAULT_SKILLS = path.resolve(import.meta.dirname, '..', '..', '.claude', 'skills');
+
+/*
+ * Serve MCP on a pair of streams. base = { roots, writeRoot, api, fetch, prog, hint, skillsDir? };
+ * info = the Implementation: { name, version, title?, description?, websiteUrl? }. Resolves when
+ * input ends.
+ */
 export function serveMcp({ base, info, input = process.stdin, output = process.stdout, log = s => process.stderr.write(s + '\n') }) {
   const send = msg => output.write(JSON.stringify(msg) + '\n');
-  const reply = (id, result) => send({ jsonrpc: '2.0', id, result });
-  const fail = (id, code, message) => send({ jsonrpc: '2.0', id, error: { code, message } });
+  const fail = (id, code, message, data) => send({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } });
+  const skills = loadSkills(base.skillsDir ?? DEFAULT_SKILLS);
+  const files = new Map(skills.flatMap(s => s.files.map(f => [f.uri, f])));
+  const capabilities = { tools: { listChanged: false }, resources: { listChanged: false }, prompts: { listChanged: false }, ...(skills.length ? { extensions: { [SKILLS_EXTENSION]: {} } } : {}) };
+  const CACHE = { ttlMs: 300000, cacheScope: 'public' };
 
   const handle = async msg => {
     const { id, method, params } = msg;
     const isRequest = id !== undefined && id !== null;
     if (!method) { return; } /* a response to something we never send */
+    /* 2026-07-28: the version rides on every request; results say resultType, lists and reads say how long they keep */
+    const asked = params?._meta?.[META + 'protocolVersion'];
+    const modern = typeof asked === 'string' && method !== 'initialize';
+    if (modern && !MODERN_VERSIONS.includes(asked)) { return isRequest ? fail(id, -32602, 'Unsupported protocol version ' + asked, { supported: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS] }) : undefined; }
+    const reply = (result, cacheable = false) => send({ jsonrpc: '2.0', id, result: modern ? { resultType: 'complete', ...result, ...(cacheable ? CACHE : {}) } : result });
+    const notFound = what => fail(id, modern ? -32602 : -32002, what + ' not found'); /* resources: -32602 since 2026-07-28, -32002 before */
+
     switch (method) {
       case 'initialize': {
-        const asked = params?.protocolVersion;
-        return reply(id, {
-          protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
-          capabilities: { tools: { listChanged: false }, resources: {}, prompts: {} },
-          serverInfo: info, instructions: INSTRUCTIONS
-        });
+        const v = params?.protocolVersion;
+        return reply({ protocolVersion: PROTOCOL_VERSIONS.includes(v) ? v : PROTOCOL_VERSIONS[0], capabilities, serverInfo: info, instructions: INSTRUCTIONS });
       }
-      case 'ping': return reply(id, {});
+      case 'server/discover':
+        return send({ jsonrpc: '2.0', id, result: { resultType: 'complete', supportedVersions: MODERN_VERSIONS, capabilities, _meta: { [META + 'serverInfo']: info }, instructions: INSTRUCTIONS, ttlMs: 3600000, cacheScope: 'public' } });
+      case 'ping': return reply({});
       case 'tools/list':
-        return reply(id, { tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations })) });
+        return reply({ tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations })) }, true);
       case 'tools/call': {
         const name = params?.name;
         if (!TOOLS[name]) { return fail(id, -32602, 'unknown tool ' + name); }
         const doc = await callTool(name, params.arguments, base);
-        return reply(id, { content: [{ type: 'text', text: JSON.stringify(doc, null, 2) }], isError: !doc.ok });
+        return reply({ content: [{ type: 'text', text: JSON.stringify(doc, null, 2) }], isError: !doc.ok });
       }
-      case 'resources/list': return reply(id, { resources: [] });
-      case 'resources/templates/list': return reply(id, { resourceTemplates: [] });
-      case 'prompts/list': return reply(id, { prompts: [] });
+      case 'skills/list': return reply({ skills: skills.map(skillEntry) }, true);
+      case 'skills/get': {
+        const s = skills.find(x => x.uri === params?.uri);
+        return s ? reply({ skill: skillEntry(s) }, true) : fail(id, -32602, 'unknown skill ' + params?.uri);
+      }
+      case 'resources/list':
+        return reply({ resources: skills.flatMap(s => s.files.map(f => ({ uri: f.uri, name: s.name + '/' + f.rel, ...(f.rel === 'SKILL.md' ? { title: s.name + ' skill', description: s.frontmatter.description } : {}), mimeType: f.mimeType, size: f.size }))) }, true);
+      case 'resources/templates/list': return reply({ resourceTemplates: [] }, true);
+      case 'resources/read': {
+        const f = files.get(params?.uri);
+        if (!f) { return notFound('resource ' + params?.uri); }
+        const buf = fs.readFileSync(f.file);
+        const text = /^(text\/|application\/(json|yaml))/.test(f.mimeType);
+        return reply({ contents: [{ uri: f.uri, mimeType: f.mimeType, ...(text ? { text: buf.toString('utf8') } : { blob: buf.toString('base64') }) }] }, true);
+      }
+      case 'prompts/list':
+        return reply({ prompts: skills.map(s => ({ name: s.name, title: s.name + ' skill', description: s.frontmatter.description })) }, true);
+      case 'prompts/get': {
+        const s = skills.find(x => x.name === params?.name);
+        if (!s) { return fail(id, -32602, 'unknown prompt ' + params?.name); }
+        return reply({ description: s.frontmatter.description, messages: [{ role: 'user', content: { type: 'text', text: 'Follow this skill (' + s.uri + ') for the task:\n\n' + s.body } }] });
+      }
       default:
         if (isRequest) { return fail(id, -32601, 'method not found: ' + method); }
     }

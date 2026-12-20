@@ -1,11 +1,11 @@
 /*
- * shortcuts.mjs: `fuuz-sim install-shortcuts` and `uninstall-shortcuts`. Each shortcut runs
- * `fuuz-sim open`, which starts fuuz-sim when it is not running and opens the dashboard.
+ * shortcuts.mjs: `fuuz-sim install-shortcuts` and `uninstall-shortcuts`: the app shortcut, named
+ * APP_NAME (brand.mjs). Each one opens the home page, starting fuuz-sim when it is not running.
  *
- *   macOS    ~/Applications/Fuuz Sim.app (Finder > Applications, Launchpad, Spotlight);
+ *   macOS    ~/Applications/Fuuz Kojo.app (Finder > Applications, Launchpad, Spotlight);
  *            with --desktop also a Desktop alias (a symlink to the app)
- *   Windows  Start Menu\Programs\Fuuz Sim.lnk and, unless --no-desktop, Desktop\Fuuz Sim.lnk
- *   Linux    ~/.local/share/applications/fuuz-sim.desktop; with --desktop also ~/Desktop/fuuz-sim.desktop
+ *   Windows  Start Menu\Programs\Fuuz Kojo.lnk and, unless --no-desktop, Desktop\Fuuz Kojo.lnk
+ *   Linux    ~/.local/share/applications/fuuz-kojo.desktop; with --desktop also ~/Desktop/fuuz-kojo.desktop
  *
  * Everything is in the user's own folders: no sudo, no admin. Installing again rewrites what
  * changed and leaves the rest. <home>/shortcuts.json records what was made, so the first start
@@ -19,10 +19,11 @@ import path from 'node:path';
 const nodePath = path;
 import { spawnSync } from 'node:child_process';
 import { png, ico, icns } from './icon.mjs';
+import { APP_NAME, APP_ID, BUNDLE_ID, LEGACY_BUNDLE_IDS, TAGLINE } from './brand.mjs';
 
-export const APP_NAME = 'Fuuz Sim';
-export const BUNDLE_ID = 'com.fuuz.fuuz-sim';
-const DESCRIPTION = 'Simulated plants for Fuuz: opens the fuuz-sim dashboard';
+export { APP_NAME, BUNDLE_ID };
+const DESCRIPTION = TAGLINE + ': opens the ' + APP_NAME + ' home page';
+const FILE = 'fuuz-' + APP_ID; /* fuuz-kojo.desktop, fuuz-kojo.ico */
 
 /* the folders shortcuts go in, for this user */
 export function shortcutDirs(platform = process.platform, env = process.env, home = os.homedir()) {
@@ -72,7 +73,7 @@ export function shortcutPlan({ platform, launch, home, dirs, desktop, icons = tr
     return plan;
   }
   if (platform === 'win32') {
-    const icon = path.join(iconDir, 'fuuz-sim.ico');
+    const icon = path.join(iconDir, FILE + '.ico');
     if (icons) { plan.files.push({ path: icon, data: () => ico() }); }
     const lnk = p => ({ path: p, target: launch.command, args: [...(launch.args || []), 'open'].map(winArg).join(' '), icon, workdir: home, description: DESCRIPTION });
     plan.lnks.push(lnk(path.join(dirs.startMenu, APP_NAME + '.lnk')));
@@ -80,13 +81,13 @@ export function shortcutPlan({ platform, launch, home, dirs, desktop, icons = tr
     plan.remove.push(...plan.lnks.map(l => l.path), iconDir);
     return plan;
   }
-  const icon = path.join(iconDir, 'fuuz-sim.png');
+  const icon = path.join(iconDir, FILE + '.png');
   if (icons) { plan.files.push({ path: icon, data: () => png(256) }); }
   const entry = ['[Desktop Entry]', 'Type=Application', 'Version=1.0', 'Name=' + APP_NAME, 'Comment=' + DESCRIPTION, 'Exec=' + run.map(desktopArg).join(' '),
     'Icon=' + icon, 'Terminal=false', 'Categories=Development;Utility;', 'StartupNotify=false', ''].join('\n');
-  plan.files.push({ path: path.join(dirs.applications, 'fuuz-sim.desktop'), data: entry, mode: 0o755 });
-  plan.remove.push(path.join(dirs.applications, 'fuuz-sim.desktop'), iconDir);
-  if (desktop) { plan.files.push({ path: path.join(dirs.desktop, 'fuuz-sim.desktop'), data: entry, mode: 0o755 }); plan.remove.push(path.join(dirs.desktop, 'fuuz-sim.desktop')); }
+  plan.files.push({ path: path.join(dirs.applications, FILE + '.desktop'), data: entry, mode: 0o755 });
+  plan.remove.push(path.join(dirs.applications, FILE + '.desktop'), iconDir);
+  if (desktop) { plan.files.push({ path: path.join(dirs.desktop, FILE + '.desktop'), data: entry, mode: 0o755 }); plan.remove.push(path.join(dirs.desktop, FILE + '.desktop')); }
   plan.after.push(['update-desktop-database', [dirs.applications]]);
   return plan;
 }
@@ -175,7 +176,7 @@ const APPLET_SOURCE = 'fuuz-sim.applescript';
 /* compile the applet next to its place, give it our id, name and icon, sign it ad hoc, swap it in */
 function buildApplet(a, plan) {
   const run = (cmd, args) => { const r = spawnSync(cmd, args, { encoding: 'utf8' }); if (r.status !== 0) { throw new Error(cmd + ' ' + args[0] + ': ' + ((r.stderr || r.stdout || r.error?.message || 'exit ' + r.status) + '').trim()); } };
-  if (fs.existsSync(a.path) && !isOurApp(a.path)) { throw new Error(a.path + ' exists and is not the Fuuz Sim app: move it away first'); }
+  if (fs.existsSync(a.path) && !isOurApp(a.path)) { throw new Error(a.path + ' exists and is not the ' + APP_NAME + ' app: move it away first'); }
   fs.mkdirSync(path.dirname(a.path), { recursive: true });
   const tmp = a.path.replace(/\.app$/, '') + ' (new ' + process.pid + ').app';
   const src = path.join(os.tmpdir(), 'fuuz-sim-applet-' + process.pid + '.applescript');
@@ -196,7 +197,9 @@ function buildApplet(a, plan) {
 }
 
 function isOurApp(p) {
-  try { return /<string>com\.fuuz\.fuuz-sim<\/string>/.test(fs.readFileSync(path.join(p, 'Contents', 'Info.plist'), 'utf8')); } catch { return false; }
+  let plist;
+  try { plist = fs.readFileSync(path.join(p, 'Contents', 'Info.plist'), 'utf8'); } catch { return false; }
+  return [BUNDLE_ID, ...LEGACY_BUNDLE_IDS].some(id => plist.includes('<string>' + id + '</string>'));
 }
 
 /* the PowerShell that makes the Windows shortcuts (WScript.Shell: no admin) */
@@ -275,10 +278,14 @@ export const readState = home => { try { return JSON.parse(fs.readFileSync(state
 
 export function installShortcuts({ home, launch, platform = process.platform, dirs = shortcutDirs(platform), desktop = platform === 'win32', ...opts }) {
   const plan = shortcutPlan({ platform, launch, home, dirs, desktop });
+  /* what an earlier install made under another name (the app was renamed) goes */
+  const prev = readState(home);
+  const stale = (prev?.paths || []).filter(p => !plan.remove.includes(p));
+  const gone = stale.length ? removePlan({ ...plan, remove: stale, links: [...plan.links, ...stale.filter(p => !/\.(app|lnk|desktop)$/.test(p)).map(p => ({ path: p, target: null }))] }) : [];
   const r = applyPlan(plan, opts);
   fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(stateFile(home), JSON.stringify({ installed: true, at: new Date().toISOString(), launch, desktop, paths: plan.remove }, null, 2));
-  return { ...r, paths: plan.remove };
+  return { ...r, removed: gone, paths: plan.remove };
 }
 
 export function uninstallShortcuts({ home, launch, platform = process.platform, dirs = shortcutDirs(platform) }) {

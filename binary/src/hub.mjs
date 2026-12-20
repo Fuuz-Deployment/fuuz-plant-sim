@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
 
 const WIN = process.platform === 'win32';
 
@@ -53,7 +54,9 @@ function readSim(dir) {
     if (!j.id || !j.ui) { return { ...base, id: path.basename(dir), title: path.basename(dir), error: 'install/sim.json has no id or ui' }; }
     const sim = { ...base, id: j.id, title: j.title || j.id, short: j.short || null, ui: j.ui, ports: j.ports || [j.ui], env: j.env || {}, needs: j.needs || [], bundles: j.bundles || [], fuuz: j.fuuz || null, open: j.open || null };
     try {
-      sim.cmd = startCommand(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')));
+      const pkgJson = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+      sim.source = sourceRepo(pkgJson, dir);
+      sim.cmd = startCommand(pkgJson);
       if (!fs.existsSync(path.join(dir, 'node_modules'))) { sim.error = 'not installed: no node_modules (run npm ci in ' + dir + ')'; }
     } catch (e) { sim.error = e.code === 'ENOENT' ? 'no package.json' : e.message; }
     return sim;
@@ -95,6 +98,20 @@ const canConnect = (host, port, ms = 500) => new Promise(res => {
 /* a process fuuz-sim started that has not ended (a signal ends it without an exit code) */
 const isAlive = rec => !!rec && !rec.exit && rec.child.exitCode === null && rec.child.signalCode === null;
 
+/* what the page shows of a simulator's Fuuz side */
+export function fuuzFor(s, settings = {}, tenant = null, urls = null) {
+  const f = s.fuuz || {};
+  if (!f.package && !f.dashboardRoute) { return null; }
+  const out = {
+    package: f.package || null, packageVersion: f.packageVersion || null, dashboardRoute: f.dashboardRoute || null,
+    dashboardUrl: dashboardUrl(settings.tenantHost, f.dashboardRoute), installUrl: installUrl(settings.packageBase || DEFAULT_PACKAGE_BASE, s.source, f),
+    status: { state: 'unknown' }
+  };
+  out.installUrlState = urls ? urls.status(out.installUrl) : null;
+  if (f.package && tenant?.connected) { out.status = packageState(tenant.packages[f.package] || null, f.packageVersion || null); }
+  return out;
+}
+
 export class SimManager {
   /* runtime = how to run a Node script: { command, args } (args come before the script) */
   constructor({ home, roots, runtime, enginePorts = {}, log = () => {} }) {
@@ -104,7 +121,8 @@ export class SimManager {
 
   sims() { return findSims(this.roots); }
 
-  async list() {
+  /* fuuz = { settings, tenant? }: the dashboard link, install URL and (when the tenant was read) package state */
+  async list({ settings = {}, tenant = null, urls = null } = {}) {
     const sims = this.sims();
     const clashes = portClashes(sims, this.enginePorts);
     return Promise.all(sims.map(async s => {
@@ -116,7 +134,8 @@ export class SimManager {
         id: s.id, title: s.title, short: s.short, ui: s.ui, ports: s.ports, dir: s.dir, bundles: s.bundles, needs: s.needs,
         uiUrl: 'http://localhost:' + s.ui, dashboardRoute: s.fuuz?.dashboardRoute || null, fuuzPackage: s.fuuz?.package ? s.fuuz.package + '@' + s.fuuz.packageVersion : null,
         state, managed: !!alive, canStart: !s.error && !alive && !up, error: s.error || null, clashes: clashes[s.id] || [],
-        log: p ? this.logFile(s.id) : null, lastExit: p?.exit || null, ...(state === 'failed' ? { logTail: this.tail(s.id) } : {})
+        log: p ? this.logFile(s.id) : null, lastExit: p?.exit || null, ...(state === 'failed' ? { logTail: this.tail(s.id) } : {}),
+        fuuz: fuuzFor(s, settings, tenant, urls)
       };
     }));
   }
@@ -164,18 +183,25 @@ export class SimManager {
   async stopAll() { await Promise.all([...this.procs.keys()].map(id => this.stop(id))); }
 }
 
-/* <home>/hub.json: the dashboard's settings (the Fuuz app URL its dashboard links use) */
+/* <home>/hub.json: the home page's settings. The API key is not here: fuuz.mjs keyStore. */
 export function hubSettings(home) {
   const f = path.join(home, 'hub.json');
   return {
     get() { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } },
     set(patch) {
       const next = { ...this.get() };
-      if ('fuuzUrl' in patch) {
-        const u = String(patch.fuuzUrl || '').trim().replace(/\/+$/, '');
-        if (u && !/^https?:\/\/[^\s/]+/.test(u)) { throw Object.assign(new Error('the Fuuz app URL must start with https://'), { status: 400 }); }
-        next.fuuzUrl = u || null;
+      if ('tenantHost' in patch) { next.tenantHost = tenantHost(patch.tenantHost); }
+      if ('apiUrl' in patch) {
+        const u = String(patch.apiUrl || '').trim().replace(/\/+$/, '');
+        if (u && !/^https:\/\/[^\s/]+/.test(u)) { throw Object.assign(new Error('the API URL must start with https://'), { status: 400 }); }
+        next.apiUrl = u || null;
       }
+      if ('packageBase' in patch) {
+        const u = String(patch.packageBase || '').trim();
+        if (u && !/^https:\/\/[^\s]+$/.test(u)) { throw Object.assign(new Error('the package URL base must start with https://'), { status: 400 }); }
+        next.packageBase = u || null;
+      }
+      delete next.fuuzUrl;
       fs.mkdirSync(home, { recursive: true });
       fs.writeFileSync(f, JSON.stringify(next, null, 2));
       return next;
@@ -185,25 +211,59 @@ export function hubSettings(home) {
 
 const readBody = req => new Promise((resolve, reject) => { let b = ''; req.on('data', d => { b += d; if (b.length > 1e5) { reject(new Error('too big')); } }); req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch (e) { reject(e); } }); });
 
-/* /api/hub/*: info (the engine), sims, sims/<id>/start|stop, settings, quit */
-export function hubApi({ manager, settings, engine, quit, version }) {
+/* only this computer may change things: a page elsewhere (Origin) or a name that resolves here (Host) may not */
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+function localWrite(req) {
+  if (!LOCAL.test(req.headers.host || '')) { return false; }
+  const origin = req.headers.origin;
+  if (origin) { try { if (new URL(origin).host !== req.headers.host) { return false; } } catch { return false; } }
+  return true;
+}
+
+/*
+ * /api/hub/*: info (the engine and settings), sims (with Fuuz links), fuuz (package state from the
+ * tenant, ?refresh=1), sims/<id>/start|stop, settings (POST; apiKey is stored, never returned),
+ * mcp (how to connect an AI assistant), quit
+ */
+export function hubApi({ manager, settings, tenant, urls = null, engine, quit, version, appName, mcp = () => null }) {
   const send = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+  const publicSettings = () => {
+    const s = settings.get();
+    return { tenantHost: s.tenantHost || null, apiUrl: s.apiUrl || null, apiUrlInUse: apiUrl(s), packageBase: s.packageBase || null, packageBaseDefault: DEFAULT_PACKAGE_BASE,
+      packageManagementUrl: packageManagementUrl(s.tenantHost), hasApiKey: tenant ? tenant.keys.has() : false };
+  };
+  const packageNames = () => manager.sims().map(s => s.fuuz?.package).filter(Boolean);
   return async (req, res, pathname) => {
+    const url = new URL(req.url, 'http://x');
     const parts = pathname.split('/').filter(Boolean).slice(2);
-    /* the page and this API share an origin; refuse writes a page elsewhere could send */
-    if (req.method !== 'GET') {
-      const origin = req.headers.origin;
-      if (origin && new URL(origin).host !== req.headers.host) { return send(res, 403, { error: 'cross-origin request' }); }
-    }
+    if (req.method !== 'GET' && !localWrite(req)) { return send(res, 403, { error: 'changes are only accepted from this computer\'s own page (http://localhost)' }); }
     try {
-      if (parts[0] === 'info' && req.method === 'GET') { return send(res, 200, { app: 'fuuz-sim', version, engine: engine(), settings: settings.get(), simsDirs: manager.roots }); }
-      if (parts[0] === 'sims' && parts.length === 1 && req.method === 'GET') { return send(res, 200, { sims: await manager.list(), simsDirs: manager.roots }); }
+      if (parts[0] === 'info' && req.method === 'GET') { return send(res, 200, { app: 'fuuz-sim', name: appName, version, engine: engine(), settings: publicSettings(), simsDirs: manager.roots }); }
+      if (parts[0] === 'sims' && parts.length === 1 && req.method === 'GET') {
+        const t = tenant ? await tenant.get(packageNames()) : null;
+        return send(res, 200, { sims: await manager.list({ settings: settings.get(), tenant: t, urls }), simsDirs: manager.roots, tenant: t && { connected: t.connected, reason: t.reason || null, error: t.error || null, at: t.at || null } });
+      }
+      if (parts[0] === 'fuuz' && req.method === 'GET') {
+        if (url.searchParams.has('refresh')) { urls?.clear(); }
+        const t = tenant ? await tenant.get(packageNames(), { refresh: url.searchParams.has('refresh') }) : { connected: false, reason: 'off' };
+        return send(res, 200, { connected: t.connected, reason: t.reason || null, error: t.error || null, at: t.at || null, api: t.api || null, packages: Object.keys(t.packages || {}).length });
+      }
+      if (parts[0] === 'mcp' && req.method === 'GET') { return send(res, 200, mcp()); }
       if (parts[0] === 'sims' && parts.length === 3 && req.method === 'POST' && (parts[2] === 'start' || parts[2] === 'stop')) {
         return send(res, 200, await manager[parts[2]](decodeURIComponent(parts[1])));
       }
-      if (parts[0] === 'settings' && req.method === 'POST') { return send(res, 200, settings.set(await readBody(req))); }
+      if (parts[0] === 'settings' && req.method === 'POST') {
+        const body = await readBody(req);
+        if ('apiKey' in body) { if (!tenant) { throw Object.assign(new Error('no tenant support'), { status: 400 }); } tenant.keys.set(body.apiKey); }
+        const { apiKey, ...rest } = body;
+        settings.set(rest);
+        tenant?.invalidate();
+        urls?.clear();
+        return send(res, 200, publicSettings());
+      }
       if (parts[0] === 'quit' && req.method === 'POST') { send(res, 200, { quitting: true }); setTimeout(quit, 100); return; }
       return send(res, 404, { error: 'no such hub call' });
     } catch (e) { return send(res, e.status || 500, { error: e.message }); }
   };
 }
+

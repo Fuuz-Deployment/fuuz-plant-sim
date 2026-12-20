@@ -1,4 +1,7 @@
-# fuuz-sim as one executable (spike)
+# Fuuz Kojo: fuuz-sim as one executable (spike)
+
+The app is called **Fuuz Kojo** (工場, factory); the command stays `fuuz-sim`. The display name is
+one constant, `APP_NAME` in `src/brand.mjs`, with the machine name `kojo` (bundle id `com.fuuz.kojo`).
 
 One file per OS that runs the engine, OPC UA, the control API and the console, with the plant
 catalogue inside. No Node, Docker or npm on the customer's computer.
@@ -6,7 +9,7 @@ catalogue inside. No Node, Docker or npm on the customer's computer.
 ```
 fuuz-sim                       # opens the dashboard; pick a plant from there
 fuuz-sim open                  # the dashboard, starting fuuz-sim when it is not running
-fuuz-sim install-shortcuts     # the Fuuz Sim app shortcut (made on the first start anyway)
+fuuz-sim install-shortcuts     # the Fuuz Kojo app shortcut (made on the first start anyway)
 fuuz-sim --plant food-beverage --size S --time-factor 30
 fuuz-sim mcp-config            # how to connect Claude (or another MCP client) to build plants
 fuuz-sim types                 # any plant-sim command: new, save, validate, preview, start, inject, …
@@ -28,18 +31,58 @@ Two ways in:
 | data | `%LOCALAPPDATA%\FuuzSim`, `~/Library/Application Support/FuuzSim`, `~/.local/share/fuuz-sim` (`FUUZ_SIM_HOME`) |
 | your plants | `<data>/plants/profiles/<id>/profile.json`, `<data>/plants/profiles/_archetypes/<id>.json`; the schemas are kept in `<data>/plants/contracts/` for editors |
 
-## The dashboard and the Fuuz Sim shortcut
-The dashboard at http://localhost:4880 is the one place to start from. It shows:
+## The home page and the Fuuz Kojo shortcut
+The home page at http://localhost:4880 is the one place to start from. It shows:
 - **The plant engine**: running or not, its plant, OPC UA endpoint and control API, and links into
-  the console. When its ports are taken (4850 is also the coil-line simulator's), the dashboard
-  still comes up and says which port, instead of fuuz-sim failing to start.
+  the console. When its ports are taken (4850 is also the coil-line simulator's), the page still
+  comes up and says which port, instead of fuuz-sim failing to start.
 - **The Factory Simulation Suite simulators installed on this computer**: name, Running / Stopped,
-  the link to its own UI (`install/sim.json` `ui`), and its Fuuz dashboard route
-  (`fuuz.dashboardRoute`; with the Fuuz app URL saved on the page, a link). Start and Stop run
-  the ones fuuz-sim manages. One that runs already (started by the e2e test or a terminal) shows as
+  the link to its own UI (`install/sim.json` `ui`), Start / Stop for the ones fuuz-sim manages, and
+  its Fuuz side (below). One that runs already (started by the e2e test or a terminal) shows as
   "Running (not started here)", without Stop. Ports that two simulators, or a simulator and the
   engine, both declare are flagged.
-- **Quit fuuz-sim**, which also stops every simulator it started.
+- **Connect an AI assistant (MCP)**: the steps and copy buttons for Claude Code
+  (`claude mcp add fuuz-sim -- <exe> mcp`), Claude Desktop (the `mcpServers` JSON and where its config
+  file is on this OS) and any other stdio client (command and arguments), the same as
+  `fuuz-sim mcp-config`.
+- **Settings**: the Fuuz tenant, the API key, and the package URL base.
+- **Quit**, which also stops every simulator it started.
+
+**The look** is the Fuuz platform's: the fuuz-design `--fp-*` tokens as the shared UI kit carries them
+(`ui/src/kit/theme/DenseTheme.tsx` in factory-sim-sdk / fuuz-shared-ui, variant P "amber +
+charcoal": primary #FF9804 on #101010 / #222222 cards, Roboto, 4 px spacing, 4/6/8 px radii, the
+status colours), dark or light with the OS. The Fuuz wordmark is the kit's `fuuz-logo.svg`
+(`src/fuuz-logo.svg`, white parts drawn in the header's colour). The simulators' own launch panels
+use the SDK's violet brand (`fuuzBrand.js`); this page follows the Fuuz app header instead. The
+icon (`src/icon.mjs`, drawn in code, written as ICNS, ICO and PNG) is an amber factory on charcoal.
+
+### Each simulator's Fuuz package
+From the simulator's `install/sim.json` `fuuz` block (`package`, `packageVersion`, `dashboardRoute`):
+- **Open dashboard**: `https://<tenant>/<dashboardRoute>` once the tenant (for example
+  `build.mfgx.fuuz.app`) is saved in Settings.
+- **Copy install URL**, and the how-to under the table: in Fuuz, Package Management > Fuuz Packages >
+  Manual Installation > Install From URL, paste, leave Standalone unticked, install. "Open Package
+  Management" goes to `https://<tenant>/system/configuration/installedPackages?component=ManualInstallation`.
+  The URL is `<base><file>`, the file `<package>@<version>.fuuz` with every reserved character
+  escaped (space %20, ( %28, ) %29, + %2B, @ %40). The default base is
+  `https://raw.githubusercontent.com/{owner}/{repo}/{ref}/`, where `{owner}/{repo}` is the simulator's
+  GitHub repository (`package.json` `repository`, else `Fuuz-Deployment/<folder>`) and `{ref}` is
+  `main`. Settings can point the base elsewhere (the Fuuz-Marketplace repository later). fuuz-sim
+  checks each URL with a HEAD request (remembered for 10 minutes) and says when the file is not there
+  yet: on the home pc the suite's local copies are one version ahead of what their `main` has.
+- **Installed state** in the tenant, with an API key: Not installed, Installed X.Y.Z, Update
+  available (installed older than the simulator's `packageVersion`), Installing (stage), or Failed
+  with the error log's message. One query per minute (`src/fuuz.mjs` `PACKAGES_QUERY`, checked
+  against a tenant's schema) to `https://api.<tenant>/application` reads `installedPackage` with its
+  `currentInstallation` and its latest `packageInstallations` entry and that entry's error / fatal
+  logs. The latest installation decides: a package that is installed but whose last install errored
+  (`packageInstallationStageId: errored`, as with the shared-flow version clashes) shows as Failed,
+  with the version still installed. `InstalledPackage.version` stays at the first install's version,
+  so the version shown is `currentInstallation.version`. Without a key: "Unknown: connect your tenant".
+- **The API key** goes to `<data>/fuuz-api-key`, readable by this user only (mode 0600; on Windows
+  the user's own `%LOCALAPPDATA%`). It is sent only as the Bearer header to the tenant's API, never
+  logged, and never sent back to the page (the page only learns that one is saved; it can replace or
+  remove it). Errors never include it.
 
 A simulator is a folder as its release unpacks: `install/sim.json` (schema v2, factory-sim-sdk
 `sdk/sim.schema.json`), `package.json` and `node_modules`. fuuz-sim looks in `<data>/sims/<folder>`
@@ -48,54 +91,87 @@ junctions count. Start does what `sims/tools/sims-e2e.mjs` does: `node <start sc
 with sim.json's `env`, `UI_PORT`, `STATE_FILE=<data>/sim-data/<id>/config.json` and the `FUUZ_*`
 variables from its `fuuz` block; output goes to `<data>/sim-data/<id>/sim.log`. The Node is the
 executable itself (`fuuz-sim <file.mjs>` runs a script, and so do the processes a simulator forks),
-so the computer needs no Node. API: `GET /api/hub/info`, `GET /api/hub/sims`,
-`POST /api/hub/sims/<id>/start|stop`, `POST /api/hub/settings`, `POST /api/hub/quit` (same origin only).
+so the computer needs no Node. API: `GET /api/hub/info`, `GET /api/hub/sims`, `GET /api/hub/fuuz`
+(`?refresh=1`), `GET /api/hub/mcp`, `POST /api/hub/sims/<id>/start|stop`, `POST /api/hub/settings`,
+`POST /api/hub/quit`. Changes are accepted only with a `localhost` Host and a matching Origin.
 
 **Shortcuts.** The first start makes them (not with `--no-shortcuts` or `FUUZ_SIM_NO_SHORTCUTS=1`);
 `fuuz-sim install-shortcuts` makes or refreshes them and `fuuz-sim uninstall-shortcuts` removes
 them. They are all in the user's own folders: no sudo or admin. Installing again changes only what
 differs. `<data>/shortcuts.json` records them: a later start remakes them only when the executable
-moved, and never after an uninstall.
+moved, and never after an uninstall; an install removes the ones an earlier name made.
 
 | OS | What | Clicking it |
 |---|---|---|
-| macOS | `~/Applications/Fuuz Sim.app` (Finder > Applications, Launchpad, Spotlight); `--desktop` adds a Desktop alias | A stay-open AppleScript app (compiled with `osacompile`, ad hoc signed, our icon). It starts fuuz-sim and stays in the Dock while it runs; every click opens the dashboard; Quit stops fuuz-sim. If fuuz-sim was already running (from a terminal), it opens the dashboard and quits. |
-| Windows | Start Menu `Fuuz Sim.lnk` and Desktop `Fuuz Sim.lnk` (`--no-desktop` skips it; OneDrive Desktops are found) | Runs `fuuz-sim open`, minimised: it opens the dashboard, or first starts fuuz-sim in a console window of its own (its log; closing it stops fuuz-sim). |
-| Linux | `~/.local/share/applications/fuuz-sim.desktop`; `--desktop` adds `~/Desktop/fuuz-sim.desktop` | Runs `fuuz-sim open`; fuuz-sim runs detached and logs to `<data>/fuuz-sim.log`. |
-
-The icon is drawn in code (`src/icon.mjs`, a factory on a navy-to-teal square) and written as ICNS,
-ICO and PNG; icons other than the macOS app's live in `<data>/icons/`.
+| macOS | `~/Applications/Fuuz Kojo.app` (Finder > Applications, Launchpad, Spotlight); `--desktop` adds a Desktop alias | A stay-open AppleScript app (compiled with `osacompile`, bundle id `com.fuuz.kojo`, ad hoc signed, our icon). It starts fuuz-sim and stays in the Dock while it runs; every click opens the home page; Quit stops fuuz-sim. If fuuz-sim was already running (from a terminal), it opens the page and quits. |
+| Windows | Start Menu `Fuuz Kojo.lnk` and Desktop `Fuuz Kojo.lnk` (`--no-desktop` skips it; OneDrive Desktops are found) | Runs `fuuz-sim open`, minimised: it opens the home page, or first starts fuuz-sim in a console window of its own (its log; closing it stops fuuz-sim). |
+| Linux | `~/.local/share/applications/fuuz-kojo.desktop` (Name=Fuuz Kojo); `--desktop` adds `~/Desktop/fuuz-kojo.desktop` | Runs `fuuz-sim open`; fuuz-sim runs detached and logs to `<data>/fuuz-sim.log`. |
 
 Why macOS needs the applet: macOS ends whatever an app leaves running when the app exits (a launchd
 job it registers too), and a second click on an app that is still running only brings it forward.
 A shell-script app can do neither, so the app has to stay and handle "reopen".
 
+## The MCP server: instructions and skills, by the spec
+`fuuz-sim mcp` (`cli/src/mcp.mjs`) follows the MCP specification at modelcontextprotocol.io and
+gives the assistant its instructions and the plant authoring skill through the spec's own mechanisms:
+- **Both protocol eras.** 2025-11-25 (and older) clients use `initialize`
+  ([Lifecycle, Initialization](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)):
+  the result carries `instructions` and `serverInfo` (name, title "Fuuz Kojo", version, description).
+  2026-07-28 clients send `server/discover` and the protocol version in each request's `_meta`
+  ([2026-07-28 lifecycle](https://modelcontextprotocol.io/specification/2026-07-28/basic/lifecycle));
+  the result has `supportedVersions`, `capabilities`, `instructions` and the server info in `_meta`,
+  results carry `resultType`, and lists and reads carry `ttlMs` / `cacheScope` (caching). An
+  unsupported version gets -32602 with the supported ones.
+- **Skills extension** `io.modelcontextprotocol/skills`
+  ([Skills extension overview](https://modelcontextprotocol.io/extensions/skills/overview), SEP-2640,
+  spec in modelcontextprotocol/ext-skills): declared in `capabilities.extensions`; `skills/list` and
+  `skills/get` return each skill's `uri`, `frontmatter` and its files with `sha256` digests and sizes.
+- **Resources** ([Server, Resources](https://modelcontextprotocol.io/specification/2025-11-25/server/resources)):
+  each skill file is a resource, `skill://plant-sim-authoring/SKILL.md`, in `resources/list` and
+  `resources/read` (not found: -32002 in 2025-11-25, -32602 in 2026-07-28).
+- **Prompts** ([Server, Prompts](https://modelcontextprotocol.io/specification/2025-11-25/server/prompts)):
+  each skill is also a prompt, for clients without the extension.
+- The `instructions` tell the assistant to read the skill first. The skills come from the repo's
+  `.claude/skills/`; the build copies them into the executable.
+- `cli/test/mcp.test.mjs` runs `initialize` and `server/discover` and checks the instructions, the
+  skill listing, reads and errors; `test/smoke.mjs` does it through the executable.
+
 ### Checked (2026-12-20)
 - `npm test` (`test/shortcuts.test.mjs`, `test/hub.test.mjs`): the shortcut files for each OS with
   the paths passed in, install twice / first start / uninstall in a scratch folder, an app or a
-  Desktop entry that is not ours left alone, the icons' formats, finding simulators (folders,
-  junctions, broken ones), start command and environment, port clashes, and start / list / stop of a
-  real Node process. Windows: 15 pass (the 2 macOS-only ones skipped). macOS: all 17 pass, including a
-  real `osacompile` build.
-- `test/smoke.mjs` on Windows: the dashboard at `/`, the console at `/console`, the hub API.
-- Windows (home pc): the Start Menu shortcut, started in the logged-in session, started fuuz-sim in
-  its own window and the dashboard answered in 3 to 5 s; it listed the 25 suite simulators
-  installed there; a second click opened the dashboard without a second fuuz-sim. A copy of the
-  food plant on spare ports started from the dashboard on fuuz-sim's own Node (UI and OPC UA up in
-  2.5 s), its state file kept across a restart, and Stop and Quit left no process behind.
-- macOS (Mac Studio): `Fuuz Sim.app` shows in Spotlight; a click started fuuz-sim and the dashboard
-  in about 1 s; a second click opened the dashboard again with one fuuz-sim; Quit from the app and
-  Quit fuuz-sim on the dashboard each stopped both.
+  Desktop entry that is not ours left alone, renamed shortcuts removed, the icons' formats, finding
+  simulators (folders, junctions, broken ones), start command and environment, port clashes,
+  start / list / stop of a real Node process, the settings' checks, install URL escaping and bases,
+  package states (installed but last install errored is Failed; update available), the key file's
+  mode and that no answer or error contains the key, local-only changes, the URL check.
+  Windows: 19 pass (4 POSIX or macOS-only skipped). macOS: 23 pass, including a real `osacompile`
+  build. `cli` tests on Windows: 24 pass.
+- `test/smoke.mjs` on Windows: the home page (title, wordmark), the console at `/console`, the hub
+  API, the MCP setup, and through the executable `initialize` (title, instructions), `skills/list`
+  and the skill's text.
+- Windows (home pc): `Fuuz Kojo.lnk` in the Start Menu and on the Desktop replaced the earlier
+  shortcuts; the page listed the 25 suite simulators with dashboard links and install URLs. Earlier
+  (same day): a Start Menu click started fuuz-sim in its own window in 3 to 5 s, a second click made
+  no second fuuz-sim, and a food plant copy started from the page on fuuz-sim's Node and stopped clean.
+- macOS (Mac Studio): `Fuuz Kojo.app` (`com.fuuz.kojo`) replaced the earlier app; a click starts
+  fuuz-sim and the page in about 1 s; Quit from the app or the page stops both.
+- Package state against a tenant with a key was not checked end to end here (no key on this
+  machine); the query was validated against a tenant's schema and the states are unit-tested.
 
 ### Not done yet
-- **Installing simulators.** The dashboard lists and runs what is unpacked into `<data>/sims`;
+- **Installing simulators.** The page lists and runs what is unpacked into `<data>/sims`;
   downloading a release, `npm ci` and putting it there is still by hand (or `--sims-dir` to a
   folder that has them). Next: an Install button per simulator from the suite's release list.
+- **Marketplace latest version.** "Update available" compares with the simulator's own
+  `packageVersion`; checking the marketplace's latest waits for the packages to be listed there.
+- **The OS keychain.** The API key is in a user-only file, not the macOS Keychain or Windows
+  Credential Manager.
+- **The data folder** is still `FuuzSim` / `fuuz-sim` (the command's name), not Kojo.
 - **The shared services** a simulator `needs` (the MQTT broker), and the EtherNet/IP simulators'
   loopback addresses (198.18.0.31/.32/.92): not set up by the app yet.
 - **Ports.** The engine's ports come only from flags, which the shortcuts do not pass; the 4850 clash
   with the coil-line simulator stays until one of them moves.
-- **The console has no link back** to the dashboard (it is the `ui/` app the Docker stack also
+- **The console has no link back** to the home page (it is the `ui/` app the Docker stack also
   serves); the browser's Back button or http://localhost:4880 does it.
 
 ## How it is built

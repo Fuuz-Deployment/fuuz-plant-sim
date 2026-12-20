@@ -2,12 +2,14 @@
  * icon.mjs: the fuuz-sim app icon, drawn in code (no image files in the repo), and the formats the
  * shortcuts need: PNG (Linux, the dashboard's favicon), ICO (Windows) and ICNS (macOS).
  *
- * The picture: a factory (sawtooth roof and a chimney) in white on a navy-to-teal rounded square.
+ * The picture: a factory (sawtooth roof and a chimney) in Fuuz amber on a charcoal rounded square:
+ * the Fuuz platform tokens (fuuz-design --fp-*, the shared kit's variant P: primary #FF9804 on
+ * charcoal #2B2B2B to #101010).
  */
 import zlib from 'node:zlib';
 
 const lerp = (a, b, t) => a + (b - a) * t;
-const BG_TOP = [11, 37, 69], BG_BOTTOM = [19, 168, 158], WHITE = [255, 255, 255], WINDOW = [19, 120, 140];
+const BG_TOP = [0x2B, 0x2B, 0x2B], BG_BOTTOM = [0x10, 0x10, 0x10], AMBER = [0xFF, 0x98, 0x04], WINDOW = [0x22, 0x22, 0x22];
 
 /* shapes in unit coordinates (0..1, y down) */
 const FACTORY = [[0.18, 0.80], [0.18, 0.50], [0.32, 0.40], [0.32, 0.50], [0.46, 0.40], [0.46, 0.50], [0.60, 0.40], [0.60, 0.50],
@@ -33,7 +35,7 @@ function inRoundedSquare(x, y, m = 0.04, r = 0.2) {
 function sample(x, y) {
   if (!inRoundedSquare(x, y)) { return [0, 0, 0, 0]; }
   if (WINDOWS.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) { return [...WINDOW, 255]; }
-  if (inPolygon(x, y, FACTORY)) { return [...WHITE, 255]; }
+  if (inPolygon(x, y, FACTORY)) { return [...AMBER, 255]; }
   const t = (x + y) / 2;
   return [lerp(BG_TOP[0], BG_BOTTOM[0], t), lerp(BG_TOP[1], BG_BOTTOM[1], t), lerp(BG_TOP[2], BG_BOTTOM[2], t), 255];
 }

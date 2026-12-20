@@ -22,27 +22,30 @@ import { createApi } from '../../sim/src/api.mjs';
 import { run as runCli, COMMANDS, helpText as cliHelp } from '../../cli/src/cli.mjs';
 import { serveMcp } from '../../cli/src/mcp.mjs';
 import { SimManager, hubSettings, hubApi } from './hub.mjs';
+import { tenantStatus, urlChecker } from './fuuz.mjs';
+import { APP_NAME, TAGLINE } from './brand.mjs';
 import { installShortcuts, uninstallShortcuts, shortcutsOnStart, shortcutDirs } from './shortcuts.mjs';
 import { png } from './icon.mjs';
 import HUB_HTML from './hub.html';
+import FUUZ_LOGO from './fuuz-logo.svg';
 
 export const VERSION = '0.1.0-spike';
 
-const HELP = `fuuz-sim ${VERSION}: a simulated plant for Fuuz, over OPC UA
+const HELP = `${APP_NAME} (fuuz-sim ${VERSION}): simulated plants for Fuuz, over OPC UA
 
   fuuz-sim [serve] [--plant <type>] [--size S|M|L] [--seed n] [--time-factor x]
                    [--port 4880] [--api-port 4851] [--opcua-port 4850] [--no-open]
                    [--sims-dir <folder>]... [--no-shortcuts]
       Run the sim and open the dashboard: the plant engine and the Factory Simulation Suite
       simulators installed here (<home>/sims, and each --sims-dir). --plant starts a plant straight
-      away. The first start makes the Fuuz Sim shortcuts, unless --no-shortcuts.
+      away. The first start makes the ${APP_NAME} shortcuts, unless --no-shortcuts.
 
   fuuz-sim open [--port 4880]
       Open the dashboard, starting fuuz-sim first when it is not running (what the shortcuts run).
 
   fuuz-sim install-shortcuts [--desktop | --no-desktop]
   fuuz-sim uninstall-shortcuts
-      The Fuuz Sim app shortcut: ~/Applications on macOS, the Start Menu (and the Desktop) on
+      The ${APP_NAME} app shortcut: ~/Applications on macOS, the Start Menu (and the Desktop) on
       Windows, the applications menu on Linux. --desktop adds a Desktop one on macOS and Linux.
 
   fuuz-sim mcp [--api-port 4851]
@@ -81,9 +84,21 @@ function mcpLaunch(apiPort) {
   return { command: process.execPath, args };
 }
 
+const EXAMPLE = '"Build me a dairy with two HTST pasteurisers and a CIP skid, and show me a bearing failure."';
+const q = s => (/[\s"]/.test(s) ? JSON.stringify(s) : s);
+
+/* the same setup as `fuuz-sim mcp-config`, for the home page's "Connect an AI assistant" section */
+export function mcpSetup({ command, args }, platform = process.platform) {
+  return {
+    command, args, example: EXAMPLE,
+    claudeCode: 'claude mcp add fuuz-sim -- ' + [command, ...args].map(q).join(' '),
+    desktopJson: JSON.stringify({ mcpServers: { 'fuuz-sim': { command, args } } }, null, 2),
+    desktopConfigPath: platform === 'win32' ? '%APPDATA%\\Claude\\claude_desktop_config.json' : platform === 'darwin' ? '~/Library/Application Support/Claude/claude_desktop_config.json' : '~/.config/Claude/claude_desktop_config.json'
+  };
+}
+
 function mcpConfigText(apiPort) {
   const { command, args } = mcpLaunch(apiPort);
-  const q = s => (/[\s"]/.test(s) ? JSON.stringify(s) : s);
   return [
     'Connect an AI assistant to fuuz-sim (it starts "fuuz-sim mcp" itself; keep fuuz-sim running for the live tools).',
     '',
@@ -93,8 +108,17 @@ function mcpConfigText(apiPort) {
     'Claude Desktop (Settings > Developer > Edit Config, then restart it), and most other MCP clients:',
     JSON.stringify({ mcpServers: { 'fuuz-sim': { command, args } } }, null, 2).split('\n').map(l => '  ' + l).join('\n'),
     '',
-    'Then ask it, for example: "Build me a dairy with two HTST pasteurisers and a CIP skid, and show me a bearing failure."'
+    'Then ask it, for example: ' + EXAMPLE
   ].join('\n');
+}
+
+/* the home page with the name and the Fuuz wordmark (white parts follow the header's text colour) */
+const htmlEsc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export function hubPage() {
+  const logo = FUUZ_LOGO.replace(/<\?xml[^>]*>\s*/, '').replace(/fill="#FFFFFF"/gi, 'fill="currentColor"').replace(/<svg\b/, '<svg class="logo" role="img" aria-label="Fuuz"');
+  const [first, ...rest] = APP_NAME.split(' ');
+  return HUB_HTML.replaceAll('{{APP_NAME_JSON}}', JSON.stringify(APP_NAME).replace(/</g, '\\u003c')).replaceAll('{{APP_NAME_HTML}}', htmlEsc(first) + (rest.length ? ' <b>' + htmlEsc(rest.join(' ')) + '</b>' : ''))
+    .replaceAll('{{APP_NAME}}', htmlEsc(APP_NAME)).replaceAll('{{TAGLINE}}', htmlEsc(TAGLINE)).replace('{{FUUZ_LOGO}}', logo);
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain' };
@@ -173,7 +197,7 @@ async function openDashboard({ home, launch, argv }) {
   if (process.platform === 'win32') {
     /* its own console window: the log, and closing it stops fuuz-sim */
     const q = s => '"' + s + '"';
-    child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'start "Fuuz Sim" ' + [launch.command, ...args].map(q).join(' ')], { windowsVerbatimArguments: true, windowsHide: true, stdio: 'ignore', cwd: home });
+    child = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', 'start "' + APP_NAME + '" ' + [launch.command, ...args].map(q).join(' ')], { windowsVerbatimArguments: true, windowsHide: true, stdio: 'ignore', cwd: home });
   } else {
     const out = fs.openSync(logFile, 'a');
     child = spawn(launch.command, args, { detached: true, stdio: ['ignore', out, out], cwd: home });
@@ -198,11 +222,11 @@ export async function main({ home, runtimeDir, argv = [], exe = null }) {
     fs.mkdirSync(home, { recursive: true });
     if (argv[0] === 'uninstall-shortcuts') {
       const r = uninstallShortcuts({ home, launch });
-      console.log(r.removed.length ? 'removed:\n  ' + r.removed.join('\n  ') : 'no Fuuz Sim shortcuts to remove');
+      console.log(r.removed.length ? 'removed:\n  ' + r.removed.join('\n  ') : 'no ' + APP_NAME + ' shortcuts to remove');
       return 0;
     }
     const r = installShortcuts({ home, launch, ...(s.desktop ? { desktop: true } : s['no-desktop'] ? { desktop: false } : {}) });
-    console.log('Fuuz Sim shortcuts (' + (r.made.length ? r.made.length + ' made or updated' : 'already up to date') + '):\n  ' + r.paths.filter(p => !/[\\/]icons$/.test(p)).join('\n  ') + '\nThey run: ' + [launch.command, ...launch.args, 'open'].join(' '));
+    console.log(APP_NAME + ' shortcuts (' + (r.made.length ? r.made.length + ' made or updated' : 'already up to date') + '):\n  ' + r.paths.filter(p => !/[\\/]icons$/.test(p)).join('\n  ') + '\nThey run: ' + [launch.command, ...launch.args, 'open'].join(' '));
     return 0;
   }
   const plantsDir = path.join(home, 'plants');
@@ -218,7 +242,7 @@ export async function main({ home, runtimeDir, argv = [], exe = null }) {
     if (sub === 'mcp-config' || m.help) { console.log(mcpConfigText(apiPort)); return 0; }
     /* stdout is the protocol from here on */
     console.log = console.info = (...a) => process.stderr.write(a.join(' ') + '\n');
-    await serveMcp({ base: { roots, writeRoot: plantsDir, api: 'http://localhost:' + apiPort, fetch: globalThis.fetch, prog: 'fuuz-sim', hint }, info: { name: 'fuuz-sim', version: VERSION } });
+    await serveMcp({ base: { roots, writeRoot: plantsDir, api: 'http://localhost:' + apiPort, fetch: globalThis.fetch, prog: 'fuuz-sim', hint }, info: { name: 'fuuz-sim', title: APP_NAME, version: VERSION, description: TAGLINE + ': build, run and break simulated plants (OPC UA) for Fuuz' } });
     return 0;
   }
   if (sub === 'help') { console.log(cliHelp('fuuz-sim')); return 0; }
@@ -277,11 +301,13 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   const manager = new SimManager({ home, roots: [...new Set(simsDirs)], runtime, enginePorts: { 'OPC UA': ports.opcua, 'control API': ports.api, dashboard: ports.console }, log });
   let stop = () => {};
   let iconPng = null;
+  const settings = hubSettings(home);
   const hub = {
-    html: HUB_HTML,
+    html: hubPage(),
     icon: () => (iconPng ??= png(64)),
     api: hubApi({
-      manager, settings: hubSettings(home), version: VERSION, quit: () => stop('quit from the dashboard'),
+      manager, settings, tenant: tenantStatus({ home, settings }), urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
+      mcp: () => mcpSetup(mcpLaunch(ports.api)),
       engine: () => (sim ? { running: true, plant: sim.health().plant || null, opcua: opcua.endpointUrl, api: 'http://localhost:' + ports.api, console: 'http://localhost:' + ports.console + '/console' }
         : { running: false, error: engineError, ports })
     })
@@ -292,13 +318,13 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   if (exe && !o['no-shortcuts'] && !process.env.FUUZ_SIM_NO_SHORTCUTS) {
     try {
       const r = shortcutsOnStart({ home, launch, dirs: shortcutDirs() });
-      if (r) { log('[fuuz-sim] made the Fuuz Sim shortcuts: ' + r.paths.filter(p => !/[\\/]icons$/.test(p)).join(', ') + ' (fuuz-sim uninstall-shortcuts removes them)'); }
+      if (r) { log('[fuuz-sim] made the ' + APP_NAME + ' shortcuts: ' + r.paths.filter(p => !/[\\/]icons$/.test(p)).join(', ') + ' (fuuz-sim uninstall-shortcuts removes them)'); }
     } catch (e) { log('[fuuz-sim] could not make the shortcuts: ' + e.message); }
   }
 
   const consoleUrl = 'http://localhost:' + ports.console;
   const h = sim ? sim.health() : {};
-  console.log('\n  fuuz-sim ' + VERSION + '\n  dashboard    ' + consoleUrl + '\n  console      ' + consoleUrl + '/console\n  OPC UA       ' + (opcua ? opcua.endpointUrl : 'NOT RUNNING: ' + engineError) + '\n  control API  http://localhost:' + ports.api +
+  console.log('\n  ' + APP_NAME + ' (fuuz-sim ' + VERSION + ')\n  dashboard    ' + consoleUrl + '\n  console      ' + consoleUrl + '/console\n  OPC UA       ' + (opcua ? opcua.endpointUrl : 'NOT RUNNING: ' + engineError) + '\n  control API  http://localhost:' + ports.api +
     '\n  plant        ' + (h.plant ? h.plant.type + ' ' + h.plant.size : 'none yet: pick one in the console') + '\n  your plants  ' + plantsDir + '\n  data         ' + home + '\n  AI assistant fuuz-sim mcp-config\n\n  Ctrl+C stops it.\n');
   if (!o['no-open']) { openBrowser(consoleUrl); }
 

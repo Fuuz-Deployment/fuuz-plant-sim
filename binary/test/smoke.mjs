@@ -83,7 +83,10 @@ try {
   run = start();
   console.log('first start (unpacks): ready in ' + await run.ready + ' ms');
   const hubPage = await (await fetch(CONSOLE + '/')).text();
-  assert.match(hubPage, /<title>Fuuz Sim<\/title>/, 'the dashboard at /');
+  assert.match(hubPage, /<title>Fuuz Kojo<\/title>/, 'the dashboard at /');
+  assert.ok(!hubPage.includes('{{') && hubPage.includes('<svg class="logo"'), 'the name and the Fuuz wordmark are filled in');
+  const setup = await json(CONSOLE + '/api/hub/mcp');
+  assert.ok(setup.claudeCode.startsWith('claude mcp add fuuz-sim -- ') && setup.args.includes('mcp'), JSON.stringify(setup));
   const page = await (await fetch(CONSOLE + '/console')).text();
   assert.match(page, /<div id="root">|<script/i, 'console index.html');
   const info = await json(CONSOLE + '/api/hub/info');
@@ -130,6 +133,12 @@ try {
   const m = mcp();
   const init = await m.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '0' } });
   assert.equal(init.serverInfo.name, 'fuuz-sim');
+  assert.equal(init.serverInfo.title, 'Fuuz Kojo');
+  assert.match(init.instructions, /plant-sim-authoring/);
+  const { skills } = await m.request('skills/list', {});
+  assert.ok(skills.some(k => k.frontmatter.name === 'plant-sim-authoring'), 'the bundled skill is listed');
+  const skill = await m.request('resources/read', { uri: 'skill://plant-sim-authoring/SKILL.md' });
+  assert.ok(skill.contents[0].text.length > 1000, 'the skill text is in the executable');
   const { tools } = await m.request('tools/list');
   console.log('mcp: ' + tools.length + ' tools');
   await m.call('create_plant', { id: 'smoke-plant', name: 'Smoke plant' });

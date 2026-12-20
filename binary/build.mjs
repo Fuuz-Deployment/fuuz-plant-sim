@@ -105,7 +105,7 @@ async function pack() {
   log('bundle app.cjs');
   const common = { bundle: true, platform: 'node', target: 'node22', logLevel: 'warning', legalComments: 'none',
     /* optional providers node-opcua's deps import only when configured; not installed, not used */
-    external: ['proper-lockfile'], plugins: [importMetaPlugin], loader: { '.html': 'text' }, nodePaths: [path.join(REPO, 'sim', 'node_modules'), path.join(REPO, 'contracts', 'node_modules')] };
+    external: ['proper-lockfile'], plugins: [importMetaPlugin], loader: { '.html': 'text', '.svg': 'text' }, nodePaths: [path.join(REPO, 'sim', 'node_modules'), path.join(REPO, 'contracts', 'node_modules')] };
   await esbuild.build({ ...common, entryPoints: [path.join(HERE, 'src', 'app.mjs')], format: 'cjs', outfile: path.join(RUNTIME, 'app.cjs'), banner: { js: 'var __rtRoot = __dirname;' } });
   log('bundle the backfill worker');
   await esbuild.build({
@@ -116,6 +116,8 @@ async function pack() {
   log('data: plants, schemas, console, nodesets');
   copyDir(path.join(REPO, 'profiles'), path.join(RUNTIME, 'profiles'), s => !s.includes('node_modules') && !s.endsWith('package.json') && !s.endsWith('package-lock.json'));
   copyDir(path.join(REPO, 'hierarchy'), path.join(RUNTIME, 'hierarchy'));
+  /* the MCP server's skills (cli/src/mcp.mjs reads <runtime>/.claude/skills) */
+  copyDir(path.join(REPO, '.claude', 'skills'), path.join(RUNTIME, '.claude', 'skills'));
   for (const f of fs.readdirSync(path.join(REPO, 'contracts')).filter(f => f.endsWith('.schema.json') || f === 'questdb.sql')) {
     fs.mkdirSync(path.join(RUNTIME, 'contracts'), { recursive: true });
     fs.copyFileSync(path.join(REPO, 'contracts', f), path.join(RUNTIME, 'contracts', f));

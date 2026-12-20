@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
-import { findSims, startCommand, simEnv, portClashes, listenHosts, SimManager, hubSettings } from '../src/hub.mjs';
+import { Readable } from 'node:stream';
+import { findSims, startCommand, simEnv, portClashes, listenHosts, SimManager, hubSettings, hubApi } from '../src/hub.mjs';
+import { packageFileName, installUrl, sourceRepo, dashboardUrl, packageManagementUrl, apiUrl, packageState, compareVersions, keyStore, tenantStatus, urlChecker } from '../src/fuuz.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fuuz-sim-hub-'));
 function makeSim(dir, simJson, { pkg = { scripts: { start: 'node src/main.mjs' } }, modules = true, main = null } = {}) {
@@ -97,14 +99,121 @@ http.createServer((q, r) => r.end('ok')).listen(Number(process.env.UI_PORT), '12
   } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('hubSettings: the Fuuz app URL, checked and trimmed', () => {
+test('hubSettings: the tenant host, API URL and package URL base, checked', () => {
   const home = tmp();
   try {
     const s = hubSettings(home);
     assert.deepEqual(s.get(), {});
-    assert.equal(s.set({ fuuzUrl: ' https://acme.fuuz.app/ ' }).fuuzUrl, 'https://acme.fuuz.app');
-    assert.equal(hubSettings(home).get().fuuzUrl, 'https://acme.fuuz.app');
-    assert.throws(() => s.set({ fuuzUrl: 'javascript:alert(1)' }), /https/);
-    assert.equal(s.set({ fuuzUrl: '' }).fuuzUrl, null);
+    assert.equal(s.set({ tenantHost: ' https://Build.MFGX.fuuz.app/system ' }).tenantHost, 'build.mfgx.fuuz.app');
+    assert.equal(hubSettings(home).get().tenantHost, 'build.mfgx.fuuz.app');
+    assert.throws(() => s.set({ tenantHost: 'a b' }), /tenant host/);
+    assert.throws(() => s.set({ apiUrl: 'http://api.x' }), /https/);
+    assert.throws(() => s.set({ packageBase: 'javascript:alert(1)' }), /https/);
+    assert.equal(s.set({ apiUrl: 'https://api.x.fuuz.app/' }).apiUrl, 'https://api.x.fuuz.app');
+    assert.equal(s.set({ apiUrl: '' }).apiUrl, null);
+    assert.equal(s.set({ fuuzUrl: 'https://old' }).fuuzUrl, undefined, 'the old setting goes');
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('install URL: raw GitHub, the file name escaped (space ( ) + @), the base configurable', () => {
+  assert.equal(packageFileName('Plant Sim (Food) A+B', '1.2.3'), 'Plant%20Sim%20%28Food%29%20A%2BB%401.2.3.fuuz');
+  const src = sourceRepo({}, '/x/factory-sim-coil-line@abc123');
+  assert.deepEqual(src, { owner: 'Fuuz-Deployment', repo: 'factory-sim-coil-line', ref: 'main' });
+  assert.deepEqual(sourceRepo({ repository: { url: 'git+https://github.com/Fuuz-Marketplace/sim-x.git' } }, '/x/y'), { owner: 'Fuuz-Marketplace', repo: 'sim-x', ref: 'main' });
+  assert.equal(sourceRepo({}, '/x/other'), null);
+  const pkg = { package: 'Coil Line', packageVersion: '1.0.4' };
+  assert.equal(installUrl(null, src, pkg), 'https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-coil-line/main/Coil%20Line%401.0.4.fuuz');
+  assert.equal(installUrl('https://raw.githubusercontent.com/Fuuz-Marketplace/{repo}/release', src, pkg), 'https://raw.githubusercontent.com/Fuuz-Marketplace/factory-sim-coil-line/release/Coil%20Line%401.0.4.fuuz');
+  assert.equal(installUrl(null, null, pkg), null, 'no source repository: no URL');
+  assert.equal(dashboardUrl('build.mfgx.fuuz.app', 'coil/dashboard'), 'https://build.mfgx.fuuz.app/coil/dashboard');
+  assert.equal(packageManagementUrl('build.mfgx.fuuz.app'), 'https://build.mfgx.fuuz.app/system/configuration/installedPackages?component=ManualInstallation');
+  assert.equal(apiUrl({ tenantHost: 'build.mfgx.fuuz.app' }), 'https://api.build.mfgx.fuuz.app');
+});
+
+const inst = (version, stage, logs = []) => ({ version, createdAt: '2026-12-01', packageInstallationStageId: stage, logs: { edges: logs.map(message => ({ node: { message } })) } });
+test('packageState: the latest installation decides; installed but last install errored is failed, with its message', () => {
+  assert.equal(packageState(null, '1.0.0').state, 'not-installed');
+  const ok = { name: 'P', version: '1.0.0', currentInstallation: { version: '1.2.0', packageInstallationStageId: 'completed' }, packageInstallations: { edges: [{ node: inst('1.2.0', 'completed') }] } };
+  assert.deepEqual(packageState(ok, '1.2.0'), { state: 'installed', installed: '1.2.0', expected: '1.2.0', updateAvailable: false }, 'the current installation\'s version, not InstalledPackage.version');
+  assert.equal(packageState(ok, '1.10.0').updateAvailable, true);
+  const bad = { ...ok, packageInstallations: { edges: [{ node: inst('1.3.0', 'errored', ['Shared flow 1.58.0 conflicts with 1.60.0']) }] } };
+  const f = packageState(bad, '1.3.0');
+  assert.equal(f.state, 'failed');
+  assert.equal(f.installed, '1.2.0');
+  assert.equal(f.failedVersion, '1.3.0');
+  assert.match(f.error, /Shared flow/);
+  assert.equal(packageState({ ...ok, packageInstallations: { edges: [{ node: inst('1.3.0', 'deployingDataModels') }] } }, '1.3.0').state, 'installing');
+  assert.equal(packageState({ ...ok, packageInstallations: { edges: [{ node: inst('1.2.0', 'uninstalled') }] } }, '1.2.0').state, 'not-installed');
+  assert.equal(compareVersions('1.9.0', '1.10.0'), -1);
+});
+
+test('the API key: a user-only file, never returned; tenant errors never contain it', { skip: process.platform === 'win32' && 'POSIX file modes' }, async () => {
+  const home = tmp();
+  try {
+    const keys = keyStore(home);
+    assert.equal(keys.has(), false);
+    keys.set('Bearer sekrit-123');
+    assert.equal(keys.get(), 'sekrit-123');
+    assert.equal(fs.statSync(path.join(home, 'fuuz-api-key')).mode & 0o777, 0o600);
+    const settings = hubSettings(home);
+    settings.set({ tenantHost: 'build.mfgx.fuuz.app' });
+    let seen = null;
+    const t = tenantStatus({ home, settings, fetch: async (url, init) => { seen = { url, auth: init.headers.authorization }; return new Response('{"errors":[{"message":"nope"}]}', { status: 401 }); } });
+    const r = await t.get(['P']);
+    assert.deepEqual(seen, { url: 'https://api.build.mfgx.fuuz.app/application', auth: 'Bearer sekrit-123' });
+    assert.equal(r.connected, false);
+    assert.ok(!JSON.stringify(r).includes('sekrit'));
+    const good = tenantStatus({ home, settings, fetch: async () => new Response(JSON.stringify({ data: { installedPackage: { edges: [{ node: { name: 'P', version: '1.0.0' } }] } } })) });
+    assert.deepEqual(Object.keys((await good.get(['P'])).packages), ['P']);
+    keys.set('');
+    assert.equal(keys.has(), false);
+    assert.equal((await t.get(['P'])).reason, 'no API key');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('hubApi: the key is stored but never sent back, and only this computer\'s page may change things', async () => {
+  const home = tmp(), root = tmp();
+  try {
+    const settings = hubSettings(home);
+    const tenant = tenantStatus({ home, settings, fetch: async () => { throw new Error('offline'); } });
+    makeSim(path.join(root, 'factory-sim-coil-line'), { id: 'coil-line', title: 'Coil line', ui: 1, ports: [1], fuuz: { package: 'Coil Line', packageVersion: '1.0.4', dashboardRoute: '/coil/d' } });
+    const manager = new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } });
+    const api = hubApi({ manager, settings, tenant, engine: () => ({ running: false }), quit: () => {}, version: 't', appName: 'Fuuz Kojo', mcp: () => ({ command: 'x', args: ['mcp'] }) });
+    const call = (method, p, { body, headers = {} } = {}) => new Promise(resolve => {
+      const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), { method, url: p, headers: { host: 'localhost:4880', ...headers } });
+      const res = { status: 0, writeHead(s) { this.status = s; }, end(b) { resolve({ status: this.status, body: JSON.parse(b) }); } };
+      api(req, res, p.split('?')[0]);
+    });
+    const saved = await call('POST', '/api/hub/settings', { body: { tenantHost: 'build.mfgx.fuuz.app', apiKey: 'sekrit-456' }, headers: { origin: 'http://localhost:4880' } });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.hasApiKey, true);
+    assert.ok(!JSON.stringify(saved.body).includes('sekrit'));
+    const info = await call('GET', '/api/hub/info');
+    assert.equal(info.body.name, 'Fuuz Kojo');
+    assert.ok(!JSON.stringify(info.body).includes('sekrit'));
+    assert.equal(info.body.settings.packageManagementUrl, 'https://build.mfgx.fuuz.app/system/configuration/installedPackages?component=ManualInstallation');
+    assert.equal((await call('POST', '/api/hub/settings', { body: { apiKey: '' }, headers: { origin: 'https://evil.example' } })).status, 403);
+    assert.equal((await call('POST', '/api/hub/quit', { headers: { host: 'evil.example:4880' } })).status, 403);
+    assert.equal(keyStore(home).get(), 'sekrit-456');
+    assert.deepEqual((await call('GET', '/api/hub/mcp')).body, { command: 'x', args: ['mcp'] });
+    const sims = await call('GET', '/api/hub/sims');
+    assert.equal(sims.body.tenant.connected, false);
+    assert.match(sims.body.tenant.error, /could not reach/);
+    const f = sims.body.sims[0].fuuz;
+    assert.equal(f.dashboardUrl, 'https://build.mfgx.fuuz.app/coil/d');
+    assert.equal(f.installUrl, 'https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-coil-line/main/Coil%20Line%401.0.4.fuuz');
+    assert.equal(f.status.state, 'unknown');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('urlChecker: a background HEAD, remembered; missing on 404, unknown when unreachable', async () => {
+  const calls = [];
+  const c = urlChecker({ fetch: async (u, init) => { calls.push(init.method); if (u.endsWith('gone')) { return new Response(null, { status: 404 }); } if (u.endsWith('down')) { throw new Error('x'); } return new Response(null, { status: 200 }); } });
+  assert.equal(c.status(null), null);
+  assert.equal(c.status('https://x/ok'), 'checking');
+  assert.equal(c.status('https://x/gone'), 'checking');
+  assert.equal(c.status('https://x/down'), 'checking');
+  await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual([c.status('https://x/ok'), c.status('https://x/gone'), c.status('https://x/down')], ['ok', 'missing', 'unknown']);
+  assert.deepEqual(calls, ['HEAD', 'HEAD', 'HEAD'], 'asked once each');
 });
