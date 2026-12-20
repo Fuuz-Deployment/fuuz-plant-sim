@@ -8,11 +8,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Simulator } from '@fuuz-sims/sdk';
-import { FleetRuntime } from '../src/fleet.mjs';
-import { SITE, ROBOTS, TYPES, MISSIONS, nodeById, stationById as ST } from '../src/site.mjs';
+import { FleetRuntime } from '../src/fleet.ts';
+import { SITE, ROBOTS, TYPES, MISSIONS, nodeById, stationById as ST } from '../src/site.ts';
 const stationById = id => ST[id]?.kind;
-import { stateBody, factsheetBody } from '../src/vda.mjs';
-import { validateAddress, validateSettings } from '../src/server/index.mjs';
+import { stateBody, factsheetBody } from '../src/vda.ts';
+import { validateAddress, validateSettings } from '../src/server/index.ts';
 import { buildPreset } from '../scripts/make-preset.mjs';
 
 const PRESET = JSON.parse(fs.readFileSync(new URL('../presets/acme-columbus-dc.json', import.meta.url), 'utf8'));

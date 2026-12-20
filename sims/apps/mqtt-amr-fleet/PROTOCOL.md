@@ -119,7 +119,7 @@ park: `→ TO_PARKING → DONE`; or `FAILED`, `CANCELLED`; a mission whose robot
 ## 3. The simulated site and fleet
 
 **ACME Columbus Distribution Center** (fictional), 120 × 64 m, map `COL-DC-L1`
-([src/site.mjs](src/site.mjs), drawn on the dashboard):
+([src/site.ts](src/site.ts), drawn on the dashboard):
 
 - three cross aisles (south y 8, middle y 32, north y 56) with nodes every 10 m, vertical aisles at x 10, 30 … 110;
   aisles are two lanes (robots pass each other, 0.6 m right of the center line); intersections are locked one robot
@@ -134,7 +134,7 @@ park: `→ TO_PARKING → DONE`; or `FAILED`, `CANCELLED`; a mission whose robot
 | CB-01..03 | cart / shelf robot, `ACME-Robotics` CB-600, CARRIER, 600 kg | replenishment RK → PACK, empty cart return | 1.8 / 1.4 m/s, 0.8 m/s² | 4.8 kWh, 48 V |
 | TUG-01..03 | tugger, `VectorMotion` VM-T3, TUGGER, 3 carts / 2000 kg | milk run KIT-1 → LINE-1 → LINE-2 → LINE-3, empty cart return | 1.6 / 1.2 m/s, 0.4 m/s² | 12 kWh, 24 V |
 
-**Fleet manager** ([src/fleet.mjs](src/fleet.mjs)):
+**Fleet manager** ([src/fleet.ts](src/fleet.ts)):
 
 - **Demand**: five mission templates (Poisson arrivals, ~114 missions/h at 100 %; `Sim_DemandPct` scales it), each
   with an SLA (10-25 min) and a priority. Queue limit 40.

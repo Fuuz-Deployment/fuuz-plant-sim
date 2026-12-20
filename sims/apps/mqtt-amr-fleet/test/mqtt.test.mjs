@@ -15,8 +15,8 @@ import path from 'node:path';
 import net from 'node:net';
 import mqtt from 'mqtt';
 import { Aedes } from 'aedes';
-import { main } from '../src/main.mjs';
-import { ROBOTS, TYPES } from '../src/site.mjs';
+import { main } from '../src/main.ts';
+import { ROBOTS, TYPES } from '../src/site.ts';
 
 const FLEET = 'acme/columbus-dc/fleet';
 const base = s => `uagv/v2/${TYPES[ROBOTS.find(r => r.serial === s).type].manufacturer}/${s}`;

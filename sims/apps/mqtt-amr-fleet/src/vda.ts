@@ -1,5 +1,5 @@
 /*
- * vda.mjs — VDA 5050 2.0 message bodies for one robot of the fleet runtime (pure functions, no MQTT).
+ * vda.ts — VDA 5050 2.0 message bodies for one robot of the fleet runtime (pure functions, no MQTT).
  *
  * Topics: <interfaceName>/<majorVersion>/<manufacturer>/<serialNumber>/<topic>
  *   state          QoS 0, on every event and at least every stateIntervalMs (standard: max 30 s)
@@ -9,20 +9,21 @@
  * The header (headerId per topic, +1 per message; timestamp ISO 8601 UTC; version; manufacturer; serialNumber)
  * is added by the publisher.
  */
-import { SITE, nodeById } from './site.mjs';
+import { SITE, nodeById } from './site.ts';
+import type { FleetRuntime, Robot } from './fleet.ts';
 
 export const VDA_VERSION = '2.0.0';
-const r3 = x => Math.round(x * 1000) / 1000;
+const r3 = (x: number): number => Math.round(x * 1000) / 1000;
 
 /* state body (without the header) */
-export function stateBody(fleet, r) {
+export function stateBody(fleet: FleetRuntime, r: Robot) {
   const o = r.order;
   const passed = r.seq;
   /* the order's nodes / edges still to traverse; released = within the robot's reserved base */
   const reservedTo = Math.min(r.route.length, fleet.cfg.horizon + 1);
   const ahead = new Set(r.route.slice(0, reservedTo));
   const nodeStates = o && !o.done ? o.nodes.filter(n => n.sequenceId > passed).map(n => {
-    const p = nodeById[n.nodeId];
+    const p = nodeById[n.nodeId]!;
     return { nodeId: n.nodeId, sequenceId: n.sequenceId, released: ahead.has(n.nodeId), nodeDescription: p.station ? p.id : undefined,
       nodePosition: { x: p.x, y: p.y, mapId: SITE.mapId } };
   }) : [];
@@ -55,15 +56,15 @@ export function stateBody(fleet, r) {
   };
 }
 
-export function position(r) {
+export function position(r: Robot) {
   return { x: r.x, y: r.y, theta: r.theta, mapId: SITE.mapId, mapDescription: SITE.name, positionInitialized: !r.lost, localizationScore: r.locScore, deviationRange: r.lost ? 2.5 : 0.03 };
 }
 
-export function visualizationBody(r) {
+export function visualizationBody(r: Robot) {
   return { agvPosition: position(r), velocity: { vx: Math.round(r.v * 1000) / 1000, vy: 0, omega: 0 } };
 }
 
-export function factsheetBody(r) {
+export function factsheetBody(r: Robot) {
   const T = r.T;
   return {
     typeSpecification: { seriesName: T.seriesName, seriesDescription: T.seriesDescription, agvKinematic: T.agvKinematic, agvClass: T.agvClass, maxLoadMass: T.maxLoadMass,

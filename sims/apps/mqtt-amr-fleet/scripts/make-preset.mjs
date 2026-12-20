@@ -2,15 +2,15 @@
 /*
  * Writes presets/acme-columbus-dc.json: the ACME Columbus distribution center AMR fleet.
  *   node scripts/make-preset.mjs
- * Edit this script (and src/site.mjs for the map and fleet), not the JSON, then re-run it.
+ * Edit this script (and src/site.ts for the map and fleet), not the JSON, then re-run it.
  *
- * Every tag is written by the fleet runtime (src/fleet.mjs, `manual` generator, source 'model') except the
+ * Every tag is written by the fleet runtime (src/fleet.ts, `manual` generator, source 'model') except the
  * scenario controls (address { fleetControl }), which the UI, a scenario or a test writes. The MQTT messages are
  * built from the runtime, not from these tags: the tags are the config UI's view of the fleet.
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { ROBOTS, TYPES } from '../src/site.mjs';
+import { ROBOTS, TYPES } from '../src/site.ts';
 
 const M = (value = 0) => ({ type: 'manual', value });
 

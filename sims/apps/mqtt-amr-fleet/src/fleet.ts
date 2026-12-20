@@ -1,5 +1,5 @@
 /*
- * fleet.mjs — the AMR fleet and its fleet manager, as one app-level runtime on top of sim-core.
+ * fleet.ts — the AMR fleet and its fleet manager, as one app-level runtime on top of sim-core.
  *
  * Like the auto plant's PlantRuntime it lives beside the protocol layer: the MQTT publisher (server/) reads the
  * robots, missions and KPIs from here and builds VDA 5050 / fleet messages; the runtime also writes a summary into
@@ -15,70 +15,169 @@
  *                 charging, e-stops, protective-field obstacles, localization loss, drive faults, low battery.
  * Time:           simulated seconds (sim.simT, so the core's timeFactor applies), sub-steps of 0.25 s.
  */
-import { SITE, TYPES, ROBOTS, MISSIONS, nodeById, stationById } from './site.mjs';
+import type { Rng, SettingsEvent, Simulator, StructureEvent, ValueChange } from '@fuuz-sims/sdk';
+import { SITE, TYPES, ROBOTS, MISSIONS, nodeById, stationById } from './site.ts';
+import type { LoadType, MissionTemplate, RobotKind, RobotType, SiteNode, StationKind, StopAction } from './site.ts';
+import { CONTROLS, DEFAULT_FLEET } from './fleet-config.ts';
+import type { FleetConfig, MinMax } from './fleet-config.ts';
+import { missionRequest } from './server/schemas.ts';
+import type { VdaOrder } from './server/schemas.ts';
 
-export const DEFAULT_FLEET = {
-  startTime: '',                 /* ISO start of the fleet clock; empty = wall clock */
-  utcOffsetH: -5, firstShiftStartH: 6, shiftHours: 8,
-  demandPct: 100,                /* mission demand, % of the templates' ratePerH */
-  horizon: 2,                    /* nodes reserved ahead of a robot (the VDA 5050 released base) */
-  lowBatteryPct: 25, criticalBatteryPct: 12, chargeTargetPct: 90, opportunityPct: 55, releaseMinPct: 50,
-  estopMtbfS: 28800, obstacleMtbfS: 2400, locLossMtbfS: 43200, driveFaultMtbfS: 86400,   /* per robot, simulated s */
-  aisleBlockMtbfS: 10800, chargerFaultMtbfS: 43200,                                       /* site */
-  estopResetS: { min: 40, max: 150 }, obstacleClearS: { min: 3, max: 35 }, locRecoverS: { min: 60, max: 240 },
-  repairS: { min: 600, max: 1500 }, aisleBlockS: { min: 300, max: 900 }, chargerRepairS: { min: 600, max: 1800 },
-  trafficReplanS: 6, deadlockS: 40, obstacleReplanS: 15, maxQueue: 40, batteryStart: { min: 30, max: 95 }
-};
-export const CONTROLS = ['EStop', 'Obstacle', 'LocalizationLoss', 'DriveFault', 'LowBattery', 'BlockAisle', 'ChargerFault', 'ClearFaults', 'Mission', 'DemandPct'];
+export { CONTROLS, DEFAULT_FLEET };
+export type { FleetConfig, MinMax };
+
+/* a mission type: a WMS template (MISSIONS) or one a user requests by hand (REQUEST_TYPES) */
+export interface MissionDef { name: string; types: RobotKind[]; priority: number; slaS: number; needs?: string[]; stops?: MissionTemplate['stops']; ratePerH?: number }
 /* mission types a user (dashboard, REST, MQTT) can request by hand, besides the WMS templates in MISSIONS */
-export const REQUEST_TYPES = {
+export const REQUEST_TYPES: Record<string, MissionDef & { needs: string[] }> = {
   transport: { name: 'Transport (pick up and drop)', types: ['pallet', 'cart', 'tugger'], priority: 2, slaS: 900, needs: ['from', 'to'] },
   charge: { name: 'Send to charger', types: ['pallet', 'cart', 'tugger'], priority: 1, slaS: 900, needs: ['robot'] },
   park: { name: 'Send to parking', types: ['pallet', 'cart', 'tugger'], priority: 3, slaS: 900, needs: ['robot'] }
 };
 /* stations a transport can pick up at or drop at */
-export const PICKDROP = ['receiving', 'shipping', 'rack', 'pack', 'kit', 'line'];
+export const PICKDROP: StationKind[] = ['receiving', 'shipping', 'rack', 'pack', 'kit', 'line'];
 export const LOADS = ['P-10422 Gearbox housing', 'P-20817 Wiring harness kit', 'P-31005 Seat frame', 'P-40233 Fastener bins', 'P-51190 Display module', 'P-60047 Packaging cartons', 'EPAL mixed SKU', 'Empty cart'];
 /* mission lifecycle (phase), as the fleet manager reports it */
-export const PHASES = ['QUEUED', 'ASSIGNED', 'TO_SOURCE', 'LOADING', 'TO_DESTINATION', 'UNLOADING', 'TO_CHARGER', 'TO_PARKING', 'DONE', 'FAILED', 'CANCELLED'];
-export const STATES = ['IDLE', 'MOVING', 'WAITING', 'PICKING', 'DROPPING', 'TO_CHARGER', 'CHARGING', 'PARKING', 'PAUSED', 'OBSTACLE', 'ESTOP', 'LOST', 'FAULT'];
+export const PHASES: readonly string[] = ['QUEUED', 'ASSIGNED', 'TO_SOURCE', 'LOADING', 'TO_DESTINATION', 'UNLOADING', 'TO_CHARGER', 'TO_PARKING', 'DONE', 'FAILED', 'CANCELLED'];
+export const STATES: readonly string[] = ['IDLE', 'MOVING', 'WAITING', 'PICKING', 'DROPPING', 'TO_CHARGER', 'CHARGING', 'PARKING', 'PAUSED', 'OBSTACLE', 'ESTOP', 'LOST', 'FAULT'];
 
 const DRIVE_FAULTS = ['Traction motor overcurrent (left wheel)', 'Drive controller CAN timeout', 'Lift actuator overload', 'Wheel encoder mismatch', 'Safety PLC watchdog', 'Bumper switch stuck'];
 const AISLE_REASONS = ['Spill clean-up', 'Forklift working the aisle', 'Rack inspection', 'Pallet dropped in aisle', 'Maintenance crew'];
 
-const r1 = x => Math.round(x * 10) / 10;
-const r2 = x => Math.round(x * 100) / 100;
-const r3 = x => Math.round(x * 1000) / 1000;
-const num = (v, d) => (v !== '' && v !== null && v !== undefined && Number.isFinite(+v) ? +v : d);
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+/* ── the fleet's state ── */
+
+export interface Stop { station: string; action: StopAction }
+export interface Mission {
+  id: string; type: string; name: string; priority: number; stops: Stop[]; created: number; due: number;
+  robot: string | null; leg: number; state: string; assignedAt: number | null; startedAt: number | null; attempts: number;
+  source: string; types: RobotKind[]; phase: string; times: Record<string, string>;
+  /* requested missions only (a template mission has no pinned key: the WMS may re-slot it) */
+  pinned?: string | null; load?: string | null; requestId?: string | null;
+  doneAt?: number;
+}
+export interface DoneMission {
+  id: string; type: string; name: string; robot: string; result: string; durationS: number; onTime: boolean; doneAt: string; stops: string[];
+  phase: string; source: string; requestId: string | null; load: string | null; times: Record<string, string>;
+}
+export type OrderActionType = 'pick' | 'drop' | 'startCharging';
+/* a robot's task: drive to dest and run action there */
+export type Task =
+  | { kind: 'mission'; mission: Mission; dest: string; action: StopAction }
+  | { kind: 'charge' | 'park'; dest: string; action: 'startCharging' | null }
+  | { kind: 'order'; orderId: string; dest: string; action: OrderActionType | null; actionId: string | number | null | undefined };
+export interface OrderAction { actionId: string | number; actionType: OrderActionType; nodeId: string; status: string; blockingType: 'HARD' }
+export interface Order {
+  orderId: string; orderUpdateId: number; baseSeq: number;
+  nodes: Array<{ nodeId: string; sequenceId: number }>;
+  edges: Array<{ edgeId: string | undefined; sequenceId: number; startNodeId: string; endNodeId: string }>;
+  actions: OrderAction[]; done: boolean;
+}
+export interface Segment { from: string; to: string; len: number; s: number }
+export type Wait =
+  | { since: number; for: 'station' | 'route'; what: string; reslotted?: boolean }
+  | { since: number; for: 'traffic'; what: string; by: string | undefined; step: number };
+export interface Load { loadId: string; loadType: LoadType; weight: number }
+export interface InstantState { actionId: string; actionType: string; actionStatus: string; resultDescription?: string | undefined }
+export interface Robot {
+  i: number; serial: string; type: RobotKind; T: RobotType;
+  x: number; y: number; theta: number; v: number; node: string; seq: number; seg: Segment | null; route: string[];
+  battery: number; soh: number; charging: boolean; cycles: number;
+  task: Task | null; mission: Mission | null; handling: { action: 'pick' | 'drop'; left: number; actionId: string | number | undefined } | null;
+  loads: Load[]; order: Order | null; instant: InstantState[]; wait: Wait | null;
+  estop: { until: number; by: string } | null;
+  obstacle: { until: number; since: number; replanned: boolean; edge: string | undefined } | null;
+  lost: { until: number; since: number } | null;
+  fault: { since: number; until: number; text: string; code: string } | null;
+  paused: boolean; mode: string; lowWarned: boolean;
+  distance: number; busyS: number; missionsDone: number; idleSince: number; state: string; stateSince: number;
+  next: { estop: number; obstacle: number; lost: number; fault: number };
+  locScore: number; avoid: Map<string, number>;
+  offLane?: boolean;
+  orderError?: { errorType: string; text: string; orderId: string; until: number } | null;
+}
+export interface FleetEvent { timestamp: string; level: string; type: string; robot: string | null; missionId: string | null | undefined; text: string }
+export interface VdaError { errorType: string; errorLevel: string; errorDescription: string; errorReferences: Array<{ referenceKey: string; referenceValue: string | undefined }> }
+export type MissionRequestResult =
+  | { accepted: true; missionId: string; requestId: string | null; mission: ReturnType<FleetRuntime['missionView']> }
+  | { accepted: false; reason: string; requestId: unknown };
+/* what the runtime tells its listeners (the publisher): an event, a robot worth a VDA state now, a mission change */
+export type FleetSignal = ['event', FleetEvent] | ['robot', Robot] | ['mission', Mission];
+export type FleetListener = (...a: FleetSignal) => void;
+
+const r1 = (x: number): number => Math.round(x * 10) / 10;
+const r2 = (x: number): number => Math.round(x * 100) / 100;
+const r3 = (x: number): number => Math.round(x * 1000) / 1000;
+const num = (v: unknown, d: number): number => (v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : d);
+interface XY { x: number; y: number }
+const dist = (a: XY, b: XY): number => Math.hypot(a.x - b.x, a.y - b.y);
+const ang = (a: XY, b: XY): number => Math.atan2(b.y - a.y, b.x - a.x);
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+/* a node of the site graph (ids from the graph itself, or checked against it) */
+const nd = (id: string): SiteNode => nodeById[id]!;
 
 /* graph */
-const ADJ = new Map(SITE.nodes.map(n => [n.id, []]));
-const EDGE_OF = new Map();
+const ADJ = new Map<string, Array<{ to: string; len: number; id: string }>>(SITE.nodes.map(n => [n.id, []]));
+const EDGE_OF = new Map<string, string>();
 for (const e of SITE.edges) {
-  const len = dist(nodeById[e.a], nodeById[e.b]);
-  ADJ.get(e.a).push({ to: e.b, len, id: e.id }); ADJ.get(e.b).push({ to: e.a, len, id: e.id });
+  const len = dist(nd(e.a), nd(e.b));
+  ADJ.get(e.a)!.push({ to: e.b, len, id: e.id }); ADJ.get(e.b)!.push({ to: e.a, len, id: e.id });
   EDGE_OF.set(e.a + '>' + e.b, e.id); EDGE_OF.set(e.b + '>' + e.a, e.id);
 }
-export const edgeId = (a, b) => EDGE_OF.get(a + '>' + b);
+export const edgeId = (a: string, b: string): string | undefined => EDGE_OF.get(a + '>' + b);
 /* holding spots: aisle nodes that are not the access node of a station (a robot waiting there blocks no station) */
 const ACCESS = new Set(SITE.stations.map(s => s.from));
 export const HOLD = new Set(SITE.nodes.filter(n => !n.station && !ACCESS.has(n.id)).map(n => n.id));
 
 /* Event rate per hour, exponentially weighted (tau s), seeded at perHour. */
 class Rate {
-  constructor(tau, perHour) { this.tau = tau; this.acc = (perHour * tau) / 3600; }
-  time(dt) { this.acc *= Math.exp(-dt / this.tau); }
-  add(n = 1) { this.acc += n; }
-  get perHour() { return (this.acc / this.tau) * 3600; }
+  tau: number; acc: number;
+  constructor(tau: number, perHour: number) { this.tau = tau; this.acc = (perHour * tau) / 3600; }
+  time(dt: number): void { this.acc *= Math.exp(-dt / this.tau); }
+  add(n = 1): void { this.acc += n; }
+  get perHour(): number { return (this.acc / this.tau) * 3600; }
 }
 /* exponentially weighted mean of events */
-class Mean { constructor(v, a = 0.08) { this.v = v; this.a = a; } add(x) { this.v += (x - this.v) * this.a; } }
+class Mean { v: number; a: number; constructor(v: number, a = 0.08) { this.v = v; this.a = a; } add(x: number): void { this.v += (x - this.v) * this.a; } }
+
+interface Stats {
+  completed: number; failed: number; late: number; distance: number; energyKwh: number; trafficWaits: number;
+  mph: Rate; waitsPh: Rate; onTime: Mean; missionS: Mean; queueS: Mean; util: number;
+}
 
 export class FleetRuntime {
-  constructor(sim) {
+  sim: Simulator;
+  rng: Rng;
+  timer: NodeJS.Timeout | null;
+  listeners: Set<FleetListener>;
+  _last: Map<string, unknown>;
+  onValues: (batch: ValueChange[]) => void;
+  onReload: (e: StructureEvent) => void;
+  onSettings: (e: SettingsEvent) => void;
+  _alarmText?: Record<string, string | null>;
+  /* set by reset() */
+  lastSim!: number;
+  epoch!: number;
+  now!: number;
+  locks!: Map<string, string>;
+  claims!: Map<string, string>;
+  blocked!: Map<string, { reason: string; until: number; since: number }>;
+  chargerDown!: Map<string, number>;
+  queue!: Mission[];
+  active!: Map<string, Mission>;
+  done!: DoneMission[];
+  events!: FleetEvent[];
+  mSeq!: number;
+  oSeq!: number;
+  stats!: Stats;
+  robots!: Robot[];
+  nextGen!: Record<string, number>;
+  nextAisle!: number;
+  nextCharger!: number;
+  shift!: { serial: number; letter: string | undefined; inShift: number; start: string };
+  shiftKey?: number;
+  deadlockUntil?: number;
+
+  constructor(sim: Simulator) {
     this.sim = sim;
     this.rng = sim.rng.fork('fleet');
     this.timer = null;
@@ -93,36 +192,37 @@ export class FleetRuntime {
     this.reset();
   }
 
-  get cfg() { return { ...DEFAULT_FLEET, ...(this.sim.cfg.settings?.fleet || {}) }; }
-  on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  emit(kind, p) { for (const fn of this.listeners) { try { fn(kind, p); } catch { /* listener bug */ } } }
+  /* settings.fleet over the defaults (validateSettings checked it) */
+  get cfg(): FleetConfig { return { ...DEFAULT_FLEET, ...((this.sim.cfg.settings?.['fleet'] || {}) as Partial<FleetConfig>) }; }
+  on(fn: FleetListener): () => boolean { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  emit(...a: FleetSignal): void { for (const fn of this.listeners) { try { fn(...a); } catch { /* listener bug */ } } }
 
   /* ── plumbing ── */
-  uni(a, b) { return this.rng.uniform(a, b); }
-  range(r) { return this.uni(r.min, r.max); }
-  exp(mean) { return this.rng.exp(Math.max(1, mean)); }
-  iso(simS = this.now) { return new Date(this.epoch + simS * 1000).toISOString(); }
-  ms(simS = this.now) { return Math.round(this.epoch + simS * 1000); }
-  raise(id, text) { try { this.sim.raiseAlarm(id, text ? { text } : undefined); } catch { /* not in the catalog */ } }
-  clearAlarm(id) { try { if (this.sim.alarms.list().some(a => a.active && a.id === id)) { this.sim.clearAlarm(id); } } catch { /* ignore */ } }
-  w(id, value) {
+  uni(a: number, b: number): number { return this.rng.uniform(a, b); }
+  range(r: MinMax): number { return this.uni(r.min, r.max); }
+  exp(mean: number): number { return this.rng.exp(Math.max(1, mean)); }
+  iso(simS: number = this.now): string { return new Date(this.epoch + simS * 1000).toISOString(); }
+  ms(simS: number = this.now): number { return Math.round(this.epoch + simS * 1000); }
+  raise(id: string, text?: string): void { try { this.sim.raiseAlarm(id, text ? { text } : undefined); } catch { /* not in the catalog */ } }
+  clearAlarm(id: string): void { try { if (this.sim.alarms.list().some(a => a.active && a.id === id)) { this.sim.clearAlarm(id); } } catch { /* ignore */ } }
+  w(id: string, value: unknown): void {
     if (!this.sim.tag(id)) { return; }
     if (Object.is(this._last.get(id), value)) { return; }
     this._last.set(id, value);
     try { this.sim.write(id, value, 'model'); } catch { /* tag removed or retyped */ }
   }
-  event(level, type, text, robot = null, missionId = null) {
-    const e = { timestamp: this.iso(), level, type, robot: robot?.serial || robot || null, missionId, text };
+  event(level: string, type: string, text: string, robot: Robot | null = null, missionId: string | null | undefined = null): void {
+    const e: FleetEvent = { timestamp: this.iso(), level, type, robot: robot?.serial || null, missionId, text };
     this.events.push(e); if (this.events.length > 100) { this.events.shift(); }
     if (this.sim.log.on) { this.sim.log.add({ dir: 'info', summary: `fleet ${level}: ${text}` }); }
     this.emit('event', e);
   }
 
   /* ── state ── */
-  reset() {
+  reset(): void {
     const c = this.cfg;
     this.lastSim = this.sim.simT;
-    this.epoch = ((c.startTime && Date.parse(c.startTime)) || this.sim.clock?.() || Date.now()) - this.sim.simT * 1000;
+    this.epoch = ((c.startTime ? Date.parse(c.startTime) : 0) || this.sim.clock?.() || Date.now()) - this.sim.simT * 1000;
     this.now = this.sim.simT;
     this.locks = new Map();      /* aisle nodeId -> serial (intersection locks) */
     this.claims = new Map();     /* stationId -> serial */
@@ -136,8 +236,8 @@ export class FleetRuntime {
       mph: new Rate(3600, 110), waitsPh: new Rate(3600, 8), onTime: new Mean(0.95, 0.05), missionS: new Mean(205), queueS: new Mean(45), util: 0.55
     };
     this.robots = ROBOTS.map((d, i) => {
-      const T = TYPES[d.type], at = nodeById[d.home];
-      const r = {
+      const T = TYPES[d.type], at = nd(d.home);
+      const r: Robot = {
         i, serial: d.serial, type: d.type, T, x: at.x, y: at.y, theta: this.homeTheta(d.home), v: 0, node: d.home, seq: 0, seg: null, route: [],
         battery: r1(this.range(c.batteryStart)), soh: r1(this.uni(86, 99)), charging: false, cycles: Math.floor(this.uni(150, 900)),
         task: null, mission: null, handling: null, loads: [], order: null, instant: [], wait: null,
@@ -156,16 +256,16 @@ export class FleetRuntime {
     this.nextCharger = this.exp(c.chargerFaultMtbfS);
     this.clock();
     this.seedShift();
-    for (let k = 0; k < 4; k++) { this.newMission(Object.keys(MISSIONS)[k % 5]); }
+    for (let k = 0; k < 4; k++) { this.newMission(Object.keys(MISSIONS)[k % 5]!); }
     this._last.clear();
     for (const a of ['AMR_ESTOP', 'AMR_LOCALIZATION', 'AMR_DRIVE_FAULT', 'AMR_LOW_BATTERY', 'AISLE_BLOCKED', 'CHARGER_FAULT', 'TRAFFIC_DEADLOCK', 'MISSION_QUEUE_LATE']) { this.clearAlarm(a); }
     this.publishTags();
   }
 
-  homeTheta(id) { const s = stationById[id]; if (!s) { return 0; } return r3(ang(s, nodeById[s.from])); }
+  homeTheta(id: string): number { const s = stationById[id]; if (!s) { return 0; } return r3(ang(s, nd(s.from))); }
 
   /* ── shift clock: 3 × 8 h from 06:00 plant time; counters reset at shift change ── */
-  clock() {
+  clock(): void {
     const c = this.cfg;
     const localS = (this.epoch + this.now * 1000) / 1000 + c.utcOffsetH * 3600;
     const len = c.shiftHours * 3600, rel = localS - c.firstShiftStartH * 3600;
@@ -181,31 +281,31 @@ export class FleetRuntime {
   }
 
   /* joined mid-shift: counters as if the shift had run normally so far */
-  seedShift() {
+  seedShift(): void {
     const h = this.shift.inShift / 3600, s = this.stats;
     s.completed = Math.floor(h * 110); s.failed = Math.floor(h * 0.6); s.late = Math.floor(s.completed * 0.05);
     s.distance = h * 10 * 0.55 * 1.3 * 3600; s.energyKwh = h * 10 * 0.45; s.trafficWaits = Math.floor(h * 8);
   }
 
-  genGap(k) {
-    const c = this.cfg, t = MISSIONS[k];
+  genGap(k: string): number {
+    const c = this.cfg, t = MISSIONS[k]!;
     /* settings.fleet.demandPct x the Sim_DemandPct control (both % of the templates' ratePerH) */
     const rate = (t.ratePerH * (Math.max(0, num(c.demandPct, 100)) / 100) * Math.max(0, num(this.controlValue('DemandPct', 100), 100))) / 100;
     return rate > 0 ? this.exp(3600 / rate) : 1e9;
   }
 
-  newMission(k, opts = {}) {
+  newMission(k: string, opts: { priority?: number; source?: string } = {}): Mission | null {
     const t = MISSIONS[k];
     if (!t) { return null; }
     if (this.queue.length >= this.cfg.maxQueue) { return null; }
-    const stops = t.stops.map(([opts_, action]) => ({ station: opts_[Math.floor(this.rng.next() * opts_.length)], action }));
-    const m = { id: 'M-' + this.mSeq++, type: k, name: t.name, priority: opts.priority || t.priority, stops, created: this.now, due: this.now + t.slaS,
+    const stops = t.stops.map(([opts_, action]): Stop => ({ station: opts_[Math.floor(this.rng.next() * opts_.length)]!, action }));
+    const m: Mission = { id: 'M-' + this.mSeq++, type: k, name: t.name, priority: opts.priority || t.priority, stops, created: this.now, due: this.now + t.slaS,
       robot: null, leg: 0, state: 'QUEUED', assignedAt: null, startedAt: null, attempts: 0, source: opts.source || 'WMS', types: t.types, phase: 'QUEUED', times: { QUEUED: this.iso() } };
     this.queue.push(m);
     return m;
   }
 
-  setPhase(m, phase) {
+  setPhase(m: Mission | null | undefined, phase: string): void {
     if (!m || m.phase === phase) { return; }
     m.phase = phase; m.times ||= {}; m.times[phase] = this.iso();
     this.emit('mission', m);
@@ -213,7 +313,7 @@ export class FleetRuntime {
 
   /* Pick lists for a mission request: what a user can choose on this site, and what each type needs. */
   requestOptions() {
-    const all = { ...Object.fromEntries(Object.entries(REQUEST_TYPES).map(([id, t]) => [id, { ...t, manual: true }])), ...MISSIONS };
+    const all: Record<string, MissionDef & { manual?: boolean }> = { ...Object.fromEntries(Object.entries(REQUEST_TYPES).map(([id, t]) => [id, { ...t, manual: true }])), ...MISSIONS };
     return {
       types: Object.entries(all).map(([id, t]) => ({ id, name: t.name, robotTypes: t.types, priority: t.priority, slaS: t.slaS, needs: t.needs || [], template: !t.manual,
         stops: t.stops ? t.stops.map(([o, a]) => ({ action: a, stations: o })) : undefined })),
@@ -227,47 +327,51 @@ export class FleetRuntime {
   /* A mission request from a user (dashboard through Fuuz, REST, MQTT): validated, then queued for the dispatcher.
      req { type, from, to, robot ('any' or a serial), priority 1-3, load, requestId }. Returns { accepted, missionId, mission }
      or { accepted: false, reason }. */
-  requestMission(req = {}, source = 'REST') {
+  requestMission(body: unknown = {}, source = 'REST'): MissionRequestResult {
     const c = this.cfg;
-    const reject = reason => { this.event('WARNING', 'request', `Mission request from ${source} rejected: ${reason}`); return { accepted: false, reason, requestId: req.requestId || null }; };
-    const str = v => (v === undefined || v === null ? '' : String(v).trim());
-    const type = str(req.type), def = REQUEST_TYPES[type] || MISSIONS[type];
+    const raw = body && typeof body === 'object' ? (body as { requestId?: unknown }).requestId : undefined;
+    const reject = (reason: string): MissionRequestResult => { this.event('WARNING', 'request', `Mission request from ${source} rejected: ${reason}`); return { accepted: false, reason, requestId: raw || null }; };
+    const decoded = missionRequest(body);
+    if (!decoded.ok) { return reject(decoded.error); }
+    const req = decoded.value;
+    const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v).trim());
+    const type = str(req.type), def: MissionDef | undefined = REQUEST_TYPES[type] || MISSIONS[type];
     if (!def) { return reject(`unknown mission type "${type}"; one of ${[...Object.keys(REQUEST_TYPES), ...Object.keys(MISSIONS)].join(', ')}`); }
     let priority = def.priority;
-    if (str(req.priority)) { priority = +req.priority; if (![1, 2, 3].includes(priority)) { return reject('priority must be 1, 2 or 3'); } }
+    if (str(req.priority)) { priority = Number(req.priority); if (![1, 2, 3].includes(priority)) { return reject('priority must be 1, 2 or 3'); } }
     const load = str(req.load);
     if (load && (load.length > 40 || !/^[A-Za-z0-9 ._/()-]+$/.test(load))) { return reject('load: up to 40 letters, digits, spaces and . _ / ( ) -'); }
     if (this.queue.length >= c.maxQueue) { return reject(`the mission queue is full (${c.maxQueue})`); }
     const rs = str(req.robot);
-    let robot = null;
+    let robot: Robot | null = null;
     if (rs && rs.toLowerCase() !== 'any') {
-      robot = this.robots.find(r => r.serial === rs.toUpperCase());
+      robot = this.robots.find(r => r.serial === rs.toUpperCase()) ?? null;
       if (!robot) { return reject(`unknown robot ${rs}`); }
       if (!def.types.includes(robot.type)) { return reject(`${robot.serial} is a ${robot.type} robot; a ${def.name} needs a ${def.types.join(' or ')} robot`); }
       if (robot.fault || robot.estop || robot.lost) { return reject(`${robot.serial} is not available: ${robot.fault ? 'faulted (' + robot.fault.code + ')' : robot.estop ? 'emergency stop' : 'localization lost'}`); }
       if (type !== 'charge' && robot.battery < c.lowBatteryPct + 3) { return reject(`${robot.serial} battery is low (${Math.round(robot.battery)} %); send it to a charger first`); }
     } else if (def.needs?.includes('robot')) { return reject(`choose a robot to ${type === 'charge' ? 'charge' : 'park'}`); }
     else if (!this.robots.some(r => def.types.includes(r.type) && !r.fault && !r.estop && !r.lost)) { return reject(`no ${def.types.join(' or ')} robot is available (all faulted, e-stopped or lost)`); }
-    const station = (v, kinds, what) => {
+    const station = (v: unknown, kinds: StationKind[], what: string): { err: string; id?: undefined } | { id: string; err?: undefined } => {
       const id = str(v).toUpperCase(), st = stationById[id];
       if (!id) { return { err: `choose a ${what}` }; }
       if (!st) { return { err: `unknown station ${id}` }; }
       if (!kinds.includes(st.kind)) { return { err: `${id} (${st.kind}) cannot be a ${what}` }; }
       return { id };
     };
-    let stops;
+    let stops: Stop[];
     if (type === 'transport') {
       const a = station(req.from, PICKDROP, 'source station'), b = station(req.to, PICKDROP, 'destination station');
-      if (a.err) { return reject(a.err); }
-      if (b.err) { return reject(b.err); }
+      if (a.err !== undefined) { return reject(a.err); }
+      if (b.err !== undefined) { return reject(b.err); }
       if (a.id === b.id) { return reject('source and destination are the same station'); }
       stops = [{ station: a.id, action: 'pick' }, { station: b.id, action: 'drop' }];
     } else if (type === 'charge' || type === 'park') {
       const kind = type === 'charge' ? 'charger' : 'park';
-      let to = str(req.to).toUpperCase();
+      let to: string | null = str(req.to).toUpperCase();
       if (to) {
         const b = station(to, [kind], type === 'charge' ? 'charger' : 'parking spot');
-        if (b.err) { return reject(b.err); }
+        if (b.err !== undefined) { return reject(b.err); }
         if (type === 'charge' && this.chargerDown.has(to)) { return reject(`${to} is out of service`); }
       } else {
         to = this.freeSpot(robot, kind);
@@ -275,29 +379,29 @@ export class FleetRuntime {
       }
       stops = [{ station: to, action: type === 'charge' ? 'startCharging' : null }];
     } else {
-      stops = def.stops.map(([o, action]) => ({ station: o[Math.floor(this.rng.next() * o.length)], action }));
+      stops = (def.stops || []).map(([o, action]): Stop => ({ station: o[Math.floor(this.rng.next() * o.length)]!, action }));
     }
-    const m = { id: 'M-' + this.mSeq++, type, name: def.name, priority, stops, created: this.now, due: this.now + def.slaS, robot: null, leg: 0, state: 'QUEUED',
+    const m: Mission = { id: 'M-' + this.mSeq++, type, name: def.name, priority, stops, created: this.now, due: this.now + def.slaS, robot: null, leg: 0, state: 'QUEUED',
       assignedAt: null, startedAt: null, attempts: 0, source, types: def.types, pinned: robot?.serial || null, load: load || null, requestId: str(req.requestId) || null,
       phase: 'QUEUED', times: { QUEUED: this.iso() } };
     this.queue.push(m);
     this.event('INFO', 'request', `${m.id} ${m.name} requested by ${source}: ${m.stops.map(x => x.station).join(' → ')}${m.pinned ? ' on ' + m.pinned : ''}${load ? ' · ' + load : ''}`, robot, m.id);
     this.emit('mission', m);
-    return { accepted: true, missionId: m.id, requestId: m.requestId, mission: this.missionView(m) };
+    return { accepted: true, missionId: m.id, requestId: m.requestId ?? null, mission: this.missionView(m) };
   }
 
   /* ── controls (scenarios, tests) ── */
-  robotOf(v) {
+  robotOf(v: unknown): Robot | null {
     if (v === '' || v === null || v === undefined) { return null; }
     const s = String(v).trim();
-    if (s.toLowerCase() === 'random') { return this.robots[Math.floor(this.rng.next() * this.robots.length)]; }
+    if (s.toLowerCase() === 'random') { return this.robots[Math.floor(this.rng.next() * this.robots.length)]!; }
     return this.robots.find(r => r.serial === s.toUpperCase()) || (/^\d+$/.test(s) ? this.robots[+s - 1] : null) || null;
   }
-  controlValue(k, d) { const t = this.sim.tags().find(x => x.address?.fleetControl === k); return t ? this.sim.get(t.id)?.value : d; }
+  controlValue(k: string, d: unknown): unknown { const t = this.sim.tags().find(x => x.address?.['fleetControl'] === k); return t ? this.sim.get(t.id)?.value : d; }
 
-  control(id, value) {
+  control(id: string, value: unknown): void {
     const t = this.sim.tag(id);
-    const k = t?.address?.fleetControl;
+    const k = t?.address?.['fleetControl'];
     if (!k || value === '' || value === 0 || value === null) { return; }
     const reset = () => setImmediate(() => { try { this.sim.write(id, typeof value === 'string' ? '' : 0, 'model'); } catch { /* gone */ } });
     const r = this.robotOf(value);
@@ -315,7 +419,7 @@ export class FleetRuntime {
     }
   }
 
-  clearAll() {
+  clearAll(): void {
     for (const r of this.robots) {
       r.estop = null; r.obstacle = null; r.fault = null; r.paused = false; r.mode = 'AUTOMATIC';
       if (r.lost) { this.relocalize(r, 'fault reset'); }
@@ -326,35 +430,35 @@ export class FleetRuntime {
   }
 
   /* ── faults ── */
-  doEstop(r, by = 'operator') {
+  doEstop(r: Robot, by = 'operator'): void {
     if (r.estop) { return; }
     r.estop = { until: this.now + this.range(this.cfg.estopResetS), by };
     r.v = 0;
     this.event('ERROR', 'estop', `${r.serial}: emergency stop pressed (${by})`, r, r.mission?.id);
     this.emit('robot', r);
   }
-  doObstacle(r, maxS) {
+  doObstacle(r: Robot, maxS?: number): void {
     if (r.obstacle || !r.seg) { return; }
     r.obstacle = { until: this.now + Math.min(maxS ?? 1e9, this.range(this.cfg.obstacleClearS)), since: this.now, replanned: false, edge: edgeId(r.seg.from, r.seg.to) };
     this.event('WARNING', 'obstacle', `${r.serial}: protective field violated, obstacle in path on ${r.obstacle.edge}`, r, r.mission?.id);
     this.emit('robot', r);
   }
-  doLost(r) {
+  doLost(r: Robot): void {
     if (r.lost) { return; }
     r.lost = { until: this.now + this.range(this.cfg.locRecoverS), since: this.now };
     r.locScore = r3(this.uni(0.08, 0.3)); r.v = 0;
     this.event('ERROR', 'localization', `${r.serial}: localization lost (scan match score ${r.locScore})`, r, r.mission?.id);
     this.emit('robot', r);
   }
-  relocalize(r, how) {
+  relocalize(r: Robot, how: string): void {
     if (!r.lost) { return; }
     r.lost = null; r.locScore = r3(this.uni(0.86, 0.97)); r.mode = 'AUTOMATIC';
     this.event('INFO', 'localization', `${r.serial}: position re-initialized (${how})`, r);
     this.emit('robot', r);
   }
-  doFault(r) {
+  doFault(r: Robot): void {
     if (r.fault) { return; }
-    const text = DRIVE_FAULTS[Math.floor(this.rng.next() * DRIVE_FAULTS.length)];
+    const text = DRIVE_FAULTS[Math.floor(this.rng.next() * DRIVE_FAULTS.length)]!;
     r.fault = { since: this.now, until: this.now + this.range(this.cfg.repairS), text, code: 'DRV-' + (100 + Math.floor(this.rng.next() * 60)) };
     r.v = 0; r.mode = 'SERVICE';
     this.event('ERROR', 'fault', `${r.serial}: drive fault ${r.fault.code} ${text}; service called`, r, r.mission?.id);
@@ -362,7 +466,7 @@ export class FleetRuntime {
     if (r.mission && !r.loads.length) { this.requeue(r, 'robot faulted'); }
     this.emit('robot', r);
   }
-  requeue(r, why) {
+  requeue(r: Robot, why: string): void {
     const m = r.mission;
     if (!m) { return; }
     m.robot = null; m.state = 'QUEUED'; m.leg = 0; m.attempts++;
@@ -373,60 +477,60 @@ export class FleetRuntime {
     r.mission = null;
     this.setTask(r, null);
   }
-  blockAisle(spec) {
-    let e = null;
+  blockAisle(spec: string): void {
+    let e: string | null | undefined = null;
     const m = /^([A-Z0-9-]+)\s*[-–>]\s*([A-Z0-9-]+)$/i.exec(spec.trim());
-    const pair = m ? [m[1].toUpperCase(), m[2].toUpperCase()] : null;
+    const pair = m ? [m[1]!.toUpperCase(), m[2]!.toUpperCase()] as const : null;
     if (pair) { e = edgeId(pair[0], pair[1]); }
     if (!e) {
-      const aisle = SITE.edges.filter(x => !nodeById[x.a].station && !nodeById[x.b].station && !this.blocked.has(x.id) && !/W\d/.test(x.id));
+      const aisle = SITE.edges.filter(x => !nd(x.a).station && !nd(x.b).station && !this.blocked.has(x.id) && !/W\d/.test(x.id));
       e = aisle[Math.floor(this.rng.next() * aisle.length)]?.id;
     }
     if (!e) { return; }
-    const reason = AISLE_REASONS[Math.floor(this.rng.next() * AISLE_REASONS.length)];
+    const reason = AISLE_REASONS[Math.floor(this.rng.next() * AISLE_REASONS.length)]!;
     this.blocked.set(e, { reason, until: this.now + this.range(this.cfg.aisleBlockS), since: this.now });
     this.event('WARNING', 'aisle', `Aisle ${e.slice(2)} closed: ${reason}`);
     for (const r of this.robots) { if (r.route.length && this.routeUses(r, e)) { this.replan(r, 'aisle closed'); } }
   }
-  chargerFault(ch) {
+  chargerFault(ch: string): void {
     if (this.chargerDown.has(ch)) { return; }
     this.chargerDown.set(ch, this.now + this.range(this.cfg.chargerRepairS));
     this.event('WARNING', 'charger', `${ch}: charger fault (no output), out of service`);
     for (const r of this.robots) { if (r.node === ch && r.charging) { r.charging = false; this.setTask(r, null); } else if (r.task?.dest === ch) { this.setTask(r, null); } }
   }
-  routeUses(r, e) {
+  routeUses(r: Robot, e: string): boolean {
     let prev = r.seg ? r.seg.to : r.node;
     for (const n of r.route) { if (edgeId(prev, n) === e) { return true; } prev = n; }
     return false;
   }
 
   /* ── routing ── */
-  plan(r, from, to, avoidNodes = new Set()) {
+  plan(r: Robot, from: string, to: string, avoidNodes: Set<string> = new Set()): string[] | null {
     if (from === to) { return []; }
-    const distM = new Map([[from, 0]]), prev = new Map(), open = new Set([from]);
+    const distM = new Map<string, number>([[from, 0]]), prev = new Map<string, string>(), open = new Set<string>([from]);
     while (open.size) {
-      let u = null, best = Infinity;
-      for (const n of open) { const d = distM.get(n); if (d < best) { best = d; u = n; } }
-      open.delete(u);
+      let u: string | null = null, best = Infinity;
+      for (const n of open) { const d = distM.get(n)!; if (d < best) { best = d; u = n; } }
+      open.delete(u!);
       if (u === to) { break; }
-      for (const e of ADJ.get(u)) {
+      for (const e of ADJ.get(u!)!) {
         if (this.blocked.has(e.id) || (r.avoid.get(e.id) || 0) > this.now) { continue; }
-        if (e.to !== to && (nodeById[e.to].station || avoidNodes.has(e.to))) { continue; }
+        if (e.to !== to && (nd(e.to).station || avoidNodes.has(e.to))) { continue; }
         const o = this.locks.get(e.to), ob = o && o !== r.serial ? this.robots.find(x => x.serial === o) : null;
         const d = best + e.len + (ob ? (ob.estop || ob.lost || ob.fault ? 80 : 6) : 0);
-        if (d < (distM.get(e.to) ?? Infinity)) { distM.set(e.to, d); prev.set(e.to, u); open.add(e.to); }
+        if (d < (distM.get(e.to) ?? Infinity)) { distM.set(e.to, d); prev.set(e.to, u!); open.add(e.to); }
       }
     }
     if (!prev.has(to)) { return null; }
     const path = [to];
-    while (path[0] !== from) { path.unshift(prev.get(path[0])); }
+    while (path[0] !== from) { path.unshift(prev.get(path[0]!)!); }
     path.shift();
     return path;
   }
-  pathLen(from, path) { let d = 0, p = nodeById[from]; for (const n of path) { d += dist(p, nodeById[n]); p = nodeById[n]; } return d; }
+  pathLen(from: string, path: string[]): number { let d = 0, p = nd(from); for (const n of path) { d += dist(p, nd(n)); p = nd(n); } return d; }
 
   /* start (or change) a robot's task: { kind: mission|charge|park|order, dest, action, actionId } */
-  setTask(r, task) {
+  setTask(r: Robot, task: Task | null): void {
     if (r.task?.dest && this.claims.get(r.task.dest) === r.serial && r.task.dest !== r.node) { this.claims.delete(r.task.dest); }
     r.task = task;
     r.wait = null;
@@ -445,21 +549,22 @@ export class FleetRuntime {
   }
 
   /* VDA 5050 order for the robot's current task (path null = not yet routable: an order with the base node only) */
-  newOrder(r, path) {
-    const t = r.task;
+  newOrder(r: Robot, path: string[] | null): void {
+    const t = r.task!;
     const id = t.kind === 'mission' ? `${t.mission.id}-${t.mission.leg + 1}` : t.kind === 'order' ? t.orderId : `${t.kind.toUpperCase()}-${r.serial}-${this.oSeq++}`;
-    const actions = t.action ? [{ actionId: t.actionId || `${id}-${t.action}`, actionType: t.action, nodeId: t.dest, status: 'WAITING', blockingType: 'HARD' }] : [];
+    const actionId = t.kind === 'order' ? t.actionId : undefined;
+    const actions: OrderAction[] = t.action ? [{ actionId: actionId || `${id}-${t.action}`, actionType: t.action, nodeId: t.dest, status: 'WAITING', blockingType: 'HARD' }] : [];
     r.order = { orderId: id, orderUpdateId: 0, baseSeq: r.seq, nodes: [], edges: [], actions, done: false };
     this.orderPath(r, path || []);
   }
-  orderPath(r, path) {
-    const o = r.order;
+  orderPath(r: Robot, path: string[]): void {
+    const o = r.order!;
     const start = r.seg ? r.seg.to : r.node;
     const nodes = r.seg ? [r.seg.from, start, ...path] : [start, ...path];
     o.nodes = nodes.map((n, k) => ({ nodeId: n, sequenceId: r.seq + 2 * k }));
-    o.edges = nodes.slice(1).map((n, k) => ({ edgeId: edgeId(nodes[k], n), sequenceId: r.seq + 2 * k + 1, startNodeId: nodes[k], endNodeId: n }));
+    o.edges = nodes.slice(1).map((n, k) => ({ edgeId: edgeId(nodes[k]!, n), sequenceId: r.seq + 2 * k + 1, startNodeId: nodes[k]!, endNodeId: n }));
   }
-  replan(r, why, avoid = new Set()) {
+  replan(r: Robot, why: string, avoid: Set<string> = new Set()): boolean {
     if (!r.task) { return false; }
     const start = r.seg ? r.seg.to : r.node;
     const path = this.plan(r, start, r.task.dest, avoid);
@@ -470,45 +575,46 @@ export class FleetRuntime {
     this.emit('robot', r);
     return true;
   }
-  holdSpot(r) {
-    let best = null, bd = Infinity;
+  holdSpot(r: Robot): string | null {
+    let best: string | null = null, bd = Infinity;
     for (const id of HOLD) {
       if (this.robots.some(x => x !== r && ((!x.seg && x.node === id) || x.route[x.route.length - 1] === id))) { continue; }
-      const n = nodeById[id], d = Math.abs(n.x - r.x) + Math.abs(n.y - r.y);
+      const n = nd(id), d = Math.abs(n.x - r.x) + Math.abs(n.y - r.y);
       if (d < bd) { bd = d; best = id; }
     }
     return best;
   }
   /* the WMS re-slots a stop to a free alternative location of the same kind when its station stays busy */
-  reslot(r) {
-    const m = r.mission, stop = m.stops[m.leg];
-    r.wait.reslotted = true;
+  reslot(r: Robot): boolean {
+    const m = r.mission!, stop = m.stops[m.leg]!;
+    if (r.wait && r.wait.for !== 'traffic') { r.wait.reslotted = true; }
     /* a requested mission keeps the stations the user chose */
-    if (!MISSIONS[m.type] || 'pinned' in m) { return false; }
-    const opts = MISSIONS[m.type].stops[m.leg][0].filter(o => o !== stop.station && !this.claims.get(o) && !this.robots.some(x => x.node === o));
+    const tpl = MISSIONS[m.type];
+    if (!tpl || 'pinned' in m) { return false; }
+    const opts = tpl.stops[m.leg]![0].filter(o => o !== stop.station && !this.claims.get(o) && !this.robots.some(x => x.node === o));
     if (!opts.length) { return false; }
     const was = stop.station;
-    stop.station = opts[Math.floor(this.rng.next() * opts.length)];
+    stop.station = opts[Math.floor(this.rng.next() * opts.length)]!;
     this.event('INFO', 'mission', `${m.id}: ${was} busy, re-slotted to ${stop.station}`, r, m.id);
     this.startLeg(r);
     return true;
   }
 
   /* ── dispatcher ── */
-  available(r, m = null) {
+  available(r: Robot, m: Mission | null = null): boolean {
     const c = this.cfg;
     const ready = !r.mission && !r.fault && !r.estop && !r.lost && !r.paused && r.mode === 'AUTOMATIC' && r.task?.kind !== 'order';
     /* a charge or park request takes its robot whatever its battery; a pinned request takes it off a charger */
     if (m && (m.type === 'charge' || m.type === 'park')) { return ready; }
     return ready && r.battery >= c.lowBatteryPct + 3 && (!r.charging || r.battery >= c.releaseMinPct || (m?.pinned === r.serial && r.battery >= c.lowBatteryPct + 10));
   }
-  dispatch() {
+  dispatch(): void {
     if (!this.queue.length) { return; }
     this.queue.sort((a, b) => a.priority - b.priority || a.created - b.created);
     for (const m of [...this.queue]) {
-      const types = m.types || MISSIONS[m.type].types;
-      const first = stationById[m.stops[0].station];
-      let best = null, bd = Infinity;
+      const types = m.types || MISSIONS[m.type]!.types;
+      const first = stationById[m.stops[0]!.station]!;
+      let best: Robot | null = null, bd = Infinity;
       for (const r of this.robots) {
         if (!types.includes(r.type) || (m.pinned && r.serial !== m.pinned) || !this.available(r, m)) { continue; }
         const d = Math.abs(r.x - first.x) + Math.abs(r.y - first.y) + (r.charging ? 25 : 0);
@@ -525,15 +631,15 @@ export class FleetRuntime {
       this.startLeg(best);
     }
   }
-  startLeg(r) {
-    const m = r.mission, s = m.stops[m.leg];
+  startLeg(r: Robot): void {
+    const m = r.mission!, s = m.stops[m.leg]!;
     m.state = 'ACTIVE';
     this.setPhase(m, s.action === 'pick' ? 'TO_SOURCE' : s.action === 'drop' ? 'TO_DESTINATION' : s.action === 'startCharging' ? 'TO_CHARGER' : 'TO_PARKING');
     this.setTask(r, { kind: 'mission', mission: m, dest: s.station, action: s.action });
   }
 
   /* what an idle robot does: charge when low, opportunity-charge, else park */
-  idlePolicy(r) {
+  idlePolicy(r: Robot): void {
     const c = this.cfg;
     if (r.task || r.mission || r.fault || r.estop || r.lost || r.paused || r.mode !== 'AUTOMATIC') { return; }
     /* linger a few seconds after finishing, so the master control sees the finished order before the next one */
@@ -554,19 +660,19 @@ export class FleetRuntime {
     const p = this.freeSpot(r, 'park') || this.freeSpot(r, 'charger');
     if (p) { this.setTask(r, { kind: p.startsWith('CHG') ? 'charge' : 'park', dest: p, action: p.startsWith('CHG') ? 'startCharging' : null }); }
   }
-  freeSpot(r, kind) {
-    let best = null, bd = Infinity;
+  freeSpot(r: Robot | null, kind: StationKind): string | null {
+    let best: string | null = null, bd = Infinity;
     for (const s of SITE.stations) {
       if (s.kind !== kind || (kind === 'charger' && this.chargerDown.has(s.id))) { continue; }
       const o = this.claims.get(s.id) || this.robots.find(x => x !== r && x.node === s.id)?.serial;
-      if (o && o !== r.serial) { continue; }
-      const d = Math.abs(r.x - s.x) + Math.abs(r.y - s.y);
+      if (o && o !== r!.serial) { continue; }
+      const d = Math.abs(r!.x - s.x) + Math.abs(r!.y - s.y);
       if (d < bd) { bd = d; best = s.id; }
     }
     return best;
   }
   /* no charger free for a robot that needs one: send a full robot sitting on a charger to park */
-  bumpCharger() {
+  bumpCharger(): void {
     const c = this.cfg;
     const occ = this.robots.filter(x => stationById[x.node]?.kind === 'charger' && !x.task && !x.mission && x.battery >= c.releaseMinPct && !x.fault && !x.estop && !x.lost)
       .sort((a, b) => b.battery - a.battery)[0];
@@ -576,12 +682,12 @@ export class FleetRuntime {
   }
 
   /* ── loop ── */
-  start() { this.lastSim = this.sim.simT; this.timer = setInterval(() => this.tick(), 250); return this; }
-  stop() {
-    clearInterval(this.timer); this.timer = null;
+  start(): this { this.lastSim = this.sim.simT; this.timer = setInterval(() => this.tick(), 250); return this; }
+  stop(): void {
+    clearInterval(this.timer ?? undefined); this.timer = null;
     this.sim.off('values', this.onValues); this.sim.off('structure', this.onReload); this.sim.off('settings', this.onSettings);
   }
-  tick() {
+  tick(): void {
     let dt = this.sim.simT - this.lastSim;
     this.lastSim = this.sim.simT;
     if (!this.sim.isRunning() || dt <= 0) { return; }
@@ -592,14 +698,15 @@ export class FleetRuntime {
     this.publishTags();
   }
 
-  step(dt) {
+  step(dt: number): void {
     const c = this.cfg;
     this.now += dt;
     this.clock();
     /* demand */
     for (const k of Object.keys(MISSIONS)) {
-      this.nextGen[k] -= dt;
-      if (this.nextGen[k] <= 0) { this.nextGen[k] = this.genGap(k); this.newMission(k); }
+      const left = this.nextGen[k]! - dt;
+      this.nextGen[k] = left;
+      if (left <= 0) { this.nextGen[k] = this.genGap(k); this.newMission(k); }
     }
     /* site events */
     this.nextAisle -= dt; if (this.nextAisle <= 0) { this.nextAisle = this.exp(c.aisleBlockMtbfS); this.blockAisle('random'); }
@@ -614,16 +721,16 @@ export class FleetRuntime {
     this.alarms();
   }
 
-  robotStep(r, dt) {
+  robotStep(r: Robot, dt: number): void {
     const c = this.cfg, T = r.T;
     /* random faults (exponential clocks, only while working) */
     if (r.mode === 'AUTOMATIC' && !r.estop && !r.lost && !r.fault) {
-      for (const k of ['estop', 'obstacle', 'lost', 'fault']) {
+      for (const k of ['estop', 'obstacle', 'lost', 'fault'] as const) {
         if (k === 'obstacle' && !(r.seg && r.v > 0.2)) { continue; }
         if (k !== 'obstacle' && !r.mission) { continue; }
         r.next[k] -= dt;
         if (r.next[k] <= 0) {
-          r.next[k] = this.exp(c[{ estop: 'estopMtbfS', obstacle: 'obstacleMtbfS', lost: 'locLossMtbfS', fault: 'driveFaultMtbfS' }[k]]);
+          r.next[k] = this.exp(c[({ estop: 'estopMtbfS', obstacle: 'obstacleMtbfS', lost: 'locLossMtbfS', fault: 'driveFaultMtbfS' } as const)[k]]);
           ({ estop: () => this.doEstop(r, 'safety scanner / operator'), obstacle: () => this.doObstacle(r), lost: () => this.doLost(r), fault: () => this.doFault(r) })[k]();
         }
       }
@@ -684,7 +791,7 @@ export class FleetRuntime {
       if (!owner || owner === r.serial) { const t = r.task; r.task = null; this.setTask(r, t); }
       else if ((r.task.kind === 'charge' || r.task.kind === 'park') && waited > 20) { this.setTask(r, null); }
       else if (r.task.kind === 'mission' && waited > 30 && !r.wait.reslotted && this.reslot(r)) { /* re-slotted to a free alternative */ }
-      else if (waited > 5 && !r.route.length && stationById[r.node] && !['park', 'charger'].includes(stationById[r.node].kind)) {
+      else if (waited > 5 && !r.route.length && stationById[r.node] && !['park', 'charger'].includes(stationById[r.node]!.kind)) {
         /* don't wait on a station others need: pull into the nearest free holding spot */
         const h = this.holdSpot(r);
         if (h) { const path = this.plan(r, r.node, h); if (path) { r.route = path; } }
@@ -697,9 +804,9 @@ export class FleetRuntime {
     this.updateState(r);
   }
 
-  halted(r) { return r.estop || r.lost || r.fault || r.paused || r.obstacle || r.handling; }
+  halted(r: Robot): unknown { return r.estop || r.lost || r.fault || r.paused || r.obstacle || r.handling; }
 
-  move(r, dt) {
+  move(r: Robot, dt: number): void {
     const T = r.T;
     if (this.halted(r)) {
       r.v = (r.estop || r.lost || r.fault) ? 0 : Math.max(0, r.v - T.decel * 2.5 * dt);
@@ -713,31 +820,31 @@ export class FleetRuntime {
       /* leaving an aisle node crosses its intersection: lock it first */
       if (!this.lock(r, r.node)) { this.trafficWait(r, r.node); r.v = 0; return; }
       if (r.wait?.for === 'traffic') { r.wait = null; }
-      const a = nodeById[r.node], b = nodeById[r.route[0]];
-      r.seg = { from: r.node, to: r.route[0], len: dist(a, b), s: 0 };
+      const a = nd(r.node), b = nd(r.route[0]!);
+      r.seg = { from: r.node, to: r.route[0]!, len: dist(a, b), s: 0 };
       r.theta = r3(ang(a, b));
       this.emit('robot', r);
     }
     const seg = r.seg, rem = seg.len - seg.s, N = seg.to;
     const vmax = r.loads.length ? T.speedLoaded : T.speedMax;
-    let target = vmax, waitFor = null;
+    let target = vmax, waitFor: string | null = null;
     /* the intersection ahead: lock it within braking distance (+2.5 m), else stop 2.2 m short of it */
-    if (!nodeById[N].station && this.locks.get(N) !== r.serial && rem <= Math.min(4.4, 2.5 + (r.v * r.v) / (2 * T.decel))) {
+    if (!nd(N).station && this.locks.get(N) !== r.serial && rem <= Math.min(4.4, 2.5 + (r.v * r.v) / (2 * T.decel))) {
       if (!this.lock(r, N)) { waitFor = N; target = Math.min(target, Math.sqrt(2 * T.decel * Math.max(0, rem - 2.2))); }
     }
     /* end of route and corners */
-    let d = rem, prevA = ang(nodeById[seg.from], nodeById[N]), at = N;
+    let d = rem, prevA = ang(nd(seg.from), nd(N)), at = N;
     for (let k = 1; k < 8; k++) {
       const nxt = r.route[k];
       if (!nxt) { target = Math.min(target, Math.sqrt(2 * T.decel * d)); break; }
-      const a2 = ang(nodeById[at], nodeById[nxt]);
+      const a2 = ang(nd(at), nd(nxt));
       if (Math.abs(wrap(a2 - prevA)) > 0.35) { target = Math.min(target, Math.sqrt(T.cornerSpeed ** 2 + 2 * T.decel * d)); }
-      d += dist(nodeById[at], nodeById[nxt]); prevA = a2; at = nxt;
+      d += dist(nd(at), nd(nxt)); prevA = a2; at = nxt;
     }
     /* car following: keep 2.6 m behind a robot ahead in the same lane (this edge, or the next one) */
     for (const o of this.robots) {
       if (o === r || !o.seg || o.offLane) { continue; }
-      let gap = null;
+      let gap: number | null = null;
       if (o.seg.from === seg.from && o.seg.to === N && o.seg.s > seg.s) { gap = o.seg.s - seg.s; }
       else if (o.seg.from === N && o.seg.to === r.route[1]) { gap = rem + o.seg.s; }
       if (gap !== null) { target = Math.min(target, Math.sqrt(2 * T.decel * Math.max(0, gap - 2.6))); if (gap < 4 && o.v < 0.05) { waitFor ||= o.serial; } }
@@ -751,15 +858,15 @@ export class FleetRuntime {
   }
 
   /* intersection locks: one robot at a time inside an aisle node's zone (2.5 m approach, 1.5 m exit) */
-  lock(r, n) { if (nodeById[n].station || r.offLane) { return true; } const o = this.locks.get(n); if (o && o !== r.serial) { return false; } this.locks.set(n, r.serial); return true; }
-  unlock(r, n) { if (this.locks.get(n) === r.serial) { this.locks.delete(n); } }
+  lock(r: Robot, n: string): boolean { if (nd(n).station || r.offLane) { return true; } const o = this.locks.get(n); if (o && o !== r.serial) { return false; } this.locks.set(n, r.serial); return true; }
+  unlock(r: Robot, n: string): void { if (this.locks.get(n) === r.serial) { this.locks.delete(n); } }
 
-  advance(r, len) {
-    const seg = r.seg;
+  advance(r: Robot, len: number): void {
+    const seg = r.seg!;
     const step = Math.min(len, seg.len - seg.s);
     seg.s += step; r.distance += step; this.stats.distance += step;
     if (seg.s >= 1.5) { this.unlock(r, seg.from); }
-    const A = nodeById[seg.from], B = nodeById[seg.to], f = seg.len ? seg.s / seg.len : 1;
+    const A = nd(seg.from), B = nd(seg.to), f = seg.len ? seg.s / seg.len : 1;
     /* two-lane aisles: drive 0.6 m right of the center line (eased in and out at the nodes); spurs are one lane */
     const lane = A.station || B.station ? 0 : 0.6 * Math.min(1, seg.s / 1.5, (seg.len - seg.s) / 1.5);
     const ux = (B.x - A.x) / (seg.len || 1), uy = (B.y - A.y) / (seg.len || 1);
@@ -767,10 +874,10 @@ export class FleetRuntime {
     if (seg.s >= seg.len - 1e-6) { this.nodeReached(r); }
   }
 
-  nodeReached(r) {
-    const from = r.seg.from, to = r.seg.to;
+  nodeReached(r: Robot): void {
+    const from = r.seg!.from, to = r.seg!.to;
     r.seg = null; r.node = to; r.seq += 2; r.route.shift();
-    const B = nodeById[to]; r.x = B.x; r.y = B.y;
+    const B = nd(to); r.x = B.x; r.y = B.y;
     this.unlock(r, from);
     if (stationById[from] && this.claims.get(from) === r.serial) { this.claims.delete(from); }
     if (r.task && to === r.task.dest) { r.v = 0; this.arrive(r); }
@@ -779,11 +886,11 @@ export class FleetRuntime {
   }
 
   /* reverse along the current edge and route on from its start, avoiding `avoid` (an edge id or a node id) */
-  turnBack(r, avoid, why) {
-    const s = r.seg;
+  turnBack(r: Robot, avoid: string | undefined, why: string): boolean {
+    const s = r.seg!;
     const e = edgeId(s.from, s.to);
-    const avoidNodes = new Set();
-    if (avoid === e) { r.avoid.set(e, this.now + 120); } else if (avoid) { avoidNodes.add(avoid); }
+    const avoidNodes = new Set<string>();
+    if (avoid === e && e) { r.avoid.set(e, this.now + 120); } else if (avoid) { avoidNodes.add(avoid); }
     const rest = r.task ? this.plan(r, s.from, r.task.dest, avoidNodes) : [];
     if (r.task && !rest) { return false; }
     r.seg = { from: s.to, to: s.from, len: s.len, s: s.len - s.s };
@@ -795,7 +902,7 @@ export class FleetRuntime {
   }
 
   /* waiting for an intersection (node id) or for a stopped robot ahead (serial) */
-  trafficWait(r, what) {
+  trafficWait(r: Robot, what: string): void {
     const c = this.cfg;
     const by = nodeById[what] ? this.locks.get(what) : what;
     if (!r.wait || r.wait.for !== 'traffic' || r.wait.what !== what) {
@@ -824,8 +931,8 @@ export class FleetRuntime {
     }
   }
 
-  arrive(r) {
-    const t = r.task;
+  arrive(r: Robot): void {
+    const t = r.task!;
     const a = r.order?.actions.find(x => x.nodeId === r.node && x.status === 'WAITING');
     if (t.action === 'startCharging') {
       if (a) { a.status = 'FINISHED'; }
@@ -849,8 +956,8 @@ export class FleetRuntime {
     if (r.mission && t.kind === 'mission') { this.completeMission(r, r.mission, 'COMPLETED'); }
   }
 
-  finishHandling(r) {
-    const h = r.handling, m = r.mission;
+  finishHandling(r: Robot): void {
+    const h = r.handling!, m = r.mission;
     r.handling = null;
     const a = r.order?.actions.find(x => x.actionId === h.actionId);
     if (a) { a.status = 'FINISHED'; }
@@ -873,7 +980,7 @@ export class FleetRuntime {
     this.emit('robot', r);
   }
 
-  completeMission(r, m, result) {
+  completeMission(r: Robot, m: Mission, result: string): void {
     const durS = this.now - m.created, onTime = this.now <= m.due;
     m.state = result; m.doneAt = this.now;
     this.setPhase(m, result === 'COMPLETED' ? 'DONE' : 'FAILED');
@@ -894,34 +1001,44 @@ export class FleetRuntime {
 
   /* a VDA 5050 order from a master control (MQTT .../order): drive to its last node, run that node's pick / drop /
      startCharging action. Returns null, or the reason it was rejected (reported in state.errors for 60 s). */
-  acceptOrder(r, msg) {
-    const nodes = Array.isArray(msg?.nodes) ? msg.nodes : [];
+  acceptOrder(r: Robot, msg: VdaOrder): string | null {
+    const nodes = msg.nodes;
     const last = nodes[nodes.length - 1];
-    const reject = (type, text) => { r.orderError = { errorType: type, text, orderId: String(msg?.orderId || ''), until: this.now + 60 }; this.event('WARNING', 'order', `${r.serial}: order ${msg?.orderId || '?'} rejected: ${text}`, r); return text; };
+    const reject = (type: string, text: string): string => this.rejectOrder(r, msg.orderId, text, type);
     if (!msg?.orderId || !last) { return reject('validationError', 'order has no orderId or no nodes'); }
-    const bad = nodes.find(n => !nodeById[n.nodeId]);
-    if (bad) { return reject('validationError', `unknown nodeId ${bad.nodeId} on map ${SITE.mapId}`); }
+    const bad = nodes.find(n => !nodeById[String(n.nodeId)]);
+    if (bad) { return reject('validationError', `unknown nodeId ${String(bad.nodeId)} on map ${SITE.mapId}`); }
     if (r.task?.kind === 'order' && r.order?.orderId === msg.orderId) {
-      if (!r.order.done) { r.order.orderUpdateId = +msg.orderUpdateId || r.order.orderUpdateId; }
+      if (!r.order.done) { r.order.orderUpdateId = Number(msg.orderUpdateId) || r.order.orderUpdateId; }
       return null;
     }
     if (r.mission || r.handling) { return reject('orderError', `busy with mission ${r.mission?.id || ''}`.trim()); }
     if (r.fault || r.estop || r.lost) { return reject('orderError', 'robot not ready (error active)'); }
-    const act = (last.actions || []).find(a => ['pick', 'drop', 'startCharging'].includes(a.actionType));
+    const isOrderAction = (x: unknown): x is OrderActionType => x === 'pick' || x === 'drop' || x === 'startCharging';
+    const act = (last.actions || []).find(a => isOrderAction(a.actionType));
+    const at = act?.actionType;
+    const actionType = isOrderAction(at) ? at : null;
     r.charging = false; r.orderError = null;
-    this.setTask(r, { kind: 'order', orderId: String(msg.orderId), dest: last.nodeId, action: act?.actionType || null, actionId: act?.actionId });
-    if (r.order) { r.order.orderUpdateId = +msg.orderUpdateId || 0; }
+    this.setTask(r, { kind: 'order', orderId: String(msg.orderId), dest: String(last.nodeId), action: actionType, actionId: act?.actionId });
+    if (r.order) { r.order.orderUpdateId = Number(msg.orderUpdateId) || 0; }
     this.event('INFO', 'order', `${r.serial}: order ${msg.orderId} accepted (to ${last.nodeId}${act ? ', ' + act.actionType : ''})`, r);
     return null;
   }
 
-  cancelOrder(r) {
+  /* an order rejected: the reason is reported in state.errors for 60 s (also for a payload that is not a VDA 5050 order) */
+  rejectOrder(r: Robot, orderId: unknown, text: string, type = 'validationError'): string {
+    r.orderError = { errorType: type, text, orderId: String(orderId || ''), until: this.now + 60 };
+    this.event('WARNING', 'order', `${r.serial}: order ${String(orderId || '?')} rejected: ${text}`, r);
+    return text;
+  }
+
+  cancelOrder(r: Robot): void {
     if (r.mission) { this.requeue(r, 'order canceled by master control'); }
     else { this.setTask(r, null); }
     r.handling = null;
   }
 
-  updateState(r) {
+  updateState(r: Robot): void {
     const s = r.fault ? 'FAULT' : r.estop ? 'ESTOP' : r.lost ? 'LOST' : r.obstacle ? 'OBSTACLE' : r.paused ? 'PAUSED'
       : r.handling ? (r.handling.action === 'pick' ? 'PICKING' : 'DROPPING') : r.charging ? 'CHARGING'
         : r.wait && r.task && r.v < 0.05 ? 'WAITING'
@@ -930,16 +1047,16 @@ export class FleetRuntime {
   }
 
   /* ── alarms (catalog ids; text names the robots) ── */
-  alarms() {
-    const set = (id, list, text) => { if (list.length) { const t = text(list); if (this._alarmText?.[id] !== t) { (this._alarmText ||= {})[id] = t; this.raise(id, t); } } else if (this._alarmText?.[id]) { this._alarmText[id] = null; this.clearAlarm(id); } };
+  alarms(): void {
+    const set = <X>(id: string, list: X[], text: (l: X[]) => string): void => { if (list.length) { const t = text(list); if (this._alarmText?.[id] !== t) { (this._alarmText ||= {})[id] = t; this.raise(id, t); } } else if (this._alarmText?.[id]) { this._alarmText[id] = null; this.clearAlarm(id); } };
     set('AMR_ESTOP', this.robots.filter(r => r.estop), l => `E-stop active: ${l.map(r => r.serial).join(', ')}`);
     set('AMR_LOCALIZATION', this.robots.filter(r => r.lost), l => `Localization lost: ${l.map(r => r.serial).join(', ')}`);
-    set('AMR_DRIVE_FAULT', this.robots.filter(r => r.fault), l => `Robot out of service: ${l.map(r => `${r.serial} ${r.fault.code}`).join(', ')}`);
+    set('AMR_DRIVE_FAULT', this.robots.filter(r => r.fault), l => `Robot out of service: ${l.map(r => `${r.serial} ${r.fault!.code}`).join(', ')}`);
     set('AMR_LOW_BATTERY', this.robots.filter(r => r.battery < this.cfg.lowBatteryPct - 5), l => `Battery low: ${l.map(r => r.serial).join(', ')}`);
     set('AISLE_BLOCKED', [...this.blocked.keys()], l => `Aisle closed: ${l.map(e => e.slice(2)).join(', ')}`);
     set('CHARGER_FAULT', [...this.chargerDown.keys()], l => `Charger out of service: ${l.join(', ')}`);
     const late = this.queue.filter(m => this.now > m.due);
-    set('MISSION_QUEUE_LATE', late, l => `Queued missions past due (oldest ${l[0].id})`);
+    set('MISSION_QUEUE_LATE', late, l => `Queued missions past due (oldest ${l[0]!.id})`);
     if (this.deadlockUntil && this.now > this.deadlockUntil) { this.deadlockUntil = 0; this.clearAlarm('TRAFFIC_DEADLOCK'); }
   }
 
@@ -947,8 +1064,8 @@ export class FleetRuntime {
   kpi() {
     const R = this.robots, c = this.cfg;
     const avail = R.filter(r => !r.fault && !r.estop && !r.lost);
-    const byState = Object.fromEntries(STATES.map(s => [s, 0])); for (const r of R) { byState[r.state]++; }
-    const byType = {}; for (const r of R) { const b = byType[r.type] ||= { total: 0, busy: 0, available: 0 }; b.total++; if (r.mission) { b.busy++; } if (!r.fault && !r.estop && !r.lost) { b.available++; } }
+    const byState: Record<string, number> = Object.fromEntries(STATES.map(s => [s, 0])); for (const r of R) { byState[r.state] = byState[r.state]! + 1; }
+    const byType: Record<string, { total: number; busy: number; available: number }> = {}; for (const r of R) { const b = byType[r.type] ||= { total: 0, busy: 0, available: 0 }; b.total++; if (r.mission) { b.busy++; } if (!r.fault && !r.estop && !r.lost) { b.available++; } }
     const minR = R.reduce((a, b) => (b.battery < a.battery ? b : a));
     const oldest = this.queue.reduce((a, m) => Math.max(a, this.now - m.created), 0);
     return {
@@ -970,7 +1087,7 @@ export class FleetRuntime {
       byState, byType, lowBatteryPct: c.lowBatteryPct
     };
   }
-  missionView(m) {
+  missionView(m: Mission) {
     const st = m.stops.map(s => s.station);
     return { id: m.id, type: m.type, name: m.name, priority: m.priority, state: m.state, robot: m.robot, from: st[0], to: st[st.length - 1], stops: st, leg: m.leg,
       createdAt: this.iso(m.created), dueAt: this.iso(m.due), ageS: Math.round(this.now - m.created), late: this.now > m.due, source: m.source,
@@ -982,9 +1099,9 @@ export class FleetRuntime {
   }
 
   /* VDA 5050 errors of a robot (errorType / errorLevel per the standard; types are vendor-defined) */
-  errors(r) {
-    const E = [];
-    const ref = (k, v) => ({ referenceKey: k, referenceValue: v });
+  errors(r: Robot): VdaError[] {
+    const E: VdaError[] = [];
+    const ref = (k: string, v: string | undefined) => ({ referenceKey: k, referenceValue: v });
     if (r.estop) { E.push({ errorType: 'emergencyStop', errorLevel: 'FATAL', errorDescription: `Emergency stop pressed (${r.estop.by}); manual reset required`, errorReferences: [] }); }
     if (r.obstacle) { E.push({ errorType: 'obstacleDetected', errorLevel: 'WARNING', errorDescription: 'Protective field violated: obstacle in path', errorReferences: [ref('edgeId', r.obstacle.edge)] }); }
     if (r.lost) { E.push({ errorType: 'localizationError', errorLevel: 'FATAL', errorDescription: `Localization lost: scan match score ${r.locScore} below 0.5; initPosition required`, errorReferences: [ref('nodeId', r.node)] }); }
@@ -997,7 +1114,7 @@ export class FleetRuntime {
   }
 
   /* ── core tags (address { robot, field } / { kpi } ) ── */
-  publishTags() {
+  publishTags(): void {
     for (const r of this.robots) {
       const p = r.serial.replace(/-/g, '_');
       this.w(p + '_State', r.state); this.w(p + '_Battery', r1(r.battery)); this.w(p + '_X', r1(r.x)); this.w(p + '_Y', r1(r.y));
@@ -1005,7 +1122,7 @@ export class FleetRuntime {
       this.w(p + '_Errors', this.errors(r).map(e => e.errorType).join(','));
     }
     const k = this.kpi();
-    for (const f of ['available', 'availabilityPct', 'busy', 'charging', 'utilizationPct', 'missionsPerHour', 'missionsCompletedShift', 'onTimePct', 'avgMissionTimeS', 'queueLength', 'activeMissions', 'avgBatteryPct', 'trafficWaitsPerHour', 'distanceKmShift']) {
+    for (const f of ['available', 'availabilityPct', 'busy', 'charging', 'utilizationPct', 'missionsPerHour', 'missionsCompletedShift', 'onTimePct', 'avgMissionTimeS', 'queueLength', 'activeMissions', 'avgBatteryPct', 'trafficWaitsPerHour', 'distanceKmShift'] as const) {
       this.w('Fleet_' + f, k[f]);
     }
   }
