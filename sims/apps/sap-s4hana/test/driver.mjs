@@ -1,4 +1,4 @@
-/* The simulator's test helpers (factory-sim-sap-s4hana test/lib.mjs, fetched into .sims) with the HTTP Client driver
+/* The simulator's test helpers (test/lib.mjs) with the HTTP Client driver
  * emulated as the Fuuz gateway runs it: a non-2xx status comes back as an HttpError with the response in
  * error.jse_info.response, not as a response. */
 import { httpClientDevice as plain } from './lib.mjs';

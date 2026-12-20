@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEVICES } from './devices.mjs';
-import { encode } from '../../.sims/ai-datacenter/src/server/modbus.mjs';
-import { allPoints } from '../../.sims/ai-datacenter/src/points.mjs';
+import { encode } from '../../apps/ai-datacenter/src/server/modbus.ts';
+import { allPoints } from '../../apps/ai-datacenter/src/points.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const rd = f => fs.readFileSync(path.join(HERE, f), 'utf8');
@@ -96,7 +96,7 @@ try {
     blocks[k] = w;
   }
   const { build } = await import('../../apps/ai-datacenter/fuuz/build.mjs');
-  const { default: jsonata } = await import('../../.sims/ai-datacenter/node_modules/jsonata/jsonata.js').catch(() => import('jsonata'));
+  const { default: jsonata } = await import('jsonata');
   const f = build().flows[0];
   const body = await fetch('http://localhost:9491' + JSON.parse(f.nodes.find(n => n.id === 'get').data.requestTransform.path)).then(r => r.json());
   const gpu = await jsonata(f.nodes.find(n => n.id === 'shape').data.transform).evaluate({ response: { body } });
