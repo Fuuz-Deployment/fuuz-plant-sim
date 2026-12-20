@@ -209,9 +209,9 @@ export class SparkplugNode {
       { name: 'bdSeq', timestamp: now, datatype: DT.Int64, long_value: this.bdSeq! },
       { name: 'Node Control/Rebirth', timestamp: now, datatype: DT.Boolean, boolean_value: false },
       { name: 'Node Control/Scan Rate', timestamp: now, datatype: DT.Int64, long_value: +this.f.settings().publishIntervalMs || 10000 },
-      { name: 'Properties/Hardware Make', timestamp: now, datatype: DT.String, string_value: id.vendor || 'plant-sims' },
-      { name: 'Properties/Hardware Model', timestamp: now, datatype: DT.String, string_value: id.model || 'MQTT factory' },
-      { name: 'Properties/Software Version', timestamp: now, datatype: DT.String, string_value: id.softwareVersion || this.sim.app.version },
+      { name: 'Properties/Hardware Make', timestamp: now, datatype: DT.String, string_value: (id['vendor'] as string) || 'plant-sims' },
+      { name: 'Properties/Hardware Model', timestamp: now, datatype: DT.String, string_value: (id['model'] as string) || 'MQTT factory' },
+      { name: 'Properties/Software Version', timestamp: now, datatype: DT.String, string_value: (id['softwareVersion'] as string) || this.sim.app.version },
       ...this.alarmMetrics(true),
       ...this.templateDefinitions()
     ];

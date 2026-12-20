@@ -14,7 +14,7 @@
  * Sim_HistoricalBurst, Sim_ReconnectStorm, Sim_RetainedFlood, Sim_RetainedClear, Sim_SessionTakeover,
  * Sim_DeviceOffline): write them from the UI or a scenario step and the factory acts.
  */
-import type { Link, Sim, Tag, TagValue } from '@fuuz-sims/sdk';
+import type { Link, Sim, Tag, ValueChange } from '@fuuz-sims/sdk';
 import { SparkplugNode } from './sparkplug-node.ts';
 import { UnsDevice } from './uns.ts';
 import { VdaAgv } from './vda5050.ts';
@@ -124,7 +124,7 @@ export class Factory {
     const s = this.settings();
     const map = new Map<string, Device>();
     for (const t of this.sim.tags()) {
-      const a = t.address || {};
+      const a = (t.address || {}) as { control?: unknown; device?: string; metric?: string };
       if (a.control !== undefined || !a.device) { continue; }
       if (!map.has(a.device)) {
         const o = s.devices?.[a.device] || {};
@@ -226,7 +226,7 @@ export class Factory {
 
   async stop(): Promise<void> {
     clearInterval(this.timer); clearInterval(this.vdaTimer); clearTimeout(this.alarmTimer);
-    for (const [ev, fn] of this.handlers) { this.sim.off(ev, fn); }
+    for (const [ev, fn] of this.handlers) { this.sim.off(ev, fn as (...a: unknown[]) => void); }
     await this.busy;
     await this.stopAll();
   }
@@ -240,13 +240,13 @@ export class Factory {
     };
     let counters: Map<string, Device> | null = null;
     this.handlers = [
-      ['values', (batch: TagValue[]) => {
+      ['values', (batch: ValueChange[]) => {
         counters ||= ds();
         for (const v of batch) {
           this.changed.spb.add(v.id); this.changed.uns.add(v.id);
           const t = this.sim.tag(v.id);
           const ctl = t?.address?.control;
-          if (ctl !== undefined && v.source !== 'app') { setImmediate(() => this.serial(() => this.control(ctl, v.value))); }
+          if (ctl !== undefined && v.source !== 'app') { setImmediate(() => this.serial(() => this.control(ctl as string, v.value))); }
           const d = counters.get(v.id);
           if (d) {
             const o = d.options.dataset!;
@@ -282,7 +282,7 @@ export class Factory {
       /* production posting: the message on <unsPrefix>/<topic>, QoS 1, not retained (core/src/postings.mjs) */
       ['posting', (e: PostingEvent) => { if (e.op === 'posted') { this.serial(() => this.publishPosting(e)); } }]
     ];
-    for (const [ev, fn] of this.handlers) { this.sim.on(ev, fn); }
+    for (const [ev, fn] of this.handlers) { this.sim.on(ev, fn as (...a: unknown[]) => void); }
   }
 
   async _structure(e: StructureEvent): Promise<void> {
@@ -291,7 +291,7 @@ export class Factory {
     if (e.op === 'reload') { return this.rebuild('config reloaded'); }
     const after = new Map(this.devices().map(d => [d.id, d]));
     const touched = new Set<string>();
-    for (const t of [e.tag, e.prev]) { if (t?.address?.device) { touched.add(t.address.device); } }
+    for (const t of [e.tag, e.prev]) { if (t?.address?.['device']) { touched.add(t.address['device'] as string); } }
     for (const id of touched) {
       const was = before.get(id), now = after.get(id);
       /* Sparkplug: the metric set changed, so the device is re-born (DDEATH + DBIRTH), in the node's session queue */

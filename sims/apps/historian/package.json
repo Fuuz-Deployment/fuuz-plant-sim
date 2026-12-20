@@ -1,5 +1,5 @@
 {
-  "name": "factory-sim-historian",
+  "name": "@fuuz-sims/historian",
   "version": "2.0.0",
   "private": true,
   "description": "An on-premise plant historian (InfluxDB 3 Core) pre-filled with a day of 1-minute history from the distillery, dairy and auto plant simulators, plus feeders that keep appending, and the InfluxDB flows of its Fuuz package (HTTP Client device + System flows) to read history from it and write values into it.",
@@ -16,11 +16,15 @@
     "test:e2e": "node -e \"process.env.HISTORIAN_E2E='1'; require('node:child_process').execFileSync(process.execPath, ['--test', '--test-reporter=spec', 'test/influxdb.e2e.test.mjs'], { stdio: 'inherit', env: process.env })\""
   },
   "devDependencies": {
-    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz",
+    "@fuuz-sims/sdk": "*",
     "jsonata": "2.3.0"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Fuuz-Deployment/factory-sim-historian"
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/historian"
+  },
+  "dependencies": {
+    "effect": "4.2.1"
   }
 }

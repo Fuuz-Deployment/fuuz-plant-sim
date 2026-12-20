@@ -1,5 +1,5 @@
 {
-  "name": "factory-sim-ai-data-center",
+  "name": "@fuuz-sims/ai-datacenter",
   "version": "2.0.0",
   "private": true,
   "type": "module",
@@ -14,7 +14,8 @@
     "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
   },
   "dependencies": {
-    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz"
+    "@fuuz-sims/sdk": "*",
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "jsonata": "2.3.0",
@@ -22,6 +23,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Fuuz-Deployment/factory-sim-ai-data-center"
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/ai-datacenter"
   }
 }
