@@ -8,7 +8,7 @@
  *
  * Every address is the 0-based wire address. Input registers hold process values (read-only),
  * holding registers setpoints (writable), discrete inputs status bits, coils commands.
- * Most tags are written by the process model (src/distillery.mjs); a few utility signals are core
+ * Most tags are written by the process model (src/distillery.ts); a few utility signals are core
  * generators the model reads, so tag faults on them (scenarios) propagate into the process.
  */
 import fs from 'node:fs';

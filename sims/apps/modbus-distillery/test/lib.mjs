@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import ModbusRTU from 'modbus-serial';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 export async function startApp(settings = {}, device = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'distillery-'));

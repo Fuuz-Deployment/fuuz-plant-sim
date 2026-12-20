@@ -14,11 +14,11 @@ Research, sources and every assumed number: [PROTOCOL.md](PROTOCOL.md). Client c
 The fuuz-sim app starts it with the environment in [install/sim.json](install/sim.json). The Fuuz device gateway
 (`sims-gateway`, in Docker) reaches it at `host.docker.internal:5593`.
 
-Run from source (Node.js 22 or later):
+Run from source (Node.js 22.18 or later; it runs the TypeScript in `src/` directly, and `npm run typecheck` in `sims/` checks its types):
 
 ```
 npm ci
-UI_PORT=7093 PROTOCOL_PORT=5593 npm start   # node src/main.mjs; PRESET defaults to acme-bardstown; port 502 needs admin on Linux
+UI_PORT=7093 PROTOCOL_PORT=5593 npm start   # node src/main.ts; PRESET defaults to acme-bardstown; port 502 needs admin on Linux
 npm test                                    # 17 tests with modbus-serial (+1 pymodbus test when SIMS_PYTHON / .venv-test has pymodbus)
 node scripts/make-preset.mjs                # regenerate presets/acme-bardstown.json (219 tags)
 ```

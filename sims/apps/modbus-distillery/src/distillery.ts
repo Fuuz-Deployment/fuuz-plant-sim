@@ -1,5 +1,5 @@
 /*
- * distillery.mjs — ACME Distilling, Bardstown KY: a bourbon distillery behind one PLC.
+ * distillery.ts — ACME Distilling, Bardstown KY: a bourbon distillery behind one PLC.
  *
  * This is the core's device model (modelFactory): the engine ticks it on SIMULATED time (time
  * acceleration applies) and freezes it when the controller is stopped. The plant state
@@ -22,13 +22,12 @@
  * (steam header pressure, cooling water temperature) so tag faults on those propagate.
  */
 
-export const SETTINGS_DEFAULTS = {
-  /* protocol */
-  wordOrder: 'lowFirst', unitIdPolicy: 'any', unitId: 1, maxConnections: 8, idleTimeoutS: 0, unmapped: 'range', partialWrite: 'merge',
-  /* process */
-  fermenterCapacityL: 60000, beerWellCapacityL: 80000, doublerChargeL: 4000, doublerWaterL: 1500,
-  barrelGal: 53, angelsSharePctYr: 4, initialBarrels: 38000, dumpBarrelsPerDay: 60, bottlingMtbfMin: 45, autoFaults: true, utcOffsetH: -5
-};
+import type { DeviceModel, ModelConfig, Rng, Sim } from '@fuuz-sims/sdk';
+import { settingsOf } from './schemas.ts';
+import type { Settings } from './schemas.ts';
+
+/* the settings and their defaults live in schemas.ts (validateSettings decodes them there) */
+export { SETTINGS_DEFAULTS } from './schemas.ts';
 
 export const COOK_STATES = ['Idle', 'Filling', 'Heating', 'Corn cook', 'Cool to rye', 'Rye rest', 'Cool to malt', 'Malt rest', 'Transfer'];
 export const FV_STATES = ['Empty', 'Filling', 'Pitched', 'Fermenting', 'Complete', 'Dropping', 'CIP'];
@@ -47,28 +46,86 @@ const YEAR_S = 365.25 * 86400;
 const MIN = 60;
 const HOPPER_KG = 15000, MILL_KGH = 15000, SR_CAP = 30000, LW_CAP = 20000, DUMP_CAP = 12000;
 
-const num = (v, d = 0) => (Number.isFinite(+v) && v !== '' && v !== null && v !== undefined && typeof v !== 'boolean' ? +v : d);
-const clamp = (v, lo, hi) => (v < lo ? lo : (v > hi ? hi : v));
-const lerpTable = (tbl, x) => {
-  if (x <= tbl[0][0]) { return tbl[0][1]; }
-  for (let i = 1; i < tbl.length; i++) { if (x <= tbl[i][0]) { const [x0, y0] = tbl[i - 1], [x1, y1] = tbl[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } }
-  return tbl[tbl.length - 1][1];
+const num = (v: unknown, d = 0): number => (Number.isFinite(+(v as number)) && v !== '' && v !== null && v !== undefined && typeof v !== 'boolean' ? +(v as number) : d);
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : (v > hi ? hi : v));
+type Table = ReadonlyArray<readonly [number, number]>;
+const lerpTable = (tbl: Table, x: number): number => {
+  const first = tbl[0]!, last = tbl[tbl.length - 1]!;
+  if (x <= first[0]) { return first[1]; }
+  for (let i = 1; i < tbl.length; i++) { const [x1, y1] = tbl[i]!; if (x <= x1) { const [x0, y0] = tbl[i - 1]!; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } }
+  return last[1];
 };
 /* boiling point of an ethanol-water liquid vs ABV (approximate VLE data, PROTOCOL §2.4) */
-const BOIL = [[0, 100], [5, 95], [10, 92], [20, 88], [30, 85], [40, 84], [50, 82.5], [60, 81.5], [70, 80.5], [100, 78.4]];
+const BOIL: Table = [[0, 100], [5, 95], [10, 92], [20, 88], [30, 85], [40, 84], [50, 82.5], [60, 81.5], [70, 80.5], [100, 78.4]];
 /* doubler distillate ABV vs the fraction of the charge's alcohol already distilled (assumed run curve) */
-const DBL_CURVE = [[0, 81], [0.03, 75], [0.4, 71], [0.7, 67], [0.82, 63], [0.9, 45], [0.96, 22], [1, 5]];
+const DBL_CURVE: Table = [[0, 81], [0.03, 75], [0.4, 71], [0.7, 67], [0.82, 63], [0.9, 45], [0.96, 22], [1, 5]];
 /* density of an ethanol-water mix at 20 °C vs ABV (linearised, assumed) */
-const density = abv => 1 - 0.0015 * abv;
+const density = (abv: number) => 1 - 0.0015 * abv;
 
 /* catalog alarm ids the model reacts to (the preset's catalog) */
 export const ALARM = {
   ESTOP: 'PLANT_ESTOP', COOK_AGITATOR: 'COOK_AGITATOR_TRIP', MILL_CHOKE: 'MILL_CHOKE', FV_COOLING: 'FV_COOLING_FAIL',
   BS_FEED: 'BS_FEED_PUMP_TRIP', FILL_SCALE: 'FILL_SCALE_FAULT', BT_LABELER: 'BT_LABELER_JAM', BT_CAPPER: 'BT_CAPPER_FAULT'
-};
+} as const;
 
-export class DistilleryModel {
-  constructor(cfg, rng, sim) {
+/* ── the plant's units (state numbers index the *_STATES lists above) ── */
+interface Mill { state: number; hopper: number; rate: number; total: number }
+interface Cook {
+  state: number; since: number; batch: number; dest: number; vol: number; vMax: number; temp: number; og: number; ogTarget: number;
+  grain: number; corn: number; rye: number; malt: number; today: number; steam: number; ph: number;
+  /* the volume at the start of the transfer */
+  v0?: number;
+}
+interface Fermenter {
+  n: number; state: number; vol: number; og: number; sg: number; fg: number; abv: number; temp: number; hours: number; batch: number;
+  valve: number; co2: number; ph: number; a: number; since: number; cooling: boolean;
+  /* held for the cook that is filling it */
+  reserved?: boolean;
+}
+interface Vessel { vol: number; lpa: number }
+interface BeerStill { state: number; since: number; feed: number; proof: number; top: number; base: number; dp: number; steam: number; lw: number }
+interface Doubler {
+  state: number; since: number; run: number; potVol: number; potLpa: number; lpa0: number; d: number; abv: number; flow: number; temp: number;
+  safeTemp: number; runMin: number; heartsLpa: number; steam: number;
+  /* low wines charged in this run (set when a run starts) */
+  charged?: number;
+}
+interface SpiritReceiver extends Vessel { pgToday: number; pgTotal: number }
+interface Filling { state: number; since: number; pct: number; proof: number; last: number; today: number; total: number; weight: number; flow: number }
+interface Warehouse { n: number; pg: number; avg: number; oldest: number; dumpedToday: number; temp: number; top: number; angels: number }
+interface Bottling {
+  state: number; shift: number; dump: number; bpm: number; fill: number; good: number; rej: number; fillRej: number; labelRej: number; capRej: number;
+  planned: number; run: number; acc: number; stop: number;
+  dumpAcc?: number;
+}
+
+export class DistilleryModel implements DeviceModel {
+  sim: Sim;
+  rng: Rng;
+  state: string;
+  auto: boolean;
+  t: number;
+  startWall: number;
+  _last: Map<string, unknown>;
+  _lastPub: number;
+  _hbAt: number;
+  hb: number;
+  autoAlarms: Map<string, number>;
+  active: Set<string>;
+  mill!: Mill;
+  cook!: Cook;
+  fv!: Fermenter[];
+  bw!: Vessel;
+  bs!: BeerStill;
+  lw!: Vessel;
+  dbl!: Doubler;
+  sr!: SpiritReceiver;
+  fill!: Filling;
+  wh!: Warehouse;
+  bt!: Bottling;
+  day!: string;
+
+  constructor(_cfg: ModelConfig, rng: Rng, sim: Sim) {
     this.sim = sim;
     this.rng = rng;
     this.state = 'Production';
@@ -84,20 +141,20 @@ export class DistilleryModel {
   }
 
   /* ── the core's model interface ── */
-  states() { return ['Production', 'Standby']; }
-  alarmFor() { return null; }
-  set(state, hold = true) {
+  states(): string[] { return ['Production', 'Standby']; }
+  alarmFor(): string | null { return null; }
+  set(state: string, hold = true): string | null {
     if (!this.states().includes(state)) { throw Object.assign(new Error('unknown state ' + state), { status: 400 }); }
     const prev = this.state;
     this.state = state; this.auto = !hold;
     this._publish(true);
     return prev === state ? null : state;
   }
-  release() { this.auto = true; }
-  settings() { return { ...SETTINGS_DEFAULTS, ...(this.sim.cfg?.settings || {}) }; }
+  release(): void { this.auto = true; }
+  settings(): Settings { return settingsOf(this.sim.cfg?.settings); }
 
-  tick(dtS) {
-    let ns = null;
+  tick(dtS: number): string | null {
+    let ns: string | null = null;
     if (this.auto && this.state !== 'Production') { this.state = 'Production'; ns = 'Production'; }
     this.active = new Set(this.sim.alarms.list().filter(a => a.active && a.kind === 'catalog').map(a => a.id));
     this._commands();
@@ -108,26 +165,26 @@ export class DistilleryModel {
   }
 
   /* ── helpers ── */
-  v(id, d) { const x = this.sim.get(id); return x ? x.value : d; }
-  sp(id, d, lo = -Infinity, hi = Infinity) { return clamp(num(this.v(id, d), d), lo, hi); }
-  on(id, d = true) { const x = this.sim.get(id); return x ? !!x.value : d; }
-  alarm(id) { return this.active.has(id); }
-  get producing() { return this.state === 'Production' && !this.alarm(ALARM.ESTOP); }
-  get steamBar() { return num(this.v('BLR_SteamPressure', 9.8), 9.8); }
-  get steamOK() { return this.steamBar >= 6.5; }
-  get cwTemp() { return num(this.v('UT_CoolingWaterTemp', 23), 23); }
-  noise(sd) { return sd * this.rng.normal(); }
+  v(id: string, d: unknown): unknown { const x = this.sim.get(id); return x ? x.value : d; }
+  sp(id: string, d: number, lo = -Infinity, hi = Infinity): number { return clamp(num(this.v(id, d), d), lo, hi); }
+  on(id: string, d = true): boolean { const x = this.sim.get(id); return x ? !!x.value : d; }
+  alarm(id: string): boolean { return this.active.has(id); }
+  get producing(): boolean { return this.state === 'Production' && !this.alarm(ALARM.ESTOP); }
+  get steamBar(): number { return num(this.v('BLR_SteamPressure', 9.8), 9.8); }
+  get steamOK(): boolean { return this.steamBar >= 6.5; }
+  get cwTemp(): number { return num(this.v('UT_CoolingWaterTemp', 23), 23); }
+  noise(sd: number): number { return sd * this.rng.normal(); }
   /* plant clock (wall clock at load + sim time, at settings.utcOffsetH) */
-  clock() { return new Date(this.startWall + this.t * 1000 + this.settings().utcOffsetH * 3600e3); }
+  clock(): Date { return new Date(this.startWall + this.t * 1000 + this.settings().utcOffsetH * 3600e3); }
 
-  _raiseAuto(id, minS, maxS) {
+  _raiseAuto(id: string, minS: number, maxS: number): void {
     if (this.active.has(id) || !this.sim.alarms.catalog.has(id)) { return; }
     this.sim.raiseAlarm(id);
     this.active.add(id);
     this.autoAlarms.set(id, this.t + this.rng.uniform(minS, maxS));
   }
 
-  _commands() {
+  _commands(): void {
     if (this.on('CMD_AlarmAck', false)) { this.sim.ackAllAlarms(); this._w('CMD_AlarmAck', false, true); }
     if (this.on('CMD_ShiftReset', false)) { this._newShift(this.bt.shift); this._w('CMD_ShiftReset', false, true); }
     for (const [id, at] of this.autoAlarms) {
@@ -137,20 +194,21 @@ export class DistilleryModel {
   }
 
   /* ── initial plant: mid-week, every area busy ── */
-  _init() {
+  _init(): void {
     const s = this.settings();
     const r = this.rng;
     this.mill = { state: 1, hopper: 9000, rate: 0, total: 48213000 };
     this.cook = { state: 7, since: 5 * MIN, batch: 26047, dest: 6, vol: 49800, vMax: 50400, temp: 64, og: 1.058, ogTarget: 1.062, grain: 12000, corn: 9000, rye: 1560, malt: 1440, today: 1, steam: 0, ph: 5.3 };
     this.fv = [];
-    const hours = [62, 50, 38, 26, 12, null];
+    const hours: Array<number | null> = [62, 50, 38, 26, 12, null];
     for (let i = 0; i < FV_COUNT; i++) {
-      const f = { n: i + 1, state: 0, vol: 0, og: 1.0, sg: 1.0, fg: 0.998, abv: 0, temp: 22, hours: 0, batch: 26041 + i, valve: 0, co2: 0, ph: 7, a: 0, since: 0, cooling: false };
-      if (hours[i] !== null) {
+      const f: Fermenter = { n: i + 1, state: 0, vol: 0, og: 1.0, sg: 1.0, fg: 0.998, abv: 0, temp: 22, hours: 0, batch: 26041 + i, valve: 0, co2: 0, ph: 7, a: 0, since: 0, cooling: false };
+      const h0 = hours[i];
+      if (h0 !== null && h0 !== undefined) {
         Object.assign(f, { state: 2, vol: 50400 + r.uniform(-300, 300), og: 1.062 + r.uniform(-0.002, 0.002), fg: 0.998 + r.uniform(0, 0.0015), temp: 25 });
         f.sg = f.og;
         const H = 72;
-        for (let h = 0; h < hours[i] * 3600; h += 60) { this._ferment(f, 60, H, 32, true); }
+        for (let h = 0; h < h0 * 3600; h += 60) { this._ferment(f, 60, H, 32, true); }
         f.state = f.hours >= 0.06 * H ? 3 : 2;
       } else { f.batch = 26040; f.reserved = true; }
       this.fv.push(f);
@@ -167,12 +225,12 @@ export class DistilleryModel {
     this.day = this._dayKey();
   }
 
-  _dayKey() { return this.clock().toISOString().slice(0, 10); }
-  _shiftOf() { const h = this.clock().getUTCHours(); return h >= 6 && h < 14 ? 1 : (h >= 14 && h < 22 ? 2 : 3); }
-  _newShift(shift) { Object.assign(this.bt, { shift, good: 0, rej: 0, fillRej: 0, labelRej: 0, capRej: 0, planned: 0, run: 0 }); }
+  _dayKey(): string { return this.clock().toISOString().slice(0, 10); }
+  _shiftOf(): number { const h = this.clock().getUTCHours(); return h >= 6 && h < 14 ? 1 : (h >= 14 && h < 22 ? 2 : 3); }
+  _newShift(shift: number): void { Object.assign(this.bt, { shift, good: 0, rej: 0, fillRej: 0, labelRej: 0, capRej: 0, planned: 0, run: 0 }); }
 
   /* ── one integration step (≤ 10 s) ── */
-  _step(dt) {
+  _step(dt: number): void {
     this.t += dt;
     const day = this._dayKey();
     if (day !== this.day) { this.day = day; this.cook.today = 0; this.sr.pgToday = 0; this.fill.today = 0; this.wh.dumpedToday = 0; }
@@ -188,7 +246,7 @@ export class DistilleryModel {
     this._bottling(dt);
   }
 
-  _mill(dt) {
+  _mill(dt: number): void {
     const m = this.mill;
     if (this.alarm(ALARM.MILL_CHOKE)) { m.state = 2; m.rate = 0; return; }
     if (!this.producing) { m.state = 0; m.rate = 0; return; }
@@ -199,15 +257,15 @@ export class DistilleryModel {
     m.hopper = Math.min(HOPPER_KG, m.hopper + kg); m.total += kg;
   }
 
-  _cook(dt) {
+  _cook(dt: number): void {
     const c = this.cook;
     const hold = this.alarm(ALARM.COOK_AGITATOR) || this.alarm(ALARM.ESTOP);
     const sp = {
       strike: this.sp('SP_StrikeTemp', 66, 40, 80), corn: this.sp('SP_CornCookTemp', 99, 85, 104),
       rye: this.sp('SP_RyeRestTemp', 77, 60, 90), malt: this.sp('SP_MaltRestTemp', 64, 55, 70)
     };
-    const heat = (to, rate) => { const r = rate * (this.steamOK ? 1 : 0.15); c.temp = Math.min(to, c.temp + r * dt / MIN); c.steam = this.steamOK ? 4500 : 600; };
-    const cool = (to, rate) => { c.temp = Math.max(to, c.temp - rate * dt / MIN); c.steam = 0; };
+    const heat = (to: number, rate: number) => { const r = rate * (this.steamOK ? 1 : 0.15); c.temp = Math.min(to, c.temp + r * dt / MIN); c.steam = this.steamOK ? 4500 : 600; };
+    const cool = (to: number, rate: number) => { c.temp = Math.max(to, c.temp - rate * dt / MIN); c.steam = 0; };
     c.steam = 0;
     if (c.state === 0) {
       c.temp += (35 - c.temp) * (1 - Math.exp(-dt / 7200));
@@ -249,9 +307,9 @@ export class DistilleryModel {
   }
 
   /* fermentation kinetics: attenuation a(h) is a normalized logistic over the fermentation time H */
-  _ferment(f, dt, H, coolSP, coolingOK) {
+  _ferment(f: Fermenter, dt: number, H: number, coolSP: number, coolingOK: boolean): void {
     f.hours += dt / 3600;
-    const L = h => 1 / (1 + Math.exp(-(h - 0.3 * H) / (0.08 * H)));
+    const L = (h: number) => 1 / (1 + Math.exp(-(h - 0.3 * H) / (0.08 * H)));
     const a = clamp((L(f.hours) - L(0)) / (L(H) - L(0)), 0, 1);
     const da = Math.max(0, a - f.a);
     f.a = a;
@@ -268,7 +326,7 @@ export class DistilleryModel {
     f.temp += 20 * da - (f.temp - 22) * dt / (80 * 3600) - coolRate * dt / 3600;
   }
 
-  _fermenter(f, dt) {
+  _fermenter(f: Fermenter, dt: number): void {
     const s = this.settings();
     f.since += dt;
     const H = this.sp('SP_FermentHours', 72, 0.5, 168);
@@ -301,7 +359,7 @@ export class DistilleryModel {
     }
   }
 
-  _beerStill(dt) {
+  _beerStill(dt: number): void {
     const b = this.bs;
     const tripped = this.alarm(ALARM.BS_FEED) || this.alarm(ALARM.ESTOP) || !this.steamOK;
     const want = this.state === 'Production' && this.on('CMD_BeerStillRun') && this.bw.vol > 1000;
@@ -313,7 +371,7 @@ export class DistilleryModel {
     const target = b.state === 2 ? this.sp('SP_BeerFeedLpm', 64, 0, 150) * Math.min(1, this.bw.vol / 5000) : 0;
     b.feed += (target - b.feed) * Math.min(1, dt / 60);
     if (b.feed < 0.05) { b.feed = 0; }
-    const tau = (x, to, s) => x + (to - x) * Math.min(1, dt / s);
+    const tau = (x: number, to: number, s: number) => x + (to - x) * Math.min(1, dt / s);
     const hot = b.state === 2 || b.state === 1;
     b.top = tau(b.top, b.state === 2 ? 84 : (b.state === 1 ? 70 : 40), b.state === 1 ? 300 : 600);
     b.base = tau(b.base, hot ? 102 : 45, 600);
@@ -330,7 +388,7 @@ export class DistilleryModel {
     this.lw.vol = Math.min(LW_CAP, this.lw.vol + lwL); this.lw.lpa += lpa;
   }
 
-  _doubler(dt) {
+  _doubler(dt: number): void {
     const d = this.dbl;
     const s = this.settings();
     const hold = this.alarm(ALARM.ESTOP);
@@ -350,13 +408,13 @@ export class DistilleryModel {
         break;
       case 1: {
         if (hold) { break; }
-        const want = s.doublerChargeL - d.charged;
+        const want = s.doublerChargeL - (d.charged as number);
         const lw = Math.min(want, 200 * dt / MIN, this.lw.vol);
         const lwAbv = this.lw.vol > 0 ? this.lw.lpa / this.lw.vol : 0;
         this.lw.vol -= lw; this.lw.lpa = Math.max(0, this.lw.lpa - lw * lwAbv);
-        d.charged += lw;
+        d.charged = (d.charged as number) + lw;
         d.potVol += lw + lw * s.doublerWaterL / s.doublerChargeL; d.potLpa += lw * lwAbv;
-        if (d.charged >= s.doublerChargeL - 0.5 || this.lw.vol < 1) { d.state = 2; d.since = 0; d.lpa0 = d.potLpa; }
+        if ((d.charged as number) >= s.doublerChargeL - 0.5 || this.lw.vol < 1) { d.state = 2; d.since = 0; d.lpa0 = d.potLpa; }
         break;
       }
       case 2: {
@@ -396,7 +454,7 @@ export class DistilleryModel {
     d.safeTemp += ((d.flow > 0 ? cw + 2 : cw) - d.safeTemp) * Math.min(1, dt / 90);
   }
 
-  _filling(dt) {
+  _filling(dt: number): void {
     const f = this.fill;
     const s = this.settings();
     const L = s.barrelGal * L_PER_GAL;
@@ -430,11 +488,11 @@ export class DistilleryModel {
     }
   }
 
-  _warehouse(dt) {
+  _warehouse(dt: number): void {
     const w = this.wh;
     const s = this.settings();
     const c = this.clock();
-    const doy = (c - Date.UTC(c.getUTCFullYear(), 0, 1)) / 86400e3;
+    const doy = (c.getTime() - Date.UTC(c.getUTCFullYear(), 0, 1)) / 86400e3;
     const hour = c.getUTCHours() + c.getUTCMinutes() / 60;
     /* Kentucky rickhouse: seasonal swing (metal-clad, unheated) plus a small daily swing */
     w.temp = 14 + 12 * Math.sin(2 * Math.PI * (doy - 110) / 365) + 2.5 * Math.sin(2 * Math.PI * (hour - 9) / 24);
@@ -444,7 +502,7 @@ export class DistilleryModel {
     w.avg += dt / YEAR_S; w.oldest += dt / YEAR_S;
   }
 
-  _dumpBarrel() {
+  _dumpBarrel(): boolean {
     const w = this.wh;
     if (w.n < 1) { return false; }
     const pgPer = w.pg / w.n;
@@ -456,12 +514,12 @@ export class DistilleryModel {
     return true;
   }
 
-  _bottling(dt) {
+  _bottling(dt: number): void {
     const b = this.bt;
     const s = this.settings();
     /* the day's bottling schedule: dumpBarrelsPerDay barrels (fewer than the house fills, so inventory grows as a
        maturing bourbon house's does); once they are dumped and the tank is bottled out, the line is done for the day */
-    const quota = Math.max(0, +(s.dumpBarrelsPerDay ?? 60));
+    const quota = Math.max(0, s.dumpBarrelsPerDay);
     const dayDone = this.wh.dumpedToday >= quota && b.dump < 50;
     const planned = this.state === 'Production' && this.on('CMD_BottlingRun') && !dayDone;
     /* barrel dump keeps the reduced-spirit tank topped up: one barrel a minute below 25 % */
@@ -490,7 +548,7 @@ export class DistilleryModel {
   }
 
   /* ── outputs ── */
-  _w(id, v, force = false) {
+  _w(id: string, v: unknown, force = false): void {
     const tag = this.sim.tag(id);
     if (!tag) { return; }
     if (typeof v === 'number' && !Number.isInteger(v)) { const p = 10 ** (tag.decimals ?? 3); v = Math.round(v * p) / p; }
@@ -499,12 +557,12 @@ export class DistilleryModel {
     try { this.sim.write(id, v, 'model'); } catch { /* tag type changed */ }
   }
 
-  _publish(force) {
+  _publish(force: boolean): void {
     const now = this.sim.clock();
     if (!force && now - this._lastPub < 250) { return; }
     this._lastPub = now;
     if (now - this._hbAt >= 1000) { this._hbAt = now; this.hb = (this.hb + 1) & 0xFFFF; }
-    const w = (id, v) => this._w(id, v);
+    const w = (id: string, v: unknown) => this._w(id, v);
     const n = this.noise.bind(this);
     const s = this.settings();
 
@@ -534,7 +592,7 @@ export class DistilleryModel {
     w('COOK_SteamFlow', c.steam); w('COOK_DestFV', c.state ? c.dest : 0); w('COOK_BatchesToday', c.today);
 
     /* fermenters */
-    let lead = null, activeN = 0, readyN = 0;
+    let lead: Fermenter | null = null, activeN = 0, readyN = 0;
     for (const f of this.fv) {
       const p = 'FV' + f.n + '_';
       const fermenting = f.state >= 2 && f.state <= 4;
@@ -545,7 +603,7 @@ export class DistilleryModel {
       if (f.state === 2 || f.state === 3) { activeN++; if (!lead || f.co2 > lead.co2) { lead = f; } }
       if (f.state === 0) { readyN++; }
     }
-    if (!lead) { lead = this.fv.filter(f => f.state === 4)[0] || this.fv[0]; }
+    if (!lead) { lead = (this.fv.filter(f => f.state === 4)[0] || this.fv[0]) as Fermenter; }
     w('FV_Lead', lead.n); w('FV_LeadState', lead.state); w('FV_LeadTemp', lead.temp); w('FV_LeadABV', lead.state >= 2 && lead.state <= 5 ? lead.abv : 0); w('FV_LeadSG', lead.state >= 1 ? lead.sg : 1.0);
     w('FV_LeadHours', lead.state >= 2 && lead.state <= 4 ? lead.hours : 0); w('FV_ActiveCount', activeN); w('FV_ReadyCount', readyN);
 
