@@ -1,8 +1,8 @@
 # s7-siemens: what the simulator implements
 
 A classic S7comm server (absolute addressing, the "PUT/GET" access path) for three CPU personas,
-plus the CPU's built-in OPC UA server on the 1500 and 1200 personas. Written in plain Node:
-`src/server/index.mjs` (framing and services), `src/s7/` (memory image, types, SZL),
+plus the CPU's built-in OPC UA server on the 1500 and 1200 personas. Written in plain Node (TypeScript):
+`src/server/index.ts` (framing and services), `src/s7/` (memory image, types, SZL),
 `src/opcua/` (node-opcua server). This file describes the behavior in the code; it is not a
 protocol reference. S7comm values are big-endian.
 

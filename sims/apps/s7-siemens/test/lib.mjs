@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 export async function start(preset, { settings } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 's7-'));

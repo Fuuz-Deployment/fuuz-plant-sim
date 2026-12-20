@@ -35,7 +35,7 @@ Fuuz package reads the 1516 at `opc.tcp://host.docker.internal:4941`.
 
 ### Run from source (for developers)
 
-Node.js 22 or later:
+Node.js 22.18 or later (it runs the TypeScript in `src/` directly; `npm run typecheck` in `sims/` type-checks it):
 
 ```
 npm ci
@@ -43,7 +43,7 @@ npm start                    # one PLC: the 1516, UI on 8080, S7comm on 102, OPC
 npm test
 ```
 
-`npm start` runs `src/launch.mjs`. Without `INSTANCES` it runs one PLC from the plain environment (`PRESET`,
+`npm start` runs `src/launch.ts`. Without `INSTANCES` it runs one PLC from the plain environment (`PRESET`,
 `UI_PORT`, `PROTOCOL_PORT`, `OPCUA_PORT`, …). To run both PLCs as the fuuz-sim app does, give it
 `install/sim.json`'s environment:
 
