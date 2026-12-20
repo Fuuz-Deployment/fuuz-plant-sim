@@ -285,10 +285,12 @@ jobs:
               '{message: $m, content: $c} + (if $s != "" then {sha: $s} else {} end)' > "$RUNNER_TEMP/put.json"
             gh api -X PUT "repos/$RELEASE_REPO/contents/$u" --input "$RUNNER_TEMP/put.json" --jq '"updated " + .content.path'
           }
-          # the .fuuz the manifest names (package.path): the marketplace's checks find only committed packages
+          # the .fuuz the manifest names (package.path): the marketplace's checks find only committed packages. It is
+          # the package of the simulator in package.from, in that simulator's folder (sims/apps/<from>/)
           pkg="$(jq -r '.package.path // empty' sims/install/dist/fuuz.marketplace.json)"
+          from="$(jq -r '.package.from // empty' sims/install/marketplace/fuuz.marketplace.json)"
           if [ -n "$pkg" ]; then
-            put "sims/install/packages/$pkg" "$pkg"
+            put "sims/apps/$from/$pkg" "$pkg"
             gh api "repos/$RELEASE_REPO/contents/" --jq '.[] | select(.type == "file" and (.name | endswith(".fuuz"))) | [.name, .sha] | @tsv' |
               while IFS=$'\t' read -r name sha; do
                 [ "$name" = "$pkg" ] && continue

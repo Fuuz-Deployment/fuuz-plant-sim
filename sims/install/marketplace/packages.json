@@ -1,5 +1,5 @@
 {
-  "$comment": "One Fuuz Marketplace listing per simulator Fuuz package (Part 2), in its own public repo Fuuz-Deployment/factory-pkg-<slug>; the simulator itself (Part 1) is listed from its own repo, Fuuz-Deployment/factory-sim-<slug>. packages.mjs publishes each package whose install/packages/<package>@<version>.fuuz exists (the highest version).",
+  "$comment": "One Fuuz Marketplace listing per simulator Fuuz package (Part 2), in its own public repo Fuuz-Deployment/factory-pkg-<slug>; the simulator itself (Part 1) is listed from its own repo, Fuuz-Deployment/factory-sim-<slug>. packages.mjs publishes each package whose simulator has its package, apps/<sim>/<package>@<version>.fuuz (the version its install/sim.json names). One entry per simulator.",
   "packages": [
     {
       "sim": "ai-datacenter",
@@ -120,25 +120,6 @@
       "slug": "siemens-s7-opc-ua",
       "package": "Plant Sim Siemens S7 (OPC UA)",
       "title": "Siemens S7 PLCs (S7comm + OPC UA)"
-    },
-    {
-      "sim": "sap-ecc",
-      "slug": "sap-ecc",
-      "package": "Plant Sim SAP ECC",
-      "title": "SAP ECC 6.0"
-    },
-    {
-      "sim": "sap-s4hana",
-      "slug": "sap-s4hana",
-      "package": "Plant Sim SAP S-4HANA",
-      "title": "SAP S/4HANA"
-    },
-    {
-      "sim": "zpl-printer",
-      "slug": "zpl-printer",
-      "package": "Plant Sim Labels",
-      "title": "ZPL label printer",
-      "note": "Once per tenant, before you save a design: add the label fields and the Zpl render format with `setup.graphql` ([how](https://github.com/Fuuz-Deployment/fuuz-plant-sim/blob/main/sims/fuuz/labels/README.md)). A tenant with the MES Label Designer already has most of them."
     },
     {
       "sim": "historian",

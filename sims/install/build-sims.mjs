@@ -304,8 +304,8 @@ function buildTime() {
 function packageOf(id, d) {
   if (!d.fuuz?.package) { return null; }
   const name = `${d.fuuz.package}@${d.fuuz.packageVersion}.fuuz`;
-  const file = [path.join(SIMS, 'apps', id, name), path.join(SIMS, 'install', 'packages', name)].find(f => fs.existsSync(f));
-  if (!file) { log(`warning: ${id}: no "${name}" in apps/${id} or install/packages`); return null; }
+  const file = path.join(SIMS, 'apps', id, name);            // its one home (install/fuuz-packages.mjs)
+  if (!fs.existsSync(file)) { log(`warning: ${id}: no "${name}" in apps/${id}`); return null; }
   checkPackage(file, d.fuuz.packageVersion);
   return file;
 }

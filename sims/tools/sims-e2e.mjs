@@ -333,13 +333,14 @@ function loadSim(sim, src) {
   let pkgFile = null;
   if (simJson.fuuz?.package) {
     const name = `${simJson.fuuz.package}@${simJson.fuuz.packageVersion}.fuuz`;
-    /* a release folder carries no .fuuz: its app folder's, as from the checkout */
-    for (const p of [path.join(src.dir, name), ...(src.from === 'built' ? [path.join(SIMS, 'apps', sim.app, name)] : []), path.join(SIMS, 'install', 'packages', name)]) { if (fs.existsSync(p)) { pkgFile = p; break; } }
+    /* the package's one home is its app folder (sims/apps/<id>/); a release folder carries no .fuuz, so a built one
+       reads its app folder's, as from the checkout; a simulator still in its own repo has it at that repo's root */
+    for (const p of [path.join(src.dir, name), ...(sim.app ? [path.join(SIMS, 'apps', sim.app, name)] : [])]) { if (fs.existsSync(p)) { pkgFile = p; break; } }
   }
   const pkg = pkgFile ? readPackage(pkgFile) : null;
   const env = { ...(simJson.env || {}), UI_PORT: String(simJson.ui) };
   const plan = planFor({ cfg: sim, simJson, pkg, env });
-  return { simJson, pkgJson, pkgFile, pkgWhere: pkgFile ? (pkgFile.startsWith(src.dir) || (sim.app && pkgFile.startsWith(path.join(SIMS, 'apps', sim.app))) ? (sim.app ? sim.repo : 'repo root') : 'fuuz-plant-sim install/packages') : 'none', env, plan, cmd: startCommand(pkgJson) };
+  return { simJson, pkgJson, pkgFile, pkgWhere: pkgFile ? (sim.app ? sim.repo : 'repo root') : 'none', env, plan, cmd: startCommand(pkgJson) };
 }
 
 const canConnect = (host, port, ms = 1500) => new Promise(res => {

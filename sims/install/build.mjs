@@ -25,6 +25,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appPackage, packageProblems } from './fuuz-packages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, 'dist');
@@ -77,16 +78,14 @@ const readme = fs.readFileSync(path.join(market, 'README.md'), 'utf8');
 for (const s of sims) { if (!readme.includes(`\`${s.id}\``)) { throw new Error(`install/marketplace/README.md: ${s.id} is not in the simulator table`); } }
 for (const b of bundles) { if (!readme.includes(`\`${b.id}\``)) { throw new Error(`install/marketplace/README.md: bundle ${b.id} is not in the bundle table`); } }
 fs.writeFileSync(path.join(out, 'README.md'), readme.replace(RELEASE_URL, baseUrl).split('https://github.com/Fuuz-Deployment/factory-simulation-suite/').join(`https://github.com/${repo}/`));
-/* package.from names the simulator whose Fuuz package (Part 2, install/packages, the highest version) the listing's
-   checks read: the marketplace finds only a .fuuz committed to the repo (package.path), so the release workflow commits
-   that file next to the manifest */
+/* package.from names the simulator whose Fuuz package (Part 2, apps/<from>/<package>@<version>.fuuz, the version its
+   sim.json names) the listing's checks read: the marketplace finds only a .fuuz committed to the repo (package.path), so
+   the release workflow commits apps/<from>/<package.path> next to the manifest, under the same name */
+{ const problems = packageProblems(); if (problems.length) { throw new Error(`Fuuz packages (one per app, apps/<id>/<package>@<version>.fuuz):\n  ${problems.join('\n  ')}`); } }
 if (manifest.package?.from) {
-  const entry = JSON.parse(fs.readFileSync(path.join(market, 'packages.json'), 'utf8')).packages.find(p => p.sim === manifest.package.from);
-  const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; };
-  const versions = entry ? fs.readdirSync(path.join(here, 'packages')).map(f => f.startsWith(`${entry.package}@`) && f.endsWith('.fuuz') ? f.slice(entry.package.length + 1, -5) : null)
-    .filter(v => /^\d+\.\d+\.\d+$/.test(v || '')).sort(cmp) : [];
-  if (!versions.length) { throw new Error(`install/marketplace/fuuz.marketplace.json: package.from ${manifest.package.from} has no Fuuz package in install/packages`); }
-  manifest.package = { path: `${entry.package}@${versions.at(-1)}.fuuz` };
+  const entry = appPackage(manifest.package.from);
+  if (!entry || !fs.existsSync(entry.file)) { throw new Error(`install/marketplace/fuuz.marketplace.json: package.from ${manifest.package.from} has no Fuuz package in apps/${manifest.package.from}`); }
+  manifest.package = { path: entry.name };
 }
 fs.writeFileSync(path.join(out, 'fuuz.marketplace.json'), JSON.stringify(manifest, null, 2) + '\n');
 /* the shared gateway stack: its console image follows SIMS_IMAGE_REGISTRY and SIMS_IMAGE_TAG */

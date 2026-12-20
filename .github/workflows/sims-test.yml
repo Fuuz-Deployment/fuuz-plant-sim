@@ -69,6 +69,8 @@ jobs:
         run: npm run test:apps
       - name: Plant Sim Labels app
         run: npm run test:labels
+      - name: Every simulator package carries the same shared flows (one package per app)
+        run: npm run check:shared-flows
       - name: Fuuz package and release builders
         run: npm run check:builders
       - name: Tests leave the working tree clean

@@ -53,7 +53,7 @@ environment its `install/sim.json` lists (`env`), the way the fuuz-sim app does.
 - **install**: the simulator from `apps/<id>` of this checkout (a `{ repo, ref }` entry in `tools/sims-e2e.json`: that
   branch copied into a work folder with `git archive` or the GitHub tarball, and `npm ci`-ed), then started as
   the fuuz-sim app starts it: `node <start script>` with `install/sim.json`'s `env`, `UI_PORT` and `STATE_FILE` in a fresh data folder. Its health answers 200 and every port in `ports` listens.
-- **test**: every device in its Fuuz package (the repo root's `<package>@<version>.fuuz`, else `install/packages`),
+- **test**: every device in its Fuuz package (`<package>@<version>.fuuz` in its app folder, `apps/<id>/`),
   reached from a container set up like the shared gateway (`plant-floor`, the gateway's DNS and `extra_hosts`), the way
   the gateway's driver reaches it: OPC UA (the device's security, endpoint checked, every subscribed node read twice),
   Modbus TCP (every subscribed block), EtherNet/IP (every subscribed tag with pycomm3 and pylogix), MQTT (a message
