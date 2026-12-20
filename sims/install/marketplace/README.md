@@ -11,16 +11,17 @@ device gateway, which you pair once.
 
 ## How it works
 
-The simulators run on your computer in the **fuuz-sim** app (Windows, macOS, Linux): a setup wizard, a dashboard to
-turn each simulator on and off, and an MCP server. This listing provides the two shared services that run in Docker
-next to them: the Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker.
+The simulators run on your computer in the **fuuz-sim** app, Fuuz Kojo (Windows, macOS, Linux): a dashboard to
+install simulators and turn each one on and off, and an MCP server. This listing's release carries the app, every
+simulator (one archive each, listed in `sims.json`, installed by the app) and the two shared services that run in
+Docker next to them: the Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker.
 
 Three kinds of Fuuz Marketplace listing work together:
 
 | Listing | What it is | Where it runs |
 |---|---|---|
-| **Factory Simulation Suite** (this one) | The shared Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker. You set it up once; it carries no simulators of its own | Docker on your computer |
-| **Part 1: a simulator**, e.g. [Factory Sim OPC UA Food Plant](https://marketplace.fuuz.com/apps/factory-sim-opc-ua-food-plant) | One machine or business system, from its own repo and release (`Fuuz-Deployment/factory-sim-<name>`) | your computer, in the fuuz-sim app |
+| **Factory Simulation Suite** (this one) | The fuuz-sim app, every simulator, the shared Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker, in one release | the app and the simulators on your computer; the gateway and broker in Docker |
+| **Part 1: a simulator**, e.g. [Factory Sim OPC UA Food Plant](https://marketplace.fuuz.com/apps/factory-sim-opc-ua-food-plant) | One machine or business system: what it is and how to use it. It ships in the suite's release | your computer, in the fuuz-sim app |
 | **Part 2: its Fuuz package**, e.g. [Factory Sim OPC UA Food Plant Package](https://marketplace.fuuz.com/apps/factory-pkg-opc-ua-food-plant) | The devices, subscriptions, flows and live dashboard for that simulator, bound to `sims-gateway` (`Fuuz-Deployment/factory-pkg-<name>`) | your Fuuz tenant |
 
 1. The simulators listen on your computer's own ports. The gateway, in Docker, reaches them at
@@ -29,9 +30,10 @@ Three kinds of Fuuz Marketplace listing work together:
    the packages' MQTT devices reach the same broker from the gateway as `mqtt-broker:1883`.
 3. You pair the gateway with your tenant once, then install each simulator's Fuuz package (Part 2) into that tenant
    from the marketplace. Its dashboard goes live straight away.
-4. Every simulator and every package has its own version and updates on its own.
+4. Every simulator and every package has its own version. A suite release ships the current version of every
+   simulator; the app updates the ones you installed.
 
-Historian, SAP ECC, SAP S/4HANA, the ZPL label printer and SAP Gateway OData have their own repos and releases but no
+Historian, SAP ECC, SAP S/4HANA, the ZPL label printer and SAP Gateway OData ship in the suite's release too but have no
 listings yet, because their Fuuz packages are still being built.
 
 ## Why use them
@@ -48,8 +50,9 @@ listings yet, because their Fuuz packages are still being built.
 
 ## Install
 
-**The simulators:** the fuuz-sim installer (Factory Simulation Suite) for Windows, macOS and Linux runs them: pick
-the simulators you want in the setup wizard and turn them on in the dashboard. The installer is not released yet.
+**The simulators:** the fuuz-sim app (Fuuz Kojo) for Windows, macOS and Linux, `fuuz-sim-<os>-<arch>` in the suite's
+release, installs and runs them: pick the simulators (or a bundle) in its dashboard and turn them on. Each simulator
+is `sim-<id>-<version>.tar.gz` in the same release, listed in `sims.json`.
 
 **The gateway and the broker** run in Docker (Docker Desktop on Windows and macOS, Docker Engine or Docker Desktop on
 Linux; OrbStack, Colima and Rancher Desktop work too). Each is one compose file in the suite's release:

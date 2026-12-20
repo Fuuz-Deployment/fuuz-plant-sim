@@ -1,20 +1,57 @@
-# The suite's release: the shared gateway and broker, and the listings
+# The suite's release: every simulator, the fuuz-sim app, the shared gateway and broker, and the listings
 
-The simulators run on the user's computer in the **fuuz-sim** app (Windows, macOS, Linux): a setup wizard to pick
-simulators or a bundle, a dashboard to turn each one on and off, and an MCP server. The fuuz-sim installer (Factory
-Simulation Suite) is not released yet. Each simulator is released from its own repo (`Fuuz-Deployment/factory-sim-<name>`)
-and describes itself in its `install/sim.json` (schema: the SDK's `sim.schema.json`): its ports, the environment the app
-starts it with, its bundles and its Fuuz package.
-
-What this folder releases are the two shared services that stay in Docker next to the simulators, and the suite's
-marketplace pages:
+The simulators run on the user's computer in the **fuuz-sim** app, Fuuz Kojo (Windows, macOS, Linux): a dashboard to
+install simulators or a bundle and turn each one on and off, and an MCP server. One release carries all of it: every
+simulator in `../apps/<id>`, built here (the `Fuuz-Deployment/factory-sim-*` repos each one used to be released from
+are retired), the app for each OS, and the two shared services that stay in Docker. Each simulator describes itself in
+its `install/sim.json` (schema: the SDK's `sim.schema.json`): its ports, the environment the app starts it with, its
+bundles and its Fuuz package.
 
 | Release file | |
 |---|---|
+| `sim-<id>-<version>.tar.gz` | one simulator, ready to run (`build-sims.mjs`, below): one folder `<id>/` with `install/sim.json`, `install/release.json`, `package.json` (`start` = `node dist/….js`), `dist/` (compiled JavaScript), its runtime files (presets, data, …) and its production `node_modules`. One archive for every OS (native code only as prebuilds for every OS, below). `<version>` is the app's `package.json` version |
+| `sims.json` | the listing the app installs from: every simulator's id, title, version, ports, env, Fuuz package, start file, archive, URL, size and SHA-256 |
+| `fuuz-sim-win-x64.exe`, `fuuz-sim-darwin-arm64`, `fuuz-sim-darwin-x64`, `fuuz-sim-linux-x64`, `fuuz-sim-linux-arm64` | the fuuz-sim app (Fuuz Kojo), from `../../binary` (`binary/build.mjs`) |
 | `gateway.compose.yml` | the shared Fuuz device gateway stack (`../gateway/install/docker-compose.yml`) |
 | `broker.compose.yml` | the shared plant-floor MQTT broker (`../broker/install/docker-compose.yml`) |
 | `README.md`, `fuuz.marketplace.json` | the public repo's front page and its Fuuz Marketplace manifest (`marketplace/`) |
 | `SHA256SUMS` | every file above, for `sha256sum -c` / `shasum -a 256 -c` |
+
+## The simulators in the release
+
+`node install/build-sims.mjs` (from `sims/`, after `npm ci`; `npm run build:sims`) builds every simulator of
+`../sources.json` into `install/dist`:
+
+1. checks each `install/sim.json` and the Fuuz package it names, with the rules fuuz-sim-build used in each repo
+   (`../core/tools/sim-descriptor.mjs`);
+2. compiles `core/src` and every `apps/<id>/src` with `tsc -p tsconfig.build.json` (the checkout's own settings, plus
+   emit): `src/x.ts` becomes `dist/x.js` at the same depth, so every `import.meta.url` path (`../package.json`,
+   `presets/`, `../proto`, the SDK's `../../ui/dist`) still holds, and relative `./x.ts` imports become `./x.js`;
+3. writes each release folder: the app's runtime files, `dist/`, `install/sim.json`, `install/release.json` and a
+   release `package.json` (`start`/`main` → `dist`, workspace dependencies at their versions, no dev dependencies);
+4. copies its production dependencies from the workspace's `node_modules` (the versions `package-lock.json` installed),
+   placed as npm would so that every package finds the same instance it finds in the workspace (checked). Workspace
+   packages go in as their builds: `@fuuz-sims/sdk`, `@fuuz-sims/ui` (the config UI build, next to the SDK) and any
+   app another app imports (`enip-cheese` → `@fuuz-sims/enip-logix`). Their release `package.json` maps
+   `"./src/*.ts": "./dist/*.js"`, so a deep import such as `@fuuz-sims/enip-logix/src/server/index.ts` loads the
+   JavaScript; the checkout's `package.json` files are not changed. Dependencies' own `*.ts`, `*.d.ts` and `*.map`
+   are left out (Node never loads them);
+5. refuses native code (`binding.gyp`, `*.node`, install scripts, OS- or CPU-specific packages) unless the package
+   carries Node-API prebuilds for every OS and CPU the app is built for (win32-x64, darwin-x64, darwin-arm64, linux-x64,
+   linux-arm64), which node-gyp-build loads with no install step: today only `@serialport/bindings-cpp`, which
+   `modbus-serial` (the distillery and the FANUC robot) pulls in. It also refuses any TypeScript left in `dist/`. It then packs `sim-<id>-<version>.tar.gz` (`sims-archive.mjs`: ustar + gzip, files and folders only, read by
+   `tar -xzf` everywhere and by its `extractTarGz`) and `sims.json`.
+
+`--only <id,...>` builds some, `--folders <dir>` keeps the unpacked folders (`node tools/sims-e2e.mjs --built <dir>`
+runs its end-to-end reads against them), `--suite-version` fills in the release URLs. `npm run test:release` builds
+them all and starts four from their archives in a folder outside the repo with plain `node`.
+
+**How the fuuz-sim app installs one.** Read `sims.json` (`https://github.com/<repo>/releases/latest/download/sims.json`,
+or `/releases/download/v<suite>/sims.json`), download the entry's `url`, check its `sha256`, unpack it into
+`<home>/sims/` (it holds one folder, `<folder>` = the id; unpack to a temporary folder next to it and rename, replacing
+the old one on an upgrade) and start it as today: `fuuz-sim <start[0]>` in the folder with `env`, `UI_PORT` and
+`STATE_FILE` (its data stays in `<home>/sim-data/<id>`, so an upgrade or a reinstall keeps it). `install/release.json`
+says which release a folder came from; removing a simulator is deleting its folder.
 
 ## Start the gateway and the broker
 
@@ -106,17 +143,18 @@ is cut.
 
 | File | |
 |---|---|
-| `build.mjs` | `node install/build.mjs` → `install/dist/`: `gateway.compose.yml`, `broker.compose.yml`, the public README and marketplace manifest, `SHA256SUMS`. Checks every simulator (`../sources.json`) and bundle is in the README's tables and that the gateway image stays `:latest`. `--images` lists what the release builds (the gateway console). `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
+| `build.mjs` | `node install/build.mjs` → `install/dist/`: `gateway.compose.yml`, `broker.compose.yml`, the public README and marketplace manifest, `SHA256SUMS`. Checks every simulator (`../sources.json`) and bundle is in the README's tables and that the gateway image stays `:latest`. `--images` lists what the release builds (the gateway console); `--sums` writes `SHA256SUMS` again over everything in `dist/` (after the simulators and the app are added). `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
+| `build-sims.mjs`, `sims-archive.mjs` | every simulator as the release ships it (above); `test/` its test, `test/lib.mjs <folder>...` starts built folders as the app does |
 | `bundles.json` | the bundles the fuuz-sim setup wizard offers (titles and descriptions); each simulator's `sim.json` names the bundles it is in |
 | `packages/` | the simulators' Fuuz package exports (`<name>@<version>.fuuz`, built for `sims-gateway`): `marketplace/packages.mjs` publishes each to its own `factory-pkg-<slug>` listing repo (Part 2) |
 | `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `factory-simulation-suite`, Edge); the release workflow commits both to the public repo before it creates the release. Also `listing.json` + `images/` (the suite's whole listing page). `marketplace/packages.mjs` writes one listing per Fuuz package into `install/listings/` (README, manifest, listing, banner from `marketplace/banners/<sim>.png`); the release workflow publishes each to its own public repo `Fuuz-Deployment/factory-pkg-<package>` with a plain `vX.Y.Z` tag per package version |
 
 ## Adding a simulator
 
-Start a repo `Fuuz-Deployment/factory-sim-<name>` from the SDK's template (`factory-sim-sdk`), release it (`vX.Y.Z`),
-list it on the Fuuz Marketplace (the listing id is the repo name) and approve the version. Then, here:
+Start it in `../apps/<id>` from `../apps/_template` (add it to `../package.json`'s workspaces), with its
+`install/sim.json`. Then, here:
 
-1. Add it to `../sources.json` (repo, tag, title, short).
+1. Add it to `../sources.json` (title, short); the next release builds and ships it.
 2. Add a row for it to the table in `marketplace/README.md`.
 3. If it has a Fuuz package, add it to `marketplace/packages.json` with its export in `packages/` and a 1600 x 900
    banner `marketplace/banners/<sim>.png`, and create its public repo `Fuuz-Deployment/factory-pkg-<slug>`.
@@ -129,10 +167,13 @@ list it on the Fuuz Marketplace (the listing id is the repo name) and approve th
 git tag sims-installer-v1.0.0 && git push origin sims-installer-v1.0.0
 ```
 
-It builds the gateway console image (`build.mjs --images`) for linux/amd64 and linux/arm64, tags it `<version>`,
-`<major.minor>` and `latest`, runs `build.mjs` with the gateway compose pinned to that version, and creates release
-`v<version>` in the public repo with the files. It also commits the public repo's README, manifest and listing, and
-publishes each Fuuz package's listing repo.
+It builds every simulator (`build-sims.mjs`), the fuuz-sim app for each OS (`binary/build.mjs pack`, then `exe
+--target` per target: Windows on Windows, both macOS targets on a Mac, both Linux targets on Linux), and the gateway
+console image (`build.mjs --images`) for linux/amd64 and linux/arm64, tagged `<version>`, `<major.minor>` and `latest`.
+It then runs `build.mjs` with the gateway compose pinned to that version, adds the simulators and the executables,
+checks every archive against `sims.json`, writes `SHA256SUMS` over everything and creates release `v<version>` in the
+public repo with the files. It also commits the public repo's README, manifest and listing, and publishes each Fuuz
+package's listing repo. `binary/` must be in the released commit.
 
 Before anything is published the workflow checks that the commit is on `main`, runs the `sims tests` workflow on it,
 and refuses a version that is already published (a manual run with **replace** overwrites one on purpose). A version

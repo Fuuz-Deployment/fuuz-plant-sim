@@ -1,12 +1,18 @@
-# Publishes the Factory Simulation Suite's shared Docker services: the gateway console image (linux/amd64 and
-# linux/arm64, so Apple-silicon Macs run it natively), then gateway.compose.yml and broker.compose.yml as a release of
-# the public suite repo, its README, marketplace manifest and listing, and each Fuuz package's marketplace repo. The
-# simulators are not in it: they run on the user's computer in the fuuz-sim app, each released from its own repo. The
-# Fuuz gateway image itself is Fuuz's own (:latest).
+# Publishes the Factory Simulation Suite (the Fuuz Kojo release) as one release of the public suite repo:
+#   - every simulator in sims/apps, built as compiled JavaScript with its production node_modules
+#     (sims/install/build-sims.mjs): sim-<id>-<version>.tar.gz each, and sims.json, the listing the fuuz-sim app
+#     installs from. One archive serves every OS (native code only as prebuilds for every OS: build-sims.mjs checks)
+#   - the fuuz-sim app (Fuuz Kojo) for each OS, from binary/ (binary/build.mjs, called as it is): fuuz-sim-<target>
+#   - the shared Docker services: the gateway console image (linux/amd64 and linux/arm64, so Apple-silicon Macs run
+#     it natively), gateway.compose.yml and broker.compose.yml
+#   - SHA256SUMS over all of it
+# and commits the public repo's README, marketplace manifest and listing, and each Fuuz package's marketplace repo
+# (the .fuuz files and their URLs are unchanged). The retired factory-sim-* repos are not used. The Fuuz gateway image
+# itself is Fuuz's own (:latest).
 #
 #   git tag sims-installer-v1.0.0 && git push origin sims-installer-v1.0.0   (the tag keeps its old name; 1.0.0 is the first without installers)
 #
-# or run it by hand (Actions → sims release (gateway, broker, listings) → Run workflow) with a version.
+# or run it by hand (Actions → sims release (simulators, fuuz-sim, gateway, broker, listings) → Run workflow) with a version.
 #
 # Where it publishes is set in the repository's Actions variables, so moving to Fuuz-Marketplace is a
 # settings change (plus the defaults in sims/install/build.mjs):
@@ -31,7 +37,7 @@
 #   - the version is not published yet, unless the run sets `replace` (a manual run only): a published version's files
 #     and image tags are otherwise never overwritten
 # Third-party actions are pinned to a commit (the tag is in the comment); update them deliberately.
-name: sims release (gateway, broker, listings)
+name: sims release (simulators, fuuz-sim, gateway, broker, listings)
 
 on:
   push:
@@ -101,6 +107,73 @@ jobs:
     needs: plan
     uses: ./.github/workflows/sims-test.yml
 
+  # every simulator from sims/apps, as the fuuz-sim app installs it
+  sims:
+    needs: [plan, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: sims
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sims/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:ui
+      - name: Build the simulators (compiled JavaScript, production node_modules, sims.json)
+        env:
+          SIMS_RELEASE_REPO: ${{ env.RELEASE_REPO }}
+        run: node install/build-sims.mjs --out "$RUNNER_TEMP/sims" --suite-version "${{ needs.plan.outputs.version }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sims
+          path: ${{ runner.temp }}/sims/
+          if-no-files-found: error
+          retention-days: 7
+
+  # the fuuz-sim app (Fuuz Kojo), one executable per OS, from binary/ with its own build (binary/build.mjs, unchanged).
+  # macOS executables must be built on a Mac (codesign); the other targets of a runner's OS are made from the same
+  # pack with the official Node binary of the same version (binary/build.mjs downloads and checks it).
+  app:
+    needs: [plan, tests]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: windows-latest, targets: 'win-x64' }
+          - { os: macos-latest, targets: 'darwin-arm64 darwin-x64' }
+          - { os: ubuntu-latest, targets: 'linux-x64 linux-arm64' }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22      # the app's Node: every simulator runs on it (fuuz-sim <script>)
+      - name: binary/ is in this commit
+        shell: bash
+        run: |
+          test -f binary/build.mjs || { echo "::error::binary/build.mjs is not in $GITHUB_SHA. The release ships the fuuz-sim app, so binary/ must be merged first"; exit 1; }
+      - name: npm ci for the app's parts (binary, sim, contracts, ui)
+        shell: bash
+        run: for d in binary sim contracts ui; do (cd "$d" && npm ci --no-audit --no-fund); done
+      - name: Build fuuz-sim
+        shell: bash
+        run: |
+          node binary/build.mjs pack
+          for t in ${{ matrix.targets }}; do node binary/build.mjs exe --target "$t"; done
+          ls -l binary/dist/fuuz-sim-*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-${{ runner.os }}
+          path: binary/dist/fuuz-sim-*
+          if-no-files-found: error
+          retention-days: 7
+
   image:
     needs: [plan, tests]
     runs-on: ubuntu-latest
@@ -151,7 +224,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
   release:
-    needs: [plan, image]
+    needs: [plan, image, sims, app]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -163,6 +236,24 @@ jobs:
           SIMS_RELEASE_REPO: ${{ env.RELEASE_REPO }}
           SIMS_IMAGE_TAG: ${{ needs.plan.outputs.version }}
         run: SIMS_IMAGE_REGISTRY="ghcr.io/${IMAGE_OWNER,,}" node sims/install/build.mjs
+      # the simulators (sim-<id>-<version>.tar.gz, sims.json) and the fuuz-sim executables, next to the compose files
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sims
+          path: sims/install/dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: app-*
+          merge-multiple: true
+          path: sims/install/dist
+      - name: Every simulator in sims.json is here, with its checksum; SHA256SUMS over every file
+        working-directory: sims/install/dist
+        run: |
+          jq -r '.sims[] | "\(.sha256)  \(.archive)"' sims.json | sha256sum -c -
+          [ "$(jq '.sims | length' sims.json)" = "$(node ../build.mjs --list | jq length)" ] || { echo "::error::sims.json does not list every simulator"; exit 1; }
+          for t in win-x64.exe darwin-arm64 darwin-x64 linux-x64 linux-arm64; do test -f "fuuz-sim-$t" || { echo "::error::fuuz-sim-$t is missing"; exit 1; }; done
+          node ../build.mjs --sums
+          ls -l
       # users pull without signing in: a new ghcr.io package starts private, and the release must not go out before
       # every image it names can be pulled anonymously (this job never logs in to ghcr.io)
       - name: Every image the compose files name can be pulled without signing in
@@ -217,7 +308,7 @@ jobs:
         run: |
           tag="v$V"
           flags=(); [ "$PRERELEASE" = true ] && flags+=(--prerelease)
-          notes="The shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml), in Docker, for the simulators that run in the fuuz-sim app. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
+          notes="Fuuz Kojo (the fuuz-sim app, fuuz-sim-<os>-<arch>), every simulator it installs (sim-<id>-<version>.tar.gz, listed in sims.json), and the shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml) in Docker. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
           if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
           else

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /*
  * build.mjs: the suite's release assets, in dist/ (attached to a GitHub release of the public repo,
- * Fuuz-Deployment/factory-simulation-suite). The release workflow (.github/workflows/sims-installer-release.yml) runs this.
- * The simulators are not in it: they run on the user's computer in the fuuz-sim app, each from its own repo's release.
+ * Fuuz-Deployment/factory-simulation-suite). The release workflow (.github/workflows/sims-installer-release.yml) runs this
+ * first; build-sims.mjs then adds every simulator (sim-<id>-<version>.tar.gz and the listing sims.json), the workflow
+ * adds the fuuz-sim app (Fuuz Kojo) for each OS, and `build.mjs --sums` writes SHA256SUMS over all of it.
  *
  *   gateway.compose.yml                           the shared Fuuz device gateway stack (gateway/install), in Docker
  *   broker.compose.yml                            the shared plant-floor MQTT broker (broker/install), in Docker
@@ -10,6 +11,7 @@
  *                                                 (install/marketplace; the release workflow commits them there)
  *   SHA256SUMS                                    every file above, for `sha256sum -c` / `shasum -a 256 -c`
  *
+ *   node install/build.mjs --sums     only SHA256SUMS, again, over every file now in dist/ (after the simulators and apps)
  *   node install/build.mjs            (from sims/)
  *   node install/build.mjs --list     the simulator ids (sources.json), as JSON
  *   node install/build.mjs --images   the images the release builds, as JSON [{ name, dockerfile }] (paths from sims/)
@@ -27,21 +29,32 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, 'dist');
 
-/* The simulators (sources.json: id -> repo, tag, title, short) are only checked here and listed in the suite's README:
-   each is released from its own repo and runs in the fuuz-sim app. */
+/* The simulators (sources.json: id -> title, short) are checked here and listed in the suite's README; build-sims.mjs
+   builds each one from apps/<id> into this same release. */
 const sources = JSON.parse(fs.readFileSync(path.join(here, '..', 'sources.json'), 'utf8')).sims;
 const sims = Object.entries(sources).map(([id, s]) => ({ id, ...s })).sort((a, b) => a.id.localeCompare(b.id));
 for (const s of sims) {
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.id) || !/^factory-sim-[a-z0-9-]+$/.test(s.repo || '') || !/^v\d+\.\d+\.\d+$/.test(s.tag || '')) { throw new Error(`sources.json ${s.id}: id, repo factory-sim-<name> and a vX.Y.Z tag`); }
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.id)) { throw new Error(`sources.json ${s.id}: the id is lowercase letters, digits and -`); }
+  if (s.repo !== undefined || s.tag !== undefined) { throw new Error(`sources.json ${s.id}: no repo or tag (the simulators are released with the suite, from apps/<id>)`); }
   if (typeof s.title !== 'string' || !s.title || /[|'"\\$`]/.test(s.title) || !/^[A-Za-z0-9]+$/.test(s.short || '')) { throw new Error(`sources.json ${s.id}: title (no | ' " \\ $ or \`) and short (letters and digits)`); }
 }
-for (const k of ['short', 'repo']) {
+for (const k of ['short']) {
   const list = sims.map(s => s[k]), dup = list.filter((x, i) => list.indexOf(x) !== i);
   if (dup.length) { throw new Error(`sources.json: two simulators share ${k} ${[...new Set(dup)].join(', ')}`); }
 }
 if (process.argv.includes('--list')) { console.log(JSON.stringify(sims.map(s => s.id))); process.exit(0); }
 if (process.argv.includes('--images')) {
   console.log(JSON.stringify([{ name: 'gateway-console', dockerfile: 'gateway/console/Dockerfile' }]));
+  process.exit(0);
+}
+
+/* SHA256SUMS: every file of the release, in the format `sha256sum -c` and `shasum -a 256 -c` read */
+const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex');
+const writeSums = () => fs.writeFileSync(path.join(out, 'SHA256SUMS'), fs.readdirSync(out).filter(n => n !== 'SHA256SUMS' && fs.statSync(path.join(out, n)).isFile()).sort().map(n => `${sha256(n)}  ${n}`).join('\n') + '\n');
+if (process.argv.includes('--sums')) {
+  if (!fs.existsSync(path.join(out, 'README.md'))) { throw new Error(`${out}: run node install/build.mjs first`); }
+  writeSums();
+  console.log(`SHA256SUMS: ${fs.readdirSync(out).filter(n => n !== 'SHA256SUMS').length} files`);
   process.exit(0);
 }
 
@@ -86,7 +99,5 @@ gw = gw.replace(CONSOLE, `$1${process.env.SIMS_IMAGE_REGISTRY || ci[2]}/plant-si
 fs.writeFileSync(path.join(out, 'gateway.compose.yml'), gw);
 /* the shared MQTT broker, for the simulators with Needs = 'broker' */
 fs.copyFileSync(path.join(here, '..', 'broker', 'install', 'docker-compose.yml'), path.join(out, 'broker.compose.yml'));
-/* SHA256SUMS: every file of the release, in the format `sha256sum -c` and `shasum -a 256 -c` read */
-const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex');
-fs.writeFileSync(path.join(out, 'SHA256SUMS'), fs.readdirSync(out).filter(n => n !== 'SHA256SUMS').sort().map(n => `${sha256(n)}  ${n}`).join('\n') + '\n');
+writeSums();
 console.log(`dist (${baseUrl}): ${fs.readdirSync(out).join(', ')}`);
