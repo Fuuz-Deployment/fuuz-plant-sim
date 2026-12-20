@@ -1,0 +1,40 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "omron-nx",
+  "title": "Omron NX / NJ / CP2E (OPC UA + Modbus TCP)",
+  "ui": 7045,
+  "ports": [
+    7045,
+    5545,
+    4945,
+    7046,
+    5546
+  ],
+  "short": "Omron",
+  "needs": [],
+  "bundles": [
+    "process"
+  ],
+  "env": {
+    "INSTANCES": "nx102,cp2e",
+    "ADVERTISE_HOST": "localhost",
+    "NX102_PRESET": "omron-nx102-9000",
+    "NX102_MODBUS_PORT": "5545",
+    "NX102_OPCUA_PORT": "4945",
+    "NX102_OPCUA_ANONYMOUS": "true",
+    "NX102_OPCUA_ANONYMOUS_ROLE": "Administrator",
+    "CP2E_PRESET": "omron-cp2e-n30dt",
+    "CP2E_UI_PORT": "7046",
+    "CP2E_MODBUS_PORT": "5546"
+  },
+  "fuuz": {
+    "package": "Plant Sim Omron Flow Wrapper",
+    "packageVersion": "1.0.5",
+    "dashboardRoute": "/simsOmron/plantSimOmronFlowWrapperDashboard",
+    "devices": [
+      "simsOmronNx102Modbus",
+      "simsOmronNx102Opcua",
+      "simsOmronCp2eModbus"
+    ]
+  }
+}

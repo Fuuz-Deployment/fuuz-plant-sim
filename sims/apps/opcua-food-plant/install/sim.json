@@ -1,0 +1,32 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "opcua-food-plant",
+  "title": "Food plant (OPC UA)",
+  "ui": 7011,
+  "ports": [
+    7011,
+    4841
+  ],
+  "short": "FoodPlant",
+  "needs": [],
+  "bundles": [
+    "mes-developer",
+    "bootcamp-301",
+    "process",
+    "protocols"
+  ],
+  "env": {
+    "PRESET": "dairy-plant",
+    "PROTOCOL_PORT": "4841",
+    "ADVERTISE_HOST": "localhost",
+    "ADVERTISE_PORT": "4841"
+  },
+  "fuuz": {
+    "package": "Plant Sim OPC UA Food Plant",
+    "packageVersion": "1.3.6",
+    "dashboardRoute": "/simsFoodPlant/plantSimFoodPlantDashboard",
+    "devices": [
+      "simsFoodPlantOpcua"
+    ]
+  }
+}
