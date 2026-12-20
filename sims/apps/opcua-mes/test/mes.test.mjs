@@ -13,7 +13,7 @@ import {
   ClientSubscription, ClientMonitoredItem, TimestampsToReturn, constructEventFilter, coerceNodeId
 } from 'node-opcua';
 import net from 'node:net';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opcua-mes-'));
 const OPC_PORT = await new Promise((res, rej) => { const s = net.createServer().once('error', rej).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); }); });   /* a free port, so parallel test files never collide */

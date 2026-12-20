@@ -16,8 +16,8 @@ Protocol research and sources: [PROTOCOL.md](PROTOCOL.md). Acceptance against re
 
 ## Run
 ```
-npm ci                               # Node.js 22 or later
-node src/main.mjs                    # OPC UA opc.tcp://localhost:4840/UA/MES, UI http://localhost:8080
+npm ci                               # Node.js 22.18 or later (runs the TypeScript in src/ directly)
+node src/main.ts                     # OPC UA opc.tcp://localhost:4840/UA/MES, UI http://localhost:8080
 npm test                             # node-opcua client end to end (asyncua too, if Python has it)
 npm run preset                       # regenerate presets/mes-plant.json from tools/make-preset.mjs
 ```

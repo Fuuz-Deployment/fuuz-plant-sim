@@ -1,24 +1,26 @@
 {
-  "name": "factory-sim-opc-ua-mes",
-  "version": "2.0.0",
+  "name": "@fuuz-sims/opcua-mes",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "On-premise MES over OPC UA: ISA-95 Job Control (OPC 10031-4) in the Machinery Job Management layout, a flat variable mirror and a variable dispatch path.",
-  "main": "src/main.mjs",
+  "main": "src/main.ts",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
-    "start": "node src/main.mjs",
+    "start": "node src/main.ts",
     "test": "node --test --test-reporter=spec \"test/*.test.mjs\"",
     "preset": "node tools/make-preset.mjs"
   },
   "dependencies": {
-    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz",
+    "@fuuz-sims/sdk": "*",
+    "effect": "4.2.1",
     "node-opcua": "2.186.15"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Fuuz-Deployment/factory-sim-opc-ua-mes"
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/opcua-mes"
   }
 }

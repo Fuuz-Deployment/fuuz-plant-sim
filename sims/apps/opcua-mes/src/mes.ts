@@ -1,7 +1,7 @@
 /*
- * mes.mjs — the MES "engine": job orders, the ISA-95 Job Control state machine, work centers,
+ * mes.ts — the MES "engine": job orders, the ISA-95 Job Control state machine, work centers,
  * production, downtime, quality results, lot genealogy and OEE inputs. No OPC UA here: the
- * server (opcua.mjs) calls the commands below and renders what they return.
+ * server (opcua.ts) calls the commands below and renders what they return.
  *
  * States (OPC 10031-4 §3.4 in PROTOCOL.md): NotAllowedToStart 1, AllowedToStart 2, Running 3,
  * Interrupted 4 (Held 1 = constraint, Suspended 2 = Pause), Ended 5 (Completed 1, Closed 2),
@@ -13,12 +13,16 @@
  * mesNow() = start epoch + simulated ms, so durations stay consistent under time acceleration
  * (at timeFactor 1 it is real time).
  */
+import type { Rng } from '@fuuz-sims/sdk';
+import type { SavedJobs } from './schemas.ts';
 
-export const STATE = { NotAllowedToStart: 1, AllowedToStart: 2, Running: 3, Interrupted: 4, Ended: 5, Aborted: 6 };
-export const SUBSTATE = { Held: 1, Suspended: 2, Completed: 1, Closed: 2 };
+export const STATE = { NotAllowedToStart: 1, AllowedToStart: 2, Running: 3, Interrupted: 4, Ended: 5, Aborted: 6 } as const;
+export const SUBSTATE = { Held: 1, Suspended: 2, Completed: 1, Closed: 2 } as const;
+export type JobState = keyof typeof STATE;
+export type JobSub = keyof typeof SUBSTATE;
 
 /* ReturnStatus bits (Annex B.2, Table 95; 33+ are this simulator's own, documented in README) */
-const B = n => 2 ** n;
+const B = (n: number): number => 2 ** n;
 export const RS = {
   OK: B(0),
   UNKNOWN_ID: B(1),
@@ -29,68 +33,133 @@ export const RS = {
   MATERIAL_SHORTAGE: B(34),
   DATABASE_OFFLINE: B(35)
 };
-export const rsText = rs => {
+export const rsText = (rs: number): string => {
   if (rs === RS.OK) { return 'OK'; }
-  const names = { 1: 'Unknown Job Order ID', 3: 'Invalid Job Order Status', 4: 'Unable to accept Job Order', 32: 'Invalid request', 33: 'Unknown work center or material', 34: 'Material shortage', 35: 'Database offline' };
-  const out = [];
+  const names: Record<number, string> = { 1: 'Unknown Job Order ID', 3: 'Invalid Job Order Status', 4: 'Unable to accept Job Order', 32: 'Invalid request', 33: 'Unknown work center or material', 34: 'Material shortage', 35: 'Database offline' };
+  const out: string[] = [];
   for (const [b, t] of Object.entries(names)) { if (Math.floor(rs / B(+b)) % 2 === 1) { out.push(t); } }
   return out.join('; ') || 'Error';
 };
 
-const num = (v, d = 0) => (Number.isFinite(+v) && v !== '' && v !== null && v !== undefined ? +v : d);
+const num = (v: unknown, d = 0): number => (Number.isFinite(Number(v)) && v !== '' && v !== null && v !== undefined ? Number(v) : d);
+
+/* ── master data (settings, checked by validateSettings) ── */
+
+export interface WorkCenterCfg { id: string; name?: string; kind?: string; idealRatePerMin?: number | string; scrapRate?: number | string; items?: string[]; mtbfMin?: number | string; mttrMin?: number | string }
+export interface ItemCfg { id: string; description?: string; workMaster?: string; uom?: string; materialClass?: string }
+export interface MaterialCfg { materialDefinitionID: string; perUnit: number; uom?: string }
+export interface ShiftCfg { name: string; startHour: number; crew?: string }
+export interface MesConfig { workCenters: WorkCenterCfg[]; items: ItemCfg[]; materials: Record<string, MaterialCfg[]>; operators: string[]; shifts?: ShiftCfg[] | undefined }
+
+/* ── runtime objects ── */
+
+export type DateIn = string | number | Date;
+export interface JobParam { id?: unknown; ID?: unknown; value?: unknown }
+/* a normalized job order (from the ISA-95 structure or the JSON dispatch path) */
+export interface JobOrderInput {
+  jobOrderID?: unknown;
+  description?: string | undefined;
+  workMasterID?: string | undefined;
+  workCenter?: string | undefined;
+  item?: string | undefined;
+  quantity?: unknown;
+  uom?: string | undefined;
+  priority?: unknown;
+  startTime?: DateIn | undefined;
+  endTime?: DateIn | undefined;
+  parameters?: unknown;
+}
+export interface Consumed { materialDefinitionID: string; materialLotID: string; quantity: number; perUnit: number; uom: string | undefined }
+export interface QualityResult { id: string; value: number; uom: string; result: 'Pass' | 'Fail' }
+export interface Job {
+  id: string; description: string; item: string; workCenter: string; workMasterID: string; uom: string;
+  qtyPlanned: number; qtyGood: number; qtyScrap: number; priority: number;
+  scheduledStart: Date | null; scheduledEnd: Date | null; parameters: JobParam[];
+  state: JobState; sub: JobSub | null; actualStart: Date | null; actualEnd: Date | null; closeAt: number | null;
+  lotId: string | null; consumed: Consumed[]; quality: QualityResult[]; runS: number; downS: number; operator: string | null;
+  comments: string[]; source: string; storedAt: Date; seq: number;
+  _acc?: number;
+}
+export interface ShiftStats { plannedS: number; runS: number; downS: number; total: number; good: number }
+export interface WorkCenter extends WorkCenterCfg { state: 'Idle' | 'Running' | 'Down'; jobId: string | null; operator: string | null; downUntil: number; nextDownAt: number; shift: ShiftStats }
+export interface Shift extends ShiftCfg { startedAt: Date }
+export interface CmdResult { rs: number; text: string; job?: Job }
+export interface Oee { availability: number; performance: number; quality: number; oee: number; runS: number; downS: number }
+
+export type MesEventKind = 'stored' | 'state' | 'removed' | 'wc' | 'shift';
+export interface MesEventInfo { prev?: string; why?: string; wc?: string; state?: string; shift?: Shift }
+export interface MesOptions {
+  rng: Rng;
+  settings: () => Record<string, unknown>;
+  now: () => number;
+  startEpoch?: number;
+  onEvent?: (kind: MesEventKind, job: Job | null, info?: MesEventInfo) => void;
+}
+
+const isJob = (x: Job | CmdResult): x is Job => !('rs' in x);
 
 export class Mes {
+  cfg: MesConfig;
+  rng: Rng;
+  settings: () => Record<string, unknown>;
+  simNow: () => number;
+  startEpoch: number;
+  onEvent: (kind: MesEventKind, job: Job | null, info?: MesEventInfo) => void;
+  jobs = new Map<string, Job>();          /* id -> job, insertion order = storage order */
+  seq = 0;
+  lotSeq = 0;
+  wc: Map<string, WorkCenter>;
+  shift: Shift | null = null;
+  shortage = new Set<string>();            /* work center ids with a material shortage */
+  dbOffline = false;
+
   /*
    * cfg = { workCenters: [{ id, name, kind, idealRatePerMin, scrapRate, items: [itemIds], mtbfMin, mttrMin }],
    *         items: [{ id, description, workMaster, uom }], operators: [ids], shifts: [{ name, startHour, crew }],
    *         materials: { <itemId>: [{ materialDefinitionID, perUnit, uom }] } }
    * opts = { rng, settings: () => settings, now: () => simT seconds, startEpoch, onEvent(kind, job) }
    */
-  constructor(cfg, opts) {
+  constructor(cfg: MesConfig, opts: MesOptions) {
     this.cfg = cfg;
     this.rng = opts.rng;
     this.settings = opts.settings;
     this.simNow = opts.now;
     this.startEpoch = opts.startEpoch ?? Date.now();
     this.onEvent = opts.onEvent || (() => {});
-    this.jobs = new Map();                 /* id -> job, insertion order = storage order */
-    this.seq = 0;
-    this.lotSeq = 0;
-    this.wc = new Map(cfg.workCenters.map(w => [w.id, {
+    this.wc = new Map(cfg.workCenters.map((w): [string, WorkCenter] => [w.id, {
       ...w, state: 'Idle', jobId: null, operator: null, downUntil: 0, nextDownAt: 0,
       shift: { plannedS: 0, runS: 0, downS: 0, total: 0, good: 0 }
     }]));
-    this.shift = null;
-    this.shortage = new Set();             /* work center ids with a material shortage */
-    this.dbOffline = false;
     for (const w of this.wc.values()) { w.nextDownAt = this.simNow() + this._exp(num(w.mtbfMin, 45) * 60); }
     this._shiftCheck();
   }
 
-  mesNow() { return new Date(this.startEpoch + this.simNow() * 1000); }
-  _exp(mean) { return -Math.log(1 - this.rng.next()) * mean; }
-  maxJobs() { return Math.max(1, Math.min(65535, num(this.settings().maxJobOrders, 20))); }
+  mesNow(): Date { return new Date(this.startEpoch + this.simNow() * 1000); }
+  _exp(mean: number): number { return -Math.log(1 - this.rng.next()) * mean; }
+  maxJobs(): number { return Math.max(1, Math.min(65535, num(this.settings()['maxJobOrders'], 20))); }
 
   /* ── reading ─────────────────────────────────────────────────────────────────────────── */
 
-  list() { return [...this.jobs.values()]; }
-  get(id) { return this.jobs.get(id) || null; }
-  workCenters() { return [...this.wc.values()]; }
+  list(): Job[] { return [...this.jobs.values()]; }
+  get(id: string): Job | null { return this.jobs.get(id) || null; }
+  workCenters(): WorkCenter[] { return [...this.wc.values()]; }
 
-  stateOf(job) { return { state: job.state, number: STATE[job.state], sub: job.sub || null, subNumber: job.sub ? SUBSTATE[job.sub] : 0 }; }
+  stateOf(job: Job): { state: JobState; number: number; sub: JobSub | null; subNumber: number } {
+    return { state: job.state, number: STATE[job.state], sub: job.sub || null, subNumber: job.sub ? SUBSTATE[job.sub] : 0 };
+  }
 
   /* ── commands (the method set) ───────────────────────────────────────────────────────── */
 
-  _guard() { return this.dbOffline ? { rs: RS.UNABLE_TO_ACCEPT + RS.DATABASE_OFFLINE, text: rsText(RS.UNABLE_TO_ACCEPT + RS.DATABASE_OFFLINE) } : null; }
-  _ok(job, text = 'OK') { return { rs: RS.OK, text, job }; }
-  _err(rs) { return { rs, text: rsText(rs) }; }
+  _guard(): CmdResult | null { return this.dbOffline ? { rs: RS.UNABLE_TO_ACCEPT + RS.DATABASE_OFFLINE, text: rsText(RS.UNABLE_TO_ACCEPT + RS.DATABASE_OFFLINE) } : null; }
+  _ok(job: Job, text = 'OK'): CmdResult { return { rs: RS.OK, text, job }; }
+  _err(rs: number): CmdResult { return { rs, text: rsText(rs) }; }
 
   /*
    * jo: { jobOrderID, description, workMasterID, workCenter, item, quantity, uom, priority,
    *       startTime, endTime, parameters: [{ id, value }] } (normalized from the ISA-95 structure
    *       or from the JSON dispatch path by the caller)
    */
-  _validate(jo) {
+  _validate(jo: JobOrderInput | null): number {
     if (!jo || typeof jo.jobOrderID !== 'string' || !jo.jobOrderID.trim()) { return RS.INVALID_REQUEST; }
     if (jo.quantity !== undefined && !(num(jo.quantity, NaN) > 0)) { return RS.INVALID_REQUEST; }
     if (jo.workCenter && !this.wc.has(jo.workCenter)) { return RS.UNKNOWN_EQUIPMENT_OR_MATERIAL; }
@@ -98,73 +167,74 @@ export class Mes {
     return 0;
   }
 
-  _fill(jo, source) {
-    const item = jo.item || this.cfg.items[0].id;
-    const wc = jo.workCenter || this.cfg.workCenters.find(w => (w.items || []).includes(item))?.id || this.cfg.workCenters[0].id;
-    const it = this.cfg.items.find(i => i.id === item) || {};
+  /* jo has passed _validate: jobOrderID is a non-empty string */
+  _fill(jo: JobOrderInput & { jobOrderID: string }, source: string): Job {
+    const item = jo.item || this.cfg.items[0]!.id;
+    const wc = jo.workCenter || this.cfg.workCenters.find(w => (w.items || []).includes(item))?.id || this.cfg.workCenters[0]!.id;
+    const it: Partial<ItemCfg> = this.cfg.items.find(i => i.id === item) || {};
     return {
       id: jo.jobOrderID.trim(), description: jo.description || it.description || '', item, workCenter: wc,
       workMasterID: jo.workMasterID || it.workMaster || ('WM-' + item), uom: jo.uom || it.uom || 'ea',
       qtyPlanned: Math.round(num(jo.quantity, 100)), qtyGood: 0, qtyScrap: 0, priority: Math.round(num(jo.priority, 5)),
       scheduledStart: jo.startTime ? new Date(jo.startTime) : null, scheduledEnd: jo.endTime ? new Date(jo.endTime) : null,
-      parameters: Array.isArray(jo.parameters) ? jo.parameters : [],
+      parameters: Array.isArray(jo.parameters) ? jo.parameters as JobParam[] : [],
       state: 'NotAllowedToStart', sub: null, actualStart: null, actualEnd: null, closeAt: null,
       lotId: null, consumed: [], quality: [], runS: 0, downS: 0, operator: null, comments: [], source,
       storedAt: this.mesNow(), seq: ++this.seq
     };
   }
 
-  store(jo, { source = 'client', comment } = {}) {
+  store(jo: JobOrderInput | null, { source = 'client', comment }: { source?: string; comment?: string | undefined } = {}): CmdResult {
     const g = this._guard(); if (g) { return g; }
-    const bad = this._validate(jo); if (bad) { return this._err(bad); }
-    if (this.jobs.has(jo.jobOrderID.trim())) { return this._err(RS.UNABLE_TO_ACCEPT); }
+    const bad = this._validate(jo); if (bad || !jo || typeof jo.jobOrderID !== 'string') { return this._err(bad); }
+    const valid = jo as JobOrderInput & { jobOrderID: string };
+    if (this.jobs.has(valid.jobOrderID.trim())) { return this._err(RS.UNABLE_TO_ACCEPT); }
     if (this.jobs.size >= this.maxJobs()) { this._housekeep(true); }
     if (this.jobs.size >= this.maxJobs()) { return this._err(RS.UNABLE_TO_ACCEPT); }
-    const job = this._fill(jo, source);
+    const job = this._fill(valid, source);
     if (comment) { job.comments.push(comment); }
     this.jobs.set(job.id, job);
     this.onEvent('stored', job);
     return this._ok(job);
   }
 
-  storeAndStart(jo, opts) {
+  storeAndStart(jo: JobOrderInput | null, opts?: { source?: string; comment?: string | undefined }): CmdResult {
     const r = this.store(jo, opts);
-    if (r.rs !== RS.OK) { return r; }
-    return this.start(r.job.id, opts);
+    if (r.rs !== RS.OK || !r.job) { return r; }
+    return this.start(r.job.id);
   }
 
-  _need(id, states) {
+  _need(id: unknown, states: JobState[]): Job | CmdResult {
     const g = this._guard(); if (g) { return g; }
     const job = this.jobs.get(String(id || '').trim());
     if (!job) { return this._err(RS.UNKNOWN_ID); }
     if (!states.includes(job.state)) { return this._err(RS.INVALID_STATE); }
-    return { job };
+    return job;
   }
 
-  _to(job, state, sub = null, why = '') {
+  _to(job: Job, state: JobState, sub: JobSub | null = null, why = ''): void {
     const prev = job.state + (job.sub ? '.' + job.sub : '');
     job.state = state; job.sub = sub;
     this.onEvent('state', job, { prev, why });
   }
 
-  start(id) {
-    const r = this._need(id, ['NotAllowedToStart']); if (!r.job) { return r; }
-    this._to(r.job, 'AllowedToStart', null, 'Start');
+  start(id: unknown): CmdResult {
+    const job = this._need(id, ['NotAllowedToStart']); if (!isJob(job)) { return job; }
+    this._to(job, 'AllowedToStart', null, 'Start');
     this._dispatch();
-    return this._ok(r.job);
+    return this._ok(job);
   }
 
-  revokeStart(id) {
-    const r = this._need(id, ['AllowedToStart']); if (!r.job) { return r; }
-    this._to(r.job, 'NotAllowedToStart', null, 'RevokeStart');
-    return this._ok(r.job);
+  revokeStart(id: unknown): CmdResult {
+    const job = this._need(id, ['AllowedToStart']); if (!isJob(job)) { return job; }
+    this._to(job, 'NotAllowedToStart', null, 'RevokeStart');
+    return this._ok(job);
   }
 
-  update(jo) {
+  update(jo: JobOrderInput | null): CmdResult {
     const g = this._guard(); if (g) { return g; }
-    const bad = this._validate(jo); if (bad) { return this._err(bad); }
-    const r = this._need(jo.jobOrderID, ['NotAllowedToStart', 'AllowedToStart']); if (!r.job) { return r; }
-    const job = r.job;
+    const bad = this._validate(jo); if (bad || !jo) { return this._err(bad); }
+    const job = this._need(jo.jobOrderID, ['NotAllowedToStart', 'AllowedToStart']); if (!isJob(job)) { return job; }
     if (jo.description !== undefined) { job.description = jo.description; }
     if (jo.quantity !== undefined) { job.qtyPlanned = Math.round(num(jo.quantity, job.qtyPlanned)); }
     if (jo.priority !== undefined) { job.priority = Math.round(num(jo.priority, job.priority)); }
@@ -172,64 +242,63 @@ export class Mes {
     if (jo.item) { job.item = jo.item; }
     if (jo.startTime) { job.scheduledStart = new Date(jo.startTime); }
     if (jo.endTime) { job.scheduledEnd = new Date(jo.endTime); }
-    if (Array.isArray(jo.parameters)) { job.parameters = jo.parameters; }
+    if (Array.isArray(jo.parameters)) { job.parameters = jo.parameters as JobParam[]; }
     this.onEvent('state', job, { prev: job.state, why: 'Update' });
     return this._ok(job);
   }
 
-  pause(id) {
-    const r = this._need(id, ['Running']); if (!r.job) { return r; }
-    this._to(r.job, 'Interrupted', 'Suspended', 'Pause');
-    return this._ok(r.job);
+  pause(id: unknown): CmdResult {
+    const job = this._need(id, ['Running']); if (!isJob(job)) { return job; }
+    this._to(job, 'Interrupted', 'Suspended', 'Pause');
+    return this._ok(job);
   }
 
-  resume(id) {
-    const r = this._need(id, ['Interrupted']); if (!r.job) { return r; }
-    if (this.shortage.has(r.job.workCenter)) { return this._err(RS.INVALID_STATE + RS.MATERIAL_SHORTAGE); }
-    this._to(r.job, 'Running', null, 'Resume');
-    return this._ok(r.job);
+  resume(id: unknown): CmdResult {
+    const job = this._need(id, ['Interrupted']); if (!isJob(job)) { return job; }
+    if (this.shortage.has(job.workCenter)) { return this._err(RS.INVALID_STATE + RS.MATERIAL_SHORTAGE); }
+    this._to(job, 'Running', null, 'Resume');
+    return this._ok(job);
   }
 
-  stop(id) {
-    const r = this._need(id, ['Running', 'Interrupted']); if (!r.job) { return r; }
-    this._end(r.job, 'Stop');
-    return this._ok(r.job);
+  stop(id: unknown): CmdResult {
+    const job = this._need(id, ['Running', 'Interrupted']); if (!isJob(job)) { return job; }
+    this._end(job, 'Stop');
+    return this._ok(job);
   }
 
-  abort(id) {
-    const r = this._need(id, ['NotAllowedToStart', 'AllowedToStart', 'Running', 'Interrupted']); if (!r.job) { return r; }
-    const job = r.job;
+  abort(id: unknown): CmdResult {
+    const job = this._need(id, ['NotAllowedToStart', 'AllowedToStart', 'Running', 'Interrupted']); if (!isJob(job)) { return job; }
     if (job.actualStart && !job.actualEnd) { job.actualEnd = this.mesNow(); }
     this._release(job);
     this._to(job, 'Aborted', null, 'Abort');
     return this._ok(job);
   }
 
-  cancel(id) {
-    const r = this._need(id, ['NotAllowedToStart', 'AllowedToStart']); if (!r.job) { return r; }
-    this.jobs.delete(r.job.id);
-    this.onEvent('removed', r.job, { why: 'Cancel' });
-    return this._ok(r.job);
+  cancel(id: unknown): CmdResult {
+    const job = this._need(id, ['NotAllowedToStart', 'AllowedToStart']); if (!isJob(job)) { return job; }
+    this.jobs.delete(job.id);
+    this.onEvent('removed', job, { why: 'Cancel' });
+    return this._ok(job);
   }
 
-  clear(id) {
-    const r = this._need(id, ['Ended', 'Aborted']); if (!r.job) { return r; }
-    this.jobs.delete(r.job.id);
-    this.onEvent('removed', r.job, { why: 'Clear' });
-    return this._ok(r.job);
+  clear(id: unknown): CmdResult {
+    const job = this._need(id, ['Ended', 'Aborted']); if (!isJob(job)) { return job; }
+    this.jobs.delete(job.id);
+    this.onEvent('removed', job, { why: 'Clear' });
+    return this._ok(job);
   }
 
   /* RequestJobResponseByJobOrderState: top-state numbers to match */
-  byStates(numbers) { const s = new Set(numbers); return this.list().filter(j => s.has(STATE[j.state])); }
+  byStates(numbers: number[]): Job[] { const s = new Set(numbers); return this.list().filter(j => s.has(STATE[j.state])); }
 
   /* ── running ─────────────────────────────────────────────────────────────────────────── */
 
-  _release(job) {
+  _release(job: Job): void {
     const w = this.wc.get(job.workCenter);
     if (w && w.jobId === job.id) { w.jobId = null; w.state = 'Idle'; }
   }
 
-  _end(job, why) {
+  _end(job: Job, why: string): void {
     job.actualEnd = this.mesNow();
     job.closeAt = this.simNow() + 300;   /* post-processing: Completed → Closed after 5 simulated minutes */
     this._quality(job);
@@ -237,9 +306,9 @@ export class Mes {
     this._to(job, 'Ended', 'Completed', why);
   }
 
-  _quality(job) {
+  _quality(job: Job): void {
     const r = this.rng;
-    const g = (mu, sd) => mu + sd * r.normal();
+    const g = (mu: number, sd: number) => mu + sd * r.normal();
     const specs = [
       { id: 'NetWeight', target: 500, sd: 1.8, lo: 495, hi: 505, uom: 'g' },
       { id: 'SealStrength', target: 12, sd: 0.6, lo: 10, hi: 14, uom: 'N' },
@@ -249,8 +318,8 @@ export class Mes {
   }
 
   /* Pick AllowedToStart jobs for free work centers (transition 5, made by the server). */
-  _dispatch() {
-    if (this.settings().autoStart === false || this.dbOffline) { return; }
+  _dispatch(): void {
+    if (this.settings()['autoStart'] === false || this.dbOffline) { return; }
     for (const w of this.wc.values()) {
       if (w.jobId || w.state === 'Down') { continue; }
       if (this.shortage.has(w.id)) { continue; }
@@ -266,19 +335,20 @@ export class Mes {
     }
   }
 
-  _lotId(w) { const d = this.mesNow(); return `LOT-${w.id.replace(/^WC-/, '')}-${String(d.getUTCFullYear()).slice(2)}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}-${String(++this.lotSeq).padStart(4, '0')}`; }
+  _lotId(w: WorkCenter): string { const d = this.mesNow(); return `LOT-${w.id.replace(/^WC-/, '')}-${String(d.getUTCFullYear()).slice(2)}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}-${String(++this.lotSeq).padStart(4, '0')}`; }
 
-  _shiftCheck() {
+  _shiftCheck(): boolean {
     const shifts = this.cfg.shifts || [{ name: 'Day', startHour: 6, crew: 'A' }];
     const h = this.mesNow().getUTCHours();
     const sorted = [...shifts].sort((a, b) => a.startHour - b.startHour);
     let cur = sorted[sorted.length - 1];
     for (const s of sorted) { if (h >= s.startHour) { cur = s; } }
+    if (!cur) { return false; }   /* shifts: [] — no shift (it used to throw here) */
     if (!this.shift || this.shift.name !== cur.name) {
       this.shift = { ...cur, startedAt: this.mesNow() };
       const ops = [...(this.cfg.operators || [])];
       for (const w of this.wc.values()) {
-        w.operator = ops.length ? ops.splice(this.rng.int(0, ops.length - 1), 1)[0] : null;
+        w.operator = ops.length ? ops.splice(this.rng.int(0, ops.length - 1), 1)[0] ?? null : null;
         w.shift = { plannedS: 0, runS: 0, downS: 0, total: 0, good: 0 };
       }
       this.onEvent('shift', null, { shift: this.shift });
@@ -288,7 +358,7 @@ export class Mes {
   }
 
   /* Advance dt simulated seconds. */
-  tick(dt) {
+  tick(dt: number): void {
     if (dt <= 0) { return; }
     this._shiftCheck();
     const now = this.simNow();
@@ -328,19 +398,23 @@ export class Mes {
     /* post-processing done: Completed → Closed */
     for (const j of this.jobs.values()) { if (j.state === 'Ended' && j.sub === 'Completed' && j.closeAt !== null && now >= j.closeAt) { this._to(j, 'Ended', 'Closed', 'post-processing done'); } }
     this._dispatch();
-    if (this.settings().autoSchedule !== false) { this._housekeep(false); this._schedule(); }
+    if (this.settings()['autoSchedule'] !== false) { this._housekeep(false); this._schedule(); }
   }
 
   /* Keep room: clear the oldest Closed / Aborted jobs (as an MES archive job would). */
-  _housekeep(force) {
+  _housekeep(force: boolean): void {
     const limit = this.maxJobs();
     const finished = this.list().filter(j => (j.state === 'Ended' && j.sub === 'Closed') || j.state === 'Aborted').sort((a, b) => a.seq - b.seq);
     const keep = force ? limit - 1 : Math.floor(limit * 0.75);
-    while (this.jobs.size > keep && finished.length) { const j = finished.shift(); this.jobs.delete(j.id); this.onEvent('removed', j, { why: 'archived' }); }
+    while (this.jobs.size > keep) {
+      const j = finished.shift();
+      if (!j) { break; }
+      this.jobs.delete(j.id); this.onEvent('removed', j, { why: 'archived' });
+    }
   }
 
   /* Rolling schedule: keep two released jobs and one planned job per work center. */
-  _schedule() {
+  _schedule(): void {
     for (const w of this.wc.values()) {
       const mine = this.list().filter(j => j.workCenter === w.id);
       const released = mine.filter(j => j.state === 'AllowedToStart').length;
@@ -354,7 +428,7 @@ export class Mes {
     }
   }
 
-  newOrder(w) {
+  newOrder(w: WorkCenter): JobOrderInput & { jobOrderID: string } {
     const items = (w.items && w.items.length ? w.items : this.cfg.items.map(i => i.id));
     const item = items[this.rng.int(0, items.length - 1)];
     const lastEnd = this.list().filter(j => j.workCenter === w.id).reduce((m, j) => Math.max(m, j.scheduledEnd ? +j.scheduledEnd : 0), +this.mesNow());
@@ -366,14 +440,14 @@ export class Mes {
   }
 
   /* Seed the first schedule (called once at start and after a reset). */
-  seed() {
-    if (this.settings().autoSchedule === false) { return; }
+  seed(): void {
+    if (this.settings()['autoSchedule'] === false) { return; }
     for (let i = 0; i < 3; i++) { this._schedule(); }
     this._dispatch();
   }
 
   /* OEE inputs for a work center over the current shift. */
-  oee(w) {
+  oee(w: WorkCenter): Oee {
     const s = w.shift;
     const avail = s.plannedS > 0 ? s.runS / s.plannedS : 0;
     const ideal = num(w.idealRatePerMin, 60) / 60;
@@ -383,34 +457,51 @@ export class Mes {
   }
 
   /* persistence (jobs only; the device config lives in the core) */
-  toJSON() { return { seq: this.seq, lotSeq: this.lotSeq, jobs: this.list(), wc: this.workCenters().map(w => ({ id: w.id, jobId: w.jobId, state: w.state })) }; }
+  toJSON(): { seq: number; lotSeq: number; jobs: Job[]; wc: Array<{ id: string; jobId: string | null; state: string }> } {
+    return { seq: this.seq, lotSeq: this.lotSeq, jobs: this.list(), wc: this.workCenters().map(w => ({ id: w.id, jobId: w.jobId, state: w.state })) };
+  }
 
-  restore(data) {
-    if (!data?.jobs) { return false; }
+  /* data: the saved jobs file, already checked by decodeSavedJobs (null = none or unusable) */
+  restore(data: SavedJobs | null): boolean {
+    if (!data) { return false; }
     this.jobs.clear();
     this.seq = num(data.seq, 0); this.lotSeq = num(data.lotSeq, 0);
-    const dates = ['scheduledStart', 'scheduledEnd', 'actualStart', 'actualEnd', 'storedAt'];
-    for (const j of data.jobs) { for (const k of dates) { if (j[k]) { j[k] = new Date(j[k]); } } j.closeAt = j.state === 'Ended' && j.sub === 'Completed' ? this.simNow() + 60 : null; this.jobs.set(j.id, j); }
-    for (const s of data.wc || []) { const w = this.wc.get(s.id); if (w && s.jobId && this.jobs.get(s.jobId)?.state !== undefined) { const j = this.jobs.get(s.jobId); if (j.state === 'Running' || j.state === 'Interrupted') { w.jobId = j.id; w.state = 'Running'; } } }
+    const dates = ['scheduledStart', 'scheduledEnd', 'actualStart', 'actualEnd', 'storedAt'] as const;
+    for (const saved of data.jobs) {
+      const j = saved as unknown as Job & Record<(typeof dates)[number], unknown>;
+      for (const k of dates) { if (j[k]) { j[k] = new Date(j[k] as DateIn); } }
+      j.closeAt = j.state === 'Ended' && j.sub === 'Completed' ? this.simNow() + 60 : null;
+      this.jobs.set(j.id, j);
+    }
+    for (const s of data.wc || []) {
+      const w = this.wc.get(s.id);
+      const j = s.jobId ? this.jobs.get(s.jobId) : undefined;
+      if (w && j) { if (j.state === 'Running' || j.state === 'Interrupted') { w.jobId = j.id; w.state = 'Running'; } }
+    }
     return true;
   }
 }
 
+/* a JSON value used as a string field: kept when it is a string, otherwise its text (numbers from hand-written JSON) */
+const str = (v: unknown): string | undefined => (v === undefined ? undefined : typeof v === 'string' ? v : String(v));
+const dateIn = (v: unknown): DateIn | undefined => (typeof v === 'string' || typeof v === 'number' || v instanceof Date ? v : undefined);
+
 /* Plain JSON (dispatch path / UI) → the normalized job order the engine takes. */
-export function joFromJson(o) {
+export function joFromJson(o: unknown): JobOrderInput | null {
   if (!o || typeof o !== 'object') { return null; }
-  const pick = (...ks) => { for (const k of ks) { if (o[k] !== undefined && o[k] !== null && o[k] !== '') { return o[k]; } } return undefined; };
+  const r = o as Record<string, unknown>;
+  const pick = (...ks: string[]): unknown => { for (const k of ks) { if (r[k] !== undefined && r[k] !== null && r[k] !== '') { return r[k]; } } return undefined; };
   return {
     jobOrderID: pick('jobOrderID', 'JobOrderID', 'id', 'jobOrderId'),
-    description: pick('description', 'Description'),
-    workMasterID: pick('workMasterID', 'WorkMasterID'),
-    workCenter: pick('workCenter', 'WorkCenter', 'equipmentID', 'EquipmentID'),
-    item: pick('item', 'Item', 'materialDefinitionID', 'MaterialDefinitionID'),
+    description: str(pick('description', 'Description')),
+    workMasterID: str(pick('workMasterID', 'WorkMasterID')),
+    workCenter: str(pick('workCenter', 'WorkCenter', 'equipmentID', 'EquipmentID')),
+    item: str(pick('item', 'Item', 'materialDefinitionID', 'MaterialDefinitionID')),
     quantity: pick('quantity', 'Quantity', 'qty'),
-    uom: pick('uom', 'UoM', 'engineeringUnits'),
+    uom: str(pick('uom', 'UoM', 'engineeringUnits')),
     priority: pick('priority', 'Priority'),
-    startTime: pick('startTime', 'StartTime'),
-    endTime: pick('endTime', 'EndTime'),
+    startTime: dateIn(pick('startTime', 'StartTime')),
+    endTime: dateIn(pick('endTime', 'EndTime')),
     parameters: pick('parameters', 'JobOrderParameters')
   };
 }
