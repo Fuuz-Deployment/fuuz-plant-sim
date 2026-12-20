@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "mqtt-auto-plant",
+  "title": "Automotive assembly plant (MQTT)",
+  "ui": 7094,
+  "ports": [
+    7094
+  ],
+  "short": "AutoPlant",
+  "needs": [
+    "broker"
+  ],
+  "bundles": [
+    "discrete"
+  ],
+  "env": {
+    "PRESET": "acme-spartanburg",
+    "BROKER_URL": "mqtt://localhost:1883"
+  },
+  "fuuz": {
+    "package": "Plant Sim Auto Assembly Plant",
+    "packageVersion": "1.1.5",
+    "dashboardRoute": "/simsAutoPlant/plantSimAutoAssemblyPlantDashboard",
+    "devices": [
+      "simsAutoPlantMqtt"
+    ]
+  }
+}

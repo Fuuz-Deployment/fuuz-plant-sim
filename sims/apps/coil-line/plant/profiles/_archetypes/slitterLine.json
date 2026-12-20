@@ -1,0 +1,20 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "slitterLine", "kind": "machine", "name": "Slitting line (payoff, leveler, slitter head, loop, tension stand, recoiler)",
+  "description": "Light-gauge slitting line (continuousStrip with process.slitting: a slit run cuts one master into strands for several jobs at once, in drops). 200-300 m/min on 0.4-1.0 mm, much slower on heavy gauge. Threading the strands through separators to the recoiler and setting tension takes 15-30 min a coil, and a knife pattern change 20-45 min, so a slitter runs only 20-35 % of the time even when it is busy: that is normal and is why slitter OEE is low. CoilLengthRemaining is the master coil remaining length (uow.lengthM).",
+  "industries": ["steel-processing"],
+  "params": {},
+  "signals": [
+    {
+      "name": "LineSpeed", "dataType": "Double", "unit": "m/min", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "follow", "target": "speed", "lagSec": 2, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "CoilLengthRemaining", "dataType": "Double", "unit": "m", "lo": 0, "hi": 20000, "class": "PROCESS", "decimals": 1, "deadband": 2,
+      "behavior": { "type": "expr", "expr": "max(0, uow.lengthM)" }
+    },
+    {
+      "name": "CoilLengthRun", "dataType": "Double", "unit": "m", "lo": 0, "hi": 20000, "class": "COUNTER", "decimals": 1, "deadband": 2,
+      "behavior": { "type": "counter", "rate": "speed / 60", "resetOn": "uowStart" }
+    }
+  ]
+}

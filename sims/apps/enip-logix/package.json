@@ -1,0 +1,26 @@
+{
+  "name": "factory-sim-controllogix-ethernet-ip",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Allen-Bradley ControlLogix 5580 / CompactLogix 5380 simulator: EtherNet/IP + CIP Logix tag services on the plant-sim core.",
+  "main": "src/launch.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/launch.mjs",
+    "preset": "node tools/make-preset.mjs",
+    "test": "node --test --test-force-exit --test-timeout=60000 --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz"
+  },
+  "devDependencies": {
+    "st-ethernet-ip": "2.7.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/factory-sim-controllogix-ethernet-ip"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "enip-logix",
+  "title": "Allen-Bradley ControlLogix (EtherNet/IP)",
+  "ui": 7031,
+  "ports": [
+    7031,
+    7032,
+    44818
+  ],
+  "short": "ControlLogix",
+  "needs": [],
+  "bundles": [
+    "mes-developer",
+    "bootcamp-301",
+    "protocols"
+  ],
+  "env": {
+    "INSTANCES": "l83e,l330er",
+    "L83E_PRESET": "ab-1756-l83e",
+    "L83E_BIND_HOST": "198.18.0.31",
+    "L83E_ADVERTISE_IP": "198.18.0.31",
+    "L83E_ADVERTISE_HOST": "198.18.0.31",
+    "L330ER_PRESET": "ab-5069-l330er",
+    "L330ER_UI_PORT": "7032",
+    "L330ER_BIND_HOST": "198.18.0.32",
+    "L330ER_ADVERTISE_IP": "198.18.0.32",
+    "L330ER_ADVERTISE_HOST": "198.18.0.32"
+  },
+  "fuuz": {
+    "package": "Plant Sim ControlLogix EtherNet-IP",
+    "packageVersion": "1.3.4",
+    "dashboardRoute": "/simsLogix/plantSimControlLogixNative",
+    "devices": [
+      "simsLogixL83e",
+      "simsLogixL83eSlow"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "bms-building",
+  "title": "Building management system (Modbus TCP + OPC UA)",
+  "ui": 7111,
+  "ports": [
+    7111,
+    5611,
+    4911
+  ],
+  "short": "BMS",
+  "needs": [],
+  "bundles": [
+    "facilities"
+  ],
+  "env": {
+    "PRESET": "acme-columbus-b1",
+    "PROTOCOL_PORT": "5611",
+    "OPCUA_PORT": "4911",
+    "ADVERTISE_HOST": "localhost",
+    "ADVERTISE_PORT": "5611",
+    "ADVERTISE_OPCUA_PORT": "4911"
+  },
+  "fuuz": {
+    "package": "Plant Sim Building Management",
+    "packageVersion": "1.0.4",
+    "dashboardRoute": "/simsBms/plantSimBuildingManagementDashboard",
+    "devices": [
+      "simsBmsModbus=host.docker.internal:5611"
+    ]
+  }
+}

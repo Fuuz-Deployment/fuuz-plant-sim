@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "coil-line",
+  "title": "Steel coil processing line (OPC UA)",
+  "ui": 7131,
+  "ports": [
+    7131,
+    4860,
+    4861
+  ],
+  "short": "CoilLine",
+  "needs": [],
+  "bundles": [
+    "discrete"
+  ],
+  "env": {
+    "DEFAULT_PLANT": "steel-processing",
+    "DEFAULT_SIZE": "S",
+    "SEED": "20261004",
+    "TIME_FACTOR": "1",
+    "PROTOCOL_PORT": "4860",
+    "CONTROL_PORT": "4861",
+    "ADVERTISE_HOST": "localhost",
+    "ADVERTISE_PORT": "4860"
+  },
+  "fuuz": {
+    "package": "Plant Sim Coil Line",
+    "packageVersion": "1.0.5",
+    "dashboardRoute": "/simsCoilLine/plantSimCoilLineDashboard",
+    "devices": [
+      "simsCoilLine"
+    ]
+  }
+}

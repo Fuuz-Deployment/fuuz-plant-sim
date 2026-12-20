@@ -1,0 +1,57 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "cmm", "kind": "machine", "name": "Coordinate measuring machine (scanning)",
+  "description": "Bridge CMM with a scanning probe in a 20 +/- 0.5 C lab (gradient below 0.5 K/m), air bearings at 4.0-4.5 bar (minimum about 3.5 bar), probe qualification error 0.4-0.8 um, worst feature deviation per part about 12 um. One cycle = one part measured. Stylus wear grows with scanned points. Process: cyclic.",
+  "industries": ["aerospace"], "params": { "pointsPerPart": 4000 },
+  "signals": [
+    {
+      "name": "LabTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 40, "class": "PROCESS", "decimals": 2, "sampleMs": 10000, "deadband": 0.1,
+      "push": "5m", "behavior": { "type": "follow", "target": 20, "lagSec": 900, "noise": { "sigma": 0.06 } }
+    },
+    {
+      "name": "TempGradient", "dataType": "Double", "unit": "K/m", "lo": 0, "hi": 5, "class": "PROCESS", "decimals": 2, "sampleMs": 10000, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": 0.3, "lagSec": 600, "noise": { "sigma": 0.03 } }
+    },
+    {
+      "name": "AirBearingPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 8, "class": "PROCESS", "decimals": 2, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": 4.2, "lagSec": 30, "noise": { "sigma": 0.02 } }
+    },
+    {
+      "name": "ProbeQualError", "dataType": "Double", "unit": "um", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": 0.6, "noise": { "sigma": 0.1 } }
+    },
+    {
+      "name": "MeasuredDeviationMax", "dataType": "Double", "unit": "um", "lo": 0, "hi": 500, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": 12, "noise": { "sigma": 4 } }
+    },
+    {
+      "name": "ProbeHits", "dataType": "UInt32", "unit": "points", "lo": 0, "hi": 10000000000, "class": "COUNTER",
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.pointsPerPart", "resetOn": "toolChange", "initial": { "min": 0, "max": 150000 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "stylusWear", "name": "Stylus tip wear (scanning)", "category": "tooling", "usageDriven": { "signal": "ProbeHits", "pAt": 200000, "fAt": 300000 },
+      "effects": [
+        { "signal": "ProbeQualError", "mode": "add", "shape": "exp", "magnitude": 2.5 },
+        { "signal": "MeasuredDeviationMax", "mode": "add", "shape": "noise", "magnitude": 1 }
+      ],
+      "atFailure": { "reason": "TOOLING", "durationMin": { "min": 30, "max": 60 } }, "repair": { "resetsSignals": ["ProbeHits"], "event": "toolChange" }
+    },
+    {
+      "id": "airSupplyDegradation", "name": "Air-bearing supply degradation (filter / regulator)", "category": "pneumatic", "mtbfHours": 4000,
+      "onsetToPHours": { "min": 48, "max": 200 }, "pfHours": { "min": 100, "max": 300 },
+      "effects": [{ "signal": "AirBearingPressure", "mode": "add", "shape": "exp", "magnitude": -0.9, "applyTo": "target" }],
+      "atFailure": { "reason": "AIR_SUPPLY", "durationMin": { "min": 60, "max": 180 } }
+    },
+    {
+      "id": "labHvacDrift", "name": "Metrology lab HVAC degradation", "category": "thermal", "mtbfHours": 3000, "onsetToPHours": { "min": 48, "max": 200 },
+      "pfHours": { "min": 48, "max": 200 },
+      "effects": [
+        { "signal": "LabTemp", "mode": "add", "shape": "linear", "magnitude": 2.5, "applyTo": "target" },
+        { "signal": "TempGradient", "mode": "add", "shape": "linear", "magnitude": 0.8, "applyTo": "target" },
+        { "signal": "MeasuredDeviationMax", "mode": "add", "shape": "linear", "magnitude": 8 }
+      ],
+      "atFailure": { "reason": "ENV_SPEC", "durationMin": { "min": 60, "max": 240 } }
+    }
+  ]
+}

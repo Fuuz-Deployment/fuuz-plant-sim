@@ -1,0 +1,69 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "chiller", "kind": "machine", "name": "Process chiller (air-cooled screw, R-134a)",
+  "description": "Air-cooled screw chiller, 150-600 kWr. R-134a: suction about 3 bar g at a 10 C supply, condensing 10-13 bar g at 25-35 C ambient, superheat 5-7 K. A refrigerant leak shows as falling suction pressure and rising superheat; condenser fouling as rising head pressure and current. Use with process continuousFlow, rateUnit kWh (cooling).",
+  "industries": ["plastics-molding", "food-beverage", "aerospace", "metal-fab"],
+  "params": { "ratedKwR": 350, "supplySetC": 10, "compressorFlaA": 220, "designDeltaK": 5, "baseLoadPct": 55 },
+  "signals": [
+    {
+      "name": "LoadPct", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": {
+        "type": "follow", "target": "running * clamp(param.baseLoadPct + 0.9 * (ambient - 20) + 12 * sin((hour - 8) * 0.2618), 20, 100)", "lagSec": 300,
+        "noise": { "sigma": 1.5, "pink": true }
+      }
+    },
+    {
+      "name": "SupplyTemp", "dataType": "Double", "unit": "degC", "lo": -10, "hi": 40, "class": "PROCESS", "decimals": 2, "deadband": 0.1, "push": "5m",
+      "behavior": { "type": "follow", "target": "param.supplySetC + (1 - running) * (ambient - param.supplySetC) * 0.5", "lagSec": 120, "noise": { "sigma": 0.06 } }
+    },
+    {
+      "name": "ReturnTemp", "dataType": "Double", "unit": "degC", "lo": -10, "hi": 45, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "sig.SupplyTemp + param.designDeltaK * sig.LoadPct / 100", "lagSec": 60, "noise": { "sigma": 0.06 } }
+    },
+    {
+      "name": "SuctionPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "deadband": 0.03,
+      "behavior": { "type": "follow", "target": "running ? 2.4 + 0.06 * param.supplySetC : 3.2 + 0.07 * ambient", "lagSec": 30, "noise": { "sigma": 0.025 } }
+    },
+    {
+      "name": "CondenserPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 25, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": {
+        "type": "follow", "target": "running ? 6.0 + 0.18 * ambient + 2.0 * sig.LoadPct / 100 : 3.2 + 0.07 * ambient", "lagSec": 30, "noise": { "sigma": 0.04 }
+      }
+    },
+    {
+      "name": "Superheat", "dataType": "Double", "unit": "K", "lo": 0, "hi": 30, "class": "PROCESS", "decimals": 1, "deadband": 0.2,
+      "behavior": { "type": "follow", "target": "running * 6", "lagSec": 30, "noise": { "sigma": 0.25 } }
+    },
+    {
+      "name": "CompressorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 500, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": {
+        "type": "follow", "target": "running * param.compressorFlaA * (0.3 + 0.65 * sig.LoadPct / 100) * (1 + 0.012 * (sig.CondenserPressure - 11))",
+        "lagSec": 5, "noise": { "sigmaPct": 0.3 }
+      }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "refrigerantLeak", "name": "Refrigerant leak (undercharge)", "category": "thermal", "mtbfHours": 15000, "onsetToPHours": { "min": 200, "max": 1000 },
+      "pfHours": { "min": 300, "max": 1200 },
+      "effects": [
+        { "signal": "SuctionPressure", "mode": "add", "shape": "exp", "magnitude": "running * -0.9", "applyTo": "target" },
+        { "signal": "Superheat", "mode": "add", "shape": "exp", "magnitude": "running * 9", "applyTo": "target" },
+        { "signal": "SupplyTemp", "mode": "add", "shape": "exp", "magnitude": "running * 3.5", "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "REFRIGERATION", "durationMin": { "min": 240, "max": 960 }, "alarm": "lowSuction" }
+    },
+    {
+      "id": "condenserFouling", "name": "Condenser coil fouling", "category": "thermal", "mtbfHours": 8000, "onsetToPHours": { "min": 300, "max": 1000 },
+      "pfHours": { "min": 500, "max": 1500 },
+      "effects": [
+        { "signal": "CondenserPressure", "mode": "add", "shape": "exp", "magnitude": "running * 3.5", "applyTo": "target" },
+        { "signal": "CompressorCurrent", "mode": "mul", "shape": "exp", "magnitude": 0.12, "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "REFRIGERATION", "durationMin": { "min": 60, "max": 240 }, "alarm": "highHeadPressure" }
+    }
+  ],
+  "alarms": [
+    { "id": "lowSuction", "code": "CHL_LOW_SUCTION", "severity": 4, "text": "Low suction pressure trip", "trips": true },
+    { "id": "highHeadPressure", "code": "CHL_HIGH_HEAD", "severity": 4, "text": "High condenser pressure trip", "trips": true }
+  ]
+}

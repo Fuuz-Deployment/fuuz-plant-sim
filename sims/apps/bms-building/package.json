@@ -1,0 +1,27 @@
+{
+  "name": "factory-sim-building-management",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Building management system simulator (ACME Columbus, Building 1): air handlers, VAV zones, chiller, cooling tower, boiler, lighting and metering behind one building automation controller on Modbus TCP and OPC UA.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 --test-timeout=600000 \"test/*.test.mjs\"",
+    "make-preset": "node scripts/make-preset.mjs"
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz",
+    "node-opcua": "2.186.15"
+  },
+  "devDependencies": {
+    "modbus-serial": "8.0.25"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/factory-sim-building-management"
+  }
+}

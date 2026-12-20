@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "enip-cheese",
+  "title": "Cheese plant (ControlLogix EtherNet/IP)",
+  "ui": 7092,
+  "ports": [
+    7092,
+    44818
+  ],
+  "short": "CheesePlant",
+  "needs": [],
+  "bundles": [
+    "bootcamp-301",
+    "process"
+  ],
+  "env": {
+    "PRESET": "ab-1756-l85e-cheese",
+    "BIND_HOST": "198.18.0.92",
+    "ADVERTISE_IP": "198.18.0.92",
+    "ADVERTISE_HOST": "198.18.0.92"
+  },
+  "fuuz": {
+    "package": "Plant Sim Cheese Plant",
+    "packageVersion": "1.1.5",
+    "dashboardRoute": "/simsCheese/plantSimCheesePlantDashboard",
+    "devices": [
+      "simsCheeseLogix"
+    ]
+  }
+}

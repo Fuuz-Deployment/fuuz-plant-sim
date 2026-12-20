@@ -1,0 +1,67 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "eafFurnace", "kind": "machine", "name": "Electric arc furnace (AC, EBT)",
+  "description": "120 t AC EAF on a 120 MVA transformer, two-bucket charge. Power-on 30-38 min of a 40-50 min tap-to-tap: 70-95 MW active power, 55-65 kA secondary current, arc voltage 550-750 V, O2 3000-5500 Nm3/h, carbon injection 15-25 kg/min, 380-420 kWh/t, tap temperature 1600-1650 C, electrode consumption about 4.5 kg/MWh. Hearth thermocouples 140-180 C rise as the bottom wears. Process: batch with phases Charge1, Bore, Melt1, Charge2, Melt2, Refine, Tap (sp.powerMW, sp.arcV, sp.o2Nm3h, sp.carbonKgMin).",
+  "industries": ["steel-mill"], "params": { "secondaryKv": 1.2, "electrodeKgPerMWh": 4.5 },
+  "signals": [
+    {
+      "name": "ActivePower", "dataType": "Double", "unit": "MW", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * sp.powerMW", "lagSec": 4, "noise": { "sigmaPct": 1.8, "pink": true } }
+    },
+    {
+      "name": "ArcCurrent", "dataType": "Double", "unit": "kA", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * sp.powerMW / (1.732 * param.secondaryKv * 0.82)", "lagSec": 2, "noise": { "sigmaPct": 2, "pink": true } }
+    },
+    {
+      "name": "ArcVoltage", "dataType": "Double", "unit": "V", "lo": 0, "hi": 1200, "class": "PROCESS", "decimals": 0, "deadband": 5,
+      "behavior": { "type": "follow", "target": "running * sp.arcV", "lagSec": 2, "noise": { "sigmaPct": 2, "pink": true } }
+    },
+    {
+      "name": "OxygenFlow", "dataType": "Double", "unit": "Nm3/h", "lo": 0, "hi": 10000, "class": "PROCESS", "decimals": 0, "deadband": 50,
+      "behavior": { "type": "follow", "target": "running * sp.o2Nm3h", "lagSec": 10, "noise": { "sigmaPct": 0.8 } }
+    },
+    {
+      "name": "CarbonInjection", "dataType": "Double", "unit": "kg/min", "lo": 0, "hi": 60, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * sp.carbonKgMin", "lagSec": 10, "noise": { "sigma": 0.5 } }
+    },
+    {
+      "name": "HeatEnergy", "description": "Energy into the current heat", "dataType": "Double", "unit": "MWh", "lo": 0, "hi": 1000, "class": "COUNTER",
+      "decimals": 2, "deadband": 0.1, "behavior": { "type": "counter", "rate": "sig.ActivePower / 3600", "resetOn": "uowStart" }
+    },
+    {
+      "name": "ElectrodeConsumption", "dataType": "Double", "unit": "kg", "lo": 0, "hi": 1000000000, "class": "COUNTER", "decimals": 1, "deadband": 1,
+      "push": "5m", "behavior": { "type": "counter", "rate": "sig.ActivePower * param.electrodeKgPerMWh / 3600" }
+    },
+    {
+      "name": "TapTemp", "description": "Bath temperature probe before tapping", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 1800, "class": "PROCESS",
+      "decimals": 0, "deadband": 1, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "phaseEnd:Refine", "value": "uow.targetTapC", "noise": { "sigma": 8 } }
+    },
+    {
+      "name": "TapWeight", "dataType": "Double", "unit": "t", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "deadband": 0.1,
+      "behavior": { "type": "perCycle", "on": "uowEnd", "value": "uow.tapWeightT", "noise": { "sigma": 1.2 } }
+    },
+    {
+      "name": "BottomShellTemp", "description": "Hearth thermocouples under the refractory (max of the array)", "dataType": "Double", "unit": "degC", "lo": 0,
+      "hi": 600, "class": "PROCESS", "decimals": 1, "sampleMs": 10000, "deadband": 1,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": 140, "load": "0.6 + 0.4 * running", "tauSec": 14400, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "HearthHeats", "dataType": "UInt32", "unit": "heats", "lo": 0, "hi": 100000, "class": "COUNTER",
+      "behavior": { "type": "counter", "on": "uowEnd", "resetOn": "repair:hearthRefractoryWear", "initial": { "min": 450, "max": 1000 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "hearthRefractoryWear", "name": "Hearth / bottom refractory wear", "category": "wear",
+      "usageDriven": { "signal": "HearthHeats", "pAt": 900, "fAt": 1300 },
+      "effects": [{ "signal": "BottomShellTemp", "mode": "add", "shape": "exp", "magnitude": 180, "applyTo": "target" }],
+      "atFailure": { "reason": "RELINE", "durationMin": { "min": 2880, "max": 5760 }, "alarm": "bottomHot" }, "repair": { "resetsSignals": ["HearthHeats"] }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "bottomHot", "code": "EAF_BOTTOM_TEMP_HIGH", "severity": 5, "text": "Hearth temperature above limit - furnace taken off line (breakout risk)",
+      "trips": true
+    }
+  ]
+}

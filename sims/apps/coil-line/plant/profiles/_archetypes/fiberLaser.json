@@ -1,0 +1,63 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "fiberLaser", "kind": "machine", "name": "Fiber laser cutting machine",
+  "description": "6-12 kW fiber laser flatbed. One cycle = one sheet. N2 assist 12-20 bar at 25-40 m3/h, cutting head 25-40 C, protective-window scatter sensor 5-15 % clean (change near 80 %), diode current 75-80 % of max new and rising as the source ages, nozzle life about 3000-4500 pierces (the nozzle is swapped at every changeover because its size follows the sheet thickness). Process: cyclic. Instances should define quality characteristic edgeDross.",
+  "industries": ["metal-fab"], "params": { "laserKw": 6, "piercesPerSheet": 60, "n2Bar": 16, "gasFlowM3h": 30, "headRiseC": 12 },
+  "signals": [
+    {
+      "name": "LaserPower", "dataType": "Double", "unit": "kW", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * param.laserKw * (0.75 + 0.25 * step(sin(t * 0.5), -0.6))", "lagSec": 0.5, "noise": { "sigmaPct": 0.5 } }
+    },
+    {
+      "name": "DiodeCurrentPct", "description": "Pump-diode drive current, % of max (rises to hold power as diodes age)", "dataType": "Double", "unit": "%",
+      "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "running * 78", "lagSec": 5, "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "AssistGasPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 30, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running * param.n2Bar", "lagSec": 1, "noise": { "sigma": 0.08 } }
+    },
+    {
+      "name": "AssistGasFlow", "dataType": "Double", "unit": "m3/h", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 2, "deadband": 0.3,
+      "behavior": { "type": "follow", "target": "running * param.gasFlowM3h", "lagSec": 2, "noise": { "sigmaPct": 0.6 } }
+    },
+    {
+      "name": "CuttingHeadTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 2000, "deadband": 0.2,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.headRiseC", "load": "running", "tauSec": 300, "noise": { "sigma": 0.1 } }
+    },
+    {
+      "name": "WindowContamination", "description": "Protective window scattered-light sensor", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100,
+      "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * 8", "lagSec": 60, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "PierceCount", "dataType": "UInt32", "unit": "pierces", "lo": 0, "hi": 100000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "cycle", "increment": "param.piercesPerSheet", "resetOn": "changeoverEnd", "initial": { "min": 0, "max": 2000 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "windowContamination", "name": "Protective window contamination (spatter)", "category": "process", "mtbfHours": 150,
+      "onsetToPHours": { "min": 2, "max": 12 }, "pfHours": { "min": 6, "max": 36 },
+      "effects": [
+        { "signal": "WindowContamination", "mode": "add", "shape": "exp", "magnitude": "running * 70", "applyTo": "target" },
+        { "signal": "CuttingHeadTemp", "mode": "add", "shape": "exp", "magnitude": "running * 25", "applyTo": "target" }
+      ],
+      "quality": [{ "characteristic": "edgeDross", "shift": 0.12 }], "atFailure": { "reason": "CONSUMABLE", "durationMin": { "min": 10, "max": 20 } }
+    },
+    {
+      "id": "nozzleWear", "name": "Cutting nozzle wear", "category": "tooling", "usageDriven": { "signal": "PierceCount", "pAt": 3000, "fAt": 4500 },
+      "effects": [{ "signal": "AssistGasFlow", "mode": "mul", "shape": "exp", "magnitude": 0.3, "applyTo": "target" }],
+      "quality": [{ "characteristic": "edgeDross", "shift": 0.15 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 5, "max": 15 } },
+      "repair": { "resetsSignals": ["PierceCount"], "event": "toolChange" }
+    },
+    {
+      "id": "diodeDegradation", "name": "Laser pump-diode degradation", "category": "electrical", "mtbfHours": 30000,
+      "onsetToPHours": { "min": 1000, "max": 3000 }, "pfHours": { "min": 1000, "max": 3000 },
+      "effects": [
+        { "signal": "DiodeCurrentPct", "mode": "add", "shape": "linear", "magnitude": "running * 18", "applyTo": "target" },
+        { "signal": "LaserPower", "mode": "mul", "shape": "exp", "magnitude": -0.08, "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "ELECTRICAL", "durationMin": { "min": 1440, "max": 4320 } }
+    }
+  ]
+}

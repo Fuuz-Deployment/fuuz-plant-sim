@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../archetype.schema.json",
+  "id": "formingStands",
+  "kind": "module",
+  "name": "Forming stands (fixture)",
+  "params": { "standCount": 12, "gearboxRiseC": 28 },
+  "signals": [
+    {
+      "name": "DriveTorque", "dataType": "Double", "unit": "%", "lo": 0, "hi": 150, "class": "PROCESS",
+      "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * (35 + 60 * uow.thicknessMm * speedPct)", "lagSec": 1, "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "GearboxTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 120, "class": "PROCESS",
+      "decimals": 1, "deadband": 0.2, "push": "5m", "sampleMs": 5000,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.gearboxRiseC", "load": "running * speedPct", "tauSec": 1800, "noise": { "sigma": 0.1 } }
+    },
+    {
+      "name": "GearboxVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS",
+      "decimals": 2, "deadband": 0.05, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * (0.8 + 1.1 * speedPct ^ 2)", "lagSec": 2, "noise": { "sigma": 0.06, "pink": true } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "gearboxBearingWear", "name": "Gearbox bearing wear", "category": "bearing", "appFailureModeCode": "BEARING-WEAR",
+      "mtbfHours": 2000, "onsetToPHours": { "min": 48, "max": 168 }, "pfHours": { "min": 72, "max": 240 },
+      "effects": [
+        { "signal": "GearboxVibration", "mode": "add", "shape": "exp", "magnitude": 9 },
+        { "signal": "GearboxTemp", "mode": "add", "shape": "exp", "magnitude": 25 }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 240, "max": 600 } },
+      "repair": { "event": "repair:gearboxBearingWear" }
+    }
+  ]
+}

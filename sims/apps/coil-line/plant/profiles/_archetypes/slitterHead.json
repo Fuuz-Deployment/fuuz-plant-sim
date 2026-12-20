@@ -1,0 +1,45 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "slitterHead", "kind": "module", "name": "Slitter head (upper / lower arbors, rotary knives)",
+  "description": "Driven arbors carrying rotary knives (OD about 230 mm) that slit a master coil into mults. Arbor speed = line speed / (pi x knife OD): about 350 rpm at 250 m/min. Horizontal knife clearance is set at 6-10 % of thickness (0.05 mm on 0.6 mm). Arbor load rises with gauge, number of cuts and knife dullness. Knives are reground on strip distance slit (KnifeCutKm, km of master strip since regrind): on 0.6 mm Z275 galvanised a set lasts a few hundred km. As the edges round off, burr height climbs from 10-15 um towards the 10 %-of-thickness limit (60 um) and the arbor load rises. Mults is the running slit pattern's strand count (uow.mults, set by LoadSlitPattern or the autonomous run plan). KnifeCutKm counts km of master strip slit, not strand-km: every knife on the arbors sees the full strip length whatever the number of strands, so strip-km is the per-knife wear measure; more strands load the arbor (ArborLoad), not each knife.",
+  "industries": ["steel-processing"],
+  "params": { "knifeOdMm": 230, "clearancePct": 8, "loadBase": 18, "burrBaseUm": 12 },
+  "signals": [
+    {
+      "name": "ArborSpeed", "dataType": "Double", "unit": "rpm", "lo": 0, "hi": 800, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "speed * 1000 / (3.14159 * param.knifeOdMm)", "lagSec": 1, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "ArborLoad", "dataType": "Double", "unit": "%", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * (param.loadBase + 4 * (uow.mults + 1) * uow.thicknessMm / 0.6 * (0.7 + 0.3 * speedPct))", "lagSec": 1.5, "noise": { "sigma": 0.7, "pink": true } }
+    },
+    {
+      "name": "KnifeClearance", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 1, "class": "PROCESS", "decimals": 3, "sampleMs": 5000, "deadband": 0.002,
+      "behavior": { "type": "follow", "target": "uow.thicknessMm * param.clearancePct / 100", "lagSec": 30, "noise": { "sigma": 0.0008 } }
+    },
+    {
+      "name": "BurrHeight", "dataType": "Double", "unit": "um", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * param.burrBaseUm", "lagSec": 5, "noise": { "sigma": 1.5 } }
+    },
+    {
+      "name": "KnifeCutKm", "dataType": "Double", "unit": "km", "lo": 0, "hi": 2000, "class": "COUNTER", "decimals": 3, "deadband": 0.01, "push": "5m",
+      "behavior": { "type": "counter", "rate": "running * speed / 60000", "resetOn": "repair:knifeWear", "initial": { "min": 60, "max": 360 } }
+    },
+    {
+      "name": "Mults", "dataType": "Int32", "unit": "strands", "lo": 0, "hi": 40, "class": "STATE",
+      "behavior": { "type": "expr", "expr": "uow.mults" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "knifeWear", "name": "Slitter knife wear (edge rounding: burr and arbor load rise)", "category": "tooling",
+      "usageDriven": { "signal": "KnifeCutKm", "pAt": 260, "fAt": 400 },
+      "effects": [
+        { "signal": "BurrHeight", "mode": "add", "shape": "exp", "magnitude": "running * 48", "applyTo": "target" },
+        { "signal": "ArborLoad", "mode": "add", "shape": "exp", "magnitude": "running * 12", "applyTo": "target" }
+      ],
+      "quality": [ { "characteristic": "burrHeight", "shift": 48, "shape": "exp" } ],
+      "atFailure": { "state": "Fault", "reason": "TOOL-CHANGE", "durationMin": { "min": 45, "max": 90 } },
+      "repair": { "resetsSignals": ["KnifeCutKm"], "event": "toolChange", "atP": 0.4, "planProb": 0.7 }
+    }
+  ]
+}

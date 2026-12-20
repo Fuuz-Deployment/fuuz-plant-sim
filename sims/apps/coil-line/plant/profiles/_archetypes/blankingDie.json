@@ -1,0 +1,68 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "blankingDie", "kind": "module", "name": "Blanking die + 4-corner tonnage monitor",
+  "description": "The die set in the press and the press's tonnage monitor (strain gauges on the four connections). Blanking force = cut perimeter x thickness x shear strength (G300 about 320 MPa) plus about 10 % for the stripper: a 600 x 1200 mm blank in 0.6 mm is about 75-80 t, i.e. 19-20 t per corner on a 250 t press. TonnageReference is the monitor's learned reference for the current die; total and corner peaks are latched every stroke. Dies are sharpened on hit count (galvanised 0.6 mm: a few hundred thousand hits). A dulling, unevenly worn die raises total tonnage 10-15 % and loads the worn side's corners more, so the corner imbalance grows; burr height grows with it. Shut height is set per die. DieId is the tooling code of the die in the press.",
+  "industries": ["steel-processing"],
+  "params": { "shearStrengthMpa": 320, "blankLengthMm": 600, "blankWidthMm": 1200, "shutHeightMm": 457.2, "biasLF": 0.02, "biasRF": -0.01, "biasLR": 0.01, "biasRR": -0.02, "burrBaseUm": 14 },
+  "signals": [
+    {
+      "name": "TonnageReference", "dataType": "Double", "unit": "t", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "behavior": { "type": "expr", "expr": "2 * ((product.blankLengthMm > 0 ? product.blankLengthMm : param.blankLengthMm) + (product.blankWidthMm > 0 ? product.blankWidthMm : param.blankWidthMm)) * uow.thicknessMm * param.shearStrengthMpa / 9806.65 * 1.1" }
+    },
+    {
+      "name": "TonnageTotal", "dataType": "Double", "unit": "t", "lo": 0, "hi": 400, "class": "PROCESS", "decimals": 1, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "sig.TonnageReference", "noise": { "sigma": 0.8 } }
+    },
+    {
+      "name": "TonnageLF", "dataType": "Double", "unit": "t", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 2,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "sig.TonnageReference / 4 * (1 + param.biasLF)", "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "TonnageRF", "dataType": "Double", "unit": "t", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 2,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "sig.TonnageReference / 4 * (1 + param.biasRF)", "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "TonnageLR", "dataType": "Double", "unit": "t", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 2,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "sig.TonnageReference / 4 * (1 + param.biasLR)", "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "TonnageRR", "dataType": "Double", "unit": "t", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 2,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "sig.TonnageReference / 4 * (1 + param.biasRR)", "noise": { "sigma": 0.3 } }
+    },
+    {
+      "name": "CornerImbalance", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "deadband": 0.2, "push": "5m",
+      "behavior": { "type": "expr", "expr": "(max(sig.TonnageLF, sig.TonnageRF, sig.TonnageLR, sig.TonnageRR) - min(sig.TonnageLF, sig.TonnageRF, sig.TonnageLR, sig.TonnageRR)) / max(1, (sig.TonnageLF + sig.TonnageRF + sig.TonnageLR + sig.TonnageRR) / 4) * 100" }
+    },
+    {
+      "name": "BurrHeight", "dataType": "Double", "unit": "um", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "push": "5m",
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.burrBaseUm", "noise": { "sigma": 2 } }
+    },
+    {
+      "name": "ShutHeight", "dataType": "Double", "unit": "mm", "lo": 300, "hi": 700, "class": "PROCESS", "decimals": 2, "sampleMs": 5000, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": "param.shutHeightMm + (product.toolingCode == 'T-BLK-B' ? 15 : 0)", "lagSec": 5, "noise": { "sigma": 0.01 } }
+    },
+    {
+      "name": "DieId", "dataType": "String", "class": "STRING", "sampleMs": 5000,
+      "behavior": { "type": "expr", "expr": "product.toolingCode" }
+    },
+    {
+      "name": "DieHits", "dataType": "UInt32", "unit": "hits", "lo": 0, "hi": 2000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "cycle", "resetOn": "repair:dieWear", "initial": { "min": 140000, "max": 340000 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "dieWear", "name": "Blanking die wear (dull, unevenly worn punch / die edges)", "category": "tooling",
+      "usageDriven": { "signal": "DieHits", "pAt": 250000, "fAt": 380000 },
+      "effects": [
+        { "signal": "TonnageTotal", "mode": "mul", "shape": "exp", "magnitude": 0.12 },
+        { "signal": "TonnageLF", "mode": "add", "shape": "exp", "magnitude": "sig.TonnageReference / 4 * 0.24" },
+        { "signal": "TonnageLR", "mode": "add", "shape": "exp", "magnitude": "sig.TonnageReference / 4 * 0.18" },
+        { "signal": "TonnageRF", "mode": "add", "shape": "exp", "magnitude": "sig.TonnageReference / 4 * 0.03" },
+        { "signal": "BurrHeight", "mode": "add", "shape": "exp", "magnitude": 42 }
+      ],
+      "quality": [ { "characteristic": "burrHeight", "shift": 42, "shape": "exp" } ],
+      "atFailure": { "state": "Fault", "reason": "TOOL-CHANGE", "durationMin": { "min": 60, "max": 150 } },
+      "repair": { "resetsSignals": ["DieHits"], "event": "toolChange", "atP": 0.5, "planProb": 0.6 }
+    }
+  ]
+}

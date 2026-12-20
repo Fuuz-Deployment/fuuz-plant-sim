@@ -1,0 +1,29 @@
+{
+  "name": "factory-sim-auto-assembly-plant",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MQTT automotive assembly plant simulator (ACME Motors Spartanburg): press, body-in-white, paint, GA with andon, EOL test and OEE, publishing UNS JSON and Sparkplug B 3.0 to an MQTT broker.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\"",
+    "make-preset": "node scripts/make-preset.mjs"
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz",
+    "mqtt": "5.16.1",
+    "protobufjs": "8.8.1",
+    "@plant-sim/mqtt-factory": "https://codeload.github.com/Fuuz-Deployment/factory-sim-mqtt-factory/tar.gz/refs/tags/v1.4.0"
+  },
+  "devDependencies": {
+    "aedes": "1.2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/factory-sim-auto-assembly-plant"
+  }
+}

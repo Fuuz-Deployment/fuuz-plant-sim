@@ -1,0 +1,39 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "robot", "kind": "module", "name": "Six-axis industrial robot",
+  "description": "Articulated robot (weld, tending, palletising). Per-cycle RMS motor torque in % of rated (30-70 % typical), J2 RV-reducer case 35-55 C, grease iron content 20-100 ppm new and above 500 ppm when the reducer is wearing (grease-condition sensor). Use under cyclic machines: the per-cycle values latch on the cycle event.",
+  "industries": ["metal-fab", "plastics-molding", "aerospace", "food-beverage"], "params": { "payloadPct": 55, "reducerRiseC": 18 },
+  "signals": [
+    {
+      "name": "Axis2TorqueRms", "dataType": "Double", "unit": "%", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.payloadPct * 0.9", "noise": { "sigma": 1.2 } }
+    },
+    {
+      "name": "Axis3TorqueRms", "dataType": "Double", "unit": "%", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "perCycle", "on": "cycle", "value": "param.payloadPct * 0.7", "noise": { "sigma": 1 } }
+    },
+    {
+      "name": "Axis2ReducerTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3,
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.reducerRiseC", "load": "running", "tauSec": 2400, "noise": { "sigma": 0.15 } }
+    },
+    {
+      "name": "GreaseIronPpm", "dataType": "Double", "unit": "ppm", "lo": 0, "hi": 2000, "class": "PROCESS", "decimals": 0, "sampleMs": 60000, "deadband": 5,
+      "behavior": { "type": "follow", "target": 60, "lagSec": 3600, "noise": { "sigma": 1.5 } }
+    },
+    {
+      "name": "RobotCycles", "dataType": "UInt32", "unit": "cycles", "lo": 0, "hi": 1000000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "cycle", "initial": { "min": 500000, "max": 5000000 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "axis2ReducerWear", "name": "J2 RV-reducer wear", "category": "wear", "mtbfHours": 20000, "onsetToPHours": { "min": 500, "max": 1500 },
+      "pfHours": { "min": 500, "max": 1500 },
+      "effects": [
+        { "signal": "Axis2TorqueRms", "mode": "add", "shape": "exp", "magnitude": 10 },
+        { "signal": "Axis2ReducerTemp", "mode": "add", "shape": "exp", "magnitude": "running * 12", "applyTo": "target" },
+        { "signal": "GreaseIronPpm", "mode": "add", "shape": "exp", "magnitude": 650, "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 480, "max": 1440 } }
+    }
+  ]
+}

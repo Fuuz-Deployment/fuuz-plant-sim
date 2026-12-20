@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "visibility": "public",
+  "overview": {
+    "tagline": "Part 1 of 2: the ControlLogix EtherNet-IP simulator, running on your own computer in the fuuz-sim app. Part 2, its Fuuz package, adds the devices and dashboard.",
+    "categories": [
+      "Manufacturing"
+    ],
+    "mainImage": {
+      "file": "images/main.png",
+      "alt": "Factory Sim ControlLogix EtherNet-IP: Part 1 of 2, the Allen-Bradley ControlLogix (EtherNet/IP) simulator"
+    },
+    "description": [
+      "An Allen-Bradley ControlLogix 5580 on EtherNet/IP: tags, UDTs, program-scoped tags.",
+      "This listing is Part 1 of 2: the simulator itself. It runs on your own computer in the fuuz-sim app (Windows, macOS, Linux), speaks EtherNet/IP on port 44818 of two addresses of its own on your computer (198.18.0.31 and 198.18.0.32, one per controller; adding them needs administrator rights once), and has its own web pages at http://localhost:7031 and http://localhost:7032 to watch it run and inject faults. Nothing is installed into Fuuz from this listing.",
+      "Part 2 is its Fuuz package, Factory Sim ControlLogix EtherNet-IP Package (https://marketplace.fuuz.com/apps/factory-pkg-controllogix-ethernet-ip). It adds 2 devices, 8 device subscriptions, 4 data flows and 2 screens to your tenant, bound to the device gateway the suite pairs as sims-gateway. Install the simulator first, pair the gateway once, then install the package.",
+      "The fuuz-sim app installs only the version Fuuz approved on this listing: the release has to come from the approved commit."
+    ],
+    "highlights": [
+      {
+        "title": "Runs on your computer",
+        "body": "The fuuz-sim app on Windows, macOS or Linux. Its pages listen on localhost only, its controllers on two addresses of the computer's own loopback interface, and its page at http://localhost:7031 shows it running."
+      },
+      {
+        "title": "Equipment that answers like the real thing",
+        "body": "Read and write a Rockwell PLC both ways. Bootcamp course 5."
+      },
+      {
+        "title": "Part 2 connects it to Fuuz",
+        "body": "Factory Sim ControlLogix EtherNet-IP Package adds the devices, data flows and ControlLogix Dashboard, already pointed at this simulator."
+      }
+    ],
+    "screenshots": [
+      {
+        "file": "images/photo-1.jpg",
+        "caption": "Reference photo: a control cabinet with I/O, breakers and terminal blocks. Photo: Markus Spiske on Unsplash."
+      },
+      {
+        "file": "images/photo-2.jpg",
+        "caption": "Reference photo: a plant control room with operator consoles. Photo: Dmitrijs Safrans on Unsplash."
+      }
+    ]
+  },
+  "pricing": {
+    "model": "free",
+    "detail": "No cost."
+  },
+  "support": {
+    "email": "sales@fuuz.com",
+    "url": "",
+    "sla": "No service level agreement. Questions and issues through the Fuuz Community.",
+    "phone": ""
+  },
+  "security": {
+    "residency": "The simulator runs on your computer and sends nothing to Fuuz by itself. Its data reaches your Fuuz environment only through your own device gateway, once you pair it and install Part 2.",
+    "external": false,
+    "externalDetail": "",
+    "certs": "",
+    "notes": "It holds no credentials. Ports 7031 and 7032 listen only on your computer (localhost), and EtherNet/IP port 44818 only on 198.18.0.31 and 198.18.0.32, addresses on your computer's own loopback interface. The fuuz-sim app installs only the approved release."
+  },
+  "install": {
+    "prerequisites": [
+      "A 64-bit Windows 10 or 11, macOS or Linux computer with 8 GB of memory and 10 GB of free disk",
+      "For Part 2: Docker, which runs the Fuuz device gateway (sims-gateway), and a Fuuz tenant and a role that allows Gateway Access and installing packages"
+    ],
+    "steps": [
+      {
+        "text": "Install the fuuz-sim app (Factory Simulation Suite) for Windows, macOS or Linux.",
+        "image": ""
+      },
+      {
+        "text": "In the setup wizard, pick ControlLogix, then turn it on in the dashboard. Its page is at http://localhost:7031.",
+        "image": ""
+      },
+      {
+        "text": "To see it in Fuuz, install Part 2: pair the gateway at http://localhost:5990 once (it pairs as sims-gateway), then install Factory Sim ControlLogix EtherNet-IP Package from the Fuuz Marketplace into the same tenant.",
+        "image": ""
+      }
+    ],
+    "after": "The fuuz-sim dashboard lists ControlLogix EtherNet-IP as running and shows Update when Fuuz approves a newer version. After Part 2, ControlLogix Dashboard in Fuuz shows live values."
+  }
+}
