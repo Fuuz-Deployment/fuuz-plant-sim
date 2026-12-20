@@ -1,5 +1,5 @@
 {
-  "name": "factory-sim-cheese-plant",
+  "name": "@fuuz-sims/enip-cheese",
   "version": "2.0.0",
   "private": true,
   "type": "module",
@@ -14,14 +14,16 @@
     "test": "node --test --test-force-exit --test-timeout=120000 --test-reporter=spec \"test/*.test.mjs\""
   },
   "dependencies": {
-    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz",
-    "@plant-sim/enip-logix": "https://codeload.github.com/Fuuz-Deployment/factory-sim-controllogix-ethernet-ip/tar.gz/refs/tags/v1.4.0"
+    "@fuuz-sims/sdk": "*",
+    "@plant-sim/enip-logix": "https://codeload.github.com/Fuuz-Deployment/factory-sim-controllogix-ethernet-ip/tar.gz/refs/tags/v1.4.0",
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "st-ethernet-ip": "2.7.5"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Fuuz-Deployment/factory-sim-cheese-plant"
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/enip-cheese"
   }
 }
