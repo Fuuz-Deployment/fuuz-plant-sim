@@ -255,7 +255,7 @@ export function loadSkills(dir) {
 }
 
 const skillEntry = s => ({ uri: s.uri, frontmatter: s.frontmatter, resources: s.files.map(f => ({ uri: f.uri, digest: f.digest, size: f.size })) });
-const DEFAULT_SKILLS = path.resolve(import.meta.dirname, '..', '..', '.claude', 'skills');
+export const DEFAULT_SKILLS = path.resolve(import.meta.dirname, '..', '..', '.claude', 'skills');
 
 /*
  * Serve MCP on a pair of streams. base = { roots, writeRoot, api, fetch, prog, hint, skillsDir? };

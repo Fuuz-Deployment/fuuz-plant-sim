@@ -32,21 +32,43 @@ Two ways in:
 | your plants | `<data>/plants/profiles/<id>/profile.json`, `<data>/plants/profiles/_archetypes/<id>.json`; the schemas are kept in `<data>/plants/contracts/` for editors |
 
 ## The home page and the Fuuz Kojo shortcut
-The home page at http://localhost:4880 is the one place to start from. It shows:
+The home page at http://localhost:4880 is laid out like the Fuuz platform: an amber top bar (logo,
+page title, and status chips for the engine, running simulators and the tenant), a breadcrumb row
+(Kojo / section / page), a dark navigation drawer on the left (pinned, or collapsed to icons that
+open on hover; the choice is remembered), a content card with an uppercase tab strip, and a status
+bar (version, tenant, connection, engine, simulators running).
+
+| Menu | Page (route) | Tabs |
+|---|---|---|
+| SIMULATORS | All simulators (`#/sims`) | All, Running, Ports |
+| | Plant engine (`#/engine`) | Overview, Connect a gateway |
+| | Running, and By protocol (OPC UA, MQTT, Modbus TCP, EtherNet/IP, Siemens S7, MTConnect, Open Protocol, SAP, Other): one item per simulator, `#/sims/<id>` | Overview, Live data (its own page, framed), Fuuz package, Logs |
+| FUUZ | Packages (`#/fuuz/packages`) | Installed state, Update available, Failed, Install by URL |
+| | Dashboards (`#/fuuz/dashboards`) | Dashboards |
+| | Tenant connection (`#/fuuz/tenant`) | Connection |
+| AGENTS | MCP (`#/agents/mcp`) | Connect, Instructions, Skills, Tools |
+| | Authoring (`#/agents/authoring`) | Build a plant, Commands |
+| SYSTEM | Settings (`#/system/settings`), Logs (`#/system/logs`), About (`#/system/about`) | Logs: fuuz-sim, Simulators |
+
+Every page and tab is a link: `#/<page>/<tab>` (for example `#/sims/coil-line/fuuz`,
+`#/agents/mcp/skills`), or `?page=<page>&tab=<tab>`. `fuuz-sim open --page <page>[/<tab>]` opens one,
+starting fuuz-sim first when needed.
+
+What the pages hold:
 - **The plant engine**: running or not, its plant, OPC UA endpoint and control API, and links into
-  the console. When its ports are taken (4850 is also the coil-line simulator's), the page still
-  comes up and says which port, instead of fuuz-sim failing to start.
-- **The Factory Simulation Suite simulators installed on this computer**: name, Running / Stopped,
-  the link to its own UI (`install/sim.json` `ui`), Start / Stop for the ones fuuz-sim manages, and
-  its Fuuz side (below). One that runs already (started by the e2e test or a terminal) shows as
-  "Running (not started here)", without Stop. Ports that two simulators, or a simulator and the
-  engine, both declare are flagged.
-- **Connect an AI assistant (MCP)**: the steps and copy buttons for Claude Code
-  (`claude mcp add fuuz-sim -- <exe> mcp`), Claude Desktop (the `mcpServers` JSON and where its config
-  file is on this OS) and any other stdio client (command and arguments), the same as
-  `fuuz-sim mcp-config`.
-- **Settings**: the Fuuz tenant, the API key, and the package URL base.
-- **Quit**, which also stops every simulator it started.
+  the console (`/console`). When its ports are taken (4850 is also the coil-line simulator's), the
+  page still comes up and says which port, instead of fuuz-sim failing to start.
+- **The Factory Simulation Suite simulators installed on this computer**: name, protocol, Running /
+  Stopped, the link to its own UI (`install/sim.json` `ui`), Start / Stop for the ones fuuz-sim
+  manages, its Fuuz side (below), and its log. One that runs already (started by the e2e test or a
+  terminal) shows as "Running (not started here)", without Stop. Ports that two simulators, or a
+  simulator and the engine, both declare are flagged.
+- **MCP**: the steps and copy buttons for Claude Code (`claude mcp add fuuz-sim -- <exe> mcp`),
+  Claude Desktop (the `mcpServers` JSON and where its config file is on this OS) and any other stdio
+  client (command and arguments), the same as `fuuz-sim mcp-config`; and what the server serves: its
+  instructions, its skills (with resources and digests) and its tools.
+- **Logs**: the last 500 lines of fuuz-sim's own log, and each simulator's `sim.log`.
+- **Quit** (top bar), which also stops every simulator it started.
 
 **The look** is the Fuuz platform's: the fuuz-design `--fp-*` tokens as the shared UI kit carries them
 (`ui/src/kit/theme/DenseTheme.tsx` in factory-sim-sdk / fuuz-shared-ui, variant P "amber +
@@ -92,7 +114,7 @@ with sim.json's `env`, `UI_PORT`, `STATE_FILE=<data>/sim-data/<id>/config.json` 
 variables from its `fuuz` block; output goes to `<data>/sim-data/<id>/sim.log`. The Node is the
 executable itself (`fuuz-sim <file.mjs>` runs a script, and so do the processes a simulator forks),
 so the computer needs no Node. API: `GET /api/hub/info`, `GET /api/hub/sims`, `GET /api/hub/fuuz`
-(`?refresh=1`), `GET /api/hub/mcp`, `POST /api/hub/sims/<id>/start|stop`, `POST /api/hub/settings`,
+(`?refresh=1`), `GET /api/hub/mcp`, `GET /api/hub/log`, `GET /api/hub/sims/<id>/log`, `POST /api/hub/sims/<id>/start|stop`, `POST /api/hub/settings`,
 `POST /api/hub/quit`. Changes are accepted only with a `localhost` Host and a matching Origin.
 
 **Shortcuts.** The first start makes them (not with `--no-shortcuts` or `FUUZ_SIM_NO_SHORTCUTS=1`);
@@ -147,7 +169,7 @@ gives the assistant its instructions and the plant authoring skill through the s
   Windows: 19 pass (4 POSIX or macOS-only skipped). macOS: 23 pass, including a real `osacompile`
   build. `cli` tests on Windows: 24 pass.
 - `test/smoke.mjs` on Windows: the home page (title, wordmark), the console at `/console`, the hub
-  API, the MCP setup, and through the executable `initialize` (title, instructions), `skills/list`
+  API (logs, MCP page data), the MCP setup, and through the executable `initialize` (title, instructions), `skills/list`
   and the skill's text.
 - Windows (home pc): `Fuuz Kojo.lnk` in the Start Menu and on the Desktop replaced the earlier
   shortcuts; the page listed the 25 suite simulators with dashboard links and install URLs. Earlier
@@ -159,6 +181,8 @@ gives the assistant its instructions and the plant authoring skill through the s
   machine); the query was validated against a tenant's schema and the states are unit-tested.
 
 ### Not done yet
+- **A Scenarios tab per simulator.** Each simulator's own page (Live data) has its scenarios; the
+  suite has no common API for them yet.
 - **Installing simulators.** The page lists and runs what is unpacked into `<data>/sims`;
   downloading a release, `npm ci` and putting it there is still by hand (or `--sims-dir` to a
   folder that has them). Next: an Install button per simulator from the suite's release list.

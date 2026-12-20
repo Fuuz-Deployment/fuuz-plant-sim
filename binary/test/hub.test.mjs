@@ -196,6 +196,9 @@ test('hubApi: the key is stored but never sent back, and only this computer\'s p
     assert.equal((await call('POST', '/api/hub/quit', { headers: { host: 'evil.example:4880' } })).status, 403);
     assert.equal(keyStore(home).get(), 'sekrit-456');
     assert.deepEqual((await call('GET', '/api/hub/mcp')).body, { command: 'x', args: ['mcp'] });
+    assert.deepEqual((await call('GET', '/api/hub/log')).body, { lines: [] });
+    assert.equal((await call('GET', '/api/hub/sims/coil-line/log')).body.text, '');
+    assert.equal((await call('GET', '/api/hub/sims/nope/log')).status, 404);
     const sims = await call('GET', '/api/hub/sims');
     assert.equal(sims.body.tenant.connected, false);
     assert.match(sims.body.tenant.error, /could not reach/);

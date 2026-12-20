@@ -225,7 +225,7 @@ function localWrite(req) {
  * tenant, ?refresh=1), sims/<id>/start|stop, settings (POST; apiKey is stored, never returned),
  * mcp (how to connect an AI assistant), quit
  */
-export function hubApi({ manager, settings, tenant, urls = null, engine, quit, version, appName, mcp = () => null }) {
+export function hubApi({ manager, settings, tenant, urls = null, engine, quit, version, appName, mcp = () => null, about = () => ({}), logs = () => [] }) {
   const send = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
   const publicSettings = () => {
     const s = settings.get();
@@ -238,7 +238,13 @@ export function hubApi({ manager, settings, tenant, urls = null, engine, quit, v
     const parts = pathname.split('/').filter(Boolean).slice(2);
     if (req.method !== 'GET' && !localWrite(req)) { return send(res, 403, { error: 'changes are only accepted from this computer\'s own page (http://localhost)' }); }
     try {
-      if (parts[0] === 'info' && req.method === 'GET') { return send(res, 200, { app: 'fuuz-sim', name: appName, version, engine: engine(), settings: publicSettings(), simsDirs: manager.roots }); }
+      if (parts[0] === 'info' && req.method === 'GET') { return send(res, 200, { app: 'fuuz-sim', name: appName, version, engine: engine(), settings: publicSettings(), simsDirs: manager.roots, about: about() }); }
+      if (parts[0] === 'log' && req.method === 'GET') { return send(res, 200, { lines: logs() }); }
+      if (parts[0] === 'sims' && parts.length === 3 && parts[2] === 'log' && req.method === 'GET') {
+        const id = decodeURIComponent(parts[1]);
+        if (!manager.sims().some(s => s.id === id)) { return send(res, 404, { error: 'no simulator ' + id }); }
+        return send(res, 200, { file: manager.logFile(id), text: manager.tail(id, 30000) });
+      }
       if (parts[0] === 'sims' && parts.length === 1 && req.method === 'GET') {
         const t = tenant ? await tenant.get(packageNames()) : null;
         return send(res, 200, { sims: await manager.list({ settings: settings.get(), tenant: t, urls }), simsDirs: manager.roots, tenant: t && { connected: t.connected, reason: t.reason || null, error: t.error || null, at: t.at || null } });

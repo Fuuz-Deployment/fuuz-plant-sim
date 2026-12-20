@@ -85,6 +85,8 @@ try {
   const hubPage = await (await fetch(CONSOLE + '/')).text();
   assert.match(hubPage, /<title>Fuuz Kojo<\/title>/, 'the dashboard at /');
   assert.ok(!hubPage.includes('{{') && hubPage.includes('<svg class="logo"'), 'the name and the Fuuz wordmark are filled in');
+  for (const p of ['log', 'mcp']) { assert.equal((await fetch(CONSOLE + '/api/hub/' + p)).status, 200, p); }
+  assert.ok((await json(CONSOLE + '/api/hub/mcp')).skills.some(k => k.name === 'plant-sim-authoring'), 'the MCP page lists the skill');
   const setup = await json(CONSOLE + '/api/hub/mcp');
   assert.ok(setup.claudeCode.startsWith('claude mcp add fuuz-sim -- ') && setup.args.includes('mcp'), JSON.stringify(setup));
   const page = await (await fetch(CONSOLE + '/console')).text();

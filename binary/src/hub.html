@@ -8,284 +8,635 @@
 <link rel="icon" href="/hub/icon.png">
 <style>
   /*
-   * The Fuuz platform look: the fuuz-design --fp-* platform tokens as the shared UI kit carries them
-   * (fuuz-shared-ui / factory-sim-sdk ui/src/kit/theme/DenseTheme.tsx, variant P "amber + charcoal"):
-   * amber primary on charcoal, Roboto, a 4 px spacing scale, 4/6/8 px radii, 1 px borders.
+   * The Fuuz platform shell: amber top bar, breadcrumb row, dark navigation drawer with small-caps
+   * group headings, a content card with an uppercase tab strip, and a status bar. Colours, type and
+   * spacing are the fuuz-design --fp-* platform tokens as the shared UI kit carries them
+   * (fuuz-shared-ui / factory-sim-sdk ui/src/kit/theme/DenseTheme.tsx, variant P "amber + charcoal").
    */
   :root {
     --primary: #FF9804; --primary-hover: #FFAB33; --primary-text: #FFB02E; --on-primary: #1A1A1A;
-    --page: #101010; --card: #222222; --raised: #303030; --head: #3A3A3A; --row-alt: #2D2D2D; --hover: #3D3426;
+    --page: #101010; --card: #222222; --raised: #303030; --head: #3A3A3A; --row-alt: #2D2D2D; --hover: #3D3426; --selected: #45330F;
     --text: #F5F5F5; --text2: #D2D2D2; --muted: #ABABAB; --divider: #4A4A4A; --control: #8C8C8C; --link: #7CB8FF; --focus: #8CC8FF;
     --ok: #5ED67C; --ok-soft: #14301C; --warn: #FFD04D; --warn-soft: #3A2E05; --err: #FF9890; --err-soft: #3D1513;
     --info: #7FBFFF; --info-soft: #112B45; --neutral: #C9C9C9; --neutral-soft: #333333;
-    --bar: #1A1A1A;
+    /* the drawer and the status bar stay dark in both themes, as in the platform */
+    --nav: #1A1A1A; --nav-text: #D2D2D2; --nav-muted: #8C8C8C; --nav-hover: #2B2B2B; --nav-active: #3D3426; --nav-line: #333333;
     --font: Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif;
     --mono: 'Roboto Mono', ui-monospace, Menlo, Consolas, monospace;
+    --top: 48px; --crumbs: 36px; --status: 26px; --dw: 248px;
   }
   @media (prefers-color-scheme: light) {
     :root {
-      --primary: #FF9804; --primary-hover: #E88800; --primary-text: #633E00; --on-primary: #1F1F1F;
-      --page: #E4E4E4; --card: #FFFFFF; --raised: #FFFFFF; --head: #D9D9D9; --row-alt: #EDEDED; --hover: #FFEBC2;
-      --text: #141414; --text2: #3D3D3D; --muted: #5C5C5C; --divider: #BDBDBD; --control: #6B6B6B; --link: #084789; --focus: #0B3D91;
+      --primary-hover: #E88800; --primary-text: #633E00; --on-primary: #1F1F1F;
+      --page: #E4E4E4; --card: #FFFFFF; --raised: #FFFFFF; --head: #EDEDED; --row-alt: #F5F5F5; --hover: #FFEBC2; --selected: #FFE0A3;
+      --text: #141414; --text2: #3D3D3D; --muted: #5C5C5C; --divider: #D0D0D0; --control: #6B6B6B; --link: #084789; --focus: #0B3D91;
       --ok: #096C2A; --ok-soft: #DDF3E3; --warn: #914A03; --warn-soft: #FFF1C2; --err: #BC1610; --err-soft: #FBE3E1;
       --info: #105BB7; --info-soft: #E1EEFB; --neutral: #4A4A4A; --neutral-soft: #E9E9E9;
-      --bar: #2B2B2B;
     }
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body { margin: 0; font: 400 14px/20px var(--font); background: var(--page); color: var(--text); font-variant-numeric: tabular-nums lining-nums; }
   a { color: var(--link); text-decoration: none; }
   a:hover { text-decoration: underline; }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   code, .mono { font-family: var(--mono); font-size: 13px; }
+  svg.i { width: 20px; height: 20px; fill: currentColor; flex: none; }
 
-  header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; height: 56px; padding: 0 24px; background: var(--bar); color: #F5F5F5; border-bottom: 3px solid var(--primary); }
-  header .logo { height: 22px; width: 119px; color: #FFFFFF; display: block; flex: none; }
-  header .name { font-size: 20px; font-weight: 500; letter-spacing: .01em; }
-  header .name b { color: var(--primary); font-weight: 500; }
-  header .ver { color: #ABABAB; font-size: 12px; }
-  header .sp { flex: 1; }
-  header nav a { color: #D2D2D2; font-size: 14px; font-weight: 500; margin-left: 16px; }
-  header nav a:hover { color: var(--primary); text-decoration: none; }
+  /* top bar */
+  .top { position: fixed; inset: 0 0 auto 0; height: var(--top); z-index: 10; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 4px; background: var(--primary); color: var(--on-primary); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .top .iconbtn { color: var(--on-primary); }
+  .top .logo { height: 20px; width: 109px; color: var(--on-primary); display: block; flex: none; }
+  .top .appname { font-size: 18px; font-weight: 500; white-space: nowrap; }
+  .top .sep { width: 1px; height: 24px; background: rgba(0,0,0,.25); }
+  .top .title { font-size: 16px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .sp { flex: 1; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; background: rgba(0,0,0,.12); color: var(--on-primary); font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .chip:hover { background: rgba(0,0,0,.2); text-decoration: none; }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #6B6B6B; box-shadow: 0 0 0 1.5px rgba(255,255,255,.6); }
+  .chip .dot.on { background: #1E9E46; } .chip .dot.bad { background: #C62828; } .chip .dot.mid { background: #F5C400; }
+  .top .quit { height: 30px; border: 1px solid rgba(0,0,0,.45); background: transparent; color: var(--on-primary); }
+  .top .quit:hover { background: rgba(0,0,0,.12); }
 
-  main { max-width: 1240px; margin: 0 auto; padding: 24px 24px 64px; }
-  h1 { font-size: 28px; line-height: 36px; font-weight: 400; margin: 0 0 4px; }
-  .lead { color: var(--text2); margin: 0 0 8px; }
-  h2 { font-size: 18px; line-height: 26px; font-weight: 500; margin: 32px 0 12px; display: flex; align-items: center; gap: 12px; }
-  h2 .count { font-size: 12px; color: var(--muted); font-weight: 400; }
-  h3 { font-size: 16px; font-weight: 500; margin: 0 0 8px; }
-  .card { background: var(--card); border: 1px solid var(--divider); border-radius: 6px; padding: 16px; }
-  .row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  /* breadcrumbs */
+  .crumbs { position: fixed; top: var(--top); left: var(--dw); right: 0; height: var(--crumbs); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--divider); font-size: 13px; color: var(--muted); transition: left .15s; }
+  .crumbs a { color: var(--text2); }
+  .crumbs .cur { color: var(--text); font-weight: 500; }
+  .crumbs .s { color: var(--control); }
+
+  /* navigation drawer */
+  .drawer { position: fixed; top: var(--top); bottom: var(--status); left: 0; width: var(--dw); z-index: 8; background: var(--nav); color: var(--nav-text); display: flex; flex-direction: column; border-right: 1px solid var(--nav-line); transition: width .15s; overflow: hidden; }
+  .drawer nav { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 0; }
+  .grp { margin: 12px 0 4px; padding: 0 16px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .08em; color: var(--nav-muted); font-variant: small-caps; text-transform: uppercase; white-space: nowrap; }
+  .item { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px 0 16px; color: var(--nav-text); white-space: nowrap; cursor: pointer; border-left: 3px solid transparent; font-size: 14px; user-select: none; }
+  .item:hover { background: var(--nav-hover); text-decoration: none; }
+  .item.active { background: var(--nav-active); border-left-color: var(--primary); color: #FFFFFF; }
+  .item .lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .item .chev { transition: transform .15s; color: var(--nav-muted); }
+  .item.open .chev { transform: rotate(90deg); }
+  .item .badge { font-size: 11px; color: var(--nav-muted); }
+  .item .st { width: 8px; height: 8px; border-radius: 50%; background: #5A5A5A; flex: none; margin: 0 6px; }
+  .item .st.on { background: var(--ok); } .item .st.bad { background: #FF6B60; } .item .st.mid { background: #FFD04D; }
+  .sub { display: none; }
+  .sub.open { display: block; }
+  .sub .item { height: 32px; padding-left: 48px; font-size: 13px; }
+  .sub .sub .item { padding-left: 60px; }
+  .pin { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px; border-top: 1px solid var(--nav-line); color: var(--nav-muted); cursor: pointer; white-space: nowrap; background: none; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; width: 100%; text-align: left; }
+  .pin:hover { color: var(--nav-text); background: var(--nav-hover); }
+  /* collapsed: icons only; hovering opens it over the page */
+  body.collapsed { --dw: 56px; }
+  body.collapsed .drawer:not(:hover) .grp, body.collapsed .drawer:not(:hover) .lbl, body.collapsed .drawer:not(:hover) .chev,
+  body.collapsed .drawer:not(:hover) .badge, body.collapsed .drawer:not(:hover) .sub, body.collapsed .drawer:not(:hover) .pin span { display: none; }
+  body.collapsed .drawer:not(:hover) .grp + .item { margin-top: 12px; }
+  body.collapsed .drawer:hover { width: 248px; box-shadow: 4px 0 12px rgba(0,0,0,.4); }
+
+  /* content */
+  main { margin: calc(var(--top) + var(--crumbs)) 0 var(--status) var(--dw); padding: 20px 24px 32px; transition: margin-left .15s; min-height: calc(100vh - var(--top) - var(--crumbs) - var(--status)); }
+  .card { background: var(--card); border: 1px solid var(--divider); border-radius: 6px; }
+  .cardhead { display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; flex-wrap: wrap; }
+  .cardhead h1 { font-size: 20px; line-height: 28px; font-weight: 500; margin: 0; }
+  .cardhead .sp { flex: 1; }
+  .tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--divider); margin-top: 12px; overflow-x: auto; }
+  .tabs a { display: block; padding: 10px 12px 9px; font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; }
+  .tabs a:hover { color: var(--text); text-decoration: none; background: var(--hover); }
+  .tabs a.active { color: var(--text); border-bottom-color: var(--primary); }
+  .panel { padding: 20px; overflow-x: auto; }
+  .lead { color: var(--text2); margin: 0 0 16px; max-width: 900px; }
+  h2 { font-size: 16px; line-height: 24px; font-weight: 500; margin: 24px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .grow { flex: 1; min-width: 0; }
-  .sub { color: var(--muted); font-size: 12px; line-height: 16px; letter-spacing: .02em; }
-  .kv { color: var(--text2); }
-  .kv code { color: var(--text); }
+  .sub2 { color: var(--muted); font-size: 12px; line-height: 16px; }
+  .kv { display: grid; grid-template-columns: 200px 1fr; gap: 8px 16px; max-width: 1000px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; word-break: break-word; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .tile { border: 1px solid var(--divider); border-radius: 6px; padding: 12px 16px; background: var(--row-alt); display: block; color: var(--text); }
+  a.tile:hover { background: var(--hover); text-decoration: none; }
+  .tile .n { font-size: 28px; line-height: 36px; }
+  .tile .l { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 
-  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 500; padding: 2px 8px; border-radius: 999px; white-space: nowrap; border: 1px solid transparent; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 500; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
   .pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .ok { color: var(--ok); background: var(--ok-soft); }
-  .warn { color: var(--warn); background: var(--warn-soft); }
-  .err { color: var(--err); background: var(--err-soft); }
-  .info { color: var(--info); background: var(--info-soft); }
+  .ok { color: var(--ok); background: var(--ok-soft); } .warn { color: var(--warn); background: var(--warn-soft); }
+  .err { color: var(--err); background: var(--err-soft); } .info { color: var(--info); background: var(--info-soft); }
   .neutral { color: var(--neutral); background: var(--neutral-soft); }
 
   button, .btn { font: 500 14px/20px var(--font); letter-spacing: .02em; height: 32px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--control); background: transparent; color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   button:hover, .btn:hover { background: var(--hover); text-decoration: none; }
   button.primary, .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   button.primary:hover, .btn.primary:hover { background: var(--primary-hover); }
-  button.small { height: 26px; padding: 0 8px; font-size: 12px; }
+  button.small, .btn.small { height: 26px; padding: 0 8px; font-size: 12px; }
   button:disabled { opacity: .45; cursor: default; }
-  header button { color: #F5F5F5; border-color: #6B6B6B; }
+  .iconbtn { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; justify-content: center; background: transparent; }
+  .iconbtn:hover { background: rgba(0,0,0,.12); }
 
-  table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--divider); border-radius: 6px; overflow: hidden; }
-  th { background: var(--head); text-align: left; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text2); padding: 8px 12px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--divider); border-radius: 6px; overflow: hidden; }
+  th { background: var(--head); text-align: left; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text2); padding: 8px 12px; white-space: nowrap; }
   td { padding: 10px 12px; border-top: 1px solid var(--divider); vertical-align: top; }
   tbody tr:nth-child(even) td { background: var(--row-alt); }
+  tbody tr.click { cursor: pointer; } tbody tr.click:hover td { background: var(--hover); }
   td .t { font-weight: 500; }
-  td .note { font-size: 12px; line-height: 16px; margin-top: 4px; }
-  td .note.e { color: var(--err); white-space: pre-wrap; }
-  td .note.w { color: var(--warn); }
+  .note { font-size: 12px; line-height: 16px; margin-top: 4px; }
+  .note.e { color: var(--err); white-space: pre-wrap; } .note.w { color: var(--warn); }
   .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  input[type=text], input[type=password], input[type=url], select { font: 14px/20px var(--font); height: 32px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--control); background: var(--page); color: var(--text); width: 100%; }
 
-  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; }
   .steps ol { margin: 0; padding-left: 20px; color: var(--text2); }
   .steps li { margin: 6px 0; }
   .copybox { position: relative; margin: 8px 0; }
-  .copybox pre { margin: 0; padding: 10px 84px 10px 12px; background: var(--page); border: 1px solid var(--divider); border-radius: 4px; font: 13px/18px var(--mono); color: var(--text); white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; }
+  .copybox pre, pre.box { margin: 0; padding: 10px 84px 10px 12px; background: var(--page); border: 1px solid var(--divider); border-radius: 4px; font: 13px/18px var(--mono); color: var(--text); white-space: pre-wrap; word-break: break-all; max-height: 320px; overflow: auto; }
+  pre.box { padding-right: 12px; max-height: 60vh; }
+  pre.doc { white-space: pre-wrap; word-break: normal; font: 14px/22px var(--font); background: transparent; border: 0; padding: 0; max-height: none; margin: 0; color: var(--text2); }
   .copybox button { position: absolute; top: 6px; right: 6px; }
-
-  form.settings { display: grid; grid-template-columns: 200px 1fr; gap: 12px 16px; align-items: center; }
+  form.settings { display: grid; grid-template-columns: 200px minmax(0, 640px); gap: 12px 16px; align-items: center; }
   form.settings label { color: var(--text2); }
-  input[type=text], input[type=password], input[type=url] { font: 14px/20px var(--font); height: 32px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--control); background: var(--page); color: var(--text); width: 100%; }
   .help { color: var(--muted); font-size: 12px; line-height: 16px; grid-column: 2; margin-top: -6px; }
-  .empty { color: var(--text2); }
-  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--raised); color: var(--text); border: 1px solid var(--primary); padding: 10px 16px; border-radius: 6px; display: none; max-width: 80vw; z-index: 5; }
-  @media (max-width: 760px) { form.settings { grid-template-columns: 1fr; } .help { grid-column: 1; } header nav { display: none; } }
+  iframe.live { width: 100%; height: calc(100vh - 300px); min-height: 420px; border: 1px solid var(--divider); border-radius: 4px; background: #fff; }
+  .empty { color: var(--text2); padding: 8px 0; margin: 0; }
+
+  /* status bar */
+  .status { position: fixed; inset: auto 0 0 0; height: var(--status); z-index: 10; display: flex; align-items: center; padding: 0 12px; background: var(--nav); color: var(--nav-muted); font-size: 12px; border-top: 1px solid var(--nav-line); }
+  .status span { padding: 0 12px; border-right: 1px solid var(--nav-line); white-space: nowrap; }
+  .status span:last-child { border-right: 0; }
+  .status .sp { flex: 1; border: 0; }
+  .status .g { color: var(--ok); } .status .b { color: #FF6B60; } .status .y { color: #FFD04D; }
+
+  #toast { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); background: var(--raised); color: var(--text); border: 1px solid var(--primary); padding: 10px 16px; border-radius: 6px; display: none; max-width: 80vw; z-index: 20; }
+  @media (max-width: 1400px) { .top .title, .top .sep { display: none; } }
+  @media (max-width: 900px) { .top .chip.opt { display: none; } form.settings, .kv { grid-template-columns: 1fr; } .help { grid-column: 1; } }
 </style>
 </head>
 <body>
-<header>
+<header class="top">
+  <button class="iconbtn" id="menu" title="Pin or collapse the menu" aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button>
   {{FUUZ_LOGO}}
-  <span class="name">{{APP_NAME_HTML}}</span><span class="ver" id="ver"></span>
+  <span class="appname">{{APP_NAME_HTML}}</span>
+  <span class="sep"></span>
+  <span class="title" id="title"></span>
   <span class="sp"></span>
-  <nav><a href="#sims">Simulators</a><a href="#mcp">AI assistant</a><a href="#settings">Settings</a></nav>
-  <button id="quit" title="Stop fuuz-sim and every simulator it started">Quit</button>
+  <a class="chip opt" id="chip-engine" href="#/engine"></a>
+  <a class="chip" id="chip-sims" href="#/sims/running"></a>
+  <a class="chip" id="chip-tenant" href="#/fuuz/tenant"></a>
+  <button class="quit" id="quit" title="Stop fuuz-sim and every simulator it started">Quit</button>
 </header>
-<main>
-  <h1>{{APP_NAME}}</h1>
-  <p class="lead">{{TAGLINE}}: the plant engine, the Factory Simulation Suite simulators on this computer, and their Fuuz packages.</p>
-
-  <h2>Plant engine</h2>
-  <div class="card" id="engine">Loading…</div>
-
-  <h2 id="sims">Factory Simulation Suite <span class="count" id="simcount"></span><span class="grow"></span><span class="sub" id="tenantline"></span><button class="small" id="refresh" title="Read the package states from your Fuuz tenant again">Refresh Fuuz</button></h2>
-  <div id="simlist"><p class="empty">Loading…</p></div>
-  <p class="sub" id="howto" style="margin-top:8px"></p>
-
-  <h2 id="mcp">Connect an AI assistant (MCP)</h2>
-  <div class="card">
-    <p class="kv" style="margin-top:0">An AI assistant can build plants, run them and inject failures through <code>fuuz-sim mcp</code>, an MCP server over stdio. The assistant starts it on its own; keep {{APP_NAME}} running for the live tools (start, status, failures). The server also gives the assistant its instructions and the plant authoring skill.</p>
-    <div class="steps" id="mcpsteps">Loading…</div>
-  </div>
-
-  <h2 id="settings">Settings</h2>
-  <div class="card">
-    <form class="settings" id="settingsform" autocomplete="off">
-      <label for="tenantHost">Fuuz tenant</label>
-      <input type="text" id="tenantHost" placeholder="build.mfgx.fuuz.app">
-      <div class="help">The host you open Fuuz at. Used for the dashboard links and Package Management.</div>
-      <label for="apiKey">Fuuz API key</label>
-      <input type="password" id="apiKey" placeholder="paste an API key to read package states">
-      <div class="help" id="keyhelp">Kept on this computer only (a file only your user can read), sent only to your tenant's API, never shown again.</div>
-      <label for="apiUrl">API URL</label>
-      <input type="url" id="apiUrl" placeholder="https://api.&lt;tenant&gt;">
-      <div class="help">Leave empty for https://api.&lt;tenant&gt;.</div>
-      <label for="packageBase">Package URL base</label>
-      <input type="url" id="packageBase">
-      <div class="help">Where the .fuuz packages are fetched from; {owner}, {repo} and {ref} are each simulator's source repository. Point it at the marketplace repository once the packages are listed there.</div>
-      <span></span>
-      <div class="row"><button type="submit" class="primary">Save</button><button type="button" id="forgetkey">Remove API key</button><span class="sub" id="savestate"></span></div>
-    </form>
-  </div>
-</main>
+<div class="crumbs" id="crumbs"></div>
+<aside class="drawer">
+  <nav id="nav"></nav>
+  <button class="pin" id="pin"><svg class="i" viewBox="0 0 24 24"><path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg><span id="pinlbl">Unpin menu</span></button>
+</aside>
+<main id="main"></main>
+<footer class="status" id="status"></footer>
 <div id="toast" role="status"></div>
 <script>
 const APP = {{APP_NAME_JSON}};
+const TAGLINE = {{TAGLINE_JSON}};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = msg => { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 4000); };
 const api = async (p, init) => { const r = await fetch('/api/hub/' + p, init); const b = await r.json(); if (!r.ok) { throw new Error(b.error || r.status); } return b; };
 const post = (p, body) => api(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
-const copy = async text => { try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast('Copy failed: select the text and copy it'); } };
 const copyBox = text => '<div class="copybox"><pre>' + esc(text) + '</pre><button type="button" class="small" data-copy="' + esc(text) + '">Copy</button></div>';
+const ext = (href, label) => '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(label) + '</a>';
+const store = { get: k => { try { return JSON.parse(localStorage.getItem('kojo.' + k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('kojo.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
+
+/* Material icons (Apache 2.0) */
+const P = {
+  grid: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
+  factory: 'M22 22H2V10l7-3v2l5-2v3h3l1-8h3l1 8v12zM12 9.95l-5 2V10l-3 1.32V20h16v-8h-8V9.95zM11 18h2v-4h-2v4zm-4 0h2v-4H7v4zm10-4h-2v4h2v-4z',
+  play: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l6 4.5-6 4.5z',
+  box: 'M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-1 18H5V9h14v11zm1-13H4V4h16v3zM9 12h6v2H9z',
+  dash: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z',
+  cloud: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM19 18H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h.71C7.37 7.69 9.48 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3s-1.34 3-3 3z',
+  bot: 'M20 9V7c0-1.1-.9-2-2-2h-3c0-1.66-1.34-3-3-3S9 3.34 9 5H6c-1.1 0-2 .9-2 2v2c-1.66 0-3 1.34-3 3s1.34 3 3 3v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c1.66 0 3-1.34 3-3s-1.34-3-3-3zm-2 10H6V7h12v12zm-9-6c-.83 0-1.5-.67-1.5-1.5S8.17 10 9 10s1.5.67 1.5 1.5S9.83 13 9 13zm7.5-1.5c0 .83-.67 1.5-1.5 1.5s-1.5-.67-1.5-1.5.67-1.5 1.5-1.5 1.5.67 1.5 1.5zM8 15h8v2H8v-2z',
+  edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+  tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+  list: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
+  info: 'M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z',
+  lan: 'M13 22h8v-7h-3v-4h-5V9h3V2H8v7h3v2H6v4H3v7h8v-7H8v-2h8v2h-3z',
+  chev: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z'
+};
+const icon = n => '<svg class="i" viewBox="0 0 24 24"><path d="' + P[n] + '"/></svg>';
+
+/* ── data ── */
+const D = { info: null, sims: null, mcp: null, log: null, simLog: {}, at: null, error: null };
+const PROTOCOLS = [['opcua', 'OPC UA'], ['mqtt', 'MQTT'], ['modbus', 'Modbus TCP'], ['enip', 'EtherNet/IP'], ['s7', 'Siemens S7'], ['mtconnect', 'MTConnect'], ['openprotocol', 'Open Protocol'], ['sap', 'SAP']];
+const protocolOf = s => (PROTOCOLS.find(([p]) => s.id === p || s.id.startsWith(p + '-')) || [null, 'Other'])[1];
+const isUp = s => s.state === 'running' || s.state === 'running-elsewhere';
+const sims = () => D.sims?.sims || [];
+const tenant = () => D.sims?.tenant || null;
+const settings = () => D.info?.settings || {};
 const STATE = { running: ['ok', 'Running'], starting: ['warn', 'Starting'], 'running-elsewhere': ['info', 'Running (not started here)'], stopped: ['neutral', 'Stopped'], failed: ['err', 'Stopped with an error'] };
-let settings = {}, busy = new Set(), editing = false;
+const statePill = s => { const [tone, label] = s.error ? ['err', 'Not runnable'] : STATE[s.state] || ['neutral', s.state]; return '<span class="pill ' + tone + '">' + esc(label) + '</span>'; };
+const tenantLine = () => {
+  const t = tenant(), s = settings();
+  if (!s.tenantHost) { return ['neutral', 'No tenant set']; }
+  if (!t) { return ['neutral', s.tenantHost]; }
+  if (t.connected) { return ['ok', s.tenantHost + ' connected']; }
+  if (t.reason === 'no API key') { return ['warn', s.tenantHost + ': no API key']; }
+  return ['err', s.tenantHost + ': not reachable'];
+};
 
-function renderEngine(e) {
-  if (!e.running) {
-    $('engine').innerHTML = '<div class="row"><span class="pill err">Not running</span><span class="grow kv">' + esc(e.error) + '</span></div>' +
-      '<p class="sub">It needs ports ' + esc(e.ports.opcua) + ' (OPC UA) and ' + esc(e.ports.api) + ' (control API). Stop what uses them, then quit and reopen ' + esc(APP) + ', or start <code>fuuz-sim --opcua-port &lt;n&gt; --api-port &lt;n&gt;</code>.</p>';
-    return;
+/* ── routes: #/<page>[/<tab>], #/sims/<id>[/<tab>]; ?page=<page>&tab=<tab> also works ── */
+const PAGES = {
+  'sims': { group: 'Simulators', title: 'All simulators', icon: 'grid', live: true, tabs: [['all', 'All'], ['running', 'Running'], ['ports', 'Ports']] },
+  'engine': { group: 'Simulators', title: 'Plant engine', icon: 'factory', live: true, tabs: [['overview', 'Overview'], ['connect', 'Connect a gateway']] },
+  'sim': { group: 'Simulators', live: true, tabs: [['overview', 'Overview'], ['live', 'Live data'], ['fuuz', 'Fuuz package'], ['logs', 'Logs']] },
+  'fuuz/packages': { group: 'Fuuz', title: 'Packages', icon: 'box', live: true, tabs: [['all', 'Installed state'], ['updates', 'Update available'], ['failed', 'Failed'], ['install', 'Install by URL']] },
+  'fuuz/dashboards': { group: 'Fuuz', title: 'Dashboards', icon: 'dash', live: true, tabs: [['all', 'Dashboards']] },
+  'fuuz/tenant': { group: 'Fuuz', title: 'Tenant connection', icon: 'cloud', tabs: [['connection', 'Connection']] },
+  'agents/mcp': { group: 'Agents', title: 'MCP', icon: 'bot', tabs: [['connect', 'Connect'], ['instructions', 'Instructions'], ['skills', 'Skills'], ['tools', 'Tools']] },
+  'agents/authoring': { group: 'Agents', title: 'Authoring', icon: 'edit', tabs: [['overview', 'Build a plant'], ['commands', 'Commands']] },
+  'system/settings': { group: 'System', title: 'Settings', icon: 'tune', tabs: [['general', 'General']] },
+  'system/logs': { group: 'System', title: 'Logs', icon: 'list', live: true, tabs: [['app', 'fuuz-sim'], ['sims', 'Simulators']] },
+  'system/about': { group: 'System', title: 'About', icon: 'info', tabs: [['about', 'About']] }
+};
+function parseRoute() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('page')) { history.replaceState(null, '', location.pathname + '#/' + q.get('page').replace(/^[#/]+/, '') + (q.get('tab') ? '/' + q.get('tab') : '')); }
+  const seg = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  if (seg[0] === 'sims' && seg[1] && !PAGES.sims.tabs.some(t => t[0] === seg[1])) {
+    return { page: 'sim', id: seg[1], tab: PAGES.sim.tabs.some(t => t[0] === seg[2]) ? seg[2] : 'overview' };
   }
-  const plant = e.plant ? esc(e.plant.type) + ' · size ' + esc(e.plant.size) : 'no plant yet';
-  $('engine').innerHTML = '<div class="row"><span class="pill ok">Running</span><div class="grow"><div class="t">Plant: ' + plant + '</div>' +
-    '<div class="kv">OPC UA <code>' + esc(e.opcua) + '</code> · control API <code>' + esc(e.api) + '</code></div></div>' +
-    '<a class="btn" href="/console#floor">Floor</a><a class="btn" href="/console#scenarios">Scenarios</a><a class="btn primary" href="/console#plant">' + (e.plant ? 'Open the console' : 'Pick a plant') + '</a></div>';
-}
-
-function pkgCell(f, tenant) {
-  if (!f || !f.package) { return '<span class="sub">no Fuuz package</span>'; }
-  const st = f.status || { state: 'unknown' };
-  const want = f.packageVersion ? ' ' + esc(f.packageVersion) : '';
-  let pill;
-  if (st.state === 'installed' && st.updateAvailable) { pill = '<span class="pill warn" title="This simulator ships ' + esc(st.expected) + '">Update available: ' + esc(st.installed) + ' → ' + esc(st.expected) + '</span>'; }
-  else if (st.state === 'installed') { pill = '<span class="pill ok">Installed ' + esc(st.installed) + '</span>'; }
-  else if (st.state === 'failed') { pill = '<span class="pill err">Failed' + (st.failedVersion ? ' (' + esc(st.failedVersion) + ')' : '') + '</span>'; }
-  else if (st.state === 'installing') { pill = '<span class="pill info">Installing (' + esc(st.stage) + ')</span>'; }
-  else if (st.state === 'not-installed') { pill = '<span class="pill neutral">Not installed</span>'; }
-  else { pill = '<span class="pill neutral" title="' + esc(tenant && tenant.error || '') + '">Unknown: ' + (tenant && tenant.reason === 'error' ? 'tenant not reachable' : 'connect your tenant') + '</span>'; }
-  const err = st.state === 'failed' ? '<div class="note e">' + esc(st.error) + (st.installed ? '\nStill installed: ' + esc(st.installed) : '') + '</div>' : '';
-  const missing = f.installUrlState === 'missing' ? '<div class="note w">' + esc(decodeURIComponent(f.installUrl.split('/').pop())) + ' is not at that address yet (not released?)</div>' : '';
-  const url = f.installUrl ? '<div class="acts" style="margin-top:6px"><button type="button" class="small" data-copy="' + esc(f.installUrl) + '" title="' + esc(f.installUrl) + '">Copy install URL</button></div>' + missing : '<div class="note w">no install URL: its source repository is unknown</div>';
-  return pill + '<div class="sub" style="margin-top:4px">' + esc(f.package) + want + '</div>' + err + url;
-}
-
-function fuuzCell(f) {
-  if (!f || !f.dashboardRoute) { return '<span class="sub">none</span>'; }
-  if (f.dashboardUrl) { return '<a href="' + esc(f.dashboardUrl) + '" target="_blank" rel="noopener">Open dashboard</a><div class="sub">' + esc(f.dashboardRoute) + '</div>'; }
-  return '<span class="sub" title="Set your Fuuz tenant in Settings to make this a link">' + esc(f.dashboardRoute) + '</span>';
-}
-
-function renderSims(r) {
-  const t = r.tenant;
-  $('tenantline').textContent = !t ? '' : t.connected ? 'Fuuz: ' + settings.tenantHost + ', read ' + new Date(t.at).toLocaleTimeString() : t.reason === 'error' ? 'Fuuz: ' + t.error : t.reason === 'no tenant' ? 'Fuuz: no tenant set (Settings)' : 'Fuuz: no API key (Settings)';
-  $('simcount').textContent = r.sims.length ? r.sims.length + ' installed' : '';
-  if (!r.sims.length) {
-    $('simlist').innerHTML = '<div class="card empty">No simulators installed yet. fuuz-sim looks in ' + r.simsDirs.map(d => '<code>' + esc(d) + '</code>').join(', ') +
-      ': one folder per simulator, as its release unpacks (<code>install/sim.json</code>, <code>package.json</code>, <code>node_modules</code>). Start fuuz-sim with <code>--sims-dir &lt;folder&gt;</code> to look somewhere else too.</div>';
-    return;
+  for (let n = Math.min(seg.length, 2); n > 0; n--) {
+    const k = seg.slice(0, n).join('/');
+    if (PAGES[k] && k !== 'sim') { const tabs = PAGES[k].tabs; return { page: k, tab: tabs.some(t => t[0] === seg[n]) ? seg[n] : tabs[0][0] }; }
   }
-  $('simlist').innerHTML = '<table><thead><tr><th>Simulator</th><th>Status</th><th>Simulator UI</th><th>Fuuz package</th><th>In Fuuz</th><th></th></tr></thead><tbody>' + r.sims.map(s => {
-    const up = s.state === 'running' || s.state === 'running-elsewhere';
-    const [tone, label] = s.error ? ['err', 'Not runnable'] : STATE[s.state] || ['neutral', s.state];
-    const act = s.managed ? '<button type="button" data-stop="' + esc(s.id) + '"' + (busy.has(s.id) ? ' disabled' : '') + '>Stop</button>'
-      : s.canStart ? '<button type="button" class="primary" data-start="' + esc(s.id) + '"' + (busy.has(s.id) ? ' disabled' : '') + '>Start</button>' : '';
-    const notes = (s.error ? '<div class="note e">' + esc(s.error) + '</div>' : '') +
-      (s.clashes.length ? '<div class="note w">Shares port ' + s.clashes.map(c => esc(c.port) + ' with ' + esc(c.with.join(', '))).join('; ') + '</div>' : '') +
-      (s.state === 'failed' && s.logTail ? '<details><summary class="note e">Its last output</summary><pre class="note e">' + esc(s.logTail.slice(-1200)) + '</pre></details>' : '');
-    return '<tr><td><div class="t">' + esc(s.title) + '</div><div class="sub">' + esc(s.id) + '</div>' + notes + '</td>' +
-      '<td><span class="pill ' + tone + '">' + esc(label) + '</span></td>' +
-      '<td>' + (up ? '<a href="' + esc(s.uiUrl) + '" target="_blank" rel="noopener">localhost:' + esc(s.ui) + '</a>' : '<span class="sub">localhost:' + esc(s.ui) + '</span>') + '</td>' +
-      '<td>' + pkgCell(s.fuuz, t) + '</td><td>' + fuuzCell(s.fuuz) + '</td><td><div class="acts">' + act + '</div></td></tr>';
-  }).join('') + '</tbody></table>';
-  const pm = settings.packageManagementUrl;
-  $('howto').innerHTML = 'Install or update a package: copy its install URL, then in Fuuz go to Package Management › Fuuz Packages › Manual Installation › Install From URL, paste it, leave Standalone unticked, and install.' +
-    (pm ? ' <a href="' + esc(pm) + '" target="_blank" rel="noopener">Open Package Management</a>.' : ' Set your Fuuz tenant in Settings for a link to Package Management.') +
-    '<br>Simulators come from ' + r.simsDirs.map(d => '<code>' + esc(d) + '</code>').join(', ') + '.';
+  return { page: 'sims', tab: 'all' };
+}
+const href = (page, tab, id) => '#/' + (page === 'sim' ? 'sims/' + encodeURIComponent(id) : page) + (tab ? '/' + tab : '');
+
+/* ── the drawer ── */
+const openGroups = new Set(store.get('open') || ['protocols']);
+function navItem({ to, label, ic, active, badge = '', dot = null, kids = null, key = null }) {
+  const open = key && openGroups.has(key);
+  return '<a class="item' + (active ? ' active' : '') + (open ? ' open' : '') + '"' + (to ? ' href="' + to + '"' : ' href="#" role="button" aria-expanded="' + !!open + '"') + (key ? ' data-toggle="' + esc(key) + '"' : '') + ' title="' + esc(label) + '">' +
+    (ic ? icon(ic) : '') + (dot != null ? '<span class="st ' + dot + '"></span>' : '') + '<span class="lbl">' + esc(label) + '</span>' + (badge !== '' ? '<span class="badge">' + esc(badge) + '</span>' : '') +
+    (kids != null ? '<span class="chev">' + icon('chev') + '</span>' : '') + '</a>' + (kids != null ? '<div class="sub' + (open ? ' open' : '') + '">' + kids + '</div>' : '');
+}
+const simDot = s => (isUp(s) ? 'on' : s.state === 'starting' ? 'mid' : s.state === 'failed' || s.error ? 'bad' : '');
+function renderNav(r) {
+  const list = sims();
+  const simItem = s => navItem({ to: href('sim', null, s.id), label: s.short || s.title, dot: simDot(s), active: r.page === 'sim' && r.id === s.id });
+  /* the open simulator's group shows */
+  const cur = r.page === 'sim' && list.find(s => s.id === r.id);
+  if (cur) { openGroups.add('protocols'); openGroups.add('p:' + protocolOf(cur)); }
+  const byProto = {};
+  for (const s of list) { (byProto[protocolOf(s)] ||= []).push(s); }
+  const protoKids = Object.keys(byProto).sort((a, b) => (a === 'Other') - (b === 'Other') || a.localeCompare(b)).map(p =>
+    navItem({ label: p, badge: byProto[p].filter(isUp).length + '/' + byProto[p].length, key: 'p:' + p, kids: byProto[p].map(simItem).join('') })).join('');
+  const running = list.filter(isUp);
+  const pkgs = list.filter(s => s.fuuz?.package);
+  const fix = pkgs.filter(s => s.fuuz.status?.updateAvailable || s.fuuz.status?.state === 'failed').length;
+  const pg = (k, extra = {}) => navItem({ to: href(k), label: PAGES[k].title, ic: PAGES[k].icon, active: r.page === k, ...extra });
+  $('nav').innerHTML =
+    '<div class="grp">Simulators</div>' + pg('sims', { badge: list.length || '' }) + pg('engine') +
+    navItem({ label: 'Running', ic: 'play', badge: running.length, key: 'running', kids: running.map(simItem).join('') }) +
+    navItem({ label: 'By protocol', ic: 'lan', key: 'protocols', kids: protoKids }) +
+    '<div class="grp">Fuuz</div>' + pg('fuuz/packages', { badge: fix ? fix + ' to fix' : '' }) + pg('fuuz/dashboards') + pg('fuuz/tenant') +
+    '<div class="grp">Agents</div>' + pg('agents/mcp') + pg('agents/authoring') +
+    '<div class="grp">System</div>' + pg('system/settings') + pg('system/logs') + pg('system/about');
 }
 
-function renderMcp(m) {
-  if (!m) { $('mcpsteps').textContent = 'Not available.'; return; }
-  $('mcpsteps').innerHTML =
-    '<div><h3>Claude Code</h3><ol><li>In a terminal, run:' + copyBox(m.claudeCode) + '</li><li>Start Claude Code and check it is listed: <code>/mcp</code>.</li><li>Ask, for example: ' + esc(m.example) + '</li></ol></div>' +
-    '<div><h3>Claude Desktop</h3><ol><li>Open Settings › Developer › Edit Config. It opens <code>' + esc(m.desktopConfigPath) + '</code>.</li>' +
-    '<li>Add this to it (merge into <code>mcpServers</code> if it has one):' + copyBox(m.desktopJson) + '</li><li>Quit and reopen Claude Desktop. fuuz-sim shows under the tools icon.</li></ol></div>' +
-    '<div><h3>Other MCP clients (stdio)</h3><ol><li>Command:' + copyBox(m.command) + '</li><li>Arguments:' + copyBox(m.args.join(' ')) + '</li><li>No environment or network settings are needed. The server speaks MCP 2025-11-25 (initialize) and 2026-07-28 (server/discover), with the Skills extension.</li></ol></div>';
+/* ── the top bar, breadcrumbs and status bar ── */
+function renderShell(r) {
+  const p = PAGES[r.page];
+  const sim = r.page === 'sim' ? sims().find(s => s.id === r.id) : null;
+  const title = r.page === 'sim' ? (sim ? sim.title : r.id) : p.title;
+  const tab = p.tabs.find(t => t[0] === r.tab);
+  $('title').textContent = title;
+  document.title = title + ' · ' + APP;
+  const crumbs = [['#/sims', 'Kojo'], [r.page === 'sim' ? '#/sims' : href(r.page), p.group]];
+  if (r.page === 'sim') { crumbs.push(['#/sims', 'All simulators']); }
+  crumbs.push([r.page === 'sim' ? href('sim', null, r.id) : href(r.page), title]);
+  if (p.tabs.length > 1) { crumbs.push([null, tab[1]]); }
+  $('crumbs').innerHTML = crumbs.map(([h, l], i) => i === crumbs.length - 1 ? '<span class="cur">' + esc(l) + '</span>' : h ? '<a href="' + h + '">' + esc(l) + '</a>' : esc(l)).join('<span class="s">/</span>');
+
+  const e = D.info?.engine, list = sims(), up = list.filter(isUp).length;
+  $('chip-engine').innerHTML = '<span class="dot ' + (e ? (e.running ? 'on' : 'bad') : '') + '"></span>Engine ' + (e ? (e.running ? (e.plant ? esc(e.plant.type + ' ' + e.plant.size) : 'running') : 'not running') : '…');
+  $('chip-sims').innerHTML = '<span class="dot ' + (up ? 'on' : '') + '"></span>' + up + ' of ' + list.length + ' simulators running';
+  const [tone, tl] = tenantLine();
+  $('chip-tenant').innerHTML = '<span class="dot ' + ({ ok: 'on', err: 'bad', warn: 'mid' }[tone] || '') + '"></span>' + esc(tl);
+
+  const t = tenant();
+  $('status').innerHTML = '<span>' + esc(APP) + ' · fuuz-sim ' + esc(D.info?.version || '') + '</span>' +
+    '<span>Tenant: ' + esc(settings().tenantHost || 'none') + '</span>' +
+    '<span class="' + (t?.connected ? 'g' : tone === 'err' ? 'b' : 'y') + '">' + (t?.connected ? 'Connected' + (t.at ? ', read ' + new Date(t.at).toLocaleTimeString() : '') : t?.reason === 'error' ? 'Not reachable' : settings().tenantHost ? 'No API key' : 'Not connected') + '</span>' +
+    '<span class="' + (e?.running ? 'g' : 'b') + '">Engine ' + (e ? (e.running ? 'running' : 'not running') : '…') + '</span>' +
+    '<span>' + up + ' / ' + list.length + ' simulators running</span><span class="sp"></span>' +
+    '<span class="' + (D.error ? 'b' : '') + '">' + (D.error ? 'fuuz-sim is not answering' : D.at ? 'Updated ' + D.at.toLocaleTimeString() : 'Loading…') + '</span>';
 }
 
-async function refresh(force) {
-  try {
-    const info = await api('info');
-    settings = info.settings || {};
-    $('ver').textContent = 'fuuz-sim ' + info.version;
-    if (!editing) {
-      $('tenantHost').value = settings.tenantHost || '';
-      $('apiUrl').value = settings.apiUrl || '';
-      $('packageBase').value = settings.packageBase || '';
-      $('packageBase').placeholder = settings.packageBaseDefault || '';
-      $('apiKey').placeholder = settings.hasApiKey ? 'saved (paste a new key to replace it)' : 'paste an API key to read package states';
-      $('forgetkey').disabled = !settings.hasApiKey;
+/* ── pages ── */
+function cardFrame(r, head, body) {
+  const p = PAGES[r.page];
+  return '<div class="card"><div class="cardhead">' + head + '</div><div class="tabs" role="tablist">' +
+    p.tabs.map(([id, l]) => '<a role="tab" href="' + href(r.page, id, r.id) + '"' + (id === r.tab ? ' class="active" aria-selected="true"' : '') + '>' + esc(l) + '</a>').join('') +
+    '</div><div class="panel">' + body + '</div></div>';
+}
+const simAction = s => s.managed ? '<button type="button" data-stop="' + esc(s.id) + '">Stop</button>'
+  : s.canStart ? '<button type="button" class="primary" data-start="' + esc(s.id) + '">Start</button>' : '';
+const simNotes = s => (s.error ? '<div class="note e">' + esc(s.error) + '</div>' : '') +
+  (s.clashes?.length ? '<div class="note w">Shares port ' + s.clashes.map(c => esc(c.port) + ' with ' + esc(c.with.join(', '))).join('; ') + '</div>' : '');
+
+function pkgPill(f) {
+  if (!f || !f.package) { return '<span class="sub2">no Fuuz package</span>'; }
+  const st = f.status || { state: 'unknown' }, t = tenant();
+  if (st.state === 'installed' && st.updateAvailable) { return '<span class="pill warn">Update available: ' + esc(st.installed) + ' → ' + esc(st.expected) + '</span>'; }
+  if (st.state === 'installed') { return '<span class="pill ok">Installed ' + esc(st.installed) + '</span>'; }
+  if (st.state === 'failed') { return '<span class="pill err">Failed' + (st.failedVersion ? ' (' + esc(st.failedVersion) + ')' : '') + '</span>'; }
+  if (st.state === 'installing') { return '<span class="pill info">Installing (' + esc(st.stage) + ')</span>'; }
+  if (st.state === 'not-installed') { return '<span class="pill neutral">Not installed</span>'; }
+  return '<span class="pill neutral" title="' + esc(t?.error || '') + '">Unknown: ' + (t?.reason === 'error' ? 'tenant not reachable' : 'connect your tenant') + '</span>';
+}
+const pkgDetail = f => {
+  if (!f?.package) { return ''; }
+  const st = f.status || {};
+  return (st.state === 'failed' ? '<div class="note e">' + esc(st.error) + (st.installed ? '\nStill installed: ' + esc(st.installed) : '') + '</div>' : '') +
+    (f.installUrl ? '<div class="acts" style="margin-top:6px"><button type="button" class="small" data-copy="' + esc(f.installUrl) + '" title="' + esc(f.installUrl) + '">Copy install URL</button></div>' +
+      (f.installUrlState === 'missing' ? '<div class="note w">' + esc(decodeURIComponent(f.installUrl.split('/').pop())) + ' is not at that address yet (not released?)</div>' : '')
+      : '<div class="note w">no install URL: its source repository is unknown</div>');
+};
+const howTo = () => {
+  const pm = settings().packageManagementUrl;
+  return '<p class="sub2" style="margin-top:12px">Install or update a package: copy its install URL, then in Fuuz go to Package Management › Fuuz Packages › Manual Installation › Install From URL, paste it, leave <b>Standalone</b> unticked, and install. ' +
+    (pm ? ext(pm, 'Open Package Management') + '.' : '<a href="#/fuuz/tenant">Set your Fuuz tenant</a> for a link to Package Management.') + '</p>';
+};
+const dashLink = f => !f?.dashboardRoute ? '<span class="sub2">none</span>' : f.dashboardUrl ? ext(f.dashboardUrl, 'Open dashboard') + '<div class="sub2">' + esc(f.dashboardRoute) + '</div>' : '<span class="sub2" title="Set your Fuuz tenant to make this a link">' + esc(f.dashboardRoute) + '</span>';
+
+function simTable(list) {
+  return '<table><thead><tr><th>Simulator</th><th>Protocol</th><th>Status</th><th>Simulator UI</th><th>Fuuz package</th><th></th></tr></thead><tbody>' + list.map(s =>
+    '<tr class="click" data-go="' + esc(href('sim', null, s.id)) + '"><td><div class="t">' + esc(s.title) + '</div><div class="sub2">' + esc(s.id) + '</div>' + simNotes(s) + '</td><td>' + esc(protocolOf(s)) + '</td><td>' + statePill(s) + '</td>' +
+    '<td>' + (isUp(s) ? ext(s.uiUrl, 'localhost:' + s.ui) : '<span class="sub2">localhost:' + esc(s.ui) + '</span>') + '</td><td>' + pkgPill(s.fuuz) + '</td>' +
+    '<td><div class="acts">' + simAction(s) + '</div></td></tr>').join('') + '</tbody></table>';
+}
+function noSims() {
+  const dirs = (D.sims?.simsDirs || D.info?.simsDirs || []).map(d => '<code>' + esc(d) + '</code>').join(', ');
+  return '<p class="empty">No simulators installed yet. fuuz-sim looks in ' + dirs + ': one folder per simulator, as its release unpacks (<code>install/sim.json</code>, <code>package.json</code>, <code>node_modules</code>). Start fuuz-sim with <code>--sims-dir &lt;folder&gt;</code> to look somewhere else too.</p>';
+}
+const loading = '<p class="empty">Loading…</p>';
+
+const RENDER = {
+  sims(r) {
+    const list = sims(), up = list.filter(isUp), pk = list.filter(s => s.fuuz?.package);
+    const head = '<h1>All simulators</h1><span class="sp"></span><span class="sub2">' + esc((D.sims?.simsDirs || []).join(', ')) + '</span>';
+    if (!D.sims) { return cardFrame(r, head, loading); }
+    if (!list.length) { return cardFrame(r, head, noSims()); }
+    let body;
+    if (r.tab === 'running') {
+      body = up.length ? simTable(up) : '<p class="empty">No simulator is running. Start one from <a href="#/sims">All simulators</a>.</p>';
+    } else if (r.tab === 'ports') {
+      const ports = {};
+      for (const s of list) { for (const p of s.ports) { (ports[p] ||= []).push(s); } }
+      const e = D.info?.engine?.ports || D.info?.about?.ports || { opcua: 4850, api: 4851 };
+      body = '<p class="lead">Every port a simulator declares (<code>install/sim.json</code> <code>ports</code>). Simulators that share a port cannot run together; the plant engine uses ' + esc(e.opcua) + ' (OPC UA) and ' + esc(e.api) + ' (control API).</p>' +
+        '<table><thead><tr><th>Port</th><th>Used by</th><th></th></tr></thead><tbody>' + Object.keys(ports).map(Number).sort((a, b) => a - b).map(p => {
+          const ss = ports[p], eng = p === e.opcua || p === e.api;
+          return '<tr><td class="mono">' + p + '</td><td>' + ss.map(s => '<a href="' + href('sim', null, s.id) + '">' + esc(s.short || s.title) + '</a>' + (isUp(s) ? ' <span class="pill ok">running</span>' : '')).join(', ') + (eng ? ', <a href="#/engine">plant engine</a>' : '') + '</td><td>' + (ss.length > 1 || eng ? '<span class="pill warn">Shared</span>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    } else {
+      body = '<div class="tiles"><a class="tile" href="#/sims/running"><div class="n">' + up.length + ' / ' + list.length + '</div><div class="l">Running</div></a>' +
+        '<a class="tile" href="#/fuuz/packages"><div class="n">' + pk.filter(s => s.fuuz.status?.state === 'installed').length + ' / ' + pk.length + '</div><div class="l">Packages installed in Fuuz</div></a>' +
+        '<a class="tile" href="#/fuuz/packages/updates"><div class="n">' + pk.filter(s => s.fuuz.status?.updateAvailable).length + '</div><div class="l">Updates available</div></a>' +
+        '<a class="tile" href="#/sims/ports"><div class="n">' + list.filter(s => s.clashes?.length).length + '</div><div class="l">On a shared port</div></a></div>' + simTable(list);
     }
-    renderEngine(info.engine);
-    if (force) { await api('fuuz?refresh=1'); }
-    renderSims(await api('sims'));
-  } catch (e) { $('engine').innerHTML = '<span class="pill err">Not answering</span> <span class="kv">' + esc(e.message) + '. Open ' + esc(APP) + ' again from its shortcut.</span>'; }
+    return cardFrame(r, head, body);
+  },
+
+  engine(r) {
+    const e = D.info?.engine;
+    const head = '<h1>Plant engine</h1>' + (e ? (e.running ? '<span class="pill ok">Running</span>' : '<span class="pill err">Not running</span>') : '') + '<span class="sp"></span>' +
+      (e?.running ? '<a class="btn" href="/console#floor">Floor</a><a class="btn" href="/console#scenarios">Scenarios</a><a class="btn primary" href="/console#plant">' + (e.plant ? 'Open the console' : 'Pick a plant') + '</a>' : '');
+    if (!e) { return cardFrame(r, head, loading); }
+    if (!e.running) {
+      return cardFrame(r, head, '<p class="lead">' + esc(e.error) + '</p><p class="lead">It needs ports ' + esc(e.ports.opcua) + ' (OPC UA) and ' + esc(e.ports.api) + ' (control API). Stop what uses them, then quit and reopen ' + esc(APP) + ', or start <code>fuuz-sim --opcua-port &lt;n&gt; --api-port &lt;n&gt;</code>.</p>');
+    }
+    if (r.tab === 'connect') {
+      return cardFrame(r, head, '<p class="lead">Point a Fuuz Gateway OPC UA connection at this endpoint.</p><h2>OPC UA endpoint</h2>' + copyBox(e.opcua) + '<h2>Control API</h2>' + copyBox(e.api) +
+        '<p class="sub2">The console lists the tag paths of the running plant.</p>');
+    }
+    return cardFrame(r, head, '<dl class="kv"><dt>Plant</dt><dd>' + (e.plant ? esc(e.plant.type) + ' · size ' + esc(e.plant.size) : 'none yet: <a href="/console#plant">pick one</a>') + '</dd>' +
+      '<dt>OPC UA</dt><dd><code>' + esc(e.opcua) + '</code></dd><dt>Control API</dt><dd><code>' + esc(e.api) + '</code></dd><dt>Console</dt><dd><a href="/console">' + esc(e.console) + '</a></dd></dl>');
+  },
+
+  sim(r) {
+    const s = sims().find(x => x.id === r.id);
+    if (!s) { return cardFrame(r, '<h1>' + esc(r.id) + '</h1>', D.sims ? '<p class="empty">No simulator ' + esc(r.id) + ' is installed. <a href="#/sims">All simulators</a></p>' : loading); }
+    const head = '<h1>' + esc(s.title) + '</h1>' + statePill(s) + '<span class="sp"></span>' + (isUp(s) ? ext(s.uiUrl, 'Open its UI') : '') + (s.fuuz?.dashboardUrl ? ext(s.fuuz.dashboardUrl, 'Fuuz dashboard') : '') + simAction(s);
+    let body;
+    if (r.tab === 'live') {
+      body = isUp(s) ? '<p class="sub2" style="margin-top:0">The simulator\'s own page, ' + ext(s.uiUrl, s.uiUrl) + '.</p><iframe class="live" src="' + esc(s.uiUrl) + '" title="' + esc(s.title) + '"></iframe>'
+        : '<p class="empty">' + esc(s.short || s.title) + ' is not running.' + (s.canStart ? ' Start it to see its live data here.' : '') + '</p>';
+    } else if (r.tab === 'fuuz') {
+      const f = s.fuuz;
+      body = !f ? '<p class="empty">This simulator has no Fuuz package or dashboard in its <code>install/sim.json</code>.</p>' :
+        '<dl class="kv"><dt>Package</dt><dd>' + esc(f.package || 'none') + (f.packageVersion ? ' ' + esc(f.packageVersion) : '') + '</dd>' +
+        '<dt>In your tenant</dt><dd>' + pkgPill(f) + (f.status?.state === 'failed' ? '<div class="note e">' + esc(f.status.error) + '</div>' : '') + '</dd>' +
+        '<dt>Install URL</dt><dd>' + (f.installUrl ? copyBox(f.installUrl) + (f.installUrlState === 'missing' ? '<div class="note w">The file is not at that address yet (not released?).</div>' : '') : '<span class="sub2">unknown: its source repository is not known</span>') + '</dd>' +
+        '<dt>Dashboard</dt><dd>' + dashLink(f) + '</dd></dl>' + howTo();
+    } else if (r.tab === 'logs') {
+      const l = D.simLog[s.id];
+      body = '<p class="sub2" style="margin-top:0">' + esc(l?.file || '') + '</p><pre class="box" id="logbox">' + esc(l ? l.text || '(empty: fuuz-sim has not started it)' : 'Loading…') + '</pre>';
+    } else {
+      body = '<dl class="kv"><dt>Status</dt><dd>' + statePill(s) + simNotes(s) + (s.state === 'failed' ? '<div class="note e">See its <a href="' + href('sim', 'logs', s.id) + '">Logs</a>.</div>' : '') + '</dd>' +
+        '<dt>Protocol</dt><dd>' + esc(protocolOf(s)) + '</dd><dt>Simulator UI</dt><dd>' + (isUp(s) ? ext(s.uiUrl, s.uiUrl) : esc(s.uiUrl)) + '</dd>' +
+        '<dt>Ports</dt><dd class="mono">' + esc(s.ports.join(', ')) + '</dd>' +
+        (s.needs?.length ? '<dt>Needs</dt><dd>' + esc(s.needs.join(', ')) + '</dd>' : '') + (s.bundles?.length ? '<dt>Bundles</dt><dd>' + esc(s.bundles.join(', ')) + '</dd>' : '') +
+        '<dt>Fuuz package</dt><dd>' + pkgPill(s.fuuz) + ' <a href="' + href('sim', 'fuuz', s.id) + '">Details</a></dd><dt>Folder</dt><dd><code>' + esc(s.dir) + '</code></dd>' +
+        '<dt>Open this page</dt><dd><code>fuuz-sim open --page sims/' + esc(s.id) + '</code></dd></dl>';
+    }
+    return cardFrame(r, head, body);
+  },
+
+  'fuuz/packages'(r) {
+    const s = settings();
+    const head = '<h1>Packages</h1><span class="sp"></span><span class="sub2">' + esc(tenantLine()[1]) + '</span><button type="button" class="small" data-refresh>Refresh from Fuuz</button>' + (s.packageManagementUrl ? ext(s.packageManagementUrl, 'Open Package Management') : '');
+    if (!D.sims) { return cardFrame(r, head, loading); }
+    const pk = sims().filter(x => x.fuuz?.package);
+    if (r.tab === 'install') {
+      return cardFrame(r, head, '<p class="lead">Each simulator\'s package is a <code>.fuuz</code> file at a URL Fuuz can fetch. In Fuuz: Package Management › Fuuz Packages › Manual Installation › Install From URL, paste the URL, leave <b>Standalone</b> unticked, install. The URL base is in <a href="#/system/settings">Settings</a>.</p>' +
+        (pk.length ? '<table><thead><tr><th>Package</th><th>Version</th><th>Install URL</th></tr></thead><tbody>' + pk.map(x => '<tr><td><div class="t">' + esc(x.fuuz.package) + '</div><div class="sub2"><a href="' + href('sim', 'fuuz', x.id) + '">' + esc(x.short || x.title) + '</a></div></td><td>' + esc(x.fuuz.packageVersion) + '</td><td>' + pkgDetail({ ...x.fuuz, status: {} }) + '</td></tr>').join('') + '</tbody></table>' : noSims()) + howTo());
+    }
+    const list = r.tab === 'updates' ? pk.filter(x => x.fuuz.status?.updateAvailable) : r.tab === 'failed' ? pk.filter(x => x.fuuz.status?.state === 'failed') : pk;
+    const [tone, tl] = tenantLine();
+    const banner = tenant()?.connected ? '' : '<p class="lead"><span class="pill ' + tone + '">' + esc(tl) + '</span> The installed state needs your tenant and an API key: <a href="#/fuuz/tenant">Tenant connection</a>.</p>';
+    return cardFrame(r, head, banner + (list.length ? '<table><thead><tr><th>Package</th><th>Simulator</th><th>The simulator ships</th><th>In your tenant</th></tr></thead><tbody>' + list.map(x =>
+      '<tr><td><div class="t">' + esc(x.fuuz.package) + '</div></td><td><a href="' + href('sim', 'fuuz', x.id) + '">' + esc(x.short || x.title) + '</a></td><td>' + esc(x.fuuz.packageVersion) + '</td><td>' + pkgPill(x.fuuz) + pkgDetail(x.fuuz) + '</td></tr>').join('') + '</tbody></table>' + howTo()
+      : '<p class="empty">' + (pk.length ? 'None.' : 'No simulator with a Fuuz package is installed.') + '</p>'));
+  },
+
+  'fuuz/dashboards'(r) {
+    const list = sims().filter(s => s.fuuz?.dashboardRoute), host = settings().tenantHost;
+    return cardFrame(r, '<h1>Dashboards</h1><span class="sp"></span><span class="sub2">' + (host ? 'https://' + esc(host) : '') + '</span>',
+      (host ? '' : '<p class="lead">Set your <a href="#/fuuz/tenant">Fuuz tenant</a> to turn these routes into links.</p>') +
+      (!D.sims ? loading : list.length ? '<table><thead><tr><th>Simulator</th><th>Dashboard</th><th>Package in your tenant</th></tr></thead><tbody>' + list.map(s =>
+        '<tr><td><a href="' + href('sim', null, s.id) + '">' + esc(s.title) + '</a></td><td>' + dashLink(s.fuuz) + '</td><td>' + pkgPill(s.fuuz) + '</td></tr>').join('') + '</tbody></table>' : '<p class="empty">No installed simulator has a Fuuz dashboard.</p>'));
+  },
+
+  'fuuz/tenant'(r) {
+    const s = settings(), t = tenant(), [tone, tl] = tenantLine();
+    return cardFrame(r, '<h1>Tenant connection</h1><span class="pill ' + tone + '">' + esc(tl) + '</span>',
+      '<p class="lead">The tenant makes the dashboard links and the Package Management link. An API key lets ' + esc(APP) + ' read which simulator packages are installed there' + (t?.at ? ' (last read ' + new Date(t.at).toLocaleString() + ')' : '') + '.</p>' +
+      '<form class="settings" id="tenantform" autocomplete="off">' +
+      '<label for="tenantHost">Fuuz tenant</label><input type="text" id="tenantHost" placeholder="build.mfgx.fuuz.app" value="' + esc(s.tenantHost || '') + '">' +
+      '<div class="help">The host you open Fuuz at.</div>' +
+      '<label for="apiKey">Fuuz API key</label><input type="password" id="apiKey" placeholder="' + (s.hasApiKey ? 'saved (paste a new key to replace it)' : 'paste an API key to read package states') + '">' +
+      '<div class="help">Kept on this computer only (a file only your user can read), sent only to your tenant\'s API, never shown again.</div>' +
+      '<label for="apiUrl">API URL</label><input type="url" id="apiUrl" placeholder="' + esc(s.apiUrlInUse || 'https://api.<tenant>') + '" value="' + esc(s.apiUrl || '') + '">' +
+      '<div class="help">Leave empty for https://api.&lt;tenant&gt;.</div>' +
+      '<span></span><div class="row"><button type="submit" class="primary">Save and test</button><button type="button" id="forgetkey"' + (s.hasApiKey ? '' : ' disabled') + '>Remove API key</button><span class="sub2" id="savestate">' + esc(t?.error || '') + '</span></div></form>');
+  },
+
+  'agents/mcp'(r) {
+    const m = D.mcp;
+    const head = '<h1>MCP</h1><span class="sp"></span><span class="sub2">fuuz-sim mcp · stdio</span>';
+    if (!m) { return cardFrame(r, head, loading); }
+    let body;
+    if (r.tab === 'instructions') {
+      body = '<p class="lead">What the server tells every assistant when it connects: the <code>instructions</code> of <code>initialize</code> (MCP 2025-11-25) and of <code>server/discover</code> (2026-07-28).</p><pre class="box">' + esc(m.instructions) + '</pre>';
+    } else if (r.tab === 'skills') {
+      body = '<p class="lead">Served through the Skills extension <code>' + esc(m.extensions.join(', ')) + '</code> (<code>skills/list</code>, <code>skills/get</code>), as resources (<code>resources/read</code>) and as prompts.</p>' +
+        (m.skills.map(k => '<h2>' + esc(k.name) + '</h2><p class="sub2">' + esc(k.uri) + ' · ' + k.files.length + ' file' + (k.files.length === 1 ? '' : 's') + '</p><p>' + esc(k.description) + '</p>' +
+          '<details><summary>Read the skill</summary><div class="card" style="padding:16px;margin-top:8px"><pre class="doc">' + esc(k.body) + '</pre></div></details>' +
+          '<table style="margin-top:12px"><thead><tr><th>Resource</th><th>Size</th><th>Digest</th></tr></thead><tbody>' + k.files.map(f => '<tr><td class="mono">' + esc(f.uri) + '</td><td>' + f.size + '</td><td class="mono sub2">' + esc(f.digest.slice(0, 23)) + '…</td></tr>').join('') + '</tbody></table>').join('') || '<p class="empty">No skills are bundled.</p>');
+    } else if (r.tab === 'tools') {
+      body = '<table><thead><tr><th>Tool</th><th>What it does</th><th></th></tr></thead><tbody>' + m.tools.map(t => '<tr><td class="mono">' + esc(t.name) + '</td><td>' + esc(t.description) + '</td><td>' + (t.readOnly ? '<span class="pill neutral">read only</span>' : '') + '</td></tr>').join('') + '</tbody></table>';
+    } else {
+      body = '<p class="lead">An AI assistant can build plants, run them and inject failures through <code>fuuz-sim mcp</code>, an MCP server over stdio. The assistant starts it on its own; keep ' + esc(APP) + ' running for the live tools.</p><div class="steps">' +
+        '<div><h2>Claude Code</h2><ol><li>In a terminal, run:' + copyBox(m.claudeCode) + '</li><li>Start Claude Code and check it is listed: <code>/mcp</code>.</li><li>Ask, for example: ' + esc(m.example) + '</li></ol></div>' +
+        '<div><h2>Claude Desktop</h2><ol><li>Open Settings › Developer › Edit Config. It opens <code>' + esc(m.desktopConfigPath) + '</code>.</li><li>Add this to it (merge into <code>mcpServers</code> if it has one):' + copyBox(m.desktopJson) + '</li><li>Quit and reopen Claude Desktop. fuuz-sim shows under the tools icon.</li></ol></div>' +
+        '<div><h2>Other MCP clients (stdio)</h2><ol><li>Command:' + copyBox(m.command) + '</li><li>Arguments:' + copyBox(m.args.join(' ')) + '</li><li>No environment or network settings. Protocol versions: ' + esc(m.protocolVersions.join(', ')) + '.</li></ol></div></div>';
+    }
+    return cardFrame(r, head, body);
+  },
+
+  'agents/authoring'(r) {
+    const a = D.info?.about || {};
+    if (r.tab === 'commands') {
+      return cardFrame(r, '<h1>Authoring</h1>', '<p class="lead">The same steps without an assistant, from a terminal:</p>' +
+        ['fuuz-sim types', 'fuuz-sim new plant my-dairy', 'fuuz-sim validate my-dairy', 'fuuz-sim preview my-dairy', 'fuuz-sim start my-dairy', 'fuuz-sim status', 'fuuz-sim help'].map(copyBox).join(''));
+    }
+    return cardFrame(r, '<h1>Authoring</h1>', '<p class="lead">Describe a plant to an assistant connected through <a href="#/agents/mcp">MCP</a>: it reads the plant-sim-authoring skill, builds the plant, validates it, starts it on the engine and injects failures to show they work.</p>' +
+      '<dl class="kv"><dt>Your plants</dt><dd><code>' + esc(a.plantsDir || '') + '</code></dd><dt>Plant types</dt><dd><code>profiles/&lt;id&gt;/profile.json</code></dd><dt>Machine types</dt><dd><code>profiles/_archetypes/&lt;id&gt;.json</code></dd>' +
+      '<dt>Schemas</dt><dd><code>contracts/</code> (kept up to date for editors)</dd><dt>The guide</dt><dd><a href="#/agents/mcp/skills">The plant-sim-authoring skill</a></dd><dt>Run one</dt><dd><a href="/console#plant">Pick it in the console</a></dd></dl>');
+  },
+
+  'system/settings'(r) {
+    const s = settings();
+    return cardFrame(r, '<h1>Settings</h1>', '<form class="settings" id="settingsform" autocomplete="off">' +
+      '<label for="packageBase">Package URL base</label><input type="url" id="packageBase" placeholder="' + esc(s.packageBaseDefault || '') + '" value="' + esc(s.packageBase || '') + '">' +
+      '<div class="help">Where the .fuuz packages are fetched from; {owner}, {repo} and {ref} are each simulator\'s source repository. Point it at the marketplace repository once the packages are listed there. Empty: the default shown.</div>' +
+      '<span></span><div class="row"><button type="submit" class="primary">Save</button><span class="sub2" id="savestate"></span></div>' +
+      '<label>Fuuz tenant</label><div><a href="#/fuuz/tenant">' + esc(s.tenantHost || 'not set') + '</a></div>' +
+      '<label>Simulator folders</label><div>' + (D.info?.simsDirs || []).map(d => '<code>' + esc(d) + '</code>').join('<br>') + '<div class="sub2">More with <code>--sims-dir</code> or <code>FUUZ_SIM_SIMS_DIRS</code>.</div></div>' +
+      '<label>Menu</label><div><button type="button" id="pin2">' + (document.body.classList.contains('collapsed') ? 'Pin the menu open' : 'Collapse the menu') + '</button></div></form>');
+  },
+
+  'system/logs'(r) {
+    if (r.tab === 'sims') {
+      const list = sims();
+      return cardFrame(r, '<h1>Logs</h1>', !D.sims ? loading : list.length ? '<p class="lead">Each simulator fuuz-sim starts writes to <code>&lt;data&gt;/sim-data/&lt;id&gt;/sim.log</code>.</p><table><thead><tr><th>Simulator</th><th>Status</th><th>Last exit</th></tr></thead><tbody>' +
+        list.map(s => '<tr class="click" data-go="' + esc(href('sim', 'logs', s.id)) + '"><td><a href="' + href('sim', 'logs', s.id) + '">' + esc(s.title) + '</a></td><td>' + statePill(s) + '</td><td class="sub2">' + esc(s.lastExit ? (s.lastExit.signal || 'code ' + s.lastExit.code) + ' at ' + (s.lastExit.at || '') : '') + '</td></tr>').join('') + '</tbody></table>' : noSims());
+    }
+    const lines = D.log;
+    return cardFrame(r, '<h1>Logs</h1><span class="sp"></span><span class="sub2">the last 500 lines' + (D.info?.about?.log ? ' · all of it in ' + esc(D.info.about.log) : '') + '</span>', '<pre class="box" id="logbox">' + esc(lines ? lines.join('\n') || '(nothing yet)' : 'Loading…') + '</pre>');
+  },
+
+  'system/about'(r) {
+    const a = D.info?.about || {}, i = D.info || {};
+    return cardFrame(r, '<h1>About ' + esc(APP) + '</h1>', '<p class="lead">' + esc(TAGLINE) + ': the plant engine, the Factory Simulation Suite simulators on this computer, their Fuuz packages, and an MCP server for AI assistants.</p><dl class="kv">' +
+      '<dt>Version</dt><dd>fuuz-sim ' + esc(i.version) + '</dd><dt>Program</dt><dd><code>' + esc(a.exe || 'development (node app.cjs)') + '</code></dd>' +
+      '<dt>Runtime</dt><dd>Node ' + esc(a.node) + ' · ' + esc(a.platform) + '</dd><dt>Data</dt><dd><code>' + esc(a.home) + '</code></dd>' +
+      '<dt>Ports</dt><dd>home page ' + esc(a.ports?.console) + ' · control API ' + esc(a.ports?.api) + ' · OPC UA ' + esc(a.ports?.opcua) + '</dd>' +
+      '<dt>MCP</dt><dd>' + (D.mcp ? esc(D.mcp.protocolVersions.join(', ')) + ' · ' + esc(D.mcp.extensions.join(', ')) : '') + '</dd>' +
+      '<dt>Shortcuts</dt><dd><code>fuuz-sim install-shortcuts</code> · <code>fuuz-sim uninstall-shortcuts</code></dd>' +
+      '<dt>Open a page</dt><dd><code>fuuz-sim open --page fuuz/packages</code> (any route after <code>#/</code>)</dd></dl>');
+  }
+};
+
+/* ── rendering and refresh ── */
+let route = parseRoute(), lastSig = '';
+function render(force) {
+  route = parseRoute();
+  renderNav(route);
+  renderShell(route);
+  const p = PAGES[route.page];
+  /* re-draw the page only when what it shows changed, and never under a form being edited or the live view */
+  /* the live view keeps its frame while the simulator stays up at the same address */
+  const liveSim = route.page === 'sim' && route.tab === 'live' ? sims().find(s => s.id === route.id) : null;
+  const sig = liveSim ? JSON.stringify([route, liveSim.uiUrl, isUp(liveSim), liveSim.managed, liveSim.canStart])
+    : JSON.stringify([route, p.live ? [D.sims, D.info?.engine, D.log, D.simLog[route.id]] : D.info?.about, D.mcp ? 1 : 0, settings(), tenant()]);
+  const editing = document.activeElement?.closest?.('form');
+  if (!force && (sig === lastSig || editing)) { return; }
+  lastSig = sig;
+  const box = $('logbox'), atEnd = box ? box.scrollTop + box.clientHeight >= box.scrollHeight - 4 : true;
+  $('main').innerHTML = RENDER[route.page](route);
+  const nb = $('logbox');
+  if (nb && atEnd) { nb.scrollTop = nb.scrollHeight; }
+}
+async function refresh({ fuuz = false } = {}) {
+  try {
+    const [info, s] = await Promise.all([api('info'), fuuz ? api('fuuz?refresh=1').then(() => api('sims')) : api('sims')]);
+    D.info = info; D.sims = s; D.error = null; D.at = new Date();
+    if (route.page === 'system/logs' && route.tab === 'app') { D.log = (await api('log')).lines; }
+    if (route.page === 'sim' && route.tab === 'logs') { D.simLog[route.id] = await api('sims/' + encodeURIComponent(route.id) + '/log'); }
+  } catch (e) { D.error = e.message; }
+  render(false);
 }
 
+addEventListener('hashchange', () => { lastSig = ''; render(true); refresh(); });
 document.addEventListener('click', async ev => {
   const c = ev.target.closest('[data-copy]');
-  if (c) { copy(c.dataset.copy); return; }
+  if (c) { ev.stopPropagation(); try { await navigator.clipboard.writeText(c.dataset.copy); toast('Copied'); } catch { toast('Copy failed: select the text and copy it'); } return; }
+  const t = ev.target.closest('[data-toggle]');
+  if (t) { ev.preventDefault(); const k = t.dataset.toggle; if (openGroups.has(k)) { openGroups.delete(k); } else { openGroups.add(k); } store.set('open', [...openGroups]); renderNav(route); return; }
+  if (ev.target.closest('[data-refresh]')) { toast('Reading your tenant…'); await refresh({ fuuz: true }); render(true); return; }
+  if (ev.target.id === 'forgetkey') { try { await post('settings', { apiKey: '' }); toast('API key removed'); await refresh(); render(true); } catch (e) { toast(e.message); } return; }
+  if (ev.target.id === 'pin2') { togglePin(); render(true); return; }
   const b = ev.target.closest('button[data-start],button[data-stop]');
-  if (!b) { return; }
-  const id = b.dataset.start || b.dataset.stop, what = b.dataset.start ? 'start' : 'stop';
-  busy.add(id); b.disabled = true;
-  try { await post('sims/' + encodeURIComponent(id) + '/' + what); } catch (e) { toast(id + ': ' + e.message); }
-  busy.delete(id); refresh();
+  if (b) {
+    ev.stopPropagation();
+    const id = b.dataset.start || b.dataset.stop, what = b.dataset.start ? 'start' : 'stop';
+    b.disabled = true;
+    try { await post('sims/' + encodeURIComponent(id) + '/' + what); } catch (e) { toast(id + ': ' + e.message); }
+    refresh();
+    return;
+  }
+  const row = ev.target.closest('tr[data-go]');
+  if (row && !ev.target.closest('a,button')) { location.hash = row.dataset.go; }
 });
-$('settingsform').addEventListener('focusin', () => { editing = true; });
-$('settingsform').addEventListener('submit', async ev => {
+document.addEventListener('submit', async ev => {
   ev.preventDefault();
-  const body = { tenantHost: $('tenantHost').value, apiUrl: $('apiUrl').value, packageBase: $('packageBase').value };
-  if ($('apiKey').value.trim()) { body.apiKey = $('apiKey').value; }
+  const f = ev.target, isTenant = f.id === 'tenantform';
+  const body = isTenant ? { tenantHost: $('tenantHost').value, apiUrl: $('apiUrl').value } : { packageBase: $('packageBase').value };
+  if (isTenant && $('apiKey').value.trim()) { body.apiKey = $('apiKey').value; }
   try {
-    settings = await post('settings', body);
-    $('apiKey').value = '';
-    editing = false;
-    $('savestate').textContent = 'Saved. Reading your tenant…';
-    await refresh(true);
-    $('savestate').textContent = 'Saved.';
+    await post('settings', body);
+    document.activeElement?.blur();
+    $('savestate').textContent = isTenant ? 'Saved. Reading your tenant…' : 'Saved.';
+    await refresh({ fuuz: isTenant });
+    render(true);
+    const t = tenant();
+    $('savestate').textContent = !isTenant ? 'Saved.' : t?.connected ? 'Saved. Connected.' : 'Saved. ' + (t?.error || t?.reason || '');
   } catch (e) { $('savestate').textContent = e.message; }
 });
-$('forgetkey').onclick = async () => { try { await post('settings', { apiKey: '' }); editing = false; $('savestate').textContent = 'API key removed.'; refresh(); } catch (e) { toast(e.message); } };
-$('refresh').onclick = () => refresh(true);
+
+function setPinned(pinned) { document.body.classList.toggle('collapsed', !pinned); $('pinlbl').textContent = pinned ? 'Unpin menu' : 'Pin menu'; store.set('pinned', pinned); }
+const togglePin = () => setPinned(document.body.classList.contains('collapsed'));
+setPinned(store.get('pinned') ?? innerWidth > 900);
+$('pin').onclick = togglePin;
+$('menu').onclick = togglePin;
+let timer = null;
 $('quit').onclick = async () => {
   if (!confirm('Stop ' + APP + ' and every simulator it started?')) { return; }
   try { await post('quit'); } catch { /* it is stopping */ }
-  document.querySelector('main').innerHTML = '<h1>' + esc(APP) + ' stopped</h1><p class="lead">Open it again from its shortcut.</p>';
+  clearInterval(timer);
+  $('main').innerHTML = '<div class="card"><div class="panel"><h1 style="font-weight:400;margin:0 0 8px">' + esc(APP) + ' stopped</h1><p class="lead">Open it again from its shortcut.</p></div></div>';
 };
-api('mcp').then(renderMcp, () => renderMcp(null));
+api('mcp').then(m => { D.mcp = m; render(true); }, () => {});
+render(true);
 refresh();
-setInterval(() => { if (!document.hidden) { refresh(); } }, 3000);
+timer = setInterval(() => { if (!document.hidden) { refresh(); } }, 3000);
 </script>
 </body>
 </html>

@@ -20,7 +20,7 @@ import { PlantOpcua } from '../../sim/src/opcua.mjs';
 import { LiveSim } from '../../sim/src/live.mjs';
 import { createApi } from '../../sim/src/api.mjs';
 import { run as runCli, COMMANDS, helpText as cliHelp } from '../../cli/src/cli.mjs';
-import { serveMcp } from '../../cli/src/mcp.mjs';
+import { serveMcp, INSTRUCTIONS, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VERSIONS, MODERN_VERSIONS, SKILLS_EXTENSION } from '../../cli/src/mcp.mjs';
 import { SimManager, hubSettings, hubApi } from './hub.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
 import { APP_NAME, TAGLINE } from './brand.mjs';
@@ -40,8 +40,9 @@ const HELP = `${APP_NAME} (fuuz-sim ${VERSION}): simulated plants for Fuuz, over
       simulators installed here (<home>/sims, and each --sims-dir). --plant starts a plant straight
       away. The first start makes the ${APP_NAME} shortcuts, unless --no-shortcuts.
 
-  fuuz-sim open [--port 4880]
-      Open the dashboard, starting fuuz-sim first when it is not running (what the shortcuts run).
+  fuuz-sim open [--port 4880] [--page <route>]
+      Open the home page, starting fuuz-sim first when it is not running (what the shortcuts run).
+      --page opens one page, e.g. sims/coil-line/fuuz, fuuz/packages, agents/mcp/skills.
 
   fuuz-sim install-shortcuts [--desktop | --no-desktop]
   fuuz-sim uninstall-shortcuts
@@ -118,7 +119,7 @@ export function hubPage() {
   const logo = FUUZ_LOGO.replace(/<\?xml[^>]*>\s*/, '').replace(/fill="#FFFFFF"/gi, 'fill="currentColor"').replace(/<svg\b/, '<svg class="logo" role="img" aria-label="Fuuz"');
   const [first, ...rest] = APP_NAME.split(' ');
   return HUB_HTML.replaceAll('{{APP_NAME_JSON}}', JSON.stringify(APP_NAME).replace(/</g, '\\u003c')).replaceAll('{{APP_NAME_HTML}}', htmlEsc(first) + (rest.length ? ' <b>' + htmlEsc(rest.join(' ')) + '</b>' : ''))
-    .replaceAll('{{APP_NAME}}', htmlEsc(APP_NAME)).replaceAll('{{TAGLINE}}', htmlEsc(TAGLINE)).replace('{{FUUZ_LOGO}}', logo);
+    .replaceAll('{{APP_NAME}}', htmlEsc(APP_NAME)).replaceAll('{{TAGLINE_JSON}}', JSON.stringify(TAGLINE).replace(/</g, '\\u003c')).replaceAll('{{TAGLINE}}', htmlEsc(TAGLINE)).replace('{{FUUZ_LOGO}}', logo);
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain' };
@@ -187,11 +188,12 @@ async function hubUp(port) {
 
 /* `fuuz-sim open`: the dashboard; fuuz-sim is started first when it is not running */
 async function openDashboard({ home, launch, argv }) {
-  const { values: o } = parseArgs({ args: argv, options: { port: { type: 'string' } }, strict: true });
+  const { values: o } = parseArgs({ args: argv, options: { port: { type: 'string' }, page: { type: 'string' } }, strict: true });
   const port = Number(o.port || 4880);
-  const url = 'http://localhost:' + port;
+  /* --page sims/coil-line/fuuz: open that page (the home page's routes, #/<page>) */
+  const url = 'http://localhost:' + port + (o.page ? '/#/' + o.page.replace(/^[#/]+/, '') : '');
   if (await hubUp(port)) { openBrowser(url); console.log('fuuz-sim is running: opened ' + url); return 0; }
-  const args = [...launch.args, 'serve', ...(o.port ? ['--port', String(port)] : [])];
+  const args = [...launch.args, 'serve', ...(o.port ? ['--port', String(port)] : []), ...(o.page ? ['--page', o.page] : [])];
   const logFile = path.join(home, 'fuuz-sim.log');
   let child;
   if (process.platform === 'win32') {
@@ -260,13 +262,15 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
       help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' }, 'no-open': { type: 'boolean' },
       plant: { type: 'string' }, size: { type: 'string' }, seed: { type: 'string' }, 'time-factor': { type: 'string' },
       port: { type: 'string' }, 'api-port': { type: 'string' }, 'opcua-port': { type: 'string' },
-      'sims-dir': { type: 'string', multiple: true }, 'no-shortcuts': { type: 'boolean' }
+      'sims-dir': { type: 'string', multiple: true }, 'no-shortcuts': { type: 'boolean' }, page: { type: 'string' }
     }
   });
   if (o.version) { console.log(VERSION); return 0; }
   if (o.help) { console.log(HELP.replace('<home>', home).replace('<plants>', plantsDir)); return 0; }
 
-  const log = (...a) => console.log(new Date().toISOString(), ...a);
+  /* the log: stdout, and the last lines for the home page's Logs */
+  const ring = [];
+  const log = (...a) => { const line = new Date().toISOString() + ' ' + a.join(' '); console.log(line); ring.push(line); if (ring.length > 500) { ring.shift(); } };
   const ports = { console: Number(o.port || 4880), api: Number(o['api-port'] || 4851), opcua: Number(o['opcua-port'] || 4850) };
 
   /* the plant engine: OPC UA, the sim, the control API. When it cannot start (a port in use), the
@@ -307,7 +311,11 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     icon: () => (iconPng ??= png(64)),
     api: hubApi({
       manager, settings, tenant: tenantStatus({ home, settings }), urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
-      mcp: () => mcpSetup(mcpLaunch(ports.api)),
+      mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api)), instructions: INSTRUCTIONS, protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
+        tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
+        skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body, files: k.files.map(f => ({ uri: f.uri, size: f.size, digest: f.digest })) })) }),
+      logs: () => ring.slice(),
+      about: () => ({ home, plantsDir, exe: exe || null, node: process.version, platform: process.platform + '-' + process.arch, ports, log: process.platform === 'win32' ? null : path.join(home, 'fuuz-sim.log') }),
       engine: () => (sim ? { running: true, plant: sim.health().plant || null, opcua: opcua.endpointUrl, api: 'http://localhost:' + ports.api, console: 'http://localhost:' + ports.console + '/console' }
         : { running: false, error: engineError, ports })
     })
@@ -326,7 +334,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   const h = sim ? sim.health() : {};
   console.log('\n  ' + APP_NAME + ' (fuuz-sim ' + VERSION + ')\n  dashboard    ' + consoleUrl + '\n  console      ' + consoleUrl + '/console\n  OPC UA       ' + (opcua ? opcua.endpointUrl : 'NOT RUNNING: ' + engineError) + '\n  control API  http://localhost:' + ports.api +
     '\n  plant        ' + (h.plant ? h.plant.type + ' ' + h.plant.size : 'none yet: pick one in the console') + '\n  your plants  ' + plantsDir + '\n  data         ' + home + '\n  AI assistant fuuz-sim mcp-config\n\n  Ctrl+C stops it.\n');
-  if (!o['no-open']) { openBrowser(consoleUrl); }
+  if (!o['no-open']) { openBrowser(consoleUrl + (o.page ? '/#/' + o.page.replace(/^[#/]+/, '') : '')); }
 
   return new Promise(resolve => {
     let stopping = false;
