@@ -8,16 +8,20 @@
  *   OPCUA_ADVERTISED_ENDPOINTS  extra endpoint URLs to advertise (Docker port mapping), comma list
  *   ADVERTISE_HOST    the host name shown on the Device page endpoint  (default localhost)
  *   PKI_DIR           certificate store                  (default <dir of STATE_FILE>/pki)
+ * The values are decoded by src/schemas.ts when main() starts; a bad one stops the start with a clear message.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { startServer } from './server/index.mjs';
-import { PackMLRuntime } from './packml.mjs';
+import type { SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
+import { startServer } from './server/index.ts';
+import type { FoodPlantServer } from './server/index.ts';
+import { PackMLRuntime } from './packml.ts';
+import { addressErrors, decodeEnv, settingsErrors } from './schemas.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 export const meta = {
   addressFields: [
@@ -41,43 +45,19 @@ export const meta = {
     { key: 'alternateHostnames', label: 'Extra host names', type: 'text', hint: 'Comma list advertised in the endpoints (e.g. PC name, Tailscale name)' },
     { key: 'alarmsAndConditions', label: 'Alarms & Conditions events', type: 'bool', hint: 'Mirror variables are always on' }
   ],
-  endpoints: () => [{ label: 'OPC UA', url: `opc.tcp://${process.env.ADVERTISE_HOST || 'localhost'}:${process.env.ADVERTISE_PORT || process.env.PROTOCOL_PORT || 4840}${process.env.OPCUA_PATH || '/UA/FoodPlant'}` }],
+  /* the raw process environment, as before, so the Device page text stays exactly what it was */
+  endpoints: () => [{ label: 'OPC UA', url: `opc.tcp://${process.env['ADVERTISE_HOST'] || 'localhost'}:${process.env['ADVERTISE_PORT'] || process.env['PROTOCOL_PORT'] || 4840}${process.env['OPCUA_PATH'] || '/UA/FoodPlant'}` }],
   notes: 'Security None + anonymous by default. Tags are under Objects/<enterprise>/<site>/…, alarms under …/Alarms, PackML machines under Objects/PackMLObjects. Renaming the device or changing settings restarts the OPC UA server (sessions reconnect).'
 };
 
-const PATH_RE = /^[^/\s][^/]*(\/[^/]+)*$/;
-export function validateAddress(tag) {
-  const a = tag.address || {};
-  const errs = [];
-  if (a.path !== undefined && a.path !== '' && (typeof a.path !== 'string' || !PATH_RE.test(a.path))) { errs.push('path must be segments separated by / (no empty segments)'); }
-  if (a.nodeId !== undefined && a.nodeId !== '' && !/^(s=.+|i=\d+|g=[0-9a-fA-F-]{36}|b=.+)$/.test(String(a.nodeId))) { errs.push('nodeId must look like s=…, i=…, g=… or b=…'); }
-  return errs;
-}
+export function validateAddress(tag: Tag): string[] { return addressErrors(tag.address); }
+export function validateSettings(s: Record<string, unknown>): string[] { return settingsErrors(s); }
 
-export function validateSettings(s) {
-  const errs = [];
-  for (const k of ['enterprise', 'site']) { if (s[k] !== undefined && (typeof s[k] !== 'string' || s[k].includes('/'))) { errs.push(k + ' must be a name without /'); } }
-  if (s.security !== undefined && !['none', 'all'].includes(s.security)) { errs.push('security must be "none" or "all"'); }
-  if (s.allowAnonymous === false && !s.username) { errs.push('set a username when anonymous access is off'); }
-  if (s.packml !== undefined) {
-    const m = s.packml.machines;
-    if (!Array.isArray(m)) { errs.push('packml.machines must be an array'); }
-    else {
-      const keys = new Set();
-      m.forEach((x, i) => {
-        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(x.key || '')) { errs.push(`packml.machines[${i}].key must be an identifier (the mirror tag prefix)`); }
-        if (keys.has(x.key)) { errs.push(`packml.machines[${i}]: duplicate key ${x.key}`); }
-        keys.add(x.key);
-        if (!x.name) { errs.push(`packml.machines[${i}].name is required`); }
-        if (!(+x.designSpeed > 0)) { errs.push(`packml.machines[${i}].designSpeed must be > 0`); }
-      });
-    }
-  }
-  return errs;
-}
+export type MainOverrides = Partial<StartSimOptions> & { protocolPort?: number };
+export type MainContext = SimContext & { runtime: PackMLRuntime; server: FoodPlantServer };
 
-export async function main(overrides = {}) {
-  const env = overrides.env || process.env;
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  const env = decodeEnv(overrides.env || process.env);
   const ctx = await startSim({
     app: { id: 'opcua-food-plant', title: 'OPC UA food plant simulator', protocol: 'OPC UA', version: pkg.version },
     appDir: new URL('..', import.meta.url),
@@ -88,12 +68,12 @@ export async function main(overrides = {}) {
     ...overrides
   });
   const runtime = new PackMLRuntime(ctx.sim).start();
-  const port = overrides.protocolPort ?? +(env.PROTOCOL_PORT || 4840);
-  const altHosts = ['opcua-food-plant', 'localhost', '127.0.0.1', 'host.docker.internal', os.hostname(), ...String(env.OPCUA_ALT_HOSTS || '').split(',').map(x => x.trim()).filter(Boolean)];
+  const port = overrides.protocolPort ?? env.port;
+  const altHosts = ['opcua-food-plant', 'localhost', '127.0.0.1', 'host.docker.internal', os.hostname(), ...env.altHosts];
   const server = await startServer(ctx.sim, runtime, {
-    port, resourcePath: env.OPCUA_PATH || '/UA/FoodPlant', altHosts, version: pkg.version,
-    advertised: [...new Set(String(env.OPCUA_ADVERTISED_ENDPOINTS || '').split(',').map(x => x.trim()).filter(Boolean))],
-    pkiDir: env.PKI_DIR || path.join(path.dirname(ctx.store.file), 'pki')
+    port, resourcePath: env.resourcePath, altHosts, version: pkg.version,
+    advertised: env.advertised,
+    pkiDir: env.pkiDir || path.join(path.dirname(ctx.store.file), 'pki')
   });
   console.log(`[opcua-food-plant] ${server.endpointUrl}`);
   const shutdown = async () => { await server.close(); runtime.stop(); await ctx.shutdown(); };
@@ -101,5 +81,5 @@ export async function main(overrides = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(e => { console.error(e); process.exit(1); });
+  main().catch((e: unknown) => { console.error(e); process.exit(1); });
 }

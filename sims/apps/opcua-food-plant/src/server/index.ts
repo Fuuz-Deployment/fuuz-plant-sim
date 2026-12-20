@@ -10,34 +10,69 @@
  *              Fuuz gateway opens one session per data point (sim/src/opcua.mjs, README § Gateway sizing)
  *
  * What the core drives here:
- *   values             live from the core on every read / sample (see nodes.mjs)
+ *   values             live from the core on every read / sample (see nodes.ts)
  *   tag add/upd/remove live: nodes added and removed in the running address space
- *   alarms             mirror variables + Alarms & Conditions (alarms.mjs)
+ *   alarms             mirror variables + Alarms & Conditions (alarms.ts)
  *   device rename,     the server RESTARTS (about a second): ApplicationName in GetEndpoints and the
  *   identity, settings certificate cannot change live in node-opcua; ServerStatus.BuildInfo follows too
  *   power off          the endpoint is shut down (port closed); power on starts a fresh server
  *   comm loss / flap   listener suspended and every client socket killed while the link is down
  *   refuse             listener suspended (new connections refused), existing sessions kept
  *   latency            every service request is delayed (on_request wrapped)
- *   protocol errors    reads answer BadCommunicationError at the fault's rate (nodes.mjs)
+ *   protocol errors    reads answer BadCommunicationError at the fault's rate (nodes.ts)
  *   not running        values freeze (the core does this)
  * Sessions are registered as core clients; service requests are counted and logged.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import * as opcua from 'node-opcua';
+import type { OPCUAServerEndPoint, ServerSecureChannelLayer, ServerSession } from 'node-opcua';
 import { nodesets } from 'node-opcua-nodesets';
-import { TagNodes } from './nodes.mjs';
-import { AlarmNodes } from './alarms.mjs';
-import { PackMLNodes } from './packml-nodes.mjs';
+import type { ClientHandle, Link, Simulator, Tag } from '@fuuz-sims/sdk';
+import { TagNodes } from './nodes.ts';
+import { AlarmNodes } from './alarms.ts';
+import { PackMLNodes } from './packml-nodes.ts';
+import type { PackMLRuntime } from '../packml.ts';
 
 const { OPCUAServer, OPCUACertificateManager, SecurityPolicy, MessageSecurityMode } = opcua;
+type Server = opcua.OPCUAServer;
 
 export const OPCUA_LIMITS = Object.freeze({ maxSessions: 2000, maxConnectionsPerEndpoint: 1000, maxSubscriptionsPerSession: 1000, maxSubscriptions: 20000 });
 const QUIET = new Set(['PublishRequest', 'RepublishRequest']);
 
+export interface ServerOptions { port?: number; host?: string; resourcePath?: string; pkiDir: string; altHosts?: string[]; advertised?: string[]; version?: string }
+
+/* core events the server follows */
+interface DeviceEvent { changed: string[] }
+interface SettingsEvent { prev?: Record<string, unknown>; settings?: Record<string, unknown> }
+export interface StructureEvent { op: 'add' | 'update' | 'remove' | 'reload' | string; tag: Tag }
+
+/* node-opcua internals the hooks below reach (not in its public types) */
+interface EndPointInternals { _started: boolean; _preregisterChannel(channel: ServerSecureChannelLayer): void }
+/* a service request as the 'request' event hands it over */
+interface RequestLike { schema?: { name?: string }; constructor?: { name?: string }; requestHeader: { authenticationToken: opcua.NodeId }; [k: string]: unknown }
+
 export class FoodPlantServer {
-  constructor(sim, runtime, { port = 4840, host, resourcePath = '/UA/FoodPlant', pkiDir, altHosts = [], advertised = [], version = '0.0.0' } = {}) {
+  advertised: string[];
+  sim: Simulator;
+  rt: PackMLRuntime;
+  port: number;
+  host: string | undefined;
+  resourcePath: string;
+  pkiDir: string;
+  altHosts: string[];
+  version: string;
+  server: Server | null = null;
+  tags: TagNodes | null = null;
+  alarms: AlarmNodes | null = null;
+  packml: PackMLNodes | null = null;
+  sessions = new Map<string, ClientHandle>();   /* session nodeId string → core client handle */
+  queue: Promise<unknown> = Promise.resolve();
+  suspended = false;
+  restartTimer: NodeJS.Timeout | undefined = undefined;
+  handlers: Record<string, (e: never) => void>;
+
+  constructor(sim: Simulator, runtime: PackMLRuntime, { port = 4840, host, resourcePath = '/UA/FoodPlant', pkiDir, altHosts = [], advertised = [], version = '0.0.0' }: ServerOptions) {
     this.advertised = advertised;
     this.sim = sim;
     this.rt = runtime;
@@ -47,38 +82,35 @@ export class FoodPlantServer {
     this.pkiDir = pkiDir;
     this.altHosts = altHosts;
     this.version = version;
-    this.server = null;
-    this.tags = null; this.alarms = null; this.packml = null;
-    this.sessions = new Map();   /* session nodeId string → core client handle */
-    this.queue = Promise.resolve();
-    this.suspended = false;
-    this.restartTimer = null;
     this.handlers = {
-      link: l => this.serial(() => this.applyLink(l)),
-      device: e => { if (e.changed.some(k => ['name', 'identity', 'description', '*'].includes(k))) { this.restartSoon('device ' + e.changed.join(', ')); } },
-      settings: e => { if (relevantSettingsChanged(e.prev, e.settings)) { this.restartSoon('settings'); } },
-      structure: e => this.serial(() => this.applyStructure(e)),
+      link: (l: Link) => this.serial(() => this.applyLink(l)),
+      device: (e: DeviceEvent) => { if (e.changed.some(k => ['name', 'identity', 'description', '*'].includes(k))) { this.restartSoon('device ' + e.changed.join(', ')); } },
+      settings: (e: SettingsEvent) => { if (relevantSettingsChanged(e.prev, e.settings)) { this.restartSoon('settings'); } },
+      structure: (e: StructureEvent) => this.serial(() => this.applyStructure(e)),
       config: () => { if (this.alarms) { this.alarms.refreshIfChanged(); } }
     };
-    for (const [ev, fn] of Object.entries(this.handlers)) { sim.on(ev, fn); }
+    for (const [ev, fn] of Object.entries(this.handlers)) { sim.on(ev, fn as (...a: unknown[]) => void); }
   }
 
   /* run lifecycle steps one at a time */
-  serial(fn) { this.queue = this.queue.then(fn).catch(e => { console.error('[opcua-food-plant] ' + (e.stack || e.message)); this.sim.log.add({ dir: 'error', summary: 'OPC UA server: ' + e.message }); }); return this.queue; }
+  serial(fn: () => unknown): Promise<unknown> {
+    this.queue = this.queue.then(fn).catch((e: Error) => { console.error('[opcua-food-plant] ' + (e.stack || e.message)); this.sim.log.add({ dir: 'error', summary: 'OPC UA server: ' + e.message }); });
+    return this.queue;
+  }
 
-  get settings() { return this.sim.cfg.settings || {}; }
-  get endpointUrl() { return this.server ? this.server.getEndpointUrl() : null; }
-  get running() { return !!this.server; }
+  get settings(): Record<string, unknown> { return this.sim.cfg.settings || {}; }
+  get endpointUrl(): string | null { return this.server ? this.server.getEndpointUrl() : null; }
+  get running(): boolean { return !!this.server; }
 
-  async start() { return this.serial(() => this._start()); }
-  async stop() { return this.serial(() => this._stop()); }
-  async close() {
+  async start(): Promise<unknown> { return this.serial(() => this._start()); }
+  async stop(): Promise<unknown> { return this.serial(() => this._stop()); }
+  async close(): Promise<void> {
     clearTimeout(this.restartTimer);
-    for (const [ev, fn] of Object.entries(this.handlers)) { this.sim.off(ev, fn); }
+    for (const [ev, fn] of Object.entries(this.handlers)) { this.sim.off(ev, fn as (...a: unknown[]) => void); }
     await this.stop();
   }
 
-  restartSoon(why) {
+  restartSoon(why: string): void {
     clearTimeout(this.restartTimer);
     this.restartTimer = setTimeout(() => this.serial(async () => {
       if (!this.server) { return; }
@@ -88,48 +120,52 @@ export class FoodPlantServer {
     }), 300);
   }
 
-  async _start() {
+  async _start(): Promise<void> {
     if (this.server || !this.sim.link().powered) { return; }
     const d = this.sim.cfg.device;
-    const id = d.identity || {};
+    const id = (d.identity || {}) as Record<string, unknown>;
+    const text = (v: unknown, dflt: string): string => (v ? String(v) : dflt);
     const s = this.settings;
-    const applicationUri = id.applicationUri || 'urn:plant-sims:opcua-food-plant';
-    const secure = s.security === 'all';
-    const users = s.username ? [{ username: s.username, password: s.password || '' }] : [];
+    const applicationUri = text(id['applicationUri'], 'urn:plant-sims:opcua-food-plant');
+    const productUri = text(id['productUri'], 'urn:plant-sims:food-plant');
+    const secure = s['security'] === 'all';
+    const users = s['username'] ? [{ username: s['username'], password: s['password'] || '' }] : [];
     fs.mkdirSync(this.pkiDir, { recursive: true });
     const serverCertificateManager = new OPCUACertificateManager({ rootFolder: this.pkiDir, automaticallyAcceptUnknownCertificate: true });
-    const altHostnames = [...new Set([...this.altHosts, ...String(s.alternateHostnames || '').split(',').map(x => x.trim()).filter(Boolean)])];
+    const altHostnames = [...new Set([...this.altHosts, ...String(s['alternateHostnames'] || '').split(',').map(x => x.trim()).filter(Boolean)])];
     const server = new OPCUAServer({
       port: this.port,
-      hostname: this.host,
+      ...(this.host !== undefined ? { hostname: this.host } : {}),
       resourcePath: this.resourcePath,
       alternateHostname: altHostnames,
       /* Docker port mapping (host 4841 → container 4840): also advertise the URLs host-side clients use */
-      advertisedEndpoints: this.advertised.length ? this.advertised : undefined,
+      ...(this.advertised.length ? { advertisedEndpoints: this.advertised } : {}),
       nodeset_filename: [nodesets.standard, nodesets.packML],
       serverCertificateManager,
       certificateFile: path.join(this.pkiDir, 'own', 'certs', 'server_cert.pem'),
       privateKeyFile: path.join(this.pkiDir, 'own', 'private', 'private_key.pem'),
       securityPolicies: secure ? [SecurityPolicy.None, SecurityPolicy.Basic256Sha256] : [SecurityPolicy.None],
       securityModes: secure ? [MessageSecurityMode.None, MessageSecurityMode.Sign, MessageSecurityMode.SignAndEncrypt] : [MessageSecurityMode.None],
-      allowAnonymous: s.allowAnonymous !== false,
-      userManager: { isValidUser: (u, p) => users.some(x => x.username === u && x.password === p) },
-      serverInfo: { applicationUri, productUri: id.productUri || 'urn:plant-sims:food-plant', applicationName: { text: d.name, locale: 'en' } },
+      allowAnonymous: s['allowAnonymous'] !== false,
+      userManager: { isValidUser: (u: string, p: string) => users.some(x => x.username === u && x.password === p) },
+      serverInfo: { applicationUri, productUri, applicationName: { text: d.name, locale: 'en' } },
       buildInfo: {
-        productName: d.name, productUri: id.productUri || 'urn:plant-sims:food-plant', manufacturerName: id.manufacturerName || 'plant-sims',
-        softwareVersion: id.softwareVersion || this.version, buildNumber: String(id.buildNumber || '1'), buildDate: new Date(this.sim.startedAt)
+        productName: d.name, productUri, manufacturerName: text(id['manufacturerName'], 'plant-sims'),
+        softwareVersion: text(id['softwareVersion'], this.version), buildNumber: String(id['buildNumber'] || '1'), buildDate: new Date(this.sim.startedAt)
       },
       maxConnectionsPerEndpoint: OPCUA_LIMITS.maxConnectionsPerEndpoint,
       serverCapabilities: { maxSessions: OPCUA_LIMITS.maxSessions, maxSubscriptionsPerSession: OPCUA_LIMITS.maxSubscriptionsPerSession, maxSubscriptions: OPCUA_LIMITS.maxSubscriptions }
     });
     await server.initialize();
     const as = server.engine.addressSpace;
+    if (!as) { throw new Error('the OPC UA address space was not created'); }
     if (as.getOwnNamespace().index !== 1) { throw new Error('own namespace index is ' + as.getOwnNamespace().index + ', expected 1'); }
-    this.tags = new TagNodes(this.sim, as, {
+    const tags = new TagNodes(this.sim, as, {
       onWrite: (t, err) => { if (this.sim.log.on) { this.sim.log.add({ dir: err ? 'error' : 'out', summary: `Write ${t.id}: ${err ? err.message : 'Good'}` }); } }
     });
-    this.tags.build();
-    this.alarms = new AlarmNodes(this.sim, this.tags, { conditions: s.alarmsAndConditions !== false });
+    this.tags = tags;
+    tags.build();
+    this.alarms = new AlarmNodes(this.sim, tags, { conditions: s['alarmsAndConditions'] !== false });
     this.alarms.build();
     this.packml = new PackMLNodes(this.sim, this.rt, as);
     this.packml.build();
@@ -142,7 +178,7 @@ export class FoodPlantServer {
     this.sim.log.add({ dir: 'info', summary: `OPC UA server listening on ${server.getEndpointUrl()} (${this.sim.tags().length} tags)` });
   }
 
-  async _stop() {
+  async _stop(): Promise<void> {
     const server = this.server;
     if (!server) { return; }
     this.server = null;
@@ -153,13 +189,14 @@ export class FoodPlantServer {
     await server.shutdown(0);
   }
 
-  hookServer(server) {
+  hookServer(server: Server): void {
     /*
      * node-opcua race: a TCP connection accepted just before the listener is suspended or shut down
      * (power off, comm loss, refuse, restart) reaches _preregisterChannel after _started went false and
      * throws "OPCUAServerEndPoint must be started" as an uncaught exception. Drop such a channel instead.
      */
-    for (const ep of server.endpoints) {
+    for (const endpoint of server.endpoints) {
+      const ep = endpoint as unknown as EndPointInternals;
       const pre = ep._preregisterChannel.bind(ep);
       ep._preregisterChannel = channel => {
         if (ep._started) { pre(channel); return; }
@@ -172,7 +209,7 @@ export class FoodPlantServer {
       const ms = this.sim.link().latencyMs;
       if (ms > 0) { setTimeout(() => orig(message, channel), ms); } else { orig(message, channel); }
     };
-    server.on('create_session', session => {
+    server.on('create_session', (session: ServerSession) => {
       const remote = session.channel ? `${session.channel.remoteAddress}:${session.channel.remotePort}` : 'unknown';
       const c = this.sim.clients.add({
         protocol: 'OPC UA', remote,
@@ -182,21 +219,22 @@ export class FoodPlantServer {
       this.sessions.set(session.nodeId.toString(), c);
       if (this.sim.log.on) { this.sim.log.add({ dir: 'info', client: c.id, summary: `CreateSession "${session.sessionName || ''}" from ${remote}` }); }
     });
-    server.on('session_activated', (session, token) => {
+    server.on('session_activated', (session: ServerSession, token: opcua.UserIdentityToken) => {
       const c = this.sessions.get(session.nodeId.toString());
-      c?.update({ info: { user: token?.userName || 'anonymous' } });
+      c?.update({ info: { user: (token as { userName?: string } | undefined)?.userName || 'anonymous' } });
     });
-    server.on('session_closed', session => {
+    server.on('session_closed', (session: ServerSession) => {
       const k = session.nodeId.toString();
       const c = this.sessions.get(k);
       if (c) { this.sessions.delete(k); c.close(); }
     });
-    server.on('request', (request) => {
+    server.on('request', (req: opcua.Request) => {
+      const request = req as unknown as RequestLike;
       const name = request.schema?.name || request.constructor?.name || 'Request';
-      let client = null;
+      let client: ClientHandle | null = null;
       try {
         const s = server.engine.getSession(request.requestHeader.authenticationToken);
-        client = s ? this.sessions.get(s.nodeId.toString()) : null;
+        client = s ? this.sessions.get(s.nodeId.toString()) ?? null : null;
       } catch { /* before CreateSession */ }
       client?.request();
       if (!this.sim.log.on || QUIET.has(name)) { return; }
@@ -204,57 +242,61 @@ export class FoodPlantServer {
     });
   }
 
-  async applyLink(l) {
+  async applyLink(l: Link): Promise<void> {
     if (!l.powered) {
       if (this.server) { await this._stop(); this.sim.log.add({ dir: 'info', summary: 'Power off: OPC UA endpoint closed' }); }
       return;
     }
     if (!this.server) { await this._start(); this.sim.log.add({ dir: 'info', summary: 'Power on: OPC UA endpoint open' }); return; }
-    const ep = this.server.endpoints[0];
+    const ep: OPCUAServerEndPoint | undefined = this.server.endpoints[0];
+    if (!ep) { return; }
     const wantSuspended = !l.up || !l.accept;
     /* suspendConnection stops accepting at once but calls back only when existing connections end
        (bounded by a timer), so start it, kill the sockets, then wait for it */
-    let suspending = null;
-    if (wantSuspended && !this.suspended) { suspending = new Promise(r => ep.suspendConnection(() => r())); this.suspended = true; }
+    let suspending: Promise<void> | null = null;
+    if (wantSuspended && !this.suspended) { suspending = new Promise<void>(r => ep.suspendConnection(() => r())); this.suspended = true; }
     if (!l.up) {
       /* killClientSockets cannot reach the (private) transport in this node-opcua version; this can */
       ep.abruptlyInterruptChannels();
       if (this.sim.log.on) { this.sim.log.add({ dir: 'info', summary: 'Link down: client connections dropped' }); }
     }
     if (suspending) { await suspending; }
-    if (!wantSuspended && this.suspended) { await new Promise(r => ep.restoreConnection(() => r())); this.suspended = false; }
+    if (!wantSuspended && this.suspended) { await new Promise<void>(r => ep.restoreConnection(() => r())); this.suspended = false; }
   }
 
-  async applyStructure(e) {
+  async applyStructure(e: StructureEvent): Promise<void> {
     if (!this.server || !this.tags) { return; }
     if (e.op === 'reload') { this.restartSoon('config reloaded'); return; }
     if (e.op === 'add') { this.tags.add(e.tag); }
     else if (e.op === 'update') { this.tags.add(e.tag); }
     else if (e.op === 'remove') { this.tags.remove(e.tag.id); }
-    this.alarms.refreshIfChanged();
+    this.alarms?.refreshIfChanged();
   }
 }
 
-function relevantSettingsChanged(a = {}, b = {}) {
+function relevantSettingsChanged(a: Record<string, unknown> = {}, b: Record<string, unknown> = {}): boolean {
   const keys = ['enterprise', 'site', 'security', 'allowAnonymous', 'username', 'password', 'alternateHostnames', 'alarmsAndConditions'];
   return keys.some(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
 }
 
-function describe(name, r) {
-  const ids = list => (list || []).slice(0, 3).map(x => x.nodeId?.toString?.() || x.objectId?.toString?.() || '').join(', ') + ((list || []).length > 3 ? ` … (${list.length})` : '');
+/* a log line for a service request: the first node ids it names */
+type Ref = { nodeId?: { toString(): string }; objectId?: { toString(): string } };
+function describe(name: string, r: RequestLike): string {
+  const arr = <T>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
+  const ids = (list: Ref[]) => list.slice(0, 3).map(x => x.nodeId?.toString?.() || x.objectId?.toString?.() || '').join(', ') + (list.length > 3 ? ` … (${list.length})` : '');
   switch (name) {
-    case 'ReadRequest': return `Read ${ids(r.nodesToRead)}`;
-    case 'WriteRequest': return `Write ${(r.nodesToWrite || []).map(w => w.nodeId.toString() + ' = ' + JSON.stringify(w.value?.value?.value)).slice(0, 3).join(', ')}`;
-    case 'BrowseRequest': return `Browse ${ids(r.nodesToBrowse)}`;
-    case 'CallRequest': return `Call ${(r.methodsToCall || []).map(m => m.methodId.toString()).join(', ')}`;
-    case 'CreateMonitoredItemsRequest': return `CreateMonitoredItems x${(r.itemsToCreate || []).length} ${ids((r.itemsToCreate || []).map(i => i.itemToMonitor))}`;
-    case 'TranslateBrowsePathsToNodeIdsRequest': return `TranslateBrowsePaths x${(r.browsePaths || []).length}`;
+    case 'ReadRequest': return `Read ${ids(arr<Ref>(r['nodesToRead']))}`;
+    case 'WriteRequest': return `Write ${arr<{ nodeId: { toString(): string }; value?: { value?: { value?: unknown } } }>(r['nodesToWrite']).map(w => w.nodeId.toString() + ' = ' + JSON.stringify(w.value?.value?.value)).slice(0, 3).join(', ')}`;
+    case 'BrowseRequest': return `Browse ${ids(arr<Ref>(r['nodesToBrowse']))}`;
+    case 'CallRequest': return `Call ${arr<{ methodId: { toString(): string } }>(r['methodsToCall']).map(m => m.methodId.toString()).join(', ')}`;
+    case 'CreateMonitoredItemsRequest': { const items = arr<{ itemToMonitor: Ref }>(r['itemsToCreate']); return `CreateMonitoredItems x${items.length} ${ids(items.map(i => i.itemToMonitor))}`; }
+    case 'TranslateBrowsePathsToNodeIdsRequest': return `TranslateBrowsePaths x${arr(r['browsePaths']).length}`;
     default: return name.replace(/Request$/, '');
   }
 }
 
-/* entry used by main.mjs */
-export async function startServer(sim, runtime, opts) {
+/* entry used by main.ts */
+export async function startServer(sim: Simulator, runtime: PackMLRuntime, opts: ServerOptions): Promise<FoodPlantServer> {
   const s = new FoodPlantServer(sim, runtime, opts);
   await s.start();
   return s;

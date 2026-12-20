@@ -64,8 +64,8 @@ reason, and Start / Unhold are refused while one is active.
 
 ## Run
 ```
-npm ci                                  # Node.js 22 or newer
-node src/main.mjs                       # or `npm start`: UI http://localhost:8080, OPC UA on 4840
+npm ci                                  # Node.js 22.18 or newer (runs the TypeScript in src/ directly)
+node src/main.ts                        # or `npm start`: UI http://localhost:8080, OPC UA on 4840
 npm test                                # 9 end-to-end tests with node-opcua's client (~15 s)
 npm run make-preset                     # regenerate presets/dairy-plant.json from scripts/make-preset.mjs
 ```
