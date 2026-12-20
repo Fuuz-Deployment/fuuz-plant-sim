@@ -10,28 +10,32 @@
  *   OPCUA_ADVERTISED_ENDPOINTS  extra endpoint URLs to advertise (Docker port mapping), comma list
  *   ADVERTISE_HOST / ADVERTISE_PORT / ADVERTISE_OPCUA_PORT   what the Device page shows clients to use
  *   PKI_DIR           OPC UA certificate store             (default <dir of STATE_FILE>/pki)
+ * (decoded by src/schemas.ts when main() starts: a bad value stops the start with a message)
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { startServer as startModbus } from './modbus/server.mjs';
-import { startOpcua } from './opcua/server.mjs';
-import { BuildingModel, SETTINGS_DEFAULTS } from './building.mjs';
-import { validateAddress as validateModbus, TABLES } from './modbus/map.mjs';
-import { REGISTER_TYPES } from './modbus/encoding.mjs';
+import type { SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
+import { startServer as startModbus } from './modbus/server.ts';
+import type { ModbusServer } from './modbus/server.ts';
+import { startOpcua } from './opcua/server.ts';
+import type { BmsOpcuaServer } from './opcua/server.ts';
+import { BuildingModel } from './building.ts';
+import { validateAddress as validateModbus, TABLES } from './modbus/map.ts';
+import { REGISTER_TYPES } from './modbus/encoding.ts';
+import { decodeEnv, pathErrors, settingsErrors } from './schemas.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const PATH_RE = /^[^/\s][^/]*(\/[^/]+)*$/;
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const TABLE_LABELS = { coil: 'Coil (0x, FC1/5/15)', discrete: 'Discrete input (1x, FC2)', input: 'Input register (3x, FC4)', holding: 'Holding register (4x, FC3/6/16)' };
 
 /* a tag may have a Modbus address (table + address), an OPC UA browse path, or both */
-export function validateAddress(tag, ctx = {}) {
+export function validateAddress(tag: Tag, ctx: { tags?: readonly Tag[] } = {}): string[] {
   const a = tag.address || {};
-  const errs = [];
-  if (a.path !== undefined && a.path !== '' && (typeof a.path !== 'string' || !PATH_RE.test(a.path))) { errs.push('path must be segments separated by / (no empty segments)'); }
-  if (a.table !== undefined && a.table !== '') {
-    const others = (ctx.tags || []).filter(o => o.address?.table);
+  const errs = pathErrors(a);
+  if (a['table'] !== undefined && a['table'] !== '') {
+    const others = (ctx.tags || []).filter(o => o.address?.['table']);
     errs.push(...validateModbus(tag, { ...ctx, tags: others }));
   }
   return errs;
@@ -40,7 +44,7 @@ export function validateAddress(tag, ctx = {}) {
 export const meta = {
   addressFields: [
     { key: 'path', label: 'OPC UA browse path', type: 'text', placeholder: 'AHU-1/SupplyAirTemp', hint: 'Under Objects/<enterprise>/<site>; also the string node id ns=1;s=<enterprise>/<site>/<path>' },
-    { key: 'table', label: 'Modbus table', type: 'select', options: [{ value: '', label: '(not on Modbus)' }, ...TABLES.map(t => ({ value: t, label: { coil: 'Coil (0x, FC1/5/15)', discrete: 'Discrete input (1x, FC2)', input: 'Input register (3x, FC4)', holding: 'Holding register (4x, FC3/6/16)' }[t] }))] },
+    { key: 'table', label: 'Modbus table', type: 'select', options: [{ value: '', label: '(not on Modbus)' }, ...TABLES.map(t => ({ value: t, label: TABLE_LABELS[t] }))] },
     { key: 'address', label: 'Modbus wire address (0-based)', type: 'number', hint: 'Most BMS front ends show 1-based (+1), e.g. input 4 = 300005' },
     { key: 'type', label: 'Register type', type: 'select', options: ['', 'bool', ...REGISTER_TYPES], hint: 'Empty = from the data type. 32-bit types use two registers' },
     { key: 'length', label: 'String length (chars)', type: 'number', hint: 'type string: 2 characters per register, first in the high byte' },
@@ -87,40 +91,25 @@ export const meta = {
     { key: 'password', label: 'OPC UA password', type: 'text' },
     { key: 'alternateHostnames', label: 'OPC UA extra host names', type: 'text', hint: 'Comma list advertised in the endpoints' }
   ],
+  /* read when the Device page asks, from the process environment (as before) */
   endpoints: () => {
-    const host = process.env.ADVERTISE_HOST || 'localhost';
+    const e = decodeEnv(process.env);
     return [
-      { label: 'Modbus TCP', url: `${host}:${process.env.ADVERTISE_PORT || process.env.PROTOCOL_PORT || 502}  (unit 1)` },
-      { label: 'OPC UA', url: `opc.tcp://${host}:${process.env.ADVERTISE_OPCUA_PORT || process.env.OPCUA_PORT || 4840}${process.env.OPCUA_PATH || '/UA/BMS'}` }
+      { label: 'Modbus TCP', url: `${e.advertiseHost}:${e.advertisePort}  (unit 1)` },
+      { label: 'OPC UA', url: `opc.tcp://${e.advertiseHost}:${e.advertiseOpcuaPort}${e.resourcePath}` }
     ];
   },
   notes: 'Building automation controller. Modbus wire addresses are 0-based; 32-bit values high word first. Input registers 0 building + weather, 100 AHU-1, 150 AHU-2, 200 + 20·i zones, 400 central plant, 500 lighting, 600 meters; holding 0+ setpoints and schedule; discrete 0+ status; coils 0+ commands, 10+ zone overrides, 20+ lighting overrides. OPC UA: ns=1;s=<enterprise>/<site>/<path>, security None + anonymous by default.'
 };
 
-const NUMS = {
-  utcOffsetH: [-12, 14], weatherOffsetF: [-40, 40], weatherVariability: [0, 3], overrideMin: [1, 1440], chillerLockoutF: [-20, 90], boilerLockoutF: [20, 100],
-  econHighLimitF: [30, 90], filterLoadingPerDay: [0, 10], filterAlarmInWC: [0.1, 3], zoneAlarmDevF: [0.5, 20], zoneAlarmDelayMin: [0, 240], equipmentMtbfDays: [0.01, 3650]
-};
+/* the settings errors ([] when valid): the saved settings over the defaults, each value checked */
+export function validateSettings(raw: Record<string, unknown> | null | undefined): string[] { return settingsErrors(raw); }
 
-export function validateSettings(raw) {
-  const s = { ...SETTINGS_DEFAULTS, ...raw };
-  const e = [];
-  if (!['lowFirst', 'highFirst'].includes(s.wordOrder)) { e.push('wordOrder must be lowFirst or highFirst'); }
-  if (!['any', 'strict'].includes(s.unitIdPolicy)) { e.push('unitIdPolicy must be any or strict'); }
-  if (!(Number.isInteger(+s.unitId) && +s.unitId >= 0 && +s.unitId <= 255)) { e.push('unitId must be 0..255'); }
-  if (!['range', 'zero', 'exception'].includes(s.unmapped)) { e.push('unmapped must be range, zero or exception'); }
-  if (!(Number.isInteger(+s.maxConnections) && +s.maxConnections >= 1 && +s.maxConnections <= 64)) { e.push('maxConnections must be 1..64'); }
-  if (!(+s.idleTimeoutS >= 0)) { e.push('idleTimeoutS must be >= 0'); }
-  for (const k of ['enterprise', 'site']) { if (typeof s[k] !== 'string' || s[k].includes('/')) { e.push(k + ' must be a name without /'); } }
-  if (!['none', 'all'].includes(s.security)) { e.push('security must be "none" or "all"'); }
-  if (s.allowAnonymous === false && !s.username) { e.push('set a username when anonymous access is off'); }
-  if (s.clockStart && !Number.isFinite(Date.parse(String(s.clockStart).replace(/Z$/, '') + 'Z'))) { e.push('clockStart must be a local date-time like 2026-07-13T05:00, or empty'); }
-  for (const [k, [lo, hi]] of Object.entries(NUMS)) { if (!(Number.isFinite(+s[k]) && +s[k] >= lo && +s[k] <= hi)) { e.push(`${k} must be ${lo}..${hi}`); } }
-  return e;
-}
+export type MainOverrides = Partial<StartSimOptions> & { protocolPort?: number; protocolHost?: string; opcuaPort?: number };
+export type MainContext = SimContext & { server: ModbusServer; modbus: ModbusServer; opcua: BmsOpcuaServer };
 
-export async function main(overrides = {}) {
-  const env = overrides.env || process.env;
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  const env = decodeEnv(overrides.env || process.env);
   const ctx = await startSim({
     app: { id: 'bms-building', title: 'Building management system (Modbus TCP + OPC UA) simulator', protocol: 'Modbus TCP + OPC UA', version: pkg.version },
     appDir: new URL('..', import.meta.url),
@@ -131,12 +120,12 @@ export async function main(overrides = {}) {
     meta,
     ...overrides
   });
-  const modbus = await startModbus(ctx.sim, { port: overrides.protocolPort ?? +(env.PROTOCOL_PORT || 502), host: overrides.protocolHost });
-  const altHosts = ['bms-building', 'localhost', '127.0.0.1', 'host.docker.internal', os.hostname(), ...String(env.OPCUA_ALT_HOSTS || '').split(',').map(x => x.trim()).filter(Boolean)];
+  const modbus = await startModbus(ctx.sim, { port: overrides.protocolPort ?? env.protocolPort, host: overrides.protocolHost });
+  const altHosts = ['bms-building', 'localhost', '127.0.0.1', 'host.docker.internal', os.hostname(), ...env.altHosts];
   const opcua = await startOpcua(ctx.sim, {
-    port: overrides.opcuaPort ?? +(env.OPCUA_PORT || 4840), resourcePath: env.OPCUA_PATH || '/UA/BMS', altHosts, version: pkg.version,
-    advertised: [...new Set(String(env.OPCUA_ADVERTISED_ENDPOINTS || '').split(',').map(x => x.trim()).filter(Boolean))],
-    pkiDir: env.PKI_DIR || path.join(path.dirname(ctx.store.file), 'pki')
+    port: overrides.opcuaPort ?? env.opcuaPort, resourcePath: env.resourcePath, altHosts, version: pkg.version,
+    advertised: env.advertised,
+    pkiDir: env.pkiDir || path.join(path.dirname(ctx.store.file), 'pki')
   });
   console.log(`[bms-building] ${opcua.endpointUrl}`);
   const shutdown = async () => { await opcua.close(); await modbus.close(); await ctx.shutdown(); };
@@ -144,5 +133,5 @@ export async function main(overrides = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(e => { console.error(e); process.exit(1); });
+  main().catch((e: unknown) => { console.error(e); process.exit(1); });
 }

@@ -5,7 +5,7 @@ import path from 'node:path';
 import net from 'node:net';
 import ModbusRTU from 'modbus-serial';
 import * as opcua from 'node-opcua';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 const freePort = () => new Promise(r => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 

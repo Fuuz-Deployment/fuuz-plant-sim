@@ -11,7 +11,7 @@
  *   OPC UA   { path }  → ns=1;s=<enterprise>/<site>/<path>
  * Input registers hold measured and calculated values (read-only), holding registers setpoints and
  * the occupancy schedule (writable), discrete inputs status bits, coils commands and overrides.
- * The building model (src/building.mjs) writes the outputs and reads the setpoints and commands.
+ * The building model (src/building.ts) writes the outputs and reads the setpoints and commands.
  */
 import fs from 'node:fs';
 

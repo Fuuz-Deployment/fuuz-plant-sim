@@ -41,7 +41,7 @@ The fuuz-sim app runs it with the environment in [install/sim.json](install/sim.
 | OPC UA | `opc.tcp://localhost:4911/UA/BMS` (None, anonymous) | `opc.tcp://host.docker.internal:4911/UA/BMS` |
 | Config UI + API | http://localhost:7111 | — |
 
-From source (Node.js 22 or later), in the repo root:
+From source (Node.js 22.18 or later; it runs the TypeScript in `src/` directly, and `npm run typecheck` in `sims/` checks its types), in the repo root:
 
 ```
 npm ci
@@ -49,7 +49,7 @@ npm test
 PRESET=acme-columbus-b1 PROTOCOL_PORT=5611 OPCUA_PORT=4911 ADVERTISE_PORT=5611 ADVERTISE_OPCUA_PORT=4911 UI_PORT=7111 npm start
 ```
 
-`npm start` runs `node src/main.mjs`. Without `PROTOCOL_PORT` and `OPCUA_PORT` it uses Modbus 502 (needs
+`npm start` runs `node src/main.ts`. Without `PROTOCOL_PORT` and `OPCUA_PORT` it uses Modbus 502 (needs
 privileges on most systems) and OPC UA 4840. The environment it reads: `PROTOCOL_PORT`, `OPCUA_PORT`, `OPCUA_PATH`
 (default `/UA/BMS`), `OPCUA_ALT_HOSTS`, `OPCUA_ADVERTISED_ENDPOINTS`, `ADVERTISE_HOST` / `ADVERTISE_PORT` /
 `ADVERTISE_OPCUA_PORT` (what the Device page shows), `PKI_DIR`, plus the core's `PRESET`, `STATE_FILE`, `UI_PORT`,
