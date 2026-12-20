@@ -26,7 +26,7 @@ const { DataType, Variant, StatusCodes, DataValue } = opcua;
 interface CatalogAlarm { id: string; code?: string | number; text?: string; severity?: number | string }
 interface LimitAlarm { id?: string; type: string; code?: string | number; text?: string; severity?: number | string }
 /* an alarm record in the core (sim.alarms.records) */
-export interface AlarmRecord extends Alarm { activeAt?: number | null; clearedAt?: number | null; ackedAt?: number | null; kind?: string; tagId?: string }
+export type AlarmRecord = Alarm;
 /* a core 'alarm' event */
 export interface AlarmEvent { op: 'raised' | 'cleared' | 'acked' | string; alarm: AlarmRecord }
 

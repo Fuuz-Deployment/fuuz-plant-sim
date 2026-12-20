@@ -89,7 +89,7 @@ export class AerospaceServer {
       structure: (e: StructureEvent) => this.serial(() => this.applyStructure(e)),
       config: () => { if (this.alarms) { this.alarms.refreshIfChanged(); } }
     };
-    for (const [ev, fn] of Object.entries(this.handlers)) { sim.on(ev, fn); }
+    for (const [ev, fn] of Object.entries(this.handlers)) { sim.on(ev, fn as (...a: unknown[]) => void); }
   }
 
   /* run lifecycle steps one at a time */
@@ -106,7 +106,7 @@ export class AerospaceServer {
   async stop(): Promise<unknown> { return this.serial(() => this._stop()); }
   async close(): Promise<void> {
     clearTimeout(this.restartTimer);
-    for (const [ev, fn] of Object.entries(this.handlers)) { this.sim.off(ev, fn); }
+    for (const [ev, fn] of Object.entries(this.handlers)) { this.sim.off(ev, fn as (...a: unknown[]) => void); }
     await this.stop();
   }
 

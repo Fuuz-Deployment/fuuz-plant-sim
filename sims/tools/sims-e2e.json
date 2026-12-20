@@ -1,7 +1,7 @@
 {
-  "$comment": "The simulators tools/sims-e2e.mjs installs, tests and uninstalls. repo: Fuuz-Deployment/<repo>; ref: the branch to test (git: origin/<ref> of <root>/<repo>; github: the branch's tarball). Devices come from the simulator's Fuuz package (the repo root's '<fuuz.package>@<fuuz.packageVersion>.fuuz', else this repo's install/packages copy). calls: HTTP requests a device's flows build in JSONata (not literal in a flow node), as the flows send them. extra: what Fuuz is documented to call where no package names a device. In strings, ${NAME} is the simulator's sim.json env value. startTimeoutSec: how long health may take (default 120).",
+  "$comment": "The simulators tools/sims-e2e.mjs installs, tests and uninstalls. app: a simulator in sims/apps/<id> of this checkout (source: where its code came from); repo: Fuuz-Deployment/<repo> for one still in its own repo; ref: the branch to test (git: origin/<ref> of <root>/<repo>; github: the branch's tarball). Devices come from the simulator's Fuuz package (the repo root's '<fuuz.package>@<fuuz.packageVersion>.fuuz', else this repo's install/packages copy). calls: HTTP requests a device's flows build in JSONata (not literal in a flow node), as the flows send them. extra: what Fuuz is documented to call where no package names a device. In strings, ${NAME} is the simulator's sim.json env value. startTimeoutSec: how long health may take (default 120).",
   "sims": [
-    { "repo": "factory-sim-aerospace-plant", "ref": "wt/pkg-lineage" },
+    { "app": "opcua-aerospace", "source": "factory-sim-aerospace-plant@fec8818" },
     { "repo": "factory-sim-ai-data-center", "ref": "wt/pkg-lineage" },
     {
       "repo": "factory-sim-amr-fleet", "ref": "wt/pkg-lineage",
@@ -19,12 +19,12 @@
     { "repo": "factory-sim-mtconnect-cncs", "ref": "wt/pkg-lineage" },
     { "repo": "factory-sim-omron-flow-wrapper", "ref": "wt/pkg-lineage" },
     { "repo": "factory-sim-opc-ua-food-plant", "ref": "wt/pkg-lineage" },
-    { "repo": "factory-sim-opc-ua-mes", "ref": "wt/pkg-lineage" },
+    { "app": "opcua-mes", "source": "factory-sim-opc-ua-mes@90a90a5" },
     {
       "repo": "factory-sim-siemens-s7-opc-ua", "ref": "wt/pkg-lineage",
       "extra": [{ "id": "s7comm-1516", "kind": "s7", "host": "host.docker.internal", "port": "${S7_1516_PROTOCOL_PORT}", "rack": 0, "slot": 1, "note": "S7comm on the 1516's protocol port (no package device; python-snap7)" }]
     },
-    { "repo": "factory-sim-torque-station-open-protocol", "ref": "wt/pkg-lineage" },
+    { "app": "openprotocol-torque", "source": "factory-sim-torque-station-open-protocol@a6488c9+8f7f0e7" },
     { "repo": "factory-sim-controllogix-ethernet-ip", "ref": "wt/no-docker-docs" },
     { "repo": "factory-sim-cheese-plant", "ref": "wt/no-docker-docs" },
     {
@@ -48,7 +48,7 @@
       }
     },
     {
-      "repo": "factory-sim-sap-odata-mock", "ref": "main",
+      "app": "sap-odata-mock", "source": "factory-sim-sap-odata-mock@ae9de03",
       "extra": [{
         "id": "odata", "kind": "http", "baseUrl": "http://host.docker.internal:${PORT}", "basicAuthFromEnv": "ODATA_USERS", "headers": { "Accept": "application/json" },
         "note": "No package: an HTTP Client device at host.docker.internal:<port> (README, Connect it to Fuuz)",
