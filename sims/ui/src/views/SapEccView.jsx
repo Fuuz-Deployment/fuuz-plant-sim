@@ -5,7 +5,7 @@
  * open RFC connections with their uncommitted LUW rows and enqueue locks, and the activity feed.
  * Tabs: production orders (detail with operations, components, confirmations, goods movements),
  * materials with BOM and routing, stock, material documents, sales orders, any table, BAPI console.
- * Data: /api/ecc/* on the UI port (apps/sap-ecc/src/routes.mjs). Original drawing, no SAP artwork.
+ * Data: /api/ecc/* on the UI port (apps/sap-ecc/src/routes.ts). Original drawing, no SAP artwork.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';

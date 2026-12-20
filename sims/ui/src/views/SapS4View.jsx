@@ -5,7 +5,7 @@
  * warehouse racks (each bin fills with its stock; open tasks and blocked bins are marked) and the counters.
  * Tabs: overview (OData activity, users), production orders (detail with operations, components, confirmations,
  * goods movements, warehouse tasks), stock, material documents, EWM warehouse, outbound deliveries, services, console.
- * Data: /api/s4/* on the UI port (apps/sap-s4hana/src/routes.mjs). Original drawing, no SAP artwork.
+ * Data: /api/s4/* on the UI port (apps/sap-s4hana/src/routes.ts). Original drawing, no SAP artwork.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';

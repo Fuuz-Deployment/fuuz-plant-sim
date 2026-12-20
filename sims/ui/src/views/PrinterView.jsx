@@ -4,7 +4,7 @@
  * a two-line display, five LEDs and PAUSE / FEED / CANCEL keys) with the latest label coming out of the slot,
  * and the trainer's condition switches (paper, ribbon, head, pause, network).
  * Below: the last printed labels (newest first) with the selected label large, its ZPL and the warnings.
- * Original line art, not vendor artwork. Data: /api/labels and /api/printer on the UI port (apps/zpl-printer/src/routes.mjs).
+ * Original line art, not vendor artwork. Data: /api/labels and /api/printer on the UI port (apps/zpl-printer/src/routes.ts).
  *
  *   conditions  PaperOut, RibbonOut, HeadOpen, Paused, Offline (writable tags; the keys and switches write them)
  *   status      Status, QueueLength, LabelsPrinted, FormatsPrinted, LastLabelId, LastLabelAt, LastClient
