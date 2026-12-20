@@ -5,6 +5,7 @@
  *
  *   node tools/sims-e2e.mjs [--cycles 3] [--all-at-once] [--only <repo|id,...>] [--from git|github] [--root <dir>]
  *                           [--host-ip <ip>] [--work <dir>] [--out <file.json>] [--no-fetch] [--plan]
+ *                           [--hold <minutes>]
  *
  * Sources (tools/sims-e2e.json): each simulator at its branch, copied into <work>/src (git archive of origin/<ref> from
  * <root>/<repo>, or the branch's tarball from GitHub with --from github) and `npm ci`-ed once per commit; the repos'
@@ -24,6 +25,8 @@
  *   uninstall  the simulator's process stopped (its children must stop with it), its ports free, the data folder
  *              deleted, no test container left
  * --all-at-once adds one cycle with every simulator running together (all ports at once) and every device read.
+ * --hold <minutes> keeps that all-at-once cycle running for so long after the reads before uninstalling, so the Fuuz
+ * gateway's devices can be checked against live simulators (--cycles 0 --all-at-once --hold 30 runs only that).
  *
  * Writes the per-simulator results to --out (default <work>/sims-e2e-<time>.json) and prints a table. Exit 0 when all
  * passed. Docker output is read back with `docker logs` (an ssh session on Windows drops an attached container's output).
@@ -236,7 +239,7 @@ function args() {
   return {
     cycles: Number(opt('--cycles', 3)), allAtOnce: a.includes('--all-at-once'), only: opt('--only', ''), from: opt('--from', ''),
     root: opt('--root', defRoot), hostIp: opt('--host-ip', ''), work: opt('--work', path.join(os.tmpdir(), 'sims-e2e')),
-    out: opt('--out', ''), fetch: !a.includes('--no-fetch'), plan: a.includes('--plan'), config: opt('--config', path.join(HERE, 'sims-e2e.json'))
+    out: opt('--out', ''), fetch: !a.includes('--no-fetch'), plan: a.includes('--plan'), hold: Number(opt('--hold', 0)), config: opt('--config', path.join(HERE, 'sims-e2e.json'))
   };
 }
 
@@ -512,6 +515,7 @@ async function allAtOnce(list, o, gw) {
       for (const x of r.filter(y => !y.ok)) { out[i].errors.push(`${x.id} (${x.kind} ${x.target}): ${x.errors.slice(0, 4).join('; ')}`); }
     });
   } catch (e) { out.forEach(r => r.errors.push('test: ' + e.message)); }
+  if (o.hold > 0) { log(`  holding ${o.hold} min with every simulator running`); await sleep(o.hold * 60000); }
   for (const [s, inst] of insts) {
     const i = list.indexOf(s);
     const u = await uninstall(inst);
