@@ -16,12 +16,12 @@
     { "app": "modbus-fanuc-robot", "source": "factory-sim-fanuc-robot-modbus-tcp@7e20e46" },
     { "app": "i3x-packaging", "source": "factory-sim-i3x-packaging-line@90cae36" },
     { "app": "mqtt-factory", "source": "factory-sim-mqtt-factory@089940a" },
-    { "repo": "factory-sim-mtconnect-cncs", "ref": "wt/pkg-lineage" },
-    { "repo": "factory-sim-omron-flow-wrapper", "ref": "wt/pkg-lineage" },
-    { "repo": "factory-sim-opc-ua-food-plant", "ref": "wt/pkg-lineage" },
+    { "app": "mtconnect-cnc", "source": "factory-sim-mtconnect-cncs@d11807c" },
+    { "app": "omron-nx", "source": "factory-sim-omron-flow-wrapper@97adfc2" },
+    { "app": "opcua-food-plant", "source": "factory-sim-opc-ua-food-plant@5ab08fc" },
     { "app": "opcua-mes", "source": "factory-sim-opc-ua-mes@90a90a5" },
     {
-      "repo": "factory-sim-siemens-s7-opc-ua", "ref": "wt/pkg-lineage",
+      "app": "s7-siemens", "source": "factory-sim-siemens-s7-opc-ua@b0123fe",
       "extra": [{ "id": "s7comm-1516", "kind": "s7", "host": "host.docker.internal", "port": "${S7_1516_PROTOCOL_PORT}", "rack": 0, "slot": 1, "note": "S7comm on the 1516's protocol port (no package device; python-snap7)" }]
     },
     { "app": "openprotocol-torque", "source": "factory-sim-torque-station-open-protocol@a6488c9+8f7f0e7" },
