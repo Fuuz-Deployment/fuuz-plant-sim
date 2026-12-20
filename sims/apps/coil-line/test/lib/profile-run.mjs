@@ -5,8 +5,8 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadPlant } from '../../src/engine/plant.mjs';
-import { Engine } from '../../src/engine/engine.mjs';
+import { loadPlant } from '../../src/engine/plant.ts';
+import { Engine } from '../../src/engine/engine.ts';
 
 export const PLANT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'plant');
 

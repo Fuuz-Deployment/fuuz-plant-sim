@@ -1,7 +1,7 @@
 /* Behaviour types, noise, decimals, RNG (contracts/profile.md § Behaviours). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Rng, Pink } from '../src/engine/rng.mjs';
+import { Rng, Pink } from '../src/engine/rng.ts';
 import { miniEngine, tagVal, sig, runUntil } from './lib/mini.mjs';
 
 const std = xs => { const m = xs.reduce((a, b) => a + b, 0) / xs.length; return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1)); };

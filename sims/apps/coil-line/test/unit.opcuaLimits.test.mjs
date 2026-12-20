@@ -5,8 +5,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plantTypes, loadPlant } from '../src/engine/plant.mjs';
-import { OPCUA_LIMITS, SESSION_HEADROOM } from '../src/server/index.mjs';
+import { plantTypes, loadPlant } from '../src/engine/plant.ts';
+import { OPCUA_LIMITS, SESSION_HEADROOM } from '../src/server/index.ts';
 import { PLANT_ROOT } from './lib/profile-run.mjs';
 
 /* what tools/fuuz-connect.mjs creates: one DeviceSubscription per tag that is not 'none' */

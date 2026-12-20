@@ -1,9 +1,9 @@
 /* Failure modes: P-F shapes, time- and usage-driven progress, F → atFailure → repair, sim_truth. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shapeValue } from '../src/engine/signals.mjs';
-import { FailureRt } from '../src/engine/failures.mjs';
-import { Rng } from '../src/engine/rng.mjs';
+import { shapeValue } from '../src/engine/signals.ts';
+import { FailureRt } from '../src/engine/failures.ts';
+import { Rng } from '../src/engine/rng.ts';
 import { miniEngine, fixtureEngine, tagVal, sig, runUntil } from './lib/mini.mjs';
 
 test('P-F curve shapes', () => {

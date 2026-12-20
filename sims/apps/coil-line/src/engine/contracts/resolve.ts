@@ -1,5 +1,5 @@
 /*
- * resolve.mjs — profile + archetypes (+ binding) → a resolved plant.
+ * resolve.ts — profile + archetypes (+ binding) → a resolved plant.
  *
  * The ONE place that decides equipment codes, OPC UA paths, node ids and the tag list. The sim
  * engine builds its address space from this, the validator checks it, the console previews it,
@@ -11,6 +11,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import type {
+  AlarmDef, AlarmSpec, Archetype, Binding, Bound, FailureModeDef, FailureModeSpec, ModuleSpec, Params, PlantNode, ProcessDef, Profile,
+  ProfileNode, ResolvedLine, ResolvedMachine, ResolvedModule, ResolvedPlant, ResolvedTag, RoofingCfg, SignalDef, TagDef, UaType
+} from '../types.ts';
 
 export const NAMESPACE_URI = 'urn:plant-sim';
 
@@ -21,13 +25,14 @@ export const MACHINE_LEVELS = new Set(['WorkUnit', 'Unit', 'ProductionUnit']);
 export const MODULE_LEVELS = new Set(['EquipmentModule', 'ControlModule']);
 export const LINE_LEVELS = new Set(['ProductionLine', 'ProcessCell', 'WorkCenter']);
 
-const speedUnit = process => ({
+const speedUnit = (process: ProcessDef): string => (({
   continuousStrip: 'm/min', cyclic: 'cpm', batch: '', continuousFlow: (process.rateUnit || 'unit') + '/min'
-}[process.type] ?? '');
+} as Record<string, string>)[process.type] ?? '');
 
 /* Tags every WorkUnit publishes regardless of archetype (contracts/namespace.md § Standard nodes). */
-export function standardTags(machine) {
-  const t = (name, dataType, cls, extra = {}) => ({ name, dataType, class: cls, unit: '', sampleMs: 1000, push: 'none', standard: true, ...extra });
+type MakeTag = (name: string, dataType: UaType, cls: string, extra?: Partial<TagDef>) => TagDef;
+export function standardTags(machine: { process: ProcessDef; plc: { facts: boolean; commands: boolean; roofing: RoofingCfg | null } }): TagDef[] {
+  const t: MakeTag = (name, dataType, cls, extra = {}) => ({ name, dataType, class: cls, unit: '', sampleMs: 1000, push: 'none', standard: true, ...extra });
   const tags = [
     t('Status/State', 'Int32', 'ENUM', { states: STATES }),
     t('Status/StateName', 'String', 'STRING'),
@@ -59,7 +64,7 @@ export function standardTags(machine) {
 }
 
 /* plc.roofing defaults (contracts/roll-former-hmi.md § Configuration) */
-export const ROOFING_DEFAULTS = {
+export const ROOFING_DEFAULTS: RoofingCfg = {
   watchdogSec: 30,          /* PLC/Cmd/MesWatchdog unchanged this long (wall clock) → Fuuz is gone (D6) */
   watchdogRequired: true,   /* DownloadJob refused (WATCHDOG_LOST) until the watchdog has moved */
   maxLines: 64,             /* DownloadJob TOO_MANY_LINES above this */
@@ -81,8 +86,8 @@ export const PAUSE_STATES = ['None', 'Requested', 'Holding', 'Paused', 'ResumeRe
  * Roofing control points (contracts/roll-former-hmi.md, HMI-SPEC §3.1). Subscription 'R' = real time with
  * store-and-forward (the brief: S&F on every new L2→L3 roofing point); PLC/Cmd/MesWatchdog is written by Fuuz.
  */
-function roofingTags(t) {
-  const r = (name, dataType, cls, extra = {}) => t(name, dataType, cls, { subscription: 'R', ...extra });
+function roofingTags(t: MakeTag): TagDef[] {
+  const r: MakeTag = (name, dataType, cls, extra = {}) => t(name, dataType, cls, { subscription: 'R', ...extra });
   return [
     r('Roof/ProfileCode', 'String', 'STRING'),
     r('Tooling/RollSetId', 'String', 'STRING'),
@@ -112,8 +117,8 @@ function roofingTags(t) {
 }
 
 /* Merge an archetype with instance overrides: params override, same-name signals/failure modes/alarms replace. */
-function mergeSpec(archetype, spec) {
-  const byName = (base, extra, key) => {
+function mergeSpec(archetype: Archetype, spec: ModuleSpec): { params: Params; signals: SignalDef[]; failureModes: FailureModeSpec[]; alarms: AlarmSpec[] } {
+  const byName = <T, K extends keyof T>(base: T[], extra: T[] | undefined, key: K): T[] => {
     const m = new Map(base.map(x => [x[key], x]));
     (extra || []).forEach(x => m.set(x[key], x));
     return [...m.values()];
@@ -129,17 +134,17 @@ function mergeSpec(archetype, spec) {
 }
 
 /* Node keys included by a size preset: listed keys + their ancestors + all their descendants. */
-export function includedKeys(profile, size) {
+export function includedKeys(profile: Profile, size: string): Set<string> {
   const preset = profile.sizes[size];
   if (!preset) { throw new Error('profile ' + profile.id + ' has no size ' + size); }
-  const all = new Set();
-  const parents = new Map();
-  const walk = (nodes, parent) => nodes.forEach(n => { all.add(n.key); parents.set(n.key, parent); walk(n.children || [], n.key); });
+  const all = new Set<string>();
+  const parents = new Map<string, string | null>();
+  const walk = (nodes: ProfileNode[], parent: string | null): void => nodes.forEach(n => { all.add(n.key); parents.set(n.key, parent); walk(n.children || [], n.key); });
   walk(profile.tree, null);
   if (preset.include === '*') { return all; }
-  const out = new Set();
-  const addDesc = n => { out.add(n.key); (n.children || []).forEach(addDesc); };
-  const find = (nodes, key) => { for (const n of nodes) { if (n.key === key) { return n; } const f = find(n.children || [], key); if (f) { return f; } } return null; };
+  const out = new Set<string>();
+  const addDesc = (n: ProfileNode): void => { out.add(n.key); (n.children || []).forEach(addDesc); };
+  const find = (nodes: ProfileNode[], key: string): ProfileNode | null => { for (const n of nodes) { if (n.key === key) { return n; } const f = find(n.children || [], key); if (f) { return f; } } return null; };
   for (const key of preset.include) {
     const n = find(profile.tree, key);
     if (!n) { throw new Error('size ' + size + ' includes unknown node ' + key); }
@@ -154,25 +159,26 @@ export function includedKeys(profile, size) {
  *   archetypes: Map(id → archetype) or plain object
  *   binding: optional; without it, codes = node keys and status = 'unbound' (picker preview)
  */
-export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }) {
+export interface ResolveInput { profile: Profile; archetypes: Map<string, Archetype> | Record<string, Archetype>; binding?: Binding | null; size?: string }
+export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }: ResolveInput): ResolvedPlant {
   const arch = archetypes instanceof Map ? archetypes : new Map(Object.entries(archetypes));
   const include = includedKeys(profile, size);
-  const bind = key => {
+  const bind = (key: string): Bound => {
     if (!binding) { return { code: key, status: 'unbound' }; }
     const b = binding.nodes[key];
     if (!b) { throw new Error('binding ' + binding.plantType + ' has no entry for node ' + key); }
     return b;
   };
-  const enterprise = binding ? binding.enterprise : { code: 'ENTERPRISE', status: 'unbound' };
-  const site = binding ? binding.site : { code: 'SITE', status: 'unbound' };
+  const enterprise: Bound = binding ? binding.enterprise : { code: 'ENTERPRISE', status: 'unbound' };
+  const site: Bound = binding ? binding.site : { code: 'SITE', status: 'unbound' };
   const root = [enterprise.code, site.code];
 
-  const nodes = [];
-  const machines = [];
-  const tags = [];
-  const lineSpecs = [];
+  const nodes: PlantNode[] = [];
+  const machines: ResolvedMachine[] = [];
+  const tags: ResolvedTag[] = [];
+  const lineSpecs: Array<{ key: string; code: string; path: string; sequence: string[]; buffers: NonNullable<NonNullable<ProfileNode['line']>['buffers']> }> = [];
 
-  const pushTag = (machine, moduleRef, def, relName) => {
+  const pushTag = (machine: ResolvedMachine, moduleRef: ResolvedModule | null, def: TagDef, relName: string): void => {
     const tagPath = [...(moduleRef ? moduleRef.pathParts : machine.pathParts), ...relName.split('/')].join('/');
     tags.push({
       path: tagPath,
@@ -190,19 +196,20 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
     });
   };
 
-  const walk = (list, parentNode, ctx) => {
+  interface WalkCtx { areaCode?: string; lineCode?: string; lineKey?: string; machine?: ResolvedMachine }
+  const walk = (list: ProfileNode[], parentNode: PlantNode | null, ctx: WalkCtx): void => {
     for (const n of list) {
       if (!include.has(n.key)) { continue; }
       const b = bind(n.key);
       const pathParts = [...(parentNode ? parentNode.pathParts : root), b.code];
-      const node = {
+      const node: PlantNode = {
         key: n.key, code: b.code, status: b.status, level: n.level, name: n.name,
         parentKey: parentNode ? parentNode.key : null,
         parentCode: parentNode ? parentNode.code : site.code,
         path: pathParts.join('/'), pathParts, depth: pathParts.length - 2
       };
       nodes.push(node);
-      const next = { ...ctx };
+      const next: WalkCtx = { ...ctx };
       if (n.level === 'Area') { next.areaCode = b.code; }
       if (LINE_LEVELS.has(n.level)) { next.lineCode = b.code; next.lineKey = n.key; }
       if (n.line && (n.line.sequence || n.line.buffers)) {
@@ -213,7 +220,7 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
         const a = arch.get(n.machine.archetype);
         if (!a) { throw new Error('node ' + n.key + ': unknown archetype ' + n.machine.archetype); }
         const merged = mergeSpec(a, n.machine);
-        const m = {
+        const m: ResolvedMachine = {
           ...node,
           archetype: a.id, archetypeName: a.name,
           siteCode: site.code, areaCode: next.areaCode || '', lineCode: next.lineCode || '', lineKey: next.lineKey || null,
@@ -231,8 +238,8 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
           availability: n.machine.availability || {},
           quality: n.machine.quality || {},
           signals: merged.signals,
-          failureModes: merged.failureModes.map(f => ({ ...f, scopeKey: n.key, moduleKey: null, moduleCode: '' })),
-          alarms: merged.alarms.map(x => ({ ...x, moduleKey: null, moduleCode: '' })),
+          failureModes: merged.failureModes.map((f): FailureModeDef => ({ ...f, scopeKey: n.key, moduleKey: null, moduleCode: '' })),
+          alarms: merged.alarms.map((x): AlarmDef => ({ ...x, moduleKey: null, moduleCode: '' })),
           modules: []
         };
         machines.push(m);
@@ -246,7 +253,7 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
         const a = arch.get(n.module.archetype);
         if (!a) { throw new Error('node ' + n.key + ': unknown archetype ' + n.module.archetype); }
         const merged = mergeSpec(a, n.module);
-        const mod = { ...node, archetype: a.id, archetypeName: a.name, params: merged.params, signals: merged.signals, failureModes: merged.failureModes, alarms: merged.alarms };
+        const mod: ResolvedModule = { ...node, archetype: a.id, archetypeName: a.name, params: merged.params, signals: merged.signals, failureModes: merged.failureModes, alarms: merged.alarms };
         m.modules.push(mod);
         m.failureModes.push(...merged.failureModes.map(f => ({ ...f, scopeKey: n.key, moduleKey: n.key, moduleCode: b.code })));
         m.alarms.push(...merged.alarms.map(x => ({ ...x, moduleKey: n.key, moduleCode: b.code })));
@@ -260,10 +267,10 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
   /* Line coupling with node keys mapped to codes. Machines not in the active size drop out of the
      sequence; a buffer whose `after` machine dropped out is dropped with it. */
   const codeOf = new Map(machines.map(m => [m.key, m.code]));
-  const lines = lineSpecs.map(l => ({
+  const lines = lineSpecs.map((l): ResolvedLine => ({
     key: l.key, code: l.code, path: l.path,
-    sequence: l.sequence.filter(k => codeOf.has(k)).map(k => codeOf.get(k)),
-    buffers: l.buffers.filter(b => codeOf.has(b.after)).map(b => ({ ...b, after: codeOf.get(b.after), afterKey: b.after }))
+    sequence: l.sequence.filter(k => codeOf.has(k)).map(k => codeOf.get(k)!),
+    buffers: l.buffers.filter(b => codeOf.has(b.after)).map(b => ({ ...b, after: codeOf.get(b.after)!, afterKey: b.after }))
   })).filter(l => l.sequence.length > 1);
 
   const numeric = tags.filter(t => t.dataType !== 'String');
@@ -292,31 +299,33 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
 }
 
 /* Read every archetype, profile and binding under the plant-sim root. */
-export function loadCatalog(root) {
-  const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
-  const archetypes = new Map();
+export interface Catalog { archetypes: Map<string, Archetype>; profiles: Map<string, Profile>; bindings: Map<string, Binding>; snapshot: unknown }
+export function loadCatalog(root: string): Catalog {
+  /* the simulator's own JSON files (plant/), read as they are */
+  const readJson = <T>(f: string): T => JSON.parse(fs.readFileSync(f, 'utf8')) as T;
+  const archetypes = new Map<string, Archetype>();
   const aDir = path.join(root, 'profiles', '_archetypes');
   if (fs.existsSync(aDir)) {
     for (const f of fs.readdirSync(aDir).filter(x => x.endsWith('.json')).sort()) {
-      const a = readJson(path.join(aDir, f));
+      const a = readJson<Archetype>(path.join(aDir, f));
       archetypes.set(a.id, { ...a, _file: path.join(aDir, f) });
     }
   }
-  const profiles = new Map();
+  const profiles = new Map<string, Profile>();
   const pDir = path.join(root, 'profiles');
   for (const d of fs.readdirSync(pDir).filter(x => !x.startsWith('_')).sort()) {
     const f = path.join(pDir, d, 'profile.json');
-    if (fs.existsSync(f)) { profiles.set(readJson(f).id, { ...readJson(f), _file: f, _dir: d }); }
+    if (fs.existsSync(f)) { profiles.set(readJson<Profile>(f).id, { ...readJson<Profile>(f), _file: f, _dir: d }); }
   }
-  const bindings = new Map();
+  const bindings = new Map<string, Binding>();
   const bDir = path.join(root, 'hierarchy', 'bindings');
   if (fs.existsSync(bDir)) {
     for (const f of fs.readdirSync(bDir).filter(x => x.endsWith('.json')).sort()) {
-      const b = readJson(path.join(bDir, f));
+      const b = readJson<Binding>(path.join(bDir, f));
       bindings.set(b.plantType, { ...b, _file: path.join(bDir, f) });
     }
   }
   const snapFile = path.join(root, 'hierarchy', 'mesIsa95.equipment.json');
-  const snapshot = fs.existsSync(snapFile) ? readJson(snapFile) : null;
+  const snapshot = fs.existsSync(snapFile) ? readJson<unknown>(snapFile) : null;
   return { archetypes, profiles, bindings, snapshot };
 }

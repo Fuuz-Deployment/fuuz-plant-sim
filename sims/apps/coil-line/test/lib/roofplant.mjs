@@ -2,8 +2,8 @@
  * roofplant.mjs: the real steel-processing plant with RF01 as a roofing line, for the roofing tests and a quick
  * headless check (`node test/lib/roofplant.mjs [hours]`).
  */
-import { loadPlant } from '../../src/engine/plant.mjs';
-import { Engine } from '../../src/engine/engine.mjs';
+import { loadPlant } from '../../src/engine/plant.ts';
+import { Engine } from '../../src/engine/engine.ts';
 import { PLANT_ROOT } from './profile-run.mjs';
 
 export const T0 = Date.UTC(2026, 9, 7, 12, 0, 0);   /* 08:00 Detroit, a weekday */

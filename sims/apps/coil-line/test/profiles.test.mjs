@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plantTypes } from '../src/engine/plant.mjs';
+import { plantTypes } from '../src/engine/plant.ts';
 import { runProfile, PLANT_ROOT } from './lib/profile-run.mjs';
 
 const { types, error } = plantTypes(PLANT_ROOT);

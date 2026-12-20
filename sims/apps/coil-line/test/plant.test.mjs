@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as opcua from 'node-opcua';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 const { OPCUAClient, AttributeIds, DataType, StatusCodes } = opcua;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'coil-plant-'));

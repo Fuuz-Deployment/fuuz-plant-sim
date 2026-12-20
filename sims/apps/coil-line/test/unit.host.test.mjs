@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hostInfo } from '../src/engine/host.mjs';
+import { hostInfo } from '../src/engine/host.ts';
 
 test('host identity: banner fields from compose env, measurements from the container', () => {
   const h = hostInfo({

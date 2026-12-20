@@ -4,8 +4,8 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePlant, loadCatalog } from '../../src/engine/contracts/resolve.mjs';
-import { Engine } from '../../src/engine/engine.mjs';
+import { resolvePlant, loadCatalog } from '../../src/engine/contracts/resolve.ts';
+import { Engine } from '../../src/engine/engine.ts';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const FIXTURES = path.resolve(HERE, '..', 'fixtures');

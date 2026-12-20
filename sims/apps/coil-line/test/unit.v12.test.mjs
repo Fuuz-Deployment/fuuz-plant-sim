@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { reasonResolver } from '../src/engine/machine.mjs';
-import { LiveSim } from '../src/engine/live.mjs';
-import { splitSql } from '../src/engine/contracts/sql.mjs';
+import { reasonResolver } from '../src/engine/machine.ts';
+import { LiveSim } from '../src/engine/live.ts';
+import { splitSql } from '../src/engine/contracts/sql.ts';
 import fs from 'node:fs';
-import { DDL_FILE } from '../src/engine/backfill.mjs';
+import { DDL_FILE } from '../src/engine/backfill.ts';
 import { miniEngine, fixtureEngine, tagVal, sig, runUntil, FIXTURES } from './lib/mini.mjs';
 
 const CYC = { type: 'cyclic', nominalCpm: 60, partsPerCycle: 2, uowCycles: { min: 200, max: 200 } };

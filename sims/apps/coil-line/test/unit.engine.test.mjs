@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { Rng } from '../src/engine/rng.mjs';
-import { seqBaseFor } from '../src/engine/engine.mjs';
-import { EVENT_RING, FACT_RING } from '../src/engine/machine.mjs';
-import { shouldStore, newDeadbandState, markStored, signalPrefix, signalValue, eventLines, factLine, truthLine, sym, str } from '../src/engine/ilp.mjs';
-import { Q } from '../src/engine/util.mjs';
+import { Rng } from '../src/engine/rng.ts';
+import { seqBaseFor } from '../src/engine/engine.ts';
+import { EVENT_RING, FACT_RING } from '../src/engine/machine.ts';
+import { shouldStore, newDeadbandState, markStored, signalPrefix, signalValue, eventLines, factLine, truthLine, sym, str } from '../src/engine/ilp.ts';
+import { Q } from '../src/engine/util.ts';
 import { miniEngine, fixtureEngine, tagVal, tagQ, sig, runUntil, T0 } from './lib/mini.mjs';
 
 /* everything observable: events, facts, commands, truth, and a hash of every published sample */

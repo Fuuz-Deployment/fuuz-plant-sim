@@ -19,11 +19,11 @@ breaks, failure modes on P-F curves, sensor faults, PLC command and fact mailbox
 | Presets | `steel-processing-S` (default, 245 tags), `steel-processing-M` (366), `steel-processing-L` (385) |
 
 The fuuz-sim app starts it with the environment in [install/sim.json](install/sim.json). Run from source
-(Node.js 22 or later):
+(Node.js 22.18 or later: it runs the TypeScript in `src/` directly; `npm run typecheck` in `sims/` type-checks it):
 
 ```
 npm ci
-UI_PORT=7131 npm start            # node src/main.mjs: UI :7131 (default 8080), OPC UA :4860, control :4861
+UI_PORT=7131 npm start            # node src/main.ts: UI :7131 (default 8080), OPC UA :4860, control :4861
 npm test
 ```
 
@@ -74,7 +74,7 @@ BadInvalidArgument; a NACK is reported in `PLC/Cmd/LastResult`, the write itself
 
 Every OPC UA variable is a core tag: id `<WorkUnit or module>_<signal>` (`RF01_PLC_Cmd_Request`,
 `RF01_TAGPRN_PrinterStatus`), `address.path` = the node path, unit and range from the signal. The
-engine drives them (manual generators fed from the engine, `src/bridge.mjs`), so in the config UI:
+engine drives them (manual generators fed from the engine, `src/bridge.ts`), so in the config UI:
 
 - **Tags** shows every signal live. A write to `…_PLC_Cmd_Request` / `…_PLC_Cmd_MesWatchdog` reaches the
   engine like an OPC UA write; writes to engine-driven tags are overwritten at the next sample. Do not
@@ -135,11 +135,12 @@ Plus the core's `PRESET`, `STATE_FILE`, `UI_PORT`, `DEVICE_NAME`.
 
 | | |
 |---|---|
-| `src/main.mjs` | startSim, the OPC UA server, the control API on 4861 |
-| `src/bridge.mjs` | engine ↔ core: device model, publishing, writes, plant selection |
-| `src/tags.mjs` | engine tags → core tags; plant-sim's node descriptions |
+| `src/main.ts` | startSim, the OPC UA server, the control API on 4861 |
+| `src/schemas.ts` | Effect Schemas: env, settings.plant, tag addresses, control API bodies, the command envelope, the plant state file |
+| `src/bridge.ts` | engine ↔ core: device model, publishing, writes, plant selection |
+| `src/tags.ts` | engine tags → core tags; plant-sim's node descriptions |
 | `src/server/` | OPC UA server (core link, clients, faults) and the address space |
-| `src/engine/` | the plant-sim engine (from `sim/src`; `live.mjs` and `api.mjs` adapted) and `contracts/` (resolver, expressions) |
+| `src/engine/` | the plant-sim engine (from `sim/src`; `live.ts` and `api.ts` adapted; `types.ts` types the profiles and the resolved plant) and `contracts/` (resolver, expressions) |
 | `plant/` | the plant catalogue (profiles, archetypes, bindings) and `contracts/questdb.sql` |
 | `presets/` | `steel-processing-{S,M,L}` (`npm run make-presets`) |
 | `scripts/snapshot-original.mjs` | snapshots the original server's address space into `test/fixtures/` |

@@ -17,8 +17,8 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import * as opcua from 'node-opcua';
-import { main } from '../src/main.mjs';
-import { cutListChecksum, hex8 } from '../src/engine/roofing.mjs';
+import { main } from '../src/main.ts';
+import { cutListChecksum, hex8 } from '../src/engine/roofing.ts';
 
 const { OPCUAClient, AttributeIds, DataType, StatusCodes } = opcua;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'coil-e2e-'));

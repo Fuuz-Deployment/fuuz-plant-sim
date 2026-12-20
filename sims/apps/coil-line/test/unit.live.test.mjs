@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { LiveSim } from '../src/engine/live.mjs';
-import { readState } from '../src/engine/plant.mjs';
+import { LiveSim } from '../src/engine/live.ts';
+import { readState } from '../src/engine/plant.ts';
 import { FIXTURES } from './lib/mini.mjs';
 
 const stateFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coil-live-')), 'plant.json');

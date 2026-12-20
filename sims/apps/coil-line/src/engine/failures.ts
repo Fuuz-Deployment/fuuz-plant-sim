@@ -1,5 +1,5 @@
 /*
- * failures.mjs — failure modes on the P-F curve (contracts/profile.md § Failure modes).
+ * failures.ts — failure modes on the P-F curve (contracts/profile.md § Failure modes).
  *
  *   onset ──(onsetToPHours)──▶ P (detectable) ──(pfHours)──▶ F (functional failure) ──(durationMin)──▶ repaired
  *
@@ -13,13 +13,55 @@
  *  - manual injection: starts at startP and advances time-driven (pfHours override, or the mode's
  *    mean pfHours, or 24 h for usage-driven modes). `hold` freezes progress.
  */
-import { compileValue } from './contracts/expr.mjs';
-import { shapeValue } from './signals.mjs';
+import { compileValue } from './contracts/expr.ts';
+import type { Compiled } from './contracts/expr.ts';
+import { shapeValue } from './signals.ts';
+import type { Effect, SignalRt } from './signals.ts';
+import type { NumOrRange, Range, Rng } from './rng.ts';
+import type { AlarmRt, Machine, Scope } from './machine.ts';
+import type { FailureModeDef } from './types.ts';
 
-const mean = (r, d) => (r ? (r.min + r.max) / 2 : d);
+/* the mean of a {min, max} range (a plain number gives NaN, as it always did) */
+const mean = (r: NumOrRange | undefined, d: number): number => (r ? ((r as Range).min + (r as Range).max) / 2 : d);
+
+/* a sim_truth row (ilp.ts truthLine) */
+export interface TruthRow {
+  ts: number | null; truth_id: string | null; site: string; area: string; line: string; workunit: string; module: string; failure_mode: string;
+  p_ts: number | null; f_ts: number | null; cleared_ts: number | null; affected: string; injected_by: string | null;
+}
+export interface InjectOptions { startP?: number; pfHours?: number | null; hold?: boolean; injectedBy?: string }
 
 export class FailureRt {
-  constructor(def, machine, scope, rng) {
+  def: FailureModeDef;
+  id: string;
+  name: string;
+  category: string | undefined;
+  machine: Machine;
+  scope: Scope;
+  moduleCode: string;
+  moduleKey: string | null;
+  rng: Rng;
+  usage: NonNullable<FailureModeDef['usageDriven']> | null;
+  usageSignal: SignalRt | null;
+  active: boolean;
+  failed: boolean;
+  hold: boolean;
+  p: number;
+  pP: number;
+  totalH: number;
+  timeDriven: boolean;
+  truthId: string | null;
+  onsetMs: number | null; pMs: number | null; fMs: number | null; clearedMs: number | null;
+  injectedBy: string | null;
+  effects: Effect[];
+  qualityShifts: Array<{ characteristic: string; shape: string; fShift: Compiled }>;
+  rPlan: Rng;
+  planAt: number | null;
+  inMaint: boolean;
+  onsetCountdownH: number;
+  /* the alarm a failure stop raised (machine.ts onFailure) */
+  _alarm: AlarmRt | null | undefined;
+  constructor(def: FailureModeDef, machine: Machine, scope: Scope, rng: Rng) {
     this.def = def;
     this.id = def.id;
     this.name = def.name;
@@ -49,13 +91,13 @@ export class FailureRt {
     this.onsetCountdownH = this.def.mtbfHours && !this.usage ? rng.exp(this.def.mtbfHours) : Infinity;
   }
 
-  get phase() { return !this.active ? null : (this.failed || this.p >= 1 ? 'failed' : (this.p >= this.pP ? 'detectable' : 'incipient')); }
+  get phase(): string | null { return !this.active ? null : (this.failed || this.p >= 1 ? 'failed' : (this.p >= this.pP ? 'detectable' : 'incipient')); }
 
-  affectedPaths() { return this.effects.map(e => e.signal.tag.path); }
+  affectedPaths(): string[] { return this.effects.map(e => e.signal.tag.path); }
 
   /* start a time-driven episode at progress p0 */
-  _startTimeDriven(t, p0, pfOverride, injectedBy) {
-    let onsetToP, pf;
+  _startTimeDriven(t: number, p0: number, pfOverride: number | null, injectedBy: string): void {
+    let onsetToP: number, pf: number;
     if (this.usage) {
       const half = this.usage.pAt * 0.5;
       this.pP = half / (this.usage.fAt - half);
@@ -71,7 +113,7 @@ export class FailureRt {
     this._begin(t, p0, injectedBy);
   }
 
-  _begin(t, p0, injectedBy) {
+  _begin(t: number, p0: number, injectedBy: string): void {
     this.active = true;
     this.failed = false;
     this.p = Math.max(0, Math.min(1, p0));
@@ -91,7 +133,7 @@ export class FailureRt {
   }
 
   /* manual / scenario injection */
-  inject(t, { startP = 0, pfHours = null, hold = false, injectedBy = 'manual' } = {}) {
+  inject(t: number, { startP = 0, pfHours = null, hold = false, injectedBy = 'manual' }: InjectOptions = {}): string | null {
     if (this.active) { this.hold = !!hold; return this.truthId; }
     this.hold = !!hold;
     this._startTimeDriven(t, startP, pfHours, injectedBy);
@@ -100,7 +142,7 @@ export class FailureRt {
   }
 
   /* called every step with the running time of the step (hours, 0 when not running) */
-  advance(t, runH, faultRate) {
+  advance(t: number, runH: number, faultRate: number): void {
     if (!this.active) {
       if (this.usage) { this._usageProgress(t); return; }
       if (runH > 0 && this.onsetCountdownH !== Infinity) {
@@ -121,14 +163,15 @@ export class FailureRt {
     if (this.p >= 1) { this.p = 1; this._reachF(t); }
   }
 
-  _usageProgress(t) {
+  _usageProgress(t: number): void {
     const s = this.usageSignal;
     if (!s) { return; }
-    const half = this.usage.pAt * 0.5;
-    const p = (s.x - half) / (this.usage.fAt - half);
+    const u = this.usage!;
+    const half = u.pAt * 0.5;
+    const p = (s.x - half) / (u.fAt - half);
     if (!this.active) {
       if (p > 0) {
-        this.pP = half / (this.usage.fAt - half);
+        this.pP = half / (u.fAt - half);
         this.timeDriven = false;
         this._begin(t, p, 'random');
       }
@@ -137,7 +180,7 @@ export class FailureRt {
     this.p = p < 0 ? 0 : (p > 1 ? 1 : p);
   }
 
-  _reachF(t) {
+  _reachF(t: number): void {
     if (this.failed) { return; }
     this.failed = true;
     this.fMs = t;
@@ -147,7 +190,7 @@ export class FailureRt {
   }
 
   /* repair: effects clear, counters reset, events fire (the machine does the events/stop) */
-  clear(t) {
+  clear(t: number): boolean {
     if (!this.active) { return false; }
     this.active = false;
     this.failed = false;
@@ -162,7 +205,7 @@ export class FailureRt {
     return true;
   }
 
-  qualityShift(characteristic) {
+  qualityShift(characteristic: string): number {
     if (!this.active) { return 0; }
     let s = 0;
     for (const q of this.qualityShifts) {
@@ -174,7 +217,7 @@ export class FailureRt {
     return s;
   }
 
-  truthRow() {
+  truthRow(): TruthRow {
     const m = this.machine;
     return {
       ts: this.onsetMs, truth_id: this.truthId, site: m.siteCode, area: m.areaCode, line: m.lineCode,

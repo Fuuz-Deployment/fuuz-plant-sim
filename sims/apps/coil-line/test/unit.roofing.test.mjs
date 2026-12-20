@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { cutListChecksum, hex8, parseChecksum, PACK, PAUSE } from '../src/engine/roofing.mjs';
+import { cutListChecksum, hex8, parseChecksum, PACK, PAUSE } from '../src/engine/roofing.ts';
 import { roofEngine, rv } from './lib/roofplant.mjs';
 import { runUntil, FIXTURES } from './lib/mini.mjs';
 

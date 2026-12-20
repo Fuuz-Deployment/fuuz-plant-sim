@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 import { snapshotAddressSpace } from './lib/ua-snapshot.mjs';
 
 const ref = JSON.parse(fs.readFileSync(new URL('./fixtures/original-address-space.S.json', import.meta.url), 'utf8'));

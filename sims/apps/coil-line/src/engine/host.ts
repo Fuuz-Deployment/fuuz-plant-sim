@@ -1,5 +1,5 @@
 /*
- * host.mjs: who and where this simulator is, for the console's "LIVE SIMULATOR on <hardware>" banner.
+ * host.ts: who and where this simulator is, for the console's "LIVE SIMULATOR on <hardware>" banner.
  *
  * The container cannot see the PC it runs on, so the human-facing identity comes from env that
  * compose sets from the Docker host (SIM_HOST_LABEL, SIM_HOST_DESCRIPTION, SIM_DOCKER_HOST,
@@ -10,17 +10,18 @@
 import os from 'node:os';
 import fs from 'node:fs';
 
-const readFirst = files => { for (const f of files) { try { return fs.readFileSync(f, 'utf8').trim(); } catch { /* next */ } } return null; };
+const readFirst = (files: string[]): string | null => { for (const f of files) { try { return fs.readFileSync(f, 'utf8').trim(); } catch { /* next */ } } return null; };
 
 /* cgroup v2 / v1 memory limit; "max" or a huge v1 number means unlimited */
-function cgroupMemoryLimit() {
+function cgroupMemoryLimit(): number | null {
   const v = readFirst(['/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes']);
   if (!v || v === 'max') { return null; }
   const n = Number(v);
   return Number.isFinite(n) && n < 2 ** 60 ? n : null;
 }
 
-export function hostInfo({ env = process.env, startedAt, version, plant } = {}) {
+export interface HostInfoOptions { env?: NodeJS.ProcessEnv; startedAt?: number | null; version?: string | null; plant?: unknown }
+export function hostInfo({ env = process.env, startedAt, version, plant }: HostInfoOptions = {}) {
   const cpus = os.cpus();
   const dockerHost = env.SIM_DOCKER_HOST || null;
   return {

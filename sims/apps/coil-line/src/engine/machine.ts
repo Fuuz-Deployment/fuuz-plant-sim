@@ -1,5 +1,5 @@
 /*
- * machine.mjs — one WorkUnit: state machine, process model, unit of work, PLC mailboxes.
+ * machine.ts — one WorkUnit: state machine, process model, unit of work, PLC mailboxes.
  *
  * Specs: contracts/profile.md (process models, availability, quality, failure modes),
  *        contracts/plc-interface.md (commands, facts), contracts/data-classes.md (event ring).
@@ -12,12 +12,91 @@
  *   5. failure progress on running time, random onsets, minor stops, Count batch timer
  * Activities are chosen by _nextAuto() (autonomous) or _nextMes() (MES-driven) whenever one ends.
  */
-import { compileValue, compile } from './contracts/expr.mjs';
-import { STATES } from './contracts/resolve.mjs';
-import { SignalRt } from './signals.mjs';
-import { FailureRt } from './failures.mjs';
-import { iso } from './util.mjs';
-import { RoofingPlc } from './roofing.mjs';
+import { compileValue, compile } from './contracts/expr.ts';
+import type { Compiled } from './contracts/expr.ts';
+import { STATES } from './contracts/resolve.ts';
+import { SignalRt } from './signals.ts';
+import type { Effect } from './signals.ts';
+import { FailureRt } from './failures.ts';
+import { iso } from './util.ts';
+import { RoofingPlc } from './roofing.ts';
+import { decodeRequest } from '../schemas.ts';
+import { messageOf } from './types.ts';
+import type { Engine } from './engine.ts';
+import type { Rng } from './rng.ts';
+import type {
+  AlarmDef, Availability, CharacteristicDef, Material, MaterialAttrs, Params, PlcCfg, ProcessDef, Product, QualityDef,
+  ResolvedMachine, ResolvedModule, SignalDef, SlittingDef
+} from './types.ts';
+
+/* an expression context (contracts/profile.md § Expression context) */
+export interface RoofCtx { bundlePieces: number; bundleFull: number; bundleKg: number; bundlerState: number; printerStatus: number; labelsRemaining: number; printedSeq: number }
+export interface Ctx {
+  speed: number; speedPct: number; running: number; load: number; state: string; ambient: number; t: number; hour: number; shift: number;
+  phase: string; sp: Record<string, number>; uow: Record<string, unknown>; job: Record<string, unknown>; cutLength: number;
+  param: Params; sig: Record<string, unknown>; wu: Record<string, unknown>; peer: Record<string, Record<string, unknown>>;
+  product: Record<string, unknown>; roof: RoofCtx;
+}
+/* the machine or one of its modules: an expression context and its signals */
+export interface Scope {
+  key: string; code: string; moduleCode: string; ctx: Ctx; sig: Record<string, unknown>;
+  machine: Machine; engine: Engine; signals: SignalRt[]; mod?: ResolvedModule;
+}
+/* a state the machine is held in (a stop, planned down, line coupling, the roofing PLC) */
+export interface Hold { state: string; reason: string | null }
+export interface Stop extends Hold { kind: string; until: number; fm?: FailureRt; alarm?: AlarmRt }
+export interface AlarmRt { def: AlarmDef; scope: Scope; fWhen: Compiled | null; whenActive: boolean; fmActive: number; active: boolean; since: number | null }
+export interface Char { def: CharacteristicDef; name: string; fTarget: Compiled; fLsl: Compiled | null; fUsl: Compiled | null; every: number; everyMs: number; nextMs: number }
+
+interface ActivityBase {
+  state: string; reason: string | null; producing?: boolean;
+  onStart?: (t: number) => void; onEnd?: (t: number) => void; next?: (t: number) => unknown;
+}
+export type Activity = ActivityBase & (
+  | { type: 'timer'; remaining: number }
+  | { type: 'wait' }
+  | { type: 'thread'; remainingM: number }
+  | { type: 'run' }
+  | { type: 'phase'; remaining: number; phase: string }
+);
+type ActivityHooks = Pick<ActivityBase, 'onStart' | 'onEnd' | 'next'>;
+
+/* a unit of work (a coil, a batch, a run); the fields of its process type only */
+export interface Uow {
+  id: string; materialCode: string; attrs: MaterialAttrs; setupDone: boolean; threaded: boolean; startMs: number; mults: number;
+  lengthM?: number; weightKg?: number; cycles?: number; cyclesDone?: number; remainingMs?: number; durationMs?: number; qty?: number;
+  remainingM?: number; runM?: number; kgPerM?: number;
+}
+/* CoilOn overrides (and the autonomous defaults they replace) */
+export interface UowOver { lotNumber?: string; materialCode?: string | undefined; weightKg?: number; thicknessMm?: number; widthMm?: number; lengthM?: number; mults?: number; [k: string]: unknown }
+export interface SlitLane { sequence: number; workOrderNumber: unknown; productCode?: string | null; widthMm: number; coilsAcross: number }
+export interface SlitPattern { runCode: unknown; masterWidthMm: number; usedWidthMm: number; trimWidthMm: number; lanes: SlitLane[] }
+export interface SlitRun {
+  runCode: string; masterWidthMm: number; usedWidthMm: number; trimWidthMm: number;
+  lanes: Array<{ sequence: number; workOrderNumber: unknown; widthMm: number; coilsAcross: number; producedCoils: number; producedKg: number }>;
+  strands: number; strandList: Array<{ laneSequence: number; workOrderNumber: unknown; widthMm: number; strand: number }>;
+  dropLen: number; nDrops: number; dropsDone: number; startRunM: number; cutM: number; kgPerM: number; trimKg: number;
+}
+export interface CutLine {
+  workOrderNumber: string | null; sequence: number | null; lengthM: number | null; quantity: number;
+  done: number; scrap: number; packing: boolean; finished: boolean; auto?: boolean; slit?: SlitRun;
+}
+export interface Job { workOrderNumber: string; productCode: string | null; productionExecutionCode: unknown }
+interface CountBatch { pieces: number; scrap: number; firstT: number | null; key: string | null; wo: string | null; seq: number | null; len: number | null; packing: boolean; slitRun?: string | null }
+/* event ring / fact ring / command history records; _t (sim ms) is a non-enumerable property */
+export interface EventRec { id: string; seq: number; kind: string; occurredAt: string; workUnit: string; data: Record<string, unknown>; _t: number }
+export interface FactRec { id: string; seq: number; type: string; occurredAt: string; workUnit: string; payload: Record<string, unknown>; _t: number }
+export interface CmdRec {
+  workUnit: string; seq: number; code: unknown; type: string; payload: Record<string, unknown>; receivedAt: string;
+  status: string; message: string; source: string; reasonCode?: string; _t: number;
+}
+/* a command's outcome (and a roofing NACK) */
+export interface CmdResult { ok: boolean; message?: string; reasonCode?: string }
+/* writeRequest(): processed, or why not */
+export interface WriteResult { processed: boolean; error?: string; ignored?: boolean; seq?: number; message?: string; code?: unknown; status?: string; reasonCode?: string }
+/* a command payload as written (JSON object) */
+export type CmdPayload = Record<string, unknown>;
+interface ProdFields { seq?: number | null; qty?: number | null; lengthM?: number | null; weightKg?: number | null; good?: boolean; scrapReason?: string; detail?: string }
 
 export const EVENT_RING = 128;
 export const FACT_RING = 64;
@@ -28,32 +107,119 @@ const CMD_HISTORY = 500;
 const SLOW_FACTOR = 0.5;           /* speed while a failure mode's atFailure.state is Slow */
 const THREAD_LENGTH_M = 6;         /* head end fed through the mill at threadSpeed */
 const PRODUCING = new Set(['Running', 'Slow', 'Starting']);
-const STATE_INDEX = Object.fromEntries(STATES.map((s, i) => [s, i]));
+const STATE_INDEX: Record<string, number> = Object.fromEntries(STATES.map((s, i) => [s, i]));
 
-const num = v => (v === undefined || v === null || v === '' ? 0 : (typeof v === 'number' ? v : (typeof v === 'boolean' ? (v ? 1 : 0) : (Number.isFinite(+v) ? +v : 0))));
-const r6 = x => Math.round(x * 1e6) / 1e6;
+const num = (v: unknown): number => (v === undefined || v === null || v === '' ? 0 : (typeof v === 'number' ? v : (typeof v === 'boolean' ? (v ? 1 : 0) : (Number.isFinite(+(v as number)) ? +(v as number) : 0))));
+const r6 = (x: number): number => Math.round(x * 1e6) / 1e6;
 
 /* engine reason roles (profile.md § reasonRoles, v1.2). Internal role key → contract role name. */
-const ROLE = {
+const ROLE: Record<string, string> = {
   planned: 'BREAK', operator: 'OPERATOR', upstream: 'STARVED', downstream: 'BLOCKED', minorStop: 'MINOR_STOP',
   waitJob: 'WAIT_JOB', setup: 'SETUP', turnaround: 'SETUP', changeover: 'CHANGEOVER', starved: 'WAIT_MATERIAL',
   plannedRepair: 'PLANNED_REPAIR', breakdown: 'BREAKDOWN'
 };
 /* Precedence: explicit per-machine/per-mode reason → profile reasonRoles → coil-line default
    (v1.1: COIL_CHANGE / WAIT_COIL) → the role name. */
-export function reasonResolver({ proc = {}, avail = {}, roles = {}, coil = false }) {
-  const explicit = { setup: proc.setupReason, changeover: proc.changeoverReason, turnaround: proc.turnaroundReason, starved: avail.starvedReason };
-  const coilDefault = coil ? { setup: 'COIL_CHANGE', starved: 'WAIT_COIL' } : {};
-  const cache = {};
+export interface ReasonInput { proc?: Partial<ProcessDef>; avail?: Availability; roles?: Record<string, string>; coil?: boolean }
+export function reasonResolver({ proc = {}, avail = {}, roles = {}, coil = false }: ReasonInput): (role: string) => string {
+  const explicit: Record<string, string | undefined> = { setup: proc.setupReason, changeover: proc.changeoverReason, turnaround: proc.turnaroundReason, starved: avail.starvedReason };
+  const coilDefault: Record<string, string> = coil ? { setup: 'COIL_CHANGE', starved: 'WAIT_COIL' } : {};
+  const cache: Record<string, string> = {};
   return role => {
-    if (role in cache) { return cache[role]; }
+    if (role in cache) { return cache[role]!; }
     const r = ROLE[role] || role;
     return (cache[role] = explicit[role] ?? roles[r] ?? coilDefault[role] ?? r);
   };
 }
 
 export class Machine {
-  constructor(engine, m, rng) {
+  engine: Engine;
+  m: ResolvedMachine;
+  code: string; name: string; key: string; path: string;
+  siteCode: string; areaCode: string; lineCode: string;
+  archetype: string; archetypeName: string;
+  proc: ProcessDef;
+  ptype: string;
+  mode: string;
+  plc: PlcCfg;
+  avail: Availability;
+  qual: QualityDef;
+  rng: Rng; rProc: Rng; rAvail: Rng; rQual: Rng; rMes: Rng;
+  reasons: Record<string, unknown>;
+  reasonFor: (role: string) => string;
+  followsShifts: boolean;
+  coilFed: boolean;
+  slitting: SlittingDef | null;
+  roofCtx: RoofCtx;
+  wuObj: Record<string, unknown>;
+  ctx: Ctx;
+  scope: Scope;
+  scopes: Scope[];
+  moduleScopes: Map<string, Scope>;
+  signals: SignalRt[];
+  signalByScopeName: Map<string, SignalRt>;
+  subs: Map<string, Array<(n: number) => void>>;
+  failures: FailureRt[];
+  failureById: Map<string, FailureRt>;
+  alarms: AlarmRt[];
+  chars: Char[];
+  hasIntervalChars: boolean;
+  std: Record<'State' | 'StateName' | 'Reason' | 'Mode' | 'UowId' | 'JobId' | 'CutLineSeq' | 'Speed' | 'GoodCount' | 'ScrapCount' | 'RunHours' | 'Phase' |
+    'EventsSeq' | 'EventsRing' | 'FactsSeq' | 'FactsRing' | 'CmdRequest' | 'CmdLastSeq' | 'CmdLastResult', number | undefined>;
+  stdSteps: number;
+  products: Product[];
+  materials: Material[];
+  materialByCode: Map<string, Material>;
+  fNominal: Compiled;
+  phaseSp: Array<Array<[string, Compiled]>>;
+  curSp: Array<[string, Compiled]> | null | undefined;
+  eventsSeq: number; factsSeq: number; cmdLastSeq: number;
+  cmdLastResult: string; cmdRequest: string;
+  eventRing: EventRec[]; eventHist: EventRec[]; _eventsJson: string | null;
+  factRing: FactRec[]; factHist: FactRec[]; _factsJson: string | null;
+  cmdHist: CmdRec[];
+  stateName: string; reason: string | null; stateSince: number;
+  producing: boolean;
+  speed: number; targetSpeed: number; speedLimit: number;
+  nominal: number;
+  goodCount: number; scrapCount: number;
+  runHours: number;
+  stops: Stop[];
+  paused: boolean;
+  coupling: Hold | null;
+  uow: Uow | null;
+  uowCount: number;
+  job: Job | null;
+  cutLine: CutLine | null;
+  interrupted: CutLine | null;
+  cutSeqAuto: number;
+  sinceCut: number;
+  cycleAcc: number; flowAcc: number;
+  pieceIdx: number; cycleIdx: number; uowPieces: number;
+  bundleCount: number; stackCount: number;
+  countBatch: CountBatch;
+  tooling: string | null; pendingTooling: { toolingCode: string } | null;
+  product: Product | null;
+  uowSinceChangeover: number;
+  nextChangeoverEvery: number;
+  starveChecked: boolean;
+  activity!: Activity;
+  batch: { qty: number; durs: number[]; idx: number; rate: number } | null;
+  minorStopCountdownMin: number;
+  mesPending: number | null;
+  autoMesJobs: number;
+  lastAlarmEvalMs: number;
+  roof: RoofingPlc | null;
+  slow: boolean | undefined;
+  factStopped: boolean | undefined;
+  _uowMeasured: boolean | undefined;
+  _autoJob: { cutLines: number; done: number; product: Product | null } | null | undefined;
+  /* set by line coupling (coupling.ts) */
+  heldByCoupling: boolean | undefined;
+  onUowEnd: Array<() => void> | undefined;
+  _starvedHold: Hold | undefined;
+  _blockedHold: Hold | undefined;
+  constructor(engine: Engine, m: ResolvedMachine, rng: Rng) {
     this.engine = engine;
     this.m = m;
     this.code = m.code; this.name = m.name; this.key = m.key; this.path = m.path;
@@ -76,7 +242,7 @@ export class Machine {
     this.reasonFor = reasonResolver({ proc: this.proc, avail: this.avail, roles: engine.reasonRoles, coil });
     this.followsShifts = m.followsShifts !== false;
     /* coil-fed: strip lines, and cyclic presses with pitchM (v1.2). Their uow is a coil that depletes. */
-    this.coilFed = this.ptype === 'continuousStrip' || (this.ptype === 'cyclic' && this.proc.pitchM > 0);
+    this.coilFed = this.ptype === 'continuousStrip' || (this.ptype === 'cyclic' && this.proc.pitchM! > 0);
     this.slitting = this.ptype === 'continuousStrip' && this.proc.slitting ? this.proc.slitting : null;
 
     /* ── expression scopes ── */
@@ -89,31 +255,31 @@ export class Machine {
     this.moduleScopes = new Map();
     for (const mod of m.modules) {
       const ctx = this._newCtx(mod.params, {}, this.wuObj);
-      const sc = { key: mod.key, code: mod.code, moduleCode: mod.code, ctx, sig: ctx.sig, machine: this, engine, signals: [], mod };
+      const sc: Scope = { key: mod.key, code: mod.code, moduleCode: mod.code, ctx, sig: ctx.sig, machine: this, engine, signals: [], mod };
       this.scopes.push(sc);
       this.moduleScopes.set(mod.key, sc);
     }
 
     /* ── signals ── */
     this.signals = [];
-    const addSig = (def, sc, parentPath) => {
+    const addSig = (def: SignalDef, sc: Scope, parentPath: string): SignalRt => {
       const path = parentPath + '/' + def.name;
       const i = engine.tagIndex.get(path);
       if (i === undefined) { throw new Error('no resolved tag for ' + path); }
-      const s = new SignalRt(def, sc, engine.tags[i], i, rng.fork('sig:' + path), engine.stepMs);
+      const s = new SignalRt(def, sc, engine.tags[i]!, i, rng.fork('sig:' + path), engine.stepMs);
       s.machine = this;
       sc.signals.push(s);
       this.signals.push(s);
       return s;
     };
     for (const def of m.signals) { addSig(def, this.scope, m.path); }
-    for (const mod of m.modules) { const sc = this.moduleScopes.get(mod.key); for (const def of mod.signals) { addSig(def, sc, mod.path); } }
+    for (const mod of m.modules) { const sc = this.moduleScopes.get(mod.key)!; for (const def of mod.signals) { addSig(def, sc, mod.path); } }
     this.signalByScopeName = new Map();
     for (const s of this.signals) { this.signalByScopeName.set(s.scope.key + '|' + s.name, s); }
 
     /* ── event subscriptions ── */
     this.subs = new Map();
-    const sub = (ev, fn) => { if (!ev) { return; } if (!this.subs.has(ev)) { this.subs.set(ev, []); } this.subs.get(ev).push(fn); };
+    const sub = (ev: string | null | undefined, fn: (n: number) => void): void => { if (!ev) { return; } if (!this.subs.has(ev)) { this.subs.set(ev, []); } this.subs.get(ev)!.push(fn); };
     for (const s of this.signals) {
       if (s.on) { sub(s.on, n => s.onEvent(n)); }
       if (s.resetOn) { sub(s.resetOn, () => s.onReset()); }
@@ -121,12 +287,12 @@ export class Machine {
 
     /* ── failure modes ── */
     this.failures = m.failureModes.map(f => {
-      const sc = f.moduleKey ? this.moduleScopes.get(f.moduleKey) : this.scope;
+      const sc = f.moduleKey ? this.moduleScopes.get(f.moduleKey)! : this.scope;
       const fm = new FailureRt(f, this, sc, rng.fork('fm:' + (f.moduleKey || '') + ':' + f.id));
       for (const e of f.effects) {
         const s = this._resolveSignalRef(sc, e.signal);
         if (!s) { engine.warn(this.code + ': failure ' + f.id + ' effect on unknown signal ' + e.signal); continue; }
-        const eff = { fm, mode: e.mode === 'add' ? 0 : 1, shape: e.shape, fMag: compileValue(e.magnitude, { rand: fm.rng.rand, gauss: fm.rng.gauss }), signal: s };
+        const eff: Effect = { fm, mode: e.mode === 'add' ? 0 : 1, shape: e.shape, fMag: compileValue(e.magnitude, { rand: fm.rng.rand, gauss: fm.rng.gauss }), signal: s };
         if (e.shape === 'noise') { eff.mode = 2; }
         /* applyTo 'target' only means something for a behaviour with a target (follow/thermal/integrate) */
         if (e.applyTo === 'target' && eff.mode !== 2 && ['follow', 'thermal', 'integrate'].includes(s.def.behavior.type)) { s.targetEffects.push(eff); }
@@ -140,7 +306,7 @@ export class Machine {
 
     /* ── alarms ── */
     this.alarms = m.alarms.map(a => {
-      const sc = a.moduleKey ? this.moduleScopes.get(a.moduleKey) : this.scope;
+      const sc = a.moduleKey ? this.moduleScopes.get(a.moduleKey)! : this.scope;
       return { def: a, scope: sc, fWhen: a.when ? compile(a.when, rf) : null, whenActive: false, fmActive: 0, active: false, since: null };
     });
 
@@ -153,7 +319,7 @@ export class Machine {
     this.hasIntervalChars = this.chars.some(c => c.def.per === 'interval');
 
     /* ── standard tags ── */
-    const std = name => engine.tagIndex.get(m.path + '/' + name);
+    const std = (name: string): number | undefined => engine.tagIndex.get(m.path + '/' + name);
     this.std = {
       State: std('Status/State'), StateName: std('Status/StateName'), Reason: std('Status/Reason'), Mode: std('Status/Mode'),
       UowId: std('Status/UowId'), JobId: std('Status/JobId'), CutLineSeq: std('Status/CutLineSeq'), Speed: std('Status/Speed'),
@@ -162,7 +328,7 @@ export class Machine {
       FactsSeq: std('PLC/Facts/Seq'), FactsRing: std('PLC/Facts/Ring'),
       CmdRequest: std('PLC/Cmd/Request'), CmdLastSeq: std('PLC/Cmd/LastSeq'), CmdLastResult: std('PLC/Cmd/LastResult')
     };
-    const stdMs = engine.tags[this.std.State].sampleMs || 1000;
+    const stdMs = engine.tags[this.std.State!]!.sampleMs || 1000;
     this.stdSteps = Math.max(1, Math.round(stdMs / engine.stepMs));
 
     /* ── catalogue for this machine ── */
@@ -173,7 +339,7 @@ export class Machine {
 
     /* process compiled fields */
     this.fNominal = compileValue(this.proc.nominalSpeed ?? this.proc.nominalCpm ?? this.proc.nominalRate ?? 1, rf);
-    this.phaseSp = this.ptype === 'batch' ? this.proc.phases.map(ph => Object.entries(ph.setpoints || {}).map(([k, v]) => [k, compileValue(v, rf)])) : [];
+    this.phaseSp = this.ptype === 'batch' ? this.proc.phases!.map(ph => Object.entries(ph.setpoints || {}).map(([k, v]): [string, Compiled] => [k, compileValue(v, rf)])) : [];
     this.curSp = null;
 
     /* ── runtime state ── */
@@ -215,7 +381,8 @@ export class Machine {
     this.uowSinceChangeover = 0;
     this.nextChangeoverEvery = this.rProc.intRange(this.proc.changeoverEveryUow, Infinity);
     this.starveChecked = false;
-    this.activity = null;
+    /* (no activity until start() sets the first one) */
+    this.activity = null as unknown as Activity;
     this.batch = null;
     this.minorStopCountdownMin = this.avail.minorStopMtbfMin ? this.rAvail.exp(this.avail.minorStopMtbfMin) : Infinity;
     this.mesPending = null;          /* autoMes: next command time */
@@ -225,7 +392,7 @@ export class Machine {
     this.roof = m.plc.roofing ? new RoofingPlc(this, m.plc.roofing) : null;
   }
 
-  _newCtx(params, sig, wu) {
+  _newCtx(params: Params, sig: Record<string, unknown>, wu: Record<string, unknown>): Ctx {
     return {
       speed: 0, speedPct: 0, running: 0, load: 0, state: 'Idle', ambient: 20, t: 0, hour: 0, shift: 0,
       phase: '', sp: {}, uow: {}, job: {}, cutLength: 0, param: { ...params }, sig, wu, peer: this.engine.peerObj, product: {}, roof: this.roofCtx
@@ -235,21 +402,21 @@ export class Machine {
   /* uow / job / cutLength / phase / sp change inside a step (mount, cut line, phase): write them to
      the machine AND every module context at once, so module behaviours reacting to the events fired
      right after (uowStart, …) see the new values, not last tick's (bug E2). */
-  _ctxSet(k, v) {
+  _ctxSet<K extends 'uow' | 'job' | 'cutLength' | 'phase' | 'sp'>(k: K, v: Ctx[K]): void {
     this.ctx[k] = v;
-    for (let i = 1; i < this.scopes.length; i++) { this.scopes[i].ctx[k] = v; }
+    for (let i = 1; i < this.scopes.length; i++) { this.scopes[i]!.ctx[k] = v; }
   }
 
   /* product.<attr>: the MES job's product, else the product the machine is running autonomously */
-  _setProductCtx() {
+  _setProductCtx(): void {
     const code = this.job?.productCode ?? null;
-    const p = code !== null ? (this.products.find(x => x.code === code) || (this.engine.plant.products || []).find(x => x.code === code) || { code }) : this.product;
+    const p: Product | null = code !== null ? (this.products.find(x => x.code === code) || (this.engine.plant.products || []).find(x => x.code === code) || { code }) : this.product;
     this.ctx.product = p ? { ...(p.attributes || {}), code: p.code, ...(p.toolingCode !== undefined ? { toolingCode: p.toolingCode } : {}) } : {};
-    for (let k = 1; k < this.scopes.length; k++) { this.scopes[k].ctx.product = this.ctx.product; }
+    for (let k = 1; k < this.scopes.length; k++) { this.scopes[k]!.ctx.product = this.ctx.product; }
   }
 
   /* "Name" in the same scope, or "<ModuleKey>/<Name>" from the machine scope */
-  _resolveSignalRef(sc, ref) {
+  _resolveSignalRef(sc: Scope, ref: string): SignalRt | null {
     if (ref.includes('/')) {
       const [modKey, name] = ref.split('/');
       return this.signalByScopeName.get(modKey + '|' + name) || null;
@@ -258,7 +425,7 @@ export class Machine {
   }
 
   /* ───────────────────────────── init ───────────────────────────── */
-  init(t) {
+  init(t: number): void {
     this.stateSince = t;
     this._refreshCtx(t);
     for (const s of this.signals) { s.init(); }
@@ -275,15 +442,15 @@ export class Machine {
   }
 
   /* ───────────────────────────── step ───────────────────────────── */
-  step(tPrev, t, dt) {
+  step(tPrev: number, t: number, dt: number): void {
     const eng = this.engine;
     /* 1. stops & alarms */
     if (this.stops.length) { this._expireStops(t); }
     if (this.alarms.length && t - this.lastAlarmEvalMs >= 1000) { this.lastAlarmEvalMs = t; this._evalAlarms(t); }
     /* 2. hold */
-    let hold = null, slow = false;
+    let hold: Hold | null = null, slow = false;
     for (let k = 0; k < this.stops.length; k++) {
-      const s = this.stops[k];
+      const s = this.stops[k]!;
       if (s.state === 'Fault' || s.state === 'Maintenance') { hold = s; break; }
       if (s.state === 'Slow') { slow = true; }
     }
@@ -299,7 +466,7 @@ export class Machine {
     if (!hold) { this._advance(tPrev, t, dt); }
     else { this.speed = 0; }
     /* 4. state */
-    let st, reason;
+    let st: string, reason: string | null;
     if (hold) { st = hold.state; reason = hold.reason ?? null; }
     else {
       st = this.activity.state; reason = this.activity.reason ?? null;
@@ -311,11 +478,11 @@ export class Machine {
     const runH = running ? dt / 3600 : 0;
     if (running) { this.runHours += runH; }
     const fr = eng.tun.faultRate;
-    for (let k = 0; k < this.failures.length; k++) { this.failures[k].advance(t, runH, fr); }
+    for (let k = 0; k < this.failures.length; k++) { this.failures[k]!.advance(t, runH, fr); }
     if (running && this.minorStopCountdownMin !== Infinity && fr > 0) {
       this.minorStopCountdownMin -= dt / 60 * fr;
       if (this.minorStopCountdownMin <= 0) {
-        this.minorStopCountdownMin = this.rAvail.exp(this.avail.minorStopMtbfMin);
+        this.minorStopCountdownMin = this.rAvail.exp(this.avail.minorStopMtbfMin!);
         const reasons = this.avail.minorStopReasons && this.avail.minorStopReasons.length ? this.avail.minorStopReasons : [this.reasonFor('minorStop')];
         const dur = this.rAvail.range(this.avail.minorStopDurationMin, 3) * 60000;
         this.stops.push({ kind: 'minor', state: 'Fault', reason: this.rAvail.pick(reasons), until: t + dur });
@@ -331,12 +498,12 @@ export class Machine {
   }
 
   /* ───────────────────────────── activities ───────────────────────────── */
-  _setActivity(a, t) {
+  _setActivity(a: Activity, t: number): void {
     this.activity = a;
     if (a.onStart) { a.onStart(t); }
   }
 
-  _advance(tPrev, t, dt) {
+  _advance(tPrev: number, t: number, dt: number): void {
     const a = this.activity;
     const dtMs = t - tPrev;
     switch (a.type) {
@@ -371,7 +538,7 @@ export class Machine {
     }
   }
 
-  _endActivity(a, t) {
+  _endActivity(a: Activity, t: number): void {
     if (a.onEnd) { a.onEnd(t); }
     if (this.activity !== a) { return; }   /* onEnd already chose the next activity */
     if (a.next) { a.next(t); }
@@ -379,15 +546,15 @@ export class Machine {
     else { this._nextAuto(t); }
   }
 
-  _waitActivity() {
+  _waitActivity(): Activity {
     const reason = this.cutLine && !this.cutLine.finished && !this.uow ? this.reasonFor('starved') : this.reasonFor('waitJob');
     return { type: 'wait', state: 'Starved', reason };
   }
 
-  _timer(state, reason, ms, extra = {}) { return { type: 'timer', state, reason, remaining: Math.max(0, ms), ...extra }; }
+  _timer(state: string, reason: string | null, ms: number, extra: ActivityHooks = {}): Activity { return { type: 'timer', state, reason, remaining: Math.max(0, ms), ...extra }; }
 
   /* ── autonomous controller ── */
-  _nextAuto(t) {
+  _nextAuto(t: number): void {
     const p = this.ptype;
     if (p === 'batch') { return this._nextBatch(t); }
     if (!this.uow) {
@@ -405,7 +572,7 @@ export class Machine {
       this._mount(this._newUow(t), t);
       this.starveChecked = false;
     }
-    const u = this.uow;
+    const u = this.uow!;
     /* an autonomous slitter plans its own slit run for each master, before threading */
     if (this.slitting && !this.cutLine?.slit) { this._loadSlitRun(this._planSlitPattern(t, this.rProc), t); }
     if (!u.setupDone) {
@@ -417,9 +584,9 @@ export class Machine {
     this._setActivity({ type: 'run', state: 'Running', reason: null, producing: true }, t);
   }
 
-  _threadActivity() { return { type: 'thread', state: 'Starting', reason: null, producing: true, remainingM: THREAD_LENGTH_M }; }
+  _threadActivity(): Activity { return { type: 'thread', state: 'Starting', reason: null, producing: true, remainingM: THREAD_LENGTH_M }; }
 
-  _changeoverActivity(product, t) {
+  _changeoverActivity(product: Product | null, t: number): Activity {
     const newTooling = product?.toolingCode || this.pendingTooling?.toolingCode || null;
     return this._timer('Changeover', this.reasonFor('changeover'), this.rProc.range(this.proc.changeoverMin, 30) * 60000, {
       onStart: tt => { this._fire('changeoverStart', 1); this._prod(tt, 'changeover_start', { detail: JSON.stringify({ from: this.tooling, to: newTooling, product: product?.code ?? null }) }); },
@@ -440,29 +607,29 @@ export class Machine {
     });
   }
 
-  _toolChange(t) { this._fire('toolChange', 1); this._prod(t, 'tool_change', { detail: JSON.stringify({ tooling: this.tooling }) }); }
+  _toolChange(t: number): void { this._fire('toolChange', 1); this._prod(t, 'tool_change', { detail: JSON.stringify({ tooling: this.tooling }) }); }
 
-  _pickProduct() {
+  _pickProduct(): Product | null {
     if (!this.products.length) { return null; }
-    if (this.products.length === 1) { return this.products[0]; }
+    if (this.products.length === 1) { return this.products[0]!; }
     let p = this.rProc.pick(this.products);
     if (p === this.product) { p = this.rProc.pick(this.products); }
     return p;
   }
 
-  _pickMaterial() {
+  _pickMaterial(): Material | null {
     const codes = this.product?.materialCodes;
     const pool = codes && codes.length ? this.materials.filter(x => codes.includes(x.code)) : this.materials;
     return pool.length ? this.rProc.weighted(pool) : null;
   }
 
   /* a new unit of work (autonomous) — ids from the engine (deterministic) */
-  _newUow(t, over = null) {
+  _newUow(t: number, over: UowOver | null = null): Uow {
     const mat = over?.materialCode ? (this.materialByCode.get(over.materialCode) || { code: over.materialCode, attributes: {} }) : this._pickMaterial();
-    const attrs = { ...(mat?.attributes || {}) };
-    const u = { id: over?.lotNumber || this.engine.newUowId(t, this), materialCode: mat?.code || '', attrs, setupDone: false, threaded: false, startMs: t, mults: 0 };
+    const attrs: MaterialAttrs = { ...(mat?.attributes || {}) };
+    const u: Uow = { id: over?.lotNumber || this.engine.newUowId(t, this), materialCode: mat?.code || '', attrs, setupDone: false, threaded: false, startMs: t, mults: 0 };
     const dens = this.proc.densityKgM3 || 7850;
-    const coilGeometry = () => {
+    const coilGeometry = (): number => {
       const th = over?.thicknessMm ?? attrs.thicknessMm ?? 0.5;
       const wd = over?.widthMm ?? attrs.widthMm ?? 1000;
       attrs.thicknessMm = th; attrs.widthMm = wd;
@@ -478,8 +645,8 @@ export class Machine {
       if (this.coilFed) {
         /* pitchM (v1.2): a coil-fed press consumes pitchM per cycle; the coil runs length / pitch cycles */
         const kgPerM = coilGeometry();
-        const pitch = this.proc.pitchM;
-        if (over) { u.lengthM = over.lengthM ?? over.weightKg / kgPerM; u.weightKg = over.weightKg ?? u.lengthM * kgPerM; }
+        const pitch = this.proc.pitchM!;
+        if (over) { u.lengthM = over.lengthM ?? over.weightKg! / kgPerM; u.weightKg = over.weightKg ?? u.lengthM * kgPerM; }
         else { u.lengthM = this.rProc.intRange(this.proc.uowCycles, 500) * pitch; u.weightKg = u.lengthM * kgPerM; }
         u.cycles = Math.max(1, Math.floor(u.lengthM / pitch + 1e-9));
       } else {
@@ -490,15 +657,15 @@ export class Machine {
       u.remainingMs = this.rProc.range(this.proc.uowDurationMin, 60) * 60000;
       u.durationMs = u.remainingMs; u.qty = 0;
     }
-    if (u.lengthM !== undefined) { u.remainingM = u.lengthM; u.runM = 0; u.kgPerM = u.weightKg / u.lengthM; }
+    if (u.lengthM !== undefined) { u.remainingM = u.lengthM; u.runM = 0; u.kgPerM = u.weightKg! / u.lengthM; }
     for (const [k, v] of Object.entries(over || {})) { if (!(k in attrs) && k !== 'lotNumber' && v !== undefined) { attrs[k] = v; } }
     /* engine-provided uow fields (v1.2): lengthM / weightKg are what is left on the coil (full at uowStart) */
-    attrs.mults = u.mults;
-    if (u.lengthM !== undefined) { attrs.lengthM = r6(u.lengthM); attrs.weightKg = Math.round(u.weightKg * 10) / 10; }
+    attrs['mults'] = u.mults;
+    if (u.lengthM !== undefined) { attrs['lengthM'] = r6(u.lengthM); attrs['weightKg'] = Math.round(u.weightKg! * 10) / 10; }
     return u;
   }
 
-  _mount(u, t) {
+  _mount(u: Uow, t: number): void {
     this.uow = u;
     this.uowCount++;
     this.uowSinceChangeover++;
@@ -511,7 +678,7 @@ export class Machine {
     if (this.roof) { this.roof.onCoilMount(t); }
   }
 
-  _unmount(t) {
+  _unmount(t: number): void {
     const u = this.uow;
     if (!u) { return; }
     this._flushCount(t);
@@ -522,25 +689,25 @@ export class Machine {
     const payload = { qty: this.uowPieces, lengthM: u.runM ?? null, weightKg: u.weightKg ?? null, detail: JSON.stringify({ materialCode: u.materialCode, remainingM: u.remainingM !== undefined ? r6(Math.max(0, u.remainingM)) : undefined }) };
     this._prod(t, this.ptype === 'batch' ? 'batch_end' : 'uow_end', payload);
     if (this.mode === 'mesDriven' && this.coilFed) {
-      const remKg = u.lengthM ? Math.max(0, u.remainingM) / u.lengthM * u.weightKg : 0;
-      this._fact(t, 'CoilEnd', { lotNumber: u.id, remainingKg: Math.round(remKg * 10) / 10, lengthRunM: Math.round(u.runM * 100) / 100 });
+      const remKg = u.lengthM ? Math.max(0, u.remainingM!) / u.lengthM * u.weightKg! : 0;
+      this._fact(t, 'CoilEnd', { lotNumber: u.id, remainingKg: Math.round(remKg * 10) / 10, lengthRunM: Math.round(u.runM! * 100) / 100 });
     }
     this.uow = null;
     this._ctxSet('uow', {});
   }
 
   /* strip (or pitch) consumed from the coil; uow.lengthM / uow.weightKg in the context deplete with it */
-  _consume(d) {
-    const u = this.uow;
-    u.runM += d; u.remainingM -= d;
+  _consume(d: number): void {
+    const u = this.uow!;
+    u.runM = u.runM! + d; u.remainingM = u.remainingM! - d;
     const c = this.ctx.uow;     /* the same object is shared with every module context */
     const rem = u.remainingM > 0 ? u.remainingM : 0;
-    c.lengthM = Math.round(rem * 1000) / 1000;
-    c.weightKg = Math.round(rem * u.kgPerM * 10) / 10;
+    c['lengthM'] = Math.round(rem * 1000) / 1000;
+    c['weightKg'] = Math.round(rem * u.kgPerM! * 10) / 10;
   }
 
   /* ── autonomous cut lines (strip/cyclic) ── */
-  _newAutoCutLine(t) {
+  _newAutoCutLine(t: number): void {
     if (this.cutLine && !this.cutLine.finished) { return; }
     const len = this.ptype === 'continuousStrip' && this.proc.pieceLengthM ? Math.round(this.rProc.range(this.proc.pieceLengthM) * 1000) / 1000 : null;
     const qty = this.rProc.intRange(this.proc.piecesPerCutLine, this.ptype === 'cyclic' ? 1e9 : 100);
@@ -551,7 +718,7 @@ export class Machine {
   }
 
   /* strip speed this step: ramp toward nominal (× Slow, capped by line coupling) */
-  _stripSpeed(dt) {
+  _stripSpeed(dt: number): number {
     this.nominal = num(this.fNominal(this.ctx));
     let target = this.nominal * (this.slow ? SLOW_FACTOR : 1);
     if (target > this.speedLimit) { target = this.speedLimit; }
@@ -569,14 +736,14 @@ export class Machine {
    * after the run is loaded lands in a drop and the slit + trim weights add up to the master's. */
 
   /* autonomous / autoMes: a pattern from slitting.lanesPerRun and the product catalogue */
-  _planSlitPattern(t, rng) {
-    const s = this.slitting;
-    const u = this.uow;
-    const master = u.attrs.widthMm;
+  _planSlitPattern(t: number, rng: Rng): SlitPattern {
+    const s = this.slitting!;
+    const u = this.uow!;
+    const master = u.attrs.widthMm!;
     const usable = master - 2 * (s.minEdgeTrimMm || 0);
     const maxStrands = Math.max(1, (s.maxKnives || 16) - 1);
     const nl = Math.max(1, Math.min(maxStrands, rng.intRange(s.lanesPerRun, 1)));
-    const lanes = [];
+    const lanes: SlitLane[] = [];
     let used = 0;
     for (let k = 0; k < nl; k++) {
       const prod = this.products.length ? rng.pick(this.products) : null;
@@ -596,20 +763,20 @@ export class Machine {
     return { runCode: 'SR-' + this.code + '-' + Math.floor(t / 60000), masterWidthMm: master, usedWidthMm: used, trimWidthMm: master - used, lanes };
   }
 
-  _loadSlitRun(p, t) {
-    const u = this.uow;
-    const strandList = [];
+  _loadSlitRun(p: SlitPattern, t: number): SlitRun {
+    const u = this.uow!;
+    const strandList: SlitRun['strandList'] = [];
     for (const l of p.lanes) { for (let k = 0; k < l.coilsAcross; k++) { strandList.push({ laneSequence: l.sequence, workOrderNumber: l.workOrderNumber, widthMm: l.widthMm, strand: strandList.length + 1 }); } }
-    const total = Math.max(0, u.remainingM);
+    const total = Math.max(0, u.remainingM!);
     const dropLen = Math.max(1, this.rProc.range(this.slitting?.dropLengthM, total || 1));
-    const run = {
+    const run: SlitRun = {
       runCode: String(p.runCode), masterWidthMm: p.masterWidthMm, usedWidthMm: p.usedWidthMm, trimWidthMm: p.trimWidthMm,
       lanes: p.lanes.map(l => ({ sequence: l.sequence, workOrderNumber: l.workOrderNumber, widthMm: l.widthMm, coilsAcross: l.coilsAcross, producedCoils: 0, producedKg: 0 })),
       strands: strandList.length, strandList, dropLen, nDrops: Math.max(1, Math.floor(total / dropLen + 1e-9)), dropsDone: 0,
-      startRunM: u.runM, cutM: 0, kgPerM: u.kgPerM, trimKg: 0
+      startRunM: u.runM!, cutM: 0, kgPerM: u.kgPerM!, trimKg: 0
     };
     u.mults = run.strands;
-    this.ctx.uow.mults = run.strands;
+    this.ctx.uow['mults'] = run.strands;
     this.cutLine = { slit: run, workOrderNumber: null, sequence: null, lengthM: dropLen, quantity: Infinity, done: 0, scrap: 0, packing: false, finished: false, auto: this.mode !== 'mesDriven' };
     this.sinceCut = 0;
     this._ctxSet('cutLength', dropLen);
@@ -618,20 +785,20 @@ export class Machine {
     return run;
   }
 
-  _runSlit(tPrev, t, dt) {
-    const u = this.uow;
-    const run = this.cutLine.slit;
+  _runSlit(tPrev: number, t: number, dt: number): void {
+    const u = this.uow!;
+    const run = this.cutLine!.slit!;
     const sp = this._stripSpeed(dt);
     let d = sp * dt / 60;
     if (d <= 0) { return; }
-    if (d >= u.remainingM) { d = Math.max(0, u.remainingM); }
+    if (d >= u.remainingM!) { d = Math.max(0, u.remainingM!); }
     this._consume(d);
-    const pos = u.runM - run.startRunM;
+    const pos = u.runM! - run.startRunM;
     while (run.dropsDone < run.nDrops - 1 && pos - run.cutM >= run.dropLen - 1e-9) {
       run.cutM += run.dropLen;
       this._slitDrop(run.dropLen, t);
     }
-    if (u.remainingM <= 1e-9) {
+    if (u.remainingM! <= 1e-9) {
       this._slitDrop(Math.max(0, pos - run.cutM), t);   /* the last drop takes the remainder */
       run.cutM = pos;
       this._slitRunDone(t);
@@ -641,15 +808,15 @@ export class Machine {
     }
   }
 
-  _slitDrop(len, t) {
-    const run = this.cutLine.slit;
+  _slitDrop(len: number, t: number): void {
+    const run = this.cutLine!.slit!;
     run.dropsDone++;
     const lengthM = Math.round(len * 1000) / 1000;
     const bad = this._produce(run.strands, t, lengthM);
     const byLane = new Map(run.lanes.map(l => [l.sequence, l]));
     for (const s of run.strandList) {
       const kg = Math.round(run.kgPerM * s.widthMm / run.masterWidthMm * len * 1000) / 1000;
-      const lane = byLane.get(s.laneSequence);
+      const lane = byLane.get(s.laneSequence)!;
       lane.producedCoils++; lane.producedKg += kg;
       this._fact(t, 'SlitCoil', { runCode: run.runCode, laneSequence: s.laneSequence, workOrderNumber: s.workOrderNumber, strand: s.strand, widthMm: s.widthMm, lengthM, weightKg: kg, postingKey: this.code + ':' + (this.factsSeq + 1), good: bad === 0 });
     }
@@ -658,8 +825,8 @@ export class Machine {
     this._fact(t, 'SlitTrim', { runCode: run.runCode, weightKg: trimKg, postingKey: this.code + ':' + (this.factsSeq + 1) });
   }
 
-  _slitRunDone(t) {
-    const run = this.cutLine.slit;
+  _slitRunDone(t: number): void {
+    const run = this.cutLine!.slit!;
     this._flushCount(t);
     this._fact(t, 'SlitRunDone', { runCode: run.runCode, lanes: run.lanes.map(l => ({ sequence: l.sequence, producedCoils: l.producedCoils, producedKg: Math.round(l.producedKg * 1000) / 1000 })) });
     this._prod(t, 'cut_line_done', { qty: run.dropsDone * run.strands, detail: JSON.stringify({ runCode: run.runCode, drops: run.dropsDone, trimKg: Math.round(run.trimKg * 1000) / 1000 }) });
@@ -668,7 +835,7 @@ export class Machine {
   }
 
   /* ── strip run ── */
-  _runStrip(tPrev, t, dt) {
+  _runStrip(tPrev: number, t: number, dt: number): void {
     const u = this.uow;
     const cl = this.cutLine;
     if (!u || !cl || cl.finished) { this.speed = 0; this._endActivity(this.activity, t); return; }
@@ -679,7 +846,7 @@ export class Machine {
     const total = d;
     const cutLen = cl.lengthM || 0;
     let coilEnd = false;
-    if (d >= u.remainingM) { d = u.remainingM; coilEnd = true; }
+    if (d >= u.remainingM!) { d = u.remainingM!; coilEnd = true; }
     let used = 0;
     if (cutLen > 0) {
       while (d > 0) {
@@ -693,8 +860,8 @@ export class Machine {
       }
     } else { used = d; }
     this._consume(used);
-    const coilOut = u.remainingM <= 1e-9;
-    if (coilOut && cutLen <= 0 && u.mults && !cl.finished) { this._produce(u.mults, t, u.lengthM); }   /* slitter: one pass per coil */
+    const coilOut = u.remainingM! <= 1e-9;
+    if (coilOut && cutLen <= 0 && u.mults && !cl.finished) { this._produce(u.mults, t, u.lengthM!); }   /* slitter: one pass per coil */
     if (cl.finished) { this._cutLineFinished(t); }
     if (coilOut) {
       this._unmount(t);
@@ -704,7 +871,7 @@ export class Machine {
   }
 
   /* ── cyclic run ── */
-  _runCyclic(tPrev, t, dt) {
+  _runCyclic(tPrev: number, t: number, dt: number): void {
     const u = this.uow;
     const cl = this.cutLine;
     if (!u || !cl || cl.finished) { this.speed = 0; this._endActivity(this.activity, t); return; }
@@ -721,21 +888,21 @@ export class Machine {
       this.cycleAcc -= 1; k++;
       const tp = Math.round(tPrev + ((k - start) / add) * (t - tPrev));
       this.cycleIdx++;
-      u.cyclesDone++;
+      u.cyclesDone = u.cyclesDone! + 1;
       this._fire('cycle', 1);
       /* per:'cycle' measurements: an out-of-spec cycle scraps its parts (bug E1) */
       let oos = 0;
       for (const c of this.chars) { if (c.def.per === 'cycle' && this.cycleIdx % c.every === 0 && !this._measure(c, tp)) { oos = ppc; } }
       this._produce(ppc, tp, null, false, oos);
-      if (this.proc.pitchM > 0 && u.lengthM) { this._consume(this.proc.pitchM); }
-      if (cl.finished || u.cyclesDone >= u.cycles) { this.cycleAcc = 0; break; }
+      if (this.proc.pitchM! > 0 && u.lengthM) { this._consume(this.proc.pitchM!); }
+      if (cl.finished || u.cyclesDone >= u.cycles!) { this.cycleAcc = 0; break; }
     }
-    if (u.cyclesDone >= u.cycles) { this._unmount(t); this._endActivity(this.activity, t); return; }
+    if (u.cyclesDone! >= u.cycles!) { this._unmount(t); this._endActivity(this.activity, t); return; }
     if (cl.finished) { this._cutLineFinished(t); }
   }
 
   /* ── continuous flow ── */
-  _runFlow(tPrev, t, dt) {
+  _runFlow(tPrev: number, t: number, dt: number): void {
     const u = this.uow;
     if (!u) { this._endActivity(this.activity, t); return; }
     this.nominal = num(this.fNominal(this.ctx));
@@ -745,13 +912,14 @@ export class Machine {
     this.flowAcc += rate * dt / 60;
     const n = Math.floor(this.flowAcc);
     if (n > 0) { this.flowAcc -= n; this._produce(n, t, null); }
-    u.remainingMs -= (t - tPrev);
+    u.remainingMs = u.remainingMs! - (t - tPrev);
     if (u.remainingMs <= 0) { this._unmount(t); this._endActivity(this.activity, t); }
   }
 
   /* ── batch ── */
-  _nextBatch(t) {
+  _nextBatch(t: number): void {
     const pr = this.proc;
+    const phases = pr.phases!;
     if (!this.batch) {
       if (!this.starveChecked) {
         this.starveChecked = true;
@@ -767,15 +935,15 @@ export class Machine {
       const u = this._newUow(t);
       u.setupDone = true;
       const qty = this.rProc.range(pr.batchQty, 1);
-      const durs = pr.phases.map(ph => this.rProc.range(ph.durationMin, 10));
-      const prodMin = pr.phases.reduce((a, ph, i) => a + (ph.producing ? durs[i] : 0), 0);
+      const durs = phases.map(ph => this.rProc.range(ph.durationMin, 10));
+      const prodMin = phases.reduce((a, ph, i) => a + (ph.producing ? durs[i]! : 0), 0);
       this.batch = { qty, durs, idx: -1, rate: prodMin > 0 ? qty / prodMin : 0 };
       this.nominal = 1;
       this._mount(u, t);
     }
     const b = this.batch;
     b.idx++;
-    if (b.idx >= pr.phases.length) {
+    if (b.idx >= phases.length) {
       const qty = Math.round(b.qty);
       /* per:'uow' characteristics are measured before the batch is counted: out of spec scraps the batch */
       let oos = 0;
@@ -787,17 +955,17 @@ export class Machine {
       this._ctxSet('phase', ''); this._ctxSet('sp', {}); this.curSp = null;
       return this._nextBatch(t);
     }
-    const ph = pr.phases[b.idx];
-    const sp = {};
+    const ph = phases[b.idx]!;
+    const sp: Record<string, number> = {};
     this.curSp = this.phaseSp[b.idx];
-    for (const [k, f] of this.curSp) { sp[k] = num(f(this.ctx)); }
+    for (const [k, f] of this.curSp!) { sp[k] = num(f(this.ctx)); }
     this._ctxSet('phase', ph.name); this._ctxSet('sp', sp);
     const phState = ph.state || (ph.producing ? 'Running' : 'Changeover');
     this._fire('phaseStart:' + ph.name, 1);
     this._prod(t, 'phase_start', { detail: JSON.stringify({ phase: ph.name, setpoints: sp }) });
     this._setActivity({
       type: 'phase', state: phState, reason: phState === 'Running' || phState === 'Starting' ? null : ph.name.toUpperCase(),
-      producing: !!ph.producing, remaining: b.durs[b.idx] * 60000, phase: ph.name,
+      producing: !!ph.producing, remaining: b.durs[b.idx]! * 60000, phase: ph.name,
       onEnd: tt => { this._fire('phaseEnd:' + ph.name, 1); this._prod(tt, 'phase_end', { detail: JSON.stringify({ phase: ph.name }) }); },
       next: tt => this._nextBatch(tt)
     }, t);
@@ -805,11 +973,11 @@ export class Machine {
 
   /* ───────────────────────────── production ───────────────────────────── */
   /* n pieces (or mults, or flow units, or a batch) at time t. Decides good/scrap, counts, events. */
-  _produce(n, t, lengthM, wholeUnit = false, forcedOutOfSpec = 0) {
+  _produce(n: number, t: number, lengthM: number | null, wholeUnit = false, forcedOutOfSpec = 0): number {
     const cl = this.cutLine;
     const q = this.qual;
     let scrap = 0, startup = 0, outOfSpec = Math.min(n, forcedOutOfSpec);
-    const isMult = this.ptype === 'continuousStrip' && this.uow?.mults > 0;
+    const isMult = this.ptype === 'continuousStrip' && (this.uow?.mults as number) > 0;
     if (wholeUnit) {
       if (this.rQual.chance(q.scrapRate || 0)) { scrap = n; }
     } else if (n > 50) {
@@ -828,7 +996,7 @@ export class Machine {
     const before = this.pieceIdx;
     this.pieceIdx += isMult ? 1 : n;
     for (let c = 0; c < this.chars.length; c++) {
-      const ch = this.chars[c];
+      const ch = this.chars[c]!;
       if (ch.def.per !== 'piece') { continue; }
       const crossings = Math.floor(this.pieceIdx / ch.every) - Math.floor(before / ch.every);
       for (let k = 0; k < Math.min(crossings, 2); k++) {
@@ -870,8 +1038,8 @@ export class Machine {
     return bad;
   }
 
-  _cutLineFinished(t) {
-    const cl = this.cutLine;
+  _cutLineFinished(t: number): void {
+    const cl = this.cutLine!;
     this._flushCount(t);
     if (cl.packing) {
       this.cutLine = null;
@@ -893,7 +1061,7 @@ export class Machine {
   }
 
   /* quality measurement → event ring; returns inSpec */
-  _measure(ch, t) {
+  _measure(ch: Char, t: number): boolean {
     const c = this.ctx;
     let v = num(ch.fTarget(c)) + this.rQual.normal() * ch.def.sigma;
     for (const fm of this.failures) { if (fm.active && fm.qualityShifts.length) { v += fm.qualityShift(ch.name); } }
@@ -906,7 +1074,7 @@ export class Machine {
   }
 
   /* ───────────────────────────── Count batching ───────────────────────────── */
-  _countAdd(good, scrap, t, lengthM) {
+  _countAdd(good: number, scrap: number, t: number, lengthM: number | null): void {
     if (!this.plc.facts) { return; }
     const cl = this.cutLine;
     const wo = cl && !cl.auto ? cl.workOrderNumber : null;
@@ -922,21 +1090,21 @@ export class Machine {
     if (b.pieces + b.scrap >= this.plc.countBatchPieces) { this._flushCount(t); }
   }
 
-  _flushCount(t) {
+  _flushCount(t: number): void {
     const b = this.countBatch;
     if (b.pieces + b.scrap > 0) {
       const id = this.code + ':' + (this.factsSeq + 1);
-      const payload = { workOrderNumber: b.wo, sequence: b.seq, pieces: b.pieces, pieceLengthM: b.len, scrapPieces: b.scrap, postingKey: id };
-      if (b.packing) { payload.packingRun = true; }
+      const payload: Record<string, unknown> = { workOrderNumber: b.wo, sequence: b.seq, pieces: b.pieces, pieceLengthM: b.len, scrapPieces: b.scrap, postingKey: id };
+      if (b.packing) { payload['packingRun'] = true; }
       /* pieces of a slit run are posted per strand by SlitCoil (352); this Count keeps GoodCount reconciled */
-      if (b.slitRun) { payload.slitRunCode = b.slitRun; }
+      if (b.slitRun) { payload['slitRunCode'] = b.slitRun; }
       this._fact(t, 'Count', payload);
     }
     b.pieces = 0; b.scrap = 0; b.firstT = null; b.key = null;
   }
 
   /* ───────────────────────────── state ───────────────────────────── */
-  _setState(st, reason, t) {
+  _setState(st: string, reason: string | null, t: number): void {
     if (st === this.stateName && reason === this.reason) { return; }
     const prev = this.stateName;
     const wasProducing = this.producing;
@@ -951,12 +1119,12 @@ export class Machine {
 
   /* Stop on a producing → non-producing edge (and once at start when not producing), Resume on the
      way back. Changes between two non-producing states are state events only (not facts). */
-  _stopResumeFact(t) {
+  _stopResumeFact(t: number): void {
     if (!this.producing && !this.factStopped) { this.factStopped = true; this._fact(t, 'Stop', { reasonHint: this.reason, state: this.stateName }); }
     else if (this.producing && this.factStopped) { this.factStopped = false; this._fact(t, 'Resume', {}); }
   }
 
-  _applyState(t) {
+  _applyState(t: number): void {
     const a = this.activity;
     this.stateName = a.state; this.reason = a.reason ?? null; this.stateSince = t;
     this.producing = PRODUCING.has(a.state);
@@ -966,7 +1134,7 @@ export class Machine {
   }
 
   /* ───────────────────────────── stops / failures / alarms ───────────────────────────── */
-  onFailure(fm, t) {
+  onFailure(fm: FailureRt, t: number): void {
     const af = fm.def.atFailure || {};
     const dur = this.rAvail.range(af.durationMin, 90) * 60000;
     this.stops.push({ kind: 'failure', state: af.state || 'Fault', reason: af.reason || this.reasonFor('breakdown'), until: t + dur, fm });
@@ -978,21 +1146,21 @@ export class Machine {
 
   /* planned (condition-based) repair, v1.2: Maintenance / PLANNED_REPAIR for atFailure.durationMin × 0.5;
      the stop's expiry repairs the mode (truth: cleared_ts, no f_ts) */
-  onPlannedRepair(fm, t) {
+  onPlannedRepair(fm: FailureRt, t: number): void {
     const af = fm.def.atFailure || {};
     const dur = this.rAvail.range(af.durationMin, 90) * 0.5 * 60000;
     this.stops.push({ kind: 'planned', state: 'Maintenance', reason: this.reasonFor('plannedRepair'), until: t + dur, fm });
   }
 
-  _expireStops(t) {
-    let expired = null;
+  _expireStops(t: number): void {
+    let expired: Stop[] | null = null;
     for (const s of this.stops) { if (s.until <= t) { (expired || (expired = [])).push(s); } }
     if (!expired) { return; }
     this.stops = this.stops.filter(s => s.until > t);
     for (const s of expired) { if (s.fm) { this.repair(s.fm, t); } }
   }
 
-  repair(fm, t) {
+  repair(fm: FailureRt, t: number): boolean {
     if (!fm.clear(t)) { return false; }
     const rep = fm.def.repair || {};
     for (const name of rep.resetsSignals || []) {
@@ -1003,16 +1171,16 @@ export class Machine {
     this._fire('repair:' + fm.id, 1);
     if (fm._alarm) { fm._alarm.fmActive = Math.max(0, fm._alarm.fmActive - 1); this._alarmEdge(fm._alarm, t); fm._alarm = null; }
     /* a failure stop still pending for this mode ends with the repair */
-    for (let k = this.stops.length - 1; k >= 0; k--) { if (this.stops[k].fm === fm) { this.stops.splice(k, 1); } }
+    for (let k = this.stops.length - 1; k >= 0; k--) { if (this.stops[k]!.fm === fm) { this.stops.splice(k, 1); } }
     return true;
   }
 
-  _fireNamed(ev, t) {
+  _fireNamed(ev: string, t: number): void {
     if (ev === 'toolChange') { this._toolChange(t); }
     else { this._fire(ev, 1); }
   }
 
-  _evalAlarms(t) {
+  _evalAlarms(t: number): void {
     for (const al of this.alarms) {
       if (!al.fWhen) { continue; }
       al.whenActive = !!num(al.fWhen(al.scope.ctx));
@@ -1020,7 +1188,7 @@ export class Machine {
     }
   }
 
-  _alarmEdge(al, t) {
+  _alarmEdge(al: AlarmRt, t: number): void {
     const active = al.whenActive || al.fmActive > 0;
     if (active === al.active) { return; }
     al.active = active;
@@ -1029,25 +1197,25 @@ export class Machine {
     this._event(t, 'alarm', { module: d.moduleCode || '', code: d.code, severity: d.severity, active, text: d.text });
     if (d.severity === 5) { this._fact(t, 'CriticalAlarm', { code: d.code, severity: d.severity, text: d.text, active, module: d.moduleCode || '' }); }
     if (d.trips && al.whenActive && active) { this.stops.push({ kind: 'alarm', state: 'Fault', reason: d.code, until: Infinity, alarm: al }); }
-    if (!active) { for (let k = this.stops.length - 1; k >= 0; k--) { if (this.stops[k].alarm === al) { this.stops.splice(k, 1); } } }
+    if (!active) { for (let k = this.stops.length - 1; k >= 0; k--) { if (this.stops[k]!.alarm === al) { this.stops.splice(k, 1); } } }
   }
 
   /* ───────────────────────────── events & facts ───────────────────────────── */
-  _fire(ev, n) {
+  _fire(ev: string, n: number): void {
     const l = this.subs.get(ev);
-    if (l) { for (let k = 0; k < l.length; k++) { l[k](n); } }
+    if (l) { for (let k = 0; k < l.length; k++) { l[k]!(n); } }
   }
 
-  _prod(t, kind, f = {}) {
+  _prod(t: number, kind: string, f: ProdFields = {}): void {
     this._event(t, 'production', {
       kind, uow: this.uow?.id ?? null, job: this.job?.workOrderNumber ?? null, seq: f.seq ?? null, qty: f.qty ?? null,
       lengthM: f.lengthM ?? null, weightKg: f.weightKg ?? null, good: f.good ?? true, scrapReason: f.scrapReason ?? null, detail: f.detail ?? null
     });
   }
 
-  _event(t, kind, data) {
+  _event(t: number, kind: string, data: Record<string, unknown>): void {
     const seq = ++this.eventsSeq;
-    const rec = { id: this.code + ':E' + seq, seq, kind, occurredAt: iso(t), workUnit: this.code, data };
+    const rec = { id: this.code + ':E' + seq, seq, kind, occurredAt: iso(t), workUnit: this.code, data } as EventRec;
     Object.defineProperty(rec, '_t', { value: t, enumerable: false });
     if (this.engine.keepRings) {
       this.eventRing.push(rec); if (this.eventRing.length > EVENT_RING) { this.eventRing.shift(); }
@@ -1057,10 +1225,10 @@ export class Machine {
     this.engine.onEvent(this, rec);
   }
 
-  _fact(t, type, payload) {
+  _fact(t: number, type: string, payload: Record<string, unknown>): FactRec | null {
     if (!this.plc.facts) { return null; }
     const seq = ++this.factsSeq;
-    const rec = { id: this.code + ':' + seq, seq, type, occurredAt: iso(t), workUnit: this.code, payload };
+    const rec = { id: this.code + ':' + seq, seq, type, occurredAt: iso(t), workUnit: this.code, payload } as FactRec;
     Object.defineProperty(rec, '_t', { value: t, enumerable: false });
     if (this.engine.keepRings) {
       this.factRing.push(rec); if (this.factRing.length > FACT_RING) { this.factRing.shift(); }
@@ -1071,77 +1239,77 @@ export class Machine {
     return rec;
   }
 
-  eventsJson() {
+  eventsJson(): string {
     if (this._eventsJson === null) { this._eventsJson = JSON.stringify(this.eventRing); }
     return this._eventsJson;
   }
-  factsJson() {
+  factsJson(): string {
     if (this._factsJson === null) { this._factsJson = JSON.stringify(this.factRing); }
     return this._factsJson;
   }
 
   /* ───────────────────────────── context & standard tags ───────────────────────────── */
-  _refreshCtx(t) {
+  _refreshCtx(t: number): void {
     const e = this.engine;
     const c = this.ctx;
     const running = this.stateName === 'Running' || this.stateName === 'Slow' ? 1 : 0;
     const nominal = this.ptype === 'batch' ? 1 : (this.nominal || num(this.fNominal(c)) || 1);
     c.speed = this.speed; c.speedPct = this.speed / nominal; c.running = running; c.load = c.speedPct;
     c.state = this.stateName; c.ambient = e.ambientNow; c.t = Math.floor(t / 1000); c.hour = e.hourFracNow; c.shift = e.shiftNow;
-    if (this.curSp) { const sp = c.sp; for (let k = 0; k < this.curSp.length; k++) { sp[this.curSp[k][0]] = num(this.curSp[k][1](c)); } }
+    if (this.curSp) { const sp = c.sp; for (let k = 0; k < this.curSp.length; k++) { const [name, f] = this.curSp[k]!; sp[name] = num(f(c)); } }
     for (let k = 1; k < this.scopes.length; k++) {
-      const m = this.scopes[k].ctx;
+      const m = this.scopes[k]!.ctx;
       m.speed = c.speed; m.speedPct = c.speedPct; m.running = c.running; m.load = c.load; m.state = c.state;
       m.ambient = c.ambient; m.t = c.t; m.hour = c.hour; m.shift = c.shift; m.phase = c.phase; m.sp = c.sp;
       m.uow = c.uow; m.job = c.job; m.cutLength = c.cutLength; m.product = c.product;
     }
   }
 
-  _commitStd() {
+  _commitStd(): void {
     const w = this.wuObj;
-    w.State = STATE_INDEX[this.stateName]; w.StateName = this.stateName; w.Speed = this.speed; w.GoodCount = this.goodCount;
-    w.ScrapCount = this.scrapCount; w.RunHours = this.runHours; w.CutLineSeq = this.cutLine?.sequence ?? 0;
-    w.Reason = this.reason ?? ''; w.Mode = this.modeLabel(); w.UowId = this.uow?.id ?? ''; w.JobId = this.job?.workOrderNumber ?? '';
+    w['State'] = STATE_INDEX[this.stateName]; w['StateName'] = this.stateName; w['Speed'] = this.speed; w['GoodCount'] = this.goodCount;
+    w['ScrapCount'] = this.scrapCount; w['RunHours'] = this.runHours; w['CutLineSeq'] = this.cutLine?.sequence ?? 0;
+    w['Reason'] = this.reason ?? ''; w['Mode'] = this.modeLabel(); w['UowId'] = this.uow?.id ?? ''; w['JobId'] = this.job?.workOrderNumber ?? '';
   }
 
-  modeLabel() { return this.mode === 'mesDriven' ? 'MesDriven' : 'Autonomous'; }
+  modeLabel(): string { return this.mode === 'mesDriven' ? 'MesDriven' : 'Autonomous'; }
 
   /* write standard tags into the engine tag store (one sample) */
-  publishStd(t) {
+  /* (the standard Status/Events indexes always exist: resolve.ts standardTags) */
+  publishStd(t: number): void {
     const e = this.engine, s = this.std;
-    e.setStd(s.State, STATE_INDEX[this.stateName], t);
-    e.setStd(s.StateName, this.stateName, t);
-    e.setStd(s.Reason, this.reason ?? '', t);
-    e.setStd(s.Mode, this.modeLabel(), t);
-    e.setStd(s.UowId, this.uow?.id ?? '', t);
-    e.setStd(s.JobId, this.job?.workOrderNumber ?? '', t);
-    e.setStd(s.CutLineSeq, this.cutLine?.sequence ?? 0, t);
-    e.setStd(s.Speed, Math.round(this.speed * 1000) / 1000, t);
-    e.setStd(s.GoodCount, this.goodCount, t);
-    e.setStd(s.ScrapCount, this.scrapCount, t);
-    e.setStd(s.RunHours, Math.round(this.runHours * 10000) / 10000, t);
+    e.setStd(s.State!, STATE_INDEX[this.stateName]!, t);
+    e.setStd(s.StateName!, this.stateName, t);
+    e.setStd(s.Reason!, this.reason ?? '', t);
+    e.setStd(s.Mode!, this.modeLabel(), t);
+    e.setStd(s.UowId!, this.uow?.id ?? '', t);
+    e.setStd(s.JobId!, this.job?.workOrderNumber ?? '', t);
+    e.setStd(s.CutLineSeq!, this.cutLine?.sequence ?? 0, t);
+    e.setStd(s.Speed!, Math.round(this.speed * 1000) / 1000, t);
+    e.setStd(s.GoodCount!, this.goodCount, t);
+    e.setStd(s.ScrapCount!, this.scrapCount, t);
+    e.setStd(s.RunHours!, Math.round(this.runHours * 10000) / 10000, t);
     if (s.Phase !== undefined) { e.setStd(s.Phase, this.ctx.phase || '', t); }
-    e.setStd(s.EventsSeq, this.eventsSeq, t);
+    e.setStd(s.EventsSeq!, this.eventsSeq, t);
     if (s.FactsSeq !== undefined) { e.setStd(s.FactsSeq, this.factsSeq, t); }
-    if (s.CmdLastSeq !== undefined) { e.setStd(s.CmdLastSeq, this.cmdLastSeq, t); e.setStd(s.CmdLastResult, this.cmdLastResult, t); e.setStd(s.CmdRequest, this.cmdRequest, t); }
+    if (s.CmdLastSeq !== undefined) { e.setStd(s.CmdLastSeq, this.cmdLastSeq, t); e.setStd(s.CmdLastResult!, this.cmdLastResult, t); e.setStd(s.CmdRequest!, this.cmdRequest, t); }
     if (this.roof) { this.roof.publish(t); }
     this._commitStd();
   }
 
   /* ───────────────────────────── PLC commands (contracts/plc-interface.md) ───────────────────────────── */
   /* The mailbox write: raw JSON string. Returns { processed, status, message } */
-  writeRequest(raw, t, source = 'opcua') {
+  writeRequest(raw: unknown, t: number, source = 'opcua'): WriteResult {
     this.cmdRequest = typeof raw === 'string' ? raw : JSON.stringify(raw);
-    let req;
-    try { req = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return { processed: false, error: 'request is not JSON: ' + e.message }; }
-    if (!req || typeof req !== 'object' || !Number.isFinite(Number(req.seq))) { return { processed: false, error: 'request needs a numeric seq' }; }
-    const seq = Number(req.seq);
+    let parsed: unknown;
+    try { parsed = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return { processed: false, error: 'request is not JSON: ' + messageOf(e) }; }
+    /* the mailbox envelope {seq, code, type, payload} (schemas.ts) */
+    const req = decodeRequest(parsed);
+    if (!req) { return { processed: false, error: 'request needs a numeric seq' }; }
+    const { seq, type, payload, code } = req;
     if (seq <= this.cmdLastSeq) { return { processed: false, ignored: true, seq, message: 'repeat (seq ' + seq + ' <= LastSeq ' + this.cmdLastSeq + ')' }; }
-    const type = String(req.type || '');
-    const payload = req.payload && typeof req.payload === 'object' ? req.payload : {};
-    const code = req.code ?? null;
-    let res;
-    try { res = this._command(type, payload, t, seq); } catch (e) { res = { ok: false, message: 'error: ' + e.message }; }
+    let res: CmdResult;
+    try { res = this._command(type, payload, t, seq); } catch (e) { res = { ok: false, message: 'error: ' + messageOf(e) }; }
     const status = res.ok ? 'Acknowledged' : 'Failed';
     const message = res.message || (res.ok ? 'ok' : 'refused');
     this.cmdLastSeq = seq;
@@ -1149,7 +1317,7 @@ export class Machine {
     const rc = res.reasonCode ? { reasonCode: res.reasonCode } : {};
     this.cmdLastResult = JSON.stringify({ seq, code, status, message, ...rc });
     this._fact(t, res.ok ? 'CommandAck' : 'CommandFailed', { commandCode: code, commandSeq: seq, message, ...rc });
-    const rec = { workUnit: this.code, seq, code, type, payload, receivedAt: iso(t), status, message, source, ...rc };
+    const rec = { workUnit: this.code, seq, code, type, payload, receivedAt: iso(t), status, message, source, ...rc } as CmdRec;
     Object.defineProperty(rec, '_t', { value: t, enumerable: false });
     this.cmdHist.push(rec); if (this.cmdHist.length > CMD_HISTORY) { this.cmdHist.shift(); }
     this.engine.onCommand(this, rec);
@@ -1158,7 +1326,7 @@ export class Machine {
     return { processed: true, seq, code, status, message, ...rc };
   }
 
-  _command(type, p, t, seq) {
+  _command(type: string, p: CmdPayload, t: number, seq: number): CmdResult {
     if (this.mode !== 'mesDriven') { return { ok: false, reasonCode: 'NOT_IN_PRODUCTION_MODE', message: this.code + ' is autonomous: commands need mesDriven mode' }; }
     if (this.roof) { const r = this.roof.command(type, p, t, seq); if (r) { return r; } }
     const strip = this.ptype === 'continuousStrip';
@@ -1170,7 +1338,7 @@ export class Machine {
         if (this.uow) { return { ok: false, message: 'a coil is mounted (' + this.uow.id + ')' }; }
         this.pendingTooling = { toolingCode: String(p.toolingCode) };
         if (this.activity.type === 'wait') { this._setActivity(this._changeoverActivity(null, t), t); }
-        return { ok: true, message: 'tooling change to ' + p.toolingCode };
+        return { ok: true, message: 'tooling change to ' + String(p.toolingCode) };
       }
       case 'CoilOn': {
         if (this.uow) { return { ok: false, message: 'a coil is already mounted (' + this.uow.id + ')' }; }
@@ -1179,7 +1347,7 @@ export class Machine {
           for (const f of ['weightKg', 'thicknessMm', 'widthMm']) { if (!(Number(p[f]) > 0)) { return { ok: false, message: 'missing or invalid ' + f }; } }
         }
         if (p.mults !== undefined && !(strip && Number.isInteger(Number(p.mults)) && Number(p.mults) >= 1)) { return { ok: false, message: 'mults must be an integer ≥ 1 on a strip line' }; }
-        const over = { lotNumber: String(p.lotNumber), materialCode: p.materialCode ? String(p.materialCode) : undefined };
+        const over: UowOver = { lotNumber: String(p.lotNumber), materialCode: p.materialCode ? String(p.materialCode) : undefined };
         for (const f of ['weightKg', 'thicknessMm', 'widthMm', 'lengthM']) { if (Number(p[f]) > 0) { over[f] = Number(p[f]); } }
         if (p.mults !== undefined) { over.mults = Number(p.mults); }   /* single-job slit (v1.2): N mults per cut */
         const u = this._newUow(t, over);
@@ -1200,14 +1368,14 @@ export class Machine {
         if (!p.workOrderNumber) { return { ok: false, message: 'missing workOrderNumber' }; }
         if (this.job && this.job.workOrderNumber !== String(p.workOrderNumber)) { return { ok: false, message: 'another job is loaded (' + this.job.workOrderNumber + ')' }; }
         if (this.job) { return { ok: true, message: 'job ' + this.job.workOrderNumber + ' already loaded' }; }
-        this.job = { workOrderNumber: String(p.workOrderNumber), productCode: p.productCode ?? null, productionExecutionCode: p.productionExecutionCode ?? null };
+        this.job = { workOrderNumber: String(p.workOrderNumber), productCode: (p.productCode ?? null) as string | null, productionExecutionCode: p.productionExecutionCode ?? null };
         this._ctxSet('job', { workOrderNumber: this.job.workOrderNumber, productCode: this.job.productCode ?? '' }); this._setProductCtx();
         this._fire('jobStart', 1);
         return { ok: true, message: 'job ' + this.job.workOrderNumber + ' loaded' };
       }
       case 'LoadCutLine': {
         if (!this.job) { return { ok: false, message: 'no job loaded' }; }
-        if (String(p.workOrderNumber) !== this.job.workOrderNumber) { return { ok: false, message: 'wrong job: loaded ' + this.job.workOrderNumber + ', got ' + p.workOrderNumber }; }
+        if (String(p.workOrderNumber) !== this.job.workOrderNumber) { return { ok: false, message: 'wrong job: loaded ' + this.job.workOrderNumber + ', got ' + String(p.workOrderNumber) }; }
         if (!this.uow) { return { ok: false, message: 'no coil mounted' }; }
         if (running) { return { ok: false, message: 'cut line ' + (cl.slit ? 'slit run ' + cl.slit.runCode : (cl.packing ? 'packing run' : cl.sequence)) + ' in progress' }; }
         const qty = Math.round(Number(p.quantity));
@@ -1216,7 +1384,7 @@ export class Machine {
         if (strip && !(len > 0)) { return { ok: false, message: 'invalid lengthM' }; }
         if (this.roof) { const bad = this.roof.checkCutLine(p); if (bad) { return bad; } }
         this._loadCutLine({ workOrderNumber: this.job.workOrderNumber, sequence: Number(p.sequence) || 0, lengthM: strip ? len : (len > 0 ? len : null), quantity: qty, done: 0, scrap: 0, packing: false, finished: false }, t);
-        return { ok: true, message: 'cut line ' + p.sequence + ': ' + qty + ' × ' + (strip ? len + ' m' : 'pcs') };
+        return { ok: true, message: 'cut line ' + String(p.sequence) + ': ' + qty + ' × ' + (strip ? len + ' m' : 'pcs') };
       }
       case 'CompleteJob': {
         if (!this.job) { return { ok: false, message: 'no job loaded' }; }
@@ -1265,13 +1433,13 @@ export class Machine {
         if (!this.uow) { return { ok: false, message: 'no coil mounted' }; }
         if (running) { return { ok: false, message: cl.slit ? 'another run active (' + cl.slit.runCode + ')' : 'cut line ' + (cl.packing ? 'packing run' : cl.sequence) + ' in progress' }; }
         if (!p.runCode) { return { ok: false, message: 'missing runCode' }; }
-        const lanes = Array.isArray(p.lanes) ? p.lanes : [];
+        const lanes: CmdPayload[] = Array.isArray(p.lanes) ? p.lanes : [];
         if (!lanes.length) { return { ok: false, message: 'no lanes' }; }
         for (const l of lanes) {
-          if (!(Number(l.widthMm) > 0)) { return { ok: false, message: 'lane ' + l.sequence + ': invalid widthMm' }; }
-          if (!(Number.isInteger(Number(l.coilsAcross)) && Number(l.coilsAcross) >= 1)) { return { ok: false, message: 'lane ' + l.sequence + ': coilsAcross must be an integer ≥ 1' }; }
+          if (!(Number(l.widthMm) > 0)) { return { ok: false, message: 'lane ' + String(l.sequence) + ': invalid widthMm' }; }
+          if (!(Number.isInteger(Number(l.coilsAcross)) && Number(l.coilsAcross) >= 1)) { return { ok: false, message: 'lane ' + String(l.sequence) + ': coilsAcross must be an integer ≥ 1' }; }
         }
-        const master = Number(p.masterWidthMm) > 0 ? Number(p.masterWidthMm) : this.uow.attrs.widthMm;
+        const master = Number(p.masterWidthMm) > 0 ? Number(p.masterWidthMm) : this.uow.attrs.widthMm!;
         const strands = lanes.reduce((a, l) => a + Number(l.coilsAcross), 0);
         const knives = s.maxKnives ?? 16;
         if (strands > knives - 1) { return { ok: false, message: strands + ' strands need ' + (strands + 1) + ' knives; the head has ' + knives }; }
@@ -1281,7 +1449,7 @@ export class Machine {
         const trim = Number(p.trimWidthMm) >= 0 && p.trimWidthMm !== undefined && p.trimWidthMm !== null ? Number(p.trimWidthMm) : master - used;
         const run = this._loadSlitRun({
           runCode: p.runCode, masterWidthMm: master, usedWidthMm: used, trimWidthMm: trim,
-          lanes: lanes.map((l, k) => ({ sequence: l.sequence ?? k + 1, workOrderNumber: l.workOrderNumber ?? null, widthMm: Number(l.widthMm), coilsAcross: Number(l.coilsAcross) }))
+          lanes: lanes.map((l, k) => ({ sequence: (l.sequence ?? k + 1) as number, workOrderNumber: l.workOrderNumber ?? null, widthMm: Number(l.widthMm), coilsAcross: Number(l.coilsAcross) }))
         }, t);
         return { ok: true, message: 'slit run ' + run.runCode + ': ' + strands + ' strands, ' + run.nDrops + ' drop(s) of ' + Math.round(run.dropLen) + ' m' };
       }
@@ -1290,7 +1458,7 @@ export class Machine {
     }
   }
 
-  _loadCutLine(cl, t, restored = false) {
+  _loadCutLine(cl: CutLine, t: number, restored = false): void {
     this.cutLine = cl;
     this.sinceCut = 0;
     this._ctxSet('cutLength', cl.lengthM ?? 0);
@@ -1300,7 +1468,7 @@ export class Machine {
   }
 
   /* ── MES-driven controller: what to do next ── */
-  _nextMes(t, fromWait) {
+  _nextMes(t: number, fromWait: boolean): Activity | null {
     if (this.pendingTooling && !this.uow) { return this._changeoverActivity(null, t); }
     const u = this.uow;
     const cl = this.cutLine;
@@ -1326,7 +1494,7 @@ export class Machine {
   }
 
   /* ── mode switch at runtime ── */
-  setMode(mode, t) {
+  setMode(mode: string, t: number): void {
     if (mode === this.mode) { return; }
     this._flushCount(t);
     this.mode = mode;
@@ -1342,21 +1510,21 @@ export class Machine {
   }
 
   /* ───────────────────────────── autoMes (headless/backfill MES stand-in) ───────────────────────────── */
-  _autoMes(t) {
-    if (this.roof) { this.roof.autoMes(t); return; }   /* roofing: DownloadJob / permissive / bundles (roofing.mjs) */
+  _autoMes(t: number): void {
+    if (this.roof) { this.roof.autoMes(t); return; }   /* roofing: DownloadJob / permissive / bundles (roofing.ts) */
     if (this.activity.type !== 'wait' || this.paused) { this.mesPending = null; return; }
     if (this.mesPending === null) { this.mesPending = t + this.rMes.range({ min: 1, max: 6 }) * 60000; return; }
     if (t < this.mesPending) { return; }
     this.mesPending = null;
-    const send = (type, payload) => {
+    const send = (type: string, payload: object): void => {
       const seq = this.cmdLastSeq + 1;
       this.writeRequest({ seq, code: 'AUTO-' + this.code + '-' + seq, type, payload }, t, 'autoMes');
     };
     const pick = () => this.products.length ? this.rMes.pick(this.products) : null;
-    const coilOn = (product) => {
+    const coilOn = (product: Product | null): void => {
       const codes = product?.materialCodes;
       const pool = codes && codes.length ? this.materials.filter(x => codes.includes(x.code)) : this.materials;
-      const mat = pool.length ? this.rMes.weighted(pool) : { code: 'MAT', attributes: {} };
+      const mat: Material = pool.length ? this.rMes.weighted(pool) : { code: 'MAT', attributes: {} };
       const w = Math.round(this.rMes.range(this.proc.uowWeightKg, this.proc.pitchM ? this.rMes.intRange(this.proc.uowCycles, 500) * this.proc.pitchM * 7850 * (mat.attributes.thicknessMm ?? 0.5) / 1000 * (mat.attributes.widthMm ?? 1000) / 1000 : 5000));
       return send('CoilOn', { lotNumber: this.engine.newUowId(t, this), materialCode: mat.code, weightKg: w, thicknessMm: mat.attributes.thicknessMm ?? 0.5, widthMm: mat.attributes.widthMm ?? 1000 });
     };
@@ -1375,16 +1543,17 @@ export class Machine {
     const aj = this._autoJob || (this._autoJob = { cutLines: 1, done: 0, product: null });
     if (!this.uow) { return coilOn(aj.product); }
     if (this.cutLine && !this.cutLine.finished) { return; }
-    if (aj.done >= aj.cutLines) { this._autoJob = null; return send('CompleteJob', { workOrderNumber: this.job.workOrderNumber }); }
+    const job = this.job;
+    if (aj.done >= aj.cutLines) { this._autoJob = null; return send('CompleteJob', { workOrderNumber: job.workOrderNumber }); }
     aj.done++;
     const len = this.proc.pieceLengthM ? Math.round(this.rMes.range(this.proc.pieceLengthM) * 100) / 100 : 1;
     const qty = this.rMes.intRange(this.proc.piecesPerCutLine, 100);
-    return send('LoadCutLine', { workOrderNumber: this.job.workOrderNumber, sequence: aj.done, lengthM: len, quantity: qty });
+    return send('LoadCutLine', { workOrderNumber: job.workOrderNumber, sequence: aj.done, lengthM: len, quantity: qty });
   }
 
   /* ───────────────────────────── summaries ───────────────────────────── */
   /* nominal process speed now (expressions may depend on the uow); batch is 1 (speed = speedPct) */
-  nominalSpeed() {
+  nominalSpeed(): number {
     if (this.ptype === 'batch') { return 1; }
     const v = num(this.fNominal(this.ctx));
     return Math.round(v * 1000) / 1000;
@@ -1392,11 +1561,11 @@ export class Machine {
 
   summary() {
     const u = this.uow;
-    let remainingPct = null;
+    let remainingPct: number | null = null;
     if (u) {
-      if (u.lengthM) { remainingPct = Math.round(Math.max(0, u.remainingM) / u.lengthM * 100); }
-      else if (Number.isFinite(u.cycles)) { remainingPct = Math.round(Math.max(0, 1 - u.cyclesDone / u.cycles) * 100); }
-      else if (u.durationMs) { remainingPct = Math.round(Math.max(0, u.remainingMs) / u.durationMs * 100); }
+      if (u.lengthM) { remainingPct = Math.round(Math.max(0, u.remainingM!) / u.lengthM * 100); }
+      else if (Number.isFinite(u.cycles)) { remainingPct = Math.round(Math.max(0, 1 - u.cyclesDone! / u.cycles!) * 100); }
+      else if (u.durationMs) { remainingPct = Math.round(Math.max(0, u.remainingMs!) / u.durationMs * 100); }
     }
     const cl = this.cutLine;
     const e = this.engine;
@@ -1408,7 +1577,7 @@ export class Machine {
       job: this.job ? { workOrderNumber: this.job.workOrderNumber, cutLineSeq: cl && !cl.packing ? cl.sequence : null, lengthM: cl?.lengthM ?? null, quantity: cl?.quantity ?? null, done: cl?.done ?? null } : null,
       goodCount: this.goodCount, scrapCount: this.scrapCount, runHours: Math.round(this.runHours * 10) / 10,
       activeFailures: this.failures.filter(f => f.active).map(f => ({ truthId: f.truthId, id: f.id, name: f.name, moduleCode: f.moduleCode, p: Math.round(f.p * 1000) / 1000, phase: f.phase })),
-      alarms: this.alarms.filter(a => a.active).map(a => ({ code: a.def.code, severity: a.def.severity, since: iso(a.since), text: a.def.text, moduleCode: a.def.moduleCode || '' })),
+      alarms: this.alarms.filter(a => a.active).map(a => ({ code: a.def.code, severity: a.def.severity, since: iso(a.since!), text: a.def.text, moduleCode: a.def.moduleCode || '' })),
       sensorFaults: e.sensorFaultsFor(this),
       factsSeq: this.factsSeq, eventsSeq: this.eventsSeq, cmdLastSeq: this.cmdLastSeq,
       paused: this.paused, tooling: this.tooling,
