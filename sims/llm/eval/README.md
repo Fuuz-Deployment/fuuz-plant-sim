@@ -21,7 +21,7 @@ Plain Node.js 22 (built-in `fetch`), no npm dependencies.
 2. Download the models: `lms get qwen/qwen3.5-4b -y` (and the others listed in `run.mjs`,
    `DEFAULT_MODELS`).
 3. Optional, only to refresh the fixtures: start the simulators (in the fuuz-sim app, or each from
-   its source: `node tools/fetch-sims.mjs all`, then its README) and run `node sims/llm/eval/capture.mjs`. It only issues GETs. The committed fixtures
+   its source in `sims/apps/<id>`: see its README) and run `node sims/llm/eval/capture.mjs`. It only issues GETs. The committed fixtures
    are what the numbers in `results/` were measured on; recapturing changes the inputs, and the
    expected answers follow automatically.
 4. Run:

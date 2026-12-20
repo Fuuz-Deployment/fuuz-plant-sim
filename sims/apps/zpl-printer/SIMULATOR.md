@@ -150,4 +150,4 @@ For a Bootcamp prerequisite check, `GET /api/labels?since=<id>` tells whether a 
 
 `test/schemas.test.mjs` covers the Effect Schemas at the edges: env, settings (every preset's settings pass), `hs` addresses, and the `/api/print`, `/api/reset` and `/api/labels` inputs.
 
-`fuuz/labels/test/render-sync.test.mjs` compares the label app's renderer with the old `src/render.mjs` of the fetched factory-sim-zpl-printer release; this copy is now `src/render.ts`.
+`fuuz/labels/test/render-sync.test.mjs` renders every sample label format with the label app's renderer (`fuuz/labels/lib/render.mjs`) and with `src/render.ts`, and fails if they differ: a change to one goes to the other.

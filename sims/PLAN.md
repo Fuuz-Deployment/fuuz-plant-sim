@@ -1,7 +1,8 @@
 # Equipment simulators: plan
 
-> **2026-12:** history. Each simulator now lives in its own repo (`Fuuz-Deployment/factory-sim-*`, pinned in
-> `sources.json`) and builds on the SDK (`@fuuz-sims/sdk`); the core, UI, template and apps named below moved there.
+> **2026-12:** history. Each simulator moved to its own repo (`Fuuz-Deployment/factory-sim-*`, its marketplace listing in
+> `sources.json`) and back again, converted to TypeScript: every simulator is in `apps/<id>` and builds on the SDK
+> (`core`, `@fuuz-sims/sdk`).
 > The simulators no longer run in Docker: they run on the user's computer in the fuuz-sim app, each on the host port
 > in the table of § 5, and the Fuuz gateway (still in Docker, with the shared MQTT broker) reaches them at
 > `host.docker.internal:<host port>`. The containers, compose files and `plant-floor` addresses below are how they ran
