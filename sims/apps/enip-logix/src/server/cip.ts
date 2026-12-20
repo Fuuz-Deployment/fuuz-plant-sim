@@ -1,24 +1,37 @@
 /*
- * cip.mjs — the CIP side of the controller: EPATH parsing, the Message Router, the Logix tag
+ * cip.ts — the CIP side of the controller: EPATH parsing, the Message Router, the Logix tag
  * services, Symbol / Template listing, Identity, controller name, change counters and wall clock.
  *
  * Everything here is synchronous and stateless except for what it reads from `ctl` (the
- * Controller in controller.mjs). The Connection Manager (Forward Open / Close, Unconnected Send)
+ * Controller in controller.ts). The Connection Manager (Forward Open / Close, Unconnected Send)
  * lives in the session layer because it needs session state; it calls handleMR() for the
  * embedded or connected requests.
  *
  * Reply: [service|0x80, 0, general status, ext size (words), ext…, data] [PROTOCOL.md §7].
+ * The CIP framing is plain TypeScript (no Schema on the per-request path); a Write Tag's value is
+ * memory bytes of the type the request's type code matched, so there is no free-form value to decode.
  */
-import { ATOMIC, BY_CODE, STRING_HANDLE } from '../logix/types.mjs';
+import type { ClientHandle } from '@fuuz-sims/sdk';
+import { ATOMIC } from '../logix/types.ts';
+import type { Base, Image, LogixType, SymbolEntry } from '../logix/image.ts';
+import type { Controller, Identity } from '../controller.ts';
 
 export const S = {
   OK: 0x00, CONN_FAILURE: 0x01, RESOURCE: 0x02, BAD_PARAM: 0x03, PATH_SYNTAX: 0x04, PATH_UNKNOWN: 0x05, PARTIAL: 0x06,
   NOT_SUPPORTED: 0x08, ATTR_LIST: 0x0A, PRIVILEGE: 0x0F, STATE_CONFLICT: 0x10, TOO_LARGE: 0x11, NOT_ENOUGH: 0x13,
   ATTR_NOT_SUPPORTED: 0x14, TOO_MUCH: 0x15, EMBEDDED: 0x1E, PATH_SIZE: 0x26, GENERAL: 0xFF
-};
-export const EXT = { OFFSET_BEYOND: 0x2104, BEYOND_END: 0x2105, TYPE_MISMATCH: 0x2107 };
+} as const;
+export const EXT = { OFFSET_BEYOND: 0x2104, BEYOND_END: 0x2105, TYPE_MISMATCH: 0x2107 } as const;
 
-export function reply(service, status = 0, ext = [], data = null) {
+/* an error that answers with a CIP general status (and an extended status) */
+export type CipError = Error & { cip: number; ext?: number | undefined };
+/* the CIP status a thrown value carries, if any */
+export const cipOf = (e: unknown): Partial<Pick<CipError, 'cip' | 'ext'>> => (typeof e === 'object' && e !== null ? e as Partial<CipError> : {});
+
+/* what a Message Router request runs with: the reply size cap and the client it is counted for */
+export interface MrContext { cap: number; client?: ClientHandle | null | undefined; inMsp?: boolean }
+
+export function reply(service: number, status = 0, ext: readonly number[] = [], data: Buffer | null = null): Buffer {
   const head = Buffer.alloc(4 + ext.length * 2);
   head[0] = service | 0x80; head[2] = status; head[3] = ext.length;
   ext.forEach((e, i) => head.writeUInt16LE(e, 4 + i * 2));
@@ -27,18 +40,25 @@ export function reply(service, status = 0, ext = [], data = null) {
 
 /* ── EPATH ──────────────────────────────────────────────────────────────────────────────── */
 
-export function parsePath(buf) {
-  const segs = [];
+export type LogicalKind = 'class' | 'inst' | 'elem' | 'conn' | 'attr' | 'other';
+export interface PortSeg { t: 'port'; port: number; link: number | string | undefined; extended?: true }
+export interface LogicalSeg { t: LogicalKind; v: number }
+export interface SymSeg { t: 'sym'; v: string }
+export type Segment = PortSeg | LogicalSeg | SymSeg;
+const LOGICAL: readonly LogicalKind[] = ['class', 'inst', 'elem', 'conn', 'attr'];
+
+export function parsePath(buf: Buffer): Segment[] {
+  const segs: Segment[] = [];
   let i = 0;
   while (i < buf.length) {
-    const b = buf[i];
+    const b = buf.readUInt8(i);
     if ((b & 0xE0) === 0x00) {                          /* port segment */
       let port = b & 0x0F;
       const ext = b & 0x10;
       i++;
       if (port === 0x0F) { port = buf.readUInt16LE(i); i += 2; }
       if (ext) {
-        const n = buf[i++];
+        const n = buf[i++] as number;
         const link = buf.toString('latin1', i, i + n);
         i += n + (n & 1);
         segs.push({ t: 'port', port, link, extended: true });
@@ -49,13 +69,13 @@ export function parsePath(buf) {
     }
     if ((b & 0xE0) === 0x20) {                          /* logical */
       const lt = (b >> 2) & 7, fmt = b & 3;
-      let v;
+      let v: number | undefined;
       if (fmt === 0) { v = buf[i + 1]; i += 2; }
       else if (fmt === 1) { v = buf.readUInt16LE(i + 2); i += 4; }
       else if (fmt === 2) { v = buf.readUInt32LE(i + 2); i += 6; }
       else { throw pathError(); }
       if (v === undefined || Number.isNaN(v)) { throw pathError(); }
-      segs.push({ t: ['class', 'inst', 'elem', 'conn', 'attr'][lt] || 'other', v });
+      segs.push({ t: LOGICAL[lt] || 'other', v });
       continue;
     }
     if (b === 0x91) {                                   /* ANSI extended symbol */
@@ -69,67 +89,77 @@ export function parsePath(buf) {
   }
   return segs;
 }
-const pathError = () => Object.assign(new Error('path syntax'), { cip: S.PATH_SYNTAX });
+const pathError = (): CipError => Object.assign(new Error('path syntax'), { cip: S.PATH_SYNTAX });
+
+export interface CipRequest { service: number; pathBuf: Buffer; segs: Segment[]; data: Buffer }
 
 /* Split a request: service, path segments, data. */
-export function parseRequest(buf) {
+export function parseRequest(buf: Buffer): CipRequest {
   if (buf.length < 2) { throw Object.assign(new Error('short request'), { cip: S.NOT_ENOUGH }); }
-  const service = buf[0], words = buf[1];
+  const service = buf.readUInt8(0), words = buf.readUInt8(1);
   if (2 + words * 2 > buf.length) { throw Object.assign(new Error('path size'), { cip: S.PATH_SIZE }); }
   return { service, pathBuf: buf.subarray(2, 2 + words * 2), segs: parsePath(buf.subarray(2, 2 + words * 2)), data: buf.subarray(2 + words * 2) };
 }
 
-export function pathText(segs) {
+export function pathText(segs: readonly Segment[]): string {
   return segs.map(s => (s.t === 'sym' ? (s.v.startsWith('Program:') ? s.v : '.' + s.v) : s.t === 'elem' ? `[${s.v}]` : s.t === 'port' ? `port${s.port}/${s.link}` : `${s.t}:${s.v.toString(16)}`)).join('').replace(/^\./, '');
 }
 
-const SERVICE_NAMES = {
+const SERVICE_NAMES: Readonly<Record<number, string>> = {
   0x01: 'Get_Attributes_All', 0x03: 'Get_Attribute_List', 0x04: 'Set_Attribute_List', 0x0A: 'Multiple_Service_Packet', 0x0E: 'Get_Attribute_Single',
   0x4C: 'Read_Tag', 0x4D: 'Write_Tag', 0x4E: 'Read_Modify_Write', 0x52: 'Read_Tag_Fragmented', 0x53: 'Write_Tag_Fragmented', 0x55: 'Get_Instance_Attribute_List',
   0x54: 'Forward_Open', 0x5B: 'Large_Forward_Open'
 };
-export const serviceName = s => SERVICE_NAMES[s] || '0x' + s.toString(16);
+export const serviceName = (s: number): string => SERVICE_NAMES[s] || '0x' + s.toString(16);
 
 /* ── tag resolution ─────────────────────────────────────────────────────────────────────── */
 
-const typeBytes = type => {
+const typeBytes = (type: LogixType): Buffer => {
   if (type.kind === 'atomic') { const b = Buffer.alloc(2); b.writeUInt16LE(type.t.code); return b; }
   const b = Buffer.alloc(4); b[0] = 0xA0; b[1] = 0x02; b.writeUInt16LE(type.udt.handle, 2); return b;
 };
-const sizeOf = type => (type.kind === 'atomic' ? type.t.size : type.udt.size);
+const sizeOf = (type: LogixType): number => (type.kind === 'atomic' ? type.t.size : type.udt.size);
+
+/* a resolved tag path */
+export interface Target { base: Base; type: LogixType; offset: number; avail: number; bit: number | undefined; scope: string | null }
 
 /*
  * Resolve a tag path (symbolic, instance, program-scoped, with indexes and members) to
  *   { base, type, offset, avail, bit? }  or throws { cip, ext }.
  */
-export function resolveTag(img, segs) {
-  let i = 0, scope = null;
-  if (segs[0]?.t === 'sym' && /^Program:/i.test(segs[0].v)) {
-    scope = segs[0].v.slice(8);
+export function resolveTag(img: Image, segs: readonly Segment[]): Target {
+  let i = 0, scope: string | null = null;
+  const first = segs[0];
+  if (first?.t === 'sym' && /^Program:/i.test(first.v)) {
+    scope = first.v.slice(8);
     if (!img.hasProgram(scope)) { throw cipErr(S.PATH_UNKNOWN); }
     i = 1;
   }
-  let base;
-  if (segs[i]?.t === 'sym') { base = img.base(scope, segs[i].v); i++; }
-  else if (segs[i]?.t === 'class' && segs[i].v === 0x6B && segs[i + 1]?.t === 'inst') { base = img.byInstance(scope, segs[i + 1].v); i += 2; }
+  let found: Base | null;
+  const head = segs[i], inst = segs[i + 1];
+  if (head?.t === 'sym') { found = img.base(scope, head.v); i++; }
+  else if (head?.t === 'class' && head.v === 0x6B && inst?.t === 'inst') { found = img.byInstance(scope, inst.v); i += 2; }
   else { throw cipErr(S.PATH_SYNTAX); }
-  if (!base || base.access === 3) { throw cipErr(S.PATH_UNKNOWN); }
-  let type = base.type, off = 0, dims = base.dims, bit;
-  const elems = () => {
-    const idx = [];
-    while (segs[i]?.t === 'elem') { idx.push(segs[i].v); i++; }
+  if (!found || found.access === 3) { throw cipErr(S.PATH_UNKNOWN); }
+  const base = found;
+  let type: LogixType = base.type, off = 0, dims = base.dims, bit: number | undefined;
+  let elemSelected = false;
+  const elems = (): void => {
+    const idx: number[] = [];
+    let s = segs[i];
+    while (s?.t === 'elem') { idx.push(s.v); i++; s = segs[i]; }
     if (!idx.length) { return; }
     if (!dims) { throw cipErr(S.PATH_UNKNOWN); }
     if (idx.length > 1) { throw cipErr(S.PATH_UNKNOWN); }           /* one-dimensional arrays only */
-    if (idx[0] >= dims) { throw cipErr(S.GENERAL, EXT.BEYOND_END); }
-    off += idx[0] * sizeOf(type);
-    dims = dims - idx[0];
+    const x = idx[0]!;
+    if (x >= dims) { throw cipErr(S.GENERAL, EXT.BEYOND_END); }
+    off += x * sizeOf(type);
+    dims = dims - x;
     elemSelected = true;
   };
-  let elemSelected = false;
   elems();
   while (i < segs.length) {
-    const s = segs[i];
+    const s = segs[i]!;
     if (s.t !== 'sym') { throw cipErr(S.PATH_SYNTAX); }
     if (type.kind !== 'struct' || (dims && !elemSelected)) { throw cipErr(S.PATH_UNKNOWN); }
     const m = type.udt.members.find(x => x.name.toLowerCase() === s.v.toLowerCase());
@@ -142,7 +172,7 @@ export function resolveTag(img, segs) {
   }
   return { base, type, offset: off, avail: elemSelected ? dims : (dims || 1), bit, scope };
 }
-const cipErr = (cip, ext) => Object.assign(new Error('cip ' + cip), { cip, ext });
+const cipErr = (cip: number, ext?: number): CipError => Object.assign(new Error('cip ' + cip), { cip, ext });
 
 /* ── the Message Router ─────────────────────────────────────────────────────────────────── */
 
@@ -150,9 +180,9 @@ const cipErr = (cip, ext) => Object.assign(new Error('cip ' + cip), { cip, ext }
  * handleMR(ctl, buf, ctx) → Buffer (the CIP reply)
  * ctx = { cap: max reply bytes (connection size or ~504 unconnected), client }
  */
-export function handleMR(ctl, buf, ctx) {
-  let req;
-  try { req = parseRequest(buf); } catch (e) { return reply(buf[0] || 0, e.cip || S.PATH_SYNTAX); }
+export function handleMR(ctl: Controller, buf: Buffer, ctx: MrContext): Buffer {
+  let req: CipRequest;
+  try { req = parseRequest(buf); } catch (e) { return reply(buf[0] || 0, cipOf(e).cip || S.PATH_SYNTAX); }
   const { service, segs, data } = req;
   try {
     const head = segs[0];
@@ -166,8 +196,9 @@ export function handleMR(ctl, buf, ctx) {
       return tagService(ctl, service, segs, data, ctx);
     }
     if (head?.t !== 'class') { return reply(service, S.PATH_SYNTAX); }
-    const inst = segs[1]?.t === 'inst' ? segs[1].v : null;
-    const attr = segs.find(s => s.t === 'attr')?.v;
+    const second = segs[1];
+    const inst = second?.t === 'inst' ? second.v : null;
+    const attr = segs.find((s): s is LogicalSeg => s.t === 'attr')?.v;
     switch (head.v) {
       case 0x01: return identity(ctl, service, inst, attr);
       case 0x64: return controllerName(ctl, service, inst);
@@ -179,18 +210,19 @@ export function handleMR(ctl, buf, ctx) {
       default: return reply(service, S.PATH_UNKNOWN);
     }
   } catch (e) {
-    if (e.cip !== undefined) { return reply(service, e.cip, e.ext ? [e.ext] : []); }
+    const c = cipOf(e);
+    if (c.cip !== undefined) { return reply(service, c.cip, c.ext ? [c.ext] : []); }
     throw e;
   }
 }
 
-function msp(ctl, data, ctx) {
+function msp(ctl: Controller, data: Buffer, ctx: MrContext): Buffer {
   if (data.length < 2) { return reply(0x0A, S.NOT_ENOUGH); }
   const n = data.readUInt16LE(0);
   if (data.length < 2 + n * 2) { return reply(0x0A, S.NOT_ENOUGH); }
-  const offs = [];
+  const offs: number[] = [];
   for (let k = 0; k < n; k++) { offs.push(data.readUInt16LE(2 + k * 2)); }
-  const replies = [];
+  const replies: Buffer[] = [];
   let anyErr = false;
   for (let k = 0; k < n; k++) {
     const end = k + 1 < n ? offs[k + 1] : data.length;
@@ -209,13 +241,14 @@ function msp(ctl, data, ctx) {
 
 /* ── tag services ───────────────────────────────────────────────────────────────────────── */
 
-function tagService(ctl, service, segs, data, ctx) {
+function tagService(ctl: Controller, service: number, segs: readonly Segment[], data: Buffer, ctx: MrContext): Buffer {
   /* Get Instance Attribute List on a program's symbol class: 91 "Program:X" 20 6B 2x inst */
   if (service === 0x55) {
-    if (segs[0]?.t === 'sym' && /^Program:/i.test(segs[0].v) && segs[1]?.t === 'class' && segs[1].v === 0x6B) {
-      const prog = segs[0].v.slice(8);
+    const [s0, s1, s2] = segs;
+    if (s0?.t === 'sym' && /^Program:/i.test(s0.v) && s1?.t === 'class' && s1.v === 0x6B) {
+      const prog = s0.v.slice(8);
       if (!ctl.image.hasProgram(prog)) { return reply(service, S.PATH_UNKNOWN); }
-      return listSymbols(ctl, prog, segs[2]?.t === 'inst' ? segs[2].v : 0, data, ctx);
+      return listSymbols(ctl, prog, s2?.t === 'inst' ? s2.v : 0, data, ctx);
     }
     return reply(service, S.PATH_UNKNOWN);
   }
@@ -231,7 +264,7 @@ function tagService(ctl, service, segs, data, ctx) {
   }
 }
 
-function readTag(tgt, data, ctx, frag) {
+function readTag(tgt: Target, data: Buffer, ctx: MrContext, frag: boolean): Buffer {
   const service = frag ? 0x52 : 0x4C;
   if (data.length < (frag ? 6 : 2)) { return reply(service, S.NOT_ENOUGH); }
   const n = data.readUInt16LE(0);
@@ -240,7 +273,7 @@ function readTag(tgt, data, ctx, frag) {
   const tb = typeBytes(tgt.type);
   if (tgt.bit !== undefined) {
     if (n !== 1) { return reply(service, S.GENERAL, [EXT.BEYOND_END]); }
-    const on = (tgt.base.buf[tgt.offset] >> tgt.bit) & 1;
+    const on = (tgt.base.buf[tgt.offset]! >> tgt.bit) & 1;
     return reply(service, 0, [], Buffer.concat([tb, Buffer.from([on ? 0xFF : 0x00])]));
   }
   const es = sizeOf(tgt.type);
@@ -258,13 +291,15 @@ function readTag(tgt, data, ctx, frag) {
   return reply(service, status, [], Buffer.concat([tb, tgt.base.buf.subarray(start, start + len)]));
 }
 
-function parseTypeBytes(data) {
+type TypeCode = { struct: true; handle: number; len: number } | { struct: false; code: number; len: number };
+
+function parseTypeBytes(data: Buffer): TypeCode | null {
   if (data.length < 2) { return null; }
   if (data[0] === 0xA0) { if (data.length < 4) { return null; } return { struct: true, handle: data.readUInt16LE(2), len: 4 }; }
   return { struct: false, code: data.readUInt16LE(0), len: 2 };
 }
 
-function typeMatches(tgt, tb) {
+function typeMatches(tgt: Target, tb: TypeCode): boolean {
   if (tgt.type.kind === 'struct') { return tb.struct && tb.handle === tgt.type.udt.handle; }
   if (tb.struct) { return false; }
   if (tgt.type.t.code === tb.code) { return true; }
@@ -272,7 +307,7 @@ function typeMatches(tgt, tb) {
   return false;
 }
 
-function writeTag(ctl, tgt, data, frag) {
+function writeTag(ctl: Controller, tgt: Target, data: Buffer, frag: boolean): Buffer {
   const service = frag ? 0x53 : 0x4D;
   if (tgt.base.access === 2) { return reply(service, S.PRIVILEGE); }
   const tb = parseTypeBytes(data);
@@ -285,7 +320,7 @@ function writeTag(ctl, tgt, data, frag) {
   if (tgt.bit !== undefined) {
     if (n !== 1 || payload.length < 1) { return reply(service, S.NOT_ENOUGH); }
     const b = tgt.base.buf;
-    b[tgt.offset] = payload[0] ? b[tgt.offset] | (1 << tgt.bit) : b[tgt.offset] & ~(1 << tgt.bit);
+    b[tgt.offset] = payload[0] ? b[tgt.offset]! | (1 << tgt.bit) : b[tgt.offset]! & ~(1 << tgt.bit);
     ctl.memoryWritten(tgt.base, tgt.offset, tgt.offset + 1);
     return reply(service);
   }
@@ -305,19 +340,20 @@ function writeTag(ctl, tgt, data, frag) {
   return reply(service);
 }
 
-function rmw(ctl, tgt, data) {
+function rmw(ctl: Controller, tgt: Target, data: Buffer): Buffer {
   if (tgt.base.access === 2) { return reply(0x4E, S.PRIVILEGE); }
   if (data.length < 2) { return reply(0x4E, S.NOT_ENOUGH); }
   const size = data.readUInt16LE(0);
   if (![1, 2, 4, 8, 12].includes(size) || data.length < 2 + size * 2) { return reply(0x4E, S.BAD_PARAM); }
-  let off = tgt.offset, elemSize;
+  const off = tgt.offset;
+  let elemSize: number;
   if (tgt.bit !== undefined) { elemSize = 1; }
   else if (tgt.type.kind === 'atomic' && !['REAL', 'LREAL', 'BOOL'].includes(tgt.type.t.name)) { elemSize = tgt.type.t.size; }
   else { return reply(0x4E, S.BAD_PARAM); }
   if (size > elemSize) { return reply(0x4E, S.BAD_PARAM); }
   const or = data.subarray(2, 2 + size), and = data.subarray(2 + size, 2 + size * 2);
   const b = tgt.base.buf;
-  for (let k = 0; k < size; k++) { b[off + k] = (b[off + k] | or[k]) & and[k]; }
+  for (let k = 0; k < size; k++) { b[off + k] = (b[off + k]! | or[k]!) & and[k]!; }
   ctl.memoryWritten(tgt.base, off, off + size);
   return reply(0x4E);
 }
@@ -326,14 +362,14 @@ function rmw(ctl, tgt, data) {
 
 const SYM_ATTRS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
-export function symbolType(x) {
-  if (x.system) { return x.typeWord; }
+export function symbolType(x: SymbolEntry): number {
+  if (x.system === true) { return x.typeWord; }
   const dimsBits = x.dims ? 0x2000 : 0;
   if (x.type.kind === 'struct') { return 0x8000 | (x.type.udt.instance & 0x0FFF) | dimsBits; }
   return x.type.t.code | dimsBits;
 }
 
-function encodeSymbolAttr(x, a) {
+function encodeSymbolAttr(x: SymbolEntry, a: number): Buffer {
   switch (a) {
     case 1: { const n = Buffer.from(x.name, 'latin1'); const b = Buffer.alloc(2 + n.length); b.writeUInt16LE(n.length); n.copy(b, 2); return b; }
     case 2: { const b = Buffer.alloc(2); b.writeUInt16LE(symbolType(x)); return b; }
@@ -349,15 +385,15 @@ function encodeSymbolAttr(x, a) {
   return Buffer.alloc(0);
 }
 
-function listSymbols(ctl, scope, start, data, ctx) {
+function listSymbols(ctl: Controller, scope: string | null, start: number, data: Buffer, ctx: MrContext): Buffer {
   if (data.length < 2) { return reply(0x55, S.NOT_ENOUGH); }
   const n = data.readUInt16LE(0);
-  const attrs = [];
+  const attrs: number[] = [];
   for (let k = 0; k < n; k++) { attrs.push(data.readUInt16LE(2 + k * 2)); }
   if (attrs.some(a => !SYM_ATTRS.has(a))) { return reply(0x55, S.ATTR_NOT_SUPPORTED); }
   const syms = ctl.image.symbols(scope).filter(x => x.instance >= start);
   const room = Math.min(ctx.cap, 4000) - 8;
-  const out = [];
+  const out: Buffer[] = [];
   let size = 0, status = 0;
   for (const x of syms) {
     const rec = Buffer.concat([u32(x.instance), ...attrs.map(a => encodeSymbolAttr(x, a))]);
@@ -366,12 +402,12 @@ function listSymbols(ctl, scope, start, data, ctx) {
   }
   return reply(0x55, status, [], Buffer.concat(out));
 }
-const u32 = v => { const b = Buffer.alloc(4); b.writeUInt32LE(v >>> 0); return b; };
-const u16 = v => { const b = Buffer.alloc(2); b.writeUInt16LE(v & 0xFFFF); return b; };
+const u32 = (v: number): Buffer => { const b = Buffer.alloc(4); b.writeUInt32LE(v >>> 0); return b; };
+const u16 = (v: number): Buffer => { const b = Buffer.alloc(2); b.writeUInt16LE(v & 0xFFFF); return b; };
 
 /* ── Get Attribute List helper ──────────────────────────────────────────────────────────── */
 
-function attrList(service, data, encode) {
+function attrList(service: number, data: Buffer, encode: (id: number) => Buffer | null): Buffer {
   if (data.length < 2) { return reply(service, S.NOT_ENOUGH); }
   const n = data.readUInt16LE(0);
   const parts = [u16(n)];
@@ -386,8 +422,8 @@ function attrList(service, data, encode) {
 
 /* ── Template object 0x6C ───────────────────────────────────────────────────────────────── */
 
-function template(ctl, service, inst, data, ctx) {
-  const t = ctl.image.templates.get(inst);
+function template(ctl: Controller, service: number, inst: number | null, data: Buffer, ctx: MrContext): Buffer {
+  const t = ctl.image.templates.get(inst as number);
   if (!t) { return reply(service, S.PATH_UNKNOWN); }
   if (service === 0x03) {
     return attrList(0x03, data, id => {
@@ -415,16 +451,16 @@ function template(ctl, service, inst, data, ctx) {
 
 /* ── Identity, controller name, change counters, clock ──────────────────────────────────── */
 
-export function identityBody(id) {
+export function identityBody(id: Identity): Buffer {
   const name = Buffer.from(id.productName, 'latin1');
   const b = Buffer.alloc(15 + name.length);
   b.writeUInt16LE(id.vendorId, 0); b.writeUInt16LE(id.deviceType, 2); b.writeUInt16LE(id.productCode, 4);
-  b[6] = id.major; b[7] = id.minor; b.writeUInt16LE(id.status, 8); b.writeUInt32LE(id.serial >>> 0, 10);
+  b[6] = id.major ?? 0; b[7] = id.minor ?? 0; b.writeUInt16LE(id.status, 8); b.writeUInt32LE(id.serial >>> 0, 10);
   b[14] = name.length; name.copy(b, 15);
   return b;
 }
 
-function identity(ctl, service, inst, attr) {
+function identity(ctl: Controller, service: number, inst: number | null, attr: number | undefined): Buffer {
   if (inst !== 1) { return reply(service, S.PATH_UNKNOWN); }
   const id = ctl.identity();
   if (service === 0x01) { return reply(service, 0, [], identityBody(id)); }
@@ -433,7 +469,7 @@ function identity(ctl, service, inst, attr) {
       case 1: return reply(service, 0, [], u16(id.vendorId));
       case 2: return reply(service, 0, [], u16(id.deviceType));
       case 3: return reply(service, 0, [], u16(id.productCode));
-      case 4: return reply(service, 0, [], Buffer.from([id.major, id.minor]));
+      case 4: return reply(service, 0, [], Buffer.from([id.major ?? 0, id.minor ?? 0]));
       case 5: return reply(service, 0, [], u16(id.status));
       case 6: return reply(service, 0, [], u32(id.serial));
       case 7: { const n = Buffer.from(id.productName, 'latin1'); return reply(service, 0, [], Buffer.concat([Buffer.from([n.length]), n])); }
@@ -443,14 +479,14 @@ function identity(ctl, service, inst, attr) {
   return reply(service, S.NOT_SUPPORTED);
 }
 
-function controllerName(ctl, service, inst) {
+function controllerName(ctl: Controller, service: number, inst: number | null): Buffer {
   if (inst !== 1) { return reply(service, S.PATH_UNKNOWN); }
   if (service !== 0x01) { return reply(service, S.NOT_SUPPORTED); }
   const n = Buffer.from(ctl.controllerName(), 'latin1');
   return reply(service, 0, [], Buffer.concat([u16(n.length), n]));
 }
 
-function changeCounters(ctl, service, inst, data) {
+function changeCounters(ctl: Controller, service: number, inst: number | null, data: Buffer): Buffer {
   if (inst !== 1) { return reply(service, S.PATH_UNKNOWN); }
   if (service !== 0x03) { return reply(service, S.NOT_SUPPORTED); }
   const c = ctl.changeCounters;
@@ -466,7 +502,7 @@ function changeCounters(ctl, service, inst, data) {
   });
 }
 
-function wallClock(ctl, service, inst, data) {
+function wallClock(ctl: Controller, service: number, inst: number | null, data: Buffer): Buffer {
   if (inst !== 1) { return reply(service, S.PATH_UNKNOWN); }
   const nowMs = Date.now() + ctl.clockOffsetMs;
   const us = BigInt(nowMs) * 1000n;
@@ -493,7 +529,7 @@ function wallClock(ctl, service, inst, data) {
       if (id === 6 && o + 8 <= data.length) { ctl.clockOffsetMs = Number(data.readBigUInt64LE(o) / 1000n) - Date.now(); o += 8; parts.push(u16(id), u16(0)); }
       else if (id === 0x0A && o + 1 <= data.length) { o += 1; parts.push(u16(id), u16(0)); }
       else if (id === 5 && o + 28 <= data.length) {
-        const v = k2 => data.readInt32LE(o + k2 * 4);
+        const v = (k2: number): number => data.readInt32LE(o + k2 * 4);
         ctl.clockOffsetMs = Date.UTC(v(0), v(1) - 1, v(2), v(3), v(4), v(5), Math.floor(v(6) / 1000)) - Date.now(); o += 28; parts.push(u16(id), u16(0));
       } else { parts.push(u16(id), u16(S.ATTR_NOT_SUPPORTED)); return reply(service, S.ATTR_LIST, [], Buffer.concat(parts)); }
     }
@@ -502,4 +538,4 @@ function wallClock(ctl, service, inst, data) {
   return reply(service, S.NOT_SUPPORTED);
 }
 
-export { BY_CODE, STRING_HANDLE };
+export { BY_CODE, STRING_HANDLE } from '../logix/types.ts';

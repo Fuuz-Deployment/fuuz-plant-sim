@@ -1,30 +1,37 @@
 /*
  * Allen-Bradley ControlLogix 5580 / CompactLogix 5380 over EtherNet/IP (CIP, Logix tag services).
  * See ../README.md and ../PROTOCOL.md.
+ *
+ * Environment (besides the core's UI_PORT, PRESET, STATE_FILE, DEVICE_NAME, SEED, TIME_FACTOR):
+ *   PROTOCOL_PORT  EtherNet/IP port, TCP and UDP (default 44818)     BIND_HOST  the address it listens on (default all)
+ *   LISTIDENTITY_PORT / ADVERTISE_IP  what ListIdentity reports      ADVERTISE_HOST / ADVERTISE_PORT  the Device page endpoint
+ * main(overrides) takes overrides.env instead of process.env; src/launch.ts runs several controllers in one process.
+ * The env, settings and tag addresses are decoded by Effect Schemas (src/schemas.ts).
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { startServer } from './server/index.mjs';
-import { SETTINGS_DEFAULTS } from './controller.mjs';
-import { LineModel, ROLES } from './line.mjs';
-import { parseTagPath, buildImage, ACCESS_NAMES } from './logix/image.mjs';
-import { ATOMIC } from './logix/types.mjs';
+import type { ApiMeta, Endpoint, EnvInput, SimConfig, SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
+import { startServer } from './server/index.ts';
+import type { LogixServer } from './server/index.ts';
+import { SETTINGS_DEFAULTS } from './controller.ts';
+import { LineModel, ROLES } from './line.ts';
+import { buildImage, ACCESS_NAMES } from './logix/image.ts';
+import { CONTROLS, TYPES, addressErrors, decodeEnv, isInternal, mergedSettings, settingsErrors } from './schemas.ts';
+import type { LogixEnv } from './schemas.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-/* the Device page endpoints, from one controller's environment (src/launch.mjs runs several in one process) */
-const endpointsFor = env => sim => {
-  const host = env.ADVERTISE_HOST || 'localhost', port = +(env.ADVERTISE_PORT || env.PROTOCOL_PORT || 44818);
-  const slot = (sim.cfg.settings && sim.cfg.settings.slot) ?? 0;
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+/* the Device page endpoints, from one controller's environment (src/launch.ts runs several in one process) */
+const endpointsFor = (env: LogixEnv) => (sim: { cfg: { settings?: Record<string, unknown> | undefined } }): Endpoint[] => {
+  const host = env.advertiseHost, port = env.endpointPort;
+  const slot = (sim.cfg.settings && sim.cfg.settings['slot']) ?? 0;
   return [
     { label: 'EtherNet/IP', url: `${host}:${port}` },
-    { label: 'Route', url: `1,${slot}  (pycomm3 "${host}/${slot}", Optix "${host}\\Backplane\\${slot}")` }
+    { label: 'Route', url: `1,${String(slot)}  (pycomm3 "${host}/${String(slot)}", Optix "${host}\\Backplane\\${String(slot)}")` }
   ];
 };
-const CONTROLS = ['slot', 'maxConnections', 'download'];
-const TYPES = [...Object.keys(ATOMIC).filter(t => t !== 'DWORD'), 'STRING'];
 
-export const meta = {
+export const meta: ApiMeta = {
   addressFields: [
     { key: 'tagPath', label: 'Logix tag', type: 'text', placeholder: 'Line.Speed · Motor[3].Amps · AI_Eng[2] · HMI_Cmd.3 · Program:MainProgram.Count', hint: 'Structures and their arrays are declared in Protocol settings → tags / udts' },
     { key: 'type', label: 'Logix type', type: 'select', options: ['', ...TYPES], hint: 'For a base tag this tag creates; default from the data type' },
@@ -57,29 +64,27 @@ export const meta = {
     { key: 'advertiseIp', label: 'Advertised IP (ListIdentity)', type: 'text', mono: true, hint: 'The address clients reach' },
     { key: 'systemEntries', label: 'List Program: / Task: / Map: / __ entries', type: 'bool' }
   ],
-  endpoints: endpointsFor(process.env),
+  /* process.env's endpoints; main() puts in the ones of the controller it starts */
+  endpoints: sim => endpointsFor(decodeEnv(process.env))(sim),
   notes: 'Logix tag services over EtherNet/IP: symbolic and instance addressing, UDTs (Protocol settings → udts / tags, as JSON), program-scoped tags, tag and template browsing. Writes to a read-only core tag are accepted and overwritten by the logic at once.'
 };
 
+export interface Validators {
+  validateAddress(tag: Tag): string[];
+  validateSettings(raw: unknown, cfg?: Partial<SimConfig> | null): string[];
+}
+
 /* Syntax here; the whole tag database is checked in validateSettings (it sees every tag). Each controller gets its
    own pair (validators()), because validateAddress checks a new tag against that controller's last validated config. */
-export function validators() {
-  let validatedCfg = null;
-  function validateAddress(tag) {
+export function validators(): Validators {
+  let validatedCfg: Partial<SimConfig> | null = null;
+  function validateAddress(tag: Tag): string[] {
     const a = tag.address || {};
-    if (a.internal === true || a.internal === 'true') {
-      if (a.control && !CONTROLS.includes(a.control)) { return ['control must be one of ' + CONTROLS.join(', ')]; }
-      return [];
-    }
-    const e = [];
-    try { parseTagPath(a.tagPath); } catch (err) { return ['tagPath: ' + err.message]; }
-    if (a.type && !TYPES.includes(String(a.type).toUpperCase()) && !/^[A-Za-z_]\w*$/.test(a.type)) { e.push('type must be a Logix type'); }
-    if (a.access && !ACCESS_NAMES.includes(a.access)) { e.push('access must be ' + ACCESS_NAMES.join(', ')); }
-    if (a.role && !ROLES.includes(a.role)) { e.push('role must be one of ' + ROLES.join(', ')); }
-    if (e.length) { return e; }
+    const e = addressErrors(a);
+    if (e.length || isInternal(a)) { return e; }
     /* a tag added or edited on a running device: check it against the live tag database */
-    if (validatedCfg && !validatedCfg.tags.includes(tag)) {
-      const others = validatedCfg.tags.filter(t => t.id !== tag.id);
+    if (validatedCfg && !validatedCfg.tags!.includes(tag)) {
+      const others = validatedCfg.tags!.filter(t => t.id !== tag.id);
       const { errors } = buildImage([...others, tag], { ...SETTINGS_DEFAULTS, ...validatedCfg.settings });
       const mine = errors.filter(x => x.startsWith(`tag ${tag.id}:`)).map(x => x.slice(`tag ${tag.id}: `.length));
       if (mine.length) { return mine; }
@@ -87,22 +92,11 @@ export function validators() {
     return [];
   }
 
-  function validateSettings(raw, cfg) {
-    const s = { ...SETTINGS_DEFAULTS, ...raw };
-    const e = [];
-    const int = (k, lo, hi) => { if (!(Number.isInteger(+s[k]) && +s[k] >= lo && +s[k] <= hi)) { e.push(`${k} must be an integer ${lo}..${hi}`); } };
-    int('slot', 0, 255); int('chassisSize', 1, 256); int('emptySlotDelayMs', 0, 60000); int('maxConnectionSize', 500, 65535);
-    int('maxConnections', 0, 4096); int('maxSessions', 1, 4096); int('protocolErrorStatus', 1, 255);
-    if (![0x0113, 0x011A].includes(+s.connLimitCode)) { e.push('connLimitCode must be 275 (0x0113) or 282 (0x011A)'); }
-    if (!['remote', 'run', 'prog'].includes(s.keyswitch)) { e.push('keyswitch must be remote, run or prog'); }
-    if (!['program', 'faulted'].includes(s.notRunningMode)) { e.push('notRunningMode must be program or faulted'); }
-    if (s.advertiseIp && !/^\d{1,3}(\.\d{1,3}){3}$/.test(s.advertiseIp)) { e.push('advertiseIp must be an IPv4 address'); }
-    if (!Array.isArray(s.programs) || s.programs.some(p => !/^[A-Za-z_]\w{0,39}$/.test(p))) { e.push('programs must be a list of Logix names'); }
-    if (typeof s.udts !== 'object' || Array.isArray(s.udts)) { e.push('udts must be an object { NAME: { members: [...] } }'); }
-    if (typeof s.tags !== 'object' || Array.isArray(s.tags)) { e.push('tags must be an object { "Base": { type, dims?, access? } }'); }
+  function validateSettings(raw: unknown, cfg?: Partial<SimConfig> | null): string[] {
+    const e = settingsErrors(raw);
     if (e.length) { return e; }
     if (cfg) {
-      const { errors } = buildImage(cfg.tags || [], s);
+      const { errors } = buildImage(cfg.tags || [], mergedSettings(raw));
       e.push(...errors);
       validatedCfg = cfg;
     }
@@ -114,8 +108,11 @@ export function validators() {
 /* the module-level pair, for callers that check one config at a time */
 export const { validateAddress, validateSettings } = validators();
 
-export async function main(overrides = {}) {
-  const env = overrides.env || process.env;
+export type MainOverrides = Partial<StartSimOptions> & { env?: EnvInput | null | undefined; protocolHost?: string | undefined; protocolPort?: number | undefined; udp?: boolean | undefined };
+export type MainContext = SimContext & { server: LogixServer; line: LineModel; close(): Promise<void> };
+
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  const env = decodeEnv(overrides.env || process.env);
   const ctx = await startSim({
     app: { id: 'enip-logix', title: 'Allen-Bradley Logix simulator', protocol: 'EtherNet/IP', version: pkg.version },
     appDir: new URL('..', import.meta.url),
@@ -127,22 +124,22 @@ export async function main(overrides = {}) {
   const line = new LineModel(ctx.sim);
   /* BIND_HOST: the address EtherNet/IP listens on (default all). The fuuz-sim app gives each controller its own fixed
      host IP on 44818, because the Fuuz ethernetIpPlc driver dials <ip>:44818 and takes no port. */
-  const host = overrides.protocolHost ?? (env.BIND_HOST || undefined);
-  const port = overrides.protocolPort ?? +(env.PROTOCOL_PORT || 44818);
-  let server;
+  const host = overrides.protocolHost ?? env.bindHost;
+  const port = overrides.protocolPort ?? env.protocolPort;
+  let server: LogixServer;
   try {
     server = await startServer(ctx.sim, {
       port, host, udp: overrides.udp ?? true,
-      advertisePort: +(env.LISTIDENTITY_PORT || 44818), advertiseIp: env.ADVERTISE_IP
+      advertisePort: env.listIdentityPort, advertiseIp: env.advertiseIp
     });
   } catch (e) {
     line.detach(); await ctx.shutdown();
-    if (e.code === 'EADDRNOTAVAIL') { throw new Error(`EtherNet/IP: ${host} is not an address of this computer, so ${host}:${port} cannot listen. Add it first (README.md, "The controllers' IP addresses").`); }
+    if ((e as { code?: unknown } | null)?.code === 'EADDRNOTAVAIL') { throw new Error(`EtherNet/IP: ${host} is not an address of this computer, so ${host}:${port} cannot listen. Add it first (README.md, "The controllers' IP addresses").`); }
     throw e;
   }
   return { ...ctx, server, line, close: async () => { line.detach(); await server.close(); await ctx.shutdown(); } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(e => { console.error(e); process.exit(1); });
+  main().catch((e: unknown) => { console.error(e); process.exit(1); });
 }

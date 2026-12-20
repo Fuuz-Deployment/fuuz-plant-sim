@@ -1,7 +1,7 @@
 # enip-logix: what the simulator implements
 
-An EtherNet/IP server with CIP explicit messaging and the Logix tag services, written in plain Node
-(`src/server/index.mjs` for encapsulation and the Connection Manager, `src/server/cip.mjs` for the
+An EtherNet/IP server with CIP explicit messaging and the Logix tag services, written in Node (strict TypeScript, run directly)
+(`src/server/index.ts` for encapsulation and the Connection Manager, `src/server/cip.ts` for the
 Message Router and objects, `src/logix/` for the tag database). This file describes the behavior in
 the code; it is not a protocol reference. Multi-byte values are little-endian.
 
@@ -115,7 +115,7 @@ Atomic types and codes: BOOL C1, SINT C2, INT C3, DINT C4, LINT C5, USINT C6, UI
 ULINT C9, REAL CA, LREAL CB, DWORD D3 (the storage of BOOL arrays). A BOOL reads as 0x00 / 0xFF;
 any non-zero write sets it.
 
-UDT layout (`src/logix/image.mjs`): members align to their size (8 for LINT / LREAL, 4 for DINT,
+UDT layout (`src/logix/image.ts`): members align to their size (8 for LINT / LREAL, 4 for DINT,
 REAL and nested structures); runs of BOOL members share hidden SINT host bytes named
 `ZZZZZZZZZZ<udt><n>`; the structure size rounds up to 4, or 8 with 64-bit members.
 

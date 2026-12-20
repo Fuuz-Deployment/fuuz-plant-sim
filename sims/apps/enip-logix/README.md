@@ -47,7 +47,7 @@ installs once Fuuz approves the version on the marketplace. It is built on the
 
 ### Two controllers in one process
 
-The simulator is two controllers, a ControlLogix 5580 and a CompactLogix 5380. [src/launch.mjs](src/launch.mjs)
+The simulator is two controllers, a ControlLogix 5580 and a CompactLogix 5380. [src/launch.ts](src/launch.ts)
 (`npm start`, what the fuuz-sim app runs) starts both in one process, each with its own ports and saved settings:
 
 | Variable | Meaning |

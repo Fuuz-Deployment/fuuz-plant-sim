@@ -1,11 +1,11 @@
-/* src/launch.mjs: both controllers in one process, each with its own env overrides, ports, state file and validators. */
+/* src/launch.ts: both controllers in one process, each with its own env overrides, ports, state file and validators. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { instanceEnvs, launch } from '../src/launch.mjs';
-import { validators } from '../src/main.mjs';
+import { instanceEnvs, launch } from '../src/launch.ts';
+import { validators } from '../src/main.ts';
 import net from 'node:net';
 import { RawClient } from './lib.mjs';
 

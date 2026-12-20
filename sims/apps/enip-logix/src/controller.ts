@@ -1,7 +1,7 @@
 /*
- * controller.mjs — the Logix controller between the core and the wire.
+ * controller.ts — the Logix controller between the core and the wire.
  *
- *   core tag values ──encode──▶ controller memory (image.mjs) ──▶ CIP reads
+ *   core tag values ──encode──▶ controller memory (image.ts) ──▶ CIP reads
  *   CIP writes ──▶ memory ──decode──▶ sim.write(id, v, 'client') for writable core tags;
  *                                     read-only core tags are re-encoded at once (the logic wins)
  *
@@ -10,7 +10,9 @@
  * so Ignition and other browsing clients rebrowse), the wall-clock offset, and the simulator-control tags
  * (address { internal: true, control: 'slot' | 'maxConnections' | 'download' }).
  */
-import { buildImage } from './logix/image.mjs';
+import type { AlarmChange, Settings, Simulator, ValueChange } from '@fuuz-sims/sdk';
+import { buildImage } from './logix/image.ts';
+import type { Base, Image } from './logix/image.ts';
 
 export const SETTINGS_DEFAULTS = {
   slot: 0,                    /* the controller's backplane slot */
@@ -31,13 +33,35 @@ export const SETTINGS_DEFAULTS = {
   udts: {},
   tags: {}
 };
+/* the defaults with the saved settings over them; a saved value can be anything JSON holds (validateSettings checked it) */
+export type LogixSettings = Settings & { [K in keyof typeof SETTINGS_DEFAULTS]: unknown };
 
-const same = (a, b) => (Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a) === JSON.stringify(b) : Object.is(a, b) || (typeof a === 'number' && typeof b === 'number' && Math.fround(a) === Math.fround(b)));
+/* the Identity object's attributes (minor is undefined for a one-part revision; it goes on the wire as 0) */
+export interface Identity {
+  vendorId: number; deviceType: number; productCode: number; major: number | undefined; minor: number | undefined;
+  status: number; serial: number; productName: string;
+}
+export interface ChangeCounters { edits: number; downloadStarted: number; downloadFinished: number; created: number }
+
+const same = (a: unknown, b: unknown): boolean => (Array.isArray(a) || Array.isArray(b) ? JSON.stringify(a) === JSON.stringify(b) : Object.is(a, b) || (typeof a === 'number' && typeof b === 'number' && Math.fround(a) === Math.fround(b)));
+const KEYSWITCH: Readonly<Record<string, number>> = { run: 1, prog: 2, remote: 3 };
+const MODE_TEXT: Readonly<Record<number, string>> = { 5: 'Faulted', 6: 'Run', 7: 'Program' };
 
 export class Controller {
-  constructor(sim) {
+  sim: Simulator;
+  image!: Image;
+  errors: string[];
+  clockOffsetMs: number;
+  changeCounters: ChangeCounters;
+  majorFaultIds: Map<string, string>;
+  onValues: (batch: ValueChange[]) => void;
+  onStructure: () => void;
+  onSettings: () => void;
+  onAlarm: (e: AlarmChange) => void;
+  _wasDownloading = false;
+
+  constructor(sim: Simulator) {
     this.sim = sim;
-    this.image = null;
     this.errors = [];
     this.clockOffsetMs = 0;
     const t = Math.floor(Date.now() / 1000);
@@ -58,15 +82,15 @@ export class Controller {
     sim.on('alarm', this.onAlarm);
   }
 
-  detach() {
+  detach(): void {
     this.sim.off('values', this.onValues); this.sim.off('structure', this.onStructure);
     this.sim.off('settings', this.onSettings); this.sim.off('alarm', this.onAlarm);
   }
 
-  settings() { return { ...SETTINGS_DEFAULTS, ...(this.sim.cfg.settings || {}) }; }
+  settings(): LogixSettings { return { ...SETTINGS_DEFAULTS, ...(this.sim.cfg.settings || {}) }; }
 
-  rebuild(first = false) {
-    const { image, errors } = buildImage(this.sim.tags(), this.settings(), this.image);
+  rebuild(first = false): void {
+    const { image, errors } = buildImage(this.sim.tags(), this.settings(), first ? null : this.image);
     this.image = image;
     this.errors = errors;
     for (const e of errors) { this.sim.log.add({ dir: 'error', summary: 'tag database: ' + e }); }
@@ -75,7 +99,7 @@ export class Controller {
   }
 
   /* a client wrote [a, b) of a base tag's memory */
-  memoryWritten(base, a, b) {
+  memoryWritten(base: Base, a: number, b: number): void {
     for (const m of base.mappings) {
       const [x, y] = this.image.range(m);
       if (y <= a || x >= b) { continue; }
@@ -90,14 +114,14 @@ export class Controller {
     }
   }
 
-  control(name) {
-    for (const t of this.sim.tags()) { if (t.address?.internal && t.address.control === name) { return this.sim.get(t.id)?.value; } }
+  control(name: string): unknown {
+    for (const t of this.sim.tags()) { if (t.address?.['internal'] && t.address['control'] === name) { return this.sim.get(t.id)?.value; } }
     return undefined;
   }
 
-  effectiveSlot() { const c = this.control('slot'); return Number.isFinite(+c) && c !== undefined && c !== null ? +c : +this.settings().slot; }
-  effectiveMaxConnections() { const c = this.control('maxConnections'); const s = +this.settings().maxConnections; return c !== undefined && c !== null && Number.isFinite(+c) ? Math.min(s, +c) : s; }
-  get downloading() {
+  effectiveSlot(): number { const c = this.control('slot'); return Number.isFinite(Number(c)) && c !== undefined && c !== null ? Number(c) : Number(this.settings().slot); }
+  effectiveMaxConnections(): number { const c = this.control('maxConnections'); const s = Number(this.settings().maxConnections); return c !== undefined && c !== null && Number.isFinite(Number(c)) ? Math.min(s, Number(c)) : s; }
+  get downloading(): boolean {
     const d = !!this.control('download');
     if (this._wasDownloading && !d) { const t = Math.floor(Date.now() / 1000); this.changeCounters.edits = (this.changeCounters.edits + 1) & 0xFFFF; this.changeCounters.downloadFinished = t; }
     if (!this._wasDownloading && d) { this.changeCounters.downloadStarted = Math.floor(Date.now() / 1000); }
@@ -105,15 +129,15 @@ export class Controller {
     return d;
   }
 
-  controllerName() { return String(this.sim.cfg.device.name || 'Controller').slice(0, 40); }
+  controllerName(): string { return String(this.sim.cfg.device.name || 'Controller').slice(0, 40); }
 
-  majorFaultActive() { return this.sim.alarms.list().some(a => a.active && a.kind === 'catalog' && a.category === 'majorFault'); }
-  minorFaultActive() { return this.sim.alarms.list().some(a => a.active && a.kind === 'catalog' && a.category === 'minorFault'); }
+  majorFaultActive(): boolean { return this.sim.alarms.list().some(a => a.active && a.kind === 'catalog' && a.category === 'majorFault'); }
+  minorFaultActive(): boolean { return this.sim.alarms.list().some(a => a.active && a.kind === 'catalog' && a.category === 'minorFault'); }
 
   /* Identity status word [PROTOCOL.md §8] */
-  statusWord() {
+  statusWord(): number {
     const s = this.settings();
-    const key = { run: 1, prog: 2, remote: 3 }[s.keyswitch] ?? 3;
+    const key = KEYSWITCH[String(s.keyswitch)] ?? 3;
     let mode = 6, faults = 0;
     if (this.majorFaultActive()) { mode = 5; faults |= 0x0400; }
     else if (!this.sim.isRunning()) {
@@ -123,31 +147,32 @@ export class Controller {
     return (key << 12) | faults | (mode << 4);
   }
 
-  modeText() {
+  modeText(): string {
     const m = (this.statusWord() >> 4) & 0xF;
-    return { 5: 'Faulted', 6: 'Run', 7: 'Program' }[m] || 'Unknown';
+    return MODE_TEXT[m] || 'Unknown';
   }
 
-  identity() {
+  identity(): Identity {
     const id = this.sim.cfg.device.identity || {};
-    const [major, minor] = String(id.revision || '33.11').split('.').map(x => parseInt(x, 10) || 0);
+    const [major, minor] = String(id['revision'] || '33.11').split('.').map(x => parseInt(x, 10) || 0);
     return {
-      vendorId: +(id.vendorId ?? 1), deviceType: +(id.deviceType ?? 14), productCode: +(id.productCode ?? 166),
-      major, minor, status: this.statusWord(), serial: parseInt(String(id.serial || '00C8FFBD'), 16) >>> 0,
-      productName: String(id.productName || '1756-L83E/B').slice(0, 32)
+      vendorId: Number(id['vendorId'] ?? 1), deviceType: Number(id['deviceType'] ?? 14), productCode: Number(id['productCode'] ?? 166),
+      major, minor, status: this.statusWord(), serial: parseInt(String(id['serial'] || '00C8FFBD'), 16) >>> 0,
+      productName: String(id['productName'] || '1756-L83E/B').slice(0, 32)
     };
   }
 
   /* A major-fault catalog alarm stops the logic (values freeze) until it clears. */
-  alarmChanged(e) {
+  alarmChanged(e: AlarmChange): void {
     const a = e.alarm;
     if (!a || a.kind !== 'catalog' || a.category !== 'majorFault') { return; }
     if (e.op === 'raised' && !this.majorFaultIds.has(a.id)) {
       const f = this.sim.injectFault({ target: 'device', type: 'notRunning' }, 'major-fault:' + a.id);
       this.majorFaultIds.set(a.id, f.id);
     }
-    if (e.op === 'cleared' && this.majorFaultIds.has(a.id)) {
-      try { this.sim.clearFault(this.majorFaultIds.get(a.id)); } catch { /* already cleared */ }
+    const faultId = this.majorFaultIds.get(a.id);
+    if (e.op === 'cleared' && faultId !== undefined) {
+      try { this.sim.clearFault(faultId); } catch { /* already cleared */ }
       this.majorFaultIds.delete(a.id);
     }
   }

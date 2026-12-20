@@ -1,6 +1,6 @@
 # enip-logix: Allen-Bradley ControlLogix / CompactLogix simulator
 
-An EtherNet/IP + CIP server in plain Node that answers like a Logix 5580 / 5380 controller:
+An EtherNet/IP + CIP server in Node (strict TypeScript) that answers like a Logix 5580 / 5380 controller:
 symbolic and symbol-instance tag access, UDTs, program-scoped tags, tag and template browsing,
 identity, controller name, change counters and wall clock. It runs on the shared sim-core
 (config UI, faults, alarms, scenarios). What it implements, service by service: [PROTOCOL.md](PROTOCOL.md).
@@ -21,14 +21,14 @@ STRING, arrays, BOOL arrays, UDTs (with BOOL members, nested STRINGs and arrays)
 The fuuz-sim app starts both controllers in one process with the environment in [install/sim.json](install/sim.json)
 (README.md, "Two controllers in one process"): the L83E on 198.18.0.31:44818 (UI 7031) and the L330ER on
 198.18.0.32:44818 (UI 7032). Those two addresses have to exist on the computer first (README.md, "The controllers'
-IP addresses"). From source (Node.js 22 or later):
+IP addresses"). From source (Node.js 22.18 or later, which runs the TypeScript directly):
 
 ```
 npm ci
 UI_PORT=7031 INSTANCES=l83e,l330er L83E_BIND_HOST=198.18.0.31 L83E_ADVERTISE_IP=198.18.0.31 L83E_ADVERTISE_HOST=198.18.0.31 \
   L330ER_PRESET=ab-5069-l330er L330ER_UI_PORT=7032 L330ER_BIND_HOST=198.18.0.32 L330ER_ADVERTISE_IP=198.18.0.32 L330ER_ADVERTISE_HOST=198.18.0.32 npm start
-node src/main.mjs                     # one controller: UI + API http://localhost:8080, EtherNet/IP tcp/udp 44818 on every address
-PROTOCOL_PORT=44819 node src/main.mjs # another port (pycomm3 "127.0.0.1:44819/0", pylogix comm.Port)
+node src/main.ts                      # one controller: UI + API http://localhost:8080, EtherNet/IP tcp/udp 44818 on every address
+PROTOCOL_PORT=44819 node src/main.ts  # another port (pycomm3 "127.0.0.1:44819/0", pylogix comm.Port)
 npm test                              # raw byte-level, st-ethernet-ip, pycomm3 + pylogix (.venv-test), the launcher
 node tools/make-preset.mjs            # regenerate both presets
 ```

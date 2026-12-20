@@ -1,40 +1,44 @@
 /*
- * types.mjs — Logix atomic types, their CIP codes, sizes and little-endian codecs, plus the
+ * types.ts — Logix atomic types, their CIP codes, sizes and little-endian codecs, plus the
  * predefined STRING structure.
  *
  * Codes [PROTOCOL.md §6]: C1 BOOL, C2 SINT, C3 INT, C4 DINT, C5 LINT, C6 USINT, C7 UINT, C8 UDINT,
  * C9 ULINT, CA REAL, CB LREAL, D3 DWORD (the storage of BOOL arrays).
  */
 
-export const ATOMIC = {
-  BOOL:  { code: 0xC1, size: 1, align: 1, ch: 'A' },
-  SINT:  { code: 0xC2, size: 1, align: 1, ch: 'B' },
-  INT:   { code: 0xC3, size: 2, align: 2, ch: 'C' },
-  DINT:  { code: 0xC4, size: 4, align: 4, ch: 'E' },
-  LINT:  { code: 0xC5, size: 8, align: 8, ch: 'F' },
-  USINT: { code: 0xC6, size: 1, align: 1, ch: 'B' },
-  UINT:  { code: 0xC7, size: 2, align: 2, ch: 'C' },
-  UDINT: { code: 0xC8, size: 4, align: 4, ch: 'E' },
-  ULINT: { code: 0xC9, size: 8, align: 8, ch: 'F' },
-  REAL:  { code: 0xCA, size: 4, align: 4, ch: 'H' },
-  LREAL: { code: 0xCB, size: 8, align: 8, ch: 'I' },
-  DWORD: { code: 0xD3, size: 4, align: 4, ch: 'E' }
+export type AtomicName = 'BOOL' | 'SINT' | 'INT' | 'DINT' | 'LINT' | 'USINT' | 'UINT' | 'UDINT' | 'ULINT' | 'REAL' | 'LREAL' | 'DWORD';
+export interface Atomic { name: AtomicName; code: number; size: number; align: number; ch: string }
+
+export const ATOMIC: Readonly<Record<AtomicName, Atomic>> = {
+  BOOL:  { name: 'BOOL', code: 0xC1, size: 1, align: 1, ch: 'A' },
+  SINT:  { name: 'SINT', code: 0xC2, size: 1, align: 1, ch: 'B' },
+  INT:   { name: 'INT', code: 0xC3, size: 2, align: 2, ch: 'C' },
+  DINT:  { name: 'DINT', code: 0xC4, size: 4, align: 4, ch: 'E' },
+  LINT:  { name: 'LINT', code: 0xC5, size: 8, align: 8, ch: 'F' },
+  USINT: { name: 'USINT', code: 0xC6, size: 1, align: 1, ch: 'B' },
+  UINT:  { name: 'UINT', code: 0xC7, size: 2, align: 2, ch: 'C' },
+  UDINT: { name: 'UDINT', code: 0xC8, size: 4, align: 4, ch: 'E' },
+  ULINT: { name: 'ULINT', code: 0xC9, size: 8, align: 8, ch: 'F' },
+  REAL:  { name: 'REAL', code: 0xCA, size: 4, align: 4, ch: 'H' },
+  LREAL: { name: 'LREAL', code: 0xCB, size: 8, align: 8, ch: 'I' },
+  DWORD: { name: 'DWORD', code: 0xD3, size: 4, align: 4, ch: 'E' }
 };
-for (const [name, t] of Object.entries(ATOMIC)) { t.name = name; }
-export const BY_CODE = new Map(Object.values(ATOMIC).map(t => [t.code, t]));
+/* the atomic type named exactly `name` (callers pass it upper-cased), or undefined */
+export const atomicOf = (name: string): Atomic | undefined => (Object.hasOwn(ATOMIC, name) ? ATOMIC[name as AtomicName] : undefined);
+export const BY_CODE: ReadonlyMap<number, Atomic> = new Map(Object.values(ATOMIC).map(t => [t.code, t]));
 
 /* STRING is a predefined structure: handle / template instance 0x0FCE, LEN DINT @0, DATA SINT[82] @4, 88 bytes. */
 export const STRING_HANDLE = 0x0FCE;
 export const STRING_LEN = 82;
 
 /* Default Logix type for a core dataType. */
-export const DEFAULT_TYPE = {
+export const DEFAULT_TYPE: Readonly<Record<string, string>> = {
   bool: 'BOOL', int8: 'SINT', int16: 'INT', int32: 'DINT', int64: 'LINT',
   uint8: 'USINT', uint16: 'UINT', uint32: 'UDINT', uint64: 'ULINT',
   float32: 'REAL', float64: 'LREAL', string: 'STRING', datetime: 'LINT'
 };
 
-export function writeAtomic(buf, off, t, v) {
+export function writeAtomic(buf: Buffer, off: number, t: Atomic, v: unknown): void {
   switch (t.name) {
     case 'BOOL': buf[off] = v ? 0xFF : 0x00; return;
     case 'SINT': buf.writeInt8(clampInt(v, -128, 127), off); return;
@@ -50,7 +54,7 @@ export function writeAtomic(buf, off, t, v) {
   }
 }
 
-export function readAtomic(buf, off, t) {
+export function readAtomic(buf: Buffer, off: number, t: Atomic): number | boolean {
   switch (t.name) {
     case 'BOOL': return buf[off] !== 0;
     case 'SINT': return buf.readInt8(off);
@@ -67,32 +71,32 @@ export function readAtomic(buf, off, t) {
   return 0;
 }
 
-export function writeString(buf, off, s) {
+export function writeString(buf: Buffer, off: number, s: unknown): void {
   const str = String(s ?? '').slice(0, STRING_LEN);
   buf.fill(0, off, off + 88);
   buf.writeInt32LE(str.length, off);
   buf.write(str, off + 4, 'latin1');
 }
 
-export function readString(buf, off) {
+export function readString(buf: Buffer, off: number): string {
   const n = Math.max(0, Math.min(STRING_LEN, buf.readInt32LE(off)));
   return buf.toString('latin1', off + 4, off + 4 + n);
 }
 
-function clampInt(v, lo, hi) {
+function clampInt(v: unknown, lo: number, hi: number): number {
   let n = typeof v === 'boolean' ? (v ? 1 : 0) : Math.round(Number(v));
   if (!Number.isFinite(n)) { n = 0; }
   return n < lo ? lo : (n > hi ? hi : n);
 }
 
-function toBig(v) {
+function toBig(v: unknown): bigint {
   if (typeof v === 'bigint') { return v; }
   const n = Math.round(Number(v));
   return BigInt(Number.isFinite(n) ? n : 0);
 }
 
 /* A 16-bit CRC (CCITT) — the structure handle Logix puts in "A0 02 <handle>" is CRC-like. */
-export function crc16(str) {
+export function crc16(str: string): number {
   let c = 0xFFFF;
   for (let i = 0; i < str.length; i++) {
     c ^= str.charCodeAt(i) << 8;
