@@ -19,7 +19,7 @@ export type Quality = 'GOOD' | 'UNCERTAIN' | 'BAD';
 export interface Row { ts: number; site: string; asset: string; tag: string; value: number; unit: string; quality: Quality }
 /* a row of events */
 export interface HistEvent {
-  ts: number; site: string; asset: string; tag: string | null; kind: 'alarm' | 'downtime' | 'comm'; state: string;
+  ts: number; site: string; asset: string; tag: string | null; kind: 'alarm' | 'downtime' | 'comm' | 'system'; state: string;
   severity: number; code: string; message: string; value: number | null;
 }
 interface Stop { a: number; b: number; reason: string; day: number }

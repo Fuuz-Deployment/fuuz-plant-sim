@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createModel, minuteOf, MINUTE, type Model } from './model.ts';
+import { createModel, minuteOf, MINUTE, type HistEvent, type Model } from './model.ts';
 import { historyLine, eventLine } from './ilp.ts';
 import { influxdb, ms, type Influx } from './influxdb.ts';
 import { ensureSchema, DB } from './schema.ts';
@@ -67,6 +67,27 @@ export async function lastFed(idb: Pick<Influx, 'query'>): Promise<number | null
   return last ? minuteOf(ms(String(last))) : null;
 }
 
+/*
+ * The startup event. The Fuuz package reads `SELECT time, site, asset, tag, kind, state, code, severity, message, value
+ * FROM events`. InfluxDB 3 adds a column to a table only when a row carrying it is written, and downtime and comm
+ * events have no tag, so a fresh database could answer that SELECT with "No field named tag" until the first alarm.
+ * When the events table or its tag column is missing, the feeder writes this one row, which carries every column. It
+ * is marked as the historian's own (site HISTORIAN, kind system, source system), not plant data.
+ */
+export const startupEvent = (ts: number): HistEvent => ({
+  ts, site: 'HISTORIAN', asset: 'historian', tag: 'startup', kind: 'system', state: 'START', severity: 0, code: 'STARTUP',
+  message: 'Historian started: the events table now has every column (a system row, not plant data)', value: 0
+});
+
+/* write the startup event when events has no tag column yet; true when it was written */
+export async function ensureEventColumns(idb: Pick<Influx, 'query' | 'write'>, now: number = Date.now()): Promise<boolean> {
+  try { await idb.query(DB, 'SELECT tag FROM events LIMIT 1'); return false; } catch (e) {
+    if (!/not found|no field named/i.test((e as Error).message)) { throw e; }   /* no events table, or no tag column */
+  }
+  await idb.write(DB, [eventLine(startupEvent(now), 'system')]);
+  return true;
+}
+
 export async function run(env: Env = process.env) {
   const cfg = decodeFeederEnv(env);
   const catalog = loadCatalog();
@@ -88,6 +109,7 @@ export async function run(env: Env = process.env) {
 
   while (!(await idb.ping())) { status.state = 'waiting for InfluxDB'; await new Promise(r => setTimeout(r, 1000)); }
   await ensureSchema(idb, catalog, { reset: cfg.reset, ttlHours: cfg.ttlHours });
+  if (await ensureEventColumns(idb)) { log('events: wrote the startup event, so every column the Fuuz package reads exists'); }
   const end = cfg.end ? minuteOf(Date.parse(cfg.end)) : minuteOf(Date.now());
   /* never backfill what the TTL would drop straight away */
   const earliest = end - Math.min(cfg.days * 1440, cfg.ttlHours > 0 ? cfg.ttlHours * 60 : Infinity);
