@@ -7,12 +7,12 @@
  *   node tools/make-catalog.mjs --check   exits 1 when catalog/tags.json is out of date
  *
  * The presets are read from ../<app>/presets/<preset>.json (this repository). Which tags, and how they behave in the
- * history, is src/plants.mjs.
+ * history, is src/plants.ts.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITES, TAGS } from '../src/plants.mjs';
+import { SITES, TAGS } from '../src/plants.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const APPS = path.resolve(HERE, '..', '..');

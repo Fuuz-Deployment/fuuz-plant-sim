@@ -21,13 +21,21 @@
  *     (the "repair" resets it), so a trend of the 5-minute max shows the fault developing
  *   - quality: about 0.3 % of 5-second stretches per tag are BAD (sensor dropouts) and about 1 % UNCERTAIN
  */
-import { hashStr, u01, gauss, smooth } from './noise.mjs';
+import { hashStr, u01, gauss, smooth } from './noise.ts';
+import type { Quality, Row } from './model.ts';
+
+export interface HfAsset { asset: string; description: string; kw: number; amps: number; rpm: number; vib: number; brg: number; fault?: boolean }
+export interface HfSignal { signal: string; unit: string; description: string; decimals: number }
+/* a 10 Hz tag as the model's tags list shows it */
+export interface HfTag { site: string; asset: string; tag: string; unit: string; signal: string; decimals: number; description: string }
+interface KeyedAsset extends HfAsset { key: number }
+interface KeyedTag extends HfTag { key: number; a: KeyedAsset }
 
 export const HF_SITE = 'SPARTANBURG';
 export const HF_TABLE = 'tag_raw';
 
 /* the assets: kW rating, rated current (A), speed (rpm), vibration level running (mm/s RMS), base bearing temp (degC) */
-export const HF_ASSETS = [
+export const HF_ASSETS: readonly HfAsset[] = [
   { asset: 'PL1-MAIN', description: 'Press line 1 main drive motor', kw: 250, amps: 420, rpm: 1185, vib: 2.6, brg: 58 },
   { asset: 'PL1-LUBE', description: 'Press line 1 lube oil pump motor', kw: 7.5, amps: 14, rpm: 1760, vib: 1.4, brg: 44 },
   { asset: 'BIW-CV01', description: 'Body shop conveyor 1 drive', kw: 11, amps: 21, rpm: 1765, vib: 1.8, brg: 47 },
@@ -48,7 +56,7 @@ export const HF_ASSETS = [
 ];
 
 /* the 12 signals of each asset */
-export const HF_SIGNALS = [
+export const HF_SIGNALS: readonly HfSignal[] = [
   { signal: 'VibX', unit: 'mm/s', description: 'vibration velocity RMS, horizontal', decimals: 3 },
   { signal: 'VibY', unit: 'mm/s', description: 'vibration velocity RMS, vertical', decimals: 3 },
   { signal: 'VibZ', unit: 'mm/s', description: 'vibration velocity RMS, axial', decimals: 3 },
@@ -64,30 +72,30 @@ export const HF_SIGNALS = [
 ];
 
 const FAULT_CYCLE_MS = 2 * 3600000;
-const round = (v, d) => { const f = 10 ** d; return Math.round(v * f) / f; };
+const round = (v: number, d: number): number => { const f = 10 ** d; return Math.round(v * f) / f; };
 
-export function createHfModel({ seed = '20261203', assets = 8, rateHz = 10 } = {}) {
+export function createHfModel({ seed = '20261203', assets = 8, rateHz = 10 }: { seed?: string | number; assets?: number | string; rateHz?: number | string } = {}) {
   const n = Math.max(1, Math.min(HF_ASSETS.length, Math.floor(Number(assets) || 8)));
   const hz = Math.max(1, Math.min(100, Math.floor(Number(rateHz) || 10)));
   const period = Math.round(1000 / hz);
   const S = hashStr(String(seed));
-  const list = HF_ASSETS.slice(0, n).map(a => ({ ...a, key: hashStr(`${seed}/${a.asset}`) }));
-  const tags = list.flatMap(a => HF_SIGNALS.map(s => ({
+  const list = HF_ASSETS.slice(0, n).map((a): KeyedAsset => ({ ...a, key: hashStr(`${seed}/${a.asset}`) }));
+  const tags = list.flatMap(a => HF_SIGNALS.map((s): KeyedTag => ({
     site: HF_SITE, asset: a.asset, tag: `${a.asset}/${s.signal}`, unit: s.unit, signal: s.signal, decimals: s.decimals,
     description: `${a.description}: ${s.description}`, key: hashStr(`${seed}/${a.asset}/${s.signal}`), a
   })));
 
   /* running: 1 or 0 for a minute of an asset (stops of a few minutes, about 10 % of the time); load wanders 55-95 % */
-  const running = (a, minute) => (smooth(a.key ^ 0x51ed27, minute, 7) > -0.62 ? 1 : 0);
-  const load = (a, minute) => 0.75 + 0.2 * smooth(a.key ^ 0x2c1b3c6d, minute, 23);
+  const running = (a: KeyedAsset, minute: number): number => (smooth(a.key ^ 0x51ed27, minute, 7) > -0.62 ? 1 : 0);
+  const load = (a: KeyedAsset, minute: number): number => 0.75 + 0.2 * smooth(a.key ^ 0x2c1b3c6d, minute, 23);
 
-  function value(t, ts) {
+  function value(t: KeyedTag, ts: number): number {
     const a = t.a, i = Math.floor(ts / period), minute = ts / 60000;
     const run = running(a, Math.floor(minute));
     const ld = load(a, minute) * run;
     const fault = a.fault && t.signal !== 'Speed' ? ((ts % FAULT_CYCLE_MS) / FAULT_CYCLE_MS) : 0;   /* 0 → 1 over the cycle */
     const noise = gauss(t.key, i);
-    let v;
+    let v: number;
     switch (t.signal) {
       case 'VibX': case 'VibY': case 'VibZ': {
         const axis = t.signal === 'VibZ' ? 0.6 : t.signal === 'VibY' ? 0.85 : 1;
@@ -117,19 +125,20 @@ export function createHfModel({ seed = '20261203', assets = 8, rateHz = 10 } = {
   }
 
   /* BAD for ~0.3 % of 5-second stretches per tag (sensor dropouts), UNCERTAIN for ~1 % of 30-second stretches */
-  function quality(t, ts) {
+  function quality(t: KeyedTag, ts: number): Quality {
     if (u01(t.key ^ 0x6a09e667 ^ S, Math.floor(ts / 5000)) < 0.003) { return 'BAD'; }
     if (u01(t.key ^ 0xbb67ae85 ^ S, Math.floor(ts / 30000)) < 0.01) { return 'UNCERTAIN'; }
     return 'GOOD';
   }
 
-  function generate(fromMs, toMs) {
-    const rows = [];
+  function generate(fromMs: number, toMs: number): Row[] {
+    const rows: Row[] = [];
     for (let ts = Math.ceil(fromMs / period) * period; ts < toMs; ts += period) {
       for (const t of tags) { rows.push({ ts, site: t.site, asset: t.asset, tag: t.tag, value: value(t, ts), unit: t.unit, quality: quality(t, ts) }); }
     }
     return rows;
   }
 
-  return { seed: String(seed), rateHz: hz, periodMs: period, assets: list.map(a => a.asset), tags: tags.map(({ a, key, ...t }) => t), value: (tag, ts) => value(tags.find(t => t.tag === tag), ts), generate };
+  return { seed: String(seed), rateHz: hz, periodMs: period, assets: list.map(a => a.asset), tags: tags.map(({ a, key, ...t }): HfTag => t), value: (tag: string, ts: number) => value(tags.find(t => t.tag === tag)!, ts), generate };
 }
+export type HfModel = ReturnType<typeof createHfModel>;

@@ -3,7 +3,7 @@
  * The historian's feeder: makes the databases, backfills up to a day (the retention) of 1-minute history (and its
  * events) into InfluxDB, then keeps appending one value per tag per minute. On a restart it fills only the minutes that
  * are missing (like a collector's store-and-forward), so the history has no hole where the feeder was down.
- * src/main.mjs runs it next to the InfluxDB it starts; on its own it feeds any InfluxDB 3.
+ * src/main.ts runs it next to the InfluxDB it starts; on its own it feeds any InfluxDB 3.
  *
  * Environment:
  *   HISTORIAN_URL    http://127.0.0.1:9124     InfluxDB 3 HTTP API
@@ -21,19 +21,28 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createModel, minuteOf, MINUTE } from './model.mjs';
-import { historyLine, eventLine } from './ilp.mjs';
-import { influxdb, ms } from './influxdb.mjs';
-import { ensureSchema, DB } from './schema.mjs';
+import { createModel, minuteOf, MINUTE, type Model } from './model.ts';
+import { historyLine, eventLine } from './ilp.ts';
+import { influxdb, ms, type Influx } from './influxdb.ts';
+import { ensureSchema, DB } from './schema.ts';
+import { decodeCatalog, decodeFeederEnv, type Catalog, type Env } from './schemas.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const CATALOG_FILE = path.resolve(HERE, '..', 'catalog', 'tags.json');
-export const loadCatalog = () => JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8'));
-const log = (...a) => console.log(new Date().toISOString(), ...a);
+export const loadCatalog = (): Catalog => decodeCatalog(JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8')), CATALOG_FILE);
+const log = (...a: unknown[]): void => console.log(new Date().toISOString(), ...a);
+
+export interface FeederStatus {
+  state: string; influxdb: string; database: string; seed: string; tags: number; sites: string[];
+  historyDays: number; ttlHours: number; live: boolean;
+  backfill: { from: string; to: string; rows: number; events: number; at?: string; seconds?: number } | null;
+  lastMinute: string | null; liveRows: number; error: string | null;
+}
 
 /* write minutes [m0, m1) of history and events, a day at a time */
-export async function fill(idb, model, m0, m1, { source = 'seed', batch = 25000, onDay } = {}) {
-  let rows = 0, events = 0, buf = [];
+export async function fill(idb: Pick<Influx, 'write'>, model: Pick<Model, 'generate'>, m0: number, m1: number,
+  { source = 'seed', batch = 25000, onDay }: { source?: string; batch?: number; onDay?: (b: number, rows: number, events: number) => void } = {}): Promise<{ rows: number; events: number }> {
+  let rows = 0, events = 0, buf: string[] = [];
   const flush = async () => { if (buf.length) { await idb.write(DB, buf); buf = []; } };
   for (let a = m0; a < m1; a += 1440) {
     const b = Math.min(m1, a + 1440);
@@ -48,39 +57,34 @@ export async function fill(idb, model, m0, m1, { source = 'seed', batch = 25000,
 }
 
 /* the newest minute the feeder wrote (rows written by Fuuz or anyone else do not count) */
-export async function lastFed(idb) {
+export async function lastFed(idb: Pick<Influx, 'query'>): Promise<number | null> {
   let r;
   try { r = await idb.query(DB, "SELECT max(time) AS last FROM tag_history WHERE source IN ('seed', 'live')"); } catch (e) {
-    if (/not found/i.test(e.message)) { return null; }   /* a new database: no table yet */
+    if (/not found/i.test((e as Error).message)) { return null; }   /* a new database: no table yet */
     throw e;
   }
-  return r[0]?.last ? minuteOf(ms(r[0].last)) : null;
+  const last = r[0]?.['last'];
+  return last ? minuteOf(ms(String(last))) : null;
 }
 
-export async function run(env = process.env) {
-  const cfg = {
-    url: env.HISTORIAN_URL || 'http://127.0.0.1:9124', token: env.HISTORIAN_TOKEN || '',
-    days: Number(env.HISTORY_DAYS || 28), end: env.HISTORY_END || '', seed: env.SEED || '20261203',
-    ttlHours: Math.max(0, Math.floor(Number(env.HISTORY_TTL_HOURS ?? 24))),
-    reset: env.RESET === '1', port: env.STATUS_PORT ? Number(env.STATUS_PORT) : null, batch: Number(env.BATCH_LINES || 25000)
-  };
-  cfg.live = env.LIVE ? env.LIVE === '1' : !cfg.end;
+export async function run(env: Env = process.env) {
+  const cfg = decodeFeederEnv(env);
   const catalog = loadCatalog();
   const model = createModel({ catalog, seed: cfg.seed });
   const idb = influxdb(cfg);
-  const status = { state: 'starting', influxdb: cfg.url, database: DB, seed: cfg.seed, tags: catalog.tags.length, sites: catalog.sites.map(s => s.site),
+  const status: FeederStatus = { state: 'starting', influxdb: cfg.url, database: DB, seed: cfg.seed, tags: catalog.tags.length, sites: catalog.sites.map(s => s.site),
     historyDays: cfg.days, ttlHours: cfg.ttlHours, live: cfg.live, backfill: null, lastMinute: null, liveRows: 0, error: null };
 
   const server = cfg.port === null ? null : http.createServer((req, res) => {
     let u;   /* a malformed request line answers 400 and must not end the process */
-    try { u = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
-    const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body, null, 1)); };
+    try { u = new URL(String(req.url), 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
+    const send = (code: number, body: unknown) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body, null, 1)); };
     if (u.pathname === '/health') { return send(status.state === 'ready' ? 200 : 503, { state: status.state }); }
     if (u.pathname === '/status' || u.pathname === '/') { return send(200, status); }
     if (u.pathname === '/catalog') { return send(200, catalog); }
     send(404, { error: 'not found' });
   });
-  server?.listen(cfg.port, () => log(`status on :${cfg.port}`));
+  server?.listen(cfg.port as number, () => log(`status on :${cfg.port}`));
 
   while (!(await idb.ping())) { status.state = 'waiting for InfluxDB'; await new Promise(r => setTimeout(r, 1000)); }
   await ensureSchema(idb, catalog, { reset: cfg.reset, ttlHours: cfg.ttlHours });
@@ -94,9 +98,10 @@ export async function run(env = process.env) {
     const t0 = Date.now();
     status.backfill = { from: new Date(start * MINUTE).toISOString(), to: new Date(end * MINUTE).toISOString(), rows: 0, events: 0 };
     log(`backfill ${status.backfill.from} .. ${status.backfill.to}`);
-    const r = await fill(idb, model, start, end, { batch: cfg.batch, onDay: (b, rows, events) => Object.assign(status.backfill, { at: new Date(b * MINUTE).toISOString(), rows, events }) });
-    Object.assign(status.backfill, r, { seconds: Math.round((Date.now() - t0) / 1000) });
-    log(`backfill done: ${r.rows} rows, ${r.events} events in ${status.backfill.seconds} s`);
+    const backfill = status.backfill;
+    const r = await fill(idb, model, start, end, { batch: cfg.batch, onDay: (b, rows, events) => Object.assign(backfill, { at: new Date(b * MINUTE).toISOString(), rows, events }) });
+    Object.assign(backfill, r, { seconds: Math.round((Date.now() - t0) / 1000) });
+    log(`backfill done: ${r.rows} rows, ${r.events} events in ${backfill.seconds} s`);
   } else {
     log('history is up to date');
   }
@@ -105,7 +110,7 @@ export async function run(env = process.env) {
 
   if (cfg.live) {
     let next = Math.max(start, end);
-    const tick = async () => {
+    const tick = async (): Promise<void> => {
       const now = minuteOf(Date.now());
       if (now >= next) {
         try {
@@ -114,11 +119,11 @@ export async function run(env = process.env) {
           next = now + 1;
           status.lastMinute = new Date(now * MINUTE).toISOString();
           status.error = null;
-        } catch (e) { status.error = e.message; log('live write failed:', e.message); }
+        } catch (e) { status.error = (e as Error).message; log('live write failed:', (e as Error).message); }
       }
       setTimeout(tick, (60 - new Date().getSeconds()) * 1000 + 1500);
     };
-    tick();
+    void tick();
   }
   return { server, status };
 }

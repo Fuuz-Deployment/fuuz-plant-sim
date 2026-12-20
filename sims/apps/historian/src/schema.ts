@@ -5,7 +5,7 @@
  *   database historian          tag_history  one row per tag per sample: the long ("narrow") layout most historians export
  *                               events       alarms, unplanned stops and communication losses, each as a transition row
  *   database historian_catalog  tags         the tag catalog: what each tag is, its unit, range, alarm limits and where it comes from
- *   database historian_raw      tag_raw      the 10 Hz edge data (src/hf-feeder.mjs)
+ *   database historian_raw      tag_raw      the 10 Hz edge data (src/hf-feeder.ts)
  *
  * The time column is InfluxDB's `time`. InfluxDB keeps one row per table, tag set and time: writing the same
  * (time, site, asset, tag) of tag_history again replaces the value instead of duplicating it, so the backfill can be
@@ -16,25 +16,35 @@
  * historian_raw keeps HF_TTL_HOURS (default 4), historian_catalog keeps everything (the catalog is written at one
  * fixed time, so re-writing it replaces it).
  */
-import { line } from './ilp.mjs';
+import { line, type FieldValue, type TagValue } from './ilp.ts';
+import type { Influx } from './influxdb.ts';
+import type { Catalog } from './schemas.ts';
 
 export const DB = 'historian';
 export const CATALOG_DB = 'historian_catalog';
 export const RAW_DB = 'historian_raw';
 
 /* tag (identity) and field columns of each table, in the order the docs show them */
-export const LAYOUT = {
+export interface TableLayout { db: string; tags: readonly string[]; fields: readonly string[] }
+export const LAYOUT: Readonly<Record<'tag_history' | 'events' | 'tags' | 'tag_raw', TableLayout>> = {
   tag_history: { db: DB, tags: ['site', 'asset', 'tag'], fields: ['value', 'unit', 'quality', 'source'] },
   events: { db: DB, tags: ['site', 'asset', 'tag', 'kind', 'state'], fields: ['code', 'severity', 'message', 'value', 'source'] },
   tags: { db: CATALOG_DB, tags: ['site', 'asset', 'tag'], fields: ['unit', 'description', 'data_type', 'decimals', 'range_lo', 'range_hi', 'alarm_lo', 'alarm_hi', 'source_app', 'source_protocol', 'source_endpoint', 'source_address'] },
   tag_raw: { db: RAW_DB, tags: ['site', 'asset', 'tag'], fields: ['value', 'unit', 'quality'] }
 };
-export const TTL_TABLES = ['tag_history', 'events'];
+export const TTL_TABLES: readonly string[] = ['tag_history', 'events'];
 /* the catalog's one timestamp */
 export const CATALOG_TS = Date.parse('2026-01-01T00:00:00Z');
 
+/* a row of the tags table */
+export type TagRow = {
+  site: string; asset: string; tag: string; unit: string; description: string; data_type: string; decimals: number;
+  range_lo: number | null; range_hi: number | null; alarm_lo: number | null; alarm_hi: number | null;
+  source_app: string; source_protocol: string; source_endpoint: string; source_address: string;
+};
+
 /* the tags table's rows, from catalog/tags.json */
-export function tagRows(catalog) {
+export function tagRows(catalog: Pick<Catalog, 'tags'>): TagRow[] {
   return catalog.tags.map(t => {
     const lo = t.alarms.filter(a => a.type.startsWith('lo')).map(a => a.limit);
     const hi = t.alarms.filter(a => a.type.startsWith('hi')).map(a => a.limit);
@@ -48,14 +58,15 @@ export function tagRows(catalog) {
 }
 
 /* ... as line protocol: decimals an integer, ranges and limits floats (a number without "i" is a float, 110 too) */
-export function tagLines(catalog) {
+export function tagLines(catalog: Pick<Catalog, 'tags'>): string[] {
   const L = LAYOUT.tags;
-  return tagRows(catalog).map(r => line('tags', Object.fromEntries(L.tags.map(k => [k, r[k]])),
-    Object.fromEntries(L.fields.map(k => [k, k === 'decimals' ? { int: r[k] } : r[k]])), CATALOG_TS));
+  return tagRows(catalog).map((row: Readonly<Record<string, string | number | null>>) => line('tags', Object.fromEntries(L.tags.map((k): [string, TagValue] => [k, row[k]])),
+    Object.fromEntries(L.fields.map((k): [string, FieldValue] => [k, k === 'decimals' ? { int: Number(row[k]) } : row[k]])), CATALOG_TS));
 }
 
 /* the databases with their retention, and the tag catalog; reset deletes the history first */
-export async function ensureSchema(idb, catalog, { reset = false, ttlHours = 24 } = {}) {
+export async function ensureSchema(idb: Pick<Influx, 'dropDatabase' | 'ensureDatabase' | 'write'>, catalog: Pick<Catalog, 'tags'>,
+  { reset = false, ttlHours = 24 }: { reset?: boolean; ttlHours?: number } = {}): Promise<void> {
   if (reset) { await idb.dropDatabase(DB); }
   await idb.ensureDatabase(DB, ttlHours);
   await idb.ensureDatabase(CATALOG_DB, 0);

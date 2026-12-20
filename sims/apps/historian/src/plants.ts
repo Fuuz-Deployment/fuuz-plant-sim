@@ -8,17 +8,47 @@
  * starts at 06:00 starts at 11:00 UTC all year.
  */
 
+/* an asset state: IDLE, RUN, DOWN (an unplanned stop), BREAK, CIP, CHANGEOVER */
+export type AssetState = string;
+/* a window of a schedule: from-to local time (HH:MM) on its days (0 Sunday … 6 Saturday; every day when absent) */
+export interface ScheduleWindow { from: string; to: string; state: AssetState; days?: number[] }
+export interface Schedule {
+  base: AssetState;
+  windows: ScheduleWindow[];
+  stops?: { perDay: number; min: number; max: number };
+  alarmsWhen?: AssetState[];
+}
+/* every `every` days (offset = day index mod every), at a local time, for some minutes */
+export interface Recurring { every: number; offset: number; at: string; minutes: number }
+export interface Excursion extends Recurring { to: number }
+export interface Gap extends Recurring { asset: string }
+export interface Site { site: string; app: string; preset: string; protocol: string; endpoint: string; title: string }
+
+/* [mean, sigma] */
+export type Level = [number, number];
+interface SpecCommon { min?: number; max?: number; excursions?: Excursion[]; uncertain?: Recurring[] }
+export interface AnalogSpec extends SpecCommon {
+  kind: 'analog'; run: Level; idle?: Level; states?: Record<AssetState, Level>; tau?: number;
+  daily?: { amp: number; peak: number }; jitter?: number;
+}
+export interface ProfileSpec extends SpecCommon {
+  kind: 'profile'; cycle: number; offset: number; points: [number, number][]; noise: number; gate?: boolean; idle?: Level;
+}
+export interface LevelSpec extends SpecCommon { kind: 'level'; period: number; low: number; high: number; noise: number }
+export interface StateSpec extends SpecCommon { kind: 'state'; codes: Record<AssetState, number> }
+export type TagSpec = AnalogSpec | ProfileSpec | LevelSpec | StateSpec;
+
 export const TZ_OFFSET_MIN = -300;
 export const TZ_LABEL = 'UTC-5 (US Eastern standard time, no DST)';
 
-export const SITES = [
+export const SITES: Site[] = [
   { site: 'BARDSTOWN', app: 'modbus-distillery', preset: 'acme-bardstown', protocol: 'Modbus TCP', endpoint: 'localhost:5593', title: 'ACME Distilling, Bardstown KY (bourbon distillery)' },
   { site: 'DETROIT', app: 'opcua-food-plant', preset: 'dairy-plant', protocol: 'OPC UA', endpoint: 'opc.tcp://localhost:4841', title: 'Dairy plant, Detroit MI (fluid milk)' },
   { site: 'SPARTANBURG', app: 'mqtt-auto-plant', preset: 'acme-spartanburg', protocol: 'MQTT (UNS JSON / Sparkplug B)', endpoint: 'localhost:1883', title: 'ACME Motors, Spartanburg SC (vehicle assembly)' }
 ];
 
 const WEEKDAYS = [1, 2, 3, 4, 5];
-const w = (from, to, state, days) => ({ from, to, state, ...(days ? { days } : {}) });
+const w = (from: string, to: string, state: AssetState, days?: number[]): ScheduleWindow => ({ from, to, state, ...(days ? { days } : {}) });
 
 /*
  * Asset schedules. state = base; each window (in order, later wins) sets its state on its days (0 Sunday … 6 Saturday,
@@ -33,7 +63,7 @@ const FILLER_SHIFTS = [w('06:00', '22:00', 'RUN', [1, 2, 3, 4, 5, 6]), w('10:00'
   w('22:30', '23:30', 'CIP', [1, 2, 3, 4, 5, 6])];
 const HTST_DAY = [w('02:00', '04:00', 'CIP')];
 
-export const SCHEDULES = {
+export const SCHEDULES: Readonly<Record<string, Schedule>> = {
   'BARDSTOWN/Cooker': { base: 'IDLE', windows: [w('00:00', '24:00', 'RUN', WEEKDAYS)] },
   'BARDSTOWN/BeerStill': { base: 'IDLE', windows: STILL_WEEK, stops: { perDay: 0.4, min: 20, max: 90 }, alarmsWhen: ['RUN'] },
   'BARDSTOWN/Doubler': { base: 'IDLE', windows: STILL_WEEK, stops: { perDay: 0.3, min: 15, max: 60 } },
@@ -51,10 +81,10 @@ export const SCHEDULES = {
   'SPARTANBURG/ED-OVEN': { base: 'RUN', windows: [w('00:00', '24:00', 'IDLE', [0, 6])], alarmsWhen: ['RUN'] }
 };
 /* every other asset runs around the clock */
-export const ALWAYS = { base: 'RUN', windows: [] };
+export const ALWAYS: Schedule = { base: 'RUN', windows: [] };
 
 /* why an unplanned stop happened, by site (the downtime events pick one per stop) */
-export const STOP_REASONS = {
+export const STOP_REASONS: Readonly<Record<string, string[]>> = {
   BARDSTOWN: ['Steam supply low', 'Pump trip', 'Operator stop', 'Bottle jam', 'Label feed fault'],
   DETROIT: ['Flow diversion', 'Bottle jam', 'Cap feed empty', 'Low product', 'Operator stop'],
   SPARTANBURG: ['Die fault', 'Robot fault', 'Starved', 'Blocked', 'Andon stop', 'Material shortage']
@@ -72,10 +102,10 @@ export const STOP_REASONS = {
  * excursions: every N days (offset = day index mod N), at local time, for minutes, the value moves `to` a value
  *            (ramping in and out) — the alarm excursions. uncertain: windows where quality is UNCERTAIN.
  */
-const FV_TEMP = [[0, 26], [120, 25], [1320, 32], [3600, 32.4], [4320, 30], [4330, 22], [4680, 22]];
-const FV = n => ({ kind: 'profile', cycle: 4680, offset: 360 + (n - 1) * 1560, points: FV_TEMP, noise: 0.25 });
+const FV_TEMP: [number, number][] = [[0, 26], [120, 25], [1320, 32], [3600, 32.4], [4320, 30], [4330, 22], [4680, 22]];
+const FV = (n: number): ProfileSpec => ({ kind: 'profile', cycle: 4680, offset: 360 + (n - 1) * 1560, points: FV_TEMP, noise: 0.25 });
 
-export const TAGS = {
+export const TAGS: Readonly<Record<string, Readonly<Record<string, TagSpec>>>> = {
   BARDSTOWN: {
     COOK_MashTemp: { kind: 'profile', cycle: 480, offset: 360, gate: true, idle: [36, 1.5],
       points: [[0, 40], [20, 66], [50, 99], [110, 99], [130, 77], [150, 77], [170, 64], [200, 64], [230, 45], [480, 38]], noise: 0.3,
@@ -135,7 +165,7 @@ export const TAGS = {
 };
 
 /* communication losses: no rows for the asset's tags (one BAD row marks the start), with comm events */
-export const GAPS = {
+export const GAPS: Readonly<Record<string, Gap[]>> = {
   BARDSTOWN: [{ asset: 'Warehouse', every: 10, offset: 4, at: '02:00', minutes: 360 }],
   DETROIT: [{ asset: 'COLD01', every: 14, offset: 9, at: '01:00', minutes: 180 }],
   SPARTANBURG: [{ asset: 'BOOTH-BC', every: 12, offset: 6, at: '22:00', minutes: 240 }]

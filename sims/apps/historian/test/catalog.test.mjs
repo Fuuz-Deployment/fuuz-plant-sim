@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { APPS, CATALOG_FILE, catalogText } from '../tools/make-catalog.mjs';
-import { SITES, TAGS } from '../src/plants.mjs';
-import { tagLines, CATALOG_TS } from '../src/schema.mjs';
+import { SITES, TAGS } from '../src/plants.ts';
+import { tagLines, CATALOG_TS } from '../src/schema.ts';
 import { parseIlp } from './lp.mjs';
 import { catalog } from './lib.mjs';
 

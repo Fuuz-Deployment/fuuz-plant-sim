@@ -6,10 +6,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flowSuite } from './flows.mjs';
 import { influxBackend, influxServer, influxWanted } from './lib.mjs';
-import { run as runFeeder, lastFed } from '../src/feeder.mjs';
-import { runHf, lastRaw } from '../src/hf-feeder.mjs';
-import { minuteOf } from '../src/model.mjs';
-import { DB, RAW_DB } from '../src/schema.mjs';
+import { run as runFeeder, lastFed } from '../src/feeder.ts';
+import { runHf, lastRaw } from '../src/hf-feeder.ts';
+import { minuteOf } from '../src/model.ts';
+import { DB, RAW_DB } from '../src/schema.ts';
 
 const skip = influxWanted() ? false : 'set HISTORIAN_E2E=1 (starts InfluxDB 3 Core) or HISTORIAN_TEST_URL';
 

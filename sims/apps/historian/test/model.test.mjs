@@ -4,8 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createModel, minuteOf } from '../src/model.mjs';
-import { line, historyLine, eventLine } from '../src/ilp.mjs';
+import { createModel, minuteOf } from '../src/model.ts';
+import { line, historyLine, eventLine } from '../src/ilp.ts';
 import { parseIlp } from './lp.mjs';
 import { model, catalog, M0, M1 } from './lib.mjs';
 

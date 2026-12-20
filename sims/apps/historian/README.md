@@ -40,7 +40,7 @@ For development, demos and training, not for production use.
 ## The simulator's source
 
 This repo is also the simulator itself: the source and tests. See [SIMULATOR.md](SIMULATOR.md) for the historian,
-its data and how to run it from source (`npm ci`, then `npm start`, Node 22 or later). A `vX.Y.Z` tag (matching
+its data and how to run it from source (`npm ci`, then `npm start`, Node 22.18 or later: it runs the TypeScript in `src/` directly). A `vX.Y.Z` tag (matching
 `package.json`) runs the tests and publishes the release that the Factory Simulation Suite installs once Fuuz approves
 the version on the marketplace. It is built on the
 [Factory Simulation Suite SDK](https://github.com/Fuuz-Deployment/factory-sim-sdk).

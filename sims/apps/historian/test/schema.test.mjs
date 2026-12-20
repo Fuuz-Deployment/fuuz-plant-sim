@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAYOUT, TTL_TABLES, DB, CATALOG_DB, RAW_DB, ensureSchema } from '../src/schema.mjs';
-import { iso, ms } from '../src/influxdb.mjs';
+import { LAYOUT, TTL_TABLES, DB, CATALOG_DB, RAW_DB, ensureSchema } from '../src/schema.ts';
+import { iso, ms } from '../src/influxdb.ts';
 
 test('tables, databases and the columns Fuuz reads: identity columns are tags, the rest fields', () => {
   assert.deepEqual(TTL_TABLES, ['tag_history', 'events']);

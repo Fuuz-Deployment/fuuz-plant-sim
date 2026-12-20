@@ -14,27 +14,30 @@
  * the Fuuz gateway reaches is the historian's Node process, as with every other simulator. influxdb3 never listens
  * beyond loopback, so a firewall that lets Node in needs no rule for an influxdb3 program in each data folder (Windows'
  * blocks a program it was never asked about: every connection from a Docker engine in WSL). A guard process
- * (src/guard.mjs) stops it if the historian is killed without a chance to clean up, and a pid file lets the next start
+ * (src/guard.ts) stops it if the historian is killed without a chance to clean up, and a pid file lets the next start
  * stop one that was left behind.
  */
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import net from 'node:net';
+import net, { type AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { decodeRelease, decodeServerEnv, type Env, type Release } from './schemas.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const RELEASE = JSON.parse(fs.readFileSync(path.join(HERE, 'influxdb-release.json'), 'utf8'));
-export const hostKey = (platform = process.platform, arch = process.arch) => `${platform}-${arch}`;
+const RELEASE_FILE = path.join(HERE, 'influxdb-release.json');
+export const RELEASE: Release = decodeRelease(JSON.parse(fs.readFileSync(RELEASE_FILE, 'utf8')), RELEASE_FILE);
+export const hostKey = (platform: string = process.platform, arch: string = process.arch): string => `${platform}-${arch}`;
 const EXE = process.platform === 'win32' ? 'influxdb3.exe' : 'influxdb3';
+type Log = (m: string) => void;
 
-export const sha256File = file => new Promise((resolve, reject) => {
+export const sha256File = (file: string): Promise<string> => new Promise((resolve, reject) => {
   const h = crypto.createHash('sha256');
   fs.createReadStream(file).on('error', reject).on('data', d => h.update(d)).on('end', () => resolve(h.digest('hex')));
 });
 
-function findExe(dir) {
+function findExe(dir: string): string | null {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isFile() && e.name === EXE) { return p; }
@@ -45,16 +48,18 @@ function findExe(dir) {
   return null;
 }
 
-function untar(archive, dir) {
+function untar(archive: string, dir: string): void {
   const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
   execFileSync(tar, [archive.endsWith('.zip') ? '-xf' : '-xzf', archive, '-C', dir], { stdio: ['ignore', 'ignore', 'pipe'] });
 }
 
 /* the influxdb3 program: given, already verified, or downloaded, checked and unpacked now */
-export async function locateInfluxdb({ dataDir, env = process.env, log = () => {}, release = RELEASE, key = hostKey() } = {}) {
-  if (env.HISTORIAN_INFLUXDB) {
-    if (!fs.existsSync(env.HISTORIAN_INFLUXDB)) { throw new Error(`HISTORIAN_INFLUXDB: no file ${env.HISTORIAN_INFLUXDB}`); }
-    return env.HISTORIAN_INFLUXDB;
+export async function locateInfluxdb({ dataDir, env = process.env, log = () => {}, release = RELEASE, key = hostKey() }:
+  { dataDir: string; env?: Env; log?: Log; release?: Release; key?: string }): Promise<string> {
+  const { exe: given } = decodeServerEnv(env);
+  if (given) {
+    if (!fs.existsSync(given)) { throw new Error(`HISTORIAN_INFLUXDB: no file ${given}`); }
+    return given;
   }
   const build = release.builds[key];
   if (!build) {
@@ -74,10 +79,12 @@ export async function locateInfluxdb({ dataDir, env = process.env, log = () => {
   const r = await fetch(build.url);
   if (!r.ok) { throw new Error(`download ${build.url}: HTTP ${r.status}`); }
   const tmp = archive + '.part';
-  await new Promise((resolve, reject) => {
+  const body = r.body;
+  if (!body) { throw new Error(`download ${build.url}: no body`); }
+  await new Promise<void>((resolve, reject) => {
     const out = fs.createWriteStream(tmp);
     out.on('error', reject).on('finish', resolve);
-    (async () => { for await (const chunk of r.body) { if (!out.write(chunk)) { await new Promise(res => out.once('drain', res)); } } out.end(); })().catch(reject);
+    (async () => { for await (const chunk of body) { if (!out.write(chunk)) { await new Promise<void>(res => out.once('drain', () => res())); } } out.end(); })().catch(reject);
   });
   const got = await sha256File(tmp);
   if (got !== build.sha256) { fs.rmSync(tmp, { force: true }); throw new Error(`${path.basename(archive)}: SHA-256 ${got}, expected ${build.sha256}; not used`); }
@@ -92,11 +99,11 @@ export async function locateInfluxdb({ dataDir, env = process.env, log = () => {
   return exe;
 }
 
-const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; } };
 
 /* stop an influxdb3 a killed historian left behind (its pid file names it and it still runs from our folder) */
-function stopLeftover(pidFile, exe, log) {
-  let pid;
+function stopLeftover(pidFile: string, exe: string, log: Log): void {
+  let pid: number;
   try { pid = Number(fs.readFileSync(pidFile, 'utf8').trim()); } catch { return; }
   if (!pid || !alive(pid)) { return; }
   let same = true;
@@ -109,7 +116,14 @@ function stopLeftover(pidFile, exe, log) {
 }
 
 /* binDir: where the program is kept (default dataDir; the tests share one between runs) */
-export async function startInfluxdb({ dataDir, binDir = dataDir, port = 9124, bind = '0.0.0.0', env = process.env, log = () => {} } = {}) {
+export interface InfluxdbServer {
+  url: string; pid: number | undefined; port: number; innerPort: number; exe: string; version: string; child: ChildProcess; tail: string[];
+  stop: () => void; exited: () => { code: number | null; signal: NodeJS.Signals | null } | null;
+}
+
+export async function startInfluxdb({ dataDir, binDir = dataDir, port = 9124, bind = '0.0.0.0', env = process.env, log = () => {} }:
+  { dataDir: string; binDir?: string; port?: number; bind?: string; env?: Env; log?: Log }): Promise<InfluxdbServer> {
+  const scfg = decodeServerEnv(env);
   fs.mkdirSync(dataDir, { recursive: true });
   fs.mkdirSync(binDir, { recursive: true });
   const exe = await locateInfluxdb({ dataDir: binDir, env, log });
@@ -121,40 +135,40 @@ export async function startInfluxdb({ dataDir, binDir = dataDir, port = 9124, bi
     /* a write answers once it is in the WAL: 100 ms (InfluxData's advice for local disks) instead of 1 s per POST */
     '--wal-flush-interval', '100ms',
     /* the default (432 files, about 72 hours) is too few for HISTORY_TTL_HOURS 0 with 28 days of backfill */
-    '--query-file-limit', String(Number(env.HISTORIAN_QUERY_FILE_LIMIT) || 20000),
-    '--log-filter', env.HISTORIAN_INFLUXDB_LOG || 'warn'];
+    '--query-file-limit', String(scfg.queryFileLimit),
+    '--log-filter', scfg.logFilter];
   const child = spawn(exe, args, { cwd: path.dirname(exe), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-  const tail = [];
-  const keep = d => { for (const l of String(d).split(/\r?\n/)) { if (l.trim()) { tail.push(l); if (tail.length > 50) { tail.shift(); } } } };
+  const tail: string[] = [];
+  const keep = (d: unknown): void => { for (const l of String(d).split(/\r?\n/)) { if (l.trim()) { tail.push(l); if (tail.length > 50) { tail.shift(); } } } };
   child.stdout.on('data', keep); child.stderr.on('data', keep);
-  await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
+  await new Promise<void>((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
   fs.writeFileSync(pidFile, String(child.pid));
   /* the guard stops influxdb3 if this process dies without running its exit handlers (killed) */
-  const guard = spawn(process.execPath, [path.join(HERE, 'guard.mjs'), String(process.pid), String(child.pid)], { stdio: 'ignore', detached: true, windowsHide: true });
+  const guard = spawn(process.execPath, [path.join(HERE, 'guard.ts'), String(process.pid), String(child.pid)], { stdio: 'ignore', detached: true, windowsHide: true });
   guard.unref();
-  let exited = null;
+  let exited: { code: number | null; signal: NodeJS.Signals | null } | null = null;
   child.once('exit', (code, signal) => { exited = { code, signal }; });
-  let fwd;
-  try { fwd = await forward({ port, bind, to: inner }); } catch (e) { try { child.kill('SIGKILL'); } catch { /* gone */ } try { process.kill(guard.pid); } catch { /* gone */ } throw e; }
+  let fwd: { port: number; close: () => void };
+  try { fwd = await forward({ port, bind, to: inner }); } catch (e) { try { child.kill('SIGKILL'); } catch { /* gone */ } try { process.kill(guard.pid as number); } catch { /* gone */ } throw e; }
   const stop = () => {
     fwd.close();
     if (exited === null) { try { child.kill('SIGKILL'); } catch { /* gone */ } }
-    try { process.kill(guard.pid); } catch { /* gone */ }
+    try { process.kill(guard.pid as number); } catch { /* gone */ }
     try { fs.rmSync(pidFile, { force: true }); } catch { /* ignore */ }
   };
   return { url: `http://127.0.0.1:${inner}`, pid: child.pid, port, innerPort: inner, exe, version: RELEASE.version, child, tail, stop, exited: () => exited };
 }
 
 /* a free TCP port on loopback, for influxdb3's own listener */
-export function freeLoopbackPort() {
+export function freeLoopbackPort(): Promise<number> {
   return new Promise((resolve, reject) => {
-    const s = net.createServer().once('error', reject).listen({ port: 0, host: '127.0.0.1', exclusive: true }, () => { const { port } = s.address(); s.close(() => resolve(port)); });
+    const s = net.createServer().once('error', reject).listen({ port: 0, host: '127.0.0.1', exclusive: true }, () => { const { port } = s.address() as AddressInfo; s.close(() => resolve(port)); });
   });
 }
 
 /* bind:port -> 127.0.0.1:to, byte for byte (HTTP keep-alive and streaming answers included); close() ends every connection */
-export function forward({ port, bind = '0.0.0.0', to }) {
-  const conns = new Set();
+export function forward({ port, bind = '0.0.0.0', to }: { port: number; bind?: string; to: number }): Promise<{ port: number; close: () => void }> {
+  const conns = new Set<net.Socket>();
   const server = net.createServer(client => {
     const up = net.connect({ host: '127.0.0.1', port: to });
     conns.add(client); conns.add(up);
@@ -166,7 +180,7 @@ export function forward({ port, bind = '0.0.0.0', to }) {
     server.once('error', reject);
     server.listen({ port, host: bind, exclusive: true }, () => {
       server.off('error', reject);
-      resolve({ port: server.address().port, close: () => { server.close(); for (const c of conns) { c.destroy(); } conns.clear(); } });
+      resolve({ port: (server.address() as AddressInfo).port, close: () => { server.close(); for (const c of conns) { c.destroy(); } conns.clear(); } });
     });
   });
 }

@@ -1,17 +1,17 @@
 {
   "name": "@fuuz-sims/historian",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "An on-premise plant historian (InfluxDB 3 Core) pre-filled with a day of 1-minute history from the distillery, dairy and auto plant simulators, plus feeders that keep appending, and the InfluxDB flows of its Fuuz package (HTTP Client device + System flows) to read history from it and write values into it.",
   "type": "module",
-  "main": "src/main.mjs",
+  "main": "src/main.ts",
   "license": "Apache-2.0",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "catalog": "node tools/make-catalog.mjs",
-    "start": "node src/main.mjs",
+    "start": "node src/main.ts",
     "test": "node --test --test-reporter=spec \"test/*.test.mjs\"",
     "test:e2e": "node -e \"process.env.HISTORIAN_E2E='1'; require('node:child_process').execFileSync(process.execPath, ['--test', '--test-reporter=spec', 'test/influxdb.e2e.test.mjs'], { stdio: 'inherit', env: process.env })\""
   },

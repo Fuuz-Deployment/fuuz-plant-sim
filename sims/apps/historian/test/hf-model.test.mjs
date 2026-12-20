@@ -1,10 +1,10 @@
 /*
- * The high-rate model (src/hf-model.mjs) and the high-rate feeder's line protocol and table.
+ * The high-rate model (src/hf-model.ts) and the high-rate feeder's line protocol and table.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHfModel, HF_ASSETS, HF_SIGNALS } from '../src/hf-model.mjs';
-import { rawLine } from '../src/hf-feeder.mjs';
+import { createHfModel, HF_ASSETS, HF_SIGNALS } from '../src/hf-model.ts';
+import { rawLine } from '../src/hf-feeder.ts';
 import { parseIlp } from './lp.mjs';
 
 const m = createHfModel({ seed: '20261203' });

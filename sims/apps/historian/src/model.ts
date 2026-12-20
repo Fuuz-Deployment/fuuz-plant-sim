@@ -9,29 +9,50 @@
  * rows:   { ts (epoch ms), site, asset, tag, value, unit, quality: GOOD | UNCERTAIN | BAD }
  * events: { ts, site, asset, tag, kind: alarm | downtime | comm, state, severity, code, message, value }
  */
-import { hashStr, u01, gauss, wander } from './noise.mjs';
-import { TZ_OFFSET_MIN, SCHEDULES, ALWAYS, TAGS, GAPS, STOP_REASONS } from './plants.mjs';
+import { hashStr, u01, gauss, wander } from './noise.ts';
+import { TZ_OFFSET_MIN, SCHEDULES, ALWAYS, TAGS, GAPS, STOP_REASONS } from './plants.ts';
+import type { AnalogSpec, AssetState, Gap, Level, Recurring, Schedule, TagSpec } from './plants.ts';
+import type { Catalog, CatalogAlarm, CatalogTag } from './schemas.ts';
+
+export type Quality = 'GOOD' | 'UNCERTAIN' | 'BAD';
+/* a row of tag_history (and, with the 10 Hz model, of tag_raw) */
+export interface Row { ts: number; site: string; asset: string; tag: string; value: number; unit: string; quality: Quality }
+/* a row of events */
+export interface HistEvent {
+  ts: number; site: string; asset: string; tag: string | null; kind: 'alarm' | 'downtime' | 'comm'; state: string;
+  severity: number; code: string; message: string; value: number | null;
+}
+interface Stop { a: number; b: number; reason: string; day: number }
+interface AssetModel {
+  key: string; site: string; asset: string; sched: Schedule; k: number;
+  windows: { from: string; to: string; state: AssetState; days?: number[]; a: number; b: number }[];
+  gaps: Gap[];
+}
+interface StateAt { state: AssetState; stop?: Stop }
+export type ModelTag = CatalogTag & {
+  spec: TagSpec; A: AssetModel; k1: number; k2: number; K: number; weights: number[]; wsum: number; decimals: number;
+};
 
 export const MINUTE = 60000;
 const ALARM_LOOKBACK = 240;
-const hm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
-const localOf = m => m + TZ_OFFSET_MIN;
-const dayOf = m => Math.floor(localOf(m) / 1440);
-const weekday = day => ((day + 4) % 7 + 7) % 7; /* local day 0 = Thursday 1970-01-01 */
-const mod = (a, n) => ((a % n) + n) % n;
+const hm = (s: string): number => { const [h = NaN, m = NaN] = s.split(':').map(Number); return h * 60 + m; };
+const localOf = (m: number): number => m + TZ_OFFSET_MIN;
+const weekday = (day: number): number => ((day + 4) % 7 + 7) % 7; /* local day 0 = Thursday 1970-01-01 */
+const mod = (a: number, n: number): number => ((a % n) + n) % n;
 
-function interp(points, x) {
+function interp(points: readonly [number, number][], x: number): number {
   for (let i = 1; i < points.length; i++) {
-    if (x <= points[i][0]) {
-      const [x0, y0] = points[i - 1], [x1, y1] = points[i];
+    const [x1, y1] = points[i]!;
+    if (x <= x1) {
+      const [x0, y0] = points[i - 1]!;
       return x1 === x0 ? y1 : y0 + (y1 - y0) * (x - x0) / (x1 - x0);
     }
   }
-  return points[points.length - 1][1];
+  return points[points.length - 1]![1];
 }
 
 /* windows that recur every `every` days (offset = day mod every) at a local time, for some minutes: is m inside one? */
-function inRecurring(list, m) {
+function inRecurring<E extends Recurring>(list: readonly E[] | undefined, m: number): { e: E; t: number } | null {
   if (!list) { return null; }
   const local = localOf(m);
   const d = Math.floor(local / 1440);
@@ -45,10 +66,10 @@ function inRecurring(list, m) {
   return null;
 }
 
-export function createModel({ catalog, seed = '20261203' }) {
+export function createModel({ catalog, seed = '20261203' }: { catalog: Pick<Catalog, 'tags'>; seed?: string | number }) {
   const S = String(seed);
-  const assets = new Map();
-  const tags = catalog.tags.map(t => {
+  const assets = new Map<string, AssetModel>();
+  const tags = catalog.tags.map((t): ModelTag => {
     const spec = TAGS[t.site]?.[t.id];
     if (!spec) { throw new Error(`no model for ${t.site} ${t.id}`); }
     const key = `${t.site}/${t.asset}`;
@@ -60,17 +81,17 @@ export function createModel({ catalog, seed = '20261203' }) {
         gaps: (GAPS[t.site] || []).filter(g => g.asset === t.asset)
       });
     }
-    const tau = spec.tau ?? 1;
+    const tau = (spec.kind === 'analog' ? spec.tau : undefined) ?? 1;
     const K = tau <= 1 ? 1 : Math.ceil(3 * tau);
     const weights = Array.from({ length: K }, (_, k) => Math.exp(-k / Math.max(tau, 1e-9)));
-    return { ...t, spec, A: assets.get(key), k1: hashStr(`${S}|${t.site}|${t.tag}|1`), k2: hashStr(`${S}|${t.site}|${t.tag}|2`), K, weights,
+    return { ...t, spec, A: assets.get(key)!, k1: hashStr(`${S}|${t.site}|${t.tag}|1`), k2: hashStr(`${S}|${t.site}|${t.tag}|2`), K, weights,
       wsum: weights.reduce((a, b) => a + b, 0), decimals: spec.kind === 'state' ? 0 : t.decimals };
   });
   const KMAX = Math.max(...tags.map(t => t.K));
-  const stopCache = new Map();
+  const stopCache = new Map<string, Stop[]>();
 
   /* the unplanned stops of an asset on a local day: [{ a, b, reason }] in minutes of that day */
-  function stopsOn(A, day) {
+  function stopsOn(A: AssetModel, day: number): Stop[] {
     const st = A.sched.stops;
     if (!st) { return []; }
     const ck = A.key + day;
@@ -81,8 +102,8 @@ export function createModel({ catalog, seed = '20261203' }) {
         if (u01(A.k, day * 32 + i) >= st.perDay / 8) { continue; }
         const a = Math.floor(u01(A.k ^ 0x51ed27, day * 32 + i) * 1440);
         const len = st.min + Math.floor(u01(A.k ^ 0x2f1b3c, day * 32 + i) * (st.max - st.min + 1));
-        const reasons = STOP_REASONS[A.site];
-        list.push({ a, b: Math.min(1440, a + len), reason: reasons[Math.floor(u01(A.k ^ 0x7e3a11, day * 32 + i) * reasons.length)], day });
+        const reasons = STOP_REASONS[A.site]!;
+        list.push({ a, b: Math.min(1440, a + len), reason: reasons[Math.floor(u01(A.k ^ 0x7e3a11, day * 32 + i) * reasons.length)]!, day });
       }
       if (stopCache.size > 5000) { stopCache.clear(); }
       stopCache.set(ck, list);
@@ -91,7 +112,7 @@ export function createModel({ catalog, seed = '20261203' }) {
   }
 
   /* { state, stop? } of an asset at minute m */
-  function stateAt(A, m) {
+  function stateAt(A: AssetModel, m: number): StateAt {
     const local = localOf(m);
     const day = Math.floor(local / 1440);
     const t = local - day * 1440;
@@ -106,19 +127,19 @@ export function createModel({ catalog, seed = '20261203' }) {
     return { state };
   }
 
-  const target = (spec, state) => spec.states?.[state] ?? (state === 'RUN' ? spec.run : (spec.idle ?? spec.run));
+  const target = (spec: AnalogSpec, state: AssetState): Level => spec.states?.[state] ?? (state === 'RUN' ? spec.run : (spec.idle ?? spec.run));
 
   /* the value of a tag at minute m (index i into the asset's state array st, which starts at minute base) */
-  function valueAt(T, m, st, base) {
+  function valueAt(T: ModelTag, m: number, st: readonly StateAt[], base: number): number {
     const sp = T.spec;
     const i = m - base;
-    let v, sigma = 0;
+    let v: number, sigma = 0;
     if (sp.kind === 'state') {
-      v = sp.codes[st[i].state] ?? 0;
+      v = sp.codes[st[i]!.state] ?? 0;
     } else if (sp.kind === 'analog') {
       let acc = 0;
-      for (let k = 0; k < T.K; k++) { acc += T.weights[k] * target(sp, st[i - k].state)[0]; }
-      const tg = target(sp, st[i].state);
+      for (let k = 0; k < T.K; k++) { acc += T.weights[k]! * target(sp, st[i - k]!.state)[0]; }
+      const tg = target(sp, st[i]!.state);
       sigma = tg[1];
       v = acc / T.wsum + sigma * wander(T.k1, m) + (sp.jitter ?? sigma * 0.15) * (sigma ? gauss(T.k2, m) : 0);
       if (sp.daily) { v += sp.daily.amp * Math.cos(2 * Math.PI * (mod(localOf(m), 1440) / 60 - sp.daily.peak) / 24); }
@@ -126,11 +147,12 @@ export function createModel({ catalog, seed = '20261203' }) {
       const phase = mod(localOf(m) - sp.offset, sp.cycle);
       sigma = sp.noise;
       if (sp.gate && stateAt(T.A, m - phase).state !== 'RUN') {
-        v = sp.idle[0] + sp.idle[1] * wander(T.k1, m);
+        const idle = sp.idle ?? [0, 0];
+        v = idle[0] + idle[1] * wander(T.k1, m);
       } else {
         v = interp(sp.points, phase) + sp.noise * (0.7 * wander(T.k1, m) + 0.3 * gauss(T.k2, m));
       }
-    } else if (sp.kind === 'level') {
+    } else {
       const p = mod(m + Math.floor(u01(T.k1, 0) * sp.period), sp.period) / sp.period;
       v = sp.low + (sp.high - sp.low) * (p < 0.5 ? p * 2 : 2 - p * 2) + sp.noise * wander(T.k1, m);
       sigma = sp.noise;
@@ -148,24 +170,24 @@ export function createModel({ catalog, seed = '20261203' }) {
   }
 
   /* rows and events for minutes [m0, m1) */
-  function generate(m0, m1) {
-    const rows = [], events = [];
+  function generate(m0: number, m1: number): { rows: Row[]; events: HistEvent[] } {
+    const rows: Row[] = [], events: HistEvent[] = [];
     const base = m0 - ALARM_LOOKBACK - KMAX;
-    const states = new Map();
+    const states = new Map<string, StateAt[]>();
     for (const A of assets.values()) {
-      const arr = new Array(m1 - base);
+      const arr = new Array<StateAt>(m1 - base);
       for (let m = base; m < m1; m++) { arr[m - base] = stateAt(A, m); }
       states.set(A.key, arr);
       /* downtime and communication events of the asset */
       for (let m = m0; m < m1; m++) {
-        const cur = arr[m - base], prev = arr[m - base - 1];
+        const cur = arr[m - base]!, prev = arr[m - base - 1]!;
         const ts = m * MINUTE;
         const ev = { ts, site: A.site, asset: A.asset, tag: null, value: null };
         if (cur.state === 'DOWN' && prev.state !== 'DOWN') {
-          events.push({ ...ev, kind: 'downtime', state: 'START', severity: 300, code: 'STOP', message: cur.stop.reason });
+          events.push({ ...ev, kind: 'downtime', state: 'START', severity: 300, code: 'STOP', message: cur.stop!.reason });
         } else if (prev.state === 'DOWN' && cur.state !== 'DOWN') {
           let n = 1; while (n < 1440 && arr[m - base - 1 - n]?.state === 'DOWN') { n++; }
-          events.push({ ...ev, kind: 'downtime', state: 'END', severity: 300, code: 'STOP', message: `${prev.stop.reason} (${n} min)` });
+          events.push({ ...ev, kind: 'downtime', state: 'END', severity: 300, code: 'STOP', message: `${prev.stop!.reason} (${n} min)` });
         }
         if (A.gaps.length) {
           const g = inRecurring(A.gaps, m), gp = inRecurring(A.gaps, m - 1);
@@ -175,27 +197,27 @@ export function createModel({ catalog, seed = '20261203' }) {
       }
     }
     for (const T of tags) {
-      const st = states.get(T.A.key);
+      const st = states.get(T.A.key)!;
       const from = m0 - ALARM_LOOKBACK;
-      const vals = new Array(m1 - from);
+      const vals = new Array<number>(m1 - from);
       for (let m = from; m < m1; m++) { vals[m - from] = valueAt(T, m, st, base); }
       const when = T.A.sched.alarmsWhen;
-      const al = T.alarms.map(a => ({ a, active: false, pending: 0, delay: Math.ceil(a.delayS / 60) }));
+      const al = T.alarms.map((a: CatalogAlarm) => ({ a, active: false, pending: 0, delay: Math.ceil(a.delayS / 60) }));
       for (let m = from; m < m1; m++) {
-        const v = vals[m - from];
+        const v = vals[m - from]!;
         const gap = T.A.gaps.length ? inRecurring(T.A.gaps, m) : null;
         const ts = m * MINUTE;
         if (m >= m0 && (!gap || gap.t === 0)) {
           const uq = inRecurring(T.spec.uncertain, m);
-          rows.push({ ts, site: T.site, asset: T.asset, tag: T.tag, value: gap ? vals[m - from - 1] : v, unit: T.unit, quality: gap ? 'BAD' : uq ? 'UNCERTAIN' : 'GOOD' });
+          rows.push({ ts, site: T.site, asset: T.asset, tag: T.tag, value: gap ? vals[m - from - 1]! : v, unit: T.unit, quality: gap ? 'BAD' : uq ? 'UNCERTAIN' : 'GOOD' });
         }
         /* alarms on the values the historian holds, suppressed while the asset is stopped or not reporting */
-        const live = !gap && (!when || when.includes(st[m - base].state));
+        const live = !gap && (!when || when.includes(st[m - base]!.state));
         for (const x of al) {
           const hi = x.a.type.startsWith('hi');
           const over = live && (hi ? v > x.a.limit : v < x.a.limit);
           const back = !live || (hi ? v < x.a.limit - x.a.deadband : v > x.a.limit + x.a.deadband);
-          const ev = { ts, site: T.site, asset: T.asset, tag: T.tag, kind: 'alarm', severity: x.a.severity, code: x.a.code };
+          const ev = { ts, site: T.site, asset: T.asset, tag: T.tag, kind: 'alarm' as const, severity: x.a.severity, code: x.a.code };
           if (!x.active) {
             x.pending = over ? x.pending + 1 : 0;
             if (over && x.pending > x.delay) {
@@ -213,7 +235,8 @@ export function createModel({ catalog, seed = '20261203' }) {
     return { rows, events };
   }
 
-  return { tags, assets: [...assets.values()], generate, stateAt: (siteAsset, m) => stateAt(assets.get(siteAsset), m) };
+  return { tags, assets: [...assets.values()], generate, stateAt: (siteAsset: string, m: number) => stateAt(assets.get(siteAsset)!, m) };
 }
+export type Model = ReturnType<typeof createModel>;
 
-export const minuteOf = ms => Math.floor(ms / MINUTE);
+export const minuteOf = (ms: number): number => Math.floor(ms / MINUTE);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * The high-rate feeder: writes the condition-monitoring model of src/hf-model.mjs into InfluxDB (database
+ * The high-rate feeder: writes the condition-monitoring model of src/hf-model.ts into InfluxDB (database
  * historian_raw, table tag_raw), every sample at 10 Hz by default, in one line-protocol POST a second. This is the raw
  * edge data of the edge data reduction scenario: it stays on-prem, the database keeps HF_TTL_HOURS (InfluxDB
  * retention), and an edge flow on the gateway sends only per-window aggregates to Fuuz.
@@ -17,27 +17,36 @@
  *   HF_SEED              20261203
  *   HF_END               (none) ISO time: fill the backfill up to this instant and stop (tests); no live writing
  *   HF_RESET             0      1: empty tag_raw first
- *   STATUS_PORT          (none) GET /health, GET /status, GET /tags (src/main.mjs passes HF_STATUS_PORT)
+ *   STATUS_PORT          (none) GET /health, GET /status, GET /tags (src/main.ts passes HF_STATUS_PORT)
  */
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHfModel, HF_TABLE } from './hf-model.mjs';
-import { line } from './ilp.mjs';
-import { influxdb, ms } from './influxdb.mjs';
-import { RAW_DB } from './schema.mjs';
+import { createHfModel, HF_TABLE, type HfModel } from './hf-model.ts';
+import { line } from './ilp.ts';
+import { influxdb, ms, type Influx } from './influxdb.ts';
+import type { Row } from './model.ts';
+import { RAW_DB } from './schema.ts';
+import { decodeHfEnv, type Env } from './schemas.ts';
 
-const log = (...a) => console.log(new Date().toISOString(), '[hf]', ...a);
+const log = (...a: unknown[]): void => console.log(new Date().toISOString(), '[hf]', ...a);
 
-export const rawLine = r => line(HF_TABLE, { site: r.site, asset: r.asset, tag: r.tag }, { value: r.value, unit: r.unit, quality: r.quality }, r.ts);
+export interface HfStatus {
+  state: string; influxdb: string; database: string; table: string; seed: string; assets: number; tags: number;
+  rateHz: number; rowsPerSecond: number; ttlHours: number; rowsPerDay: number;
+  backfill: { from: string; to: string; rows: number; seconds: number } | null; written: number; lastTs: string | null; error: string | null;
+}
 
-export async function ensureHfSchema(idb, { ttlHours = 4, reset = false } = {}) {
+export const rawLine = (r: Row): string => line(HF_TABLE, { site: r.site, asset: r.asset, tag: r.tag }, { value: r.value, unit: r.unit, quality: r.quality }, r.ts);
+
+export async function ensureHfSchema(idb: Pick<Influx, 'dropDatabase' | 'ensureDatabase'>, { ttlHours = 4, reset = false }: { ttlHours?: number; reset?: boolean } = {}): Promise<void> {
   if (reset) { await idb.dropDatabase(RAW_DB); }
   await idb.ensureDatabase(RAW_DB, ttlHours);
 }
 
 /* write samples in [from, to), a chunk at a time so a long catch-up does not build one huge request */
-export async function fillRaw(idb, model, from, to, { chunkMs = 10000 } = {}) {
+export async function fillRaw(idb: Pick<Influx, 'write'>, model: Pick<HfModel, 'generate'>, from: number, to: number, { chunkMs = 10000 }: { chunkMs?: number } = {}): Promise<number> {
   let rows = 0;
   for (let a = from; a < to; a += chunkMs) {
     const g = model.generate(a, Math.min(to, a + chunkMs));
@@ -47,40 +56,36 @@ export async function fillRaw(idb, model, from, to, { chunkMs = 10000 } = {}) {
   return rows;
 }
 
-export async function lastRaw(idb) {
+export async function lastRaw(idb: Pick<Influx, 'query'>): Promise<number | null> {
   let r;
   try { r = await idb.query(RAW_DB, `SELECT max(time) AS last FROM ${HF_TABLE}`); } catch (e) {
-    if (/not found/i.test(e.message)) { return null; }
+    if (/not found/i.test((e as Error).message)) { return null; }
     throw e;
   }
-  return r[0]?.last ? ms(r[0].last) : null;
+  const last = r[0]?.['last'];
+  return last ? ms(String(last)) : null;
 }
 
-export async function runHf(env = process.env) {
-  const cfg = {
-    url: env.HISTORIAN_URL || 'http://127.0.0.1:9124', token: env.HISTORIAN_TOKEN || '',
-    assets: Number(env.HF_ASSETS || 8), rateHz: Number(env.HF_RATE_HZ || 10), ttlHours: Math.max(1, Math.floor(Number(env.HF_TTL_HOURS || 4))),
-    backfillMinutes: Number(env.HF_BACKFILL_MINUTES ?? 15), seed: env.HF_SEED || '20261203', end: env.HF_END || '',
-    reset: env.HF_RESET === '1', port: env.STATUS_PORT ? Number(env.STATUS_PORT) : null
-  };
+export async function runHf(env: Env = process.env) {
+  const cfg = decodeHfEnv(env);
   const model = createHfModel({ seed: cfg.seed, assets: cfg.assets, rateHz: cfg.rateHz });
   const idb = influxdb(cfg);
-  const status = {
+  const status: HfStatus = {
     state: 'starting', influxdb: cfg.url, database: RAW_DB, table: HF_TABLE, seed: cfg.seed, assets: model.assets.length, tags: model.tags.length,
     rateHz: model.rateHz, rowsPerSecond: model.tags.length * 1000 / model.periodMs, ttlHours: cfg.ttlHours,
     rowsPerDay: Math.round(model.tags.length * 86400000 / model.periodMs), backfill: null, written: 0, lastTs: null, error: null
   };
   const server = cfg.port === null ? null : http.createServer((req, res) => {
     let u;   /* a malformed request line answers 400 and must not end the process */
-    try { u = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
-    const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body, null, 1)); };
+    try { u = new URL(String(req.url), 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
+    const send = (code: number, body: unknown) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body, null, 1)); };
     if (u.pathname === '/health') { return send(status.state === 'ready' || status.state === 'live' ? 200 : 503, { state: status.state }); }
     if (u.pathname === '/status' || u.pathname === '/') { return send(200, status); }
     if (u.pathname === '/tags') { return send(200, model.tags); }
     send(404, { error: 'not found' });
   });
-  if (server) { await new Promise(r => server.listen(cfg.port, r)); }
-  log(`${server ? `status on :${server.address().port}; ` : ''}${model.tags.length} tags at ${model.rateHz} Hz = ${status.rowsPerSecond} rows/s`);
+  if (server) { await new Promise<void>(r => server.listen(cfg.port as number, r)); }
+  log(`${server ? `status on :${(server.address() as AddressInfo).port}; ` : ''}${model.tags.length} tags at ${model.rateHz} Hz = ${status.rowsPerSecond} rows/s`);
 
   while (!(await idb.ping())) { status.state = 'waiting for InfluxDB'; await new Promise(r => setTimeout(r, 1000)); }
   await ensureHfSchema(idb, cfg);
@@ -103,7 +108,7 @@ export async function runHf(env = process.env) {
 
   status.state = 'live';
   let stopped = false;
-  const tick = async () => {
+  const tick = async (): Promise<void> => {
     if (stopped) { return; }
     const now = Date.now();
     try {
@@ -114,10 +119,10 @@ export async function runHf(env = process.env) {
         status.lastTs = new Date(next - model.periodMs).toISOString();
         status.error = null;
       }
-    } catch (e) { status.error = e.message; log('write failed:', e.message); }
+    } catch (e) { status.error = (e as Error).message; log('write failed:', (e as Error).message); }
     setTimeout(tick, 1000);
   };
-  tick();
+  void tick();
   return { server, status, model, idb, stop: () => { stopped = true; server?.close(); } };
 }
 

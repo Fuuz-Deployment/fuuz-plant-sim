@@ -3,7 +3,7 @@
  * device's $executeDeviceFunction for the Fuuz package's transforms.
  *
  * The InfluxDB (opt-in, test/influxdb.e2e.test.mjs; `npm run test:e2e`):
- *   HISTORIAN_E2E=1        start InfluxDB 3 Core the way the historian does (src/influxdb-server.mjs: the pinned release,
+ *   HISTORIAN_E2E=1        start InfluxDB 3 Core the way the historian does (src/influxdb-server.ts: the pinned release,
  *                          downloaded once into HISTORIAN_TEST_CACHE, default <tmp>/factory-sim-historian-influxdb3,
  *                          and checked), on a free port with an empty data folder, and stop it afterwards
  *   HISTORIAN_TEST_URL     use a running InfluxDB 3 instead (no token); ITS historian databases are deleted and refilled
@@ -12,11 +12,11 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { createModel, minuteOf } from '../src/model.mjs';
-import { loadCatalog, fill } from '../src/feeder.mjs';
-import { influxdb } from '../src/influxdb.mjs';
-import { startInfluxdb } from '../src/influxdb-server.mjs';
-import { ensureSchema } from '../src/schema.mjs';
+import { createModel, minuteOf } from '../src/model.ts';
+import { loadCatalog, fill } from '../src/feeder.ts';
+import { influxdb } from '../src/influxdb.ts';
+import { startInfluxdb } from '../src/influxdb-server.ts';
+import { ensureSchema } from '../src/schema.ts';
 
 export const catalog = loadCatalog();
 export const SEED = '20261203';

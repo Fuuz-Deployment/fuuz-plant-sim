@@ -1,5 +1,5 @@
 {
-  "$comment": "The InfluxDB 3 Core release src/influxdb-server.mjs downloads, per host (process.platform-process.arch), with the SHA-256 of each archive. The checksums are InfluxData's published .sha256 files (the same URL plus .sha256), checked against the downloaded archives on 2026-12-19. InfluxDB 3 Core is MIT OR Apache-2.0. InfluxData publishes no macOS Intel or Windows ARM build of InfluxDB 3 Core: there, set HISTORIAN_INFLUXDB to an influxdb3 program or HISTORIAN_URL to a running InfluxDB 3.",
+  "$comment": "The InfluxDB 3 Core release src/influxdb-server.ts downloads, per host (process.platform-process.arch), with the SHA-256 of each archive. The checksums are InfluxData's published .sha256 files (the same URL plus .sha256), checked against the downloaded archives on 2026-12-19. InfluxDB 3 Core is MIT OR Apache-2.0. InfluxData publishes no macOS Intel or Windows ARM build of InfluxDB 3 Core: there, set HISTORIAN_INFLUXDB to an influxdb3 program or HISTORIAN_URL to a running InfluxDB 3.",
   "product": "InfluxDB 3 Core",
   "version": "3.12.4",
   "license": "MIT OR Apache-2.0",

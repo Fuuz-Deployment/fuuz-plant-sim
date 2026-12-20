@@ -1,8 +1,8 @@
-/* src/influxdb-server.mjs forward(): InfluxDB listens on loopback, the historian's Node process serves its port */
+/* src/influxdb-server.ts forward(): InfluxDB listens on loopback, the historian's Node process serves its port */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { forward, freeLoopbackPort } from '../src/influxdb-server.mjs';
+import { forward, freeLoopbackPort } from '../src/influxdb-server.ts';
 
 test('forward: requests on the outer port reach the inner server, keep-alive included; close ends it', async () => {
   const inner = http.createServer((req, res) => { let b = ''; req.on('data', d => { b += d; }); req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ path: req.url, body: b })); }); });
