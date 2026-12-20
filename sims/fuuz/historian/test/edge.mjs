@@ -1,5 +1,5 @@
 /*
- * The edge data reduction package (fuuz-edge/build.mjs): the edge flow's steps run the way the gateway runs them
+ * The edge data reduction package (edge/build.mjs): the edge flow's steps run the way the gateway runs them
  * (the window transform, the HTTP Client's GET /exec, the shape transform) against a backend holding ten minutes of
  * raw 10 Hz data, and the answer checked against the high-rate model; then the cloud flows' transforms on that batch.
  * Run on the stub by edge.test.mjs and on a real QuestDB by questdb.e2e.test.mjs.
@@ -7,14 +7,14 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
-import { createHfModel } from '../../../.sims/historian/src/hf-model.mjs';
-import { rawLine } from '../../../.sims/historian/src/hf-feeder.mjs';
-import { startStub, writeIlp } from '../../../.sims/historian/test/stub.mjs';
-import { httpClientDevice } from '../../../.sims/historian/test/lib.mjs';
+import { createHfModel } from '../../../apps/historian/src/hf-model.ts';
+import { rawLine } from '../../../apps/historian/src/hf-feeder.ts';
+import { startStub, writeIlp } from './questdb-stub.mjs';
+import { httpClientDevice } from '../../../apps/historian/test/lib.mjs';
 import {
   build, historianDevice, QUERY_TRANSFORM, SHAPE_TRANSFORM, EDGE_FAIL_TRANSFORM, PARSE_TRANSFORM, AGG_VARIABLES, BATCH_VARIABLES,
   LOG_TRANSFORM, VOLUME_TRANSFORM, VOLUME_VARIABLES, FLOW_EDGE, BACKFILL_TRANSFORM, BACKFILL_RESPONSE
-} from '../fuuz-edge/build.mjs';
+} from '../edge/build.mjs';
 
 /* 4 assets (48 tags) at 10 Hz, 2026-12-01 10:00 to 10:10 UTC: two 5-minute windows, 288 000 rows */
 export const edgeModel = createHfModel({ seed: '20261203', assets: 4, rateHz: 10 });

@@ -49,7 +49,7 @@ export const FLOW_BACKFILL = 'simsEdgeAggregateBackfill';
 export const INGEST_PATH = `${I.pathPrefix}${I.key}`;
 export const WINDOW_MS = A.windowMinutes * 60000;
 const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
-const DESC = 'Edge data reduction package (sims/apps/historian/fuuz-edge).';
+const DESC = 'Edge data reduction package (sims/fuuz/historian/edge).';
 
 /* ------------------------------------------------------------------------------------------------ edge flow transforms */
 
@@ -301,7 +301,7 @@ export function build({ passwd = process.env.HISTORIAN_PASSWORD || 'quest' } = {
     ingestHealthFlow(LOG)
   ];
   const moduleGroups = [{ ...cfg.moduleGroup }];
-  const modules = [{ id: cfg.module, name: cfg.moduleName, description: 'Edge data reduction: aggregate high-rate historian data on the gateway, store the aggregates (sims/apps/historian/fuuz-edge).', moduleGroupId: cfg.moduleGroup.id }];
+  const modules = [{ id: cfg.module, name: cfg.moduleName, description: 'Edge data reduction: aggregate high-rate historian data on the gateway, store the aggregates (sims/fuuz/historian/edge).', moduleGroupId: cfg.moduleGroup.id }];
   return { gateway: GW, moduleGroups, modules, dataModels: MODELS, devices, links, subscriptions, flows };
 }
 

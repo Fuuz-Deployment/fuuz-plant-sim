@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, MODELS, FLOW_EDGE, FLOW_STORE, FLOW_VOLUME, FLOW_BACKFILL, INGEST_PATH } from '../fuuz-edge/build.mjs';
-import { packageDefinition, extrasVars } from '../fuuz-edge/package.mjs';
+import { build, MODELS, FLOW_EDGE, FLOW_STORE, FLOW_VOLUME, FLOW_BACKFILL, INGEST_PATH } from '../edge/build.mjs';
+import { packageDefinition, extrasVars } from '../edge/package.mjs';
 import { edgeSuite, edgeStub } from './edge.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -63,7 +63,7 @@ test('edge package: Package Builder selections in dependency order, extras for t
 });
 
 test('no gateway image version is pinned in the historian app', () => {
-  const files = ['../docker-compose.yml', '../README.md', '../fuuz-edge/README.md', '../fuuz-edge/config.json'].map(f => path.join(HERE, f)).filter(f => fs.existsSync(f));
+  const files = ['../docker-compose.yml', '../README.md', '../edge/README.md', '../edge/config.json'].map(f => path.join(HERE, f)).filter(f => fs.existsSync(f));
   for (const f of files) { assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /device-gateway[\w/.-]*:(?!latest\b)[\w.-]+/, f); }
 });
 

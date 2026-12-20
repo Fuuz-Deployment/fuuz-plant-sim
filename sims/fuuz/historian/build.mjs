@@ -12,7 +12,7 @@
  *              simsHistorianWrite
  */
 import fs from 'node:fs';
-import { readConfig } from '../../../fuuz/gateway.mjs';
+import { readConfig } from '../gateway.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WORK, transformOf, FAIL_TRANSFORM, DEVICE, DEVICE_NAME, DEVICE_DESCRIPTION, MODULE_DESCRIPTION, CALL_NODE_NAME, deviceConfiguration } from './flows.mjs';
