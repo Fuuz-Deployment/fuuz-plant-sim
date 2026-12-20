@@ -405,3 +405,16 @@ The Fuuz Gateway also ships as a Windows application or service (Fuuz help, "Gat
 Architecture"). On Windows, this executable plus the native gateway needs no Docker at all. On macOS
 and Linux, the gateway is the Docker container (`sims-gateway`) as today. The other choice there is
 pointing a gateway that already runs elsewhere at this machine's OPC UA endpoint.
+
+### Windows Firewall
+On Windows, the gateway's reads reach Kojo inbound over the WSL / Docker virtual switch, so
+`fuuz-sim.exe` needs an inbound Allow rule. Windows asks on first run: choose Allow (Private
+networks). Started without a desktop (over ssh, or as a service), there is no prompt and the reads
+are dropped silently. Add the rule yourself in that case, naming the exe's real path (a folder on a
+mounted volume, such as a drive mounted into a folder, does not match):
+
+```powershell
+New-NetFirewallRule -DisplayName "Fuuz Kojo" -Direction Inbound -Action Allow -Program "C:\Path\To\fuuz-sim.exe" -Profile Private
+```
+
+On macOS, if the firewall is on, allow incoming connections for `fuuz-sim` when asked.
