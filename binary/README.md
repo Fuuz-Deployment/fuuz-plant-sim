@@ -32,7 +32,7 @@ Two ways in:
 | your plants | `<data>/plants/profiles/<id>/profile.json`, `<data>/plants/profiles/_archetypes/<id>.json`; the schemas are kept in `<data>/plants/contracts/` for editors |
 
 ## The home page and the Fuuz Kojo shortcut
-The home page at http://localhost:4880 is laid out like the Fuuz platform: an amber top bar (logo,
+The home page at http://localhost:4880 is laid out like the Fuuz platform: a Fuuz blue (#4E25E2) top bar (white logo, "Kojo" in amber,
 page title, and status chips for the engine, running simulators and the tenant), a breadcrumb row
 (Kojo / section / page), a dark navigation drawer on the left (pinned, or collapsed to icons that
 open on hover; the choice is remembered), a content card with an uppercase tab strip, and a status
