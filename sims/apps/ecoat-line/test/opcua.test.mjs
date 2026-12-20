@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import * as opcua from 'node-opcua';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 const { OPCUAClient, AttributeIds, StatusCodes, DataType, NodeClass, BrowseDirection, ClientSubscription, ClientMonitoredItem, TimestampsToReturn } = opcua;
 const TAGS = JSON.parse(fs.readFileSync(new URL('../tags.json', import.meta.url), 'utf8'));

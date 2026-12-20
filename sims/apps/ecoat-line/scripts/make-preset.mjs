@@ -1,12 +1,12 @@
 /*
- * Writes presets/ecoat-line.json from the signal list (src/engine/line.mjs): one core tag per published
+ * Writes presets/ecoat-line.json from the signal list (src/engine/line.ts): one core tag per published
  * signal, in the original module's order, with its OPC UA path, data type, unit, range and signal type,
  * the line's initial values, a few limit alarms and scenarios. The tests check the preset is up to date.
  *   npm run make-preset
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { SIGNALS, UA_TO_CORE, createLine, CLOCK_EPOCH } from '../src/engine/line.mjs';
+import { SIGNALS, UA_TO_CORE, createLine, CLOCK_EPOCH } from '../src/engine/line.ts';
 
 const ALARMS = {
   T7_SolidsPct: [{ type: 'lo', limit: 18.5, deadband: 0.1, delayS: 30, severity: 600, code: 'ECOAT-SOLIDS-LO', text: 'E-coat bath solids low (check paint feed / drum)' }],

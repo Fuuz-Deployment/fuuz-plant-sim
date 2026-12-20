@@ -7,9 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Simulator } from '@fuuz-sims/sdk';
-import { createLine, SIGNALS, spec, BASE } from '../src/engine/line.mjs';
-import { LineRuntime } from '../src/engine/runtime.mjs';
-import { validateAddress, validateSettings, specOf } from '../src/main.mjs';
+import { createLine, SIGNALS, spec, BASE } from '../src/engine/line.ts';
+import { LineRuntime } from '../src/engine/runtime.ts';
+import { validateAddress, validateSettings, specOf } from '../src/main.ts';
 import { buildPreset } from '../scripts/make-preset.mjs';
 
 const PRESET = JSON.parse(fs.readFileSync(new URL('../presets/ecoat-line.json', import.meta.url), 'utf8'));

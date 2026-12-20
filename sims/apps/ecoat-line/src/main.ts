@@ -16,14 +16,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { startServer } from './server/index.mjs';
-import { LineRuntime } from './engine/runtime.mjs';
-import { BASE, CORE_TO_UA } from './engine/line.mjs';
+import type { SimContext, Simulator, StartSimOptions, Tag } from '@fuuz-sims/sdk';
+import { startServer } from './server/index.ts';
+import type { EcoatServer } from './server/index.ts';
+import { LineRuntime } from './engine/runtime.ts';
+import { BASE, CORE_TO_UA } from './engine/line.ts';
+import { addressErrors, decodeEnv, DEFAULT_PATH, DEFAULT_PORT, settingsErrors, SIGNAL_TYPES } from './schemas.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-export const DEFAULT_PORT = 4870;
-export const DEFAULT_PATH = '/UA/PlantSim';
-const SIGNAL_TYPES = ['Measurement', 'State', 'Text', 'Alarm', 'Speed', 'CountTotal', 'CountGood'];
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+export { DEFAULT_PATH, DEFAULT_PORT };
 
 export const meta = {
   addressFields: [
@@ -45,43 +46,40 @@ export const meta = {
     { key: 'password', label: 'Password', type: 'text' },
     { key: 'alternateHostnames', label: 'Extra host names', type: 'text', hint: 'Comma list advertised in the endpoints (e.g. PC name, Tailscale name)' }
   ],
-  endpoints: () => [{ label: 'OPC UA', url: `opc.tcp://${process.env.ADVERTISE_HOST || 'localhost'}:${process.env.ADVERTISE_PORT || process.env.PROTOCOL_PORT || DEFAULT_PORT}${process.env.OPCUA_PATH || DEFAULT_PATH}` }],
+  /* the endpoint text as before, from the raw process environment (main() has decoded it at start) */
+  endpoints: () => [{ label: 'OPC UA', url: `opc.tcp://${process.env['ADVERTISE_HOST'] || 'localhost'}:${process.env['ADVERTISE_PORT'] || process.env['PROTOCOL_PORT'] || DEFAULT_PORT}${process.env['OPCUA_PATH'] || DEFAULT_PATH}` }],
   notes: 'Security None + anonymous by default (what the Fuuz gateway device ecoatSimOpcua uses). Nodes are ns=1;s=' + BASE + '/<unit>/<module>/<Signal>. The process runs on the hoist plan; SimSpeed is the device time factor, ScenarioFilmLow switches the low-film (paint drum B) story. Renaming the device or changing settings restarts the OPC UA server (sessions reconnect). /api/ecoat/spec gives the tag spec (tags.json) for the MES wiring, /api/ecoat/line the process state.'
 };
 
-const PATH_RE = /^[^/\s][^/]*(\/[^/]+)*$/;
-export function validateAddress(tag) {
-  const a = tag.address || {};
-  const errs = [];
-  if (a.path !== undefined && a.path !== '' && (typeof a.path !== 'string' || !PATH_RE.test(a.path))) { errs.push('path must be segments separated by / (no empty segments)'); }
-  if (a.signalType !== undefined && a.signalType !== '' && !SIGNAL_TYPES.includes(a.signalType)) { errs.push('signalType must be one of ' + SIGNAL_TYPES.join(', ')); }
-  return errs;
-}
+export function validateAddress(tag: Tag): string[] { return addressErrors(tag.address); }
+export function validateSettings(s: Record<string, unknown>): string[] { return settingsErrors(s); }
 
-export function validateSettings(s) {
-  const errs = [];
-  if (s.security !== undefined && !['none', 'all'].includes(s.security)) { errs.push('security must be "none" or "all"'); }
-  if (s.allowAnonymous === false && !s.username) { errs.push('set a username when anonymous access is off'); }
-  return errs;
+/* one entry of the published tag spec (tags.json) */
+export interface SpecEntry {
+  nodeId: string; path: string; equipmentCode: string | null; unit: string | null; module: string | null; name: string;
+  dataType: string; unitText: string; min: unknown; max: unknown; signalType: string; writable: boolean;
 }
 
 /* the published tag spec (tags.json shape) from the live config */
-export function specOf(sim) {
+export function specOf(sim: Simulator): SpecEntry[] {
   return sim.tags().map(t => {
-    const p = t.address?.path || `${BASE}/Tags/${t.id}`;
+    const p = (t.address?.['path'] as string | undefined) || `${BASE}/Tags/${t.id}`;
     const rest = p.startsWith(BASE + '/') ? p.slice(BASE.length + 1).split('/') : p.split('/');
-    const name = rest[rest.length - 1], unit = rest.length > 1 ? rest[0] : null, module = rest.length > 2 ? rest[rest.length - 2] : null;
+    const name = rest[rest.length - 1] ?? '', unit = rest.length > 1 ? rest[0] ?? null : null, module = rest.length > 2 ? rest[rest.length - 2] ?? null : null;
     return {
       nodeId: 'ns=1;s=' + p, path: p, equipmentCode: unit === 'Sim' ? null : (module || unit), unit, module, name,
       dataType: CORE_TO_UA[t.dataType] || t.dataType, unitText: t.unit || '', min: t.range?.min ?? null, max: t.range?.max ?? null,
-      signalType: t.address?.signalType || 'Measurement', writable: !!t.writable
+      signalType: (t.address?.['signalType'] as string | undefined) || 'Measurement', writable: !!t.writable
     };
   });
 }
 
-export async function main(overrides = {}) {
-  const env = overrides.env || process.env;
-  let runtime = null;
+export type MainOverrides = Partial<StartSimOptions> & { protocolPort?: number };
+export type MainContext = SimContext & { runtime: LineRuntime; server: EcoatServer };
+
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  const env = decodeEnv(overrides.env || process.env);
+  let runtime: LineRuntime | null = null;
   const ctx = await startSim({
     app: { id: 'ecoat-line', title: 'E-coat line simulator', protocol: 'OPC UA', version: pkg.version },
     appDir: new URL('..', import.meta.url),
@@ -95,20 +93,21 @@ export async function main(overrides = {}) {
     },
     ...overrides
   });
-  runtime = new LineRuntime(ctx.sim).start();
-  const port = overrides.protocolPort ?? +(env.PROTOCOL_PORT || DEFAULT_PORT);
+  const rt = new LineRuntime(ctx.sim).start();
+  runtime = rt;
+  const port = overrides.protocolPort ?? env.port;
   /* ecoat-sim is the host name the MES device endpoint uses (opc.tcp://ecoat-sim:4870/UA/PlantSim) */
-  const altHosts = ['ecoat-line', 'ecoat-sim', 'localhost', '127.0.0.1', 'host.docker.internal', os.hostname(), ...String(env.OPCUA_ALT_HOSTS || '').split(',').map(x => x.trim()).filter(Boolean)];
+  const altHosts = ['ecoat-line', 'ecoat-sim', 'localhost', '127.0.0.1', 'host.docker.internal', os.hostname(), ...env.altHosts];
   const server = await startServer(ctx.sim, {
-    port, resourcePath: env.OPCUA_PATH || DEFAULT_PATH, altHosts, version: pkg.version,
-    advertised: [...new Set(String(env.OPCUA_ADVERTISED_ENDPOINTS || '').split(',').map(x => x.trim()).filter(Boolean))],
-    pkiDir: env.PKI_DIR || path.join(path.dirname(ctx.store.file), 'pki')
+    port, resourcePath: env.resourcePath, altHosts, version: pkg.version,
+    advertised: env.advertised,
+    pkiDir: env.pkiDir || path.join(path.dirname(ctx.store.file), 'pki')
   });
-  console.log(`[ecoat-line] ${server.endpointUrl} with ${ctx.sim.tags().length} tags, cycle ${runtime.line.world.cycle.period} simulated minutes (${runtime.line.world.cycle.planned} carriers), speed x${ctx.sim.cfg.device.timeFactor}`);
-  const shutdown = async () => { await server.close(); runtime.stop(); await ctx.shutdown(); };
-  return { ...ctx, runtime, server, shutdown };
+  console.log(`[ecoat-line] ${server.endpointUrl} with ${ctx.sim.tags().length} tags, cycle ${rt.line.world.cycle.period} simulated minutes (${rt.line.world.cycle.planned} carriers), speed x${ctx.sim.cfg.device.timeFactor}`);
+  const shutdown = async () => { await server.close(); rt.stop(); await ctx.shutdown(); };
+  return { ...ctx, runtime: rt, server, shutdown };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(e => { console.error(e); process.exit(1); });
+  main().catch((e: unknown) => { console.error(e); process.exit(1); });
 }

@@ -1,5 +1,5 @@
 /*
- * runtime.mjs — the bridge between the original e-coat process (line.mjs / world.mjs) and the core.
+ * runtime.ts — the bridge between the original e-coat process (line.ts / world.ts) and the core.
  *
  * The process stays the source of truth: every value is a pure function of the line's simulated clock,
  * exactly as in the original module. What changes is who owns that clock and where the values go:
@@ -23,19 +23,39 @@
  *   reload     a config reset / import (structure 'reload') restarts the line at its time zero.
  */
 import { coerce } from '@fuuz-sims/sdk';
-import { createLine, SIGNAL_BY_PATH, BASE, SIM_SPEED } from './line.mjs';
+import type { DeviceEvent, Simulator, StructureEvent, ValueChange } from '@fuuz-sims/sdk';
+import { createLine, SIGNAL_BY_PATH, BASE, SIM_SPEED } from './line.ts';
+import type { Line, LineView, SignalValue } from './line.ts';
 
 export const PUBLISH_MS = 250;
 const SPEED_PATH = BASE + '/Sim/SimSpeed';
 const FILM_PATH = BASE + '/Sim/ScenarioFilmLow';
 const CLOCK_PATH = BASE + '/Sim/SimClock';
 
+/* a tag driven by a process signal */
+interface Bound { id: string; read: (v: LineView) => SignalValue }
+
 export class LineRuntime {
-  constructor(sim, { publishMs = PUBLISH_MS } = {}) {
+  sim: Simulator;
+  publishMs: number;
+  timer: NodeJS.Timeout | null = null;
+  _last = new Map<string, unknown>();
+  /* set by bind() and reset(), which the constructor calls */
+  paths!: Map<string, string>;
+  bound!: Bound[];
+  speedIds!: string[];
+  filmIds!: string[];
+  clockIds!: string[];
+  line!: Line;
+  processMs!: number;
+  lastSimT!: number;
+  onValues: (batch: ValueChange[]) => void;
+  onDevice: (e: DeviceEvent) => void;
+  onStructure: (e: StructureEvent) => void;
+
+  constructor(sim: Simulator, { publishMs = PUBLISH_MS }: { publishMs?: number } = {}) {
     this.sim = sim;
     this.publishMs = publishMs;
-    this.timer = null;
-    this._last = new Map();
     this.onValues = batch => {
       for (const v of batch) {
         if (!v.source || v.source === 'model') { continue; }
@@ -55,25 +75,25 @@ export class LineRuntime {
   }
 
   /* tag id → path, and the tags each process signal drives */
-  bind() {
+  bind(): void {
     this.paths = new Map();
     this.bound = [];
     for (const t of this.sim.tags()) {
-      const p = t.address?.path;
-      if (!p) { continue; }
+      const p = t.address?.['path'];
+      if (!p || typeof p !== 'string') { continue; }   /* validateAddress allows only a string path */
       this.paths.set(t.id, p);
-      const sig = SIGNAL_BY_PATH.get(p);
-      if (sig?.read) { this.bound.push({ id: t.id, sig }); }
+      const read = SIGNAL_BY_PATH.get(p)?.read;
+      if (read) { this.bound.push({ id: t.id, read }); }
     }
     this.speedIds = this.idsAt(SPEED_PATH);
     this.filmIds = this.idsAt(FILM_PATH);
     this.clockIds = this.idsAt(CLOCK_PATH);
   }
 
-  idsAt(path) { return [...this.paths].filter(([, p]) => p === path).map(([id]) => id); }
-  pathOf(id) { return this.paths.get(id); }
+  idsAt(path: string): string[] { return [...this.paths].filter(([, p]) => p === path).map(([id]) => id); }
+  pathOf(id: string): string | undefined { return this.paths.get(id); }
 
-  reset() {
+  reset(): void {
     this.line = createLine();
     this.processMs = 0;
     this.lastSimT = this.sim.simT;
@@ -84,14 +104,15 @@ export class LineRuntime {
     this.publish();
   }
 
-  start() { if (!this.timer) { this.lastSimT = this.sim.simT; this.timer = setInterval(() => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'e-coat runtime: ' + e.message }); } }, this.publishMs); } return this; }
+  start(): this { if (!this.timer) { this.lastSimT = this.sim.simT; this.timer = setInterval(() => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'e-coat runtime: ' + (e as Error).message }); } }, this.publishMs); } return this; }
 
-  stop() {
-    clearInterval(this.timer); this.timer = null;
+  stop(): void {
+    if (this.timer) { clearInterval(this.timer); }
+    this.timer = null;
     this.sim.off('values', this.onValues); this.sim.off('device', this.onDevice); this.sim.off('structure', this.onStructure);
   }
 
-  tick() {
+  tick(): void {
     const dt = this.sim.simT - this.lastSimT;
     this.lastSimT = this.sim.simT;
     if (!this.sim.isRunning() || !(dt > 0)) { return; }   /* stopped: the line freezes with the rest of the device */
@@ -99,33 +120,33 @@ export class LineRuntime {
     this.publish();
   }
 
-  publish() {
+  publish(): void {
     const v = this.line.view(this.processMs);
-    for (const b of this.bound) { this.write(b.id, b.sig.read(v)); }
+    for (const b of this.bound) { this.write(b.id, b.read(v)); }
     const clock = this.line.clock(this.processMs);
     for (const id of this.clockIds) { this.write(id, clock); }
   }
 
   /* SimSpeed written by a client / the UI / a scenario: becomes the device time factor */
-  applySpeed(id, value) {
+  applySpeed(_id: string, value: unknown): void {
     const want = Math.max(SIM_SPEED.min, Math.min(SIM_SPEED.max, Number(value) || 1));
     setImmediate(() => {
       try {
         if (+this.sim.cfg.device.timeFactor !== want) { this.sim.setDevice({ timeFactor: want }); } else { this.mirrorSpeed(); }
         this.sim.log.add({ dir: 'info', summary: `e-coat: simulated speed x${want}` });
-      } catch (e) { this.sim.log.add({ dir: 'error', summary: 'e-coat: SimSpeed ' + e.message }); }
+      } catch (e) { this.sim.log.add({ dir: 'error', summary: 'e-coat: SimSpeed ' + (e as Error).message }); }
     });
   }
 
-  mirrorSpeed() { const f = +this.sim.cfg.device.timeFactor; for (const id of this.speedIds || []) { this.write(id, f, true); } }
+  mirrorSpeed(): void { const f = +this.sim.cfg.device.timeFactor; for (const id of this.speedIds || []) { this.write(id, f, true); } }
 
-  write(id, value, force = false) {
+  write(id: string, value: unknown, force = false): void {
     if (!force && Object.is(this._last.get(id), value)) { return; }
     this._last.set(id, value);
     try {
-      if (this.sim.faults.forTarget(id).length && this.sim.rts?.has(id)) {
+      const rt = this.sim.rts?.get(id);
+      if (this.sim.faults.forTarget(id).length && rt) {
         /* under a tag fault: feed the generator, the core applies the fault on the tag's next update */
-        const rt = this.sim.rts.get(id);
         const v = coerce(rt.tag, value);
         rt.gens.forEach(g => g.set(v));
         rt.trueValue = v;
@@ -149,3 +170,4 @@ export class LineRuntime {
     };
   }
 }
+export type LineState = ReturnType<LineRuntime['view']>;
