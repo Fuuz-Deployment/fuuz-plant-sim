@@ -32,9 +32,10 @@ Two ways in:
 | your plants | `<data>/plants/profiles/<id>/profile.json`, `<data>/plants/profiles/_archetypes/<id>.json`; the schemas are kept in `<data>/plants/contracts/` for editors |
 
 ## The home page and the Fuuz Kojo shortcut
-The home page at http://localhost:4880 is laid out like the Fuuz platform: a Fuuz blue (#4E25E2) top bar (white logo, "Kojo" in amber,
-page title, and status chips for the engine, running simulators and the tenant), a breadcrumb row
-(Kojo / section / page), a dark navigation drawer on the left (pinned, or collapsed to icons that
+The home page at http://localhost:4880 is laid out like the Fuuz platform: a Fuuz blue (#4E25E2) top bar (the white Fuuz wordmark followed by "Kojo" in amber,
+page title, and status chips for the engine and the running simulators), a breadcrumb row
+(Kojo / section / page), a dark navigation drawer on the left (topped, as in Fuuz, by the tenant:
+its host and connection state, and the button to set it up) (pinned, or collapsed to icons that
 open on hover; the choice is remembered), a content card with an uppercase tab strip, and a status
 bar (version, tenant, connection, engine, simulators running).
 
@@ -45,7 +46,7 @@ bar (version, tenant, connection, engine, simulators running).
 | | Running, and By protocol (OPC UA, MQTT, Modbus TCP, EtherNet/IP, Siemens S7, MTConnect, Open Protocol, SAP, Other): one item per simulator, `#/sims/<id>` | Overview, Live data (its own page, framed), Fuuz package, Logs |
 | FUUZ | Packages (`#/fuuz/packages`) | Installed state, Update available, Failed, Install by URL |
 | | Dashboards (`#/fuuz/dashboards`) | Dashboards |
-| | Tenant connection (`#/fuuz/tenant`) | Connection |
+| (the tenant box above the menu) | Tenant connection (`#/fuuz/tenant`) | Connection |
 | AGENTS | MCP (`#/agents/mcp`) | Connect, Instructions, Skills, Tools |
 | | Authoring (`#/agents/authoring`) | Build a plant, Commands |
 | SYSTEM | Settings (`#/system/settings`), Logs (`#/system/logs`), About (`#/system/about`) | Logs: fuuz-sim, Simulators |

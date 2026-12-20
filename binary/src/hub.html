@@ -71,6 +71,20 @@
 
   /* navigation drawer */
   .drawer { position: fixed; top: var(--top); bottom: var(--status); left: 0; width: var(--dw); z-index: 8; background: var(--nav); color: var(--nav-text); display: flex; flex-direction: column; border-right: 1px solid var(--nav-line); transition: width .15s; overflow: hidden; }
+  /* the tenant, at the top of the drawer as in Fuuz: shows the connection, opens its settings */
+  .tenant { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 10px 14px 10px 19px; border-bottom: 1px solid var(--nav-line); border-left: 3px solid transparent; background: #232323; color: var(--nav-text); white-space: nowrap; overflow: hidden; flex: none; }
+  .tenant:hover { background: var(--nav-hover); text-decoration: none; }
+  .tenant.active { border-left-color: var(--primary); background: var(--nav-active); }
+  .tenant .ti { position: relative; display: flex; color: #FFFFFF; }
+  .tenant .ti .st { position: absolute; right: -4px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%; background: #5A5A5A; box-shadow: 0 0 0 2px #232323; }
+  .tenant .ti .st.on { background: var(--ok); } .tenant .ti .st.bad { background: #FF6B60; } .tenant .ti .st.mid { background: #FFD04D; }
+  .tenant .tt { flex: 1; min-width: 0; }
+  .tenant .th { font-size: 11px; line-height: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--nav-muted); }
+  .tenant .tn { font-size: 14px; line-height: 20px; font-weight: 600; color: #FFFFFF; overflow: hidden; text-overflow: ellipsis; }
+  .tenant .ts { font-size: 12px; line-height: 16px; color: var(--nav-muted); overflow: hidden; text-overflow: ellipsis; }
+  .tenant .chev { color: var(--nav-muted); transform: rotate(90deg); }
+  body.collapsed .drawer:not(:hover) .tenant { padding-left: 15px; }
+  body.collapsed .drawer:not(:hover) .tenant .tt, body.collapsed .drawer:not(:hover) .tenant .chev { display: none; }
   .drawer nav { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 0; }
   .grp { margin: 12px 0 4px; padding: 0 16px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .08em; color: var(--nav-muted); font-variant: small-caps; text-transform: uppercase; white-space: nowrap; }
   .item { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px 0 16px; color: var(--nav-text); white-space: nowrap; cursor: pointer; border-left: 3px solid transparent; font-size: 14px; user-select: none; }
@@ -182,11 +196,11 @@
   <span class="sp"></span>
   <a class="chip opt" id="chip-engine" href="#/engine"></a>
   <a class="chip" id="chip-sims" href="#/sims/running"></a>
-  <a class="chip" id="chip-tenant" href="#/fuuz/tenant"></a>
   <button class="quit" id="quit" title="Stop fuuz-sim and every simulator it started">Quit</button>
 </header>
 <div class="crumbs" id="crumbs"></div>
 <aside class="drawer">
+  <a class="tenant" id="tenant" href="#/fuuz/tenant" title="Your Fuuz tenant: connection and settings"></a>
   <nav id="nav"></nav>
   <button class="pin" id="pin"><svg class="i" viewBox="0 0 24 24"><path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg><span id="pinlbl">Unpin menu</span></button>
 </aside>
@@ -219,6 +233,7 @@ const P = {
   list: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
   info: 'M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z',
   lan: 'M13 22h8v-7h-3v-4h-5V9h3V2H8v7h3v2H6v4H3v7h8v-7H8v-2h8v2h-3z',
+  building: 'M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z',
   chev: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z'
 };
 const icon = n => '<svg class="i" viewBox="0 0 24 24"><path d="' + P[n] + '"/></svg>';
@@ -298,7 +313,7 @@ function renderNav(r) {
     '<div class="grp">Simulators</div>' + pg('sims', { badge: list.length || '' }) + pg('engine') +
     navItem({ label: 'Running', ic: 'play', badge: running.length, key: 'running', kids: running.map(simItem).join('') }) +
     navItem({ label: 'By protocol', ic: 'lan', key: 'protocols', kids: protoKids }) +
-    '<div class="grp">Fuuz</div>' + pg('fuuz/packages', { badge: fix ? fix + ' to fix' : '' }) + pg('fuuz/dashboards') + pg('fuuz/tenant') +
+    '<div class="grp">Fuuz</div>' + pg('fuuz/packages', { badge: fix ? fix + ' to fix' : '' }) + pg('fuuz/dashboards') +
     '<div class="grp">Agents</div>' + pg('agents/mcp') + pg('agents/authoring') +
     '<div class="grp">System</div>' + pg('system/settings') + pg('system/logs') + pg('system/about');
 }
@@ -321,7 +336,13 @@ function renderShell(r) {
   $('chip-engine').innerHTML = '<span class="dot ' + (e ? (e.running ? 'on' : 'bad') : '') + '"></span>Engine ' + (e ? (e.running ? (e.plant ? esc(e.plant.type + ' ' + e.plant.size) : 'running') : 'not running') : '…');
   $('chip-sims').innerHTML = '<span class="dot ' + (up ? 'on' : '') + '"></span>' + up + ' of ' + list.length + ' simulators running';
   const [tone, tl] = tenantLine();
-  $('chip-tenant').innerHTML = '<span class="dot ' + ({ ok: 'on', err: 'bad', warn: 'mid' }[tone] || '') + '"></span>' + esc(tl);
+  const ts = settings(), tt = tenant();
+  const tstate = !ts.tenantHost ? 'Not connected: set it up' : tt?.connected ? 'Connected' + (tt.at ? ' · read ' + new Date(tt.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
+    : tt?.reason === 'error' ? 'Not reachable' : !tt ? '…' : 'No API key: add one';
+  $('tenant').className = 'tenant' + (r.page === 'fuuz/tenant' ? ' active' : '');
+  $('tenant').title = 'Fuuz tenant: ' + (ts.tenantHost || 'none') + ' · ' + tstate + (tt?.error ? ' (' + tt.error + ')' : '') + '. Click to configure.';
+  $('tenant').innerHTML = '<span class="ti">' + icon('building') + '<span class="st ' + ({ ok: 'on', err: 'bad', warn: 'mid' }[tone] || '') + '"></span></span>' +
+    '<span class="tt"><div class="th">Tenant</div><div class="tn">' + esc(ts.tenantHost || 'Connect a tenant') + '</div><div class="ts">' + esc(tstate) + '</div></span><span class="chev">' + icon('chev') + '</span>';
 
   const t = tenant();
   $('status').innerHTML = '<span>' + esc(APP) + ' · fuuz-sim ' + esc(D.info?.version || '') + '</span>' +

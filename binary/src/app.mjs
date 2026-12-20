@@ -113,12 +113,13 @@ function mcpConfigText(apiPort) {
   ].join('\n');
 }
 
-/* the home page with the name and the Fuuz wordmark (white parts follow the header's text colour) */
+/* the home page with the name and the Fuuz wordmark; the top bar shows the wordmark then only the
+   name after "Fuuz" (Kojo), so Fuuz is not said twice */
 const htmlEsc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export function hubPage() {
   const logo = FUUZ_LOGO.replace(/<\?xml[^>]*>\s*/, '').replace(/fill="#FFFFFF"/gi, 'fill="currentColor"').replace(/<svg\b/, '<svg class="logo" role="img" aria-label="Fuuz"');
   const [first, ...rest] = APP_NAME.split(' ');
-  return HUB_HTML.replaceAll('{{APP_NAME_JSON}}', JSON.stringify(APP_NAME).replace(/</g, '\\u003c')).replaceAll('{{APP_NAME_HTML}}', htmlEsc(first) + (rest.length ? ' <b>' + htmlEsc(rest.join(' ')) + '</b>' : ''))
+  return HUB_HTML.replaceAll('{{APP_NAME_JSON}}', JSON.stringify(APP_NAME).replace(/</g, '\\u003c')).replaceAll('{{APP_NAME_HTML}}', rest.length ? '<b>' + htmlEsc(rest.join(' ')) + '</b>' : htmlEsc(first))
     .replaceAll('{{APP_NAME}}', htmlEsc(APP_NAME)).replaceAll('{{TAGLINE_JSON}}', JSON.stringify(TAGLINE).replace(/</g, '\\u003c')).replaceAll('{{TAGLINE}}', htmlEsc(TAGLINE)).replace('{{FUUZ_LOGO}}', logo);
 }
 
