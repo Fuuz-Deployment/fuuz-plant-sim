@@ -11,7 +11,7 @@
  *   node tools/make-preset.mjs
  */
 import fs from 'node:fs';
-import { S7_TYPES, typeSize } from '../src/s7/types.mjs';
+import { S7_TYPES, typeSize } from '../src/s7/types.ts';
 
 const out = new URL('../presets/', import.meta.url);
 

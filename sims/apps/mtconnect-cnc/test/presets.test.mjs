@@ -5,10 +5,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { normalizeConfig, validateConfig, Simulator } from '@fuuz-sims/sdk';
-import { validateAddress, buildModel } from '../src/mtc/devices.mjs';
-import { validateSettings } from '../src/main.mjs';
-import { Feed } from '../src/mtc/feed.mjs';
-import { CppAgent } from '../src/mtc/cppagent.mjs';
+import { validateAddress, buildModel } from '../src/mtc/devices.ts';
+import { validateSettings } from '../src/main.ts';
+import { Feed } from '../src/mtc/feed.ts';
+import { CppAgent } from '../src/mtc/cppagent.ts';
 import { parser, probeItems } from './lib.mjs';
 
 const dir = new URL('../presets/', import.meta.url);

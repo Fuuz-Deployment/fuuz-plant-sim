@@ -44,7 +44,7 @@ publishes the release (its `sim.json` and Fuuz package) that the fuuz-sim app in
 
 ## Run from source
 
-For developers: Node.js 22 or newer. `npm ci`, then `npm start` (`node src/launch.mjs`) runs the controllers named in
+For developers: Node.js 22.18 or newer (it runs the TypeScript in `src/` directly; `npm run typecheck` in `sims/` checks it). `npm ci`, then `npm start` (`node src/launch.ts`) runs the controllers named in
 `INSTANCES`, or one controller from the plain environment (UI http://localhost:8080, Modbus TCP 502, OPC UA 4840).
 `npm test` runs the tests (the Python ones also want `requirements.txt`). Environment variables and the two-controller
 setup: [SIMULATOR.md](SIMULATOR.md#run). The fuuz-sim app starts it with the environment in

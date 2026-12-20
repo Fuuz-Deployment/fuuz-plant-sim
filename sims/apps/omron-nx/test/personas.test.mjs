@@ -5,8 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { OMRON_TYPES, encodeWords, decodeWords, parseAt } from '../src/omron/types.mjs';
-import { validateSettings, validateAddress } from '../src/main.mjs';
+import { OMRON_TYPES, encodeWords, decodeWords, parseAt } from '../src/omron/types.ts';
+import { validateSettings, validateAddress } from '../src/main.ts';
 
 const preset = id => JSON.parse(fs.readFileSync(new URL(`../presets/${id}.json`, import.meta.url), 'utf8'));
 

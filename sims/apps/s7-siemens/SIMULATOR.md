@@ -12,12 +12,12 @@ refuse a slot, cap the PDU, answer STOP or return the PUT/GET-off error.
 
 ## Run
 ```
-node src/main.mjs                                  # UI http://localhost:8080, S7comm on :102 (PROTOCOL_PORT), OPC UA opc.tcp://localhost:4840 (OPCUA_PORT)
-PRESET=siemens-1215c PROTOCOL_PORT=10242 OPCUA_PORT=4942 node src/main.mjs
+node src/main.ts                                   # UI http://localhost:8080, S7comm on :102 (PROTOCOL_PORT), OPC UA opc.tcp://localhost:4840 (OPCUA_PORT)
+PRESET=siemens-1215c PROTOCOL_PORT=10242 OPCUA_PORT=4942 node src/main.ts
 npm test                                           # nodeS7 + python-snap7 (.venv-test or SIMS_PYTHON) + raw frames + node-opcua client
 npm run make-preset                                # regenerate presets/ from tools/make-preset.mjs
 ```
-Node.js 22 or later; `npm ci` first. `npm start` runs `src/launch.mjs`, which runs several PLCs in one process
+Node.js 22.18 or later (runs the TypeScript directly); `npm ci` first. `npm start` runs `src/launch.ts`, which runs several PLCs in one process
 (`INSTANCES`, `<ID>_<NAME>` overrides; see the README). In the fuuz-sim app it runs two, with `install/sim.json`'s
 environment: `s7-1516` (UI http://localhost:7041, S7comm 102, OPC UA `opc.tcp://localhost:4941`) and `s7-1215c`
 (UI http://localhost:7042, S7comm 10242, OPC UA `opc.tcp://localhost:4942`). The Fuuz gateway runs in Docker and

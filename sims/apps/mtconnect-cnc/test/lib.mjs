@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { XMLParser } from 'fast-xml-parser';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 export const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '', parseAttributeValue: false, parseTagValue: false, textNodeName: '#text', isArray: (name) => ['Device', 'DataItem', 'ComponentStream', 'Error'].includes(name) });
 

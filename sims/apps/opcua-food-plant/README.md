@@ -44,7 +44,7 @@ publishes the release (its `sim.json` and Fuuz package) that the fuuz-sim app in
 
 ## Run from source
 
-For developers: Node.js 22 or newer. `npm ci`, then `npm start` (`node src/main.mjs`): UI http://localhost:8080,
+For developers: Node.js 22.18 or newer (it runs the TypeScript in `src/` directly; `npm run typecheck` in `sims/` type-checks it). `npm ci`, then `npm start` (`node src/main.ts`): UI http://localhost:8080,
 OPC UA `opc.tcp://localhost:4840/UA/FoodPlant`. `npm test` runs the end-to-end tests. Ports, environment variables
 and the preset: [SIMULATOR.md](SIMULATOR.md#run). The fuuz-sim app starts it with the environment in
 [install/sim.json](install/sim.json): UI on 7011, OPC UA on 4841.

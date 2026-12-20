@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import { createRequire } from 'node:module';
 import { start, wait } from './lib.mjs';
-import { RejectLog } from '../src/s7/rejects.mjs';
-import { QUEUE_MAX, ADMIT_MS } from '../src/server/index.mjs';
+import { RejectLog } from '../src/s7/rejects.ts';
+import { QUEUE_MAX, ADMIT_MS } from '../src/server/index.ts';
 
 const NodeS7 = createRequire(import.meta.url)('nodes7');
 let p;

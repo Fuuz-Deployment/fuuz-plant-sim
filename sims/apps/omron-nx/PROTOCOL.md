@@ -61,7 +61,7 @@ The simulator has one network interface, so per-port restrictions of the real ha
   A write to a variable the program computes is accepted (Good) and overwritten by the next scan.
 
 ### 2.4 Data types
-`src/omron/types.mjs` maps each IEC type to an OPC UA type (BOOL → Boolean, INT → Int16, REAL → Float,
+`src/omron/types.ts` maps each IEC type to an OPC UA type (BOOL → Boolean, INT → Int16, REAL → Float,
 and so on). TIME is published as a Double in milliseconds. Date and time types are DateTime.
 Enumerations are Int32.
 
