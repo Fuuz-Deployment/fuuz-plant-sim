@@ -3,8 +3,8 @@
  *
  *   env              PROTOCOL_PORT, ADVERTISE_HOST, ADVERTISE_PORT (read once at start), BIND_HOST (read by main())
  *   settings         the plant program, Protocol settings → cheese (validateSettings in main.ts adds these to the
- *                    controller checks of @plant-sim/enip-logix)
- *   tag addresses    the address block's shape (the Logix tag path, type and access rules stay in @plant-sim/enip-logix)
+ *                    controller checks of @fuuz-sims/enip-logix)
+ *   tag addresses    the address block's shape (the Logix tag path, type and access rules stay in @fuuz-sims/enip-logix)
  *   HMI writes       the vat number written to HMI.VatHold / HMI.VatResume
  *
  * Each rule carries the message the simulator reports for it, word for word as before (the UI and tests show them),
@@ -221,7 +221,7 @@ export function cheeseErrors(c: unknown): string[] {
 
 const ADDRESS = 'address must be an object { tagPath, type?, access?, … }';
 const decodeAddressResult = Schema.decodeUnknownResult(rule(a => a === undefined || a === null || isObject(a), ADDRESS), OPTIONS);
-/* the address block is an object (absent = {}); its Logix rules are @plant-sim/enip-logix's validateAddress */
+/* the address block is an object (absent = {}); its Logix rules are @fuuz-sims/enip-logix's validateAddress */
 export function addressErrors(a: unknown): string[] { return messages(decodeAddressResult(a)); }
 
 /* ── HMI.VatHold / HMI.VatResume: the vat number written ── */

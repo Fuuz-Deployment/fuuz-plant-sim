@@ -3,8 +3,8 @@
  * EtherNet/IP + CIP Logix tag services. See ../README.md and ../PROTOCOL.md.
  *
  * The EtherNet/IP server, the CIP Logix tag image (UDTs, program tags, browsing), the controller
- * identity / status word and the simulator-control tags come from @plant-sim/enip-logix (deep
- * imports). This app adds the plant program (src/plant.ts) and its preset.
+ * identity / status word and the simulator-control tags come from the enip-logix app in this
+ * workspace (@fuuz-sims/enip-logix, deep imports). This app adds the plant program (src/plant.ts) and its preset.
  *
  * Environment (plus the core's: PRESET, STATE_FILE, UI_PORT, DEVICE_NAME, SEED, TIME_FACTOR):
  *   PROTOCOL_PORT    EtherNet/IP port (default 44818)
@@ -16,9 +16,9 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
 import type { Settings, Sim, SimConfig, SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
-import { startServer } from '@plant-sim/enip-logix/src/server/index.mjs';
-import type { LogixServer } from '@plant-sim/enip-logix/src/server/index.mjs';
-import { meta as logixMeta, validateAddress as logixValidateAddress, validateSettings as logixValidateSettings } from '@plant-sim/enip-logix/src/main.mjs';
+import { startServer } from '@fuuz-sims/enip-logix/src/server/index.ts';
+import type { LogixServer } from '@fuuz-sims/enip-logix/src/server/index.ts';
+import { meta as logixMeta, validateAddress as logixValidateAddress, validateSettings as logixValidateSettings } from '@fuuz-sims/enip-logix/src/main.ts';
 import { CheesePlant } from './plant.ts';
 import { addressErrors, cheeseErrors, decodeBindHost, decodeEnv } from './schemas.ts';
 
@@ -27,10 +27,11 @@ const { protocolPort: PROTOCOL_PORT, advertiseHost: ADVERTISE, advertisePort: AD
 
 export const meta = {
   ...logixMeta,
-  addressFields: logixMeta.addressFields.filter(f => f.key !== 'role'),
+  /* the controller's meta is an ApiMeta (optional fields); enip-logix sets both lists */
+  addressFields: (logixMeta.addressFields ?? []).filter(f => f.key !== 'role'),
   /* the plant program's own settings (recipes, vatRecipes, tanker interval, MTBFs …) are the
      `cheese` object in Protocol settings → JSON, checked by validateSettings below */
-  settingsFields: logixMeta.settingsFields,
+  settingsFields: logixMeta.settingsFields ?? [],
   endpoints: (sim: Sim) => {
     const slot = (sim.cfg.settings && sim.cfg.settings['slot']) ?? 0;
     return [
@@ -41,13 +42,13 @@ export const meta = {
   notes: 'CHEESE_PLANT (1756-L85E): milk reception, HTST, six cheese vats, cheddaring, mozzarella brine, ripening rooms, packaging. Controller tags Bay1-2, Silo1-4, HTST, Vat1-6, Cheddar, Mozz, Brine, Room1-3, Pkg, Plant, HMI (UDTs), programs Reception / Vats / Packaging. The plant program lives in Protocol settings → cheese.'
 };
 
-/* the address block is an object; the Logix tag path, type and access are checked by @plant-sim/enip-logix */
+/* the address block is an object; the Logix tag path, type and access are checked by @fuuz-sims/enip-logix */
 export function validateAddress(tag: Tag): string[] {
   const e = addressErrors(tag.address);
   return e.length ? e : logixValidateAddress(tag);
 }
 
-/* the controller's settings (@plant-sim/enip-logix), then the plant program's (settings.cheese) */
+/* the controller's settings (@fuuz-sims/enip-logix), then the plant program's (settings.cheese) */
 export function validateSettings(raw: Settings, cfg?: Partial<SimConfig>): string[] {
   return [...logixValidateSettings(raw, cfg), ...cheeseErrors(raw?.['cheese'])];
 }

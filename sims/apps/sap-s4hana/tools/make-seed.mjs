@@ -8,14 +8,14 @@
  *   node tools/make-seed.mjs      (npm run seed; the tests run it when data/ is missing; the result is committed)
  *
  * Dates are relative to the day it runs, as in the ECC seed. The EWM warehouse and the outbound deliveries are not
- * in ECC; src/world.mjs adds them on top.
+ * in ECC; src/world.ts adds them on top.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Store, Luw } from '@plant-sim/sap-ecc/src/ecc/store.mjs';
-import { seed } from '@plant-sim/sap-ecc/src/ecc/seed.mjs';
+import { Store, Luw } from '@fuuz-sims/sap-ecc/src/ecc/store.ts';
+import { seed } from '@fuuz-sims/sap-ecc/src/ecc/seed.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, '..', 'data');

@@ -13,13 +13,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Store, Luw } from '@plant-sim/sap-ecc/src/ecc/store.mjs';
-import { seed } from '@plant-sim/sap-ecc/src/ecc/seed.mjs';
-import { EccSystem } from '@plant-sim/sap-ecc/src/ecc/system.mjs';
+import { Store, Luw } from '@fuuz-sims/sap-ecc/src/ecc/store.ts';
+import { seed } from '@fuuz-sims/sap-ecc/src/ecc/seed.ts';
+import { EccSystem } from '@fuuz-sims/sap-ecc/src/ecc/system.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, '..', 'data');
-const preset = JSON.parse(fs.readFileSync(path.join(HERE, '../node_modules/@plant-sim/sap-ecc/presets/ecc-plant-1000.json'), 'utf8'));
+/* the sap-ecc app's plant 1000 preset (its users), from the workspace package (npm hoists it to sims/node_modules) */
+const preset = JSON.parse(fs.readFileSync(new URL('presets/ecc-plant-1000.json', import.meta.resolve('@fuuz-sims/sap-ecc/package.json')), 'utf8'));
 const users = preset.settings?.users || [];
 const full = users.find(u => u.role === 'full') || users[0];
 
