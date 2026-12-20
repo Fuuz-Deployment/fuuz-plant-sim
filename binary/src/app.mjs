@@ -38,7 +38,7 @@ const HELP = `${APP_NAME} (fuuz-sim ${VERSION}): simulated plants for Fuuz, over
 
   fuuz-sim [serve] [--plant <type>] [--size S|M|L] [--seed n] [--time-factor x]
                    [--port 4880] [--api-port 4851] [--opcua-port 4850] [--no-open]
-                   [--sims-dir <folder>]... [--no-shortcuts]
+                   [--sims-dir <folder>]... [--suite <fuuz-plant-sim checkout>]... [--no-shortcuts]
       Run the sim and open the dashboard: the plant engine and the Factory Simulation Suite
       simulators installed here (<home>/sims, and each --sims-dir). --plant starts a plant straight
       away. The first start makes the ${APP_NAME} shortcuts, unless --no-shortcuts.
@@ -173,9 +173,10 @@ function selfLaunch(exe) {
   return { command: process.execPath, args: [path.resolve(process.argv[1])] };
 }
 
-/* `fuuz-sim <file.js|.mjs|.cjs> [args]`: run a Node script, so the simulators (and their child
+/* `fuuz-sim <file.js|.mjs|.cjs|.ts|.mts> [args]`: run a Node script, so the simulators (and their child
    processes, which start process.execPath) need no Node installed */
-const isScript = a => /\.(m|c)?js$/i.test(a || '') && fs.existsSync(a);
+/* .ts / .mts too: the suite's simulators start as `node src/main.ts` (Node 22.18+ strips the types) */
+const isScript = a => /\.(m|c)?(js|ts)$/i.test(a || '') && fs.existsSync(a);
 async function runScript(argv) {
   /* the real path, as the ESM loader gives import.meta.url: `import.meta.url === pathToFileURL(argv[1])` main checks then hold under links too */
   const file = fs.realpathSync(path.resolve(argv[0]));
@@ -266,7 +267,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
       help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' }, 'no-open': { type: 'boolean' },
       plant: { type: 'string' }, size: { type: 'string' }, seed: { type: 'string' }, 'time-factor': { type: 'string' },
       port: { type: 'string' }, 'api-port': { type: 'string' }, 'opcua-port': { type: 'string' },
-      'sims-dir': { type: 'string', multiple: true }, 'no-shortcuts': { type: 'boolean' }, page: { type: 'string' }
+      'sims-dir': { type: 'string', multiple: true }, suite: { type: 'string', multiple: true }, 'no-shortcuts': { type: 'boolean' }, page: { type: 'string' }
     }
   });
   if (o.version) { console.log(VERSION); return 0; }
@@ -306,7 +307,9 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   const simsDirs = [path.join(home, 'sims'), ...(o['sims-dir'] || []), ...(process.env.FUUZ_SIM_SIMS_DIRS || '').split(path.delimiter)].filter(Boolean).map(d => path.resolve(d));
   fs.mkdirSync(simsDirs[0], { recursive: true });
   const runtime = process.env.FUUZ_SIM_NODE ? { command: process.env.FUUZ_SIM_NODE, args: [] } : { command: exe || process.execPath, args: [] };
-  const manager = new SimManager({ home, roots: [...new Set(simsDirs)], runtime, enginePorts: { 'OPC UA': ports.opcua, 'control API': ports.api, dashboard: ports.console }, log });
+  /* a fuuz-plant-sim checkout whose sims/apps run in place of the installed releases: --suite, FUUZ_SIM_SUITE, or Settings */
+  const suites = () => [...(o.suite || []), ...(process.env.FUUZ_SIM_SUITE || '').split(path.delimiter), settings.get().suiteDir].filter(Boolean).map(d => path.resolve(d));
+  const manager = new SimManager({ home, roots: [...new Set(simsDirs)], suites, runtime, enginePorts: { 'OPC UA': ports.opcua, 'control API': ports.api, dashboard: ports.console }, log });
   let stop = () => {};
   let iconPng = null;
   const settings = hubSettings(home);

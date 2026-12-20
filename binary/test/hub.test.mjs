@@ -6,7 +6,7 @@ import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { findSims, startCommand, simEnv, portClashes, listenHosts, SimManager, hubSettings, hubApi } from '../src/hub.mjs';
+import { findSims, startCommand, simEnv, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
 import { fuuzTools } from '../src/fuuz-tools.mjs';
 import { GATEWAY, COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from '../src/setup.mjs';
 import { packageFileName, installUrl, sourceRepo, dashboardUrl, packageManagementUrl, apiUrl, packageState, compareVersions, keyStore, tenantStatus, urlChecker } from '../src/fuuz.mjs';
@@ -387,4 +387,56 @@ test('setup wizard API: progress kept, the compose file served, a simulator\'s s
     assert.deepEqual((await call('GET', '/api/hub/sims/opcua-food-plant/fuuz-status')).body, { answered: true, clients: 2, streaming: true, ui: 7011 });
     assert.equal((await call('GET', '/api/hub/sims/nope/fuuz-status')).status, 404);
   } finally { fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the suite checkout: sims/apps/<id> wins over the installed release; the first start runs npm ci and the UI build, then the start script', async () => {
+  const home = tmp(), root = tmp(), repo = tmp();
+  try {
+    const sims = path.join(repo, 'sims');
+    fs.mkdirSync(path.join(sims, 'core'), { recursive: true });
+    fs.writeFileSync(path.join(sims, 'package.json'), JSON.stringify({ name: 'plant-sims', workspaces: ['core', 'apps/opcua-mes'] }));
+    fs.writeFileSync(path.join(sims, 'package-lock.json'), '{}');
+    const main = "import http from 'node:http'; const t: number = Number(process.env.UI_PORT); http.createServer((q, s) => s.end('ok')).listen(t, '127.0.0.1');";
+    makeSim(path.join(sims, 'apps', 'opcua-mes'), { id: 'opcua-mes', title: 'MES', ui: 9, ports: [9] }, { pkg: { scripts: { start: 'node src/main.ts' } }, modules: false });
+    fs.mkdirSync(path.join(sims, 'apps', 'opcua-mes', 'src'), { recursive: true });
+    fs.writeFileSync(path.join(sims, 'apps', 'opcua-mes', 'src', 'main.ts'), main);
+    makeSim(path.join(sims, 'apps', '_template'), { id: 'template', title: 'T', ui: 1, ports: [1] }, { modules: false });
+    makeSim(path.join(root, 'factory-sim-opc-ua-mes'), { id: 'opcua-mes', title: 'MES', ui: 9, ports: [9] });
+    makeSim(path.join(root, 'factory-sim-coil-line'), { id: 'coil-line', title: 'Coil', ui: 1, ports: [1] });
+    assert.equal(suiteRoot(repo), sims, 'the checkout or its sims folder');
+    assert.equal(suiteRoot(sims), sims);
+    assert.equal(suiteRoot(root), null);
+    assert.deepEqual(suiteState(sims).needs, ['npm ci', 'npm run build:ui']);
+    const found = findSims([root], [repo]);
+    assert.deepEqual(found.map(s => [s.id, s.from || 'release']), [['coil-line', 'release'], ['opcua-mes', 'suite']], '_template skipped; the checkout wins');
+    const mes = found.find(s => s.id === 'opcua-mes');
+    assert.equal(mes.release, path.join(root, 'factory-sim-opc-ua-mes'));
+    assert.equal(mes.error, undefined, 'no node_modules in the app itself is fine in a suite');
+    assert.deepEqual(mes.cmd, ['src/main.ts']);
+    assert.deepEqual(findSims([root]).find(s => s.id === 'opcua-mes').from, undefined, 'without the checkout: the release');
+    /* a fake npm: ci writes node_modules/.package-lock.json, build:ui writes ui/dist/index.html */
+    const npmJs = path.join(home, 'npm.mjs');
+    fs.writeFileSync(npmJs, "import fs from 'node:fs'; const a = process.argv.slice(2); console.log('npm', a.join(' ')); if (a[0] === 'ci') { fs.mkdirSync('node_modules', { recursive: true }); fs.writeFileSync('node_modules/.package-lock.json', '{}'); } else { fs.mkdirSync('ui/dist', { recursive: true }); fs.writeFileSync('ui/dist/index.html', 'x'); }");
+    const port = await new Promise(res => { const srv = net.createServer().listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => res(p)); }); });
+    const mesJson = path.join(sims, 'apps', 'opcua-mes', 'install', 'sim.json');
+    fs.writeFileSync(mesJson, JSON.stringify({ id: 'opcua-mes', title: 'MES', ui: port, ports: [port] }));
+    const m = new SimManager({ home, roots: [root], suites: () => [repo], runtime: { command: process.execPath, args: [] }, npm: { command: process.execPath, args: [npmJs] } });
+    const r = await m.start('opcua-mes');
+    assert.deepEqual(r, { started: false, preparing: true, needs: ['npm ci', 'npm run build:ui'] });
+    let s = (await m.list()).find(x => x.id === 'opcua-mes');
+    assert.equal(s.state, 'preparing');
+    assert.equal(s.from, 'suite');
+    for (let i = 0; i < 100 && s.state !== 'running'; i++) { await new Promise(res => setTimeout(res, 100)); s = (await m.list()).find(x => x.id === 'opcua-mes'); }
+    assert.equal(s.state, 'running', m.tail('opcua-mes'));
+    assert.deepEqual(suiteState(sims).needs, []);
+    assert.match(m.tail('opcua-mes'), /npm ci --no-audit --no-fund[\s\S]*npm run build:ui[\s\S]*starts opcua-mes/);
+    await m.stop('opcua-mes');
+    /* npm missing: the start fails with what to do */
+    fs.rmSync(path.join(sims, 'ui', 'dist'), { recursive: true });
+    const m2 = new SimManager({ home, roots: [], suites: () => [repo], runtime: { command: process.execPath, args: [] }, npm: { command: path.join(home, 'no-such-npm') } });
+    await m2.start('opcua-mes');
+    for (let i = 0; i < 50 && (await m2.list())[0].state === 'preparing'; i++) { await new Promise(res => setTimeout(res, 50)); }
+    assert.equal((await m2.list())[0].state, 'failed');
+    assert.match(m2.tail('opcua-mes'), /needs Node.js and npm/);
+  } finally { for (const d of [home, root, repo]) { fs.rmSync(d, { recursive: true, force: true }); } }
 });

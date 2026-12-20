@@ -289,7 +289,7 @@ const tenantState = t => !t ? 'Not connected: set it up' : t.status?.connected ?
   : !t.hasApiKey ? 'No API key: add one' : !t.status ? '…' : t.status.reason === 'error' ? 'Not reachable' : t.status.reason || '…';
 const tenantLine = (t = activeTenant()) => !t ? ['neutral', 'No tenant set'] : [tenantTone(t), t.name + (t.status?.connected ? ' connected' : t.hasApiKey ? (t.status?.reason === 'error' ? ': not reachable' : '') : ': no API key')];
 const tenantPill = t => t ? '<span class="pill ' + tenantTone(t) + '" title="' + esc(t.host + ' · ' + tenantState(t)) + '">' + esc(t.name) + '</span>' : '<span class="sub2">none</span>';
-const STATE = { running: ['ok', 'Running'], starting: ['warn', 'Starting'], 'running-elsewhere': ['info', 'Running (not started here)'], stopped: ['neutral', 'Stopped'], failed: ['err', 'Stopped with an error'] };
+const STATE = { running: ['ok', 'Running'], starting: ['warn', 'Starting'], preparing: ['warn', 'Preparing the suite (npm ci, UI build)'], 'running-elsewhere': ['info', 'Running (not started here)'], stopped: ['neutral', 'Stopped'], failed: ['err', 'Stopped with an error'] };
 const statePill = s => { const [tone, label] = s.error ? ['err', 'Not runnable'] : STATE[s.state] || ['neutral', s.state]; return '<span class="pill ' + tone + '">' + esc(label) + '</span>'; };
 
 /* ── routes: #/<page>[/<tab>], #/sims/<id>[/<tab>]; ?page=<page>&tab=<tab> also works ── */
@@ -401,6 +401,7 @@ function cardFrame(r, head, body) {
 }
 const simAction = s => s.managed ? '<button type="button" data-stop="' + esc(s.id) + '">Stop</button>'
   : s.canStart ? '<button type="button" class="primary" data-start="' + esc(s.id) + '">Start</button>' : '';
+const fromBadge = s => s.from === 'suite' ? ' <span class="pill info" title="' + esc('Runs from the suite checkout ' + s.dir + (s.release ? '; the installed release in ' + s.release + ' is not used' : '')) + '">checkout</span>' : '';
 const simNotes = s => (s.error ? '<div class="note e">' + esc(s.error) + '</div>' : '') +
   (s.clashes?.length ? '<div class="note w">Shares port ' + s.clashes.map(c => esc(c.port) + ' with ' + esc(c.with.join(', '))).join('; ') + '</div>' : '');
 
@@ -431,7 +432,7 @@ const dashLink = f => !f?.dashboardRoute ? '<span class="sub2">none</span>' : f.
 
 function simTable(list) {
   return '<table><thead><tr><th>Simulator</th><th>Protocol</th><th>Status</th><th>Simulator UI</th><th>Tenant</th><th>Fuuz package</th><th></th></tr></thead><tbody>' + list.map(s =>
-    '<tr class="click" data-go="' + esc(href('sim', null, s.id)) + '"><td><div class="t">' + esc(s.title) + '</div><div class="sub2">' + esc(s.id) + '</div>' + simNotes(s) + '</td><td>' + esc(protocolOf(s)) + '</td><td>' + statePill(s) + '</td>' +
+    '<tr class="click" data-go="' + esc(href('sim', null, s.id)) + '"><td><div class="t">' + esc(s.title) + fromBadge(s) + '</div><div class="sub2">' + esc(s.id) + '</div>' + simNotes(s) + '</td><td>' + esc(protocolOf(s)) + '</td><td>' + statePill(s) + '</td>' +
     '<td>' + (isUp(s) ? ext(s.uiUrl, 'localhost:' + s.ui) : '<span class="sub2">localhost:' + esc(s.ui) + '</span>') + '</td>' +
     '<td>' + (s.tenant ? tenantPill(tenantById(s.tenant.id) || s.tenant) + (s.tenantAssigned ? '' : '<div class="sub2">the active one</div>') : '<span class="sub2">none</span>') + '</td><td>' + pkgPill(s.fuuz) + '</td>' +
     '<td><div class="acts">' + simAction(s) + '</div></td></tr>').join('') + '</tbody></table>';
@@ -515,6 +516,7 @@ const RENDER = {
       body = '<p class="sub2" style="margin-top:0">' + esc(l?.file || '') + '</p><pre class="box" id="logbox">' + esc(l ? l.text || '(empty: fuuz-sim has not started it)' : 'Loading…') + '</pre>';
     } else {
       body = '<dl class="kv"><dt>Status</dt><dd>' + statePill(s) + simNotes(s) + (s.state === 'failed' ? '<div class="note e">See its <a href="' + href('sim', 'logs', s.id) + '">Logs</a>.</div>' : '') + '</dd>' +
+        '<dt>Runs from</dt><dd>' + (s.from === 'suite' ? 'the suite checkout <code>' + esc(s.dir) + '</code>' + (s.suite?.needs?.length ? '<div class="note w">First start runs ' + esc(s.suite.needs.join(' and ')) + ' in <code>' + esc(s.suite.root) + '</code> (a few minutes).</div>' : '') + (s.release ? '<div class="sub2">The installed release in <code>' + esc(s.release) + '</code> is not used while the checkout has it.</div>' : '') : 'its installed release') + '</dd>' +
         '<dt>Protocol</dt><dd>' + esc(protocolOf(s)) + '</dd><dt>Simulator UI</dt><dd>' + (isUp(s) ? ext(s.uiUrl, s.uiUrl) : esc(s.uiUrl)) + '</dd>' +
         '<dt>Ports</dt><dd class="mono">' + esc(s.ports.join(', ')) + '</dd>' +
         (s.needs?.length ? '<dt>Needs</dt><dd>' + esc(s.needs.join(', ')) + '</dd>' : '') + (s.bundles?.length ? '<dt>Bundles</dt><dd>' + esc(s.bundles.join(', ')) + '</dd>' : '') +
@@ -623,6 +625,9 @@ const RENDER = {
       '<div class="help">Where the .fuuz packages are fetched from; {owner}, {repo} and {ref} are each simulator\'s source repository. Point it at the marketplace repository once the packages are listed there. Empty: the default shown.</div>' +
       '<span></span><div class="row"><button type="submit" class="primary">Save</button><span class="sub2" id="savestate"></span></div>' +
       '<label>Fuuz tenants</label><div><a href="#/fuuz/tenant">' + esc(activeTenant() ? activeTenant().name + ' (active)' + (tenants().length > 1 ? ' and ' + (tenants().length - 1) + ' more' : '') : 'none yet') + '</a></div>' +
+      '<label for="suiteDir">Suite checkout</label><input type="text" id="suiteDir" placeholder="optional: a fuuz-plant-sim checkout, e.g. D:\\dev\\fuuz-plant-sim" value="' + esc(s.suiteDir || '') + '">' +
+      '<div class="help">Simulators in its <code>sims/apps</code> run from there instead of their installed release (the first start runs <code>npm ci</code> and <code>npm run build:ui</code> in <code>sims/</code>; needs Node.js and npm). Also <code>--suite</code> or <code>FUUZ_SIM_SUITE</code>.' + (s.suiteRoot ? ' Using <code>' + esc(s.suiteRoot) + '</code>.' : '') + '</div>' +
+      '<span></span><div class="row"><button type="submit" class="primary">Save</button></div>' +
       '<label>Simulator folders</label><div>' + (D.info?.simsDirs || []).map(d => '<code>' + esc(d) + '</code>').join('<br>') + '<div class="sub2">More with <code>--sims-dir</code> or <code>FUUZ_SIM_SIMS_DIRS</code>.</div></div>' +
       '<label>Menu</label><div><button type="button" id="pin2">' + (document.body.classList.contains('collapsed') ? 'Pin the menu open' : 'Collapse the menu') + '</button></div></form>');
   },
@@ -896,7 +901,7 @@ document.addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, isTenant = f.id === 'tenantform';
   if (f.id === 'simtenant') { return; }
-  const body = isTenant ? { id: $('tid').value || undefined, ...tenantFields() } : { packageBase: $('packageBase').value };
+  const body = isTenant ? { id: $('tid').value || undefined, ...tenantFields() } : { packageBase: $('packageBase').value, suiteDir: $('suiteDir').value };
   if (isTenant && $('tkey').value.trim()) { body.apiKey = $('tkey').value; }
   try {
     const saved = await post(isTenant ? 'tenants' : 'settings', body);

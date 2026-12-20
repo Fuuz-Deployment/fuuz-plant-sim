@@ -82,6 +82,25 @@ status colours), dark or light with the OS. The Fuuz wordmark is the kit's `fuuz
 use the SDK's violet brand (`fuuzBrand.js`); this page follows the Fuuz app header instead. The
 icon (`src/icon.mjs`, drawn in code, written as ICNS, ICO and PNG) is an amber factory on charcoal.
 
+### Simulators from a suite checkout
+The simulators are moving into this repository (`sims/apps/<id>`, npm workspaces in `sims/`, the
+shared engine in `sims/core`, the config UI in `sims/ui`). Given a checkout (`--suite <folder>`,
+`FUUZ_SIM_SUITE`, or Settings › Suite checkout; the checkout or its `sims` folder), each simulator in
+`sims/apps` (not `_template`) runs from there in place of its installed release, which the page
+names as not used; every other simulator still runs from its release. Without a checkout nothing
+changes. The first start runs, in `sims/`, `npm ci` (when `node_modules/.package-lock.json` is
+missing or older than `package-lock.json`) and `npm run build:ui` (when `ui/dist/index.html` is
+missing), shown as "Preparing", logged to the simulator's log, once at a time; then the app's
+`package.json` start script (`node src/main.ts`, run by fuuz-sim's own Node 22.19, which strips the
+types) with `install/sim.json`'s environment, as for a release. It needs Node.js and npm on the
+computer (a developer checkout has them); without npm the start fails and says so.
+
+Checked against a checkout of `wt/sims-batch1` (#109) on the home pc, with the releases installed:
+the four simulators there (opcua-mes, opcua-aerospace, openprotocol-torque, sap-odata-mock) were
+listed from the checkout, the other 21 from their releases; starting opcua-mes ran npm ci and the UI
+build and started it in 40 s (its UI and `/api/fuuz/status` answered); openprotocol-torque then
+started at once.
+
 ### Help and the setup wizard
 Help pages are inside the app; none link out to a knowledge base. The setup wizard (from the banner on
 All simulators until it is finished, and from Help) takes the user from a tenant to live data in

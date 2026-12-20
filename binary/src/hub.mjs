@@ -47,7 +47,7 @@ export function simEnv(sim, dataDir) {
   return { ...fuuz, ...(sim.env || {}), UI_PORT: String(sim.ui), STATE_FILE: path.join(dataDir, 'config.json') };
 }
 
-function readSim(dir) {
+function readSim(dir, suite = null) {
   const file = path.join(dir, 'install', 'sim.json');
   if (!fs.existsSync(file)) { return null; }
   const base = { dir, mtime: fs.statSync(file).mtimeMs };
@@ -59,7 +59,8 @@ function readSim(dir) {
       const pkgJson = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
       sim.source = sourceRepo(pkgJson, dir);
       sim.cmd = startCommand(pkgJson);
-      if (!fs.existsSync(path.join(dir, 'node_modules'))) { sim.error = 'not installed: no node_modules (run npm ci in ' + dir + ')'; }
+      if (suite) { sim.from = 'suite'; sim.suite = suiteState(suite); }
+      else if (!fs.existsSync(path.join(dir, 'node_modules'))) { sim.error = 'not installed: no node_modules (run npm ci in ' + dir + ')'; }
     } catch (e) { sim.error = e.code === 'ENOENT' ? 'no package.json' : e.message; }
     return sim;
   } catch (e) { return { ...base, id: path.basename(dir), title: path.basename(dir), error: 'install/sim.json: ' + e.message }; }
@@ -68,14 +69,53 @@ function readSim(dir) {
 /* a folder, or a link or junction to one */
 const isDir = p => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 
-/* every simulator under these folders; one per id (the newest when a folder holds two copies) */
-export function findSims(roots) {
+/*
+ * The suite in a fuuz-plant-sim checkout: sims/ (or a folder that is it) with its npm workspaces,
+ * apps/<id>/install/sim.json, the shared engine (core) and config UI (ui). Its simulators run from
+ * there, the dependencies hoisted to sims/node_modules, the UI built to ui/dist.
+ */
+export function suiteRoot(dir) {
+  if (!dir) { return null; }
+  for (const d of [path.join(dir, 'sims'), dir]) {
+    try {
+      const pj = JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8'));
+      if (Array.isArray(pj.workspaces) && isDir(path.join(d, 'apps')) && isDir(path.join(d, 'core'))) { return d; }
+    } catch { /* not this one */ }
+  }
+  return null;
+}
+/* what the suite still needs before its simulators start: npm ci, the UI build */
+export function suiteState(root) {
+  const mod = path.join(root, 'node_modules', '.package-lock.json');
+  const mtime = f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
+  const installed = mtime(mod) > 0 && mtime(mod) >= mtime(path.join(root, 'package-lock.json'));
+  const ui = fs.existsSync(path.join(root, 'ui', 'dist', 'index.html'));
+  return { root, needs: [...(installed ? [] : ['npm ci']), ...(ui ? [] : ['npm run build:ui'])] };
+}
+export function suiteApps(root) {
+  const apps = path.join(root, 'apps');
+  return fs.readdirSync(apps).filter(n => !n.startsWith('_') && !n.startsWith('.') && isDir(path.join(apps, n))).map(n => readSim(path.join(apps, n), root)).filter(Boolean);
+}
+
+/*
+ * every simulator under these folders; one per id (the newest when a folder holds two copies). A
+ * simulator in a suite checkout (suites) wins over an installed release of it, which it lists as
+ * `release`.
+ */
+export function findSims(roots, suites = []) {
   const byId = new Map();
   for (const root of roots) {
     if (!root || !fs.existsSync(root)) { continue; }
     const one = readSim(root);
     const found = one ? [one] : fs.readdirSync(root).filter(n => isDir(path.join(root, n))).map(n => readSim(path.join(root, n))).filter(Boolean);
     for (const s of found) { const had = byId.get(s.id); if (!had || (had.error && !s.error) || (!!had.error === !!s.error && s.mtime > had.mtime)) { byId.set(s.id, s); } }
+  }
+  for (const root of [...new Set(suites.map(suiteRoot).filter(Boolean))]) {
+    for (const s of suiteApps(root)) {
+      const had = byId.get(s.id);
+      if (s.error && had && !had.error) { continue; }
+      byId.set(s.id, { ...s, release: had && !had.suite ? had.dir : null });
+    }
   }
   return [...byId.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
@@ -98,7 +138,8 @@ const canConnect = (host, port, ms = 500) => new Promise(res => {
 });
 
 /* a process fuuz-sim started that has not ended (a signal ends it without an exit code) */
-const isAlive = rec => !!rec && !rec.exit && rec.child.exitCode === null && rec.child.signalCode === null;
+/* (or one still preparing its suite: npm ci, the UI build) */
+const isAlive = rec => !!rec && !rec.exit && (rec.preparing || (rec.child.exitCode === null && rec.child.signalCode === null));
 
 /* what the page shows of a simulator's Fuuz side in one tenant ({ id, name, host } or null) with its status */
 export function fuuzFor(s, packageBase = null, tenant = null, status = null, urls = null) {
@@ -117,12 +158,35 @@ export function fuuzFor(s, packageBase = null, tenant = null, status = null, url
 
 export class SimManager {
   /* runtime = how to run a Node script: { command, args } (args come before the script) */
-  constructor({ home, roots, runtime, enginePorts = {}, log = () => {} }) {
-    Object.assign(this, { home, roots, runtime, enginePorts, log });
+  /* suites: () => suite checkouts (fuuz-plant-sim folders) whose sims/apps run in place of a release; npm: how to run npm */
+  constructor({ home, roots, runtime, enginePorts = {}, log = () => {}, suites = () => [], npm = null }) {
+    Object.assign(this, { home, roots, runtime, enginePorts, log, suites, npm: npm || (WIN ? { command: 'npm.cmd', shell: true } : { command: 'npm' }) });
     this.procs = new Map();
+    this.preparing = new Map();
   }
 
-  sims() { return findSims(this.roots); }
+  sims() { return findSims(this.roots, this.suites()); }
+
+  /* npm ci and the UI build in the suite, once at a time, into the simulator's log */
+  async prepareSuite(root, logFile) {
+    if (this.preparing.has(root)) { return this.preparing.get(root); }
+    const run = args => new Promise((resolve, reject) => {
+      const out = fs.openSync(logFile, 'a');
+      fs.writeSync(out, '\n--- ' + new Date().toISOString() + ' fuuz-sim runs npm ' + args.join(' ') + ' in ' + root + '\n');
+      const child = spawn(this.npm.command, [...(this.npm.args || []), ...args], { cwd: root, stdio: ['ignore', out, out], windowsHide: true, shell: !!this.npm.shell, env: process.env });
+      fs.closeSync(out);
+      child.on('error', e => reject(new Error(e.code === 'ENOENT' ? 'the suite checkout needs Node.js and npm to prepare it (npm ci in ' + root + ')' : e.message)));
+      child.on('exit', code => (code === 0 ? resolve() : reject(new Error('npm ' + args.join(' ') + ' failed (exit ' + code + ') in ' + root + ': see the log'))));
+    });
+    const p = (async () => {
+      this.log('[hub] preparing the suite in ' + root);
+      if (suiteState(root).needs.includes('npm ci')) { await run(['ci', '--no-audit', '--no-fund']); }
+      if (suiteState(root).needs.includes('npm run build:ui')) { await run(['run', 'build:ui']); }
+      this.log('[hub] the suite in ' + root + ' is ready');
+    })().finally(() => this.preparing.delete(root));
+    this.preparing.set(root, p);
+    return p;
+  }
 
   /*
    * hub = hubSettings: each simulator's tenant (its own, else the active one; `override` for all),
@@ -138,9 +202,10 @@ export class SimManager {
       const p = this.procs.get(s.id);
       const up = await canConnect('127.0.0.1', s.ui);
       const alive = isAlive(p);
-      const state = alive ? (up ? 'running' : 'starting') : up ? 'running-elsewhere' : p?.exit && p.exit.code && !p.stopping ? 'failed' : 'stopped';
+      const state = alive ? (p.preparing ? 'preparing' : up ? 'running' : 'starting') : up ? 'running-elsewhere' : p?.exit && p.exit.code && !p.stopping ? 'failed' : 'stopped';
       return {
         id: s.id, title: s.title, short: s.short, ui: s.ui, ports: s.ports, dir: s.dir, bundles: s.bundles, needs: s.needs,
+        from: s.from || 'release', suite: s.suite || null, release: s.release || null,
         uiUrl: 'http://localhost:' + s.ui, dashboardRoute: s.fuuz?.dashboardRoute || null, fuuzPackage: s.fuuz?.package ? s.fuuz.package + '@' + s.fuuz.packageVersion : null,
         state, managed: !!alive, canStart: !s.error && !alive && !up, error: s.error || null, clashes: clashes[s.id] || [],
         log: p ? this.logFile(s.id) : null, lastExit: p?.exit || null, ...(state === 'failed' ? { logTail: this.tail(s.id) } : {}),
@@ -168,6 +233,17 @@ export class SimManager {
     for (const p of s.ports) { for (const h of hosts) { if (await canConnect(h, p)) { throw Object.assign(new Error('port ' + p + ' on ' + h + ' is in use' + (Object.values(this.enginePorts).includes(p) ? ' (by fuuz-sim itself)' : '')), { status: 409 }); } } }
     const data = this.dataDir(id);
     fs.mkdirSync(data, { recursive: true });
+    if (s.suite?.needs.length) {
+      /* the first start from a checkout installs its dependencies and builds the UI: minutes, so in the background */
+      const rec = { child: null, preparing: true, exit: null, at: Date.now() };
+      this.procs.set(id, rec);
+      this.prepareSuite(s.suite.root, this.logFile(id)).then(() => { if (rec.cancelled) { return null; } this.procs.delete(id); return this.start(id); }).catch(e => {
+        rec.preparing = false; rec.exit = { code: -1, error: e.message, at: new Date().toISOString() };
+        try { fs.appendFileSync(this.logFile(id), '[fuuz-sim] ' + e.message + '\n'); } catch { /* no log */ }
+        this.log('[hub] ' + id + ': ' + e.message);
+      });
+      return { started: false, preparing: true, needs: s.suite.needs };
+    }
     const out = fs.openSync(this.logFile(id), 'a');
     fs.writeSync(out, '\n--- ' + new Date().toISOString() + ' fuuz-sim starts ' + id + '\n');
     const child = spawn(this.runtime.command, [...this.runtime.args, ...s.cmd], {
@@ -186,6 +262,8 @@ export class SimManager {
   async stop(id) {
     const rec = this.procs.get(id);
     if (!isAlive(rec)) { return { stopped: false }; }
+    /* still preparing: it will not start; npm finishes the suite for the next start */
+    if (rec.preparing) { rec.cancelled = true; rec.preparing = false; rec.stopping = true; rec.exit = { code: null, signal: 'cancelled', at: new Date().toISOString() }; return { stopped: true }; }
     const pid = rec.child.pid;
     rec.stopping = true;
     if (WIN) { spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } else { try { process.kill(-pid, 'SIGTERM'); } catch { /* gone */ } }
@@ -294,6 +372,11 @@ export function hubSettings(home) {
         if (u && !/^https:\/\/[^\s]+$/.test(u)) { throw bad('the package URL base must start with https://'); }
         v.packageBase = u || null;
       }
+      if ('suiteDir' in patch) {
+        const d = String(patch.suiteDir || '').trim();
+        if (d && !suiteRoot(d)) { throw bad('no Factory Simulation Suite in ' + d + ': give a fuuz-plant-sim checkout (with sims/apps) or its sims folder'); }
+        v.suiteDir = d || null;
+      }
       return write(v);
     }
   };
@@ -322,7 +405,7 @@ export function hubApi({ manager, settings, tenant, urls = null, setup = null, e
     hasApiKey: tenant ? keys(t.id).has() : false, packageManagementUrl: packageManagementUrl(t.host), active: t.id === active?.id });
   const publicSettings = () => {
     const v = settings.get(), active = settings.active();
-    return { packageBase: v.packageBase || null, packageBaseDefault: DEFAULT_PACKAGE_BASE, activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
+    return { packageBase: v.packageBase || null, packageBaseDefault: DEFAULT_PACKAGE_BASE, suiteDir: v.suiteDir || null, suiteRoot: v.suiteDir ? suiteRoot(v.suiteDir) : null, activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
   };
   const summary = st => st && { connected: st.connected, reason: st.reason || null, error: st.error || null, at: st.at || null };
   const packageNames = () => manager.sims().map(s => s.fuuz?.package).filter(Boolean);
