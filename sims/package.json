@@ -11,10 +11,15 @@
     "core",
     "ui",
     "apps/_template",
+    "apps/i3x-packaging",
+    "apps/modbus-distillery",
+    "apps/modbus-energy",
+    "apps/modbus-fanuc-robot",
     "apps/opcua-aerospace",
     "apps/opcua-mes",
     "apps/openprotocol-torque",
     "apps/sap-odata-mock",
+    "apps/zpl-printer",
     "gateway/console"
   ],
   "scripts": {
