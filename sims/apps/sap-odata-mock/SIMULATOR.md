@@ -16,7 +16,7 @@ plant 1000 data taken from the [sap-ecc](../sap-ecc/README.md) simulator's seed.
 Install: the fuuz-sim installer (Factory Simulation Suite) for Windows, macOS and Linux runs this simulator;
 pick SAP Gateway OData (production orders) in the setup wizard and turn it on in the dashboard.
 
-Run from source (Node.js 22 or later):
+Run from source (Node.js 22.18 or later, which runs the TypeScript in `src/` directly; `npm run typecheck` in `sims/` type-checks it):
 
 ```
 npm ci

@@ -1,24 +1,27 @@
 {
-  "name": "factory-sim-sap-odata-mock",
-  "version": "2.0.0",
+  "name": "@fuuz-sims/sap-odata-mock",
+  "version": "2.1.0",
   "private": true,
   "description": "SAP Gateway OData V2 service (ZPP_PRODORD_SRV) on SAP's open-source fe-mockserver-core, with Basic auth, sap-client and CSRF like a real Gateway. Data from the sap-ecc simulator's seed.",
   "type": "module",
   "license": "Apache-2.0",
+  "main": "src/server.ts",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "data": "node tools/make-mockdata.mjs",
-    "start": "node src/server.mjs",
+    "start": "node src/server.ts",
     "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {
-    "@sap-ux/fe-mockserver-core": "1.8.0"
+    "@sap-ux/fe-mockserver-core": "1.8.0",
+    "effect": "4.2.1"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Fuuz-Deployment/factory-sim-sap-odata-mock"
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/sap-odata-mock"
   },
   "devDependencies": {
     "@plant-sim/sap-ecc": "https://codeload.github.com/Fuuz-Deployment/factory-sim-sap-ecc/tar.gz/refs/tags/v1.0.1"
