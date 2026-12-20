@@ -1,5 +1,5 @@
 /*
- * postings.mjs — production postings ("post production every N units"), for label-printing exercises.
+ * postings.ts — production postings ("post production every N units"), for label-printing exercises.
  *
  * Every N units of a counter tag the simulator posts production: one message with context fields
  * (quantity, cases, bottles, lot, SKU, work order…) that a Fuuz flow turns into a label.
@@ -23,26 +23,89 @@
  * clears request and ack ('acked') and presents the next waiting posting. Postings that arrive while one is waiting
  * queue up (at most MAX_QUEUE; the oldest is dropped beyond that, 'dropped').
  */
-import { compile, parse } from './expr.mjs';
-import { isNumericType } from './types.mjs';
+import { compile, parse } from './expr.ts';
+import type { Evaluator } from './expr.ts';
+import { isNumericType } from './types.ts';
+import type { Tag, ConfigError } from './config.ts';
+import type { Simulator } from './engine.ts';
 
 export const MAX_QUEUE = 100;
 const MAX_PER_TICK = 100;
 const HISTORY = 100;
 const ID = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const RESERVED = new Set(['qty', 'seq', 'count', 'everyN', 'device']);
+/* qty, seq, count, everyN and device are the names a field expression reads besides the tag ids */
 
-const httpError = (status, message) => Object.assign(new Error(message), { status });
+const httpError = (status: number, message: string) => Object.assign(new Error(message), { status });
 
-export function normalizePosting(p = {}) {
-  const out = {
-    id: p.id,
-    name: p.name || p.id,
+export interface PostingField { name: string; expr: string; tag?: string }
+/* a posting as config.postings holds it */
+export interface PostingDef {
+  id: string;
+  name?: string;
+  enabled?: boolean;
+  counter: string;
+  everyN?: number | string;
+  everyNTag?: string;
+  fields?: Array<{ name: string; expr?: unknown; tag?: string }>;
+  seq?: string;
+  request?: string;
+  ack?: string;
+  topic?: string;
+  description?: string;
+  [k: string]: unknown;
+}
+/* normalizePosting(def) */
+export interface Posting {
+  id: string;
+  name: string;
+  enabled: boolean;
+  counter: string;
+  everyN: number;
+  fields: PostingField[];
+  everyNTag?: string;
+  seq?: string;
+  request?: string;
+  ack?: string;
+  topic?: string;
+  description?: string;
+  [k: string]: unknown;
+}
+export interface PostingMessage {
+  type: 'PostProduction';
+  posting: string;
+  name: string;
+  device: string;
+  seq: number;
+  timestamp: string;
+  counter: string;
+  count: number;
+  qty: number;
+  source: string;
+  context: Record<string, unknown>;
+}
+export type PostingState = 'queued' | 'posted' | 'waiting' | 'acked' | 'dropped';
+export type PostingHistoryEntry = PostingMessage & { state: PostingState };
+export interface PostingStatus { id: string; enabled: boolean; count: number; sinceLast: number; everyN: number; seq: number; waiting: number | null; queued: number; fieldErrors: number }
+export interface PostingEvent { op: 'posted' | 'waiting' | 'acked' | 'dropped' | 'defined'; posting?: string; topic?: string | null; message?: PostingMessage }
+interface PostingRuntime {
+  def: Posting;
+  fns: Evaluator[];
+  base: number | null;
+  queue: PostingMessage[];
+  current: PostingMessage | null;
+  lastCount: number | null;
+  errors: number;
+}
+
+export function normalizePosting(p: Partial<PostingDef> = {}): Posting {
+  const out: Posting = {
+    id: p.id as string,
+    name: (p.name || p.id) as string,
     enabled: p.enabled !== false,
-    counter: p.counter,
-    everyN: Number.isFinite(+p.everyN) && p.everyN !== '' && p.everyN !== null ? +p.everyN : 100,
+    counter: p.counter as string,
+    everyN: Number.isFinite(+(p.everyN as number)) && p.everyN !== '' && p.everyN !== null ? +(p.everyN as number) : 100,
     fields: (Array.isArray(p.fields) ? p.fields : []).map(f => {
-      const x = { name: f?.name, expr: f?.expr === undefined || f?.expr === null ? '' : String(f.expr) };
+      const x: PostingField = { name: f?.name, expr: f?.expr === undefined || f?.expr === null ? '' : String(f.expr) };
       if (f?.tag) { x.tag = f.tag; }
       return x;
     })
@@ -52,45 +115,45 @@ export function normalizePosting(p = {}) {
 }
 
 /* every tag a posting reads or writes */
-export const postingTags = p => [p.counter, p.everyNTag, p.seq, p.request, p.ack, ...(p.fields || []).map(f => f.tag)].filter(Boolean);
+export const postingTags = (p: Partial<PostingDef>): string[] => [p.counter, p.everyNTag, p.seq, p.request, p.ack, ...(p.fields || []).map(f => f.tag)].filter(Boolean) as string[];
 
 /* tags: Map id → tag. Returns a list of messages (empty = valid). */
-export function validatePosting(p, tags) {
-  const errs = [];
-  const tag = id => tags.get(id);
+export function validatePosting(p: Posting, tags: Map<string, Tag>): string[] {
+  const errs: string[] = [];
+  const tag = (id: string | undefined) => tags.get(id as string);
   if (!ID.test(p.id || '')) { errs.push('id must be letters, digits and _ (not starting with a digit)'); }
   if (!p.counter) { errs.push('counter is required'); }
   else if (!tag(p.counter)) { errs.push('counter: no tag ' + p.counter); }
-  else if (!isNumericType(tag(p.counter).dataType) || tag(p.counter).arrayLength) { errs.push('counter: ' + p.counter + ' is not a numeric scalar tag'); }
+  else if (!isNumericType(tag(p.counter)!.dataType) || tag(p.counter)!.arrayLength) { errs.push('counter: ' + p.counter + ' is not a numeric scalar tag'); }
   if (!(Number.isInteger(p.everyN) && p.everyN >= 1 && p.everyN <= 1e9)) { errs.push('everyN must be a whole number from 1 to 1,000,000,000'); }
   if (p.everyNTag && !tag(p.everyNTag)) { errs.push('everyNTag: no tag ' + p.everyNTag); }
-  else if (p.everyNTag && !isNumericType(tag(p.everyNTag).dataType)) { errs.push('everyNTag: ' + p.everyNTag + ' is not numeric'); }
+  else if (p.everyNTag && !isNumericType(tag(p.everyNTag)!.dataType)) { errs.push('everyNTag: ' + p.everyNTag + ' is not numeric'); }
   if (p.seq && !tag(p.seq)) { errs.push('seq: no tag ' + p.seq); }
   if (!!p.request !== !!p.ack) { errs.push('request and ack go together: set both tags or neither'); }
-  for (const k of ['request', 'ack']) {
+  for (const k of ['request', 'ack'] as const) {
     if (!p[k]) { continue; }
     const t = tag(p[k]);
     if (!t) { errs.push(`${k}: no tag ${p[k]}`); } else if (t.dataType !== 'bool' || t.arrayLength) { errs.push(`${k}: ${p[k]} must be a bool tag`); }
   }
-  if (p.ack && tag(p.ack) && !tag(p.ack).writable) { errs.push('ack: ' + p.ack + ' must be writable by clients (Client access: read / write)'); }
+  if (p.ack && tag(p.ack) && !tag(p.ack)!.writable) { errs.push('ack: ' + p.ack + ' must be writable by clients (Client access: read / write)'); }
   if (p.request && p.request === p.ack) { errs.push('request and ack must be different tags'); }
-  const names = new Set();
+  const names = new Set<string>();
   p.fields.forEach((f, i) => {
     const at = `fields[${i}]`;
     if (!ID.test(f.name || '')) { errs.push(`${at}: name must be letters, digits and _ (e.g. Quantity, Cases)`); }
     else if (names.has(f.name)) { errs.push(`${at}: duplicate name ${f.name}`); }
     names.add(f.name);
     if (!f.expr.trim()) { errs.push(`${at}${f.name ? ' ' + f.name : ''}: expression is required (e.g. qty)`); }
-    else { try { parse(f.expr); } catch (e) { errs.push(`${at} ${f.name}: ${e.message}`); } }
+    else { try { parse(f.expr); } catch (e) { errs.push(`${at} ${f.name}: ${(e as Error).message}`); } }
     if (f.tag && !tag(f.tag)) { errs.push(`${at} ${f.name}: no tag ${f.tag}`); }
     if (f.tag && [p.request, p.ack, p.seq, p.counter].includes(f.tag)) { errs.push(`${at} ${f.name}: tag ${f.tag} is already used by this posting`); }
   });
   return errs;
 }
 
-export function validatePostings(list, tags) {
-  const errs = [];
-  const ids = new Set();
+export function validatePostings(list: readonly Partial<PostingDef>[] | null | undefined, tags: Map<string, Tag>): ConfigError[] {
+  const errs: ConfigError[] = [];
+  const ids = new Set<unknown>();
   (list || []).forEach((p, i) => {
     const at = p?.id || `[${i}]`;
     if (ids.has(p?.id)) { errs.push({ path: 'postings.' + at, message: 'duplicate posting id ' + p.id }); }
@@ -102,7 +165,13 @@ export function validatePostings(list, tags) {
 
 /* Runtime for all postings of one simulator. */
 export class Postings {
-  constructor(sim) {
+  sim: Simulator;
+  history: PostingHistoryEntry[];
+  rt: Map<string, PostingRuntime>;
+  seqs: Map<string, number>;
+  exprRng: { rand: () => number; gauss: () => number };
+
+  constructor(sim: Simulator) {
     this.sim = sim;
     this.history = [];
     this.rt = new Map();
@@ -112,7 +181,7 @@ export class Postings {
     this.set(sim.cfg.postings || []);
   }
 
-  set(list) {
+  set(list: readonly Partial<PostingDef>[]): void {
     const old = this.rt;
     this.rt = new Map();
     for (const raw of list) {
@@ -124,29 +193,29 @@ export class Postings {
       this.rt.set(p.id, {
         def: p,
         fns: p.fields.map(f => { try { return compile(f.expr, this.exprRng); } catch { return () => undefined; } }),
-        base: keep ? prev.base : null,
+        base: keep ? prev!.base : null,
         queue: prev ? prev.queue : [],
         current: prev ? prev.current : null,
-        lastCount: keep ? prev.lastCount : null,
+        lastCount: keep ? prev!.lastCount : null,
         errors: 0
       });
     }
   }
 
-  _count(p) { const v = Number(this.sim.values[p.counter]); return Number.isFinite(v) ? v : 0; }
+  _count(p: Posting): number { const v = Number(this.sim.values[p.counter]); return Number.isFinite(v) ? v : 0; }
 
-  everyN(r) {
+  everyN(r: PostingRuntime): number {
     const t = r.def.everyNTag;
     if (t) { const v = Math.floor(Number(this.sim.values[t])); if (v >= 1) { return v; } }
     return r.def.everyN;
   }
 
-  tick() {
+  tick(): void {
     for (const r of this.rt.values()) {
       if (!r.def.enabled) { r.base = r.lastCount = this._count(r.def); continue; }
       const c = this._count(r.def);
       if (r.base === null) { r.base = r.lastCount = c; this._handshake(r); continue; }
-      if (c < r.lastCount) { r.base = c; }                       /* counter reset (new job, shift) */
+      if (c < (r.lastCount as number)) { r.base = c; }                       /* counter reset (new job, shift) */
       r.lastCount = c;
       const n = this.everyN(r);
       let fired = 0;
@@ -157,7 +226,7 @@ export class Postings {
   }
 
   /* "Post now": a short posting with the units counted since the last one. */
-  postNow(id) {
+  postNow(id: string): PostingMessage {
     const r = this.rt.get(id);
     if (!r) { throw httpError(404, 'no posting ' + id); }
     const c = this._count(r.def);
@@ -172,7 +241,7 @@ export class Postings {
   }
 
   /* Acknowledge from the UI, as a client writing the ack tag would. */
-  ack(id) {
+  ack(id: string): PostingStatus | null {
     const r = this.rt.get(id);
     if (!r) { throw httpError(404, 'no posting ' + id); }
     if (!r.def.ack) { throw httpError(409, id + ' has no handshake (request / ack tags)'); }
@@ -182,26 +251,26 @@ export class Postings {
     return this.view(id);
   }
 
-  _post(r, qty, count, source = 'count') {
+  _post(r: PostingRuntime, qty: number, count: number, source = 'count'): PostingMessage {
     const p = r.def;
     const seq = (this.seqs.get(p.id) || 0) + 1;
     this.seqs.set(p.id, seq);
     const ctx = { ...this.sim.values, qty, seq, count, everyN: this.everyN(r), device: this.sim.cfg.device.name };
-    const context = {};
+    const context: Record<string, unknown> = {};
     p.fields.forEach((f, i) => {
-      let v;
-      try { v = r.fns[i](ctx); } catch { v = undefined; }
+      let v: unknown;
+      try { v = r.fns[i]!(ctx); } catch { v = undefined; }
       if (typeof v === 'number' && !Number.isFinite(v)) { v = undefined; }
       if (v === undefined) { r.errors++; this.sim.log.add({ dir: 'error', summary: `posting ${p.id}: field ${f.name} (${f.expr}) has no value` }); }
       context[f.name] = v === undefined ? null : v;
     });
-    const message = { type: 'PostProduction', posting: p.id, name: p.name, device: this.sim.cfg.device.name, seq, timestamp: new Date(this.sim.clock()).toISOString(), counter: p.counter, count, qty, source, context };
+    const message: PostingMessage = { type: 'PostProduction', posting: p.id, name: p.name, device: this.sim.cfg.device.name, seq, timestamp: new Date(this.sim.clock()).toISOString(), counter: p.counter, count, qty, source, context };
     this.history.unshift({ ...message, state: p.ack ? 'queued' : 'posted' });
     if (this.history.length > HISTORY) { this.history.length = HISTORY; }
     if (p.ack) {
       r.queue.push(message);
       if (r.queue.length > MAX_QUEUE) {
-        const d = r.queue.shift();
+        const d = r.queue.shift()!;
         this._mark(d, 'dropped');
         this.sim.log.add({ dir: 'error', summary: `posting ${p.id}: #${d.seq} dropped, ${MAX_QUEUE} postings waiting for ${p.ack}` });
         this.sim.emit('posting', { op: 'dropped', posting: p.id, message: d });
@@ -215,38 +284,39 @@ export class Postings {
   }
 
   /* write the message into the posting's tags */
-  _present(r, m) {
+  _present(r: PostingRuntime, m: PostingMessage): void {
     const p = r.def;
-    const w = (id, v) => { try { this.sim.write(id, v, 'posting'); } catch (e) { this.sim.log.add({ dir: 'error', summary: `posting ${p.id}: write ${id} failed: ${e.message}` }); } };
+    const w = (id: string, v: unknown) => { try { this.sim.write(id, v, 'posting'); } catch (e) { this.sim.log.add({ dir: 'error', summary: `posting ${p.id}: write ${id} failed: ${(e as Error).message}` }); } };
     p.fields.forEach(f => { if (f.tag && m.context[f.name] !== null) { w(f.tag, m.context[f.name]); } });
     if (p.seq) { w(p.seq, m.seq); }
   }
 
-  _handshake(r) {
+  _handshake(r: PostingRuntime): void {
     const p = r.def;
     if (!p.ack) { return; }
+    const request = p.request as string;   /* validatePosting: request and ack go together */
     if (r.current && this.sim.values[p.ack]) {
       const m = r.current;
       r.current = null;
       this.sim.write(p.ack, false, 'posting');
-      this.sim.write(p.request, false, 'posting');
+      this.sim.write(request, false, 'posting');
       this._mark(m, 'acked');
       this.sim.emit('posting', { op: 'acked', posting: p.id, message: m });
       return;      /* request stays low for at least one tick, so a client sees the edge before the next one */
     }
     if (!r.current && this.sim.values[p.ack]) { this.sim.write(p.ack, false, 'posting'); }
     if (!r.current && r.queue.length) {
-      r.current = r.queue.shift();
+      r.current = r.queue.shift()!;
       this._present(r, r.current);
-      this.sim.write(p.request, true, 'posting');
+      this.sim.write(request, true, 'posting');
       this._mark(r.current, 'waiting');
       this.sim.emit('posting', { op: 'waiting', posting: p.id, message: r.current });
     }
   }
 
-  _mark(m, state) { const h = this.history.find(x => x.posting === m.posting && x.seq === m.seq); if (h) { h.state = state; } }
+  _mark(m: PostingMessage, state: PostingState): void { const h = this.history.find(x => x.posting === m.posting && x.seq === m.seq); if (h) { h.state = state; } }
 
-  view(id) {
+  view(id: string): PostingStatus | null {
     const r = this.rt.get(id);
     if (!r) { return null; }
     const c = this._count(r.def);
@@ -254,5 +324,5 @@ export class Postings {
     return { id, enabled: r.def.enabled, count: c, sinceLast: r.base === null ? 0 : Math.max(0, c - r.base), everyN: n, seq: this.seqs.get(id) || 0, waiting: r.current ? r.current.seq : null, queued: r.queue.length, fieldErrors: r.errors };
   }
 
-  list() { return [...this.rt.keys()].map(id => this.view(id)); }
+  list(): Array<PostingStatus | null> { return [...this.rt.keys()].map(id => this.view(id)); }
 }

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
-import { startSim } from '../src/index.mjs';
+import { startSim } from '../src/index.ts';
 
 const appDir = new URL('../../apps/_template/', import.meta.url);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'simcore-'));
@@ -139,7 +139,7 @@ test('a malformed URL gets 400 and the simulator keeps running', async () => {
 });
 
 test('origin rules: same private host any port, allowlist, and no Origin pass; foreign origins do not', async () => {
-  const { originAllowed } = await import('../src/api.mjs');
+  const { originAllowed } = await import('../src/api.ts');
   assert.equal(originAllowed(undefined, 'localhost:7045'), true);
   assert.equal(originAllowed('http://localhost:8099', 'localhost:7045'), true);
   assert.equal(originAllowed('http://fuuz-sims', 'fuuz-sims:7045'), true);

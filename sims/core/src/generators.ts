@@ -1,5 +1,5 @@
 /*
- * generators.mjs — how a tag's value evolves.
+ * generators.ts — how a tag's value evolves.
  *
  * A generator is compiled once from its spec into { next(ctx), set(v) }:
  *   next(ctx)  the new value; ctx = { t, dt, state, tags, index }
@@ -14,18 +14,33 @@
  *
  * Generators are deterministic for a given seed: all randomness comes from the tag's forked Rng.
  */
-import { compile } from './expr.mjs';
+import { compile } from './expr.ts';
+import type { Rng } from './rng.ts';
 
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (v === undefined || v === null || v === '' ? d : (Number.isFinite(+v) ? +v : d)));
-const range = (spec, dmin = 0, dmax = 100) => ({ min: num(spec.min, dmin), max: num(spec.max, dmax) });
-const truthy = v => (typeof v === 'string' ? v.length > 0 : !!num(v));
+export interface GeneratorSpec {
+  type?: string;
+  value?: unknown;
+  tag?: string;
+  expr?: string;
+  when?: string;
+  values?: unknown;
+  default?: unknown;
+  [k: string]: unknown;
+}
+export interface GenContext { t: number; dt: number; state: string; tags: Record<string, unknown>; index?: number }
+export interface Generator { next(ctx: GenContext): unknown; set(v: unknown): void }
+export interface GeneratorType { label: string; fields: string[] }
+
+const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : (v === undefined || v === null || v === '' ? d : (Number.isFinite(+(v as number)) ? +(v as number) : d)));
+const range = (spec: GeneratorSpec, dmin = 0, dmax = 100) => ({ min: num(spec['min'], dmin), max: num(spec['max'], dmax) });
+const truthy = (v: unknown): boolean => (typeof v === 'string' ? v.length > 0 : !!num(v));
 
 /* Expression context: t, dt, state, index, and every tag id as a name. */
-function exprCtx(ctx) {
-  return Object.assign(Object.create(null), ctx.tags, { t: ctx.t, dt: ctx.dt, state: ctx.state, index: ctx.index ?? 0 });
+function exprCtx(ctx: GenContext): Record<string, unknown> {
+  return Object.assign(Object.create(null) as Record<string, unknown>, ctx.tags, { t: ctx.t, dt: ctx.dt, state: ctx.state, index: ctx.index ?? 0 });
 }
 
-export const GENERATOR_TYPES = {
+export const GENERATOR_TYPES: Record<string, GeneratorType> = {
   constant: { label: 'Constant', fields: ['value'] },
   manual:   { label: 'Manual (writes only)', fields: ['value'] },
   sine:     { label: 'Sine', fields: ['min', 'max', 'periodS', 'phaseDeg'] },
@@ -41,51 +56,52 @@ export const GENERATOR_TYPES = {
   state:    { label: 'By device state', fields: ['values', 'default'] }
 };
 
-export function validateGenerator(spec, tagIds = null) {
-  const errs = [];
+export function validateGenerator(spec: unknown, tagIds: Set<string> | null = null): string[] {
+  const errs: string[] = [];
   if (!spec || typeof spec !== 'object') { return ['generator must be an object']; }
-  if (!GENERATOR_TYPES[spec.type]) { return ['unknown generator type ' + JSON.stringify(spec.type)]; }
-  const posNum = k => { if (spec[k] !== undefined && !(num(spec[k], NaN) > 0)) { errs.push(k + ' must be a positive number'); } };
+  const g = spec as GeneratorSpec;
+  if (!GENERATOR_TYPES[g.type as string]) { return ['unknown generator type ' + JSON.stringify(g.type)]; }
+  const posNum = (k: string) => { if (g[k] !== undefined && !(num(g[k], NaN) > 0)) { errs.push(k + ' must be a positive number'); } };
   ['periodS', 'dwellS', 'tauS'].forEach(posNum);
-  if (['sine', 'ramp', 'triangle', 'random', 'walk'].includes(spec.type)) {
-    const r = range(spec);
+  if (['sine', 'ramp', 'triangle', 'random', 'walk'].includes(g.type as string)) {
+    const r = range(g);
     if (r.max < r.min) { errs.push('max must be >= min'); }
   }
-  if (spec.type === 'steps' && !(Array.isArray(spec.values) && spec.values.length)) { errs.push('steps needs a non-empty values array'); }
-  if (spec.type === 'state' && (!spec.values || typeof spec.values !== 'object')) { errs.push('state needs a values map { <state>: value }'); }
-  if (spec.type === 'follow') {
-    if (!spec.tag) { errs.push('follow needs tag'); } else if (tagIds && !tagIds.has(spec.tag)) { errs.push('follow: unknown tag ' + spec.tag); }
+  if (g.type === 'steps' && !(Array.isArray(g.values) && g.values.length)) { errs.push('steps needs a non-empty values array'); }
+  if (g.type === 'state' && (!g.values || typeof g.values !== 'object')) { errs.push('state needs a values map { <state>: value }'); }
+  if (g.type === 'follow') {
+    if (!g.tag) { errs.push('follow needs tag'); } else if (tagIds && !tagIds.has(g.tag)) { errs.push('follow: unknown tag ' + g.tag); }
   }
   for (const k of ['expr', 'when']) {
-    if (spec[k] !== undefined && spec[k] !== '') { try { compile(spec[k], { rand: () => 0, gauss: () => 0 }); } catch (e) { errs.push(k + ': ' + e.message); } }
+    if (g[k] !== undefined && g[k] !== '') { try { compile(g[k], { rand: () => 0, gauss: () => 0 }); } catch (e) { errs.push(k + ': ' + (e as Error).message); } }
   }
   return errs;
 }
 
-export function makeGenerator(spec, rng) {
-  const g = spec || { type: 'manual' };
+export function makeGenerator(spec: GeneratorSpec | null | undefined, rng: Rng): Generator {
+  const g: GeneratorSpec = spec || { type: 'manual' };
   const seeded = { rand: () => rng.next(), gauss: (mu = 0, sd = 1) => mu + sd * rng.normal() };
   switch (g.type) {
     case 'constant':
     case 'manual': {
-      let v = g.value ?? 0;
+      let v: unknown = g.value ?? 0;
       return { next: () => v, set: x => { v = x; } };
     }
     case 'sine': {
-      const { min, max } = range(g); const p = num(g.periodS, 60); const ph = num(g.phaseDeg) * Math.PI / 180;
+      const { min, max } = range(g); const p = num(g['periodS'], 60); const ph = num(g['phaseDeg']) * Math.PI / 180;
       return { next: ctx => min + (max - min) * (0.5 + 0.5 * Math.sin(2 * Math.PI * ctx.t / p + ph)), set() {} };
     }
     case 'ramp': {
-      const { min, max } = range(g); const p = num(g.periodS, 60);
+      const { min, max } = range(g); const p = num(g['periodS'], 60);
       return { next: ctx => min + (max - min) * (((ctx.t % p) + p) % p) / p, set() {} };
     }
     case 'triangle': {
-      const { min, max } = range(g); const p = num(g.periodS, 60);
+      const { min, max } = range(g); const p = num(g['periodS'], 60);
       return { next: ctx => { const f = (((ctx.t % p) + p) % p) / p; return min + (max - min) * (f < 0.5 ? 2 * f : 2 - 2 * f); }, set() {} };
     }
     case 'square': {
-      const p = num(g.periodS, 10); const duty = Math.min(1, Math.max(0, num(g.duty, 0.5)));
-      const lo = g.low ?? 0, hi = g.high ?? 1;
+      const p = num(g['periodS'], 10); const duty = Math.min(1, Math.max(0, num(g['duty'], 0.5)));
+      const lo = g['low'] ?? 0, hi = g['high'] ?? 1;
       return { next: ctx => ((((ctx.t % p) + p) % p) / p < duty ? hi : lo), set() {} };
     }
     case 'random': {
@@ -94,10 +110,10 @@ export function makeGenerator(spec, rng) {
     }
     case 'walk': {
       const { min, max } = range(g);
-      const mean = num(g.mean, (min + max) / 2);
-      const sigma = num(g.stepSigma, (max - min) / 50);
-      const revert = Math.min(1, Math.max(0, num(g.revert, 0.05)));
-      let v = num(g.start, mean);
+      const mean = num(g['mean'], (min + max) / 2);
+      const sigma = num(g['stepSigma'], (max - min) / 50);
+      const revert = Math.min(1, Math.max(0, num(g['revert'], 0.05)));
+      let v = num(g['start'], mean);
       return {
         next: ctx => {
           const steps = Math.max(1, ctx.dt || 1);              /* sigma is per simulated second */
@@ -110,12 +126,12 @@ export function makeGenerator(spec, rng) {
       };
     }
     case 'counter': {
-      let v = num(g.start, 0);
+      let v = num(g['start'], 0);
       let acc = 0;
-      const rate = num(g.ratePerS, 1);
-      const inc = num(g.increment, 1);
+      const rate = num(g['ratePerS'], 1);
+      const inc = num(g['increment'], 1);
       const when = g.when ? compile(g.when, seeded) : null;
-      const roll = g.rollover !== undefined ? num(g.rollover, 0) : 0;
+      const roll = g['rollover'] !== undefined ? num(g['rollover'], 0) : 0;
       return {
         next: ctx => {
           if (!when || truthy(when(exprCtx(ctx)))) {
@@ -130,8 +146,8 @@ export function makeGenerator(spec, rng) {
       };
     }
     case 'steps': {
-      const vals = Array.isArray(g.values) && g.values.length ? g.values : [0];
-      const d = num(g.dwellS, 10);
+      const vals: readonly unknown[] = Array.isArray(g.values) && g.values.length ? g.values : [0];
+      const d = num(g['dwellS'], 10);
       return { next: ctx => vals[Math.floor(Math.max(0, ctx.t) / d) % vals.length], set() {} };
     }
     case 'expr': {
@@ -139,11 +155,11 @@ export function makeGenerator(spec, rng) {
       return { next: ctx => f(exprCtx(ctx)), set() {} };
     }
     case 'follow': {
-      const gain = num(g.gain, 1), off = num(g.offset, 0), tau = num(g.tauS, 0);
-      let v = null;
+      const gain = num(g['gain'], 1), off = num(g['offset'], 0), tau = num(g['tauS'], 0);
+      let v: number | null = null;
       return {
         next: ctx => {
-          const target = num(ctx.tags[g.tag]) * gain + off;
+          const target = num(ctx.tags[g.tag as string]) * gain + off;
           if (v === null || tau <= 0) { v = target; } else { v += (target - v) * (1 - Math.exp(-(ctx.dt || 0) / tau)); }
           return v;
         },
@@ -152,12 +168,12 @@ export function makeGenerator(spec, rng) {
     }
     case 'state': {
       /* each value may be a literal or a nested generator spec */
-      const subs = {};
+      const subs: Record<string, Generator> = {};
       let i = 0;
-      for (const [k, sv] of Object.entries(g.values || {})) {
-        subs[k] = sv && typeof sv === 'object' && !Array.isArray(sv) && sv.type ? makeGenerator(sv, rng.fork('state/' + (i++))) : { next: () => sv, set() {} };
+      for (const [k, sv] of Object.entries((g.values || {}) as Record<string, unknown>)) {
+        subs[k] = sv && typeof sv === 'object' && !Array.isArray(sv) && (sv as GeneratorSpec).type ? makeGenerator(sv as GeneratorSpec, rng.fork('state/' + (i++))) : { next: () => sv, set() {} };
       }
-      const dflt = g.default && typeof g.default === 'object' && g.default.type ? makeGenerator(g.default, rng.fork('state/default')) : { next: () => g.default ?? 0, set() {} };
+      const dflt: Generator = g.default && typeof g.default === 'object' && (g.default as GeneratorSpec).type ? makeGenerator(g.default as GeneratorSpec, rng.fork('state/default')) : { next: () => g.default ?? 0, set() {} };
       return { next: ctx => (subs[ctx.state] || dflt).next(ctx), set: x => { for (const s of Object.values(subs)) { s.set(x); } dflt.set(x); } };
     }
   }

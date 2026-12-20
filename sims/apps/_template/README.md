@@ -9,7 +9,7 @@ pattern copied. Not a real device.
   groups, limit alarms, a three-state model with a state alarm, three scenarios and a random fault.
 
 ```
-node src/main.mjs                                    # UI http://localhost:8080, protocol tcp://localhost:7000
+node src/main.ts                                     # UI http://localhost:8080, protocol tcp://localhost:7000
 printf 'READ Speed\nIDENT\n' | ncat localhost 7000   # or any TCP client
 npm test                                             # end to end over TCP, faults included
 ```

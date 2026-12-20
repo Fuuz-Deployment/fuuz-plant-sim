@@ -1,5 +1,5 @@
 /*
- * model.mjs — the device's state machine.
+ * model.ts — the device's state machine.
  *
  * The default model reads config.model:
  *   { initial: 'Running',
@@ -12,50 +12,82 @@
  * An app can replace this with its own model: any object with { state, tick(dtS, sim), set(state),
  * states() } (CNC execution, PackML, Logix run/program …). Generators see `state` either way.
  */
+import type { Rng } from './rng.ts';
+import type { Simulator } from './engine.ts';
 
-const num = (v, d = 0) => (Number.isFinite(+v) && v !== '' && v !== null && v !== undefined ? +v : d);
+type Num = number | string;
+export interface StateDef {
+  dwellS?: Num | { min?: Num; max?: Num };
+  next?: Record<string, Num>;
+  auto?: boolean;
+  alarm?: string;
+  [k: string]: unknown;
+}
+export interface ModelConfig { initial?: string; states: Record<string, StateDef>; [k: string]: unknown }
 
-export class StateModel {
-  constructor(cfg, rng) {
+/* what the Simulator needs from a device model: StateModel below, or an app's own (opts.modelFactory) */
+export interface DeviceModel {
+  state: string;
+  /* the new state when it changed, else null */
+  tick(dtS: number, sim: Simulator): string | null;
+  set(state: string, hold?: boolean): string | null;
+  states(): string[];
+  release?(): void;
+  alarmFor?(state: string): string | null;
+  auto?: boolean;
+  cfg?: ModelConfig;
+}
+
+const num = (v: unknown, d = 0): number => (Number.isFinite(+(v as number)) && v !== '' && v !== null && v !== undefined ? +(v as number) : d);
+
+export class StateModel implements DeviceModel {
+  cfg: ModelConfig;
+  rng: Rng;
+  state: string;
+  since: number;
+  dwell: number;
+  auto: boolean;
+
+  constructor(cfg: ModelConfig | null | undefined, rng: Rng) {
     this.cfg = cfg && cfg.states && Object.keys(cfg.states).length ? cfg : { initial: 'Running', states: { Running: {} } };
     this.rng = rng;
-    this.state = this.cfg.initial && this.cfg.states[this.cfg.initial] ? this.cfg.initial : Object.keys(this.cfg.states)[0];
+    this.state = this.cfg.initial && this.cfg.states[this.cfg.initial] ? this.cfg.initial : Object.keys(this.cfg.states)[0]!;
     this.since = 0;            /* sim seconds in the current state */
     this.dwell = this._dwell(this.state);
     this.auto = true;          /* false while a state is held by hand */
   }
 
-  states() { return Object.keys(this.cfg.states); }
+  states(): string[] { return Object.keys(this.cfg.states); }
 
-  _dwell(s) {
+  _dwell(s: string): number {
     const d = this.cfg.states[s]?.dwellS;
     if (d === undefined) { return Infinity; }
     return typeof d === 'object' ? this.rng.uniform(num(d.min, 60), num(d.max, 600)) : num(d, 60);
   }
 
   /* Returns the new state when it changed, else null. */
-  tick(dtS) {
+  tick(dtS: number): string | null {
     this.since += dtS;
-    const def = this.cfg.states[this.state] || {};
+    const def: StateDef = this.cfg.states[this.state] || {};
     if (!this.auto || def.auto === false || !def.next || this.since < this.dwell) { return null; }
     const opts = Object.entries(def.next).filter(([s, w]) => this.cfg.states[s] && num(w) > 0).map(([s, w]) => ({ s, weight: num(w) }));
     if (!opts.length) { return null; }
     return this._enter(this.rng.weighted(opts).s);
   }
 
-  set(state, hold = true) {
+  set(state: string, hold = true): string | null {
     if (!this.cfg.states[state]) { throw Object.assign(new Error('unknown state ' + state), { status: 400 }); }
     this.auto = !hold;
     return this._enter(state);
   }
 
-  release() { this.auto = true; }
+  release(): void { this.auto = true; }
 
-  _enter(s) {
+  _enter(s: string): string | null {
     const prev = this.state;
     this.state = s; this.since = 0; this.dwell = this._dwell(s);
     return prev === s ? null : s;
   }
 
-  alarmFor(s) { return this.cfg.states[s]?.alarm || null; }
+  alarmFor(s: string): string | null { return this.cfg.states[s]?.alarm || null; }
 }

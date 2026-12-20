@@ -17,14 +17,18 @@
  *   7. log decoded requests and replies when sim.log.on
  */
 import net from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
+import type { ClientHandle, DeviceEvent, HttpError, Link, Sim, StructureEvent } from '@fuuz-sims/sdk';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 7000), host = '0.0.0.0' } = {}) {
-  let server = null;
-  const sockets = new Map();   /* socket -> client handle */
+export interface TemplateServer { readonly port: number; close(): Promise<void> }
 
-  const handle = async (sock, client, line) => {
+export async function startServer(sim: Sim, { port = +(process.env['PROTOCOL_PORT'] || 7000), host = '0.0.0.0' }: { port?: number; host?: string } = {}): Promise<TemplateServer> {
+  let server: net.Server | null = null;
+  const sockets = new Map<Socket, ClientHandle>();   /* socket -> client handle */
+
+  const handle = async (_sock: Socket, client: ClientHandle, line: string): Promise<string | null> => {
     const [verb, id, ...rest] = line.trim().split(/\s+/);
     if (!verb) { return null; }
     client.request();
@@ -35,22 +39,22 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 7
     if (l.error) { client.error('injected protocol error'); return 'ERR protocol'; }
     switch ((verb || '').toUpperCase()) {
       case 'READ': {
-        const v = sim.get(id);
+        const v = sim.get(id as string);
         if (!v) { return 'ERR unknown tag'; }
         return `OK ${JSON.stringify(v.value)} ${v.quality}`;
       }
       case 'WRITE': {
-        let value;
+        let value: unknown;
         try { value = JSON.parse(rest.join(' ')); } catch { value = rest.join(' '); }
-        try { sim.write(id, value, 'client'); return 'OK'; } catch (e) { return 'ERR ' + (e.status === 403 ? 'read-only' : e.status === 404 ? 'unknown tag' : e.message); }
+        try { sim.write(id as string, value, 'client'); return 'OK'; } catch (e) { const err = e as HttpError; return 'ERR ' + (err.status === 403 ? 'read-only' : err.status === 404 ? 'unknown tag' : err.message); }
       }
       case 'LIST': return 'OK ' + sim.tags().map(t => t.id).join(',');
-      case 'IDENT': { const d = sim.cfg.device; return `OK ${d.name} ${d.identity.vendor || '-'} ${d.identity.model || '-'} ${d.identity.firmware || '-'}`; }
+      case 'IDENT': { const d = sim.cfg.device; return `OK ${d.name} ${d.identity['vendor'] || '-'} ${d.identity['model'] || '-'} ${d.identity['firmware'] || '-'}`; }
       default: return 'ERR unknown command';
     }
   };
 
-  const onConnection = sock => {
+  const onConnection = (sock: Socket) => {
     const l = sim.link();
     if (!l.accept) { sock.destroy(); return; }          /* refuse: RST right after accept */
     const client = sim.clients.add({ protocol: 'template-tcp', remote: `${sock.remoteAddress}:${sock.remotePort}`, kick: () => sock.destroy() });
@@ -58,7 +62,7 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 7
     let buf = '';
     let chain = Promise.resolve();
     sock.setEncoding('utf8');
-    sock.on('data', d => {
+    sock.on('data', (d: string) => {
       buf += d;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
@@ -77,12 +81,12 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 7
     sock.on('error', done);
   };
 
-  const listen = () => new Promise((res, rej) => {
+  const listen = () => new Promise<void>((res, rej) => {
     server = net.createServer(onConnection);
     server.once('error', rej);
-    server.listen(port, host, () => { port = server.address().port; res(); });
+    server.listen(port, host, () => { port = (server!.address() as AddressInfo).port; res(); });
   });
-  const close = () => new Promise(res => {
+  const close = () => new Promise<void>(res => {
     for (const s of sockets.keys()) { s.destroy(); }
     if (!server) { return res(); }
     const s = server; server = null;
@@ -90,14 +94,14 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 7
   });
 
   /* power and link changes: close the port when powered off, drop sockets when the link is down */
-  const onLink = async l => {
+  const onLink = async (l: Link) => {
     if (!l.powered) { await close(); sim.log.add({ dir: 'info', summary: 'power off: port closed' }); return; }
     if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port }); }
     if (!l.up) { for (const s of sockets.keys()) { s.destroy(); } }
   };
   sim.on('link', onLink);
-  sim.on('structure', e => { if (sim.log.on && e.op !== 'reload') { sim.log.add({ dir: 'info', summary: `tag ${e.op}: ${e.tag?.id}` }); } });
-  sim.on('device', e => { if (e.changed.includes('name') && sim.log.on) { sim.log.add({ dir: 'info', summary: 'device renamed to ' + e.device.name }); } });
+  sim.on('structure', (e: StructureEvent) => { if (sim.log.on && e.op !== 'reload') { sim.log.add({ dir: 'info', summary: `tag ${e.op}: ${e.tag?.id}` }); } });
+  sim.on('device', (e: DeviceEvent) => { if (e.changed.includes('name') && sim.log.on) { sim.log.add({ dir: 'info', summary: 'device renamed to ' + e.device.name }); } });
 
   if (sim.link().powered) { await listen(); }
   console.log(`[${sim.app.id}] template protocol on tcp://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);

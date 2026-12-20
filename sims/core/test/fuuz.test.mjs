@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import { startSim, fuuzSetup } from '../src/index.mjs';
+import { startSim, fuuzSetup } from '../src/index.ts';
 
 const appDir = new URL('../../apps/_template/', import.meta.url);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'simfuuz-'));
@@ -62,7 +62,7 @@ test('meta.host: host name and IPv4 addresses for the Config page', async () => 
 });
 
 test('clients: a reverse-resolved name with "gateway" (or FUUZ_GATEWAY_HOSTS) marks a Fuuz gateway', async () => {
-  const { isGatewayHost } = await import('../src/clients.mjs');
+  const { isGatewayHost } = await import('../src/clients.ts');
   assert.equal(isGatewayHost('fuuz-sim-enip-logix-gateway-1.plant-floor'), true);
   assert.equal(isGatewayHost('plant-sim-gateway-1.plant-floor'), true);
   assert.equal(isGatewayHost('opcua-client.plant-floor'), false);

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Simulator } from '../src/engine.mjs';
-import { coerceScalar } from '../src/types.mjs';
-import { csvToTags, tagsToCsv, validateConfig, normalizeConfig } from '../src/config.mjs';
+import { Simulator } from '../src/engine.ts';
+import { coerceScalar } from '../src/types.ts';
+import { csvToTags, tagsToCsv, validateConfig, normalizeConfig } from '../src/config.ts';
 import { fakeClock, preset, APP } from './lib.mjs';
 
 const make = (cfg = preset(), extra = {}) => { const clock = fakeClock(); return new Simulator(cfg, { app: APP, clock, ...extra }); };

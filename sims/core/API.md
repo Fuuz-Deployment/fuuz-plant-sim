@@ -47,7 +47,7 @@ Device protocols (OPC UA, Modbus, the AMR fleet REST, SAP SOAP and so on) are no
 | `GET /api/alarms/history` | last 500 events |
 | `PUT /api/alarms/catalog` | `[{ id, code, text, severity 1-1000, category }]` |
 | `POST /api/alarms/:id/raise` · `/clear` · `/ack` · `POST /api/alarms/ack-all` | `:id` is a catalog id, or an alarm `key` for ack |
-| `GET/PUT /api/scenarios` · `POST /api/scenarios/:id/run` · `/stop` | see `src/scenarios.mjs` for step actions |
+| `GET/PUT /api/scenarios` · `POST /api/scenarios/:id/run` · `/stop` | see `src/scenarios.ts` for step actions |
 
 ## Production postings (label printing)
 | | |
@@ -61,7 +61,7 @@ Every N units of `counter` the simulator posts a message `{ type: 'PostProductio
 timestamp, counter, count, qty, source, context: { <field>: value } }`. Field expressions see the tag ids plus `qty`,
 `seq`, `count`, `everyN`, `device`. With `request`/`ack` (bool tags) it is the PLC handshake: fields written, request
 = 1, the client writes ack = 1, both drop, the next waiting posting follows. MQTT apps also publish the message on
-`<prefix>/<topic>`. Event `posting` (WebSocket `posting`). See `src/postings.mjs`.
+`<prefix>/<topic>`. Event `posting` (WebSocket `posting`). See `src/postings.ts`.
 
 ## Clients, log, config
 | | |
@@ -82,4 +82,4 @@ full `snapshot` on reload), `device` (also every 1 s), `alarm` (+ `active`), `fa
 `sim.get(id)` → `{ value, quality, ts, tag }` · `sim.tags()` · `sim.write(id, v, 'client')` (throws
 403 / 404) · `sim.link()` → `{ powered, accept, up, latencyMs, error, running }` · `sim.clients.add()`
 · `sim.log.add()` · events `values`, `structure`, `device`, `state`, `run`, `link`, `alarm`. See the
-template's `src/server/index.mjs` for the pattern every server follows.
+template's `src/server/index.ts` for the pattern every server follows.

@@ -1,7 +1,7 @@
 /* Alarm acknowledgment from a client over the device protocol: Fuuz writes the ack tag, the simulator acks. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Simulator } from '../src/engine.mjs';
+import { Simulator } from '../src/engine.ts';
 import { fakeClock, APP } from './lib.mjs';
 
 const cfg = () => ({

@@ -5,13 +5,15 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { startServer } from './server/index.mjs';
+import type { ApiMeta, SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
+import { startServer } from './server/index.ts';
+import type { TemplateServer } from './server/index.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const PROTOCOL_PORT = +(process.env.PROTOCOL_PORT || 7000);
-const ADVERTISE = process.env.ADVERTISE_HOST || 'localhost';
+const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
+const PROTOCOL_PORT = +(process.env['PROTOCOL_PORT'] || 7000);
+const ADVERTISE = process.env['ADVERTISE_HOST'] || 'localhost';
 
-export const meta = {
+export const meta: ApiMeta = {
   /* address fields shown in the tag editor; the values land in tag.address */
   addressFields: [
     { key: 'path', label: 'Path', type: 'text', placeholder: 'Area/Signal', hint: 'Where the protocol exposes the tag' }
@@ -28,13 +30,16 @@ export const meta = {
 };
 
 /* The protocol's own address rules. Return a list of problems (empty = valid). */
-export function validateAddress(tag) {
-  const p = tag.address?.path;
+export function validateAddress(tag: Tag): string[] {
+  const p = tag.address?.['path'];
   if (p !== undefined && typeof p !== 'string') { return ['path must be a string']; }
   return [];
 }
 
-export async function main(overrides = {}) {
+/* overrides: any startSim option (tests: env, handleSignals, clock), plus the protocol port */
+export type MainOverrides = Partial<StartSimOptions> & { protocolPort?: number };
+
+export async function main(overrides: MainOverrides = {}): Promise<SimContext & { server: TemplateServer }> {
   const ctx = await startSim({
     app: { id: 'template', title: 'Template simulator', protocol: 'Template TCP', version: pkg.version },
     appDir: new URL('..', import.meta.url),

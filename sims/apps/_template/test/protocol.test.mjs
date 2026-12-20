@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tmpl-'));
 let ctx, port, base;

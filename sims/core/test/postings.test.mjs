@@ -1,7 +1,7 @@
 /* Production postings: every N units of a counter, a message with context; the request / ack handshake. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Simulator } from '../src/engine.mjs';
+import { Simulator } from '../src/engine.ts';
 import { fakeClock, APP } from './lib.mjs';
 
 const tag = (id, dataType, extra = {}) => ({ id, dataType, generator: { type: 'manual', value: dataType === 'string' ? '' : 0 }, ...extra });

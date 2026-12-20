@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startSim } from '../src/index.mjs';
+import { startSim } from '../src/index.ts';
 
 const appDir = fileURLToPath(new URL('../../apps/_template/', import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sim-token-'));
