@@ -87,6 +87,13 @@ try {
   assert.ok(!hubPage.includes('{{') && hubPage.includes('<svg class="logo"'), 'the name and the Fuuz wordmark are filled in');
   for (const p of ['log', 'mcp']) { assert.equal((await fetch(CONSOLE + '/api/hub/' + p)).status, 200, p); }
   assert.ok((await json(CONSOLE + '/api/hub/mcp')).skills.some(k => k.name === 'plant-sim-authoring'), 'the MCP page lists the skill');
+  /* the setup wizard: the gateway's compose file is in the executable, the checks answer */
+  const compose = await (await fetch(CONSOLE + '/api/hub/gateway/docker-compose.yml')).text();
+  assert.match(compose, /^name: fuuz-sims-gateway$/m, 'the gateway compose file is served offline');
+  const wiz = await json(CONSOLE + '/api/hub/setup');
+  assert.equal(wiz.state.step, 0);
+  assert.ok(wiz.gateway && 'docker' in wiz.gateway && wiz.commands.up.includes('up -d'), JSON.stringify(wiz).slice(0, 300));
+  console.log('setup: docker ' + JSON.stringify(wiz.gateway.docker) + ', gateway ' + JSON.stringify(wiz.gateway.container));
   const setup = await json(CONSOLE + '/api/hub/mcp');
   assert.ok(setup.claudeCode.startsWith('claude mcp add fuuz-sim -- ') && setup.args.includes('mcp'), JSON.stringify(setup));
   const page = await (await fetch(CONSOLE + '/console')).text();

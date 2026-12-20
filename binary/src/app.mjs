@@ -24,6 +24,8 @@ import { serveMcp, INSTRUCTIONS, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VER
 import { SimManager, hubSettings, hubApi } from './hub.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
 import { fuuzTools, FUUZ_INSTRUCTIONS } from './fuuz-tools.mjs';
+import { GATEWAY, COMMANDS as GATEWAY_COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from './setup.mjs';
+import GATEWAY_COMPOSE from '../../sims/gateway/install/docker-compose.yml';
 import { APP_NAME, TAGLINE } from './brand.mjs';
 import { installShortcuts, uninstallShortcuts, shortcutsOnStart, shortcutDirs } from './shortcuts.mjs';
 import { png } from './icon.mjs';
@@ -312,7 +314,8 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     html: hubPage(),
     icon: () => (iconPng ??= png(64)),
     api: hubApi({
-      manager, settings, tenant: tenantStatus({ home }), urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
+      manager, settings, tenant: tenantStatus({ home }),
+      setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: GATEWAY_COMPOSE, info: { gatewayInfo: { ...GATEWAY, uiUrl: 'http://localhost:' + GATEWAY.ui, download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
       mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), instructions: INSTRUCTIONS + '\n\n' + FUUZ_INSTRUCTIONS, protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
         tools: Object.entries({ ...TOOLS, ...fuuzTools() }).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
         skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body, files: k.files.map(f => ({ uri: f.uri, size: f.size, digest: f.digest })) })) }),

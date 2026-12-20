@@ -49,6 +49,8 @@ bar (version, tenant, connection, engine, simulators running).
 | | Dashboards (`#/fuuz/dashboards`) | Dashboards |
 | (the tenant box above the menu) | Tenants (`#/fuuz/tenant`) | Tenants, Add or edit |
 | AGENTS | MCP (`#/agents/mcp`) | Connect, Instructions, Skills, Tools |
+| HELP | Setup wizard (`#/setup`) | Steps |
+| | Help (`#/help`) | Getting started, Connecting a gateway, Installing a package, Tenants, MCP and agents, Troubleshooting |
 | | Authoring (`#/agents/authoring`) | Build a plant, Commands |
 | SYSTEM | Settings (`#/system/settings`), Logs (`#/system/logs`), About (`#/system/about`) | Logs: fuuz-sim, Simulators |
 
@@ -79,6 +81,33 @@ status colours), dark or light with the OS. The Fuuz wordmark is the kit's `fuuz
 (`src/fuuz-logo.svg`, white parts drawn in the header's colour). The simulators' own launch panels
 use the SDK's violet brand (`fuuzBrand.js`); this page follows the Fuuz app header instead. The
 icon (`src/icon.mjs`, drawn in code, written as ICNS, ICO and PNG) is an amber factory on charcoal.
+
+### Help and the setup wizard
+Help pages are inside the app; none link out to a knowledge base. The setup wizard (from the banner on
+All simulators until it is finished, and from Help) takes the user from a tenant to live data in
+Fuuz, and keeps its place in `<data>/hub.json` `setup`:
+1. **Tenant**: pick or add one (the tenant profiles below).
+2. **Gateway**: download the compose file (served by the app at `/api/hub/gateway/docker-compose.yml`,
+   so it works offline, and linked on GitHub: `sims/gateway/install/docker-compose.yml`), create the
+   `plant-floor` network, `docker compose -p fuuz-sims-gateway -f docker-compose.yml up -d`, each with
+   a copy button. Checks: Docker installed, running, the network, the gateway container (and its
+   health), each failure with what to do.
+3. **Pair**: http://localhost:5990, Fuuz email, password and domain, the tenant, Create/Log in user;
+   it pairs as `sims-gateway`. Checks the gateway page answers; the pairing itself is confirmed by the
+   user.
+4. **Start a simulator** (the OPC UA Food Plant first): checks it runs, its port clashes, its tenant.
+5. **Its Fuuz package** by URL (`install/sim.json` `fuuz.package` / `packageVersion`), with the
+   Manual Installation link in the simulator's tenant. Checked when the tenant has an API key.
+6. **The Plant Simulators role** (confirmed by the user).
+7. **Restart the gateway**: done when the container started after the package was installed.
+8. **Data streaming**: polls the simulator's `GET /api/fuuz/status` (`{ gateway, clients }`, through
+   `/api/hub/sims/<id>/fuuz-status`) every 3 s; with the gateway connected it shows "Data is streaming"
+   and the link to the simulator's dashboard in its tenant. Each simulator with a package now starts
+   with `FUUZ_GATEWAY_NAME=sims-gateway`, `FUUZ_GATEWAY_URL` and `FUUZ_GATEWAY_PROBE`
+   (`http://127.0.0.1:5990`), which turn on that endpoint and the simulator's own Connect to Fuuz guide.
+
+"Streaming" means the gateway holds a connection to the simulator; which tenant it sends to is the
+one it was paired with (step 3), which the wizard cannot read.
 
 ### Fuuz tenants
 Several Fuuz tenants can be connected, for app tenants tested side by side. Each is a profile: name,
@@ -181,6 +210,17 @@ gives the assistant its instructions and the plant authoring skill through the s
   `.claude/skills/`; the build copies them into the executable.
 - `cli/test/mcp.test.mjs` runs `initialize` and `server/discover` and checks the instructions, the
   skill listing, reads and errors; `test/smoke.mjs` does it through the executable.
+
+### Checked: help and the setup wizard (2026-12-20)
+- `test/hub.test.mjs`: the gateway checks (Docker missing, stopped, running; network; container and
+  health; the gateway page), the cached check, a simulator's Fuuz status (polling, not polling, no
+  gateway), the wizard's progress kept and checked, local-only, the compose download, the status
+  proxy, the new simulator variables. Windows and macOS.
+- `test/smoke.mjs` through the Windows executable: the compose file served from the executable, the
+  setup checks (they found the home pc's running, healthy `sims-gateway`).
+- In the browser on the home pc: steps 1 and 2 passed on their own checks; step 3 found the gateway
+  page; step 4 started the Food Plant; step 8 showed "Data is streaming" within seconds (the home
+  pc's gateway, already paired, polled it: 1 connection). The Food Plant was stopped after.
 
 ### Checked: Fuuz tenants (2026-12-20)
 - `test/hub.test.mjs`: profiles (ids, checks, edit keeps the key, removing one removes its key and

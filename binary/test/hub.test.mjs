@@ -8,6 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { findSims, startCommand, simEnv, portClashes, listenHosts, SimManager, hubSettings, hubApi } from '../src/hub.mjs';
 import { fuuzTools } from '../src/fuuz-tools.mjs';
+import { GATEWAY, COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from '../src/setup.mjs';
 import { packageFileName, installUrl, sourceRepo, dashboardUrl, packageManagementUrl, apiUrl, packageState, compareVersions, keyStore, tenantStatus, urlChecker } from '../src/fuuz.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fuuz-sim-hub-'));
@@ -36,6 +37,10 @@ test('simEnv: sim.json env, UI_PORT, STATE_FILE and the FUUZ_* variables', () =>
   assert.equal(env.FUUZ_DASHBOARD_ROUTE, '/simsFoodPlant/x');
   assert.equal(env.FUUZ_DEVICES, 'a,b=host:1');
   assert.equal(simEnv({ ui: 1 }, '/d').FUUZ_ROLE, undefined);
+  assert.equal(env.FUUZ_GATEWAY_NAME, 'sims-gateway', 'a simulator with a package gets the shared gateway, for its own guide and /api/fuuz/status');
+  assert.equal(env.FUUZ_GATEWAY_PROBE, 'http://127.0.0.1:5990');
+  assert.equal(simEnv({ ui: 1 }, '/d').FUUZ_GATEWAY_NAME, undefined);
+  assert.equal(simEnv({ ui: 1, env: { FUUZ_GATEWAY_PROBE: 'http://gw:5990' }, fuuz: { package: 'P' } }, '/d').FUUZ_GATEWAY_PROBE, 'http://gw:5990', 'sim.json can say otherwise');
 });
 
 test('findSims: <root>/<folder>/install/sim.json, a root that is a simulator itself, one per id', () => {
@@ -319,4 +324,67 @@ test('urlChecker: a background HEAD, remembered; missing on 404, unknown when un
   await new Promise(r => setTimeout(r, 20));
   assert.deepEqual([c.status('https://x/ok'), c.status('https://x/gone'), c.status('https://x/down')], ['ok', 'missing', 'unknown']);
   assert.deepEqual(calls, ['HEAD', 'HEAD', 'HEAD'], 'asked once each');
+});
+
+test('setup: the gateway checks say what is missing; a simulator\'s Fuuz status says when the gateway polls it', async () => {
+  const replies = { version: { ok: true, out: '27.3.1' }, network: { ok: false, out: '' }, ps: { ok: true, out: 'abc123def4567890' }, inspect: { ok: true, out: JSON.stringify({ Status: 'running', Running: true, StartedAt: '2026-12-20T10:00:00Z', Health: { Status: 'healthy' } }) } };
+  const exec = async (cmd, args) => replies[args[0] === 'network' ? 'network' : args[0]];
+  const up = async () => new Response('ok');
+  const g = await gatewayCheck({ exec, fetch: up });
+  assert.deepEqual(g.docker, { installed: true, running: true, version: '27.3.1' });
+  assert.equal(g.network, false);
+  assert.deepEqual(g.container, { id: 'abc123def456', status: 'running', running: true, startedAt: '2026-12-20T10:00:00Z', health: 'healthy' });
+  assert.equal(g.ui.up, true);
+  const none = await gatewayCheck({ exec: async () => ({ ok: false, code: 'ENOENT' }), fetch: async () => { throw Object.assign(new Error('x'), { cause: { code: 'ECONNREFUSED' } }); } });
+  assert.deepEqual(none.docker, { installed: false, running: false });
+  assert.equal(none.container, null);
+  assert.deepEqual(none.ui, { up: false, error: 'ECONNREFUSED' });
+  const stopped = await gatewayCheck({ exec: async () => ({ ok: false, code: 1, err: 'Cannot connect to the Docker daemon\nmore' }), fetch: up });
+  assert.deepEqual(stopped.docker, { installed: true, running: false, error: 'Cannot connect to the Docker daemon' });
+  let n = 0;
+  const c = cachedCheck(async () => ++n);
+  assert.deepEqual([await c(), await c(), await c({ refresh: true })], [1, 1, 2]);
+  assert.match(COMMANDS.up, /docker compose -p fuuz-sims-gateway .*up -d/);
+  assert.equal(GATEWAY.rawUrl, 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/main/sims/gateway/install/docker-compose.yml');
+  const sim = { ui: 7011 };
+  assert.deepEqual(await simFuuzStatus(sim, { fetch: async u => { assert.equal(u, 'http://127.0.0.1:7011/api/fuuz/status'); return Response.json({ gateway: { checked: true, up: true }, clients: 1 }); } }), { answered: true, gateway: { checked: true, up: true }, clients: 1, streaming: true });
+  assert.equal((await simFuuzStatus(sim, { fetch: async () => Response.json({ gateway: { up: true }, clients: 0 }) })).streaming, false);
+  assert.deepEqual(await simFuuzStatus(sim, { fetch: async () => Response.json({ error: 'not installed with a Fuuz gateway' }, { status: 404 }) }), { answered: false, status: 404, error: 'not installed with a Fuuz gateway' });
+});
+
+test('setup wizard API: progress kept, the compose file served, a simulator\'s status proxied', async () => {
+  const home = tmp(), root = tmp();
+  try {
+    const settings = hubSettings(home);
+    makeSim(path.join(root, 'factory-sim-opc-ua-food-plant'), { id: 'opcua-food-plant', title: 'Food plant', ui: 7011, ports: [7011], fuuz: { package: 'Food', packageVersion: '1.0.0' } });
+    const manager = new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } });
+    const setup = { check: async () => ({ docker: { installed: true, running: true } }), simStatus: async s => ({ answered: true, clients: 2, streaming: true, ui: s.ui }), compose: 'name: fuuz-sims-gateway\n', info: { commands: { up: 'x' } } };
+    const api = hubApi({ manager, settings, tenant: null, setup, engine: () => ({ running: false }), quit: () => {}, version: 't', appName: 'Fuuz Kojo' });
+    const call = (method, p, { body, headers = {} } = {}) => new Promise(resolve => {
+      const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), { method, url: p, headers: { host: 'localhost:4880', ...headers } });
+      const res = { status: 0, headers: {}, writeHead(s, h) { this.status = s; this.headers = h; }, end(b) { resolve({ status: this.status, headers: this.headers, text: b, body: (() => { try { return JSON.parse(b); } catch { return null; } })() }); } };
+      api(req, res, p.split('?')[0]);
+    });
+    const local = { origin: 'http://localhost:4880' };
+    const s0 = (await call('GET', '/api/hub/setup')).body;
+    assert.deepEqual(s0.state, { step: 0, sim: null, done: {} });
+    assert.equal(s0.gateway.docker.running, true);
+    assert.deepEqual(s0.commands, { up: 'x' });
+    await call('POST', '/api/hub/setup', { body: { step: 3, sim: 'opcua-food-plant', done: { pair: true } }, headers: local });
+    const s1 = hubSettings(home).setup();
+    assert.equal(s1.step, 3);
+    assert.equal(s1.sim, 'opcua-food-plant');
+    assert.ok(Date.parse(s1.done.pair), 'when it was done');
+    assert.equal((await call('GET', '/api/hub/info')).body.setup.step, 3, 'the home page knows where it stopped');
+    assert.equal((await call('POST', '/api/hub/setup', { body: { done: { 'x y': true } }, headers: local })).status, 400);
+    assert.equal((await call('POST', '/api/hub/setup', { body: { step: 1 }, headers: { origin: 'https://evil.example' } })).status, 403);
+    assert.deepEqual((await call('POST', '/api/hub/setup', { body: { done: { pair: false } }, headers: local })).body.state.done, {});
+    assert.equal((await call('POST', '/api/hub/setup', { body: { reset: true }, headers: local })).body.state.step, 0);
+    const y = await call('GET', '/api/hub/gateway/docker-compose.yml');
+    assert.equal(y.status, 200);
+    assert.equal(y.text, 'name: fuuz-sims-gateway\n');
+    assert.match(y.headers['content-disposition'], /attachment; filename="docker-compose.yml"/);
+    assert.deepEqual((await call('GET', '/api/hub/sims/opcua-food-plant/fuuz-status')).body, { answered: true, clients: 2, streaming: true, ui: 7011 });
+    assert.equal((await call('GET', '/api/hub/sims/nope/fuuz-status')).status, 404);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true }); }
 });

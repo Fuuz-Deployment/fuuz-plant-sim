@@ -99,6 +99,23 @@
   .tenant.open .chev { transform: rotate(-90deg); }
   body.collapsed .drawer:not(:hover) .tmenu { display: none; }
   .filt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .wiz { display: grid; grid-template-columns: 260px 1fr; gap: 28px; }
+  @media (max-width: 900px) { .wiz { grid-template-columns: 1fr; } }
+  .rail { list-style: none; margin: 0; padding: 0; border-right: 1px solid var(--divider); }
+  .rail li a { display: flex; align-items: center; gap: 12px; padding: 9px 12px 9px 0; color: var(--text2); font-size: 14px; }
+  .rail li a:hover { text-decoration: none; color: var(--text); }
+  .rail .num { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--row-alt); border: 1px solid var(--divider); color: var(--muted); }
+  .rail li.cur a { color: var(--text); font-weight: 600; } .rail li.cur .num { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .rail li.y .num { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); } .rail li.n .num { border-color: var(--err); color: var(--err); }
+  .wizbody { min-width: 0; max-width: 860px; } .wizbody ol { padding-left: 20px; } .wizbody li { margin: 8px 0; }
+  .wiznav { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--divider); }
+  .checks { margin: 16px 0; display: grid; gap: 8px; }
+  .chk { display: flex; gap: 10px; align-items: flex-start; } .chk .mk { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .chk.y .mk { background: var(--ok-soft); color: var(--ok); } .chk.n .mk { background: var(--err-soft); color: var(--err); } .chk.u .mk { background: var(--row-alt); color: var(--muted); border: 1px solid var(--divider); }
+  .chk .hint { color: var(--warn); font-size: 13px; margin-top: 2px; }
+  .success { border: 1px solid var(--ok); background: var(--ok-soft); border-radius: 8px; padding: 20px 24px; } .success .big { font-size: 22px; color: var(--ok); font-weight: 500; margin-bottom: 6px; }
+  .help { max-width: 900px; } .help h2 { margin-top: 24px; } .help h2:first-child { margin-top: 0; } .help h3 { font-size: 15px; margin: 18px 0 4px; } .help li { margin: 6px 0; }
+  .banner { display: flex; align-items: center; gap: 12px; border: 1px solid var(--primary); border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; background: var(--row-alt); }
   .drawer nav { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px 0; }
   .grp { margin: 12px 0 4px; padding: 0 16px; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .08em; color: var(--nav-muted); font-variant: small-caps; text-transform: uppercase; white-space: nowrap; }
   .item { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px 0 16px; color: var(--nav-text); white-space: nowrap; cursor: pointer; border-left: 3px solid transparent; font-size: 14px; user-select: none; }
@@ -249,12 +266,14 @@ const P = {
   info: 'M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z',
   lan: 'M13 22h8v-7h-3v-4h-5V9h3V2H8v7h3v2H6v4H3v7h8v-7H8v-2h8v2h-3z',
   building: 'M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z',
+  flag: 'M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6z',
+  help: 'M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z',
   chev: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z'
 };
 const icon = n => '<svg class="i" viewBox="0 0 24 24"><path d="' + P[n] + '"/></svg>';
 
 /* ── data ── */
-const D = { info: null, sims: null, tenants: null, mcp: null, log: null, simLog: {}, at: null, error: null };
+const D = { info: null, sims: null, tenants: null, setup: null, fstat: {}, mcp: null, log: null, simLog: {}, at: null, error: null };
 const PROTOCOLS = [['opcua', 'OPC UA'], ['mqtt', 'MQTT'], ['modbus', 'Modbus TCP'], ['enip', 'EtherNet/IP'], ['s7', 'Siemens S7'], ['mtconnect', 'MTConnect'], ['openprotocol', 'Open Protocol'], ['sap', 'SAP']];
 const protocolOf = s => (PROTOCOLS.find(([p]) => s.id === p || s.id.startsWith(p + '-')) || [null, 'Other'])[1];
 const isUp = s => s.state === 'running' || s.state === 'running-elsewhere';
@@ -283,6 +302,8 @@ const PAGES = {
   'fuuz/tenant': { group: 'Fuuz', title: 'Tenants', icon: 'building', live: true, tabs: [['tenants', 'Tenants'], ['edit', 'Add or edit']] },
   'agents/mcp': { group: 'Agents', title: 'MCP', icon: 'bot', tabs: [['connect', 'Connect'], ['instructions', 'Instructions'], ['skills', 'Skills'], ['tools', 'Tools']] },
   'agents/authoring': { group: 'Agents', title: 'Authoring', icon: 'edit', tabs: [['overview', 'Build a plant'], ['commands', 'Commands']] },
+  'setup': { group: 'Help', title: 'Setup wizard', icon: 'flag', live: true, tabs: [['steps', 'Steps']] },
+  'help': { group: 'Help', title: 'Help', icon: 'help', tabs: [['start', 'Getting started'], ['gateway', 'Connecting a gateway'], ['package', 'Installing a package'], ['tenants', 'Tenants'], ['agents', 'MCP and agents'], ['troubleshooting', 'Troubleshooting']] },
   'system/settings': { group: 'System', title: 'Settings', icon: 'tune', tabs: [['general', 'General']] },
   'system/logs': { group: 'System', title: 'Logs', icon: 'list', live: true, tabs: [['app', 'fuuz-sim'], ['sims', 'Simulators']] },
   'system/about': { group: 'System', title: 'About', icon: 'info', tabs: [['about', 'About']] }
@@ -331,6 +352,7 @@ function renderNav(r) {
     navItem({ label: 'By protocol', ic: 'lan', key: 'protocols', kids: protoKids }) +
     '<div class="grp">Fuuz</div>' + pg('fuuz/packages', { badge: fix ? fix + ' to fix' : '' }) + pg('fuuz/dashboards') +
     '<div class="grp">Agents</div>' + pg('agents/mcp') + pg('agents/authoring') +
+    '<div class="grp">Help</div>' + pg('setup', { badge: wizDoneLabel() }) + pg('help') +
     '<div class="grp">System</div>' + pg('system/settings') + pg('system/logs') + pg('system/about');
 }
 
@@ -430,6 +452,7 @@ const RENDER = {
     const head = '<h1>All simulators</h1>' + (onlyActive && at ? '<span class="pill info">' + list.length + ' of ' + all.length + ' in ' + esc(at.name) + '</span>' : '') + '<span class="sp"></span>' + tenantFilter() + '<span class="sub2">' + esc((D.sims?.simsDirs || []).join(', ')) + '</span>';
     if (!D.sims) { return cardFrame(r, head, loading); }
     if (!all.length) { return cardFrame(r, head, noSims()); }
+    const ws = wizState(), banner = ws.done?.verify ? '' : '<div class="banner">' + icon('flag') + '<span><b>New here?</b> The setup wizard walks you from your Fuuz tenant to live simulator data in Fuuz' + (ws.step ? ', from where you stopped (step ' + (ws.step + 1) + ')' : '') + '.</span><span class="sp"></span><a class="btn primary" href="#/setup">' + (ws.step ? 'Continue setup' : 'Start setup') + '</a></div>';
     if (!list.length) { return cardFrame(r, head, '<p class="empty">No simulator uses ' + esc(at?.name || 'the active tenant') + '. Give one its tenant on its Fuuz package tab, or untick the filter.</p>'); }
     let body;
     if (r.tab === 'running') {
@@ -444,7 +467,7 @@ const RENDER = {
           return '<tr><td class="mono">' + p + '</td><td>' + ss.map(s => '<a href="' + href('sim', null, s.id) + '">' + esc(s.short || s.title) + '</a>' + (isUp(s) ? ' <span class="pill ok">running</span>' : '')).join(', ') + (eng ? ', <a href="#/engine">plant engine</a>' : '') + '</td><td>' + (ss.length > 1 || eng ? '<span class="pill warn">Shared</span>' : '') + '</td></tr>';
         }).join('') + '</tbody></table>';
     } else {
-      body = '<div class="tiles"><a class="tile" href="#/sims/running"><div class="n">' + up.length + ' / ' + list.length + '</div><div class="l">Running</div></a>' +
+      body = banner + '<div class="tiles"><a class="tile" href="#/sims/running"><div class="n">' + up.length + ' / ' + list.length + '</div><div class="l">Running</div></a>' +
         '<a class="tile" href="#/fuuz/packages"><div class="n">' + pk.filter(s => s.fuuzActive.status?.state === 'installed').length + ' / ' + pk.length + '</div><div class="l">Packages installed in ' + esc(at?.name || 'Fuuz') + '</div></a>' +
         '<a class="tile" href="#/fuuz/packages/updates"><div class="n">' + pk.filter(s => s.fuuzActive.status?.updateAvailable).length + '</div><div class="l">Updates available</div></a>' +
         '<a class="tile" href="#/sims/ports"><div class="n">' + list.filter(s => s.clashes?.length).length + '</div><div class="l">On a shared port</div></a></div>' + simTable(list);
@@ -590,6 +613,9 @@ const RENDER = {
       '<dt>Schemas</dt><dd><code>contracts/</code> (kept up to date for editors)</dd><dt>The guide</dt><dd><a href="#/agents/mcp/skills">The plant-sim-authoring skill</a></dd><dt>Run one</dt><dd><a href="/console#plant">Pick it in the console</a></dd></dl>');
   },
 
+  setup: r => wizard(r),
+  help: r => helpPage(r),
+
   'system/settings'(r) {
     const s = settings();
     return cardFrame(r, '<h1>Settings</h1>', '<form class="settings" id="settingsform" autocomplete="off">' +
@@ -623,8 +649,139 @@ const RENDER = {
   }
 };
 
+
+/* ── help pages and the setup wizard ── */
+const G = () => D.setup?.gatewayInfo || { name: 'sims-gateway', ui: 5990, uiUrl: 'http://localhost:5990', project: 'fuuz-sims-gateway', network: 'plant-floor', rawUrl: '', download: '/api/hub/gateway/docker-compose.yml' };
+const CMD = () => D.setup?.commands || {};
+const wizState = () => D.setup?.state || D.info?.setup || { step: 0, sim: null, done: {} };
+const wizSim = () => { const id = wizState().sim || 'opcua-food-plant'; return sims().find(s => s.id === id) || sims().find(s => s.fuuz?.package) || null; };
+const check = (ok, label, hint = '') => '<div class="chk ' + (ok === true ? 'y' : ok === false ? 'n' : 'u') + '"><span class="mk">' + (ok === true ? '✓' : ok === false ? '✕' : '…') + '</span><div><div>' + label + '</div>' + (ok === false && hint ? '<div class="hint">' + hint + '</div>' : '') + '</div></div>';
+const roleHow = 'In Fuuz, open System › Access Control, find your own user, and add the <b>Plant Simulators</b> role (it comes with every simulator package). Sign out and in again if the dashboard still says you have no access.';
+const pairHow = () => '<ol><li>Open ' + ext(G().uiUrl, G().uiUrl) + ' (the gateway\'s own page).</li><li>Sign in with your Fuuz <b>email</b>, <b>password</b> and <b>domain</b> (the host you open Fuuz at, e.g. <code>build.mfgx.fuuz.app</code>).</li><li>Pick the tenant, keep the suggested gateway user email, and click <b>Create/Log in user</b>.</li><li>It pairs as <code>' + esc(G().name) + '</code>: every simulator\'s package binds its devices to that name, so one pairing serves them all.</li></ol>';
+const gatewayHow = () => '<ol><li>Save the gateway\'s compose file: <a class="btn small" href="' + esc(G().download) + '" download="docker-compose.yml">Download docker-compose.yml</a>' + (G().rawUrl ? ' (also on GitHub: ' + ext(G().rawUrl, 'docker-compose.yml') + ')' : '') + '.</li>' +
+  '<li>Once per computer, create the plant-floor network:' + copyBox(CMD().network || '') + '</li>' +
+  '<li>In the folder you saved it to, start the gateway:' + copyBox(CMD().up || '') + '</li></ol>';
+
+const STEPS = [
+  { id: 'tenant', title: 'Pick your Fuuz tenant' },
+  { id: 'gateway', title: 'Install the gateway' },
+  { id: 'pair', title: 'Pair the gateway' },
+  { id: 'sim', title: 'Start a simulator' },
+  { id: 'package', title: 'Install its Fuuz package' },
+  { id: 'role', title: 'Give yourself the role' },
+  { id: 'restart', title: 'Restart the gateway' },
+  { id: 'verify', title: 'See data streaming' }
+];
+/* each step: { ok: true | false | null (needs you), body } */
+function stepView(id) {
+  const st = wizState(), g = D.setup?.gateway, s = wizSim(), at = activeTenant(), done = st.done || {};
+  const tOf = s ? tenantById(s.tenant?.id) : null;
+  const manual = (k, label) => '<p><button type="button" class="' + (done[k] ? '' : 'primary') + '" data-wizdone="' + k + '">' + (done[k] ? '✓ ' : '') + esc(label) + '</button>' + (done[k] ? ' <a href="#" data-wizundo="' + k + '">undo</a>' : '') + '</p>';
+  if (id === 'tenant') {
+    const ok = !!at;
+    return { ok, body: '<p class="lead">The tenant is the Fuuz app the simulator\'s data goes to. Add it once with its URL; an API key is optional but lets this wizard check the package install for you.</p>' +
+      (tenants().length ? '<form class="row" onsubmit="return false"><label class="sub2" for="wiztenant">Tenant</label> <select id="wiztenant" data-wiztenant>' + tenants().map(t => '<option value="' + esc(t.id) + '"' + (t.active ? ' selected' : '') + '>' + esc(t.name) + ' · ' + esc(t.host) + '</option>').join('') + '</select> <a class="btn" href="#/fuuz/tenant/edit" data-newtenant>Add another</a></form>' : '<p><a class="btn primary" href="#/fuuz/tenant/edit" data-newtenant>Add your tenant</a></p>') +
+      '<div class="checks">' + check(ok, ok ? 'Using ' + esc(at.name) + ' (' + esc(at.host) + ')' : 'No tenant yet', 'Add one: its URL is the host you open Fuuz at.') +
+      check(ok ? (at.hasApiKey ? (at.status?.connected ? true : at.status ? false : null) : null) : null, at?.hasApiKey ? 'API key works' : 'No API key (optional): you will confirm the package install yourself', at?.status?.error ? esc(at.status.error) + ' · check the key on the Tenants page.' : 'Check the key on the Tenants page.') + '</div>' };
+  }
+  if (id === 'gateway') {
+    const ok = g ? !!g.container?.running : null;
+    return { ok, body: '<p class="lead">The Fuuz device gateway runs in Docker on this computer, as <code>' + esc(G().name) + '</code>. One gateway serves every simulator.</p>' + gatewayHow() +
+      '<div class="checks">' + (!g ? check(null, 'Checking Docker…') :
+        check(g.docker.installed, 'Docker is installed', 'Install Docker Desktop (Windows, macOS) or Docker Engine with the compose plugin (Linux), then come back.') +
+        check(g.docker.installed ? g.docker.running : null, 'Docker is running' + (g.docker.version ? ' (' + esc(g.docker.version) + ')' : ''), 'Start Docker Desktop and wait until it says it is running.' + (g.docker.error ? '<br><code>' + esc(g.docker.error) + '</code>' : '')) +
+        check(g.docker.running ? g.network : null, 'The <code>' + esc(G().network) + '</code> network exists', 'Run the network command above.') +
+        check(g.docker.running ? !!g.container?.running : null, 'The gateway container is running' + (g.container?.health ? ' (' + esc(g.container.health) + ')' : ''), g.container?.status === 'missing' ? 'Run the <code>up -d</code> command above in the folder with docker-compose.yml.' : 'It is ' + esc(g.container?.status) + ': run the <code>up -d</code> command again; ' + copyBox(CMD().logs || '') + ' shows why it stopped.')) + '</div>' };
+  }
+  if (id === 'pair') {
+    const up = g?.ui?.up;
+    return { ok: up && done.pair ? true : up === false ? false : null, body: '<p class="lead">Pair the gateway with your Fuuz tenant' + (at ? ' (' + esc(at.host) + ')' : '') + ', once.</p>' + pairHow() +
+      '<div class="checks">' + check(g ? !!up : null, 'The gateway\'s page answers at ' + esc(G().uiUrl), 'The gateway is not running yet: go back a step.') + check(done.pair ? true : null, 'Paired as ' + esc(G().name)) + '</div>' + manual('pair', 'I paired it') };
+  }
+  if (id === 'sim') {
+    const list = sims().filter(x => x.fuuz?.package);
+    return { ok: s ? isUp(s) : false, body: '<p class="lead">Pick a simulator and start it. The OPC UA Food Plant is a good first one.</p>' +
+      (list.length ? '<form class="row" onsubmit="return false"><select data-wizsim>' + list.map(x => '<option value="' + esc(x.id) + '"' + (s?.id === x.id ? ' selected' : '') + '>' + esc(x.title) + '</option>').join('') + '</select> ' + (s ? simAction(s) : '') + '</form>' : noSims()) +
+      (s ? '<div class="checks">' + check(isUp(s), esc(s.title) + ' is running', s.error ? esc(s.error) : s.clashes?.length ? 'It shares a port with ' + esc(s.clashes.map(c => c.with.join(', ')).join('; ')) + ': stop that one first (<a href="#/sims/ports">Ports</a>).' : s.state === 'failed' ? 'It stopped: see its <a href="' + href('sim', 'logs', s.id) + '">log</a>.' : 'Click Start.') +
+        check(!!tOf, 'Its data goes to ' + esc(tOf ? tOf.name : 'a tenant') + (s.tenantAssigned ? '' : ' (the active tenant)'), 'Pick a tenant in step 1.') + '</div>' + simNotes(s) : '') };
+  }
+  if (id === 'package') {
+    const f = s?.fuuz, pst = f?.status || {}, auto = pst.state === 'installed' && !pst.updateAvailable;
+    return { ok: auto || done.package ? true : pst.state === 'failed' ? false : null, body: !f ? '<p class="empty">Start a simulator first.</p>' :
+      '<p class="lead">The simulator\'s Fuuz package holds its device, data flows and dashboard. Install <b>' + esc(f.package) + ' ' + esc(f.packageVersion) + '</b> into ' + esc(tOf?.name || 'your tenant') + '.</p><ol>' +
+      '<li>Copy the install URL:' + (f.installUrl ? copyBox(f.installUrl) : '<span class="sub2">unknown for this simulator</span>') + '</li>' +
+      '<li>In Fuuz open ' + (tOf?.packageManagementUrl ? ext(tOf.packageManagementUrl, 'Package Management › Fuuz Packages › Manual Installation') : 'Package Management › Fuuz Packages › Manual Installation') + ', choose <b>Install From URL</b>, paste it, leave <b>Standalone</b> unticked, and install.</li><li>Wait until it says installed.</li></ol>' +
+      '<div class="checks">' + check(auto ? true : pst.state === 'failed' ? false : null, auto ? 'Installed ' + esc(pst.installed) + ' in ' + esc(tOf?.name || 'the tenant') : pst.state === 'installed' ? 'Installed ' + esc(pst.installed) + ', but ' + esc(pst.expected) + ' is newer: install it' : tOf?.hasApiKey ? 'Not installed yet (read ' + esc(tenantState(tOf)) + ')' : 'Confirm it below (no API key to check with)', pst.state === 'failed' ? esc(pst.error) : '') +
+      (f.installUrlState === 'missing' ? '<div class="note w">That file is not at the URL yet (not released?).</div>' : '') + '</div>' + (auto ? '' : manual('package', 'It is installed')) };
+  }
+  if (id === 'role') { return { ok: done.role ? true : null, body: '<p class="lead">The package\'s dashboard is for users with its role.</p><p>' + roleHow + '</p>' + manual('role', 'I have the role') }; }
+  if (id === 'restart') {
+    const since = done.package ? Date.parse(done.package) : null, started = g?.container?.startedAt ? Date.parse(g.container.startedAt) : null;
+    const auto = !!(since && started && started > since);
+    return { ok: auto || done.restart ? true : null, body: '<p class="lead">The gateway loads the package\'s devices when it starts, so restart it once after installing a package.</p>' + copyBox(CMD().restart || '') +
+      '<div class="checks">' + check(auto ? true : null, auto ? 'Restarted at ' + new Date(started).toLocaleTimeString() + ', after the install' : 'Not restarted since the install' + (started ? ' (started ' + new Date(started).toLocaleString() + ')' : '')) + '</div>' + (auto ? '' : manual('restart', 'I restarted it')) };
+  }
+  /* verify */
+  const fs = s ? D.fstat[s.id] : null, streaming = !!fs?.streaming;
+  const hint = !s ? 'Start a simulator (step 4).' : !isUp(s) ? 'The simulator is not running: step 4.' : !fs ? '' : !fs.answered ? 'The simulator did not answer (' + esc(fs.error) + '): it may be starting.'
+    : fs.gateway?.up === false ? 'The gateway is not reachable from here: steps 2 and 3.' : 'The gateway runs but is not polling this simulator. Check that the package is installed (step 5), restart the gateway (step 7), and see <a href="#/help/troubleshooting">Troubleshooting</a>.';
+  return { ok: streaming ? true : fs ? false : null, body: streaming
+    ? '<div class="success"><div class="big">✓ Data is streaming into Fuuz</div><p>The gateway is polling ' + esc(s.title) + ' (' + fs.clients + ' connection' + (fs.clients === 1 ? '' : 's') + ').</p>' +
+      (s.fuuz?.dashboardUrl ? '<p><a class="btn primary" href="' + esc(s.fuuz.dashboardUrl) + '" target="_blank" rel="noopener">Open the ' + esc(s.short || s.title) + ' dashboard in ' + esc(tOf?.name || 'Fuuz') + '</a></p>' : '') +
+      '<p class="sub2">Next: start more simulators (each one needs only steps 4, 5 and 7), or break this one from its own page to see the dashboard react.</p></div>'
+    : '<p class="lead">Waiting for the gateway to poll ' + esc(s?.title || 'the simulator') + '. This checks every few seconds.</p><div class="checks">' +
+      check(s ? isUp(s) : false, 'The simulator is running', hint) + check(fs ? fs.gateway?.up !== false && fs.answered : null, 'The gateway is reachable', hint) + check(fs ? streaming : null, 'The gateway is polling it', hint) + '</div>' };
+}
+function wizard(r) {
+  const st = wizState(), i = Math.min(st.step || 0, STEPS.length - 1), cur = STEPS[i];
+  const views = STEPS.map(x => ({ ...x, v: stepView(x.id) }));
+  const v = views[i].v;
+  const rail = '<ol class="rail">' + views.map((x, k) => '<li class="' + (k === i ? 'cur ' : '') + (x.v.ok === true ? 'y' : x.v.ok === false && k < i ? 'n' : '') + '"><a href="#" data-wizstep="' + k + '"><span class="num">' + (x.v.ok === true ? '✓' : k + 1) + '</span>' + esc(x.title) + '</a></li>').join('') + '</ol>';
+  const nav = '<div class="row wiznav">' + (i > 0 ? '<button type="button" data-wizstep="' + (i - 1) + '">Back</button>' : '') + '<span class="sp"></span>' +
+    (v.ok === false ? '<span class="sub2">Not done yet: you can still go on.</span>' : '') +
+    (i < STEPS.length - 1 ? '<button type="button" class="primary" data-wizstep="' + (i + 1) + '">Next: ' + esc(STEPS[i + 1].title) + '</button>' : '<button type="button" data-wizreset>Start over</button>') + '</div>';
+  const doneN = views.filter(x => x.v.ok === true).length;
+  return cardFrame(r, '<h1>Setup wizard</h1><span class="pill ' + (doneN === STEPS.length ? 'ok' : 'info') + '">' + doneN + ' of ' + STEPS.length + ' done</span><span class="sp"></span><a href="#/help">Help</a>',
+    '<div class="wiz">' + rail + '<div class="wizbody"><div class="sub2">Step ' + (i + 1) + ' of ' + STEPS.length + '</div><h2 style="margin-top:4px">' + esc(cur.title) + '</h2>' + v.body + nav + '</div></div>');
+}
+
+const HELP = {
+  start: () => '<h2>What ' + esc(APP) + ' is</h2><p>' + esc(APP) + ' runs simulated factory equipment on this computer so you can connect it to Fuuz and build on live data without a plant. It has three parts:</p><ul>' +
+    '<li><b>Simulators</b>: one program per machine or line (OPC UA, MQTT, Modbus TCP, EtherNet/IP and more). Each has its own page with live values and buttons to cause faults.</li>' +
+    '<li><b>The gateway</b>: the Fuuz device gateway, in Docker on this computer. It reads the simulators and sends the data to your Fuuz tenant.</li>' +
+    '<li><b>Fuuz packages</b>: each simulator has one, with its device, data flows and dashboard. You install it in your tenant.</li></ul>' +
+    '<h2>The first time</h2><p>The <a href="#/setup">setup wizard</a> takes you through it and checks each step: pick your tenant, install and pair the gateway, start a simulator, install its package, give yourself the role, restart the gateway, and watch the data arrive. It remembers where you stopped.</p><p><a class="btn primary" href="#/setup">Open the setup wizard</a></p>' +
+    '<h2>Finding your way</h2><ul><li><b>All simulators</b> lists every simulator installed here, with Start and Stop, its tenant and its package state.</li><li>The <b>tenant box</b> at the top of the menu shows the active Fuuz tenant; click it to switch.</li><li><b>Packages</b> shows which simulator packages are installed in the active tenant, and the install URLs.</li><li><b>Plant engine</b> is the built-in configurable plant (OPC UA on port 4850), separate from the simulators.</li></ul>',
+  gateway: () => '<h2>Install the gateway</h2><p>One Fuuz device gateway, named <code>' + esc(G().name) + '</code>, serves every simulator on this computer. It runs in Docker, so you need Docker Desktop (Windows, macOS) or Docker Engine with the compose plugin (Linux).</p>' + gatewayHow() +
+    '<h2>Pair it</h2>' + pairHow() + '<p>The pairing is kept in the gateway\'s data volume: stopping or updating the gateway keeps it; <code>docker compose -p ' + esc(G().project) + ' down -v</code> forgets it.</p>' +
+    '<h2>Day to day</h2><dl class="kv"><dt>Status</dt><dd>' + copyBox(CMD().status || '') + '</dd><dt>Restart (after installing a package)</dt><dd>' + copyBox(CMD().restart || '') + '</dd><dt>Its log</dt><dd>' + copyBox(CMD().logs || '') + '</dd></dl>' +
+    '<p>The gateway reaches the simulators through <code>host.docker.internal</code>, the address Docker gives this computer, on each simulator\'s protocol port.</p>',
+  package: () => '<h2>Install a simulator\'s Fuuz package</h2><p>Each simulator lists its package and version in its <b>Fuuz package</b> tab, with an install URL.</p><ol>' +
+    '<li>Copy the install URL (simulator › Fuuz package, or <a href="#/fuuz/packages/install">Packages › Install by URL</a>).</li><li>In Fuuz go to Package Management › Fuuz Packages › Manual Installation and choose <b>Install From URL</b>.</li><li>Paste the URL, leave <b>Standalone</b> unticked, and install.</li><li>' + roleHow + '</li><li>Restart the gateway so it loads the new devices:' + copyBox(CMD().restart || '') + '</li></ol>' +
+    '<p>With an API key on the tenant, <a href="#/fuuz/packages">Packages</a> shows each package as Not installed, Installed, Update available or Failed (with the error), read from Fuuz once a minute.</p>',
+  tenants: () => '<h2>Tenants</h2><p>Connect every Fuuz tenant you test against on the <a href="#/fuuz/tenant">Tenants</a> page: a name, its URL (the host you open Fuuz at), an API key and, for reference, the gateway it uses.</p><ul>' +
+    '<li><b>The active tenant</b> is the one in the box at the top of the menu. Click the box to switch; the choice is kept.</li><li><b>Each simulator</b> follows the active tenant, unless you give it its own on its Fuuz package tab: for simulators whose gateway is paired with another tenant.</li>' +
+    '<li>A simulator\'s dashboard link, install link and package state use its own tenant. The Packages page shows the active tenant. All simulators can show only the active tenant\'s.</li>' +
+    '<li><b>API keys</b> stay on this computer, in a file only your user can read, one per tenant. They go only to that tenant\'s API and are never shown again.</li></ul>',
+  agents: () => '<h2>MCP and AI assistants</h2><p>' + esc(APP) + ' includes an MCP server, <code>fuuz-sim mcp</code>, so an assistant such as Claude can build plants for the plant engine, run them, inject failures, and look at your tenants and packages.</p><ul>' +
+    '<li><a href="#/agents/mcp">MCP › Connect</a> has the exact setup for Claude Code, Claude Desktop and other clients.</li><li>The assistant gets its instructions and the plant authoring skill from the server itself (<a href="#/agents/mcp/skills">Skills</a>).</li>' +
+    '<li>The Fuuz tools (<code>list_tenants</code>, <code>fuuz_packages</code>, <code>set_simulator_tenant</code>) ask ' + esc(APP) + ' while it runs; API keys never reach the assistant.</li></ul>',
+  troubleshooting: () => '<h2>Troubleshooting</h2>' +
+    '<h3>The gateway is not polling a simulator</h3><ul><li>Is the simulator running? Its row in All simulators says Running.</li><li>Is its package installed in the tenant the gateway is paired with? The simulator\'s Fuuz package tab shows the state.</li><li>Restart the gateway after installing a package: ' + copyBox(CMD().restart || '') + '</li><li>In Fuuz, the simulator\'s device should show the gateway <code>' + esc(G().name) + '</code>. On its own page the simulator shows how many clients are connected.</li><li>The gateway reaches simulators at <code>host.docker.internal</code>. On Linux the compose file maps it; a firewall on this computer must allow the simulator\'s protocol port.</li></ul>' +
+    '<h3>The dashboard is empty</h3><ul><li>Give yourself the <b>Plant Simulators</b> role, then sign out and in.</li><li>Check that data is arriving: the <a href="#/setup">setup wizard</a>\'s last step watches it for you.</li><li>Make sure the simulator\'s package version matches the simulator (Packages › Update available).</li><li>Some charts fill over a few minutes; the simulator\'s own page shows the live values meanwhile.</li></ul>' +
+    '<h3>A port is in use</h3><ul><li><a href="#/sims/ports">All simulators › Ports</a> lists every port and which simulators share it; two simulators on one port cannot run together.</li><li>The plant engine uses 4850 (OPC UA) and 4851; start ' + esc(APP) + ' with <code>--opcua-port</code> and <code>--api-port</code> to move it.</li><li>Another program may hold the port: stop it, then start the simulator again. Its <b>Logs</b> tab says which port failed.</li></ul>' +
+    '<h3>The gateway\'s page does not open</h3><ul><li>Check the container:' + copyBox(CMD().status || '') + 'and its log:' + copyBox(CMD().logs || '') + '</li><li>Port ' + esc(G().ui) + ' must be free on this computer.</li></ul>' +
+    '<h3>A package install failed</h3><ul><li><a href="#/fuuz/packages/failed">Packages › Failed</a> shows the error from Fuuz. A clash with a shared flow version usually means updating the other simulators\' packages first.</li></ul>' +
+    '<h3>The tenant shows Not reachable</h3><ul><li>Check the API key and, for a development tenant, the API URL on the <a href="#/fuuz/tenant">Tenants</a> page.</li></ul>'
+};
+function helpPage(r) {
+  return cardFrame(r, '<h1>Help</h1><span class="sp"></span><a class="btn primary" href="#/setup">Setup wizard</a>', '<div class="doc help">' + (HELP[r.tab] || HELP.start)() + '</div>');
+}
+
+const wizDoneLabel = () => { const st = wizState(); return st.done?.verify ? '' : st.step ? (st.step + 1) + '/' + STEPS.length : ''; };
+
 /* ── rendering and refresh ── */
-let route = parseRoute(), lastSig = '', editTenant = null;
+let route = parseRoute(), lastSig = '', editTenant = null, setupSeq = 0;
 function render(force) {
   route = parseRoute();
   renderNav(route);
@@ -636,7 +793,7 @@ function render(force) {
   /* the tenant form is drawn once (per tenant edited), so a status read never wipes what is being typed */
   const sig = route.page === 'fuuz/tenant' && route.tab === 'edit' ? JSON.stringify([route, editTenant, !!D.tenants])
     : liveSim ? JSON.stringify([route, liveSim.uiUrl, isUp(liveSim), liveSim.managed, liveSim.canStart])
-    : JSON.stringify([route, p.live ? [D.sims, D.info?.engine, D.log, D.simLog[route.id]] : D.info?.about, D.mcp ? 1 : 0, settings(), D.tenants, editTenant]);
+    : JSON.stringify([route, p.live ? [D.sims, D.info?.engine, D.log, D.simLog[route.id]] : D.info?.about, D.mcp ? 1 : 0, settings(), D.tenants, editTenant, route.page === 'setup' ? [D.setup, D.fstat] : D.setup ? 1 : 0]);
   const editing = document.activeElement?.closest?.('form');
   if (!force && (sig === lastSig || editing)) { return; }
   lastSig = sig;
@@ -650,6 +807,14 @@ async function refresh({ fuuz = false } = {}) {
     const t = await api('tenants' + (fuuz ? '?refresh=1' : ''));
     const [info, s] = await Promise.all([api('info'), api('sims')]);
     D.info = info; D.sims = s; D.tenants = t; D.error = null; D.at = new Date();
+    if (route.page === 'setup') {
+      /* a step changed while this read was on its way wins over what the read says */
+      const seq = setupSeq, got = await api('setup');
+      if (seq === setupSeq) { D.setup = got; }
+      const ws = wizSim();
+      if (ws && STEPS[wizState().step]?.id === 'verify') { D.fstat[ws.id] = isUp(ws) ? await api('sims/' + encodeURIComponent(ws.id) + '/fuuz-status') : null; }
+      if (D.fstat[ws?.id]?.streaming && !wizState().done?.verify) { D.setup.state = (await post('setup', { done: { verify: true } })).state; }
+    } else if (route.page === 'help' && !D.setup) { D.setup = await api('setup'); }
     if (route.page === 'system/logs' && route.tab === 'app') { D.log = (await api('log')).lines; }
     if (route.page === 'sim' && route.tab === 'logs') { D.simLog[route.id] = await api('sims/' + encodeURIComponent(route.id) + '/log'); }
   } catch (e) { D.error = e.message; }
@@ -692,6 +857,15 @@ document.addEventListener('click', async ev => {
   const fk = ev.target.closest('[data-forgetkey]');
   if (fk) { try { await post('tenants', { id: fk.dataset.forgetkey, ...tenantFields(), removeApiKey: true }); toast('API key removed'); await refresh(); render(true); } catch (e) { toast(e.message); } return; }
   if (ev.target.id === 'pin2') { togglePin(); render(true); return; }
+  const wz = ev.target.closest('[data-wizstep],[data-wizdone],[data-wizundo],[data-wizreset]');
+  if (wz) {
+    ev.preventDefault();
+    const d = wz.dataset, patch = d.wizstep != null ? { step: Number(d.wizstep) } : d.wizdone ? { done: { [d.wizdone]: true } } : d.wizundo ? { done: { [d.wizundo]: false } } : { reset: true };
+    if (d.wizreset && !confirm('Start the setup wizard over? Your tenants, gateway and simulators stay as they are.')) { return; }
+    setupSeq++;
+    try { D.setup = { ...(D.setup || {}), state: (await post('setup', patch)).state }; } catch (e) { toast(e.message); }
+    render(true); refresh(); return;
+  }
   const b = ev.target.closest('button[data-start],button[data-stop]');
   if (b) {
     ev.stopPropagation();
@@ -706,6 +880,10 @@ document.addEventListener('click', async ev => {
 });
 const tenantFields = () => ({ name: $('tname')?.value, host: $('thost')?.value, gateway: $('tgw')?.value, apiUrl: $('tapi')?.value });
 document.addEventListener('change', async ev => {
+  const wt = ev.target.closest('[data-wiztenant]');
+  if (wt) { try { await post('tenants/' + encodeURIComponent(wt.value) + '/activate'); toast('Active tenant: ' + (tenantById(wt.value)?.name || wt.value)); } catch (e) { toast(e.message); } wt.blur(); await refresh(); render(true); return; }
+  const wsim = ev.target.closest('[data-wizsim]');
+  if (wsim) { setupSeq++; try { D.setup = { ...(D.setup || {}), state: (await post('setup', { sim: wsim.value })).state }; } catch (e) { toast(e.message); } wsim.blur(); render(true); refresh(); return; }
   const oa = ev.target.closest('[data-onlyactive]');
   if (oa) { onlyActive = oa.checked; store.set('onlyActive', onlyActive); render(true); return; }
   const sel = ev.target.closest('[data-simtenant]');

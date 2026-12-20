@@ -40,7 +40,9 @@ export function listenHosts(env = {}) {
 export function simEnv(sim, dataDir) {
   const f = sim.fuuz || {};
   const fuuz = Object.fromEntries(Object.entries({
-    FUUZ_PACKAGE_NAME: f.package, FUUZ_PACKAGE_VERSION: f.packageVersion, FUUZ_DASHBOARD_ROUTE: f.dashboardRoute, FUUZ_ROLE: f.role, FUUZ_DEVICES: (f.devices || []).join(',') || undefined
+    FUUZ_PACKAGE_NAME: f.package, FUUZ_PACKAGE_VERSION: f.packageVersion, FUUZ_DASHBOARD_ROUTE: f.dashboardRoute, FUUZ_ROLE: f.role, FUUZ_DEVICES: (f.devices || []).join(',') || undefined,
+    /* the shared sims gateway (setup.mjs GATEWAY): the simulator's own Connect to Fuuz guide and GET /api/fuuz/status */
+    ...(f.package ? { FUUZ_GATEWAY_NAME: 'sims-gateway', FUUZ_GATEWAY_URL: 'http://localhost:5990', FUUZ_GATEWAY_PROBE: 'http://127.0.0.1:5990' } : {})
   }).filter(([, v]) => v));
   return { ...fuuz, ...(sim.env || {}), UI_PORT: String(sim.ui), STATE_FILE: path.join(dataDir, 'config.json') };
 }
@@ -270,6 +272,21 @@ export function hubSettings(home) {
       if (tenantId) { simTenants[simId] = tenantId; } else { delete simTenants[simId]; }
       write({ ...v, simTenants });
     },
+    /* the setup wizard's progress: { step, sim, tenant, done: { stepId: ISO time } } */
+    setup(patch = null) {
+      const v = this.get(), cur = v.setup || { step: 0, sim: null, done: {} };
+      if (!patch) { return cur; }
+      const next = { ...cur, done: { ...cur.done } };
+      if ('step' in patch) { next.step = Math.max(0, Math.min(20, Number(patch.step) || 0)); }
+      if ('sim' in patch) { next.sim = patch.sim ? String(patch.sim).slice(0, 100) : null; }
+      for (const [k, on] of Object.entries(patch.done || {})) {
+        if (!/^[a-z]{2,20}$/.test(k)) { throw bad('no such step ' + k); }
+        if (on) { next.done[k] = next.done[k] || new Date().toISOString(); } else { delete next.done[k]; }
+      }
+      if (patch.reset) { Object.assign(next, { step: 0, done: {} }); }
+      write({ ...v, setup: next });
+      return next;
+    },
     set(patch) {
       const v = this.get();
       if ('packageBase' in patch) {
@@ -298,7 +315,7 @@ function localWrite(req) {
  * tenant, ?refresh=1), sims/<id>/start|stop, settings (POST; apiKey is stored, never returned),
  * mcp (how to connect an AI assistant), quit
  */
-export function hubApi({ manager, settings, tenant, urls = null, engine, quit, version, appName, mcp = () => null, about = () => ({}), logs = () => [] }) {
+export function hubApi({ manager, settings, tenant, urls = null, setup = null, engine, quit, version, appName, mcp = () => null, about = () => ({}), logs = () => [] }) {
   const send = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
   const keys = id => (tenant ? tenant.keys(id) : keyStore('', id));
   const publicTenant = (t, active) => ({ id: t.id, name: t.name, host: t.host, gateway: t.gateway || null, apiUrl: t.apiUrl || null, apiUrlInUse: apiUrl(t),
@@ -319,7 +336,7 @@ export function hubApi({ manager, settings, tenant, urls = null, engine, quit, v
     const parts = pathname.split('/').filter(Boolean).slice(2);
     if (req.method !== 'GET' && !localWrite(req)) { return send(res, 403, { error: 'changes are only accepted from this computer\'s own page (http://localhost)' }); }
     try {
-      if (parts[0] === 'info' && req.method === 'GET') { return send(res, 200, { app: 'fuuz-sim', name: appName, version, engine: engine(), settings: publicSettings(), simsDirs: manager.roots, about: about() }); }
+      if (parts[0] === 'info' && req.method === 'GET') { return send(res, 200, { app: 'fuuz-sim', name: appName, version, engine: engine(), settings: publicSettings(), setup: settings.setup(), simsDirs: manager.roots, about: about() }); }
       if (parts[0] === 'log' && req.method === 'GET') { return send(res, 200, { lines: logs() }); }
       if (parts[0] === 'sims' && parts.length === 3 && parts[2] === 'log' && req.method === 'GET') {
         const id = decodeURIComponent(parts[1]);
@@ -348,6 +365,21 @@ export function hubApi({ manager, settings, tenant, urls = null, engine, quit, v
         return send(res, 200, { tenant: id || null, ...summary(st), api: st.api || null, packages: Object.keys(st.packages || {}).length });
       }
       if (parts[0] === 'mcp' && req.method === 'GET') { return send(res, 200, mcp()); }
+      /* the setup wizard: its progress, this computer's gateway checks, the compose file, a simulator's Fuuz status */
+      if (parts[0] === 'setup' && parts.length === 1 && req.method === 'GET') {
+        return send(res, 200, { state: settings.setup(), gateway: setup ? await setup.check({ refresh: url.searchParams.has('refresh') }) : null, ...(setup?.info || {}) });
+      }
+      if (parts[0] === 'setup' && parts.length === 1 && req.method === 'POST') { return send(res, 200, { state: settings.setup(await readBody(req)) }); }
+      if (parts[0] === 'gateway' && parts[1] === 'docker-compose.yml' && req.method === 'GET') {
+        if (!setup?.compose) { return send(res, 404, { error: 'not bundled' }); }
+        res.writeHead(200, { 'content-type': 'text/yaml; charset=utf-8', 'content-disposition': 'attachment; filename="docker-compose.yml"', 'cache-control': 'no-store' });
+        return res.end(setup.compose);
+      }
+      if (parts[0] === 'sims' && parts.length === 3 && parts[2] === 'fuuz-status' && req.method === 'GET') {
+        const sim = manager.sims().find(x => x.id === decodeURIComponent(parts[1]));
+        if (!sim) { return send(res, 404, { error: 'no simulator ' + decodeURIComponent(parts[1]) }); }
+        return send(res, 200, setup ? await setup.simStatus(sim) : { answered: false, error: 'off' });
+      }
       if (parts[0] === 'sims' && parts.length === 3 && req.method === 'POST' && (parts[2] === 'start' || parts[2] === 'stop')) {
         return send(res, 200, await manager[parts[2]](decodeURIComponent(parts[1])));
       }
