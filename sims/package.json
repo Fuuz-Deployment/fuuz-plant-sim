@@ -43,7 +43,7 @@
     "test:fuuz": "node --test \"fuuz/native/test/*.test.mjs\" \"fuuz/drivers/*/test/*.test.mjs\" \"fuuz/historian/test/*.test.mjs\"",
     "test:labels": "node --test \"fuuz/labels/test/*.test.mjs\"",
     "test:tools": "node --test \"tools/test/*.test.mjs\"",
-    "test:apps": "node --test \"apps/*/test/*.test.mjs\"",
+    "test:apps": "node tools/test-apps.mjs",
     "test:release": "node --test \"install/test/*.test.mjs\"",
     "build:sims": "node install/build-sims.mjs",
     "test:historian:e2e": "node -e \"process.env.HISTORIAN_E2E='1'; require('node:child_process').execFileSync(process.execPath, ['--test', 'fuuz/historian/test/questdb.e2e.test.mjs'], { stdio: 'inherit', env: process.env })\"",
