@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+ <edmx:DataServices m:DataServiceVersion="2.0">
+  <Schema Namespace="API_WHSE_PHYSINVENTORYITEM" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+   <EntityType Name="WhsePhysicalInventoryItemType">
+    <Key><PropertyRef Name="PhysicalInventoryDocumentUUID"/><PropertyRef Name="PhysicalInventoryItemNumber"/></Key>
+    <Property Name="PhysicalInventoryDocumentUUID" Type="Edm.Guid" Nullable="false"/>
+    <Property Name="PhysicalInventoryItemNumber" Type="Edm.String" Nullable="false" MaxLength="6"/>
+    <Property Name="PhysicalInventoryDocNumber" Type="Edm.String" MaxLength="20"/>
+    <Property Name="PhysicalInventoryDocYear" Type="Edm.String" MaxLength="4"/>
+    <Property Name="PhysicalInventoryDocumentType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="ReasonForPhysInvtryDifference" Type="Edm.String" MaxLength="4"/>
+    <Property Name="PriorityCode" Type="Edm.String" MaxLength="1"/>
+    <Property Name="PhysicalInventoryStatusText" Type="Edm.String" MaxLength="4"/>
+    <Property Name="PhysInventoryCrtnUTCDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="PInvCountedUTCDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="PhysicalInventoryCountUserName" Type="Edm.String" MaxLength="12"/>
+    <Property Name="WarehouseOrder" Type="Edm.String" MaxLength="10"/>
+    <Property Name="PInvDocumentItemIsPrinted" Type="Edm.Boolean"/>
+    <Property Name="PhysicalInventoryIsBlock" Type="Edm.Boolean"/>
+    <Property Name="PInvBookQuantityIsFreeze" Type="Edm.Boolean"/>
+    <Property Name="Warehouse" Type="Edm.String" MaxLength="4"/>
+    <Property Name="StorageType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="StorageBin" Type="Edm.String" MaxLength="18"/>
+    <Property Name="PhysicalInventoryArea" Type="Edm.String" MaxLength="20"/>
+    <Property Name="ActivityArea" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ProductUUID" Type="Edm.Guid"/>
+    <Property Name="Product" Type="Edm.String" MaxLength="18"/>
+    <Property Name="BatchUUID" Type="Edm.Guid"/>
+    <Property Name="Batch" Type="Edm.String" MaxLength="10"/>
+    <Property Name="StockType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="StockUsage" Type="Edm.String" MaxLength="1"/>
+    <Property Name="StockOwner" Type="Edm.String" MaxLength="10"/>
+    <Property Name="StockOwnerName" Type="Edm.String" MaxLength="40"/>
+    <Property Name="EntitledToDisposeParty" Type="Edm.String" MaxLength="10"/>
+    <Property Name="NameOfEntitledToDisposeParty" Type="Edm.String" MaxLength="40"/>
+    <Property Name="StockDocumentCategory" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StockDocumentNumber" Type="Edm.String" MaxLength="35"/>
+    <Property Name="StockItemNumber" Type="Edm.String" MaxLength="10"/>
+    <Property Name="WBSElementExternalID" Type="Edm.String" MaxLength="24"/>
+    <Property Name="PhysicalInventoryRefDocYear" Type="Edm.String" MaxLength="4"/>
+    <Property Name="PhysicalInventoryRefDocNumber" Type="Edm.String" MaxLength="20"/>
+    <Property Name="PhysicalInventoryRefDocItem" Type="Edm.String" MaxLength="6"/>
+    <Property Name="PInvFreeDefinedRefText" Type="Edm.String" MaxLength="70"/>
+    <Property Name="PInvItemChgUTCDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <NavigationProperty Name="to_WhsePhysicalInventoryCountItem" Relationship="API_WHSE_PHYSINVENTORYITEM.assoc_WhsePhysicalInventoryItem_to_WhsePhysicalInventoryCountItem" FromRole="FromRole_assoc_WhsePhysicalInventoryItem_to_WhsePhysicalInventoryCountItem" ToRole="ToRole_assoc_WhsePhysicalInventoryItem_to_WhsePhysicalInventoryCountItem"/>
+   </EntityType>
+   <EntityType Name="WhsePhysicalInventoryCountItemType">
+    <Key><PropertyRef Name="PhysicalInventoryDocumentUUID"/><PropertyRef Name="PhysicalInventoryItemNumber"/><PropertyRef Name="LineIndexOfPInvItem"/><PropertyRef Name="PInvQuantitySequence"/></Key>
+    <Property Name="PhysicalInventoryDocumentUUID" Type="Edm.Guid" Nullable="false"/>
+    <Property Name="PhysicalInventoryItemNumber" Type="Edm.String" Nullable="false" MaxLength="6"/>
+    <Property Name="LineIndexOfPInvItem" Type="Edm.Int32" Nullable="false"/>
+    <Property Name="PInvQuantitySequence" Type="Edm.Int32" Nullable="false"/>
+    <Property Name="PhysicalInventoryItemLevel" Type="Edm.Int32"/>
+    <Property Name="PInvItemParentType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="StorageBin" Type="Edm.String" MaxLength="20"/>
+    <Property Name="StorageType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ParentHandlingUnitNumber" Type="Edm.String" MaxLength="20"/>
+    <Property Name="PhysicalInventoryItemType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="HandlingUnitNumber" Type="Edm.String" MaxLength="20"/>
+    <Property Name="Product" Type="Edm.String" MaxLength="18"/>
+    <Property Name="ProductUUID" Type="Edm.Guid"/>
+    <Property Name="BatchUUID" Type="Edm.Guid"/>
+    <Property Name="Batch" Type="Edm.String" MaxLength="10"/>
+    <Property Name="SerialNumberRequiredLevel" Type="Edm.String" MaxLength="1"/>
+    <Property Name="StockType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="StockOwner" Type="Edm.String" MaxLength="10"/>
+    <Property Name="StockOwnerPartnerRole" Type="Edm.String" MaxLength="2"/>
+    <Property Name="StockUsage" Type="Edm.String" MaxLength="1"/>
+    <Property Name="EntitledToDisposeParty" Type="Edm.String" MaxLength="10"/>
+    <Property Name="EntitledToDisposePartnerRole" Type="Edm.String" MaxLength="2"/>
+    <Property Name="StockDocumentCategory" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StockDocumentNumber" Type="Edm.String" MaxLength="35"/>
+    <Property Name="StockItemNumber" Type="Edm.String" MaxLength="10"/>
+    <Property Name="WBSElementExternalID" Type="Edm.String" MaxLength="24"/>
+    <Property Name="DocumentReltdStockDocCat" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WhseQualityInspectionType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="QualityInspectionDocUUID" Type="Edm.Guid"/>
+    <Property Name="StockIdentificationNumber" Type="Edm.String" MaxLength="20"/>
+    <Property Name="DocumentReltdStockDocUUID" Type="Edm.Guid"/>
+    <Property Name="DocumentReltdStockDocItemUUID" Type="Edm.Guid"/>
+    <Property Name="WhseTaskGoodsReceiptDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="ShelfLifeExpirationDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="CountryOfOrigin" Type="Edm.String" MaxLength="3"/>
+    <Property Name="MatlBatchIsInRstrcdUseStock" Type="Edm.Boolean"/>
+    <Property Name="HndlgUnitItemCountedIsComplete" Type="Edm.Boolean"/>
+    <Property Name="HndlgUnitItemCountedIsEmpty" Type="Edm.Boolean"/>
+    <Property Name="HndlgUnitItemCountedIsNotExist" Type="Edm.Boolean"/>
+    <Property Name="PackagingMaterial" Type="Edm.String" MaxLength="18"/>
+    <Property Name="HandlingUnitType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="StorageBinIsEmpty" Type="Edm.Boolean"/>
+    <Property Name="PInvIsZeroCount" Type="Edm.Boolean"/>
+    <Property Name="RequestedQuantityUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="RequestedQuantity" Type="Edm.Decimal"/>
+    <Property Name="PInvItemChgUTCDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+   </EntityType>
+   <Association Name="assoc_WhsePhysicalInventoryItem_to_WhsePhysicalInventoryCountItem">
+    <End Type="API_WHSE_PHYSINVENTORYITEM.WhsePhysicalInventoryItemType" Multiplicity="1" Role="FromRole_assoc_WhsePhysicalInventoryItem_to_WhsePhysicalInventoryCountItem"/>
+    <End Type="API_WHSE_PHYSINVENTORYITEM.WhsePhysicalInventoryCountItemType" Multiplicity="*" Role="ToRole_assoc_WhsePhysicalInventoryItem_to_WhsePhysicalInventoryCountItem"/>
+   </Association>
+   <EntityContainer Name="API_WHSE_PHYSINVENTORYITEM_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="json">
+    <EntitySet Name="WhsePhysicalInventoryItem" EntityType="API_WHSE_PHYSINVENTORYITEM.WhsePhysicalInventoryItemType"/>
+    <EntitySet Name="WhsePhysicalInventoryCountItem" EntityType="API_WHSE_PHYSINVENTORYITEM.WhsePhysicalInventoryCountItemType"/>
+    <AssociationSet Name="assoc_WhsePhysicalInventoryItem_to_WhsePhysicalInventoryCountItemSet" Association="API_WHSE_PHYSINVENTORYITEM.assoc_WhsePhysicalInventoryItem_to_WhsePhysicalInventoryCountItem"><End EntitySet="WhsePhysicalInventoryItem" Role="FromRole_assoc_WhsePhysicalInventoryItem_to_WhsePhysicalInventoryCountItem"/><End EntitySet="WhsePhysicalInventoryCountItem" Role="ToRole_assoc_WhsePhysicalInventoryItem_to_WhsePhysicalInventoryCountItem"/></AssociationSet>
+    <FunctionImport Name="PostDifferences" ReturnType="API_WHSE_PHYSINVENTORYITEM.WhsePhysicalInventoryItemType" EntitySet="WhsePhysicalInventoryItem" m:HttpMethod="POST">
+     <Parameter Name="PhysicalInventoryDocumentUUID" Type="Edm.Guid" Mode="In"/>
+     <Parameter Name="PhysicalInventoryItemNumber" Type="Edm.String" Mode="In" MaxLength="6"/>
+    </FunctionImport>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>

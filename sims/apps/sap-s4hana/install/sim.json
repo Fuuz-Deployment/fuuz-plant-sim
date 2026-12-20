@@ -1,0 +1,28 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "sap-s4hana",
+  "title": "SAP S/4HANA",
+  "ui": 7123,
+  "ports": [
+    7123,
+    8123
+  ],
+  "short": "SAPS4HANA",
+  "needs": [],
+  "bundles": [
+    "mes-developer",
+    "bootcamp-301",
+    "business"
+  ],
+  "env": {
+    "PROTOCOL_PORT": "8123",
+    "S4_APIKEY_ROLE": "read",
+    "LOG_REQUESTS": "0",
+    "ADVERTISE_HOST": "localhost",
+    "ADVERTISE_PORT": "8123"
+  },
+  "fuuz": {
+    "package": "Plant Sim SAP S-4HANA",
+    "packageVersion": "0.1.1"
+  }
+}

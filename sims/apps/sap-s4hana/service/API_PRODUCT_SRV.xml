@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+ <edmx:DataServices m:DataServiceVersion="2.0">
+  <Schema Namespace="API_PRODUCT_SRV" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+   <EntityType Name="A_ProductType">
+    <Key><PropertyRef Name="Product"/></Key>
+    <Property Name="Product" Type="Edm.String" Nullable="false" MaxLength="40"/>
+    <Property Name="ProductType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="CrossPlantStatus" Type="Edm.String" MaxLength="2"/>
+    <Property Name="CrossPlantStatusValidityDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="CreationDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="CreatedByUser" Type="Edm.String" MaxLength="12"/>
+    <Property Name="LastChangeDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="LastChangedByUser" Type="Edm.String" MaxLength="12"/>
+    <Property Name="LastChangeDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="IsMarkedForDeletion" Type="Edm.Boolean"/>
+    <Property Name="ProductOldID" Type="Edm.String" MaxLength="40"/>
+    <Property Name="GrossWeight" Type="Edm.Decimal"/>
+    <Property Name="PurchaseOrderQuantityUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="SourceOfSupply" Type="Edm.String" MaxLength="1"/>
+    <Property Name="WeightUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="NetWeight" Type="Edm.Decimal"/>
+    <Property Name="CountryOfOrigin" Type="Edm.String" MaxLength="3"/>
+    <Property Name="CompetitorID" Type="Edm.String" MaxLength="10"/>
+    <Property Name="ProductGroup" Type="Edm.String" MaxLength="9"/>
+    <Property Name="BaseUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ItemCategoryGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ProductHierarchy" Type="Edm.String" MaxLength="18"/>
+    <Property Name="Division" Type="Edm.String" MaxLength="2"/>
+    <Property Name="VarblPurOrdUnitIsActive" Type="Edm.String" MaxLength="1"/>
+    <Property Name="VolumeUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="MaterialVolume" Type="Edm.Decimal"/>
+    <Property Name="ANPCode" Type="Edm.String" MaxLength="9"/>
+    <Property Name="Brand" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ProcurementRule" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ValidityStartDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="LowLevelCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ProdNoInGenProdInPrepackProd" Type="Edm.String" MaxLength="40"/>
+    <Property Name="SerialIdentifierAssgmtProfile" Type="Edm.String" MaxLength="4"/>
+    <Property Name="SizeOrDimensionText" Type="Edm.String" MaxLength="32"/>
+    <Property Name="IndustryStandardName" Type="Edm.String" MaxLength="18"/>
+    <Property Name="ProductStandardID" Type="Edm.String" MaxLength="18"/>
+    <Property Name="InternationalArticleNumberCat" Type="Edm.String" MaxLength="2"/>
+    <Property Name="ProductIsConfigurable" Type="Edm.Boolean"/>
+    <Property Name="IsBatchManagementRequired" Type="Edm.Boolean"/>
+    <Property Name="ExternalProductGroup" Type="Edm.String" MaxLength="18"/>
+    <Property Name="CrossPlantConfigurableProduct" Type="Edm.String" MaxLength="40"/>
+    <Property Name="SerialNoExplicitnessLevel" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ProductManufacturerNumber" Type="Edm.String" MaxLength="40"/>
+    <Property Name="ManufacturerNumber" Type="Edm.String" MaxLength="10"/>
+    <Property Name="ManufacturerPartProfile" Type="Edm.String" MaxLength="4"/>
+    <Property Name="QltyMgmtInProcmtIsActive" Type="Edm.Boolean"/>
+    <Property Name="IndustrySector" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ChangeNumber" Type="Edm.String" MaxLength="12"/>
+    <Property Name="MaterialRevisionLevel" Type="Edm.String" MaxLength="2"/>
+    <Property Name="HandlingIndicator" Type="Edm.String" MaxLength="4"/>
+    <Property Name="WarehouseProductGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="WarehouseStorageCondition" Type="Edm.String" MaxLength="2"/>
+    <Property Name="StandardHandlingUnitType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="SerialNumberProfile" Type="Edm.String" MaxLength="4"/>
+    <Property Name="AdjustmentProfile" Type="Edm.String" MaxLength="3"/>
+    <Property Name="PreferredUnitOfMeasure" Type="Edm.String" MaxLength="3"/>
+    <Property Name="IsPilferable" Type="Edm.Boolean"/>
+    <Property Name="IsRelevantForHzdsSubstances" Type="Edm.Boolean"/>
+    <Property Name="QuarantinePeriod" Type="Edm.Decimal"/>
+    <Property Name="TimeUnitForQuarantinePeriod" Type="Edm.String" MaxLength="3"/>
+    <Property Name="QualityInspectionGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="AuthorizationGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="DocumentIsCreatedByCAD" Type="Edm.Boolean"/>
+    <Property Name="HandlingUnitType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="HasVariableTareWeight" Type="Edm.Boolean"/>
+    <Property Name="MaximumPackagingLength" Type="Edm.Decimal"/>
+    <Property Name="MaximumPackagingWidth" Type="Edm.Decimal"/>
+    <Property Name="MaximumPackagingHeight" Type="Edm.Decimal"/>
+    <Property Name="UnitForMaxPackagingDimensions" Type="Edm.String" MaxLength="3"/>
+    <Property Name="YY1_BonusValidityEnd_PRD" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="YY1_BonusPercentage_PRD" Type="Edm.Decimal"/>
+    <Property Name="YY1_BonusPercentage_PRDU" Type="Edm.String" MaxLength="3"/>
+    <Property Name="YY1_BonusValidityStart_PRD" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="VarblPurOrdUnitStatus" Type="Edm.String" MaxLength="1"/>
+    <Property Name="PurchasingAcknProfile" Type="Edm.String" MaxLength="4"/>
+    <Property Name="SalesStatus" Type="Edm.String" MaxLength="2"/>
+    <Property Name="SalesStatusValidityDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="TaxClassification" Type="Edm.String" MaxLength="1"/>
+    <Property Name="TransportationGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="StorageConditions" Type="Edm.String" MaxLength="2"/>
+    <Property Name="TemperatureConditionInd" Type="Edm.String" MaxLength="2"/>
+    <Property Name="HazardousMaterialNumber" Type="Edm.String" MaxLength="40"/>
+    <Property Name="NmbrOfGROrGISlipsToPrintQty" Type="Edm.Decimal"/>
+    <Property Name="LabelType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="LabelForm" Type="Edm.String" MaxLength="2"/>
+    <Property Name="MinRemainingShelfLife" Type="Edm.Decimal"/>
+    <Property Name="ExpirationDate" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ShelfLifeExpirationDatePeriod" Type="Edm.String" MaxLength="1"/>
+    <Property Name="TotalShelfLife" Type="Edm.Decimal"/>
+    <NavigationProperty Name="to_Plant" Relationship="API_PRODUCT_SRV.assoc_A_Product_to_Plant" FromRole="FromRole_assoc_A_Product_to_Plant" ToRole="ToRole_assoc_A_Product_to_Plant"/>
+   </EntityType>
+   <EntityType Name="A_ProductPlantType">
+    <Key><PropertyRef Name="Product"/><PropertyRef Name="Plant"/></Key>
+    <Property Name="Product" Type="Edm.String" Nullable="false" MaxLength="40"/>
+    <Property Name="Plant" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="PurchasingGroup" Type="Edm.String" MaxLength="3"/>
+    <Property Name="CountryOfOrigin" Type="Edm.String" MaxLength="3"/>
+    <Property Name="RegionOfOrigin" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ProductionInvtryManagedLoc" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ProfileCode" Type="Edm.String" MaxLength="2"/>
+    <Property Name="ProfileValidityStartDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="AvailabilityCheckType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="FiscalYearVariant" Type="Edm.String" MaxLength="2"/>
+    <Property Name="PeriodType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ProfitCenter" Type="Edm.String" MaxLength="10"/>
+    <Property Name="Commodity" Type="Edm.String" MaxLength="17"/>
+    <Property Name="GoodsReceiptDuration" Type="Edm.Decimal"/>
+    <Property Name="MaintenanceStatusName" Type="Edm.String" MaxLength="15"/>
+    <Property Name="IsMarkedForDeletion" Type="Edm.Boolean"/>
+    <Property Name="MRPType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="MRPResponsible" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ABCIndicator" Type="Edm.String" MaxLength="1"/>
+    <Property Name="MinimumLotSizeQuantity" Type="Edm.Decimal"/>
+    <Property Name="MaximumLotSizeQuantity" Type="Edm.Decimal"/>
+    <Property Name="FixedLotSizeQuantity" Type="Edm.Decimal"/>
+    <Property Name="ConsumptionTaxCtrlCode" Type="Edm.String" MaxLength="16"/>
+    <Property Name="IsCoProduct" Type="Edm.Boolean"/>
+    <Property Name="ProductIsConfigurable" Type="Edm.String" MaxLength="40"/>
+    <Property Name="StockDeterminationGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="StockInTransferQuantity" Type="Edm.Decimal"/>
+    <Property Name="StockInTransitQuantity" Type="Edm.Decimal"/>
+    <Property Name="HasPostToInspectionStock" Type="Edm.Boolean"/>
+    <Property Name="IsBatchManagementRequired" Type="Edm.Boolean"/>
+    <Property Name="SerialNumberProfile" Type="Edm.String" MaxLength="4"/>
+    <Property Name="IsNegativeStockAllowed" Type="Edm.Boolean"/>
+    <Property Name="GoodsReceiptBlockedStockQty" Type="Edm.Decimal"/>
+    <Property Name="HasConsignmentCtrl" Type="Edm.String" MaxLength="1"/>
+    <Property Name="FiscalYearCurrentPeriod" Type="Edm.String" MaxLength="4"/>
+    <Property Name="FiscalMonthCurrentPeriod" Type="Edm.String" MaxLength="2"/>
+    <Property Name="ProcurementType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="IsInternalBatchManaged" Type="Edm.Boolean"/>
+    <Property Name="ProductCFOPCategory" Type="Edm.String" MaxLength="2"/>
+    <Property Name="ProductIsExciseTaxRelevant" Type="Edm.Boolean"/>
+    <Property Name="BaseUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ConfigurableProduct" Type="Edm.String" MaxLength="40"/>
+    <Property Name="GoodsIssueUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="MaterialFreightGroup" Type="Edm.String" MaxLength="8"/>
+    <Property Name="OriginalBatchReferenceMaterial" Type="Edm.String" MaxLength="40"/>
+    <Property Name="OriglBatchManagementIsRequired" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ProductIsCriticalPrt" Type="Edm.Boolean"/>
+    <Property Name="ProductLogisticsHandlingGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="CostingLotSize" Type="Edm.Decimal"/>
+    <Property Name="VarianceKey" Type="Edm.String" MaxLength="6"/>
+    <Property Name="TaskListGroupCounter" Type="Edm.String" MaxLength="2"/>
+    <Property Name="TaskListGroup" Type="Edm.String" MaxLength="8"/>
+    <Property Name="TaskListType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="CostingProductionVersion" Type="Edm.String" MaxLength="4"/>
+    <Property Name="IsFixedPriceCoProduct" Type="Edm.Boolean"/>
+    <Property Name="CostingSpecialProcurementType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="SourceBOMAlternative" Type="Edm.String" MaxLength="2"/>
+    <Property Name="ProductBOMUsage" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ProductIsCostingRelevant" Type="Edm.Boolean"/>
+    <Property Name="ConsumptionRefUsageEndDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ConsumptionQtyMultiplier" Type="Edm.Decimal"/>
+    <Property Name="ConsumptionReferenceProduct" Type="Edm.String" MaxLength="40"/>
+    <Property Name="ConsumptionReferencePlant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ProductCASNumber" Type="Edm.String" MaxLength="15"/>
+    <Property Name="ProdIntlTradeClassification" Type="Edm.String" MaxLength="9"/>
+    <Property Name="ExportAndImportProductGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="IsAutoPurOrdCreationAllowed" Type="Edm.Boolean"/>
+    <Property Name="IsSourceListRequired" Type="Edm.Boolean"/>
+    <Property Name="SourceOfSupplyCategory" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ItmIsRlvtToJITDelivSchedules" Type="Edm.String" MaxLength="1"/>
+    <Property Name="MaximumStoragePeriod" Type="Edm.Decimal"/>
+    <Property Name="QualityMgmtCtrlKey" Type="Edm.String" MaxLength="8"/>
+    <Property Name="MatlQualityAuthorizationGroup" Type="Edm.String" MaxLength="6"/>
+    <Property Name="InspLotDocumentationIsRequired" Type="Edm.Boolean"/>
+    <Property Name="SuplrQualityManagementSystem" Type="Edm.String" MaxLength="4"/>
+    <Property Name="RecrrgInspIntervalTimeInDays" Type="Edm.Decimal"/>
+    <Property Name="ProductQualityCertificateType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="LoadingGroup" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ReplacementPartType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="CapPlanningQuantityInBaseUoM" Type="Edm.Decimal"/>
+    <Property Name="ProductShippingProcessingTime" Type="Edm.Decimal"/>
+    <Property Name="WrkCentersShipgSetupTimeInDays" Type="Edm.Decimal"/>
+    <Property Name="InventoryForCycleCountInd" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ProvisioningServiceLevel" Type="Edm.String" MaxLength="1"/>
+    <Property Name="CycleCountingIndicatorIsFixed" Type="Edm.Boolean"/>
+    <Property Name="ProdMaximumStoragePeriodUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WrhsMgmtPtwyAndStkRemovalStrgy" Type="Edm.String" MaxLength="1"/>
+    <NavigationProperty Name="to_StorageLocation" Relationship="API_PRODUCT_SRV.assoc_A_ProductPlant_to_StorageLocation" FromRole="FromRole_assoc_A_ProductPlant_to_StorageLocation" ToRole="ToRole_assoc_A_ProductPlant_to_StorageLocation"/>
+   </EntityType>
+   <EntityType Name="A_ProductStorageLocationType">
+    <Key><PropertyRef Name="Product"/><PropertyRef Name="Plant"/><PropertyRef Name="StorageLocation"/></Key>
+    <Property Name="Product" Type="Edm.String" Nullable="false" MaxLength="40"/>
+    <Property Name="Plant" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="StorageLocation" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="WarehouseStorageBin" Type="Edm.String" MaxLength="10"/>
+    <Property Name="MaintenanceStatus" Type="Edm.String" MaxLength="15"/>
+    <Property Name="PhysicalInventoryBlockInd" Type="Edm.String" MaxLength="1"/>
+    <Property Name="CreationDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="IsMarkedForDeletion" Type="Edm.Boolean"/>
+    <Property Name="DateOfLastPostedCntUnRstrcdStk" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="InventoryCorrectionFactor" Type="Edm.Double"/>
+    <Property Name="InvtryRestrictedUseStockInd" Type="Edm.String" MaxLength="3"/>
+    <Property Name="InvtryCurrentYearStockInd" Type="Edm.String" MaxLength="3"/>
+    <Property Name="InvtryQualInspCurrentYrStkInd" Type="Edm.String" MaxLength="3"/>
+    <Property Name="InventoryBlockStockInd" Type="Edm.String" MaxLength="3"/>
+    <Property Name="InvtryRestStockPrevPeriodInd" Type="Edm.String" MaxLength="3"/>
+    <Property Name="InventoryStockPrevPeriod" Type="Edm.String" MaxLength="3"/>
+    <Property Name="InvtryStockQltyInspPrevPeriod" Type="Edm.String" MaxLength="3"/>
+    <Property Name="HasInvtryBlockStockPrevPeriod" Type="Edm.String" MaxLength="3"/>
+    <Property Name="FiscalYearCurrentPeriod" Type="Edm.String" MaxLength="4"/>
+    <Property Name="FiscalMonthCurrentPeriod" Type="Edm.String" MaxLength="2"/>
+    <Property Name="FiscalYearCurrentInvtryPeriod" Type="Edm.String" MaxLength="4"/>
+    <Property Name="LeanWrhsManagementPickingArea" Type="Edm.String" MaxLength="3"/>
+   </EntityType>
+   <Association Name="assoc_A_Product_to_Plant">
+    <End Type="API_PRODUCT_SRV.A_ProductType" Multiplicity="1" Role="FromRole_assoc_A_Product_to_Plant"/>
+    <End Type="API_PRODUCT_SRV.A_ProductPlantType" Multiplicity="*" Role="ToRole_assoc_A_Product_to_Plant"/>
+   </Association>
+   <Association Name="assoc_A_ProductPlant_to_StorageLocation">
+    <End Type="API_PRODUCT_SRV.A_ProductPlantType" Multiplicity="1" Role="FromRole_assoc_A_ProductPlant_to_StorageLocation"/>
+    <End Type="API_PRODUCT_SRV.A_ProductStorageLocationType" Multiplicity="*" Role="ToRole_assoc_A_ProductPlant_to_StorageLocation"/>
+   </Association>
+   <EntityContainer Name="API_PRODUCT_SRV_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="json">
+    <EntitySet Name="A_Product" EntityType="API_PRODUCT_SRV.A_ProductType"/>
+    <EntitySet Name="A_ProductPlant" EntityType="API_PRODUCT_SRV.A_ProductPlantType"/>
+    <EntitySet Name="A_ProductStorageLocation" EntityType="API_PRODUCT_SRV.A_ProductStorageLocationType"/>
+    <AssociationSet Name="assoc_A_Product_to_PlantSet" Association="API_PRODUCT_SRV.assoc_A_Product_to_Plant"><End EntitySet="A_Product" Role="FromRole_assoc_A_Product_to_Plant"/><End EntitySet="A_ProductPlant" Role="ToRole_assoc_A_Product_to_Plant"/></AssociationSet>
+    <AssociationSet Name="assoc_A_ProductPlant_to_StorageLocationSet" Association="API_PRODUCT_SRV.assoc_A_ProductPlant_to_StorageLocation"><End EntitySet="A_ProductPlant" Role="FromRole_assoc_A_ProductPlant_to_StorageLocation"/><End EntitySet="A_ProductStorageLocation" Role="ToRole_assoc_A_ProductPlant_to_StorageLocation"/></AssociationSet>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>

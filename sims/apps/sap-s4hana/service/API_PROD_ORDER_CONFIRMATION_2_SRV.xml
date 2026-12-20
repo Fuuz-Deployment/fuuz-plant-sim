@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+ <edmx:DataServices m:DataServiceVersion="2.0">
+  <Schema Namespace="API_PROD_ORDER_CONFIRMATION_2_SRV" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+   <EntityType Name="ProdnOrdConf2Type">
+    <Key><PropertyRef Name="ConfirmationGroup"/><PropertyRef Name="ConfirmationCount"/></Key>
+    <Property Name="ConfirmationGroup" Type="Edm.String" Nullable="false" MaxLength="10"/>
+    <Property Name="ConfirmationCount" Type="Edm.String" Nullable="false" MaxLength="8"/>
+    <Property Name="OrderID" Type="Edm.String" MaxLength="12"/>
+    <Property Name="Sequence" Type="Edm.String" MaxLength="6"/>
+    <Property Name="OrderOperation" Type="Edm.String" MaxLength="4"/>
+    <Property Name="OrderSuboperation" Type="Edm.String" MaxLength="4"/>
+    <Property Name="OrderType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="OrderOperationInternalID" Type="Edm.String" MaxLength="8"/>
+    <Property Name="ConfirmationText" Type="Edm.String" MaxLength="40"/>
+    <Property Name="Language" Type="Edm.String" MaxLength="2"/>
+    <Property Name="Material" Type="Edm.String" MaxLength="40"/>
+    <Property Name="OrderPlannedTotalQty" Type="Edm.Decimal"/>
+    <Property Name="ProductionUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="FinalConfirmationType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="IsFinalConfirmation" Type="Edm.Boolean"/>
+    <Property Name="OpenReservationsIsCleared" Type="Edm.Boolean"/>
+    <Property Name="IsReversed" Type="Edm.Boolean"/>
+    <Property Name="IsReversal" Type="Edm.Boolean"/>
+    <Property Name="APIConfHasNoGoodsMovements" Type="Edm.Boolean"/>
+    <Property Name="OrderConfirmationRecordType" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ConfirmationEntryDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ConfirmationEntryTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="EnteredByUser" Type="Edm.String" MaxLength="12"/>
+    <Property Name="LastChangeDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="LastChangedByUser" Type="Edm.String" MaxLength="12"/>
+    <Property Name="ConfirmationExternalEntryDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ConfirmationExternalEntryTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="EnteredByExternalUser" Type="Edm.String" MaxLength="12"/>
+    <Property Name="ExternalSystemConfirmation" Type="Edm.Guid"/>
+    <Property Name="Plant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="WorkCenterTypeCode" Type="Edm.String" MaxLength="2"/>
+    <Property Name="WorkCenter" Type="Edm.String" MaxLength="8"/>
+    <Property Name="CapacityCategoryCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="CapacityRequirementSplit" Type="Edm.Byte"/>
+    <Property Name="ShiftGrouping" Type="Edm.String" MaxLength="2"/>
+    <Property Name="ShiftDefinition" Type="Edm.String" MaxLength="4"/>
+    <Property Name="Personnel" Type="Edm.String" MaxLength="8"/>
+    <Property Name="TimeRecording" Type="Edm.String" MaxLength="8"/>
+    <Property Name="EmployeeWageType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="EmployeeWageGroup" Type="Edm.String" MaxLength="3"/>
+    <Property Name="BreakDurationUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="BreakDurationUnitISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="BreakDurationUnitSAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ConfirmedBreakDuration" Type="Edm.Decimal"/>
+    <Property Name="EmployeeSuitability" Type="Edm.String" MaxLength="2"/>
+    <Property Name="NumberOfEmployees" Type="Edm.Decimal"/>
+    <Property Name="PostingDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ConfirmedExecutionStartDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ConfirmedExecutionStartTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="ConfirmedSetupEndDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ConfirmedSetupEndTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="ConfirmedProcessingStartDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ConfirmedProcessingStartTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="ConfirmedProcessingEndDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ConfirmedProcessingEndTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="ConfirmedTeardownStartDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ConfirmedTeardownStartTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="ConfirmedExecutionEndDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ConfirmedExecutionEndTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="ConfirmationUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ConfirmationUnitISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ConfirmationUnitSAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ConfirmationYieldQuantity" Type="Edm.Decimal"/>
+    <Property Name="ConfirmationScrapQuantity" Type="Edm.Decimal"/>
+    <Property Name="ConfirmationReworkQuantity" Type="Edm.Decimal"/>
+    <Property Name="VarianceReasonCode" Type="Edm.String" MaxLength="4"/>
+    <Property Name="OpWorkQuantityUnit1" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit1ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit1SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="OpConfirmedWorkQuantity1" Type="Edm.Decimal"/>
+    <Property Name="NoFurtherOpWorkQuantity1IsExpd" Type="Edm.Boolean"/>
+    <Property Name="OpWorkQuantityUnit2" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit2ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit2SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="OpConfirmedWorkQuantity2" Type="Edm.Decimal"/>
+    <Property Name="NoFurtherOpWorkQuantity2IsExpd" Type="Edm.Boolean"/>
+    <Property Name="OpWorkQuantityUnit3" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit3ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit3SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="OpConfirmedWorkQuantity3" Type="Edm.Decimal"/>
+    <Property Name="NoFurtherOpWorkQuantity3IsExpd" Type="Edm.Boolean"/>
+    <Property Name="OpWorkQuantityUnit4" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit4ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit4SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="OpConfirmedWorkQuantity4" Type="Edm.Decimal"/>
+    <Property Name="NoFurtherOpWorkQuantity4IsExpd" Type="Edm.Boolean"/>
+    <Property Name="OpWorkQuantityUnit5" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit5ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit5SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="OpConfirmedWorkQuantity5" Type="Edm.Decimal"/>
+    <Property Name="NoFurtherOpWorkQuantity5IsExpd" Type="Edm.Boolean"/>
+    <Property Name="OpWorkQuantityUnit6" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit6ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkQuantityUnit6SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="OpConfirmedWorkQuantity6" Type="Edm.Decimal"/>
+    <Property Name="NoFurtherOpWorkQuantity6IsExpd" Type="Edm.Boolean"/>
+    <Property Name="BusinessProcessEntryUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="BusProcessEntrUnitISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="BusProcessEntryUnitSAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="BusinessProcessConfirmedQty" Type="Edm.Decimal"/>
+    <Property Name="NoFurtherBusinessProcQtyIsExpd" Type="Edm.Boolean"/>
+   </EntityType>
+   <EntityContainer Name="API_PROD_ORDER_CONFIRMATION_2_SRV_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="json">
+    <EntitySet Name="ProdnOrdConf2" EntityType="API_PROD_ORDER_CONFIRMATION_2_SRV.ProdnOrdConf2Type"/>
+    <FunctionImport Name="CancelProdnOrdConf" ReturnType="API_PROD_ORDER_CONFIRMATION_2_SRV.ProdnOrdConf2Type" EntitySet="ProdnOrdConf2" m:HttpMethod="POST">
+     <Parameter Name="ConfirmationGroup" Type="Edm.String" Mode="In" MaxLength="10"/>
+     <Parameter Name="ConfirmationCount" Type="Edm.String" Mode="In" MaxLength="8"/>
+    </FunctionImport>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>
