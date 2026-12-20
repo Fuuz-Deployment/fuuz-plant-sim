@@ -21,7 +21,7 @@ Install: the fuuz-sim installer (Factory Simulation Suite) for Windows, macOS an
 pick SAP ECC 6.0 in the setup wizard and turn it on in the dashboard. It starts with `install/sim.json`'s
 environment (the ports above).
 
-Run from source (Node.js 22 or later):
+Run from source (Node.js 22.18 or later, which runs the TypeScript sources directly):
 
 ```
 npm ci

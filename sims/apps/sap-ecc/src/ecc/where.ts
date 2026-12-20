@@ -7,13 +7,19 @@
  * OPTION_NOT_VALID). Values compare as the database would: character fields as text (so NUMC and
  * material numbers need their leading zeros), packed fields as numbers.
  */
-const OPS = { '=': 'EQ', EQ: 'EQ', '<>': 'NE', NE: 'NE', '>': 'GT', GT: 'GT', '<': 'LT', LT: 'LT', '>=': 'GE', GE: 'GE', '<=': 'LE', LE: 'LE', '=>': 'GE', '=<': 'LE' };
+import type { Field, Row } from './ddic.ts';
 
-function tokenize(s) {
-  const out = [];
+type Op = 'EQ' | 'NE' | 'GT' | 'LT' | 'GE' | 'LE';
+const OPS: Readonly<Record<string, Op>> = { '=': 'EQ', EQ: 'EQ', '<>': 'NE', NE: 'NE', '>': 'GT', GT: 'GT', '<': 'LT', LT: 'LT', '>=': 'GE', GE: 'GE', '<=': 'LE', LE: 'LE', '=>': 'GE', '=<': 'LE' };
+
+interface Token { t: string; v?: string | undefined; num?: boolean }
+export type Predicate = (r: Row) => boolean;
+
+function tokenize(s: string): Token[] {
+  const out: Token[] = [];
   let i = 0;
   while (i < s.length) {
-    const c = s[i];
+    const c = s[i] ?? '';
     if (/\s/.test(c)) { i++; continue; }
     if (c === "'") {
       let v = ''; i++;
@@ -40,40 +46,45 @@ function tokenize(s) {
   return out;
 }
 
-export function compileWhere(text, fields) {
+export function compileWhere(text: string, fields: readonly Field[]): Predicate {
   const toks = tokenize(text || '');
   if (!toks.length) { return () => true; }
-  const byName = Object.fromEntries(fields.map(f => [f.name, f]));
+  const byName: Readonly<Record<string, Field>> = Object.fromEntries(fields.map(f => [f.name, f]));
   let p = 0;
-  const peek = () => toks[p], next = () => toks[p++];
-  const expect = t => { const x = next(); if (!x || x.t !== t) { throw new Error(`expected ${t}`); } return x; };
+  const peek = (): Token | undefined => toks[p], next = (): Token | undefined => toks[p++];
+  const expect = (t: string): Token => { const x = next(); if (!x || x.t !== t) { throw new Error(`expected ${t}`); } return x; };
 
-  const value = (f, tok) => {
+  const value = (f: Field, tok: Token | undefined): string | number => {
     if (!tok || tok.t !== 'lit') { throw new Error('literal expected'); }
-    return f.type === 'P' || f.type === 'I' ? +tok.v : tok.v.replace(/\s+$/, '');
+    const v = tok.v ?? '';
+    return f.type === 'P' || f.type === 'I' ? +v : v.replace(/\s+$/, '');
   };
-  const cmp = (f, a, b) => (f.type === 'P' || f.type === 'I' ? (+a) - (+b) : (String(a).replace(/\s+$/, '') < b ? -1 : String(a).replace(/\s+$/, '') > b ? 1 : 0));
+  const cmp = (f: Field, a: unknown, b: string | number): number => (f.type === 'P' || f.type === 'I' ? (+(a as number)) - (+b) : (String(a).replace(/\s+$/, '') < (b as string) ? -1 : String(a).replace(/\s+$/, '') > (b as string) ? 1 : 0));
 
-  const cond = () => {
+  const cond = (): Predicate => {
     const t = next();
     if (!t) { throw new Error('condition expected'); }
-    if (t.t === 'NOT') { const c = cond(); return r => !c(r); }
+    if (t.t === 'NOT') { const c = cond(); return (r: Row) => !c(r); }
     if (t.t === '(') { const e = or(); expect(')'); return e; }
     if (t.t !== 'id') { throw new Error('field name expected'); }
-    const name = t.v.includes('~') ? t.v.split('~').pop() : t.v;
+    const tv = t.v ?? '';
+    const name = tv.includes('~') ? tv.split('~').pop() ?? '' : tv;
     const f = byName[name];
     if (!f) { throw new Error(`unknown field ${t.v}`); }
     let neg = false;
     if (peek()?.t === 'NOT') { next(); neg = true; }
     const o = next();
     if (!o) { throw new Error('operator expected'); }
-    let fn;
+    let fn: Predicate;
     if (o.t === 'op') {
       const v = value(f, next());
-      const c = { EQ: x => x === 0, NE: x => x !== 0, GT: x => x > 0, LT: x => x < 0, GE: x => x >= 0, LE: x => x <= 0 }[o.v];
-      fn = r => c(cmp(f, r[f.name], v));
+      const tests: Readonly<Record<string, (x: number) => boolean>> = { EQ: x => x === 0, NE: x => x !== 0, GT: x => x > 0, LT: x => x < 0, GE: x => x >= 0, LE: x => x <= 0 };
+      const c = tests[o.v ?? ''];
+      fn = r => c!(cmp(f, r[f.name], v));
     } else if (o.t === 'LIKE') {
       const pat = value(f, next());
+      /* LIKE on a packed / integer field: as before, the number has no replace() and the clause is refused */
+      if (typeof pat !== 'string') { throw new TypeError('pat.replace is not a function'); }
       const rx = new RegExp('^' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', 's');
       fn = r => rx.test(String(r[f.name]).replace(/\s+$/, ''));
     } else if (o.t === 'IN') {
@@ -90,11 +101,11 @@ export function compileWhere(text, fields) {
       expect('NULL');
       fn = () => false;
     } else { throw new Error('operator expected'); }
-    return neg ? r => !fn(r) : fn;
+    return neg ? (r: Row) => !fn(r) : fn;
   };
-  const and = () => { let l = cond(); while (peek()?.t === 'AND') { next(); const a = l, b = cond(); l = r => a(r) && b(r); } return l; };
-  const or = () => { let l = and(); while (peek()?.t === 'OR') { next(); const a = l, b = and(); l = r => a(r) || b(r); } return l; };
+  const and = (): Predicate => { let l = cond(); while (peek()?.t === 'AND') { next(); const a = l, b = cond(); l = r => a(r) && b(r); } return l; };
+  const or = (): Predicate => { let l = and(); while (peek()?.t === 'OR') { next(); const a = l, b = and(); l = r => a(r) || b(r); } return l; };
   const e = or();
-  if (p < toks.length) { throw new Error(`unexpected ${toks[p].v || toks[p].t}`); }
+  if (p < toks.length) { throw new Error(`unexpected ${toks[p]?.v || toks[p]?.t}`); }
   return e;
 }

@@ -14,7 +14,7 @@
 /* ── NI: 4-byte big-endian length prefix ────────────────────────────────────────────────────── */
 export const MAX_NI_PAYLOAD = 64 * 1024 * 1024;
 
-export function niFrame(payload) {
+export function niFrame(payload: Buffer): Buffer {
   const out = Buffer.allocUnsafe(4 + payload.length);
   out.writeUInt32BE(payload.length, 0);
   payload.copy(out, 4);
@@ -22,10 +22,12 @@ export function niFrame(payload) {
 }
 
 export class NiDecoder {
+  max: number;
+  buf: Buffer;
   constructor(max = MAX_NI_PAYLOAD) { this.max = max; this.buf = Buffer.alloc(0); }
-  push(chunk) {
+  push(chunk: Buffer): Buffer[] {
     this.buf = this.buf.length ? Buffer.concat([this.buf, chunk]) : Buffer.from(chunk);
-    const out = [];
+    const out: Buffer[] = [];
     while (this.buf.length >= 4) {
       const n = this.buf.readUInt32BE(0);
       if (n > this.max) { throw new RangeError(`NI frame of ${n} bytes exceeds ${this.max}`); }
@@ -40,10 +42,14 @@ export class NiDecoder {
 /* ── gateway: the 64-byte version-2 GW_NORMAL_CLIENT record ─────────────────────────────────── */
 export const GW_ACCEPT = { ERROR_INFO: 0x01, PING: 0x02, SNC: 0x04, CONN_EXT_INFO: 0x08, CODEPAGE: 0x10, NI_PING: 0x20, EXT_INIT_OPTIONS: 0x40, DIST_TRACE: 0x80 };
 
-const asciiField = (buf, off, len) => buf.subarray(off, off + len).toString('latin1').replace(/[\x00 ]+$/, '');
-const putAscii = (buf, off, len, s, pad) => { buf.fill(pad, off, off + len); buf.write(String(s).slice(0, len), off, 'latin1'); };
+const asciiField = (buf: Buffer, off: number, len: number): string => buf.subarray(off, off + len).toString('latin1').replace(/[\x00 ]+$/, '');
+const putAscii = (buf: Buffer, off: number, len: number, s: unknown, pad: number): void => { buf.fill(pad, off, off + len); buf.write(String(s).slice(0, len), off, 'latin1'); };
 
-export function decodeGateway(b) {
+export interface GatewayRecord {
+  address: string; service: string; codePage: string; optionLevel: number; logicalUnit: string; transactionProgram: string;
+  conversationId: string; appcVersion: number; acceptInfo: number; index: number; returnCode: number; echoData: number;
+}
+export function decodeGateway(b: Buffer): GatewayRecord {
   if (b.length < 2) { throw new Error('gateway record too short'); }
   if (b[0] !== 2) { throw new Error(`gateway protocol version ${b[0]} is not supported`); }
   if (b[1] !== 3 || b.length !== 64) { throw new Error('not a GW_NORMAL_CLIENT request'); }
@@ -51,19 +57,19 @@ export function decodeGateway(b) {
     address: [...b.subarray(2, 6)].join('.'),
     service: asciiField(b, 10, 10),
     codePage: asciiField(b, 20, 4),
-    optionLevel: b[29],
+    optionLevel: b[29]!,
     logicalUnit: asciiField(b, 30, 8),
     transactionProgram: asciiField(b, 38, 8),
     conversationId: asciiField(b, 46, 8),
-    appcVersion: b[54],
-    acceptInfo: b[55],
+    appcVersion: b[54]!,
+    acceptInfo: b[55]!,
     index: b.readInt16BE(56),
     returnCode: b.readUInt32BE(58),
-    echoData: b[62]
+    echoData: b[62]!
   };
 }
 
-export function encodeGateway(r) {
+export function encodeGateway(r: GatewayRecord): Buffer {
   const b = Buffer.alloc(64);
   b[0] = 2; b[1] = 3;
   r.address.split('.').forEach((x, i) => { b[2 + i] = +x & 0xff; });
@@ -89,12 +95,13 @@ export const APPC_HEADER = 80;
 export const APPC_FRAGMENT = 28000;            /* application bytes per data record */
 export const CM_DEALLOCATED_NORMAL = 18;
 
-export function decodeAppc(p) {
+export interface AppcRecord { fn: number; protocol: number; mode: number; sapParamLen: number; info: number; vector: number; appcRc: number; sapRc: number; conversationId: Buffer; op: Buffer; data: Buffer }
+export function decodeAppc(p: Buffer): AppcRecord {
   if (p.length < 48) { throw new Error(`APPC record of ${p.length} bytes is too short`); }
   if (p[0] !== 6) { throw new Error(`APPC protocol version ${p[0]} is not supported`); }
   return {
-    fn: p[1], protocol: p[2], mode: p[3],
-    sapParamLen: p.readUInt16BE(26), info: p[30], vector: p[31],
+    fn: p[1]!, protocol: p[2]!, mode: p[3]!,
+    sapParamLen: p.readUInt16BE(26), info: p[30]!, vector: p[31]!,
     appcRc: p.readUInt32BE(32), sapRc: p.readUInt32BE(36),
     conversationId: Buffer.from(p.subarray(40, 48)),
     op: p.length >= 80 ? p.subarray(48, 80) : Buffer.alloc(32),
@@ -103,16 +110,17 @@ export function decodeAppc(p) {
 }
 
 /* the 32-byte connection info: short destination, LU, TP (8 ASCII each), type, client info, indices */
-export function extInfo({ dest = '', lu = '', tp = '', type = 0, clientInfo = 0, commIdx = 0, connIdx = 0 } = {}) {
+export function extInfo({ dest = '', lu = '', tp = '', type = 0, clientInfo = 0, commIdx = 0, connIdx = 0 }: { dest?: string; lu?: string; tp?: string; type?: number; clientInfo?: number; commIdx?: number; connIdx?: number } = {}): Buffer {
   const b = Buffer.alloc(32);
-  const name = (off, s) => { b.fill(s ? 0x20 : 0, off, off + 8); b.write(s, off, 'latin1'); };
+  const name = (off: number, s: string): void => { b.fill(s ? 0x20 : 0, off, off + 8); b.write(s, off, 'latin1'); };
   name(0, dest); name(8, lu); name(16, tp);
   b[24] = type; b[25] = clientInfo;
   b.writeUInt16BE(commIdx, 28); b.writeUInt16BE(connIdx, 30);
   return b;
 }
 
-export function appcRecord({ fn, conversationId, info2 = 0, info3 = 0, info4 = 0, info = 0, vector = 0, appcRc = 0, sapRc = 0, sapParamLen = 0, op = Buffer.alloc(32), data = Buffer.alloc(0) }) {
+export interface AppcSpec { fn: number; conversationId: Buffer; info2?: number; info3?: number; info4?: number; info?: number; vector?: number; appcRc?: number; sapRc?: number; sapParamLen?: number; op?: Buffer; data?: Buffer }
+export function appcRecord({ fn, conversationId, info2 = 0, info3 = 0, info4 = 0, info = 0, vector = 0, appcRc = 0, sapRc = 0, sapParamLen = 0, op = Buffer.alloc(32), data = Buffer.alloc(0) }: AppcSpec): Buffer {
   const b = Buffer.alloc(APPC_HEADER + data.length);
   b[0] = 6; b[1] = fn; b[2] = 2; b[3] = 0;
   b.writeUInt16BE(0xffff, 4);                    /* uid */
@@ -133,9 +141,9 @@ export function appcRecord({ fn, conversationId, info2 = 0, info3 = 0, info4 = 0
  * F_SAP_SEND followed by F_RECEIVE continuations, the last one final. A terminal reply (an ABAP
  * runtime error or MESSAGE ends the conversation) carries CM_DEALLOCATED_NORMAL.
  */
-export function appcReply(data, { conversationId, connIdx, terminal = false }) {
-  const records = [];
-  const chunks = [];
+export function appcReply(data: Buffer, { conversationId, connIdx, terminal = false }: { conversationId: Buffer; connIdx: number; terminal?: boolean }): Buffer[] {
+  const records: Buffer[] = [];
+  const chunks: Buffer[] = [];
   for (let o = 0; o < data.length || !chunks.length; o += APPC_FRAGMENT) { chunks.push(data.subarray(o, o + APPC_FRAGMENT)); }
   chunks.forEach((chunk, i) => {
     const final = i === chunks.length - 1 && !terminal;
@@ -165,10 +173,12 @@ export const TAG = {
   CALL_STATUS: 0x0420,
   RESPONSE_START: 0x0500, UNICODE: 0x0501, CONTEXT_END: 0x0502, RESPONSE_CTX: 0x0503, CALL_CTX: 0x0512, SESSION: 0x0514,
   RESET_DONE: 0x0523, TICKET: 0x0670, XRFC_PARAM: 0x3c02, XRFC_DATA: 0x3c05, END: 0xffff
-};
+} as const;
+/* one CPIC field: its tag and its value (none for a marker) */
+export interface ChainField { tag: number; value?: Buffer }
 
-export function encodeChain(prev, fields) {
-  const parts = [];
+export function encodeChain(prev: number, fields: readonly ChainField[]): Buffer {
+  const parts: Buffer[] = [];
   for (const f of fields) {
     const v = f.value || Buffer.alloc(0);
     const h = Buffer.alloc(v.length < 0xffff ? 6 : 10);
@@ -181,8 +191,8 @@ export function encodeChain(prev, fields) {
 }
 
 /* decode a chain through its End field; returns { fields, end } (end = offset after the End field) */
-export function decodeChain(buf, prev, offset = 0) {
-  const fields = [];
+export function decodeChain(buf: Buffer, prev: number, offset = 0): { fields: Required<ChainField>[]; end: number } {
+  const fields: Required<ChainField>[] = [];
   let o = offset;
   while (o < buf.length) {
     if (o + 6 > buf.length) { throw new Error('CPIC field header is truncated'); }
@@ -208,13 +218,13 @@ const SCRAMBLE = Buffer.from([
   0x84, 0x13, 0xac, 0xdd, 0xf9, 0xb8, 0x31, 0x16, 0x61, 0x0e, 0x6d, 0xfa
 ]);
 
-export function unscramblePassword(field) {
+export function unscramblePassword(field: Buffer): string {
   if (field.length < 4 || field.length > 44) { throw new Error('password field has an invalid length'); }
   const seed = field.readUInt32LE(0);
   const start = (((seed ^ (seed >>> 5)) >>> 0) ^ ((seed << 1) >>> 0)) >>> 0;
   const out = Buffer.alloc(field.length - 4);
   for (let i = 0; i < out.length; i++) {
-    out[i] = field[4 + i] ^ SCRAMBLE[(start + i) & 0x3f] ^ ((seed * i * i - i) & 0xff);
+    out[i] = field[4 + i]! ^ SCRAMBLE[(start + i) & 0x3f]! ^ ((seed * i * i - i) & 0xff);
   }
   return out.toString('latin1');
 }

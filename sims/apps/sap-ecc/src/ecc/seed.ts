@@ -6,17 +6,22 @@
  *
  * Dates are relative to the day of seeding, so a fresh system always has orders due this week.
  */
-import { Luw } from './store.mjs';
-import { today, addDays, dateToJs, pad } from './abap.mjs';
-import { tj02tRows } from './status.mjs';
-import { MVT, postGoodsMovement } from './mm.mjs';
-import { createOrder, releaseOrder, completeTech, setDeletionFlag, confirmOperation } from './pp.mjs';
+import { Luw } from './store.ts';
+import type { KeyLike, Store } from './store.ts';
+import { today, addDays, dateToJs, pad } from './abap.ts';
+import { tj02tRows } from './status.ts';
+import { MVT, postGoodsMovement } from './mm.ts';
+import type { GmItem, GmResult, PostCtx } from './mm.ts';
+import { createOrder, releaseOrder, completeTech, setDeletionFlag, confirmOperation } from './pp.ts';
+import type { OrderCreate } from './pp.ts';
+import type { TableName } from './ddic.ts';
 
 export const SEED_VERSION = '1';
-const M = n => String(n).padStart(18, '0');
+const M = (n: number | string): string => String(n).padStart(18, '0');
 const WERKS = '1000';
 
-const MATERIALS = [
+type Material = [number, string, string, string, string, number, string, number, string, string, string];
+const MATERIALS: readonly Material[] = [
   /* matnr, type, group, unit, description, weight kg, procurement, std price, lgpro, lgfsb, backflush */
   [100001, 'FERT', 'BRK-CAL', 'EA', 'Front caliper assembly, 2x54 mm', 4.8, 'E', 86.40, '0002', '0003', ''],
   [100002, 'FERT', 'BRK-CAL', 'EA', 'Rear caliper assembly, 1x38 mm', 3.1, 'E', 61.75, '0002', '0003', ''],
@@ -33,7 +38,7 @@ const MATERIALS = [
   [300008, 'ROH', 'RAW-FRIC', 'EA', 'Brake pad set, rear', 0.6, 'F', 7.20, '0002', '0001', 'X'],
   [300009, 'VERP', 'PKG', 'EA', 'Carton, caliper, printed', 0.25, 'F', 0.64, '0002', '0001', 'X']
 ];
-const WORK_CENTERS = [
+const WORK_CENTERS: readonly [number, string, string, string][] = [
   /* objid, arbpl, category, text */
   [10000001, 'MACH-01', '0001', 'CNC machining cell 1 (housings)'],
   [10000002, 'MACH-02', '0001', 'CNC machining cell 2 (pistons, bores)'],
@@ -43,7 +48,7 @@ const WORK_CENTERS = [
   [10000006, 'PACK-01', '0003', 'Packing station']
 ];
 /* routings: material -> [vornr, work center objid, text, setup MIN, machine MIN per base, labour MIN per base] */
-const ROUTINGS = {
+const ROUTINGS: Readonly<Record<string, readonly [string, number, string, number, number, number][]>> = {
   100001: [['0010', 10000004, 'Assemble caliper', 30, 2.5, 2.5], ['0020', 10000005, 'Pressure and leak test', 10, 1.0, 1.0], ['0030', 10000006, 'Pack and label', 5, 0.5, 0.5]],
   100002: [['0010', 10000004, 'Assemble caliper', 30, 2.0, 2.0], ['0020', 10000005, 'Pressure and leak test', 10, 0.8, 0.8], ['0030', 10000006, 'Pack and label', 5, 0.5, 0.5]],
   200001: [['0010', 10000001, 'Rough mill housing', 45, 4.0, 1.0], ['0020', 10000002, 'Finish bore and thread', 30, 3.0, 0.8]],
@@ -51,22 +56,24 @@ const ROUTINGS = {
   200003: [['0010', 10000001, 'Mill bracket', 30, 2.0, 0.5]]
 };
 /* BOMs: material -> [component, qty per 1, backflush, issue storage location] */
-const BOMS = {
+const BOMS: Readonly<Record<string, readonly [number, number, string, string][]>> = {
   100001: [[200001, 1, '', '0002'], [200002, 2, '', '0002'], [200003, 1, '', '0002'], [300003, 1, 'X', '0002'], [300004, 1, 'X', '0002'], [300005, 1, 'X', '0002'], [300007, 1, 'X', '0002'], [300009, 1, 'X', '0002']],
   100002: [[200001, 1, '', '0002'], [200002, 1, '', '0002'], [200003, 1, '', '0002'], [300003, 1, 'X', '0002'], [300004, 1, 'X', '0002'], [300005, 1, 'X', '0002'], [300008, 1, 'X', '0002'], [300009, 1, 'X', '0002']],
   200001: [[300001, 1, 'X', '0001']],
   200002: [[300002, 1, 'X', '0001']],
   200003: [[300006, 1, 'X', '0001']]
 };
-const CUSTOMERS = [
+const CUSTOMERS: readonly [string, string, string, string][] = [
   ['0000100001', 'Great Lakes Vehicle Assembly', 'Wayne', 'MI'],
   ['0000100002', 'Midwest Truck Builders', 'Fort Wayne', 'IN'],
   ['0000100003', 'Northfield Aftermarket Distribution', 'Columbus', 'OH']
 ];
 
-function masterData(day) {
+const BKLAS: Readonly<Record<string, string>> = { FERT: '7920', HALB: '7900', ROH: '3000', VERP: '3050' };
+
+function masterData(day: string): Record<TableName, KeyLike[]> {
   const back = addDays(day, -400);
-  const rows = {
+  const rows: Partial<Record<TableName, KeyLike[]>> & Record<'MARA' | 'MAKT' | 'MARC' | 'MBEW' | 'MAST' | 'STKO' | 'STPO' | 'CRHD' | 'CRTX' | 'MAPL' | 'PLKO' | 'PLPO' | 'KNA1', KeyLike[]> = {
     T001W: [{ WERKS, NAME1: 'Toledo Brake Plant', BWKEY: WERKS, ORT01: 'Toledo', REGIO: 'OH', LAND1: 'US' }],
     T001L: [['0001', 'Raw materials'], ['0002', 'Production supply'], ['0003', 'Finished goods'], ['0004', 'Shipping']].map(([LGORT, LGOBE]) => ({ WERKS, LGORT, LGOBE })),
     T003O: [{ AUART: 'PP01', AUTYP: '10', TXT: 'Standard production order' }, { AUART: 'PP02', AUTYP: '10', TXT: 'Rework order' }],
@@ -92,7 +99,7 @@ function masterData(day) {
       PLIFZ: beskz === 'F' ? 10 : 0, DZEIT: beskz === 'E' ? 2 : 0, WEBAZ: 1, FEVOR: beskz === 'E' ? (mtart === 'FERT' ? '001' : '002') : '', SFCPF: beskz === 'E' ? 'PP0001' : '',
       LGPRO: lgpro, LGFSB: lgfsb, RGEKZ: rgekz, EISBE: beskz === 'F' ? 200 : 0, MINBE: beskz === 'F' ? 400 : 0
     });
-    rows.MBEW.push({ MATNR, BWKEY: WERKS, BWTAR: '', VPRSV: 'S', VERPR: std, STPRS: std, PEINH: 1, BKLAS: { FERT: '7920', HALB: '7900', ROH: '3000', VERP: '3050' }[mtart], WAERS: 'USD' });
+    rows.MBEW.push({ MATNR, BWKEY: WERKS, BWTAR: '', VPRSV: 'S', VERPR: std, STPRS: std, PEINH: 1, BKLAS: BKLAS[mtart], WAERS: 'USD' });
   }
   for (const [id, arbpl, verwe, text] of WORK_CENTERS) {
     rows.CRHD.push({ OBJTY: 'A', OBJID: id, ARBPL: arbpl, WERKS, VERWE: verwe, VERAN: '001', PLANV: '009', STEUS: 'PP01' });
@@ -102,7 +109,7 @@ function masterData(day) {
   for (const [mat, ops] of Object.entries(ROUTINGS)) {
     const PLNNR = String(++plnnr);
     rows.MAPL.push({ MATNR: M(mat), WERKS, PLNTY: 'N', PLNNR, PLNAL: '01' });
-    rows.PLKO.push({ PLNTY: 'N', PLNNR, PLNAL: '01', ZAEHL: '1', DATUV: back, WERKS, VERWE: '1', STATU: '4', LOSVN: 1, LOSBS: 99999999, PLNME: 'EA', KTEXT: MATERIALS.find(x => x[0] === +mat)[4] });
+    rows.PLKO.push({ PLNTY: 'N', PLNNR, PLNAL: '01', ZAEHL: '1', DATUV: back, WERKS, VERWE: '1', STATU: '4', LOSVN: 1, LOSBS: 99999999, PLNME: 'EA', KTEXT: MATERIALS.find(x => x[0] === +mat)![4] });
     for (const [vornr, arbid, text, setup, mach, lab] of ops) {
       rows.PLPO.push({ PLNTY: 'N', PLNNR, PLNKN: ++plnkn, PLNAL: '01', VORNR: vornr, STEUS: 'PP01', ARBID: arbid, WERKS, LTXA1: text, BMSCH: 1, MEINH: 'EA', VGW01: setup, VGE01: 'MIN', VGW02: mach, VGE02: 'MIN', VGW03: lab, VGE03: 'MIN' });
     }
@@ -117,23 +124,23 @@ function masterData(day) {
     });
   }
   for (const [KUNNR, NAME1, ORT01, REGIO] of CUSTOMERS) { rows.KNA1.push({ KUNNR, NAME1, ORT01, REGIO, LAND1: 'US' }); }
-  return rows;
+  return rows as Record<TableName, KeyLike[]>;
 }
 
-const atDay = (day, hh = 9) => { const d = dateToJs(day); d.setHours(hh, 0, 0, 0); return d; };
+const atDay = (day: string, hh = 9): Date => { const d = dateToJs(day); d.setHours(hh, 0, 0, 0); return d; };
 
-export function seed(store, { now = new Date() } = {}) {
+export function seed(store: Store, { now = new Date() }: { now?: Date } = {}): { orders: number; salesOrders: number } {
   store.wipe();
   const day = today(now);
   store.bulk(masterData(day));
   const luw = new Luw(store);
-  const sys = { lock: () => null };
-  const ctx = (d, user = 'PLANNER01') => ({ luw, store, sys, conn: { user }, now: atDay(d) });
-  const D = n => addDays(day, n);
-  const gm = (d, code, items, user = 'WHSE01') => { const r = postGoodsMovement(ctx(d, user), { PSTNG_DATE: d }, code, items, { anyCode: true }); if (r.errors.length) { throw new Error('seed: ' + r.errors[0].m.text); } return r; };
+  const sys = { lock: (): null => null };
+  const ctx = (d: string, user = 'PLANNER01'): PostCtx => ({ luw, store, sys, conn: { user }, now: atDay(d) });
+  const D = (n: number): string => addDays(day, n);
+  const gm = (d: string, code: string, items: GmItem[], user = 'WHSE01'): GmResult => { const r = postGoodsMovement(ctx(d, user), { PSTNG_DATE: d }, code, items, { anyCode: true }); if (r.errors.length) { throw new Error('seed: ' + r.errors[0]!.m.text); } return r; };
 
   /* opening stock (initial entry, 561) */
-  const open = [
+  const open: [number, string, number][] = [
     [300001, '0001', 2400], [300002, '0001', 6000], [300006, '0001', 2000],
     [300003, '0002', 3200], [300004, '0002', 3500], [300005, '0002', 3000], [300007, '0002', 1600], [300008, '0002', 1400], [300009, '0002', 3500],
     [300003, '0001', 4000], [300004, '0001', 5000], [300005, '0001', 4000], [300007, '0001', 2400], [300008, '0001', 2000], [300009, '0001', 5000],
@@ -143,29 +150,29 @@ export function seed(store, { now = new Date() } = {}) {
   gm(D(-60), '05', open.map(([m, l, q]) => ({ MATERIAL: M(m), PLANT: WERKS, STGE_LOC: l, MOVE_TYPE: '561', ENTRY_QNT: q, ENTRY_UOM: 'EA' })));
 
   /* production orders */
-  const order = (created, mat, qty, start, user = 'PLANNER01', extra = {}) => createOrder(ctx(created, user), { MATERIAL: M(mat), PLANT: WERKS, ORDER_TYPE: 'PP01', QUANTITY: qty, BASIC_START_DATE: start, ...extra }).aufnr;
-  const release = (d, a) => releaseOrder(ctx(d), a);
-  const confirm = (d, a, vornr, yld, fin, scrap = 0, user = 'OPER07') => confirmOperation(ctx(d, user), { ORDERID: a, OPERATION: vornr, YIELD: yld, SCRAP: scrap, FIN_CONF: fin ? 'X' : '', POSTG_DATE: d, EXEC_START_DATE: d, EXEC_FIN_DATE: d, CONF_ACTIVITY1: 0, CONF_ACTIVITY2: 0, CONF_ACTIVITY3: 0, EXEC_START_TIME: '070000', EXEC_FIN_TIME: '153000' });
-  const receipt = (d, a, mat, qty, lgort) => gm(d, '02', [{ MATERIAL: M(mat), PLANT: WERKS, STGE_LOC: lgort, MOVE_TYPE: '101', MVT_IND: 'F', ORDERID: a, ENTRY_QNT: qty, ENTRY_UOM: 'EA' }]);
-  const issueHalb = (d, a, items) => gm(d, '03', items.map(([m, q, rspos]) => ({ MATERIAL: M(m), PLANT: WERKS, STGE_LOC: '0002', MOVE_TYPE: '261', ORDERID: a, ENTRY_QNT: q, ENTRY_UOM: 'EA', ...rspos })));
-  const resOf = (a, m) => { const afko = luw.get('AFKO', { AUFNR: a }); const r = luw.select('RESB', x => x.RSNUM === afko.RSNUM && x.MATNR === M(m))[0]; return { RESERV_NO: r.RSNUM, RES_ITEM: r.RSPOS }; };
-  const halbIssue = (d, a, fg, qty) => issueHalb(d, a, BOMS[fg].filter(([, , bf]) => !bf).map(([m, q]) => [m, q * qty, resOf(a, m)]));
+  const order = (created: string, mat: number, qty: number, start: string, user = 'PLANNER01', extra: OrderCreate = {}): string => createOrder(ctx(created, user), { MATERIAL: M(mat), PLANT: WERKS, ORDER_TYPE: 'PP01', QUANTITY: qty, BASIC_START_DATE: start, ...extra }).aufnr;
+  const release = (d: string, a: string) => releaseOrder(ctx(d), a);
+  const confirm = (d: string, a: string, vornr: string, yld: number, fin: boolean, scrap = 0, user = 'OPER07') => confirmOperation(ctx(d, user), { ORDERID: a, OPERATION: vornr, YIELD: yld, SCRAP: scrap, FIN_CONF: fin ? 'X' : '', POSTG_DATE: d, EXEC_START_DATE: d, EXEC_FIN_DATE: d, CONF_ACTIVITY1: 0, CONF_ACTIVITY2: 0, CONF_ACTIVITY3: 0, EXEC_START_TIME: '070000', EXEC_FIN_TIME: '153000' });
+  const receipt = (d: string, a: string, mat: number, qty: number, lgort: string) => gm(d, '02', [{ MATERIAL: M(mat), PLANT: WERKS, STGE_LOC: lgort, MOVE_TYPE: '101', MVT_IND: 'F', ORDERID: a, ENTRY_QNT: qty, ENTRY_UOM: 'EA' }]);
+  const issueHalb = (d: string, a: string, items: [number, number, { RESERV_NO: string; RES_ITEM: string }][]) => gm(d, '03', items.map(([m, q, rspos]) => ({ MATERIAL: M(m), PLANT: WERKS, STGE_LOC: '0002', MOVE_TYPE: '261', ORDERID: a, ENTRY_QNT: q, ENTRY_UOM: 'EA', ...rspos })));
+  const resOf = (a: string, m: number): { RESERV_NO: string; RES_ITEM: string } => { const afko = luw.get('AFKO', { AUFNR: a })!; const r = luw.select('RESB', x => x.RSNUM === afko.RSNUM && x.MATNR === M(m))[0]!; return { RESERV_NO: r.RSNUM, RES_ITEM: r.RSPOS }; };
+  const halbIssue = (d: string, a: string, fg: number, qty: number) => issueHalb(d, a, BOMS[fg]!.filter(([, , bf]) => !bf).map(([m, q]): [number, number, { RESERV_NO: string; RES_ITEM: string }] => [m, q * qty, resOf(a, m)]));
 
   /* sales orders (VBAK / VBAP / VBUK), created directly */
-  const so = [];
-  const salesOrder = (created, kunnr, items, reqDays, po) => {
-    const vbeln = store.nextNumber('RV_BELEG', '01');
+  const so: string[] = [];
+  const salesOrder = (created: string, kunnr: string, items: [number, number, number][], reqDays: number, po: string): string => {
+    const vbeln = store.nextNumber('RV_BELEG', '01') as string;
     let net = 0;
     items.forEach(([m, q, price], i) => {
       net += q * price;
-      luw.insert('VBAP', { VBELN: vbeln, POSNR: (i + 1) * 10, MATNR: M(m), ARKTX: MATERIALS.find(x => x[0] === m)[4], PSTYV: 'TAN', KWMENG: q, VRKME: 'EA', NETPR: price, NETWR: q * price, WAERK: 'USD', WERKS, LGORT: '0003', ERDAT: created });
+      luw.insert('VBAP', { VBELN: vbeln, POSNR: (i + 1) * 10, MATNR: M(m), ARKTX: MATERIALS.find(x => x[0] === m)![4], PSTYV: 'TAN', KWMENG: q, VRKME: 'EA', NETPR: price, NETWR: q * price, WAERK: 'USD', WERKS, LGORT: '0003', ERDAT: created });
     });
     luw.insert('VBAK', { VBELN: vbeln, ERDAT: created, ERZET: '101500', ERNAM: 'CSR02', AUDAT: created, VBTYP: 'C', AUART: 'TA', VKORG: '1000', VTWEG: '10', SPART: '00', KUNNR: kunnr, BSTNK: po, VDATU: D(reqDays), NETWR: net, WAERK: 'USD' });
     luw.insert('VBUK', { VBELN: vbeln, GBSTK: 'A', LFSTK: 'A', LFGSK: 'A' });
     so.push(vbeln);
     return vbeln;
   };
-  const deliver = (d, vbeln, posnr, mat, qty) => {
+  const deliver = (d: string, vbeln: string, posnr: number, mat: number, qty: number): void => {
     gm(d, '03', [{ MATERIAL: M(mat), PLANT: WERKS, STGE_LOC: '0003', MOVE_TYPE: '601', ENTRY_QNT: qty, ENTRY_UOM: 'EA', SALES_ORD: vbeln, S_ORD_ITEM: pad(posnr, 6) }], 'SHIP03');
   };
 
@@ -231,10 +238,10 @@ export function seed(store, { now = new Date() } = {}) {
   /* more sales orders and deliveries */
   const s2 = salesOrder(D(-25), '0000100002', [[100002, 120, 86.0]], -12, 'MTB-4471');
   deliver(D(-14), s2, 10, 100002, 120);
-  luw.update('VBUK', luw.get('VBUK', { VBELN: s2 }), { GBSTK: 'C', LFSTK: 'C', LFGSK: 'C' });
+  luw.update('VBUK', luw.get('VBUK', { VBELN: s2 })!, { GBSTK: 'C', LFSTK: 'C', LFGSK: 'C' });
   const s3 = salesOrder(D(-15), '0000100003', [[100001, 150, 129.0], [100002, 80, 92.0]], -2, 'NAD-2026-0915');
   deliver(D(-7), s3, 10, 100001, 150);
-  luw.update('VBUK', luw.get('VBUK', { VBELN: s3 }), { GBSTK: 'B', LFSTK: 'B', LFGSK: 'B' });
+  luw.update('VBUK', luw.get('VBUK', { VBELN: s3 })!, { GBSTK: 'B', LFSTK: 'B', LFGSK: 'B' });
   salesOrder(D(-4), '0000100002', [[100002, 300, 85.0]], 20, 'MTB-4502');
   salesOrder(D(-2), '0000100001', [[100001, 500, 117.5]], 26, 'GLVA-PO-77388');
   salesOrder(D(-1), '0000100003', [[100001, 60, 131.0], [100002, 60, 93.5]], 9, 'NAD-2026-1102');

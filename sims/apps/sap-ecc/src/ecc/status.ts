@@ -3,6 +3,8 @@
  * The status line (BAPI SYSTEM_STATUS) lists the active statuses in a fixed order, 4 characters
  * plus a blank each, as the order header shows them.
  */
+import type { Luw } from './store.ts';
+
 export const STATUS = {
   CRTD: { istat: 'I0001', text: 'Created' },
   REL: { istat: 'I0002', text: 'Released' },
@@ -17,17 +19,18 @@ export const STATUS = {
   DLFL: { istat: 'I0076', text: 'Deletion flag' },
   GMPS: { istat: 'I0321', text: 'Goods movement posted' },
   MACM: { istat: 'I0340', text: 'Material committed' }
-};
-const ORDER = ['CRTD', 'REL', 'PCNF', 'CNF', 'PDLV', 'DLV', 'TECO', 'CLSD', 'DLFL', 'GMPS', 'MACM', 'PRC', 'SETC'];
-const BY_ISTAT = Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [v.istat, k]));
+} as const;
+export type StatusCode = keyof typeof STATUS;
+const ORDER: readonly StatusCode[] = ['CRTD', 'REL', 'PCNF', 'CNF', 'PDLV', 'DLV', 'TECO', 'CLSD', 'DLFL', 'GMPS', 'MACM', 'PRC', 'SETC'];
+const BY_ISTAT: Readonly<Record<string, StatusCode>> = Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [v.istat, k as StatusCode]));
 
-export const orderObjnr = aufnr => 'OR' + aufnr;
-export const opObjnr = (aufpl, aplzl) => 'OV' + aufpl + aplzl;
+export const orderObjnr = (aufnr: string): string => 'OR' + aufnr;
+export const opObjnr = (aufpl: string, aplzl: string): string => 'OV' + aufpl + aplzl;
 
-export function orderStatus(luw, objnr) {
-  return luw.select('JEST', r => r.OBJNR === objnr && r.INACT !== 'X').map(r => BY_ISTAT[r.STAT]).filter(Boolean).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+export function orderStatus(luw: Luw, objnr: string): StatusCode[] {
+  return luw.select('JEST', r => r.OBJNR === objnr && r.INACT !== 'X').map(r => BY_ISTAT[r.STAT]).filter((c): c is StatusCode => !!c).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
 }
-export function setStatus(luw, objnr, code, on = true) {
+export function setStatus(luw: Luw, objnr: string, code: StatusCode, on = true): void {
   const istat = STATUS[code].istat;
   const cur = luw.get('JEST', { OBJNR: objnr, STAT: istat });
   if (on) {
@@ -36,5 +39,5 @@ export function setStatus(luw, objnr, code, on = true) {
     luw.update('JEST', cur, { INACT: 'X' });
   }
 }
-export const statusLine = codes => codes.map(c => c.padEnd(4)).join(' ');
-export const tj02tRows = () => Object.entries(STATUS).map(([k, v]) => ({ ISTAT: v.istat, SPRAS: 'E', TXT04: k, TXT30: v.text }));
+export const statusLine = (codes: readonly string[]): string => codes.map(c => c.padEnd(4)).join(' ');
+export const tj02tRows = (): { ISTAT: string; SPRAS: string; TXT04: string; TXT30: string }[] => Object.entries(STATUS).map(([k, v]) => ({ ISTAT: v.istat, SPRAS: 'E', TXT04: k, TXT30: v.text }));

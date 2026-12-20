@@ -13,20 +13,29 @@
  *   POST /api/ecc/users/:user/unlock       after too many failed logons
  *   POST /api/ecc/reset                    wipe and reseed plant 1000
  */
-import { TABLES } from './ecc/ddic.mjs';
-import { Luw } from './ecc/store.mjs';
-import { seed } from './ecc/seed.mjs';
-import { compileWhere } from './ecc/where.mjs';
-import { loadOrder, headerView, operationView, componentView, bomFor, routingFor, workCenter } from './ecc/pp.mjs';
-import { description } from './ecc/mm.mjs';
-import { RfcError, alphaOut } from './ecc/abap.mjs';
+import type { Route, Sim } from '@fuuz-sims/sdk';
+import { TABLES, tableDef } from './ecc/ddic.ts';
+import type { TableName } from './ecc/ddic.ts';
+import { Luw } from './ecc/store.ts';
+import type { Store } from './ecc/store.ts';
+import { seed } from './ecc/seed.ts';
+import { compileWhere } from './ecc/where.ts';
+import type { Predicate } from './ecc/where.ts';
+import { loadOrder, headerView, operationView, componentView, bomFor, routingFor, workCenter } from './ecc/pp.ts';
+import type { Order } from './ecc/pp.ts';
+import { description } from './ecc/mm.ts';
+import { RfcError, alphaOut } from './ecc/abap.ts';
+import { usersOf } from './ecc/system.ts';
+import type { EccSystem } from './ecc/system.ts';
+import { decodeUiCall, decodeUiLock } from './schemas.ts';
 
-const bad = (status, message) => { const e = new Error(message); e.status = status; return e; };
+const bad = (status: number, message: string): Error & { status: number } => Object.assign(new Error(message), { status });
+const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 
-export function eccRoutes(route, sim, sys, store) {
-  const ro = () => new Luw(store);
-  const activity = [];
-  const note = a => { activity.unshift({ at: Date.now(), ...a }); if (activity.length > 200) { activity.length = 200; } };
+export function eccRoutes(route: Route, _sim: Sim, sys: EccSystem, store: Store): void {
+  const ro = (): Luw => new Luw(store);
+  const activity: Record<string, unknown>[] = [];
+  const note = (a: Record<string, unknown>): void => { activity.unshift({ at: Date.now(), ...a }); if (activity.length > 200) { activity.length = 200; } };
   sys.on('call', e => note({ kind: 'call', user: e.conn.user, conn: e.conn.id, name: e.name, ok: e.ok, error: e.error?.key, ret: e.ok ? firstMsg(e.result) : null }));
   sys.on('update', e => note({ kind: e.ok ? 'commit' : 'update-failed', user: e.conn.user, conn: e.conn.id, rows: e.rows }));
   sys.on('rollback', e => note({ kind: 'rollback', user: e.conn.user, conn: e.conn.id, rows: e.rows }));
@@ -35,7 +44,7 @@ export function eccRoutes(route, sim, sys, store) {
 
   route('GET', '/api/ecc/summary', () => {
     const c = sys.cfg();
-    const counts = Object.fromEntries(Object.keys(TABLES).map(t => [t, store.count(t)]));
+    const counts = Object.fromEntries(TABLE_NAMES.map(t => [t, store.count(t)]));
     return {
       sid: c.sid, client: c.client, sysnr: c.sysnr, seededAt: store.meta('seededAt'), db: store.file, counts,
       stats: sys.stats,
@@ -48,12 +57,12 @@ export function eccRoutes(route, sim, sys, store) {
 
   route('GET', '/api/ecc/orders', () => {
     const luw = ro();
-    return luw.select('AUFK', r => r.AUTYP === '10').map(a => { const o = loadOrder(luw, a.AUFNR); const h = headerView(luw, o); delete h._mara; return { ...h, status: o.status, opsDone: o.ops.filter(op => op.status.includes('CNF')).length, ops: o.ops.length }; }).reverse();
+    return luw.select('AUFK', r => r.AUTYP === '10').map(a => { const o = loadOrder(luw, a.AUFNR)!; const h = headerView(luw, o); delete h._mara; return { ...h, status: o.status, opsDone: o.ops.filter(op => op.status.includes('CNF')).length, ops: o.ops.length }; }).reverse();
   });
   route('GET', '/api/ecc/orders/:aufnr', ({ params }) => {
     const luw = ro();
-    const o = loadOrder(luw, params.aufnr);
-    if (!o) { throw bad(404, 'no order ' + params.aufnr); }
+    const o = loadOrder(luw, params['aufnr']);
+    if (!o) { throw bad(404, 'no order ' + params['aufnr']); }
     const h = headerView(luw, o); delete h._mara;
     const confs = luw.select('AFRU', r => r.AUFNR === o.aufnr);
     const docs = luw.select('MSEG', r => r.AUFNR === o.aufnr);
@@ -87,23 +96,27 @@ export function eccRoutes(route, sim, sys, store) {
     const heads = luw.select('MKPF').sort((a, b) => (a.CPUDT + a.CPUTM + a.MBLNR < b.CPUDT + b.CPUTM + b.MBLNR ? 1 : -1)).slice(0, max);
     return heads.map(h => ({ ...h, items: luw.select('MSEG', r => r.MBLNR === h.MBLNR && r.MJAHR === h.MJAHR).map(i => ({ ...i, display: alphaOut(i.MATNR), MAKTX: description(luw, i.MATNR) })) }));
   });
-  route('GET', '/api/ecc/tables', () => Object.entries(TABLES).map(([name, d]) => ({ name, text: d.text, key: d.key, rows: store.count(name), fields: d.fields.map(f => ({ name: f.name, type: f.type, len: f.len, dec: f.dec, text: f.text })) })));
+  route('GET', '/api/ecc/tables', () => TABLE_NAMES.map(name => [name, TABLES[name]] as const).map(([name, d]) => ({ name, text: d.text, key: d.key, rows: store.count(name), fields: d.fields.map(f => ({ name: f.name, type: f.type, len: f.len, dec: f.dec, text: f.text })) })));
   route('GET', '/api/ecc/tables/:tab', ({ params, q }) => {
-    const tab = params.tab.toUpperCase();
-    if (!TABLES[tab]) { throw bad(404, 'no table ' + tab); }
-    let pred;
-    try { pred = compileWhere(q.get('where') || '', TABLES[tab].fields); } catch (e) { throw bad(400, 'WHERE: ' + e.message); }
+    const tab = (params['tab'] ?? '').toUpperCase();
+    const def = tableDef(tab);
+    if (!def) { throw bad(404, 'no table ' + tab); }
+    let pred: Predicate;
+    try { pred = compileWhere(q.get('where') || '', def.fields); } catch (e) { throw bad(400, 'WHERE: ' + (e as Error).message); }
     const max = Math.min(5000, +(q.get('max') || 500));
-    const rows = ro().select(tab, pred);
+    const rows = ro().select(tab as TableName, pred);
     return { table: tab, total: rows.length, rows: rows.slice(0, max) };
   });
   route('GET', '/api/ecc/functions', () => Object.keys(sys.functions).sort().map(n => sys.describe(n)));
-  route('POST', '/api/ecc/call', ({ body }) => {
-    const u = (sys.cfg().users || []).find(x => (x.role || 'full') === 'full');
+  route('POST', '/api/ecc/call', ({ body: raw }) => {
+    const d = decodeUiCall(raw);
+    if (!d.ok) { throw bad(400, d.error); }
+    const body = d.value;
+    const u = usersOf(sys.cfg()).find(x => (x.role || 'full') === 'full');
     if (!u) { throw bad(409, 'no full-access RFC user configured'); }
     const conn = sys.open({ user: u.user, passwd: u.password, client: sys.cfg().client, lang: 'EN', remote: 'config UI' });
     try {
-      const result = sys.call(conn, body.functionName, body.parameters || {});
+      const result = sys.call(conn, body.functionName, body.parameters);
       let commit = null;
       if (body.commit) { commit = sys.call(conn, 'BAPI_TRANSACTION_COMMIT', { WAIT: 'X' }); }
       return { result, commit, rolledBackRows: conn.luw.dirty };
@@ -113,12 +126,13 @@ export function eccRoutes(route, sim, sys, store) {
     } finally { sys.close(conn); }
   });
   route('POST', '/api/ecc/locks', ({ body }) => {
-    if (!body.object || !body.arg) { throw bad(400, 'object and arg are required (e.g. ESORDER, 000001000003)'); }
-    sys.foreignLock(String(body.object), String(body.arg), String(body.user || 'PLANNER01').toUpperCase());
+    const l = decodeUiLock(body);
+    if (!l.ok) { throw bad(400, l.error); }
+    sys.foreignLock(l.value.object, l.value.arg, l.value.user);
     return { locked: true };
   });
   route('DELETE', '/api/ecc/locks', ({ q }) => { sys.dropLock(q.get('object'), q.get('arg')); return { released: true }; });
-  route('POST', '/api/ecc/users/:user/unlock', ({ params }) => { sys.unlockUser(params.user); return { unlocked: params.user.toUpperCase() }; });
+  route('POST', '/api/ecc/users/:user/unlock', ({ params }) => { const user = params['user'] ?? ''; sys.unlockUser(user); return { unlocked: user.toUpperCase() }; });
   route('POST', '/api/ecc/reset', () => {
     for (const c of [...sys.connections.values()]) { sys.close(c); }
     sys.locks.clear();
@@ -129,20 +143,22 @@ export function eccRoutes(route, sim, sys, store) {
   });
 }
 
-function firstMsg(r) {
+type MsgRow = { TYPE?: unknown; MESSAGE?: unknown };
+function firstMsg(r: Readonly<Record<string, unknown>> | undefined): string | null {
   if (!r) { return null; }
-  const rows = [r.RETURN, ...(Array.isArray(r.DETAIL_RETURN) ? r.DETAIL_RETURN : [])].flat().filter(x => x && x.TYPE);
+  const det = r['DETAIL_RETURN'];
+  const rows = ([r['RETURN'], ...(Array.isArray(det) ? det : [])].flat() as (MsgRow | null | undefined)[]).filter((x): x is MsgRow => !!x && !!x.TYPE);
   const m = rows.find(x => x.TYPE === 'E' || x.TYPE === 'A') || rows[0];
-  return m ? `${m.TYPE}: ${m.MESSAGE}` : (r.ORDER_NUMBER ? `order ${r.ORDER_NUMBER}` : r.MATERIALDOCUMENT ? `doc ${r.MATERIALDOCUMENT}` : null);
+  return m ? `${m.TYPE}: ${m.MESSAGE}` : (r['ORDER_NUMBER'] ? `order ${r['ORDER_NUMBER']}` : r['MATERIALDOCUMENT'] ? `doc ${r['MATERIALDOCUMENT']}` : null);
 }
 
 /* KPI tags: written from the database every 2 s and after each commit */
-export function kpis(sim, sys, store) {
-  const set = (id, v) => { if (sim.tag(id)) { try { sim.write(id, v, 'sim'); } catch { /* tag type changed by the user */ } } };
+export function kpis(sim: Sim, sys: EccSystem, store: Store): () => void {
+  const set = (id: string, v: unknown): void => { if (sim.tag(id)) { try { sim.write(id, v, 'sim'); } catch { /* tag type changed by the user */ } } };
   const update = () => {
     const luw = new Luw(store);
-    const orders = luw.select('AUFK', r => r.AUTYP === '10').map(a => loadOrder(luw, a.AUFNR));
-    const has = (o, s) => o.status.includes(s);
+    const orders = luw.select('AUFK', r => r.AUTYP === '10').map(a => loadOrder(luw, a.AUFNR)!);
+    const has = (o: Order, s: string): boolean => (o.status as readonly string[]).includes(s);
     set('OrdersCreated', orders.filter(o => has(o, 'CRTD') && !has(o, 'DLFL')).length);
     set('OrdersReleased', orders.filter(o => has(o, 'REL') && !has(o, 'TECO') && !has(o, 'DLFL')).length);
     set('OrdersTeco', orders.filter(o => has(o, 'TECO')).length);
@@ -153,9 +169,9 @@ export function kpis(sim, sys, store) {
     set('RfcErrors', sys.stats.errors);
     set('Commits', sys.stats.commits);
     set('Rollbacks', sys.stats.rollbacks);
-    const last = luw.select('MKPF').reduce((a, h) => (!a || h.MBLNR > a.MBLNR ? h : a), null);
+    const last = luw.select('MKPF').reduce<{ MBLNR: string } | null>((a, h) => (!a || h.MBLNR > a.MBLNR ? h : a), null);
     set('LastMaterialDocument', last ? last.MBLNR : '');
-    set('LastOrderNumber', orders.length ? orders[orders.length - 1].aufnr : '');
+    set('LastOrderNumber', orders.length ? orders[orders.length - 1]!.aufnr : '');
     set('FinishedGoodsStock', luw.select('MARD', r => r.LGORT === '0003').reduce((a, r) => a + r.LABST, 0));
   };
   update();

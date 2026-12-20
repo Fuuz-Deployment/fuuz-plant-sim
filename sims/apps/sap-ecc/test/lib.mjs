@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 export const CONN = { user: 'RFC_FUUZ', passwd: 'Fuuz-Sim-1', client: '100', lang: 'EN' };
 export const READ = { user: 'RFC_READ', passwd: 'Fuuz-Sim-1', client: '100', lang: 'EN' };

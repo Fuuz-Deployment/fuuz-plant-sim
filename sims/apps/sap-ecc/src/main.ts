@@ -4,7 +4,7 @@
  * node-rfc / open-rfc clients use), RFC over SOAP and a JSON endpoint shaped like the Fuuz gateway's
  * sapRfc driver (node-rfc). README.md lists the objects and calls.
  *
- * Environment (besides the core's UI_PORT, PRESET, STATE_FILE, DEVICE_NAME):
+ * Environment (besides the core's UI_PORT, PRESET, STATE_FILE, DEVICE_NAME), decoded in schemas.ts:
  *   PROTOCOL_PORT        HTTP endpoint port (default: settings.httpPort, 8000 = the ICM HTTP port of instance 00)
  *   RFC_PORT             classic RFC gateway port (default: settings.rfcPort, else 33<sysnr>, 3300 for 00)
  *   ECC_DB               SQLite database (default ecc.sqlite next to STATE_FILE, else /data/ecc.sqlite, else <app>/.data/ecc.sqlite)
@@ -16,18 +16,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { Store } from './ecc/store.mjs';
-import { seed } from './ecc/seed.mjs';
-import { EccSystem } from './ecc/system.mjs';
-import { startServer } from './server/index.mjs';
-import { startRfcServer } from './rfc/server.mjs';
-import { eccRoutes, kpis } from './routes.mjs';
+import type { ApiMeta, Settings, Sim, SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
+import { Store } from './ecc/store.ts';
+import { seed } from './ecc/seed.ts';
+import { EccSystem, usersOf } from './ecc/system.ts';
+import { startServer } from './server/index.ts';
+import type { RfcHttpServer } from './server/index.ts';
+import { startRfcServer } from './rfc/server.ts';
+import type { RfcServer } from './rfc/server.ts';
+import { eccRoutes, kpis } from './routes.ts';
+import { addressErrors, decodeEnv, settingsErrors } from './schemas.ts';
+import type { EccEnv } from './schemas.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const env = process.env;
-const ADVERTISE = env.ADVERTISE_HOST || 'localhost';
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const ENV = decodeEnv(process.env);
+const ADVERTISE = ENV.advertiseHost;
 
-export const meta = {
+export const meta: ApiMeta = {
   addressFields: [
     { key: 'path', label: 'KPI path', type: 'text', placeholder: 'Orders/Released', hint: 'Informational: KPI tags are computed from the ECC database' }
   ],
@@ -50,14 +55,14 @@ export const meta = {
     { key: 'abapMessageRate', label: 'ABAP message error rate (0-1)', type: 'number', hint: 'Fraction of posting BAPI calls that end in MESSAGE type E/A/X (RFC_ABAP_MESSAGE): session ended, LUW rolled back' },
     { key: 'abapMessageType', label: 'ABAP message type', type: 'text', mono: true, hint: 'E, A or X' }
   ],
-  endpoints: sim => {
+  endpoints: (sim: Sim) => {
     const s = sim.cfg.settings || {};
-    const p = env.ADVERTISE_PORT || env.PROTOCOL_PORT || s.httpPort || 8000;
-    const base = `http://${ADVERTISE}:${p}`;
-    const gw = env.ADVERTISE_GATEWAY_PORT || env.RFC_PORT || s.rfcPort || 3300 + (+s.sysnr || 0);
+    const p = ENV.advertisePort || s['httpPort'] || 8000;
+    const base = `http://${ADVERTISE}:${String(p)}`;
+    const gw = ENV.advertiseGatewayPort || s['rfcPort'] || 3300 + (+(s['sysnr'] as number) || 0);
     return [
-      { label: 'Classic RFC (ashost : gateway port)', url: `${ADVERTISE}:${gw}  sysnr ${s.sysnr || '00'}, client ${s.client || '100'}` },
-      { label: 'RFC over SOAP (POST, ICF)', url: `${base}/sap/bc/soap/rfc?sap-client=${s.client || '100'}` },
+      { label: 'Classic RFC (ashost : gateway port)', url: `${ADVERTISE}:${String(gw)}  sysnr ${String(s['sysnr'] || '00')}, client ${String(s['client'] || '100')}` },
+      { label: 'RFC over SOAP (POST, ICF)', url: `${base}/sap/bc/soap/rfc?sap-client=${String(s['client'] || '100')}` },
       { label: 'WSDL (example)', url: `${base}/sap/bc/soap/wsdl11?services=BAPI_PRODORD_GET_DETAIL` },
       { label: 'RFC call, JSON (POST)', url: `${base}/rfc/v1/call` },
       { label: 'RFC batch / one LUW (POST)', url: `${base}/rfc/v1/batch` },
@@ -68,72 +73,63 @@ export const meta = {
   notes: 'SAP ECC 6.0 (EHP4-style) plant 1000. Classic RFC clients (node-rfc, open-rfc) log on at the gateway port; calls are real BAPI / RFC function module names with their IMPORT, EXPORT and TABLES parameters; results come back as node-rfc returns them. Users, client and failure knobs are in Protocol settings.'
 };
 
-export function validateSettings(s) {
-  const errs = [];
-  if (s.client !== undefined && !/^\d{3}$/.test(String(s.client))) { errs.push('client must be 3 digits'); }
-  if (s.sysnr !== undefined && !/^\d{2}$/.test(String(s.sysnr))) { errs.push('sysnr must be 2 digits'); }
-  if (s.sid !== undefined && !/^[A-Z][A-Z0-9]{2}$/.test(String(s.sid))) { errs.push('sid must be 3 characters, letter first'); }
-  if (s.httpPort !== undefined && !(Number.isInteger(+s.httpPort) && +s.httpPort > 0 && +s.httpPort < 65536)) { errs.push('httpPort must be 1..65535'); }
-  if (s.rfcPort !== undefined && !(Number.isInteger(+s.rfcPort) && +s.rfcPort > 0 && +s.rfcPort < 65536)) { errs.push('rfcPort must be 1..65535'); }
-  if (s.updateFailureRate !== undefined && !(+s.updateFailureRate >= 0 && +s.updateFailureRate <= 1)) { errs.push('updateFailureRate must be 0..1'); }
-  if (s.abapMessageRate !== undefined && !(+s.abapMessageRate >= 0 && +s.abapMessageRate <= 1)) { errs.push('abapMessageRate must be 0..1'); }
-  if (s.abapMessageType !== undefined && s.abapMessageType !== '' && !['E', 'A', 'X'].includes(String(s.abapMessageType).toUpperCase())) { errs.push('abapMessageType must be E, A or X'); }
-  if (s.sessionIdleS !== undefined && !(+s.sessionIdleS > 0)) { errs.push('sessionIdleS must be > 0'); }
-  if (s.users !== undefined) {
-    if (!Array.isArray(s.users)) { errs.push('users must be a list'); } else {
-      s.users.forEach((u, i) => {
-        if (!u || !/^[A-Za-z0-9_.-]{1,12}$/.test(String(u.user || ''))) { errs.push(`users[${i}].user must be 1-12 characters`); }
-        if (u && u.role && !['full', 'display'].includes(u.role)) { errs.push(`users[${i}].role must be full or display`); }
-      });
-    }
-  }
-  return errs;
-}
+/* the settings' rules (schemas.ts), with their messages: client, sysnr, sid, ports, rates, the session timeout, users */
+export function validateSettings(s: Settings): string[] { return settingsErrors(s); }
+/* the KPI path is informational (KPI tags are computed from the ECC database); it only has to be text */
+export function validateAddress(tag: Tag): string[] { return addressErrors(tag.address); }
 
 const appDir = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
 /* next to the saved config (the fuuz-sim app's data folder for this simulator), else <app>/.data */
-const defaultDb = e => (e.STATE_FILE ? path.join(path.dirname(e.STATE_FILE), 'ecc.sqlite') : fs.existsSync('/data') ? '/data/ecc.sqlite' : path.join(appDir, '.data', 'ecc.sqlite'));
+const defaultDb = (e: EccEnv): string => (e.stateFile ? path.join(path.dirname(e.stateFile), 'ecc.sqlite') : fs.existsSync('/data') ? '/data/ecc.sqlite' : path.join(appDir, '.data', 'ecc.sqlite'));
 
-export async function main(overrides = {}) {
-  const e = overrides.env || env;
-  const store = new Store(overrides.dbFile || e.ECC_DB || defaultDb(e));
-  if (store.isEmpty() || e.ECC_RESEED === '1') {
+export type MainOverrides = Partial<StartSimOptions> & { dbFile?: string; now?: () => Date; protocolPort?: number; rfcPort?: number; protocolHost?: string };
+export type MainContext = Omit<SimContext, 'store'> & { sys: EccSystem; store: Store; server: RfcHttpServer; rfc: RfcServer };
+
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  /* the env of this run (a test passes its own); a bad value throws before anything starts */
+  const e = overrides.env ? decodeEnv(overrides.env) : ENV;
+  const store = new Store(overrides.dbFile || e.db || defaultDb(e));
+  if (store.isEmpty() || e.reseed) {
     const r = seed(store, { now: overrides.now?.() || new Date() });
     console.log(`[sap-ecc] seeded plant 1000: ${r.orders} production orders, ${r.salesOrders} sales orders (${store.file})`);
   }
-  let simRef = null;
-  const settings = () => {
+  let simRef: Sim | null = null;
+  const settings = (): Settings => {
     const s = simRef?.cfg.settings || {};
-    return e.ECC_RFC_PASSWORD ? { ...s, users: (s.users || []).map(u => ({ ...u, password: e.ECC_RFC_PASSWORD })) } : s;
+    return e.rfcPassword ? { ...s, users: usersOf(s).map(u => ({ ...u, password: e.rfcPassword })) } : s;
   };
   const sys = new EccSystem({ store, settings });
+  /* kind: the suite's app list groups the enterprise systems */
+  const app = { id: 'sap-ecc', kind: 'enterprise', title: 'SAP ECC 6.0 simulator', protocol: 'SAP BAPI: classic RFC, RFC over SOAP (HTTP)', version: pkg.version };
   const ctx = await startSim({
-    app: { id: 'sap-ecc', kind: 'enterprise', title: 'SAP ECC 6.0 simulator', protocol: 'SAP BAPI: classic RFC, RFC over SOAP (HTTP)', version: pkg.version },
+    app,
     appDir: new URL('..', import.meta.url),
     defaultPreset: 'ecc-plant-1000',
-    validateAddress: () => [],
+    validateAddress,
     validateSettings,
     meta,
     routes: (route, sim) => eccRoutes(route, sim, sys, store),
     ...overrides
   });
-  simRef = ctx.sim;
-  const stopKpis = kpis(ctx.sim, sys, store);
-  const s = ctx.sim.cfg.settings || {};
-  const server = await startServer(ctx.sim, sys, {
-    port: overrides.protocolPort ?? (e.PROTOCOL_PORT ? +e.PROTOCOL_PORT : (s.httpPort || 8000)),
+  const sim = ctx.sim;
+  simRef = sim;
+  const stopKpis = kpis(sim, sys, store);
+  const s = sim.cfg.settings || {};
+  const idleS = (): number => +((sim.cfg.settings?.['sessionIdleS'] as number | undefined) || 600);
+  const server = await startServer(sim, sys, {
+    port: overrides.protocolPort ?? (e.protocolPort !== undefined ? e.protocolPort : ((s['httpPort'] as number | undefined) || 8000)),
     host: overrides.protocolHost,
-    idleS: () => +(ctx.sim.cfg.settings?.sessionIdleS || 600)
+    idleS
   });
-  const rfc = await startRfcServer(ctx.sim, sys, {
-    port: overrides.rfcPort ?? (e.RFC_PORT ? +e.RFC_PORT : (s.rfcPort || 3300 + (+s.sysnr || 0))),
+  const rfc = await startRfcServer(sim, sys, {
+    port: overrides.rfcPort ?? (e.rfcPort !== undefined ? e.rfcPort : ((s['rfcPort'] as number | undefined) || 3300 + (+(s['sysnr'] as number) || 0))),
     host: overrides.protocolHost,
-    idleS: () => +(ctx.sim.cfg.settings?.sessionIdleS || 600)
+    idleS
   });
-  const shutdown = async () => { stopKpis(); await rfc.close(); await server.close(); await ctx.shutdown(); store.close(); };
+  const shutdown = async (): Promise<void> => { stopKpis(); await rfc.close(); await server.close(); await ctx.shutdown(); store.close(); };
   return { ...ctx, sys, store, server, rfc, shutdown };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(err => { console.error(err); process.exit(1); });
+  main().catch((err: unknown) => { console.error(err); process.exit(1); });
 }

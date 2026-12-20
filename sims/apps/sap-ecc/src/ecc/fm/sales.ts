@@ -1,10 +1,12 @@
 /*
  * Sales: BAPI_SALESORDER_GETLIST (one customer's orders, one row per item).
  */
-import { msg, retOld, alpha } from '../abap.mjs';
+import { msg, retOld, alpha } from '../abap.ts';
+import { fm } from './define.ts';
+import type { FunctionSpec } from './define.ts';
 
-export default [
-  {
+const FUNCTIONS: FunctionSpec[] = [
+  fm({
     name: 'BAPI_SALESORDER_GETLIST', text: 'Sales orders of a customer in a sales organization (items)',
     params: [
       { name: 'CUSTOMER_NUMBER', dir: 'I', type: 'C 10' },
@@ -41,5 +43,6 @@ export default [
       }
       return { SALES_ORDERS: rows, RETURN: rows.length ? {} : retOld(msg('I', 'V1', '041', 'No sales orders found for customer &1', p.CUSTOMER_NUMBER)) };
     }
-  }
+  })
 ];
+export default FUNCTIONS;

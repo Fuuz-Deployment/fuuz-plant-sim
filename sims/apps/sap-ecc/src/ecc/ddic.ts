@@ -12,17 +12,33 @@
  * Tables list their key fields first; `key` says how many.
  */
 
-const parse = spec => spec.trim().split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+export type AbapType = 'C' | 'N' | 'D' | 'T' | 'P' | 'I' | 'X';
+export interface Field { readonly name: string; readonly type: AbapType; readonly len: number; readonly dec: number; readonly text: string }
+/* an internal value: C N D T X as strings, P I as numbers */
+export type Value = string | number;
+/* a row of any table or structure */
+export type Row = Readonly<Record<string, Value>>;
+
+/* the row type of a spec, read from the spec text itself: P and I fields are numbers, the rest strings */
+type TrimStart<S extends string> = S extends ` ${infer R}` ? TrimStart<R> : S;
+type Lines<S extends string, Acc extends string = never> = S extends `${infer L}\n${infer R}` ? Lines<R, Acc | TrimStart<L>> : Acc | TrimStart<S>;
+export type RowOf<Spec extends string> = {
+  [L in Lines<Spec> as L extends `${infer N} ${string}` ? N : never]: L extends `${string} ${infer T} ${string}` ? (T extends 'P' | 'I' ? number : string) : never
+};
+
+const parse = (spec: string): Field[] => spec.trim().split('\n').map(l => l.trim()).filter(Boolean).map(l => {
   const m = /^(\S+)\s+([CNDTPIX])\s+(\d+)(?:\.(\d+))?\s*(.*)$/.exec(l);
   if (!m) { throw new Error('bad ddic line: ' + l); }
-  const [, name, type, len, dec, text] = m;
-  return { name, type, len: +len, dec: dec ? +dec : 0, text: text || name };
+  const [, name = '', type, len = '0', dec, text] = m;
+  return { name, type: type as AbapType, len: +len, dec: dec ? +dec : 0, text: text || name };
 });
 
 /* output length in RFC_READ_TABLE (characters in DATA-WA): sign and decimal point for packed */
-export const outLen = f => (f.type === 'P' ? f.len + 1 + (f.dec ? 1 : 0) : f.type === 'I' ? 11 : f.type === 'D' ? 8 : f.type === 'T' ? 6 : f.len);
+export const outLen = (f: Field): number => (f.type === 'P' ? f.len + 1 + (f.dec ? 1 : 0) : f.type === 'I' ? 11 : f.type === 'D' ? 8 : f.type === 'T' ? 6 : f.len);
 
-const T = (key, text, spec) => ({ key, text, fields: parse(spec) });
+/* a table: key fields first (`key` of them); `row` only carries the row type */
+export interface TableDef<R extends Row = Row> { readonly key: number; readonly text: string; readonly fields: readonly Field[]; readonly row?: R }
+const T = <const Spec extends string>(key: number, text: string, spec: Spec): TableDef<RowOf<Spec>> => ({ key, text, fields: parse(spec) });
 
 /* ── transparent tables ───────────────────────────────────────────────────────────────────── */
 export const TABLES = {
@@ -468,7 +484,9 @@ export const TABLES = {
 };
 
 /* ── RFC structures ───────────────────────────────────────────────────────────────────────── */
-const S = spec => parse(spec);
+/* a structure: its fields (an array) carrying the row type */
+export type StructDef<R extends Row = Row> = readonly Field[] & { readonly row?: R };
+const S = <const Spec extends string>(spec: Spec): StructDef<RowOf<Spec>> => parse(spec) as StructDef<RowOf<Spec>>;
 
 export const STRUCTS = {
   BAPIRET2: S(`
@@ -821,7 +839,6 @@ export const STRUCTS = {
     COUNTER N 8 Counter
     OPERATION_NUMBER C 4 Operation
     SUBOPERATION C 4 Sub-operation`),
-  BAPI_ORDER_HEADER1_RANGE: null, /* filled below */
   BAPI_PP_ORDER_CREATE: S(`
     MATERIAL C 18 Material
     PLANT C 4 Plant
@@ -1106,8 +1123,20 @@ export const STRUCTS = {
     PARAMTEXT C 79 Text
     OPTIONAL C 1 Optional`)
 };
-delete STRUCTS.BAPI_ORDER_HEADER1_RANGE;
+
+export type TableName = keyof typeof TABLES;
+export type TableRow<T extends TableName> = NonNullable<(typeof TABLES)[T]['row']>;
+export type StructName = keyof typeof STRUCTS;
+export type StructRow<S extends StructName> = NonNullable<(typeof STRUCTS)[S]['row']>;
+/* a row as a caller passes it in: any of its fields, as a string or number (normalize() fills the rest) */
+export type RowInput<R> = { readonly [K in keyof R]?: Value | null | undefined };
+
+export const isTable = (tab: string): tab is TableName => Object.hasOwn(TABLES, tab);
+export const isStruct = (name: string): name is StructName => Object.hasOwn(STRUCTS, name);
+/* the definition of a table / the fields of a structure by a name a caller sent (undefined when there is none) */
+export const tableDef = (tab: string): TableDef | undefined => (isTable(tab) ? TABLES[tab] : undefined);
+export const structFields = (name: string): StructDef | undefined => (isStruct(name) ? STRUCTS[name] : undefined);
 
 /* the table's key fields (names) */
-export const keyFields = tab => TABLES[tab].fields.slice(0, TABLES[tab].key).map(f => f.name);
-export const fieldMap = fields => Object.fromEntries(fields.map(f => [f.name, f]));
+export const keyFields = (tab: TableName): string[] => TABLES[tab].fields.slice(0, TABLES[tab].key).map(f => f.name);
+export const fieldMap = (fields: readonly Field[]): Record<string, Field> => Object.fromEntries(fields.map(f => [f.name, f]));

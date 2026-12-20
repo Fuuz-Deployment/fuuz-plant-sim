@@ -1,14 +1,17 @@
 /*
  * Inventory management BAPIs: BAPI_GOODSMVT_CREATE, BAPI_GOODSMVT_CANCEL, BAPI_GOODSMVT_GETDETAIL.
  */
-import { msg, ret2, alphaOut } from '../abap.mjs';
-import { postGoodsMovement, MVT, REVERSAL } from '../mm.mjs';
-import { isoUnit } from '../pp.mjs';
+import { msg, ret2, alphaOut } from '../abap.ts';
+import { postGoodsMovement, MVT, REVERSAL } from '../mm.ts';
+import type { GmError } from '../mm.ts';
+import { isoUnit } from '../pp.ts';
+import { fm } from './define.ts';
+import type { FunctionSpec } from './define.ts';
 
-const errRows = errors => errors.map(e => ret2(e.m, { PARAMETER: e.row ? 'GOODSMVT_ITEM' : '', ROW: e.row || 0, FIELD: e.field || '' }));
+const errRows = (errors: readonly GmError[]) => errors.map(e => ret2(e.m, { PARAMETER: e.row ? 'GOODSMVT_ITEM' : '', ROW: e.row || 0, FIELD: e.field || '' }));
 
-export default [
-  {
+const FUNCTIONS: FunctionSpec[] = [
+  fm({
     name: 'BAPI_GOODSMVT_CREATE', text: 'Post a goods movement (material document); needs BAPI_TRANSACTION_COMMIT',
     write: true,
     params: [
@@ -29,8 +32,8 @@ export default [
       if (!r.mblnr) { return { RETURN: [] }; }   /* testrun: no number, no messages */
       return { MATERIALDOCUMENT: r.mblnr, MATDOCUMENTYEAR: r.mjahr, GOODSMVT_HEADRET: { MAT_DOC: r.mblnr, DOC_YEAR: r.mjahr }, RETURN: [] };
     }
-  },
-  {
+  }),
+  fm({
     name: 'BAPI_GOODSMVT_CANCEL', text: 'Reverse a material document',
     write: true,
     params: [
@@ -54,7 +57,7 @@ export default [
       for (const l of lines) {
         if (reversed.has(l.ZEILE)) { errs.push(ret2(msg('E', 'M7', '062', 'Item &1 of material document &2 has already been reversed', +l.ZEILE, l.MBLNR))); continue; }
         if (!REVERSAL[l.BWART]) { errs.push(ret2(msg('E', 'M7', '063', 'Movement type &1 cannot be reversed here', l.BWART))); continue; }
-        if (MVT[l.BWART].transfer && l.SHKZG === 'S') { continue; }   /* the receiving leg reverses with the issuing one */
+        if (MVT[l.BWART]!.transfer && l.SHKZG === 'S') { continue; }   /* the receiving leg reverses with the issuing one */
         items.push({ MATERIAL: l.MATNR, PLANT: l.WERKS, STGE_LOC: l.LGORT, MOVE_TYPE: REVERSAL[l.BWART], ENTRY_QNT: l.MENGE, ENTRY_UOM: l.MEINS, ORDERID: l.AUFNR, RESERV_NO: l.RSNUM, RES_ITEM: l.RSPOS, MVT_IND: l.KZBEW, COSTCENTER: l.KOSTL, MOVE_STLOC: l.UMLGO, REF_DOC: l.MBLNR, REF_DOC_YR: l.MJAHR, REF_DOC_IT: l.ZEILE });
       }
       if (errs.length) { return { RETURN: errs }; }
@@ -62,8 +65,8 @@ export default [
       if (r.errors.length) { return { RETURN: errRows(r.errors) }; }
       return { GOODSMVT_HEADRET: { MAT_DOC: r.mblnr, DOC_YEAR: r.mjahr }, RETURN: [] };
     }
-  },
-  {
+  }),
+  fm({
     name: 'BAPI_GOODSMVT_GETDETAIL', text: 'Read a material document',
     params: [
       { name: 'MATERIALDOCUMENT', dir: 'I', type: 'C 10' },
@@ -85,7 +88,8 @@ export default [
         GOODSMVT_ITEMS: items, RETURN: []
       };
     }
-  }
+  })
 ];
+export default FUNCTIONS;
 
 export { alphaOut };

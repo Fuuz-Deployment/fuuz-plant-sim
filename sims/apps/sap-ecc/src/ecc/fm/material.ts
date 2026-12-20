@@ -2,12 +2,15 @@
  * Material master and BOM reads: BAPI_MATERIAL_GET_DETAIL, BAPI_MATERIAL_GETLIST,
  * CSAP_MAT_BOM_READ, CS_BOM_EXPL_MAT_V2.
  */
-import { msg, retOld, ret2, matnr as toMatnr, alphaOut, abapException, inRanges, extDate, extQty, today } from '../abap.mjs';
-import { material, plantData, description, valuation } from '../mm.mjs';
-import { bomFor, isoUnit } from '../pp.mjs';
+import { msg, retOld, ret2, matnr as toMatnr, alphaOut, abapException, inRanges, extDate, extQty, today } from '../abap.ts';
+import { material, plantData, description, valuation } from '../mm.ts';
+import { bomFor, isoUnit } from '../pp.ts';
+import type { Bom } from '../pp.ts';
+import { fm } from './define.ts';
+import type { FunctionSpec } from './define.ts';
 
-export default [
-  {
+const FUNCTIONS: FunctionSpec[] = [
+  fm({
     name: 'BAPI_MATERIAL_GET_DETAIL', text: 'Material master: general, plant and valuation data',
     params: [
       { name: 'MATERIAL', dir: 'I', type: 'C 18', text: 'Material (leading zeros optional)' },
@@ -23,7 +26,7 @@ export default [
       const m = toMatnr(p.MATERIAL);
       const mara = material(luw, m);
       if (!mara) { return { RETURN: retOld(msg('E', 'M3', '305', 'The material &1 does not exist or is not activated', alphaOut(p.MATERIAL))) }; }
-      const out = {
+      const out: Record<string, unknown> = {
         MATERIAL_GENERAL_DATA: {
           MATL_TYPE: mara.MTART, IND_SECTOR: mara.MBRSH, MATL_GROUP: mara.MATKL, OLD_MAT_NO: mara.BISMT, BASE_UOM: mara.MEINS, BASE_UOM_ISO: isoUnit(mara.MEINS),
           MATL_DESC: description(luw, m, conn.lang), CREATED_ON: mara.ERSDA, CREATED_BY: mara.ERNAM, LAST_CHNGE: mara.LAEDA, CHANGED_BY: mara.AENAM, DEL_FLAG: mara.LVORM,
@@ -47,8 +50,8 @@ export default [
       }
       return { ...out, RETURN: retOld(msg('S', 'M3', '800', 'Material &1 read', alphaOut(m))) };
     }
-  },
-  {
+  }),
+  fm({
     name: 'BAPI_MATERIAL_GETLIST', text: 'Materials matching selection ranges',
     params: [
       { name: 'MAXROWS', dir: 'I', type: 'I 10', default: 0 },
@@ -70,8 +73,8 @@ export default [
       if (p.MAXROWS > 0) { list = list.slice(0, p.MAXROWS); }
       return { MATNRLIST: list.map(r => ({ MATERIAL: r.MATNR, MATL_DESC: description(luw, r.MATNR, conn.lang) })), RETURN: list.length ? [] : [ret2(msg('I', 'M3', '852', 'No materials found for the selection'))] };
     }
-  },
-  {
+  }),
+  fm({
     name: 'CSAP_MAT_BOM_READ', text: 'Material BOM: header and items (API format, external values)',
     params: [
       { name: 'MATERIAL', dir: 'I', type: 'C 18' },
@@ -104,8 +107,8 @@ export default [
         }))
       };
     }
-  },
-  {
+  }),
+  fm({
     name: 'CS_BOM_EXPL_MAT_V2', text: 'BOM explosion (single or multi-level), internal material numbers',
     params: [
       { name: 'CAPID', dir: 'I', type: 'C 4', default: '', text: 'Application (PP01 production)' },
@@ -138,14 +141,14 @@ export default [
         throw abapException('NO_BOM_FOUND', msg('E', '29', '010', 'Material &1 has no BOM with usage &2 in plant &3', alphaOut(m), stlan, p.WERKS));
       }
       const emeng = +p.EMENG || top.stko.BMENG;
-      const stb = [], matcat = [];
-      const catIdx = new Map();
-      const cat = (mat, b) => {
+      const stb: Record<string, unknown>[] = [], matcat: Record<string, unknown>[] = [];
+      const catIdx = new Map<string, number>();
+      const cat = (mat: string, b: Bom | null): number | undefined => {
         if (!catIdx.has(mat)) { matcat.push({ INDEX: matcat.length + 1, MATNR: mat, MAKTX: p.MKTLS === 'X' ? description(luw, mat) : '', STLNR: b?.mast.STLNR || '', STLAL: b?.mast.STLAL || '' }); catIdx.set(mat, matcat.length); }
         return catIdx.get(mat);
       };
       let path = 0;
-      const explode = (b, qty, level, parentPath, seen) => {
+      const explode = (b: Bom, qty: number, level: number, parentPath: number, seen: ReadonlySet<string>): void => {
         cat(b.mast.MATNR, b);
         for (const it of b.items) {
           const cm = luw.get('MARA', { MATNR: it.IDNRK });
@@ -167,5 +170,6 @@ export default [
         DSTST: '', STB: stb, MATCAT: matcat
       };
     }
-  }
+  })
 ];
+export default FUNCTIONS;
