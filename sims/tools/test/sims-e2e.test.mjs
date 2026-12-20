@@ -13,7 +13,7 @@ test('the shipped config parses: 25 simulators, each once, with a branch', () =>
   assert.equal(c.length, 25);
   assert.equal(new Set(c.map(s => s.repo)).size, 25);
   assert.ok(c.every(s => (s.app ? s.repo === 'apps/' + s.app && s.ref === 'HEAD' : s.repo.startsWith('factory-sim-')) && s.ref && s.startTimeoutSec > 0));
-  assert.equal(c.find(s => s.repo === 'factory-sim-historian').startTimeoutSec, 900);
+  assert.equal(c.find(s => s.app === 'historian' || s.repo === 'factory-sim-historian').startTimeoutSec, 900);
 });
 
 test('config errors name the entry', () => {
