@@ -15,10 +15,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { startServer } from './server/index.mjs';
-import { PlantRuntime, DEFAULT_PLANT } from './plant.mjs';
+import type { SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
+import { startServer } from './server/index.ts';
+import type { AerospaceServer } from './server/index.ts';
+import { PlantRuntime } from './plant.ts';
+import { addressErrors, decodeEnv, settingsErrors } from './schemas.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 export const meta = {
   addressFields: [
@@ -42,41 +45,19 @@ export const meta = {
     { key: 'alternateHostnames', label: 'Extra host names', type: 'text', hint: 'Comma list advertised in the endpoints (e.g. PC name, Tailscale name)' },
     { key: 'alarmsAndConditions', label: 'Alarms & Conditions events', type: 'bool', hint: 'Mirror variables are always on' }
   ],
-  endpoints: () => [{ label: 'OPC UA', url: `opc.tcp://${process.env.ADVERTISE_HOST || 'localhost'}:${process.env.ADVERTISE_PORT || process.env.PROTOCOL_PORT || 4840}${process.env.OPCUA_PATH || '/UA/Aerospace'}` }],
+  /* read when the Device page asks, from the process environment (as before) */
+  endpoints: () => { const e = decodeEnv(process.env); return [{ label: 'OPC UA', url: `opc.tcp://${e.advertiseHost}:${e.advertisePort}${e.resourcePath}` }]; },
   notes: 'Security None + anonymous by default. Tags are under Objects/<enterprise>/<site>/… with string node ids ns=1;s=<browse path>; alarms under …/Alarms. settings.plant tunes the plant runtime (breakdowns, MTBF scale, queue sizes, work-order size, MRB hold time). Renaming the device or changing OPC UA settings restarts the server (sessions reconnect).'
 };
 
-const PATH_RE = /^[^/\s][^/]*(\/[^/]+)*$/;
-export function validateAddress(tag) {
-  const a = tag.address || {};
-  const errs = [];
-  if (a.path !== undefined && a.path !== '' && (typeof a.path !== 'string' || !PATH_RE.test(a.path))) { errs.push('path must be segments separated by / (no empty segments)'); }
-  if (a.nodeId !== undefined && a.nodeId !== '' && !/^(s=.+|i=\d+|g=[0-9a-fA-F-]{36}|b=.+)$/.test(String(a.nodeId))) { errs.push('nodeId must look like s=…, i=…, g=… or b=…'); }
-  return errs;
-}
+export function validateAddress(tag: Tag): string[] { return addressErrors(tag.address); }
+export function validateSettings(s: Record<string, unknown>): string[] { return settingsErrors(s); }
 
-const POSITIVE = ['mtbfScale', 'queueCap', 'woQty', 'loadWaitS', 'mrbHoldS', 'leakLimitInHg', 'outLifeH', 'lotKg', 'lotReplaceS'];
-export function validateSettings(s) {
-  const errs = [];
-  for (const k of ['enterprise', 'site']) { if (s[k] !== undefined && (typeof s[k] !== 'string' || s[k].includes('/'))) { errs.push(k + ' must be a name without /'); } }
-  if (s.security !== undefined && !['none', 'all'].includes(s.security)) { errs.push('security must be "none" or "all"'); }
-  if (s.allowAnonymous === false && !s.username) { errs.push('set a username when anonymous access is off'); }
-  if (s.plant !== undefined) {
-    const p = s.plant;
-    if (!p || typeof p !== 'object' || Array.isArray(p)) { errs.push('plant must be an object'); }
-    else {
-      for (const k of Object.keys(p)) { if (!(k in DEFAULT_PLANT)) { errs.push('plant.' + k + ' is not a plant setting (' + Object.keys(DEFAULT_PLANT).join(', ') + ')'); } }
-      for (const k of POSITIVE) { if (p[k] !== undefined && !(+p[k] > 0)) { errs.push('plant.' + k + ' must be > 0'); } }
-      for (const k of ['queueCap', 'woQty']) { if (p[k] !== undefined && !Number.isInteger(+p[k])) { errs.push('plant.' + k + ' must be an integer'); } }
-      for (const k of ['autoRun', 'breakdowns']) { if (p[k] !== undefined && typeof p[k] !== 'boolean') { errs.push('plant.' + k + ' must be true or false'); } }
-      if (p.ndtRejectRate !== undefined && !(+p.ndtRejectRate >= 0 && +p.ndtRejectRate <= 1)) { errs.push('plant.ndtRejectRate must be 0..1'); }
-    }
-  }
-  return errs;
-}
+export type MainOverrides = Partial<StartSimOptions> & { protocolPort?: number };
+export type MainContext = SimContext & { runtime: PlantRuntime; server: AerospaceServer };
 
-export async function main(overrides = {}) {
-  const env = overrides.env || process.env;
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  const env = decodeEnv(overrides.env || process.env);
   const ctx = await startSim({
     app: { id: 'opcua-aerospace', title: 'OPC UA aerostructures plant simulator', protocol: 'OPC UA', version: pkg.version },
     appDir: new URL('..', import.meta.url),
@@ -87,12 +68,12 @@ export async function main(overrides = {}) {
     ...overrides
   });
   const runtime = new PlantRuntime(ctx.sim).start();
-  const port = overrides.protocolPort ?? +(env.PROTOCOL_PORT || 4840);
-  const altHosts = ['opcua-aerospace', 'localhost', '127.0.0.1', 'host.docker.internal', os.hostname(), ...String(env.OPCUA_ALT_HOSTS || '').split(',').map(x => x.trim()).filter(Boolean)];
+  const port = overrides.protocolPort ?? env.port;
+  const altHosts = ['opcua-aerospace', 'localhost', '127.0.0.1', 'host.docker.internal', os.hostname(), ...env.altHosts];
   const server = await startServer(ctx.sim, runtime, {
-    port, resourcePath: env.OPCUA_PATH || '/UA/Aerospace', altHosts, version: pkg.version,
-    advertised: [...new Set(String(env.OPCUA_ADVERTISED_ENDPOINTS || '').split(',').map(x => x.trim()).filter(Boolean))],
-    pkiDir: env.PKI_DIR || path.join(path.dirname(ctx.store.file), 'pki')
+    port, resourcePath: env.resourcePath, altHosts, version: pkg.version,
+    advertised: env.advertised,
+    pkiDir: env.pkiDir || path.join(path.dirname(ctx.store.file), 'pki')
   });
   console.log(`[opcua-aerospace] ${server.endpointUrl}`);
   const shutdown = async () => { await server.close(); runtime.stop(); await ctx.shutdown(); };
@@ -100,5 +81,5 @@ export async function main(overrides = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(e => { console.error(e); process.exit(1); });
+  main().catch((e: unknown) => { console.error(e); process.exit(1); });
 }

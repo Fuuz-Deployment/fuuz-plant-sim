@@ -18,7 +18,7 @@ NCRs, MRB hold). Built on `@plant-sim/sim-core` (config UI, control API, faults,
 
 ## Run from source
 
-Node.js 22 or later. From the repo root:
+Node.js 22.18 or later (it runs the TypeScript in `src/` directly; `npm run typecheck` in `sims/` type-checks it). From the repo root:
 
 ```
 npm ci
@@ -26,7 +26,7 @@ npm test
 PRESET=aerostructures-plant PROTOCOL_PORT=4891 ADVERTISE_PORT=4891 UI_PORT=7091 npm start
 ```
 
-`npm start` runs `node src/main.mjs`. Without `UI_PORT` and `PROTOCOL_PORT` the core's UI port and OPC UA port 4840
+`npm start` runs `node src/main.ts`. Without `UI_PORT` and `PROTOCOL_PORT` the core's UI port and OPC UA port 4840
 are used. The environment it reads: `PROTOCOL_PORT` (OPC UA port), `OPCUA_PATH` (default `/UA/Aerospace`),
 `OPCUA_ALT_HOSTS` (extra host names clients may use), `OPCUA_ADVERTISED_ENDPOINTS` (extra endpoint URLs),
 `ADVERTISE_HOST` / `ADVERTISE_PORT` (the endpoint on the Device page), `PKI_DIR` (default `pki` next to
@@ -110,10 +110,10 @@ The `MRBHold` count sits next to `NCROpen` (`…/MES01/MRBHold`) if you want it 
 
 | | |
 |---|---|
-| `src/main.mjs` | entry, meta (address, identity and settings fields), `validateAddress`, `validateSettings` |
-| `src/plant.mjs` | the plant runtime: serialized parts, queues, one state machine per unit, cure physics and spec checks, breakdowns, NCR / MRB, alarm summary |
-| `src/server/index.mjs` | OPC UA server lifecycle, link faults, sessions as core clients (adapted from opcua-food-plant) |
-| `src/server/nodes.mjs`, `alarms.mjs` | tags as variables, alarm mirrors and Alarms & Conditions (copied from opcua-food-plant) |
+| `src/main.ts` | entry, meta (address, identity and settings fields), `validateAddress`, `validateSettings` |
+| `src/plant.ts` | the plant runtime: serialized parts, queues, one state machine per unit, cure physics and spec checks, breakdowns, NCR / MRB, alarm summary |
+| `src/server/index.ts` | OPC UA server lifecycle, link faults, sessions as core clients (adapted from opcua-food-plant) |
+| `src/server/nodes.ts`, `alarms.ts` | tags as variables, alarm mirrors and Alarms & Conditions (copied from opcua-food-plant) |
 | `scripts/make-preset.mjs` | writes `presets/aerostructures-plant.json` |
 | `PROTOCOL.md` | the design, the research behind every number (confirmed or assumed) |
 | `ACCEPTANCE.md` | manual checks against real clients and the Fuuz gateway |

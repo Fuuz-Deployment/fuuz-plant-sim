@@ -37,7 +37,7 @@ server would.
   EngineeringUnits). StatusCode follows the tag quality. SourceTimestamp is when the value changed.
 * Alarms: a mirror folder `…/Alarms/<name>/` (Active, Acked, Severity, Message, Code, LastChange,
   Acknowledge) for each catalog alarm and limit alarm, plus Alarms & Conditions events at the Server object.
-  The server code is the opcua-food-plant server without PackML (nodes.mjs and alarms.mjs copied).
+  The server code is the opcua-food-plant server without PackML (nodes.ts and alarms.ts copied).
 * CNC tags use the OPC 40501-1 names in a flat mirror: `Monitoring/MachineTool/OperationMode`
   (MachineOperationMode), `Monitoring/Channel1/ChannelState` and `FeedOverride`,
   `Monitoring/Spindle1/IsRotating` / `Speed` / `Load`, `Production/ActiveProgram/State`
@@ -168,7 +168,7 @@ and device comm loss (off).
 
 ## 4. Runtime architecture
 
-`src/plant.mjs` is an app-level runtime, like the food plant's PackML runtime. Every 250 ms (real time) it
+`src/plant.ts` is an app-level runtime, like the food plant's PackML runtime. Every 250 ms (real time) it
 advances by the simulated time elapsed (`timeFactor`), in sub-steps of at most 5 simulated seconds,
 and every 500 ms it writes the unit tags with source `model`, only when a value changed. It reads back
 only the tags others write (FeedOverride, FixtureOffset, PREPREG_OutTimeH / MaterialLot, the

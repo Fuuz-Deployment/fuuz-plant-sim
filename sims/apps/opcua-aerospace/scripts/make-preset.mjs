@@ -9,7 +9,7 @@
  *   node scripts/make-preset.mjs        (re-run after editing; the JSON is what the app loads)
  *
  * Unit tags (state, phase, serials, counts, most process values) are 'manual' tags the plant runtime
- * (src/plant.mjs) writes; environmental values are core generators; the autoclave air and part
+ * (src/plant.ts) writes; environmental values are core generators; the autoclave air and part
  * thermocouples are 'follow' chains on the runtime's heater demand, so tag faults on them reach the
  * cure-spec logic. Address paths are relative to the site (settings.enterprise / settings.site are
  * prepended): browse path and string node id are ENT-ACME/SITE-WICHITA/<area>/<line>/<unit>/<signal>.

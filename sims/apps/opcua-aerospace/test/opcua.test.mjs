@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import * as opcua from 'node-opcua';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 const { OPCUAClient, AttributeIds, StatusCodes, DataType, TimestampsToReturn, constructEventFilter } = opcua;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aero-'));
