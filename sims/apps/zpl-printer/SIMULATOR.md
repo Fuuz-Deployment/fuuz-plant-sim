@@ -22,12 +22,12 @@ It is built on the shared simulator core, so it has the same UI as every other s
 Install: the fuuz-sim installer (Factory Simulation Suite) for Windows, macOS and Linux runs this simulator; pick
 ZPL label printer in the setup wizard and turn it on in the dashboard.
 
-From source (Node.js 22 or later):
+From source (Node.js 22.18 or later; it runs the TypeScript in `src/` directly and `npm run typecheck` in `sims/` type-checks it):
 
 ```
 npm ci
 PRESET=line-printer UI_PORT=7126 PROTOCOL_PORT=9126 npm start   # as the fuuz-sim app runs it
-node src/main.mjs                                               # UI :8080, ZPL :9100 (UI_PORT / PROTOCOL_PORT)
+node src/main.ts                                                # UI :8080, ZPL :9100 (UI_PORT / PROTOCOL_PORT)
 npm test
 ```
 
@@ -61,7 +61,7 @@ printf '^XA^FO40,40^A0N,40,40^FDHELLO^FS^XZ' | ncat localhost 9126
   - A format that has no fields, only settings such as `^MN`, `^PR` or `^JUS`, is applied and not printed.
   - A format left open when the client closes the connection (no `^XZ`) is discarded and logged.
   - Nothing is sent back for a format, as on a real printer.
-- **Rendering.** The renderer is the label app's own ZPL to SVG preview, `src/render.mjs`. It is a copy of `fuuz/labels/lib/render.mjs`, so the simulator needs nothing outside this app. `test/render-sync.test.mjs` fails if the two copies drift.
+- **Rendering.** The renderer is the label app's own ZPL to SVG preview, `src/render.ts`. It is a copy of `fuuz/labels/lib/render.mjs` with TypeScript types added (the same code), so the simulator needs nothing outside this app. Keep the two in step when either changes.
   - The renderer draws `^FO ^FT ^A ^CF ^FB ^FH ^FR ^GB ^BY ^BC ^B3 ^FD ^FS ^LH ^PW ^LL`. It warns about any other command.
   - Fonts are approximate. Bars, boxes and positions are exact.
   - The printer adds its own warning when `^PW` is wider than its printhead. For example, the 300 dpi VIN tag on this 203 dpi printer was designed for another resolution.
@@ -148,4 +148,6 @@ For a Bootcamp prerequisite check, `GET /api/labels?since=<id>` tells whether a 
 - Offline and power off.
 - The REST API.
 
-`test/render-sync.test.mjs` keeps the renderer copy identical to the label app's renderer.
+`test/schemas.test.mjs` covers the Effect Schemas at the edges: env, settings (every preset's settings pass), `hs` addresses, and the `/api/print`, `/api/reset` and `/api/labels` inputs.
+
+`fuuz/labels/test/render-sync.test.mjs` compares the label app's renderer with the old `src/render.mjs` of the fetched factory-sim-zpl-printer release; this copy is now `src/render.ts`.

@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import { main } from '../src/main.mjs';
-import { ZplStream, quantityOf } from '../src/server/zpl.mjs';
+import { main } from '../src/main.ts';
+import { ZplStream, quantityOf } from '../src/server/zpl.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-'));
 let ctx, port, base;

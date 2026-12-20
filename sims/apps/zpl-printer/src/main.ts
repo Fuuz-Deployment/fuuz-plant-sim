@@ -1,18 +1,21 @@
 /*
  * ZPL label printer simulator: a 4-inch thermal transfer line printer on raw TCP 9100. It prints (renders)
  * every ^XA…^XZ format it receives, keeps the last labels with their ZPL and SVG, answers ~HS / ~HI / ~HQES,
- * and can be put into paper out, ribbon out, head open, paused or offline. See src/server/*.mjs.
+ * and can be put into paper out, ribbon out, head open, paused or offline. See src/server/*.ts.
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { startServer } from './server/index.mjs';
-import { createPrinter, SETTINGS_DEFAULTS as D } from './server/printer.mjs';
-import { printerRoutes } from './routes.mjs';
+import type { SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
+import { startServer } from './server/index.ts';
+import type { PrinterServer } from './server/index.ts';
+import { createPrinter, SETTINGS_DEFAULTS as D } from './server/printer.ts';
+import type { Printer } from './server/printer.ts';
+import { printerRoutes } from './routes.ts';
+import { addressErrors, decodeEnv, settingsErrors } from './server/schemas.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const PROTOCOL_PORT = +(process.env.PROTOCOL_PORT || 9100);
-const ADVERTISE = process.env.ADVERTISE_HOST || 'localhost';
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const { protocolPort: PROTOCOL_PORT, advertiseHost: ADVERTISE } = decodeEnv(process.env);
 
 export const meta = {
   addressFields: [
@@ -38,29 +41,31 @@ export const meta = {
   notes: 'Raw TCP 9100, ZPL II. Send ^XA … ^XZ formats (any number per connection; ^PQ copies). ~HS, ~HI and ~HQES answer with the printer status. Paper out, ribbon out, head open and paused hold formats in the receive buffer until cleared; offline refuses connections. Labels: GET /api/labels, /api/labels/<id>.svg.'
 };
 
-export function validateAddress(tag) {
-  const a = tag.address || {};
-  if (a.hs !== undefined && a.hs !== '' && !/^[123]\.[a-y]$/.test(String(a.hs))) { return ['hs must be line.field, e.g. 1.b']; }
-  return [];
-}
+export function validateAddress(tag: Tag): string[] { return addressErrors(tag.address); }
+export function validateSettings(s: Record<string, unknown>): string[] { return settingsErrors(s); }
 
-export async function main(overrides = {}) {
-  let printer = null;
+export type MainOverrides = Partial<StartSimOptions> & { protocolPort?: number };
+export type MainContext = SimContext & { printer: Printer; server: PrinterServer };
+
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  let printer: Printer | null = null;
   const ctx = await startSim({
     app: { id: 'zpl-printer', title: 'ZPL label printer simulator', protocol: 'ZPL (raw TCP 9100)', version: pkg.version },
     appDir: new URL('..', import.meta.url),
     defaultPreset: 'line-printer',
     validateAddress,
+    validateSettings,
     meta,
     routes: route => printerRoutes(route, () => printer),
     ...overrides
   });
-  printer = createPrinter(ctx.sim);
-  const server = await startServer(ctx.sim, printer, { port: overrides.protocolPort ?? PROTOCOL_PORT });
+  const pr = createPrinter(ctx.sim);
+  printer = pr;
+  const server = await startServer(ctx.sim, pr, { port: overrides.protocolPort ?? PROTOCOL_PORT });
   const shutdown = ctx.shutdown;
-  return { ...ctx, printer, server, shutdown: async () => { printer.close(); await shutdown(); } };
+  return { ...ctx, printer: pr, server, shutdown: async () => { pr.close(); await shutdown(); } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(e => { console.error(e); process.exit(1); });
+  main().catch((e: unknown) => { console.error(e); process.exit(1); });
 }

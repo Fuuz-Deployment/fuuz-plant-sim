@@ -1,7 +1,7 @@
 /*
  * The printer's raw TCP port (9100): what a ZPL printer's network card does with a socket.
  *
- *   ^XA … ^XZ      a label format: queued, printed (^PQ copies), stored with its SVG rendering (printer.mjs).
+ *   ^XA … ^XZ      a label format: queued, printed (^PQ copies), stored with its SVG rendering (printer.ts).
  *                  Any number per connection and per TCP chunk; a format may span chunks. Nothing is sent back.
  *   ~HS            host status: three <STX>…<ETX><CR><LF> lines (paper out, pause, formats in buffer, head up, ribbon out …)
  *   ~HI            host identification (model, firmware, dots per mm, memory)
@@ -19,32 +19,45 @@
  * format, each client is registered and logged.
  */
 import net from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { StringDecoder } from 'node:string_decoder';
-import { ZplStream, hostStatus, hostIdent, hostErrors } from './zpl.mjs';
+import type { ClientHandle, Link, Sim, ValueChange } from '@fuuz-sims/sdk';
+import { ZplStream, hostStatus, hostIdent, hostErrors } from './zpl.ts';
+import type { ZplItem } from './zpl.ts';
+import type { Printer } from './printer.ts';
+import { decodeEnv } from './schemas.ts';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const ipOf = a => String(a || '').replace(/^::ffff:/, '');
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+const ipOf = (a: unknown) => String(a || '').replace(/^::ffff:/, '');
 
-export async function startServer(sim, printer, { port = +(process.env.PROTOCOL_PORT || 9100), host = '0.0.0.0' } = {}) {
-  let server = null;
-  const sessions = new Map();   /* socket -> { client, stream } */
-  const identity = () => sim.cfg.device.identity || {};
+interface Session { client: ClientHandle; stream: ZplStream; ip: string; remote: string; formats: number }
+type Tilde = Extract<ZplItem, { kind: 'tilde' }>;
 
-  const send = (sock, s, text, summary) => {
+export interface PrinterServer {
+  readonly port: number;
+  close(): Promise<void>;
+}
+
+export async function startServer(sim: Sim, printer: Printer, { port = decodeEnv(process.env).protocolPort, host = '0.0.0.0' }: { port?: number; host?: string } = {}): Promise<PrinterServer> {
+  let server: net.Server | null = null;
+  const sessions = new Map<net.Socket, Session>();   /* socket -> { client, stream } */
+  const identity = (): Record<string, unknown> => sim.cfg.device.identity || {};
+
+  const send = (sock: net.Socket, s: Session, text: string, summary: string) => {
     if (sock.destroyed) { return; }
     sock.write(text, 'latin1');
     if (sim.log.on) { sim.log.add({ dir: 'out', client: s.client.id, summary, detail: text.replace(/\u0002/g, '<STX>').replace(/\u0003/g, '<ETX>').replace(/\r/g, '<CR>').replace(/\n/g, '<LF>') }); }
   };
 
-  const tilde = (sock, s, t) => {
+  const tilde = (sock: net.Socket, s: Session, t: Tilde) => {
     const st = printer.status();
     if (sim.log.on) { sim.log.add({ dir: 'in', client: s.client.id, summary: t.raw.trim() }); }
     switch (t.cmd) {
       case 'HS': send(sock, s, hostStatus(st), `host status: ${st.status.toLowerCase()}, ${st.formatsQueued} in buffer`); return;
-      case 'HI': send(sock, s, hostIdent({ model: identity().model || 'ZPL-SIM-203', firmware: identity().firmware || 'SIM1.0', dpmm: st.dpmm }), 'host identification'); return;
+      case 'HI': send(sock, s, hostIdent({ model: String(identity()['model'] || 'ZPL-SIM-203'), firmware: String(identity()['firmware'] || 'SIM1.0'), dpmm: st.dpmm }), 'host identification'); return;
       case 'HQ':
         if (t.arg === 'ES') { send(sock, s, hostErrors(st), `error status: ${[st.paperOut && 'paper out', st.ribbonOut && 'ribbon out', st.headOpen && 'head open'].filter(Boolean).join(', ') || 'no errors'}`); return; }
-        if (t.arg === 'SN') { send(sock, s, '\u0002' + (identity().serial || '') + '\u0003\r\n', 'serial number'); return; }
+        if (t.arg === 'SN') { send(sock, s, '\u0002' + String(identity()['serial'] || '') + '\u0003\r\n', 'serial number'); return; }
         if (sim.log.on) { sim.log.add({ dir: 'info', client: s.client.id, summary: `~HQ${t.arg} not simulated: no answer` }); }
         return;
       case 'JA': { const n = printer.cancelAll(); if (sim.log.on) { sim.log.add({ dir: 'info', client: s.client.id, summary: `cancel all: ${n} format${n === 1 ? '' : 's'} dropped` }); } return; }
@@ -54,9 +67,9 @@ export async function startServer(sim, printer, { port = +(process.env.PROTOCOL_
       default: if (sim.log.on) { sim.log.add({ dir: 'info', client: s.client.id, summary: `~${t.cmd} ignored by the simulator` }); }
     }
   };
-  const writeTag = (id, v) => { try { sim.write(id, v, 'device'); } catch { /* removed */ } };
+  const writeTag = (id: string, v: unknown) => { try { sim.write(id, v, 'device'); } catch { /* removed */ } };
 
-  const handle = async (sock, s, text) => {
+  const handle = async (sock: net.Socket, s: Session, text: string) => {
     const items = s.stream.push(text);
     if (!items.length) { return; }
     const l = sim.link();
@@ -76,21 +89,21 @@ export async function startServer(sim, printer, { port = +(process.env.PROTOCOL_
     }
   };
 
-  const onConnection = sock => {
+  const onConnection = (sock: net.Socket) => {
     const l = sim.link();
     const st = printer.status();
-    if (!l.accept || st.offline || sessions.size >= Math.max(1, +printer.settings().maxClients || 8)) {
+    if (!l.accept || st.offline || sessions.size >= Math.max(1, Number(printer.settings().maxClients) || 8)) {
       if (sim.log.on) { sim.log.add({ dir: 'error', summary: `connection from ${ipOf(sock.remoteAddress)} refused (${st.offline ? 'offline' : 'too many clients'})` }); }
       sock.destroy();
       return;
     }
     const remote = `${ipOf(sock.remoteAddress)}:${sock.remotePort}`;
     const client = sim.clients.add({ protocol: 'ZPL raw TCP', remote, info: { formats: 0 }, kick: () => sock.destroy() });
-    const s = { client, stream: new ZplStream(), ip: ipOf(sock.remoteAddress), remote, formats: 0 };
+    const s: Session = { client, stream: new ZplStream(), ip: ipOf(sock.remoteAddress), remote, formats: 0 };
     sessions.set(sock, s);
     const dec = new StringDecoder('utf8');
-    let chain = Promise.resolve();
-    sock.on('data', d => { const text = dec.write(d); chain = chain.then(() => handle(sock, s, text)).catch(e => client.error(e.message)); });
+    let chain: Promise<void> = Promise.resolve();
+    sock.on('data', (d: Buffer) => { const text = dec.write(d); chain = chain.then(() => handle(sock, s, text)).catch((e: unknown) => client.error((e as Error).message)); });
     sock.on('end', () => {
       chain = chain.then(() => handle(sock, s, dec.end())).catch(() => {}).then(() => {
         if (s.stream.pending && sim.log.on) { sim.log.add({ dir: 'error', client: client.id, summary: 'connection closed inside a format (no ^XZ): discarded', detail: s.stream.buf.slice(0, 4000) }); }
@@ -102,26 +115,27 @@ export async function startServer(sim, printer, { port = +(process.env.PROTOCOL_
     sock.on('error', done);
   };
 
-  const listen = () => new Promise((res, rej) => {
-    server = net.createServer({ allowHalfOpen: true }, onConnection);
-    server.once('error', rej);
-    server.listen(port, host, () => { port = server.address().port; res(); });
+  const listen = () => new Promise<void>((res, rej) => {
+    const srv = net.createServer({ allowHalfOpen: true }, onConnection);
+    server = srv;
+    srv.once('error', rej);
+    srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
   });
   const dropAll = () => { for (const s of sessions.keys()) { s.destroy(); } };
-  const close = () => new Promise(res => {
+  const close = () => new Promise<void>(res => {
     dropAll();
     if (!server) { return res(); }
     const s = server; server = null;
     s.close(() => res());
   });
-  const onLink = async l => {
+  const onLink = async (l: Link) => {
     if (!l.powered) { await close(); sim.log.add({ dir: 'info', summary: 'power off: port closed' }); return; }
     if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port }); }
     if (!l.up) { dropAll(); }
   };
   sim.on('link', onLink);
   /* the Offline condition drops open connections */
-  const onValues = batch => { if (sessions.size && batch.some(v => v.id === 'Offline' && v.value === true)) { dropAll(); } };
+  const onValues = (batch: ValueChange[]) => { if (sessions.size && batch.some(v => v.id === 'Offline' && v.value === true)) { dropAll(); } };
   sim.on('values', onValues);
 
   if (sim.link().powered) { await listen(); }

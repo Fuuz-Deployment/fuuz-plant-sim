@@ -13,20 +13,24 @@
  *   POST /api/reset                 clear the labels, the buffer and the counters; { conditions: true } also clears
  *                                   PaperOut, RibbonOut, HeadOpen, Paused and Offline
  */
-import { ZplStream, hostStatus } from './server/zpl.mjs';
+import type { Route } from '@fuuz-sims/sdk';
+import { ZplStream, hostStatus } from './server/zpl.ts';
+import type { ZplItem } from './server/zpl.ts';
+import type { LabelRecord, Printer } from './server/printer.ts';
+import { decodeLabelsQuery, decodePrintBody, decodeResetBody } from './server/schemas.ts';
 
-const view = (l, svg) => {
-  const { svg: s, clientId, ...rest } = l;
+const view = (l: LabelRecord, svg?: boolean) => {
+  const { svg: s, clientId: _clientId, ...rest } = l;
   return { ...rest, svgUrl: `/api/labels/${l.id}.svg`, ...(svg ? { svg: s } : {}) };
 };
 
-export function printerRoutes(route, getPrinter) {
-  const p = () => {
+export function printerRoutes(route: Route, getPrinter: () => Printer | null): void {
+  const p = (): Printer => {
     const x = getPrinter();
     if (!x) { throw Object.assign(new Error('printer not started'), { status: 503 }); }
     return x;
   };
-  const find = id => {
+  const find = (id: string): LabelRecord => {
     const all = p().labels();
     const l = id === 'latest' ? all[all.length - 1] : all.find(x => x.id === +id);
     if (!l) { throw Object.assign(new Error(id === 'latest' ? 'no label printed yet' : 'no label ' + id), { status: 404 }); }
@@ -35,19 +39,22 @@ export function printerRoutes(route, getPrinter) {
 
   route('GET', '/api/printer', () => { const st = p().status(); return { ...st, hostStatus: hostStatus(st) }; });
   route('GET', '/api/labels', ({ q }) => {
-    const since = +(q.get('since') || 0), limit = Math.max(1, +(q.get('limit') || 50)), svg = q.get('svg') === '1';
+    const d = decodeLabelsQuery(q);
+    if (!d.ok) { return [400, { error: d.error }]; }
+    const { since, limit, svg } = d.value;
     const all = p().labels().filter(l => l.id > since).reverse().slice(0, limit);
     return { count: all.length, status: p().status(), labels: all.map(l => view(l, svg)) };
   });
-  route('GET', '/api/labels/queue', () => ({ printing: p().printing() ? view(p().printing()) : null, queued: p().queued().map(l => view(l)) }));
-  route('GET', '/api/labels/:id.svg', ({ params }) => [200, find(params.id).svg, 'image/svg+xml']);
-  route('GET', '/api/labels/:id', ({ params }) => view(find(params.id), true));
+  route('GET', '/api/labels/queue', () => { const now = p().printing(); return { printing: now ? view(now) : null, queued: p().queued().map(l => view(l)) }; });
+  route('GET', '/api/labels/:id.svg', ({ params }) => [200, find(params['id']!).svg, 'image/svg+xml']);
+  route('GET', '/api/labels/:id', ({ params }) => view(find(params['id']!), true));
   route('POST', '/api/print', ({ body }) => {
-    if (typeof body.zpl !== 'string' || !body.zpl.trim()) { return [400, { error: 'zpl (string) is required' }]; }
-    const items = new ZplStream().push(body.zpl).filter(i => i.kind === 'format');
+    const b = decodePrintBody(body);
+    if (!b.ok) { return [400, { error: b.error }]; }
+    const items = new ZplStream().push(b.value.zpl).filter((i): i is Extract<ZplItem, { kind: 'format' }> => i.kind === 'format');
     if (!items.length) { return [400, { error: 'no complete ^XA … ^XZ format in zpl' }]; }
     return [201, { results: items.map(i => p().receive(i.zpl, { client: 'api', remote: 'api', source: 'api' })) }];
   });
   route('POST', '/api/queue/cancel', () => ({ cancelled: p().cancelAll() }));
-  route('POST', '/api/reset', ({ body }) => p().reset({ conditions: body?.conditions === true }));
+  route('POST', '/api/reset', ({ body }) => p().reset(decodeResetBody(body)));
 }

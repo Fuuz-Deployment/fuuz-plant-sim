@@ -28,7 +28,7 @@ in Docker and reaches the printer on the host at `host.docker.internal:9126`.
 
 ### Run from source (for developers)
 
-Node.js 22 or later:
+Node.js 22.18 or later (it runs the TypeScript in `src/` directly; `npm run typecheck` in `sims/` type-checks it):
 
 ```
 npm ci

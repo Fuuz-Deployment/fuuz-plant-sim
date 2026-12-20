@@ -1,6 +1,6 @@
 /*
- * zpl.mjs: the printer's side of a raw-TCP (port 9100) ZPL stream. No printing here, only parsing and the
- * host-status answers; src/server/printer.mjs does the queue and the label store.
+ * zpl.ts: the printer's side of a raw-TCP (port 9100) ZPL stream. No printing here, only parsing and the
+ * host-status answers; src/server/printer.ts does the queue and the label store.
  *
  *   new ZplStream().push(text)  -> [{ kind: 'format', zpl } | { kind: 'tilde', cmd, arg, raw }]
  *     A format runs from ^XA to ^XZ (case-insensitive) and may arrive in any number of TCP chunks; several
@@ -12,20 +12,23 @@
  *
  * Changed prefixes (^CC / ~CT / ^CD) and stored formats (^DF / ^XF) are not supported.
  */
-import { tokenize } from '../render.mjs';
+import { tokenize } from '../render.ts';
+
+export type ZplItem = { kind: 'format'; zpl: string } | { kind: 'tilde'; cmd: string; arg: string; raw: string };
 
 const MAX_PENDING = 2 * 1024 * 1024;
 /* host commands that take a fixed-length argument right after the two letters */
-const FIXED_ARG = { HQ: 2 };
+const FIXED_ARG: Record<string, number> = { HQ: 2 };
 
 export class ZplStream {
-  constructor() { this.buf = ''; this.dropped = 0; }
+  buf = '';
+  dropped = 0;
 
-  get pending() { return /\^XA/i.test(this.buf.slice(0, 3)); }
+  get pending(): boolean { return /\^XA/i.test(this.buf.slice(0, 3)); }
 
-  push(text) {
+  push(text: string): ZplItem[] {
     this.buf += text;
-    const out = [];
+    const out: ZplItem[] = [];
     let b = this.buf;
     for (;;) {
       const xa = b.search(/\^XA/i);
@@ -39,13 +42,14 @@ export class ZplStream {
       if (tl >= 0 && (xa < 0 || tl < xa)) {
         const cmd = b.slice(tl + 1, tl + 3).toUpperCase();
         if (cmd.length < 2) { b = b.slice(tl); break; }
-        let end;
-        if (FIXED_ARG[cmd] !== undefined) {
-          end = tl + 3 + FIXED_ARG[cmd];
+        let end: number;
+        const fixed = FIXED_ARG[cmd];
+        if (fixed !== undefined) {
+          end = tl + 3 + fixed;
           if (b.length < end) { b = b.slice(tl); break; }
         } else {
           end = tl + 3;
-          while (end < b.length && !/[\^~\r\n]/.test(b[end])) { end++; }
+          while (end < b.length && !/[\^~\r\n]/.test(b[end]!)) { end++; }
           if (end === b.length && !/^(HS|HI|HM|JA|PS|PP|JR)$/.test(cmd)) { b = b.slice(tl); break; }
         }
         out.push({ kind: 'tilde', cmd, arg: b.slice(tl + 3, end).toUpperCase(), raw: b.slice(tl, end) });
@@ -67,16 +71,16 @@ export class ZplStream {
   }
 }
 
-export function quantityOf(zpl) {
+export function quantityOf(zpl: string): number {
   const pq = tokenize(zpl).filter(t => t.cmd === 'PQ').pop();
   if (!pq) { return 1; }
-  const q = parseInt(pq.params.split(',')[0], 10);
+  const q = parseInt(pq.params.split(',')[0] ?? '', 10);
   return Number.isFinite(q) && q > 0 ? q : 1;
 }
 
 const STX = '\u0002', ETX = '\u0003', CRLF = '\r\n';
-const pad = (v, n) => String(Math.max(0, Math.floor(+v || 0))).padStart(n, '0').slice(-n);
-const b01 = v => (v ? '1' : '0');
+const pad = (v: unknown, n: number) => String(Math.max(0, Math.floor(+(v as number) || 0))).padStart(n, '0').slice(-n);
+const b01 = (v: unknown) => (v ? '1' : '0');
 
 /*
  * ~HS: three framed strings, each <STX>…<ETX><CR><LF>.
@@ -86,7 +90,12 @@ const b01 = v => (v ? '1' : '0');
  *      t label waiting, uuuuuuuu labels remaining in the batch, v format while printing, www graphics stored
  *   3: xxxx password, y static RAM installed
  */
-export function hostStatus(s) {
+/* what the ~HS / ~HQES answers read from the printer status */
+export interface HostStatusInput {
+  paperOut: boolean; paused: boolean; labelLengthDots: number; formatsQueued: number; bufferFull: boolean; partialFormat?: boolean;
+  headOpen: boolean; ribbonOut: boolean; thermalTransfer: boolean; labelsRemaining: number
+}
+export function hostStatus(s: HostStatusInput): string {
   const l1 = ['030', b01(s.paperOut), b01(s.paused), pad(s.labelLengthDots, 4), pad(s.formatsQueued, 3), b01(s.bufferFull), '0', b01(s.partialFormat), '000', '0', '0', '0'].join(',');
   const l2 = ['001', '0', b01(s.headOpen), b01(s.ribbonOut), b01(s.thermalTransfer), '2', '6', '0', pad(s.labelsRemaining, 8), '1', '000'].join(',');
   const l3 = ['1234', '0'].join(',');
@@ -94,14 +103,14 @@ export function hostStatus(s) {
 }
 
 /* ~HI: model, firmware, dots per mm, memory, options */
-export function hostIdent(s) {
+export function hostIdent(s: { model: string; firmware: string; dpmm: number }): string {
   return STX + [s.model, s.firmware, s.dpmm, '8192KB', ''].join(',') + ETX + CRLF;
 }
 
 /* ~HQES: error and warning bit fields (errors: 1 paper out, 2 ribbon out, 4 head open). */
-export function hostErrors(s) {
+export function hostErrors(s: Pick<HostStatusInput, 'paperOut' | 'ribbonOut' | 'headOpen'>): string {
   const bits = (s.paperOut ? 1 : 0) | (s.ribbonOut ? 2 : 0) | (s.headOpen ? 4 : 0);
-  const hex = n => n.toString(16).toUpperCase().padStart(8, '0');
-  const line = (label, n) => `  ${label.padEnd(16)}${n ? 1 : 0} 00000000 ${hex(n)}`;
+  const hex = (n: number) => n.toString(16).toUpperCase().padStart(8, '0');
+  const line = (label: string, n: number) => `  ${label.padEnd(16)}${n ? 1 : 0} 00000000 ${hex(n)}`;
   return STX + CRLF + CRLF + '  PRINTER STATUS' + CRLF + line(' ERRORS:', bits) + CRLF + line(' WARNINGS:', 0) + CRLF + ETX + CRLF;
 }
