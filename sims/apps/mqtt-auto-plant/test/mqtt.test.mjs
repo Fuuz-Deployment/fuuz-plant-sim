@@ -16,7 +16,7 @@ import { Aedes } from 'aedes';
 import { main } from '../src/main.ts';
 
 const INTERVAL = 1500;
-const PROTO = new URL('proto/sparkplug_b.proto', import.meta.resolve('@plant-sim/mqtt-factory/package.json')); // npm workspaces hoist it to sims/node_modules
+const PROTO = new URL('proto/sparkplug_b.proto', import.meta.resolve('@fuuz-sims/mqtt-factory/package.json')); // the workspace app sims/apps/mqtt-factory
 const Payload = protobuf.parse(fs.readFileSync(PROTO, 'utf8'), { keepCase: true }).root.lookupType('org.eclipse.tahu.protobuf.Payload');
 const dec = buf => Payload.toObject(Payload.decode(buf), { longs: Number, defaults: false });
 const enc = obj => Buffer.from(Payload.encode(Payload.fromObject(obj)).finish());

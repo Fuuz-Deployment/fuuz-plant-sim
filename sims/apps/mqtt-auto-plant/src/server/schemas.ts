@@ -2,12 +2,11 @@
  * schemas.ts — Effect Schemas for what comes in from outside the process:
  *
  *   env              BROKER_URL (read once at start; the core reads its own PRESET, STATE_FILE, UI_PORT …)
- *   settings.plant   the plant model (validateSettings; the MQTT settings keep the mqtt-factory v1.4.0 checks)
+ *   settings.plant   the plant model (validateSettings; the MQTT settings keep mqtt-factory's checks)
  *   tag addresses    plantControl and onChange (the device / metric rules stay mqtt-factory's)
- *   UNS commands     the payload of <unsPrefix>/<device path>/<metric>/cmd: a JSON value, { "value": … }, or text
  *
- * Sparkplug NCMD / DCMD payloads are protobuf, decoded by the mqtt-factory edge node (sparkplug-node.mjs), which
- * this app reuses unchanged.
+ * UNS <metric>/cmd payloads and Sparkplug NCMD / DCMD are decoded by mqtt-factory (@fuuz-sims/mqtt-factory,
+ * src/server/uns.ts and sparkplug-node.ts), which this app reuses unchanged.
  *
  * Each rule carries the message the simulator reported before (tests and the UI read them). Only this file imports
  * effect: callers get string lists, a decoded value, or a throw at start.
@@ -102,16 +101,3 @@ export function plantControlErrors(v: unknown): string[] { return messages(decod
 /* address.onChange: absent, true or false */
 export function onChangeErrors(v: unknown): string[] { return messages(decodeOnChangeResult(v)); }
 
-/* ── UNS command payloads ── */
-
-const decodeJsonResult = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown));
-const decodeWrappedResult = Schema.decodeUnknownResult(Schema.Struct({ value: Schema.Unknown }), { onExcessProperty: 'ignore' });
-
-/* the value a <metric>/cmd message writes: its JSON value, the "value" of a JSON object that has one, else the text itself */
-export function unsCommandValue(text: string): unknown {
-  const json = decodeJsonResult(text);
-  const v = Result.isSuccess(json) ? json.success : text;
-  if (v === null || typeof v !== 'object' || Array.isArray(v)) { return v; }
-  const wrapped = decodeWrappedResult(v);
-  return Result.isSuccess(wrapped) ? wrapped.success.value : v;
-}
