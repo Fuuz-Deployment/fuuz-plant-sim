@@ -43,17 +43,6 @@ export function installUrl(base, src, pkg) {
   return b.replace(/\/*$/, '/') + packageFileName(pkg.package, pkg.packageVersion);
 }
 
-/*
- * every URL the package file may be at, most likely first: the suite keeps a simulator's .fuuz in its folder
- * (sims/apps/<id>/) and the released set in sims/install/packages/, and not every simulator has both
- */
-export function installUrls(base, src, pkg) {
-  const first = installUrl(base, src, pkg);
-  if (!first) { return []; }
-  const alt = src?.dir && /^sims\/apps\/[^/]+$/.test(src.dir) && /\{dir\}/.test(base || DEFAULT_PACKAGE_BASE) ? installUrl(base, { ...src, dir: 'sims/install/packages' }, pkg) : null;
-  return alt && alt !== first ? [first, alt] : [first];
-}
-
 /* the simulator's GitHub repository from package.json, else Fuuz-Deployment/<folder> */
 export function sourceRepo(pkgJson, dir) {
   const r = typeof pkgJson?.repository === 'string' ? pkgJson.repository : pkgJson?.repository?.url;

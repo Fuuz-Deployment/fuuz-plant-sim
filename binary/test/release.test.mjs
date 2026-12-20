@@ -168,18 +168,13 @@ test('setup needs: loopback addresses a simulator binds that this computer lacks
   assert.deepEqual(sourceRepo({ repository: { url: 'https://github.com/Fuuz-Deployment/fuuz-plant-sim', directory: '/sims/apps/x/' } }, '/a'), { owner: 'Fuuz-Deployment', repo: 'fuuz-plant-sim', ref: 'main', dir: 'sims/apps/x' });
 });
 
-test('install URLs: the simulator\'s folder first, then sims/install/packages; the first that answers wins', async () => {
-  const { installUrls } = await import('../src/fuuz.mjs');
+test('install URL: the simulator\'s folder in the repository (repository.directory) only, with its HEAD check', async () => {
   const { fuuzFor } = await import('../src/hub.mjs');
   const src = { owner: 'Fuuz-Deployment', repo: 'fuuz-plant-sim', ref: 'main', dir: 'sims/apps/sap-ecc' }, pkg = { package: 'Plant Sim SAP ECC', packageVersion: '0.4.1' };
-  const [a, b] = installUrls(null, src, pkg);
-  assert.equal(a, 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/main/sims/apps/sap-ecc/Plant%20Sim%20SAP%20ECC%400.4.1.fuuz');
-  assert.equal(b, 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/main/sims/install/packages/Plant%20Sim%20SAP%20ECC%400.4.1.fuuz');
-  assert.equal(installUrls('https://example.com/pk/', src, pkg).length, 1, 'a base of its own: only that');
-  const urls = st => ({ status: u => st[u] });
-  const sim = { fuuz: pkg, source: src };
-  assert.deepEqual([fuuzFor(sim, null, null, null, urls({ [a]: 'missing', [b]: 'ok' })).installUrl, fuuzFor(sim, null, null, null, urls({ [a]: 'missing', [b]: 'ok' })).installUrlState], [b, 'ok']);
-  assert.deepEqual([fuuzFor(sim, null, null, null, urls({ [a]: 'ok', [b]: 'ok' })).installUrl], [a]);
-  assert.equal(fuuzFor(sim, null, null, null, urls({ [a]: 'missing', [b]: 'checking' })).installUrlState, 'checking');
-  assert.equal(fuuzFor(sim, null, null, null, urls({ [a]: 'missing', [b]: 'missing' })).installUrl, a);
+  const a = 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/main/sims/apps/sap-ecc/Plant%20Sim%20SAP%20ECC%400.4.1.fuuz';
+  assert.equal(installUrl(null, src, pkg), a);
+  const seen = [];
+  const f = fuuzFor({ fuuz: pkg, source: src }, null, null, null, { status: u => { seen.push(u); return 'missing'; } });
+  assert.deepEqual([f.installUrl, f.installUrlState, seen], [a, 'missing', [a]], 'no other place is tried');
+  assert.equal(fuuzFor({ fuuz: pkg, source: src }, null, null, null, { status: () => 'ok' }).installUrlState, 'ok');
 });

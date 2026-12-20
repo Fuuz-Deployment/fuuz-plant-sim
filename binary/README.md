@@ -111,8 +111,8 @@ plus **Remove with its data**.
   address this computer does not have (198.18.0.x) shows the command to add it for this OS (as
   `sims/install/README.md`).
 - **Its Fuuz package URL** is `https://raw.githubusercontent.com/<owner>/<repo>/main/<repository.directory>/<package>@<version>.fuuz`
-  (the default base is now `…/{owner}/{repo}/{ref}/{dir}`), and for a simulator in `sims/apps/<id>` also
-  `sims/install/packages/`; each is checked with a HEAD request and the first that answers is shown.
+  (the default base is now `…/{owner}/{repo}/{ref}/{dir}`): the simulator's own folder, `sims/apps/<id>/`, the
+  only place the suite keeps its current `.fuuz`. A HEAD request checks it; the page says when it is not there yet.
 - With a suite checkout (`--suite`), its simulators run from it and the release's are not installed over them.
 
 ### Simulators from a suite checkout

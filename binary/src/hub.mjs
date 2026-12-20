@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, installUrls, sourceRepo, packageState, keyStore, compareVersions, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
+import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, compareVersions, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
 import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, BROKER } from './release.mjs';
 
 const WIN = process.platform === 'win32';
@@ -172,15 +172,11 @@ export function fuuzFor(s, packageBase = null, tenant = null, status = null, url
   const out = {
     package: f.package || null, packageVersion: f.packageVersion || null, dashboardRoute: f.dashboardRoute || null,
     tenant: tenant ? tenant.id : null,
-    dashboardUrl: dashboardUrl(tenant?.host, f.dashboardRoute), installUrl: null,
+    dashboardUrl: dashboardUrl(tenant?.host, f.dashboardRoute), installUrl: installUrl(packageBase || DEFAULT_PACKAGE_BASE, s.source, f),
     packageManagementUrl: packageManagementUrl(tenant?.host), status: { state: 'unknown' }
   };
-  /* the first place that has the file (each checked in the background), else the first place */
-  const cands = installUrls(packageBase || DEFAULT_PACKAGE_BASE, s.source, f);
-  const states = urls ? cands.map(u => urls.status(u)) : [];
-  const hit = states.indexOf('ok');
-  out.installUrl = cands[hit >= 0 ? hit : 0] || null;
-  out.installUrlState = !urls || !cands.length ? null : hit >= 0 ? 'ok' : states.includes('checking') ? 'checking' : states.includes('unknown') ? 'unknown' : 'missing';
+  /* checked in the background (HEAD, cached): ok | missing | checking | unknown */
+  out.installUrlState = urls && out.installUrl ? urls.status(out.installUrl) : null;
   if (f.package && status?.connected) { out.status = packageState(status.packages[f.package] || null, f.packageVersion || null); }
   return out;
 }
