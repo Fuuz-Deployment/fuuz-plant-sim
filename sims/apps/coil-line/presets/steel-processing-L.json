@@ -3,7 +3,7 @@
   "description": "ACME Detroit coil processing (steel-processing L): Size M plus the dust collector DC-01: every machine of the steel-processing profile. 9 machines, 385 OPC UA signals.",
   "device": {
     "name": "plant-sim",
-    "description": "plant-sim steel-processing L: coil processing lines on OPC UA (opc.tcp://plant-sim:4860/UA/PlantSim)",
+    "description": "plant-sim steel-processing L: coil processing lines on OPC UA (opc.tcp://plant-sim:4862/UA/PlantSim)",
     "identity": {
       "manufacturerName": "plant-sim",
       "softwareVersion": "1.0.0",

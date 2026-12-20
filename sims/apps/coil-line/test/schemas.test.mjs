@@ -14,8 +14,8 @@ const settingsErrors = makeValidateSettings(PLANT_ROOT_DEFAULT);
 test('env: defaults, values, and a bad value refused at start', () => {
   const d = decodeEnv({});
   assert.deepEqual(d, {
-    port: 4860, resourcePath: '/UA/PlantSim', altHosts: [], advertised: [], advertiseHost: 'localhost', advertisePort: 4860, advertiseControlPort: 4861,
-    pkiDir: null, controlPort: 4861, uiHost: '0.0.0.0', plantRoot: null, plantStateFile: null, qdbHttp: null, autoMes: false,
+    port: 4862, resourcePath: '/UA/PlantSim', altHosts: [], advertised: [], advertiseHost: 'localhost', advertisePort: 4862, advertiseControlPort: 4863,
+    pkiDir: null, controlPort: 4863, uiHost: '0.0.0.0', plantRoot: null, plantStateFile: null, qdbHttp: null, autoMes: false,
     defaultPlant: null, defaultSize: null, seed: null
   });
   assert.deepEqual(decodeEnv({ PROTOCOL_PORT: '', OPCUA_PATH: '', ADVERTISE_PORT: '', PKI_DIR: '', QDB_HTTP: '', UI_HOST: '' }), d);
@@ -36,7 +36,7 @@ test('env: defaults, values, and a bad value refused at start', () => {
   assert.equal(e.qdbHttp, 'http://questdb:9000');
   assert.equal(e.autoMes, true);
   assert.deepEqual([e.defaultPlant, e.defaultSize, e.seed, e.plantRoot, e.plantStateFile, e.pkiDir], ['steel-processing', 'M', '7', '/plant', '/data/plant.json', 'C:\\sims\\pki']);
-  assert.equal(decodeEnv({ PROTOCOL_PORT: '4860', OPCUA_PORT: '4870' }).port, 4860);
+  assert.equal(decodeEnv({ PROTOCOL_PORT: '4862', OPCUA_PORT: '4870' }).port, 4862);
   assert.equal(decodeEnv({ PROTOCOL_PORT: '4891', ADVERTISE_PORT: '4999' }).advertisePort, 4999);
   assert.equal(decodeEnv({ AUTO_MES: 'true' }).autoMes, false);
   assert.throws(() => decodeEnv({ PROTOCOL_PORT: 'abc' }), /PROTOCOL_PORT must be a TCP port/);
@@ -46,7 +46,7 @@ test('env: defaults, values, and a bad value refused at start', () => {
   assert.throws(() => decodeEnv({ ADVERTISE_HOST: 'a b' }), /ADVERTISE_HOST/);
   assert.throws(() => decodeEnv({ OPCUA_PATH: 'UA/PlantSim' }), /OPCUA_PATH must be a resource path starting with \//);
   assert.throws(() => decodeEnv({ OPCUA_ALT_HOSTS: 'pc1,bad host' }), /OPCUA_ALT_HOSTS/);
-  assert.throws(() => decodeEnv({ OPCUA_ADVERTISED_ENDPOINTS: 'opc.tcp://localhost:4861/UA,not a url' }), /OPCUA_ADVERTISED_ENDPOINTS/);
+  assert.throws(() => decodeEnv({ OPCUA_ADVERTISED_ENDPOINTS: 'opc.tcp://localhost:4863/UA,not a url' }), /OPCUA_ADVERTISED_ENDPOINTS/);
   assert.throws(() => decodeEnv({ CONTROL_PORT: 'maybe' }), /CONTROL_PORT must be a TCP port 0-65535, or off/);
   assert.throws(() => decodeEnv({ QDB_HTTP: 'questdb:9000' }), /QDB_HTTP must be an http/);
   assert.throws(() => decodeEnv({ PROTOCOL_PORT: 'x', OPCUA_PATH: 'y' }), /PROTOCOL_PORT.*; OPCUA_PATH/);
@@ -58,7 +58,7 @@ test('env: CONTROL_PORT off spellings (controlPort() as before)', () => {
     assert.equal(controlPort({ CONTROL_PORT: v }), 0);
     assert.equal(decodeEnv({ CONTROL_PORT: v }).controlPort, 0);
   }
-  assert.equal(controlPort({}), 4861);
+  assert.equal(controlPort({}), 4863);
   assert.equal(controlPort({ CONTROL_PORT: ' 4900 ' }), 4900);
   assert.equal(decodeEnv({ CONTROL_PORT: '0' }).advertiseControlPort, 0);
 });

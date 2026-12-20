@@ -3,7 +3,7 @@
   "description": "ACME Detroit coil processing (steel-processing S): Roll forming lines RF01 / RF02 (RF01 with the roofing HMI interface), cut-to-length line CTL01, slitter SL01. The plant the Fuuz MES (mesIsa95) is wired to. 4 machines, 245 OPC UA signals.",
   "device": {
     "name": "plant-sim",
-    "description": "plant-sim steel-processing S: coil processing lines on OPC UA (opc.tcp://plant-sim:4860/UA/PlantSim)",
+    "description": "plant-sim steel-processing S: coil processing lines on OPC UA (opc.tcp://plant-sim:4862/UA/PlantSim)",
     "identity": {
       "manufacturerName": "plant-sim",
       "softwareVersion": "1.0.0",

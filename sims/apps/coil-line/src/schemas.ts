@@ -6,7 +6,7 @@
  *                    QDB_HTTP, AUTO_MES, DEFAULT_PLANT, DEFAULT_SIZE, SEED (decoded when main() starts; a bad value throws)
  *   settings         settings.plant { type, size, seed? } (makeSettingsErrors: the SDK calls it on every settings change)
  *   tag addresses    address.path (addressErrors: the SDK calls it for every tag)
- *   control API      the JSON bodies of the plant-sim control API's POST routes (port 4861 and /api/plant-sim/* on the UI port)
+ *   control API      the JSON bodies of the plant-sim control API's POST routes (port 4863 and /api/plant-sim/* on the UI port)
  *   command mailbox  the PLC/Cmd/Request envelope {seq, code, type, payload} (machine.ts writeRequest); the payload of each
  *                    command type stays the engine's to check, with its own NACK messages
  *   plant state      the engine resume file (PLANT_STATE_FILE, default <dir of STATE_FILE>/plant.json)
@@ -74,7 +74,7 @@ const decodeEnvResult = Schema.decodeUnknownResult(Env, opts);
 const ENV_KEYS = Object.keys(Env.fields) as Array<keyof typeof Env.fields>;
 
 export interface CoilEnv {
-  /* OPC UA port: PROTOCOL_PORT, else OPCUA_PORT (default 4860) */
+  /* OPC UA port: PROTOCOL_PORT, else OPCUA_PORT (default 4862) */
   port: number;
   /* endpoint resource path (default /UA/PlantSim) */
   resourcePath: string;
@@ -89,7 +89,7 @@ export interface CoilEnv {
   advertiseControlPort: number;
   /* PKI_DIR, or null for <dir of STATE_FILE>/pki */
   pkiDir: string | null;
-  /* the plant-sim control API port (default 4861); 0 = not served */
+  /* the plant-sim control API port (default 4863); 0 = not served */
   controlPort: number;
   /* the control API's bind address (UI_HOST, default 0.0.0.0) */
   uiHost: string;
@@ -105,7 +105,7 @@ export interface CoilEnv {
 
 /* CONTROL_PORT → the port, 0 when off (as controlPort() in main.ts always read it) */
 export function controlPortOf(v: string | undefined): number {
-  const s = String(v ?? '4861').trim().toLowerCase();
+  const s = String(v ?? '4863').trim().toLowerCase();
   return CONTROL_OFF.has(s) ? 0 : +s;
 }
 
@@ -116,7 +116,7 @@ export function decodeEnv(env: Record<string, string | undefined>): CoilEnv {
   const r = decodeEnvResult(picked);
   if (Result.isFailure(r)) { throw new Error(messages(r).join('; ')); }
   const e = r.success;
-  const port = +(e.PROTOCOL_PORT || e.OPCUA_PORT || 4860);
+  const port = +(e.PROTOCOL_PORT || e.OPCUA_PORT || 4862);
   const controlPort = controlPortOf(e.CONTROL_PORT);
   return {
     port,

@@ -134,7 +134,7 @@ test('control API machine side: printer out of labels shows on RF01-TAGPRN/Print
   assert.equal(bad.ok, false);
 });
 
-test('control API: same routes on :4861-style port and under /api/plant-sim on the UI port', async () => {
+test('control API: same routes on :4863-style port and under /api/plant-sim on the UI port', async () => {
   const h = await get(API, '/health');
   assert.equal(h.ok, true);
   assert.deepEqual(h.plant, { type: 'steel-processing', size: 'S', seed: '20261004' });

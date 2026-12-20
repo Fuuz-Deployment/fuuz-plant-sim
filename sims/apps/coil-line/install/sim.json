@@ -5,8 +5,8 @@
   "ui": 7131,
   "ports": [
     7131,
-    4860,
-    4861
+    4862,
+    4863
   ],
   "short": "CoilLine",
   "needs": [],
@@ -18,10 +18,10 @@
     "DEFAULT_SIZE": "S",
     "SEED": "20261004",
     "TIME_FACTOR": "1",
-    "PROTOCOL_PORT": "4860",
-    "CONTROL_PORT": "4861",
+    "PROTOCOL_PORT": "4862",
+    "CONTROL_PORT": "4863",
     "ADVERTISE_HOST": "localhost",
-    "ADVERTISE_PORT": "4860"
+    "ADVERTISE_PORT": "4862"
   },
   "fuuz": {
     "package": "Plant Sim Coil Line",

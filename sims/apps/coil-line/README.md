@@ -5,7 +5,7 @@
 A steel service center: roll-forming, cut-to-length and slitting lines with coils, jobs and shifts.
 
 This is the **Steel coil processing line (OPC UA)** simulator (`coil-line`) of the [Factory Simulation Suite](https://github.com/Fuuz-Deployment/factory-simulation-suite). It runs on
-your own computer in the fuuz-sim app, speaks its native protocol on ports 7131, 4860, 4861, and has its own web page at http://localhost:7131
+your own computer in the fuuz-sim app, speaks its native protocol on ports 7131, 4862, 4863, and has its own web page at http://localhost:7131
 to watch it run and inject faults. Nothing is installed into Fuuz from here: that is Part 2.
 
 ## How the two parts fit

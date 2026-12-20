@@ -3,7 +3,7 @@
   "description": "ACME Detroit coil processing (steel-processing M): Size S plus the blanking press BL01, two air compressors and the main power meter. 8 machines, 366 OPC UA signals.",
   "device": {
     "name": "plant-sim",
-    "description": "plant-sim steel-processing M: coil processing lines on OPC UA (opc.tcp://plant-sim:4860/UA/PlantSim)",
+    "description": "plant-sim steel-processing M: coil processing lines on OPC UA (opc.tcp://plant-sim:4862/UA/PlantSim)",
     "identity": {
       "manufacturerName": "plant-sim",
       "softwareVersion": "1.0.0",

@@ -3,7 +3,7 @@
  * no auth (a simulator on a private compose network). Errors are {error} with 400/404/409.
  *
  * Ported from plant-sim (sim/src/api.mjs). The route table is exported (controlRoutes) so the app
- * serves it twice: on CONTROL_PORT (4861, unchanged paths, plus the SSE /stream) and under the core's
+ * serves it twice: on CONTROL_PORT (4863, unchanged paths, plus the SSE /stream) and under the core's
  * API on the UI port as /api/plant-sim/<path>. `afterWrite` runs after every POST (the bridge pushes
  * the engine's new values to the core tags at once, also while the device is stopped).
  */

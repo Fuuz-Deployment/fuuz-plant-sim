@@ -30,7 +30,7 @@ for (const [size, what] of Object.entries(SIZES)) {
     description: `ACME Detroit coil processing (steel-processing ${size}): ${what} ${plant.counts.machines} machines, ${plant.tags.length} OPC UA signals.`,
     device: {
       name: 'plant-sim',
-      description: `plant-sim steel-processing ${size}: coil processing lines on OPC UA (opc.tcp://plant-sim:4860/UA/PlantSim)`,
+      description: `plant-sim steel-processing ${size}: coil processing lines on OPC UA (opc.tcp://plant-sim:4862/UA/PlantSim)`,
       identity: { manufacturerName: 'plant-sim', softwareVersion: '1.0.0', buildNumber: '1', productUri: 'plant-sim', applicationUri: 'urn:plant-sim' },
       updateMs: 1000,
       timeFactor: 1,

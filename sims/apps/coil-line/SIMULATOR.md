@@ -10,10 +10,10 @@ breaks, failure modes on P-F curves, sensor faults, PLC command and fact mailbox
 
 | | |
 |---|---|
-| Endpoint (from the PC) | `opc.tcp://localhost:4860/UA/PlantSim` |
-| Endpoint (Fuuz gateway, in Docker) | `opc.tcp://host.docker.internal:4860/UA/PlantSim`; the server also answers as `plant-sim` and `coil-line` when a client resolves those names to it |
+| Endpoint (from the PC) | `opc.tcp://localhost:4862/UA/PlantSim` |
+| Endpoint (Fuuz gateway, in Docker) | `opc.tcp://host.docker.internal:4862/UA/PlantSim`; the server also answers as `plant-sim` and `coil-line` when a client resolves those names to it |
 | Config UI + core API | http://localhost:7131 |
-| plant-sim control API | http://localhost:4861 (and `/api/plant-sim/*` on the UI port) |
+| plant-sim control API | http://localhost:4863 (and `/api/plant-sim/*` on the UI port) |
 | Security | None, anonymous |
 | Namespace | ns=1 = `urn:plant-sim`; every node is `ns=1;s=<path from the enterprise>` |
 | Presets | `steel-processing-S` (default, 245 tags), `steel-processing-M` (366), `steel-processing-L` (385) |
@@ -23,7 +23,7 @@ The fuuz-sim app starts it with the environment in [install/sim.json](install/si
 
 ```
 npm ci
-UI_PORT=7131 npm start            # node src/main.ts: UI :7131 (default 8080), OPC UA :4860, control :4861
+UI_PORT=7131 npm start            # node src/main.ts: UI :7131 (default 8080), OPC UA :4862, control :4863
 npm test
 ```
 
@@ -36,7 +36,7 @@ npm test
 | L | M + DC-01 (dust collector) |
 
 Other plant types of the catalogue (`plant/profiles/`: aerospace, food-beverage, metal-fab,
-plastics-molding, steel-mill) run too: `POST /api/plant-sim/plant { type, size, seed }` (or `:4861/plant`).
+plastics-molding, steel-mill) run too: `POST /api/plant-sim/plant { type, size, seed }` (or `:4863/plant`).
 Machines start autonomous; the MES switches the ones it drives with `POST /machines/<code>/mode { mode: "mesDriven" }`.
 
 ## OPC UA address space
@@ -93,22 +93,22 @@ machine modes, mailbox commands, roofing machine-side actions, plant swap, backf
 
 ## plant-sim control API
 
-On `CONTROL_PORT` (4861) with the original paths, and on the UI port under `/api/plant-sim`:
+On `CONTROL_PORT` (4863) with the original paths, and on the UI port under `/api/plant-sim`:
 `GET / | /health | /host | /plant-types | /plant-types/:id/preview | /plant-types/:id/tags | /plant | /state |
 /machines/:code | /tree | /tags (?subscription, ?workunit, ?format=csv) | /events | /facts | /commands |
 /params | /scenarios | /backfill/:jobId`, `POST /plant | /params | /scenarios/inject | /scenarios/clear |
 /sensor-fault | /machines/:code/mode | /machines/:code/command | /machines/:code/roof | /backfill`, and the
-SSE `GET /stream` (port 4861 only). Shapes: `contracts/control-api.md` in the repository root.
+SSE `GET /stream` (port 4863 only). Shapes: `contracts/control-api.md` in the repository root.
 
 ## Environment
 
 | Variable | Default | |
 |---|---|---|
-| `PROTOCOL_PORT` (`OPCUA_PORT`) | 4860 | OPC UA port |
+| `PROTOCOL_PORT` (`OPCUA_PORT`) | 4862 | OPC UA port |
 | `OPCUA_PATH` | /UA/PlantSim | endpoint path |
 | `OPCUA_ALT_HOSTS` | (coil-line, plant-sim, localhost, 127.0.0.1, host.docker.internal, hostname) | extra names in the endpoints / certificate |
 | `OPCUA_ADVERTISED_ENDPOINTS` | | extra endpoint URLs (e.g. behind a port forward) |
-| `CONTROL_PORT` | 4861 | plant-sim control API; `0` / `off` = not served |
+| `CONTROL_PORT` | 4863 | plant-sim control API; `0` / `off` = not served |
 | `DEFAULT_PLANT`, `DEFAULT_SIZE` | steel-processing, S | plant on first boot (a shipped preset when there is one) |
 | `SEED`, `TIME_FACTOR` | 20261004, 1 | first boot (core device seed and time factor) |
 | `QDB_HTTP` | | QuestDB HTTP: live `sim_truth` / `plc_command` and `POST /backfill`; unset = no QuestDB |
@@ -122,8 +122,8 @@ Plus the core's `PRESET`, `STATE_FILE`, `UI_PORT`, `DEVICE_NAME`.
 
 ## Compatibility with plant-sim
 
-- Same endpoint (`plant-sim:4860/UA/PlantSim` through the network alias), namespace URI and index, node
-  ids, browse names, types, descriptions, EU / EURange, access levels; same control API paths on 4861.
+- Same endpoint (`plant-sim:4862/UA/PlantSim` through the network alias), namespace URI and index, node
+  ids, browse names, types, descriptions, EU / EURange, access levels; same control API paths on 4863.
   The Fuuz device `plantSimOpcua`, the MES command dispatch (`PLC/Cmd/Request`, `MesWatchdog`), the
   collector (`/plant`, `/tags`, rings) and the console need no change.
 - Differences: `ApplicationName` / `ProductName` follow the device name (preset: `plant-sim`); the
@@ -135,7 +135,7 @@ Plus the core's `PRESET`, `STATE_FILE`, `UI_PORT`, `DEVICE_NAME`.
 
 | | |
 |---|---|
-| `src/main.ts` | startSim, the OPC UA server, the control API on 4861 |
+| `src/main.ts` | startSim, the OPC UA server, the control API on 4863 |
 | `src/schemas.ts` | Effect Schemas: env, settings.plant, tag addresses, control API bodies, the command envelope, the plant state file |
 | `src/bridge.ts` | engine ↔ core: device model, publishing, writes, plant selection |
 | `src/tags.ts` | engine tags → core tags; plant-sim's node descriptions |
