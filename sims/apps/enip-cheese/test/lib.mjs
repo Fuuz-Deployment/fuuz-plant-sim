@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 

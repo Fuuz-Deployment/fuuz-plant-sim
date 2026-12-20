@@ -1,7 +1,7 @@
 # enip-cheese acceptance
 
 Run against the simulator on the host (the fuuz-sim app: 198.18.0.92:44818, UI http://localhost:7092)
-or `node src/main.mjs`. Tick each line; note the client
+or `node src/main.ts`. Tick each line; note the client
 version and anything that differs. The protocol checks of [enip-logix](../enip-logix/ACCEPTANCE.md)
 apply unchanged (same server); this list covers the plant.
 

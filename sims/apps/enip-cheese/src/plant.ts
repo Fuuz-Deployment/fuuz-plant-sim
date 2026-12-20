@@ -1,5 +1,5 @@
 /*
- * plant.mjs — the cheese plant's controller program (the "logic" in CHEESE_PLANT).
+ * plant.ts — the cheese plant's controller program (the "logic" in CHEESE_PLANT).
  *
  * The core has one device-level state model; a cheese plant needs a state machine per unit, so
  * this runtime lives in the app (like opcua-food-plant/src/packml.mjs). It advances on the core's
@@ -21,37 +21,102 @@
  * Numbers and where they come from: ../PROTOCOL.md §2.
  */
 
-export const VAT_PHASES = ['Idle', 'Filling', 'Ripening', 'Setting', 'Cutting', 'Cooking', 'Stirring', 'Draining', 'CIP', 'Held'];
-export const BAY_STATES = ['Idle', 'Sampling', 'Unloading', 'Rinse', 'Rejected', 'Waiting'];
-export const HTST_STATES = ['Stopped', 'Startup', 'Forward flow', 'Diverted', 'Standby', 'CIP'];
-export const CHED_STATES = ['Empty', 'Cheddaring', 'Milling', 'Faulted'];
-export const MOZZ_STATES = ['Empty', 'Acidifying', 'Stretching', 'Faulted'];
-export const PKG_STATES = ['Stopped', 'Running', 'Starved', 'Faulted'];
+import type { Alarm, Rng, Sim, Value, ValueChange } from '@fuuz-sims/sdk';
+import { DEFAULTS, cheeseConfigOf, decodeVatNumber } from './schemas.ts';
+import type { CheeseConfig, Recipe } from './schemas.ts';
 
-export const DEFAULTS = {
-  recipes: {
-    'CHEDDAR-MILD': { prefix: 'CH', product: 'cheddar', fillL: 18000, setTemp: 31.0, cookTemp: 38.5, ripenMin: 45, setMin: 30, cutMin: 15, cookMin: 35, stirMin: 35, drainMin: 15, cipMin: 15,
-      milkpH: 6.65, ripenpH: 6.58, cutpH: 6.50, drainpH: 6.20, millpH: 5.40, yieldPct: 10.2, rennetLper1000: 0.20, starterPct: 1.0 },
-    'MOZZ-LMPS': { prefix: 'MZ', product: 'mozzarella', fillL: 18000, setTemp: 33.0, cookTemp: 41.0, ripenMin: 30, setMin: 25, cutMin: 10, cookMin: 25, stirMin: 30, drainMin: 15, cipMin: 15,
-      milkpH: 6.65, ripenpH: 6.55, cutpH: 6.45, drainpH: 6.05, stretchpH: 5.25, yieldPct: 10.8, rennetLper1000: 0.18, starterPct: 1.2 }
-  },
-  vatRecipes: ['CHEDDAR-MILD', 'CHEDDAR-MILD', 'CHEDDAR-MILD', 'CHEDDAR-MILD', 'CHEDDAR-MILD', 'MOZZ-LMPS'],
-  tankerIntervalMin: 50, tankerVolumeL: { min: 21000, max: 24500 }, unloadLpm: 800, sampleMin: 8, rinseMin: 6, siloCapacityL: 120000,
-  holdTubeL: 202.5, htstCipAfterH: 16, htstCipMin: 45,
-  cheddaringTauS: 5000, millCapacityKgph: 4500, blockKg: 18.3, packIdealBpm: 4, shipBlocksPerH: 250,
-  equipmentFaults: true,
-  faultMtbfH: { VAT_AGITATOR: 300, CHED_MILL_JAM: 120, PKG_SEAL_FAULT: 60, BLOCKFORMER_VAC: 200, RCV_PUMP_FAULT: 250, STRETCHER_FAULT: 200 }
-};
+/* the plant program's settings and their defaults live in schemas.ts (validateSettings checks them there) */
+export { DEFAULTS };
+
+export const VAT_PHASES = ['Idle', 'Filling', 'Ripening', 'Setting', 'Cutting', 'Cooking', 'Stirring', 'Draining', 'CIP', 'Held'] as const;
+export const BAY_STATES = ['Idle', 'Sampling', 'Unloading', 'Rinse', 'Rejected', 'Waiting'] as const;
+export const HTST_STATES = ['Stopped', 'Startup', 'Forward flow', 'Diverted', 'Standby', 'CIP'] as const;
+export const CHED_STATES = ['Empty', 'Cheddaring', 'Milling', 'Faulted'] as const;
+export const MOZZ_STATES = ['Empty', 'Acidifying', 'Stretching', 'Faulted'] as const;
+export const PKG_STATES = ['Stopped', 'Running', 'Starved', 'Faulted'] as const;
+type VatPhase = typeof VAT_PHASES[number];
+type BayState = typeof BAY_STATES[number];
+type HtstState = typeof HTST_STATES[number];
+type ChedState = typeof CHED_STATES[number];
+type MozzState = typeof MOZZ_STATES[number];
+type PkgState = typeof PKG_STATES[number];
+
+/* ── the plant's units ── */
+interface Bay { state: BayState; since: number; tanker: string; target: number; recv: number; temp: number; abx: number; flow: number; silo: number }
+interface Silo { vol: number; temp: number }
+interface Htst {
+  state: HtstState; since: number; hold: number; hw: number; flow: number; diverts: number; past: number; runH: number;
+  /* the vat being filled (1-based, 0 = none) */
+  dest: number; cipReq: boolean; dp: number; coolOut: number; regenOut: number; rawIn: number;
+  /* litres sent forward this step */
+  delivered?: number;
+}
+interface Vat {
+  phase: VatPhase; since: number; heldFrom: VatPhase | null; heldSince?: number; batch: string; recipe: string; vol: number; temp: number; sp: number;
+  pH: number; rpm: number; firm: number; count: number; yieldPct: number; lotKg: number; lotMilkKg?: number; milkL: number; slowAlarm: boolean;
+}
+/* pH: set by the cheddaring / mozzarella step from the lot's age (absent until its first step) */
+interface Lot { id: string; kg: number; age: number; ph0: number; pH?: number }
+interface Ched { lots: Lot[]; accKg: number; saltUsed: number; blocks: number; blockW: number; rate: number; millpH: number; state: ChedState }
+interface Mozz { lots: Lot[]; state: MozzState; water: number; exit: number; loafAcc: number; loafRate: number; pH: number; lastLot: string }
+interface Brine { salt: number; temp: number; level: number; pH: number; dosing: boolean; queue: Array<{ n: number; outAt: number }>; out: number; chiller?: boolean }
+interface Room { inv: number; age: number; temp: number; rh: number; co2: number; cap: number; refrig?: boolean }
+interface Pkg {
+  state: PkgState; buffer: number; acc: number; rate: number; good: number; rejW: number; rejM: number; total: number; cases: number; lastW: number;
+  seal: number; consec: number; plannedS: number; runS: number; sTotal: number; sGood: number; A?: number; P?: number; Q?: number; OEE?: number;
+}
+interface Day { loads: number[]; rejects: number[]; received: number; milkToVats: number; cheese: number; whey: number; batches: number; milkKg: number }
 
 const WHEY_CAP_L = 200000;
 const MILK_DENSITY = 1.032;
 const STEP_S = 2;                       /* simulated seconds per integration step */
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const lag = (x, target, dt, tau) => x + (target - x) * (1 - Math.exp(-dt / Math.max(0.001, tau)));
-const r1 = x => Math.round(x * 10) / 10, r2 = x => Math.round(x * 100) / 100, r3 = x => Math.round(x * 1000) / 1000;
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+const lag = (x: number, target: number, dt: number, tau: number) => x + (target - x) * (1 - Math.exp(-dt / Math.max(0.001, tau)));
+const r1 = (x: number) => Math.round(x * 10) / 10, r2 = (x: number) => Math.round(x * 100) / 100, r3 = (x: number) => Math.round(x * 1000) / 1000;
 
 export class CheesePlant {
-  constructor(sim, { tickMs = 250 } = {}) {
+  sim: Sim;
+  tickMs: number;
+  rng: Rng;
+  lastWritten: Map<string, Value>;
+  epochMs: number;
+  timer: NodeJS.Timeout | null;
+  onValues: (batch: ValueChange[]) => void;
+  onReload: (e: { op?: string } | null | undefined) => void;
+  /* set by init() */
+  t!: number;
+  dayKey!: string;
+  shift!: number;
+  seq!: { batch: number; tanker: number };
+  day!: Day;
+  fillsEnabled!: boolean;
+  holdReq!: Set<number>;
+  autoFaults!: Map<string, number>;
+  cw3xUntil!: number | null;
+  lastMetalT!: number;
+  waiting!: number;
+  nextArrival!: number;
+  bays!: Bay[];
+  silos!: Silo[];
+  htst!: Htst;
+  vats!: Vat[];
+  whey!: number;
+  yieldLast!: number;
+  yieldAvgSum!: number;
+  ched!: Ched;
+  mozz!: Mozz;
+  brine!: Brine;
+  rooms!: Room[];
+  shipAcc!: number;
+  pkg!: Pkg;
+  /* set as the plant runs */
+  active!: Set<string>;
+  lastSimT: number | undefined;
+  estop!: boolean;
+  activity!: number;
+  feed: number | undefined;
+
+  constructor(sim: Sim, { tickMs = 250 }: { tickMs?: number } = {}) {
     this.sim = sim;
     this.tickMs = tickMs;
     this.rng = sim.rng.fork('cheese-plant');
@@ -73,12 +138,9 @@ export class CheesePlant {
     this.publish();
   }
 
-  get cfg() {
-    const c = this.sim.cfg.settings?.cheese || {};
-    return { ...DEFAULTS, ...c, recipes: { ...DEFAULTS.recipes, ...(c.recipes || {}) }, faultMtbfH: { ...DEFAULTS.faultMtbfH, ...(c.faultMtbfH || {}) } };
-  }
+  get cfg(): CheeseConfig { return cheeseConfigOf(this.sim.cfg.settings); }
 
-  recipeOf(i) { const c = this.cfg; const name = c.vatRecipes[i] || 'CHEDDAR-MILD'; return { name, ...(c.recipes[name] || DEFAULTS.recipes['CHEDDAR-MILD']) }; }
+  recipeOf(i: number): Recipe & { name: string } { const c = this.cfg; const name = c.vatRecipes[i] || 'CHEDDAR-MILD'; return { name, ...(c.recipes[name] || DEFAULTS.recipes['CHEDDAR-MILD']) }; }
 
   /* ── initial plant: mid-shift, vats staggered through the make ── */
   init() {
@@ -95,30 +157,30 @@ export class CheesePlant {
     this.lastMetalT = -1e9;
     this.waiting = 0;
     this.nextArrival = this.t + rng.exp(this.cfg.tankerIntervalMin * 60) * 0.3;
-    this.bays = [0, 1].map(() => ({ state: 'Idle', since: 0, tanker: '', target: 0, recv: 0, temp: 4.0, abx: 0, flow: 0, silo: -1 }));
+    this.bays = [0, 1].map((): Bay => ({ state: 'Idle', since: 0, tanker: '', target: 0, recv: 0, temp: 4.0, abx: 0, flow: 0, silo: -1 }));
     const cap = this.cfg.siloCapacityL;
     this.silos = [0.6, 0.45, 0.74, 0.26].map((f, i) => ({ vol: cap * f, temp: 3.6 + 0.15 * i }));
     this.htst = { state: 'Standby', since: 0, hold: 73.0, hw: 75.0, flow: 0, diverts: 0, past: 0, runH: 3.2, dest: 0, cipReq: false, dp: 35, coolOut: 31, regenOut: 65, rawIn: 3.8 };
-    this.vats = this.cfg.vatRecipes.map(() => ({ phase: 'Idle', since: 0, heldFrom: null, batch: '', recipe: '', vol: 0, temp: 20, sp: 0, pH: 7.0, rpm: 0, firm: 0, count: 0, yieldPct: 0, lotKg: 0, milkL: 0, slowAlarm: false }));
-    const start = [['Stirring', 1200], ['Cooking', 900], ['Cutting', 300], ['Setting', 900], ['Ripening', 1500], ['Idle', 0]];
+    this.vats = this.cfg.vatRecipes.map((): Vat => ({ phase: 'Idle', since: 0, heldFrom: null, batch: '', recipe: '', vol: 0, temp: 20, sp: 0, pH: 7.0, rpm: 0, firm: 0, count: 0, yieldPct: 0, lotKg: 0, milkL: 0, slowAlarm: false }));
+    const start: Array<[VatPhase, number]> = [['Stirring', 1200], ['Cooking', 900], ['Cutting', 300], ['Setting', 900], ['Ripening', 1500], ['Idle', 0]];
     this.vats.forEach((v, i) => { const [ph, el] = start[i] || ['Idle', 0]; if (ph !== 'Idle') { this.seedVat(i, ph, el); } });
     this.whey = 0.35 * WHEY_CAP_L;
     this.yieldLast = 10.18; this.yieldAvgSum = 0;
     this.ched = { lots: [{ id: this.batchId('CH', 0, -2), kg: 1860, age: 5600, ph0: 6.2 }, { id: this.batchId('CH', 1, -1), kg: 1875, age: 2200, ph0: 6.2 }], accKg: 0, saltUsed: 0, blocks: 0, blockW: 18.3, rate: 0, millpH: 5.45, state: 'Cheddaring' };
     this.mozz = { lots: [], state: 'Empty', water: 72, exit: 25, loafAcc: 0, loafRate: 0, pH: 0, lastLot: '' };
     this.brine = { salt: 21.0, temp: 10.0, level: 82, pH: 5.15, dosing: false, queue: [1, 2, 3, 4, 5, 6, 7].map(h => ({ n: 230, outAt: this.t + h * 3600 - 1800 })), out: 0 };
-    this.rooms = [[14200, 9.0], [22800, 64.0], [18500, 182.0]].map(([inv, age], i) => ({ inv, age, temp: i === 2 ? 10.0 : 8.0, rh: 86, co2: 1100, cap: 26000 }));
+    this.rooms = ([[14200, 9.0], [22800, 64.0], [18500, 182.0]] as const).map(([inv, age], i): Room => ({ inv, age, temp: i === 2 ? 10.0 : 8.0, rh: 86, co2: 1100, cap: 26000 }));
     this.shipAcc = 0;
     this.pkg = { state: 'Starved', buffer: 12, acc: 0, rate: 0, good: 0, rejW: 0, rejM: 0, total: 0, cases: 0, lastW: 18.26, seal: 165, consec: 0,
       plannedS: 1800, runS: 1400, sTotal: 128, sGood: 127 };
   }
 
-  seedVat(i, phase, elapsed) {
+  seedVat(i: number, phase: VatPhase, elapsed: number) {
     const r = this.recipeOf(i);
-    const v = this.vats[i];
+    const v = this.vats[i]!;
     v.phase = phase; v.since = elapsed; v.recipe = r.name; v.vol = r.fillL; v.milkL = r.fillL; v.count = 1;
     v.batch = this.batchId(r.prefix, i, 0);
-    const pHs = { Ripening: r.milkpH - (r.milkpH - r.ripenpH) * elapsed / (r.ripenMin * 60), Setting: r.ripenpH - 0.04, Cutting: r.cutpH + 0.01, Cooking: r.cutpH - 0.08, Stirring: r.drainpH + 0.07 };
+    const pHs: Partial<Record<VatPhase, number>> = { Ripening: r.milkpH - (r.milkpH - r.ripenpH) * elapsed / (r.ripenMin * 60), Setting: r.ripenpH - 0.04, Cutting: r.cutpH + 0.01, Cooking: r.cutpH - 0.08, Stirring: r.drainpH + 0.07 };
     v.pH = pHs[phase] ?? r.milkpH;
     v.temp = phase === 'Stirring' ? r.cookTemp : (phase === 'Cooking' ? r.setTemp + (r.cookTemp - r.setTemp) * 0.4 : r.setTemp);
     v.sp = v.temp;
@@ -130,18 +192,18 @@ export class CheesePlant {
   dateKey(t = this.t) { return this.dateOf(t).toISOString().slice(0, 10); }
   yymmdd() { return this.dateKey().slice(2).replace(/-/g, ''); }
   shiftOf(t = this.t) { const h = this.dateOf(t).getUTCHours(); return h >= 6 && h < 14 ? 1 : (h >= 14 && h < 22 ? 2 : 3); }
-  batchId(prefix, vatIndex, offset = 0) { this.seq.batch += 1; return `${prefix}-${this.yymmdd()}-V${vatIndex + 1}-${String(Math.max(1, this.seq.batch + offset)).padStart(2, '0')}`; }
+  batchId(prefix: string, vatIndex: number, offset = 0) { this.seq.batch += 1; return `${prefix}-${this.yymmdd()}-V${vatIndex + 1}-${String(Math.max(1, this.seq.batch + offset)).padStart(2, '0')}`; }
 
   /* ── alarms ── */
   refreshActive() { this.active = new Set(this.sim.alarms.list().filter(a => a.kind === 'catalog' && a.active).map(a => a.id)); }
-  on(id) { return this.active.has(id); }
-  raise(id) { if (!this.active.has(id) && this.sim.cfg.alarms.some(a => a.id === id)) { try { this.sim.raiseAlarm(id); this.active.add(id); } catch { /* removed from catalog */ } } }
-  clear(id) { if (this.active.has(id)) { this.sim.clearAlarm(id); this.active.delete(id); } }
-  knob(id, d) { const v = this.sim.get(id); return v ? v.value : d; }
-  sp(id, d) { const v = this.sim.get(id); return v && Number.isFinite(+v.value) ? +v.value : d; }
+  on(id: string) { return this.active.has(id); }
+  raise(id: string) { if (!this.active.has(id) && this.sim.cfg.alarms.some(a => a.id === id)) { try { this.sim.raiseAlarm(id); this.active.add(id); } catch { /* removed from catalog */ } } }
+  clear(id: string) { if (this.active.has(id)) { this.sim.clearAlarm(id); this.active.delete(id); } }
+  knob(id: string, d: Value): Value { const v = this.sim.get(id); return v ? v.value : d; }
+  sp(id: string, d: number): number { const v = this.sim.get(id); return v && Number.isFinite(+v.value) ? +v.value : d; }
 
   /* ── HMI commands ── */
-  command(id, value, source) {
+  command(id: string, value: Value, source: string) {
     const s = this.sim;
     this.refreshActive();
     let reset = true;
@@ -152,13 +214,13 @@ export class CheesePlant {
       case 'HMI_HTST_CIP': this.htst.cipReq = true; break;
       case 'HMI_FaultReset':
         for (const a of s.alarms.list()) {
-          if (a.kind === 'catalog' && a.active && !['safety', 'majorFault', 'minorFault', 'foodSafety'].includes(a.category) && !this.processAsserted(a.id)) { s.clearAlarm(a.id); this.autoFaults.delete(a.id); }
+          if (a.kind === 'catalog' && a.active && !['safety', 'majorFault', 'minorFault', 'foodSafety'].includes(a.category as string) && !this.processAsserted(a.id)) { s.clearAlarm(a.id); this.autoFaults.delete(a.id); }
         }
         this.cw3xUntil = null; this.pkg.consec = 0;
         s.ackAllAlarms();
         break;
-      case 'HMI_VatHold': if (+value >= 1 && +value <= this.vats.length) { this.holdReq.add(+value - 1); } break;
-      case 'HMI_VatResume': if (+value >= 1 && +value <= this.vats.length) { this.holdReq.delete(+value - 1); } break;
+      case 'HMI_VatHold': { const vat = decodeVatNumber(value, this.vats.length); if (vat.ok) { this.holdReq.add(vat.value); } break; }
+      case 'HMI_VatResume': { const vat = decodeVatNumber(value, this.vats.length); if (vat.ok) { this.holdReq.delete(vat.value); } break; }
       default: reset = false;
     }
     if (!reset) { return; }
@@ -167,7 +229,7 @@ export class CheesePlant {
   }
 
   /* conditions the logic itself keeps asserting (a reset cannot clear them) */
-  processAsserted(id) {
+  processAsserted(id: string) {
     if (id === 'SILO_LOW') { return this.silos.every(x => x.vol < 2000); }
     if (id === 'VAT_SLOW_ACID') { return this.vats.some(v => v.slowAlarm); }
     if (id === 'PKG_METAL_REJECT') { return !!this.knob('SIM_MetalContam', false); }
@@ -175,8 +237,8 @@ export class CheesePlant {
   }
 
   /* ── clock ── */
-  start() { this.lastSimT = this.sim.simT; this.timer = setInterval(() => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'cheese plant logic: ' + e.message }); } }, this.tickMs); return this; }
-  stop() { clearInterval(this.timer); this.timer = null; this.sim.off('values', this.onValues); this.sim.off('structure', this.onReload); }
+  start() { this.lastSimT = this.sim.simT; this.timer = setInterval(() => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'cheese plant logic: ' + (e as Error).message }); } }, this.tickMs); return this; }
+  stop() { clearInterval(this.timer ?? undefined); this.timer = null; this.sim.off('values', this.onValues); this.sim.off('structure', this.onReload); }
 
   tick() {
     const now = this.sim.simT;
@@ -189,7 +251,7 @@ export class CheesePlant {
     this.publish();
   }
 
-  step(dt) {
+  step(dt: number) {
     this.t += dt;
     const dk = this.dateKey();
     if (dk !== this.dayKey) { this.dayKey = dk; this.day = { loads: [0, 0], rejects: [0, 0], received: 0, milkToVats: 0, cheese: 0, whey: 0, batches: 0, milkKg: 0 }; this.seq.batch = 0; this.seq.tanker = 0; }
@@ -211,7 +273,7 @@ export class CheesePlant {
   }
 
   /* ── random equipment faults (MTBF), auto-repaired ── */
-  equipmentFaults(dt) {
+  equipmentFaults(dt: number) {
     const c = this.cfg;
     for (const [id, at] of [...this.autoFaults]) { if (this.t >= at) { this.autoFaults.delete(id); this.clear(id); } }
     if (!c.equipmentFaults) { return; }
@@ -227,13 +289,13 @@ export class CheesePlant {
   }
 
   /* ── milk reception: tankers, beta-lactam test, unloading into silos ── */
-  reception(dt) {
+  reception(dt: number) {
     const c = this.cfg, rng = this.rng;
     if (this.t >= this.nextArrival) { this.waiting = Math.min(this.waiting + 1, 9); this.nextArrival = this.t + rng.exp(c.tankerIntervalMin * 60); }
     const cap = c.siloCapacityL;
     this.bays.forEach((b, i) => {
       b.since += dt;
-      const go = s => { b.state = s; b.since = 0; };
+      const go = (s: BayState) => { b.state = s; b.since = 0; };
       switch (b.state) {
         case 'Idle':
           b.flow = 0;
@@ -250,24 +312,24 @@ export class CheesePlant {
           if (b.since >= c.sampleMin * 60) {
             const forced = !!this.knob('SIM_NextLoadPositive', false);
             if (forced) { try { this.sim.write('SIM_NextLoadPositive', false, 'model'); } catch { /* */ } }
-            if (forced || rng.chance(0.003)) { b.abx = 2; this.day.rejects[i] += 1; this.raise('RCV_ANTIBIOTIC_POS'); go('Rejected'); }
-            else if (b.temp > 10) { b.abx = 1; this.day.rejects[i] += 1; go('Rejected'); }
+            if (forced || rng.chance(0.003)) { b.abx = 2; this.day.rejects[i]! += 1; this.raise('RCV_ANTIBIOTIC_POS'); go('Rejected'); }
+            else if (b.temp > 10) { b.abx = 1; this.day.rejects[i]! += 1; go('Rejected'); }
             else { b.abx = 1; go('Unloading'); }
           }
           break;
         case 'Waiting':
         case 'Unloading': {
           const feed = this.feedSilo();
-          const cand = this.silos.map((s, k) => ({ s, k })).filter(x => x.s.vol < cap * 0.97).sort((a, z) => (a.k === feed) - (z.k === feed) || a.s.vol - z.s.vol);
+          const cand = this.silos.map((s, k) => ({ s, k })).filter(x => x.s.vol < cap * 0.97).sort((a, z) => Number(a.k === feed) - Number(z.k === feed) || a.s.vol - z.s.vol);
           if (!cand.length) { b.flow = 0; b.silo = -1; if (b.state !== 'Waiting') { go('Waiting'); } break; }
           if (b.state === 'Waiting') { go('Unloading'); }
-          if (b.silo < 0 || this.silos[b.silo].vol >= cap * 0.97) { b.silo = cand[0].k; }
+          if (b.silo < 0 || this.silos[b.silo]!.vol >= cap * 0.97) { b.silo = cand[0]!.k; }
           const pumpOk = !(i === 0 && this.on('RCV_PUMP_FAULT'));
           b.flow = pumpOk ? lag(b.flow, c.unloadLpm * (1 + 0.02 * rng.normal()), dt, 15) : 0;
-          const s = this.silos[b.silo];
+          const s = this.silos[b.silo]!;
           const dv = Math.min(b.flow * dt / 60, b.target - b.recv, cap - s.vol);
           if (dv > 0) { s.temp = (s.temp * s.vol + b.temp * dv) / (s.vol + dv); s.vol += dv; b.recv += dv; }
-          if (b.recv >= b.target - 0.5) { this.day.loads[i] += 1; this.day.received += b.recv; b.flow = 0; b.silo = -1; go('Rinse'); }
+          if (b.recv >= b.target - 0.5) { this.day.loads[i]! += 1; this.day.received += b.recv; b.flow = 0; b.silo = -1; go('Rinse'); }
           break;
         }
         case 'Rinse': if (b.since >= c.rinseMin * 60) { go('Idle'); } break;
@@ -284,9 +346,9 @@ export class CheesePlant {
     const recv = new Set(this.bays.filter(b => b.state === 'Unloading').map(b => b.silo));
     const ok = this.silos.map((s, k) => ({ s, k })).filter(x => x.s.vol > 2000);
     if (!ok.length) { return -1; }
-    ok.sort((a, z) => (recv.has(a.k) - recv.has(z.k)) || z.s.vol - a.s.vol);
-    if (this.feed !== undefined && this.feed >= 0 && this.silos[this.feed].vol > 2000) { return this.feed; }
-    return ok[0].k;
+    ok.sort((a, z) => (Number(recv.has(a.k)) - Number(recv.has(z.k))) || z.s.vol - a.s.vol);
+    if (this.feed !== undefined && this.feed >= 0 && this.silos[this.feed]!.vol > 2000) { return this.feed; }
+    return ok[0]!.k;
   }
 
   /* ── vat scheduler: one vat fills at a time from the HTST ── */
@@ -295,19 +357,19 @@ export class CheesePlant {
     if (h.dest || !this.fillsEnabled || this.estop || h.state === 'CIP' || h.state === 'Stopped' || h.cipReq || h.runH >= this.cfg.htstCipAfterH) { return; }
     if (this.feedSilo() < 0) { return; }
     let best = -1;
-    this.vats.forEach((v, i) => { if (v.phase === 'Idle' && !this.holdReq.has(i) && !this.on(`VAT${i + 1}_AGITATOR`) && (best < 0 || v.since > this.vats[best].since)) { best = i; } });
+    this.vats.forEach((v, i) => { if (v.phase === 'Idle' && !this.holdReq.has(i) && !this.on(`VAT${i + 1}_AGITATOR`) && (best < 0 || v.since > this.vats[best]!.since)) { best = i; } });
     if (best < 0) { return; }
-    const v = this.vats[best], r = this.recipeOf(best);
+    const v = this.vats[best]!, r = this.recipeOf(best);
     v.phase = 'Filling'; v.since = 0; v.recipe = r.name; v.batch = this.batchId(r.prefix, best); v.vol = 0; v.milkL = 0; v.count += 1; v.pH = r.milkpH; v.firm = 0; v.slowAlarm = false;
     h.dest = best + 1;
     this.sim.log.add({ dir: 'info', summary: `CHEESE_PLANT: Vat ${best + 1} filling, batch ${v.batch} (${r.name})` });
   }
 
   /* ── HTST pasteurizer ── */
-  pasteurizer(dt) {
+  pasteurizer(dt: number) {
     const c = this.cfg, h = this.htst, rng = this.rng;
     h.since += dt;
-    const go = s => { if (h.state !== s) { h.state = s; h.since = 0; } };
+    const go = (s: HtstState) => { if (h.state !== s) { h.state = s; h.since = 0; } };
     const cutIn = 72.0;
     const holdSP = this.sp('HTST_HoldTempSP', 73.0);
     const flowSP = clamp(this.sp('HTST_FlowSP', 45000), 0, 45000);
@@ -348,7 +410,7 @@ export class CheesePlant {
     h.flow = lag(h.flow, running ? flowSP : (h.state === 'CIP' ? 30000 : 0), dt, 10);
     if (h.flow < 50) { h.flow = 0; }
     h.dp = lag(h.dp, h.state === 'Stopped' ? 0 : (booster ? 6 : (running ? 35 : 30) + 1.5 * rng.normal()), dt, 8);
-    h.rawIn = feed >= 0 ? this.silos[feed].temp : h.rawIn;
+    h.rawIn = feed >= 0 ? this.silos[feed]!.temp : h.rawIn;
     h.regenOut = running ? h.rawIn + 0.9 * (h.hold - h.rawIn) : lag(h.regenOut, h.hold - 5, dt, 120);
     const setT = dest ? this.recipeOf(h.dest - 1).setTemp : 31;
     h.coolOut = lag(h.coolOut, running ? setT : 25, dt, 30);
@@ -361,29 +423,30 @@ export class CheesePlant {
     /* forward flow: raw silo → vat */
     h.delivered = 0;
     if (h.state === 'Forward flow' && dest && feed >= 0) {
-      const s = this.silos[feed];
+      const s = this.silos[feed]!;
       const dv = Math.min(h.flow * dt / 3600, s.vol, this.recipeOf(h.dest - 1).fillL - dest.vol);
       s.vol -= dv; h.past += dv; h.delivered = dv;
     }
   }
 
   /* ── cheese vats: one batch state machine each ── */
-  vatsStep(dt) {
+  vatsStep(dt: number) {
     const h = this.htst;
     let slowAny = false;
     this.vats.forEach((v, i) => {
       const r = this.recipeOf(i);
-      const S = k => r[k] * 60;
+      const S = (k: 'ripenMin' | 'setMin' | 'cutMin' | 'cookMin' | 'stirMin' | 'drainMin' | 'cipMin') => r[k] * 60;
       const holdNow = this.estop || this.on(`VAT${i + 1}_AGITATOR`) || this.holdReq.has(i);
       if (holdNow && !['Idle', 'CIP', 'Held'].includes(v.phase)) { v.heldFrom = v.phase; v.heldSince = v.since; v.phase = 'Held'; v.since = 0; }
       if (!holdNow && v.phase === 'Held') { v.phase = v.heldFrom || 'Idle'; v.since = v.heldSince || 0; v.heldFrom = null; }
       v.since += dt;
       const phase = v.phase === 'Held' ? v.heldFrom : v.phase;
-      const go = p => { v.phase = p; v.since = 0; };
+      const go = (p: VatPhase) => { v.phase = p; v.since = 0; };
 
       /* acid development: a nominal rate per make stage, scaled by culture activity, floored */
-      const stage = { Ripening: [r.milkpH, r.ripenpH, S('ripenMin')], Setting: [r.ripenpH, r.cutpH, S('setMin') + S('cutMin')], Cutting: [r.ripenpH, r.cutpH, S('setMin') + S('cutMin')],
-        Cooking: [r.cutpH, r.drainpH, S('cookMin') + S('stirMin')], Stirring: [r.cutpH, r.drainpH, S('cookMin') + S('stirMin')], Draining: [r.cutpH, r.drainpH, S('cookMin') + S('stirMin')] }[phase];
+      const stages: Partial<Record<VatPhase, [number, number, number]>> = { Ripening: [r.milkpH, r.ripenpH, S('ripenMin')], Setting: [r.ripenpH, r.cutpH, S('setMin') + S('cutMin')], Cutting: [r.ripenpH, r.cutpH, S('setMin') + S('cutMin')],
+        Cooking: [r.cutpH, r.drainpH, S('cookMin') + S('stirMin')], Stirring: [r.cutpH, r.drainpH, S('cookMin') + S('stirMin')], Draining: [r.cutpH, r.drainpH, S('cookMin') + S('stirMin')] };
+      const stage = phase ? stages[phase] : undefined;
       if (stage) {
         const [from, to, dur] = stage;
         const floor = phase === 'Stirring' || phase === 'Draining' ? to - 0.08 : to;
@@ -448,7 +511,7 @@ export class CheesePlant {
           this.day.whey += drop * wheyFrac;
           if (v.since >= S('drainMin') || v.vol <= 0.5) {
             v.vol = 0;
-            const lot = { id: v.batch, kg: v.lotKg, age: 0, ph0: v.pH };
+            const lot: Lot = { id: v.batch, kg: v.lotKg, age: 0, ph0: v.pH };
             if (r.product === 'mozzarella') { this.mozz.lots.push(lot); } else { this.ched.lots.push(lot); }
             this.yieldLast = v.yieldPct;
             this.day.cheese += v.lotKg; this.day.milkKg += v.lotMilkKg || 0; this.day.batches += 1;
@@ -467,17 +530,17 @@ export class CheesePlant {
   }
 
   /* ── cheddaring belt, mill, salting, block former ── */
-  cheddaring(dt) {
+  cheddaring(dt: number) {
     const c = this.cfg, ch = this.ched, rng = this.rng;
     const tau = c.cheddaringTauS;
     const millpH = this.recipeOf(0).millpH ?? 5.40;
     for (const l of ch.lots) { l.age += dt; l.pH = 5.15 + (l.ph0 - 5.15) * Math.exp(-l.age * this.activity / tau); }
     const front = ch.lots[0];
-    if (front) { ch.millpH = front.pH; }
+    if (front) { ch.millpH = front.pH!; }
     const faulted = this.estop || this.on('CHED_MILL_JAM') || this.on('SALT_FEED_FAULT') || this.on('BLOCKFORMER_VAC');
     ch.rate = 0;
     if (faulted) { ch.state = 'Faulted'; }
-    else if (front && front.pH <= millpH) {
+    else if (front && front.pH! <= millpH) {
       ch.state = 'Milling';
       ch.rate = c.millCapacityKgph * (1 + 0.02 * rng.normal());
       const dkg = Math.min(front.kg, ch.rate * dt / 3600);
@@ -491,16 +554,16 @@ export class CheesePlant {
   }
 
   /* ── mozzarella: acidify, cook-stretch, mold, brine ── */
-  mozzarella(dt) {
+  mozzarella(dt: number) {
     const z = this.mozz, b = this.brine, rng = this.rng;
     const r = this.cfg.recipes['MOZZ-LMPS'] || DEFAULTS.recipes['MOZZ-LMPS'];
     for (const l of z.lots) { l.age += dt; l.pH = 5.05 + (l.ph0 - 5.05) * Math.exp(-l.age * this.activity / 3728); }
     const front = z.lots[0];
-    if (front) { z.pH = front.pH; z.lastLot = front.id; }
+    if (front) { z.pH = front.pH!; z.lastLot = front.id; }
     z.loafRate = 0;
     let loaves = 0;
     if (this.estop || this.on('STRETCHER_FAULT')) { z.state = 'Faulted'; }
-    else if (front && front.pH <= (r.stretchpH ?? 5.25)) {
+    else if (front && front.pH! <= (r.stretchpH ?? 5.25)) {
       z.state = 'Stretching';
       const dkg = Math.min(front.kg, 2500 * dt / 3600);
       front.kg -= dkg;
@@ -512,7 +575,7 @@ export class CheesePlant {
     z.water = lag(z.water, z.state === 'Stretching' ? 75 : 72, dt, 120);
     z.exit = lag(z.exit, z.state === 'Stretching' ? 60 : 25, dt, 90);
     if (loaves > 0) { b.queue.push({ n: loaves, outAt: this.t + 8 * 3600 }); b.temp += 0.0003 * loaves; b.salt -= 0.0001 * loaves; }
-    while (b.queue.length && b.queue[0].outAt <= this.t) { b.out += b.queue.shift().n; }
+    while (b.queue.length && b.queue[0]!.outAt <= this.t) { b.out += b.queue.shift()!.n; }
     const saltSP = this.sp('Brine_SaltSP', 21);
     if (b.salt < saltSP - 0.4) { b.dosing = true; }
     if (b.salt >= saltSP + 0.2) { b.dosing = false; }
@@ -525,7 +588,7 @@ export class CheesePlant {
   }
 
   /* ── ripening rooms: inventory in, oldest shipped ── */
-  ripening(dt) {
+  ripening(dt: number) {
     const rng = this.rng;
     const ship = this.cfg.shipBlocksPerH;
     this.rooms.forEach((m, i) => {
@@ -545,14 +608,14 @@ export class CheesePlant {
     }
   }
 
-  receiveBlocks(n) {
-    const room = this.rooms.find(m => m.inv < m.cap) || this.rooms[0];
+  receiveBlocks(n: number) {
+    const room = this.rooms.find(m => m.inv < m.cap) || this.rooms[0]!;
     room.age = room.inv + n > 0 ? room.age * room.inv / (room.inv + n) : 0;
     room.inv += n;
   }
 
   /* ── packaging: vacuum packer → checkweigher → metal detector → case ── */
-  packaging(dt) {
+  packaging(dt: number) {
     const p = this.pkg, rng = this.rng, c = this.cfg;
     if (this.cw3xUntil !== null && this.t >= this.cw3xUntil) { this.cw3xUntil = null; p.consec = 0; this.clear('PKG_CHECKWEIGHER_3X'); }
     const metal = !!this.knob('SIM_MetalContam', false);
@@ -589,24 +652,24 @@ export class CheesePlant {
   }
 
   /* ── outputs ── */
-  write(id, value) {
+  write(id: string, value: Value) {
     if (Object.is(this.lastWritten.get(id), value)) { return; }
     if (!this.sim.tag(id)) { return; }
     this.lastWritten.set(id, value);
     try { this.sim.write(id, value, 'model'); } catch { /* type changed */ }
   }
 
-  n(sigma) { return sigma * this.rng.normal(); }
+  n(sigma: number) { return sigma * this.rng.normal(); }
 
   publish() {
-    const W = (id, v) => this.write(id, v);
+    const W = (id: string, v: Value) => this.write(id, v);
     this.refreshActive();
     const cap = this.cfg.siloCapacityL;
     this.bays.forEach((b, i) => {
       const p = `Bay${i + 1}_`;
       W(p + 'State', BAY_STATES.indexOf(b.state)); W(p + 'StateText', b.state); W(p + 'TankerID', b.tanker);
       W(p + 'Flow', r1(b.flow)); W(p + 'LoadVolume', Math.round(b.recv)); W(p + 'MilkTemp', r2(b.temp));
-      W(p + 'Antibiotic', b.abx); W(p + 'LoadsToday', this.day.loads[i]); W(p + 'RejectsToday', this.day.rejects[i]);
+      W(p + 'Antibiotic', b.abx); W(p + 'LoadsToday', this.day.loads[i]!); W(p + 'RejectsToday', this.day.rejects[i]!);
     });
     const recvSilos = new Set(this.bays.filter(b => b.state === 'Unloading').map(b => b.silo));
     this.silos.forEach((s, i) => {
@@ -678,13 +741,13 @@ export class CheesePlant {
   alarmSummary() {
     const defs = new Map(this.sim.cfg.alarms.map(d => [d.id, d]));
     const act = this.sim.alarms.list().filter(a => a.active);
-    const numOf = a => (a.kind === 'catalog' ? +(defs.get(a.id)?.numCode ?? (parseInt(String(a.code).replace(/\D/g, ''), 10) || 0)) : 10000 + (parseInt(String(a.code).replace(/\D/g, ''), 10) || 0));
+    const numOf = (a: Alarm) => (a.kind === 'catalog' ? Number(defs.get(a.id)?.['numCode'] ?? (parseInt(String(a.code).replace(/\D/g, ''), 10) || 0)) : 10000 + (parseInt(String(a.code).replace(/\D/g, ''), 10) || 0));
     const top = [...act].sort((a, z) => z.severity - a.severity || a.activeAt - z.activeAt)[0];
     let w1 = 0, w2 = 0;
     for (const a of act) {
       if (a.kind !== 'catalog') { continue; }
-      const bit = defs.get(a.id)?.bit;
-      if (Number.isInteger(bit) && bit >= 0 && bit < 32) { w1 |= 1 << bit; } else if (Number.isInteger(bit) && bit >= 32 && bit < 64) { w2 |= 1 << (bit - 32); }
+      const bit = defs.get(a.id)?.['bit'] as number | undefined;
+      if (bit !== undefined && Number.isInteger(bit) && bit >= 0 && bit < 32) { w1 |= 1 << bit; } else if (bit !== undefined && Number.isInteger(bit) && bit >= 32 && bit < 64) { w2 |= 1 << (bit - 32); }
     }
     this.write('Plant_AlarmCode', top ? numOf(top) : 0);
     this.write('Plant_AlarmText', top ? String(top.text).slice(0, 82) : 'No active alarms');

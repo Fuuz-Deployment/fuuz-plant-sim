@@ -7,7 +7,7 @@ on 44818, route `1,0`, CIP Logix tag services, UDTs and program-scoped tags.
 
 The EtherNet/IP + CIP server, tag image, UDT support, browsing and the controller identity and
 status word come from [enip-logix](../enip-logix) (imported, not copied). This app adds the plant
-program ([src/plant.mjs](src/plant.mjs)) and its preset. Research, sources and every number,
+program ([src/plant.ts](src/plant.ts)) and its preset. Research, sources and every number,
 marked confirmed or assumed: [PROTOCOL.md](PROTOCOL.md). Manual checks: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 ## The plant
@@ -53,11 +53,11 @@ device faults (power off, comm loss, latency, protocol error, PROGRAM mode) all 
 ## Run
 The fuuz-sim app starts it with the environment in [install/sim.json](install/sim.json): EtherNet/IP on
 198.18.0.92:44818 (TCP + UDP), UI http://localhost:7092. That address has to exist on the computer first
-(README.md, "The controller's IP address"). From source (Node.js 22 or later):
+(README.md, "The controller's IP address"). From source (Node.js 22.18 or later; it runs the TypeScript in `src/` directly, and `npm run typecheck` in `sims/` checks its types):
 ```
 npm ci
 UI_PORT=7092 BIND_HOST=198.18.0.92 ADVERTISE_IP=198.18.0.92 ADVERTISE_HOST=198.18.0.92 npm start
-node src/main.mjs                 # UI + API http://localhost:8080, EtherNet/IP tcp/udp 44818 on every address
+node src/main.ts                  # UI + API http://localhost:8080, EtherNet/IP tcp/udp 44818 on every address
 npm test
 node scripts/make-preset.mjs      # regenerate presets/ab-1756-l85e-cheese.json
 ```
