@@ -7,8 +7,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validateConfig } from '@fuuz-sims/sdk';
-import { validateAddress, validateModel, buildSpace } from '../src/i3x/space.mjs';
-import { validateSettings } from '../src/main.mjs';
+import { validateAddress, validateModel, buildSpace } from '../src/i3x/space.ts';
+import { validateSettings } from '../src/main.ts';
 
 const file = new URL('../presets/packaging-line-3.json', import.meta.url);
 

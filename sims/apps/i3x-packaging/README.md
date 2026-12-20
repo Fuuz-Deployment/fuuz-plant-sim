@@ -44,11 +44,11 @@ publishes the release (its `sim.json` and Fuuz package) that the fuuz-sim app in
 
 ## Run from source
 
-For developers: Node.js 22 or newer.
+For developers: Node.js 22.18 or newer (it runs the TypeScript in src/ directly; `npm run typecheck` in sims/ checks it).
 
 ```sh
 npm ci
-npm start        # node src/main.mjs: UI http://localhost:8080, i3X http://localhost:8000/v1
+npm start        # node src/main.ts: UI http://localhost:8080, i3X http://localhost:8000/v1
 npm test
 ```
 

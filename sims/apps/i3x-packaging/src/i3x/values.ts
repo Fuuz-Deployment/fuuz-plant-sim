@@ -12,22 +12,35 @@
  * trimmed to settings.historyMinutes and settings.historyMaxPoints.
  */
 import { jsonValue } from '@fuuz-sims/sdk';
+import type { Sim } from '@fuuz-sims/sdk';
+import type { Quality, Vqt } from '../schemas.ts';
+import type { I3xObject, Space } from './space.ts';
 
-export const iso = ms => new Date(ms).toISOString();
-const Q = { good: 'Good', uncertain: 'Uncertain', bad: 'Bad' };
+export type { Quality, Vqt } from '../schemas.ts';
+interface HistoryPoint extends Vqt { ms: number }
+/* an entry of a `components` map: what `pick` gives for the component, and its own components below it */
+export interface ComponentEntry { [k: string]: unknown; components?: Record<string, ComponentEntry> }
+
+export const iso = (ms: number) => new Date(ms).toISOString();
+const Q: Partial<Record<string, Quality>> = { good: 'Good', uncertain: 'Uncertain', bad: 'Bad' };
 
 export class Values {
-  constructor(sim, getSpace) {
+  sim: Sim;
+  space: () => Space;
+  history: Map<string, HistoryPoint[]>;     /* elementId -> [{ value, quality, timestamp, ms }] oldest first */
+  startedAt: number;
+
+  constructor(sim: Sim, getSpace: () => Space) {
     this.sim = sim;
     this.space = getSpace;
-    this.history = new Map();     /* elementId -> [{ value, quality, timestamp, ms }] oldest first */
+    this.history = new Map();
     this.startedAt = Date.now();
   }
 
-  sourceUp() { return this.sim.link().up; }
+  sourceUp(): boolean { return this.sim.link().up; }
 
-  leaf(o) {
-    const v = this.sim.get(o.tagId);
+  leaf(o: I3xObject): Vqt {
+    const v = this.sim.get(o.tagId as string);
     const ts = v?.ts || this.startedAt;
     if (!this.sourceUp()) { return { value: null, quality: 'Bad', timestamp: iso(Date.now()) }; }
     if (!v || v.value === undefined || v.ts === undefined || v.ts === null) { return { value: null, quality: 'GoodNoData', timestamp: iso(ts) }; }
@@ -44,16 +57,16 @@ export class Values {
   }
 
   /* own VQT of any object */
-  vqt(id, seen = new Set()) {
+  vqt(id: string, seen: Set<string> = new Set()): Vqt | null {
     const space = this.space();
     const o = space.objects.get(id);
     if (!o) { return null; }
     if (o.tagId) { return this.leaf(o); }
     if (!o.isComposition || seen.has(id)) { return { value: null, quality: 'GoodNoData', timestamp: iso(this.startedAt) }; }
     seen.add(id);
-    const value = {};
+    const value: Record<string, unknown> = {};
     let good = 0, bad = 0, n = 0, newest = 0;
-    for (const cid of o.rel.HasComponent || []) {
+    for (const cid of o.rel['HasComponent'] || []) {
       const c = space.objects.get(cid);
       const cv = this.vqt(cid, seen);
       if (!c || !cv) { continue; }
@@ -68,16 +81,16 @@ export class Values {
   }
 
   /* the `components` map for maxDepth (0 = infinite, 1 = none, N = N-1 more levels) */
-  components(id, maxDepth, pick = cid => this.vqt(cid)) {
+  components(id: string, maxDepth: number, pick: (cid: string) => object | null = cid => this.vqt(cid)): Record<string, ComponentEntry> | undefined {
     if (maxDepth === 1) { return undefined; }
     const space = this.space();
-    const walk = (oid, remaining, seen) => {
+    const walk = (oid: string, remaining: number, seen: Set<string>): Record<string, ComponentEntry> | undefined => {
       const o = space.objects.get(oid);
       if (!o?.isComposition || remaining === 0) { return undefined; }
-      const out = {};
-      for (const cid of o.rel.HasComponent || []) {
+      const out: Record<string, ComponentEntry> = {};
+      for (const cid of o.rel['HasComponent'] || []) {
         if (seen.has(cid)) { continue; }
-        const entry = { ...pick(cid) };
+        const entry: ComponentEntry = { ...pick(cid) };
         const sub = walk(cid, remaining < 0 ? -1 : remaining - 1, new Set([...seen, cid]));
         if (sub) { entry.components = sub; }
         out[cid] = entry;
@@ -90,31 +103,31 @@ export class Values {
   }
 
   /* ── history ── */
-  record(id, vqt) {
+  record(id: string, vqt: Vqt): void {
     let h = this.history.get(id);
     if (!h) { h = []; this.history.set(id, h); }
     const last = h[h.length - 1];
     if (last && last.timestamp === vqt.timestamp && last.quality === vqt.quality && JSON.stringify(last.value) === JSON.stringify(vqt.value)) { return; }
     h.push({ ...vqt, ms: Date.parse(vqt.timestamp) });
     const s = this.sim.cfg.settings || {};
-    const maxPts = Math.max(10, +s.historyMaxPoints || 7200);
-    const cutoff = Date.now() - Math.max(1, +s.historyMinutes || 120) * 60000;
+    const maxPts = Math.max(10, Number(s['historyMaxPoints']) || 7200);
+    const cutoff = Date.now() - Math.max(1, Number(s['historyMinutes']) || 120) * 60000;
     let drop = Math.max(0, h.length - maxPts);
-    while (drop < h.length && h[drop].ms < cutoff) { drop++; }
+    while (drop < h.length && (h[drop] as HistoryPoint).ms < cutoff) { drop++; }
     if (drop) { h.splice(0, drop); }
   }
 
   /* a historical write: insert in time order, replacing a record with the same timestamp */
-  put(id, vqt) {
+  put(id: string, vqt: Vqt): void {
     let h = this.history.get(id);
     if (!h) { h = []; this.history.set(id, h); }
     const ms = Date.parse(vqt.timestamp);
     const at = h.findIndex(p => p.ms >= ms);
     const rec = { ...vqt, ms };
-    if (at < 0) { h.push(rec); } else if (h[at].ms === ms) { h[at] = rec; } else { h.splice(at, 0, rec); }
+    if (at < 0) { h.push(rec); } else if ((h[at] as HistoryPoint).ms === ms) { h[at] = rec; } else { h.splice(at, 0, rec); }
   }
 
-  range(id, lo, hi) {
+  range(id: string, lo: number, hi: number): Vqt[] {
     /* an object that never holds data (enterprise, site, area, work cell) answers GoodNoData for the range, as the guide asks */
     const o = this.space().objects.get(id);
     if (o && !o.tagId && !o.isComposition) {
@@ -122,9 +135,9 @@ export class Values {
       return [{ value: null, quality: 'GoodNoData', timestamp: iso(Math.min(hi, Math.max(lo, this.startedAt))) }];
     }
     const h = this.history.get(id) || [];
-    const out = [];
+    const out: Vqt[] = [];
     for (let i = h.length - 1; i >= 0; i--) {          /* newest first, as the guide and the demo return */
-      const p = h[i];
+      const p = h[i] as HistoryPoint;
       if (p.ms > hi) { continue; }
       if (p.ms < lo) { break; }
       out.push({ value: p.value, quality: p.quality, timestamp: p.timestamp });
@@ -132,5 +145,5 @@ export class Values {
     return out;
   }
 
-  forget(keep) { for (const id of this.history.keys()) { if (!keep.has(id)) { this.history.delete(id); } } }
+  forget(keep: Set<string>): void { for (const id of this.history.keys()) { if (!keep.has(id)) { this.history.delete(id); } } }
 }

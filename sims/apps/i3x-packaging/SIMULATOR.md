@@ -100,8 +100,8 @@ always open), `stream` (`allow` / `refuse` → 501), `historyMinutes`, `historyM
 ## Run
 
 ```powershell
-node src/main.mjs                      # UI http://localhost:8080, i3X http://localhost:8000/v1
-npm test                               # 24 tests over HTTP: discovery, values, history, writes, faults, auth, subscriptions, SSE
+node src/main.ts                       # UI http://localhost:8080, i3X http://localhost:8000/v1
+npm test                               # 33 tests: 24 over HTTP (discovery, values, history, writes, faults, auth, subscriptions, SSE), 9 on the schemas
 ```
 
 ## How Fuuz can consume it

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import zlib from 'node:zlib';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 

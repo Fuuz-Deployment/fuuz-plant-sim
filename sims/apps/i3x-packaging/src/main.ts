@@ -1,7 +1,7 @@
 /*
  * i3x-packaging — a CESMII i3X 1.0 server over a simulated packaging line (README.md, PROTOCOL.md).
  *
- * Environment (besides the core's UI_PORT, PRESET, STATE_FILE, DEVICE_NAME, SEED, TIME_FACTOR):
+ * Environment (besides the core's UI_PORT, PRESET, STATE_FILE, DEVICE_NAME, SEED, TIME_FACTOR), decoded in schemas.ts:
  *   PROTOCOL_PORT     i3X HTTP port (default: settings.port, 8000)
  *   I3X_AUTH_TOKEN    require "Authorization: Bearer <token>" on everything but /info (overrides settings.authToken)
  *   ADVERTISE_HOST / ADVERTISE_PORT   what the Device page shows clients
@@ -9,14 +9,16 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { startServer } from './server/index.mjs';
-import { validateAddress, validateModel } from './i3x/space.mjs';
+import type { ApiMeta, Settings, Sim, SimConfig, SimContext, StartSimOptions } from '@fuuz-sims/sdk';
+import { startServer } from './server/index.ts';
+import type { I3xServer } from './server/index.ts';
+import { validateAddress, validateModel } from './i3x/space.ts';
+import { decodeEnv, settingsErrors } from './schemas.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const env = process.env;
-const ADVERTISE = env.ADVERTISE_HOST || 'localhost';
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const ENV = decodeEnv(process.env);
 
-export const meta = {
+export const meta: ApiMeta = {
   addressFields: [
     { key: 'elementId', label: 'elementId', type: 'text', placeholder: 'cbus-l3-filler-speed', hint: 'Unique, persistent; default: the tag id' },
     { key: 'parentId', label: 'Parent (composition)', type: 'text', placeholder: 'cbus-l3-filler', hint: 'An object in settings.objects with isComposition true' },
@@ -41,10 +43,10 @@ export const meta = {
     { key: 'queueLimit', label: 'Subscription queue limit', type: 'number', hint: 'Updates; overflow drops the oldest and sync answers 206' },
     { key: 'subscriptionTtlS', label: 'Subscription TTL (s)', type: 'number' }
   ],
-  endpoints: sim => {
+  endpoints: (sim: Sim) => {
     const s = sim.cfg.settings || {};
-    const p = env.ADVERTISE_PORT || env.PROTOCOL_PORT || s.port || 8000;
-    const base = `http://${ADVERTISE}:${p}${s.basePath || '/v1'}`;
+    const p = ENV.advertisePort || s['port'] || 8000;
+    const base = `http://${ENV.advertiseHost}:${p}${s['basePath'] || '/v1'}`;
     return [
       { label: 'Info', url: `${base}/info` },
       { label: 'Root objects', url: `${base}/objects?root=true` },
@@ -55,20 +57,17 @@ export const meta = {
   notes: 'CESMII i3X 1.0 (tag 1.0.0). Leaf tags are the data points; namespaces, object types, relationship types and the equipment hierarchy are edited in Protocol settings → Edit as JSON (settings.objects, settings.objectTypes …).'
 };
 
-export function validateSettings(s, cfg) {
-  const errs = [];
-  if (s.port !== undefined && !(Number.isInteger(+s.port) && +s.port > 0 && +s.port < 65536)) { errs.push('port must be 1..65535'); }
-  if (s.stream !== undefined && !['allow', 'refuse'].includes(s.stream)) { errs.push('stream must be allow or refuse'); }
-  if (s.historyWrites !== undefined && !['on', 'off'].includes(s.historyWrites)) { errs.push('historyWrites must be on or off'); }
-  if (s.writeMode !== undefined && !['override', 'writable'].includes(s.writeMode)) { errs.push('writeMode must be override or writable'); }
-  if (s.basePath !== undefined && !/^\/[A-Za-z0-9/_-]*$/.test(String(s.basePath))) { errs.push('basePath must start with /'); }
-  for (const k of ['historyMinutes', 'historyMaxPoints', 'queueLimit', 'subscriptionTtlS']) { if (s[k] !== undefined && !(+s[k] > 0)) { errs.push(`${k} must be > 0`); } }
-  if (s.authToken !== undefined && typeof s.authToken !== 'string') { errs.push('authToken must be a string'); }
-  errs.push(...validateModel(s, cfg));
-  return errs;
+/* the scalar settings (schemas.ts), then the i3X model in them (namespaces, types, relationship types, objects) */
+export function validateSettings(s: Settings, cfg: Partial<SimConfig>): string[] {
+  return [...settingsErrors(s), ...validateModel(s, cfg)];
 }
 
-export async function main(overrides = {}) {
+export type MainOverrides = Partial<StartSimOptions> & { protocolPort?: number; protocolHost?: string };
+export type MainContext = SimContext & { server: I3xServer };
+
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  /* the protocol env of this run (a test passes its own); a bad value throws before anything starts */
+  const e = overrides.env ? decodeEnv(overrides.env) : ENV;
   const ctx = await startSim({
     app: { id: 'i3x-packaging', title: 'i3X packaging line simulator', protocol: 'CESMII i3X 1.0', version: pkg.version },
     appDir: new URL('..', import.meta.url),
@@ -78,15 +77,14 @@ export async function main(overrides = {}) {
     meta,
     ...overrides
   });
-  const e = overrides.env || env;
   const server = await startServer(ctx.sim, {
-    port: overrides.protocolPort ?? (e.PROTOCOL_PORT ? +e.PROTOCOL_PORT : undefined),
+    port: overrides.protocolPort ?? e.protocolPort,
     host: overrides.protocolHost,
-    env: e
+    authToken: e.authToken || ENV.authToken
   });
   return { ...ctx, server };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(err => { console.error(err); process.exit(1); });
+  main().catch((err: unknown) => { console.error(err); process.exit(1); });
 }
