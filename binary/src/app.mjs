@@ -23,6 +23,7 @@ import { run as runCli, COMMANDS, helpText as cliHelp } from '../../cli/src/cli.
 import { serveMcp, INSTRUCTIONS, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VERSIONS, MODERN_VERSIONS, SKILLS_EXTENSION } from '../../cli/src/mcp.mjs';
 import { SimManager, hubSettings, hubApi } from './hub.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
+import { fuuzTools, FUUZ_INSTRUCTIONS } from './fuuz-tools.mjs';
 import { APP_NAME, TAGLINE } from './brand.mjs';
 import { installShortcuts, uninstallShortcuts, shortcutsOnStart, shortcutDirs } from './shortcuts.mjs';
 import { png } from './icon.mjs';
@@ -49,7 +50,7 @@ const HELP = `${APP_NAME} (fuuz-sim ${VERSION}): simulated plants for Fuuz, over
       The ${APP_NAME} app shortcut: ~/Applications on macOS, the Start Menu (and the Desktop) on
       Windows, the applications menu on Linux. --desktop adds a Desktop one on macOS and Linux.
 
-  fuuz-sim mcp [--api-port 4851]
+  fuuz-sim mcp [--api-port 4851] [--hub-port 4880]
       MCP server over stdio, for an AI assistant to build and run plants. fuuz-sim mcp-config
       prints the setup for Claude and other MCP clients.
 
@@ -79,9 +80,9 @@ export function preparePlantsDir(runtimeDir, plantsDir) {
 }
 
 /* how an MCP client should start this server: the exe itself, or node + app.cjs while developing */
-function mcpLaunch(apiPort) {
+function mcpLaunch(apiPort, hubPort) {
   const dev = /app\.cjs$/.test(process.argv[1] || '');
-  const args = [...(dev ? [process.argv[1]] : []), 'mcp', ...(apiPort && apiPort !== 4851 ? ['--api-port', String(apiPort)] : [])];
+  const args = [...(dev ? [process.argv[1]] : []), 'mcp', ...(apiPort && apiPort !== 4851 ? ['--api-port', String(apiPort)] : []), ...(hubPort && hubPort !== 4880 ? ['--hub-port', String(hubPort)] : [])];
   return { command: process.execPath, args };
 }
 
@@ -240,12 +241,12 @@ export async function main({ home, runtimeDir, argv = [], exe = null }) {
   const hint = '(start fuuz-sim, or pass --api <url>)';
 
   if (sub === 'mcp' || sub === 'mcp-config') {
-    const { values: m } = parseArgs({ args: argv.slice(1), options: { 'api-port': { type: 'string' }, help: { type: 'boolean', short: 'h' } }, strict: true });
+    const { values: m } = parseArgs({ args: argv.slice(1), options: { 'api-port': { type: 'string' }, 'hub-port': { type: 'string' }, help: { type: 'boolean', short: 'h' } }, strict: true });
     const apiPort = Number(m['api-port'] || 4851);
     if (sub === 'mcp-config' || m.help) { console.log(mcpConfigText(apiPort)); return 0; }
     /* stdout is the protocol from here on */
     console.log = console.info = (...a) => process.stderr.write(a.join(' ') + '\n');
-    await serveMcp({ base: { roots, writeRoot: plantsDir, api: 'http://localhost:' + apiPort, fetch: globalThis.fetch, prog: 'fuuz-sim', hint }, info: { name: 'fuuz-sim', title: APP_NAME, version: VERSION, description: TAGLINE + ': build, run and break simulated plants (OPC UA) for Fuuz' } });
+    await serveMcp({ base: { roots, writeRoot: plantsDir, api: 'http://localhost:' + apiPort, fetch: globalThis.fetch, prog: 'fuuz-sim', hint }, extraTools: fuuzTools({ hub: 'http://localhost:' + Number(m['hub-port'] || 4880) }), extraInstructions: FUUZ_INSTRUCTIONS, info: { name: 'fuuz-sim', title: APP_NAME, version: VERSION, description: TAGLINE + ': build, run and break simulated plants (OPC UA) for Fuuz' } });
     return 0;
   }
   if (sub === 'help') { console.log(cliHelp('fuuz-sim')); return 0; }
@@ -311,9 +312,9 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     html: hubPage(),
     icon: () => (iconPng ??= png(64)),
     api: hubApi({
-      manager, settings, tenant: tenantStatus({ home, settings }), urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
-      mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api)), instructions: INSTRUCTIONS, protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
-        tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
+      manager, settings, tenant: tenantStatus({ home }), urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
+      mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), instructions: INSTRUCTIONS + '\n\n' + FUUZ_INSTRUCTIONS, protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
+        tools: Object.entries({ ...TOOLS, ...fuuzTools() }).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
         skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body, files: k.files.map(f => ({ uri: f.uri, size: f.size, digest: f.digest })) })) }),
       logs: () => ring.slice(),
       about: () => ({ home, plantsDir, exe: exe || null, node: process.version, platform: process.platform + '-' + process.arch, ports, log: process.platform === 'win32' ? null : path.join(home, 'fuuz-sim.log') }),

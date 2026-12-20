@@ -262,13 +262,16 @@ export const DEFAULT_SKILLS = path.resolve(import.meta.dirname, '..', '..', '.cl
  * info = the Implementation: { name, version, title?, description?, websiteUrl? }. Resolves when
  * input ends.
  */
-export function serveMcp({ base, info, input = process.stdin, output = process.stdout, log = s => process.stderr.write(s + '\n') }) {
+/* extraTools: { name: { description, inputSchema, annotations, run(args) → data } } the host adds (fuuz-sim: the Fuuz tenant tools); extraInstructions: appended */
+export function serveMcp({ base, info, input = process.stdin, output = process.stdout, log = s => process.stderr.write(s + '\n'), extraTools = {}, extraInstructions = '' }) {
   const send = msg => output.write(JSON.stringify(msg) + '\n');
   const fail = (id, code, message, data) => send({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } });
   const skills = loadSkills(base.skillsDir ?? DEFAULT_SKILLS);
   const files = new Map(skills.flatMap(s => s.files.map(f => [f.uri, f])));
   const capabilities = { tools: { listChanged: false }, resources: { listChanged: false }, prompts: { listChanged: false }, ...(skills.length ? { extensions: { [SKILLS_EXTENSION]: {} } } : {}) };
   const CACHE = { ttlMs: 300000, cacheScope: 'public' };
+  const ALL = { ...TOOLS, ...extraTools };
+  const instructions = INSTRUCTIONS + (extraInstructions ? '\n\n' + extraInstructions : '');
 
   const handle = async msg => {
     const { id, method, params } = msg;
@@ -284,17 +287,21 @@ export function serveMcp({ base, info, input = process.stdin, output = process.s
     switch (method) {
       case 'initialize': {
         const v = params?.protocolVersion;
-        return reply({ protocolVersion: PROTOCOL_VERSIONS.includes(v) ? v : PROTOCOL_VERSIONS[0], capabilities, serverInfo: info, instructions: INSTRUCTIONS });
+        return reply({ protocolVersion: PROTOCOL_VERSIONS.includes(v) ? v : PROTOCOL_VERSIONS[0], capabilities, serverInfo: info, instructions });
       }
       case 'server/discover':
-        return send({ jsonrpc: '2.0', id, result: { resultType: 'complete', supportedVersions: MODERN_VERSIONS, capabilities, _meta: { [META + 'serverInfo']: info }, instructions: INSTRUCTIONS, ttlMs: 3600000, cacheScope: 'public' } });
+        return send({ jsonrpc: '2.0', id, result: { resultType: 'complete', supportedVersions: MODERN_VERSIONS, capabilities, _meta: { [META + 'serverInfo']: info }, instructions, ttlMs: 3600000, cacheScope: 'public' } });
       case 'ping': return reply({});
       case 'tools/list':
-        return reply({ tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations })) }, true);
+        return reply({ tools: Object.entries(ALL).map(([name, t]) => ({ name, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations })) }, true);
       case 'tools/call': {
         const name = params?.name;
-        if (!TOOLS[name]) { return fail(id, -32602, 'unknown tool ' + name); }
-        const doc = await callTool(name, params.arguments, base);
+        if (!ALL[name]) { return fail(id, -32602, 'unknown tool ' + name); }
+        let doc;
+        if (extraTools[name]) {
+          try { doc = { ok: true, command: name, data: await extraTools[name].run(params.arguments || {}) }; }
+          catch (e) { doc = { ok: false, command: name, error: { code: e.code || 'FAILED', message: e.message } }; }
+        } else { doc = await callTool(name, params.arguments, base); }
         return reply({ content: [{ type: 'text', text: JSON.stringify(doc, null, 2) }], isError: !doc.ok });
       }
       case 'skills/list': return reply({ skills: skills.map(skillEntry) }, true);

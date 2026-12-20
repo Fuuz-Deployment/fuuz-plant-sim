@@ -46,7 +46,7 @@ async function stop(run) {
 
 /* `fuuz-sim mcp` as an MCP client would start it */
 function mcp() {
-  const p = spawn(exe, ['mcp', '--api-port', String(P.api)], { env: { ...process.env, FUUZ_SIM_HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const p = spawn(exe, ['mcp', '--api-port', String(P.api), '--hub-port', String(P.console)], { env: { ...process.env, FUUZ_SIM_HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] });
   let buf = '';
   let id = 0;
   const waiting = new Map();
@@ -143,6 +143,15 @@ try {
   assert.ok(skill.contents[0].text.length > 1000, 'the skill text is in the executable');
   const { tools } = await m.request('tools/list');
   console.log('mcp: ' + tools.length + ' tools');
+  /* Fuuz tenants: added on the page's API, listed and assigned through MCP (no key ever passes) */
+  assert.ok(['list_tenants', 'fuuz_packages', 'set_simulator_tenant'].every(n => tools.some(t => t.name === n)), 'the Fuuz tools are listed');
+  const addT = body => fetch(CONSOLE + '/api/hub/tenants', { method: 'POST', headers: { 'content-type': 'application/json', origin: CONSOLE }, body: JSON.stringify(body) }).then(r => r.json());
+  await addT({ name: 'Smoke A', host: 'a.invalid' });
+  await addT({ name: 'Smoke B', host: 'b.invalid', gateway: 'GW-B' });
+  const lt = await m.call('list_tenants');
+  assert.deepEqual(lt.tenants.map(t => [t.name, t.active]), [['Smoke A', true], ['Smoke B', false]]);
+  assert.equal((await m.call('fuuz_packages', { tenant: 'Smoke B' })).tenant, 'smoke-b');
+  console.log('mcp: ' + lt.tenants.length + ' Fuuz tenants listed through the running hub');
   await m.call('create_plant', { id: 'smoke-plant', name: 'Smoke plant' });
   assert.ok(fs.existsSync(path.join(home, 'plants', 'profiles', 'smoke-plant', 'profile.json')), 'saved in the home plants folder');
   assert.equal((await m.call('validate_plant', { plantType: 'smoke-plant' })).valid, true);

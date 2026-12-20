@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
+import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
 
 const WIN = process.platform === 'win32';
 
@@ -98,17 +98,18 @@ const canConnect = (host, port, ms = 500) => new Promise(res => {
 /* a process fuuz-sim started that has not ended (a signal ends it without an exit code) */
 const isAlive = rec => !!rec && !rec.exit && rec.child.exitCode === null && rec.child.signalCode === null;
 
-/* what the page shows of a simulator's Fuuz side */
-export function fuuzFor(s, settings = {}, tenant = null, urls = null) {
+/* what the page shows of a simulator's Fuuz side in one tenant ({ id, name, host } or null) with its status */
+export function fuuzFor(s, packageBase = null, tenant = null, status = null, urls = null) {
   const f = s.fuuz || {};
   if (!f.package && !f.dashboardRoute) { return null; }
   const out = {
     package: f.package || null, packageVersion: f.packageVersion || null, dashboardRoute: f.dashboardRoute || null,
-    dashboardUrl: dashboardUrl(settings.tenantHost, f.dashboardRoute), installUrl: installUrl(settings.packageBase || DEFAULT_PACKAGE_BASE, s.source, f),
-    status: { state: 'unknown' }
+    tenant: tenant ? tenant.id : null,
+    dashboardUrl: dashboardUrl(tenant?.host, f.dashboardRoute), installUrl: installUrl(packageBase || DEFAULT_PACKAGE_BASE, s.source, f),
+    packageManagementUrl: packageManagementUrl(tenant?.host), status: { state: 'unknown' }
   };
   out.installUrlState = urls ? urls.status(out.installUrl) : null;
-  if (f.package && tenant?.connected) { out.status = packageState(tenant.packages[f.package] || null, f.packageVersion || null); }
+  if (f.package && status?.connected) { out.status = packageState(status.packages[f.package] || null, f.packageVersion || null); }
   return out;
 }
 
@@ -121,8 +122,14 @@ export class SimManager {
 
   sims() { return findSims(this.roots); }
 
-  /* fuuz = { settings, tenant? }: the dashboard link, install URL and (when the tenant was read) package state */
-  async list({ settings = {}, tenant = null, urls = null } = {}) {
+  /*
+   * hub = hubSettings: each simulator's tenant (its own, else the active one; `override` for all),
+   * statuses = Map(tenant id → tenantStatus result). fuuz is the simulator's tenant, fuuzActive the
+   * active tenant's view (the Packages page).
+   */
+  async list({ hub = null, statuses = new Map(), urls = null, override = null } = {}) {
+    const base = hub?.get().packageBase || null, active = hub?.active() || null;
+    const brief = t => t && { id: t.id, name: t.name, host: t.host, gateway: t.gateway || null };
     const sims = this.sims();
     const clashes = portClashes(sims, this.enginePorts);
     return Promise.all(sims.map(async s => {
@@ -135,7 +142,12 @@ export class SimManager {
         uiUrl: 'http://localhost:' + s.ui, dashboardRoute: s.fuuz?.dashboardRoute || null, fuuzPackage: s.fuuz?.package ? s.fuuz.package + '@' + s.fuuz.packageVersion : null,
         state, managed: !!alive, canStart: !s.error && !alive && !up, error: s.error || null, clashes: clashes[s.id] || [],
         log: p ? this.logFile(s.id) : null, lastExit: p?.exit || null, ...(state === 'failed' ? { logTail: this.tail(s.id) } : {}),
-        fuuz: fuuzFor(s, settings, tenant, urls)
+        ...(() => {
+          const t = override ? hub.tenant(override) : hub?.tenantFor(s.id) || null;
+          const mine = fuuzFor(s, base, t, statuses.get(t?.id), urls);
+          return { tenant: brief(t), tenantAssigned: hub?.assigned(s.id) || null, fuuz: mine,
+            fuuzActive: active && active.id !== t?.id ? fuuzFor(s, base, active, statuses.get(active.id), urls) : mine };
+        })()
       };
     }));
   }
@@ -183,28 +195,89 @@ export class SimManager {
   async stopAll() { await Promise.all([...this.procs.keys()].map(id => this.stop(id))); }
 }
 
-/* <home>/hub.json: the home page's settings. The API key is not here: fuuz.mjs keyStore. */
+/*
+ * <home>/hub.json: the home page's settings. Fuuz tenants are profiles
+ *   { tenants: [{ id, name, host, apiUrl, gateway }], activeTenant, simTenants: { simId: tenantId }, packageBase }
+ * with each API key in its own user-only file (fuuz.mjs keyStore), never here. A file from before
+ * profiles ({ tenantHost, apiUrl } and <home>/fuuz-api-key) becomes the first profile when read.
+ */
+const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'tenant';
+const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
+const httpsUrl = (u, what) => {
+  const v = String(u || '').trim().replace(/\/+$/, '');
+  if (v && !/^https:\/\/[^\s/]+/.test(v)) { throw bad(what + ' must start with https://'); }
+  return v || null;
+};
 export function hubSettings(home) {
   const f = path.join(home, 'hub.json');
+  const read = () => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
+  const write = v => { fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2)); return v; };
+  const migrate = v => {
+    if (!('tenantHost' in v) && !('apiUrl' in v) && !('fuuzUrl' in v)) { return v; }
+    const next = { ...v };
+    if (next.tenantHost && !(next.tenants || []).length) {
+      const id = slug(next.tenantHost);
+      next.tenants = [{ id, name: next.tenantHost, host: next.tenantHost, apiUrl: next.apiUrl || null, gateway: null }];
+      next.activeTenant = id;
+      const old = keyStore(home, null), key = old.get();
+      if (key) { keyStore(home, id).set(key); old.set(''); }
+    }
+    delete next.tenantHost; delete next.apiUrl; delete next.fuuzUrl;
+    return write(next);
+  };
   return {
-    get() { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } },
-    set(patch) {
-      const next = { ...this.get() };
-      if ('tenantHost' in patch) { next.tenantHost = tenantHost(patch.tenantHost); }
-      if ('apiUrl' in patch) {
-        const u = String(patch.apiUrl || '').trim().replace(/\/+$/, '');
-        if (u && !/^https:\/\/[^\s/]+/.test(u)) { throw Object.assign(new Error('the API URL must start with https://'), { status: 400 }); }
-        next.apiUrl = u || null;
+    get: () => migrate(read()),
+    tenants() { return this.get().tenants || []; },
+    tenant(id) { return this.tenants().find(t => t.id === id) || null; },
+    active() { const v = this.get(), ts = v.tenants || []; return ts.find(t => t.id === v.activeTenant) || ts[0] || null; },
+    /* a simulator's own tenant, if it has one that still exists */
+    assigned(simId) { const a = this.get().simTenants?.[simId]; return a && this.tenant(a) ? a : null; },
+    tenantFor(simId) { const a = this.assigned(simId); return a ? this.tenant(a) : this.active(); },
+    saveTenant(p) {
+      const v = this.get(), ts = [...(v.tenants || [])];
+      const host = tenantHost(p.host);
+      if (!host) { throw bad('the tenant needs its host, like build.mfgx.fuuz.app'); }
+      const name = String(p.name || '').trim().slice(0, 80) || host;
+      const gateway = String(p.gateway || '').trim().slice(0, 120) || null;
+      const apiUrlV = httpsUrl(p.apiUrl, 'the API URL');
+      let t = p.id ? ts.find(x => x.id === p.id) : null;
+      if (p.id && !t) { throw bad('no tenant ' + p.id, 404); }
+      if (t) { Object.assign(t, { name, host, apiUrl: apiUrlV, gateway }); }
+      else {
+        let id = slug(name), n = 2;
+        while (ts.some(x => x.id === id)) { id = slug(name) + '-' + n++; }
+        t = { id, name, host, apiUrl: apiUrlV, gateway };
+        ts.push(t);
       }
+      write({ ...v, tenants: ts, activeTenant: v.activeTenant && ts.some(x => x.id === v.activeTenant) ? v.activeTenant : t.id });
+      return t;
+    },
+    removeTenant(id) {
+      const v = this.get(), ts = (v.tenants || []).filter(t => t.id !== id);
+      if (ts.length === (v.tenants || []).length) { throw bad('no tenant ' + id, 404); }
+      keyStore(home, id).set('');
+      const simTenants = Object.fromEntries(Object.entries(v.simTenants || {}).filter(([, t]) => t !== id));
+      write({ ...v, tenants: ts, simTenants, activeTenant: v.activeTenant === id ? ts[0]?.id || null : v.activeTenant });
+    },
+    setActive(id) {
+      if (!this.tenant(id)) { throw bad('no tenant ' + id, 404); }
+      write({ ...this.get(), activeTenant: id });
+    },
+    /* tenantId null: the simulator follows the active tenant */
+    assignSim(simId, tenantId) {
+      if (tenantId && !this.tenant(tenantId)) { throw bad('no tenant ' + tenantId, 404); }
+      const v = this.get(), simTenants = { ...(v.simTenants || {}) };
+      if (tenantId) { simTenants[simId] = tenantId; } else { delete simTenants[simId]; }
+      write({ ...v, simTenants });
+    },
+    set(patch) {
+      const v = this.get();
       if ('packageBase' in patch) {
         const u = String(patch.packageBase || '').trim();
-        if (u && !/^https:\/\/[^\s]+$/.test(u)) { throw Object.assign(new Error('the package URL base must start with https://'), { status: 400 }); }
-        next.packageBase = u || null;
+        if (u && !/^https:\/\/[^\s]+$/.test(u)) { throw bad('the package URL base must start with https://'); }
+        v.packageBase = u || null;
       }
-      delete next.fuuzUrl;
-      fs.mkdirSync(home, { recursive: true });
-      fs.writeFileSync(f, JSON.stringify(next, null, 2));
-      return next;
+      return write(v);
     }
   };
 }
@@ -227,12 +300,20 @@ function localWrite(req) {
  */
 export function hubApi({ manager, settings, tenant, urls = null, engine, quit, version, appName, mcp = () => null, about = () => ({}), logs = () => [] }) {
   const send = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+  const keys = id => (tenant ? tenant.keys(id) : keyStore('', id));
+  const publicTenant = (t, active) => ({ id: t.id, name: t.name, host: t.host, gateway: t.gateway || null, apiUrl: t.apiUrl || null, apiUrlInUse: apiUrl(t),
+    hasApiKey: tenant ? keys(t.id).has() : false, packageManagementUrl: packageManagementUrl(t.host), active: t.id === active?.id });
   const publicSettings = () => {
-    const s = settings.get();
-    return { tenantHost: s.tenantHost || null, apiUrl: s.apiUrl || null, apiUrlInUse: apiUrl(s), packageBase: s.packageBase || null, packageBaseDefault: DEFAULT_PACKAGE_BASE,
-      packageManagementUrl: packageManagementUrl(s.tenantHost), hasApiKey: tenant ? tenant.keys.has() : false };
+    const v = settings.get(), active = settings.active();
+    return { packageBase: v.packageBase || null, packageBaseDefault: DEFAULT_PACKAGE_BASE, activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
   };
+  const summary = st => st && { connected: st.connected, reason: st.reason || null, error: st.error || null, at: st.at || null };
   const packageNames = () => manager.sims().map(s => s.fuuz?.package).filter(Boolean);
+  /* the tenants in play, read (cached) */
+  const statusesFor = async (ids, refresh = false) => {
+    const names = packageNames();
+    return new Map(await Promise.all([...new Set(ids.filter(Boolean))].map(async id => [id, tenant ? await tenant.get(settings.tenant(id), names, { refresh }) : { connected: false, reason: 'off', packages: {} }])));
+  };
   return async (req, res, pathname) => {
     const url = new URL(req.url, 'http://x');
     const parts = pathname.split('/').filter(Boolean).slice(2);
@@ -246,24 +327,51 @@ export function hubApi({ manager, settings, tenant, urls = null, engine, quit, v
         return send(res, 200, { file: manager.logFile(id), text: manager.tail(id, 30000) });
       }
       if (parts[0] === 'sims' && parts.length === 1 && req.method === 'GET') {
-        const t = tenant ? await tenant.get(packageNames()) : null;
-        return send(res, 200, { sims: await manager.list({ settings: settings.get(), tenant: t, urls }), simsDirs: manager.roots, tenant: t && { connected: t.connected, reason: t.reason || null, error: t.error || null, at: t.at || null } });
+        const override = url.searchParams.get('tenant');
+        if (override && !settings.tenant(override)) { return send(res, 404, { error: 'no tenant ' + override }); }
+        const ids = [override, settings.active()?.id, ...manager.sims().map(s => settings.tenantFor(s.id)?.id)];
+        const statuses = await statusesFor(ids, url.searchParams.has('refresh'));
+        return send(res, 200, { sims: await manager.list({ hub: settings, statuses, urls, override }), simsDirs: manager.roots, activeTenant: settings.active()?.id || null,
+          tenants: Object.fromEntries([...statuses].map(([id, st]) => [id, summary(st)])) });
+      }
+      if (parts[0] === 'tenants' && parts.length === 1 && req.method === 'GET') {
+        if (url.searchParams.has('refresh')) { urls?.clear(); }
+        const statuses = await statusesFor(settings.tenants().map(t => t.id), url.searchParams.has('refresh'));
+        const active = settings.active();
+        return send(res, 200, { activeTenant: active?.id || null, tenants: settings.tenants().map(t => ({ ...publicTenant(t, active), status: summary(statuses.get(t.id)),
+          simulators: manager.sims().filter(s => settings.tenantFor(s.id)?.id === t.id).map(s => s.id) })) });
       }
       if (parts[0] === 'fuuz' && req.method === 'GET') {
         if (url.searchParams.has('refresh')) { urls?.clear(); }
-        const t = tenant ? await tenant.get(packageNames(), { refresh: url.searchParams.has('refresh') }) : { connected: false, reason: 'off' };
-        return send(res, 200, { connected: t.connected, reason: t.reason || null, error: t.error || null, at: t.at || null, api: t.api || null, packages: Object.keys(t.packages || {}).length });
+        const id = url.searchParams.get('tenant') || settings.active()?.id;
+        const st = (await statusesFor([id], url.searchParams.has('refresh'))).get(id) || { connected: false, reason: 'no tenant' };
+        return send(res, 200, { tenant: id || null, ...summary(st), api: st.api || null, packages: Object.keys(st.packages || {}).length });
       }
       if (parts[0] === 'mcp' && req.method === 'GET') { return send(res, 200, mcp()); }
       if (parts[0] === 'sims' && parts.length === 3 && req.method === 'POST' && (parts[2] === 'start' || parts[2] === 'stop')) {
         return send(res, 200, await manager[parts[2]](decodeURIComponent(parts[1])));
       }
+      if (parts[0] === 'sims' && parts.length === 3 && req.method === 'POST' && parts[2] === 'tenant') {
+        const id = decodeURIComponent(parts[1]), body = await readBody(req);
+        if (!manager.sims().some(s => s.id === id)) { return send(res, 404, { error: 'no simulator ' + id }); }
+        settings.assignSim(id, body.tenant || null);
+        return send(res, 200, { simulator: id, tenant: settings.tenantFor(id)?.id || null, assigned: settings.assigned(id) });
+      }
+      /* tenants: POST (add, or edit with id; apiKey stored, never returned), tenants/<id>/activate, tenants/<id>/delete */
+      if (parts[0] === 'tenants' && req.method === 'POST') {
+        if (parts.length === 1) {
+          const body = await readBody(req);
+          const t = settings.saveTenant(body);
+          if (body.apiKey) { keys(t.id).set(body.apiKey); } else if (body.removeApiKey) { keys(t.id).set(''); }
+          tenant?.invalidate(t.id); urls?.clear();
+          return send(res, 200, { ...publicSettings(), saved: t.id });
+        }
+        const id = decodeURIComponent(parts[1]);
+        if (parts[2] === 'activate') { settings.setActive(id); return send(res, 200, publicSettings()); }
+        if (parts[2] === 'delete') { settings.removeTenant(id); tenant?.invalidate(id); return send(res, 200, publicSettings()); }
+      }
       if (parts[0] === 'settings' && req.method === 'POST') {
-        const body = await readBody(req);
-        if ('apiKey' in body) { if (!tenant) { throw Object.assign(new Error('no tenant support'), { status: 400 }); } tenant.keys.set(body.apiKey); }
-        const { apiKey, ...rest } = body;
-        settings.set(rest);
-        tenant?.invalidate();
+        settings.set(await readBody(req));
         urls?.clear();
         return send(res, 200, publicSettings());
       }
@@ -272,4 +380,3 @@ export function hubApi({ manager, settings, tenant, urls = null, engine, quit, v
     } catch (e) { return send(res, e.status || 500, { error: e.message }); }
   };
 }
-

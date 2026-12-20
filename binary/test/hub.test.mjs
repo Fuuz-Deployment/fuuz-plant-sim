@@ -7,6 +7,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { findSims, startCommand, simEnv, portClashes, listenHosts, SimManager, hubSettings, hubApi } from '../src/hub.mjs';
+import { fuuzTools } from '../src/fuuz-tools.mjs';
 import { packageFileName, installUrl, sourceRepo, dashboardUrl, packageManagementUrl, apiUrl, packageState, compareVersions, keyStore, tenantStatus, urlChecker } from '../src/fuuz.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fuuz-sim-hub-'));
@@ -99,19 +100,54 @@ http.createServer((q, r) => r.end('ok')).listen(Number(process.env.UI_PORT), '12
   } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('hubSettings: the tenant host, API URL and package URL base, checked', () => {
+test('hubSettings: tenant profiles checked; the active one; a simulator\'s own tenant; the package URL base', () => {
   const home = tmp();
   try {
     const s = hubSettings(home);
     assert.deepEqual(s.get(), {});
-    assert.equal(s.set({ tenantHost: ' https://Build.MFGX.fuuz.app/system ' }).tenantHost, 'build.mfgx.fuuz.app');
-    assert.equal(hubSettings(home).get().tenantHost, 'build.mfgx.fuuz.app');
-    assert.throws(() => s.set({ tenantHost: 'a b' }), /tenant host/);
-    assert.throws(() => s.set({ apiUrl: 'http://api.x' }), /https/);
+    assert.equal(s.active(), null);
+    const a = s.saveTenant({ host: ' https://Build.MFGX.fuuz.app/system ' });
+    assert.deepEqual(a, { id: 'build-mfgx-fuuz-app', name: 'build.mfgx.fuuz.app', host: 'build.mfgx.fuuz.app', apiUrl: null, gateway: null });
+    assert.equal(s.active().id, a.id, 'the first tenant is active');
+    const b = s.saveTenant({ name: 'MES dev', host: 'mfgx.fuuz.app', gateway: 'DemoLabGateway1', apiUrl: 'https://api.mfgx.fuuz.app/' });
+    assert.equal(b.apiUrl, 'https://api.mfgx.fuuz.app');
+    assert.equal(s.saveTenant({ name: 'MES dev', host: 'x.fuuz.app' }).id, 'mes-dev-2', 'ids stay unique');
+    assert.equal(s.active().id, a.id, 'adding does not switch');
+    assert.throws(() => s.saveTenant({ host: 'a b' }), /tenant host/);
+    assert.throws(() => s.saveTenant({ host: '' }), /needs its host/);
+    assert.throws(() => s.saveTenant({ host: 'x.fuuz.app', apiUrl: 'http://api.x' }), /https/);
+    assert.throws(() => s.saveTenant({ id: 'nope', host: 'x.fuuz.app' }), /no tenant/);
+    assert.equal(s.saveTenant({ id: b.id, name: 'MES', host: 'mfgx.fuuz.app' }).name, 'MES', 'edit keeps the id');
+    s.setActive(b.id);
+    assert.equal(hubSettings(home).active().id, b.id, 'kept');
+    assert.equal(s.tenantFor('coil-line').id, b.id, 'a simulator follows the active tenant');
+    s.assignSim('coil-line', a.id);
+    assert.equal(s.tenantFor('coil-line').id, a.id);
+    assert.equal(s.assigned('coil-line'), a.id);
+    s.removeTenant(a.id);
+    assert.equal(s.assigned('coil-line'), null, 'its tenant removed: it follows the active one again');
+    assert.throws(() => s.assignSim('coil-line', 'nope'), /no tenant/);
+    s.removeTenant(b.id);
+    assert.equal(s.active().id, 'mes-dev-2', 'the active one removed: another becomes active');
     assert.throws(() => s.set({ packageBase: 'javascript:alert(1)' }), /https/);
-    assert.equal(s.set({ apiUrl: 'https://api.x.fuuz.app/' }).apiUrl, 'https://api.x.fuuz.app');
-    assert.equal(s.set({ apiUrl: '' }).apiUrl, null);
-    assert.equal(s.set({ fuuzUrl: 'https://old' }).fuuzUrl, undefined, 'the old setting goes');
+    assert.equal(s.set({ packageBase: 'https://raw.example/{repo}' }).packageBase, 'https://raw.example/{repo}');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('hubSettings: the single tenant of before becomes the first profile, its API key with it', { skip: process.platform === 'win32' && 'POSIX file modes' }, () => {
+  const home = tmp();
+  try {
+    fs.writeFileSync(path.join(home, 'hub.json'), JSON.stringify({ tenantHost: 'build.mfgx.fuuz.app', apiUrl: 'https://api.build.mfgx.fuuz.app', packageBase: 'https://raw.example/{repo}' }));
+    keyStore(home).set('sekrit-old');
+    const s = hubSettings(home);
+    assert.deepEqual(s.tenants(), [{ id: 'build-mfgx-fuuz-app', name: 'build.mfgx.fuuz.app', host: 'build.mfgx.fuuz.app', apiUrl: 'https://api.build.mfgx.fuuz.app', gateway: null }]);
+    assert.equal(s.active().id, 'build-mfgx-fuuz-app');
+    assert.equal(s.get().packageBase, 'https://raw.example/{repo}');
+    assert.equal(s.get().tenantHost, undefined);
+    assert.equal(keyStore(home, 'build-mfgx-fuuz-app').get(), 'sekrit-old');
+    assert.equal(fs.statSync(path.join(home, 'fuuz-api-keys', 'build-mfgx-fuuz-app')).mode & 0o777, 0o600);
+    assert.equal(keyStore(home).has(), false, 'the old key file is gone');
+    assert.equal(hubSettings(home).tenants().length, 1, 'once');
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
@@ -127,7 +163,8 @@ test('install URL: raw GitHub, the file name escaped (space ( ) + @), the base c
   assert.equal(installUrl(null, null, pkg), null, 'no source repository: no URL');
   assert.equal(dashboardUrl('build.mfgx.fuuz.app', 'coil/dashboard'), 'https://build.mfgx.fuuz.app/coil/dashboard');
   assert.equal(packageManagementUrl('build.mfgx.fuuz.app'), 'https://build.mfgx.fuuz.app/system/configuration/installedPackages?component=ManualInstallation');
-  assert.equal(apiUrl({ tenantHost: 'build.mfgx.fuuz.app' }), 'https://api.build.mfgx.fuuz.app');
+  assert.equal(apiUrl({ host: 'build.mfgx.fuuz.app' }), 'https://api.build.mfgx.fuuz.app');
+  assert.equal(apiUrl({ host: 'x', apiUrl: 'https://api.y/' }), 'https://api.y');
 });
 
 const inst = (version, stage, logs = []) => ({ version, createdAt: '2026-12-01', packageInstallationStageId: stage, logs: { edges: logs.map(message => ({ node: { message } })) } });
@@ -147,36 +184,40 @@ test('packageState: the latest installation decides; installed but last install 
   assert.equal(compareVersions('1.9.0', '1.10.0'), -1);
 });
 
-test('the API key: a user-only file, never returned; tenant errors never contain it', { skip: process.platform === 'win32' && 'POSIX file modes' }, async () => {
+test('the API key: one user-only file per tenant, never returned; tenant errors never contain it', { skip: process.platform === 'win32' && 'POSIX file modes' }, async () => {
   const home = tmp();
   try {
-    const keys = keyStore(home);
+    const keys = keyStore(home, 'build');
     assert.equal(keys.has(), false);
     keys.set('Bearer sekrit-123');
     assert.equal(keys.get(), 'sekrit-123');
-    assert.equal(fs.statSync(path.join(home, 'fuuz-api-key')).mode & 0o777, 0o600);
-    const settings = hubSettings(home);
-    settings.set({ tenantHost: 'build.mfgx.fuuz.app' });
+    assert.equal(fs.statSync(path.join(home, 'fuuz-api-keys', 'build')).mode & 0o777, 0o600);
+    assert.equal(keyStore(home, '../x').get(), null, 'ids cannot leave the folder');
+    const tb = { id: 'build', host: 'build.mfgx.fuuz.app' };
     let seen = null;
-    const t = tenantStatus({ home, settings, fetch: async (url, init) => { seen = { url, auth: init.headers.authorization }; return new Response('{"errors":[{"message":"nope"}]}', { status: 401 }); } });
-    const r = await t.get(['P']);
+    const t = tenantStatus({ home, fetch: async (url, init) => { seen = { url, auth: init.headers.authorization }; return new Response('{"errors":[{"message":"nope"}]}', { status: 401 }); } });
+    const r = await t.get(tb, ['P']);
     assert.deepEqual(seen, { url: 'https://api.build.mfgx.fuuz.app/application', auth: 'Bearer sekrit-123' });
     assert.equal(r.connected, false);
     assert.ok(!JSON.stringify(r).includes('sekrit'));
-    const good = tenantStatus({ home, settings, fetch: async () => new Response(JSON.stringify({ data: { installedPackage: { edges: [{ node: { name: 'P', version: '1.0.0' } }] } } })) });
-    assert.deepEqual(Object.keys((await good.get(['P'])).packages), ['P']);
+    assert.equal((await t.get({ id: 'other', host: 'x.fuuz.app' }, ['P'])).reason, 'no API key', 'each tenant has its own key');
+    const good = tenantStatus({ home, fetch: async () => new Response(JSON.stringify({ data: { installedPackage: { edges: [{ node: { name: 'P', version: '1.0.0' } }] } } })) });
+    assert.deepEqual(Object.keys((await good.get(tb, ['P'])).packages), ['P']);
     keys.set('');
     assert.equal(keys.has(), false);
-    assert.equal((await t.get(['P'])).reason, 'no API key');
+    assert.equal((await t.get(tb, ['P'], { refresh: true })).reason, 'no API key');
+    assert.equal((await t.get(null, ['P'])).reason, 'no tenant');
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('hubApi: the key is stored but never sent back, and only this computer\'s page may change things', async () => {
+test('hubApi: tenants added, switched and given to simulators; keys stored but never sent back; only this computer\'s page may change things', async () => {
   const home = tmp(), root = tmp();
   try {
     const settings = hubSettings(home);
-    const tenant = tenantStatus({ home, settings, fetch: async () => { throw new Error('offline'); } });
+    const asked = [];
+    const tenant = tenantStatus({ home, fetch: async url => { asked.push(url); throw new Error('offline'); } });
     makeSim(path.join(root, 'factory-sim-coil-line'), { id: 'coil-line', title: 'Coil line', ui: 1, ports: [1], fuuz: { package: 'Coil Line', packageVersion: '1.0.4', dashboardRoute: '/coil/d' } });
+    makeSim(path.join(root, 'factory-sim-distillery'), { id: 'modbus-distillery', title: 'Distillery', ui: 2, ports: [2], fuuz: { package: 'Distillery', packageVersion: '1.0.0', dashboardRoute: '/dist/d' } });
     const manager = new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } });
     const api = hubApi({ manager, settings, tenant, engine: () => ({ running: false }), quit: () => {}, version: 't', appName: 'Fuuz Kojo', mcp: () => ({ command: 'x', args: ['mcp'] }) });
     const call = (method, p, { body, headers = {} } = {}) => new Promise(resolve => {
@@ -184,29 +225,88 @@ test('hubApi: the key is stored but never sent back, and only this computer\'s p
       const res = { status: 0, writeHead(s) { this.status = s; }, end(b) { resolve({ status: this.status, body: JSON.parse(b) }); } };
       api(req, res, p.split('?')[0]);
     });
-    const saved = await call('POST', '/api/hub/settings', { body: { tenantHost: 'build.mfgx.fuuz.app', apiKey: 'sekrit-456' }, headers: { origin: 'http://localhost:4880' } });
+    const local = { origin: 'http://localhost:4880' };
+    const saved = await call('POST', '/api/hub/tenants', { body: { name: 'Build', host: 'build.mfgx.fuuz.app', apiKey: 'sekrit-456', gateway: 'GW1' }, headers: local });
     assert.equal(saved.status, 200);
-    assert.equal(saved.body.hasApiKey, true);
+    assert.equal(saved.body.saved, 'build');
+    assert.deepEqual(saved.body.tenants.map(t => [t.id, t.hasApiKey, t.active, t.gateway]), [['build', true, true, 'GW1']]);
     assert.ok(!JSON.stringify(saved.body).includes('sekrit'));
+    await call('POST', '/api/hub/tenants', { body: { name: 'MES', host: 'mfgx.fuuz.app', apiKey: 'sekrit-789' }, headers: local });
+    const edit = await call('POST', '/api/hub/tenants', { body: { id: 'build', name: 'Build', host: 'build.mfgx.fuuz.app', gateway: 'GW2' }, headers: local });
+    assert.equal(edit.body.tenants[0].hasApiKey, true, 'an edit without a key keeps it');
+    assert.equal(edit.body.tenants[0].gateway, 'GW2');
     const info = await call('GET', '/api/hub/info');
     assert.equal(info.body.name, 'Fuuz Kojo');
     assert.ok(!JSON.stringify(info.body).includes('sekrit'));
-    assert.equal(info.body.settings.packageManagementUrl, 'https://build.mfgx.fuuz.app/system/configuration/installedPackages?component=ManualInstallation');
-    assert.equal((await call('POST', '/api/hub/settings', { body: { apiKey: '' }, headers: { origin: 'https://evil.example' } })).status, 403);
-    assert.equal((await call('POST', '/api/hub/quit', { headers: { host: 'evil.example:4880' } })).status, 403);
-    assert.equal(keyStore(home).get(), 'sekrit-456');
+    assert.equal(info.body.settings.activeTenant, 'build');
+    assert.equal(info.body.settings.tenants[1].packageManagementUrl, 'https://mfgx.fuuz.app/system/configuration/installedPackages?component=ManualInstallation');
+    for (const [p, h] of [['/api/hub/tenants', { origin: 'https://evil.example' }], ['/api/hub/tenants/mes/activate', { origin: 'https://evil.example' }], ['/api/hub/sims/coil-line/tenant', { origin: 'https://evil.example' }], ['/api/hub/quit', { host: 'evil.example:4880' }]]) {
+      assert.equal((await call('POST', p, { body: {}, headers: h })).status, 403, p);
+    }
+    assert.equal(keyStore(home, 'build').get(), 'sekrit-456');
+    assert.equal(keyStore(home, 'mes').get(), 'sekrit-789');
+    /* the distillery's gateway is in the MES tenant */
+    assert.equal((await call('POST', '/api/hub/sims/modbus-distillery/tenant', { body: { tenant: 'mes' }, headers: local })).body.tenant, 'mes');
+    assert.equal((await call('POST', '/api/hub/sims/modbus-distillery/tenant', { body: { tenant: 'nope' }, headers: local })).status, 404);
+    assert.equal((await call('POST', '/api/hub/sims/nope/tenant', { body: { tenant: 'mes' }, headers: local })).status, 404);
+    let sims = (await call('GET', '/api/hub/sims')).body;
+    const by = id => sims.sims.find(s => s.id === id);
+    assert.equal(sims.activeTenant, 'build');
+    assert.deepEqual(Object.keys(sims.tenants).sort(), ['build', 'mes'], 'both tenants in play were read');
+    assert.match(sims.tenants.build.error, /could not reach/);
+    assert.equal(by('coil-line').tenant.id, 'build');
+    assert.equal(by('coil-line').tenantAssigned, null);
+    assert.equal(by('coil-line').fuuz.dashboardUrl, 'https://build.mfgx.fuuz.app/coil/d');
+    assert.equal(by('modbus-distillery').tenant.id, 'mes');
+    assert.equal(by('modbus-distillery').fuuz.dashboardUrl, 'https://mfgx.fuuz.app/dist/d', 'links go to the simulator\'s own tenant');
+    assert.equal(by('modbus-distillery').fuuzActive.dashboardUrl, 'https://build.mfgx.fuuz.app/dist/d', 'and the Packages page\'s view to the active one');
+    assert.equal(by('coil-line').fuuz.installUrl, 'https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-coil-line/main/Coil%20Line%401.0.4.fuuz');
+    assert.equal(by('coil-line').fuuz.status.state, 'unknown');
+    assert.ok(asked.some(u => u.startsWith('https://api.mfgx.fuuz.app')) && asked.some(u => u.startsWith('https://api.build.mfgx.fuuz.app')));
+    /* switch the active tenant: the coil line follows, the distillery stays */
+    assert.equal((await call('POST', '/api/hub/tenants/mes/activate', { headers: local })).body.activeTenant, 'mes');
+    sims = (await call('GET', '/api/hub/sims')).body;
+    assert.equal(by('coil-line').tenant.id, 'mes');
+    assert.equal(by('modbus-distillery').tenant.id, 'mes');
+    assert.equal(by('coil-line').fuuz.tenant, 'mes');
+    assert.equal((await call('GET', '/api/hub/sims?tenant=build')).body.sims[0].fuuz.tenant, 'build', 'one tenant\'s view, for the tools');
+    assert.equal((await call('GET', '/api/hub/sims?tenant=nope')).status, 404);
+    const ts = (await call('GET', '/api/hub/tenants')).body;
+    assert.deepEqual(ts.tenants.map(t => [t.id, t.active, t.simulators.length]), [['build', false, 0], ['mes', true, 2]]);
+    assert.ok(!JSON.stringify(ts).includes('sekrit'));
+    await call('POST', '/api/hub/tenants', { body: { id: 'build', host: 'build.mfgx.fuuz.app', removeApiKey: true }, headers: local });
+    assert.equal(keyStore(home, 'build').has(), false);
+    await call('POST', '/api/hub/tenants/mes/delete', { headers: local });
+    assert.equal(keyStore(home, 'mes').has(), false, 'removing a tenant removes its key');
+    assert.equal((await call('GET', '/api/hub/info')).body.settings.activeTenant, 'build');
     assert.deepEqual((await call('GET', '/api/hub/mcp')).body, { command: 'x', args: ['mcp'] });
     assert.deepEqual((await call('GET', '/api/hub/log')).body, { lines: [] });
     assert.equal((await call('GET', '/api/hub/sims/coil-line/log')).body.text, '');
     assert.equal((await call('GET', '/api/hub/sims/nope/log')).status, 404);
-    const sims = await call('GET', '/api/hub/sims');
-    assert.equal(sims.body.tenant.connected, false);
-    assert.match(sims.body.tenant.error, /could not reach/);
-    const f = sims.body.sims[0].fuuz;
-    assert.equal(f.dashboardUrl, 'https://build.mfgx.fuuz.app/coil/d');
-    assert.equal(f.installUrl, 'https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-coil-line/main/Coil%20Line%401.0.4.fuuz');
-    assert.equal(f.status.state, 'unknown');
   } finally { fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the Fuuz MCP tools ask the running hub: list_tenants, fuuz_packages (a tenant by name), set_simulator_tenant', async () => {
+  const seen = [];
+  const fetch = async (url, init = {}) => {
+    seen.push([init.method || 'GET', url.replace('http://h/api/hub/', ''), init.body || null]);
+    const p = url.replace('http://h/api/hub/', '');
+    if (p === 'tenants') { return Response.json({ activeTenant: 'build', tenants: [{ id: 'build', name: 'Build', host: 'build.mfgx.fuuz.app', gateway: null, active: true, hasApiKey: true, status: { connected: true }, simulators: ['coil-line'] }, { id: 'mes', name: 'MES dev', host: 'mfgx.fuuz.app', gateway: 'GW', active: false, hasApiKey: false, status: { connected: false, reason: 'no API key' }, simulators: [] }] }); }
+    if (p.startsWith('sims?')) { return Response.json({ activeTenant: 'build', tenants: { mes: { connected: false, reason: 'no API key' } }, sims: [{ id: 'coil-line', title: 'Coil line', state: 'stopped', fuuz: { package: 'Coil Line', packageVersion: '1.0.4', status: { state: 'unknown' }, dashboardUrl: 'https://mfgx.fuuz.app/c', installUrl: 'https://raw/x', installUrlState: 'missing' } }] }); }
+    if (p === 'sims/coil-line/tenant') { return Response.json({ simulator: 'coil-line', tenant: 'mes', assigned: 'mes' }); }
+    return Response.json({ error: 'no' }, { status: 404 });
+  };
+  const t = fuuzTools({ hub: 'http://h', fetch });
+  const l = await t.list_tenants.run({});
+  assert.deepEqual(l.tenants.map(x => [x.id, x.active, x.state]), [['build', true, 'connected'], ['mes', false, 'no API key']]);
+  const p = await t.fuuz_packages.run({ tenant: 'mes dev' });
+  assert.equal(p.tenant, 'mes');
+  assert.equal(p.packages[0].installUrlFound, false);
+  assert.ok(seen.some(([, u]) => u === 'sims?tenant=mes'));
+  await assert.rejects(t.fuuz_packages.run({ tenant: 'nope' }), /no tenant nope/);
+  assert.equal((await t.set_simulator_tenant.run({ simulator: 'coil-line', tenant: 'mfgx.fuuz.app' })).tenant, 'mes');
+  assert.deepEqual(JSON.parse(seen.at(-1)[2]), { tenant: 'mes' });
+  await assert.rejects(fuuzTools({ hub: 'http://h', fetch: async () => { throw new Error('refused'); } }).list_tenants.run({}), /not running/);
 });
 
 test('urlChecker: a background HEAD, remembered; missing on 404, unknown when unreachable', async () => {

@@ -34,8 +34,9 @@ Two ways in:
 ## The home page and the Fuuz Kojo shortcut
 The home page at http://localhost:4880 is laid out like the Fuuz platform: a Fuuz blue (#4E25E2) top bar (the white Fuuz wordmark followed by "Kojo" in amber,
 page title, and status chips for the engine and the running simulators), a breadcrumb row
-(Kojo / section / page), a dark navigation drawer on the left (topped, as in Fuuz, by the tenant:
-its host and connection state, and the button to set it up) (pinned, or collapsed to icons that
+(Kojo / section / page), a dark navigation drawer on the left (topped, as in Fuuz, by the active
+tenant: its name and connection state; a click lists every tenant with its state dot to switch to,
+and Manage tenants) (pinned, or collapsed to icons that
 open on hover; the choice is remembered), a content card with an uppercase tab strip, and a status
 bar (version, tenant, connection, engine, simulators running).
 
@@ -46,7 +47,7 @@ bar (version, tenant, connection, engine, simulators running).
 | | Running, and By protocol (OPC UA, MQTT, Modbus TCP, EtherNet/IP, Siemens S7, MTConnect, Open Protocol, SAP, Other): one item per simulator, `#/sims/<id>` | Overview, Live data (its own page, framed), Fuuz package, Logs |
 | FUUZ | Packages (`#/fuuz/packages`) | Installed state, Update available, Failed, Install by URL |
 | | Dashboards (`#/fuuz/dashboards`) | Dashboards |
-| (the tenant box above the menu) | Tenant connection (`#/fuuz/tenant`) | Connection |
+| (the tenant box above the menu) | Tenants (`#/fuuz/tenant`) | Tenants, Add or edit |
 | AGENTS | MCP (`#/agents/mcp`) | Connect, Instructions, Skills, Tools |
 | | Authoring (`#/agents/authoring`) | Build a plant, Commands |
 | SYSTEM | Settings (`#/system/settings`), Logs (`#/system/logs`), About (`#/system/about`) | Logs: fuuz-sim, Simulators |
@@ -79,10 +80,23 @@ status colours), dark or light with the OS. The Fuuz wordmark is the kit's `fuuz
 use the SDK's violet brand (`fuuzBrand.js`); this page follows the Fuuz app header instead. The
 icon (`src/icon.mjs`, drawn in code, written as ICNS, ICO and PNG) is an amber factory on charcoal.
 
+### Fuuz tenants
+Several Fuuz tenants can be connected, for app tenants tested side by side. Each is a profile: name,
+URL (the host, e.g. `build.mfgx.fuuz.app`), API key, optional gateway name and API URL; added,
+edited and removed on the Tenants page. One is active: the tenant box at the top of the menu shows it
+and switches it, and the choice is kept. Each simulator follows the active tenant unless it is given
+its own (its Fuuz package tab, or the `set_simulator_tenant` MCP tool) because its gateway is in
+another tenant. A simulator's Fuuz tab, dashboard link, install URL and package state use its own
+tenant; the Packages page shows the active tenant; All simulators shows each simulator's tenant and
+can show only the active tenant's. Profiles are in `<data>/hub.json` (`tenants`, `activeTenant`,
+`simTenants`); the single tenant of before (`tenantHost`, `<data>/fuuz-api-key`) becomes the first
+profile the first time it is read. Removing a tenant removes its key; its simulators go back to the
+active one.
+
 ### Each simulator's Fuuz package
 From the simulator's `install/sim.json` `fuuz` block (`package`, `packageVersion`, `dashboardRoute`):
-- **Open dashboard**: `https://<tenant>/<dashboardRoute>` once the tenant (for example
-  `build.mfgx.fuuz.app`) is saved in Settings.
+- **Open dashboard**: `https://<tenant>/<dashboardRoute>` in the simulator's tenant (for example
+  `build.mfgx.fuuz.app`).
 - **Copy install URL**, and the how-to under the table: in Fuuz, Package Management > Fuuz Packages >
   Manual Installation > Install From URL, paste, leave Standalone unticked, install. "Open Package
   Management" goes to `https://<tenant>/system/configuration/installedPackages?component=ManualInstallation`.
@@ -95,14 +109,14 @@ From the simulator's `install/sim.json` `fuuz` block (`package`, `packageVersion
   yet: on the home pc the suite's local copies are one version ahead of what their `main` has.
 - **Installed state** in the tenant, with an API key: Not installed, Installed X.Y.Z, Update
   available (installed older than the simulator's `packageVersion`), Installing (stage), or Failed
-  with the error log's message. One query per minute (`src/fuuz.mjs` `PACKAGES_QUERY`, checked
+  with the error log's message. One query per tenant per minute (`src/fuuz.mjs` `PACKAGES_QUERY`, checked
   against a tenant's schema) to `https://api.<tenant>/application` reads `installedPackage` with its
   `currentInstallation` and its latest `packageInstallations` entry and that entry's error / fatal
   logs. The latest installation decides: a package that is installed but whose last install errored
   (`packageInstallationStageId: errored`, as with the shared-flow version clashes) shows as Failed,
   with the version still installed. `InstalledPackage.version` stays at the first install's version,
-  so the version shown is `currentInstallation.version`. Without a key: "Unknown: connect your tenant".
-- **The API key** goes to `<data>/fuuz-api-key`, readable by this user only (mode 0600; on Windows
+  so the version shown is `currentInstallation.version`. Without a key: "Unknown: tenant has no API key".
+- **Each tenant's API key** goes to `<data>/fuuz-api-keys/<tenant id>`, readable by this user only (mode 0600; on Windows
   the user's own `%LOCALAPPDATA%`). It is sent only as the Bearer header to the tenant's API, never
   logged, and never sent back to the page (the page only learns that one is saved; it can replace or
   remove it). Errors never include it.
@@ -114,8 +128,12 @@ junctions count. Start does what `sims/tools/sims-e2e.mjs` does: `node <start sc
 with sim.json's `env`, `UI_PORT`, `STATE_FILE=<data>/sim-data/<id>/config.json` and the `FUUZ_*`
 variables from its `fuuz` block; output goes to `<data>/sim-data/<id>/sim.log`. The Node is the
 executable itself (`fuuz-sim <file.mjs>` runs a script, and so do the processes a simulator forks),
-so the computer needs no Node. API: `GET /api/hub/info`, `GET /api/hub/sims`, `GET /api/hub/fuuz`
-(`?refresh=1`), `GET /api/hub/mcp`, `GET /api/hub/log`, `GET /api/hub/sims/<id>/log`, `POST /api/hub/sims/<id>/start|stop`, `POST /api/hub/settings`,
+so the computer needs no Node. API: `GET /api/hub/info`, `GET /api/hub/sims` (`?tenant=<id>` for one
+tenant's view), `GET /api/hub/tenants` (with each one's state; `?refresh=1` reads them now),
+`GET /api/hub/fuuz`, `GET /api/hub/mcp`, `GET /api/hub/log`, `GET /api/hub/sims/<id>/log`,
+`POST /api/hub/sims/<id>/start|stop`, `POST /api/hub/sims/<id>/tenant` (`{tenant}`, null to follow
+the active one), `POST /api/hub/tenants` (add, or edit with `id`; `apiKey`, `removeApiKey`),
+`POST /api/hub/tenants/<id>/activate|delete`, `POST /api/hub/settings` (`packageBase`),
 `POST /api/hub/quit`. Changes are accepted only with a `localhost` Host and a matching Origin.
 
 **Shortcuts.** The first start makes them (not with `--no-shortcuts` or `FUUZ_SIM_NO_SHORTCUTS=1`);
@@ -154,10 +172,28 @@ gives the assistant its instructions and the plant authoring skill through the s
   `resources/read` (not found: -32002 in 2025-11-25, -32602 in 2026-07-28).
 - **Prompts** ([Server, Prompts](https://modelcontextprotocol.io/specification/2025-11-25/server/prompts)):
   each skill is also a prompt, for clients without the extension.
+- **Fuuz tools** (`src/fuuz-tools.mjs`), added by fuuz-sim to the plant tools: `list_tenants`,
+  `fuuz_packages` (each simulator's package state, dashboard link and install URL in a tenant, by id
+  or name, default the active one) and `set_simulator_tenant`. They ask the running Fuuz Kojo
+  (`--hub-port`, default 4880), which holds the profiles and keys, so no API key reaches the
+  assistant.
 - The `instructions` tell the assistant to read the skill first. The skills come from the repo's
   `.claude/skills/`; the build copies them into the executable.
 - `cli/test/mcp.test.mjs` runs `initialize` and `server/discover` and checks the instructions, the
   skill listing, reads and errors; `test/smoke.mjs` does it through the executable.
+
+### Checked: Fuuz tenants (2026-12-20)
+- `test/hub.test.mjs`: profiles (ids, checks, edit keeps the key, removing one removes its key and
+  frees its simulators), the active tenant kept, a simulator's own tenant, the migration of the single
+  tenant and its key file (mode 0600), one key file per tenant, `/api/hub/sims` reading every tenant in
+  play with links to each simulator's own tenant, switching, local-only changes on every new call, and
+  the three MCP tools against a fake hub. Windows 12 pass (2 POSIX skipped), macOS 14 pass, `cli` 25.
+- `test/smoke.mjs` through the Windows executable: two tenants added on the hub API, listed and read
+  through `fuuz-sim mcp` (27 tools). SMOKE OK.
+- In the browser on the home pc (a scratch data folder seeded with the real `hub.json`): the old
+  tenant became the first profile; a second added on the page and one through the API; the switcher;
+  the distillery moved to the second tenant (its dashboard link and Package Management link follow);
+  the Packages page in the active tenant; the filter (24 of 25).
 
 ### Checked (2026-12-20)
 - `npm test` (`test/shortcuts.test.mjs`, `test/hub.test.mjs`): the shortcut files for each OS with

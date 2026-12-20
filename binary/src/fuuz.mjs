@@ -23,7 +23,8 @@ export function tenantHost(s) {
   return h;
 }
 
-export const apiUrl = settings => (settings.apiUrl || (settings.tenantHost ? 'https://api.' + settings.tenantHost : null))?.replace(/\/+$/, '') || null;
+/* a tenant { host, apiUrl? } (or the old { tenantHost }): its GraphQL API */
+export const apiUrl = t => { const host = t?.host || t?.tenantHost; return (t?.apiUrl || (host ? 'https://api.' + host : null))?.replace(/\/+$/, '') || null; };
 export const dashboardUrl = (host, route) => (host && route ? 'https://' + host + (route.startsWith('/') ? route : '/' + route) : null);
 export const packageManagementUrl = host => (host ? 'https://' + host + '/system/configuration/installedPackages?component=ManualInstallation' : null);
 
@@ -117,9 +118,10 @@ export function packageState(node, expected) {
   return { ...base, state: 'installed' };
 }
 
-/* the key file: this user only */
-export function keyStore(home) {
-  const f = path.join(home, 'fuuz-api-key');
+/* a tenant's API key file, this user only: <home>/fuuz-api-keys/<id> (id null: the old single <home>/fuuz-api-key) */
+export const safeId = id => String(id).replace(/[^A-Za-z0-9_-]/g, '_');
+export function keyStore(home, id = null) {
+  const f = id == null ? path.join(home, 'fuuz-api-key') : path.join(home, 'fuuz-api-keys', safeId(id));
   return {
     has: () => { try { return fs.statSync(f).size > 0; } catch { return false; } },
     get: () => { try { return fs.readFileSync(f, 'utf8').trim() || null; } catch { return null; } },
@@ -127,7 +129,7 @@ export function keyStore(home) {
       const k = String(key || '').trim().replace(/^Bearer\s+/i, '');
       if (!k) { fs.rmSync(f, { force: true }); return; }
       if (/\s/.test(k) || k.length > 4096) { throw Object.assign(new Error('that does not look like an API key'), { status: 400 }); }
-      fs.mkdirSync(home, { recursive: true });
+      fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 });
       fs.writeFileSync(f, k, { mode: 0o600 });
       fs.chmodSync(f, 0o600);
     }
@@ -150,26 +152,31 @@ export async function fetchPackages({ api, key, names, fetch = globalThis.fetch,
   return out;
 }
 
-/* package state for every simulator, cached; the page asks every few seconds, the tenant is asked once a minute */
-export function tenantStatus({ home, settings, fetch = globalThis.fetch, ttlMs = 60000 }) {
-  const keys = keyStore(home);
-  let cache = null, inflight = null;
+/*
+ * package state per tenant, cached: the page asks every few seconds, each tenant is asked at most once
+ * a minute. get(tenant, packageNames) → { connected, reason?, error?, at?, api?, packages: { name: node } }
+ */
+export function tenantStatus({ home, fetch = globalThis.fetch, ttlMs = 60000 }) {
+  const cache = new Map(), inflight = new Map();
   return {
-    keys,
-    invalidate() { cache = null; },
-    async get(pkgs, { refresh = false } = {}) {
-      const s = settings.get();
-      const api = apiUrl(s), key = keys.get();
-      if (!api || !key) { return { connected: false, reason: !s.tenantHost ? 'no tenant' : 'no API key', packages: {} }; }
+    keys: id => keyStore(home, id),
+    invalidate(id) { if (id == null) { cache.clear(); } else { cache.delete(id); } },
+    async get(t, pkgs, { refresh = false } = {}) {
+      if (!t) { return { connected: false, reason: 'no tenant', packages: {} }; }
+      const api = apiUrl(t), key = keyStore(home, t.id).get();
+      if (!api || !key) { return { connected: false, reason: !t.host ? 'no tenant' : 'no API key', packages: {} }; }
       const names = [...new Set(pkgs.filter(Boolean))].sort();
       const sig = api + '|' + names.join('|');
-      if (!refresh && cache && cache.sig === sig && Date.now() - cache.at < ttlMs) { return cache.value; }
-      inflight ??= (async () => {
-        try { return { connected: true, api, at: new Date().toISOString(), packages: names.length ? await fetchPackages({ api, key, names, fetch }) : {} }; }
-        catch (e) { return { connected: false, reason: 'error', error: e.message, api, packages: {} }; }
-      })();
-      const value = await inflight.finally(() => { inflight = null; });
-      cache = { sig, at: Date.now(), value };
+      const c = cache.get(t.id);
+      if (!refresh && c && c.sig === sig && Date.now() - c.at < ttlMs) { return c.value; }
+      if (!inflight.has(t.id)) {
+        inflight.set(t.id, (async () => {
+          try { return { connected: true, api, at: new Date().toISOString(), packages: names.length ? await fetchPackages({ api, key, names, fetch }) : {} }; }
+          catch (e) { return { connected: false, reason: 'error', error: e.message, api, packages: {} }; }
+        })().finally(() => inflight.delete(t.id)));
+      }
+      const value = await inflight.get(t.id);
+      cache.set(t.id, { sig, at: Date.now(), value });
       return value;
     }
   };
