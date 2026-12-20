@@ -1,5 +1,5 @@
 {
-  "name": "factory-sim-torque-station-open-protocol",
+  "name": "@fuuz-sims/openprotocol-torque",
   "version": "2.1.0",
   "private": true,
   "type": "module",
@@ -10,19 +10,15 @@
   },
   "scripts": {
     "start": "node src/main.ts",
-    "typecheck": "tsc -p tsconfig.json",
-    "test": "npm run typecheck && node --test --test-reporter=spec \"test/*.test.mjs\""
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
   },
   "dependencies": {
-    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz",
+    "@fuuz-sims/sdk": "*",
     "effect": "4.2.1"
-  },
-  "devDependencies": {
-    "@types/node": "22.20.8",
-    "typescript": "7.1.2"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Fuuz-Deployment/factory-sim-torque-station-open-protocol"
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/openprotocol-torque"
   }
 }
