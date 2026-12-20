@@ -1,5 +1,5 @@
 {
-  "$comment": "Every Factory Simulation Suite simulator, released from its own repo Fuuz-Deployment/<repo> (also its Fuuz Marketplace listing id). The suite ships no simulators: the installers and the launch panel take each one from the marketplace at its approved version. tag is the source that tools/fetch-sims.mjs checks out into .sims/<id> for this repo's tests and builders (the Fuuz packages, conformance); title and short name the Install-<short>.cmd launchers the release builds. node tools/fetch-sims.mjs --check compares them with the marketplace.",
+  "$comment": "Every Factory Simulation Suite simulator. repo: the Fuuz-Deployment/<repo> its Fuuz Marketplace listing is released from (also the listing id). The suite ships no simulators: the installers and the launch panel take each one from the marketplace at its approved version. Each simulator's source is in this repo (apps/<id>); tag is the version of its marketplace listing the suite was last checked against (install/build.mjs requires a vX.Y.Z); title and short name the Install-<short>.cmd launchers the release builds. node tools/check-marketplace.mjs compares the tags with the marketplace.",
   "sims": {
     "ai-datacenter": {
       "repo": "factory-sim-ai-data-center",
