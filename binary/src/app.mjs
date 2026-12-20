@@ -22,6 +22,7 @@ import { createApi } from '../../sim/src/api.mjs';
 import { run as runCli, COMMANDS, helpText as cliHelp } from '../../cli/src/cli.mjs';
 import { serveMcp, INSTRUCTIONS, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VERSIONS, MODERN_VERSIONS, SKILLS_EXTENSION } from '../../cli/src/mcp.mjs';
 import { SimManager, hubSettings, hubApi } from './hub.mjs';
+import { releaseInstaller } from './release.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
 import { fuuzTools, FUUZ_INSTRUCTIONS } from './fuuz-tools.mjs';
 import { GATEWAY, COMMANDS as GATEWAY_COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from './setup.mjs';
@@ -317,6 +318,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     html: hubPage(),
     icon: () => (iconPng ??= png(64)),
     api: hubApi({
+      release: releaseInstaller({ home, manager, source: () => settings.get().releaseSource, log }),
       manager, settings, tenant: tenantStatus({ home }),
       setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: GATEWAY_COMPOSE, info: { gatewayInfo: { ...GATEWAY, uiUrl: 'http://localhost:' + GATEWAY.ui, download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
       mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), instructions: INSTRUCTIONS + '\n\n' + FUUZ_INSTRUCTIONS, protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],

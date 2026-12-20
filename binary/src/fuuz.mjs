@@ -13,7 +13,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const DEFAULT_PACKAGE_BASE = 'https://raw.githubusercontent.com/{owner}/{repo}/{ref}/';
+/* {dir}: the simulator's folder in its repository (package.json repository.directory, e.g. sims/apps/opcua-mes), where its .fuuz file is */
+export const DEFAULT_PACKAGE_BASE = 'https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{dir}';
 
 /* a host the user typed, without scheme or path: "https://build.mfgx.fuuz.app/x" → "build.mfgx.fuuz.app" */
 export function tenantHost(s) {
@@ -37,16 +38,28 @@ export function packageFileName(name, version) {
 export function installUrl(base, src, pkg) {
   if (!pkg?.package || !pkg.packageVersion) { return null; }
   let b = (base || DEFAULT_PACKAGE_BASE).trim();
-  if (src) { b = b.replace(/\{owner\}/g, src.owner).replace(/\{repo\}/g, src.repo).replace(/\{ref\}/g, src.ref || 'main'); }
-  if (/\{(owner|repo|ref)\}/.test(b)) { return null; }
+  if (src) { b = b.replace(/\{owner\}/g, src.owner).replace(/\{repo\}/g, src.repo).replace(/\{ref\}/g, src.ref || 'main').replace(/\{dir\}/g, src.dir ? src.dir.split('/').map(encodeURIComponent).join('/') + '/' : ''); }
+  if (/\{(owner|repo|ref|dir)\}/.test(b)) { return null; }
   return b.replace(/\/*$/, '/') + packageFileName(pkg.package, pkg.packageVersion);
+}
+
+/*
+ * every URL the package file may be at, most likely first: the suite keeps a simulator's .fuuz in its folder
+ * (sims/apps/<id>/) and the released set in sims/install/packages/, and not every simulator has both
+ */
+export function installUrls(base, src, pkg) {
+  const first = installUrl(base, src, pkg);
+  if (!first) { return []; }
+  const alt = src?.dir && /^sims\/apps\/[^/]+$/.test(src.dir) && /\{dir\}/.test(base || DEFAULT_PACKAGE_BASE) ? installUrl(base, { ...src, dir: 'sims/install/packages' }, pkg) : null;
+  return alt && alt !== first ? [first, alt] : [first];
 }
 
 /* the simulator's GitHub repository from package.json, else Fuuz-Deployment/<folder> */
 export function sourceRepo(pkgJson, dir) {
   const r = typeof pkgJson?.repository === 'string' ? pkgJson.repository : pkgJson?.repository?.url;
   const m = /github\.com[/:]([^/\s]+)\/([^/\s#]+?)(?:\.git)?(?:#.*)?$/i.exec(r || '');
-  if (m) { return { owner: m[1], repo: m[2], ref: 'main' }; }
+  const sub = typeof pkgJson?.repository === 'object' && pkgJson.repository.directory ? String(pkgJson.repository.directory).replace(/^\/+|\/+$/g, '') : null;
+  if (m) { return { owner: m[1], repo: m[2], ref: 'main', ...(sub ? { dir: sub } : {}) }; }
   const folder = path.basename(dir || '').replace(/@.*$/, '');
   return /^factory-sim-/.test(folder) ? { owner: 'Fuuz-Deployment', repo: folder, ref: 'main' } : null;
 }

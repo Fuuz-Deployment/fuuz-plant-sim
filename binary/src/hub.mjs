@@ -17,7 +17,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
+import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, installUrls, sourceRepo, packageState, keyStore, compareVersions, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
+import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, BROKER } from './release.mjs';
 
 const WIN = process.platform === 'win32';
 
@@ -59,6 +60,7 @@ function readSim(dir, suite = null) {
       const pkgJson = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
       sim.source = sourceRepo(pkgJson, dir);
       sim.cmd = startCommand(pkgJson);
+      sim.version = installedRelease(dir)?.version || null;
       if (suite) { sim.from = 'suite'; sim.suite = suiteState(suite); }
       else if (!fs.existsSync(path.join(dir, 'node_modules'))) { sim.error = 'not installed: no node_modules (run npm ci in ' + dir + ')'; }
     } catch (e) { sim.error = e.code === 'ENOENT' ? 'no package.json' : e.message; }
@@ -102,13 +104,20 @@ export function suiteApps(root) {
  * simulator in a suite checkout (suites) wins over an installed release of it, which it lists as
  * `release`.
  */
+/* of two copies of one simulator: the one that works, then the release with the higher version (install/release.json), then the newer */
+const better = (s, had) => {
+  if (!!had.error !== !!s.error) { return !s.error; }
+  if (!!s.version !== !!had.version) { return !!s.version; }
+  if (s.version && had.version && compareVersions(s.version, had.version)) { return compareVersions(s.version, had.version) > 0; }
+  return s.mtime > had.mtime;
+};
 export function findSims(roots, suites = []) {
   const byId = new Map();
   for (const root of roots) {
     if (!root || !fs.existsSync(root)) { continue; }
     const one = readSim(root);
-    const found = one ? [one] : fs.readdirSync(root).filter(n => isDir(path.join(root, n))).map(n => readSim(path.join(root, n))).filter(Boolean);
-    for (const s of found) { const had = byId.get(s.id); if (!had || (had.error && !s.error) || (!!had.error === !!s.error && s.mtime > had.mtime)) { byId.set(s.id, s); } }
+    const found = one ? [one] : fs.readdirSync(root).filter(n => !isWorkFolder(n) && isDir(path.join(root, n))).map(n => readSim(path.join(root, n))).filter(Boolean);
+    for (const s of found) { const had = byId.get(s.id); if (!had || better(s, had)) { byId.set(s.id, s); } }
   }
   for (const root of [...new Set(suites.map(suiteRoot).filter(Boolean))]) {
     for (const s of suiteApps(root)) {
@@ -137,6 +146,21 @@ const canConnect = (host, port, ms = 500) => new Promise(res => {
   s.once('connect', () => done(true)); s.once('error', () => done(false));
 });
 
+/*
+ * what a simulator needs on this computer before it works: the shared MQTT broker (needs: ["broker"]) and the
+ * loopback addresses its env binds (198.18.0.x): [{ kind, ok, ... how to }]
+ */
+let brokerSeen = { at: 0, up: false };
+async function setupNeeds(s) {
+  const out = [];
+  if ((s.needs || []).includes('broker')) {
+    if (Date.now() - brokerSeen.at > 4000) { brokerSeen = { at: Date.now(), up: await canConnect('127.0.0.1', BROKER.port) }; }
+    out.push({ kind: 'broker', ok: brokerSeen.up, port: BROKER.port, up: BROKER.up, project: BROKER.project, file: BROKER.file, rawUrl: BROKER.rawUrl });
+  }
+  for (const ip of missingLoopback(s.env)) { out.push({ kind: 'loopback', ok: false, ip, ...loopbackCommands(ip) }); }
+  return out;
+}
+
 /* a process fuuz-sim started that has not ended (a signal ends it without an exit code) */
 /* (or one still preparing its suite: npm ci, the UI build) */
 const isAlive = rec => !!rec && !rec.exit && (rec.preparing || (rec.child.exitCode === null && rec.child.signalCode === null));
@@ -148,10 +172,15 @@ export function fuuzFor(s, packageBase = null, tenant = null, status = null, url
   const out = {
     package: f.package || null, packageVersion: f.packageVersion || null, dashboardRoute: f.dashboardRoute || null,
     tenant: tenant ? tenant.id : null,
-    dashboardUrl: dashboardUrl(tenant?.host, f.dashboardRoute), installUrl: installUrl(packageBase || DEFAULT_PACKAGE_BASE, s.source, f),
+    dashboardUrl: dashboardUrl(tenant?.host, f.dashboardRoute), installUrl: null,
     packageManagementUrl: packageManagementUrl(tenant?.host), status: { state: 'unknown' }
   };
-  out.installUrlState = urls ? urls.status(out.installUrl) : null;
+  /* the first place that has the file (each checked in the background), else the first place */
+  const cands = installUrls(packageBase || DEFAULT_PACKAGE_BASE, s.source, f);
+  const states = urls ? cands.map(u => urls.status(u)) : [];
+  const hit = states.indexOf('ok');
+  out.installUrl = cands[hit >= 0 ? hit : 0] || null;
+  out.installUrlState = !urls || !cands.length ? null : hit >= 0 ? 'ok' : states.includes('checking') ? 'checking' : states.includes('unknown') ? 'unknown' : 'missing';
   if (f.package && status?.connected) { out.status = packageState(status.packages[f.package] || null, f.packageVersion || null); }
   return out;
 }
@@ -166,6 +195,7 @@ export class SimManager {
   }
 
   sims() { return findSims(this.roots, this.suites()); }
+  uiUp(s) { return canConnect('127.0.0.1', s.ui); }
 
   /* npm ci and the UI build in the suite, once at a time, into the simulator's log */
   async prepareSuite(root, logFile) {
@@ -205,7 +235,8 @@ export class SimManager {
       const state = alive ? (p.preparing ? 'preparing' : up ? 'running' : 'starting') : up ? 'running-elsewhere' : p?.exit && p.exit.code && !p.stopping ? 'failed' : 'stopped';
       return {
         id: s.id, title: s.title, short: s.short, ui: s.ui, ports: s.ports, dir: s.dir, bundles: s.bundles, needs: s.needs,
-        from: s.from || 'release', suite: s.suite || null, release: s.release || null,
+        from: s.from || 'release', suite: s.suite || null, release: s.release || null, version: s.version || null, installedHere: path.dirname(s.dir) === path.join(this.home, 'sims'),
+        setupNeeds: await setupNeeds(s),
         uiUrl: 'http://localhost:' + s.ui, dashboardRoute: s.fuuz?.dashboardRoute || null, fuuzPackage: s.fuuz?.package ? s.fuuz.package + '@' + s.fuuz.packageVersion : null,
         state, managed: !!alive, canStart: !s.error && !alive && !up, error: s.error || null, clashes: clashes[s.id] || [],
         log: p ? this.logFile(s.id) : null, lastExit: p?.exit || null, ...(state === 'failed' ? { logTail: this.tail(s.id) } : {}),
@@ -372,6 +403,11 @@ export function hubSettings(home) {
         if (u && !/^https:\/\/[^\s]+$/.test(u)) { throw bad('the package URL base must start with https://'); }
         v.packageBase = u || null;
       }
+      if ('releaseSource' in patch) {
+        const v2 = String(patch.releaseSource || '').trim();
+        if (v2) { releaseSource(v2); }
+        v.releaseSource = v2 || null;
+      }
       if ('suiteDir' in patch) {
         const d = String(patch.suiteDir || '').trim();
         if (d && !suiteRoot(d)) { throw bad('no Factory Simulation Suite in ' + d + ': give a fuuz-plant-sim checkout (with sims/apps) or its sims folder'); }
@@ -398,14 +434,15 @@ function localWrite(req) {
  * tenant, ?refresh=1), sims/<id>/start|stop, settings (POST; apiKey is stored, never returned),
  * mcp (how to connect an AI assistant), quit
  */
-export function hubApi({ manager, settings, tenant, urls = null, setup = null, engine, quit, version, appName, mcp = () => null, about = () => ({}), logs = () => [] }) {
+export function hubApi({ manager, settings, release = null, tenant, urls = null, setup = null, engine, quit, version, appName, mcp = () => null, about = () => ({}), logs = () => [] }) {
   const send = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
   const keys = id => (tenant ? tenant.keys(id) : keyStore('', id));
   const publicTenant = (t, active) => ({ id: t.id, name: t.name, host: t.host, gateway: t.gateway || null, apiUrl: t.apiUrl || null, apiUrlInUse: apiUrl(t),
     hasApiKey: tenant ? keys(t.id).has() : false, packageManagementUrl: packageManagementUrl(t.host), active: t.id === active?.id });
   const publicSettings = () => {
     const v = settings.get(), active = settings.active();
-    return { packageBase: v.packageBase || null, packageBaseDefault: DEFAULT_PACKAGE_BASE, suiteDir: v.suiteDir || null, suiteRoot: v.suiteDir ? suiteRoot(v.suiteDir) : null, activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
+    return { packageBase: v.packageBase || null, packageBaseDefault: DEFAULT_PACKAGE_BASE, suiteDir: v.suiteDir || null, suiteRoot: v.suiteDir ? suiteRoot(v.suiteDir) : null,
+      releaseSource: v.releaseSource || null, releaseSourceDefault: process.env.SIMS_RELEASE_REPO || 'Fuuz-Deployment/factory-simulation-suite', activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
   };
   const summary = st => st && { connected: st.connected, reason: st.reason || null, error: st.error || null, at: st.at || null };
   const packageNames = () => manager.sims().map(s => s.fuuz?.package).filter(Boolean);
@@ -466,6 +503,19 @@ export function hubApi({ manager, settings, tenant, urls = null, setup = null, e
       if (parts[0] === 'sims' && parts.length === 3 && req.method === 'POST' && (parts[2] === 'start' || parts[2] === 'stop')) {
         return send(res, 200, await manager[parts[2]](decodeURIComponent(parts[1])));
       }
+      /* the release: release (the listing with what is installed, ?refresh=1), release/<id>/install (install or update), sims/<id>/remove */
+      if (parts[0] === 'release' && parts.length === 1 && req.method === 'GET') {
+        if (!release) { return send(res, 404, { error: 'off' }); }
+        return send(res, 200, await release.available({ refresh: url.searchParams.has('refresh') }));
+      }
+      if (parts[0] === 'release' && parts.length === 3 && parts[2] === 'install' && req.method === 'POST') {
+        const job = release.install(decodeURIComponent(parts[1]));
+        return send(res, 202, { ...job, done: undefined });
+      }
+      if (parts[0] === 'sims' && parts.length === 3 && parts[2] === 'remove' && req.method === 'POST') {
+        const body = await readBody(req);
+        return send(res, 200, await release.remove(decodeURIComponent(parts[1]), { data: body.data === true }));
+      }
       if (parts[0] === 'sims' && parts.length === 3 && req.method === 'POST' && parts[2] === 'tenant') {
         const id = decodeURIComponent(parts[1]), body = await readBody(req);
         if (!manager.sims().some(s => s.id === id)) { return send(res, 404, { error: 'no simulator ' + id }); }
@@ -487,7 +537,7 @@ export function hubApi({ manager, settings, tenant, urls = null, setup = null, e
       }
       if (parts[0] === 'settings' && req.method === 'POST') {
         settings.set(await readBody(req));
-        urls?.clear();
+        urls?.clear(); release?.invalidate();
         return send(res, 200, publicSettings());
       }
       if (parts[0] === 'quit' && req.method === 'POST') { send(res, 200, { quitting: true }); setTimeout(quit, 100); return; }

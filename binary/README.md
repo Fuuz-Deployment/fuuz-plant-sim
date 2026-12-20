@@ -82,6 +82,39 @@ status colours), dark or light with the OS. The Fuuz wordmark is the kit's `fuuz
 use the SDK's violet brand (`fuuzBrand.js`); this page follows the Fuuz app header instead. The
 icon (`src/icon.mjs`, drawn in code, written as ICNS, ICO and PNG) is an amber factory on charcoal.
 
+### Installing, updating and removing simulators
+One release of the suite carries every simulator: a listing, `sims.json` (`sims/install/build-sims.mjs`), and one
+archive per simulator (compiled JavaScript with its production `node_modules`, one top folder `<id>/`). All
+simulators › **Install and update** reads the listing (`src/release.mjs`) and shows each simulator's title, version,
+ports, what it needs, its Fuuz package and size, with **Install**, **Update to x.y.z** (the listing's version is
+newer than the installed `install/release.json`, or there is none) and **Remove**; each simulator's page has the same,
+plus **Remove with its data**.
+
+- **Where from**: Settings › Simulator release, else `SIMS_RELEASE_REPO`, else
+  `Fuuz-Deployment/factory-simulation-suite`: `owner/name` reads
+  `https://github.com/owner/name/releases/latest/download/sims.json`, `owner/name@1.2.0` pins
+  `.../releases/download/v1.2.0/sims.json`; also an https URL of a `sims.json`, or a folder (or `sims.json`) on this
+  computer with the archives next to it. Archives come from each entry's `url`, else next to the listing.
+- **Install**: download, check the size and sha256 against the listing (a mismatch stops it, nothing changes), unpack
+  into `<data>/sims/<id>.tmp-<pid>` (Node only, no `tar` needed; entries outside the folder are refused), check its
+  `install/sim.json` id, then move it to `<data>/sims/<id>`.
+- **Update**: as install, then stop the simulator (if fuuz-sim runs it; one started elsewhere must be stopped first),
+  move the old folder aside (`<id>.old-<pid>`), move the new one in, delete the old one, and start it again if it was
+  running. Other folders in `<data>/sims` with the same simulator (a release from before the suite, `factory-sim-*`)
+  go the same way, so there is only ever one copy. Its data (`<data>/sim-data/<id>`) stays.
+- **Remove**: stop it and delete its folder in `<data>/sims`; `sim-data/<id>` stays unless **Remove with its data**.
+  Simulators in a `--sims-dir` or a suite checkout are never deleted.
+- **Start**: as before, `fuuz-sim <start>` (the release's `dist/main.js`) in the folder with `sim.json`'s env,
+  `UI_PORT` and `STATE_FILE`, on fuuz-sim's own Node 22 (so `node:sqlite` for sap-ecc).
+- **What it needs**: a simulator with `needs: ["broker"]` shows "Needs the shared MQTT broker" until port 1883
+  answers, with the `docker compose -p fuuz-sims-broker -f broker.compose.yml up -d` command; one whose env binds an
+  address this computer does not have (198.18.0.x) shows the command to add it for this OS (as
+  `sims/install/README.md`).
+- **Its Fuuz package URL** is `https://raw.githubusercontent.com/<owner>/<repo>/main/<repository.directory>/<package>@<version>.fuuz`
+  (the default base is now `…/{owner}/{repo}/{ref}/{dir}`), and for a simulator in `sims/apps/<id>` also
+  `sims/install/packages/`; each is checked with a HEAD request and the first that answers is shown.
+- With a suite checkout (`--suite`), its simulators run from it and the release's are not installed over them.
+
 ### Simulators from a suite checkout
 The simulators are moving into this repository (`sims/apps/<id>`, npm workspaces in `sims/`, the
 shared engine in `sims/core`, the config UI in `sims/ui`). Given a checkout (`--suite <folder>`,
@@ -279,16 +312,14 @@ gives the assistant its instructions and the plant authoring skill through the s
 ### Not done yet
 - **A Scenarios tab per simulator.** Each simulator's own page (Live data) has its scenarios; the
   suite has no common API for them yet.
-- **Installing simulators.** The page lists and runs what is unpacked into `<data>/sims`;
-  downloading a release, `npm ci` and putting it there is still by hand (or `--sims-dir` to a
-  folder that has them). Next: an Install button per simulator from the suite's release list.
 - **Marketplace latest version.** "Update available" compares with the simulator's own
   `packageVersion`; checking the marketplace's latest waits for the packages to be listed there.
 - **The OS keychain.** The API key is in a user-only file, not the macOS Keychain or Windows
   Credential Manager.
 - **The data folder** is still `FuuzSim` / `fuuz-sim` (the command's name), not Kojo.
 - **The shared services** a simulator `needs` (the MQTT broker), and the EtherNet/IP simulators'
-  loopback addresses (198.18.0.31/.32/.92): not set up by the app yet.
+  loopback addresses (198.18.0.31/.32/.92): the page checks them and gives the commands, but does
+  not run them (Docker, administrator).
 - **Ports.** The engine's ports come only from flags, which the shortcuts do not pass; the 4850 clash
   with the coil-line simulator stays until one of them moves.
 - **The console has no link back** to the home page (it is the `ui/` app the Docker stack also

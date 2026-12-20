@@ -187,7 +187,7 @@
   tbody tr.click { cursor: pointer; } tbody tr.click:hover td { background: var(--hover); }
   td .t { font-weight: 500; }
   .note { font-size: 12px; line-height: 16px; margin-top: 4px; }
-  .note.e { color: var(--err); white-space: pre-wrap; } .note.w { color: var(--warn); }
+  .note.e { color: var(--err); white-space: pre-wrap; } .note.w { color: var(--warn); } .note.i { color: var(--muted, #555); }
   .acts { display: flex; gap: 6px; flex-wrap: wrap; }
   input[type=text], input[type=password], input[type=url], select { font: 14px/20px var(--font); height: 32px; padding: 0 10px; border-radius: 4px; border: 1px solid var(--control); background: var(--page); color: var(--text); width: 100%; }
 
@@ -294,7 +294,7 @@ const statePill = s => { const [tone, label] = s.error ? ['err', 'Not runnable']
 
 /* ── routes: #/<page>[/<tab>], #/sims/<id>[/<tab>]; ?page=<page>&tab=<tab> also works ── */
 const PAGES = {
-  'sims': { group: 'Simulators', title: 'All simulators', icon: 'grid', live: true, tabs: [['all', 'All'], ['running', 'Running'], ['ports', 'Ports']] },
+  'sims': { group: 'Simulators', title: 'All simulators', icon: 'grid', live: true, tabs: [['all', 'All'], ['running', 'Running'], ['install', 'Install and update'], ['ports', 'Ports']] },
   'engine': { group: 'Simulators', title: 'Plant engine', icon: 'factory', live: true, tabs: [['overview', 'Overview'], ['connect', 'Connect a gateway']] },
   'sim': { group: 'Simulators', live: true, tabs: [['overview', 'Overview'], ['live', 'Live data'], ['fuuz', 'Fuuz package'], ['logs', 'Logs']] },
   'fuuz/packages': { group: 'Fuuz', title: 'Packages', icon: 'box', live: true, tabs: [['all', 'Installed state'], ['updates', 'Update available'], ['failed', 'Failed'], ['install', 'Install by URL']] },
@@ -303,7 +303,7 @@ const PAGES = {
   'agents/mcp': { group: 'Agents', title: 'MCP', icon: 'bot', tabs: [['connect', 'Connect'], ['instructions', 'Instructions'], ['skills', 'Skills'], ['tools', 'Tools']] },
   'agents/authoring': { group: 'Agents', title: 'Authoring', icon: 'edit', tabs: [['overview', 'Build a plant'], ['commands', 'Commands']] },
   'setup': { group: 'Help', title: 'Setup wizard', icon: 'flag', live: true, tabs: [['steps', 'Steps']] },
-  'help': { group: 'Help', title: 'Help', icon: 'help', tabs: [['start', 'Getting started'], ['gateway', 'Connecting a gateway'], ['package', 'Installing a package'], ['tenants', 'Tenants'], ['agents', 'MCP and agents'], ['troubleshooting', 'Troubleshooting']] },
+  'help': { group: 'Help', title: 'Help', icon: 'help', tabs: [['start', 'Getting started'], ['simulators', 'Installing simulators'], ['gateway', 'Connecting a gateway'], ['package', 'Installing a package'], ['tenants', 'Tenants'], ['agents', 'MCP and agents'], ['troubleshooting', 'Troubleshooting']] },
   'system/settings': { group: 'System', title: 'Settings', icon: 'tune', tabs: [['general', 'General']] },
   'system/logs': { group: 'System', title: 'Logs', icon: 'list', live: true, tabs: [['app', 'fuuz-sim'], ['sims', 'Simulators']] },
   'system/about': { group: 'System', title: 'About', icon: 'info', tabs: [['about', 'About']] }
@@ -402,7 +402,29 @@ function cardFrame(r, head, body) {
 const simAction = s => s.managed ? '<button type="button" data-stop="' + esc(s.id) + '">Stop</button>'
   : s.canStart ? '<button type="button" class="primary" data-start="' + esc(s.id) + '">Start</button>' : '';
 const fromBadge = s => s.from === 'suite' ? ' <span class="pill info" title="' + esc('Runs from the suite checkout ' + s.dir + (s.release ? '; the installed release in ' + s.release + ' is not used' : '')) + '">checkout</span>' : '';
-const simNotes = s => (s.error ? '<div class="note e">' + esc(s.error) + '</div>' : '') +
+/* the release (sims.json): each simulator's listed version, what is installed, a running install */
+const rel = () => D.release;
+const relOf = id => rel()?.sims?.find(x => x.id === id) || null;
+const fmtMB = n => n ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB' : '';
+const jobLine = j => !j ? '' : j.stage === 'failed' ? '<div class="note e">' + esc((j.action === 'update' ? 'Update' : 'Install') + ' failed: ' + j.error) + '</div>'
+  : j.stage === 'done' ? (j.error ? '<div class="note w">' + esc(j.error) + '</div>' : '')
+  : '<div class="note i">' + esc({ listing: 'Reading the release', downloading: 'Downloading', verifying: 'Checking size and sha256', stopping: 'Stopping it', unpacking: 'Unpacking', installing: 'Moving it in' }[j.stage] || j.stage) + (j.stage === 'downloading' && j.size ? ' ' + Math.floor(100 * (j.received || 0) / j.size) + '% of ' + fmtMB(j.size) : '') + '…</div>';
+const relPill = e => !e ? '' : e.job?.active ? '<span class="pill info">' + (e.job.action === 'update' ? 'Updating' : 'Installing') + '</span>'
+  : e.installed?.from === 'suite' ? '<span class="pill info">From the checkout</span>'
+  : e.update ? '<span class="pill warn">Update available: ' + esc(e.installed.version || 'older') + ' → ' + esc(e.version) + '</span>'
+  : e.installed ? '<span class="pill ok">Installed ' + esc(e.installed.version || '') + '</span>' : '<span class="pill neutral">Not installed</span>';
+const relActions = (e, { remove = true } = {}) => {
+  if (!e || e.job?.active || e.installed?.from === 'suite') { return ''; }
+  const notMine = e.installed && !e.installed.managed;
+  return (!e.installed ? '<button type="button" class="primary small" data-install="' + esc(e.id) + '">Install</button>'
+    : e.update && !notMine ? '<button type="button" class="primary small" data-install="' + esc(e.id) + '">Update to ' + esc(e.version) + '</button>' : '') +
+    (remove && e.installed && !notMine ? '<button type="button" class="small" data-remove="' + esc(e.id) + '">Remove</button>' : '');
+};
+/* what it needs on this computer: the MQTT broker, loopback addresses */
+const needNotes = (s, full = false) => (s.setupNeeds || []).filter(n => !n.ok).map(n => n.kind === 'broker'
+  ? '<div class="note w">Needs the shared MQTT broker on port ' + esc(n.port) + ' (not answering).' + (full ? ' Start it once with Docker:' + copyBox(n.up) + '<span class="sub2">in a folder holding <code>' + esc(n.file) + '</code> (from the release, or ' + ext(n.rawUrl, 'GitHub') + ').</span>' : '') + '</div>'
+  : '<div class="note w">Needs the loopback address ' + esc(n.ip) + ' on this computer.' + (full ? ' Add it in ' + esc(n.shell) + ':' + copyBox(n.add) + '<span class="sub2">' + (n.keeps ? 'It stays after a restart.' : 'Gone after a restart: add it again.') + ' To take it away: <code>' + esc(n.remove) + '</code></span>' : '') + '</div>').join('');
+const simNotes = s => needNotes(s) + (s.error ? '<div class="note e">' + esc(s.error) + '</div>' : '') +
   (s.clashes?.length ? '<div class="note w">Shares port ' + s.clashes.map(c => esc(c.port) + ' with ' + esc(c.with.join(', '))).join('; ') + '</div>' : '');
 
 function pkgPill(f) {
@@ -432,7 +454,7 @@ const dashLink = f => !f?.dashboardRoute ? '<span class="sub2">none</span>' : f.
 
 function simTable(list) {
   return '<table><thead><tr><th>Simulator</th><th>Protocol</th><th>Status</th><th>Simulator UI</th><th>Tenant</th><th>Fuuz package</th><th></th></tr></thead><tbody>' + list.map(s =>
-    '<tr class="click" data-go="' + esc(href('sim', null, s.id)) + '"><td><div class="t">' + esc(s.title) + fromBadge(s) + '</div><div class="sub2">' + esc(s.id) + '</div>' + simNotes(s) + '</td><td>' + esc(protocolOf(s)) + '</td><td>' + statePill(s) + '</td>' +
+    '<tr class="click" data-go="' + esc(href('sim', null, s.id)) + '"><td><div class="t">' + esc(s.title) + fromBadge(s) + (relOf(s.id)?.update ? ' <span class="pill warn">Update ' + esc(relOf(s.id).version) + '</span>' : '') + '</div><div class="sub2">' + esc(s.id) + '</div>' + simNotes(s) + '</td><td>' + esc(protocolOf(s)) + '</td><td>' + statePill(s) + '</td>' +
     '<td>' + (isUp(s) ? ext(s.uiUrl, 'localhost:' + s.ui) : '<span class="sub2">localhost:' + esc(s.ui) + '</span>') + '</td>' +
     '<td>' + (s.tenant ? tenantPill(tenantById(s.tenant.id) || s.tenant) + (s.tenantAssigned ? '' : '<div class="sub2">the active one</div>') : '<span class="sub2">none</span>') + '</td><td>' + pkgPill(s.fuuz) + '</td>' +
     '<td><div class="acts">' + simAction(s) + '</div></td></tr>').join('') + '</tbody></table>';
@@ -443,15 +465,35 @@ const inActive = s => !activeTenant() || s.tenant?.id === activeTenant().id;
 const tenantFilter = () => tenants().length > 1 ? '<label class="filt"><input type="checkbox" data-onlyactive' + (onlyActive ? ' checked' : '') + '>Only ' + esc(activeTenant()?.name || 'the active tenant') + '</label>' : '';
 function noSims() {
   const dirs = (D.sims?.simsDirs || D.info?.simsDirs || []).map(d => '<code>' + esc(d) + '</code>').join(', ');
-  return '<p class="empty">No simulators installed yet. fuuz-sim looks in ' + dirs + ': one folder per simulator, as its release unpacks (<code>install/sim.json</code>, <code>package.json</code>, <code>node_modules</code>). Start fuuz-sim with <code>--sims-dir &lt;folder&gt;</code> to look somewhere else too.</p>';
+  return '<p class="empty">No simulators installed yet. <a class="btn primary" href="#/sims/install">Install simulators</a></p><p class="sub2">' + esc(APP) + ' installs them from the suite\'s release into ' + dirs + ' and also runs any it finds there (one folder per simulator), in each <code>--sims-dir</code>, or in a suite checkout (Settings).</p>';
 }
 const loading = '<p class="empty">Loading…</p>';
+
+function installTab() {
+  const R = rel();
+  if (!R) { return loading; }
+  const src = '<p class="lead">From <b>' + esc(R.source?.label || '') + '</b>' + (R.suite ? ', suite ' + esc(R.suite) : '') + (R.built ? ', built ' + esc(new Date(R.built).toLocaleDateString()) : '') +
+    '. <button type="button" class="small" data-relrefresh>Check again</button> <a href="#/system/settings">Change the source</a></p>';
+  if (R.error) { return src + '<div class="note e">' + esc(R.error) + '</div><p class="sub2">Simulators already installed still run. Or install from a folder that holds a <code>sims.json</code> and its archives (Settings › Simulator release).</p>'; }
+  const list = R.sims, upd = list.filter(e => e.update), missing = list.filter(e => !e.installed);
+  return src + '<div class="tiles"><div class="tile"><div class="n">' + (list.length - missing.length) + ' / ' + list.length + '</div><div class="l">Installed</div></div><div class="tile"><div class="n">' + upd.length + '</div><div class="l">Updates available</div></div></div>' +
+    '<table><thead><tr><th>Simulator</th><th>Version</th><th>Ports</th><th>Needs</th><th>Fuuz package</th><th>Size</th><th></th></tr></thead><tbody>' + list.map(e => {
+      const s = sims().find(x => x.id === e.id);
+      return '<tr' + (s ? ' class="click" data-go="' + esc(href('sim', null, e.id)) + '"' : '') + '><td><div class="t">' + esc(e.title) + '</div><div class="sub2">' + esc(e.id) + (e.short && e.short !== e.title ? ' · ' + esc(e.short) : '') + '</div>' + jobLine(e.job) + (s ? needNotes(s) : '') + '</td>' +
+        '<td>' + esc(e.version) + '<div>' + relPill(e) + '</div></td><td class="mono">' + esc((e.ports || []).join(', ')) + '</td>' +
+        '<td>' + esc([...(e.needs || []), ...Object.entries(e.env || {}).filter(([k, v]) => /BIND/.test(k) && /^198\.18\./.test(v)).map(([, v]) => 'loopback ' + v)].join(', ') || '—') + '</td>' +
+        '<td>' + (e.fuuz?.package ? esc(e.fuuz.package) + ' <span class="sub2">' + esc(e.fuuz.packageVersion || '') + '</span>' : '<span class="sub2">none</span>') + '</td><td class="sub2">' + esc(fmtMB(e.size)) + '</td>' +
+        '<td><div class="acts">' + relActions(e) + '</div></td></tr>';
+    }).join('') + '</tbody></table>' + (upd.length > 1 ? '<div class="acts" style="margin-top:10px"><button type="button" class="primary" data-updateall>Update all (' + upd.length + ')</button></div>' : '') +
+    '<p class="sub2">Each archive is checked against the size and sha256 in the release\'s <code>sims.json</code> before it is unpacked. An update stops the simulator, swaps in the new version and starts it again. Remove deletes the program; its settings and data (<code>sim-data</code>) stay unless you remove them too.</p>';
+}
 
 const RENDER = {
   sims(r) {
     const all = sims(), list = onlyActive ? all.filter(inActive) : all, up = list.filter(isUp), pk = list.filter(s => s.fuuzActive?.package), at = activeTenant();
     const head = '<h1>All simulators</h1>' + (onlyActive && at ? '<span class="pill info">' + list.length + ' of ' + all.length + ' in ' + esc(at.name) + '</span>' : '') + '<span class="sp"></span>' + tenantFilter() + '<span class="sub2">' + esc((D.sims?.simsDirs || []).join(', ')) + '</span>';
     if (!D.sims) { return cardFrame(r, head, loading); }
+    if (r.tab === 'install') { return cardFrame(r, head, installTab()); }
     if (!all.length) { return cardFrame(r, head, noSims()); }
     const ws = wizState(), banner = ws.done?.verify ? '' : '<div class="banner">' + icon('flag') + '<span><b>New here?</b> The setup wizard walks you from your Fuuz tenant to live simulator data in Fuuz' + (ws.step ? ', from where you stopped (step ' + (ws.step + 1) + ')' : '') + '.</span><span class="sp"></span><a class="btn primary" href="#/setup">' + (ws.step ? 'Continue setup' : 'Start setup') + '</a></div>';
     if (!list.length) { return cardFrame(r, head, '<p class="empty">No simulator uses ' + esc(at?.name || 'the active tenant') + '. Give one its tenant on its Fuuz package tab, or untick the filter.</p>'); }
@@ -494,7 +536,7 @@ const RENDER = {
 
   sim(r) {
     const s = sims().find(x => x.id === r.id);
-    if (!s) { return cardFrame(r, '<h1>' + esc(r.id) + '</h1>', D.sims ? '<p class="empty">No simulator ' + esc(r.id) + ' is installed. <a href="#/sims">All simulators</a></p>' : loading); }
+    if (!s) { const e = relOf(r.id); return cardFrame(r, '<h1>' + esc(e?.title || r.id) + '</h1>' + relPill(e) + '<span class="sp"></span>' + relActions(e), D.sims ? '<p class="empty">' + esc(e?.title || r.id) + ' is not installed. ' + (e ? '' : '<a href="#/sims/install">Install simulators</a>') + '</p>' + jobLine(e?.job) : loading); }
     const head = '<h1>' + esc(s.title) + '</h1>' + statePill(s) + '<span class="sp"></span>' + (isUp(s) ? ext(s.uiUrl, 'Open its UI') : '') + (s.fuuz?.dashboardUrl ? ext(s.fuuz.dashboardUrl, 'Fuuz dashboard') : '') + simAction(s);
     let body;
     if (r.tab === 'live') {
@@ -516,6 +558,8 @@ const RENDER = {
       body = '<p class="sub2" style="margin-top:0">' + esc(l?.file || '') + '</p><pre class="box" id="logbox">' + esc(l ? l.text || '(empty: fuuz-sim has not started it)' : 'Loading…') + '</pre>';
     } else {
       body = '<dl class="kv"><dt>Status</dt><dd>' + statePill(s) + simNotes(s) + (s.state === 'failed' ? '<div class="note e">See its <a href="' + href('sim', 'logs', s.id) + '">Logs</a>.</div>' : '') + '</dd>' +
+        (s.setupNeeds?.some(n => !n.ok) ? '<dt>Set up first</dt><dd>' + needNotes(s, true) + '</dd>' : '') +
+        '<dt>Release</dt><dd>' + (relOf(s.id) ? relPill(relOf(s.id)) + jobLine(relOf(s.id).job) + '<div class="acts" style="margin-top:6px">' + relActions(relOf(s.id)) + (relOf(s.id).installed?.managed && relOf(s.id).installed.from !== 'suite' ? '<button type="button" class="small" data-remove="' + esc(s.id) + '" data-withdata="1">Remove with its data</button>' : '') + '</div>' : (s.version ? esc(s.version) + ' ' : '') + '<span class="sub2">' + (rel()?.error ? 'release not read: ' + esc(rel().error) : 'not in the release') + '</span>') + '</dd>' +
         '<dt>Runs from</dt><dd>' + (s.from === 'suite' ? 'the suite checkout <code>' + esc(s.dir) + '</code>' + (s.suite?.needs?.length ? '<div class="note w">First start runs ' + esc(s.suite.needs.join(' and ')) + ' in <code>' + esc(s.suite.root) + '</code> (a few minutes).</div>' : '') + (s.release ? '<div class="sub2">The installed release in <code>' + esc(s.release) + '</code> is not used while the checkout has it.</div>' : '') : 'its installed release') + '</dd>' +
         '<dt>Protocol</dt><dd>' + esc(protocolOf(s)) + '</dd><dt>Simulator UI</dt><dd>' + (isUp(s) ? ext(s.uiUrl, s.uiUrl) : esc(s.uiUrl)) + '</dd>' +
         '<dt>Ports</dt><dd class="mono">' + esc(s.ports.join(', ')) + '</dd>' +
@@ -625,6 +669,8 @@ const RENDER = {
       '<div class="help">Where the .fuuz packages are fetched from; {owner}, {repo} and {ref} are each simulator\'s source repository. Point it at the marketplace repository once the packages are listed there. Empty: the default shown.</div>' +
       '<span></span><div class="row"><button type="submit" class="primary">Save</button><span class="sub2" id="savestate"></span></div>' +
       '<label>Fuuz tenants</label><div><a href="#/fuuz/tenant">' + esc(activeTenant() ? activeTenant().name + ' (active)' + (tenants().length > 1 ? ' and ' + (tenants().length - 1) + ' more' : '') : 'none yet') + '</a></div>' +
+      '<label for="releaseSource">Simulator release</label><input type="text" id="releaseSource" placeholder="' + esc(s.releaseSourceDefault || '') + '" value="' + esc(s.releaseSource || '') + '">' +
+      '<div class="help">Where <a href="#/sims/install">Install and update</a> gets simulators: a GitHub repository (<code>owner/name</code>, its latest release, or <code>owner/name@1.2.0</code> for one release), an https URL of a <code>sims.json</code>, or a folder on this computer holding <code>sims.json</code> and its archives. Empty: ' + esc(s.releaseSourceDefault || '') + '.</div>' +
       '<label for="suiteDir">Suite checkout</label><input type="text" id="suiteDir" placeholder="optional: a fuuz-plant-sim checkout, e.g. D:\\dev\\fuuz-plant-sim" value="' + esc(s.suiteDir || '') + '">' +
       '<div class="help">Simulators in its <code>sims/apps</code> run from there instead of their installed release (the first start runs <code>npm ci</code> and <code>npm run build:ui</code> in <code>sims/</code>; needs Node.js and npm). Also <code>--suite</code> or <code>FUUZ_SIM_SUITE</code>.' + (s.suiteRoot ? ' Using <code>' + esc(s.suiteRoot) + '</code>.' : '') + '</div>' +
       '<span></span><div class="row"><button type="submit" class="primary">Save</button></div>' +
@@ -756,7 +802,14 @@ const HELP = {
     '<li><b>The gateway</b>: the Fuuz device gateway, in Docker on this computer. It reads the simulators and sends the data to your Fuuz tenant.</li>' +
     '<li><b>Fuuz packages</b>: each simulator has one, with its device, data flows and dashboard. You install it in your tenant.</li></ul>' +
     '<h2>The first time</h2><p>The <a href="#/setup">setup wizard</a> takes you through it and checks each step: pick your tenant, install and pair the gateway, start a simulator, install its package, give yourself the role, restart the gateway, and watch the data arrive. It remembers where you stopped.</p><p><a class="btn primary" href="#/setup">Open the setup wizard</a></p>' +
-    '<h2>Finding your way</h2><ul><li><b>All simulators</b> lists every simulator installed here, with Start and Stop, its tenant and its package state.</li><li>The <b>tenant box</b> at the top of the menu shows the active Fuuz tenant; click it to switch.</li><li><b>Packages</b> shows which simulator packages are installed in the active tenant, and the install URLs.</li><li><b>Plant engine</b> is the built-in configurable plant (OPC UA on port 4850), separate from the simulators.</li></ul>',
+    '<h2>Finding your way</h2><ul><li><b>All simulators</b> lists every simulator installed here, with Start and Stop, its tenant and its package state; <b>Install and update</b> adds more from the suite\'s release.</li><li>The <b>tenant box</b> at the top of the menu shows the active Fuuz tenant; click it to switch.</li><li><b>Packages</b> shows which simulator packages are installed in the active tenant, and the install URLs.</li><li><b>Plant engine</b> is the built-in configurable plant (OPC UA on port 4850), separate from the simulators.</li></ul>',
+  simulators: () => '<h2>Install, update and remove simulators</h2><p>Every simulator comes in one release of the suite. <a href="#/sims/install">All simulators › Install and update</a> lists them with their version, ports, what they need and their Fuuz package.</p><ul>' +
+    '<li><b>Install</b> downloads the simulator, checks it against the release\'s checksums and puts it in its own folder. Then start it from its page.</li>' +
+    '<li><b>Update available</b> shows when the release has a newer version than the one installed. Update stops the simulator, swaps in the new version and starts it again; its settings stay.</li>' +
+    '<li><b>Remove</b> deletes the simulator\'s program. Its settings and data stay unless you choose <b>Remove with its data</b> on its page.</li></ul>' +
+    '<h2>What some simulators need</h2><ul><li><b>The MQTT broker</b>: the MQTT simulators publish to one shared broker on port 1883. Start it once with Docker (<code>docker compose -p fuuz-sims-broker -f broker.compose.yml up -d</code>, the file comes with the release); the simulator\'s page shows the command when the broker is not answering.</li>' +
+    '<li><b>Loopback addresses</b>: the EtherNet/IP simulators listen on their own addresses (198.18.0.31, .32, .92) so each can use port 44818. Adding one needs an administrator; the simulator\'s page gives the command for this computer.</li></ul>' +
+    '<h2>Where they come from</h2><p>By default the latest release of the suite on GitHub. Settings › Simulator release picks another repository, one release (<code>owner/name@1.2.0</code>), or a folder holding <code>sims.json</code> and the archives (no internet needed). Developers can point Settings › Suite checkout at a fuuz-plant-sim checkout to run simulators from source instead.</p>',
   gateway: () => '<h2>Install the gateway</h2><p>One Fuuz device gateway, named <code>' + esc(G().name) + '</code>, serves every simulator on this computer. It runs in Docker, so you need Docker Desktop (Windows, macOS) or Docker Engine with the compose plugin (Linux).</p>' + gatewayHow() +
     '<h2>Pair it</h2>' + pairHow() + '<p>The pairing is kept in the gateway\'s data volume: stopping or updating the gateway keeps it; <code>docker compose -p ' + esc(G().project) + ' down -v</code> forgets it.</p>' +
     '<h2>Day to day</h2><dl class="kv"><dt>Status</dt><dd>' + copyBox(CMD().status || '') + '</dd><dt>Restart (after installing a package)</dt><dd>' + copyBox(CMD().restart || '') + '</dd><dt>Its log</dt><dd>' + copyBox(CMD().logs || '') + '</dd></dl>' +
@@ -798,7 +851,7 @@ function render(force) {
   /* the tenant form is drawn once (per tenant edited), so a status read never wipes what is being typed */
   const sig = route.page === 'fuuz/tenant' && route.tab === 'edit' ? JSON.stringify([route, editTenant, !!D.tenants])
     : liveSim ? JSON.stringify([route, liveSim.uiUrl, isUp(liveSim), liveSim.managed, liveSim.canStart])
-    : JSON.stringify([route, p.live ? [D.sims, D.info?.engine, D.log, D.simLog[route.id]] : D.info?.about, D.mcp ? 1 : 0, settings(), D.tenants, editTenant, route.page === 'setup' ? [D.setup, D.fstat] : D.setup ? 1 : 0]);
+    : JSON.stringify([route, p.live ? [D.sims, D.release, D.info?.engine, D.log, D.simLog[route.id]] : D.info?.about, D.mcp ? 1 : 0, settings(), D.tenants, editTenant, route.page === 'setup' ? [D.setup, D.fstat] : D.setup ? 1 : 0]);
   const editing = document.activeElement?.closest?.('form');
   if (!force && (sig === lastSig || editing)) { return; }
   lastSig = sig;
@@ -807,6 +860,7 @@ function render(force) {
   const nb = $('logbox');
   if (nb && atEnd) { nb.scrollTop = nb.scrollHeight; }
 }
+let relRefresh = false;
 async function refresh({ fuuz = false } = {}) {
   try {
     const t = await api('tenants' + (fuuz ? '?refresh=1' : ''));
@@ -820,6 +874,10 @@ async function refresh({ fuuz = false } = {}) {
       if (ws && STEPS[wizState().step]?.id === 'verify') { D.fstat[ws.id] = isUp(ws) ? await api('sims/' + encodeURIComponent(ws.id) + '/fuuz-status') : null; }
       if (D.fstat[ws?.id]?.streaming && !wizState().done?.verify) { D.setup.state = (await post('setup', { done: { verify: true } })).state; }
     } else if (route.page === 'help' && !D.setup) { D.setup = await api('setup'); }
+    if (route.page === 'sims' || route.page === 'sim') {
+      /* the listing is cached on the server; while an install runs, every refresh shows its progress */
+      D.release = await api('release' + (relRefresh ? '?refresh=1' : '')).catch(e => ({ error: e.message, sims: [] })); relRefresh = false;
+    }
     if (route.page === 'system/logs' && route.tab === 'app') { D.log = (await api('log')).lines; }
     if (route.page === 'sim' && route.tab === 'logs') { D.simLog[route.id] = await api('sims/' + encodeURIComponent(route.id) + '/log'); }
   } catch (e) { D.error = e.message; }
@@ -871,6 +929,23 @@ document.addEventListener('click', async ev => {
     try { D.setup = { ...(D.setup || {}), state: (await post('setup', patch)).state }; } catch (e) { toast(e.message); }
     render(true); refresh(); return;
   }
+  if (ev.target.closest('[data-relrefresh]')) { relRefresh = true; toast('Reading the release…'); await refresh(); render(true); return; }
+  const ins = ev.target.closest('button[data-install],button[data-updateall]');
+  if (ins) {
+    ev.stopPropagation(); ins.disabled = true;
+    const ids = ins.dataset.install ? [ins.dataset.install] : (rel()?.sims || []).filter(e => e.update && e.installed?.managed).map(e => e.id);
+    for (const id of ids) { try { await post('release/' + encodeURIComponent(id) + '/install'); } catch (e) { toast(id + ': ' + e.message); } }
+    refresh(); return;
+  }
+  const rm = ev.target.closest('button[data-remove]');
+  if (rm) {
+    ev.stopPropagation();
+    const id = rm.dataset.remove, data = !!rm.dataset.withdata, t = relOf(id)?.title || id;
+    if (!confirm('Remove ' + t + ' from this computer?' + (data ? ' Its settings and data are deleted too.' : ' Its settings and data stay, for when you install it again.') + ' A running simulator is stopped first.')) { return; }
+    rm.disabled = true;
+    try { await post('sims/' + encodeURIComponent(id) + '/remove', { data }); toast(t + ' removed'); } catch (e) { toast(id + ': ' + e.message); }
+    relRefresh = true; refresh(); return;
+  }
   const b = ev.target.closest('button[data-start],button[data-stop]');
   if (b) {
     ev.stopPropagation();
@@ -901,7 +976,7 @@ document.addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, isTenant = f.id === 'tenantform';
   if (f.id === 'simtenant') { return; }
-  const body = isTenant ? { id: $('tid').value || undefined, ...tenantFields() } : { packageBase: $('packageBase').value, suiteDir: $('suiteDir').value };
+  const body = isTenant ? { id: $('tid').value || undefined, ...tenantFields() } : { packageBase: $('packageBase').value, suiteDir: $('suiteDir').value, releaseSource: $('releaseSource').value };
   if (isTenant && $('tkey').value.trim()) { body.apiKey = $('tkey').value; }
   try {
     const saved = await post(isTenant ? 'tenants' : 'settings', body);

@@ -1,0 +1,264 @@
+/*
+ * release.mjs: install, update and remove simulators from the suite's release (one Fuuz Kojo release carries every
+ * simulator). The release has a listing, sims.json (sims/install/build-sims.mjs), and one archive per simulator:
+ *
+ *   https://github.com/<repo>/releases/latest/download/sims.json        (or .../releases/download/v<suite>/sims.json)
+ *   { schemaVersion: 1, suite, commit, repo, base, built, node, sims: [{ id, title, short, version, ui, ports, needs,
+ *     bundles, env, fuuz, start, folder, archive, url, size, sha256, … }] }
+ *
+ * Installing one: download its archive, check size and sha256, unpack into <home>/sims/<id>.tmp-<pid> (one top folder),
+ * then move that folder to <home>/sims/<id>. An update stops the simulator, moves the old folder aside to
+ * <id>.old-<pid>, moves the new one in and deletes the old one, so there is never a second copy for findSims to pick.
+ * Other folders in <home>/sims with the same simulator (a release from before the suite, factory-sim-*) are replaced the
+ * same way. Removing deletes <home>/sims/<id>; its data (<home>/sim-data/<id>) stays unless asked.
+ *
+ * The source (Settings, SIMS_RELEASE_REPO): a GitHub repository owner/name (its latest release), owner/name@<suite>
+ * (pinned), an https URL of a sims.json, or a sims.json on disk (archives next to it: a local build).
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { compareVersions } from './fuuz.mjs';
+
+export const DEFAULT_RELEASE_REPO = 'Fuuz-Deployment/factory-simulation-suite';
+const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
+/* folders an install or update leaves for a moment: never a simulator */
+export const isWorkFolder = name => /\.(tmp|old)-\d+$/.test(name);
+
+/* where the listing is: { kind: 'github' | 'url' | 'file', listing, label } */
+export function releaseSource(src) {
+  const s = String(src || '').trim() || process.env.SIMS_RELEASE_REPO || DEFAULT_RELEASE_REPO;
+  const gh = /^([\w.-]+)\/([\w.-]+?)(?:@v?([\w.+-]+))?$/.exec(s);
+  if (gh && !/^[a-z]:$/i.test(gh[1]) && !s.startsWith('.')) {
+    const [, owner, repo, pin] = gh;
+    return { kind: 'github', repo: owner + '/' + repo, pin: pin || null, label: owner + '/' + repo + (pin ? ' v' + pin : ' (latest)'),
+      listing: 'https://github.com/' + owner + '/' + repo + '/releases/' + (pin ? 'download/v' + pin : 'latest/download') + '/sims.json' };
+  }
+  if (/^https:\/\//i.test(s)) { return { kind: 'url', listing: s, label: s }; }
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(s)) { return { kind: 'url', listing: s, label: s }; }
+  if (path.isAbsolute(s)) { const f = /\.json$/i.test(s) ? s : path.join(s, 'sims.json'); return { kind: 'file', listing: f, label: f }; }
+  throw bad('the release source is a GitHub repository (owner/name, owner/name@1.2.3), an https URL of a sims.json, or a folder or sims.json on this computer');
+}
+
+/* the listing, checked: only the fields fuuz-sim uses, ids that are folder names, archives as https or local files */
+export function checkListing(j) {
+  if (!j || j.schemaVersion !== 1 || !Array.isArray(j.sims)) { throw new Error('not a simulator listing (sims.json schemaVersion 1)'); }
+  for (const s of j.sims) {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(s.id || '')) { throw new Error('sims.json: bad simulator id ' + JSON.stringify(s.id)); }
+    if (s.archive && !/^[\w.@+-]+\.tar\.gz$/.test(s.archive)) { throw new Error('sims.json ' + s.id + ': bad archive name'); }
+    if (s.sha256 && !/^[0-9a-f]{64}$/.test(s.sha256)) { throw new Error('sims.json ' + s.id + ': bad sha256'); }
+  }
+  return j;
+}
+
+/* where an archive comes from: its url (a pinned release), else next to the listing */
+export function archiveLocation(source, entry) {
+  if (!entry.archive || !entry.sha256 || !entry.size) { return null; }
+  if (source.kind === 'file') { return { file: path.join(path.dirname(source.listing), entry.archive) }; }
+  if (entry.url && /^https:\/\//.test(entry.url)) { return { url: entry.url }; }
+  return { url: new URL(entry.archive, source.listing).href };
+}
+
+/* the release folder a simulator was installed from: install/release.json { id, version, suite, commit, built } */
+export function installedRelease(dir) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, 'install', 'release.json'), 'utf8')); } catch { return null; }
+}
+
+/* unpack a gzipped tar of files and folders into dest (from sims/install/sims-archive.mjs extractTarGz, Node built-ins only) */
+export function extractTarGz(buf, dest) {
+  const BLOCK = 512;
+  const tar = zlib.gunzipSync(buf);
+  const root = path.resolve(dest);
+  const written = [];
+  let paxPath = null, longName = null;
+  for (let off = 0; off + BLOCK <= tar.length;) {
+    const h = tar.subarray(off, off + BLOCK);
+    if (h.every(b => b === 0)) { break; }
+    const str = (a, b) => h.subarray(a, b).toString('utf8').replace(/\0.*$/s, '');
+    const size = parseInt(str(124, 136).trim() || '0', 8);
+    const type = String.fromCharCode(h[156] || 48);
+    const data = tar.subarray(off + BLOCK, off + BLOCK + size);
+    off += BLOCK + Math.ceil(size / BLOCK) * BLOCK;
+    if (type === 'x') {
+      for (const m of data.toString('utf8').matchAll(/\d+ ([^=]+)=([^\n]*)\n/g)) { if (m[1] === 'path') { paxPath = m[2]; } }
+      continue;
+    }
+    if (type === 'g') { continue; }
+    if (type === 'L') { longName = data.toString('utf8').replace(/\0.*$/s, ''); continue; }
+    const name = paxPath ?? longName ?? [str(345, 500), str(0, 100)].filter(Boolean).join('/');
+    paxPath = null; longName = null;
+    const target = path.resolve(root, name);
+    if (path.isAbsolute(name) || (target !== root && !target.startsWith(root + path.sep))) { throw new Error('archive entry outside the folder: ' + name); }
+    if (type === '5') { fs.mkdirSync(target, { recursive: true }); continue; }
+    if (type !== '0' && type !== '\0') { throw new Error('archive entry ' + name + ': type ' + type + ' (only files and folders)'); }
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, data);
+    written.push(name);
+  }
+  return written;
+}
+
+/* Windows keeps a folder busy for a moment after its process ends (antivirus, the indexer): a few tries */
+async function retry(fn, tries = 20) {
+  for (let i = 0; ; i++) {
+    try { return fn(); } catch (e) { if (i >= tries || !['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY'].includes(e.code)) { throw e; } await new Promise(r => setTimeout(r, 250)); }
+  }
+}
+const rmrf = p => retry(() => fs.rmSync(p, { recursive: true, force: true, maxRetries: 3 }));
+
+/* the loopback addresses a simulator binds (198.18.0.x and the like in its env) that this computer does not have */
+export function missingLoopback(env = {}, ifaces = os.networkInterfaces()) {
+  const have = new Set(Object.values(ifaces).flat().filter(Boolean).map(a => a.address));
+  const ips = [...new Set(Object.entries(env).filter(([k]) => /BIND|ADVERTISE_IP/.test(k)).map(([, v]) => v).filter(v => /^\d+\.\d+\.\d+\.\d+$/.test(v) && v !== '0.0.0.0' && !v.startsWith('127.')))];
+  return ips.filter(ip => !have.has(ip));
+}
+/* how to add one (as sims/install/README.md): administrator / sudo */
+export function loopbackCommands(ip, platform = process.platform) {
+  if (platform === 'win32') { return { add: "New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress " + ip + ' -PrefixLength 32 -SkipAsSource $true', remove: 'Remove-NetIPAddress -IPAddress ' + ip + ' -Confirm:$false', shell: 'PowerShell as administrator', keeps: true }; }
+  if (platform === 'darwin') { return { add: 'sudo ifconfig lo0 alias ' + ip + '/32', remove: 'sudo ifconfig lo0 -alias ' + ip, shell: 'Terminal', keeps: false }; }
+  return { add: 'sudo ip addr add ' + ip + '/32 dev lo', remove: 'sudo ip addr del ' + ip + '/32 dev lo', shell: 'a terminal', keeps: false };
+}
+export const BROKER = { project: 'fuuz-sims-broker', port: 1883, file: 'broker.compose.yml', up: 'docker compose -p fuuz-sims-broker -f broker.compose.yml up -d', rawUrl: 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/main/sims/broker/install/docker-compose.yml' };
+
+/*
+ * The installer: listing() reads (and remembers for ttlMs) the release's sims.json; install(id) and remove(id) work in
+ * the background or at once, jobs() says how far each one is. manager = the SimManager (sims(), stop(), procs).
+ */
+export function releaseInstaller({ home, manager, source = () => null, fetch = globalThis.fetch, ttlMs = 10 * 60000, log = () => {} }) {
+  const simsDir = path.join(home, 'sims');
+  let cache = null;
+  const jobs = new Map();
+
+  async function listing({ refresh = false } = {}) {
+    const src = releaseSource(source());
+    if (!refresh && cache && cache.key === src.listing && Date.now() - cache.at < ttlMs) { return cache.value; }
+    let value;
+    try {
+      const text = src.kind === 'file' ? fs.readFileSync(src.listing, 'utf8') : await fetch(src.listing, { redirect: 'follow', signal: AbortSignal.timeout(20000) }).then(r => {
+        if (!r.ok) { throw new Error(r.status === 404 ? 'no release listing at ' + src.listing + ' (404): no release with simulators yet?' : 'the release listing answered ' + r.status); }
+        return r.text();
+      });
+      value = { source: src, listing: checkListing(JSON.parse(text)), error: null, at: new Date().toISOString() };
+    } catch (e) {
+      value = { source: src, listing: null, error: e.code === 'ENOENT' ? 'no ' + src.listing : e.name === 'TimeoutError' ? 'the release listing did not answer: ' + src.listing : e.message, at: new Date().toISOString() };
+    }
+    cache = { key: src.listing, at: Date.now(), value };
+    return value;
+  }
+
+  /* each listed simulator with what is installed: { entry, installed: { dir, version, from } | null, update } */
+  async function available(opts) {
+    const l = await listing(opts);
+    const have = new Map(manager.sims().map(s => [s.id, s]));
+    const sims = (l.listing?.sims || []).map(e => {
+      const s = have.get(e.id), rel = s ? installedRelease(s.dir) : null;
+      const installed = s ? { dir: s.dir, version: rel?.version || null, suite: rel?.suite || null, from: s.from || 'release', managed: isMine(s.dir) } : null;
+      return { ...e, installed, update: !!(installed && installed.from !== 'suite' && (!rel || compareVersions(e.version, rel.version) > 0)), job: jobs.get(e.id) || null };
+    });
+    return { source: l.source, error: l.error, suite: l.listing?.suite || null, built: l.listing?.built || null, node: l.listing?.node || null, at: l.at, sims };
+  }
+
+  const isMine = dir => path.dirname(path.resolve(dir)) === path.resolve(simsDir);
+  const running = id => { const rec = manager.procs.get(id); return !!rec && !rec.exit; };
+
+  async function download(src, entry, job) {
+    const at = archiveLocation(src, entry);
+    if (!at) { throw bad('the listing has no archive for ' + entry.id); }
+    let buf;
+    if (at.file) { buf = fs.readFileSync(at.file); job.received = buf.length; } else {
+      const r = await fetch(at.url, { redirect: 'follow', signal: AbortSignal.timeout(15 * 60000) });
+      if (!r.ok) { throw new Error('downloading ' + entry.archive + ': ' + r.status); }
+      const parts = [];
+      job.received = 0;
+      for await (const c of r.body) { parts.push(c); job.received += c.length; if (job.received > entry.size) { throw new Error(entry.archive + ' is bigger than the listing says (' + entry.size + ' bytes)'); } }
+      buf = Buffer.concat(parts);
+    }
+    job.stage = 'verifying';
+    if (buf.length !== entry.size) { throw new Error(entry.archive + ': ' + buf.length + ' bytes, the listing says ' + entry.size); }
+    const sum = crypto.createHash('sha256').update(buf).digest('hex');
+    if (sum !== entry.sha256) { throw new Error(entry.archive + ': sha256 ' + sum + ' does not match the listing (' + entry.sha256 + ')'); }
+    return buf;
+  }
+
+  /* unpack, check, then swap in; the old copies (same id in <home>/sims) go aside and are deleted */
+  async function put(entry, buf, job) {
+    job.stage = 'unpacking';
+    fs.mkdirSync(simsDir, { recursive: true });
+    const tmp = path.join(simsDir, entry.id + '.tmp-' + process.pid);
+    await rmrf(tmp);
+    try {
+      extractTarGz(buf, tmp);
+      const tops = fs.readdirSync(tmp);
+      if (tops.length !== 1) { throw new Error(entry.archive + ' has ' + tops.length + ' top folders, not one'); }
+      const unpacked = path.join(tmp, tops[0]);
+      const sim = JSON.parse(fs.readFileSync(path.join(unpacked, 'install', 'sim.json'), 'utf8'));
+      if (sim.id !== entry.id) { throw new Error(entry.archive + ' holds ' + sim.id + ', not ' + entry.id); }
+      job.stage = 'installing';
+      const dest = path.join(simsDir, entry.id);
+      const old = manager.sims().filter(s => s.id === entry.id && isMine(s.dir)).map(s => s.dir);
+      if (fs.existsSync(dest) && !old.includes(dest)) { old.push(dest); }
+      const aside = [];
+      for (const [i, d] of old.entries()) { const a = path.join(simsDir, entry.id + '.old-' + process.pid + (i ? '-' + i : '')); await retry(() => fs.renameSync(d, a)); aside.push(a); }
+      try { await retry(() => fs.renameSync(unpacked, dest)); } catch (e) {
+        if (old[0]) { try { fs.renameSync(aside[0], old[0]); } catch { /* left aside */ } }
+        throw e;
+      }
+      for (const a of aside) { await rmrf(a).catch(e => log('[release] could not delete ' + a + ': ' + e.message)); }
+      return { dir: dest, replaced: old };
+    } finally { await rmrf(tmp).catch(() => {}); }
+  }
+
+  function install(id) {
+    if (jobs.get(id)?.active) { return jobs.get(id); }
+    const job = { id, action: 'install', active: true, stage: 'listing', received: 0, size: null, error: null, started: new Date().toISOString() };
+    const run = (async () => {
+      const l = await listing();
+      if (!l.listing) { throw bad(l.error || 'no release listing'); }
+      const entry = l.listing.sims.find(s => s.id === id);
+      if (!entry) { throw bad('the release has no simulator ' + id, 404); }
+      const s = manager.sims().find(x => x.id === id);
+      if (s?.from === 'suite') { throw bad(id + ' runs from the suite checkout (' + s.dir + '): the release is not used while the checkout has it', 409); }
+      if (s && !isMine(s.dir)) { throw bad(id + ' is installed in ' + s.dir + ', a folder fuuz-sim does not manage', 409); }
+      Object.assign(job, { action: s ? 'update' : 'install', version: entry.version, from: s ? installedRelease(s.dir)?.version || null : null, size: entry.size, stage: 'downloading' });
+      if (s && running(id)) { job.restart = true; }
+      const buf = await download(l.source, entry, job);
+      if (s) {
+        const rec = manager.procs.get(id);
+        if (!rec || rec.exit) {
+          /* listening, but not ours: someone else runs it from this folder */
+          if (await manager.uiUp(s)) { throw bad(id + ' is running, started outside fuuz-sim: stop it, then update', 409); }
+        }
+        job.stage = 'stopping'; await manager.stop(id);
+      }
+      const done = await put(entry, buf, job);
+      Object.assign(job, { stage: 'done', active: false, dir: done.dir, replaced: done.replaced, finished: new Date().toISOString() });
+      log('[release] ' + job.action + ' ' + id + ' ' + entry.version + ' -> ' + done.dir);
+      if (job.restart) { await manager.start(id).catch(e => { job.error = 'installed, but did not start again: ' + e.message; }); }
+    })().catch(e => { Object.assign(job, { stage: 'failed', active: false, error: e.message, status: e.status || 500 }); log('[release] ' + id + ': ' + e.message); });
+    job.done = run;
+    jobs.set(id, job);
+    return job;
+  }
+
+  /* stop it and delete its folder in <home>/sims; its data only when asked */
+  async function remove(id, { data = false } = {}) {
+    if (jobs.get(id)?.active) { throw bad(id + ' is being installed', 409); }
+    const s = manager.sims().find(x => x.id === id);
+    if (!s) { throw bad('no simulator ' + id, 404); }
+    if (s.from === 'suite') { throw bad(id + ' runs from the suite checkout: remove the checkout in Settings instead', 409); }
+    if (!isMine(s.dir)) { throw bad(id + ' is in ' + s.dir + ', a folder fuuz-sim did not install it to: delete it yourself', 409); }
+    const rec = manager.procs.get(id);
+    if ((!rec || rec.exit) && await manager.uiUp(s)) { throw bad(id + ' is running, started outside fuuz-sim: stop it first', 409); }
+    await manager.stop(id);
+    const dirs = manager.sims().filter(x => x.id === id && isMine(x.dir)).map(x => x.dir);
+    for (const d of dirs) { await rmrf(d); }
+    if (data) { await rmrf(manager.dataDir(id)); }
+    jobs.delete(id);
+    log('[release] removed ' + id + (data ? ' and its data' : ''));
+    return { removed: dirs, data: data ? manager.dataDir(id) : null };
+  }
+
+  return { listing, available, install, remove, jobs: () => Object.fromEntries([...jobs].map(([k, j]) => [k, { ...j, done: undefined }])), invalidate: () => { cache = null; } };
+}
