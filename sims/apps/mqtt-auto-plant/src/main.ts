@@ -4,12 +4,14 @@
  *
  * Environment (plus the core's: PRESET, STATE_FILE, UI_PORT, DEVICE_NAME, SEED, TIME_FACTOR):
  *   BROKER_URL   default broker (the brokerUrl setting overrides it)   default mqtt://localhost:1883
+ *   BDSEQ_FILE   the Sparkplug bdSeq store                              default bdseq.json next to the config file
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
 import type { ApiMeta, SimContext, Simulator, StartSimOptions } from '@fuuz-sims/sdk';
-import { ENVELOPES } from '@plant-sim/mqtt-factory/src/server/index.mjs';
+import { ENVELOPES } from '@fuuz-sims/mqtt-factory/src/server/index.ts';
 import { startServer, validateAddress, validateSettings } from './server/index.ts';
 import type { AutoFactory } from './server/index.ts';
 import { decodeEnv } from './server/schemas.ts';
@@ -46,7 +48,7 @@ export const meta: ApiMeta = {
     { key: 'unsPrefix', label: 'UNS topic prefix', type: 'text', mono: true, hint: 'Two segments: acme/spartanburg' },
     { key: 'unsEnvelope', label: 'UNS payload', type: 'select', options: ENVELOPES },
     { key: 'unsTimestamp', label: 'UNS timestamp', type: 'select', options: [{ value: 'ms', label: 'epoch ms' }, { value: 'iso', label: 'ISO 8601' }] },
-    { key: 'reconnectDelayMs', label: 'Reconnect delay (ms)', type: 'number' }
+    { key: 'reconnectDelayMs', label: 'Reconnect delay (ms)', type: 'number', hint: 'First retry; doubles per failed attempt (with jitter) up to reconnectMaxDelayMs (60 s)' }
   ],
   endpoints: (sim: Simulator) => {
     const s = sim.cfg.settings || {};
@@ -74,7 +76,10 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     ...overrides
   });
   const plant = new PlantRuntime(ctx.sim).start();
-  const server = await startServer(ctx.sim, { brokerUrl: overrides.brokerUrl || BROKER });
+  /* the Sparkplug bdSeq store sits next to the config file, outside the settings (as in mqtt-factory) */
+  const env = overrides.env || process.env;
+  const bdSeqFile = env['BDSEQ_FILE'] || path.join(path.dirname(ctx.store.file), 'bdseq.json');
+  const server = await startServer(ctx.sim, { brokerUrl: overrides.brokerUrl || BROKER, bdSeqFile });
   const shutdown = ctx.shutdown;
   return { ...ctx, plant, server, shutdown: async () => { plant.stop(); await server.stop(); await shutdown(); } };
 }

@@ -86,7 +86,7 @@ or a `mosquitto_sub -t 'acme/spartanburg/#' -v` against the broker.
   Writes: publish a JSON value (or `{"value":…}`) to `<topic>/cmd` for writable metrics: GA
   `TaktTime`, press `SpeedOverride`, BIW `WeldCurrentSetpoint`.
 - **Sparkplug B 3.0** (`spBv1.0/ACME-Spartanburg/…`), the mqtt-factory edge layer: one session per edge
-  node, Will = NDEATH with a persisted `bdSeq`, NBIRTH (`seq` 0, Rebirth, node properties,
+  node, Will = NDEATH with a `bdSeq` kept in its own store (`bdseq.json` next to the config file), NBIRTH (`seq` 0, Rebirth, node properties,
   `Alarms/Active`, `Alarms/Summary`), DBIRTH per device with names, datatypes, aliases, `engUnit` /
   `engLow` / `engHigh`; DDATA every interval (aliases only) and immediately for on-change metrics;
   NCMD Rebirth; DCMD writes. Timestamps are real UTC even with time acceleration.
@@ -141,4 +141,4 @@ npm run make-preset                        # regenerate the preset
 
 `npm start` runs `node src/main.ts` (Node runs the TypeScript directly; `npm run typecheck` in `sims/` checks it). The environment it reads: `BROKER_URL` (default `mqtt://localhost:1883`; the
 Broker URL setting overrides it), plus the core's `PRESET`, `STATE_FILE`, `UI_PORT`, `DEVICE_NAME`, `SEED` and
-`TIME_FACTOR`. The fuuz-sim app starts it with the environment in [install/sim.json](install/sim.json).
+`TIME_FACTOR`; `BDSEQ_FILE` moves the Sparkplug bdSeq store (default `bdseq.json` next to the config file). The fuuz-sim app starts it with the environment in [install/sim.json](install/sim.json).

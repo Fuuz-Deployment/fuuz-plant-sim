@@ -14,15 +14,18 @@
  *     <fleetTopic>/missions   retained   queue, active and recent missions                    every fleetIntervalMs and on change
  *     <fleetTopic>/events     not retained, one message per fleet event (mission done, fault, aisle closed …)
  *
- * Device faults (sim.link()) act on every session through Conn (@plant-sim/mqtt-factory v1.4.0, src/server/conn.mjs):
- * comm loss / power off drop the sockets without DISCONNECT, so the broker publishes each Will.
+ * Device faults (sim.link()) act on every session through Conn (@fuuz-sims/mqtt-factory, src/server/conn.ts):
+ * comm loss / power off drop the sockets without DISCONNECT, so the broker publishes each Will. Conn also bounds every
+ * publish / subscribe by an ack timeout (10 s; a timeout or error drops the session, so the Will fires) and reconnects with
+ * exponential backoff and jitter from reconnectDelayMs up to 60 s.
  *
  * What comes in (env, settings, addresses, VDA 5050 order / instantActions, mission requests) is decoded by schemas.ts.
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Link, SettingsEvent, Settings, Simulator } from '@fuuz-sims/sdk';
-import { Conn, sleep } from '@plant-sim/mqtt-factory/src/server/conn.mjs';
+import { Conn, sleep } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
+import type { ConnHost, ConnSettings } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
 import type { FleetRuntime, MissionRequestResult, Robot } from '../fleet.ts';
 import { ROBOTS, SITE, TYPES } from '../site.ts';
 import { VDA_VERSION, stateBody, visualizationBody, factsheetBody } from '../vda.ts';
@@ -64,7 +67,7 @@ class AgvSession {
     this.p = pub; this.serial = robot.serial;
     this.headers = { state: 0, visualization: 0, connection: 0, factsheet: 0 };
     this.lastState = 0; this.lastViz = 0; this.dirty = true;
-    this.conn = new Conn(pub, {
+    this.conn = new Conn(pub.host, {
       kind: 'VDA 5050',
       clientId: () => pub.clientId('agv', this.serial),
       info: () => ({ robot: this.serial, base: this.base() }),
@@ -165,9 +168,12 @@ export class FleetPublisher {
   http: http.Server | null;
   handlers: Array<[string, (e: never) => void]>;
   off: () => boolean;
+  /* what every Conn reads: the simulator, the MQTT settings and the broker URL */
+  readonly host: ConnHost;
 
   constructor(sim: Simulator, fleet: FleetRuntime, { brokerUrl, restPort }: PublisherOptions = {}) {
     this.sim = sim; this.fleet = fleet;
+    this.host = { sim, settings: () => this.connSettings(), brokerUrl: () => this.brokerUrl() };
     const env = decodeEnv(process.env);
     this.envBroker = brokerUrl || env.brokerUrl;
     this.restHost = env.restHost;
@@ -193,6 +199,11 @@ export class FleetPublisher {
   }
   settings(): FleetSettings { return { ...DEFAULT_SETTINGS, ...(this.sim.cfg.settings || {}) } as FleetSettings; }
   brokerUrl(): string { return this.settings().brokerUrl || this.envBroker; }
+  /* the MQTT settings as Conn reads them (it coerces with + and || itself, so numeric strings behave as before) */
+  connSettings(): ConnSettings {
+    const s = this.settings();
+    return { mqttVersion: s.mqttVersion, keepaliveS: +s.keepaliveS, username: s.username, password: s.password, reconnectDelayMs: +s.reconnectDelayMs };
+  }
   clientId(kind: string, ...parts: string[]): string { return [this.settings().clientIdPrefix, kind, ...parts].join('-').replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 120); }
   conns(): Conn[] { return [...[...this.agvs.values()].map(a => a.conn), ...(this.fleetConn ? [this.fleetConn] : [])]; }
   serial(fn: () => unknown): Promise<unknown> { this.busy = this.busy.then(fn).catch((e: Error) => this.sim.log.add({ dir: 'error', summary: 'fleet publisher: ' + e.message })); return this.busy; }
@@ -201,7 +212,7 @@ export class FleetPublisher {
 
   build(): void {
     for (const r of ROBOTS) { const a = new AgvSession(this, r); this.agvs.set(r.serial, a); a.start(); }
-    this.fleetConn = new Conn(this, {
+    this.fleetConn = new Conn(this.host, {
       kind: 'Fleet manager',
       clientId: () => this.clientId('fleet-manager'),
       info: () => ({ base: this.fleetTopic() }),
