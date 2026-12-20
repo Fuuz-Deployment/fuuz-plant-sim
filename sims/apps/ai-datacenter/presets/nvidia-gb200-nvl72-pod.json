@@ -1,0 +1,4193 @@
+{
+  "title": "NVIDIA GB200 NVL72 AI pod (4 racks, 288 GPUs)",
+  "description": "One AI pod as its monitoring sees it: 4 liquid-cooled GB200 NVL72 racks (288 B200 GPUs), 2 CDUs, 2 CRAHs, dry coolers with a trim chiller, 2N UPS. Modbus TCP EPMS / BMS gateway plus dcgm-exporter, Prometheus, Redfish and slurmrestd over HTTP.",
+  "device": {
+    "name": "AIPOD-01",
+    "description": "AI pod 1, data hall B",
+    "identity": {
+      "site": "Columbus DC3, Hall B",
+      "vendor": "Plant Sim Integration",
+      "model": "GB200 NVL72 pod (4 racks)",
+      "serial": "AIPOD-0001",
+      "firmware": "EPMS-GW 4.2.1"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261129",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Training",
+    "states": {
+      "Training": {},
+      "Checkpoint": {},
+      "Restarting": {},
+      "Idle": {},
+      "Drained": {}
+    }
+  },
+  "settings": {},
+  "groups": [],
+  "tags": [
+    {
+      "id": "SITE_Heartbeat",
+      "name": "SITE.Heartbeat",
+      "description": "Site EPMS Gateway heartbeat",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 0,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_PUE",
+      "name": "SITE.PUE",
+      "description": "Site EPMS Power usage effectiveness",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 1,
+        "format": "uint16",
+        "scale": 1000,
+        "unit": 10
+      },
+      "decimals": 3
+    },
+    {
+      "id": "SITE_ItKw",
+      "name": "SITE.ItKw",
+      "description": "Site EPMS IT power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 2,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 10
+      },
+      "decimals": 1
+    },
+    {
+      "id": "SITE_FacilityKw",
+      "name": "SITE.FacilityKw",
+      "description": "Site EPMS Facility power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 3,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 10
+      },
+      "decimals": 1
+    },
+    {
+      "id": "SITE_CoolingKw",
+      "name": "SITE.CoolingKw",
+      "description": "Site EPMS Cooling power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 4,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 10
+      },
+      "decimals": 1
+    },
+    {
+      "id": "SITE_UpsLossKw",
+      "name": "SITE.UpsLossKw",
+      "description": "Site EPMS UPS losses",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 5,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 10
+      },
+      "decimals": 1
+    },
+    {
+      "id": "SITE_OutdoorTemp",
+      "name": "SITE.OutdoorTemp",
+      "description": "Site EPMS Outdoor dry-bulb",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 6,
+        "format": "int16",
+        "scale": 10,
+        "unit": 10
+      },
+      "decimals": 1
+    },
+    {
+      "id": "SITE_FwsSupplyTemp",
+      "name": "SITE.FwsSupplyTemp",
+      "description": "Site EPMS Facility water supply",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 7,
+        "format": "int16",
+        "scale": 10,
+        "unit": 10
+      },
+      "decimals": 1
+    },
+    {
+      "id": "SITE_GpuUtil",
+      "name": "SITE.GpuUtil",
+      "description": "Site EPMS Cluster GPU utilisation",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 8,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 10
+      },
+      "decimals": 1
+    },
+    {
+      "id": "SITE_GpusAllocated",
+      "name": "SITE.GpusAllocated",
+      "description": "Site EPMS GPUs allocated",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 9,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_GpusTotal",
+      "name": "SITE.GpusTotal",
+      "description": "Site EPMS GPUs installed",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 10,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_GpusThrottling",
+      "name": "SITE.GpusThrottling",
+      "description": "Site EPMS GPUs throttling",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 11,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_JobsRunning",
+      "name": "SITE.JobsRunning",
+      "description": "Site EPMS Jobs running",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 12,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_JobsPending",
+      "name": "SITE.JobsPending",
+      "description": "Site EPMS Jobs pending",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 13,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_Phase",
+      "name": "SITE.Phase",
+      "description": "Site EPMS Training phase (0 idle, 1 training, 2 checkpoint, 3 restart, 4 drained)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 14,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_AlarmWord1",
+      "name": "SITE.AlarmWord1",
+      "description": "Site EPMS Active alarms word 1",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 15,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_AlarmWord2",
+      "name": "SITE.AlarmWord2",
+      "description": "Site EPMS Active alarms word 2",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 16,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_ItEnergy",
+      "name": "SITE.ItEnergy",
+      "description": "Site EPMS IT energy",
+      "dataType": "uint32",
+      "unit": "kWh",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 17,
+        "format": "uint32",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_FacilityEnergy",
+      "name": "SITE.FacilityEnergy",
+      "description": "Site EPMS Facility energy",
+      "dataType": "uint32",
+      "unit": "kWh",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 19,
+        "format": "uint32",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_UtilityState",
+      "name": "SITE.UtilityState",
+      "description": "Site EPMS Utility (0 normal, 1 outage, 2 on generator)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 21,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 10
+      }
+    },
+    {
+      "id": "SITE_GeneratorKw",
+      "name": "SITE.GeneratorKw",
+      "description": "Site EPMS Generator output",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 22,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 10
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_Status",
+      "name": "CDUA.Status",
+      "description": "CDU-A Status (0 off, 1 running, 2 standby, 3 alarm, 4 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 100,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 11
+      }
+    },
+    {
+      "id": "CDUA_SupplyTemp",
+      "name": "CDUA.SupplyTemp",
+      "description": "CDU-A TCS supply temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 101,
+        "format": "int16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_ReturnTemp",
+      "name": "CDUA.ReturnTemp",
+      "description": "CDU-A TCS return temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 102,
+        "format": "int16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_SupplySP",
+      "name": "CDUA.SupplySP",
+      "description": "CDU-A TCS supply setpoint",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 103,
+        "format": "int16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_Flow",
+      "name": "CDUA.Flow",
+      "description": "CDU-A TCS flow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 104,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_SupplyPressure",
+      "name": "CDUA.SupplyPressure",
+      "description": "CDU-A TCS supply pressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 105,
+        "format": "uint16",
+        "scale": 100,
+        "unit": 11
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CDUA_ReturnPressure",
+      "name": "CDUA.ReturnPressure",
+      "description": "CDU-A TCS return pressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 106,
+        "format": "uint16",
+        "scale": 100,
+        "unit": 11
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CDUA_DiffPressure",
+      "name": "CDUA.DiffPressure",
+      "description": "CDU-A TCS differential pressure",
+      "dataType": "float64",
+      "unit": "kPa",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 107,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_Pump1Speed",
+      "name": "CDUA.Pump1Speed",
+      "description": "CDU-A Pump 1 speed",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 108,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_Pump2Speed",
+      "name": "CDUA.Pump2Speed",
+      "description": "CDU-A Pump 2 speed",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 109,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_Pump1State",
+      "name": "CDUA.Pump1State",
+      "description": "CDU-A Pump 1 (0 off, 1 running, 2 standby, 3 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 110,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 11
+      }
+    },
+    {
+      "id": "CDUA_Pump2State",
+      "name": "CDUA.Pump2State",
+      "description": "CDU-A Pump 2 (0 off, 1 running, 2 standby, 3 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 111,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 11
+      }
+    },
+    {
+      "id": "CDUA_FwsSupplyTemp",
+      "name": "CDUA.FwsSupplyTemp",
+      "description": "CDU-A FWS supply temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 112,
+        "format": "int16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_FwsReturnTemp",
+      "name": "CDUA.FwsReturnTemp",
+      "description": "CDU-A FWS return temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 113,
+        "format": "int16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_FwsFlow",
+      "name": "CDUA.FwsFlow",
+      "description": "CDU-A FWS flow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 114,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_ValvePos",
+      "name": "CDUA.ValvePos",
+      "description": "CDU-A FWS control valve",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 115,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_HeatLoad",
+      "name": "CDUA.HeatLoad",
+      "description": "CDU-A Heat load",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 116,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_Approach",
+      "name": "CDUA.Approach",
+      "description": "CDU-A Approach temperature",
+      "dataType": "float64",
+      "unit": "K",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 117,
+        "format": "int16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_ReservoirLevel",
+      "name": "CDUA.ReservoirLevel",
+      "description": "CDU-A Reservoir level",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 118,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_Leak",
+      "name": "CDUA.Leak",
+      "description": "CDU-A Leak detected",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 119,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 11
+      }
+    },
+    {
+      "id": "CDUA_PumpKw",
+      "name": "CDUA.PumpKw",
+      "description": "CDU-A Pump power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 120,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 11
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUA_AlarmWord",
+      "name": "CDUA.AlarmWord",
+      "description": "CDU-A Alarm word",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 121,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 11
+      }
+    },
+    {
+      "id": "CDUA_RunHours",
+      "name": "CDUA.RunHours",
+      "description": "CDU-A Run hours",
+      "dataType": "uint32",
+      "unit": "h",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 122,
+        "format": "uint32",
+        "scale": 1,
+        "unit": 11
+      }
+    },
+    {
+      "id": "CDUB_Status",
+      "name": "CDUB.Status",
+      "description": "CDU-B Status (0 off, 1 running, 2 standby, 3 alarm, 4 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 200,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 12
+      }
+    },
+    {
+      "id": "CDUB_SupplyTemp",
+      "name": "CDUB.SupplyTemp",
+      "description": "CDU-B TCS supply temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 201,
+        "format": "int16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_ReturnTemp",
+      "name": "CDUB.ReturnTemp",
+      "description": "CDU-B TCS return temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 202,
+        "format": "int16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_SupplySP",
+      "name": "CDUB.SupplySP",
+      "description": "CDU-B TCS supply setpoint",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 203,
+        "format": "int16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_Flow",
+      "name": "CDUB.Flow",
+      "description": "CDU-B TCS flow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 204,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_SupplyPressure",
+      "name": "CDUB.SupplyPressure",
+      "description": "CDU-B TCS supply pressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 205,
+        "format": "uint16",
+        "scale": 100,
+        "unit": 12
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CDUB_ReturnPressure",
+      "name": "CDUB.ReturnPressure",
+      "description": "CDU-B TCS return pressure",
+      "dataType": "float64",
+      "unit": "bar",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 206,
+        "format": "uint16",
+        "scale": 100,
+        "unit": 12
+      },
+      "decimals": 2
+    },
+    {
+      "id": "CDUB_DiffPressure",
+      "name": "CDUB.DiffPressure",
+      "description": "CDU-B TCS differential pressure",
+      "dataType": "float64",
+      "unit": "kPa",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 207,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_Pump1Speed",
+      "name": "CDUB.Pump1Speed",
+      "description": "CDU-B Pump 1 speed",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 208,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_Pump2Speed",
+      "name": "CDUB.Pump2Speed",
+      "description": "CDU-B Pump 2 speed",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 209,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_Pump1State",
+      "name": "CDUB.Pump1State",
+      "description": "CDU-B Pump 1 (0 off, 1 running, 2 standby, 3 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 210,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 12
+      }
+    },
+    {
+      "id": "CDUB_Pump2State",
+      "name": "CDUB.Pump2State",
+      "description": "CDU-B Pump 2 (0 off, 1 running, 2 standby, 3 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 211,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 12
+      }
+    },
+    {
+      "id": "CDUB_FwsSupplyTemp",
+      "name": "CDUB.FwsSupplyTemp",
+      "description": "CDU-B FWS supply temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 212,
+        "format": "int16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_FwsReturnTemp",
+      "name": "CDUB.FwsReturnTemp",
+      "description": "CDU-B FWS return temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 213,
+        "format": "int16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_FwsFlow",
+      "name": "CDUB.FwsFlow",
+      "description": "CDU-B FWS flow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 214,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_ValvePos",
+      "name": "CDUB.ValvePos",
+      "description": "CDU-B FWS control valve",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 215,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_HeatLoad",
+      "name": "CDUB.HeatLoad",
+      "description": "CDU-B Heat load",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 216,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_Approach",
+      "name": "CDUB.Approach",
+      "description": "CDU-B Approach temperature",
+      "dataType": "float64",
+      "unit": "K",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 217,
+        "format": "int16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_ReservoirLevel",
+      "name": "CDUB.ReservoirLevel",
+      "description": "CDU-B Reservoir level",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 218,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_Leak",
+      "name": "CDUB.Leak",
+      "description": "CDU-B Leak detected",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 219,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 12
+      }
+    },
+    {
+      "id": "CDUB_PumpKw",
+      "name": "CDUB.PumpKw",
+      "description": "CDU-B Pump power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 220,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 12
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CDUB_AlarmWord",
+      "name": "CDUB.AlarmWord",
+      "description": "CDU-B Alarm word",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 221,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 12
+      }
+    },
+    {
+      "id": "CDUB_RunHours",
+      "name": "CDUB.RunHours",
+      "description": "CDU-B Run hours",
+      "dataType": "uint32",
+      "unit": "h",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 222,
+        "format": "uint32",
+        "scale": 1,
+        "unit": 12
+      }
+    },
+    {
+      "id": "UPSA_Mode",
+      "name": "UPSA.Mode",
+      "description": "UPS-A Mode (0 off, 1 online, 2 eco, 3 battery, 4 bypass, 5 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 300,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 21
+      }
+    },
+    {
+      "id": "UPSA_InputVoltage",
+      "name": "UPSA.InputVoltage",
+      "description": "UPS-A Input voltage L-L",
+      "dataType": "uint16",
+      "unit": "V",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 301,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 21
+      }
+    },
+    {
+      "id": "UPSA_OutputVoltage",
+      "name": "UPSA.OutputVoltage",
+      "description": "UPS-A Output voltage L-L",
+      "dataType": "uint16",
+      "unit": "V",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 302,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 21
+      }
+    },
+    {
+      "id": "UPSA_OutputKw",
+      "name": "UPSA.OutputKw",
+      "description": "UPS-A Output power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 303,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 21
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSA_OutputKva",
+      "name": "UPSA.OutputKva",
+      "description": "UPS-A Output apparent power",
+      "dataType": "float64",
+      "unit": "kVA",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 304,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 21
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSA_LoadPct",
+      "name": "UPSA.LoadPct",
+      "description": "UPS-A Load",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 305,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 21
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSA_Efficiency",
+      "name": "UPSA.Efficiency",
+      "description": "UPS-A Efficiency",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 306,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 21
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSA_BatterySoc",
+      "name": "UPSA.BatterySoc",
+      "description": "UPS-A Battery state of charge",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 307,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 21
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSA_BatteryRuntime",
+      "name": "UPSA.BatteryRuntime",
+      "description": "UPS-A Battery runtime",
+      "dataType": "float64",
+      "unit": "min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 308,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 21
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSA_BatteryTemp",
+      "name": "UPSA.BatteryTemp",
+      "description": "UPS-A Battery temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 309,
+        "format": "int16",
+        "scale": 10,
+        "unit": 21
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSA_InputFreq",
+      "name": "UPSA.InputFreq",
+      "description": "UPS-A Input frequency",
+      "dataType": "float64",
+      "unit": "Hz",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 310,
+        "format": "uint16",
+        "scale": 100,
+        "unit": 21
+      },
+      "decimals": 2
+    },
+    {
+      "id": "UPSA_OutputCurrent",
+      "name": "UPSA.OutputCurrent",
+      "description": "UPS-A Output current (avg phase)",
+      "dataType": "uint16",
+      "unit": "A",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 311,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 21
+      }
+    },
+    {
+      "id": "UPSA_AlarmWord",
+      "name": "UPSA.AlarmWord",
+      "description": "UPS-A Alarm word",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 312,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 21
+      }
+    },
+    {
+      "id": "UPSA_Energy",
+      "name": "UPSA.Energy",
+      "description": "UPS-A Output energy",
+      "dataType": "uint32",
+      "unit": "kWh",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 313,
+        "format": "uint32",
+        "scale": 1,
+        "unit": 21
+      }
+    },
+    {
+      "id": "UPSB_Mode",
+      "name": "UPSB.Mode",
+      "description": "UPS-B Mode (0 off, 1 online, 2 eco, 3 battery, 4 bypass, 5 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 400,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 22
+      }
+    },
+    {
+      "id": "UPSB_InputVoltage",
+      "name": "UPSB.InputVoltage",
+      "description": "UPS-B Input voltage L-L",
+      "dataType": "uint16",
+      "unit": "V",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 401,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 22
+      }
+    },
+    {
+      "id": "UPSB_OutputVoltage",
+      "name": "UPSB.OutputVoltage",
+      "description": "UPS-B Output voltage L-L",
+      "dataType": "uint16",
+      "unit": "V",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 402,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 22
+      }
+    },
+    {
+      "id": "UPSB_OutputKw",
+      "name": "UPSB.OutputKw",
+      "description": "UPS-B Output power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 403,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 22
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSB_OutputKva",
+      "name": "UPSB.OutputKva",
+      "description": "UPS-B Output apparent power",
+      "dataType": "float64",
+      "unit": "kVA",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 404,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 22
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSB_LoadPct",
+      "name": "UPSB.LoadPct",
+      "description": "UPS-B Load",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 405,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 22
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSB_Efficiency",
+      "name": "UPSB.Efficiency",
+      "description": "UPS-B Efficiency",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 406,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 22
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSB_BatterySoc",
+      "name": "UPSB.BatterySoc",
+      "description": "UPS-B Battery state of charge",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 407,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 22
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSB_BatteryRuntime",
+      "name": "UPSB.BatteryRuntime",
+      "description": "UPS-B Battery runtime",
+      "dataType": "float64",
+      "unit": "min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 408,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 22
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSB_BatteryTemp",
+      "name": "UPSB.BatteryTemp",
+      "description": "UPS-B Battery temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 409,
+        "format": "int16",
+        "scale": 10,
+        "unit": 22
+      },
+      "decimals": 1
+    },
+    {
+      "id": "UPSB_InputFreq",
+      "name": "UPSB.InputFreq",
+      "description": "UPS-B Input frequency",
+      "dataType": "float64",
+      "unit": "Hz",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 410,
+        "format": "uint16",
+        "scale": 100,
+        "unit": 22
+      },
+      "decimals": 2
+    },
+    {
+      "id": "UPSB_OutputCurrent",
+      "name": "UPSB.OutputCurrent",
+      "description": "UPS-B Output current (avg phase)",
+      "dataType": "uint16",
+      "unit": "A",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 411,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 22
+      }
+    },
+    {
+      "id": "UPSB_AlarmWord",
+      "name": "UPSB.AlarmWord",
+      "description": "UPS-B Alarm word",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 412,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 22
+      }
+    },
+    {
+      "id": "UPSB_Energy",
+      "name": "UPSB.Energy",
+      "description": "UPS-B Output energy",
+      "dataType": "uint32",
+      "unit": "kWh",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 413,
+        "format": "uint32",
+        "scale": 1,
+        "unit": 22
+      }
+    },
+    {
+      "id": "R01_Status",
+      "name": "R01.Status",
+      "description": "Rack R01 Status (0 off, 1 normal, 2 warning, 3 alarm)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 500,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 31
+      }
+    },
+    {
+      "id": "R01_FeedAKw",
+      "name": "R01.FeedAKw",
+      "description": "Rack R01 Power feed A",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 501,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_FeedBKw",
+      "name": "R01.FeedBKw",
+      "description": "Rack R01 Power feed B",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 502,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_Kw",
+      "name": "R01.Kw",
+      "description": "Rack R01 Rack power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 503,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_InletTemp",
+      "name": "R01.InletTemp",
+      "description": "Rack R01 Inlet air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 504,
+        "format": "int16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_OutletTemp",
+      "name": "R01.OutletTemp",
+      "description": "Rack R01 Exhaust air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 505,
+        "format": "int16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_LiquidSupply",
+      "name": "R01.LiquidSupply",
+      "description": "Rack R01 Manifold supply",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 506,
+        "format": "int16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_LiquidReturn",
+      "name": "R01.LiquidReturn",
+      "description": "Rack R01 Manifold return",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 507,
+        "format": "int16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_LiquidFlow",
+      "name": "R01.LiquidFlow",
+      "description": "Rack R01 Manifold flow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 508,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_GpuTempMax",
+      "name": "R01.GpuTempMax",
+      "description": "Rack R01 Hottest GPU",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 509,
+        "format": "int16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_GpuUtil",
+      "name": "R01.GpuUtil",
+      "description": "Rack R01 GPU utilisation",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 510,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_GpusThrottling",
+      "name": "R01.GpusThrottling",
+      "description": "Rack R01 GPUs throttling",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 511,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 31
+      }
+    },
+    {
+      "id": "R01_Leak",
+      "name": "R01.Leak",
+      "description": "Rack R01 Leak detected",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 512,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 31
+      }
+    },
+    {
+      "id": "R01_PowerUsedPct",
+      "name": "R01.PowerUsedPct",
+      "description": "Rack R01 Power budget used",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 513,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 31
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R01_Energy",
+      "name": "R01.Energy",
+      "description": "Rack R01 Energy",
+      "dataType": "uint32",
+      "unit": "kWh",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 514,
+        "format": "uint32",
+        "scale": 1,
+        "unit": 31
+      }
+    },
+    {
+      "id": "R02_Status",
+      "name": "R02.Status",
+      "description": "Rack R02 Status (0 off, 1 normal, 2 warning, 3 alarm)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 520,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 32
+      }
+    },
+    {
+      "id": "R02_FeedAKw",
+      "name": "R02.FeedAKw",
+      "description": "Rack R02 Power feed A",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 521,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_FeedBKw",
+      "name": "R02.FeedBKw",
+      "description": "Rack R02 Power feed B",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 522,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_Kw",
+      "name": "R02.Kw",
+      "description": "Rack R02 Rack power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 523,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_InletTemp",
+      "name": "R02.InletTemp",
+      "description": "Rack R02 Inlet air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 524,
+        "format": "int16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_OutletTemp",
+      "name": "R02.OutletTemp",
+      "description": "Rack R02 Exhaust air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 525,
+        "format": "int16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_LiquidSupply",
+      "name": "R02.LiquidSupply",
+      "description": "Rack R02 Manifold supply",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 526,
+        "format": "int16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_LiquidReturn",
+      "name": "R02.LiquidReturn",
+      "description": "Rack R02 Manifold return",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 527,
+        "format": "int16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_LiquidFlow",
+      "name": "R02.LiquidFlow",
+      "description": "Rack R02 Manifold flow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 528,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_GpuTempMax",
+      "name": "R02.GpuTempMax",
+      "description": "Rack R02 Hottest GPU",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 529,
+        "format": "int16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_GpuUtil",
+      "name": "R02.GpuUtil",
+      "description": "Rack R02 GPU utilisation",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 530,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_GpusThrottling",
+      "name": "R02.GpusThrottling",
+      "description": "Rack R02 GPUs throttling",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 531,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 32
+      }
+    },
+    {
+      "id": "R02_Leak",
+      "name": "R02.Leak",
+      "description": "Rack R02 Leak detected",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 532,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 32
+      }
+    },
+    {
+      "id": "R02_PowerUsedPct",
+      "name": "R02.PowerUsedPct",
+      "description": "Rack R02 Power budget used",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 533,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 32
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R02_Energy",
+      "name": "R02.Energy",
+      "description": "Rack R02 Energy",
+      "dataType": "uint32",
+      "unit": "kWh",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 534,
+        "format": "uint32",
+        "scale": 1,
+        "unit": 32
+      }
+    },
+    {
+      "id": "R03_Status",
+      "name": "R03.Status",
+      "description": "Rack R03 Status (0 off, 1 normal, 2 warning, 3 alarm)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 540,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 33
+      }
+    },
+    {
+      "id": "R03_FeedAKw",
+      "name": "R03.FeedAKw",
+      "description": "Rack R03 Power feed A",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 541,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_FeedBKw",
+      "name": "R03.FeedBKw",
+      "description": "Rack R03 Power feed B",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 542,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_Kw",
+      "name": "R03.Kw",
+      "description": "Rack R03 Rack power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 543,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_InletTemp",
+      "name": "R03.InletTemp",
+      "description": "Rack R03 Inlet air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 544,
+        "format": "int16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_OutletTemp",
+      "name": "R03.OutletTemp",
+      "description": "Rack R03 Exhaust air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 545,
+        "format": "int16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_LiquidSupply",
+      "name": "R03.LiquidSupply",
+      "description": "Rack R03 Manifold supply",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 546,
+        "format": "int16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_LiquidReturn",
+      "name": "R03.LiquidReturn",
+      "description": "Rack R03 Manifold return",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 547,
+        "format": "int16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_LiquidFlow",
+      "name": "R03.LiquidFlow",
+      "description": "Rack R03 Manifold flow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 548,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_GpuTempMax",
+      "name": "R03.GpuTempMax",
+      "description": "Rack R03 Hottest GPU",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 549,
+        "format": "int16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_GpuUtil",
+      "name": "R03.GpuUtil",
+      "description": "Rack R03 GPU utilisation",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 550,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_GpusThrottling",
+      "name": "R03.GpusThrottling",
+      "description": "Rack R03 GPUs throttling",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 551,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 33
+      }
+    },
+    {
+      "id": "R03_Leak",
+      "name": "R03.Leak",
+      "description": "Rack R03 Leak detected",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 552,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 33
+      }
+    },
+    {
+      "id": "R03_PowerUsedPct",
+      "name": "R03.PowerUsedPct",
+      "description": "Rack R03 Power budget used",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 553,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 33
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R03_Energy",
+      "name": "R03.Energy",
+      "description": "Rack R03 Energy",
+      "dataType": "uint32",
+      "unit": "kWh",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 554,
+        "format": "uint32",
+        "scale": 1,
+        "unit": 33
+      }
+    },
+    {
+      "id": "R04_Status",
+      "name": "R04.Status",
+      "description": "Rack R04 Status (0 off, 1 normal, 2 warning, 3 alarm)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 560,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 34
+      }
+    },
+    {
+      "id": "R04_FeedAKw",
+      "name": "R04.FeedAKw",
+      "description": "Rack R04 Power feed A",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 561,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_FeedBKw",
+      "name": "R04.FeedBKw",
+      "description": "Rack R04 Power feed B",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 562,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_Kw",
+      "name": "R04.Kw",
+      "description": "Rack R04 Rack power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 563,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_InletTemp",
+      "name": "R04.InletTemp",
+      "description": "Rack R04 Inlet air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 564,
+        "format": "int16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_OutletTemp",
+      "name": "R04.OutletTemp",
+      "description": "Rack R04 Exhaust air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 565,
+        "format": "int16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_LiquidSupply",
+      "name": "R04.LiquidSupply",
+      "description": "Rack R04 Manifold supply",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 566,
+        "format": "int16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_LiquidReturn",
+      "name": "R04.LiquidReturn",
+      "description": "Rack R04 Manifold return",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 567,
+        "format": "int16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_LiquidFlow",
+      "name": "R04.LiquidFlow",
+      "description": "Rack R04 Manifold flow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 568,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_GpuTempMax",
+      "name": "R04.GpuTempMax",
+      "description": "Rack R04 Hottest GPU",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 569,
+        "format": "int16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_GpuUtil",
+      "name": "R04.GpuUtil",
+      "description": "Rack R04 GPU utilisation",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 570,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_GpusThrottling",
+      "name": "R04.GpusThrottling",
+      "description": "Rack R04 GPUs throttling",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 571,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 34
+      }
+    },
+    {
+      "id": "R04_Leak",
+      "name": "R04.Leak",
+      "description": "Rack R04 Leak detected",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 572,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 34
+      }
+    },
+    {
+      "id": "R04_PowerUsedPct",
+      "name": "R04.PowerUsedPct",
+      "description": "Rack R04 Power budget used",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 573,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 34
+      },
+      "decimals": 1
+    },
+    {
+      "id": "R04_Energy",
+      "name": "R04.Energy",
+      "description": "Rack R04 Energy",
+      "dataType": "uint32",
+      "unit": "kWh",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 574,
+        "format": "uint32",
+        "scale": 1,
+        "unit": 34
+      }
+    },
+    {
+      "id": "CRAH1_Status",
+      "name": "CRAH1.Status",
+      "description": "CRAH-1 Status (0 off, 1 running, 2 standby, 3 alarm, 4 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 600,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 41
+      }
+    },
+    {
+      "id": "CRAH1_SupplyAir",
+      "name": "CRAH1.SupplyAir",
+      "description": "CRAH-1 Supply air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 601,
+        "format": "int16",
+        "scale": 10,
+        "unit": 41
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH1_ReturnAir",
+      "name": "CRAH1.ReturnAir",
+      "description": "CRAH-1 Return air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 602,
+        "format": "int16",
+        "scale": 10,
+        "unit": 41
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH1_SupplyAirSP",
+      "name": "CRAH1.SupplyAirSP",
+      "description": "CRAH-1 Supply air setpoint",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 603,
+        "format": "int16",
+        "scale": 10,
+        "unit": 41
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH1_FanSpeed",
+      "name": "CRAH1.FanSpeed",
+      "description": "CRAH-1 Fan speed",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 604,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 41
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH1_Airflow",
+      "name": "CRAH1.Airflow",
+      "description": "CRAH-1 Airflow",
+      "dataType": "uint16",
+      "unit": "m³/h",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 605,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 41
+      }
+    },
+    {
+      "id": "CRAH1_ValvePos",
+      "name": "CRAH1.ValvePos",
+      "description": "CRAH-1 Chilled water valve",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 606,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 41
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH1_CoolingKw",
+      "name": "CRAH1.CoolingKw",
+      "description": "CRAH-1 Cooling duty",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 607,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 41
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH1_FanKw",
+      "name": "CRAH1.FanKw",
+      "description": "CRAH-1 Fan power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 608,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 41
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH1_Humidity",
+      "name": "CRAH1.Humidity",
+      "description": "CRAH-1 Return humidity",
+      "dataType": "float64",
+      "unit": "%RH",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 609,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 41
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH1_AlarmWord",
+      "name": "CRAH1.AlarmWord",
+      "description": "CRAH-1 Alarm word",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 610,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 41
+      }
+    },
+    {
+      "id": "CRAH2_Status",
+      "name": "CRAH2.Status",
+      "description": "CRAH-2 Status (0 off, 1 running, 2 standby, 3 alarm, 4 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 630,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 42
+      }
+    },
+    {
+      "id": "CRAH2_SupplyAir",
+      "name": "CRAH2.SupplyAir",
+      "description": "CRAH-2 Supply air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 631,
+        "format": "int16",
+        "scale": 10,
+        "unit": 42
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH2_ReturnAir",
+      "name": "CRAH2.ReturnAir",
+      "description": "CRAH-2 Return air",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 632,
+        "format": "int16",
+        "scale": 10,
+        "unit": 42
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH2_SupplyAirSP",
+      "name": "CRAH2.SupplyAirSP",
+      "description": "CRAH-2 Supply air setpoint",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 633,
+        "format": "int16",
+        "scale": 10,
+        "unit": 42
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH2_FanSpeed",
+      "name": "CRAH2.FanSpeed",
+      "description": "CRAH-2 Fan speed",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 634,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 42
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH2_Airflow",
+      "name": "CRAH2.Airflow",
+      "description": "CRAH-2 Airflow",
+      "dataType": "uint16",
+      "unit": "m³/h",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 635,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 42
+      }
+    },
+    {
+      "id": "CRAH2_ValvePos",
+      "name": "CRAH2.ValvePos",
+      "description": "CRAH-2 Chilled water valve",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 636,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 42
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH2_CoolingKw",
+      "name": "CRAH2.CoolingKw",
+      "description": "CRAH-2 Cooling duty",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 637,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 42
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH2_FanKw",
+      "name": "CRAH2.FanKw",
+      "description": "CRAH-2 Fan power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 638,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 42
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH2_Humidity",
+      "name": "CRAH2.Humidity",
+      "description": "CRAH-2 Return humidity",
+      "dataType": "float64",
+      "unit": "%RH",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 639,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 42
+      },
+      "decimals": 1
+    },
+    {
+      "id": "CRAH2_AlarmWord",
+      "name": "CRAH2.AlarmWord",
+      "description": "CRAH-2 Alarm word",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 640,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 42
+      }
+    },
+    {
+      "id": "PLANT_Mode",
+      "name": "PLANT.Mode",
+      "description": "Heat rejection plant Mode (0 off, 1 free cooling, 2 mechanical, 3 hybrid, 4 fault)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 700,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 51
+      }
+    },
+    {
+      "id": "PLANT_FwsSupplyTemp",
+      "name": "PLANT.FwsSupplyTemp",
+      "description": "Heat rejection plant FWS supply temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 701,
+        "format": "int16",
+        "scale": 10,
+        "unit": 51
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PLANT_FwsReturnTemp",
+      "name": "PLANT.FwsReturnTemp",
+      "description": "Heat rejection plant FWS return temperature",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 702,
+        "format": "int16",
+        "scale": 10,
+        "unit": 51
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PLANT_FwsSupplySP",
+      "name": "PLANT.FwsSupplySP",
+      "description": "Heat rejection plant FWS supply setpoint",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 703,
+        "format": "int16",
+        "scale": 10,
+        "unit": 51
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PLANT_FwsFlow",
+      "name": "PLANT.FwsFlow",
+      "description": "Heat rejection plant FWS flow",
+      "dataType": "float64",
+      "unit": "L/min",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 704,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 51
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PLANT_CompressorLoad",
+      "name": "PLANT.CompressorLoad",
+      "description": "Heat rejection plant Trim chiller compressor load",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 705,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 51
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PLANT_ChillerKw",
+      "name": "PLANT.ChillerKw",
+      "description": "Heat rejection plant Trim chiller power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 706,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 51
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PLANT_DryCoolerFan",
+      "name": "PLANT.DryCoolerFan",
+      "description": "Heat rejection plant Dry cooler fan speed",
+      "dataType": "float64",
+      "unit": "%",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 707,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 51
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PLANT_DryCoolerKw",
+      "name": "PLANT.DryCoolerKw",
+      "description": "Heat rejection plant Dry cooler fan power",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 708,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 51
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PLANT_OutdoorTemp",
+      "name": "PLANT.OutdoorTemp",
+      "description": "Heat rejection plant Outdoor dry-bulb",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 709,
+        "format": "int16",
+        "scale": 10,
+        "unit": 51
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PLANT_HeatRejected",
+      "name": "PLANT.HeatRejected",
+      "description": "Heat rejection plant Heat rejected",
+      "dataType": "float64",
+      "unit": "kW",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 710,
+        "format": "uint16",
+        "scale": 10,
+        "unit": 51
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PLANT_Cop",
+      "name": "PLANT.Cop",
+      "description": "Heat rejection plant Plant COP",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 711,
+        "format": "uint16",
+        "scale": 100,
+        "unit": 51
+      },
+      "decimals": 2
+    },
+    {
+      "id": "PLANT_AlarmWord",
+      "name": "PLANT.AlarmWord",
+      "description": "Heat rejection plant Alarm word",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "inputRegister",
+        "address": 712,
+        "format": "uint16",
+        "scale": 1,
+        "unit": 51
+      }
+    },
+    {
+      "id": "SP_CduASupplySP",
+      "name": "SP.CduASupplySP",
+      "description": "CDU-A TCS supply setpoint",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 30
+      },
+      "address": {
+        "table": "holdingRegister",
+        "address": 1000,
+        "format": "int16",
+        "scale": 10
+      },
+      "decimals": 1,
+      "writable": true,
+      "range": {
+        "min": 20,
+        "max": 45
+      }
+    },
+    {
+      "id": "SP_CduBSupplySP",
+      "name": "SP.CduBSupplySP",
+      "description": "CDU-B TCS supply setpoint",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 30
+      },
+      "address": {
+        "table": "holdingRegister",
+        "address": 1001,
+        "format": "int16",
+        "scale": 10
+      },
+      "decimals": 1,
+      "writable": true,
+      "range": {
+        "min": 20,
+        "max": 45
+      }
+    },
+    {
+      "id": "SP_DpSP",
+      "name": "SP.DpSP",
+      "description": "TCS differential pressure setpoint",
+      "dataType": "float64",
+      "unit": "kPa",
+      "generator": {
+        "type": "manual",
+        "value": 120
+      },
+      "address": {
+        "table": "holdingRegister",
+        "address": 1002,
+        "format": "uint16",
+        "scale": 10
+      },
+      "decimals": 1,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 200
+      }
+    },
+    {
+      "id": "SP_CrahSupplySP",
+      "name": "SP.CrahSupplySP",
+      "description": "CRAH supply air setpoint",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 24
+      },
+      "address": {
+        "table": "holdingRegister",
+        "address": 1003,
+        "format": "int16",
+        "scale": 10
+      },
+      "decimals": 1,
+      "writable": true,
+      "range": {
+        "min": 18,
+        "max": 27
+      }
+    },
+    {
+      "id": "SP_FwsSupplySP",
+      "name": "SP.FwsSupplySP",
+      "description": "FWS supply setpoint",
+      "dataType": "float64",
+      "unit": "°C",
+      "generator": {
+        "type": "manual",
+        "value": 26
+      },
+      "address": {
+        "table": "holdingRegister",
+        "address": 1004,
+        "format": "int16",
+        "scale": 10
+      },
+      "decimals": 1,
+      "writable": true,
+      "range": {
+        "min": 15,
+        "max": 35
+      }
+    },
+    {
+      "id": "SP_GpuPowerCapW",
+      "name": "SP.GpuPowerCapW",
+      "description": "GPU power cap (per GPU)",
+      "dataType": "uint16",
+      "unit": "W",
+      "generator": {
+        "type": "manual",
+        "value": 1200
+      },
+      "address": {
+        "table": "holdingRegister",
+        "address": 1005,
+        "format": "uint16",
+        "scale": 1
+      },
+      "writable": true,
+      "range": {
+        "min": 400,
+        "max": 1200
+      }
+    },
+    {
+      "id": "SP_CduAEnable",
+      "name": "SP.CduAEnable",
+      "description": "CDU-A enable (1 on, 0 off)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "table": "holdingRegister",
+        "address": 1006,
+        "format": "uint16",
+        "scale": 1
+      },
+      "writable": true,
+      "range": {
+        "min": 0,
+        "max": 1
+      }
+    },
+    {
+      "id": "SP_CduBEnable",
+      "name": "SP.CduBEnable",
+      "description": "CDU-B enable (1 on, 0 off)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "table": "holdingRegister",
+        "address": 1007,
+        "format": "uint16",
+        "scale": 1
+      },
+      "writable": true,
+      "range": {
+        "min": 0,
+        "max": 1
+      }
+    },
+    {
+      "id": "SP_AlarmReset",
+      "name": "SP.AlarmReset",
+      "description": "Alarm reset (write 1)",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "table": "holdingRegister",
+        "address": 1008,
+        "format": "uint16",
+        "scale": 1
+      },
+      "writable": true,
+      "range": {
+        "min": 0,
+        "max": 1
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "CDUA_FAULT",
+      "code": "CDU-A-001",
+      "text": "CDU-A no pump running (secondary flow lost)",
+      "severity": 900,
+      "category": "cooling"
+    },
+    {
+      "id": "CDUB_FAULT",
+      "code": "CDU-B-001",
+      "text": "CDU-B no pump running (secondary flow lost)",
+      "severity": 900,
+      "category": "cooling"
+    },
+    {
+      "id": "CDUA_PUMP_FAIL",
+      "code": "CDU-A-010",
+      "text": "CDU-A pump failure",
+      "severity": 700,
+      "category": "cooling"
+    },
+    {
+      "id": "CDUB_PUMP_FAIL",
+      "code": "CDU-B-010",
+      "text": "CDU-B pump failure",
+      "severity": 700,
+      "category": "cooling"
+    },
+    {
+      "id": "CDU_PUMP_FAILOVER",
+      "code": "CDU-020",
+      "text": "CDU standby pump started (duty pump lost)",
+      "severity": 500,
+      "category": "cooling"
+    },
+    {
+      "id": "CDUA_LEAK",
+      "code": "CDU-A-030",
+      "text": "CDU-A leak detected (drip tray rope sensor)",
+      "severity": 1000,
+      "category": "cooling"
+    },
+    {
+      "id": "CDUB_LEAK",
+      "code": "CDU-B-030",
+      "text": "CDU-B leak detected (drip tray rope sensor)",
+      "severity": 1000,
+      "category": "cooling"
+    },
+    {
+      "id": "TCS_SUPPLY_HIGH",
+      "code": "TCS-101",
+      "text": "TCS supply temperature high (> 36 °C)",
+      "severity": 800,
+      "category": "cooling"
+    },
+    {
+      "id": "TCS_FLOW_LOW",
+      "code": "TCS-102",
+      "text": "TCS loop flow low (< 80 % of design)",
+      "severity": 800,
+      "category": "cooling"
+    },
+    {
+      "id": "GPU_THROTTLE",
+      "code": "GPU-201",
+      "text": "GPUs throttling (thermal or power cap)",
+      "severity": 600,
+      "category": "compute"
+    },
+    {
+      "id": "GPU_XID",
+      "code": "GPU-279",
+      "text": "GPU XID 79: GPU has fallen off the bus",
+      "severity": 800,
+      "category": "compute"
+    },
+    {
+      "id": "JOB_FAILED",
+      "code": "SLURM-301",
+      "text": "Training job failed (NODE_FAIL), requeued from checkpoint",
+      "severity": 600,
+      "category": "compute"
+    },
+    {
+      "id": "UPS_ON_BATTERY",
+      "code": "UPS-401",
+      "text": "UPS on battery",
+      "severity": 900,
+      "category": "power"
+    },
+    {
+      "id": "UPS_FAULT",
+      "code": "UPS-402",
+      "text": "UPS failed, load on the other UPS (2N lost)",
+      "severity": 900,
+      "category": "power"
+    },
+    {
+      "id": "BATTERY_LOW",
+      "code": "UPS-403",
+      "text": "UPS battery state of charge below 40 %",
+      "severity": 900,
+      "category": "power"
+    },
+    {
+      "id": "UTILITY_OUTAGE",
+      "code": "EPMS-501",
+      "text": "Utility outage",
+      "severity": 1000,
+      "category": "power"
+    },
+    {
+      "id": "GENERATOR_RUNNING",
+      "code": "EPMS-502",
+      "text": "Generator running, on generator power",
+      "severity": 600,
+      "category": "power"
+    },
+    {
+      "id": "CHILLER_TRIP",
+      "code": "PLANT-601",
+      "text": "Trim chiller tripped",
+      "severity": 800,
+      "category": "cooling"
+    },
+    {
+      "id": "FWS_SUPPLY_HIGH",
+      "code": "PLANT-602",
+      "text": "Facility water supply above setpoint + 3 K",
+      "severity": 700,
+      "category": "cooling"
+    },
+    {
+      "id": "RACK_INLET_HIGH",
+      "code": "AIR-701",
+      "text": "Rack inlet air above 27 °C (ASHRAE recommended limit)",
+      "severity": 600,
+      "category": "cooling"
+    },
+    {
+      "id": "RACK_POWER_HIGH",
+      "code": "PWR-702",
+      "text": "Rack power above 95 % of its 132 kW budget",
+      "severity": 600,
+      "category": "power"
+    },
+    {
+      "id": "CRAH_FAULT",
+      "code": "AIR-703",
+      "text": "CRAH failed",
+      "severity": 700,
+      "category": "cooling"
+    },
+    {
+      "id": "PUE_HIGH",
+      "code": "EPMS-504",
+      "text": "PUE above 1.35",
+      "severity": 400,
+      "category": "efficiency"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "cdu-pump-failover",
+      "name": "CDU-A duty pump fails",
+      "description": "Pump 1 trips; the standby pump starts after 6 s; CDU-B covers the dip. Repaired after 10 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "settings",
+          "settings": {
+            "cduAPump1Fail": true
+          }
+        },
+        {
+          "atS": 600,
+          "action": "settings",
+          "settings": {
+            "cduAPump1Fail": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "cdu-a-loss",
+      "name": "CDU-A lost (both pumps)",
+      "description": "CDU-A has no pump: CDU-B alone cannot carry the loop, flow drops to ~65 %, GPUs heat up and throttle. Restored after 15 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "settings",
+          "settings": {
+            "cduAPump1Fail": true
+          }
+        },
+        {
+          "atS": 8,
+          "action": "settings",
+          "settings": {
+            "cduAPump2Fail": true
+          }
+        },
+        {
+          "atS": 900,
+          "action": "settings",
+          "settings": {
+            "cduAPump1Fail": false,
+            "cduAPump2Fail": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "cdu-b-leak",
+      "name": "Leak at CDU-B",
+      "description": "The drip tray sensor trips, CDU-B isolates itself after 5 s and CDU-A carries the loop alone. Cleared after 10 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "settings",
+          "settings": {
+            "cduBLeak": true
+          }
+        },
+        {
+          "atS": 600,
+          "action": "settings",
+          "settings": {
+            "cduBLeak": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "blocked-cold-plate",
+      "name": "Clogged cold plates on r02-ct07",
+      "description": "One tray's flow drops to 15 %: its four GPUs climb past 85 °C and throttle while the rest of the rack is normal. Cleared after 15 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "settings",
+          "settings": {
+            "blockedTray": "r02-ct07"
+          }
+        },
+        {
+          "atS": 900,
+          "action": "settings",
+          "settings": {
+            "blockedTray": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "gpu-xid-79",
+      "name": "GPU falls off the bus (XID 79)",
+      "description": "r03-ct11 GPU 2 drops out: the training job fails (NODE_FAIL), Slurm requeues it, the cluster idles and restarts from the last checkpoint. The GPU is replaced after 20 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "settings",
+          "settings": {
+            "xidGpu": "r03-ct11:2"
+          }
+        },
+        {
+          "atS": 1200,
+          "action": "settings",
+          "settings": {
+            "xidGpu": ""
+          }
+        }
+      ]
+    },
+    {
+      "id": "utility-outage",
+      "name": "Utility outage",
+      "description": "UPS on battery, generator on load after 15 s; the trim chiller and dry coolers stop until then. Utility back after 5 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "settings",
+          "settings": {
+            "utilityOutage": true
+          }
+        },
+        {
+          "atS": 300,
+          "action": "settings",
+          "settings": {
+            "utilityOutage": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "heat-wave-chiller-trip",
+      "name": "Heat wave, then the trim chiller trips",
+      "description": "Outdoor +10 K; after a minute the trim chiller trips: facility water warms, CDU supply follows, CRAH supply air rises. Back to normal after 20 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "settings",
+          "settings": {
+            "outdoorOffsetC": 10
+          }
+        },
+        {
+          "atS": 60,
+          "action": "settings",
+          "settings": {
+            "chillerTrip": true
+          }
+        },
+        {
+          "atS": 1200,
+          "action": "settings",
+          "settings": {
+            "chillerTrip": false,
+            "outdoorOffsetC": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "demand-response-cap",
+      "name": "Grid demand response: cap GPUs at 800 W",
+      "description": "GPU power cap 800 W for 15 min (the EPMS writes holding register 1005): IT power drops ~25 %, GPUs report SW power cap.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "SP_GpuPowerCapW",
+          "value": 800
+        },
+        {
+          "atS": 900,
+          "action": "write",
+          "tag": "SP_GpuPowerCapW",
+          "value": 1200
+        }
+      ]
+    },
+    {
+      "id": "crah-1-failure",
+      "name": "CRAH-1 fails",
+      "description": "CRAH-2 ramps to carry the air-side load; rack inlets rise ~1 K. Repaired after 15 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "settings",
+          "settings": {
+            "crah1Fail": true
+          }
+        },
+        {
+          "atS": 900,
+          "action": "settings",
+          "settings": {
+            "crah1Fail": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "ups-a-failure",
+      "name": "UPS-A fails",
+      "description": "Every rack moves to its B feed; UPS-B carries the whole IT load (2N redundancy lost). Restored after 10 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "settings",
+          "settings": {
+            "upsAFault": true
+          }
+        },
+        {
+          "atS": 600,
+          "action": "settings",
+          "settings": {
+            "upsAFault": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "checkpoint-now",
+      "name": "Checkpoint now",
+      "description": "The training job checkpoints: 216 GPUs drop to ~7 % for 90 s, then ramp back together (a 250 kW load step).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "state",
+          "state": "Checkpoint"
+        },
+        {
+          "atS": 1,
+          "action": "releaseState"
+        }
+      ]
+    },
+    {
+      "id": "network-flap",
+      "name": "Management network flap",
+      "description": "Two minutes of 10 s up / 5 s down on every interface, with 300 ms latency.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "flap",
+            "params": {
+              "upS": 10,
+              "downS": 5
+            },
+            "durationS": 120
+          }
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 300,
+              "jitterMs": 100
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "device",
+      "type": "latency",
+      "params": {
+        "ms": 400,
+        "jitterMs": 200
+      },
+      "mtbfS": 7200,
+      "durationS": {
+        "min": 20,
+        "max": 60
+      },
+      "enabled": false
+    }
+  ]
+}

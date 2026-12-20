@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "ecoat-line",
+  "title": "E-coat paint line (OPC UA)",
+  "ui": 7132,
+  "ports": [
+    7132,
+    4870
+  ],
+  "short": "EcoatLine",
+  "needs": [],
+  "bundles": [
+    "process"
+  ],
+  "env": {
+    "PRESET": "ecoat-line",
+    "PROTOCOL_PORT": "4870",
+    "ADVERTISE_HOST": "localhost",
+    "ADVERTISE_PORT": "4870"
+  },
+  "fuuz": {
+    "package": "Plant Sim E-coat Line",
+    "packageVersion": "1.0.4",
+    "dashboardRoute": "/simsEcoat/plantSimEcoatLineDashboard",
+    "devices": [
+      "simsEcoatLine"
+    ]
+  }
+}
