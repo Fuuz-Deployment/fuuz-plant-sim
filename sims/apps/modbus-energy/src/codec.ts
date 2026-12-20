@@ -6,12 +6,25 @@
  *                                                            (raw = round(value × scale)); floats are not scaled
  *   string                                                   ASCII, 2 chars a word, padded with NUL, `words` long
  */
-export const FORMATS = { int16: 1, uint16: 1, int32: 2, uint32: 2, int64: 4, uint64: 4, float32: 2, float64: 4, string: null };
-export const wordsOf = (fmt, words) => (fmt === 'string' ? Math.max(1, +words || 1) : FORMATS[fmt] || 1);
+export const FORMATS = { int16: 1, uint16: 1, int32: 2, uint32: 2, int64: 4, uint64: 4, float32: 2, float64: 4, string: null } as const;
+export type Format = keyof typeof FORMATS;
+export type NumericFormat = Exclude<Format, 'string'>;
 
-const order = (arr, lowFirst) => (lowFirst ? arr.reverse() : arr);
+/* the Modbus tables a register tag can sit in (map.ts) */
+export const TABLES = ['holdingRegister', 'inputRegister', 'coil', 'discreteInput'] as const;
+export type Table = typeof TABLES[number];
 
-export function encode(fmt, value, { lowFirst = false, words = 1, scale = 1 } = {}) {
+/* what a bad-quality value reads as, per numeric format (the meters' "not available" values) */
+export const NA: Readonly<Record<NumericFormat, readonly number[]>> = { int16: [0x8000], uint16: [0xFFFF], int32: [0x8000, 0x0000], uint32: [0xFFFF, 0xFFFF], int64: [0x8000, 0, 0, 0], uint64: [0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF], float32: [0xFFC0, 0x0000], float64: [0xFFF8, 0, 0, 0] };
+
+const FORMAT_WORDS: Readonly<Record<string, number | null | undefined>> = FORMATS;
+export const wordsOf = (fmt: string, words?: unknown): number => (fmt === 'string' ? Math.max(1, Number(words) || 1) : FORMAT_WORDS[fmt] || 1);
+
+const order = (arr: number[], lowFirst: boolean): number[] => (lowFirst ? arr.reverse() : arr);
+
+export interface EncodeOptions { lowFirst?: boolean; words?: unknown; scale?: number }
+
+export function encode(fmt: string, value: unknown, { lowFirst = false, words = 1, scale = 1 }: EncodeOptions = {}): number[] {
   const n = wordsOf(fmt, words);
   if (fmt === 'string') {
     const s = String(value ?? '');
@@ -36,7 +49,9 @@ export function encode(fmt, value, { lowFirst = false, words = 1, scale = 1 } = 
   return order(out, lowFirst);
 }
 
-export function decode(fmt, wordsIn, { lowFirst = false, scale = 1 } = {}) {
+export interface DecodeOptions { lowFirst?: boolean; scale?: number }
+
+export function decode(fmt: string, wordsIn: readonly number[], { lowFirst = false, scale = 1 }: DecodeOptions = {}): number | string {
   if (fmt === 'string') { return wordsIn.map(w => String.fromCharCode(w >> 8, w & 0xFF)).join('').replace(/\0+$/, ''); }
   const w = order([...wordsIn], lowFirst);
   const b = Buffer.alloc(w.length * 2);
@@ -55,4 +70,4 @@ export function decode(fmt, wordsIn, { lowFirst = false, scale = 1 } = {}) {
   }
 }
 
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));

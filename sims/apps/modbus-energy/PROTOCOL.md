@@ -1,6 +1,6 @@
 # modbus-energy: what the sim implements on Modbus TCP
 
-This describes the sim as its code defines it: `src/server/index.mjs` (protocol), `src/map.mjs` (address space,
+This describes the sim as its code defines it: `src/server/index.ts` (protocol), `src/map.ts` (address space,
 encodings) and `tools/make-presets.mjs` (the two presets). Hand checks are in [ACCEPTANCE.md](ACCEPTANCE.md).
 
 ## 1. Transport and ports

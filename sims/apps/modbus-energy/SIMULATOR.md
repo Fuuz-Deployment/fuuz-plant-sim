@@ -106,13 +106,13 @@ Drive scenarios:
 
 ## Run
 The fuuz-sim app starts both devices in one process with the environment in [install/sim.json](install/sim.json)
-(README.md, "Two devices in one process"). From source (Node.js 22 or later), in PowerShell:
+(README.md, "Two devices in one process"). From source (Node.js 22.18 or later; it runs the TypeScript in `src/` directly, and `npm run typecheck` in `sims/` type-checks it), in PowerShell:
 
 ```powershell
 npm ci
 $env:INSTANCES="msb1,drive"; $env:UI_PORT="7065"; $env:MSB1_PRESET="schneider-link150-pm5560"; $env:MSB1_PROTOCOL_PORT="5565"
 $env:DRIVE_PRESET="abb-acs880-fena21"; $env:DRIVE_UI_PORT="7066"; $env:DRIVE_PROTOCOL_PORT="5566"; npm start   # both devices
-node src/main.mjs                                          # one device: Link150 preset; UI :8080, Modbus :502
+node src/main.ts                                           # one device: Link150 preset; UI :8080, Modbus :502
 npm test                                                   # modbus-serial, raw frames and the launcher
 ```
 

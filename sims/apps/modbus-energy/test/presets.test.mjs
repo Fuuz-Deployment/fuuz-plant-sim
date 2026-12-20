@@ -7,8 +7,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validateConfig } from '@fuuz-sims/sdk';
-import { validateAddress } from '../src/map.mjs';
-import { validateSettings } from '../src/main.mjs';
+import { validateAddress } from '../src/map.ts';
+import { validateSettings } from '../src/main.ts';
 
 const PRESETS = ['schneider-link150-pm5560', 'abb-acs880-fena21'];
 const file = id => new URL(`../presets/${id}.json`, import.meta.url);

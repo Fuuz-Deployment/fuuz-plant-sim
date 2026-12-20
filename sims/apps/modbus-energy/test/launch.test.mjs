@@ -1,11 +1,11 @@
-/* src/launch.mjs: both devices in one process, each with its own env overrides, ports and state file. */
+/* src/launch.ts: both devices in one process, each with its own env overrides, ports and state file. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import ModbusRTU from 'modbus-serial';
-import { instanceEnvs, launch } from '../src/launch.mjs';
+import { instanceEnvs, launch } from '../src/launch.ts';
 
 test('INSTANCES splits the environment per device', () => {
   const list = instanceEnvs({ INSTANCES: 'msb1,drive', STATE_FILE: path.join('d', 'config.json'), UI_PORT: '7065', ADVERTISE_HOST: 'localhost',

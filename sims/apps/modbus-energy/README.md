@@ -46,7 +46,7 @@ installs once Fuuz approves the version on the marketplace. It is built on the
 
 ### Two devices in one process
 
-The simulator is two devices, the meters' Link150 gateway and the drive. [src/launch.mjs](src/launch.mjs)
+The simulator is two devices, the meters' Link150 gateway and the drive. [src/launch.ts](src/launch.ts)
 (`npm start`, what the fuuz-sim app runs) starts both in one process, each with its own ports and saved settings:
 
 | Variable | Meaning |

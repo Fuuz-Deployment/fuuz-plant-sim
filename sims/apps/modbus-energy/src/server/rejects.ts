@@ -1,12 +1,25 @@
 /*
- * rejects.mjs — rate-limited logging of rejected Modbus writes.
+ * rejects.ts — rate-limited logging of rejected Modbus writes.
  *
  * The first rejection of a register (unit, table, address and exception code) is logged at once (protocol log
  * and console); further ones are counted and folded into one summary line every 10 s. A register that stayed
  * quiet for a whole period is logged at once again. counts() gives the totals per register.
  */
+import type { Simulator } from '@fuuz-sims/sdk';
+
+export type RejectOut = (level: 'warn' | 'info', line: string) => void;
+export interface RejectLogOptions { intervalMs?: number; log?: RejectOut | null }
+
 export class RejectLog {
-  constructor(sim, { intervalMs = 10000, log = null } = {}) {
+  sim: Simulator;
+  intervalMs: number;
+  out: RejectOut;
+  totals: Map<string, number>;
+  warned: Set<string>;
+  suppressed: Map<string, number>;
+  timer: NodeJS.Timeout | null;
+
+  constructor(sim: Simulator, { intervalMs = 10000, log = null }: RejectLogOptions = {}) {
     this.sim = sim;
     this.intervalMs = intervalMs;
     this.out = log || ((level, line) => {
@@ -19,14 +32,14 @@ export class RejectLog {
     this.timer = null;
   }
 
-  record(key, why) {
+  record(key: string, why: string): void {
     this.totals.set(key, (this.totals.get(key) || 0) + 1);
     if (!this.warned.has(key)) { this.warned.add(key); this.out('warn', `write rejected: ${key}: ${why}`); return; }
     this.suppressed.set(key, (this.suppressed.get(key) || 0) + 1);
-    if (!this.timer) { this.timer = setTimeout(() => this.flush(), this.intervalMs); this.timer.unref?.(); }
+    if (!this.timer) { this.timer = setTimeout(() => this.flush(), this.intervalMs); this.timer.unref(); }
   }
 
-  flush() {
+  flush(): string | null {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     if (!this.suppressed.size) { this.warned.clear(); return null; }
     const n = [...this.suppressed.values()].reduce((a, b) => a + b, 0);
@@ -37,6 +50,6 @@ export class RejectLog {
     return line;
   }
 
-  counts() { return Object.fromEntries(this.totals); }
-  stop() { if (this.timer) { clearTimeout(this.timer); this.timer = null; } }
+  counts(): Record<string, number> { return Object.fromEntries(this.totals); }
+  stop(): void { if (this.timer) { clearTimeout(this.timer); this.timer = null; } }
 }
