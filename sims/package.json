@@ -25,9 +25,13 @@
     "apps/mqtt-amr-fleet",
     "apps/mqtt-auto-plant",
     "apps/mqtt-factory",
+    "apps/mtconnect-cnc",
+    "apps/omron-nx",
     "apps/opcua-aerospace",
+    "apps/opcua-food-plant",
     "apps/opcua-mes",
     "apps/openprotocol-torque",
+    "apps/s7-siemens",
     "apps/sap-odata-mock",
     "apps/zpl-printer",
     "gateway/console"
