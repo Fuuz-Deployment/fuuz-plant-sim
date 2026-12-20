@@ -44,7 +44,7 @@ publishes the release (its `sim.json` and Fuuz package) that the fuuz-sim app in
 
 ## Run from source
 
-For developers: Node.js 22 or newer. `npm ci`, then `npm start` (`node src/launch.mjs`) runs the machines named in
+For developers: Node.js 22.18 or newer (it runs the TypeScript in `src/` directly, and `npm run typecheck` in `sims/` type-checks it). `npm ci`, then `npm start` (`node src/launch.ts`) runs the machines named in
 `INSTANCES`, or one machine from the plain environment (preset `fanuc-0i-tf-lathe`: UI http://localhost:8080, agent
 http://localhost:5000). `npm test` runs the tests. Environment variables and the four-machine setup:
 [SIMULATOR.md](SIMULATOR.md#run). The fuuz-sim app starts it with the environment in

@@ -13,7 +13,7 @@ Research behind every id, type and alarm: [PROTOCOL.md](PROTOCOL.md). Plan: ../.
 | `mori-nhx5000` | Mori Seiki NHX 5000 horizontal, MAPPS | cppagent 2.8 | 5000 | 1.3 |
 | `mori-nlx2500` | Mori Seiki NLX 2500 lathe, MAPPS | cppagent 2.8 | 5000 | 1.3 |
 
-The fuuz-sim app runs four in one process (`src/launch.mjs`, below), all on the Node agent (`AGENT_BACKEND=node`):
+The fuuz-sim app runs four in one process (`src/launch.ts`, below), all on the Node agent (`AGENT_BACKEND=node`):
 
 | Id | Preset | Agent | UI | From the Fuuz gateway (in Docker) |
 |---|---|---|---|---|
@@ -79,18 +79,18 @@ Scenarios per preset: servo overload, E-stop, feed hold, adapter drop, power cyc
 
 ## Run
 ```
-node src/main.mjs                                     # preset fanuc-0i-tf-lathe; UI :8080, agent :5000 (Node fallback here)
-PRESET=haas-vf2-ngc PROTOCOL_PORT=8082 node src/main.mjs
+node src/main.ts                                     # preset fanuc-0i-tf-lathe; UI :8080, agent :5000 (Node fallback here)
+PRESET=haas-vf2-ngc PROTOCOL_PORT=8082 node src/main.ts
 curl http://localhost:8082/VF-2/current
 npm test                                              # the 2 cppagent tests run only where mtcagent is installed
-npm start                                             # node src/launch.mjs: the machines named in INSTANCES
+npm start                                             # node src/launch.ts: the machines named in INSTANCES
 ```
 
 `npm ci` first (Node.js 22 or newer). Environment: `PROTOCOL_PORT` (agent port, default the preset's), `AGENT_BACKEND`
 (`auto`, `node`, `cppagent`), `MTCAGENT_BIN`, `AGENT_DIR`, `SHDR_PORT`, `CPPAGENT_PORT`, `ADVERTISE_HOST` /
 `ADVERTISE_PORT`, plus the core's `UI_PORT`, `PRESET`, `STATE_FILE`, `DEVICE_NAME`, `SEED`, `TIME_FACTOR`.
 
-`src/launch.mjs` runs several machines in one process: `INSTANCES` names them (a comma list), `<ID>_<NAME>` sets
+`src/launch.ts` runs several machines in one process: `INSTANCES` names them (a comma list), `<ID>_<NAME>` sets
 `<NAME>` for one machine only (e.g. `HAAS_VF2_PROTOCOL_PORT=5022`), and everything else applies to all. The first
 machine takes `UI_PORT`; the others need `<ID>_UI_PORT`. Each keeps its config in `<folder of STATE_FILE>/<id>/`.
 Without `INSTANCES` it runs one machine from the plain environment. The fuuz-sim app starts it with the environment

@@ -5,7 +5,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { cppagentAvailable } from '../src/mtc/cppagent.mjs';
+import { cppagentAvailable } from '../src/mtc/cppagent.ts';
 import { startApp, get, api, sleep, observations, header, parser } from './lib.mjs';
 
 const skip = cppagentAvailable() ? false : `cppagent is not installed (MTCAGENT_BIN, default /usr/bin/mtcagent)`;

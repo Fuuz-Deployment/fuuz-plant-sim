@@ -1,10 +1,10 @@
-/* src/launch.mjs: several machines in one process, each with its own env overrides, state file and agent. */
+/* src/launch.ts: several machines in one process, each with its own env overrides, state file and agent. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { instanceEnvs, launch } from '../src/launch.mjs';
+import { instanceEnvs, launch } from '../src/launch.ts';
 import { get } from './lib.mjs';
 
 test('INSTANCES splits the environment per machine', () => {

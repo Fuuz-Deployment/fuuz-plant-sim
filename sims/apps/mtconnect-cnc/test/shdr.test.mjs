@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import net from 'node:net';
 import { Simulator } from '@fuuz-sims/sdk';
-import { Feed } from '../src/mtc/feed.mjs';
-import { ShdrAdapter, shdrLine, shdrValue } from '../src/mtc/shdr.mjs';
-import { Machine } from '../src/machine.mjs';
-import { validateAddress } from '../src/mtc/devices.mjs';
-import { validateSettings } from '../src/main.mjs';
+import { Feed } from '../src/mtc/feed.ts';
+import { ShdrAdapter, shdrLine, shdrValue } from '../src/mtc/shdr.ts';
+import { Machine } from '../src/machine.ts';
+import { validateAddress } from '../src/mtc/devices.ts';
+import { validateSettings } from '../src/main.ts';
 
 const preset = JSON.parse(fs.readFileSync(new URL('../presets/fanuc-0i-tf-lathe.json', import.meta.url), 'utf8'));
 let sim, feed, machine, shdr;

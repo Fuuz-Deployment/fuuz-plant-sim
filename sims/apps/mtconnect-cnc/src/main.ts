@@ -1,5 +1,5 @@
 /*
- * mtconnect-cnc — one CNC machine per process, as an MTConnect agent (PLAN.md §4.3); src/launch.mjs runs several.
+ * mtconnect-cnc — one CNC machine per process, as an MTConnect agent (PLAN.md §4.3); src/launch.ts runs several.
  *
  * Environment (besides the core's UI_PORT, PRESET, STATE_FILE, DEVICE_NAME, SEED, TIME_FACTOR):
  *   PROTOCOL_PORT   agent HTTP port (default: the preset's settings.port, 5000 FANUC / Mori, 8082 Haas)
@@ -8,22 +8,24 @@
  *   AGENT_DIR       where agent.cfg / Devices.xml are written (default /data/agent, else a temp dir)
  *   SHDR_PORT       adapter port on 127.0.0.1 (default 7878)   CPPAGENT_PORT internal agent port (default 5099)
  *   ADVERTISE_HOST / ADVERTISE_PORT   what the Device page shows clients
+ * main(overrides) takes overrides.env instead of process.env. The env, settings, tag addresses and the agent's
+ * query parameters are decoded by Effect Schemas (src/schemas.ts).
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { startServer } from './server/index.mjs';
-import { validateAddress, validateModel, ROLES } from './mtc/devices.mjs';
+import type { ApiMeta, Endpoint, EnvInput, Settings, SimConfig, SimContext, Simulator, StartSimOptions } from '@fuuz-sims/sdk';
+import { startServer } from './server/index.ts';
+import type { CncServer } from './server/index.ts';
+import { validateAddress, validateModel, ROLES } from './mtc/devices.ts';
+import { decodeEnv, settingsErrors, SCHEMAS } from './schemas.ts';
+import type { CncEnv } from './schemas.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const env = process.env;
-const ADVERTISE = env.ADVERTISE_HOST || 'localhost';
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
-const SCHEMAS = ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '2.0', '2.1', '2.2', '2.3', '2.4', '2.5'];
-
-export const meta = {
+export const meta: ApiMeta = {
   addressFields: [
     { key: 'dataItemId', label: 'DataItem id', type: 'text', placeholder: 'Xact', hint: 'Unique in the device; also the SHDR key' },
     { key: 'component', label: 'Component id', type: 'text', placeholder: 'x', hint: "From settings.components, or 'device'" },
@@ -65,15 +67,16 @@ export const meta = {
     { key: 'recoverState', label: 'State after the fault clears', type: 'text' },
     { key: 'executionWhenStopped', label: 'Execution when stopped', type: 'text', mono: true }
   ],
-  endpoints: sim => endpointsFor(env, sim),
+  /* process.env's endpoints; main() puts in the ones of the machine it starts */
+  endpoints: sim => endpointsFor(decodeEnv(process.env), sim),
   notes: 'One machine per simulator. Haas presets are served by a Haas-style Node agent (schema 1.2, sender NGC, buffer 333); FANUC and Mori presets by cppagent 2.8 behind the same port, or the Node agent where cppagent is not installed. Components are edited in Protocol settings → Edit as JSON (settings.components).'
 };
 
-/* the Device page's agent URLs, from this machine's environment (src/launch.mjs gives each machine its own) */
-function endpointsFor(e, sim) {
+/* the Device page's agent URLs, from this machine's environment (src/launch.ts gives each machine its own) */
+function endpointsFor(e: CncEnv, sim: Simulator): Endpoint[] {
   const s = sim.cfg.settings || {};
-  const p = e.ADVERTISE_PORT || e.PROTOCOL_PORT || s.port || 5000;
-  const base = `http://${e.ADVERTISE_HOST || ADVERTISE}:${p}`;
+  const p = e.advertisePort || s['port'] || 5000;
+  const base = `http://${e.advertiseHost || decodeEnv({ ADVERTISE_HOST: process.env['ADVERTISE_HOST'] }).advertiseHost || 'localhost'}:${String(p)}`;
   return [
     { label: 'Probe', url: `${base}/probe` },
     { label: 'Current', url: `${base}/current` },
@@ -82,21 +85,22 @@ function endpointsFor(e, sim) {
   ];
 }
 
-export function validateSettings(s, cfg) {
-  const errs = [];
-  const oneOf = (k, list) => { if (s[k] !== undefined && s[k] !== '' && !list.includes(s[k])) { errs.push(`${k} must be one of ${list.join(', ')}`); } };
-  oneOf('agentBackend', ['cppagent', 'node']);
-  oneOf('streaming', ['allow', 'refuse']);
-  oneOf('nativeCodeFormat', ['asIs', 'bareNumber']);
-  if (s.schemaVersion !== undefined && !SCHEMAS.includes(String(s.schemaVersion))) { errs.push('schemaVersion must be one of ' + SCHEMAS.join(', ')); }
-  if (s.port !== undefined && !(Number.isInteger(+s.port) && +s.port > 0 && +s.port < 65536)) { errs.push('port must be 1..65535'); }
-  if (s.bufferSize !== undefined && !(+s.bufferSize >= 8 && +s.bufferSize <= 1 << 20)) { errs.push('bufferSize must be 8..1048576'); }
-  errs.push(...validateModel(s, cfg));
-  return errs;
+/* the protocol settings and the components: the messages of every bad value, [] when valid */
+export function validateSettings(s: Settings, cfg?: Partial<SimConfig>): string[] {
+  return [...settingsErrors(s), ...validateModel(s, cfg)];
 }
 
-export async function main(overrides = {}) {
-  const e = overrides.env || env;
+export type MainOverrides = Partial<StartSimOptions> & {
+  env?: EnvInput | null | undefined;
+  protocolPort?: number;
+  protocolHost?: string;
+  backend?: string;
+  shdrPort?: number;
+};
+export type MainContext = SimContext & { server: CncServer };
+
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  const e = decodeEnv(overrides.env || process.env);
   const ctx = await startSim({
     app: { id: 'mtconnect-cnc', title: 'MTConnect CNC simulator', protocol: 'MTConnect', version: pkg.version },
     appDir: new URL('..', import.meta.url),
@@ -106,19 +110,19 @@ export async function main(overrides = {}) {
     meta: { ...meta, endpoints: sim => endpointsFor(e, sim) },
     ...overrides
   });
-  const dataDir = e.AGENT_DIR || (fs.existsSync('/data') ? '/data/agent' : path.join(os.tmpdir(), `mtconnect-cnc-${process.pid}`));
+  const dataDir = e.agentDir || (fs.existsSync('/data') ? '/data/agent' : path.join(os.tmpdir(), `mtconnect-cnc-${process.pid}`));
   const server = await startServer(ctx.sim, {
-    port: overrides.protocolPort ?? (e.PROTOCOL_PORT ? +e.PROTOCOL_PORT : undefined),
+    port: overrides.protocolPort ?? e.protocolPort,
     host: overrides.protocolHost,
-    backend: overrides.backend || e.AGENT_BACKEND || 'auto',
-    bin: e.MTCAGENT_BIN,
+    backend: overrides.backend || e.backend,
+    bin: e.bin,
     dataDir,
-    shdrPort: e.SHDR_PORT ? +e.SHDR_PORT : (overrides.shdrPort ?? undefined),
-    cppagentPort: e.CPPAGENT_PORT ? +e.CPPAGENT_PORT : undefined
+    shdrPort: e.shdrPort ?? overrides.shdrPort,
+    cppagentPort: e.cppagentPort
   });
   return { ...ctx, server };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(err => { console.error(err); process.exit(1); });
+  main().catch((err: unknown) => { console.error(err); process.exit(1); });
 }
