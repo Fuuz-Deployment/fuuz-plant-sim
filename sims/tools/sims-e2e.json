@@ -7,9 +7,9 @@
       "repo": "factory-sim-amr-fleet", "ref": "wt/pkg-lineage",
       "calls": { "simsAmrFleetRest": [{ "method": "GET", "path": "/api/v1/mission-options", "expect": "json" }] }
     },
-    { "repo": "factory-sim-auto-assembly-plant", "ref": "wt/pkg-lineage" },
-    { "repo": "factory-sim-building-management", "ref": "wt/pkg-lineage" },
-    { "repo": "factory-sim-coil-line", "ref": "wt/pkg-lineage" },
+    { "app": "mqtt-auto-plant", "source": "factory-sim-auto-assembly-plant@e4c30d0" },
+    { "app": "bms-building", "source": "factory-sim-building-management@f858153" },
+    { "app": "coil-line", "source": "factory-sim-coil-line@a428607" },
     { "app": "modbus-distillery", "source": "factory-sim-distillery@5b8b976" },
     { "repo": "factory-sim-e-coat-line", "ref": "wt/pkg-lineage" },
     { "app": "modbus-energy", "source": "factory-sim-energy-meters-drive@b8ecda4" },
@@ -25,8 +25,8 @@
       "extra": [{ "id": "s7comm-1516", "kind": "s7", "host": "host.docker.internal", "port": "${S7_1516_PROTOCOL_PORT}", "rack": 0, "slot": 1, "note": "S7comm on the 1516's protocol port (no package device; python-snap7)" }]
     },
     { "app": "openprotocol-torque", "source": "factory-sim-torque-station-open-protocol@a6488c9+8f7f0e7" },
-    { "repo": "factory-sim-controllogix-ethernet-ip", "ref": "wt/no-docker-docs" },
-    { "repo": "factory-sim-cheese-plant", "ref": "wt/no-docker-docs" },
+    { "app": "enip-logix", "source": "factory-sim-controllogix-ethernet-ip@e266c24" },
+    { "app": "enip-cheese", "source": "factory-sim-cheese-plant@bd1b462" },
     {
       "repo": "factory-sim-historian", "ref": "wt/no-docker-docs", "startTimeoutSec": 900,
       "calls": {
