@@ -1,10 +1,10 @@
 # modbus-fanuc-robot: what the simulator implements
 
 A Modbus TCP server that behaves like a FANUC R-30iB Plus robot controller with the HMI device
-(SNPX) and Modbus TCP options, running a pick-and-place program. Written in plain Node:
-`src/server/index.mjs` (framing, function codes, connection handling), `src/map.mjs` (address
-space), `src/fanuc.mjs` (tables and word encodings), `src/robot.mjs` (UOP handshake, program,
-alarms). This file describes the behavior in the code; it is not a vendor reference. Modbus
+(SNPX) and Modbus TCP options, running a pick-and-place program. Written in strict TypeScript, run by Node directly:
+`src/server/index.ts` (framing, function codes, connection handling), `src/map.ts` (address
+space), `src/fanuc.ts` (tables and word encodings), `src/robot.ts` (UOP handshake, program,
+alarms), `src/schemas.ts` (Effect Schemas for env, settings, addresses and write requests). This file describes the behavior in the code; it is not a vendor reference. Modbus
 addresses below are 0-based wire addresses (clients that count from 1 add 1).
 
 ## 1. Ports and connections

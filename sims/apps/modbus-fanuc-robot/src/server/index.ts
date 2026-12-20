@@ -14,22 +14,35 @@
  * Exceptions: 01 illegal function, 02 illegal address (beyond 65535, or unmapped when
  * settings.unmapped = 'exception', a write to part of a 32-bit value when settings.partialWrite = 'exception'),
  * 03 bad quantity / malformed PDU / a float that is not finite, 04 injected device failure.
- * Multi-register writes are all or none (map.mjs); rejected writes are logged rate-limited (rejects.mjs).
+ * Multi-register writes are all or none (map.ts); rejected writes are logged rate-limited (rejects.ts).
+ * The FC 05 coil value and the FC 15 / 16 quantity and byte count are decoded by schemas.ts.
  */
 import net from 'node:net';
-import { AddressSpace, ModbusError } from '../map.mjs';
-import { LIMITS } from '../fanuc.mjs';
-import { RejectLog } from './rejects.mjs';
+import type { AddressInfo } from 'node:net';
+import type { AlarmChange, ClientHandle, Link, Sim, StructureEvent, Tag, ValueChange } from '@fuuz-sims/sdk';
+import { AddressSpace, ModbusError } from '../map.ts';
+import { LIMITS } from '../fanuc.ts';
+import type { RobotModel } from '../robot.ts';
+import { decodeCoilValue, decodeEnv, decodeWriteMultiple } from '../schemas.ts';
+import { RejectLog } from './rejects.ts';
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const FC_NAMES = { 1: 'Read Coils', 2: 'Read Discrete Inputs', 3: 'Read Holding Registers', 4: 'Read Input Registers', 5: 'Write Single Coil', 6: 'Write Single Register', 15: 'Write Multiple Coils', 16: 'Write Multiple Registers' };
-const TABLE = { 1: 'coil', 2: 'discreteInput', 3: 'holdingRegister', 4: 'inputRegister' };
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+const FC_NAMES: Readonly<Record<number, string>> = { 1: 'Read Coils', 2: 'Read Discrete Inputs', 3: 'Read Holding Registers', 4: 'Read Input Registers', 5: 'Write Single Coil', 6: 'Write Single Register', 15: 'Write Multiple Coils', 16: 'Write Multiple Registers' };
+/* a reply PDU; why = the reason of an exception reply, for the log */
+type Reply = Buffer & { why?: string };
 
-export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 502), host = '0.0.0.0' } = {}) {
-  const robot = () => sim.model;
+export interface RobotServer {
+  readonly port: number;
+  rejects: RejectLog;
+  close(): Promise<void>;
+}
+
+export async function startServer(sim: Sim, { port = decodeEnv(process.env).protocolPort, host = '0.0.0.0' }: { port?: number | undefined; host?: string | undefined } = {}): Promise<RobotServer> {
+  /* the engine's device model is the robot (main's modelFactory) */
+  const robot = () => sim.model as RobotModel;
   let space = new AddressSpace(sim, robot());
-  let server = null;
-  const conns = new Map();          /* socket -> client handle, insertion order = age */
+  let server: net.Server | null = null;
+  const conns = new Map<net.Socket, ClientHandle>();          /* socket -> client handle, insertion order = age */
   let lastPrio = 0;
   const rejects = new RejectLog(sim);
 
@@ -41,23 +54,24 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
    * would collapse the array. Writing the array once re-seeds every element generator correctly.
    * initial = true: write the preset's literal value; false: re-write the current value.
    */
-  const primeArray = (t, initial) => {
+  const primeArray = (t: Tag, initial: boolean) => {
     const v = t.generator?.value;
-    if (!t.arrayLength || !['manual', 'constant'].includes(t.generator?.type)) { return; }
+    const type = t.generator?.type;
+    if (!t.arrayLength || (type !== 'manual' && type !== 'constant')) { return; }
     const want = initial && Array.isArray(v) ? Array.from({ length: t.arrayLength }, (_, i) => v[i] ?? v[v.length - 1]) : sim.get(t.id)?.value;
     try { sim.write(t.id, want, 'model'); } catch { /* ignore */ }
   };
   const primeArrays = () => { for (const t of sim.tags()) { primeArray(t, true); } if (robot()) { robot().ready = true; } };
-  const onStructure = e => {
+  const onStructure = (e: StructureEvent) => {
     if (e.op === 'reload') { primeArrays(); }
-    else if (e.op === 'add') { primeArray(e.tag, true); }
-    else if (e.op === 'update') { primeArray(e.tag, false); }
+    else if (e.op === 'add' && e.tag) { primeArray(e.tag, true); }
+    else if (e.op === 'update' && e.tag) { primeArray(e.tag, false); }
     rebuild();
   };
   const onSettings = () => { rebuild(); enforceLimit(); robot().processInputs?.(); };
   const UOP_SOURCES = new Set(['F', 'DO', 'UI_IMSTP', 'UI_HOLD', 'UI_SFSPD', 'UI_CSTOPI', 'UI_RESET', 'UI_START', 'UI_HOME', 'UI_ENBL', 'UI_PNS', 'UI_PNSTROBE', 'UI_PROD_START']);
-  const onValues = batch => { if (batch.some(v => v.source && v.source !== 'model' && UOP_SOURCES.has(v.id)) && sim.isRunning()) { robot().processInputs?.(); } };
-  const onAlarm = e => robot().onAlarm?.(e);
+  const onValues = (batch: ValueChange[]) => { if (batch.some(v => v.source && v.source !== 'model' && UOP_SOURCES.has(v.id)) && sim.isRunning()) { robot().processInputs?.(); } };
+  const onAlarm = (e: AlarmChange) => robot().onAlarm?.(e);
   sim.on('structure', onStructure);
   sim.on('settings', onSettings);
   sim.on('values', onValues);
@@ -74,7 +88,7 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
     try { sim.raiseAlarm('PRIO_490'); sim.clearAlarm('PRIO_490'); } catch { /* not in the catalog */ }
   };
 
-  const describe = (fc, pdu) => {
+  const describe = (fc: number, pdu: Buffer): string => {
     if (pdu.length < 5) { return `FC${fc}`; }
     const a = pdu.readUInt16BE(1), q = pdu.readUInt16BE(3);
     if (fc <= 4 || fc === 15 || fc === 16) { return `FC${fc} ${FC_NAMES[fc]} @${a} x${q}`; }
@@ -84,9 +98,9 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
   };
 
   /* PDU in → PDU out (Buffer), or null for no reply */
-  async function handle(client, unit, pdu) {
+  async function handle(client: ClientHandle, unit: number, pdu: Buffer): Promise<Reply | null> {
     const s = settings();
-    const fc = pdu[0];
+    const fc = pdu[0] ?? 0;
     if (s.unitIdPolicy === 'strict' && unit !== +s.unitId) {
       if (sim.log.on) { sim.log.add({ dir: 'error', client: client.id, summary: `unit ${unit} ignored (strict, expecting ${s.unitId})` }); }
       return null;
@@ -102,10 +116,10 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
           const start = pdu.readUInt16BE(1), qty = pdu.readUInt16BE(3);
           if (qty < 1 || qty > LIMITS.readBits) { return exc(fc, 3, 'quantity ' + qty); }
           if (start + qty > 65536) { return exc(fc, 2, 'beyond 65535'); }
-          const bits = space.readBits(TABLE[fc], start, qty);
+          const bits = space.readBits(fc === 1 ? 'coil' : 'discreteInput', start, qty);
           const out = Buffer.alloc(2 + Math.ceil(qty / 8));
           out[0] = fc; out[1] = Math.ceil(qty / 8);
-          bits.forEach((b, i) => { if (b) { out[2 + (i >> 3)] |= 1 << (i & 7); } });
+          bits.forEach((b, i) => { if (b) { out[2 + (i >> 3)] = (out[2 + (i >> 3)] ?? 0) | (1 << (i & 7)); } });
           return out;
         }
         case 3: case 4: {
@@ -113,7 +127,7 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
           const start = pdu.readUInt16BE(1), qty = pdu.readUInt16BE(3);
           if (qty < 1 || qty > LIMITS.readWords) { return exc(fc, 3, 'quantity ' + qty); }
           if (start + qty > 65536) { return exc(fc, 2, 'beyond 65535'); }
-          const words = space.readWords(TABLE[fc], start, qty);
+          const words = space.readWords(fc === 3 ? 'holdingRegister' : 'inputRegister', start, qty);
           const out = Buffer.alloc(2 + qty * 2);
           out[0] = fc; out[1] = qty * 2;
           words.forEach((w, i) => out.writeUInt16BE(w & 0xFFFF, 2 + i * 2));
@@ -122,8 +136,9 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
         case 5: {
           if (pdu.length !== 5) { return exc(fc, 3, 'bad length'); }
           const a = pdu.readUInt16BE(1), v = pdu.readUInt16BE(3);
-          if (v !== 0xFF00 && v !== 0) { return exc(fc, 3, 'coil value must be FF00 or 0000'); }
-          space.writeBits(a, [v === 0xFF00]);
+          const on = decodeCoilValue(v);
+          if (!on.ok) { return exc(fc, 3, on.error); }
+          space.writeBits(a, [on.value]);
           return pdu.subarray(0, 5);
         }
         case 6: {
@@ -133,17 +148,19 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
         }
         case 15: {
           if (pdu.length < 6) { return exc(fc, 3, 'bad length'); }
-          const start = pdu.readUInt16BE(1), qty = pdu.readUInt16BE(3), n = pdu[5];
-          if (qty < 1 || qty > LIMITS.writeBits || n !== Math.ceil(qty / 8) || pdu.length !== 6 + n) { return exc(fc, 3, 'bad quantity / byte count'); }
+          const start = pdu.readUInt16BE(1), req = decodeWriteMultiple(15, { qty: pdu.readUInt16BE(3), byteCount: pdu[5] ?? 0, pduLength: pdu.length });
+          if (!req.ok) { return exc(fc, 3, req.error); }
+          const qty = req.value;
           if (start + qty > 65536) { return exc(fc, 2, 'beyond 65535'); }
-          const vals = Array.from({ length: qty }, (_, i) => !!(pdu[6 + (i >> 3)] & (1 << (i & 7))));
+          const vals = Array.from({ length: qty }, (_, i) => !!((pdu[6 + (i >> 3)] ?? 0) & (1 << (i & 7))));
           space.writeBits(start, vals);
           return pdu.subarray(0, 5);
         }
         case 16: {
           if (pdu.length < 6) { return exc(fc, 3, 'bad length'); }
-          const start = pdu.readUInt16BE(1), qty = pdu.readUInt16BE(3), n = pdu[5];
-          if (qty < 1 || qty > LIMITS.writeWords || n !== qty * 2 || pdu.length !== 6 + n) { return exc(fc, 3, 'bad quantity / byte count'); }
+          const start = pdu.readUInt16BE(1), req = decodeWriteMultiple(16, { qty: pdu.readUInt16BE(3), byteCount: pdu[5] ?? 0, pduLength: pdu.length });
+          if (!req.ok) { return exc(fc, 3, req.error); }
+          const qty = req.value;
           if (start + qty > 65536) { return exc(fc, 2, 'beyond 65535'); }
           space.writeWords(start, Array.from({ length: qty }, (_, i) => pdu.readUInt16BE(6 + i * 2)));
           return pdu.subarray(0, 5);
@@ -155,20 +172,21 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
         if ([5, 6, 15, 16].includes(fc)) { rejects.record(`FC${fc} ${fc === 5 || fc === 15 ? 'coil' : 'holding register'} ${e.address ?? pdu.readUInt16BE(1)} exception ${String(e.code).padStart(2, '0')}`, e.message); }
         return exc(fc, e.code, e.message);
       }
-      sim.log.add({ dir: 'error', client: client.id, summary: 'internal error: ' + e.message });
-      return exc(fc, 4, e.message);
+      const message = (e as Error).message;
+      sim.log.add({ dir: 'error', client: client.id, summary: 'internal error: ' + message });
+      return exc(fc, 4, message);
     }
 
-    function exc(f, code, why) {
+    function exc(f: number, code: number, why: string): Reply {
       client.error(`exception ${String(code).padStart(2, '0')} on FC${f}: ${why}`);
       prio490();
-      const b = Buffer.from([(f | 0x80) & 0xFF, code]);
+      const b: Reply = Buffer.from([(f | 0x80) & 0xFF, code]);
       b.why = why;
       return b;
     }
   }
 
-  function onConnection(sock) {
+  function onConnection(sock: net.Socket): void {
     const l = sim.link();
     if (!l.accept) { sock.destroy(); return; }
     enforceLimit(1);
@@ -178,19 +196,19 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
     if (idle > 0) { sock.setTimeout(idle * 1000, () => { sim.log.add({ dir: 'info', client: client.id, summary: 'idle timeout' }); sock.destroy(); }); }
     let buf = Buffer.alloc(0);
     let chain = Promise.resolve();
-    sock.on('data', d => {
+    sock.on('data', (d: Buffer) => {
       buf = Buffer.concat([buf, d]);
       while (buf.length >= 7) {
         const tid = buf.readUInt16BE(0), pid = buf.readUInt16BE(2), len = buf.readUInt16BE(4);
         if (pid !== 0 || len < 2 || len > 254) { sim.log.add({ dir: 'error', client: client.id, summary: `bad MBAP (protocol ${pid}, length ${len}): closing` }); sock.destroy(); return; }
         if (buf.length < 6 + len) { break; }
-        const unit = buf[6];
+        const unit = buf[6] ?? 0;
         const pdu = Buffer.from(buf.subarray(7, 6 + len));
         buf = buf.subarray(6 + len);
         chain = chain.then(async () => {
           client.request();
           client.update({ info: { unit } });
-          const summary = describe(pdu[0], pdu);
+          const summary = describe(pdu[0] ?? 0, pdu);
           if (sim.log.on) { sim.log.add({ dir: 'in', client: client.id, summary: `unit ${unit} tid ${tid} ${summary}` }); }
           const out = await handle(client, unit, pdu);
           if (!out || sock.destroyed) { return; }
@@ -198,10 +216,10 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
           head.writeUInt16BE(tid, 0); head.writeUInt16BE(0, 2); head.writeUInt16BE(out.length + 1, 4); head[6] = unit;
           sock.write(Buffer.concat([head, out]));
           if (sim.log.on) {
-            const isExc = out[0] & 0x80;
+            const isExc = (out[0] ?? 0) & 0x80;
             sim.log.add({ dir: isExc ? 'error' : 'out', client: client.id, summary: isExc ? `exception ${String(out[1]).padStart(2, '0')} (${out.why || ''}) for ${summary}` : `OK ${summary}`, detail: out.length <= 64 ? out.toString('hex') : out.subarray(0, 64).toString('hex') + '…' });
           }
-        }).catch(e => sim.log.add({ dir: 'error', client: client.id, summary: e.message }));
+        }).catch((e: unknown) => sim.log.add({ dir: 'error', client: client.id, summary: (e as Error).message }));
       }
     });
     const done = () => { if (conns.delete(sock)) { client.close(); } };
@@ -210,28 +228,31 @@ export async function startServer(sim, { port = +(process.env.PROTOCOL_PORT || 5
   }
 
   /* $NUM_MODBUS: when full, the OLDEST connection is closed (R-30iA behavior) */
-  function enforceLimit(incoming = 0) {
+  function enforceLimit(incoming = 0): void {
     const max = Math.max(1, +settings().numModbus || 2);
     while (conns.size + incoming > max && conns.size) {
-      const [oldest, c] = conns.entries().next().value;
+      const first = conns.entries().next();
+      if (first.done) { break; }
+      const [oldest, c] = first.value;
       sim.log.add({ dir: 'info', client: c.id, summary: `connection limit ${max} ($NUM_MODBUS): closing the oldest connection` });
       conns.delete(oldest); c.close(); oldest.destroy();
     }
   }
 
-  const listen = () => new Promise((res, rej) => {
-    server = net.createServer(onConnection);
-    server.once('error', rej);
-    server.listen(port, host, () => { port = server.address().port; res(); });
+  const listen = () => new Promise<void>((res, rej) => {
+    const srv = net.createServer(onConnection);
+    server = srv;
+    srv.once('error', rej);
+    srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
   });
-  const close = () => new Promise(res => {
+  const close = () => new Promise<void>(res => {
     for (const s of conns.keys()) { s.destroy(); }
     if (!server) { return res(); }
     const s = server; server = null;
     s.close(() => res());
   });
 
-  const onLink = async l => {
+  const onLink = async (l: Link) => {
     if (!l.powered) { if (server) { await close(); sim.log.add({ dir: 'info', summary: 'power off: Modbus port closed' }); } return; }
     if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port }); }
     if (!l.up) { for (const s of conns.keys()) { s.destroy(); } }

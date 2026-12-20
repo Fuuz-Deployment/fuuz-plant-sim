@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import ModbusRTU from 'modbus-serial';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 export async function startApp(settings = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fanuc-'));

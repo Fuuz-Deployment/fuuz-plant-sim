@@ -13,11 +13,11 @@ options, running a pick-and-place program. A Modbus client sees FANUC's fixed ta
 The fuuz-sim app starts it with the environment in [install/sim.json](install/sim.json). The Fuuz device gateway
 (`sims-gateway`, in Docker) reaches it at `host.docker.internal:5502`.
 
-Run from source (Node.js 22 or later):
+Run from source (Node.js 22.18 or later, which runs the TypeScript directly):
 
 ```
 npm ci
-UI_PORT=7061 PROTOCOL_PORT=5502 npm start   # node src/main.mjs; PRESET defaults to fanuc-r30ib-plus; port 502 needs admin on Linux
+UI_PORT=7061 PROTOCOL_PORT=5502 npm start   # node src/main.ts; PRESET defaults to fanuc-r30ib-plus; port 502 needs admin on Linux
 npm test                                    # 17 tests over Modbus with modbus-serial's client (+1 pymodbus test if installed)
 ```
 
