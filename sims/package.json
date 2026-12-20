@@ -2,12 +2,15 @@
   "name": "plant-sims",
   "version": "0.1.0",
   "private": true,
-  "description": "The Factory Simulation Suite's shared parts: the gateway and broker (Docker), the simulators' Fuuz packages, and the suite's release. Each simulator lives in its own repo (sources.json) and runs in the fuuz-sim app.",
+  "description": "The Factory Simulation Suite: every simulator (apps/<id>), their shared engine (core, @fuuz-sims/sdk) and config UI (ui), the gateway and broker (Docker), the simulators' Fuuz packages, and the suite's release.",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "workspaces": [
+    "core",
+    "ui",
+    "apps/_template",
     "gateway/console"
   ],
   "scripts": {
@@ -21,10 +24,15 @@
     "test:all": "npm test && npm run test:fuuz && npm run test:apps && npm run test:labels && npm run test:tools && npm run check:builders",
     "conformance": "node conformance/run.mjs",
     "fetch-sims": "node tools/fetch-sims.mjs",
-    "e2e:sims": "node tools/sims-e2e.mjs"
+    "e2e:sims": "node tools/sims-e2e.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "build:ui": "npm run build -w @fuuz-sims/ui",
+    "test:core": "npm run typecheck && npm test -w @fuuz-sims/sdk -w @fuuz-sims/template"
   },
   "devDependencies": {
+    "@types/node": "22.20.8",
     "fast-xml-parser": "5.12.1",
-    "jsonata": "2.3.0"
+    "jsonata": "2.3.0",
+    "typescript": "7.1.2"
   }
 }
