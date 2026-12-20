@@ -3,7 +3,7 @@
  *
  *   dcgm-exporter  :9400  GET /metrics                  Prometheus text, every GPU of the pod (one exporter per
  *                         GET /node/<host>/metrics      tray in the field; the per-node path is that exporter)
- *   Prometheus     :9090  GET|POST /api/v1/query        instant queries (promql.mjs subset), JSON
+ *   Prometheus     :9090  GET|POST /api/v1/query        instant queries (promql.ts subset), JSON
  *                         /api/v1/labels, /api/v1/label/<l>/values, /api/v1/targets, /-/healthy, /-/ready
  *   Redfish        :80    /redfish/v1 …                 per-tray BMCs behind one aggregator, rack chassis, the CDUs
  *                                                       (Redfish for liquid cooling, ThermalEquipment / CDUs)
@@ -11,17 +11,32 @@
  *
  * Device faults reach every face: power off closes the ports, comm loss drops connections and refuses new ones,
  * latency delays replies, protocol errors answer 503.
+ * The Prometheus query / time parameters are decoded by schemas.ts.
  */
 import http from 'node:http';
-import { parse, evaluate, promValue, PromQLError } from './promql.mjs';
-import { DRIVER, FB_TOTAL_MIB, GPU_MODEL, MEM_MHZ, RACKS, TRAYS, GPUS_PER_TRAY, REASON, hostName } from '../model.mjs';
+import type { IncomingMessage, OutgoingHttpHeaders, Server, ServerResponse } from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
+import type { ClientHandle, Link, Simulator } from '@fuuz-sims/sdk';
+import { parse, evaluate, promValue, PromQLError } from './promql.ts';
+import type { Labels, Series } from './promql.ts';
+import { DRIVER, FB_TOTAL_MIB, GPU_MODEL, MEM_MHZ, RACKS, TRAYS, GPUS_PER_TRAY, REASON, hostName } from '../model.ts';
+import type { DataCenterModel, Gpu, Job, Snapshot } from '../model.ts';
+import { decodePromQuery } from '../schemas.ts';
 
-const safeDecode = v => { try { return decodeURIComponent(v); } catch { return v; } };
+const safeDecode = (v: string) => { try { return decodeURIComponent(v); } catch { return v; } };
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/* one exporter sample: metric name, labels, value */
+export interface Sample { name: string; labels: Labels; value: number }
+/* [name, type, help, value of one GPU] */
+export type MetricDef = readonly [name: string, type: string, help: string, value: (g: Gpu, ctx: { cap: number }) => number];
+/* what a face handler answers */
+interface Reply { status?: number; type?: string; body: unknown; headers?: OutgoingHttpHeaders }
+type Handler = (req: IncomingMessage, url: URL, body: string) => Reply | Promise<Reply>;
 
 /* ── metric series from the model ── */
-export const DCGM_METRICS = [
+export const DCGM_METRICS: readonly MetricDef[] = [
   ['DCGM_FI_DEV_SM_CLOCK', 'gauge', 'SM clock frequency (in MHz).', g => g.sm],
   ['DCGM_FI_DEV_MEM_CLOCK', 'gauge', 'Memory clock frequency (in MHz).', g => (g.util > 0.02 ? MEM_MHZ : 1593)],
   ['DCGM_FI_DEV_MEMORY_TEMP', 'gauge', 'Memory temperature (in C).', g => Math.round(g.memTemp)],
@@ -40,10 +55,10 @@ export const DCGM_METRICS = [
   ['DCGM_FI_PROF_PIPE_TENSOR_ACTIVE', 'gauge', 'Ratio of cycles the tensor (HMMA) pipe is active.', g => +(g.util * 0.71 * g.cf).toFixed(6)],
   ['DCGM_FI_PROF_DRAM_ACTIVE', 'gauge', 'Ratio of cycles the device memory interface is active sending or receiving data.', g => +(g.util * 0.55).toFixed(6)]
 ];
-const gpuLabels = g => ({ gpu: String(g.idx), UUID: g.uuid, pci_bus_id: g.pci, device: 'nvidia' + g.idx, modelName: GPU_MODEL, Hostname: g.host, DCGM_FI_DRIVER_VERSION: DRIVER });
+const gpuLabels = (g: Gpu): Labels => ({ gpu: String(g.idx), UUID: g.uuid, pci_bus_id: g.pci, device: 'nvidia' + g.idx, modelName: GPU_MODEL, Hostname: g.host, DCGM_FI_DRIVER_VERSION: DRIVER });
 
-export function gpuSeries(snap, cap) {
-  const out = [];
+export function gpuSeries(snap: Snapshot, cap: number): Sample[] {
+  const out: Sample[] = [];
   for (const g of snap.gpus) {
     if (!g.onBus) { continue; }                       /* a GPU that fell off the bus disappears from its exporter */
     const base = gpuLabels(g);
@@ -51,9 +66,9 @@ export function gpuSeries(snap, cap) {
   }
   return out;
 }
-export function slurmSeries(snap) {
+export function slurmSeries(snap: Snapshot): Sample[] {
   const nodes = slurmNodes(snap);
-  const st = s => nodes.filter(n => n.state.includes(s)).length;
+  const st = (s: string) => nodes.filter(n => n.state.includes(s)).length;
   const alloc = snap.gpus.filter(g => g.onBus && nodeBusy(snap, g.rack, g.tray)).length;
   const total = snap.gpus.length;
   return [
@@ -61,11 +76,11 @@ export function slurmSeries(snap) {
     ['slurm_queue_pending', snap.pending + snap.jobs.filter(j => j.state === 'REQUEUED').length],
     ['slurm_nodes_alloc', st('ALLOCATED')], ['slurm_nodes_idle', st('IDLE')], ['slurm_nodes_drain', st('DRAIN')], ['slurm_nodes_down', st('DOWN')],
     ['slurm_gpus_alloc', alloc], ['slurm_gpus_idle', total - alloc], ['slurm_gpus_total', total], ['slurm_gpus_utilization', +(alloc / total).toFixed(4)]
-  ].map(([name, value]) => ({ name, labels: {}, value }));
+  ].map(([name, value]) => ({ name: name as string, labels: {}, value: value as number }));
 }
-export function promText(series, meta) {
-  const by = new Map();
-  for (const s of series) { (by.get(s.name) || by.set(s.name, []).get(s.name)).push(s); }
+export function promText(series: readonly Sample[], meta: readonly MetricDef[]): string {
+  const by = new Map<string, Sample[]>();
+  for (const s of series) { (by.get(s.name) || by.set(s.name, []).get(s.name)!).push(s); }
   let out = '';
   for (const [name, rows] of by) {
     const m = meta.find(x => x[0] === name);
@@ -76,31 +91,31 @@ export function promText(series, meta) {
 }
 
 /* ── slurm helpers ── */
-function nodeBusy(snap, rack, tray) {
-  const tr = +snap.settings.trainingRacks;
+function nodeBusy(snap: Snapshot, rack: number, tray: number): boolean {
+  const tr = Number(snap.settings.trainingRacks);
   if (snap.phase === 'Drained') { return false; }
   if (rack < tr) { return ['Training', 'Checkpoint', 'Restarting'].includes(snap.phase); }
   if (tray < 12) { return true; }
   return snap.jobs.some(j => j.kind === 'finetune' && j.state === 'RUNNING' && j.trays?.includes(tray));
 }
-export function hostlist(hosts) {
-  const by = new Map();
-  for (const h of hosts) { const m = /^(.*-ct)(\d+)$/.exec(h); const k = m ? m[1] : h; (by.get(k) || by.set(k, []).get(k)).push(m ? +m[2] : null); }
+export function hostlist(hosts: readonly string[]): string {
+  const by = new Map<string, Array<number | null>>();
+  for (const h of hosts) { const m = /^(.*-ct)(\d+)$/.exec(h); const k = m ? m[1]! : h; (by.get(k) || by.set(k, []).get(k)!).push(m ? +m[2]! : null); }
   return [...by].map(([p, ns]) => {
     if (ns[0] === null) { return p; }
-    ns.sort((a, b) => a - b);
-    const parts = []; let a = ns[0], b = ns[0];
-    for (const n of ns.slice(1).concat([null])) { if (n === b + 1) { b = n; continue; } parts.push(a === b ? String(a).padStart(2, '0') : `${String(a).padStart(2, '0')}-${String(b).padStart(2, '0')}`); a = b = n; }
+    (ns as number[]).sort((a, b) => a - b);
+    const parts: string[] = []; let a: number | null | undefined = ns[0], b: number | null | undefined = ns[0];
+    for (const n of ns.slice(1).concat([null])) { if (n === (b as number) + 1) { b = n; continue; } parts.push(a === b ? String(a).padStart(2, '0') : `${String(a).padStart(2, '0')}-${String(b).padStart(2, '0')}`); a = b = n; }
     return ns.length === 1 ? p + String(ns[0]).padStart(2, '0') : `${p}[${parts.join(',')}]`;
   }).join(',');
 }
-function jobHosts(snap, j) {
-  const tr = +snap.settings.trainingRacks;
-  if (j.kind === 'training') { const h = []; for (let r = 0; r < tr; r++) { for (let t = 0; t < TRAYS; t++) { h.push(hostName(r, t)); } } return h; }
-  if (j.kind === 'inference') { const h = []; for (let r = tr; r < RACKS; r++) { for (let t = 0; t < 12; t++) { h.push(hostName(r, t)); } } return h; }
+function jobHosts(snap: Snapshot, j: Job): string[] {
+  const tr = Number(snap.settings.trainingRacks);
+  if (j.kind === 'training') { const h: string[] = []; for (let r = 0; r < tr; r++) { for (let t = 0; t < TRAYS; t++) { h.push(hostName(r, t)); } } return h; }
+  if (j.kind === 'inference') { const h: string[] = []; for (let r = tr; r < RACKS; r++) { for (let t = 0; t < 12; t++) { h.push(hostName(r, t)); } } return h; }
   return (j.trays || []).map(t => hostName(RACKS - 1, t));
 }
-export function slurmNodes(snap) {
+export function slurmNodes(snap: Snapshot) {
   return snap.trays.map(t => {
     const busy = nodeBusy(snap, t.rack, t.tray);
     const sick = t.gpus.some(g => !g.onBus);
@@ -108,24 +123,25 @@ export function slurmNodes(snap) {
       name: t.host, hostname: t.host, architecture: 'aarch64', cpus: 144, sockets: 2, cores: 72, threads: 1, real_memory: 884736,
       gres: `gpu:gb200:${GPUS_PER_TRAY}`, gres_used: `gpu:gb200:${busy && !sick ? GPUS_PER_TRAY : 0}(IDX:${busy && !sick ? '0-3' : 'N/A'})`,
       state: sick ? (busy ? ['ALLOCATED', 'DRAIN'] : ['IDLE', 'DRAIN']) : busy ? ['ALLOCATED'] : ['IDLE'],
-      reason: sick ? 'XID 79 GPU fallen off the bus' : '', partitions: [t.rack < +snap.settings.trainingRacks ? 'train' : t.tray < 12 ? 'serve' : 'batch'],
+      reason: sick ? 'XID 79 GPU fallen off the bus' : '', partitions: [t.rack < Number(snap.settings.trainingRacks) ? 'train' : t.tray < 12 ? 'serve' : 'batch'],
       alloc_cpus: busy ? 144 : 0, alloc_memory: busy ? 786432 : 0, features: `rack${t.rack + 1},nvl72`
     };
   });
 }
 
 /* ── one HTTP listener that obeys the core's link (power / comm loss / latency / errors) ── */
-function face(sim, name, port, handler) {
-  let server = null;
-  const socks = new Map();
-  const onReq = async (req, res) => {
+interface Face { listen(): Promise<void>; close(): Promise<void>; onLink(l: Link): Promise<void>; readonly port: number }
+function face(sim: Simulator, name: string, port: number, handler: Handler): Face {
+  let server: Server | null = null;
+  const socks = new Map<Socket, ClientHandle>();
+  const onReq = async (req: IncomingMessage, res: ServerResponse) => {
     const l = sim.link();
     const c = socks.get(req.socket);
     c?.request();
     if (l.latencyMs) { await sleep(l.latencyMs); }
     if (!sim.link().up) { req.socket.destroy(); return; }
-    let url;   /* a malformed request line answers 400 and must not end the process */
-    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
+    let url: URL;   /* a malformed request line answers 400 and must not end the process */
+    try { url = new URL(req.url as string, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     if (sim.log.on) { sim.log.add({ dir: 'in', client: c?.id, summary: `${name} ${req.method} ${url.pathname}${url.search.length > 1 ? ' ' + safeDecode(url.search).slice(0, 160) : ''}` }); }
     if (l.error) { c?.error('injected protocol error'); res.writeHead(503, { 'Content-Type': 'text/plain' }); res.end('Service Unavailable\n'); return; }
     let body = '';
@@ -138,23 +154,24 @@ function face(sim, name, port, handler) {
       res.end(text);
       if (sim.log.on) { sim.log.add({ dir: status >= 400 ? 'error' : 'out', client: c?.id, summary: `${name} ${status} ${url.pathname} (${text.length} bytes)` }); }
     } catch (e) {
-      res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end(e.message);
-      sim.log.add({ dir: 'error', client: c?.id, summary: `${name} 500 ${e.message}` });
+      res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end((e as Error).message);
+      sim.log.add({ dir: 'error', client: c?.id, summary: `${name} 500 ${(e as Error).message}` });
     }
   };
-  const listen = () => new Promise((resolve, reject) => {
-    server = http.createServer(onReq);
-    server.keepAliveTimeout = 5000;
-    server.on('connection', s => {
+  const listen = () => new Promise<void>((resolve, reject) => {
+    const srv = http.createServer(onReq);
+    server = srv;
+    srv.keepAliveTimeout = 5000;
+    srv.on('connection', (s: Socket) => {
       if (!sim.link().accept) { s.destroy(); return; }
       socks.set(s, sim.clients.add({ protocol: name, remote: `${s.remoteAddress}:${s.remotePort}`, kick: () => s.destroy() }));
       s.on('close', () => { const c = socks.get(s); if (c) { socks.delete(s); c.close(); } });
     });
-    server.once('error', reject);
-    server.listen(port, '0.0.0.0', () => { port = server.address().port; resolve(); });
+    srv.once('error', reject);
+    srv.listen(port, '0.0.0.0', () => { port = (srv.address() as AddressInfo).port; resolve(); });
   });
-  const close = () => new Promise(resolve => { for (const s of socks.keys()) { s.destroy(); } if (!server) { return resolve(); } const s = server; server = null; s.close(() => resolve()); });
-  const onLink = async l => {
+  const close = () => new Promise<void>(resolve => { for (const s of socks.keys()) { s.destroy(); } if (!server) { return resolve(); } const s = server; server = null; s.close(() => resolve()); });
+  const onLink = async (l: Link) => {
     if (!l.powered) { if (server) { await close(); } return; }
     if (!server) { await listen(); }
     if (!l.up) { for (const s of socks.keys()) { s.destroy(); } }
@@ -162,10 +179,13 @@ function face(sim, name, port, handler) {
   return { listen, close, onLink, get port() { return port; } };
 }
 
-export async function startHttp(sim, ports = {}) {
-  const model = () => sim.model;
-  const cap = () => { const v = +sim.get('SP_GpuPowerCapW')?.value; return Number.isFinite(v) && v > 0 ? v : 1200; };
-  const site = () => ({ name: sim.cfg.device.name, ...sim.cfg.device.identity });
+export interface HttpPorts { dcgm: number; prom: number; redfish: number; slurm: number }
+export interface HttpFaces { readonly ports: HttpPorts; close(): Promise<void> }
+
+export async function startHttp(sim: Simulator, ports: Partial<HttpPorts> = {}): Promise<HttpFaces> {
+  const model = () => sim.model as DataCenterModel;
+  const cap = () => { const v = Number(sim.get('SP_GpuPowerCapW')?.value); return Number.isFinite(v) && v > 0 ? v : 1200; };
+  const site = (): Record<string, unknown> => ({ name: sim.cfg.device.name, ...sim.cfg.device.identity });
 
   /* dcgm-exporter */
   const dcgm = face(sim, 'dcgm-exporter', ports.dcgm ?? 9400, (req, url) => {
@@ -184,8 +204,8 @@ export async function startHttp(sim, ports = {}) {
   const promAll = () => {
     const snap = model().snapshot();
     const now = Date.now() / 1000;
-    const series = [];
-    for (const s of gpuSeries(snap, cap())) { series.push({ labels: { __name__: s.name, ...s.labels, instance: s.labels.Hostname + ':9400', job: 'dcgm-exporter', rack: s.labels.Hostname.slice(0, 3) }, value: s.value }); }
+    const series: Series[] = [];
+    for (const s of gpuSeries(snap, cap())) { series.push({ labels: { __name__: s.name, ...s.labels, instance: s.labels['Hostname'] + ':9400', job: 'dcgm-exporter', rack: s.labels['Hostname']!.slice(0, 3) }, value: s.value }); }
     for (const s of slurmSeries(snap)) { series.push({ labels: { __name__: s.name, instance: 'slurmctld:8080', job: 'slurm' }, value: s.value }); }
     for (const t of snap.trays) { series.push({ labels: { __name__: 'up', instance: t.host + ':9400', job: 'dcgm-exporter', rack: t.host.slice(0, 3) }, value: 1 }); }
     series.push({ labels: { __name__: 'up', instance: 'slurmctld:8080', job: 'slurm' }, value: 1 });
@@ -200,12 +220,13 @@ export async function startHttp(sim, ports = {}) {
     if (p === '/-/ready') { return { type: 'text/plain', body: 'Prometheus Server is Ready.\n' }; }
     if (p === '/api/v1/query') {
       const params = new URLSearchParams(req.method === 'POST' ? body : url.search);
-      const q = params.get('query');
-      if (!q) { return { status: 400, body: { status: 'error', errorType: 'bad_data', error: 'invalid parameter "query": empty query' } }; }
+      const qp = decodePromQuery(params);
+      if (!qp.ok) { return { status: 400, body: { status: 'error', errorType: 'bad_data', error: qp.error } }; }
+      const { query: q, time } = qp.value;
       try {
         const ast = parse(q);
         const { series, now } = promAll();
-        const ts = params.get('time') ? +params.get('time') : +now.toFixed(3);
+        const ts = time ? +time : +now.toFixed(3);
         const rows = evaluate(ast, series);
         return { body: { status: 'success', data: { resultType: 'vector', result: rows.map(r => ({ metric: r.metric, value: [ts, promValue(r.value)] })) } } };
       } catch (e) {
@@ -213,9 +234,9 @@ export async function startHttp(sim, ports = {}) {
         throw e;
       }
     }
-    if (p === '/api/v1/labels') { const ls = new Set(); promAll().series.forEach(s => Object.keys(s.labels).forEach(k => ls.add(k))); return { body: { status: 'success', data: [...ls].sort() } }; }
+    if (p === '/api/v1/labels') { const ls = new Set<string>(); promAll().series.forEach(s => Object.keys(s.labels).forEach(k => ls.add(k))); return { body: { status: 'success', data: [...ls].sort() } }; }
     const lv = /^\/api\/v1\/label\/([^/]+)\/values$/.exec(p);
-    if (lv) { const vs = new Set(); promAll().series.forEach(s => { if (s.labels[lv[1]] !== undefined) { vs.add(s.labels[lv[1]]); } }); return { body: { status: 'success', data: [...vs].sort() } }; }
+    if (lv) { const vs = new Set<string>(); promAll().series.forEach(s => { const v = s.labels[lv[1]!]; if (v !== undefined) { vs.add(v); } }); return { body: { status: 'success', data: [...vs].sort() } }; }
     if (p === '/api/v1/targets') {
       const snap = model().snapshot();
       const t = [...snap.trays.map(x => ({ job: 'dcgm-exporter', instance: x.host + ':9400', rack: x.host.slice(0, 3) })), { job: 'slurm', instance: 'slurmctld:8080' }];
@@ -225,24 +246,25 @@ export async function startHttp(sim, ports = {}) {
   });
 
   /* Redfish */
-  const rf = (type, id, name, extra) => ({ '@odata.type': type, '@odata.id': id, Id: id.split('/').filter(Boolean).pop(), Name: name, ...extra });
-  const coll = (type, id, name, members) => ({ '@odata.type': type, '@odata.id': id, Name: name, 'Members@odata.count': members.length, Members: members.map(m => ({ '@odata.id': m })) });
-  const health = g => (!g.onBus ? 'Critical' : g.temp > +model().settings().gpuSlowdownC ? 'Warning' : 'OK');
-  const worst = hs => (hs.includes('Critical') ? 'Critical' : hs.includes('Warning') ? 'Warning' : 'OK');
+  const rf = (type: string, id: string, name: string, extra: Record<string, unknown>) => ({ '@odata.type': type, '@odata.id': id, Id: id.split('/').filter(Boolean).pop(), Name: name, ...extra });
+  const coll = (type: string, id: string, name: string, members: readonly string[]) => ({ '@odata.type': type, '@odata.id': id, Name: name, 'Members@odata.count': members.length, Members: members.map(m => ({ '@odata.id': m })) });
+  const health = (g: Gpu) => (!g.onBus ? 'Critical' : g.temp > Number(model().settings().gpuSlowdownC) ? 'Warning' : 'OK');
+  const worst = (hs: readonly string[]) => (hs.includes('Critical') ? 'Critical' : hs.includes('Warning') ? 'Warning' : 'OK');
   const redfish = face(sim, 'redfish', ports.redfish ?? 80, (req, url) => {
     const snap = model().snapshot();
     const p = url.pathname.replace(/\/$/, '');
     const R = '/redfish/v1';
     if (p === '/redfish') { return { body: { v1: R + '/' } }; }
     if (p === R) {
-      return { body: rf('#ServiceRoot.v1_16_0.ServiceRoot', R, 'Root Service', { Id: 'RootService', RedfishVersion: '1.18.0', UUID: '5f3c1d0e-7a4b-4c2e-9b1a-' + (sim.cfg.device.identity?.serial || 'aidcpod00001').toLowerCase().replace(/[^0-9a-f]/g, '0').padEnd(12, '0').slice(0, 12),
-        Product: 'AI Pod Redfish Aggregator', Vendor: site().vendor || 'NVIDIA', Systems: { '@odata.id': R + '/Systems' }, Chassis: { '@odata.id': R + '/Chassis' }, ThermalEquipment: { '@odata.id': R + '/ThermalEquipment' } }) };
+      return { body: rf('#ServiceRoot.v1_16_0.ServiceRoot', R, 'Root Service', { Id: 'RootService', RedfishVersion: '1.18.0', UUID: '5f3c1d0e-7a4b-4c2e-9b1a-' + ((sim.cfg.device.identity?.['serial'] || 'aidcpod00001') as string).toLowerCase().replace(/[^0-9a-f]/g, '0').padEnd(12, '0').slice(0, 12),
+        Product: 'AI Pod Redfish Aggregator', Vendor: site()['vendor'] || 'NVIDIA', Systems: { '@odata.id': R + '/Systems' }, Chassis: { '@odata.id': R + '/Chassis' }, ThermalEquipment: { '@odata.id': R + '/ThermalEquipment' } }) };
     }
     if (p === R + '/Systems') { return { body: coll('#ComputerSystemCollection.ComputerSystemCollection', p, 'Computer System Collection', snap.trays.map(t => `${p}/${t.host}`)) }; }
     if (p === R + '/Chassis') { return { body: coll('#ChassisCollection.ChassisCollection', p, 'Chassis Collection', [...snap.racks.map((_, k) => `${p}/Rack_R0${k + 1}`), ...snap.trays.map(t => `${p}/${t.host}`)]) }; }
     let m = /^\/redfish\/v1\/Systems\/([^/]+)(\/Processors(?:\/([^/]+))?)?$/.exec(p);
     if (m) {
-      const t = snap.trays.find(x => x.host === m[1]); if (!t) { return nf(); }
+      const host = m[1];
+      const t = snap.trays.find(x => x.host === host); if (!t) { return nf(); }
       const st = { State: 'Enabled', Health: worst(t.gpus.map(health)) };
       if (!m[2]) {
         return { body: rf('#ComputerSystem.v1_22_0.ComputerSystem', p, t.host, { HostName: t.host, Manufacturer: 'NVIDIA', Model: 'GB200 NVL72 Compute Tray', SerialNumber: t.serial, PowerState: 'On', Status: st,
@@ -257,15 +279,16 @@ export async function startHttp(sim, ports = {}) {
     }
     m = /^\/redfish\/v1\/Chassis\/([^/]+)(?:\/(EnvironmentMetrics|Thermal|Power))?$/.exec(p);
     if (m) {
-      const rk = /^Rack_R0(\d)$/.exec(m[1]);
+      const rk = /^Rack_R0(\d)$/.exec(m[1]!);
       if (rk) {
-        const k = +rk[1] - 1, r = snap.racks[k]; if (!r) { return nf(); }
+        const k = +rk[1]! - 1, r = snap.racks[k]; if (!r) { return nf(); }
         if (!m[2]) { return { body: rf('#Chassis.v1_25_0.Chassis', p, `Rack R0${k + 1} (GB200 NVL72)`, { ChassisType: 'Rack', Manufacturer: 'NVIDIA', Model: 'GB200 NVL72', Status: { State: 'Enabled', Health: r.thr ? 'Warning' : 'OK' }, EnvironmentMetrics: { '@odata.id': p + '/EnvironmentMetrics' }, Links: { Contains: snap.trays.filter(t => t.rack === k).map(t => ({ '@odata.id': `${R}/Chassis/${t.host}` })) } }) }; }
         if (m[2] === 'EnvironmentMetrics') { return { body: rf('#EnvironmentMetrics.v1_3_2.EnvironmentMetrics', p, 'Rack Environment Metrics', { TemperatureCelsius: { Reading: +r.inlet.toFixed(1) }, PowerWatts: { Reading: Math.round(r.kw * 1000) }, EnergykWh: { Reading: Math.floor(r.energy) } }) }; }
         return nf();
       }
-      const t = snap.trays.find(x => x.host === m[1]); if (!t) { return nf(); }
-      const r = snap.racks[t.rack];
+      const host = m[1];
+      const t = snap.trays.find(x => x.host === host); if (!t) { return nf(); }
+      const r = snap.racks[t.rack]!;
       if (!m[2]) { return { body: rf('#Chassis.v1_25_0.Chassis', p, t.host, { ChassisType: 'Sled', Manufacturer: 'NVIDIA', Model: 'GB200 Compute Tray', SerialNumber: t.serial, PowerState: 'On', Status: { State: 'Enabled', Health: worst(t.gpus.map(health)) },
         EnvironmentMetrics: { '@odata.id': p + '/EnvironmentMetrics' }, Thermal: { '@odata.id': p + '/Thermal' }, Power: { '@odata.id': p + '/Power' }, Links: { ContainedBy: { '@odata.id': `${R}/Chassis/Rack_R0${t.rack + 1}` }, ComputerSystems: [{ '@odata.id': `${R}/Systems/${t.host}` }] } }) }; }
       if (m[2] === 'EnvironmentMetrics') { return { body: rf('#EnvironmentMetrics.v1_3_2.EnvironmentMetrics', p, 'Tray Environment Metrics', { TemperatureCelsius: { Reading: +r.supply.toFixed(1) }, PowerWatts: { Reading: Math.round(t.kw * 1000) } }) }; }
@@ -273,7 +296,7 @@ export async function startHttp(sim, ports = {}) {
         const temps = [
           { Name: 'Coolant Inlet', ReadingCelsius: +r.supply.toFixed(1), PhysicalContext: 'LiquidInlet' },
           { Name: 'Coolant Outlet', ReadingCelsius: +r.ret.toFixed(1), PhysicalContext: 'LiquidOutlet' },
-          ...t.gpus.map(g => ({ Name: `GPU_${g.idx} Temp`, ReadingCelsius: g.onBus ? Math.round(g.temp) : null, UpperThresholdNonCritical: +model().settings().gpuSlowdownC, UpperThresholdCritical: +model().settings().gpuShutdownC, PhysicalContext: 'GPU', Status: { State: g.onBus ? 'Enabled' : 'UnavailableOffline', Health: health(g) } }))
+          ...t.gpus.map(g => ({ Name: `GPU_${g.idx} Temp`, ReadingCelsius: g.onBus ? Math.round(g.temp) : null, UpperThresholdNonCritical: Number(model().settings().gpuSlowdownC), UpperThresholdCritical: Number(model().settings().gpuShutdownC), PhysicalContext: 'GPU', Status: { State: g.onBus ? 'Enabled' : 'UnavailableOffline', Health: health(g) } }))
         ].map((x, i) => ({ '@odata.id': `${p}#/Temperatures/${i}`, MemberId: String(i), ...x }));
         return { body: rf('#Thermal.v1_7_1.Thermal', p, 'Thermal', { Temperatures: temps, Fans: [] }) };
       }
@@ -283,7 +306,7 @@ export async function startHttp(sim, ports = {}) {
     if (p === R + '/ThermalEquipment/CDUs') { return { body: coll('#CoolingUnitCollection.CoolingUnitCollection', p, 'CDU Collection', snap.cdus.map((_, i) => `${p}/${i + 1}`)) }; }
     m = /^\/redfish\/v1\/ThermalEquipment\/CDUs\/(\d)(?:\/(Pumps|SecondaryCoolantConnectors)(?:\/(\d))?)?$/.exec(p);
     if (m) {
-      const c = snap.cdus[+m[1] - 1]; if (!c) { return nf(); }
+      const c = snap.cdus[+m[1]! - 1]; if (!c) { return nf(); }
       const healthOf = c.status === 4 ? 'Critical' : c.status === 3 ? 'Warning' : 'OK';
       if (!m[2]) {
         return { body: rf('#CoolingUnit.v1_2_0.CoolingUnit', p, c.name, { EquipmentType: 'CDU', Manufacturer: 'Vertiv', Model: 'CoolChip CDU (in-row, liquid-to-liquid)', CoolingCapacityWatts: 600000,
@@ -302,14 +325,14 @@ export async function startHttp(sim, ports = {}) {
         FlowLitersPerMinute: { Reading: +c.flow.toFixed(1) }, DeltaPressurekPa: { Reading: +(c.flow > 1 ? snap.loop.dp : 0).toFixed(1) }, HeatRemovedkW: { Reading: +c.heat.toFixed(1) } }) };
     }
     return nf();
-    function nf() { return { status: 404, body: { error: { code: 'Base.1.18.ResourceNotFound', message: `The requested resource of type ${p} was not found.`, '@Message.ExtendedInfo': [] } } }; }
+    function nf(): Reply { return { status: 404, body: { error: { code: 'Base.1.18.ResourceNotFound', message: `The requested resource of type ${p} was not found.`, '@Message.ExtendedInfo': [] } } }; }
   });
 
   /* slurmrestd */
   const meta = () => ({ plugin: { type: 'openapi/slurmctld', name: 'Slurm OpenAPI slurmctld', data_parser: 'data_parser/v0.0.41' }, client: { source: '', user: 'fuuz', group: 'fuuz' }, slurm: { version: { major: '24', micro: '4', minor: '11' }, release: '24.11.4', cluster: 'aipod1' } });
   const slurm = face(sim, 'slurmrestd', ports.slurm ?? 6820, req => {
-    let url;
-    try { url = new URL(req.url, 'http://x'); } catch { return { status: 400, type: 'text/plain', body: 'Bad Request' }; }
+    let url: URL;
+    try { url = new URL(req.url as string, 'http://x'); } catch { return { status: 400, type: 'text/plain', body: 'Bad Request' }; }
     const s = model().settings();
     if (s.slurmRequireToken && !req.headers['x-slurm-user-token']) { return { status: 401, type: 'text/plain', body: 'Authentication failure' }; }
     const snap = model().snapshot();
@@ -333,7 +356,7 @@ export async function startHttp(sim, ports = {}) {
   });
 
   const faces = [dcgm, prom, redfish, slurm];
-  const onLink = async l => { for (const f of faces) { await f.onLink(l); } };
+  const onLink = async (l: Link) => { for (const f of faces) { await f.onLink(l); } };
   sim.on('link', onLink);
   if (sim.link().powered) { for (const f of faces) { await f.listen(); } }
   console.log(`[${sim.app.id}] HTTP: dcgm-exporter :${dcgm.port}, Prometheus :${prom.port}, Redfish :${redfish.port}, slurmrestd :${slurm.port}`);

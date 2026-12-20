@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /*
- * make-preset.mjs: write presets/nvidia-gb200-nvl72-pod.json from src/points.mjs (tags) plus the alarm catalog
+ * make-preset.mjs: write presets/nvidia-gb200-nvl72-pod.json from src/points.ts (tags) plus the alarm catalog
  * and scenarios below. Run after changing the point map:  node tools/make-preset.mjs
  */
 import fs from 'node:fs';
-import { allPoints, BLOCKS } from '../src/points.mjs';
+import { allPoints, BLOCKS } from '../src/points.ts';
 
 const unitOf = Object.fromEntries(BLOCKS.map(b => [b.key, b.unit]));
 const tags = allPoints().map(p => {
@@ -71,7 +71,7 @@ const preset = {
     identity: { site: 'Columbus DC3, Hall B', vendor: 'Plant Sim Integration', model: 'GB200 NVL72 pod (4 racks)', serial: 'AIPOD-0001', firmware: 'EPMS-GW 4.2.1' },
     updateMs: 1000, timeFactor: 1, seed: '20261129', run: 'run'
   },
-  /* states for the Device page and scenario validation; the behavior is src/model.mjs */
+  /* states for the Device page and scenario validation; the behavior is src/model.ts */
   model: { initial: 'Training', states: { Training: {}, Checkpoint: {}, Restarting: {}, Idle: {}, Drained: {} } },
   settings: {},
   groups: [],

@@ -1,5 +1,5 @@
 /*
- * points.mjs: the facility Modbus map (PROTOCOL.md §3), one source for the preset, the server, the model,
+ * points.ts: the facility Modbus map (PROTOCOL.md §3), one source for the preset, the server, the model,
  * the Fuuz subscriptions and the dashboard.
  *
  * The Modbus TCP server is the pod's EPMS/BMS integration gateway. Unit 1 (also 0 and 255) is the consolidated
@@ -11,8 +11,20 @@
  * scale), uint32 high word first, 0x8000 (int16) / 0xFFFF (uint16) when a point's quality is bad.
  */
 
+import type { Format } from './schemas.ts';
+
 /* [key, label, unit, format, scale] */
-const SITE = [
+export type PointDef = readonly [key: string, label: string, unit: string, format: Format, scale: number];
+/* [key, label, unit, format, scale, default, min, max] */
+export type SetpointDef = readonly [key: string, label: string, unit: string, format: Format, scale: number, def: number, min: number, max: number];
+export interface Block { key: string; prefix: string; name: string; unit: number; base: number; points: readonly PointDef[] }
+export interface Point {
+  id: string; block: string; blockName: string; label: string; unit: string; format: Format; scale: number;
+  table: 'inputRegister' | 'holdingRegister'; address: number; offset: number;
+  def?: number; min?: number; max?: number; writable?: boolean;
+}
+
+const SITE: readonly PointDef[] = [
   ['Heartbeat', 'Gateway heartbeat', '', 'uint16', 1],
   ['PUE', 'Power usage effectiveness', '', 'uint16', 1000],
   ['ItKw', 'IT power', 'kW', 'uint16', 10],
@@ -35,7 +47,7 @@ const SITE = [
   ['UtilityState', 'Utility (0 normal, 1 outage, 2 on generator)', '', 'uint16', 1],
   ['GeneratorKw', 'Generator output', 'kW', 'uint16', 10]
 ];
-const CDU = [
+const CDU: readonly PointDef[] = [
   ['Status', 'Status (0 off, 1 running, 2 standby, 3 alarm, 4 fault)', '', 'uint16', 1],
   ['SupplyTemp', 'TCS supply temperature', '°C', 'int16', 10],
   ['ReturnTemp', 'TCS return temperature', '°C', 'int16', 10],
@@ -60,7 +72,7 @@ const CDU = [
   ['AlarmWord', 'Alarm word', '', 'uint16', 1],
   ['RunHours', 'Run hours', 'h', 'uint32', 1]
 ];
-const UPS = [
+const UPS: readonly PointDef[] = [
   ['Mode', 'Mode (0 off, 1 online, 2 eco, 3 battery, 4 bypass, 5 fault)', '', 'uint16', 1],
   ['InputVoltage', 'Input voltage L-L', 'V', 'uint16', 1],
   ['OutputVoltage', 'Output voltage L-L', 'V', 'uint16', 1],
@@ -76,7 +88,7 @@ const UPS = [
   ['AlarmWord', 'Alarm word', '', 'uint16', 1],
   ['Energy', 'Output energy', 'kWh', 'uint32', 1]
 ];
-const RACK = [
+const RACK: readonly PointDef[] = [
   ['Status', 'Status (0 off, 1 normal, 2 warning, 3 alarm)', '', 'uint16', 1],
   ['FeedAKw', 'Power feed A', 'kW', 'uint16', 10],
   ['FeedBKw', 'Power feed B', 'kW', 'uint16', 10],
@@ -93,7 +105,7 @@ const RACK = [
   ['PowerUsedPct', 'Power budget used', '%', 'uint16', 10],
   ['Energy', 'Energy', 'kWh', 'uint32', 1]
 ];
-const CRAH = [
+const CRAH: readonly PointDef[] = [
   ['Status', 'Status (0 off, 1 running, 2 standby, 3 alarm, 4 fault)', '', 'uint16', 1],
   ['SupplyAir', 'Supply air', '°C', 'int16', 10],
   ['ReturnAir', 'Return air', '°C', 'int16', 10],
@@ -106,7 +118,7 @@ const CRAH = [
   ['Humidity', 'Return humidity', '%RH', 'uint16', 10],
   ['AlarmWord', 'Alarm word', '', 'uint16', 1]
 ];
-const PLANT = [
+const PLANT: readonly PointDef[] = [
   ['Mode', 'Mode (0 off, 1 free cooling, 2 mechanical, 3 hybrid, 4 fault)', '', 'uint16', 1],
   ['FwsSupplyTemp', 'FWS supply temperature', '°C', 'int16', 10],
   ['FwsReturnTemp', 'FWS return temperature', '°C', 'int16', 10],
@@ -122,7 +134,7 @@ const PLANT = [
   ['AlarmWord', 'Alarm word', '', 'uint16', 1]
 ];
 /* holding registers: [key, label, unit, format, scale, default, min, max] */
-export const SETPOINTS = [
+export const SETPOINTS: readonly SetpointDef[] = [
   ['CduASupplySP', 'CDU-A TCS supply setpoint', '°C', 'int16', 10, 30, 20, 45],
   ['CduBSupplySP', 'CDU-B TCS supply setpoint', '°C', 'int16', 10, 30, 20, 45],
   ['DpSP', 'TCS differential pressure setpoint', 'kPa', 'uint16', 10, 120, 60, 200],
@@ -135,7 +147,7 @@ export const SETPOINTS = [
 ];
 
 /* asset blocks: id prefix, unit id, input register base, points */
-export const BLOCKS = [
+export const BLOCKS: readonly Block[] = [
   { key: 'site', prefix: 'SITE_', name: 'Site EPMS', unit: 10, base: 0, points: SITE },
   { key: 'cduA', prefix: 'CDUA_', name: 'CDU-A', unit: 11, base: 100, points: CDU },
   { key: 'cduB', prefix: 'CDUB_', name: 'CDU-B', unit: 12, base: 200, points: CDU },
@@ -151,7 +163,7 @@ export const BLOCKS = [
 ];
 export const HOLDING_BASE = 1000;
 export const CONSOLIDATED_UNITS = [0, 1, 255];
-export const WORDS = { int16: 1, uint16: 1, uint32: 2 };
+export const WORDS: Readonly<Record<Format, number>> = { int16: 1, uint16: 1, uint32: 2 };
 
 /* site alarm word 1 / 2 bits (PROTOCOL.md §3.4) */
 export const SITE_ALARM_BITS = ['CDUA_FAULT', 'CDUB_FAULT', 'TCS_SUPPLY_HIGH', 'TCS_FLOW_LOW', 'LEAK', 'GPU_THROTTLE', 'GPU_XID', 'UPS_ON_BATTERY',
@@ -159,8 +171,8 @@ export const SITE_ALARM_BITS = ['CDUA_FAULT', 'CDUB_FAULT', 'TCS_SUPPLY_HIGH', '
 export const SITE_ALARM_BITS2 = ['JOB_FAILED', 'CDU_PUMP_FAILOVER', 'FWS_SUPPLY_HIGH', 'BATTERY_LOW'];
 
 /* every point, with its consolidated address */
-export function allPoints() {
-  const out = [];
+export function allPoints(): Point[] {
+  const out: Point[] = [];
   for (const b of BLOCKS) {
     let a = b.base;
     for (const [k, label, unit, format, scale] of b.points) {
@@ -173,4 +185,4 @@ export function allPoints() {
   });
   return out;
 }
-export function blockLength(b) { return b.points.reduce((n, p) => n + WORDS[p[3]], 0); }
+export function blockLength(b: Block): number { return b.points.reduce((n, p) => n + WORDS[p[3]], 0); }

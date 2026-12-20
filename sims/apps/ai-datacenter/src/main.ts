@@ -7,24 +7,33 @@
  *   HTTP :9090         Prometheus query API over the exporters and the Slurm exporter
  *   HTTP :80           Redfish (tray BMCs, rack chassis, CDUs)
  *   HTTP :6820         slurmrestd
+ *
+ * The environment (ports, ADVERTISE_*), the settings and the tag addresses are decoded by Effect Schemas (src/schemas.ts).
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
-import { startServer } from './server/modbus.mjs';
-import { startHttp } from './server/http.mjs';
-import { DataCenterModel, SETTINGS_DEFAULTS } from './model.mjs';
+import type { ApiMeta, Endpoint, Settings, SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
+import { startServer } from './server/modbus.ts';
+import type { ModbusServer } from './server/modbus.ts';
+import { startHttp } from './server/http.ts';
+import type { HttpFaces } from './server/http.ts';
+import { DataCenterModel } from './model.ts';
+import { addressErrors, decodeEnv, FORMATS, settingsErrors } from './schemas.ts';
+import type { DataCenterEnv, Ports } from './schemas.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const env = (k, d) => process.env[k] || d;
-const ADVERTISE = env('ADVERTISE_HOST', 'localhost');
-const P = { modbus: +env('PROTOCOL_PORT', 502), dcgm: +env('DCGM_PORT', 9400), prom: +env('PROM_PORT', 9090), redfish: +env('REDFISH_PORT', 80), slurm: +env('SLURM_PORT', 6820) };
-const A = { modbus: env('ADVERTISE_MODBUS_PORT', P.modbus), dcgm: env('ADVERTISE_DCGM_PORT', P.dcgm), prom: env('ADVERTISE_PROM_PORT', P.prom), redfish: env('ADVERTISE_REDFISH_PORT', P.redfish), slurm: env('ADVERTISE_SLURM_PORT', P.slurm) };
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
-const FORMATS = ['int16', 'uint16', 'uint32'];
-const BOOL_FIELDS = ['cduAPump1Fail', 'cduAPump2Fail', 'cduBPump1Fail', 'cduBPump2Fail', 'cduALeak', 'cduBLeak', 'leakAutoIsolate', 'chillerTrip', 'crah1Fail', 'crah2Fail', 'utilityOutage', 'upsAFault', 'upsBFault', 'slurmRequireToken'];
+/* the Device page endpoints, from the decoded environment */
+const endpointsFor = ({ advertiseHost: ADVERTISE, advertise: A }: DataCenterEnv): Endpoint[] => [
+  { label: 'Modbus TCP (EPMS / BMS gateway)', url: `${ADVERTISE}:${A.modbus}  (unit 1 consolidated; 10 site, 11/12 CDU, 21/22 UPS, 31-34 racks, 41/42 CRAH, 51 plant)` },
+  { label: 'dcgm-exporter', url: `http://${ADVERTISE}:${A.dcgm}/metrics` },
+  { label: 'Prometheus API', url: `http://${ADVERTISE}:${A.prom}/api/v1/query?query=DCGM_FI_DEV_GPU_TEMP` },
+  { label: 'Redfish', url: `http://${ADVERTISE}:${A.redfish}/redfish/v1` },
+  { label: 'slurmrestd', url: `http://${ADVERTISE}:${A.slurm}/slurm/v0.0.41/jobs` }
+];
 
-export const meta = {
+export const meta: ApiMeta = {
   addressFields: [
     { key: 'table', label: 'Table', type: 'select', options: [{ value: 'inputRegister', label: 'Input register (3x, FC4)' }, { value: 'holdingRegister', label: 'Holding register (4x, FC3/6/16)' }, { value: 'internal', label: 'Display only' }] },
     { key: 'address', label: 'Register (0-based, unit 1)', type: 'number', hint: 'Consolidated map address; on the asset\'s own unit id it is rebased to the block start' },
@@ -65,48 +74,35 @@ export const meta = {
     { key: 'unmapped', label: 'Unmapped Modbus addresses', type: 'select', options: [{ value: 'zero', label: 'Read 0' }, { value: 'exception', label: 'Exception 02' }] },
     { key: 'slurmRequireToken', label: 'slurmrestd needs X-SLURM-USER-TOKEN', type: 'bool' }
   ],
-  endpoints: () => [
-    { label: 'Modbus TCP (EPMS / BMS gateway)', url: `${ADVERTISE}:${A.modbus}  (unit 1 consolidated; 10 site, 11/12 CDU, 21/22 UPS, 31-34 racks, 41/42 CRAH, 51 plant)` },
-    { label: 'dcgm-exporter', url: `http://${ADVERTISE}:${A.dcgm}/metrics` },
-    { label: 'Prometheus API', url: `http://${ADVERTISE}:${A.prom}/api/v1/query?query=DCGM_FI_DEV_GPU_TEMP` },
-    { label: 'Redfish', url: `http://${ADVERTISE}:${A.redfish}/redfish/v1` },
-    { label: 'slurmrestd', url: `http://${ADVERTISE}:${A.slurm}/slurm/v0.0.41/jobs` }
-  ],
+  endpoints: () => endpointsFor(decodeEnv(process.env)),
   notes: 'Modbus: input registers (FC4) are telemetry, holding registers 1000-1008 (FC3/6/16) are setpoints. int16/uint16 scaled (wire = value × scale), uint32 high word first, 0x8000 / 0xFFFF = bad quality. Equipment faults (pump, leak, chiller, utility, XID …) are Protocol settings and scenarios.'
 };
 
-export function validateAddress(tag) {
-  const a = tag.address || {};
-  if (a.table === 'internal' || !a.table) { return []; }
-  const e = [];
-  if (!['inputRegister', 'holdingRegister'].includes(a.table)) { e.push('table must be inputRegister, holdingRegister or internal'); }
-  if (!Number.isInteger(+a.address) || +a.address < 0 || +a.address > 65534) { e.push('address must be 0..65534'); }
-  if (a.format && !FORMATS.includes(a.format)) { e.push('format must be ' + FORMATS.join(', ')); }
-  if (a.scale !== undefined && !(+a.scale > 0)) { e.push('scale must be > 0'); }
+/* the Modbus address of a tag: table, address, format and scale (schemas.ts), then: array tags are not mapped */
+export function validateAddress(tag: Tag): string[] {
+  const a = (tag.address || {}) as Record<string, unknown>;
+  if (a['table'] === 'internal' || !a['table']) { return []; }
+  const e = addressErrors(a);
   if (tag.arrayLength) { e.push('array tags are not mapped to Modbus'); }
   return e;
 }
 
-export function validateSettings(raw) {
-  const s = { ...SETTINGS_DEFAULTS, ...raw };
-  const e = [];
-  if (!(Number.isInteger(+s.trainingRacks) && +s.trainingRacks >= 0 && +s.trainingRacks <= 4)) { e.push('trainingRacks must be 0..4'); }
-  for (const k of ['checkpointEveryMin', 'checkpointS', 'restartS', 'iterationS']) { if (!(+s[k] > 0)) { e.push(k + ' must be > 0'); } }
-  for (const k of BOOL_FIELDS) { if (typeof s[k] !== 'boolean') { e.push(k + ' must be true or false'); } }
-  if (s.blockedTray && !/^r0[1-4]-ct(0[1-9]|1[0-8])$/.test(s.blockedTray)) { e.push('blockedTray must look like r02-ct07'); }
-  if (s.xidGpu && !/^r0[1-4]-ct(0[1-9]|1[0-8]):[0-3]$/.test(s.xidGpu)) { e.push('xidGpu must look like r03-ct11:2'); }
-  if (s.unmapped !== undefined && !['zero', 'exception'].includes(s.unmapped)) { e.push('unmapped must be zero or exception'); }
-  return e;
-}
+/* the protocol settings merged over the defaults: the messages of every bad value, [] when valid */
+export function validateSettings(raw: Settings): string[] { return settingsErrors(raw); }
 
-export async function main(overrides = {}) {
+export type MainOverrides = Partial<StartSimOptions> & { ports?: Partial<Ports> };
+export type MainContext = SimContext & { server: ModbusServer; web: HttpFaces; close(): Promise<void> };
+
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  /* the listening ports come from process.env (as before; overrides.env only reaches the core) */
+  const P = decodeEnv(process.env).ports;
   const ctx = await startSim({
     app: { id: 'ai-datacenter', title: 'AI data center (GB200 NVL72 pod) simulator', protocol: 'Modbus TCP + HTTP (DCGM, Prometheus, Redfish, Slurm)', version: pkg.version },
     appDir: new URL('..', import.meta.url),
     defaultPreset: 'nvidia-gb200-nvl72-pod',
     validateAddress,
     validateSettings,
-    modelFactory: (cfg, rng, sim) => new DataCenterModel(sim, rng),
+    modelFactory: (_cfg, rng, sim) => new DataCenterModel(sim, rng),
     meta,
     ...overrides
   });
@@ -118,5 +114,5 @@ export async function main(overrides = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(e => { console.error(e); process.exit(1); });
+  main().catch((e: unknown) => { console.error(e); process.exit(1); });
 }

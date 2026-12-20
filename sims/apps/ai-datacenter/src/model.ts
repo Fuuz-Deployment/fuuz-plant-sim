@@ -1,5 +1,5 @@
 /*
- * model.mjs: the AI pod's behavior, on simulated time (the core's device model, via modelFactory).
+ * model.ts: the AI pod's behavior, on simulated time (the core's device model, via modelFactory).
  *
  *   workload   a Slurm-style scheduler: one large pre-training job on the first `trainingRacks` racks
  *              (iteration power ripple, periodic checkpoints, crash and restart from checkpoint on an XID),
@@ -12,13 +12,15 @@
  *   plant      dry coolers + trim chiller, outdoor temperature over the day
  *   power      2N UPS (A / B), rack A / B feeds, utility outage → battery → generator, EPMS totals, PUE
  *
- * Every Modbus point (points.mjs) is fed through its tag's manual generator, so tag faults (stuck, drift, bad
+ * Every Modbus point (points.ts) is fed through its tag's manual generator, so tag faults (stuck, drift, bad
  * quality …) still apply on top. The GPU level is served over HTTP (dcgm-exporter, Prometheus, Redfish,
  * slurmrestd) from snapshot().
  *
  * Equipment faults are app settings (Protocol settings, or a scenario's `settings` step): see SETTINGS_DEFAULTS.
  */
-import { allPoints, SITE_ALARM_BITS, SITE_ALARM_BITS2 } from './points.mjs';
+import type { DeviceModel, Rng, Simulator } from '@fuuz-sims/sdk';
+import { allPoints, SITE_ALARM_BITS, SITE_ALARM_BITS2 } from './points.ts';
+import type { Point } from './points.ts';
 
 export const RACKS = 4, TRAYS = 18, GPUS_PER_TRAY = 4, SWITCH_TRAYS = 9;
 export const GPU_COUNT = RACKS * TRAYS * GPUS_PER_TRAY;
@@ -46,9 +48,46 @@ export const SETTINGS_DEFAULTS = {
   /* HTTP faces */
   slurmRequireToken: false
 };
+/* the live settings: the defaults with the saved ones over them, values as saved (read with Number() / truthiness) */
+export type DataCenterSettings = { readonly [K in keyof typeof SETTINGS_DEFAULTS]: unknown } & { readonly [k: string]: unknown };
 
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const lag = (x, target, dt, tau) => x + (target - x) * (1 - Math.exp(-dt / Math.max(1e-6, tau)));
+export type Phase = 'Training' | 'Checkpoint' | 'Restarting' | 'Idle' | 'Drained';
+export type WorkKind = 'training' | 'inference' | 'finetune';
+export interface Gpu {
+  i: number; rack: number; tray: number; idx: number; host: string; uuid: string; pci: string; serial: string;
+  rth: number; pIdle: number; util: number; cf: number; power: number; temp: number; memTemp: number; fb: number; sm: number; reasons: number;
+  energyMJ: number; xid: number; onBus: boolean; pcieReplay: number; eccSbe: number;
+}
+export interface Tray { rack: number; tray: number; host: string; serial: string; gpus: Gpu[]; cpuKw: number; kw: number; flowFactor: number; posOffset: number; util?: number }
+export interface Rack {
+  kw: number; feedA: number; feedB: number; liqKw: number; airKw: number; flow: number; supply: number; ret: number; inlet: number; outlet: number;
+  energy: number; gpuMax: number; util: number; thr: number; recirc: number; imbalance: number;
+}
+export interface Pump { state: number; speed: number; startAt: number | null }
+export interface Cdu {
+  name: string; pumps: [Pump, Pump]; flow: number; supply: number; ret: number; heat: number; valve: number; fwsFlow: number; fwsRet: number; level: number;
+  leakAt: number | null; isolated: boolean; hours: number; hoursAcc: number; status: number; pumpKw?: number;
+}
+export interface Crah { status: number; supply: number; ret: number; fan: number; airflow: number; valve: number; kw: number; fanKw: number; rh: number }
+export interface Plant { mode: number; fwsSup: number; fwsRet: number; outdoor: number; fan: number; comp: number; chillerKw: number; dryKw: number; rejected: number; cop: number; fwsFlow?: number }
+export interface Ups { mode: number; kw: number; soc: number; energy: number; batTemp: number; eta?: number; loss?: number }
+export interface Site {
+  it: number; fac: number; cooling: number; upsLoss: number; pue: number; itE: number; facE: number; util: number; alloc: number; thr: number;
+  utility: number; outageAt: number | null; genKw: number; heartbeat: number;
+}
+export interface Job {
+  id: number; name: string; user: string; partition: string; kind: WorkKind; state: string; start: number;
+  end?: number; util?: number; trays?: number[]; restartOf?: number | undefined;
+}
+export type FinetuneJob = Job & { end: number; util: number; trays: number[] };
+export interface Finetune { trays: number[]; job: FinetuneJob | null; idleUntil: number }
+export interface Loop { q: number; dp: number }
+export interface Snapshot {
+  t: number; phase: Phase; gpus: Gpu[]; trays: Tray[]; racks: Rack[]; cdus: [Cdu, Cdu]; jobs: Job[]; pending: number; site: Site; loop: Loop; settings: DataCenterSettings;
+}
+
+const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, x));
+const lag = (x: number, target: number, dt: number, tau: number): number => x + (target - x) * (1 - Math.exp(-dt / Math.max(1e-6, tau)));
 const RHO_CP_GLYCOL = 1.03 * 3.8;            /* PG25, kJ / (L·K) */
 const RHO_CP_WATER = 4.18;
 const Q_RACK_DESIGN = 170, Q_LOOP_DESIGN = RACKS * Q_RACK_DESIGN, Q_CDU_MAX = 450;    /* L/min */
@@ -56,10 +95,41 @@ const RACK_BUDGET_KW = 132, AUX_IT_KW = 30, LIGHTING_KW = 12;
 const UPS_RATED_KW = 1000, BATTERY_KWH = 100;
 const LIQUID_FRACTION = 0.85;
 
-export const hostName = (r, t) => `r${String(r + 1).padStart(2, '0')}-ct${String(t + 1).padStart(2, '0')}`;
+export const hostName = (r: number, t: number): string => `r${String(r + 1).padStart(2, '0')}-ct${String(t + 1).padStart(2, '0')}`;
 
-export class DataCenterModel {
-  constructor(sim, rng) {
+export class DataCenterModel implements DeviceModel {
+  sim: Simulator;
+  rng: Rng;
+  state: Phase;
+  auto: boolean;
+  t: number;
+  acc: number;
+  points: Point[];
+  alarms: Set<string>;
+  active?: Set<string>;
+  gpus!: Gpu[];
+  trays!: Tray[];
+  racks!: Rack[];
+  cdus!: [Cdu, Cdu];
+  crahs!: [Crah, Crah];
+  plant!: Plant;
+  ups!: [Ups, Ups];
+  site!: Site;
+  loop!: Loop;
+  phase!: Phase;
+  phaseT!: number;
+  iterPhase!: number;
+  nextCkpt!: number;
+  jobSeq!: number;
+  jobs!: Job[];
+  finetune!: Finetune[];
+  pending!: number;
+  lastXid!: unknown;
+  failed!: number;
+  failoverAt?: number | null;
+  jobFailedAt?: number | null;
+
+  constructor(sim: Simulator, rng: Rng) {
     this.sim = sim;
     this.rng = rng;
     this.state = 'Training';
@@ -72,18 +142,18 @@ export class DataCenterModel {
   }
 
   /* ── core model interface ── */
-  states() { return ['Training', 'Checkpoint', 'Restarting', 'Idle', 'Drained']; }
-  alarmFor() { return null; }
-  release() { this.auto = true; }
-  set(state, hold = true) {
-    if (!this.states().includes(state)) { throw Object.assign(new Error('unknown state ' + state), { status: 400 }); }
+  states(): Phase[] { return ['Training', 'Checkpoint', 'Restarting', 'Idle', 'Drained']; }
+  alarmFor(): string | null { return null; }
+  release(): void { this.auto = true; }
+  set(state: string, hold = true): string {
+    if (!(this.states() as string[]).includes(state)) { throw Object.assign(new Error('unknown state ' + state), { status: 400 }); }
     this.auto = !hold;
-    this._phase(state);
+    this._phase(state as Phase);
     return state;
   }
-  settings() { return { ...SETTINGS_DEFAULTS, ...(this.sim.cfg?.settings || {}) }; }
+  settings(): DataCenterSettings { return { ...SETTINGS_DEFAULTS, ...(this.sim.cfg?.settings || {}) }; }
 
-  tick(dtS) {
+  tick(dtS: number): string | null {
     const prev = this.state;
     this.acc += dtS;
     /* physics in steps of at most 1 s of simulated time (cap the work per real tick under time acceleration) */
@@ -95,19 +165,19 @@ export class DataCenterModel {
   }
 
   /* ── topology ── */
-  _build() {
+  _build(): void {
     const r = this.rng;
-    const hex = n => Array.from({ length: n }, () => Math.floor(r.next() * 16).toString(16)).join('');
+    const hex = (n: number) => Array.from({ length: n }, () => Math.floor(r.next() * 16).toString(16)).join('');
     this.gpus = [];
     this.trays = [];
     for (let k = 0; k < RACKS; k++) {
       for (let t = 0; t < TRAYS; t++) {
-        const tray = { rack: k, tray: t, host: hostName(k, t), serial: `1821${String(k * TRAYS + t + 1).padStart(4, '0')}${hex(4).toUpperCase()}`, gpus: [], cpuKw: 0.2, kw: 1, flowFactor: 1, posOffset: 0.6 * t / (TRAYS - 1) };
+        const tray: Tray = { rack: k, tray: t, host: hostName(k, t), serial: `1821${String(k * TRAYS + t + 1).padStart(4, '0')}${hex(4).toUpperCase()}`, gpus: [], cpuKw: 0.2, kw: 1, flowFactor: 1, posOffset: 0.6 * t / (TRAYS - 1) };
         for (let g = 0; g < GPUS_PER_TRAY; g++) {
-          const gpu = {
+          const gpu: Gpu = {
             i: this.gpus.length, rack: k, tray: t, idx: g, host: tray.host,
             uuid: `GPU-${hex(8)}-${hex(4)}-${hex(4)}-${hex(4)}-${hex(12)}`,
-            pci: `00000008:${(0x01 + g * 0x0 + [0x01, 0x02, 0x05, 0x06][g]).toString(16).padStart(2, '0').toUpperCase()}:00.0`,
+            pci: `00000008:${(0x01 + g * 0x0 + [0x01, 0x02, 0x05, 0x06][g]!).toString(16).padStart(2, '0').toUpperCase()}:00.0`,
             serial: `16523240${String(this.gpus.length).padStart(5, '0')}`,
             rth: 0.036 * (1 + 0.06 * r.normal()), pIdle: 140 + 15 * r.next(),
             util: 0, cf: 1, power: 150, temp: 32, memTemp: 35, fb: 0, sm: IDLE_SM_MHZ, reasons: REASON.GPU_IDLE,
@@ -118,15 +188,15 @@ export class DataCenterModel {
         this.trays.push(tray);
       }
     }
-    const mk = () => ({ kw: 0, feedA: 0, feedB: 0, liqKw: 0, airKw: 0, flow: Q_RACK_DESIGN, supply: 30, ret: 38, inlet: 24, outlet: 35, energy: Math.floor(r.uniform(2e5, 4e5)), gpuMax: 0, util: 0, thr: 0 });
+    const mk = (): Rack => ({ kw: 0, feedA: 0, feedB: 0, liqKw: 0, airKw: 0, flow: Q_RACK_DESIGN, supply: 30, ret: 38, inlet: 24, outlet: 35, energy: Math.floor(r.uniform(2e5, 4e5)), gpuMax: 0, util: 0, thr: 0, recirc: 0, imbalance: 0 });
     this.racks = Array.from({ length: RACKS }, mk);
     this.racks.forEach((x, i) => { x.recirc = [0.6, 1.0, 1.4, 2.0][i] ?? 1; x.imbalance = 0.49 + 0.02 * r.next(); });
-    const cdu = name => ({ name, pumps: [{ state: 1, speed: 55, startAt: null }, { state: 2, speed: 0, startAt: null }], flow: Q_LOOP_DESIGN / 2, supply: 30, ret: 40, heat: 0, valve: 50, fwsFlow: 200, fwsRet: 33, level: 88 + 4 * r.next(), leakAt: null, isolated: false, hours: Math.floor(r.uniform(8000, 14000)), hoursAcc: 0, status: 1 });
+    const cdu = (name: string): Cdu => ({ name, pumps: [{ state: 1, speed: 55, startAt: null }, { state: 2, speed: 0, startAt: null }], flow: Q_LOOP_DESIGN / 2, supply: 30, ret: 40, heat: 0, valve: 50, fwsFlow: 200, fwsRet: 33, level: 88 + 4 * r.next(), leakAt: null, isolated: false, hours: Math.floor(r.uniform(8000, 14000)), hoursAcc: 0, status: 1 });
     this.cdus = [cdu('CDU-A'), cdu('CDU-B')];
-    const crah = () => ({ status: 1, supply: 24, ret: 36, fan: 40, airflow: 12000, valve: 40, kw: 45, fanKw: 0.5, rh: 45 });
+    const crah = (): Crah => ({ status: 1, supply: 24, ret: 36, fan: 40, airflow: 12000, valve: 40, kw: 45, fanKw: 0.5, rh: 45 });
     this.crahs = [crah(), crah()];
     this.plant = { mode: 1, fwsSup: 25, fwsRet: 33, outdoor: 20, fan: 50, comp: 0, chillerKw: 0, dryKw: 5, rejected: 500, cop: 20 };
-    const ups = () => ({ mode: 1, kw: 0, soc: 100, energy: Math.floor(r.uniform(3e6, 6e6)), batTemp: 24 + r.next() });
+    const ups = (): Ups => ({ mode: 1, kw: 0, soc: 100, energy: Math.floor(r.uniform(3e6, 6e6)), batTemp: 24 + r.next() });
     this.ups = [ups(), ups()];
     this.site = { it: 0, fac: 0, cooling: 0, upsLoss: 0, pue: 1.15, itE: Math.floor(r.uniform(4e6, 8e6)), facE: 0, util: 0, alloc: 0, thr: 0, utility: 0, outageAt: null, genKw: 0, heartbeat: 0 };
     this.site.facE = Math.floor(this.site.itE * 1.16);
@@ -147,19 +217,19 @@ export class DataCenterModel {
   }
 
   /* ── workload ── */
-  _phase(p) {
+  _phase(p: Phase): void {
     if (p === this.phase) { return; }
     this.phase = p; this.phaseT = 0; this.state = p;
     const train = this.jobs.find(j => j.kind === 'training');
     if (train) { train.state = p === 'Restarting' ? 'REQUEUED' : p === 'Idle' || p === 'Drained' ? 'CANCELLED' : 'RUNNING'; }
   }
-  _workload(dt, s) {
+  _workload(dt: number, s: DataCenterSettings): void {
     this.phaseT += dt;
-    this.iterPhase = (this.iterPhase + dt / Math.max(0.5, +s.iterationS)) % 1;
+    this.iterPhase = (this.iterPhase + dt / Math.max(0.5, Number(s.iterationS))) % 1;
     if (this.auto) {
       if (this.phase === 'Training' && this.phaseT >= this.nextCkpt) { this._phase('Checkpoint'); }
-      else if (this.phase === 'Checkpoint' && this.phaseT >= +s.checkpointS) { this._phase('Training'); this.nextCkpt = 60 * +s.checkpointEveryMin * (0.95 + 0.1 * this.rng.next()); }
-      else if (this.phase === 'Restarting' && this.phaseT >= +s.restartS) { this._phase('Training'); this.nextCkpt = 60 * +s.checkpointEveryMin; }
+      else if (this.phase === 'Checkpoint' && this.phaseT >= Number(s.checkpointS)) { this._phase('Training'); this.nextCkpt = 60 * Number(s.checkpointEveryMin) * (0.95 + 0.1 * this.rng.next()); }
+      else if (this.phase === 'Restarting' && this.phaseT >= Number(s.restartS)) { this._phase('Training'); this.nextCkpt = 60 * Number(s.checkpointEveryMin); }
       else if (this.phase === 'Idle' && this.phaseT >= 600) { this._phase('Training'); }
     }
     /* an XID 79 on a training GPU kills the job: Slurm requeues it, it restarts from the last checkpoint */
@@ -169,7 +239,7 @@ export class DataCenterModel {
       this.gpus.forEach(g => { if (!g.onBus) { g.onBus = true; g.xid = 0; } });
       if (xg) {
         xg.onBus = false; xg.xid = 79;
-        if (xg.rack < +s.trainingRacks && (this.phase === 'Training' || this.phase === 'Checkpoint')) {
+        if (xg.rack < Number(s.trainingRacks) && (this.phase === 'Training' || this.phase === 'Checkpoint')) {
           this.failed++;
           const old = this.jobs.find(j => j.kind === 'training');
           if (old) { old.state = 'NODE_FAIL'; }
@@ -184,50 +254,50 @@ export class DataCenterModel {
     for (const f of this.finetune) {
       if (f.job && this.t >= f.job.end) { this.jobs = this.jobs.filter(j => j !== f.job); f.job = null; f.idleUntil = this.t + this.rng.uniform(60, 600); this.pending = Math.max(0, this.pending - (this.rng.chance(0.5) ? 1 : 0)); }
       if (!f.job && this.t >= f.idleUntil && this.phase !== 'Drained') {
-        f.job = { id: this.jobSeq++, name: ['ft-llama-code', 'ft-rlhf-reward', 'eval-mmlu', 'ft-vision-ocr', 'distill-8b'][Math.floor(this.rng.next() * 5)], user: ['akim', 'jlopez', 'pnair', 'rchen'][Math.floor(this.rng.next() * 4)], partition: 'batch', kind: 'finetune', state: 'RUNNING', start: this.t, end: this.t + this.rng.uniform(600, 2400), util: this.rng.uniform(0.55, 0.95), trays: f.trays };
+        f.job = { id: this.jobSeq++, name: ['ft-llama-code', 'ft-rlhf-reward', 'eval-mmlu', 'ft-vision-ocr', 'distill-8b'][Math.floor(this.rng.next() * 5)]!, user: ['akim', 'jlopez', 'pnair', 'rchen'][Math.floor(this.rng.next() * 4)]!, partition: 'batch', kind: 'finetune', state: 'RUNNING', start: this.t, end: this.t + this.rng.uniform(600, 2400), util: this.rng.uniform(0.55, 0.95), trays: f.trays };
         this.jobs.push(f.job);
       }
     }
     if (this.rng.chance(dt / 400)) { this.pending = clamp(this.pending + (this.rng.chance(0.55) ? 1 : -1), 0, 9); }
   }
-  _xidGpu(spec) {
+  _xidGpu(spec: unknown): Gpu | null {
     const m = /^r(\d+)-ct(\d+)(?::(\d))?$/.exec(String(spec || '').trim());
     if (!m) { return null; }
-    const tr = this.trays.find(x => x.rack === +m[1] - 1 && x.tray === +m[2] - 1);
+    const tr = this.trays.find(x => x.rack === +m[1]! - 1 && x.tray === +m[2]! - 1);
     return tr ? tr.gpus[+(m[3] || 0)] || null : null;
   }
   /* demanded utilisation (0..1) and HBM use (MiB) for one GPU */
-  _demand(g, s) {
+  _demand(g: Gpu, s: DataCenterSettings): [number, number, WorkKind | null] {
     const tod = this._tod();
     if (this.phase === 'Drained') { return [0, 0, null]; }
-    if (g.rack < +s.trainingRacks) {
+    if (g.rack < Number(s.trainingRacks)) {
       if (this.phase === 'Training') { return [0.965 * (0.9 + 0.1 * Math.cos(2 * Math.PI * this.iterPhase)), 174000, 'training']; }
       if (this.phase === 'Checkpoint') { return [0.07, 174000, 'training']; }
-      if (this.phase === 'Restarting') { const ld = this.phaseT > +s.restartS - 60; return [ld ? 0.35 : 0, ld ? 120000 * (this.phaseT - (+s.restartS - 60)) / 60 : 0, 'training']; }
+      if (this.phase === 'Restarting') { const ld = this.phaseT > Number(s.restartS) - 60; return [ld ? 0.35 : 0, ld ? 120000 * (this.phaseT - (Number(s.restartS) - 60)) / 60 : 0, 'training']; }
       return [0, 0, null];
     }
     const ft = this.finetune.find(f => f.trays.includes(g.tray) && f.job);
-    if (g.tray >= 12) { return ft ? [ft.job.util * (0.92 + 0.08 * Math.sin(this.t / 7 + g.i)), 150000, 'finetune'] : [0, 0, null]; }
+    if (g.tray >= 12) { return ft ? [ft.job!.util * (0.92 + 0.08 * Math.sin(this.t / 7 + g.i)), 150000, 'finetune'] : [0, 0, null]; }
     /* inference: diurnal request load, peak mid-afternoon, plus bursts */
     const day = 0.5 + 0.5 * Math.sin(2 * Math.PI * (tod - 9 * 3600) / 86400);
-    const u = (+s.inferenceTroughPct + (+s.inferencePeakPct - +s.inferenceTroughPct) * day) / 100;
+    const u = (Number(s.inferenceTroughPct) + (Number(s.inferencePeakPct) - Number(s.inferenceTroughPct)) * day) / 100;
     return [clamp(u + 0.06 * Math.sin(this.t / 13 + g.i * 0.7), 0.05, 1), 142000, 'inference'];
   }
-  _tod() { return ((+this.settings().startHour * 3600 + this.t) % 86400 + 86400) % 86400; }
+  _tod(): number { return ((Number(this.settings().startHour) * 3600 + this.t) % 86400 + 86400) % 86400; }
 
   /* ── one physics step ── */
-  _step(dt) {
+  _step(dt: number): void {
     this.t += dt;
     const s = this.settings();
-    const sp = id => { const v = this.sim.get('SP_' + id)?.value; return Number.isFinite(+v) ? +v : null; };
+    const sp = (id: string): number | null => { const v = this.sim.get('SP_' + id)?.value; return Number.isFinite(Number(v)) ? Number(v) : null; };
     const cap = clamp(sp('GpuPowerCapW') ?? 1200, 400, 1200);
-    if (sp('AlarmReset') === 1) { this.sim.rts.get('SP_AlarmReset')?.gens[0].set(0); this.failed = 0; this.jobFailedAt = null; }
+    if (sp('AlarmReset') === 1) { this.sim.rts.get('SP_AlarmReset')?.gens[0]!.set(0); this.failed = 0; this.jobFailedAt = null; }
     this._workload(dt, s);
 
     /* ── GPUs and trays ── */
     const blocked = String(s.blockedTray || '').trim();
     for (const tr of this.trays) {
-      const rk = this.racks[tr.rack];
+      const rk = this.racks[tr.rack]!;
       tr.flowFactor = (rk.flow / Q_RACK_DESIGN) * (tr.host === blocked ? 0.15 : 1);
       let gk = 0, ua = 0;
       for (const g of tr.gpus) {
@@ -236,8 +306,8 @@ export class DataCenterModel {
         const pDemand = g.pIdle + (1200 - g.pIdle) * Math.pow(g.util, 0.92);
         let reasons = 0, cfT = 1;
         if (g.util < 0.02) { reasons |= REASON.GPU_IDLE; }
-        if (g.temp > +s.gpuSlowdownC) { cfT = clamp(1 - 0.08 * (g.temp - +s.gpuSlowdownC), 0.5, 1); reasons |= REASON.SW_THERMAL; }
-        if (g.temp > +s.gpuShutdownC - 2) { cfT = Math.min(cfT, 0.45); reasons |= REASON.HW_THERMAL | REASON.HW_SLOWDOWN; }
+        if (g.temp > Number(s.gpuSlowdownC)) { cfT = clamp(1 - 0.08 * (g.temp - Number(s.gpuSlowdownC)), 0.5, 1); reasons |= REASON.SW_THERMAL; }
+        if (g.temp > Number(s.gpuShutdownC) - 2) { cfT = Math.min(cfT, 0.45); reasons |= REASON.HW_THERMAL | REASON.HW_SLOWDOWN; }
         let cfP = 1;
         if (pDemand > cap) { cfP = clamp((cap - g.pIdle) / Math.max(1, pDemand - g.pIdle), 0.3, 1); reasons |= REASON.SW_POWER_CAP; }
         g.cf = lag(g.cf, Math.min(cfT, cfP), dt, 1.5);
@@ -262,7 +332,7 @@ export class DataCenterModel {
     let itKw = AUX_IT_KW, liqKw = 0, airKw = AUX_IT_KW + 4;
     this.racks.forEach((rk, k) => {
       const trs = this.trays.filter(t => t.rack === k);
-      const u = trs.reduce((a, t) => a + t.util, 0) / TRAYS;
+      const u = trs.reduce((a, t) => a + (t.util as number), 0) / TRAYS;
       const compute = trs.reduce((a, t) => a + t.kw, 0) + SWITCH_TRAYS * (0.6 + 0.5 * u);
       rk.kw = compute * 1.025 + 0.4 * this.rng.normal();
       rk.liqKw = compute * LIQUID_FRACTION;
@@ -284,7 +354,7 @@ export class DataCenterModel {
       else { c.leakAt = null; c.isolated = false; c.level = lag(c.level, 90, dt, 600); }
       const avail = enable[i] && !c.isolated;
       c.pumps.forEach((p, j) => {
-        if (pumpFail[i][j]) { if (p.state !== 3) { p.state = 3; p.startAt = null; } return; }
+        if (pumpFail[i]![j]) { if (p.state !== 3) { p.state = 3; p.startAt = null; } return; }
         if (p.state === 3) { p.state = 2; }                      /* repaired: back to standby */
         if (!avail) { p.state = 0; p.startAt = null; return; }
         if (p.state === 0) { p.state = j === 0 ? 1 : 2; }
@@ -322,7 +392,7 @@ export class DataCenterModel {
       const setp = sp(i ? 'CduBSupplySP' : 'CduASupplySP') ?? 30;
       const ua = 150;                                            /* kW/K at full valve */
       const approachMin = c.heat / ua;
-      let target, valve;
+      let target: number, valve: number;
       if (c.flow < 1) { target = c.ret; valve = 0; }
       else if (fws + approachMin <= setp) { target = setp; valve = clamp(100 * approachMin / Math.max(0.3, setp - fws), 8, 100); }
       else { target = fws + approachMin; valve = 100; }
@@ -332,7 +402,7 @@ export class DataCenterModel {
       c.fwsRet = fws + (c.fwsFlow > 1 ? c.heat * 60 / (c.fwsFlow * RHO_CP_WATER) : 0);
       supMix += c.supply * frac;
     });
-    if (qTot < 1) { supMix = this.racks[0].supply; }
+    if (qTot < 1) { supMix = this.racks[0]!.supply; }
     this.racks.forEach(rk => {
       rk.supply = lag(rk.supply, supMix, dt, 5);
       const dT = rk.flow > 1 ? Math.min(40, rk.liqKw * 60 / (rk.flow * RHO_CP_GLYCOL)) : 40;
@@ -371,13 +441,13 @@ export class DataCenterModel {
     /* ── heat rejection plant ── */
     const tod = this._tod();
     const pl = this.plant;
-    pl.outdoor = +s.outdoorMeanC + +s.outdoorSwingC * Math.sin(2 * Math.PI * (tod - 9 * 3600) / 86400) + +s.outdoorOffsetC;
+    pl.outdoor = Number(s.outdoorMeanC) + Number(s.outdoorSwingC) * Math.sin(2 * Math.PI * (tod - 9 * 3600) / 86400) + Number(s.outdoorOffsetC);
     const fwsSp = sp('FwsSupplySP') ?? 26;
     const qFws = this.cdus.reduce((a, c) => a + c.heat, 0);
     const qCrah = this.crahs.reduce((a, c) => a + c.kw, 0);
     const powered = this.site.utility !== 1;
     const apFull = 4 * qFws / 800 + 1;
-    let fan, trim = 0, fwsTarget;
+    let fan: number, trim = 0, fwsTarget: number;
     if (!powered) { fan = 0; fwsTarget = pl.fwsRet; }
     else if (pl.outdoor + apFull <= fwsSp) { fan = clamp(100 * Math.sqrt(apFull / Math.max(0.5, fwsSp - pl.outdoor)), 15, 100); fwsTarget = fwsSp; }
     else if (!s.chillerTrip) { fan = 100; trim = clamp(qFws * (pl.outdoor + apFull - fwsSp) / apFull / 4, 0, qFws); fwsTarget = fwsSp; }
@@ -404,10 +474,10 @@ export class DataCenterModel {
     const okUps = upsFault.map(f => !f);
     const nUps = okUps.filter(Boolean).length;
     const share2 = [this.racks.reduce((a, r) => a + r.kw * r.imbalance, 0) + AUX_IT_KW / 2, 0];
-    share2[1] = itKw - share2[0];
+    share2[1] = itKw - share2[0]!;
     let upsLoss = 0;
     this.ups.forEach((u, i) => {
-      u.kw = !okUps[i] ? 0 : nUps === 2 ? share2[i] : itKw;
+      u.kw = !okUps[i] ? 0 : nUps === 2 ? share2[i]! : itKw;
       const load = u.kw / UPS_RATED_KW;
       const eta = 0.975 - 0.06 * Math.exp(-load / 0.12);
       u.eta = eta;
@@ -440,8 +510,8 @@ export class DataCenterModel {
   }
 
   /* ── alarms (catalog ids in the preset) ── */
-  _alarms(s, supMix) {
-    const want = new Set();
+  _alarms(s: DataCenterSettings, supMix: number): void {
+    const want = new Set<string>();
     const cdusRunning = this.cdus.map(c => c.pumps.some(p => p.state === 1));
     this.cdus.forEach((c, i) => {
       const nm = i ? 'CDUB' : 'CDUA';
@@ -462,7 +532,7 @@ export class DataCenterModel {
     if (this.site.utility === 1) { want.add('UTILITY_OUTAGE'); }
     if (this.site.utility === 2) { want.add('GENERATOR_RUNNING'); }
     if (s.chillerTrip) { want.add('CHILLER_TRIP'); }
-    if (this.plant.fwsSup > (this.sim.get('SP_FwsSupplySP')?.value ?? 26) + 3) { want.add('FWS_SUPPLY_HIGH'); }
+    if (this.plant.fwsSup > ((this.sim.get('SP_FwsSupplySP')?.value ?? 26) as number) + 3) { want.add('FWS_SUPPLY_HIGH'); }
     if (this.racks.some(r => r.inlet > 27)) { want.add('RACK_INLET_HIGH'); }
     if (this.racks.some(r => r.kw > 0.95 * RACK_BUDGET_KW)) { want.add('RACK_POWER_HIGH'); }
     if (this.crahs.some(c => c.status === 4)) { want.add('CRAH_FAULT'); }
@@ -473,17 +543,17 @@ export class DataCenterModel {
     this.alarms = new Set([...want].filter(id => catalog.has(id)));
     this.active = want;
   }
-  _word(bits, extra = {}) { let w = 0; bits.forEach((b, i) => { if (this.active?.has(b) || (b === 'LEAK' && (this.active?.has('CDUA_LEAK') || this.active?.has('CDUB_LEAK'))) || (b === 'CDUA_FAULT' && extra.cduA) || (b === 'CDUB_FAULT' && extra.cduB)) { w |= 1 << i; } }); return w; }
+  _word(bits: readonly string[], extra: { cduA?: boolean; cduB?: boolean } = {}): number { let w = 0; bits.forEach((b, i) => { if (this.active?.has(b) || (b === 'LEAK' && (this.active?.has('CDUA_LEAK') || this.active?.has('CDUB_LEAK'))) || (b === 'CDUA_FAULT' && extra.cduA) || (b === 'CDUB_FAULT' && extra.cduB)) { w |= 1 << i; } }); return w; }
 
   /* ── feed the Modbus points (tag manual generators) ── */
-  _values() {
-    const v = {};
+  _values(): Record<string, unknown> {
+    const v: Record<string, unknown> = {};
     const st = this.site, pl = this.plant;
     Object.assign(v, {
       SITE_Heartbeat: st.heartbeat, SITE_PUE: st.pue, SITE_ItKw: st.it, SITE_FacilityKw: st.fac, SITE_CoolingKw: st.cooling, SITE_UpsLossKw: st.upsLoss,
       SITE_OutdoorTemp: pl.outdoor, SITE_FwsSupplyTemp: pl.fwsSup, SITE_GpuUtil: st.util, SITE_GpusAllocated: st.alloc, SITE_GpusTotal: GPU_COUNT,
       SITE_GpusThrottling: st.thr, SITE_JobsRunning: this.jobs.filter(j => j.state === 'RUNNING').length, SITE_JobsPending: this.pending + this.jobs.filter(j => j.state === 'REQUEUED').length,
-      SITE_Phase: { Idle: 0, Training: 1, Checkpoint: 2, Restarting: 3, Drained: 4 }[this.phase] ?? 0,
+      SITE_Phase: ({ Idle: 0, Training: 1, Checkpoint: 2, Restarting: 3, Drained: 4 } as Record<string, number>)[this.phase] ?? 0,
       SITE_AlarmWord1: this._word(SITE_ALARM_BITS), SITE_AlarmWord2: this._word(SITE_ALARM_BITS2),
       SITE_ItEnergy: Math.floor(st.itE), SITE_FacilityEnergy: Math.floor(st.facE), SITE_UtilityState: st.utility, SITE_GeneratorKw: st.genKw
     });
@@ -536,20 +606,21 @@ export class DataCenterModel {
     });
     return v;
   }
-  _publish() {
+  _publish(): void {
     const v = this._values();
     for (const [id, x] of Object.entries(v)) {
       const rt = this.sim.rts.get(id);
       if (!rt || !Number.isFinite(x)) { continue; }
       const t = rt.tag;
-      const d = t.decimals ?? (t.address?.scale >= 1000 ? 3 : t.address?.scale >= 100 ? 2 : t.address?.scale >= 10 ? 1 : 0);
+      const sc = t.address?.['scale'] as number;
+      const d = t.decimals ?? (sc >= 1000 ? 3 : sc >= 100 ? 2 : sc >= 10 ? 1 : 0);
       const p = 10 ** d;
-      rt.gens[0].set(Math.round(x * p) / p);
+      rt.gens[0]!.set(Math.round((x as number) * p) / p);
     }
   }
 
   /* ── for the HTTP faces ── */
-  snapshot() {
+  snapshot(): Snapshot {
     return { t: this.t, phase: this.phase, gpus: this.gpus, trays: this.trays, racks: this.racks, cdus: this.cdus, jobs: this.jobs, pending: this.pending, site: this.site, loop: this.loop, settings: this.settings() };
   }
 }

@@ -33,7 +33,7 @@ facility point real sites expose over BACnet or SNMP is also commonly available 
 3. **GPUs and jobs over HTTP**, the way they are really exposed: dcgm-exporter text, the **Prometheus query API**
    over the exporters (what a site integrator actually queries: one JSON call for 288 GPUs instead of 72 scrapes),
    Redfish, slurmrestd. Fuuz reads Prometheus with an **edge poll flow** (HTTP Client) like the MTConnect package.
-4. **Values move like a real hall** (src/model.mjs): synchronous training load with an iteration power ripple and
+4. **Values move like a real hall** (src/model.ts): synchronous training load with an iteration power ripple and
    periodic checkpoints (the whole training partition drops ~250 kW for 90 s, then steps back up, a known AI-load
    signature on the power chain [U: magnitude]), diurnal inference load, short fine-tune jobs, first-order thermal
    lags (GPU die 8 s, HBM 15 s, manifolds 20 s, CDU supply 30 s, air 30–60 s, facility water 120 s).
@@ -48,7 +48,7 @@ Port 502. Function codes 3, 4, 6, 16 (anything else → exception 01). 0-based w
 - **Encoding:** int16 / uint16 × scale (e.g. 30.5 °C → 305), uint32 high word first, **0x8000 / 0xFFFF = invalid**
   (bad quality, e.g. a failed sensor or an injected quality fault). Vendors commonly use ×10 scaling and an
   invalid sentinel; the exact choice is ours.
-- **Input registers (FC 4)**, telemetry: the full list with labels is `src/points.mjs` (also the Tags page).
+- **Input registers (FC 4)**, telemetry: the full list with labels is `src/points.ts` (also the Tags page).
 
 | Block | Base | Words | Highlights |
 |---|---|---|---|
@@ -104,7 +104,7 @@ Errors use the `Base.1.18.ResourceNotFound` message shape.
 host lists in Slurm's compressed form (`r01-ct[01-18],…`), `tres_alloc_str` with `gres/gpu=…`, node states
 `ALLOCATED / IDLE / DRAIN`. With the `slurmRequireToken` setting, requests without `X-SLURM-USER-TOKEN` get 401.
 
-## 5. Behaviour and fault scenarios (src/model.mjs)
+## 5. Behaviour and fault scenarios (src/model.ts)
 
 | Scenario | What a monitoring system sees |
 |---|---|

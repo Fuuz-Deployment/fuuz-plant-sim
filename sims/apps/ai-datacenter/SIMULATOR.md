@@ -19,7 +19,7 @@ ports.
 
 ## Run from source
 
-Node.js 22 or later. From the repo root:
+Node.js 22.18 or later (it runs the TypeScript in `src/` directly; `npm run typecheck` in `sims/` type-checks it). From the repo root:
 
 ```powershell
 npm ci
@@ -27,10 +27,10 @@ npm test                                   # model, Modbus, HTTP
 $env:PRESET='nvidia-gb200-nvl72-pod'; $env:UI_PORT='7081'; $env:PROTOCOL_PORT='5581'; $env:DCGM_PORT='9481'
 $env:PROM_PORT='9491'; $env:REDFISH_PORT='8481'; $env:SLURM_PORT='6881'; npm start
 curl.exe "http://localhost:9491/api/v1/query?query=max%20by%20(rack)%20(DCGM_FI_DEV_GPU_TEMP)"
-npm run preset                             # after editing src/points.mjs
+npm run preset                             # after editing src/points.ts
 ```
 
-`npm start` runs `node src/main.mjs`. The environment it reads: `PROTOCOL_PORT` (Modbus), `DCGM_PORT`, `PROM_PORT`,
+`npm start` runs `node src/main.ts`. The environment it reads: `PROTOCOL_PORT` (Modbus), `DCGM_PORT`, `PROM_PORT`,
 `REDFISH_PORT`, `SLURM_PORT`, `ADVERTISE_HOST` and `ADVERTISE_<MODBUS|DCGM|PROM|REDFISH|SLURM>_PORT` (the addresses
 the Device page shows; default the listening ports), plus the core's `PRESET`, `STATE_FILE`, `UI_PORT`,
 `DEVICE_NAME`, `SEED` and `TIME_FACTOR`.

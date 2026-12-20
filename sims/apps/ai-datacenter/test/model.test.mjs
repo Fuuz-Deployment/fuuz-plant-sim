@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Simulator } from '@fuuz-sims/sdk';
-import { DataCenterModel, REASON } from '../src/model.mjs';
-import { validateAddress, validateSettings } from '../src/main.mjs';
+import { DataCenterModel, REASON } from '../src/model.ts';
+import { validateAddress, validateSettings } from '../src/main.ts';
 
 const PRESET = JSON.parse(fs.readFileSync(new URL('../presets/nvidia-gb200-nvl72-pod.json', import.meta.url), 'utf8'));
 function fakeClock(start = Date.UTC(2026, 10, 29, 10, 0, 0)) { let t = start; const f = () => t; f.advance = ms => { t += ms; }; return f; }

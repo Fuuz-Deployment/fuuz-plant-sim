@@ -6,10 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import ModbusRTU from 'modbus-serial';
-import { main } from '../src/main.mjs';
-import { BLOCKS, allPoints } from '../src/points.mjs';
-import { parse, evaluate, PromQLError } from '../src/server/promql.mjs';
-import { hostlist } from '../src/server/http.mjs';
+import { main } from '../src/main.ts';
+import { BLOCKS, allPoints } from '../src/points.ts';
+import { parse, evaluate, PromQLError } from '../src/server/promql.ts';
+import { hostlist } from '../src/server/http.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aidc-'));
 let ctx, P, base;
