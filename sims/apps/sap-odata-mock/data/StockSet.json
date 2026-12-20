@@ -1,0 +1,182 @@
+[
+  {
+    "Material": "300001",
+    "Plant": "1000",
+    "StorageLocation": "0001",
+    "Unrestricted": "2000",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300002",
+    "Plant": "1000",
+    "StorageLocation": "0001",
+    "Unrestricted": "5200",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300006",
+    "Plant": "1000",
+    "StorageLocation": "0001",
+    "Unrestricted": "2000",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300003",
+    "Plant": "1000",
+    "StorageLocation": "0002",
+    "Unrestricted": "2609",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300004",
+    "Plant": "1000",
+    "StorageLocation": "0002",
+    "Unrestricted": "2909",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300005",
+    "Plant": "1000",
+    "StorageLocation": "0002",
+    "Unrestricted": "2409",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300007",
+    "Plant": "1000",
+    "StorageLocation": "0002",
+    "Unrestricted": "1269",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300008",
+    "Plant": "1000",
+    "StorageLocation": "0002",
+    "Unrestricted": "1140",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300009",
+    "Plant": "1000",
+    "StorageLocation": "0002",
+    "Unrestricted": "2909",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300003",
+    "Plant": "1000",
+    "StorageLocation": "0001",
+    "Unrestricted": "4000",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300004",
+    "Plant": "1000",
+    "StorageLocation": "0001",
+    "Unrestricted": "5000",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300005",
+    "Plant": "1000",
+    "StorageLocation": "0001",
+    "Unrestricted": "4000",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300007",
+    "Plant": "1000",
+    "StorageLocation": "0001",
+    "Unrestricted": "2400",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300008",
+    "Plant": "1000",
+    "StorageLocation": "0001",
+    "Unrestricted": "2000",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "300009",
+    "Plant": "1000",
+    "StorageLocation": "0001",
+    "Unrestricted": "5000",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "200001",
+    "Plant": "1000",
+    "StorageLocation": "0002",
+    "Unrestricted": "180",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "200002",
+    "Plant": "1000",
+    "StorageLocation": "0002",
+    "Unrestricted": "776",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "200003",
+    "Plant": "1000",
+    "StorageLocation": "0002",
+    "Unrestricted": "110",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "100001",
+    "Plant": "1000",
+    "StorageLocation": "0003",
+    "Unrestricted": "208",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  },
+  {
+    "Material": "100002",
+    "Plant": "1000",
+    "StorageLocation": "0003",
+    "Unrestricted": "180",
+    "QualityInspection": "0",
+    "Blocked": "0",
+    "Unit": "EA"
+  }
+]

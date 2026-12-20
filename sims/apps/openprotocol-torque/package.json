@@ -1,0 +1,28 @@
+{
+  "name": "factory-sim-torque-station-open-protocol",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Open Protocol torque controller simulator: a fastening station that pushes tightening results (MID 0061) to subscribed clients.",
+  "main": "src/main.ts",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "npm run typecheck && node --test --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/factory-sim-torque-station-open-protocol"
+  }
+}

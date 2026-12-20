@@ -1,0 +1,100 @@
+[
+  {
+    "Material": "100001",
+    "Description": "Front caliper assembly, 2x54 mm",
+    "MaterialType": "FERT",
+    "MaterialGroup": "BRK-CAL",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "100002",
+    "Description": "Rear caliper assembly, 1x38 mm",
+    "MaterialType": "FERT",
+    "MaterialGroup": "BRK-CAL",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "200001",
+    "Description": "Caliper housing, machined",
+    "MaterialType": "HALB",
+    "MaterialGroup": "BRK-MACH",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "200002",
+    "Description": "Piston 54 mm, chrome plated",
+    "MaterialType": "HALB",
+    "MaterialGroup": "BRK-MACH",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "200003",
+    "Description": "Caliper bracket, machined",
+    "MaterialType": "HALB",
+    "MaterialGroup": "BRK-MACH",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "300001",
+    "Description": "Casting, caliper housing, ductile iron",
+    "MaterialType": "ROH",
+    "MaterialGroup": "RAW-CAST",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "300002",
+    "Description": "Piston blank, steel 56 mm",
+    "MaterialType": "ROH",
+    "MaterialGroup": "RAW-STL",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "300003",
+    "Description": "Seal kit, EPDM",
+    "MaterialType": "ROH",
+    "MaterialGroup": "RAW-RUB",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "300004",
+    "Description": "Bleeder screw M10x1",
+    "MaterialType": "ROH",
+    "MaterialGroup": "RAW-FAST",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "300005",
+    "Description": "Guide pin set with boots",
+    "MaterialType": "ROH",
+    "MaterialGroup": "RAW-FAST",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "300006",
+    "Description": "Bracket forging",
+    "MaterialType": "ROH",
+    "MaterialGroup": "RAW-FORG",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "300007",
+    "Description": "Brake pad set, front",
+    "MaterialType": "ROH",
+    "MaterialGroup": "RAW-FRIC",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "300008",
+    "Description": "Brake pad set, rear",
+    "MaterialType": "ROH",
+    "MaterialGroup": "RAW-FRIC",
+    "BaseUnit": "EA"
+  },
+  {
+    "Material": "300009",
+    "Description": "Carton, caliper, printed",
+    "MaterialType": "VERP",
+    "MaterialGroup": "PKG",
+    "BaseUnit": "EA"
+  }
+]

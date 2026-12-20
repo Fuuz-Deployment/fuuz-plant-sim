@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "sap-odata-mock",
+  "title": "SAP Gateway OData (production orders)",
+  "ui": 8122,
+  "ports": [
+    8122
+  ],
+  "short": "SAPOData",
+  "needs": [],
+  "bundles": [
+    "business"
+  ],
+  "health": "/health",
+  "open": "/sap/opu/odata/sap/ZPP_PRODORD_SRV/$metadata",
+  "env": {
+    "PORT": "8122",
+    "SAP_CLIENT": "100",
+    "SAP_SID": "EC1",
+    "ODATA_USERS": "RFC_FUUZ:Fuuz-Sim-1:full,RFC_READ:Fuuz-Sim-1:read",
+    "LOG_REQUESTS": "0"
+  }
+}

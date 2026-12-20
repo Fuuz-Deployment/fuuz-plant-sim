@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "visibility": "public",
+  "overview": {
+    "tagline": "Part 1 of 2: the SAP OData simulator, running on your own computer in the fuuz-sim app. You connect to it from your own Fuuz flows.",
+    "categories": [
+      "Business Systems"
+    ],
+    "mainImage": {
+      "file": "images/main.png",
+      "alt": "Factory Sim SAP OData: Part 1 of 2, the SAP Gateway OData (production orders) simulator"
+    },
+    "description": [
+      "An OData V2 service the way an ECC 6.0 with SAP Gateway serves it: production orders for plant 1000, on SAP's own open-source mock server, behind an SAP Gateway front door with logon and CSRF tokens.",
+      "This listing is Part 1 of 2: the simulator itself. It runs on your own computer in the fuuz-sim app, speaks its native protocol on ports 8122, and has its service metadata at http://localhost:8122/sap/opu/odata/sap/ZPP_PRODORD_SRV/$metadata. Nothing is installed into Fuuz from this listing.",
+      "It has no Fuuz package: call it from your own Fuuz data flows through an HTTP Client device on the device gateway the suite pairs as sims-gateway, the same way you would reach a real SAP Gateway.",
+      "The fuuz-sim app installs only the version Fuuz approved on this listing: the release has to come from the approved commit."
+    ],
+    "highlights": [
+      {
+        "title": "Runs on your computer",
+        "body": "The fuuz-sim app on Windows, macOS or Linux. Its ports listen on localhost only, and http://localhost:8122/sap/opu/odata/sap/ZPP_PRODORD_SRV/$metadata shows it running."
+      },
+      {
+        "title": "Answers like the real system",
+        "body": "SAP's open-source OData mock server engine, with an SAP Gateway front door and plant 1000 data."
+      },
+      {
+        "title": "Built for your own integration",
+        "body": "Practice the SAP Gateway OData path from Fuuz data flows: logon, CSRF token, $metadata, reads and changes."
+      }
+    ],
+    "screenshots": [
+      {
+        "file": "images/photo-1.jpg",
+        "caption": "Reference photo: a server room aisle, where an SAP Gateway system runs. Photo: İsmail Enes Ayhan on Unsplash."
+      },
+      {
+        "file": "images/photo-2.jpg",
+        "caption": "Reference photo: network cabling between servers. Photo: Taylor Vick on Unsplash."
+      }
+    ]
+  },
+  "pricing": {
+    "model": "free",
+    "detail": "No cost."
+  },
+  "support": {
+    "email": "sales@fuuz.com",
+    "url": "",
+    "sla": "No service level agreement. Questions and issues through the Fuuz Community.",
+    "phone": ""
+  },
+  "security": {
+    "residency": "The simulator runs on your computer and sends nothing to Fuuz by itself. Its data reaches your Fuuz environment only through your own device gateway, once you pair it and call it from your flows.",
+    "external": false,
+    "externalDetail": "",
+    "certs": "",
+    "notes": "Its logons are simulator defaults, for training only. Ports 8122 listen only on your computer (localhost) by default. The fuuz-sim app downloads only the approved release."
+  },
+  "install": {
+    "prerequisites": [
+      "A 64-bit Windows 10 or 11, macOS or Linux computer with 8 GB of memory and 10 GB of free disk",
+      "Docker, for the Fuuz device gateway (sims-gateway) only: the simulator itself runs in the fuuz-sim app, not in Docker",
+      "To use it from Fuuz: a Fuuz tenant and a role that allows Gateway Access"
+    ],
+    "steps": [
+      {
+        "text": "Install the fuuz-sim app (Factory Simulation Suite) for Windows, macOS or Linux. The installer is not released yet.",
+        "image": ""
+      },
+      {
+        "text": "In the setup wizard, pick SAP Gateway OData (production orders), then turn it on in the dashboard. Its service metadata is at http://localhost:8122/sap/opu/odata/sap/ZPP_PRODORD_SRV/$metadata.",
+        "image": ""
+      },
+      {
+        "text": "To reach it from Fuuz, pair the gateway at http://localhost:5990 once (it pairs as sims-gateway), then add an HTTP Client device on that gateway pointed at the simulator and call it from your data flows.",
+        "image": ""
+      }
+    ],
+    "after": "The fuuz-sim dashboard lists SAP Gateway OData (production orders) as running and offers an update when Fuuz approves a newer version."
+  }
+}
