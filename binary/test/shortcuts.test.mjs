@@ -1,0 +1,157 @@
+/* the shortcut files for each OS, with the paths passed in, and install / uninstall in a scratch folder */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { shortcutPlan, lnkScript, applyPlan, installShortcuts, uninstallShortcuts, shortcutsOnStart, readState, BUNDLE_ID } from '../src/shortcuts.mjs';
+import { png, ico, icns } from '../src/icon.mjs';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fuuz-sim-shortcuts-'));
+const content = f => (typeof f.data === 'function' ? f.data() : f.data);
+const byName = (plan, end) => plan.files.find(f => f.path.endsWith(end));
+
+test('macOS: a stay-open applet in Applications that runs fuuz-sim and opens the dashboard on every click', () => {
+  const exe = '/Users/pat/Apps/fuuz sim/fuuz-sim-darwin-arm64';
+  const plan = shortcutPlan({ platform: 'darwin', launch: { command: exe, args: [] }, home: '/Users/pat/Library/Application Support/FuuzSim', dirs: { applications: '/Users/pat/Applications', desktop: '/Users/pat/Desktop' }, desktop: false });
+  const app = '/Users/pat/Applications/Fuuz Sim.app';
+  assert.deepEqual(plan.files, []);
+  assert.equal(plan.applets.length, 1);
+  assert.equal(plan.applets[0].path, app);
+  assert.equal(typeof plan.applets[0].icon, 'function');
+  const src = plan.applets[0].source;
+  assert.ok(src.includes(`property openCmd : "'${exe}' 'open'"`), src);
+  assert.ok(src.includes(`property serveCmd : "'${exe}' 'serve'"`));
+  assert.ok(src.includes('property logFile : "/Users/pat/Library/Application Support/FuuzSim/fuuz-sim.log"'));
+  assert.ok(src.includes('property dashboard : "http://localhost:4880"'));
+  for (const h of ['on run', 'on reopen', 'on idle', 'on quit', 'continue quit', '/api/hub/quit']) { assert.ok(src.includes(h), h); }
+  assert.deepEqual(plan.links, []);
+  assert.deepEqual(plan.remove, [app]);
+  const withAlias = shortcutPlan({ platform: 'darwin', launch: { command: exe, args: [] }, home: '/h', dirs: { applications: '/Users/pat/Applications', desktop: '/Users/pat/Desktop' }, desktop: true });
+  assert.deepEqual(withAlias.links, [{ path: '/Users/pat/Desktop/Fuuz Sim', target: app }]);
+});
+
+test('macOS: quotes in the path survive the shell and AppleScript', () => {
+  const plan = shortcutPlan({ platform: 'darwin', launch: { command: '/Users/o\'neil/"x"/fuuz-sim', args: [] }, home: '/h', dirs: { applications: '/a', desktop: '/d' } });
+  assert.ok(plan.applets[0].source.includes(`property openCmd : "'/Users/o'\\\\''neil/\\"x\\"/fuuz-sim' 'open'"`), plan.applets[0].source.split('\n')[1]);
+});
+
+test('Windows: Start Menu and Desktop .lnk to `<exe> open`, with the .ico; the Desktop one is optional', () => {
+  const exe = 'C:\\Users\\Pat\\Downloads\\fuuz-sim-win-x64.exe';
+  const dirs = { startMenu: 'C:\\Users\\Pat\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs', desktop: 'C:\\Users\\Pat\\OneDrive\\Desktop' };
+  const home = 'C:\\Users\\Pat\\AppData\\Local\\FuuzSim';
+  const plan = shortcutPlan({ platform: 'win32', launch: { command: exe, args: [] }, home, dirs, desktop: true });
+  assert.deepEqual(plan.lnks.map(l => l.path), [dirs.startMenu + '\\Fuuz Sim.lnk', dirs.desktop + '\\Fuuz Sim.lnk']);
+  const icon = home + '\\icons\\fuuz-sim.ico';
+  for (const l of plan.lnks) { assert.equal(l.target, exe); assert.equal(l.args, 'open'); assert.equal(l.icon, icon); }
+  assert.equal(plan.files[0].path, icon);
+  const ps = lnkScript(plan.lnks);
+  assert.ok(ps.includes("$s = $sh.CreateShortcut('C:\\Users\\Pat\\OneDrive\\Desktop\\Fuuz Sim.lnk')"));
+  assert.ok(ps.includes("$s.TargetPath = '" + exe + "'"));
+  assert.ok(ps.includes("$s.Arguments = 'open'"));
+  assert.ok(ps.includes("$s.IconLocation = '" + icon + ",0'"));
+  assert.ok(ps.includes("New-Item -ItemType Directory -Force -Path '" + dirs.startMenu + "'"));
+  assert.equal((ps.match(/\$s\.Save\(\)/g) || []).length, 2);
+  assert.ok(ps.includes("\"SAVED \" + 'C:\\Users\\Pat\\OneDrive\\Desktop\\Fuuz Sim.lnk'"), 'saves only what changed, and says so');
+  assert.deepEqual(shortcutPlan({ platform: 'win32', launch: { command: exe, args: [] }, home, dirs, desktop: false }).lnks.map(l => l.path), [dirs.startMenu + '\\Fuuz Sim.lnk']);
+});
+
+test('Windows: development launch (node + app.cjs) and quotes in PowerShell strings', () => {
+  const plan = shortcutPlan({ platform: 'win32', launch: { command: 'C:\\Program Files\\nodejs\\node.exe', args: ["D:\\dev\\o'brien\\dist\\runtime\\app.cjs"] }, home: 'C:\\h', dirs: { startMenu: 'C:\\sm', desktop: 'C:\\d' } });
+  assert.equal(plan.lnks[0].args, "D:\\dev\\o'brien\\dist\\runtime\\app.cjs open");
+  assert.ok(lnkScript(plan.lnks).includes("$s.Arguments = 'D:\\dev\\o''brien\\dist\\runtime\\app.cjs open'"));
+});
+
+test('Linux: a .desktop entry in ~/.local/share/applications', () => {
+  const plan = shortcutPlan({ platform: 'linux', launch: { command: '/home/pat/my apps/fuuz-sim-linux-x64', args: [] }, home: '/home/pat/.local/share/fuuz-sim', dirs: { applications: '/home/pat/.local/share/applications', desktop: '/home/pat/Desktop' } });
+  const entry = byName(plan, 'fuuz-sim.desktop');
+  assert.equal(entry.path, '/home/pat/.local/share/applications/fuuz-sim.desktop');
+  const text = content(entry);
+  assert.match(text, /^\[Desktop Entry\]\nType=Application\n/);
+  assert.ok(text.includes('\nExec="/home/pat/my apps/fuuz-sim-linux-x64" open\n'));
+  assert.ok(text.includes('\nIcon=/home/pat/.local/share/fuuz-sim/icons/fuuz-sim.png\n'));
+  assert.ok(text.includes('\nTerminal=false\n'));
+  assert.equal(plan.files.length, 2);
+});
+
+test('the icons are real PNG, ICO and ICNS files', () => {
+  const p = png(32);
+  assert.deepEqual([...p.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.equal(p.readUInt32BE(16), 32);
+  const i = ico([16, 32]);
+  assert.equal(i.readUInt16LE(2), 1); assert.equal(i.readUInt16LE(4), 2);
+  assert.equal(i.subarray(i.readUInt32LE(6 + 12), i.readUInt32LE(6 + 12) + 4).toString('latin1'), '\x89PNG');
+  const n = icns();
+  assert.equal(n.subarray(0, 4).toString(), 'icns');
+  assert.equal(n.readUInt32BE(4), n.length);
+  assert.ok(n.includes(Buffer.from('ic10')));
+});
+
+for (const platform of ['darwin', 'linux']) {
+  test(platform + ': install is idempotent, the first start makes them once, uninstall removes them', { skip: platform === 'darwin' && process.platform !== 'darwin' && 'the macOS app is compiled with osacompile' }, () => {
+    const root = tmp();
+    try {
+      const home = path.join(root, 'home'), dirs = { applications: path.join(root, 'Applications'), desktop: path.join(root, 'Desktop') };
+      const launch = { command: path.join(root, 'bin', 'fuuz-sim'), args: [] };
+      const opts = { home, launch, platform, dirs, runAfter: false };
+      const first = installShortcuts({ ...opts, desktop: true });
+      assert.ok(first.made.length >= 2);
+      const again = installShortcuts({ ...opts, desktop: true });
+      assert.equal(again.made.length, 0, 'nothing changed the second time');
+      const shortcut = platform === 'darwin' ? path.join(dirs.applications, 'Fuuz Sim.app', 'Contents', 'MacOS', 'applet') : path.join(dirs.applications, 'fuuz-sim.desktop');
+      assert.ok(fs.existsSync(shortcut));
+      if (process.platform !== 'win32') { assert.equal(fs.statSync(shortcut).mode & 0o111, 0o111, 'executable'); }
+      if (platform === 'darwin') {
+        assert.equal(fs.readlinkSync(path.join(dirs.desktop, 'Fuuz Sim')), path.join(dirs.applications, 'Fuuz Sim.app'));
+        const plist = fs.readFileSync(path.join(dirs.applications, 'Fuuz Sim.app', 'Contents', 'Info.plist'), 'utf8');
+        assert.match(plist, /<key>CFBundleIdentifier<\/key>\s*<string>com\.fuuz\.fuuz-sim<\/string>/);
+        assert.match(plist, /<key>CFBundleName<\/key>\s*<string>Fuuz Sim<\/string>/);
+        assert.equal(fs.readFileSync(path.join(dirs.applications, 'Fuuz Sim.app', 'Contents', 'Resources', 'applet.icns')).subarray(0, 4).toString(), 'icns');
+      }
+      assert.equal(shortcutsOnStart(opts), null, 'already made for this executable');
+      const moved = { ...opts, launch: { command: path.join(root, 'elsewhere', 'fuuz-sim'), args: [] } };
+      assert.ok(shortcutsOnStart(moved).made.length, 'remade when the executable moved');
+
+      /* a Desktop file of the user's own with our name is not ours */
+      fs.writeFileSync(path.join(root, 'keep.txt'), 'x');
+      const r = uninstallShortcuts(moved);
+      assert.ok(r.removed.length >= 2);
+      assert.ok(!fs.existsSync(shortcut));
+      assert.ok(!fs.existsSync(path.join(home, 'icons')));
+      assert.equal(fs.readdirSync(dirs.desktop).length, 0);
+      assert.equal(readState(home).installed, false);
+      assert.equal(shortcutsOnStart(moved), null, 'not put back after an uninstall');
+      assert.ok(fs.existsSync(path.join(root, 'keep.txt')));
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+}
+
+test('macOS: uninstall leaves an app of the same name that is not ours', { skip: process.platform === 'win32' && 'POSIX paths' }, () => {
+  const root = tmp();
+  try {
+    const dirs = { applications: path.join(root, 'Applications'), desktop: path.join(root, 'Desktop') };
+    const other = path.join(dirs.applications, 'Fuuz Sim.app', 'Contents');
+    fs.mkdirSync(other, { recursive: true });
+    fs.writeFileSync(path.join(other, 'Info.plist'), '<plist><dict><key>CFBundleIdentifier</key><string>com.example.other</string></dict></plist>');
+    fs.mkdirSync(dirs.desktop, { recursive: true });
+    fs.writeFileSync(path.join(dirs.desktop, 'Fuuz Sim'), 'a file of the user');
+    uninstallShortcuts({ home: path.join(root, 'home'), launch: { command: '/x', args: [] }, platform: 'darwin', dirs });
+    assert.ok(fs.existsSync(path.join(other, 'Info.plist')));
+    assert.ok(fs.existsSync(path.join(dirs.desktop, 'Fuuz Sim')));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('Windows: applyPlan hands the .lnk script to PowerShell', () => {
+  const root = tmp();
+  /* off Windows a Windows path is no place to write the icon to */
+  const win = process.platform === 'win32';
+  try {
+    const plan = shortcutPlan({ platform: 'win32', launch: { command: 'C:\\f.exe', args: [] }, home: win ? root : 'C:\\h', dirs: { startMenu: 'C:\\sm', desktop: 'C:\\d' }, desktop: true, icons: win });
+    let script = null;
+    const r = applyPlan(plan, { runPowerShell: s => { script = s; return 'SAVED C:\\sm\\Fuuz Sim.lnk\r\nSAVED C:\\d\\Fuuz Sim.lnk\r\n'; }, runAfter: false });
+    assert.deepEqual(applyPlan(plan, { runPowerShell: () => '', runAfter: false }).made, [], 'unchanged shortcuts are not counted');
+    assert.ok(script.includes('CreateShortcut'));
+    if (win) { assert.ok(fs.existsSync(plan.files[0].path)); }
+    assert.deepEqual(r.made.filter(p => p.endsWith('.lnk')), ['C:\\sm\\Fuuz Sim.lnk', 'C:\\d\\Fuuz Sim.lnk']);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuuz Sim</title>
+<link rel="icon" href="/hub/icon.png">
+<style>
+  :root { --bg: #f4f6f9; --card: #fff; --ink: #12223a; --muted: #5b6b80; --line: #dde3ea; --accent: #0f8f88; --navy: #0b2545; --ok: #18864b; --warn: #b26a00; --bad: #c0392b; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0e1622; --card: #152131; --ink: #e6edf5; --muted: #93a3b8; --line: #243447; --accent: #2cc5b9; --navy: #0b2545; --ok: #43c47c; --warn: #e0a040; --bad: #ef6b5b; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: var(--navy); color: #fff; }
+  header img { width: 34px; height: 34px; }
+  header h1 { font-size: 19px; margin: 0; font-weight: 650; }
+  header .ver { color: #9fb3c8; font-size: 13px; }
+  header .sp { flex: 1; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 28px 48px; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 28px 0 10px; font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  .engine { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; align-items: center; }
+  .engine .name { font-size: 18px; font-weight: 650; }
+  .kv { color: var(--muted); font-size: 14px; }
+  .kv code { color: var(--ink); }
+  .links a { margin-right: 14px; }
+  a { color: var(--accent); text-decoration: none; font-weight: 550; }
+  a:hover { text-decoration: underline; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  td .sub { color: var(--muted); font-size: 12.5px; }
+  .pill { display: inline-block; font-size: 12.5px; font-weight: 600; padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+  .running { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .starting, .running-elsewhere { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+  .stopped { background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); }
+  .failed, .error { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+  button { font: inherit; font-size: 13.5px; padding: 5px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  header button { background: transparent; color: #fff; border-color: #3a5677; }
+  .warn { color: var(--warn); font-size: 12.5px; }
+  .err { color: var(--bad); font-size: 12.5px; white-space: pre-wrap; }
+  .empty { color: var(--muted); }
+  .settings { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .settings input { flex: 1; min-width: 260px; font: inherit; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 9px 16px; border-radius: 8px; display: none; max-width: 80vw; }
+</style>
+</head>
+<body>
+<header>
+  <img src="/hub/icon.png" alt="">
+  <h1>Fuuz Sim</h1><span class="ver" id="ver"></span>
+  <span class="sp"></span>
+  <button id="quit" title="Stop fuuz-sim and every simulator it started">Quit fuuz-sim</button>
+</header>
+<main>
+  <h2>Plant engine</h2>
+  <div class="card engine" id="engine">Loading…</div>
+
+  <h2>Factory Simulation Suite</h2>
+  <div id="sims"><p class="empty">Loading…</p></div>
+
+  <h2>Fuuz app</h2>
+  <div class="card">
+    <div class="settings">
+      <label for="fuuzUrl">Your Fuuz app URL, for the dashboard links:</label>
+      <input id="fuuzUrl" placeholder="https://your-tenant.fuuz.app" autocomplete="off">
+      <button id="save">Save</button>
+    </div>
+  </div>
+</main>
+<div id="toast"></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toast = msg => { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 5000); };
+const api = async (p, init) => { const r = await fetch('/api/hub/' + p, init); const b = await r.json(); if (!r.ok) { throw new Error(b.error || r.status); } return b; };
+const post = (p, body) => api(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+const STATE = { running: 'Running', starting: 'Starting', 'running-elsewhere': 'Running (not started here)', stopped: 'Stopped', failed: 'Stopped with an error' };
+let settings = {}, busy = new Set();
+
+function renderEngine(e) {
+  if (!e.running) {
+    $('engine').innerHTML = '<div><div class="name">Plant engine <span class="pill failed">Not running</span></div><div class="err">' + esc(e.error) + '</div>' +
+      '<div class="kv">It needs ports ' + esc(e.ports.opcua) + ' (OPC UA) and ' + esc(e.ports.api) + ' (control API). Stop what uses them, then quit and reopen Fuuz Sim, or start <code>fuuz-sim --opcua-port &lt;n&gt; --api-port &lt;n&gt;</code>.</div></div>';
+    return;
+  }
+  const plant = e.plant ? esc(e.plant.type) + ' · size ' + esc(e.plant.size) : 'no plant yet';
+  $('engine').innerHTML =
+    '<div><div class="name">Plant engine <span class="pill running">Running</span></div>' +
+    '<div class="kv">Plant: <code>' + plant + '</code> · OPC UA <code>' + esc(e.opcua) + '</code> · control API <code>' + esc(e.api) + '</code></div>' +
+    '<div class="links" style="margin-top:6px"><a href="/console#plant">Console</a><a href="/console#floor">Floor</a><a href="/console#scenarios">Scenarios</a></div></div>' +
+    '<div><a href="/console#plant"><button class="primary">' + (e.plant ? 'Open the console' : 'Pick a plant') + '</button></a></div>';
+}
+
+function dashLink(route) {
+  if (!route) { return '<span class="sub">none</span>'; }
+  if (settings.fuuzUrl) { return '<a href="' + esc(settings.fuuzUrl + route) + '" target="_blank" rel="noopener">Dashboard</a><div class="sub">' + esc(route) + '</div>'; }
+  return '<span class="sub" title="Set your Fuuz app URL below to make this a link">' + esc(route) + '</span>';
+}
+
+function renderSims(r) {
+  if (!r.sims.length) {
+    $('sims').innerHTML = '<div class="card empty">No simulators installed yet. fuuz-sim looks in ' + r.simsDirs.map(d => '<code>' + esc(d) + '</code>').join(', ') +
+      ': one folder per simulator, as its release unpacks (<code>install/sim.json</code>, <code>package.json</code>, <code>node_modules</code>). Start fuuz-sim with <code>--sims-dir &lt;folder&gt;</code> to look somewhere else too.</div>';
+    return;
+  }
+  $('sims').innerHTML = '<table><thead><tr><th>Simulator</th><th>Status</th><th>Simulator UI</th><th>Fuuz dashboard</th><th></th></tr></thead><tbody>' + r.sims.map(s => {
+    const up = s.state === 'running' || s.state === 'running-elsewhere';
+    const act = s.managed ? '<button data-stop="' + esc(s.id) + '"' + (busy.has(s.id) ? ' disabled' : '') + '>Stop</button>'
+      : s.canStart ? '<button class="primary" data-start="' + esc(s.id) + '"' + (busy.has(s.id) ? ' disabled' : '') + '>Start</button>' : '';
+    const notes = [
+      s.error ? '<div class="err">' + esc(s.error) + '</div>' : '',
+      s.clashes.length ? '<div class="warn">Shares port ' + s.clashes.map(c => esc(c.port) + ' with ' + esc(c.with.join(', '))).join('; ') + '</div>' : '',
+      s.state === 'failed' && s.logTail ? '<details><summary class="err">Its last output</summary><pre class="err">' + esc(s.logTail.slice(-1200)) + '</pre></details>' : ''
+    ].join('');
+    return '<tr><td><strong>' + esc(s.title) + '</strong><div class="sub">' + esc(s.id) + (s.fuuzPackage ? ' · ' + esc(s.fuuzPackage) : '') + '</div>' + notes + '</td>' +
+      '<td><span class="pill ' + esc(s.error ? 'error' : s.state) + '">' + esc(s.error ? 'Not runnable' : STATE[s.state] || s.state) + '</span></td>' +
+      '<td>' + (up ? '<a href="' + esc(s.uiUrl) + '" target="_blank" rel="noopener">localhost:' + esc(s.ui) + '</a>' : '<span class="sub">localhost:' + esc(s.ui) + '</span>') + '</td>' +
+      '<td>' + dashLink(s.dashboardRoute) + '</td><td>' + act + '</td></tr>';
+  }).join('') + '</tbody></table><p class="sub" style="margin-top:8px">From ' + r.simsDirs.map(d => '<code>' + esc(d) + '</code>').join(', ') + '</p>';
+}
+
+async function refresh() {
+  try {
+    const info = await api('info');
+    settings = info.settings || {};
+    $('ver').textContent = info.version;
+    if (document.activeElement !== $('fuuzUrl')) { $('fuuzUrl').value = settings.fuuzUrl || ''; }
+    renderEngine(info.engine);
+    renderSims(await api('sims'));
+  } catch (e) { $('engine').innerHTML = '<span class="err">fuuz-sim is not answering (' + esc(e.message) + '). Start it again from its shortcut.</span>'; }
+}
+
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('button[data-start],button[data-stop]');
+  if (!b) { return; }
+  const id = b.dataset.start || b.dataset.stop, what = b.dataset.start ? 'start' : 'stop';
+  busy.add(id); b.disabled = true;
+  try { await post('sims/' + encodeURIComponent(id) + '/' + what); } catch (e) { toast(id + ': ' + e.message); }
+  busy.delete(id); refresh();
+});
+$('save').onclick = async () => { try { settings = await post('settings', { fuuzUrl: $('fuuzUrl').value }); toast('Saved'); refresh(); } catch (e) { toast(e.message); } };
+$('quit').onclick = async () => {
+  if (!confirm('Stop fuuz-sim and every simulator it started?')) { return; }
+  try { await post('quit'); } catch { /* it is stopping */ }
+  document.body.innerHTML = '<main><h2>fuuz-sim stopped</h2><p>Open it again from its shortcut (Fuuz Sim).</p></main>';
+};
+refresh();
+setInterval(() => { if (!document.hidden) { refresh(); } }, 3000);
+</script>
+</body>
+</html>

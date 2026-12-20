@@ -105,7 +105,7 @@ async function pack() {
   log('bundle app.cjs');
   const common = { bundle: true, platform: 'node', target: 'node22', logLevel: 'warning', legalComments: 'none',
     /* optional providers node-opcua's deps import only when configured; not installed, not used */
-    external: ['proper-lockfile'], plugins: [importMetaPlugin], nodePaths: [path.join(REPO, 'sim', 'node_modules'), path.join(REPO, 'contracts', 'node_modules')] };
+    external: ['proper-lockfile'], plugins: [importMetaPlugin], loader: { '.html': 'text' }, nodePaths: [path.join(REPO, 'sim', 'node_modules'), path.join(REPO, 'contracts', 'node_modules')] };
   await esbuild.build({ ...common, entryPoints: [path.join(HERE, 'src', 'app.mjs')], format: 'cjs', outfile: path.join(RUNTIME, 'app.cjs'), banner: { js: 'var __rtRoot = __dirname;' } });
   log('bundle the backfill worker');
   await esbuild.build({

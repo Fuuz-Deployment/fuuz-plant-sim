@@ -2,7 +2,7 @@
  * Smoke test of a built executable (not part of npm test: it needs `node build.mjs` first).
  *   node test/smoke.mjs [path/to/fuuz-sim(.exe)]
  * Starts it twice on spare ports with a throwaway home (first start unpacks, second reuses), then:
- * the console page, /api/sim/health through the console, a plant swap, an OPC UA read of a live
+ * the dashboard and its API, the console page, /api/sim/health through the console, a plant swap, an OPC UA read of a live
  * signal, and a clean stop. Then the AI path: `fuuz-sim mcp` builds a custom plant into the home's
  * plants folder and runs it on the live sim, and the plant-sim commands run as `fuuz-sim <command>`.
  */
@@ -24,7 +24,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function start() {
   const t0 = Date.now();
-  const p = spawn(exe, ['--no-open', '--port', String(P.console), '--api-port', String(P.api), '--opcua-port', String(P.opcua)], { env: { ...process.env, FUUZ_SIM_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const p = spawn(exe, ['--no-open', '--no-shortcuts', '--port', String(P.console), '--api-port', String(P.api), '--opcua-port', String(P.opcua)], { env: { ...process.env, FUUZ_SIM_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; });
   const ready = (async () => {
@@ -82,8 +82,15 @@ try {
   console.log('exe ' + exe + ' (' + (fs.statSync(exe).size / 1e6).toFixed(1) + ' MB)');
   run = start();
   console.log('first start (unpacks): ready in ' + await run.ready + ' ms');
-  const page = await (await fetch(CONSOLE + '/')).text();
+  const hubPage = await (await fetch(CONSOLE + '/')).text();
+  assert.match(hubPage, /<title>Fuuz Sim<\/title>/, 'the dashboard at /');
+  const page = await (await fetch(CONSOLE + '/console')).text();
   assert.match(page, /<div id="root">|<script/i, 'console index.html');
+  const info = await json(CONSOLE + '/api/hub/info');
+  assert.equal(info.app, 'fuuz-sim');
+  const hubSims = await json(CONSOLE + '/api/hub/sims');
+  assert.ok(Array.isArray(hubSims.sims) && hubSims.simsDirs[0].startsWith(home), 'the dashboard looks in <home>/sims');
+  assert.equal((await fetch(CONSOLE + '/hub/icon.png')).headers.get('content-type'), 'image/png');
   const deep = await fetch(CONSOLE + '/some/route');
   assert.equal(deep.status, 200, 'SPA fallback');
   const qdb = await fetch(CONSOLE + '/api/qdb/exec?query=select%201');

@@ -60,5 +60,5 @@ function runtimeDir(home) {
   fs.mkdirSync(home, { recursive: true });
   const dir = runtimeDir(home);
   const app = createRequire(path.join(dir, 'app.cjs'))(path.join(dir, 'app.cjs'));
-  process.exitCode = await app.main({ home, runtimeDir: dir, argv: process.argv.slice(2) });
+  process.exitCode = await app.main({ home, runtimeDir: dir, argv: process.argv.slice(2), exe: process.execPath });
 })().catch(e => { console.error('[fuuz-sim] ' + (e.stack || e.message)); process.exit(1); });
