@@ -1,0 +1,23 @@
+{
+  "name": "factory-sim-i3x-packaging-line",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CESMII i3X 1.0 server simulator: a packaging line (ISA-95 hierarchy, equipment compositions, live values, history, subscriptions) over the shared core.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 \"test/*.test.mjs\"",
+    "make-presets": "node tools/make-presets.mjs"
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/factory-sim-i3x-packaging-line"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "factory-sim-zpl-printer",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ZPL label printer simulator: raw TCP 9100, renders and keeps every label, answers ~HS, can go paper out / ribbon out / head open / paused / offline.",
+  "main": "src/main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/factory-sim-zpl-printer"
+  }
+}

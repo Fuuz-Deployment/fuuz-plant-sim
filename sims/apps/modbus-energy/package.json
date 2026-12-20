@@ -1,0 +1,26 @@
+{
+  "name": "factory-sim-energy-meters-drive",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Energy equipment on Modbus TCP: a Schneider Link150 gateway with PowerLogic PM5560 meters, and an ABB ACS880 drive with an FENA-21 adapter.",
+  "main": "src/launch.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/launch.mjs",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 \"test/*.test.mjs\"",
+    "make-presets": "node tools/make-presets.mjs"
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "https://github.com/Fuuz-Deployment/factory-sim-sdk/releases/download/v1.1.1/fuuz-sims-sdk-1.1.1.tgz"
+  },
+  "devDependencies": {
+    "modbus-serial": "8.0.25"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/factory-sim-energy-meters-drive"
+  }
+}
