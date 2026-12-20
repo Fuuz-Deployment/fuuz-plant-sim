@@ -7,7 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import ModbusRTU from 'modbus-serial';
 import * as opcua from 'node-opcua';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 const { OPCUAClient, OPCUACertificateManager, MessageSecurityMode, SecurityPolicy, UserTokenType, AttributeIds, StatusCodes } = opcua;
 

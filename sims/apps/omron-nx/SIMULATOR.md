@@ -11,10 +11,10 @@ The controller has two faces:
 ## Run
 
 ```
-npm ci                                             # Node.js 22 or newer
-node src/main.mjs                                  # one controller: UI + API :8080, Modbus :502, OPC UA opc.tcp://localhost:4840/
-PRESET=omron-cp2e-n30dt node src/main.mjs          # another persona
-npm start                                          # node src/launch.mjs: the controllers named in INSTANCES (below)
+npm ci                                             # Node.js 22.18 or newer (runs the TypeScript directly)
+node src/main.ts                                   # one controller: UI + API :8080, Modbus :502, OPC UA opc.tcp://localhost:4840/
+PRESET=omron-cp2e-n30dt node src/main.ts           # another persona
+npm start                                          # node src/launch.ts: the controllers named in INSTANCES (below)
 npm test                                           # the Python tests also want requirements.txt (see Tests)
 ```
 
@@ -33,9 +33,12 @@ Environment variables, in addition to the core's (`PRESET`, `STATE_FILE`, `UI_PO
 | `OPCUA_ADVERTISED_ENDPOINTS` | — | extra endpoint URLs the server returns (e.g. behind a port forward) |
 | `PKI_DIR` | `<state dir>/pki` | OPC UA certificates |
 
-### Two controllers in one process (`src/launch.mjs`)
+The variables are checked when a controller starts (`src/schemas.ts`): a port that is not 0-65535, a host name with a space
+or `/`, or an advertised endpoint that is not a URL stops the start with a message naming the variable.
 
-`npm start` runs `src/launch.mjs`. `INSTANCES` names the controllers (a comma list); `<ID>_<NAME>` sets `<NAME>` for
+### Two controllers in one process (`src/launch.ts`)
+
+`npm start` runs `src/launch.ts`. `INSTANCES` names the controllers (a comma list); `<ID>_<NAME>` sets `<NAME>` for
 one of them only, and everything else applies to all. The first controller takes `UI_PORT`; the others need
 `<ID>_UI_PORT`. Each keeps its config and certificates in `<folder of STATE_FILE>/<id>/`. Without `INSTANCES` it runs
 one controller from the plain environment. The fuuz-sim app starts it with the environment in
@@ -266,12 +269,13 @@ Writes from Fuuz go to the set points D100-D117 (FC16, lower word first) and the
 
 ## Tests
 
-`npm test` runs six files:
+`npm test` runs seven files (`npm run typecheck` in `sims/` type-checks the source):
 
 | File | Client | What it checks |
 |---|---|---|
 | `personas.test.mjs` | — | the persona settings, type map and memory areas |
-| `launch.test.mjs` | — | two controllers in one process (`src/launch.mjs`) |
+| `launch.test.mjs` | — | two controllers in one process (`src/launch.ts`) |
+| `schemas.test.mjs` | — | the env, settings (every preset), address and Modbus write-request schemas |
 | `modbus.test.mjs` | modbus-serial and raw frames | the Modbus face |
 | `pymodbus.test.mjs` | pymodbus 3.x | the Modbus face, independently |
 | `opcua.test.mjs` | node-opcua client | the OPC UA face, as the Fuuz driver uses it |

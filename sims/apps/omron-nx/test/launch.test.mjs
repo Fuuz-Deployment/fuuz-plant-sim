@@ -1,10 +1,10 @@
-/* src/launch.mjs: several controllers in one process, each with its own env overrides and state file. */
+/* src/launch.ts: several controllers in one process, each with its own env overrides and state file. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { instanceEnvs, launch } from '../src/launch.mjs';
+import { instanceEnvs, launch } from '../src/launch.ts';
 
 test('INSTANCES splits the environment per controller', () => {
   const list = instanceEnvs({ INSTANCES: 'nx102,cp2e', STATE_FILE: path.join('d', 'config.json'), UI_PORT: '7045', SEED: '1',
