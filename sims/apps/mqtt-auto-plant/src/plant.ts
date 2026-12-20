@@ -1,5 +1,5 @@
 /*
- * plant.mjs — the vehicle assembly plant: press shop, body-in-white, paint, general assembly,
+ * plant.ts — the vehicle assembly plant: press shop, body-in-white, paint, general assembly,
  * end-of-line test, shift / plan and OEE, as one app-level runtime on top of sim-core.
  *
  * Like opcua-food-plant's PackML runtime it lives beside the protocol layer and talks to it only
@@ -22,8 +22,10 @@
  *
  * Random equipment faults: exponential clocks with the MTBFs in settings.plant (simulated s).
  */
-import { tid, STATE, STATE_TEXT } from './layout.mjs';
-import { MODELS, TRIMS, COLORS, makeVin, pick } from './vin.mjs';
+import type { Rng, SettingsEvent, Simulator, StructureEvent, TagValue, ValueChange } from '@fuuz-sims/sdk';
+import { tid, STATE, STATE_TEXT } from './layout.ts';
+import type { State } from './layout.ts';
+import { MODELS, TRIMS, COLORS, makeVin, pick } from './vin.ts';
 
 export const DEFAULT_PLANT = {
   startTime: '',            /* ISO start of the plant clock; empty = wall clock when the sim starts */
@@ -35,13 +37,65 @@ export const DEFAULT_PLANT = {
   pressScrapRate: 0.008, paintDefectBase: 0.07, eolRepairS: { min: 1200, max: 5400 },
   weldDefectKa: 8.0, capLifeDresses: 40, tipDressWelds: 250, capChangeS: 45
 };
+/* settings.plant over these defaults (validateSettings checked it; numbers may arrive as numeric strings, as before) */
+export type PlantConfig = typeof DEFAULT_PLANT;
 
-const STATIONS = Array.from({ length: 30 }, (_, i) => (i < 10 ? 'T1' : i < 20 ? 'CH' : 'FN') + '-' + String(i + 1).padStart(2, '0'));
-const PAINT_STAGES = [['PT', 4], ['ED', 3], ['ED-OVEN', 6], ['SEAL', 3], ['BC', 3], ['CC', 3], ['TC-OVEN', 6], ['INSP', 2]];
-const PAINT_POS = PAINT_STAGES.flatMap(([s, n]) => Array(n).fill(s));
-const stageRange = s => { const a = PAINT_POS.indexOf(s); return [a, PAINT_POS.lastIndexOf(s)]; };
+type PressId = 'PL1' | 'PL2';
+interface Die { id: string; part: string; spm: number; ton: number; out: number; run: [number, number] }
+interface CellDef { dev: string; alarm: string; name: string; robots: number; welds: number; sp: number }
+interface Film { ed: number; pr?: number; bc?: number; cc?: number }
+interface Tests {
+  align: { pass: boolean; toe: number; camber: number; thrust: number };
+  roll: { pass: boolean; speed: number };
+  brake: { pass: boolean; bf: number; br: number; imb: number };
+  water: { pass: boolean };
+}
+type StandKey = keyof Tests;
+interface Stand<R> { vin?: string; result?: R; tested?: number; failed?: number }
+/* a body, from the BIW underbody cell to shipping */
+interface Vehicle {
+  bodyId: string; vin: string; model: string; modelName: string; trim: string; color: string; colorCode: string;
+  weldDefect: boolean; painted: boolean; film: Film | null;
+  pen?: number; paintOk?: boolean; tests?: Tests;
+}
+type PaintedVehicle = Vehicle & { film: Required<Film>; paintOk: boolean };
+interface Press {
+  dev: PressId; n: number; dies: Die[]; dieIx: number; state: State; strokeAcc: number; strokes: number;
+  good: number; scrap: number; runCount: number; runQty: number; runId: string; tonnage: number; spm: number; faultLeft: number; faultReason: string;
+  dcLeft: number; dcElapsed: number; lastDcMin: number; firstHits: number; nextFault: number; oee: Oee;
+}
+interface Cell extends CellDef {
+  faultLeft: number; capLeft: number; faultText: string; nextFault: number; weldTotal: number; dressAcc: number;
+  tipDress: number; life: number; capChanges: number; robotFaults: number; current: number; weldTime: number; doneBody: number;
+}
+interface Body { pos: Array<Vehicle | null>; phase: number; cycle: number; state: State; completed: number; defects: number; store: Vehicle[]; oee: Oee; bph: Rate; wph: Rate }
+interface Paint {
+  pos: Array<Vehicle | null>; phase: number; state: State; faultLeft: number; nextFault: number; painted: number; firstOk: number; repairs: number;
+  pbs: Vehicle[]; ftt: Oee; last: PaintedVehicle | null;
+}
+interface Ga {
+  pos: Array<Vehicle | null>; phase: number; state: State; faultLeft: number; nextFault: number; completed: number; lastOff: Vehicle | null;
+  starvedS: number; stopS: number; oee: Oee; jph: Rate;
+}
+/* the latest andon (seeded mid-shift, or a real pull) */
+interface AndonLatest { station: string; ix: number; reason: string; pulledAt: number; clearedAt?: number; vin: string; state: 'ACTIVE' | 'ACKNOWLEDGED' | 'CLEARED' }
+interface AndonPull extends AndonLatest { ackAt: number; clearAt: number }
+interface Andon { active: AndonPull[]; latest: AndonLatest | null; pulls: number; nextPull: number; stopActive: boolean }
+interface Eol {
+  pos: Array<Vehicle | null>; queue: Vehicle[]; phase: number; tested: number; passed: number; failed: number; shipped: number;
+  repair: Array<{ v: Vehicle; readyAt: number }>; ftt: Oee; stands: { [K in StandKey]: Stand<Tests[K]> };
+}
+interface Shift {
+  serial: number; letter: string; inShift: number; shiftLen: number; breakNow: boolean; productiveElapsed: number; productiveTotal: number;
+  ms: number; nextBreak: [number, number] | undefined; start: string;
+}
 
-const DIES = {
+const STATIONS: string[] = Array.from({ length: 30 }, (_, i) => (i < 10 ? 'T1' : i < 20 ? 'CH' : 'FN') + '-' + String(i + 1).padStart(2, '0'));
+const PAINT_STAGES: Array<[string, number]> = [['PT', 4], ['ED', 3], ['ED-OVEN', 6], ['SEAL', 3], ['BC', 3], ['CC', 3], ['TC-OVEN', 6], ['INSP', 2]];
+const PAINT_POS = PAINT_STAGES.flatMap(([s, n]) => new Array<string>(n).fill(s));
+const stageRange = (s: string): [number, number] => { const a = PAINT_POS.indexOf(s); return [a, PAINT_POS.lastIndexOf(s)]; };
+
+const DIES: Record<PressId, Die[]> = {
   PL1: [
     { id: 'DIE-1101', part: 'Body side outer LH', spm: 12, ton: 2150, out: 1, run: [700, 1100] },
     { id: 'DIE-1102', part: 'Body side outer RH', spm: 12, ton: 2150, out: 1, run: [700, 1100] },
@@ -57,9 +111,9 @@ const DIES = {
     { id: 'DIE-2410', part: 'Front floor pan', spm: 14, ton: 2300, out: 1, run: [900, 1300] }
   ]
 };
-const PRESS = { PL1: { capacity: 2500, smedMin: 8 }, PL2: { capacity: 2500, smedMin: 4.5 } };
+const PRESS: Record<PressId, { capacity: number; smedMin: number }> = { PL1: { capacity: 2500, smedMin: 8 }, PL2: { capacity: 2500, smedMin: 4.5 } };
 const PRESS_FAULTS = ['Double blank detected', 'Transfer feeder fault', 'Die protection sensor tripped', 'Part misfeed at station 2', 'Hydraulic overload protection'];
-const CELLS = [
+const CELLS: CellDef[] = [
   { dev: 'BIW-UB', alarm: 'BIW_UB_FAULT', name: 'Underbody', robots: 8, welds: 1350, sp: 9.5 },
   { dev: 'BIW-FR', alarm: 'BIW_FR_FAULT', name: 'Framing', robots: 12, welds: 1800, sp: 10.2 },
   { dev: 'BIW-RS', alarm: 'BIW_RS_FAULT', name: 'Respot', robots: 10, welds: 1450, sp: 9.8 }
@@ -70,77 +124,109 @@ export const ANDON_REASONS = [
   { reason: 'Help needed', share: 0.15 }, { reason: 'Safety', share: 0.05 }, { reason: 'Vehicle damage', share: 0.05 }
 ];
 
-const r1 = x => Math.round(x * 10) / 10;
-const r2 = x => Math.round(x * 100) / 100;
-const r3 = x => Math.round(x * 1000) / 1000;
-const pct = (a, b) => (b > 0 ? Math.max(0, Math.min(100, (100 * a) / b)) : 0);
-const num = (v, d) => (Number.isFinite(+v) && v !== '' && v !== null && v !== undefined ? +v : d);
+const dieOf = (p: Press): Die => p.dies[p.dieIx] as Die;
+const r1 = (x: number): number => Math.round(x * 10) / 10;
+const r2 = (x: number): number => Math.round(x * 100) / 100;
+const r3 = (x: number): number => Math.round(x * 1000) / 1000;
+const pct = (a: number, b: number): number => (b > 0 ? Math.max(0, Math.min(100, (100 * a) / b)) : 0);
+/* a tag value as a number, d when it is empty or not numeric */
+const num = (v: unknown, d: number): number => (Number.isFinite(+(v as number)) && v !== '' && v !== null && v !== undefined ? +(v as number) : d);
 
 /* Exponentially weighted OEE accumulators (time constant tau s), seeded with a typical prior so the
  * numbers are sensible from the first second. */
 class Oee {
-  constructor(tau, { a = 0.9, p = 0.93, q = 0.96, n = 60 } = {}) {
+  tau: number; planned: number; run: number; ideal: number; total: number; good: number;
+  constructor(tau: number, { a = 0.9, p = 0.93, q = 0.96, n = 60 } = {}) {
     this.tau = tau;
     this.planned = tau; this.run = a * tau; this.ideal = p * this.run;
     this.total = n; this.good = q * n;
   }
-  time(dt, planned, running) {
+  time(dt: number, planned: boolean, running: boolean): void {
     const k = Math.exp(-dt / this.tau);
     this.planned *= k; this.run *= k; this.ideal *= k; this.total *= k; this.good *= k;
     if (planned) { this.planned += dt; }
     if (planned && running) { this.run += dt; }
   }
-  count(idealS, n, good) { this.ideal += idealS * n; this.total += n; this.good += good; }
-  get a() { return this.planned > 0 ? Math.min(1, this.run / this.planned) : 0; }
-  get p() { return this.run > 0 ? Math.min(1, this.ideal / this.run) : 0; }
-  get q() { return this.total > 0 ? this.good / this.total : 0; }
-  get oee() { return this.a * this.p * this.q; }
+  count(idealS: number, n: number, good: number): void { this.ideal += idealS * n; this.total += n; this.good += good; }
+  get a(): number { return this.planned > 0 ? Math.min(1, this.run / this.planned) : 0; }
+  get p(): number { return this.run > 0 ? Math.min(1, this.ideal / this.run) : 0; }
+  get q(): number { return this.total > 0 ? this.good / this.total : 0; }
+  get oee(): number { return this.a * this.p * this.q; }
 }
 
 /* Event rate in events/hour, exponentially weighted (tau s), seeded at `perHour`. */
 class Rate {
-  constructor(tau, perHour) { this.tau = tau; this.acc = (perHour * tau) / 3600; }
-  time(dt) { this.acc *= Math.exp(-dt / this.tau); }
-  add(n = 1) { this.acc += n; }
-  get perHour() { return (this.acc / this.tau) * 3600; }
+  tau: number; acc: number;
+  constructor(tau: number, perHour: number) { this.tau = tau; this.acc = (perHour * tau) / 3600; }
+  time(dt: number): void { this.acc *= Math.exp(-dt / this.tau); }
+  add(n = 1): void { this.acc += n; }
+  get perHour(): number { return (this.acc / this.tau) * 3600; }
 }
 
 export class PlantRuntime {
-  constructor(sim) {
+  sim: Simulator;
+  rng: Rng;
+  timer: NodeJS.Timeout | null;
+  _last: Map<string, unknown>;
+  onValues: (batch: ValueChange[]) => void;
+  onReload: (e: StructureEvent) => void;
+  onSettings: (e: SettingsEvent) => void;
+  /* set by reset() */
+  lastSim!: number;
+  epoch!: number;
+  now!: number;
+  serial!: number;
+  bodySeq!: number;
+  runSeq!: number;
+  shiftKey!: number | null;
+  shift!: Shift;
+  press!: Press[];
+  pressOee!: Oee;
+  cells!: Cell[];
+  body!: Body;
+  paint!: Paint;
+  ga!: Ga;
+  andon!: Andon;
+  eol!: Eol;
+  paintStopLeft!: number;
+
+  constructor(sim: Simulator) {
     this.sim = sim;
     this.rng = sim.rng.fork('plant');
     this.timer = null;
     this._last = new Map();
     this.onValues = batch => { for (const v of batch) { if (v.source !== 'model') { this.control(v.id, v.value); } } };
     this.onReload = e => { if (e.op === 'reload') { this.reset(); } };
-    this.onSettings = e => { if (JSON.stringify(e.settings?.plant) !== JSON.stringify(e.prev?.plant)) { this.reset(); } };
+    this.onSettings = e => { if (JSON.stringify(e.settings?.['plant']) !== JSON.stringify(e.prev?.['plant'])) { this.reset(); } };
     sim.on('values', this.onValues);
     sim.on('structure', this.onReload);
     sim.on('settings', this.onSettings);
     this.reset();
   }
 
-  get cfg() { return { ...DEFAULT_PLANT, ...(this.sim.cfg.settings?.plant || {}) }; }
+  get cfg(): PlantConfig { return { ...DEFAULT_PLANT, ...((this.sim.cfg.settings?.['plant'] as Partial<PlantConfig> | undefined) || {}) }; }
 
   /* ── plumbing ── */
-  id(dev, metric) { return tid(dev, metric); }
-  r(dev, metric, d = 0) { const v = this.sim.get(tid(dev, metric)); return v ? v.value : d; }
-  w(dev, metric, value) {
+  id(dev: string, metric: string): string { return tid(dev, metric); }
+  r(dev: string, metric: string, d: unknown = 0): unknown { const v = this.sim.get(tid(dev, metric)); return v ? v.value : d; }
+  /* a process tag the core generates (numeric) */
+  rn(dev: string, metric: string, d: number): number { return this.r(dev, metric, d) as number; }
+  w(dev: string, metric: string, value: unknown): void {
     const id = tid(dev, metric);
     if (!this.sim.tag(id)) { return; }
     if (Object.is(this._last.get(id), value)) { return; }
     this._last.set(id, value);
     try { this.sim.write(id, value, 'model'); } catch { /* tag removed or retyped */ }
   }
-  exp(mean) { return this.rng.exp(Math.max(1, mean)); }
-  uni(a, b) { return this.rng.uniform(a, b); }
-  gauss(m, s) { return m + s * this.rng.normal(); }
-  raise(id, text) { try { this.sim.raiseAlarm(id, text ? { text } : undefined); } catch { /* not in the catalog */ } }
-  clearAlarm(id) { try { this.sim.clearAlarm(id); } catch { /* ignore */ } }
-  isoAt(simS) { return new Date(this.epoch + simS * 1000).toISOString(); }
+  exp(mean: number): number { return this.rng.exp(Math.max(1, mean)); }
+  uni(a: number, b: number): number { return this.rng.uniform(a, b); }
+  gauss(m: number, s: number): number { return m + s * this.rng.normal(); }
+  raise(id: string, text?: string): void { try { this.sim.raiseAlarm(id, text ? { text } : undefined); } catch { /* not in the catalog */ } }
+  clearAlarm(id: string): void { try { this.sim.clearAlarm(id); } catch { /* ignore */ } }
+  isoAt(simS: number): string { return new Date(this.epoch + simS * 1000).toISOString(); }
 
   /* ── state ── */
-  reset() {
+  reset(): void {
     const c = this.cfg;
     this.lastSim = this.sim.simT;
     this.epoch = (c.startTime && Date.parse(c.startTime)) || Date.now();
@@ -151,8 +237,8 @@ export class PlantRuntime {
     this.runSeq = 1;
     this.shiftKey = null;
 
-    this.press = Object.keys(DIES).map((dev, i) => {
-      const p = { dev, n: i + 1, dies: DIES[dev], dieIx: Math.floor(this.rng.next() * DIES[dev].length), state: STATE.RUNNING, strokeAcc: 0, strokes: 1000000 + Math.floor(this.rng.next() * 900000),
+    this.press = (Object.keys(DIES) as PressId[]).map((dev, i) => {
+      const p: Press = { dev, n: i + 1, dies: DIES[dev], dieIx: Math.floor(this.rng.next() * DIES[dev].length), state: STATE.RUNNING, strokeAcc: 0, strokes: 1000000 + Math.floor(this.rng.next() * 900000),
         good: 0, scrap: 0, runCount: 0, runQty: 0, runId: '', tonnage: 0, spm: 0, faultLeft: 0, faultReason: '', dcLeft: 0, dcElapsed: 0, lastDcMin: r1(PRESS[dev].smedMin * this.uni(0.85, 1.2)),
         firstHits: 0, nextFault: this.exp(c.pressMtbfS), oee: new Oee(3600, { a: 0.85, p: 0.88, q: 0.99, n: 700 }) };
       this.newRun(p, true);
@@ -184,9 +270,9 @@ export class PlantRuntime {
     this.publish();
   }
 
-  newRun(p, initial = false) {
+  newRun(p: Press, initial = false): void {
     if (!initial) { p.dieIx = (p.dieIx + 1) % p.dies.length; }
-    const die = p.dies[p.dieIx];
+    const die = dieOf(p);
     p.runQty = Math.round(this.uni(die.run[0], die.run[1]) / 10) * 10;
     p.runCount = initial ? Math.floor(p.runQty * this.uni(0.1, 0.8)) : 0;
     p.runId = `${p.dev}-${this.isoAt(this.now).slice(0, 10).replace(/-/g, '')}-${String(this.runSeq++).padStart(3, '0')}`;
@@ -194,7 +280,7 @@ export class PlantRuntime {
     p.tonnage = die.ton;
   }
 
-  newBody(painted = false) {
+  newBody(painted = false): Vehicle {
     const model = pick(MODELS, this.rng.next());
     const trim = pick(TRIMS, this.rng.next());
     const color = pick(COLORS, this.rng.next());
@@ -204,7 +290,7 @@ export class PlantRuntime {
   }
 
   /* ── plant clock and shifts ── */
-  clock() {
+  clock(): void {
     const c = this.cfg;
     const ms = this.epoch + this.now * 1000;
     const localS = ms / 1000 + c.utcOffsetH * 3600;
@@ -212,12 +298,12 @@ export class PlantRuntime {
     const rel = localS - c.firstShiftStartH * 3600;
     const serial = Math.floor(rel / shiftLen);
     const inShift = rel - serial * shiftLen;
-    const breaks = c.breaks ? [[7200, 600], [14400, 1800], [21600, 600]].filter(([a]) => a < shiftLen) : [];
+    const breaks: Array<[number, number]> = c.breaks ? ([[7200, 600], [14400, 1800], [21600, 600]] as Array<[number, number]>).filter(([a]) => a < shiftLen) : [];
     const breakNow = breaks.find(([a, d]) => inShift >= a && inShift < a + d);
     const breakDone = breaks.reduce((s, [a, d]) => s + Math.max(0, Math.min(d, inShift - a)), 0);
     const productiveTotal = shiftLen - breaks.reduce((s, [, d]) => s + d, 0);
     const perDay = Math.max(1, Math.round(24 / c.shiftHours));
-    const letter = 'ABCDEFGH'[((serial % perDay) + perDay) % perDay];
+    const letter = 'ABCDEFGH'[((serial % perDay) + perDay) % perDay] as string;
     const nextBreak = breaks.find(([a]) => a > inShift);
     this.shift = { serial, letter, inShift, shiftLen, breakNow: !!breakNow, productiveElapsed: inShift - breakDone, productiveTotal, ms, nextBreak,
       start: new Date((serial * shiftLen + c.firstShiftStartH * 3600 - c.utcOffsetH * 3600) * 1000).toISOString() };
@@ -225,10 +311,10 @@ export class PlantRuntime {
     this.shiftKey = serial;
   }
 
-  takt() { return Math.max(30, num(this.r('GA-LINE', 'TaktTime', 60), 60)); }
-  planToDate() { return Math.floor(this.shift.productiveElapsed / this.takt()); }
+  takt(): number { return Math.max(30, num(this.r('GA-LINE', 'TaktTime', 60), 60)); }
+  planToDate(): number { return Math.floor(this.shift.productiveElapsed / this.takt()); }
 
-  newShift() {
+  newShift(): void {
     for (const p of this.press) { p.good = 0; p.scrap = 0; }
     this.body.completed = 0; this.body.defects = 0;
     Object.assign(this.paint, { painted: 0, firstOk: 0, repairs: 0 });
@@ -240,17 +326,17 @@ export class PlantRuntime {
   }
 
   /* Joined mid-shift: seed the shift counters as if the shift had run normally so far. */
-  seedShift() {
+  seedShift(): void {
     const f = this.shift.productiveElapsed / 3600;
     const plan = this.planToDate();
-    for (const p of this.press) { const die = p.dies[p.dieIx]; p.good = Math.floor(f * die.spm * 60 * 0.8 * die.out); p.scrap = Math.floor(p.good * 0.008); }
+    for (const p of this.press) { const die = dieOf(p); p.good = Math.floor(f * die.spm * 60 * 0.8 * die.out); p.scrap = Math.floor(p.good * 0.008); }
     this.body.completed = Math.floor(plan * 1.02); this.body.defects = Math.floor(this.body.completed * 0.004);
     this.paint.painted = Math.floor(plan * 0.99); this.paint.firstOk = Math.floor(this.paint.painted * 0.9); this.paint.repairs = this.paint.painted - this.paint.firstOk;
     this.ga.completed = Math.floor(plan * 0.95); this.ga.stopS = Math.floor(f * 240); this.ga.starvedS = 0;
     this.andon.pulls = Math.floor(f * 8);
     if (this.andon.pulls) {
       const ix = Math.floor(this.rng.next() * STATIONS.length), dur = Math.round(this.uni(15, 90));
-      this.andon.latest = { station: STATIONS[ix], ix, reason: pick(ANDON_REASONS, this.rng.next()).reason, pulledAt: this.now - dur - this.uni(60, 600), clearedAt: 0, vin: this.ga.pos[ix]?.vin || '', state: 'CLEARED' };
+      this.andon.latest = { station: STATIONS[ix] as string, ix, reason: pick(ANDON_REASONS, this.rng.next()).reason, pulledAt: this.now - dur - this.uni(60, 600), clearedAt: 0, vin: this.ga.pos[ix]?.vin || '', state: 'CLEARED' };
       this.andon.latest.clearedAt = this.andon.latest.pulledAt + dur;
     }
     this.eol.tested = Math.max(0, this.ga.completed - 2); this.eol.passed = Math.floor(this.eol.tested * 0.94); this.eol.failed = this.eol.tested - this.eol.passed; this.eol.shipped = Math.max(0, this.eol.tested - 6);
@@ -258,9 +344,9 @@ export class PlantRuntime {
   }
 
   /* ── controls (scenarios, tests) ── */
-  control(id, value) {
+  control(id: string, value: unknown): void {
     const t = this.sim.tag(id);
-    const k = t?.address?.plantControl;
+    const k = t?.address?.['plantControl'];
     if (!k) { return; }
     const v = num(value, 0);
     const reset = () => setImmediate(() => { try { this.sim.write(id, typeof value === 'string' ? '' : 0, 'model'); } catch { /* gone */ } });
@@ -274,16 +360,16 @@ export class PlantRuntime {
     }
   }
 
-  controlValue(k, d) { const t = this.sim.tags().find(x => x.address?.plantControl === k); return t ? this.sim.get(t.id).value : d; }
+  controlValue(k: string, d: unknown): unknown { const t = this.sim.tags().find(x => x.address?.['plantControl'] === k); return t ? (this.sim.get(t.id) as TagValue).value : d; }
 
   /* ── loop ── */
-  start() { this.lastSim = this.sim.simT; this.timer = setInterval(() => this.tick(), 250); return this; }
-  stop() {
-    clearInterval(this.timer); this.timer = null;
+  start(): this { this.lastSim = this.sim.simT; this.timer = setInterval(() => this.tick(), 250); return this; }
+  stop(): void {
+    clearInterval(this.timer ?? undefined); this.timer = null;
     this.sim.off('values', this.onValues); this.sim.off('structure', this.onReload); this.sim.off('settings', this.onSettings);
   }
 
-  tick() {
+  tick(): void {
     let dt = this.sim.simT - this.lastSim;
     this.lastSim = this.sim.simT;
     if (!this.sim.isRunning() || dt <= 0) { return; }
@@ -294,7 +380,7 @@ export class PlantRuntime {
     this.publish();
   }
 
-  step(dt) {
+  step(dt: number): void {
     this.now += dt;
     this.clock();
     const brk = this.shift.breakNow;
@@ -307,24 +393,24 @@ export class PlantRuntime {
   }
 
   /* ── press shop ── */
-  startDieChange(p) {
+  startDieChange(p: Press): void {
     const smed = PRESS[p.dev].smedMin * 60;
     p.dcLeft = Math.max(120, smed * Math.exp(0.25 * this.rng.normal()));
     p.dcElapsed = 0;
     p.state = STATE.CHANGEOVER;
-    this.sim.log.add({ dir: 'info', summary: `plant: ${p.dev} die change from ${p.dies[p.dieIx].id}` });
+    this.sim.log.add({ dir: 'info', summary: `plant: ${p.dev} die change from ${dieOf(p).id}` });
   }
 
-  pressFault(p) {
+  pressFault(p: Press): void {
     p.faultLeft = this.uni(120, 600);
-    p.faultReason = PRESS_FAULTS[Math.floor(this.rng.next() * PRESS_FAULTS.length)];
+    p.faultReason = PRESS_FAULTS[Math.floor(this.rng.next() * PRESS_FAULTS.length)] as string;
     p.state = STATE.FAULT;
     this.raise(p.dev + '_FAULT', `Press line ${p.n}: ${p.faultReason}`);
   }
 
-  stepPress(p, dt, brk) {
+  stepPress(p: Press, dt: number, brk: boolean): void {
     const c = this.cfg;
-    const die = p.dies[p.dieIx];
+    const die = dieOf(p);
     let running = false;
     if (p.faultLeft > 0) {
       p.faultLeft -= dt; p.state = STATE.FAULT;
@@ -360,7 +446,7 @@ export class PlantRuntime {
   }
 
   /* ── body-in-white ── */
-  robotFault(cell) {
+  robotFault(cell: Cell): void {
     cell.faultLeft = this.uni(120, 480);
     cell.robotFaults++;
     const robot = 'R' + String(1 + Math.floor(this.rng.next() * cell.robots)).padStart(2, '0');
@@ -368,7 +454,7 @@ export class PlantRuntime {
     this.raise(cell.alarm, cell.faultText);
   }
 
-  stepBody(dt, brk) {
+  stepBody(dt: number, brk: boolean): void {
     const c = this.cfg;
     const b = this.body;
     for (const cell of this.cells) {
@@ -388,7 +474,7 @@ export class PlantRuntime {
       b.phase += dt;
       const weldWindow = b.cycle * 0.8;
       for (let i = 0; i < this.cells.length; i++) {
-        const cell = this.cells[i];
+        const cell = this.cells[i] as Cell;
         const body = b.pos[i];
         cell.nextFault -= dt;
         if (cell.nextFault <= 0) { this.robotFault(cell); continue; }
@@ -422,7 +508,7 @@ export class PlantRuntime {
             if (out.weldDefect) { b.defects++; }
             b.oee.count(c.bodyIdealCycleS, 1, out.weldDefect ? 0 : 1);
           }
-          b.pos = [this.newBody(), b.pos[0], b.pos[1]];
+          b.pos = [this.newBody(), b.pos[0] ?? null, b.pos[1] ?? null];
           for (const cell of this.cells) { cell.doneBody = 0; }
           b.phase = 0;
           b.cycle = c.bodyCycleS * (1 + Math.abs(0.03 * this.rng.normal()));
@@ -434,7 +520,7 @@ export class PlantRuntime {
   }
 
   /* ── paint ── */
-  stepPaint(dt) {
+  stepPaint(dt: number): void {
     const c = this.cfg;
     const p = this.paint;
     let running = false;
@@ -453,8 +539,8 @@ export class PlantRuntime {
       p.phase += dt;
       /* process conditions seen by the bodies in each stage */
       const cond = {
-        ED: this.r('ED', 'Voltage', 300), EDOVEN: this.r('ED-OVEN', 'Temperature', 180), TCOVEN: this.r('TC-OVEN', 'Temperature', 140),
-        BCT: this.r('BOOTH-BC', 'Temperature', 23), BCH: this.r('BOOTH-BC', 'Humidity', 62), CCT: this.r('BOOTH-CC', 'Temperature', 23), CCH: this.r('BOOTH-CC', 'Humidity', 62)
+        ED: this.rn('ED', 'Voltage', 300), EDOVEN: this.rn('ED-OVEN', 'Temperature', 180), TCOVEN: this.rn('TC-OVEN', 'Temperature', 140),
+        BCT: this.rn('BOOTH-BC', 'Temperature', 23), BCH: this.rn('BOOTH-BC', 'Humidity', 62), CCT: this.rn('BOOTH-CC', 'Temperature', 23), CCH: this.rn('BOOTH-CC', 'Humidity', 62)
       };
       if (p.phase >= c.paintCycleS) {
         const out = p.pos[p.pos.length - 1];
@@ -464,7 +550,7 @@ export class PlantRuntime {
           p.pos = [next, ...p.pos.slice(0, -1)];
           p.phase = 0;
           /* record what each body went through as it enters a stage */
-          const enter = (stage, fn) => { const [a] = stageRange(stage); const bd = p.pos[a]; if (bd) { fn(bd); } };
+          const enter = (stage: string, fn: (bd: Vehicle) => void) => { const [a] = stageRange(stage); const bd = p.pos[a]; if (bd) { fn(bd); } };
           enter('ED', bd => { bd.film = { ed: Math.max(10, this.gauss(20 * (cond.ED / 300), 1)) }; bd.pen = 0; });
           enter('ED-OVEN', bd => { if (cond.EDOVEN < 170) { bd.pen = (bd.pen || 0) + 0.3; } });
           enter('BC', bd => { bd.pen = (bd.pen || 0) + this.boothPenalty(cond.BCT, cond.BCH); if (bd.film) { bd.film.bc = Math.max(5, this.gauss(15, 1.5)); bd.film.pr = Math.max(15, this.gauss(30, 2)); } });
@@ -476,13 +562,13 @@ export class PlantRuntime {
     p.ftt.time(dt, true, running);
   }
 
-  boothPenalty(t, rh) {
+  boothPenalty(t: number, rh: number): number {
     const tOut = Math.max(0, 22 - t, t - 24);
     const hOut = Math.max(0, 55 - rh, rh - 70);
     return 0.08 * tOut + 0.04 * hOut;
   }
 
-  finishPaint(bd) {
+  finishPaint(bd: Vehicle): void {
     const c = this.cfg;
     const p = this.paint;
     const prob = Math.min(0.95, c.paintDefectBase + (bd.pen || 0));
@@ -494,17 +580,18 @@ export class PlantRuntime {
     bd.film = { ed: f.ed ?? 20, pr: f.pr ?? 30, bc: f.bc ?? 15, cc: f.cc ?? 45 };
     bd.painted = true;
     bd.paintOk = ok;
-    p.last = bd;
+    p.last = bd as PaintedVehicle;
   }
 
   /* ── general assembly + andon ── */
-  pullAndon(stationIx, reason, manual = false) {
+  pullAndon(stationIx: number, reason: string | null = null, manual = false): void {
     const a = this.andon;
     const holdS = manual ? num(this.controlValue('AndonHoldS', 0), 0) : 0;
-    const rsn = reason || (manual && this.controlValue('AndonReason', '')) || pick(ANDON_REASONS, this.rng.next()).reason;
+    /* the AndonReason control is a string tag */
+    const rsn = reason || (manual && this.controlValue('AndonReason', '') as string) || pick(ANDON_REASONS, this.rng.next()).reason;
     const r = this.rng.next();
     const resolve = holdS > 0 ? holdS : r < 0.6 ? this.uni(10, 40) : r < 0.9 ? this.uni(40, 120) : this.uni(120, 420);
-    const pull = { station: STATIONS[stationIx], ix: stationIx, reason: rsn, pulledAt: this.now, ackAt: this.now + Math.min(resolve * 0.6, this.uni(5, 25)), clearAt: this.now + resolve,
+    const pull: AndonPull = { station: STATIONS[stationIx] as string, ix: stationIx, reason: rsn, pulledAt: this.now, ackAt: this.now + Math.min(resolve * 0.6, this.uni(5, 25)), clearAt: this.now + resolve,
       vin: this.ga.pos[stationIx]?.vin || '', state: 'ACTIVE' };
     a.active.push(pull);
     a.latest = pull;
@@ -512,7 +599,7 @@ export class PlantRuntime {
     this.sim.log.add({ dir: 'info', summary: `plant: andon pulled at ${pull.station}: ${rsn}` });
   }
 
-  stepAndon(dt, brk) {
+  stepAndon(dt: number, brk: boolean): void {
     const a = this.andon;
     if (!brk && this.ga.state !== STATE.FAULT) {
       a.nextPull -= dt;
@@ -525,7 +612,7 @@ export class PlantRuntime {
     a.active = a.active.filter(p => p.state !== 'CLEARED');
   }
 
-  stepGa(dt, brk) {
+  stepGa(dt: number, brk: boolean): void {
     const c = this.cfg;
     const g = this.ga;
     const a = this.andon;
@@ -555,14 +642,14 @@ export class PlantRuntime {
         g.phase = 0;
       } else if (g.phase >= takt) { g.phase = takt; }
     }
-    if (a.stopActive) { this.raise('GA_ANDON_STOP', `GA line stopped by andon at ${a.active[0].station}: ${a.active[0].reason}`); } else { this.clearAlarm('GA_ANDON_STOP'); }
+    if (a.stopActive) { const first = a.active[0] as AndonPull; this.raise('GA_ANDON_STOP', `GA line stopped by andon at ${first.station}: ${first.reason}`); } else { this.clearAlarm('GA_ANDON_STOP'); }
     if (g.state === STATE.STARVED) { this.raise('GA_STARVED', 'GA line starved: painted body store empty'); } else { this.clearAlarm('GA_STARVED'); }
     g.oee.time(dt, !brk, running);
     g.jph.time(dt);
   }
 
   /* ── end of line ── */
-  testVehicle(v) {
+  testVehicle(v: Vehicle): Tests {
     const leak = Math.max(0, Math.min(1, num(this.controlValue('EolLeakRate', 0.012), 0.012)));
     const toe = this.gauss(0.15, 0.035), camber = this.gauss(-0.6, 0.15), thrust = this.gauss(0, 0.06);
     const align = toe >= 0.05 && toe <= 0.25 && camber >= -1.0 && camber <= -0.2 && Math.abs(thrust) <= 0.15;
@@ -574,7 +661,7 @@ export class PlantRuntime {
     return { align: { pass: align, toe, camber, thrust }, roll: { pass: roll, speed }, brake: { pass: brake, bf, br, imb }, water: { pass: water } };
   }
 
-  stepEol(dt) {
+  stepEol(dt: number): void {
     const c = this.cfg;
     const e = this.eol;
     if (e.pos.some(Boolean) || e.queue.length) { e.phase += dt; }
@@ -582,19 +669,20 @@ export class PlantRuntime {
       e.phase = 0;
       const out = e.pos[3];
       if (out) {
-        const ok = Object.values(out.tests).every(t => t.pass);
+        const ok = Object.values(out.tests as Tests).every(t => t.pass);
         e.tested++;
         if (ok) { e.passed++; e.shipped++; } else { e.failed++; e.repair.push({ v: out, readyAt: this.now + this.uni(c.eolRepairS.min, c.eolRepairS.max) }); }
         e.ftt.count(c.eolCycleS, 1, ok ? 1 : 0);
       }
       const next = e.queue.shift() || null;
       if (next) { next.tests = this.testVehicle(next); }
-      e.pos = [next, e.pos[0], e.pos[1], e.pos[2]];
-      const names = ['align', 'roll', 'brake', 'water'];
+      e.pos = [next, e.pos[0] ?? null, e.pos[1] ?? null, e.pos[2] ?? null];
+      const names = ['align', 'roll', 'brake', 'water'] as const;
       e.pos.forEach((v, i) => {
         if (!v) { return; }
-        const s = e.stands[names[i]];
-        if (s.vin !== v.vin) { s.vin = v.vin; s.result = v.tests[names[i]]; s.tested = (s.tested || 0) + 1; if (!s.result.pass) { s.failed = (s.failed || 0) + 1; } }
+        const k = names[i] as StandKey;
+        const s = e.stands[k] as Stand<{ pass: boolean }>;
+        if (s.vin !== v.vin) { s.vin = v.vin; s.result = (v.tests as Tests)[k]; s.tested = (s.tested || 0) + 1; if (!s.result.pass) { s.failed = (s.failed || 0) + 1; } }
       });
     }
     e.repair = e.repair.filter(r => { if (this.now >= r.readyAt) { e.shipped++; return false; } return true; });
@@ -602,15 +690,15 @@ export class PlantRuntime {
   }
 
   /* ── tags ── */
-  publish() {
-    const st = s => [s, STATE_TEXT[s]];
+  publish(): void {
+    const st = (s: State) => [s, STATE_TEXT[s]] as const;
     const sh = this.shift;
     const takt = this.takt();
     /* press */
     for (const p of this.press) {
-      const die = p.dies[p.dieIx];
+      const die = dieOf(p);
       const [s, t] = st(p.state);
-      const W = (m, v) => this.w(p.dev, m, v);
+      const W = (m: string, v: unknown) => this.w(p.dev, m, v);
       W('State', s); W('StateText', t); W('SPM', r1(p.spm)); W('RatedSPM', die.spm);
       W('Tonnage', p.state === STATE.RUNNING ? Math.round(p.tonnage) : 0); W('TonnageCapacity', PRESS[p.dev].capacity);
       W('TonnagePct', p.state === STATE.RUNNING ? r1(pct(p.tonnage, PRESS[p.dev].capacity)) : 0);
@@ -623,7 +711,7 @@ export class PlantRuntime {
     }
     /* body */
     for (const cell of this.cells) {
-      const W = (m, v) => this.w(cell.dev, m, v);
+      const W = (m: string, v: unknown) => this.w(cell.dev, m, v);
       const s = cell.faultLeft > 0 ? STATE.FAULT : cell.capLeft > 0 ? STATE.CHANGEOVER : this.body.state;
       W('State', s); W('StateText', STATE_TEXT[s]); W('BodyId', this.body.pos[this.cells.indexOf(cell)]?.bodyId || '');
       W('WeldCount', cell.weldTotal); W('WeldCurrent', r2(cell.current)); W('WeldTime', Math.round(cell.weldTime));
@@ -632,7 +720,7 @@ export class PlantRuntime {
     }
     const b = this.body;
     {
-      const W = (m, v) => this.w('BIW-LINE', m, v);
+      const W = (m: string, v: unknown) => this.w('BIW-LINE', m, v);
       const [s, t] = st(b.state);
       W('State', s); W('StateText', t); W('CycleTime', r1(b.cycle)); W('BodiesPerHour', r1(b.bph.perHour)); W('WeldsPerHour', Math.round(b.wph.perHour));
       W('BodiesCompleted', b.completed); W('WeldDefects', b.defects); W('BodyStore/Level', b.store.length); W('BodyStore/Capacity', this.cfg.bodyStoreCap);
@@ -640,15 +728,15 @@ export class PlantRuntime {
     }
     /* paint */
     const p = this.paint;
-    const at = stage => { const [a, z] = stageRange(stage); for (let i = a; i <= z; i++) { if (p.pos[i]) { return p.pos[i]; } } return null; };
-    const count = stage => { const [a, z] = stageRange(stage); let n = 0; for (let i = a; i <= z; i++) { if (p.pos[i]) { n++; } } return n; };
+    const at = (stage: string): Vehicle | null => { const [a, z] = stageRange(stage); for (let i = a; i <= z; i++) { if (p.pos[i]) { return p.pos[i] as Vehicle; } } return null; };
+    const count = (stage: string): number => { const [a, z] = stageRange(stage); let n = 0; for (let i = a; i <= z; i++) { if (p.pos[i]) { n++; } } return n; };
     this.w('PT', 'BodyId', at('PT')?.bodyId || '');
     this.w('ED', 'BodyId', at('ED')?.bodyId || ''); this.w('ED', 'FilmBuild', r1(at('ED')?.film?.ed ?? 0));
     this.w('ED-OVEN', 'BodiesInOven', count('ED-OVEN')); this.w('TC-OVEN', 'BodiesInOven', count('TC-OVEN'));
     this.w('BOOTH-BC', 'BodyId', at('BC')?.bodyId || ''); this.w('BOOTH-BC', 'Color', at('BC')?.color || ''); this.w('BOOTH-BC', 'FilmBuild', r1(at('BC')?.film?.bc ?? 0));
     this.w('BOOTH-CC', 'BodyId', at('CC')?.bodyId || ''); this.w('BOOTH-CC', 'FilmBuild', r1(at('CC')?.film?.cc ?? 0));
     {
-      const W = (m, v) => this.w('PAINT-LINE', m, v);
+      const W = (m: string, v: unknown) => this.w('PAINT-LINE', m, v);
       const [s, t] = st(p.state);
       W('State', s); W('StateText', t); W('BodiesPainted', p.painted); W('FirstTimeOK', p.firstOk); W('Repairs', p.repairs); W('FTT', r1(p.ftt.q * 100));
       W('PBS/Level', p.pbs.length); W('PBS/Capacity', this.cfg.pbsCap); W('BodiesOnLine', p.pos.filter(Boolean).length);
@@ -659,7 +747,7 @@ export class PlantRuntime {
     /* GA */
     const g = this.ga;
     {
-      const W = (m, v) => this.w('GA-LINE', m, v);
+      const W = (m: string, v: unknown) => this.w('GA-LINE', m, v);
       const [s, t] = st(g.state);
       const s1 = g.pos[0];
       W('State', s); W('StateText', t); W('JPH', r1(g.jph.perHour)); W('LineSpeed', g.state === STATE.RUNNING || g.state === STATE.STARVED ? r2((6.1 / takt) * 60) : 0);
@@ -669,7 +757,7 @@ export class PlantRuntime {
     }
     const a = this.andon;
     {
-      const W = (m, v) => this.w('ANDON', m, v);
+      const W = (m: string, v: unknown) => this.w('ANDON', m, v);
       const l = a.latest;
       W('ActiveCount', a.active.length); W('LineStop', a.stopActive); W('PullsShift', a.pulls); W('LineStopMinutes', r1(g.stopS / 60));
       W('Latest/Station', l?.station || ''); W('Latest/Reason', l?.reason || ''); W('Latest/State', l?.state || ''); W('Latest/VIN', l?.vin || '');
@@ -677,8 +765,8 @@ export class PlantRuntime {
     }
     /* EOL */
     const e = this.eol;
-    const stand = (dev, k, extra) => {
-      const s = e.stands[k];
+    const stand = <K extends StandKey>(dev: string, k: K, extra: (r: Tests[K]) => void) => {
+      const s: Stand<Tests[K]> = e.stands[k];
       this.w(dev, 'VIN', s.vin || ''); this.w(dev, 'Result', s.result ? (s.result.pass ? 'PASS' : 'FAIL') : ''); this.w(dev, 'Tested', s.tested || 0); this.w(dev, 'Failed', s.failed || 0);
       if (s.result) { extra(s.result); }
     };
@@ -687,7 +775,7 @@ export class PlantRuntime {
     stand('EOL-BRAKE', 'brake', r => { this.w('EOL-BRAKE', 'ForceFront', r2(r.bf)); this.w('EOL-BRAKE', 'ForceRear', r2(r.br)); this.w('EOL-BRAKE', 'Imbalance', r1(r.imb)); });
     stand('EOL-WATER', 'water', r => { this.w('EOL-WATER', 'LeakDetected', !r.pass); });
     {
-      const W = (m, v) => this.w('EOL', m, v);
+      const W = (m: string, v: unknown) => this.w('EOL', m, v);
       W('FTT', r1(e.ftt.q * 100)); W('Tested', e.tested); W('PassedFirstTime', e.passed); W('Failed', e.failed); W('InRepair', e.repair.length); W('Shipped', e.shipped);
       W('Queue', e.queue.length);
     }
@@ -702,7 +790,7 @@ export class PlantRuntime {
     this.w('OEE', 'Plant/GoodCount', e.passed); this.w('OEE', 'Plant/ScrapCount', e.failed + p.repairs);
     /* shift */
     {
-      const W = (m, v) => this.w('SHIFT', m, v);
+      const W = (m: string, v: unknown) => this.w('SHIFT', m, v);
       const plan = Math.floor(sh.productiveTotal / takt), toDate = this.planToDate();
       W('ShiftId', sh.letter); W('ShiftStart', sh.start); W('Clock', new Date(sh.ms).toISOString()); W('Break', sh.breakNow);
       W('Plan', plan); W('PlanToDate', toDate); W('Actual', g.completed); W('Variance', g.completed - toDate); W('Attainment', r1(pct(g.completed, toDate)));
@@ -713,7 +801,7 @@ export class PlantRuntime {
     this.w('ALARMS', 'Latest/Severity', act[0] ? act[0].severity : 0);
   }
 
-  view() {
+  view(): { shift: Shift; gaState: string; bodyStore: number; pbs: number; andon: number } {
     return { shift: this.shift, gaState: STATE_TEXT[this.ga.state], bodyStore: this.body.store.length, pbs: this.paint.pbs.length, andon: this.andon.active.length };
   }
 }

@@ -8,20 +8,25 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
+import type { ApiMeta, SimContext, Simulator, StartSimOptions } from '@fuuz-sims/sdk';
 import { ENVELOPES } from '@plant-sim/mqtt-factory/src/server/index.mjs';
-import { startServer, validateAddress, validateSettings } from './server/index.mjs';
-import { PlantRuntime } from './plant.mjs';
-import { PLANT_CONTROLS } from './layout.mjs';
+import { startServer, validateAddress, validateSettings } from './server/index.ts';
+import type { AutoFactory } from './server/index.ts';
+import { decodeEnv } from './server/schemas.ts';
+import { PlantRuntime } from './plant.ts';
+import { PLANT_CONTROLS } from './layout.ts';
 
-const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-const BROKER = process.env.BROKER_URL || 'mqtt://localhost:1883';
+const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const BROKER = decodeEnv(process.env).brokerUrl;
 
-export const meta = {
+const str = (v: unknown): string => (typeof v === 'string' ? v : v ? String(v) : '');
+
+export const meta: ApiMeta = {
   addressFields: [
     { key: 'device', label: 'Device', type: 'text', placeholder: 'GA-LINE', hint: 'Sparkplug device_id; its UNS path is settings.devices[<device>].unsPath' },
     { key: 'metric', label: 'Metric', type: 'text', placeholder: 'Station1/VIN', hint: 'Sparkplug metric name / UNS topic below the device; / makes folders' },
     { key: 'onChange', label: 'Also publish on change', type: 'bool', hint: 'Publish at once when the value changes, not only every interval' },
-    { key: 'plantControl', label: 'Scenario control (instead of device)', type: 'select', options: PLANT_CONTROLS, mono: true, hint: 'Leave empty for a published metric' }
+    { key: 'plantControl', label: 'Scenario control (instead of device)', type: 'select', options: [...PLANT_CONTROLS], mono: true, hint: 'Leave empty for a published metric' }
   ],
   identityFields: [
     { key: 'vendor', label: 'Hardware make (NBIRTH)', type: 'text' },
@@ -43,19 +48,22 @@ export const meta = {
     { key: 'unsTimestamp', label: 'UNS timestamp', type: 'select', options: [{ value: 'ms', label: 'epoch ms' }, { value: 'iso', label: 'ISO 8601' }] },
     { key: 'reconnectDelayMs', label: 'Reconnect delay (ms)', type: 'number' }
   ],
-  endpoints: sim => {
+  endpoints: (sim: Simulator) => {
     const s = sim.cfg.settings || {};
     return [
-      { label: 'Broker', url: s.brokerUrl || BROKER },
+      { label: 'Broker', url: str(s['brokerUrl']) || BROKER },
       { label: 'Broker (host)', url: 'mqtt://localhost:1885' },
-      { label: 'UNS', url: `${s.unsPrefix || 'acme/spartanburg'}/#` },
-      { label: 'Sparkplug', url: `spBv1.0/${s.groupId || 'ACME-Spartanburg'}/#` }
+      { label: 'UNS', url: `${str(s['unsPrefix']) || 'acme/spartanburg'}/#` },
+      { label: 'Sparkplug', url: `spBv1.0/${str(s['groupId']) || 'ACME-Spartanburg'}/#` }
     ];
   },
   notes: 'A publisher, not a server: subscribe to the broker above. The plant model (cycle times, buffers, MTBFs, shifts) is under settings.plant in the JSON editor; GA takt, press speed override and weld current setpoints are writable tags (UNS <topic>/cmd or Sparkplug DCMD).'
 };
 
-export async function main(overrides = {}) {
+export type MainOverrides = Partial<StartSimOptions> & { brokerUrl?: string };
+export type MainContext = SimContext & { plant: PlantRuntime; server: AutoFactory };
+
+export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
   const ctx = await startSim({
     app: { id: 'mqtt-auto-plant', title: 'MQTT automotive plant simulator', protocol: 'MQTT', version: pkg.version },
     appDir: new URL('..', import.meta.url),
@@ -66,13 +74,13 @@ export async function main(overrides = {}) {
     ...overrides
   });
   const plant = new PlantRuntime(ctx.sim).start();
-  const server = await startServer(ctx.sim, { brokerUrl: overrides.brokerUrl });
+  const server = await startServer(ctx.sim, { brokerUrl: overrides.brokerUrl || BROKER });
   const shutdown = ctx.shutdown;
   return { ...ctx, plant, server, shutdown: async () => { plant.stop(); await server.stop(); await shutdown(); } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().then(ctx => {
-    for (const s of ['SIGINT', 'SIGTERM']) { process.prependListener(s, () => { ctx.plant.stop(); ctx.server.stop().catch(() => {}); }); }
-  }).catch(e => { console.error(e); process.exit(1); });
+    for (const s of ['SIGINT', 'SIGTERM'] as const) { process.prependListener(s, () => { ctx.plant.stop(); ctx.server.stop().catch(() => {}); }); }
+  }).catch((e: unknown) => { console.error(e); process.exit(1); });
 }

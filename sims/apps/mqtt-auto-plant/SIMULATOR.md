@@ -129,7 +129,7 @@ not reconnect MQTT): `startTime` (ISO; empty = now), `utcOffsetH` (−5), `first
 
 ## Run from source
 
-Node.js 22 or later, and an MQTT broker (the fuuz-sim app uses the shared one on `localhost:1883`). From the repo
+Node.js 22.18 or later, and an MQTT broker (the fuuz-sim app uses the shared one on `localhost:1883`). From the repo
 root:
 
 ```
@@ -139,6 +139,6 @@ PRESET=acme-spartanburg BROKER_URL=mqtt://localhost:1883 UI_PORT=7094 npm start
 npm run make-preset                        # regenerate the preset
 ```
 
-`npm start` runs `node src/main.mjs`. The environment it reads: `BROKER_URL` (default `mqtt://localhost:1883`; the
+`npm start` runs `node src/main.ts` (Node runs the TypeScript directly; `npm run typecheck` in `sims/` checks it). The environment it reads: `BROKER_URL` (default `mqtt://localhost:1883`; the
 Broker URL setting overrides it), plus the core's `PRESET`, `STATE_FILE`, `UI_PORT`, `DEVICE_NAME`, `SEED` and
 `TIME_FACTOR`. The fuuz-sim app starts it with the environment in [install/sim.json](install/sim.json).

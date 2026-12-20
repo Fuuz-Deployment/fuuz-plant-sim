@@ -7,9 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Simulator } from '@fuuz-sims/sdk';
-import { PlantRuntime } from '../src/plant.mjs';
-import { validateAddress, validateSettings } from '../src/server/index.mjs';
-import { validVin } from '../src/vin.mjs';
+import { PlantRuntime } from '../src/plant.ts';
+import { validateAddress, validateSettings } from '../src/server/index.ts';
+import { validVin } from '../src/vin.ts';
 
 const PRESET = JSON.parse(fs.readFileSync(new URL('../presets/acme-spartanburg.json', import.meta.url), 'utf8'));
 /* 08:30 local (EST) on a Monday: shift A, 1.5 h before the lunch break at 10:00 */

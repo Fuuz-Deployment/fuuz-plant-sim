@@ -53,7 +53,7 @@ standard; this app uses the same envelope as `mqtt-factory` (assumed common prac
 
 ## 3. Model
 
-`src/plant.mjs` runs the plant on simulated time (the core's `timeFactor`), in sub-steps of ≤ 1 s.
+`src/plant.ts` runs the plant on simulated time (the core's `timeFactor`), in sub-steps of ≤ 1 s.
 
 - **Press lines:** RUNNING → (run quantity reached) CHANGEOVER (SMED) → new die, new run id; FAULT on
   an MTBF clock (catalog alarm `PL<n>_FAULT` with the reason); BREAK. Strokes, panels (1–4 per stroke)

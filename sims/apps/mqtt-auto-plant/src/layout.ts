@@ -1,5 +1,5 @@
 /*
- * layout.mjs — the plant's devices, shared by the preset generator and the plant runtime.
+ * layout.ts — the plant's devices, shared by the preset generator and the plant runtime.
  *
  * Every device is one Sparkplug B device (device_id = id) under the edge node of its shop, and one
  * UNS device at <unsPrefix>/<area>/<path>. A metric of a device is one core tag with
@@ -7,7 +7,9 @@
  * = 'GA_LINE_Station1_VIN'.
  */
 
-export const DEVICES = [
+export interface PlantDevice { id: string; edge: string; area: string; path: string; name: string }
+
+export const DEVICES: PlantDevice[] = [
   { id: 'PL1', edge: 'Press-GW', area: 'press', path: 'press-line-1', name: 'Press line 1: 5-press tandem line, 2500 t head press' },
   { id: 'PL2', edge: 'Press-GW', area: 'press', path: 'press-line-2', name: 'Press line 2: servo transfer press, 2500 t' },
   { id: 'BIW-UB', edge: 'Body-GW', area: 'body', path: 'underbody', name: 'Underbody weld cell (8 robots)' },
@@ -33,11 +35,13 @@ export const DEVICES = [
   { id: 'ALARMS', edge: 'Plant-GW', area: 'plant', path: 'alarms', name: 'Plant alarm summary' }
 ];
 
-export const tid = (dev, metric) => dev.replace(/-/g, '_') + '_' + metric.replace(/[^A-Za-z0-9]+/g, '_');
+export const tid = (dev: string, metric: string): string => dev.replace(/-/g, '_') + '_' + metric.replace(/[^A-Za-z0-9]+/g, '_');
 
 /* Line / unit state codes, shared by every line (state code + text are both published). */
-export const STATE = { IDLE: 0, RUNNING: 1, STARVED: 2, BLOCKED: 3, FAULT: 4, ANDON: 5, CHANGEOVER: 6, BREAK: 7 };
-export const STATE_TEXT = ['IDLE', 'RUNNING', 'STARVED', 'BLOCKED', 'FAULT', 'ANDON STOP', 'CHANGEOVER', 'BREAK'];
+export const STATE = { IDLE: 0, RUNNING: 1, STARVED: 2, BLOCKED: 3, FAULT: 4, ANDON: 5, CHANGEOVER: 6, BREAK: 7 } as const;
+export type State = typeof STATE[keyof typeof STATE];
+export const STATE_TEXT = ['IDLE', 'RUNNING', 'STARVED', 'BLOCKED', 'FAULT', 'ANDON STOP', 'CHANGEOVER', 'BREAK'] as const satisfies Record<State, string>;
 
 /* Scenario / test controls: tags with address { plantControl } (not published on MQTT). */
-export const PLANT_CONTROLS = ['AndonPull', 'AndonReason', 'AndonHoldS', 'PressFault', 'PressDieChange', 'RobotFault', 'PaintStopS', 'EolLeakRate'];
+export const PLANT_CONTROLS = ['AndonPull', 'AndonReason', 'AndonHoldS', 'PressFault', 'PressDieChange', 'RobotFault', 'PaintStopS', 'EolLeakRate'] as const;
+export type PlantControl = typeof PLANT_CONTROLS[number];

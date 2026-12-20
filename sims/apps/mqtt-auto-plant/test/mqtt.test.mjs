@@ -13,7 +13,7 @@ import net from 'node:net';
 import mqtt from 'mqtt';
 import protobuf from 'protobufjs';
 import { Aedes } from 'aedes';
-import { main } from '../src/main.mjs';
+import { main } from '../src/main.ts';
 
 const INTERVAL = 1500;
 const PROTO = new URL('proto/sparkplug_b.proto', import.meta.resolve('@plant-sim/mqtt-factory/package.json')); // npm workspaces hoist it to sims/node_modules

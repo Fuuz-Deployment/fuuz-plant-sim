@@ -9,7 +9,7 @@
  * voltage …) are core random walks the runtime reads back, so faults on them change the product.
  */
 import fs from 'node:fs';
-import { DEVICES, tid } from '../src/layout.mjs';
+import { DEVICES, tid } from '../src/layout.ts';
 
 const tags = [];
 const M = (value = 0) => ({ type: 'manual', value });
