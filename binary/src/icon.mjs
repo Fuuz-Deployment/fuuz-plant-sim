@@ -1,12 +1,12 @@
 /*
- * icon.mjs: the Fuuz Kojo app icon, drawn in code (no image files in the repo), and the formats the
+ * icon.mjs: the Fuuz Kōjō app icon, drawn in code (no image files in the repo), and the formats the
  * shortcuts need: PNG (Linux, the dashboard's favicon), ICO (Windows) and ICNS (macOS).
  *
  * The picture, on the Fuuz charcoal rounded square (#2B2B2B to #101010):
  *
  *     [mark] Fuuz      the Fuuz logo and word mark, from fuuz-logo.svg
  *     -----------      a faint rule
- *         Kojo         drawn with the word mark's monoline strokes
+ *         Kōjō         drawn with the word mark's monoline strokes, a macron bar over each O
  *
  * At 32 px and below that is too small to read, so those sizes show the Fuuz mark alone (the
  * dashboard's favicon uses it too, png(64, { markOnly: true })).
@@ -73,8 +73,10 @@ function rectPolygon([x, y, w, h, r]) {
   return p;
 }
 
-/* ---- "Kojo", as centre lines stroked like the word mark (cap height 187, stroke 28, the units of the logo) ---- */
+/* ---- "Kōjō" (工場, factory), as centre lines stroked like the word mark (cap height 187, stroke 28, the units
+ *      of the logo); each O carries a macron, a bar of the same stroke above it, so it reads Kōjō, not Kojo ---- */
 const CAP = 187, STROKE = 28, H = STROKE / 2, GAP = 46;
+const MACRON_GAP = 34, MACRON_TOP = -(MACRON_GAP + STROKE); /* the bar's lower edge sits MACRON_GAP above the O */
 function arc(cx, cy, r, a0, a1) { const p = []; for (let k = 0; k <= 12; k++) { const a = (a0 + (a1 - a0) * k / 12) * Math.PI / 180; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return p; }
 function ring(x0, w, r) { /* a rounded rectangle, the same width and corners as the word mark's u */
   const x1 = x0 + w - H, xl = x0 + H, yt = H, yb = CAP - H;
@@ -85,15 +87,16 @@ function kojoStrokes() {
   const kw = 168; /* K */
   lines.push([[x + H, H], [x + H, CAP - H]], [[x + H, CAP * 0.62], [x + kw - H, H]], [[x + H + kw * 0.30, CAP * 0.43], [x + kw - H, CAP - H]]);
   x += kw + GAP;
-  const ow = 220, r = 58; /* o */
-  lines.push(...ring(x, ow, r));
+  const ow = 220, r = 58; /* o, with its macron */
+  const macron = x0 => [[x0 + ow * 0.22, MACRON_TOP + H], [x0 + ow * 0.78, MACRON_TOP + H]];
+  lines.push(...ring(x, ow, r), macron(x));
   x += ow + GAP;
   const jw = 150, jr = 62; /* J */
   lines.push([[x + jw - H, H], ...arc(x + jw - H - jr, CAP - H - jr, jr, 0, 90), [x + H, CAP - H]]);
   x += jw + GAP;
-  lines.push(...ring(x, ow, r));
+  lines.push(...ring(x, ow, r), macron(x));
   x += ow;
-  return { lines, width: x };
+  return { lines, width: x, top: MACRON_TOP, height: CAP - MACRON_TOP };
 }
 
 /* ---- the scene: shapes in unit coordinates (0..1, y down), drawn in order ---- */
@@ -108,7 +111,7 @@ function scene(markOnly) {
   }
   const lw = 0.80, k = lw / (LOGO_BOX[2] - LOGO_BOX[0]), lh = (LOGO_BOX[3] - LOGO_BOX[1]) * k;
   const kojo = kojoStrokes(), kk = k * 1.1, kwid = kojo.width * kk;
-  const gap = 0.065, ruleH = 0.006, total = lh + gap + ruleH + gap + CAP * kk, top = (1 - total) / 2;
+  const gap = 0.065, ruleH = 0.006, total = lh + gap + ruleH + gap + kojo.height * kk, top = (1 - total) / 2;
   const t = place(LOGO_BOX, (1 - lw) / 2, top, k);
   for (const s of LOGO) {
     const polys = s.d ? pathPolygons(s.d) : s.points ? [pointsOf(s.points)] : [rectPolygon(s.rect)];
@@ -116,7 +119,7 @@ function scene(markOnly) {
   }
   const ry = top + lh + gap;
   shapes.push(fillShape([[[0.14, ry], [0.86, ry], [0.86, ry + ruleH], [0.14, ry + ruleH]]], WHITE, p => p, 0.22));
-  const ky = ry + ruleH + gap, tk = place([0, 0], (1 - kwid) / 2, ky, kk);
+  const ky = ry + ruleH + gap, tk = place([0, kojo.top], (1 - kwid) / 2, ky, kk);
   shapes.push(strokeShape(kojo.lines.map(l => l.map(tk)), STROKE / 2 * kk, WHITE, 0.92));
   return shapes;
 }
