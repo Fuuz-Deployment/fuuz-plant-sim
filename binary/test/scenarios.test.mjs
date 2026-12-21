@@ -301,7 +301,9 @@ test('ports below 1024: moved per simulator (env and ports), refused binds say h
     assert.deepEqual(s.lowPorts, [{ port: 102, bind: 'eacces' }]);
     assert.match(s.privileged.message, /below 1024/);
     assert.match(s.privileged.setcap, /\/opt\/kojo\/fuuz-sim/);
-    await assert.rejects(m.start('s7-siemens'), e => e.status === 409 && e.code === 'EACCES' && e.fix.sysctl.includes('=102'));
+    /* the in-use check comes first: when something really listens on 102 here (an S7 simulator running), that is the refusal */
+    const busy = await new Promise(r => { const c = net.connect({ port: 102, host: '127.0.0.1' }); c.once('connect', () => { c.destroy(); r(true); }); c.once('error', () => r(false)); });
+    await assert.rejects(m.start('s7-siemens'), e => e.status === 409 && (busy ? /port 102 on 127\.0\.0\.1 is in use/.test(e.message) : e.code === 'EACCES' && e.fix.sysctl.includes('=102')));
     const api = hubApi({ manager: m, settings, engine: () => ({ running: false }), quit: () => {}, version: 't', appName: 'Fuuz Kōjō' });
     const call = (p, body) => new Promise(resolve => {
       const req = Object.assign(Readable.from([JSON.stringify(body)]), { method: 'POST', url: p, headers: { host: 'localhost:4880' } });
