@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "jsonata": "2.3.0",
-    "@plant-sim/sap-ecc": "https://codeload.github.com/Fuuz-Deployment/factory-sim-sap-ecc/tar.gz/refs/tags/v1.0.0"
+    "@fuuz-sims/sap-ecc": "*"
   },
   "repository": {
     "type": "git",

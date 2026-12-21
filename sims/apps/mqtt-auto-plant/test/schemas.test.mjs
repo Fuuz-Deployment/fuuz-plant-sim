@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeEnv, plantErrors, plantControlErrors, onChangeErrors, unsCommandValue, PLANT_KEYS } from '../src/server/schemas.ts';
+import { decodeEnv, plantErrors, plantControlErrors, onChangeErrors, PLANT_KEYS } from '../src/server/schemas.ts';
+/* UNS /cmd payloads are decoded by mqtt-factory's UNS device, which this app now uses as is */
+import { unsCommandValue } from '@fuuz-sims/mqtt-factory/src/server/schemas.ts';
 import { validateAddress, validateSettings } from '../src/server/index.ts';
 import { DEFAULT_PLANT } from '../src/plant.ts';
 

@@ -222,8 +222,8 @@ test('cppagent tokenizer port agrees with cppagent\'s own test vectors (test_pac
 
 for (const p of PRESETS.filter(x => preset(x).settings.agentBackend === 'cppagent')) {
   test(`SHDR lines read back as the observations the feed meant (cppagent rules): ${p}`, async t => {
-    const { Feed } = await mod('feed.mjs');
-    const { ShdrAdapter } = await mod('shdr.mjs');
+    const { Feed } = await mod('feed.ts');
+    const { ShdrAdapter } = await mod('shdr.ts');
     const app = await startApp(p);
     const feed = new Feed(app.ctx.sim);
     const adapter = await new ShdrAdapter(feed, { port: 0, header: () => ['adapterVersion: 2.0', 'shdrVersion: 2'] }).start();

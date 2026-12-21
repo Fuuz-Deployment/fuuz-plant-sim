@@ -22,7 +22,7 @@ import { loadSpec, Checker, aedesRecorder, fakeV5Broker, validateEdgeNodes, deco
 const spec = loadSpec();
 const covered = new Set();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const APPS = new URL('../../.sims/', import.meta.url);
+const APPS = new URL('../../apps/', import.meta.url);
 
 /* events is the live log; from = first index to look at (the log keeps growing while we wait) */
 async function waitFor(events, pred, ms = 8000, what = 'condition', from = 0) {
@@ -61,7 +61,7 @@ async function startApp(app, preset, url, patch) {
   patch(cfg);
   cfg.preset = preset;
   fs.writeFileSync(path.join(tmp, 'config.json'), JSON.stringify(cfg));
-  const { main } = await import(new URL(`${app}/src/main.mjs`, APPS));
+  const { main } = await import(new URL(`${app}/src/main.ts`, APPS));
   const ctx = await main({ env: { STATE_FILE: path.join(tmp, 'config.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, brokerUrl: url });
   return { ctx, tmp, stop: async () => { await ctx.shutdown(); fs.rmSync(tmp, { recursive: true, force: true }); } };
 }

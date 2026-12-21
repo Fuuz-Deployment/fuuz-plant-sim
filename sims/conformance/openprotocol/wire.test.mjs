@@ -1,6 +1,6 @@
 /*
  * Open Protocol wire checks: the torque simulator (sims/apps/openprotocol-torque), its codec
- * (src/server/openprotocol.mjs) and the Fuuz side's copies of it (the flows in sims/fuuz/drivers/open-protocol/flows.mjs
+ * (src/server/openprotocol.ts) and the Fuuz side's copies of it (the flows in sims/fuuz/drivers/open-protocol/flows.mjs
  * and the dashboards' MID 0061 decoder in sims/fuuz/native/decode.js and sims/fuuz/dashboards/page.js) agree with each
  * other, and the running simulator answers as the codec says.
  *
@@ -18,8 +18,8 @@ import net from 'node:net';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { main } from '../../.sims/openprotocol-torque/src/main.mjs';
-import * as codec from '../../.sims/openprotocol-torque/src/server/openprotocol.mjs';
+import { main } from '../../apps/openprotocol-torque/src/main.ts';
+import * as codec from '../../apps/openprotocol-torque/src/server/openprotocol.ts';
 import { HANDSHAKE_JSONATA, COMMAND_JSONATA, keepAliveFlow } from '../../fuuz/drivers/open-protocol/flows.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

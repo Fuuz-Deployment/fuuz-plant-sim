@@ -16,8 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ingestHealthFlow, ingestHealthEndpoints } from '../../../tools/fuuz-ingest-health.mjs';
-import { BLOCKS, SETPOINTS, HOLDING_BASE, blockLength } from '../../../.sims/ai-datacenter/src/points.mjs';
-import { RACKS, TRAYS, GPUS_PER_TRAY, hostName } from '../../../.sims/ai-datacenter/src/model.mjs';
+import { BLOCKS, SETPOINTS, HOLDING_BASE, blockLength } from '../src/points.ts';
+import { RACKS, TRAYS, GPUS_PER_TRAY, hostName } from '../src/model.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'));

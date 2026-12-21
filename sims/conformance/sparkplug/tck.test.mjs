@@ -29,7 +29,7 @@ const TCK_ZIP = path.join(CACHE, 'Eclipse-Sparkplug-TCK-3.0.0.zip');
 const TCK_SHA256 = 'a70b2c2f00d67ac714eadd5ac50f6241e0efa26036d95ca8ec667d491021b86b';
 const EXT_ZIP = 'SparkplugTCK/hivemq-extension/sparkplug-tck-3.0.0.zip';
 const IMAGE = 'hivemq/hivemq-ce:2024.1@sha256:ffc3c9e162ce2f44512224d8c936679ef2b20c365c537555b90def5bf413468f';
-const APPS = new URL('../../.sims/', import.meta.url);
+const APPS = new URL('../../apps/', import.meta.url);
 const HOST_ID = 'conf-host';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -158,7 +158,7 @@ describe('Eclipse Sparkplug TCK 3.0.0 — Edge Node profile (HiveMQ CE in Docker
     const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
     Object.assign(cfg.settings, { primaryHostId: '' }, patch);
     fs.writeFileSync(cfgFile, JSON.stringify(cfg));
-    const { main } = await import(new URL('mqtt-factory/src/main.mjs', APPS));
+    const { main } = await import(new URL('mqtt-factory/src/main.ts', APPS));
     const ctx = await main({ env: { STATE_FILE: cfgFile, UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, brokerUrl: url });
     let stopped = false;
     return { ctx, stop: async () => { if (stopped) { return; } stopped = true; await ctx.shutdown(); } };

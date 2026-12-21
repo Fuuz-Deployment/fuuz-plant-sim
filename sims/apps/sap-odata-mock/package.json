@@ -24,6 +24,6 @@
     "directory": "sims/apps/sap-odata-mock"
   },
   "devDependencies": {
-    "@plant-sim/sap-ecc": "https://codeload.github.com/Fuuz-Deployment/factory-sim-sap-ecc/tar.gz/refs/tags/v1.0.1"
+    "@fuuz-sims/sap-ecc": "*"
   }
 }

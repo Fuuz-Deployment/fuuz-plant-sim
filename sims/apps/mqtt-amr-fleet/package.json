@@ -14,8 +14,8 @@
     "make-preset": "node scripts/make-preset.mjs"
   },
   "dependencies": {
+    "@fuuz-sims/mqtt-factory": "*",
     "@fuuz-sims/sdk": "*",
-    "@plant-sim/mqtt-factory": "https://codeload.github.com/Fuuz-Deployment/factory-sim-mqtt-factory/tar.gz/refs/tags/v1.4.0",
     "effect": "4.2.1",
     "mqtt": "5.16.1"
   },

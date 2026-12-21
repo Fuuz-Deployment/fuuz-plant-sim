@@ -1,10 +1,9 @@
 # Runs on each pull request that touches sims/ and on every push to main. The same commands run locally from sims/:
-#   npm run fetch-sims all  once: each simulator's source at the release sources.json pins (into sims/.sims, not in git)
 #   npm run test:all        what the `test` job runs (gateway console, Fuuz packages, label app, builders)
 #   npm run conformance     what the `conformance` job runs (after `node conformance/setup.mjs` once)
 #
-# The simulators themselves live in their own repos (Fuuz-Deployment/factory-sim-*), which test them; here they are
-# fetched so the Fuuz packages and the conformance suite are tested against the released simulators.
+# Every simulator is in this repo (sims/apps/<id>): the Fuuz packages and the conformance suite are tested against the
+# simulators as they are in the commit, with nothing fetched.
 # test         Linux and Windows: the gateway console, the Fuuz packages and the release builders.
 # conformance  Linux only: the sims against the specs, official schemas and test kits (Docker for the Sparkplug TCK
 #              and cppagent). Checks that need something missing skip with the reason; they never pass silently.
@@ -56,8 +55,6 @@ jobs:
             sims/package-lock.json
             sim/package-lock.json
       - run: npm ci
-      - name: The simulators, at the releases sources.json pins
-        run: node tools/fetch-sims.mjs all
       - name: Gateway console
         run: npm test
       - name: The plant engine's packages (its test boots the real engine)
@@ -103,7 +100,7 @@ jobs:
           path: sims/conformance/.cache
           key: conformance-cache-${{ hashFiles('sims/conformance/setup.mjs', 'sims/conformance/specs/SOURCES.md') }}
       - run: npm ci
-      - name: Setup (the simulators, npm deps, Python venv, pinned upstream checkouts)
+      - name: Setup (npm deps, Python venv, pinned upstream checkouts)
         run: node conformance/setup.mjs
       - name: Conformance suite
         run: npm run conformance

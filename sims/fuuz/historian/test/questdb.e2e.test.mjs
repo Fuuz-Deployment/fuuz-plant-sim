@@ -1,22 +1,36 @@
 /*
- * Against a real QuestDB (questdb/questdb:10.0.1), for what still runs on QuestDB here: the pinned historian's feeder
- * (.sims/historian) filling only the missing minutes after a restart, the high-rate table (hourly partitions,
- * TTL, dedup) and every check of the edge aggregation package (test/edge.mjs) on ten minutes of 10 Hz data. Skipped unless
- * HISTORIAN_TEST_URL points at a QuestDB or HISTORIAN_E2E=1 (starts one in Docker for the run and removes it):
+ * Against a real QuestDB (questdb/questdb:10.0.1), for what still runs on QuestDB here: the QuestDB-era historian's
+ * feeder (factory-sim-historian v1.0.1) filling only the missing minutes after a restart, the high-rate table (hourly
+ * partitions, TTL, dedup) and every check of the edge aggregation package (test/edge.mjs) on ten minutes of 10 Hz data.
  *
- *   npm run test:e2e
- *   HISTORIAN_TEST_URL=http://127.0.0.1:9124 npm test        (drops and refills the historian's tables there!)
+ * That historian is not in this repo: sims/apps/historian is the InfluxDB 3 historian (its own
+ * test/influxdb.e2e.test.mjs), with a different feeder and no QuestDB backend. So these checks run only against a
+ * checkout of the old release: HISTORIAN_QDB_DIR=<factory-sim-historian at v1.0.1, npm ci-ed> plus HISTORIAN_E2E=1
+ * (starts a QuestDB in Docker for the run and removes it) or HISTORIAN_TEST_URL pointing at a QuestDB:
+ *
+ *   HISTORIAN_QDB_DIR=../factory-sim-historian npm run test:historian:e2e
+ *   HISTORIAN_QDB_DIR=... HISTORIAN_TEST_URL=http://127.0.0.1:9124 node --test fuuz/historian/test/questdb.e2e.test.mjs
+ *                                                                   (drops and refills the historian's tables there!)
+ * Otherwise every test here skips with the reason. Port the edge checks to InfluxDB before that release is retired.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { questdbBackend, questdbWanted, TO, model, M1 } from '../../../.sims/historian/test/lib.mjs';
-import { run, lastFed } from '../../../.sims/historian/src/feeder.mjs';
-import { runHf, ensureHfSchema, fillRaw, rawApplied, lastRaw } from '../../../.sims/historian/src/hf-feeder.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { edgeSuite, edgeModel, RAW_FROM, RAW_TO } from './edge.mjs';
 
-const how = questdbWanted();
-const skip = how ? false : 'set HISTORIAN_E2E=1 (Docker) or HISTORIAN_TEST_URL to run against a real QuestDB';
-/* The package's flows (fuuz/flows.mjs) speak InfluxDB 3 now (Plant Sim Historian 0.2.0); factory-sim-historian runs
+const OLD = process.env.HISTORIAN_QDB_DIR ? path.resolve(process.env.HISTORIAN_QDB_DIR) : null;
+const oldOk = OLD && fs.existsSync(path.join(OLD, 'src', 'feeder.mjs')) && fs.existsSync(path.join(OLD, 'test', 'lib.mjs'));
+const want = () => (process.env.HISTORIAN_TEST_URL ? 'url' : process.env.HISTORIAN_E2E === '1' ? 'start' : null);
+const skip = !OLD ? 'needs the QuestDB-era historian (factory-sim-historian v1.0.1, no longer in this repo): set HISTORIAN_QDB_DIR to a checkout of it'
+  : !oldOk ? `HISTORIAN_QDB_DIR=${OLD} is not a factory-sim-historian v1.0.1 checkout (no src/feeder.mjs, test/lib.mjs)`
+  : !want() ? 'set HISTORIAN_E2E=1 (Docker) or HISTORIAN_TEST_URL to run against a real QuestDB' : false;
+const load = f => import(pathToFileURL(path.join(OLD, f)).href);
+const { questdbBackend, TO, model, M1 } = skip ? {} : await load('test/lib.mjs');
+const { run, lastFed } = skip ? {} : await load('src/feeder.mjs');
+const { runHf, ensureHfSchema, fillRaw, rawApplied, lastRaw } = skip ? {} : await load('src/hf-feeder.mjs');
+/* The package's flows (fuuz/flows.mjs) speak InfluxDB 3 now (Plant Sim Historian 0.2.0); sims/apps/historian runs
    them against a real InfluxDB (test/influxdb.e2e.test.mjs). The edge package (fuuz-edge) still reads QuestDB. */
 let qdbBackend = null;
 const backend = () => qdbBackend;

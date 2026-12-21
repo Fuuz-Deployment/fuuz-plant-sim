@@ -31,7 +31,7 @@ export async function probe(port, probes, { timeout = 5 } = {}) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
-const mod = rel => import(new URL('../../.sims/' + rel, import.meta.url).href);
+const mod = rel => import(new URL('../../apps/' + rel, import.meta.url).href);
 const tmpState = prefix => { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); return { dir: d, file: path.join(d, 'c.json') }; };
 
 /*
@@ -43,15 +43,15 @@ export async function start(name, settings = {}) {
   const env = { STATE_FILE: st.file, UI_PORT: '0', UI_HOST: '127.0.0.1' };
   let ctx, port, stop;
   if (name.startsWith('energy-')) {
-    const { main } = await mod('modbus-energy/src/main.mjs');
+    const { main } = await mod('modbus-energy/src/main.ts');
     ctx = await main({ env: { ...env, PRESET: name === 'energy-link150' ? 'schneider-link150-pm5560' : 'abb-acs880-fena21' }, handleSignals: false, protocolPort: 0, protocolHost: '127.0.0.1' });
     stop = async () => { await ctx.server.close(); await ctx.shutdown(); };
   } else if (name === 'ai-datacenter') {
-    const { main } = await mod('ai-datacenter/src/main.mjs');
+    const { main } = await mod('ai-datacenter/src/main.ts');
     ctx = await main({ env, handleSignals: false, ports: { modbus: 0, dcgm: 0, prom: 0, redfish: 0, slurm: 0 } });
     stop = async () => { await ctx.close(); await ctx.shutdown(); };
   } else {
-    const { main } = await mod(name === 'fanuc' ? 'modbus-fanuc-robot/src/main.mjs' : 'modbus-distillery/src/main.mjs');
+    const { main } = await mod(name === 'fanuc' ? 'modbus-fanuc-robot/src/main.ts' : 'modbus-distillery/src/main.ts');
     ctx = await main({ env, handleSignals: false, protocolPort: 0, protocolHost: '127.0.0.1' });
     stop = async () => { await ctx.server.close(); await ctx.shutdown(); };
   }

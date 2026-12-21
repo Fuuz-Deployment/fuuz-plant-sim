@@ -79,10 +79,11 @@ standard; this app uses the same envelope as `mqtt-factory` (assumed common prac
 
 ## 4. MQTT
 
-Reused from `apps/mqtt-factory` by deep import (`src/server/index.mjs`): the Sparkplug B 3.0 edge
-node (checklist in `apps/mqtt-factory/PROTOCOL.md` § 2), the UNS publisher and the connection layer.
-Changes: `_status` is a JSON envelope (so a JSON-only consumer never sees a bare string), on-change
-publishing for tags with `address.onChange`, and plant-model settings that do not reconnect.
+Reused from the workspace app `apps/mqtt-factory` (`@fuuz-sims/mqtt-factory`, deep import of
+`src/server/index.ts`): the Sparkplug B 3.0 edge node (checklist in `apps/mqtt-factory/PROTOCOL.md` § 2),
+the UNS publisher (its `_status` is a JSON envelope, so a JSON-only consumer never sees a bare string)
+and the connection layer. Changes: on-change publishing for tags with `address.onChange`, and
+plant-model settings that do not reconnect.
 
 Topic shape fixed by the Fuuz dashboard parser: `acme/spartanburg/<area>/<device>/<metric>`. Sparkplug:
 `spBv1.0/ACME-Spartanburg/<type>/<Shop>-GW[/<device>]`, devices `PL1 PL2 BIW-UB BIW-FR BIW-RS BIW-LINE
