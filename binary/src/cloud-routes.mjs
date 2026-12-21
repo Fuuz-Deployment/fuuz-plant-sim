@@ -64,6 +64,8 @@ export const ALLOWLIST = {
   'coil-line': { faces: { ...core(...g(...PLANT_SIM_READ.map(p => '/api/plant-sim' + p))), control: { port: 'CONTROL_PORT', routes: g('/', ...PLANT_SIM_READ) } } },
   'ecoat-line': { faces: core(...g('/api/ecoat/spec', '/api/ecoat/line')) },
   's7-siemens': { faces: core(...g('/api/s7/status')) },
+  /* MT-SICS, continuous output and shared data are TCP, not HTTP; the scale's REST read side on the UI port (load, tare, zero, fill are POSTs) */
+  'weigh-scale': { faces: core(...g('/api/scale', '/api/scale/events', '/api/scale/fields')) },
   /* the rest: their device protocol is not HTTP (OPC UA, Modbus, EtherNet/IP, MQTT, Open Protocol); the control API's read side */
   ...Object.fromEntries(['bms-building', 'enip-cheese', 'enip-logix', 'modbus-distillery', 'modbus-energy', 'modbus-fanuc-robot', 'mqtt-auto-plant', 'mqtt-factory',
     'omron-nx', 'opcua-aerospace', 'opcua-food-plant', 'opcua-mes', 'openprotocol-torque'].map(id => [id, { faces: core() }]))
