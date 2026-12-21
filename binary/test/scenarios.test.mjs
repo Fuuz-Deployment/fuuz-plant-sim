@@ -216,7 +216,7 @@ test('hub API: scenarios listed with what they need, imported, exported, run, st
     const manager = new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } });
     const store = scenarioStore({ home });
     const runner = new ScenarioRunner({ store, manager });
-    const api = hubApi({ manager, settings: hubSettings(home), scenarios: scenarioApi({ store, runner }), engine: () => ({ running: false }), quit: () => {}, version: 't', appName: 'Fuuz Kojo' });
+    const api = hubApi({ manager, settings: hubSettings(home), scenarios: scenarioApi({ store, runner }), engine: () => ({ running: false }), quit: () => {}, version: 't', appName: 'Fuuz Kōjō' });
     const call = (method, p, { body, headers = { origin: 'http://localhost:4880' } } = {}) => new Promise(resolve => {
       const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), { method, url: p, headers: { host: 'localhost:4880', ...headers } });
       const res = { status: 0, h: {}, writableEnded: false, writeHead(s, h) { this.status = s; this.h = h || {}; }, end(b) { this.writableEnded = true; let j; try { j = JSON.parse(b); } catch { j = b; } resolve({ status: this.status, headers: this.h, body: j }); } };
@@ -302,7 +302,7 @@ test('ports below 1024: moved per simulator (env and ports), refused binds say h
     assert.match(s.privileged.message, /below 1024/);
     assert.match(s.privileged.setcap, /\/opt\/kojo\/fuuz-sim/);
     await assert.rejects(m.start('s7-siemens'), e => e.status === 409 && e.code === 'EACCES' && e.fix.sysctl.includes('=102'));
-    const api = hubApi({ manager: m, settings, engine: () => ({ running: false }), quit: () => {}, version: 't', appName: 'Fuuz Kojo' });
+    const api = hubApi({ manager: m, settings, engine: () => ({ running: false }), quit: () => {}, version: 't', appName: 'Fuuz Kōjō' });
     const call = (p, body) => new Promise(resolve => {
       const req = Object.assign(Readable.from([JSON.stringify(body)]), { method: 'POST', url: p, headers: { host: 'localhost:4880' } });
       api(req, { writeHead(st) { this.status = st; }, end(b) { resolve({ status: this.status, body: JSON.parse(b) }); } }, p);

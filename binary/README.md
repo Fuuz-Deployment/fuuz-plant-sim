@@ -140,7 +140,7 @@ started at once.
 Simulators › **Scenarios** (`#/scenarios`) has ready-made demos that drive the simulators running here, so a
 dashboard in Fuuz has something to show. They use only what the simulators already expose: the control API every
 suite simulator has (`sims/core/API.md`: faults, tag writes, run / stop, the model state, alarms, its own scenarios),
-the plant engine's control API (`scenarios/inject`, `scenarios/clear`), and Kojo's own start and stop
+the plant engine's control API (`scenarios/inject`, `scenarios/clear`), and Kōjō's own start and stop
 (`src/scenarios.mjs`).
 
 | Built in | What happens | Needs |
@@ -178,12 +178,12 @@ the plant engine's control API (`scenarios/inject`, `scenarios/clear`), and Kojo
   `{ scenario, replace }`), `POST /api/hub/scenarios/<id>/run` (`{ force }` runs one whose simulators are missing),
   `…/stop`, `…/delete`, `GET /api/hub/scenario-runs[/<runId>]`.
 - **MCP** (`src/scenario-tools.mjs`): `list_scenarios`, `run_scenario`, `scenario_runs`, `stop_scenario` and
-  `save_scenario`, through the running Kojo like the Fuuz tools.
+  `save_scenario`, through the running Kōjō like the Fuuz tools.
 
 ### Ports below 1024: S7comm 102 on Linux and macOS
 The Siemens S7 simulator's 1516 PLC speaks S7comm on TCP 102 (`S7_1516_PROTOCOL_PORT` in its `install/sim.json`).
 Linux lets only privileged programs listen below 1024; the simulator then exits with `listen EACCES`. macOS has
-allowed it since 10.14; Windows always does. On Linux and macOS, Kojo tries the port (a listen and close, cached
+allowed it since 10.14; Windows always does. On Linux and macOS, Kōjō tries the port (a listen and close, cached
 30 s) while the simulator is stopped, and again before it starts it: refused, the start stops with a 409 that says
 so, and the simulator's card and Overview show the fixes (also after a start that failed with `EACCES` in its log):
 
@@ -409,7 +409,7 @@ gives the assistant its instructions and the plant authoring skill through the s
 - `test/smoke.mjs` (now also: the six built-in scenarios in the executable, `engine-failure` run on the live
   engine through MCP, then stopped and restored): SMOKE OK with the Windows executable and with the linux-x64 one
   under WSL.
-- Real simulators (home pc, a scratch data folder, Kojo on 24880): the food plant, the S7 PLCs and the energy
+- Real simulators (home pc, a scratch data folder, Kōjō on 24880): the food plant, the S7 PLCs and the energy
   meters, from their installed releases, all moved to free ports through `POST /api/hub/sims/<id>/ports`, S7comm
   102 → 10102 (it listened there). Power outage: all five devices powered off (ports closed), the food plant back
   at 60 s, Stop at 75 s restored the other four. Shift change: SpeedSP ramped 120 → 100 in 16 s, Stop wrote 120
