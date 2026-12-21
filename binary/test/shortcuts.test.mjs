@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { shortcutPlan, lnkScript, applyPlan, installShortcuts, uninstallShortcuts, shortcutsOnStart, readState, BUNDLE_ID } from '../src/shortcuts.mjs';
-import { png, ico, icns } from '../src/icon.mjs';
+import { png, ico, icns, drawIcon } from '../src/icon.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fuuz-sim-shortcuts-'));
 const content = f => (typeof f.data === 'function' ? f.data() : f.data);
@@ -174,4 +174,18 @@ test('the shortcuts are named from brand.mjs, and an install removes the ones an
     assert.ok(fs.existsSync(mine));
     assert.match(fs.readFileSync(path.join(dirs.applications, 'fuuz-kojo.desktop'), 'utf8'), /\nName=Fuuz Kojo\n/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the icon is the Fuuz logo from fuuz-logo.svg over Kōjō; small sizes are the mark alone', () => {
+  const at = (px, size, x, y) => { const o = (Math.round(y * size) * size + Math.round(x * size)) * 4; return [...px.subarray(o, o + 4)]; };
+  const purple = c => c[2] > 180 && c[0] < 120 && c[3] === 255, white = c => c[0] > 200 && c[1] > 200 && c[2] > 200;
+  const count = (px, size, y0, y1, f) => { let n = 0; for (let y = Math.floor(y0 * size); y < y1 * size; y++) { for (let x = 0; x < size; x++) { if (f(at(px, size, x / size, y / size))) { n++; } } } return n; };
+  const big = drawIcon(128);
+  assert.ok(count(big, 128, 0.25, 0.45, purple) > 20, 'the purple Fuuz mark is in the top row');
+  assert.ok(count(big, 128, 0.25, 0.45, white) > 40, 'the white Fuuz word mark is in the top row');
+  assert.ok(count(big, 128, 0.55, 0.75, white) > 60, 'Kōjō is below the rule');
+  assert.equal(count(big, 128, 0.55, 0.75, purple), 0);
+  const small = drawIcon(32);
+  assert.ok(count(small, 32, 0.1, 0.9, purple) > 60, 'at 32 px the mark fills the icon');
+  assert.deepEqual(drawIcon(64, { markOnly: true }).subarray(0, 4).length, 4);
 });

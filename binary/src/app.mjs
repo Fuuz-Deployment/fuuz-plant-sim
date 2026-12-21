@@ -329,7 +329,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   const cloud = cloudManager({ home, sims: () => manager.sims(), log, runtime, port: o['cloud-port'] ? Number(o['cloud-port']) : null });
   const hub = {
     html: hubPage(),
-    icon: () => (iconPng ??= png(64)),
+    icon: () => (iconPng ??= png(64, { markOnly: true })), /* the browser tab's icon: the Fuuz mark */
     api: hubApi({
       release: releaseInstaller({ home, manager, source: () => settings.get().releaseSource, log }),
       manager, settings, cloud, tenant: tenantStatus({ home }), scenarios: scenarioApi({ store: scenarioRunner.store, runner: scenarioRunner }),
