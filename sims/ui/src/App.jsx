@@ -13,7 +13,7 @@ import { StatusDot } from './kit/components/Status';
 import { Icon } from './kit/components/icons';
 import { useLive } from './lib/live.js';
 import { Banner, DialogsProvider, fmtDuration, isEnterprise } from './components.jsx';
-import { BRAND, FONTS, VARIANT } from './theme/fuuzBrand.js';
+import { BRAND, FONTS, NAV, VARIANT, navTheme, navVars } from './theme/fuuzBrand.js';
 import { BrandBadge, stateTone } from './theme/BrandBadge.jsx';
 import { gatewayLink } from './lib/gateway.js';
 import Device from './tabs/Device.jsx';
@@ -192,11 +192,11 @@ function Shell({ mode, flip }) {
     <SideNav sections={sections} activeId={page.id} onSelect={go} collapsed={collapsed} onCollapsedChange={setMenu} width={232} aria-label="Simulator"
       header={(
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-          <Box sx={{ width: 28, height: 28, borderRadius: '8px', display: 'grid', placeItems: 'center', flex: 'none', bgcolor: 'var(--mes-secondary)', color: 'var(--mes-primary-text)' }}><Icon name={ent ? 'building' : 'machine'} size={16} /></Box>
+          <Box sx={{ width: 28, height: 28, borderRadius: '4px', display: 'grid', placeItems: 'center', flex: 'none', bgcolor: NAV.hover, color: BRAND.primary }}><Icon name={ent ? 'building' : 'machine'} size={16} /></Box>
           {!collapsed && (
             <Box sx={{ minWidth: 0 }}>
-              <Typography component="div" sx={{ fontSize: 10.5, fontWeight: 500, letterSpacing: '.1em', textTransform: 'uppercase', color: 'text.secondary', lineHeight: 1.5 }} noWrap>{app?.protocol || (ent ? 'System' : 'Device')}</Typography>
-              <Typography sx={{ fontFamily: FONTS.body, fontSize: 14, fontWeight: 600, lineHeight: 1.3 }} noWrap title={d?.description}>{d?.name || '…'}</Typography>
+              <Typography component="div" sx={{ fontSize: 11, fontWeight: 500, letterSpacing: '.08em', textTransform: 'uppercase', color: NAV.muted, lineHeight: 1.5 }} noWrap>{app?.protocol || (ent ? 'System' : 'Device')}</Typography>
+              <Typography sx={{ fontFamily: FONTS.body, fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: NAV.ink }} noWrap title={d?.description}>{d?.name || '…'}</Typography>
             </Box>
           )}
         </Box>
@@ -222,8 +222,8 @@ function Shell({ mode, flip }) {
           )}
           <Box component="a" href={portalUrl(state.meta)} aria-label="Fuuz: all simulators" sx={{ display: 'flex', alignItems: 'center', flex: 'none' }}>
             {phone
-              ? <Box component="img" src="fuuz.svg" alt="Fuuz" sx={{ height: 22, display: 'block' }} />
-              : <Box component="img" src="fuuz-logo.svg" alt="Fuuz" sx={{ height: 18, display: 'block' }} />}
+              ? <Box component="img" src="fuuz-mark-white.svg" alt="Fuuz" sx={{ height: 22, display: 'block' }} />
+              : <Box component="img" src="fuuz-logo-white.svg" alt="Fuuz" sx={{ height: 18, display: 'block' }} />}
           </Box>
           <Box sx={{ width: '1px', height: 24, bgcolor: BRAND.barLine, flex: 'none' }} />
           <Box sx={{ minWidth: 0, flex: '0 1 auto' }}>
@@ -259,7 +259,8 @@ function Shell({ mode, flip }) {
       </Box>
 
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
-        {nav && <Box sx={{ minHeight: 0, display: 'flex', flex: 'none' }}>{nav}</Box>}
+        {/* the side nav is the hub's dark drawer in both themes */}
+        {nav && <ThemeProvider theme={navTheme}><Box sx={{ minHeight: 0, display: 'flex', flex: 'none', bgcolor: NAV.bg, ...navVars }}>{nav}</Box></ThemeProvider>}
         <Box component="main" ref={mainRef} sx={{ flex: 1, minWidth: 0, overflow: 'auto', scrollbarGutter: 'stable', px: phone ? 1.25 : narrow ? 2 : 3, pb: 3, pt: 1, bgcolor: 'var(--mes-bg-page)' }}>
           <Box sx={{ maxWidth: 1680, mx: 'auto' }}>
             {!state.meta

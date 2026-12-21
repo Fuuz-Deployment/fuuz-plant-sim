@@ -61,7 +61,7 @@ export async function portInUse(port: number, bind = '0.0.0.0'): Promise<boolean
 const ENTITIES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"]/g, c => ENTITIES[c] ?? c);
 
-function page(s: Snapshot): string {
+export function page(s: Snapshot): string {
   const row = (k: string, v: unknown) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`;
   const counts = s.counts ? Object.entries(s.counts).map(([k, v]) => row(k, v === null ? '–' : Number(v).toLocaleString('en-US'))).join('') : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Plant historian (InfluxDB)</title>

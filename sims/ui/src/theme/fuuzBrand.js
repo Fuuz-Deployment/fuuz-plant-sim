@@ -26,6 +26,21 @@ export const BRAND = {
   primary: '#FF9804', primaryHover: '#FFAB33', onPrimary: '#1A1A1A'
 };
 
+/* the hub's navigation drawer (hub.html --nav*): dark charcoal in both themes, as in the platform */
+export const NAV = {
+  bg: '#1A1A1A', text: '#D2D2D2', muted: '#8C8C8C', hover: '#2B2B2B', active: '#3D3426', line: '#333333',
+  ink: '#FFFFFF', head: '#232323', indicator: '#FF9804', focus: '#8CC8FF'
+};
+
+/* The kit's SideNav draws with --mes-* variables and the MUI text palette, so a wrapper re-points them at the drawer
+   tokens (the vendored kit stays untouched): navVars on the wrapper element, navTheme on a nested ThemeProvider. */
+export const navVars = {
+  '--mes-bg-card': NAV.bg, '--mes-divider': NAV.line, '--mes-bg-hover': NAV.hover, '--mes-bg-selected': NAV.active,
+  '--mes-indicator': NAV.indicator, '--mes-focus': NAV.focus, color: NAV.text,
+  '& .MuiTypography-overline': { color: NAV.muted, fontWeight: 600, letterSpacing: '.08em' }
+};
+export const navTheme = outer => ({ ...outer, palette: { ...outer.palette, mode: 'dark', text: { ...outer.palette.text, primary: NAV.ink, secondary: NAV.text, disabled: NAV.muted } } });
+
 export const FONTS = {
   body: "Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif",
   display: "Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif",
