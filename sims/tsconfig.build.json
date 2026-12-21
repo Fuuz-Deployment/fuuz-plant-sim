@@ -1,0 +1,15 @@
+{
+  "$comment": "The release build (install/build-sims.mjs): the same sources and checks as tsconfig.json, emitted as JavaScript. Relative './x.ts' imports become './x.js' (rewriteRelativeImportExtensions); package imports such as '@fuuz-sims/enip-logix/src/main.ts' stay as written and resolve through the release package.json's exports map. preserveSymlinks: on Linux and macOS node_modules/@fuuz-sims/* are symlinks into apps/; followed, they make those deep imports point at this build's own inputs, which tsc refuses to emit with a '.ts' package path (TS2877). Windows junctions are not followed, so the build passed there without it. build-sims.mjs passes --outDir; every <pkg>/src/** lands in <outDir>/<pkg>/src/**, which it copies to the release's <pkg>/dist/**.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rewriteRelativeImportExtensions": true,
+    "preserveSymlinks": true,
+    "rootDir": ".",
+    "declaration": false,
+    "sourceMap": false,
+    "removeComments": false,
+    "newLine": "lf"
+  },
+  "include": ["core/src/**/*.ts", "apps/*/src/**/*.ts"]
+}

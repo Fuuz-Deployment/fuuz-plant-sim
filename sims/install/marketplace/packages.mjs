@@ -9,9 +9,9 @@
  *
  * marketplace.fuuz.com builds one listing per GitHub repo, from fuuz.marketplace.json at the repo's root, the .fuuz
  * committed there (its checks find only committed packages) and a plain vX.Y.Z tag per version (auto-approve takes only
- * plain tags). The packages are listed in packages.json (simulator, slug, package name); each one whose
- * install/packages/<package>@<version>.fuuz exists is published at its highest version. This script never writes to a
- * factory-sim-* repo.
+ * plain tags). The packages are listed in packages.json (simulator, slug, package name); each one whose simulator has
+ * its package, sims/apps/<sim>/<package>@<version>.fuuz (the version its install/sim.json names, ../fuuz-packages.mjs),
+ * is published at that version. This script never writes to a factory-sim-* repo.
  *
  *   install/listings/<id>/README.md                     the repo's front page (the listing's Documentation tab)
  *   install/listings/<id>/fuuz.marketplace.json         the manifest: type app, cloud + on-premise, the committed .fuuz
@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { appPackage } from '../fuuz-packages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));           // sims/install/marketplace
 const install = path.dirname(here);
@@ -69,16 +70,12 @@ function selections(file) {
   throw new Error(`${file}: no definition.json`);
 }
 
-const semver = v => v.split('.').map(Number);
-const newer = (a, b) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; } return false; };
-/* the highest <package>@<version>.fuuz in install/packages, or null */
-function latestFile(name) {
-  let best = null;
-  for (const f of fs.readdirSync(path.join(install, 'packages'))) {
-    const m = f.match(/^(.+)@(\d+\.\d+\.\d+)\.fuuz$/);
-    if (m && m[1] === name && (!best || newer(m[2], best.version))) best = { file: path.join(install, 'packages', f), version: m[2] };
-  }
-  return best;
+/* the simulator's package, apps/<sim>/<package>@<version>.fuuz, or null (no package yet: no listing) */
+function packageFile(p) {
+  const found = appPackage(p.sim);
+  if (!found || !fs.existsSync(found.file)) return null;
+  if (found.package !== p.package) throw new Error(`packages.json: ${p.sim} lists "${p.package}", its sim.json names "${found.package}"`);
+  return { file: found.file, version: found.version };
 }
 
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -88,8 +85,10 @@ const listList = a => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')
 const list = process.argv.includes('--list');
 if (!list) { fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true }); }
 const made = [];
+const sims = packages.map(p => p.sim);
+for (const s of sims) { if (sims.indexOf(s) !== sims.lastIndexOf(s)) throw new Error(`packages.json: ${s} is listed twice`); }
 for (const p of packages) {
-  const found = latestFile(p.package);
+  const found = packageFile(p);
   if (!found) continue;                                                  // not built yet: no listing
   const { file, version } = found;
   const id = `factory-pkg-${p.slug}`;

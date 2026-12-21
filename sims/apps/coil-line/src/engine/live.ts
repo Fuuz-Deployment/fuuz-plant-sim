@@ -17,6 +17,7 @@
  */
 import { Worker } from 'node:worker_threads';
 import { randomUUID } from 'node:crypto';
+import { extname } from 'node:path';
 import { Engine, seqBaseFor } from './engine.ts';
 import { loadPlant, previewOf, readState, writeState } from './plant.ts';
 import { IlpQueue, truthLine, commandLine } from './ilp.ts';
@@ -346,7 +347,8 @@ export class LiveSim {
     const jobId = randomUUID();
     const job: Job = { jobId, status: 'running', simFrom: iso(from), simTo: iso(to), simCursor: iso(from), progress: 0, rows: {}, rowsPerSec: 0, startedAt: iso(Date.now()) };
     this.jobs.set(jobId, job);
-    const w = new Worker(new URL('./backfill-worker.ts', import.meta.url), {
+    /* this file's own extension: .ts from a checkout, .js in a release build (install/build-sims.mjs) */
+    const w = new Worker(new URL('./backfill-worker' + extname(import.meta.url), import.meta.url), {
       workerData: {
         plantRoot: this.root, type: sel.type, size: sel.size, seed: sel.seed,
         faultRate: this.tun.faultRate, noise: this.tun.noise, modes: Object.fromEntries(e.machines.map(m => [m.code, m.mode])),

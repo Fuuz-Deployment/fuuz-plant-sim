@@ -5,12 +5,15 @@
  *
  *   node tools/sims-e2e.mjs [--cycles 3] [--all-at-once] [--only <repo|id,...>] [--from git|github] [--root <dir>]
  *                           [--host-ip <ip>] [--work <dir>] [--out <file.json>] [--no-fetch] [--plan]
- *                           [--hold <minutes>]
+ *                           [--hold <minutes>] [--built <folders>]
  *
  * Sources (tools/sims-e2e.json): a simulator moved into this repo ({ app: <id> }) runs from sims/apps/<id> of this
  * checkout as it is, with the sims/ workspace's node_modules (`npm ci` in sims/ once if they are missing). One still in
  * its own repo ({ repo, ref }) runs at its branch, copied into <work>/src (git archive of origin/<ref> from <root>/<repo>,
  * or the branch's tarball from GitHub with --from github) and `npm ci`-ed once per commit; the repos' folders are only read.
+ * --built <folders> runs each app from <folders>/<id> instead: the release folders install/build-sims.mjs makes
+ * (--folders), compiled JavaScript with their own node_modules, started with plain node from outside the repo, as the
+ * fuuz-sim app runs a simulator from the suite's release. The devices are read from the same Fuuz packages.
  * Each cycle, one simulator at a time:
  *   install    `node <start script>` with install/sim.json's env, UI_PORT=<ui> and STATE_FILE in a fresh data folder, as
  *              the fuuz-sim app starts it; health on the ui port (sim.json health, default /api/health) answers 200;
@@ -248,7 +251,7 @@ function args() {
   return {
     cycles: Number(opt('--cycles', 3)), allAtOnce: a.includes('--all-at-once'), only: opt('--only', ''), from: opt('--from', ''),
     root: opt('--root', defRoot), hostIp: opt('--host-ip', ''), work: opt('--work', path.join(os.tmpdir(), 'sims-e2e')),
-    out: opt('--out', ''), fetch: !a.includes('--no-fetch'), plan: a.includes('--plan'), hold: Number(opt('--hold', 0)), config: opt('--config', path.join(HERE, 'sims-e2e.json'))
+    out: opt('--out', ''), fetch: !a.includes('--no-fetch'), plan: a.includes('--plan'), hold: Number(opt('--hold', 0)), built: opt('--built', ''), config: opt('--config', path.join(HERE, 'sims-e2e.json'))
   };
 }
 
@@ -261,7 +264,7 @@ const TAR = WIN ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32',
 
 /* the simulator's source at its branch, unpacked and npm-ci'd once per commit */
 async function prepare(sim, o) {
-  if (sim.app) { return prepareApp(sim); }
+  if (sim.app) { return o.built ? prepareBuilt(sim, o) : prepareApp(sim); }
   let sha, tarFile;
   const dl = path.join(o.work, 'dl'); fs.mkdirSync(dl, { recursive: true });
   const repoDir = path.join(o.root, sim.repo);
@@ -315,18 +318,29 @@ function prepareApp(sim) {
   return { dir, sha: head + dirty, from: 'checkout' };
 }
 
+/* a simulator from the suite's release: <built>/<id> as install/build-sims.mjs made it */
+function prepareBuilt(sim, o) {
+  const dir = path.resolve(o.built, sim.app);
+  if (!fs.existsSync(path.join(dir, 'install', 'release.json'))) { throw new Error(`${sim.app}: ${dir} is not a release folder (no install/release.json; node install/build-sims.mjs --folders ${o.built})`); }
+  if (!fs.existsSync(path.join(dir, 'node_modules'))) { throw new Error(`${sim.app}: ${dir} has no node_modules`); }
+  const rel = JSON.parse(fs.readFileSync(path.join(dir, 'install', 'release.json'), 'utf8'));
+  return { dir, sha: (rel.commit || 'unknown') + '+built', from: 'built' };
+}
+
 function loadSim(sim, src) {
   const simJson = JSON.parse(fs.readFileSync(path.join(src.dir, 'install', 'sim.json'), 'utf8'));
   const pkgJson = JSON.parse(fs.readFileSync(path.join(src.dir, 'package.json'), 'utf8'));
   let pkgFile = null;
   if (simJson.fuuz?.package) {
     const name = `${simJson.fuuz.package}@${simJson.fuuz.packageVersion}.fuuz`;
-    for (const p of [path.join(src.dir, name), path.join(SIMS, 'install', 'packages', name)]) { if (fs.existsSync(p)) { pkgFile = p; break; } }
+    /* the package's one home is its app folder (sims/apps/<id>/); a release folder carries no .fuuz, so a built one
+       reads its app folder's, as from the checkout; a simulator still in its own repo has it at that repo's root */
+    for (const p of [path.join(src.dir, name), ...(sim.app ? [path.join(SIMS, 'apps', sim.app, name)] : [])]) { if (fs.existsSync(p)) { pkgFile = p; break; } }
   }
   const pkg = pkgFile ? readPackage(pkgFile) : null;
   const env = { ...(simJson.env || {}), UI_PORT: String(simJson.ui) };
   const plan = planFor({ cfg: sim, simJson, pkg, env });
-  return { simJson, pkgJson, pkgFile, pkgWhere: pkgFile ? (pkgFile.startsWith(src.dir) ? (sim.app ? sim.repo : 'repo root') : 'fuuz-plant-sim install/packages') : 'none', env, plan, cmd: startCommand(pkgJson) };
+  return { simJson, pkgJson, pkgFile, pkgWhere: pkgFile ? (sim.app ? sim.repo : 'repo root') : 'none', env, plan, cmd: startCommand(pkgJson) };
 }
 
 const canConnect = (host, port, ms = 1500) => new Promise(res => {

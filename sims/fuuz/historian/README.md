@@ -2,7 +2,7 @@
 
 System flows that read history from the plant historian (factory-sim-historian, InfluxDB 3 Core) and write values
 into it, with one **HTTP Client** device on the gateway. They are the flows of **Plant Sim Historian 0.2.0**
-(Fuuz-Deployment/factory-pkg-historian; `sims/install/packages/Plant Sim Historian@0.2.0.fuuz`). Up to 0.1.0 the
+(Fuuz-Deployment/factory-pkg-historian; `sims/apps/historian/Plant Sim Historian@0.2.0.fuuz`). Up to 0.1.0 the
 historian was QuestDB and the device logged on with Basic auth; 0.2.0 has neither.
 
 | File | |

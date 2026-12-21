@@ -10,7 +10,7 @@
  * name and fullyQualifiedTopicName. So once one package has installed OPC UA subscriptions, every other package with
  * OPC UA subscriptions fails: "Cannot create DeviceSubscription data: <n> documents have conflicting unique fields",
  * n being how many of that type the application already has. Our ids, names and topics are unique (checked across
- * every package in install/packages); the type can't be, and it is required. Creating the same records through the
+ * every simulator package, apps/<id>/*.fuuz); the type can't be, and it is required. Creating the same records through the
  * API works, so the packages do that themselves.
  *
  * What it does to each package:

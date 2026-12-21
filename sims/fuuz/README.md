@@ -161,11 +161,11 @@ data: *n* documents have conflicting unique fields", *n* being how many already 
 MES 1.0.0 failed this way after Food Plant had installed (both `nodeValues`); in mesCourseBundleTest (2026-12-12)
 Siemens S7 1.1.2 failed after Food Plant 1.3.2 with *n* = 11, Food Plant's 11 subscriptions. It applies to every
 driver: a Logix package fails the same way in a tenant that already has PLC tag subscriptions. Ids and names are
-unique across every package in `install/packages` (checked 2026-12-12); the type is required, so a package can't
+unique across every simulator package, `apps/<id>/*.fuuz` (checked 2026-12-12); the type is required, so a package can't
 avoid the clash with its subscriptions as records. It still needs a platform fix (report to Fuuz). The installer
 also leaves an errored install's Route, Device and DeviceGatewayDevice behind.
 
-**The packages work around it** (every package in `install/packages` from these versions on: Food Plant, MES,
+**The packages work around it** (every simulator package from these versions on: Food Plant, MES,
 FANUC Robot, MQTT Factory 1.3.3; ControlLogix 1.3.2; Aerospace, Cheese, Distillery, Auto Assembly, Energy,
 Siemens S7 1.1.3; AMR Fleet, MTConnect CNCs 1.2.4; AI Data Center, i3X Packaging 1.1.4; Building Management, Omron
 1.0.2; Torque, Coil Line, E-coat Line 1.0.1). [`subscriptions-via-flow.mjs`](subscriptions-via-flow.mjs) rewrites an

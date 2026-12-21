@@ -26,6 +26,8 @@ import { fileURLToPath } from 'node:url';
 import { decodeRelease, decodeServerEnv, type Env, type Release } from './schemas.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+/* this file's own extension: .ts from a checkout, .js in a release build (install/build-sims.mjs) */
+const EXT = path.extname(fileURLToPath(import.meta.url));
 const RELEASE_FILE = path.join(HERE, 'influxdb-release.json');
 export const RELEASE: Release = decodeRelease(JSON.parse(fs.readFileSync(RELEASE_FILE, 'utf8')), RELEASE_FILE);
 export const hostKey = (platform: string = process.platform, arch: string = process.arch): string => `${platform}-${arch}`;
@@ -144,7 +146,7 @@ export async function startInfluxdb({ dataDir, binDir = dataDir, port = 9124, bi
   await new Promise<void>((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
   fs.writeFileSync(pidFile, String(child.pid));
   /* the guard stops influxdb3 if this process dies without running its exit handlers (killed) */
-  const guard = spawn(process.execPath, [path.join(HERE, 'guard.ts'), String(process.pid), String(child.pid)], { stdio: 'ignore', detached: true, windowsHide: true });
+  const guard = spawn(process.execPath, [path.join(HERE, 'guard' + EXT), String(process.pid), String(child.pid)], { stdio: 'ignore', detached: true, windowsHide: true });
   guard.unref();
   let exited: { code: number | null; signal: NodeJS.Signals | null } | null = null;
   child.once('exit', (code, signal) => { exited = { code, signal }; });
