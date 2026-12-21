@@ -58,7 +58,7 @@ test('the doubler runs its cuts at the setpoints; hearts make proof gallons; bar
     const hearts = [];
     const pg0 = await ir32(c, 310), filled0 = await ir32(c, 424), serial0 = await ir32(c, 418);
     await until(async () => {
-      const cut = await ir16(c, 201), abv = await irF(c, 204);
+      const r = (await c.readInputRegisters(201, 5)).data, cut = r[0], abv = f32(r, 3);   /* one read: at 1200x the cut can end between two */
       if (cuts[cuts.length - 1] !== cut) { cuts.push(cut); }
       if (cut === 4) { hearts.push(abv); }
       return /4,5,6,(0,)?1,2,3,4/.test(cuts.join(','));     /* Idle is skipped when the low wine tank already holds a charge */
