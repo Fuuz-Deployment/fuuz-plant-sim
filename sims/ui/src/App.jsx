@@ -13,7 +13,7 @@ import { StatusDot } from './kit/components/Status';
 import { Icon } from './kit/components/icons';
 import { useLive } from './lib/live.js';
 import { Banner, DialogsProvider, fmtDuration, isEnterprise } from './components.jsx';
-import { BRAND, FONTS, VARIANT } from './theme/fuuzBrand.js';
+import { BRAND, FONTS, NAV, VARIANT, navTheme, navVars } from './theme/fuuzBrand.js';
 import { BrandBadge, stateTone } from './theme/BrandBadge.jsx';
 import { gatewayLink } from './lib/gateway.js';
 import Device from './tabs/Device.jsx';
@@ -31,10 +31,10 @@ import Connect from './tabs/Connect.jsx';
 import Troubleshooting from './tabs/Troubleshooting.jsx';
 
 /*
- * The simulator in the Fuuz brand frame, the same look as the launch panel (sims/portal): a Midnight top bar with the
+ * The simulator in the Kōjō frame, the same look as the Kōjō hub (binary/src/hub.html): the Fuuz violet top bar with the
  * Fuuz wordmark, the device name, status badges, the gateway heartbeat and a live pulse; the shared-ui SideNav on
  * desktop and a scrolling tab strip on phones; the page on the kit's page surface; a status footer. Everything inside
- * follows the kit, themed by the Fuuz token variant (theme/fuuzBrand.js, light and dark).
+ * follows the kit, themed by the Kōjō token variant (theme/fuuzBrand.js: amber + charcoal, Roboto, light and dark).
  * Connect to Fuuz appears only when the sim was installed with a gateway (meta.fuuz).
  * Enterprise systems (the SAP simulators) drop the device-only pages (device: true) and use enterpriseLabel.
  */
@@ -82,21 +82,24 @@ export default function App() {
   );
 }
 
-/* the top bar is Midnight in both themes (the brand ground), so its parts use the brand tokens directly */
-const BAR = { bg: BRAND.midnight, border: BRAND.border, text: BRAND.text, muted: BRAND.muted };
+/* the top bar is Fuuz violet in both themes, as in the Kōjō hub, so its parts use the bar tokens directly */
+const BAR = { bg: BRAND.bar, text: BRAND.barInk, muted: BRAND.barMuted };
 const barBtn = {
-  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 0.75, color: BAR.text, textDecoration: 'none', fontSize: 12, fontWeight: 500,
-  px: 1, minWidth: 34, height: 32, borderRadius: '6px', flex: 'none', border: `1px solid ${BRAND.borderStrong}`, bgcolor: BRAND.raised,
-  '&:hover': { borderColor: BAR.muted, bgcolor: BRAND.node }, '&:focus-visible': { outline: `1.5px solid ${BRAND.spring}`, outlineOffset: 2 }
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 0.75, color: BAR.text, textDecoration: 'none', fontSize: 13, fontWeight: 500,
+  px: 1, minWidth: 32, height: 30, borderRadius: '4px', flex: 'none', border: `1px solid ${BRAND.barBorder}`, bgcolor: 'transparent',
+  '&:hover': { bgcolor: BRAND.barFill, textDecoration: 'none' }, '&:focus-visible': { outline: `2px solid ${BRAND.barFocus}`, outlineOffset: 2 }
 };
+
+/* status dots on the violet bar, readable in both themes (hub .chip .dot) */
+const BAR_DOT = { ok: BRAND.dotOn, warning: BRAND.dotMid, error: BRAND.dotBad, offline: BRAND.dotOff, neutral: BRAND.dotOff, info: BRAND.dotInfo };
 
 function LivePulse({ on, label }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: BRAND.text2, fontSize: 12, whiteSpace: 'nowrap' }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: BAR.muted, fontSize: 12, whiteSpace: 'nowrap' }}>
       <Box component="span" sx={{
-        width: 8, height: 8, borderRadius: '50%', flex: 'none', bgcolor: on ? BRAND.ok : BRAND.faint,
+        width: 8, height: 8, borderRadius: '50%', flex: 'none', bgcolor: on ? BRAND.dotOn : BRAND.dotOff,
         animation: on ? 'fz-live 2s infinite' : 'none',
-        '@keyframes fz-live': { '0%': { boxShadow: '0 0 0 0 rgba(59,185,109,.5)' }, '70%': { boxShadow: '0 0 0 7px rgba(59,185,109,0)' }, '100%': { boxShadow: '0 0 0 0 rgba(59,185,109,0)' } },
+        '@keyframes fz-live': { '0%': { boxShadow: '0 0 0 0 rgba(75,244,134,.5)' }, '70%': { boxShadow: '0 0 0 7px rgba(75,244,134,0)' }, '100%': { boxShadow: '0 0 0 0 rgba(75,244,134,0)' } },
         '@media (prefers-reduced-motion: reduce)': { animation: 'none' }
       }} />
       {label}
@@ -104,7 +107,7 @@ function LivePulse({ on, label }) {
   );
 }
 
-/* the device's state as launch-panel badges: state, run, power, link, faults, time factor */
+/* the device's state as bar chips: state, run, power, link, faults, time factor */
 function DeviceBadges({ d, ent, deviceFaults }) {
   if (!d) { return null; }
   return (
@@ -119,7 +122,7 @@ function DeviceBadges({ d, ent, deviceFaults }) {
   );
 }
 
-/* phones: the pages as a scrolling tab strip under the bar (the launch panel's tabs), instead of a drawer */
+/* phones: the pages as a scrolling tab strip under the bar (the hub's uppercase tab strip, amber underline), instead of a drawer */
 function TabStrip({ pages, active, onSelect, badge }) {
   const ref = React.useRef(null);
   useEffect(() => { ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }, [active]);
@@ -129,11 +132,11 @@ function TabStrip({ pages, active, onSelect, badge }) {
         const on = p.id === active, n = badge(p.id);
         return (
           <Box key={p.id} component="button" type="button" onClick={() => onSelect(p.id)} aria-current={on ? 'page' : undefined}
-            sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flex: 'none', px: 1.25, pt: 1, pb: 1.25, border: 0, bgcolor: 'transparent', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 500,
-              color: on ? BAR.text : BAR.muted, borderBottom: `2px solid ${on ? BRAND.violet : 'transparent'}`, whiteSpace: 'nowrap',
-              '&:focus-visible': { outline: `1.5px solid ${BRAND.spring}`, outlineOffset: -2 } }}>
+            sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flex: 'none', px: 1.25, pt: 1, pb: 1.25, border: 0, bgcolor: 'transparent', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '.04em',
+              color: on ? BAR.text : BAR.muted, borderBottom: `2px solid ${on ? BRAND.barAccent : 'transparent'}`, whiteSpace: 'nowrap',
+              '&:focus-visible': { outline: `2px solid ${BRAND.barFocus}`, outlineOffset: -2 } }}>
             <Icon name={p.icon} size={15} />{p.label}
-            {n && <Box component="span" sx={{ fontSize: 11, px: 0.75, borderRadius: 999, bgcolor: BRAND.violetPanel, color: BRAND.warn }}>{n}</Box>}
+            {n && <Box component="span" sx={{ fontSize: 11, px: 0.75, borderRadius: 999, bgcolor: BRAND.barAccent, color: BRAND.onPrimary, fontWeight: 600 }}>{n}</Box>}
           </Box>
         );
       })}
@@ -189,11 +192,11 @@ function Shell({ mode, flip }) {
     <SideNav sections={sections} activeId={page.id} onSelect={go} collapsed={collapsed} onCollapsedChange={setMenu} width={232} aria-label="Simulator"
       header={(
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-          <Box sx={{ width: 28, height: 28, borderRadius: '8px', display: 'grid', placeItems: 'center', flex: 'none', bgcolor: 'var(--mes-secondary)', color: 'var(--mes-primary-text)' }}><Icon name={ent ? 'building' : 'machine'} size={16} /></Box>
+          <Box sx={{ width: 28, height: 28, borderRadius: '4px', display: 'grid', placeItems: 'center', flex: 'none', bgcolor: NAV.hover, color: BRAND.primary }}><Icon name={ent ? 'building' : 'machine'} size={16} /></Box>
           {!collapsed && (
             <Box sx={{ minWidth: 0 }}>
-              <Typography component="div" sx={{ fontSize: 10.5, fontWeight: 500, letterSpacing: '.1em', textTransform: 'uppercase', color: 'text.secondary', lineHeight: 1.5 }} noWrap>{app?.protocol || (ent ? 'System' : 'Device')}</Typography>
-              <Typography sx={{ fontFamily: FONTS.display, fontSize: 13, fontWeight: 700, lineHeight: 1.2 }} noWrap title={d?.description}>{d?.name || '…'}</Typography>
+              <Typography component="div" sx={{ fontSize: 11, fontWeight: 500, letterSpacing: '.08em', textTransform: 'uppercase', color: NAV.muted, lineHeight: 1.5 }} noWrap>{app?.protocol || (ent ? 'System' : 'Device')}</Typography>
+              <Typography sx={{ fontFamily: FONTS.body, fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: NAV.ink }} noWrap title={d?.description}>{d?.name || '…'}</Typography>
             </Box>
           )}
         </Box>
@@ -202,8 +205,8 @@ function Shell({ mode, flip }) {
 
   const gwChip = (
     <Tooltip title={gw.detail}>
-      <Box component="button" type="button" onClick={() => go('clients')} sx={{ ...barBtn, fontFamily: 'inherit', cursor: 'pointer', borderRadius: 999, px: 1.25, color: BRAND.text2 }} aria-label={(gw.publisher ? 'Broker: ' : 'Fuuz gateway: ') + gw.label}>
-        <StatusDot status={gw.tone} pulse={gw.tone === 'ok'} size={8} />{gw.short}
+      <Box component="button" type="button" onClick={() => go('clients')} sx={{ ...barBtn, fontFamily: 'inherit', cursor: 'pointer', borderRadius: '14px', px: 1.25, height: 28, border: 0, bgcolor: BRAND.barFill, '&:hover': { bgcolor: BRAND.barFillHover } }} aria-label={(gw.publisher ? 'Broker: ' : 'Fuuz gateway: ') + gw.label}>
+        <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', bgcolor: BAR_DOT[gw.tone] || BRAND.dotOff }} />{gw.short}
       </Box>
     </Tooltip>
   );
@@ -211,20 +214,20 @@ function Shell({ mode, flip }) {
   return (
     <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden', bgcolor: 'var(--mes-bg-page)' }}>
 
-      {/* top bar: the launch panel's, Midnight with the Fuuz wordmark */}
-      <Box component="header" sx={{ flex: 'none', bgcolor: BAR.bg, color: BAR.text, borderBottom: `1px solid ${BAR.border}`, zIndex: 3, fontFamily: FONTS.body }}>
+      {/* top bar: the Kōjō hub's, Fuuz violet with the white wordmark */}
+      <Box component="header" sx={{ flex: 'none', bgcolor: BAR.bg, color: BAR.text, boxShadow: '0 1px 3px rgba(0,0,0,.35)', zIndex: 3, fontFamily: FONTS.body }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: phone ? 1.25 : 2, px: phone ? 1.5 : 2.5, py: phone ? 1 : 1.25, minWidth: 0 }}>
           {!narrow && (
-            <IconButton size="small" onClick={() => setMenu(!collapsed)} aria-label="Toggle menu" sx={{ color: BAR.muted, borderRadius: '6px', p: 0.5, ml: -0.75, '&:hover': { color: BAR.text, bgcolor: BRAND.node } }}><Icon name="menu" size={18} /></IconButton>
+            <IconButton size="small" onClick={() => setMenu(!collapsed)} aria-label="Toggle menu" sx={{ color: BAR.muted, borderRadius: '6px', p: 0.5, ml: -0.75, '&:hover': { color: BAR.text, bgcolor: BRAND.barFill } }}><Icon name="menu" size={18} /></IconButton>
           )}
           <Box component="a" href={portalUrl(state.meta)} aria-label="Fuuz: all simulators" sx={{ display: 'flex', alignItems: 'center', flex: 'none' }}>
             {phone
-              ? <Box component="img" src="fuuz.svg" alt="Fuuz" sx={{ height: 22, display: 'block' }} />
-              : <Box component="img" src="fuuz-logo.svg" alt="Fuuz" sx={{ height: 18, display: 'block' }} />}
+              ? <Box component="img" src="fuuz-mark-white.svg" alt="Fuuz" sx={{ height: 22, display: 'block' }} />
+              : <Box component="img" src="fuuz-logo-white.svg" alt="Fuuz" sx={{ height: 18, display: 'block' }} />}
           </Box>
-          <Box sx={{ width: '1px', height: 26, bgcolor: BRAND.borderStrong, flex: 'none' }} />
+          <Box sx={{ width: '1px', height: 24, bgcolor: BRAND.barLine, flex: 'none' }} />
           <Box sx={{ minWidth: 0, flex: '0 1 auto' }}>
-            <Typography component="h1" noWrap sx={{ m: 0, fontFamily: FONTS.display, fontWeight: 700, fontSize: phone ? 15 : 17, lineHeight: 1.15, letterSpacing: '-0.02em', color: BAR.text }}>
+            <Typography component="h1" noWrap sx={{ m: 0, fontFamily: FONTS.body, fontWeight: 500, fontSize: phone ? 15 : 18, lineHeight: 1.2, color: BAR.text }}>
               {d?.name || appTitle}
             </Typography>
             <Typography noWrap sx={{ fontSize: phone ? 11 : 12, color: BAR.muted, lineHeight: 1.4 }}>
@@ -256,7 +259,8 @@ function Shell({ mode, flip }) {
       </Box>
 
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
-        {nav && <Box sx={{ minHeight: 0, display: 'flex', flex: 'none' }}>{nav}</Box>}
+        {/* the side nav is the hub's dark drawer in both themes */}
+        {nav && <ThemeProvider theme={navTheme}><Box sx={{ minHeight: 0, display: 'flex', flex: 'none', bgcolor: NAV.bg, ...navVars }}>{nav}</Box></ThemeProvider>}
         <Box component="main" ref={mainRef} sx={{ flex: 1, minWidth: 0, overflow: 'auto', scrollbarGutter: 'stable', px: phone ? 1.25 : narrow ? 2 : 3, pb: 3, pt: 1, bgcolor: 'var(--mes-bg-page)' }}>
           <Box sx={{ maxWidth: 1680, mx: 'auto' }}>
             {!state.meta

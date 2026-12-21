@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict';
 import {createMock} from '../mock/server.mjs';
 import {launch} from './browser.mjs';
+import {fileURLToPath} from 'node:url';
 const browser=await launch();
 if(!browser){if(process.env.REQUIRE_BROWSER==='1')throw Error('Chromium required');console.log('identity: SKIPPED, browser unavailable');process.exit(0);}
-const mock=createMock({staticDir:new URL('../dist',import.meta.url).pathname});const base=await mock.listen(0);
+const mock=createMock({staticDir:fileURLToPath(new URL('../dist',import.meta.url))});const base=await mock.listen(0);
+/* the label the mock's /host reports (MOCK_HOST_LABEL or its default), so the test and the mock never disagree */
+const hostLabel=(await (await fetch(base+'/api/sim/host')).json()).hostLabel;assert.ok(hostLabel,'mock reports a host label');
 try {
  for(const theme of ['light','dark']) {
   const page=await browser.newPage({viewport:{width:1366,height:768}});
   await page.goto(base+'/?theme='+theme+'#floor');await page.locator('.area .tile').first().waitFor();
   assert.match(await page.title(),/Plant Simulator/);
   const banner=page.getByRole('complementary',{name:'Simulator identity and local hardware'});
-  assert.match(await banner.innerText(),/LIVE PRODUCTION SIMULATOR/);assert.match(await banner.innerText(),/Local mock server/);
+  assert.match(await banner.innerText(),/LIVE PRODUCTION SIMULATOR/);assert.ok((await banner.innerText()).includes(hostLabel),'banner names the host: '+hostLabel);
   await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));assert.equal(Math.round((await banner.boundingBox()).y),0);
   await page.evaluate(()=>window.scrollTo(0,0));await page.selectOption('#refresh','0');assert.equal(await page.locator('.sim-state').innerText(),'View frozen');
   await page.selectOption('#refresh','live');await page.waitForFunction(()=>document.querySelector('.sim-state')?.textContent==='Running');
