@@ -1,0 +1,162 @@
+<!-- the Cloud page (cloud.mjs): added to the home page after its own script, which it extends (PAGES, RENDER, HELP) -->
+<style>
+  .cloudbar { display: flex; align-items: center; gap: 12px; border: 1px solid var(--warn); border-radius: 6px; padding: 8px 14px; margin-bottom: 12px; background: var(--row-alt); }
+  .cloudbar b { color: var(--warn); }
+  .newkey { border: 1px solid var(--primary); border-radius: 6px; padding: 10px 14px; margin: 12px 0; }
+  .newkey code { user-select: all; word-break: break-all; }
+  .cloudlog td { font-size: 12px; }
+  .faces code { font-size: 12px; }
+  .status .cl { color: #FFD04D; }
+</style>
+<script>
+(() => {
+  const C = { data: null, newKey: null, err: null, sig: '' };
+  const cs = () => C.data || {};
+  const exposed = () => cs().exposed || [];
+  const when = t => (t ? new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '');
+  const hostOf = () => cs().hostname || cs().listener?.url || '';
+
+  PAGES.cloud = { group: 'Fuuz', title: 'Cloud', icon: 'cloud', tabs: [['expose', 'Simulators'], ['keys', 'Keys'], ['tunnel', 'Tunnel'], ['log', 'Request log']] };
+  PAGES.help.tabs.push(['cloud', 'Cloud tunnel']);
+
+  window.cloudBadge = () => (exposed().length ? exposed().length + ' exposed' : '');
+  window.cloudStatusBar = () => (exposed().length ? '<span class="cl" title="' + esc(exposed().map(e => e.title).join(', ')) + '">Cloud: ' + exposed().length + ' exposed · ' + esc(hostOf()) + ' · ' + (cs().totals?.requests || 0) + ' requests</span>' : '');
+  window.cloudBanner = () => !exposed().length ? '' : '<div class="cloudbar">' + icon('cloud') + '<span><b>Exposed to Fuuz cloud:</b> ' + esc(exposed().map(e => e.title).join(', ')) +
+    ' at <code>' + esc(hostOf()) + '</code> · <span data-cloudcount>' + (cs().totals?.requests || 0) + '</span> requests (' + (cs().totals?.refused || 0) + ' refused)</span><span class="sp"></span><a class="btn small" href="#/cloud">Manage</a></div>';
+
+  const provPill = p => !p ? '' : '<span class="pill ' + ({ running: 'ok', starting: 'warn', restarting: 'warn', unconfigured: 'warn', failed: 'err' }[p.state] || 'neutral') + '">' + esc(p.provider + ': ' + p.state) + '</span>';
+  const keyState = k => k.revoked ? ['neutral', 'Revoked'] : Date.parse(k.expires) <= Date.now() ? ['err', 'Expired'] : k.retireAt ? (Date.parse(k.retireAt) <= Date.now() ? ['neutral', 'Retired'] : ['warn', 'Retiring ' + when(k.retireAt)]) : ['ok', 'Active'];
+  const simsOf = () => cs().sims || [];
+  const exposable = () => simsOf().filter(s => s.exposable);
+
+  RENDER.cloud = r => {
+    const d = cs();
+    const head = '<h1>Cloud</h1>' + (exposed().length ? '<span class="pill warn">' + exposed().length + ' exposed</span>' : '<span class="pill neutral">Nothing exposed</span>') + provPill(d.provider) +
+      '<span class="sp"></span><a class="btn small" href="#/help/cloud">How it works</a>';
+    if (!C.data) { return cardFrame(r, head, C.err ? '<div class="note e">' + esc(C.err) + '</div>' : loading); }
+    const nk = C.newKey ? '<div class="newkey"><b>Copy this key now: it is not shown again.</b> ' + esc(C.newKey.record.label) + ' · ' + esc(C.newKey.record.sims.join(', ')) + ' · ' + esc(C.newKey.record.access) +
+      ' · until ' + esc(when(C.newKey.record.expires)) + copyBox(C.newKey.key) + '<div class="sub2">In Fuuz, put it in the HTTP connection\'s Bearer Token field. Base URL: <code>' + esc((hostOf() || 'https://<hostname>') + '/s/<simulator>/<face>/') + '</code></div>' +
+      '<button type="button" class="small" data-cloudhidekey>I have copied it</button></div>' : '';
+    if (r.tab === 'keys') {
+      const ks = d.keys || [];
+      const ex = exposable();
+      return cardFrame(r, head, nk + '<p class="lead">One key per Fuuz tenant connection. Kojo keeps only a hash of each key; it shows a key once, when it is issued. A key calls only the simulators in its scope, and only while they are exposed.</p>' +
+        (ks.length ? '<table><thead><tr><th>Label (tenant)</th><th>Scope</th><th>Created</th><th>Expires</th><th>Last use</th><th>Requests</th><th>State</th><th></th></tr></thead><tbody>' + ks.map(k => {
+          const [tone, lbl] = keyState(k);
+          return '<tr><td><div class="t">' + esc(k.label) + '</div><div class="sub2"><code>' + esc(k.hint) + '</code></div></td><td>' + esc(k.sims.join(', ')) + '<div class="sub2">' + esc(k.access) + '</div></td><td>' + esc(when(k.created)) + '</td><td>' + esc(when(k.expires)) + '</td>' +
+            '<td>' + esc(when(k.lastUsed) || 'never') + '</td><td>' + esc(k.requests) + '</td><td><span class="pill ' + tone + '">' + esc(lbl) + '</span></td><td><div class="acts">' +
+            (!k.revoked && !k.rotatedTo ? '<button type="button" class="small" data-cloudrotate="' + esc(k.id) + '">Rotate</button>' : '') + (!k.revoked ? '<button type="button" class="small" data-cloudrevoke="' + esc(k.id) + '">Revoke</button>' : '') + '</div></td></tr>';
+        }).join('') + '</tbody></table>' : '<p class="empty">No keys yet.</p>') +
+        '<h2>Issue a key</h2>' + (!ex.length ? '<p class="sub2">No simulator here can be exposed.</p>' :
+        '<form class="settings" id="cloudkeyform" data-own autocomplete="off">' +
+        '<label for="ckl">Label</label><input type="text" id="ckl" required maxlength="80" value="' + esc(activeTenant()?.name || '') + '"><div class="help">The Fuuz tenant (connection) that uses it.</div>' +
+        '<label>Simulators</label><div>' + ex.map(s => '<label class="filt"><input type="checkbox" name="cks" value="' + esc(s.id) + '"' + (s.exposed ? ' checked' : '') + '>' + esc(s.title) + '</label> ').join('') + '</div>' +
+        '<label for="cka">Access</label><select id="cka"><option value="read">Read</option><option value="read-write">Read and write (only the fields a simulator allows)</option></select>' +
+        '<label for="ckd">Expires after (days)</label><input type="number" id="ckd" min="1" max="365" value="90">' +
+        '<span></span><div class="row"><button type="submit" class="primary">Issue key</button><span class="sub2" id="cloudkeystate"></span></div></form>'));
+    }
+    if (r.tab === 'tunnel') {
+      const st = d.settings || {}, p = d.provider || {};
+      return cardFrame(r, head, '<p class="lead">The tunnel carries Kojo\'s cloud listener to a public hostname. It runs only while a simulator is exposed. The listener is its own server on this computer (127.0.0.1), not the Kojo console.</p>' +
+        '<div class="kv"><span>Listener</span><span>' + (d.listener?.running ? '<code>' + esc(d.listener.url) + '</code>' : 'not running (port ' + esc(d.listener?.configuredPort) + ')') + '</span>' +
+        '<span>Tunnel</span><span>' + provPill(p) + (p.url ? ' <code>' + esc(p.url) + '</code>' : '') + (p.note ? '<div class="note w">' + esc(p.note) + '</div>' : '') + (p.error ? '<div class="note e">' + esc(p.error) + '</div>' : '') + '</span>' +
+        '<span>This install</span><span><code>' + esc(d.install?.installId) + '</code> <span class="sub2">(keys start kojo_' + esc(d.install?.installId) + '_)</span></span></div>' +
+        '<form class="settings" id="cloudsetform" data-own autocomplete="off" style="margin-top:16px">' +
+        '<label for="cpv">Provider</label><select id="cpv"><option value="local"' + (st.provider === 'local' ? ' selected' : '') + '>Local only (this computer)</option><option value="cloudflared"' + (st.provider === 'cloudflared' ? ' selected' : '') + '>cloudflared</option></select>' +
+        '<label for="cbin">cloudflared binary</label><input type="text" id="cbin" placeholder="C:\\Tools\\cloudflared.exe or /opt/homebrew/bin/cloudflared" value="' + esc(st.cloudflaredPath || '') + '"><div class="help">Kojo does not download it. Its full path.</div>' +
+        '<label for="ctok">Connector token</label><input type="password" id="ctok" placeholder="' + (st.hasToken ? 'saved (paste a new one to replace it)' : 'from the Fuuz tunnel service') + '"><div class="help">Kept in a file only your user can read; never shown again.</div>' +
+        '<label for="chost">Hostname</label><input type="text" id="chost" placeholder="abc123.sims.fuuz.app" value="' + esc(st.hostname || '') + '"><div class="help">The tunnel\'s public name, given with the token.</div>' +
+        '<label for="cport">Listener port</label><input type="number" id="cport" min="1024" max="65535" value="' + esc(st.port) + '">' +
+        '<span></span><div class="row"><button type="submit" class="primary">Save</button>' + (st.hasToken ? '<button type="button" data-cloudforgettoken>Remove token</button>' : '') + '<span class="sub2" id="cloudsetstate"></span></div></form>');
+    }
+    if (r.tab === 'log') {
+      const lg = d.log || [];
+      return cardFrame(r, head, '<p class="lead">The last requests through the tunnel (keys are never logged). Refused requests got 401 with no detail; the reason is here only.</p>' +
+        (lg.length ? '<table class="cloudlog"><thead><tr><th>Time</th><th>Source</th><th>Request</th><th>Simulator</th><th>Key</th><th>Status</th><th>ms</th><th>Reason</th></tr></thead><tbody>' + lg.map(e =>
+          '<tr><td>' + esc(new Date(e.at).toLocaleTimeString()) + '</td><td>' + esc(e.source) + '</td><td><code>' + esc(e.method + ' ' + e.path) + '</code></td><td>' + esc(e.sim || '') + (e.face ? ' · ' + esc(e.face) : '') + '</td><td>' + esc(e.key || '') + '</td>' +
+          '<td><span class="pill ' + (e.status < 400 ? 'ok' : e.status >= 500 ? 'err' : 'warn') + '">' + esc(e.status) + '</span></td><td>' + esc(e.ms) + '</td><td class="sub2">' + esc(e.reason || '') + '</td></tr>').join('') + '</tbody></table>' : '<p class="empty">No requests yet.</p>'));
+    }
+    const list = simsOf();
+    return cardFrame(r, head, nk + '<p class="lead">Expose a simulator to let a Fuuz cloud connector read it through the tunnel, without a gateway. Nothing is exposed until you switch it on, one simulator at a time. Only its read routes are forwarded; writes are off unless you name the fields.</p>' +
+      '<table><thead><tr><th>Simulator</th><th>Expose to Fuuz cloud</th><th>Paths</th><th>Keys</th><th>Writes</th></tr></thead><tbody>' + list.map(s =>
+        '<tr><td><div class="t">' + esc(s.title) + '</div><div class="sub2">' + esc(s.id) + '</div></td>' +
+        '<td>' + (s.exposable ? '<label class="filt"><input type="checkbox" data-cloudexpose="' + esc(s.id) + '"' + (s.exposed ? ' checked' : '') + '>' + (s.exposed ? 'Exposed since ' + esc(when(s.since)) : 'Off') + '</label>' +
+          (s.exposed ? '<label class="filt"><input type="checkbox" data-cloudpin="' + esc(s.id) + '"' + (s.pinned ? ' checked' : '') + '>Keep after quit</label>' : '')
+          : '<span class="sub2">' + esc(s.why) + '</span>') + '</td>' +
+        '<td class="faces">' + (s.exposable ? s.faces.map(f => '<div><code>/s/' + esc(s.id) + '/' + esc(f.name) + '/</code> <span class="sub2">→ port ' + esc(f.port) + ', ' + f.routes.length + ' routes</span></div>').join('') : '') + '</td>' +
+        '<td>' + (s.exposed ? (s.keys ? esc(s.keys) : '<a href="#/cloud/keys">Issue one</a>') : '') + '</td>' +
+        '<td>' + (s.exposed && s.faces.some(f => f.writes.length) ? '<form data-own data-cloudwrites="' + esc(s.id) + '"><input type="text" size="18" placeholder="tag ids, comma separated" value="' + esc(s.writes.join(', ')) + '"> <button type="submit" class="small">Save</button></form>' : '<span class="sub2">' + (s.exposed ? 'read only' : '') + '</span>') + '</td></tr>').join('') + '</tbody></table>');
+  };
+
+  HELP.cloud = () => '<h2>The cloud tunnel</h2><p>A Fuuz cloud connector (an HTTP connection with a Bearer Token) can read a simulator running here without a Fuuz gateway. ' + esc(APP) + ' runs a tunnel (cloudflared) to a public hostname like <code>abc123.sims.fuuz.app</code>, and forwards what comes through it to the simulator.</p>' +
+    '<ol><li>On <a href="#/cloud">Cloud</a>, switch on <b>Expose to Fuuz cloud</b> for one simulator.</li><li>On <b>Keys</b>, issue a key for your tenant and copy it (it is shown once).</li>' +
+    '<li>In Fuuz, make an HTTP connection: base URL <code>https://&lt;hostname&gt;/s/&lt;simulator&gt;/&lt;face&gt;/</code> (the Paths column), the key in Bearer Token.</li>' +
+    '<li>A simulator with its own login (SAP) takes it in the <code>X-Sim-Authorization</code> header, which ' + esc(APP) + ' passes on as Authorization.</li></ol>' +
+    '<h2>Security</h2><ul><li><b>What is exposed</b>: only the simulators you switch on, and only their read routes (tags, state, OData, MTConnect and the like). Writes are off unless you name the fields a simulator may have written, and need a read-write key. The ' + esc(APP) + ' console, settings, MCP, faults, start and stop, plant swap, upload and backfill are never reachable: the tunnel has its own listener on this computer.</li>' +
+    '<li><b>Who can call it</b>: whoever holds a key you issued, for the simulators in its scope, until it expires (90 days by default). Anything else gets 401. Failed attempts are logged and slowed down.</li>' +
+    '<li><b>What they get</b>: simulated data only. No file, setting or other program on this computer.</li>' +
+    '<li><b>How to stop it</b>: switch the simulator off (or quit ' + esc(APP) + ': exposure ends unless you chose Keep after quit), and revoke the key on Keys. Rotate issues a new key and keeps the old one working for 24 hours, so you can update Fuuz first.</li></ul>' +
+    '<p class="sub2">The Fuuz tunnel service that hands out the hostname and connector token is not available yet: until then, the Local only provider answers on this computer (http://127.0.0.1:4895).</p>';
+
+  const go = async (p, body) => { try { const r = await post('cloud/' + p, body); return r; } catch (e) { toast(e.message); return null; } };
+  async function load() {
+    try { C.data = await api('cloud'); C.err = null; } catch (e) { C.err = e.message; }
+    const b = $('cloudbanner');
+    const html = window.cloudBanner();
+    if (b && b.innerHTML !== html) { b.innerHTML = html; }
+    renderShell(route); renderNav(route);
+    if (route.page === 'cloud') {
+      const sig = JSON.stringify([route, C.data && { ...C.data, totals: route.tab === 'log' ? C.data.totals : null, listener: C.data.listener }, C.newKey, C.err]);
+      if (sig !== C.sig && !document.activeElement?.closest?.('form')) { C.sig = sig; $('main').innerHTML = RENDER.cloud(route); }
+    }
+  }
+  const redraw = () => { C.sig = ''; load(); };
+  addEventListener('hashchange', () => { if (route.page !== 'cloud') { C.newKey = null; } redraw(); });
+  document.addEventListener('change', async ev => {
+    const x = ev.target.closest('[data-cloudexpose]');
+    if (x) {
+      const id = x.dataset.cloudexpose, on = x.checked;
+      if (on && !confirm('Expose ' + id + ' to Fuuz cloud? Its read routes become reachable through the tunnel by anyone holding a key for it.')) { x.checked = false; return; }
+      x.disabled = true;
+      if (await go('expose', { sim: id, on })) { toast(on ? id + ' is exposed' : id + ' is no longer exposed'); }
+      redraw(); return;
+    }
+    const pn = ev.target.closest('[data-cloudpin]');
+    if (pn) { const s = simsOf().find(v => v.id === pn.dataset.cloudpin); await go('expose', { sim: pn.dataset.cloudpin, on: true, pinned: pn.checked, writes: s?.writes || [] }); redraw(); }
+  });
+  document.addEventListener('click', async ev => {
+    if (ev.target.closest('[data-cloudhidekey]')) { C.newKey = null; redraw(); return; }
+    const rv = ev.target.closest('[data-cloudrevoke]');
+    if (rv) { if (!confirm('Revoke this key? Fuuz connections that use it stop at once.')) { return; } if (await go('keys/' + encodeURIComponent(rv.dataset.cloudrevoke) + '/revoke')) { toast('Revoked'); } redraw(); return; }
+    const ro = ev.target.closest('[data-cloudrotate]');
+    if (ro) { if (!confirm('Rotate this key? You get a new key; the old one keeps working for 24 hours.')) { return; } const r = await go('keys/' + encodeURIComponent(ro.dataset.cloudrotate) + '/rotate', { overlapHours: 24 }); if (r) { C.newKey = r; } redraw(); return; }
+    if (ev.target.closest('[data-cloudforgettoken]')) { if (await go('settings', { removeToken: true })) { toast('Token removed'); } redraw(); }
+  });
+  document.addEventListener('submit', async ev => {
+    const f = ev.target;
+    if (f.id === 'cloudkeyform') {
+      const sims = [...f.querySelectorAll('input[name=cks]:checked')].map(i => i.value);
+      const r = await go('keys', { label: $('ckl').value, sims, access: $('cka').value, days: Number($('ckd').value) });
+      document.activeElement?.blur();
+      if (r) { C.newKey = r; }
+      redraw();
+    } else if (f.id === 'cloudsetform') {
+      const body = { provider: $('cpv').value, cloudflaredPath: $('cbin').value, hostname: $('chost').value, port: Number($('cport').value) };
+      if ($('ctok').value.trim()) { body.token = $('ctok').value; }
+      const r = await go('settings', body);
+      document.activeElement?.blur();
+      if (r) { toast('Saved'); }
+      redraw();
+    } else if (f.dataset.cloudwrites) {
+      const id = f.dataset.cloudwrites, s = simsOf().find(v => v.id === id);
+      const writes = f.querySelector('input').value.split(',').map(v => v.trim()).filter(Boolean);
+      document.activeElement?.blur();
+      if (await go('expose', { sim: id, on: true, pinned: !!s?.pinned, writes })) { toast(writes.length ? 'Writable: ' + writes.join(', ') : 'Read only'); }
+      redraw();
+    }
+  });
+  load();
+  setInterval(() => { if (!document.hidden) { load(); } }, 3000);
+  if (parseRoute().page === 'cloud' || parseRoute().tab === 'cloud') { lastSig = ''; render(true); }
+})();
+</script>

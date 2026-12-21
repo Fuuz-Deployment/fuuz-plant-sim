@@ -1,0 +1,305 @@
+/*
+ * cloud.mjs: the Kojo cloud tunnel, phase 1 (the Kojo side). A Fuuz cloud connector (an HTTP
+ * connection with a Bearer token) reads HTTP simulators running here without a Fuuz gateway:
+ *
+ *   Fuuz ──https──▶ <random>.sims.fuuz.app ──tunnel (cloudflared)──▶ 127.0.0.1:<cloud port> ──▶ the simulator
+ *
+ * - Nothing is exposed until a simulator's "Expose to Fuuz cloud" switch is on; there is no "all".
+ * - The tunnel listener is its own server on 127.0.0.1, never the Kojo console: the console,
+ *   settings, MCP, fault injection, run/stop, plant swap, upload and backfill are not on it.
+ * - It forwards only the routes in cloud-routes.mjs, for exposed simulators, to 127.0.0.1.
+ * - Every request: Authorization: Bearer <kojo key> (cloud-keys.mjs), the key allowed for that
+ *   simulator (and read-write for a write of a named field); else 401 with no detail. Failed attempts
+ *   are logged without the key and rate-limited per source. Bodies up to 64 KB, per-source and
+ *   per-simulator rate limits, a response timeout.
+ * - A simulator's own credentials (SAP's Basic user) go in X-Sim-Authorization, which the listener
+ *   sends on as Authorization; the Kojo key is never sent on.
+ * - Exposure ends when the switch goes off, and on quit unless pinned.
+ *
+ * <home>/cloud/: cloud.json (exposures and settings), keys.json (key hashes, 0600), install.json
+ * (install id and key pair, 0600), connector-token (0600), cloudflared.log.
+ */
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { keyStore, installIdentity, secretFile, bearer, writePrivate } from './cloud-keys.mjs';
+import { allow, refusal, describeFaces, facesFor } from './cloud-routes.mjs';
+import { LocalProvider, CloudflaredProvider } from './cloud-tunnel.mjs';
+
+export const DEFAULT_CLOUD_PORT = 4895;
+export const LIMITS = { bodyBytes: 64 * 1024, perSourcePerMin: 300, perSimPerMin: 600, failsPerSourcePerMin: 10, timeoutMs: 15000, requestTimeoutMs: 10000 };
+const LOG_KEEP = 500;
+
+const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
+
+/* fixed one-minute windows: hit(k) → true while under the limit */
+export function rateLimiter(limit, windowMs = 60000, now = () => Date.now()) {
+  const m = new Map();
+  return {
+    hit(k) {
+      const t = now(), e = m.get(k);
+      if (!e || t - e.at >= windowMs) { m.set(k, { at: t, n: 1 }); if (m.size > 10000) { for (const [x, v] of m) { if (t - v.at >= windowMs) { m.delete(x); } } } return true; }
+      e.n++;
+      return e.n <= limit;
+    },
+    count: k => { const e = m.get(k); return e && now() - e.at < windowMs ? e.n : 0; },
+    retryAfter: k => { const e = m.get(k); return e ? Math.max(1, Math.ceil((windowMs - (now() - e.at)) / 1000)) : 1; }
+  };
+}
+
+/* headers a caller may send on to the simulator; X-Sim-Authorization becomes Authorization */
+const FORWARD = ['accept', 'accept-language', 'content-type', 'content-length', 'if-none-match', 'if-modified-since', 'sap-client', 'apikey', 'dataserviceversion', 'maxdataserviceversion', 'odata-version', 'odata-maxversion'];
+const DROP_BACK = new Set(['set-cookie', 'connection', 'keep-alive', 'transfer-encoding', 'access-control-allow-origin', 'access-control-allow-credentials', 'www-authenticate']);
+
+/*
+ * the cloud manager. sims: () => the simulators (SimManager.sims()); readSimJson(sim) the raw sim.json
+ * (for real-device flags). provider: forced in tests ('local' or a provider object).
+ */
+export function cloudManager({ home, sims, log = () => {}, runtime = { command: process.execPath, args: [] }, port = null, provider = null, limits = {}, now = () => Date.now(), readSimJson = null }) {
+  const dir = path.join(home, 'cloud');
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const L = { ...LIMITS, ...limits };
+  const ident = installIdentity(dir);
+  const keys = keyStore(dir, { installId: ident.installId, now });
+  const token = secretFile(path.join(dir, 'connector-token'));
+  const stateFile = path.join(dir, 'cloud.json');
+  const readState = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { return {}; } };
+  let state = { exposed: {}, settings: {}, ...readState() };
+  const save = () => writePrivate(stateFile, JSON.stringify(state, null, 2));
+  const settings = () => ({ provider: 'local', cloudflaredPath: null, hostname: null, port: port ?? DEFAULT_CLOUD_PORT, ...state.settings, ...(port != null ? { port } : {}) });
+
+  const providers = {
+    local: new LocalProvider(),
+    cloudflared: new CloudflaredProvider({ binary: () => settings().cloudflaredPath, token: () => token.get(), hostname: () => settings().hostname, runtime, logFile: path.join(dir, 'cloudflared.log'), log })
+  };
+  const prov = () => (provider && typeof provider === 'object' ? provider : providers[provider || settings().provider] || providers.local);
+
+  const ring = [];
+  const totals = { requests: 0, ok: 0, refused: 0, since: new Date(now()).toISOString() };
+  const perSource = rateLimiter(L.perSourcePerMin, 60000, now), perSim = rateLimiter(L.perSimPerMin, 60000, now), fails = rateLimiter(L.failsPerSourcePerMin, 60000, now);
+  const record = e => { ring.push(e); if (ring.length > LOG_KEEP) { ring.shift(); } };
+
+  const simById = id => sims().find(s => s.id === id) || null;
+  const simJson = s => { if (readSimJson) { return readSimJson(s) || {}; } try { return JSON.parse(fs.readFileSync(path.join(s.dir, 'install', 'sim.json'), 'utf8')); } catch { return {}; } };
+  const whyNot = s => refusal(s, simJson(s));
+
+  /* ── the listener ── */
+  let server = null, listening = null;
+  const handler = (req, res) => {
+    const t0 = Date.now();
+    const src = (prov().name === 'cloudflared' && String(req.headers['cf-connecting-ip'] || '').slice(0, 64)) || req.socket.remoteAddress || '?';
+    const u = (() => { try { return new URL(req.url, 'http://x'); } catch { return null; } })();
+    const entry = { at: new Date(now()).toISOString(), source: src, method: req.method, path: (u ? u.pathname : '?').slice(0, 200) + (u?.search ? '?…' : ''), sim: null, face: null, status: 0, ms: 0, key: null, reason: null };
+    totals.requests++;
+    const done = (status, body, reason = null, headers = {}) => {
+      entry.status = status; entry.reason = reason; entry.ms = Date.now() - t0;
+      if (status >= 400) { totals.refused++; } else { totals.ok++; }
+      record(entry);
+      if (!res.headersSent) { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers }); }
+      res.end(body == null ? '' : JSON.stringify(body));
+    };
+    /* 401 says nothing more: the reason is in the request log on this computer only */
+    const deny = reason => {
+      if (!fails.hit(src)) { return done(429, { error: 'too many requests' }, 'rate limited (failed attempts): ' + reason, { 'retry-after': String(fails.retryAfter(src)) }); }
+      log('[cloud] refused ' + src + ' ' + req.method + ' ' + entry.path + ' (' + reason + ')');
+      return done(401, { error: 'unauthorized' }, reason, { 'www-authenticate': 'Bearer' });
+    };
+    if (fails.count(src) > L.failsPerSourcePerMin) { req.resume(); return done(429, { error: 'too many requests' }, 'rate limited (failed attempts)', { 'retry-after': String(fails.retryAfter(src)) }); }
+    if (!perSource.hit(src)) { req.resume(); return done(429, { error: 'too many requests' }, 'rate limited (source)', { 'retry-after': String(perSource.retryAfter(src)) }); }
+    if (!u) { req.resume(); return deny('bad url'); }
+    const len = Number(req.headers['content-length'] || 0);
+    if (len > L.bodyBytes) { req.resume(); return done(413, { error: 'too large' }, 'body over ' + L.bodyBytes + ' bytes'); }
+
+    const v = keys.validate(bearer(req.headers.authorization));
+    entry.key = v.key ? v.key.id + ' (' + v.key.label + ')' : null;
+    if (!v.ok) { req.resume(); return deny('key: ' + v.reason); }
+    const m = /^\/s\/([a-z0-9][a-z0-9._-]{0,80})\/(.+)$/.exec(u.pathname);
+    if (!m) { req.resume(); return deny('not a simulator path'); }
+    const simId = m[1];
+    entry.sim = simId;
+    const exp = state.exposed[simId];
+    if (!exp) { req.resume(); return deny('simulator not exposed'); }
+    if (!v.key.sims.includes(simId)) { req.resume(); return deny('key not scoped to ' + simId); }
+    const sim = simById(simId);
+    if (!sim) { req.resume(); return deny('simulator not installed'); }
+    const a = allow({ sim, method: req.method, rest: m[2], search: u.search, writeFields: exp.writes || [] });
+    entry.face = a.face?.name || m[2].split('/')[0];
+    if (!a.ok) { req.resume(); return deny(a.reason); }
+    if (a.write && v.key.access !== 'read-write') { req.resume(); return deny('key is read-only'); }
+    if (!perSim.hit(simId)) { req.resume(); return done(429, { error: 'too many requests' }, 'rate limited (simulator)', { 'retry-after': String(perSim.retryAfter(simId)) }); }
+    keys.touch(v.key.id);
+
+    /* the body, at most 64 KB, then on to the simulator on 127.0.0.1 */
+    const chunks = [];
+    let size = 0, over = false;
+    req.on('data', d => {
+      if (over) { return; }
+      size += d.length;
+      if (size > L.bodyBytes) { over = true; chunks.length = 0; done(413, { error: 'too large' }, 'body over ' + L.bodyBytes + ' bytes', { connection: 'close' }); } else { chunks.push(d); }
+    });
+    req.on('error', () => {});
+    req.on('end', () => {
+      if (over) { return; }
+      const body = Buffer.concat(chunks);
+      const headers = { host: '127.0.0.1:' + a.face.port };
+      for (const h of FORWARD) { if (req.headers[h] != null) { headers[h] = req.headers[h]; } }
+      if (req.headers['x-sim-authorization']) { headers.authorization = req.headers['x-sim-authorization']; }
+      if (body.length) { headers['content-length'] = String(body.length); } else { delete headers['content-length']; }
+      const up = http.request({ host: '127.0.0.1', port: a.face.port, method: req.method, path: a.upstreamPath + (u.search || ''), headers, timeout: L.timeoutMs }, r => {
+        const out = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+        for (const [k, val] of Object.entries(r.headers)) { if (!DROP_BACK.has(k)) { out[k] = val; } }
+        entry.status = r.statusCode;
+        res.writeHead(r.statusCode, out);
+        r.pipe(res);
+        r.on('end', () => { entry.ms = Date.now() - t0; totals.ok++; record(entry); });
+      });
+      const total = setTimeout(() => { up.destroy(new Error('timeout')); }, L.timeoutMs);
+      total.unref?.();
+      up.on('timeout', () => up.destroy(new Error('timeout')));
+      up.on('close', () => clearTimeout(total));
+      up.on('error', e => {
+        if (res.headersSent) { res.destroy(); entry.reason = 'upstream: ' + e.message; totals.refused++; record(entry); return; }
+        if (e.message === 'timeout') { return done(504, { error: 'the simulator did not answer in time' }, 'timeout'); }
+        done(502, { error: e.code === 'ECONNREFUSED' ? 'the simulator is not running' : 'the simulator did not answer' }, 'upstream: ' + (e.code || e.message));
+      });
+      up.end(body);
+    });
+  };
+
+  async function startListener() {
+    if (server) { return listening; }
+    server = http.createServer(handler);
+    server.requestTimeout = L.requestTimeoutMs;
+    server.headersTimeout = Math.min(L.requestTimeoutMs, 10000);
+    server.maxHeadersCount = 50;
+    const p = settings().port;
+    listening = new Promise((resolve, reject) => {
+      server.once('error', e => { server = null; listening = null; reject(bad(e.code === 'EADDRINUSE' ? 'the cloud tunnel port ' + p + ' is in use: pick another in Cloud › Tunnel' : e.message, 409)); });
+      server.listen(p, '127.0.0.1', () => resolve(server.address().port));
+    });
+    const got = await listening;
+    log('[cloud] tunnel listener on http://127.0.0.1:' + got);
+    return got;
+  }
+  async function stopListener() {
+    if (!server) { return; }
+    const s = server; server = null; listening = null;
+    await new Promise(r => { s.close(() => r()); s.closeAllConnections?.(); });
+    log('[cloud] tunnel listener stopped');
+  }
+  const listenPort = () => (server?.address()?.port) || null;
+
+  /* the listener and the tunnel run while anything is exposed */
+  async function reconcile() {
+    if (Object.keys(state.exposed).length) {
+      const p = await startListener();
+      await prov().start({ port: p });
+    } else {
+      await Promise.all(Object.values(providers).map(x => x.stop()));
+      if (provider && typeof provider === 'object') { await provider.stop(); }
+      await stopListener();
+    }
+  }
+
+  function publicSim(s) {
+    const why = whyNot(s), exp = state.exposed[s.id] || null;
+    return { id: s.id, title: s.title, exposable: !why, why, exposed: !!exp, since: exp?.since || null, pinned: !!exp?.pinned, writes: exp?.writes || [],
+      faces: why && why.startsWith('no cloud allowlist') ? [] : describeFaces(s), paths: facesFor(s).map(f => '/s/' + s.id + '/' + f.name + '/'),
+      keys: keys.list().filter(k => k.sims.includes(s.id) && !k.revoked).length };
+  }
+
+  const api = {
+    dir, keys, token, identity: { installId: ident.installId, publicKey: ident.publicKey },
+    port: listenPort, settings, log: () => ring.slice(),
+    provider: prov,
+    status() {
+      const exposed = Object.entries(state.exposed).map(([id, e]) => ({ id, title: simById(id)?.title || id, ...e }));
+      const p = prov().status();
+      return { exposed, anyExposed: exposed.length > 0, listener: { running: !!server, port: listenPort(), configuredPort: settings().port, url: listenPort() ? 'http://127.0.0.1:' + listenPort() : null },
+        provider: p, hostname: p.url, totals: { ...totals }, limits: { ...L } };
+    },
+    async expose(simId, on = true, { pinned = false, writes = [] } = {}) {
+      if (!on) {
+        if (state.exposed[simId]) { delete state.exposed[simId]; save(); log('[cloud] ' + simId + ' is no longer exposed'); }
+        await reconcile();
+        return api.status();
+      }
+      const s = simById(simId);
+      if (!s) { throw bad('no simulator ' + simId, 404); }
+      const why = whyNot(s);
+      if (why) { throw bad('not exposed: ' + why, 409); }
+      const w = [...new Set((Array.isArray(writes) ? writes : []).map(String).filter(f => /^[A-Za-z0-9_.:-]{1,120}$/.test(f)))];
+      state.exposed[simId] = { since: state.exposed[simId]?.since || new Date(now()).toISOString(), pinned: !!pinned, writes: w };
+      save();
+      log('[cloud] ' + simId + ' exposed to Fuuz cloud' + (pinned ? ' (pinned)' : '') + (w.length ? ', writes: ' + w.join(', ') : ''));
+      try { await reconcile(); } catch (e) { delete state.exposed[simId]; save(); await reconcile().catch(() => {}); throw e; }
+      return api.status();
+    },
+    issue(opts) {
+      const r = keys.issue(opts);
+      log('[cloud] issued key ' + r.record.id + ' (' + r.record.label + ') for ' + r.record.sims.join(', ') + ', ' + r.record.access + ', until ' + r.record.expires);
+      return r;
+    },
+    revoke(id) { const r = keys.revoke(id); log('[cloud] revoked key ' + id + ' (' + r.label + ')'); return r; },
+    rotate(id, opts) { const r = keys.rotate(id, opts); log('[cloud] rotated key ' + id + ' → ' + r.record.id + '; the old one works until ' + r.old.retireAt); return r; },
+    async setSettings(patch) {
+      const cur = { ...state.settings };
+      if ('provider' in patch) { if (!['local', 'cloudflared'].includes(patch.provider)) { throw bad('the provider is local or cloudflared'); } cur.provider = patch.provider; }
+      if ('cloudflaredPath' in patch) {
+        const p = String(patch.cloudflaredPath || '').trim();
+        if (p && !path.isAbsolute(p)) { throw bad('give the full path to the cloudflared binary'); }
+        cur.cloudflaredPath = p || null;
+      }
+      if ('hostname' in patch) {
+        const h = String(patch.hostname || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+        if (h && !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(h)) { throw bad('the hostname looks like abc123.sims.fuuz.app'); }
+        cur.hostname = h || null;
+      }
+      if ('port' in patch) {
+        const n = Number(patch.port);
+        if (!(Number.isInteger(n) && n >= 1024 && n <= 65535)) { throw bad('the tunnel port is 1024 to 65535'); }
+        cur.port = n;
+      }
+      if (patch.token) { token.set(patch.token); } else if (patch.removeToken) { token.set(''); }
+      const restart = server && (cur.port !== state.settings.port || cur.provider !== state.settings.provider || 'token' in patch || 'cloudflaredPath' in patch);
+      state.settings = cur; save();
+      if (restart) { await Promise.all(Object.values(providers).map(x => x.stop())); await stopListener(); await reconcile(); }
+      return api.status();
+    },
+    /* on start: exposures left from a crash end unless pinned; pinned ones come back */
+    async init() {
+      const before = Object.keys(state.exposed);
+      state.exposed = Object.fromEntries(Object.entries(state.exposed).filter(([, e]) => e.pinned));
+      if (Object.keys(state.exposed).length !== before.length) { save(); }
+      if (Object.keys(state.exposed).length) { try { await reconcile(); } catch (e) { log('[cloud] ' + e.message); } }
+    },
+    /* on quit: everything stops; exposures end unless pinned */
+    async shutdown() {
+      const kept = Object.fromEntries(Object.entries(state.exposed).filter(([, e]) => e.pinned));
+      if (Object.keys(kept).length !== Object.keys(state.exposed).length) { state.exposed = kept; save(); }
+      keys.close();
+      await Promise.all(Object.values(providers).map(x => x.stop()));
+      if (provider && typeof provider === 'object') { await provider.stop(); }
+      await stopListener();
+    },
+
+    /* /api/hub/cloud/*: parts after 'cloud'; the hub has already refused changes from elsewhere */
+    async hub(req, parts, url, readBody) {
+      const m = req.method;
+      if (!parts.length && m === 'GET') {
+        return { ...api.status(), install: api.identity, settings: { ...settings(), hasToken: token.has() },
+          sims: sims().map(publicSim), keys: keys.list(), log: ring.slice(-Number(url.searchParams.get('log') || 100)).reverse() };
+      }
+      if (parts[0] === 'log' && m === 'GET') { return { log: ring.slice().reverse() }; }
+      if (m !== 'POST') { throw bad('no such cloud call', 404); }
+      const body = await readBody(req);
+      if (parts[0] === 'expose') { return api.expose(String(body.sim || ''), body.on !== false, { pinned: body.pinned === true, writes: body.writes || [] }); }
+      if (parts[0] === 'keys' && parts.length === 1) { return api.issue({ label: body.label, sims: body.sims, access: body.access || 'read', days: body.days ?? 90 }); }
+      if (parts[0] === 'keys' && parts[2] === 'revoke') { return { key: api.revoke(decodeURIComponent(parts[1])) }; }
+      if (parts[0] === 'keys' && parts[2] === 'rotate') { return api.rotate(decodeURIComponent(parts[1]), { overlapHours: body.overlapHours ?? 24, days: body.days ?? 90 }); }
+      if (parts[0] === 'settings') { await api.setSettings(body); return { ...api.status(), settings: { ...settings(), hasToken: token.has() } }; }
+      throw bad('no such cloud call', 404);
+    }
+  };
+  return api;
+}

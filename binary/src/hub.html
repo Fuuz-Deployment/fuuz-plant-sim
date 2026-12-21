@@ -350,7 +350,7 @@ function renderNav(r) {
     '<div class="grp">Simulators</div>' + pg('sims', { badge: list.length || '' }) + pg('engine') +
     navItem({ label: 'Running', ic: 'play', badge: running.length, key: 'running', kids: running.map(simItem).join('') }) +
     navItem({ label: 'By protocol', ic: 'lan', key: 'protocols', kids: protoKids }) +
-    '<div class="grp">Fuuz</div>' + pg('fuuz/packages', { badge: fix ? fix + ' to fix' : '' }) + pg('fuuz/dashboards') +
+    '<div class="grp">Fuuz</div>' + pg('fuuz/packages', { badge: fix ? fix + ' to fix' : '' }) + pg('fuuz/dashboards') + (PAGES.cloud ? pg('cloud', { badge: window.cloudBadge?.() || '' }) : '') +
     '<div class="grp">Agents</div>' + pg('agents/mcp') + pg('agents/authoring') +
     '<div class="grp">Help</div>' + pg('setup', { badge: wizDoneLabel() }) + pg('help') +
     '<div class="grp">System</div>' + pg('system/settings') + pg('system/logs') + pg('system/about');
@@ -388,14 +388,14 @@ function renderShell(r) {
     '<span>Tenant: ' + esc(at ? at.name : 'none') + '</span>' +
     '<span class="' + ({ ok: 'g', err: 'b' }[tone] || 'y') + '">' + esc(tenantState(at)) + '</span>' +
     '<span class="' + (e?.running ? 'g' : 'b') + '">Engine ' + (e ? (e.running ? 'running' : 'not running') : '…') + '</span>' +
-    '<span>' + up + ' / ' + list.length + ' simulators running</span><span class="sp"></span>' +
+    '<span>' + up + ' / ' + list.length + ' simulators running</span>' + (window.cloudStatusBar?.() || '') + '<span class="sp"></span>' +
     '<span class="' + (D.error ? 'b' : '') + '">' + (D.error ? 'fuuz-sim is not answering' : D.at ? 'Updated ' + D.at.toLocaleTimeString() : 'Loading…') + '</span>';
 }
 
 /* ── pages ── */
 function cardFrame(r, head, body) {
   const p = PAGES[r.page];
-  return '<div class="card"><div class="cardhead">' + head + '</div><div class="tabs" role="tablist">' +
+  return '<div id="cloudbanner">' + (window.cloudBanner?.() || '') + '</div><div class="card"><div class="cardhead">' + head + '</div><div class="tabs" role="tablist">' +
     p.tabs.map(([id, l]) => '<a role="tab" href="' + href(r.page, id, r.id) + '"' + (id === r.tab ? ' class="active" aria-selected="true"' : '') + '>' + esc(l) + '</a>').join('') +
     '</div><div class="panel">' + body + '</div></div>';
 }
@@ -975,7 +975,7 @@ document.addEventListener('change', async ev => {
 document.addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, isTenant = f.id === 'tenantform';
-  if (f.id === 'simtenant') { return; }
+  if (f.id === 'simtenant' || f.dataset.own != null) { return; }
   const body = isTenant ? { id: $('tid').value || undefined, ...tenantFields() } : { packageBase: $('packageBase').value, suiteDir: $('suiteDir').value, releaseSource: $('releaseSource').value };
   if (isTenant && $('tkey').value.trim()) { body.apiKey = $('tkey').value; }
   try {
