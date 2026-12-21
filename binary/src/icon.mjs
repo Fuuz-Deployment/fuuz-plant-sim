@@ -76,6 +76,8 @@ function rectPolygon([x, y, w, h, r]) {
 /* ---- "Kōjō" (工場, factory), as centre lines stroked like the word mark (cap height 187, stroke 28, the units
  *      of the logo); each O carries a macron, a bar of the same stroke above it, so it reads Kōjō, not Kojo ---- */
 const CAP = 187, STROKE = 28, H = STROKE / 2, GAP = 46;
+/* the drawn stroke, in the logo's own units at the logo's scale (not Kōjō's 1.1×): the word mark's weight */
+const WEIGHT = 28;
 const MACRON_GAP = 34, MACRON_TOP = -(MACRON_GAP + STROKE); /* the bar's lower edge sits MACRON_GAP above the O */
 function arc(cx, cy, r, a0, a1) { const p = []; for (let k = 0; k <= 12; k++) { const a = (a0 + (a1 - a0) * k / 12) * Math.PI / 180; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return p; }
 function ring(x0, w, r) { /* a rounded rectangle, the same width and corners as the word mark's u */
@@ -120,7 +122,7 @@ function scene(markOnly) {
   const ry = top + lh + gap;
   shapes.push(fillShape([[[0.14, ry], [0.86, ry], [0.86, ry + ruleH], [0.14, ry + ruleH]]], WHITE, p => p, 0.22));
   const ky = ry + ruleH + gap, tk = place([0, kojo.top], (1 - kwid) / 2, ky, kk);
-  shapes.push(strokeShape(kojo.lines.map(l => l.map(tk)), STROKE / 2 * kk, WHITE, 0.92));
+  shapes.push(strokeShape(kojo.lines.map(l => l.map(tk)), WEIGHT / 2 * k, WHITE, 0.92));
   return shapes;
 }
 function pointsOf(s) { const n = s.trim().split(/[\s,]+/).map(Number); const p = []; for (let i = 0; i + 1 < n.length; i += 2) { p.push([n[i], n[i + 1]]); } return p; }
