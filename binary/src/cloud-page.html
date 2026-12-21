@@ -99,7 +99,7 @@
         all.map(s => '<option value="' + esc(s.id) + '"' + (g.sim?.id === s.id ? ' selected' : '') + (s.exposable ? '' : ' disabled') + '>' + esc(s.title) + (s.exposable ? (s.exposed ? ' (exposed)' : '') : ' (cannot be exposed)') + '</option>').join('') + '</select>' +
         (g.sim?.exposable ? ' <label class="filt"><input type="checkbox" data-cloudexpose="' + esc(g.sim.id) + '"' + (g.sim.exposed ? ' checked' : '') + '>Expose to Fuuz cloud</label>' : '') + '</form>' +
         (g.steps.find(s => s.id === 'expose')?.start ? '<div class="row" style="margin-top:8px"><button type="button" class="primary" data-start="' + esc(g.sim.id) + '">Start ' + esc(g.sim.title) + '</button></div>' : '') +
-        (g.sim?.exposable ? '<div class="sub2" style="margin-top:6px">Only its read routes are forwarded (' + g.sim.faces.map(f => esc(f.name)).join(', ') + '). Writes and Keep after quit are on the <a href="#/cloud/expose">Simulators</a> tab.</div>' : '');
+        (g.sim?.exposable ? '<div class="sub2" style="margin-top:6px">Only its read routes are forwarded (' + g.sim.faces.map(f => esc(f.name)).join(', ') + '). It stays exposed after a quit or restart, and Kojo starts it again (Keep after quit, on the <a href="#/cloud/expose">Simulators</a> tab with Writes).</div>' : '');
     },
     key(g) {
       if (g.key) { return newKeyPanel(); }
@@ -242,7 +242,7 @@
     '<h2>Security</h2><ul><li><b>What is exposed</b>: only the simulators you switch on, and only their read routes (tags, state, OData, MTConnect and the like). Writes are off unless you name the fields a simulator may have written, and need a read-write key. The ' + esc(APP) + ' console, settings, MCP, faults, start and stop, plant swap, upload and backfill are never reachable: the tunnel has its own listener on this computer.</li>' +
     '<li><b>Who can call it</b>: whoever holds a key you issued, for the simulators in its scope, until it expires (90 days by default). Anything else gets 401. Failed attempts are logged and slowed down.</li>' +
     '<li><b>What they get</b>: simulated data only. No file, setting or other program on this computer.</li>' +
-    '<li><b>How to stop it</b>: switch the simulator off (or quit ' + esc(APP) + ': exposure ends unless you chose Keep after quit), and revoke the key on Keys. Rotate issues a new key and keeps the old one working for 24 hours, so you can update Fuuz first.</li></ul>';
+    '<li><b>How to stop it</b>: switch the simulator off (quitting ' + esc(APP) + ' does not end it: Keep after quit is on by default, and the simulator starts again with ' + esc(APP) + '; switch Keep after quit off to end it on quit), and revoke the key on Keys. Rotate issues a new key and keeps the old one working for 24 hours, so you can update Fuuz first.</li></ul>';
 
   const go = async (p, body) => { try { const r = await post('cloud/' + p, body); return r; } catch (e) { toast(e.message); return null; } };
   async function load() {

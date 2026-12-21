@@ -366,7 +366,7 @@ test('listener: per-source limit and the response timeout', async t => {
   assert.ok(up);
 });
 
-test('exposure: refused for real-device settings; ends when switched off and on quit unless pinned', async t => {
+test('exposure: refused for real-device settings; ends when switched off; kept after quit by default, unless Keep after quit is off', async t => {
   const { cloud, home, list } = await rig(t, { simJson: { 'opcua-mes': { realDevice: true } } });
   await assert.rejects(cloud.expose('opcua-mes', true), /real equipment/);
   await assert.rejects(cloud.expose('nope', true), /no simulator/);
@@ -374,14 +374,15 @@ test('exposure: refused for real-device settings; ends when switched off and on 
   assert.equal(cloud.status().listener.running, true);
   await cloud.expose('opcua-food-plant', false);
   assert.equal(cloud.status().listener.running, false, 'the listener stops with the last exposure');
-  await cloud.expose('opcua-food-plant', true, { pinned: true });
+  await cloud.expose('opcua-food-plant', true);
+  assert.equal(cloud.status().exposed.find(e => e.id === 'opcua-food-plant').pinned, true, 'Keep after quit is on by default');
   list.push({ id: 'sap-odata-mock', title: 'OData', ui: 1, env: { PORT: '18122' }, dir: home });
-  await cloud.expose('sap-odata-mock', true);
+  await cloud.expose('sap-odata-mock', true, { pinned: false });
   await cloud.shutdown();
   const again = cloudManager({ home, sims: () => list, port: 0, provider: 'local' });
   t.after(() => again.shutdown());
   assert.deepEqual(again.status().exposed.map(e => e.id), ['opcua-food-plant'], 'only the pinned one stays');
-  await again.init();
+  assert.deepEqual(await again.init(), ['opcua-food-plant'], 'init names the kept ones, for the app to start them');
   assert.equal(again.status().listener.running, true, 'and comes back on start');
 });
 

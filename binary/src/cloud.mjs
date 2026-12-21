@@ -14,7 +14,9 @@
  *   per-simulator rate limits, a response timeout.
  * - A simulator's own credentials (SAP's Basic user) go in X-Sim-Authorization, which the listener
  *   sends on as Authorization; the Kojo key is never sent on.
- * - Exposure ends when the switch goes off, and on quit unless pinned.
+ * - Exposure ends when the switch goes off. It is pinned (Keep after quit) by default: it survives a quit
+ *   or a crash, and on the next start the tunnel comes back and Kojo starts the simulator again, so the
+ *   Fuuz connection keeps working. Switch Keep after quit off to end it on quit.
  * - The tunnel test (Cloud › Get started): Kojo calls its own public URL with a key the page holds,
  *   for one allowed GET path of an exposed simulator, and says what the answer means. It calls only
  *   the configured hostname (never a URL from the page), does not follow redirects, gives up after
@@ -298,7 +300,7 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
         return out({ error }, { status: null, contentType: null, snippet: '' });
       } finally { clearTimeout(timer); }
     },
-    async expose(simId, on = true, { pinned = false, writes = [] } = {}) {
+    async expose(simId, on = true, { pinned = true, writes = [] } = {}) {
       if (!on) {
         if (state.exposed[simId]) { delete state.exposed[simId]; save(); log('[cloud] ' + simId + ' is no longer exposed'); }
         await reconcile();
@@ -346,12 +348,14 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
       if (restart) { await Promise.all(Object.values(providers).map(x => x.stop())); await stopListener(); await reconcile(); }
       return api.status();
     },
-    /* on start: exposures left from a crash end unless pinned; pinned ones come back */
+    /* on start: exposures left from a crash end unless pinned; pinned ones come back. → the ids kept,
+       for the app to start those simulators again */
     async init() {
       const before = Object.keys(state.exposed);
       state.exposed = Object.fromEntries(Object.entries(state.exposed).filter(([, e]) => e.pinned));
       if (Object.keys(state.exposed).length !== before.length) { save(); }
       if (Object.keys(state.exposed).length) { try { await reconcile(); } catch (e) { log('[cloud] ' + e.message); } }
+      return Object.keys(state.exposed);
     },
     /* on quit: everything stops; exposures end unless pinned */
     async shutdown() {
@@ -373,7 +377,7 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
       if (parts[0] === 'log' && m === 'GET') { return { log: ring.slice().reverse() }; }
       if (m !== 'POST') { throw bad('no such cloud call', 404); }
       const body = await readBody(req);
-      if (parts[0] === 'expose') { return api.expose(String(body.sim || ''), body.on !== false, { pinned: body.pinned === true, writes: body.writes || [] }); }
+      if (parts[0] === 'expose') { return api.expose(String(body.sim || ''), body.on !== false, { pinned: body.pinned !== false, writes: body.writes || [] }); }
       if (parts[0] === 'keys' && parts.length === 1) { return api.issue({ label: body.label, sims: body.sims, access: body.access || 'read', days: body.days ?? 90 }); }
       if (parts[0] === 'keys' && parts[2] === 'revoke') { return { key: api.revoke(decodeURIComponent(parts[1])) }; }
       if (parts[0] === 'keys' && parts[2] === 'rotate') { return api.rotate(decodeURIComponent(parts[1]), { overlapHours: body.overlapHours ?? 24, days: body.days ?? 90 }); }

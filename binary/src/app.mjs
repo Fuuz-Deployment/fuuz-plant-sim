@@ -341,7 +341,10 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   };
   const ui = consoleServer({ uiDir: path.join(runtimeDir, 'ui'), api, hub });
   await listen(ui, ports.console, 'console');
-  await cloud.init();
+  /* simulators kept exposed (Keep after quit) start again, so their Fuuz connections keep working */
+  for (const id of await cloud.init()) {
+    manager.start(id).then(r => { if (r?.started !== false) { log('[cloud] started ' + id + ': it is kept exposed to Fuuz cloud'); } }).catch(e => log('[cloud] could not start ' + id + ' (kept exposed): ' + e.message));
+  }
 
   if (exe && !o['no-shortcuts'] && !process.env.FUUZ_SIM_NO_SHORTCUTS) {
     try {

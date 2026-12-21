@@ -376,8 +376,9 @@ Reading the answers (the test explains them, and Help › Cloud connector lists 
 - **502 "the simulator is not running"**: the tunnel and key work; start the simulator.
 
 - **Nothing is exposed by default.** Cloud › Simulators has an "Expose to Fuuz cloud" switch per simulator; there
-  is no "expose all". Exposure ends when the switch goes off, and on quit unless "Keep after quit" (pinned) is
-  ticked; a start after a crash ends the unpinned ones too. A simulator whose `install/sim.json` says
+  is no "expose all". Exposure ends when the switch goes off. "Keep after quit" (pinned) is on by default: the
+  exposure survives a quit, a crash or a reboot, and when Kojo starts again the tunnel comes back and Kojo starts
+  that simulator, so the Fuuz connection keeps working. Untick it to end the exposure on quit. A simulator whose `install/sim.json` says
   `"realDevice": true` or `"cloud": { "expose": false }`, or that is set up against something real (the historian
   with `HISTORIAN_URL`), is refused. No simulator in the suite has such a flag today.
 - **Its own listener** (`src/cloud.mjs`): a separate HTTP server on 127.0.0.1, port 4895 (Cloud › Tunnel, or
