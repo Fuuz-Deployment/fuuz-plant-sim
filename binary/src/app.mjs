@@ -25,6 +25,8 @@ import { SimManager, hubSettings, hubApi } from './hub.mjs';
 import { releaseInstaller } from './release.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
 import { fuuzTools, FUUZ_INSTRUCTIONS } from './fuuz-tools.mjs';
+import { scenarioTools, SCENARIO_INSTRUCTIONS } from './scenario-tools.mjs';
+import { scenarioStore, ScenarioRunner, scenarioApi } from './scenarios.mjs';
 import { GATEWAY, COMMANDS as GATEWAY_COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from './setup.mjs';
 import GATEWAY_COMPOSE from '../../sims/gateway/install/docker-compose.yml';
 import { APP_NAME, TAGLINE } from './brand.mjs';
@@ -250,7 +252,7 @@ export async function main({ home, runtimeDir, argv = [], exe = null }) {
     if (sub === 'mcp-config' || m.help) { console.log(mcpConfigText(apiPort)); return 0; }
     /* stdout is the protocol from here on */
     console.log = console.info = (...a) => process.stderr.write(a.join(' ') + '\n');
-    await serveMcp({ base: { roots, writeRoot: plantsDir, api: 'http://localhost:' + apiPort, fetch: globalThis.fetch, prog: 'fuuz-sim', hint }, extraTools: fuuzTools({ hub: 'http://localhost:' + Number(m['hub-port'] || 4880) }), extraInstructions: FUUZ_INSTRUCTIONS, info: { name: 'fuuz-sim', title: APP_NAME, version: VERSION, description: TAGLINE + ': build, run and break simulated plants (OPC UA) for Fuuz' } });
+    await serveMcp({ base: { roots, writeRoot: plantsDir, api: 'http://localhost:' + apiPort, fetch: globalThis.fetch, prog: 'fuuz-sim', hint }, extraTools: { ...fuuzTools({ hub: 'http://localhost:' + Number(m['hub-port'] || 4880) }), ...scenarioTools({ hub: 'http://localhost:' + Number(m['hub-port'] || 4880) }) }, extraInstructions: FUUZ_INSTRUCTIONS + '\n\n' + SCENARIO_INSTRUCTIONS, info: { name: 'fuuz-sim', title: APP_NAME, version: VERSION, description: TAGLINE + ': build, run and break simulated plants (OPC UA) for Fuuz' } });
     return 0;
   }
   if (sub === 'help') { console.log(cliHelp('fuuz-sim')); return 0; }
@@ -310,7 +312,9 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   const runtime = process.env.FUUZ_SIM_NODE ? { command: process.env.FUUZ_SIM_NODE, args: [] } : { command: exe || process.execPath, args: [] };
   /* a fuuz-plant-sim checkout whose sims/apps run in place of the installed releases: --suite, FUUZ_SIM_SUITE, or Settings */
   const suites = () => [...(o.suite || []), ...(process.env.FUUZ_SIM_SUITE || '').split(path.delimiter), settings.get().suiteDir].filter(Boolean).map(d => path.resolve(d));
-  const manager = new SimManager({ home, roots: [...new Set(simsDirs)], suites, runtime, enginePorts: { 'OPC UA': ports.opcua, 'control API': ports.api, dashboard: ports.console }, log });
+  const manager = new SimManager({ home, roots: [...new Set(simsDirs)], suites, runtime, enginePorts: { 'OPC UA': ports.opcua, 'control API': ports.api, dashboard: ports.console }, log, portMap: id => settings.simPorts(id) });
+  /* the Scenarios page: built-in and imported scenarios, run against the simulators' and the engine's control APIs */
+  const scenarioRunner = new ScenarioRunner({ store: scenarioStore({ home }), manager, engine: { base: 'http://127.0.0.1:' + ports.api, up: () => !!sim }, log });
   let stop = () => {};
   let iconPng = null;
   const settings = hubSettings(home);
@@ -319,10 +323,10 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     icon: () => (iconPng ??= png(64)),
     api: hubApi({
       release: releaseInstaller({ home, manager, source: () => settings.get().releaseSource, log }),
-      manager, settings, tenant: tenantStatus({ home }),
+      manager, settings, tenant: tenantStatus({ home }), scenarios: scenarioApi({ store: scenarioRunner.store, runner: scenarioRunner }),
       setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: GATEWAY_COMPOSE, info: { gatewayInfo: { ...GATEWAY, uiUrl: 'http://localhost:' + GATEWAY.ui, download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
-      mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), instructions: INSTRUCTIONS + '\n\n' + FUUZ_INSTRUCTIONS, protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
-        tools: Object.entries({ ...TOOLS, ...fuuzTools() }).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
+      mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), instructions: INSTRUCTIONS + '\n\n' + FUUZ_INSTRUCTIONS + '\n\n' + SCENARIO_INSTRUCTIONS, protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
+        tools: Object.entries({ ...TOOLS, ...fuuzTools(), ...scenarioTools() }).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
         skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body, files: k.files.map(f => ({ uri: f.uri, size: f.size, digest: f.digest })) })) }),
       logs: () => ring.slice(),
       about: () => ({ home, plantsDir, exe: exe || null, node: process.version, platform: process.platform + '-' + process.arch, ports, log: process.platform === 'win32' ? null : path.join(home, 'fuuz-sim.log') }),
@@ -352,6 +356,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
       if (stopping) { return; }
       stopping = true;
       log('[fuuz-sim] ' + sig + ': saving and stopping');
+      try { await scenarioRunner.stopAll(); } catch (e) { log('[fuuz-sim] ' + e.message); }
       try { await manager.stopAll(); } catch (e) { log('[fuuz-sim] ' + e.message); }
       try { await sim?.shutdown(); } catch (e) { log('[fuuz-sim] ' + e.message); }
       ui.close(); api.close(); api.closeAllConnections?.(); ui.closeAllConnections?.();

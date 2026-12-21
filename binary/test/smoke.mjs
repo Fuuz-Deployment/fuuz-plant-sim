@@ -170,6 +170,18 @@ try {
   await m.call('inject_failure', { machine: st.machines[0].code, failureMode: (await m.call('preview_plant', { plantType: 'smoke-plant' })).machines[0].failureModes[0].id, startP: 0.8 });
   const mach = await m.call('get_machine', { machine: st.machines[0].code });
   console.log('mcp: built smoke-plant, running ' + st.machines.map(x => x.code).join(', ') + '; ' + st.machines[0].code + ' active failures ' + JSON.stringify(mach.activeFailures ?? mach.machine?.activeFailures ?? '?'));
+  /* Scenarios: the built-in ones are in the executable; the engine one runs on the live plant and Stop restores it */
+  const scn = await m.call('list_scenarios');
+  assert.ok(['line-stop-recovery', 'quality-drift', 'shift-change', 'power-outage', 'engine-failure'].every(id => scn.scenarios.some(x => x.id === id)), 'the built-in scenarios');
+  assert.equal(scn.scenarios.find(x => x.id === 'engine-failure').ready, true, 'the engine runs');
+  assert.equal(scn.scenarios.find(x => x.id === 'line-stop-recovery').ready, false, 'no S7 simulator here');
+  const sr = await m.call('run_scenario', { id: 'engine-failure' });
+  for (let i = 0; i < 40 && (await m.call('scenario_runs', { id: 'engine-failure' })).runs[0].steps[0].status.match(/pending|running/); i++) { await sleep(100); }
+  const going = (await m.call('scenario_runs', { id: 'engine-failure' })).runs[0];
+  assert.equal(going.steps[0].status, 'done', JSON.stringify(going));
+  const stopped = await m.call('stop_scenario', { id: 'engine-failure' });
+  assert.equal(stopped.state, 'stopped'); assert.equal(stopped.restored.length, 1, JSON.stringify(stopped));
+  console.log('scenarios: ' + scn.scenarios.length + ' listed; engine-failure ' + sr.runId + ': ' + going.steps[0].result + ', then stopped and restored (' + stopped.restored[0] + ')');
   await m.close();
 
   const cli = await runExe('types', '--json');

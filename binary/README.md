@@ -44,13 +44,14 @@ bar (version, tenant, connection, engine, simulators running).
 |---|---|---|
 | SIMULATORS | All simulators (`#/sims`) | All, Running, Ports |
 | | Plant engine (`#/engine`) | Overview, Connect a gateway |
+| | Scenarios (`#/scenarios`) | All, Runs, Import |
 | | Running, and By protocol (OPC UA, MQTT, Modbus TCP, EtherNet/IP, Siemens S7, MTConnect, Open Protocol, SAP, Other): one item per simulator, `#/sims/<id>` | Overview, Live data (its own page, framed), Fuuz package, Logs |
 | FUUZ | Packages (`#/fuuz/packages`) | Installed state, Update available, Failed, Install by URL |
 | | Dashboards (`#/fuuz/dashboards`) | Dashboards |
 | (the tenant box above the menu) | Tenants (`#/fuuz/tenant`) | Tenants, Add or edit |
 | AGENTS | MCP (`#/agents/mcp`) | Connect, Instructions, Skills, Tools |
 | HELP | Setup wizard (`#/setup`) | Steps |
-| | Help (`#/help`) | Getting started, Connecting a gateway, Installing a package, Tenants, MCP and agents, Troubleshooting |
+| | Help (`#/help`) | Getting started, Installing simulators, Connecting a gateway, Installing a package, Tenants, MCP and agents, Scenarios, Port 102 on Linux, Troubleshooting |
 | | Authoring (`#/agents/authoring`) | Build a plant, Commands |
 | SYSTEM | Settings (`#/system/settings`), Logs (`#/system/logs`), About (`#/system/about`) | Logs: fuuz-sim, Simulators |
 
@@ -134,6 +135,70 @@ listed from the checkout, the other 21 from their releases; starting opcua-mes r
 build and started it in 40 s (its UI and `/api/fuuz/status` answered); openprotocol-torque then
 started at once.
 
+### Scenarios
+Simulators › **Scenarios** (`#/scenarios`) has ready-made demos that drive the simulators running here, so a
+dashboard in Fuuz has something to show. They use only what the simulators already expose: the control API every
+suite simulator has (`sims/core/API.md`: faults, tag writes, run / stop, the model state, alarms, its own scenarios),
+the plant engine's control API (`scenarios/inject`, `scenarios/clear`), and Kojo's own start and stop
+(`src/scenarios.mjs`).
+
+| Built in | What happens | Needs |
+|---|---|---|
+| Line stop and recovery | comm loss on the S7-1516 for 2 min, then restored | s7-siemens |
+| Quality drift | the pasteurizer's hold tube temperature drifts down 0.3 °C/min for 10 min (the FDV diverts), skim fat creeps up; then both recover | opcua-food-plant |
+| Shift change | the S7-1516 line speed setpoint ramps 120 → 40 in 1 min, runs slow 3 min, ramps back over 3 min | s7-siemens |
+| Power outage | power off on the food plant, both S7 PLCs, the energy meter and the drive; back at 60, 90 and 120 s | opcua-food-plant, s7-siemens, modbus-energy |
+| Pasteurizer divert | the food plant's own `pasteurizer-divert` scenario | opcua-food-plant |
+| Plant engine: a machine failure | the first failure mode not active starts developing (held), cleared after 3 min | the plant engine |
+
+- **The page**: each scenario with what it does, its steps, how long it takes and the simulators it needs (green
+  running, amber stopped, red not installed; Run is greyed out until all run). A running scenario shows a bar that
+  fills as it goes with a mark per step, and **Stop and restore**. **Runs** has the last 20 runs: every step's
+  status and result, what was restored, and the log. **Import** takes a JSON file or pasted JSON, checked before it
+  is saved (errors say where); every row has **Export**; your own can be removed.
+- **A scenario** is a JSON file: `{ id, name, description?, restore?: true, steps: [{ at, sim, instance?, action,
+  label?, … }] }`. `at` is seconds from the start (fractions allowed); `sim` the simulator id; `instance` one PLC of
+  a simulator that runs several (`INSTANCES`, e.g. `s7-1215c`; its API is on `<ID>_UI_PORT`). Actions: `fault`
+  (`fault: { target: "device" | <tag id>, type, params?, durationS? }`, the core's device and tag fault types),
+  `clearFaults` (the faults this run started there), `write` (`tag`, `value`), `ramp` (`tag`, `to`, `from?`,
+  `overS`, `everyS?`), `run`, `stop`, `state` (`state`, `hold?`), `releaseState`, `alarm` / `clearAlarm` (`id`),
+  `simScenario` / `stopSimScenario` (`id`), `startSim` / `stopSim`, and for the plant engine `inject` (`machine?`,
+  `failureMode?`, `startP?`, `hold?`) and `clear`; `note` writes to the log. The check is `validateScenario`
+  (hand-written, like the rest of `binary/`, which has no schema library).
+- **Restore**: every change a run makes is kept with its undo. **Stop**, or the end of the run (unless
+  `"restore": false`), undoes what is still in effect, newest first: its faults cleared (only its own), tags written
+  back to their value before the run, run / stop and held states put back, alarms cleared, a simulator's own
+  scenario stopped, simulators it started stopped (and ones it stopped started), engine failures cleared. Quit stops
+  every running scenario first.
+- Built-in scenarios are `src/scenarios/*.json`, in the executable; yours are `<data>/scenarios/<id>.json` (a
+  built-in id cannot be reused). Scenario runs are kept in memory; each line also goes to fuuz-sim's log.
+- **API**: `GET /api/hub/scenarios` (with each one's needs and readiness, the runs, the action reference),
+  `GET /api/hub/scenarios/<id>` (`?download=1` as a file), `POST /api/hub/scenarios` (import: the scenario, or
+  `{ scenario, replace }`), `POST /api/hub/scenarios/<id>/run` (`{ force }` runs one whose simulators are missing),
+  `…/stop`, `…/delete`, `GET /api/hub/scenario-runs[/<runId>]`.
+- **MCP** (`src/scenario-tools.mjs`): `list_scenarios`, `run_scenario`, `scenario_runs`, `stop_scenario` and
+  `save_scenario`, through the running Kojo like the Fuuz tools.
+
+### Ports below 1024: S7comm 102 on Linux and macOS
+The Siemens S7 simulator's 1516 PLC speaks S7comm on TCP 102 (`S7_1516_PROTOCOL_PORT` in its `install/sim.json`).
+Linux lets only privileged programs listen below 1024; the simulator then exits with `listen EACCES`. macOS has
+allowed it since 10.14; Windows always does. On Linux and macOS, Kojo tries the port (a listen and close, cached
+30 s) while the simulator is stopped, and again before it starts it: refused, the start stops with a 409 that says
+so, and the simulator's card and Overview show the fixes (also after a start that failed with `EACCES` in its log):
+
+1. `sudo setcap 'cap_net_bind_service=+ep' <the fuuz-sim executable>` (Linux): the simulators run on the same
+   executable, so they get the right too. A new file (an update) loses it.
+2. `sudo sysctl -w net.ipv4.ip_unprivileged_port_start=102`, kept with
+   `echo 'net.ipv4.ip_unprivileged_port_start=102' | sudo tee /etc/sysctl.d/60-fuuz-kojo.conf`.
+3. **Move the port**: the Overview's *Move port 102 to* (default 10102), or `POST /api/hub/sims/<id>/ports`
+   `{ "map": { "102": 10102 } }` (`{ "map": null }` puts it back). It is kept in `<data>/hub.json` `simPorts`; at
+   start every `*_PORT` variable of the simulator's env with that value, and its ports, take the new one. Its
+   `install/sim.json` is not changed, and its Fuuz package is unaffected: the package reads the PLCs over OPC UA
+   (4941, 4942). Only S7comm clients (the gateway's S7 connection) use `host.docker.internal:10102`. Any port of
+   any simulator can be moved this way (two copies of the suite on one computer, a port another program holds).
+
+Help › Port 102 on Linux says the same for users.
+
 ### Help and the setup wizard
 Help pages are inside the app; none link out to a knowledge base. The setup wizard (from the banner on
 All simulators until it is finished, and from Help) takes the user from a tenant to live data in
@@ -215,6 +280,7 @@ tenant's view), `GET /api/hub/tenants` (with each one's state; `?refresh=1` read
 `POST /api/hub/sims/<id>/start|stop`, `POST /api/hub/sims/<id>/tenant` (`{tenant}`, null to follow
 the active one), `POST /api/hub/tenants` (add, or edit with `id`; `apiKey`, `removeApiKey`),
 `POST /api/hub/tenants/<id>/activate|delete`, `POST /api/hub/settings` (`packageBase`),
+`POST /api/hub/sims/<id>/ports` (`{ map }`, ports moved), the scenario calls (Scenarios above),
 `POST /api/hub/quit`. Changes are accepted only with a `localhost` Host and a matching Origin.
 
 **Shortcuts.** The first start makes them (not with `--no-shortcuts` or `FUUZ_SIM_NO_SHORTCUTS=1`);
@@ -253,6 +319,8 @@ gives the assistant its instructions and the plant authoring skill through the s
   `resources/read` (not found: -32002 in 2025-11-25, -32602 in 2026-07-28).
 - **Prompts** ([Server, Prompts](https://modelcontextprotocol.io/specification/2025-11-25/server/prompts)):
   each skill is also a prompt, for clients without the extension.
+- **Scenario tools** (`src/scenario-tools.mjs`): `list_scenarios`, `run_scenario`, `scenario_runs`,
+  `stop_scenario`, `save_scenario` (Scenarios above).
 - **Fuuz tools** (`src/fuuz-tools.mjs`), added by fuuz-sim to the plant tools: `list_tenants`,
   `fuuz_packages` (each simulator's package state, dashboard link and install URL in a tenant, by id
   or name, default the active one) and `set_simulator_tenant`. They ask the running Fuuz Kojo
@@ -310,8 +378,10 @@ gives the assistant its instructions and the plant authoring skill through the s
   machine); the query was validated against a tenant's schema and the states are unit-tested.
 
 ### Not done yet
-- **A Scenarios tab per simulator.** Each simulator's own page (Live data) has its scenarios; the
-  suite has no common API for them yet.
+- **Scenarios across simulators** are on the Scenarios page (above). A step can start one of a simulator's own
+  scenarios by id, but the page does not list them: each simulator's own page (Live data) does.
+- **Darwin x64 and Linux arm64** are built and started (`--version`, `types --json`) only in CI; the full
+  `test/smoke.mjs` has not run on them.
 - **Marketplace latest version.** "Update available" compares with the simulator's own
   `packageVersion`; checking the marketplace's latest waits for the packages to be listed there.
 - **The OS keychain.** The API key is in a user-only file, not the macOS Keychain or Windows
@@ -324,6 +394,29 @@ gives the assistant its instructions and the plant authoring skill through the s
   with the coil-line simulator stays until one of them moves.
 - **The console has no link back** to the home page (it is the `ui/` app the Docker stack also
   serves); the browser's Back button or http://localhost:4880 does it.
+
+### Checked: scenarios, port 102, build targets (2026-12-20)
+- `test/scenarios.test.mjs`: the scenario check (every built-in passes; mistakes say where), needs and readiness
+  (instances, the engine, a scenario that starts its simulator), the store (import, built-in ids kept, replace,
+  export that imports again, a broken file listed, remove), runs against a fake simulator control API (steps on
+  time, a ramp, a clear step that clears only its own faults, a failed step that does not stop the run, the restore
+  at the end), stop (restore, skipped steps, two instances on their own ports, a simulator's own scenario, the
+  engine's inject and clear), refused and forced runs, the hub API (only from this computer), the MCP tools, ports
+  moved (env, ports, the API, back again), the port-below-1024 fix and refused start (with an injected check), and
+  a real `EACCES` on port 102 as an unprivileged Linux user. Windows: 36 pass, 6 skipped (POSIX, macOS, Linux
+  only). WSL Ubuntu as root: 40 pass, 2 skipped; `scenarios.test.mjs` as uid 65534: 9 of 9, port 102 refused.
+- `test/smoke.mjs` (now also: the six built-in scenarios in the executable, `engine-failure` run on the live
+  engine through MCP, then stopped and restored): SMOKE OK with the Windows executable and with the linux-x64 one
+  under WSL.
+- Real simulators (home pc, a scratch data folder, Kojo on 24880): the food plant, the S7 PLCs and the energy
+  meters, from their installed releases, all moved to free ports through `POST /api/hub/sims/<id>/ports`, S7comm
+  102 → 10102 (it listened there). Power outage: all five devices powered off (ports closed), the food plant back
+  at 60 s, Stop at 75 s restored the other four. Shift change: SpeedSP ramped 120 → 100 in 16 s, Stop wrote 120
+  back. An imported scenario (a tag offset, a write on the drive instance, the food plant's own `cooler-door`) ran
+  to its end and restored itself. In the browser: the list, a run's timeline and Stop, Runs with steps and log,
+  Import (a bad one refused, a good one listed, then removed), the S7 Overview with its moved ports.
+- Builds: win-x64 on Windows; linux-x64 and linux-arm64 (cross) under WSL. darwin-arm64 and darwin-x64 not built
+  here (they need a Mac; this work ran on the pc only).
 
 ## How it is built
 - `src/launcher.cjs` is the code inside the executable, a Node single executable application.
@@ -365,6 +458,24 @@ node test/smoke.mjs                           # starts the exe twice and checks 
 macOS executables have to be built on a Mac because of codesign. `node build.mjs pack` runs anywhere.
 Copy the `dist/` pack to the Mac and run `node build.mjs exe --target darwin-arm64` there with Node 22.
 
+### Build targets
+| Target | Built on | Node runtime inside | Checked |
+|---|---|---|---|
+| `win-x64` | Windows (or any OS: the official zip is downloaded) | node-v22 win-x64 | `npm test`, `test/smoke.mjs`, by hand on the home pc; CI starts it |
+| `darwin-arm64` | a Mac (codesign) | node-v22 darwin-arm64 | `test/smoke.mjs` on the Mac Studio (spike); CI starts it |
+| `darwin-x64` | a Mac, arm64 or Intel (codesign) | node-v22 darwin-x64, downloaded | CI only: started under Rosetta 2 on the arm64 runner |
+| `linux-x64` | Linux (or any OS but macOS-only signing does not apply) | node-v22 linux-x64 | `npm test` and `test/smoke.mjs` under WSL (Ubuntu); CI starts it |
+| `linux-arm64` | Linux x64 (cross) | node-v22 linux-arm64, downloaded | built under WSL (an aarch64 ELF, 126 MB); started only in CI, under QEMU |
+
+A target other than the build machine's own takes the official Node binary of the same version as the Node running
+the build (`nodejs.org/dist/<v>/node-<v>-<os>-<arch>.tar.gz`, `.zip` for Windows), downloaded once into `.cache/`
+and checked against that release's `SHASUMS256.txt`. The release workflow
+(`.github/workflows/sims-installer-release.yml`, job `app`) builds `win-x64` on Windows, `darwin-arm64` and
+`darwin-x64` on macOS, `linux-x64` and `linux-arm64` on Ubuntu, then starts each one where the runner can:
+`--version` and `types --json` (which unpacks the runtime and reads the plant catalogue), darwin-x64 with
+`arch -x86_64`, linux-arm64 in an arm64 Debian container under QEMU (`qemu-user-static`). Nothing more runs on
+those two: the full smoke test needs the real machines.
+
 ## Spike results (2026-12-18)
 | | Windows x64 (home pc) | macOS arm64 (Mac Studio) |
 |---|---|---|
@@ -398,7 +509,8 @@ and `fuuz-sim mcp-config`. Windows: pass (24 tools; executable 89 MB).
 - **Signing.** Windows gets a SmartScreen warning, and macOS quarantines a downloaded executable
   that is only ad-hoc signed. Shipping needs an Authenticode certificate, plus an Apple Developer ID
   with notarization.
-- **Linux.** It should work the same way (`--target linux-x64`), but it has not been run.
+- **Linux** x64: built and smoke-tested under WSL (Ubuntu, below). Not yet on a real Linux desktop (shortcuts,
+  `xdg-open`).
 
 ## The gateway
 The Fuuz Gateway also ships as a Windows application or service (Fuuz help, "Gateway Deployment &
