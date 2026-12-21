@@ -66,11 +66,21 @@ function page(s: Snapshot): string {
   const counts = s.counts ? Object.entries(s.counts).map(([k, v]) => row(k, v === null ? '–' : Number(v).toLocaleString('en-US'))).join('') : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Plant historian (InfluxDB)</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="15">
-<style>body{font:15px/1.45 system-ui,sans-serif;margin:2rem auto;max-width:52rem;padding:0 1rem;color:#1d2433}
-h1{font-size:1.4rem;margin:0 0 .2rem}p.sub{color:#5b6475;margin:0 0 1.5rem}h2{font-size:1rem;margin:1.6rem 0 .4rem}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.35rem .6rem;border-bottom:1px solid #e3e6ec;vertical-align:top}
-th{width:16rem;font-weight:600;color:#3a4252}code{background:#f2f4f7;padding:.05rem .3rem;border-radius:3px}
-.ok{color:#137333;font-weight:600}.bad{color:#b3261e;font-weight:600}</style></head><body>
+<meta name="color-scheme" content="dark light">
+<style>
+/* the Kojo style (binary/src/hub.html): the shared kit's variant P "amber + charcoal", Roboto, the Fuuz violet bar */
+:root{--page:#101010;--card:#222222;--head:#3A3A3A;--line:#4A4A4A;--text:#F5F5F5;--text2:#D2D2D2;--muted:#ABABAB;--link:#7CB8FF;--focus:#8CC8FF;--ok:#5ED67C;--err:#FF9890;--code:#303030;--bar:#4E25E2;--bar-ink:#FFFFFF;--bar-accent:#FF9804;
+--font:Roboto,'Helvetica Neue',Helvetica,Arial,-apple-system,'Segoe UI',system-ui,sans-serif;--mono:'Roboto Mono',ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme: light){:root{--page:#E4E4E4;--card:#FFFFFF;--head:#EDEDED;--line:#D0D0D0;--text:#141414;--text2:#3D3D3D;--muted:#5C5C5C;--link:#084789;--focus:#0B3D91;--ok:#096C2A;--err:#BC1610;--code:#F5F5F5}}
+*{box-sizing:border-box}body{margin:0;font:400 14px/20px var(--font);background:var(--page);color:var(--text);font-variant-numeric:tabular-nums lining-nums}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.top{display:flex;align-items:center;gap:12px;height:48px;padding:0 20px;background:var(--bar);color:var(--bar-ink);box-shadow:0 1px 3px rgba(0,0,0,.35);font-size:18px;font-weight:500}.top b{color:var(--bar-accent);font-weight:500}
+main{margin:24px auto;max-width:56rem;padding:16px 20px;background:var(--card);border:1px solid var(--line);border-radius:6px}
+h1{font-size:22px;font-weight:400;line-height:28px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 20px;font-size:13px}h2{font-size:16px;font-weight:500;margin:24px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{width:16rem;font-weight:500;color:var(--text2);background:var(--head)}code{font-family:var(--mono);font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--err);font-weight:600}</style></head><body>
+<header class="top">Plant <b>historian</b></header><main>
 <h1>Plant historian</h1><p class="sub">${esc(RELEASE.product)} with a day of 1-minute history from three simulated plants and 10 Hz edge data · historian ${esc(PKG.version)}</p>
 <table>${row('State', `<span class="${s.ok ? 'ok' : 'bad'}">${esc(s.state)}</span>${s.error ? ` · ${esc(s.error)}` : ''}`)}
 ${row('InfluxDB HTTP API', `<code>${esc(s.influxdb.url)}</code>${s.influxdb.version ? ` (${esc(s.influxdb.product_name)} ${esc(s.influxdb.version)})` : ''}`)}
@@ -82,7 +92,7 @@ ${row('Line protocol', `<code>POST /api/v3/write_lp?db=${DB}&amp;precision=nanos
 <h2>Feeders</h2><table>${row('1-minute history', `${esc(s.feeder?.state)}${s.feeder?.lastMinute ? ` · last minute ${esc(s.feeder.lastMinute)}` : ''}${s.feeder?.error ? ` · ${esc(s.feeder.error)}` : ''}`)}
 ${row('10 Hz edge data', `${esc(s.hf?.state)}${s.hf?.lastTs ? ` · last sample ${esc(s.hf.lastTs)}` : ''}${s.hf?.error ? ` · ${esc(s.hf.error)}` : ''}${s.hfPort ? ` · <a href="http://localhost:${esc(s.hfPort)}/status">status</a>` : ''}`)}</table>
 <p class="sub" style="margin-top:1.5rem"><a href="/api/status">/api/status</a> · <a href="/api/catalog">/api/catalog</a> · For development, demos and training, not for production use.</p>
-</body></html>`;
+</main></body></html>`;
 }
 
 export async function main(env: Env = process.env) {

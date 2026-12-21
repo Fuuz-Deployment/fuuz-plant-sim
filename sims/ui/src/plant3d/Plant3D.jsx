@@ -9,18 +9,18 @@ import { makeMaterials } from './materials.js';
  * scene: a module with build(stage, M) -> { update(s, state), pick: { key: setpointTagId } } and SIZE [w, d].
  */
 const CSS = `
-.p3-host { position: relative; width: 100%; height: clamp(420px, calc(100dvh - 250px), 820px); border-radius: 10px; overflow: hidden; background: #0b0b14; }
-.p3-tag { position: absolute; left: 0; top: 0; background: rgba(5,5,13,.84); border: 1px solid #2E2A52; border-radius: 7px; padding: 4px 7px 5px; color: #fff;
-  font: 500 10.5px/1.35 Inter, system-ui, sans-serif; white-space: nowrap; backdrop-filter: blur(3px); will-change: transform; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.p3-host { position: relative; width: 100%; height: clamp(420px, calc(100dvh - 250px), 820px); border-radius: 10px; overflow: hidden; background: #101010; }
+.p3-tag { position: absolute; left: 0; top: 0; background: rgba(16,16,16,.86); border: 1px solid #4A4A4A; border-radius: 4px; padding: 4px 7px 5px; color: #fff;
+  font: 500 10.5px/1.35 Roboto, 'Helvetica Neue', Arial, system-ui, sans-serif; white-space: nowrap; backdrop-filter: blur(3px); will-change: transform; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 .p3-tag::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; background: inherit; border: inherit; border-top: 0; border-left: 0; transform: translateX(-50%) rotate(45deg); }
-.p3-tag .h { display: flex; align-items: center; gap: 5px; font: 700 11px/1.3 'Space Grotesk', Inter, sans-serif; }
-.p3-tag .h em { font: 500 9.5px Inter, sans-serif; font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: #B3B2C1; margin-left: 4px; }
-.p3-tag .r { display: flex; justify-content: space-between; gap: 10px; color: #8E8CA1; font-size: 10px; }
-.p3-tag .r b { color: #fff; font: 500 10px 'JetBrains Mono', ui-monospace, monospace; }
-.p3-tag .d { width: 7px; height: 7px; border-radius: 50%; background: #686582; flex: none; }
-.p3-tag .d.ok { background: #3BB96D; } .p3-tag .d.warn { background: #F9BF33; } .p3-tag .d.err { background: #F67C83; } .p3-tag .d.info { background: #5779D2; }
-.p3-tag.warn { border-color: rgba(249,191,51,.6); } .p3-tag.err { border-color: #F67C83; animation: p3-blink 1s steps(1) infinite; }
-@keyframes p3-blink { 50% { border-color: #2E2A52; } }
+.p3-tag .h { display: flex; align-items: center; gap: 5px; font: 600 11px/1.3 Roboto, 'Helvetica Neue', Arial, sans-serif; }
+.p3-tag .h em { font: 500 9.5px Roboto, Arial, sans-serif; font-style: normal; letter-spacing: .06em; text-transform: uppercase; color: #D2D2D2; margin-left: 4px; }
+.p3-tag .r { display: flex; justify-content: space-between; gap: 10px; color: #ABABAB; font-size: 10px; }
+.p3-tag .r b { color: #fff; font: 500 10px 'Roboto Mono', ui-monospace, monospace; }
+.p3-tag .d { width: 7px; height: 7px; border-radius: 50%; background: #8A8A8A; flex: none; }
+.p3-tag .d.ok { background: #5ED67C; } .p3-tag .d.warn { background: #FFD04D; } .p3-tag .d.err { background: #FF9890; } .p3-tag .d.info { background: #7FBFFF; }
+.p3-tag.warn { border-color: rgba(255,208,77,.6); } .p3-tag.err { border-color: #FF9890; animation: p3-blink 1s steps(1) infinite; }
+@keyframes p3-blink { 50% { border-color: #4A4A4A; } }
 .p3-host.compact .p3-tag .r { display: none; }
 @media (max-width: 600px) {
   .p3-host { height: min(68dvh, 560px); }
@@ -30,9 +30,9 @@ const CSS = `
 }
 .p3-host.notags .p3-tag { display: none !important; }
 .p3-ctl { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; z-index: 2; }
-.p3-ctl button { font: 500 11.5px Inter, sans-serif; color: #fff; background: rgba(10,8,24,.85); border: 1px solid #2E2A52; border-radius: 6px; padding: 5px 9px; cursor: pointer; }
-.p3-ctl button:hover { border-color: #8E8CA1; } .p3-ctl button[aria-pressed="true"] { background: #4E25E2; border-color: #4E25E2; }
-.p3-hint { position: absolute; left: 12px; bottom: 10px; font: 11px Inter, sans-serif; color: #8E8CA1; pointer-events: none; }
+.p3-ctl button { font: 500 11.5px Roboto, Arial, sans-serif; color: #F5F5F5; background: rgba(34,34,34,.9); border: 1px solid #4A4A4A; border-radius: 4px; padding: 5px 9px; cursor: pointer; }
+.p3-ctl button:hover { border-color: #8C8C8C; background: #3D3426; } .p3-ctl button[aria-pressed="true"] { background: #FF9804; border-color: #FF9804; color: #1A1A1A; }
+.p3-hint { position: absolute; left: 12px; bottom: 10px; font: 11px Roboto, Arial, sans-serif; color: #ABABAB; pointer-events: none; }
 `;
 
 export default function Plant3D({ scene: sceneModule, s, state, hmi }) {

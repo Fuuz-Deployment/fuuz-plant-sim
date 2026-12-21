@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import {createMock} from '../mock/server.mjs';
 import {launch} from './browser.mjs';
+import {fileURLToPath} from 'node:url';
 const browser=await launch();
 if(!browser){if(process.env.REQUIRE_BROWSER==='1')throw Error('Chromium required');console.log('identity: SKIPPED, browser unavailable');process.exit(0);}
-const mock=createMock({staticDir:new URL('../dist',import.meta.url).pathname});const base=await mock.listen(0);
+const mock=createMock({staticDir:fileURLToPath(new URL('../dist',import.meta.url))});const base=await mock.listen(0);
 try {
  for(const theme of ['light','dark']) {
   const page=await browser.newPage({viewport:{width:1366,height:768}});

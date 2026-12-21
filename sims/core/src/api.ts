@@ -342,7 +342,7 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
     if (!file.startsWith(path.normalize(uiDir))) { return send(res, 403, { error: 'forbidden' }); }
     fs.readFile(file, (err, buf) => {
       if (err) {
-        if (rel === '/index.html') { return send(res, 200, `<!doctype html><title>${sim.app.title}</title><p>The config UI is not built. Run <code>npm run build</code> in the SDK. The API is at <a href="/api/snapshot">/api/snapshot</a>.</p>`, 'text/html'); }
+        if (rel === '/index.html') { return send(res, 200, uiMissingPage(sim.app.title), 'text/html'); }
         return send(res, 404, { error: 'not found' });
       }
       const type = MIME[path.extname(file)] || 'application/octet-stream';
@@ -442,4 +442,17 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
   });
 
   return { server, wss, close };
+}
+
+/* the "config UI is not built" page, in the Kojo style (binary/src/hub.html tokens, both themes) */
+function uiMissingPage(title: string): string {
+  const t = String(title).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${t}</title>
+<style>:root{--page:#101010;--card:#222222;--line:#4A4A4A;--text:#F5F5F5;--muted:#ABABAB;--link:#7CB8FF;--code:#303030}
+@media (prefers-color-scheme: light){:root{--page:#E4E4E4;--card:#FFFFFF;--line:#D0D0D0;--text:#141414;--muted:#5C5C5C;--link:#084789;--code:#F5F5F5}}
+body{margin:0;font:400 14px/20px Roboto,'Helvetica Neue',Helvetica,Arial,system-ui,sans-serif;background:var(--page);color:var(--text)}
+.top{height:48px;display:flex;align-items:center;padding:0 20px;background:#4E25E2;color:#fff;font-size:18px;font-weight:500}
+main{margin:24px;max-width:40rem;padding:16px 20px;background:var(--card);border:1px solid var(--line);border-radius:6px}
+a{color:var(--link)}code{font-family:'Roboto Mono',ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px}</style></head>
+<body><header class="top">${t}</header><main><p>The config UI is not built. Run <code>npm run build</code> in the SDK. The API is at <a href="/api/snapshot">/api/snapshot</a>.</p></main></body></html>`;
 }

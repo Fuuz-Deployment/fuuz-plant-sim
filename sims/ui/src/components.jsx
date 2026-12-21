@@ -60,13 +60,13 @@ export const Span = ({ children, cols = 2 }) => (
   <Box sx={{ minWidth: 0, [`@container (min-width: ${380 * 3 + 32}px)`]: { gridColumn: `span ${cols}` } }}>{children}</Box>
 );
 
-/* The page's toolbar: the page title (Space Grotesk, as the launch panel's device heading), its description and its actions.
+/* The page's toolbar: the page title (Roboto, as the Kojo hub's page headings), its description and its actions.
    The top bar names the device, so the title here says which page this is. */
 export function PageHead({ title, question, actions }) {
   return (
     <Box sx={{ mt: 1, mb: 1.75 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', rowGap: 1 }}>
-        <Typography component="h2" sx={{ m: 0, fontFamily: 'var(--mes-font-display)', fontWeight: 700, fontSize: { xs: 19, sm: 22 }, lineHeight: 1.15, letterSpacing: '-0.02em', color: 'text.primary', flex: '1 1 auto', minWidth: 0 }}>{title}</Typography>
+        <Typography component="h2" sx={{ m: 0, fontFamily: 'var(--mes-font-display)', fontWeight: 400, fontSize: { xs: 19, sm: 22 }, lineHeight: 1.25, color: 'text.primary', flex: '1 1 auto', minWidth: 0 }}>{title}</Typography>
         {actions && <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flex: 'none', ml: 'auto', flexWrap: 'wrap', maxWidth: '100%' }}>{actions}</Box>}
       </Box>
       {question && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75, maxWidth: 980, fontSize: 13 }}>{question}</Typography>}
