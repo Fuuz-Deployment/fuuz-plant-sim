@@ -125,8 +125,8 @@
       "sim": "historian",
       "slug": "historian",
       "package": "Plant Sim Historian",
-      "title": "plant historian (QuestDB)",
-      "credentials": "Its HTTP Client device carries the simulator's default historian login (admin / quest) as a Basic auth header; change it on the device to reach another QuestDB."
+      "title": "plant historian (InfluxDB)",
+      "credentials": "Its HTTP Client device has no logon: the simulator's InfluxDB 3 runs without authentication. To reach an InfluxDB 3 that has one, add an Authorization: Bearer <token> header on the device."
     },
     {
       "sim": "sap-ecc",
