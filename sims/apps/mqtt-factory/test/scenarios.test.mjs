@@ -18,6 +18,7 @@ const INTERVAL = 300;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mqttf2-'));
 let broker, server, url, host, ctx, sim;
 const msgs = [];
+let gatingOff = 0;   /* msgs index when the first test turned primary-host gating off */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(pred, ms = 5000, from = 0) {
   const t0 = Date.now();
@@ -68,13 +69,16 @@ test('primary host: no births until STATE online (retained, JSON 3.0); offline â
   /* stale STATE (older timestamp) is ignored; a newer online brings the births back */
   await host.publishAsync('spBv1.0/STATE/IamHost', JSON.stringify({ online: true, timestamp: Date.now() + 1000 }), { qos: 1, retain: true });
   await waitFor(m => m.topic === 'spBv1.0/ACME-Detroit/NBIRTH/Molding-GW', 4000, from);
-  /* turn gating off for the rest of the file */
+  /* turn gating off for the rest of the file: primaryHostId is not a soft key, so every session reconnects */
+  gatingOff = msgs.length;
   sim.setSettings({ primaryHostId: '' });
-  await waitFor(m => m.topic === 'spBv1.0/ACME-Detroit/NBIRTH/Assembly-GW', 4000, msgs.length - 1);
+  await waitFor(m => m.topic === 'spBv1.0/ACME-Detroit/NBIRTH/Assembly-GW', 4000, gatingOff);
 });
 
 test('session takeover: the new NBIRTH has bdSeq + 1 and the old session\'s NDEATH carries the old bdSeq', async () => {
-  await waitFor(m => m.topic === 'spBv1.0/ACME-Detroit/NBIRTH/Utilities-GW');
+  /* Utilities-GW's NBIRTH from the session after the previous test's reconnect, not an earlier one: reading bdSeq
+     while that reconnect is still pending let it reserve before + 1, so the takeover's NBIRTH carried before + 2 */
+  await waitFor(m => m.topic === 'spBv1.0/ACME-Detroit/NBIRTH/Utilities-GW', 4000, gatingOff);
   const before = ctx.server.bdSeq('Utilities-GW');
   const from = msgs.length;
   sim.write('Sim_SessionTakeover', true, 'ui');
