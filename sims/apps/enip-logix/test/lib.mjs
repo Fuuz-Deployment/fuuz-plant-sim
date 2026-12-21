@@ -108,7 +108,7 @@ export class RawClient {
 /* the Python venv with pylogix / pycomm3 (.venv-test), or SIMS_PYTHON */
 export function findPython() {
   if (process.env.SIMS_PYTHON && fs.existsSync(process.env.SIMS_PYTHON)) { return process.env.SIMS_PYTHON; }
-  const sims = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const sims = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
   for (const p of [path.join(sims, '.venv-test', 'Scripts', 'python.exe'), path.join(sims, '.venv-test', 'bin', 'python')]) { if (fs.existsSync(p)) { return p; } }
   return null;
 }
