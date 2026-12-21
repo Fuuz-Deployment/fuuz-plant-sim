@@ -1,0 +1,5633 @@
+{
+  "title": "On-premise MES (ISA-95 Job Control)",
+  "description": "An MES with 4 work centers and a rolling schedule of about 20 job orders, exposing OPC 10031-4 Job Control in the Machinery Job Management layout, plus plain variables and a variable dispatch path.",
+  "device": {
+    "name": "MES-DETROIT-01",
+    "description": "Plant MES application server",
+    "identity": {
+      "manufacturer": "plant-sims",
+      "productName": "Plant MES",
+      "productUri": "urn:plant-sims:mes",
+      "softwareVersion": "9.2.1",
+      "buildNumber": "9.2.1.4410"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261128",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Online",
+    "states": {
+      "Online": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "Info_SystemName",
+      "name": "Info.SystemName",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/Info/SystemName",
+        "dbBacked": false
+      },
+      "description": "MES instance name (the device name)"
+    },
+    {
+      "id": "Info_DatabaseOnline",
+      "name": "Info.DatabaseOnline",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "MES/Info/DatabaseOnline",
+        "dbBacked": false
+      }
+    },
+    {
+      "id": "Info_MesTime",
+      "name": "Info.MesTime",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/Info/MesTime",
+        "dbBacked": false
+      },
+      "description": "MES clock (real time at time factor 1)"
+    },
+    {
+      "id": "Info_JobOrderCount",
+      "name": "Info.JobOrderCount",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/Info/JobOrderCount"
+      }
+    },
+    {
+      "id": "Info_RunningJobs",
+      "name": "Info.RunningJobs",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/Info/RunningJobs"
+      }
+    },
+    {
+      "id": "Shift_Name",
+      "name": "Shift.Name",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/Shift/Name"
+      }
+    },
+    {
+      "id": "Shift_Crew",
+      "name": "Shift.Crew",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/Shift/Crew"
+      }
+    },
+    {
+      "id": "Shift_StartedAt",
+      "name": "Shift.StartedAt",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/Shift/StartedAt"
+      }
+    },
+    {
+      "id": "Dispatch_Request",
+      "name": "Dispatch.Request",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/Dispatch/Request",
+        "dbBacked": false
+      },
+      "writable": true,
+      "description": "Write JSON: {\"command\":\"StoreAndStart\",\"jobOrder\":{\"jobOrderID\":\"WO-1\",\"item\":\"JAR-TOM-500G\",\"quantity\":600,\"workCenter\":\"WC-FILL01\",\"priority\":5}} or {\"command\":\"Abort\",\"jobOrderID\":\"WO-1\"}"
+    },
+    {
+      "id": "Dispatch_StartJobOrderID",
+      "name": "Dispatch.StartJobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/Dispatch/StartJobOrderID",
+        "dbBacked": false
+      },
+      "writable": true,
+      "description": "Write a job order id: Start (release) it"
+    },
+    {
+      "id": "Dispatch_StopJobOrderID",
+      "name": "Dispatch.StopJobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/Dispatch/StopJobOrderID",
+        "dbBacked": false
+      },
+      "writable": true,
+      "description": "Write a job order id: Stop it"
+    },
+    {
+      "id": "Dispatch_CancelJobOrderID",
+      "name": "Dispatch.CancelJobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/Dispatch/CancelJobOrderID",
+        "dbBacked": false
+      },
+      "writable": true,
+      "description": "Write a job order id: Cancel it (not started yet)"
+    },
+    {
+      "id": "Dispatch_ReturnStatus",
+      "name": "Dispatch.ReturnStatus",
+      "dataType": "uint64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/Dispatch/ReturnStatus",
+        "dbBacked": false
+      },
+      "description": "ISA-95 ReturnStatus bitmap of the last dispatch (1 = OK)"
+    },
+    {
+      "id": "Dispatch_ResultText",
+      "name": "Dispatch.ResultText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/Dispatch/ResultText",
+        "dbBacked": false
+      }
+    },
+    {
+      "id": "Dispatch_LastJobOrderID",
+      "name": "Dispatch.LastJobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/Dispatch/LastJobOrderID",
+        "dbBacked": false
+      }
+    },
+    {
+      "id": "Dispatch_Seq",
+      "name": "Dispatch.Seq",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/Dispatch/Seq",
+        "dbBacked": false
+      },
+      "description": "Counts handled dispatch writes"
+    },
+    {
+      "id": "MIX01_Name",
+      "name": "WorkCenters.WC-MIX01.Name",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Batch mixing"
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/Name"
+      }
+    },
+    {
+      "id": "MIX01_State",
+      "name": "WorkCenters.WC-MIX01.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/State"
+      },
+      "description": "Idle | Running | Down"
+    },
+    {
+      "id": "MIX01_Running",
+      "name": "WorkCenters.WC-MIX01.Running",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/Running"
+      }
+    },
+    {
+      "id": "MIX01_CurrentJobOrderID",
+      "name": "WorkCenters.WC-MIX01.CurrentJobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/CurrentJobOrderID"
+      }
+    },
+    {
+      "id": "MIX01_CurrentItem",
+      "name": "WorkCenters.WC-MIX01.CurrentItem",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/CurrentItem"
+      }
+    },
+    {
+      "id": "MIX01_CurrentLot",
+      "name": "WorkCenters.WC-MIX01.CurrentLot",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/CurrentLot"
+      }
+    },
+    {
+      "id": "MIX01_CurrentOperator",
+      "name": "WorkCenters.WC-MIX01.CurrentOperator",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/CurrentOperator"
+      }
+    },
+    {
+      "id": "MIX01_QtyPlanned",
+      "name": "WorkCenters.WC-MIX01.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/QtyPlanned"
+      },
+      "unit": "L"
+    },
+    {
+      "id": "MIX01_QtyGood",
+      "name": "WorkCenters.WC-MIX01.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/QtyGood"
+      },
+      "unit": "L"
+    },
+    {
+      "id": "MIX01_QtyScrap",
+      "name": "WorkCenters.WC-MIX01.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/QtyScrap"
+      },
+      "unit": "L"
+    },
+    {
+      "id": "MIX01_IdealRate",
+      "name": "WorkCenters.WC-MIX01.IdealRate",
+      "dataType": "float32",
+      "generator": {
+        "type": "constant",
+        "value": 40
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/IdealRate"
+      },
+      "unit": "per min"
+    },
+    {
+      "id": "MIX01_RunTime",
+      "name": "WorkCenters.WC-MIX01.RunTime",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/RunTime"
+      },
+      "unit": "s",
+      "decimals": 0
+    },
+    {
+      "id": "MIX01_DownTime",
+      "name": "WorkCenters.WC-MIX01.DownTime",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/DownTime"
+      },
+      "unit": "s",
+      "decimals": 0
+    },
+    {
+      "id": "MIX01_Availability",
+      "name": "WorkCenters.WC-MIX01.Availability",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/Availability"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MIX01_Performance",
+      "name": "WorkCenters.WC-MIX01.Performance",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/Performance"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MIX01_Quality",
+      "name": "WorkCenters.WC-MIX01.Quality",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/Quality"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "MIX01_OEE",
+      "name": "WorkCenters.WC-MIX01.OEE",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-MIX01/OEE"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 55,
+          "deadband": 3,
+          "delayS": 300,
+          "severity": 400,
+          "text": "WC-MIX01 OEE below 55 %",
+          "code": "OEE_LO_MIX01"
+        }
+      ]
+    },
+    {
+      "id": "FILL01_Name",
+      "name": "WorkCenters.WC-FILL01.Name",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Filling line 1"
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/Name"
+      }
+    },
+    {
+      "id": "FILL01_State",
+      "name": "WorkCenters.WC-FILL01.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/State"
+      },
+      "description": "Idle | Running | Down"
+    },
+    {
+      "id": "FILL01_Running",
+      "name": "WorkCenters.WC-FILL01.Running",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/Running"
+      }
+    },
+    {
+      "id": "FILL01_CurrentJobOrderID",
+      "name": "WorkCenters.WC-FILL01.CurrentJobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/CurrentJobOrderID"
+      }
+    },
+    {
+      "id": "FILL01_CurrentItem",
+      "name": "WorkCenters.WC-FILL01.CurrentItem",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/CurrentItem"
+      }
+    },
+    {
+      "id": "FILL01_CurrentLot",
+      "name": "WorkCenters.WC-FILL01.CurrentLot",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/CurrentLot"
+      }
+    },
+    {
+      "id": "FILL01_CurrentOperator",
+      "name": "WorkCenters.WC-FILL01.CurrentOperator",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/CurrentOperator"
+      }
+    },
+    {
+      "id": "FILL01_QtyPlanned",
+      "name": "WorkCenters.WC-FILL01.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/QtyPlanned"
+      },
+      "unit": "ea"
+    },
+    {
+      "id": "FILL01_QtyGood",
+      "name": "WorkCenters.WC-FILL01.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/QtyGood"
+      },
+      "unit": "ea"
+    },
+    {
+      "id": "FILL01_QtyScrap",
+      "name": "WorkCenters.WC-FILL01.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/QtyScrap"
+      },
+      "unit": "ea"
+    },
+    {
+      "id": "FILL01_IdealRate",
+      "name": "WorkCenters.WC-FILL01.IdealRate",
+      "dataType": "float32",
+      "generator": {
+        "type": "constant",
+        "value": 120
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/IdealRate"
+      },
+      "unit": "per min"
+    },
+    {
+      "id": "FILL01_RunTime",
+      "name": "WorkCenters.WC-FILL01.RunTime",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/RunTime"
+      },
+      "unit": "s",
+      "decimals": 0
+    },
+    {
+      "id": "FILL01_DownTime",
+      "name": "WorkCenters.WC-FILL01.DownTime",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/DownTime"
+      },
+      "unit": "s",
+      "decimals": 0
+    },
+    {
+      "id": "FILL01_Availability",
+      "name": "WorkCenters.WC-FILL01.Availability",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/Availability"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "FILL01_Performance",
+      "name": "WorkCenters.WC-FILL01.Performance",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/Performance"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "FILL01_Quality",
+      "name": "WorkCenters.WC-FILL01.Quality",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/Quality"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "FILL01_OEE",
+      "name": "WorkCenters.WC-FILL01.OEE",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-FILL01/OEE"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 55,
+          "deadband": 3,
+          "delayS": 300,
+          "severity": 400,
+          "text": "WC-FILL01 OEE below 55 %",
+          "code": "OEE_LO_FILL01"
+        }
+      ]
+    },
+    {
+      "id": "PACK01_Name",
+      "name": "WorkCenters.WC-PACK01.Name",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Case packing"
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/Name"
+      }
+    },
+    {
+      "id": "PACK01_State",
+      "name": "WorkCenters.WC-PACK01.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/State"
+      },
+      "description": "Idle | Running | Down"
+    },
+    {
+      "id": "PACK01_Running",
+      "name": "WorkCenters.WC-PACK01.Running",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/Running"
+      }
+    },
+    {
+      "id": "PACK01_CurrentJobOrderID",
+      "name": "WorkCenters.WC-PACK01.CurrentJobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/CurrentJobOrderID"
+      }
+    },
+    {
+      "id": "PACK01_CurrentItem",
+      "name": "WorkCenters.WC-PACK01.CurrentItem",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/CurrentItem"
+      }
+    },
+    {
+      "id": "PACK01_CurrentLot",
+      "name": "WorkCenters.WC-PACK01.CurrentLot",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/CurrentLot"
+      }
+    },
+    {
+      "id": "PACK01_CurrentOperator",
+      "name": "WorkCenters.WC-PACK01.CurrentOperator",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/CurrentOperator"
+      }
+    },
+    {
+      "id": "PACK01_QtyPlanned",
+      "name": "WorkCenters.WC-PACK01.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/QtyPlanned"
+      },
+      "unit": "ea"
+    },
+    {
+      "id": "PACK01_QtyGood",
+      "name": "WorkCenters.WC-PACK01.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/QtyGood"
+      },
+      "unit": "ea"
+    },
+    {
+      "id": "PACK01_QtyScrap",
+      "name": "WorkCenters.WC-PACK01.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/QtyScrap"
+      },
+      "unit": "ea"
+    },
+    {
+      "id": "PACK01_IdealRate",
+      "name": "WorkCenters.WC-PACK01.IdealRate",
+      "dataType": "float32",
+      "generator": {
+        "type": "constant",
+        "value": 20
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/IdealRate"
+      },
+      "unit": "per min"
+    },
+    {
+      "id": "PACK01_RunTime",
+      "name": "WorkCenters.WC-PACK01.RunTime",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/RunTime"
+      },
+      "unit": "s",
+      "decimals": 0
+    },
+    {
+      "id": "PACK01_DownTime",
+      "name": "WorkCenters.WC-PACK01.DownTime",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/DownTime"
+      },
+      "unit": "s",
+      "decimals": 0
+    },
+    {
+      "id": "PACK01_Availability",
+      "name": "WorkCenters.WC-PACK01.Availability",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/Availability"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PACK01_Performance",
+      "name": "WorkCenters.WC-PACK01.Performance",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/Performance"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PACK01_Quality",
+      "name": "WorkCenters.WC-PACK01.Quality",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/Quality"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "PACK01_OEE",
+      "name": "WorkCenters.WC-PACK01.OEE",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-PACK01/OEE"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 55,
+          "deadband": 3,
+          "delayS": 300,
+          "severity": 400,
+          "text": "WC-PACK01 OEE below 55 %",
+          "code": "OEE_LO_PACK01"
+        }
+      ]
+    },
+    {
+      "id": "ASSY01_Name",
+      "name": "WorkCenters.WC-ASSY01.Name",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "Gift-box assembly"
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/Name"
+      }
+    },
+    {
+      "id": "ASSY01_State",
+      "name": "WorkCenters.WC-ASSY01.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/State"
+      },
+      "description": "Idle | Running | Down"
+    },
+    {
+      "id": "ASSY01_Running",
+      "name": "WorkCenters.WC-ASSY01.Running",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/Running"
+      }
+    },
+    {
+      "id": "ASSY01_CurrentJobOrderID",
+      "name": "WorkCenters.WC-ASSY01.CurrentJobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/CurrentJobOrderID"
+      }
+    },
+    {
+      "id": "ASSY01_CurrentItem",
+      "name": "WorkCenters.WC-ASSY01.CurrentItem",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/CurrentItem"
+      }
+    },
+    {
+      "id": "ASSY01_CurrentLot",
+      "name": "WorkCenters.WC-ASSY01.CurrentLot",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/CurrentLot"
+      }
+    },
+    {
+      "id": "ASSY01_CurrentOperator",
+      "name": "WorkCenters.WC-ASSY01.CurrentOperator",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/CurrentOperator"
+      }
+    },
+    {
+      "id": "ASSY01_QtyPlanned",
+      "name": "WorkCenters.WC-ASSY01.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/QtyPlanned"
+      },
+      "unit": "ea"
+    },
+    {
+      "id": "ASSY01_QtyGood",
+      "name": "WorkCenters.WC-ASSY01.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/QtyGood"
+      },
+      "unit": "ea"
+    },
+    {
+      "id": "ASSY01_QtyScrap",
+      "name": "WorkCenters.WC-ASSY01.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/QtyScrap"
+      },
+      "unit": "ea"
+    },
+    {
+      "id": "ASSY01_IdealRate",
+      "name": "WorkCenters.WC-ASSY01.IdealRate",
+      "dataType": "float32",
+      "generator": {
+        "type": "constant",
+        "value": 8
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/IdealRate"
+      },
+      "unit": "per min"
+    },
+    {
+      "id": "ASSY01_RunTime",
+      "name": "WorkCenters.WC-ASSY01.RunTime",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/RunTime"
+      },
+      "unit": "s",
+      "decimals": 0
+    },
+    {
+      "id": "ASSY01_DownTime",
+      "name": "WorkCenters.WC-ASSY01.DownTime",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/DownTime"
+      },
+      "unit": "s",
+      "decimals": 0
+    },
+    {
+      "id": "ASSY01_Availability",
+      "name": "WorkCenters.WC-ASSY01.Availability",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/Availability"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ASSY01_Performance",
+      "name": "WorkCenters.WC-ASSY01.Performance",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/Performance"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ASSY01_Quality",
+      "name": "WorkCenters.WC-ASSY01.Quality",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/Quality"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "ASSY01_OEE",
+      "name": "WorkCenters.WC-ASSY01.OEE",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/WorkCenters/WC-ASSY01/OEE"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 55,
+          "deadband": 3,
+          "delayS": 300,
+          "severity": 400,
+          "text": "WC-ASSY01 OEE below 55 %",
+          "code": "OEE_LO_ASSY01"
+        }
+      ]
+    },
+    {
+      "id": "Job01_JobOrderID",
+      "name": "JobOrders.Slot01.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/JobOrderID"
+      }
+    },
+    {
+      "id": "Job01_ItemID",
+      "name": "JobOrders.Slot01.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/ItemID"
+      }
+    },
+    {
+      "id": "Job01_Description",
+      "name": "JobOrders.Slot01.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/Description"
+      }
+    },
+    {
+      "id": "Job01_WorkCenter",
+      "name": "JobOrders.Slot01.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/WorkCenter"
+      }
+    },
+    {
+      "id": "Job01_State",
+      "name": "JobOrders.Slot01.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job01_StateNumber",
+      "name": "JobOrders.Slot01.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job01_Priority",
+      "name": "JobOrders.Slot01.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/Priority"
+      }
+    },
+    {
+      "id": "Job01_QtyPlanned",
+      "name": "JobOrders.Slot01.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job01_QtyGood",
+      "name": "JobOrders.Slot01.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/QtyGood"
+      }
+    },
+    {
+      "id": "Job01_QtyScrap",
+      "name": "JobOrders.Slot01.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/QtyScrap"
+      }
+    },
+    {
+      "id": "Job01_Progress",
+      "name": "JobOrders.Slot01.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job01_ScheduledStart",
+      "name": "JobOrders.Slot01.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job01_ScheduledEnd",
+      "name": "JobOrders.Slot01.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job01_ActualStart",
+      "name": "JobOrders.Slot01.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/ActualStart"
+      }
+    },
+    {
+      "id": "Job01_ActualEnd",
+      "name": "JobOrders.Slot01.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/ActualEnd"
+      }
+    },
+    {
+      "id": "Job01_LotID",
+      "name": "JobOrders.Slot01.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot01/LotID"
+      }
+    },
+    {
+      "id": "Job02_JobOrderID",
+      "name": "JobOrders.Slot02.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/JobOrderID"
+      }
+    },
+    {
+      "id": "Job02_ItemID",
+      "name": "JobOrders.Slot02.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/ItemID"
+      }
+    },
+    {
+      "id": "Job02_Description",
+      "name": "JobOrders.Slot02.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/Description"
+      }
+    },
+    {
+      "id": "Job02_WorkCenter",
+      "name": "JobOrders.Slot02.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/WorkCenter"
+      }
+    },
+    {
+      "id": "Job02_State",
+      "name": "JobOrders.Slot02.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job02_StateNumber",
+      "name": "JobOrders.Slot02.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job02_Priority",
+      "name": "JobOrders.Slot02.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/Priority"
+      }
+    },
+    {
+      "id": "Job02_QtyPlanned",
+      "name": "JobOrders.Slot02.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job02_QtyGood",
+      "name": "JobOrders.Slot02.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/QtyGood"
+      }
+    },
+    {
+      "id": "Job02_QtyScrap",
+      "name": "JobOrders.Slot02.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/QtyScrap"
+      }
+    },
+    {
+      "id": "Job02_Progress",
+      "name": "JobOrders.Slot02.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job02_ScheduledStart",
+      "name": "JobOrders.Slot02.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job02_ScheduledEnd",
+      "name": "JobOrders.Slot02.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job02_ActualStart",
+      "name": "JobOrders.Slot02.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/ActualStart"
+      }
+    },
+    {
+      "id": "Job02_ActualEnd",
+      "name": "JobOrders.Slot02.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/ActualEnd"
+      }
+    },
+    {
+      "id": "Job02_LotID",
+      "name": "JobOrders.Slot02.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot02/LotID"
+      }
+    },
+    {
+      "id": "Job03_JobOrderID",
+      "name": "JobOrders.Slot03.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/JobOrderID"
+      }
+    },
+    {
+      "id": "Job03_ItemID",
+      "name": "JobOrders.Slot03.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/ItemID"
+      }
+    },
+    {
+      "id": "Job03_Description",
+      "name": "JobOrders.Slot03.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/Description"
+      }
+    },
+    {
+      "id": "Job03_WorkCenter",
+      "name": "JobOrders.Slot03.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/WorkCenter"
+      }
+    },
+    {
+      "id": "Job03_State",
+      "name": "JobOrders.Slot03.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job03_StateNumber",
+      "name": "JobOrders.Slot03.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job03_Priority",
+      "name": "JobOrders.Slot03.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/Priority"
+      }
+    },
+    {
+      "id": "Job03_QtyPlanned",
+      "name": "JobOrders.Slot03.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job03_QtyGood",
+      "name": "JobOrders.Slot03.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/QtyGood"
+      }
+    },
+    {
+      "id": "Job03_QtyScrap",
+      "name": "JobOrders.Slot03.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/QtyScrap"
+      }
+    },
+    {
+      "id": "Job03_Progress",
+      "name": "JobOrders.Slot03.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job03_ScheduledStart",
+      "name": "JobOrders.Slot03.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job03_ScheduledEnd",
+      "name": "JobOrders.Slot03.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job03_ActualStart",
+      "name": "JobOrders.Slot03.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/ActualStart"
+      }
+    },
+    {
+      "id": "Job03_ActualEnd",
+      "name": "JobOrders.Slot03.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/ActualEnd"
+      }
+    },
+    {
+      "id": "Job03_LotID",
+      "name": "JobOrders.Slot03.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot03/LotID"
+      }
+    },
+    {
+      "id": "Job04_JobOrderID",
+      "name": "JobOrders.Slot04.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/JobOrderID"
+      }
+    },
+    {
+      "id": "Job04_ItemID",
+      "name": "JobOrders.Slot04.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/ItemID"
+      }
+    },
+    {
+      "id": "Job04_Description",
+      "name": "JobOrders.Slot04.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/Description"
+      }
+    },
+    {
+      "id": "Job04_WorkCenter",
+      "name": "JobOrders.Slot04.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/WorkCenter"
+      }
+    },
+    {
+      "id": "Job04_State",
+      "name": "JobOrders.Slot04.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job04_StateNumber",
+      "name": "JobOrders.Slot04.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job04_Priority",
+      "name": "JobOrders.Slot04.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/Priority"
+      }
+    },
+    {
+      "id": "Job04_QtyPlanned",
+      "name": "JobOrders.Slot04.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job04_QtyGood",
+      "name": "JobOrders.Slot04.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/QtyGood"
+      }
+    },
+    {
+      "id": "Job04_QtyScrap",
+      "name": "JobOrders.Slot04.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/QtyScrap"
+      }
+    },
+    {
+      "id": "Job04_Progress",
+      "name": "JobOrders.Slot04.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job04_ScheduledStart",
+      "name": "JobOrders.Slot04.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job04_ScheduledEnd",
+      "name": "JobOrders.Slot04.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job04_ActualStart",
+      "name": "JobOrders.Slot04.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/ActualStart"
+      }
+    },
+    {
+      "id": "Job04_ActualEnd",
+      "name": "JobOrders.Slot04.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/ActualEnd"
+      }
+    },
+    {
+      "id": "Job04_LotID",
+      "name": "JobOrders.Slot04.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot04/LotID"
+      }
+    },
+    {
+      "id": "Job05_JobOrderID",
+      "name": "JobOrders.Slot05.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/JobOrderID"
+      }
+    },
+    {
+      "id": "Job05_ItemID",
+      "name": "JobOrders.Slot05.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/ItemID"
+      }
+    },
+    {
+      "id": "Job05_Description",
+      "name": "JobOrders.Slot05.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/Description"
+      }
+    },
+    {
+      "id": "Job05_WorkCenter",
+      "name": "JobOrders.Slot05.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/WorkCenter"
+      }
+    },
+    {
+      "id": "Job05_State",
+      "name": "JobOrders.Slot05.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job05_StateNumber",
+      "name": "JobOrders.Slot05.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job05_Priority",
+      "name": "JobOrders.Slot05.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/Priority"
+      }
+    },
+    {
+      "id": "Job05_QtyPlanned",
+      "name": "JobOrders.Slot05.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job05_QtyGood",
+      "name": "JobOrders.Slot05.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/QtyGood"
+      }
+    },
+    {
+      "id": "Job05_QtyScrap",
+      "name": "JobOrders.Slot05.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/QtyScrap"
+      }
+    },
+    {
+      "id": "Job05_Progress",
+      "name": "JobOrders.Slot05.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job05_ScheduledStart",
+      "name": "JobOrders.Slot05.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job05_ScheduledEnd",
+      "name": "JobOrders.Slot05.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job05_ActualStart",
+      "name": "JobOrders.Slot05.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/ActualStart"
+      }
+    },
+    {
+      "id": "Job05_ActualEnd",
+      "name": "JobOrders.Slot05.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/ActualEnd"
+      }
+    },
+    {
+      "id": "Job05_LotID",
+      "name": "JobOrders.Slot05.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot05/LotID"
+      }
+    },
+    {
+      "id": "Job06_JobOrderID",
+      "name": "JobOrders.Slot06.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/JobOrderID"
+      }
+    },
+    {
+      "id": "Job06_ItemID",
+      "name": "JobOrders.Slot06.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/ItemID"
+      }
+    },
+    {
+      "id": "Job06_Description",
+      "name": "JobOrders.Slot06.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/Description"
+      }
+    },
+    {
+      "id": "Job06_WorkCenter",
+      "name": "JobOrders.Slot06.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/WorkCenter"
+      }
+    },
+    {
+      "id": "Job06_State",
+      "name": "JobOrders.Slot06.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job06_StateNumber",
+      "name": "JobOrders.Slot06.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job06_Priority",
+      "name": "JobOrders.Slot06.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/Priority"
+      }
+    },
+    {
+      "id": "Job06_QtyPlanned",
+      "name": "JobOrders.Slot06.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job06_QtyGood",
+      "name": "JobOrders.Slot06.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/QtyGood"
+      }
+    },
+    {
+      "id": "Job06_QtyScrap",
+      "name": "JobOrders.Slot06.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/QtyScrap"
+      }
+    },
+    {
+      "id": "Job06_Progress",
+      "name": "JobOrders.Slot06.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job06_ScheduledStart",
+      "name": "JobOrders.Slot06.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job06_ScheduledEnd",
+      "name": "JobOrders.Slot06.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job06_ActualStart",
+      "name": "JobOrders.Slot06.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/ActualStart"
+      }
+    },
+    {
+      "id": "Job06_ActualEnd",
+      "name": "JobOrders.Slot06.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/ActualEnd"
+      }
+    },
+    {
+      "id": "Job06_LotID",
+      "name": "JobOrders.Slot06.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot06/LotID"
+      }
+    },
+    {
+      "id": "Job07_JobOrderID",
+      "name": "JobOrders.Slot07.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/JobOrderID"
+      }
+    },
+    {
+      "id": "Job07_ItemID",
+      "name": "JobOrders.Slot07.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/ItemID"
+      }
+    },
+    {
+      "id": "Job07_Description",
+      "name": "JobOrders.Slot07.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/Description"
+      }
+    },
+    {
+      "id": "Job07_WorkCenter",
+      "name": "JobOrders.Slot07.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/WorkCenter"
+      }
+    },
+    {
+      "id": "Job07_State",
+      "name": "JobOrders.Slot07.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job07_StateNumber",
+      "name": "JobOrders.Slot07.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job07_Priority",
+      "name": "JobOrders.Slot07.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/Priority"
+      }
+    },
+    {
+      "id": "Job07_QtyPlanned",
+      "name": "JobOrders.Slot07.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job07_QtyGood",
+      "name": "JobOrders.Slot07.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/QtyGood"
+      }
+    },
+    {
+      "id": "Job07_QtyScrap",
+      "name": "JobOrders.Slot07.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/QtyScrap"
+      }
+    },
+    {
+      "id": "Job07_Progress",
+      "name": "JobOrders.Slot07.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job07_ScheduledStart",
+      "name": "JobOrders.Slot07.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job07_ScheduledEnd",
+      "name": "JobOrders.Slot07.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job07_ActualStart",
+      "name": "JobOrders.Slot07.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/ActualStart"
+      }
+    },
+    {
+      "id": "Job07_ActualEnd",
+      "name": "JobOrders.Slot07.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/ActualEnd"
+      }
+    },
+    {
+      "id": "Job07_LotID",
+      "name": "JobOrders.Slot07.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot07/LotID"
+      }
+    },
+    {
+      "id": "Job08_JobOrderID",
+      "name": "JobOrders.Slot08.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/JobOrderID"
+      }
+    },
+    {
+      "id": "Job08_ItemID",
+      "name": "JobOrders.Slot08.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/ItemID"
+      }
+    },
+    {
+      "id": "Job08_Description",
+      "name": "JobOrders.Slot08.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/Description"
+      }
+    },
+    {
+      "id": "Job08_WorkCenter",
+      "name": "JobOrders.Slot08.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/WorkCenter"
+      }
+    },
+    {
+      "id": "Job08_State",
+      "name": "JobOrders.Slot08.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job08_StateNumber",
+      "name": "JobOrders.Slot08.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job08_Priority",
+      "name": "JobOrders.Slot08.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/Priority"
+      }
+    },
+    {
+      "id": "Job08_QtyPlanned",
+      "name": "JobOrders.Slot08.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job08_QtyGood",
+      "name": "JobOrders.Slot08.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/QtyGood"
+      }
+    },
+    {
+      "id": "Job08_QtyScrap",
+      "name": "JobOrders.Slot08.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/QtyScrap"
+      }
+    },
+    {
+      "id": "Job08_Progress",
+      "name": "JobOrders.Slot08.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job08_ScheduledStart",
+      "name": "JobOrders.Slot08.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job08_ScheduledEnd",
+      "name": "JobOrders.Slot08.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job08_ActualStart",
+      "name": "JobOrders.Slot08.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/ActualStart"
+      }
+    },
+    {
+      "id": "Job08_ActualEnd",
+      "name": "JobOrders.Slot08.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/ActualEnd"
+      }
+    },
+    {
+      "id": "Job08_LotID",
+      "name": "JobOrders.Slot08.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot08/LotID"
+      }
+    },
+    {
+      "id": "Job09_JobOrderID",
+      "name": "JobOrders.Slot09.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/JobOrderID"
+      }
+    },
+    {
+      "id": "Job09_ItemID",
+      "name": "JobOrders.Slot09.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/ItemID"
+      }
+    },
+    {
+      "id": "Job09_Description",
+      "name": "JobOrders.Slot09.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/Description"
+      }
+    },
+    {
+      "id": "Job09_WorkCenter",
+      "name": "JobOrders.Slot09.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/WorkCenter"
+      }
+    },
+    {
+      "id": "Job09_State",
+      "name": "JobOrders.Slot09.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job09_StateNumber",
+      "name": "JobOrders.Slot09.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job09_Priority",
+      "name": "JobOrders.Slot09.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/Priority"
+      }
+    },
+    {
+      "id": "Job09_QtyPlanned",
+      "name": "JobOrders.Slot09.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job09_QtyGood",
+      "name": "JobOrders.Slot09.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/QtyGood"
+      }
+    },
+    {
+      "id": "Job09_QtyScrap",
+      "name": "JobOrders.Slot09.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/QtyScrap"
+      }
+    },
+    {
+      "id": "Job09_Progress",
+      "name": "JobOrders.Slot09.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job09_ScheduledStart",
+      "name": "JobOrders.Slot09.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job09_ScheduledEnd",
+      "name": "JobOrders.Slot09.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job09_ActualStart",
+      "name": "JobOrders.Slot09.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/ActualStart"
+      }
+    },
+    {
+      "id": "Job09_ActualEnd",
+      "name": "JobOrders.Slot09.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/ActualEnd"
+      }
+    },
+    {
+      "id": "Job09_LotID",
+      "name": "JobOrders.Slot09.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot09/LotID"
+      }
+    },
+    {
+      "id": "Job10_JobOrderID",
+      "name": "JobOrders.Slot10.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/JobOrderID"
+      }
+    },
+    {
+      "id": "Job10_ItemID",
+      "name": "JobOrders.Slot10.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/ItemID"
+      }
+    },
+    {
+      "id": "Job10_Description",
+      "name": "JobOrders.Slot10.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/Description"
+      }
+    },
+    {
+      "id": "Job10_WorkCenter",
+      "name": "JobOrders.Slot10.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/WorkCenter"
+      }
+    },
+    {
+      "id": "Job10_State",
+      "name": "JobOrders.Slot10.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job10_StateNumber",
+      "name": "JobOrders.Slot10.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job10_Priority",
+      "name": "JobOrders.Slot10.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/Priority"
+      }
+    },
+    {
+      "id": "Job10_QtyPlanned",
+      "name": "JobOrders.Slot10.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job10_QtyGood",
+      "name": "JobOrders.Slot10.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/QtyGood"
+      }
+    },
+    {
+      "id": "Job10_QtyScrap",
+      "name": "JobOrders.Slot10.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/QtyScrap"
+      }
+    },
+    {
+      "id": "Job10_Progress",
+      "name": "JobOrders.Slot10.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job10_ScheduledStart",
+      "name": "JobOrders.Slot10.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job10_ScheduledEnd",
+      "name": "JobOrders.Slot10.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job10_ActualStart",
+      "name": "JobOrders.Slot10.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/ActualStart"
+      }
+    },
+    {
+      "id": "Job10_ActualEnd",
+      "name": "JobOrders.Slot10.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/ActualEnd"
+      }
+    },
+    {
+      "id": "Job10_LotID",
+      "name": "JobOrders.Slot10.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot10/LotID"
+      }
+    },
+    {
+      "id": "Job11_JobOrderID",
+      "name": "JobOrders.Slot11.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/JobOrderID"
+      }
+    },
+    {
+      "id": "Job11_ItemID",
+      "name": "JobOrders.Slot11.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/ItemID"
+      }
+    },
+    {
+      "id": "Job11_Description",
+      "name": "JobOrders.Slot11.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/Description"
+      }
+    },
+    {
+      "id": "Job11_WorkCenter",
+      "name": "JobOrders.Slot11.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/WorkCenter"
+      }
+    },
+    {
+      "id": "Job11_State",
+      "name": "JobOrders.Slot11.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job11_StateNumber",
+      "name": "JobOrders.Slot11.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job11_Priority",
+      "name": "JobOrders.Slot11.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/Priority"
+      }
+    },
+    {
+      "id": "Job11_QtyPlanned",
+      "name": "JobOrders.Slot11.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job11_QtyGood",
+      "name": "JobOrders.Slot11.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/QtyGood"
+      }
+    },
+    {
+      "id": "Job11_QtyScrap",
+      "name": "JobOrders.Slot11.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/QtyScrap"
+      }
+    },
+    {
+      "id": "Job11_Progress",
+      "name": "JobOrders.Slot11.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job11_ScheduledStart",
+      "name": "JobOrders.Slot11.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job11_ScheduledEnd",
+      "name": "JobOrders.Slot11.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job11_ActualStart",
+      "name": "JobOrders.Slot11.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/ActualStart"
+      }
+    },
+    {
+      "id": "Job11_ActualEnd",
+      "name": "JobOrders.Slot11.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/ActualEnd"
+      }
+    },
+    {
+      "id": "Job11_LotID",
+      "name": "JobOrders.Slot11.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot11/LotID"
+      }
+    },
+    {
+      "id": "Job12_JobOrderID",
+      "name": "JobOrders.Slot12.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/JobOrderID"
+      }
+    },
+    {
+      "id": "Job12_ItemID",
+      "name": "JobOrders.Slot12.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/ItemID"
+      }
+    },
+    {
+      "id": "Job12_Description",
+      "name": "JobOrders.Slot12.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/Description"
+      }
+    },
+    {
+      "id": "Job12_WorkCenter",
+      "name": "JobOrders.Slot12.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/WorkCenter"
+      }
+    },
+    {
+      "id": "Job12_State",
+      "name": "JobOrders.Slot12.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job12_StateNumber",
+      "name": "JobOrders.Slot12.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job12_Priority",
+      "name": "JobOrders.Slot12.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/Priority"
+      }
+    },
+    {
+      "id": "Job12_QtyPlanned",
+      "name": "JobOrders.Slot12.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job12_QtyGood",
+      "name": "JobOrders.Slot12.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/QtyGood"
+      }
+    },
+    {
+      "id": "Job12_QtyScrap",
+      "name": "JobOrders.Slot12.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/QtyScrap"
+      }
+    },
+    {
+      "id": "Job12_Progress",
+      "name": "JobOrders.Slot12.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job12_ScheduledStart",
+      "name": "JobOrders.Slot12.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job12_ScheduledEnd",
+      "name": "JobOrders.Slot12.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job12_ActualStart",
+      "name": "JobOrders.Slot12.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/ActualStart"
+      }
+    },
+    {
+      "id": "Job12_ActualEnd",
+      "name": "JobOrders.Slot12.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/ActualEnd"
+      }
+    },
+    {
+      "id": "Job12_LotID",
+      "name": "JobOrders.Slot12.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot12/LotID"
+      }
+    },
+    {
+      "id": "Job13_JobOrderID",
+      "name": "JobOrders.Slot13.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/JobOrderID"
+      }
+    },
+    {
+      "id": "Job13_ItemID",
+      "name": "JobOrders.Slot13.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/ItemID"
+      }
+    },
+    {
+      "id": "Job13_Description",
+      "name": "JobOrders.Slot13.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/Description"
+      }
+    },
+    {
+      "id": "Job13_WorkCenter",
+      "name": "JobOrders.Slot13.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/WorkCenter"
+      }
+    },
+    {
+      "id": "Job13_State",
+      "name": "JobOrders.Slot13.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job13_StateNumber",
+      "name": "JobOrders.Slot13.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job13_Priority",
+      "name": "JobOrders.Slot13.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/Priority"
+      }
+    },
+    {
+      "id": "Job13_QtyPlanned",
+      "name": "JobOrders.Slot13.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job13_QtyGood",
+      "name": "JobOrders.Slot13.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/QtyGood"
+      }
+    },
+    {
+      "id": "Job13_QtyScrap",
+      "name": "JobOrders.Slot13.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/QtyScrap"
+      }
+    },
+    {
+      "id": "Job13_Progress",
+      "name": "JobOrders.Slot13.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job13_ScheduledStart",
+      "name": "JobOrders.Slot13.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job13_ScheduledEnd",
+      "name": "JobOrders.Slot13.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job13_ActualStart",
+      "name": "JobOrders.Slot13.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/ActualStart"
+      }
+    },
+    {
+      "id": "Job13_ActualEnd",
+      "name": "JobOrders.Slot13.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/ActualEnd"
+      }
+    },
+    {
+      "id": "Job13_LotID",
+      "name": "JobOrders.Slot13.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot13/LotID"
+      }
+    },
+    {
+      "id": "Job14_JobOrderID",
+      "name": "JobOrders.Slot14.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/JobOrderID"
+      }
+    },
+    {
+      "id": "Job14_ItemID",
+      "name": "JobOrders.Slot14.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/ItemID"
+      }
+    },
+    {
+      "id": "Job14_Description",
+      "name": "JobOrders.Slot14.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/Description"
+      }
+    },
+    {
+      "id": "Job14_WorkCenter",
+      "name": "JobOrders.Slot14.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/WorkCenter"
+      }
+    },
+    {
+      "id": "Job14_State",
+      "name": "JobOrders.Slot14.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job14_StateNumber",
+      "name": "JobOrders.Slot14.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job14_Priority",
+      "name": "JobOrders.Slot14.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/Priority"
+      }
+    },
+    {
+      "id": "Job14_QtyPlanned",
+      "name": "JobOrders.Slot14.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job14_QtyGood",
+      "name": "JobOrders.Slot14.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/QtyGood"
+      }
+    },
+    {
+      "id": "Job14_QtyScrap",
+      "name": "JobOrders.Slot14.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/QtyScrap"
+      }
+    },
+    {
+      "id": "Job14_Progress",
+      "name": "JobOrders.Slot14.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job14_ScheduledStart",
+      "name": "JobOrders.Slot14.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job14_ScheduledEnd",
+      "name": "JobOrders.Slot14.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job14_ActualStart",
+      "name": "JobOrders.Slot14.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/ActualStart"
+      }
+    },
+    {
+      "id": "Job14_ActualEnd",
+      "name": "JobOrders.Slot14.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/ActualEnd"
+      }
+    },
+    {
+      "id": "Job14_LotID",
+      "name": "JobOrders.Slot14.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot14/LotID"
+      }
+    },
+    {
+      "id": "Job15_JobOrderID",
+      "name": "JobOrders.Slot15.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/JobOrderID"
+      }
+    },
+    {
+      "id": "Job15_ItemID",
+      "name": "JobOrders.Slot15.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/ItemID"
+      }
+    },
+    {
+      "id": "Job15_Description",
+      "name": "JobOrders.Slot15.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/Description"
+      }
+    },
+    {
+      "id": "Job15_WorkCenter",
+      "name": "JobOrders.Slot15.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/WorkCenter"
+      }
+    },
+    {
+      "id": "Job15_State",
+      "name": "JobOrders.Slot15.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job15_StateNumber",
+      "name": "JobOrders.Slot15.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job15_Priority",
+      "name": "JobOrders.Slot15.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/Priority"
+      }
+    },
+    {
+      "id": "Job15_QtyPlanned",
+      "name": "JobOrders.Slot15.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job15_QtyGood",
+      "name": "JobOrders.Slot15.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/QtyGood"
+      }
+    },
+    {
+      "id": "Job15_QtyScrap",
+      "name": "JobOrders.Slot15.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/QtyScrap"
+      }
+    },
+    {
+      "id": "Job15_Progress",
+      "name": "JobOrders.Slot15.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job15_ScheduledStart",
+      "name": "JobOrders.Slot15.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job15_ScheduledEnd",
+      "name": "JobOrders.Slot15.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job15_ActualStart",
+      "name": "JobOrders.Slot15.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/ActualStart"
+      }
+    },
+    {
+      "id": "Job15_ActualEnd",
+      "name": "JobOrders.Slot15.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/ActualEnd"
+      }
+    },
+    {
+      "id": "Job15_LotID",
+      "name": "JobOrders.Slot15.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot15/LotID"
+      }
+    },
+    {
+      "id": "Job16_JobOrderID",
+      "name": "JobOrders.Slot16.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/JobOrderID"
+      }
+    },
+    {
+      "id": "Job16_ItemID",
+      "name": "JobOrders.Slot16.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/ItemID"
+      }
+    },
+    {
+      "id": "Job16_Description",
+      "name": "JobOrders.Slot16.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/Description"
+      }
+    },
+    {
+      "id": "Job16_WorkCenter",
+      "name": "JobOrders.Slot16.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/WorkCenter"
+      }
+    },
+    {
+      "id": "Job16_State",
+      "name": "JobOrders.Slot16.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job16_StateNumber",
+      "name": "JobOrders.Slot16.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job16_Priority",
+      "name": "JobOrders.Slot16.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/Priority"
+      }
+    },
+    {
+      "id": "Job16_QtyPlanned",
+      "name": "JobOrders.Slot16.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job16_QtyGood",
+      "name": "JobOrders.Slot16.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/QtyGood"
+      }
+    },
+    {
+      "id": "Job16_QtyScrap",
+      "name": "JobOrders.Slot16.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/QtyScrap"
+      }
+    },
+    {
+      "id": "Job16_Progress",
+      "name": "JobOrders.Slot16.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job16_ScheduledStart",
+      "name": "JobOrders.Slot16.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job16_ScheduledEnd",
+      "name": "JobOrders.Slot16.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job16_ActualStart",
+      "name": "JobOrders.Slot16.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/ActualStart"
+      }
+    },
+    {
+      "id": "Job16_ActualEnd",
+      "name": "JobOrders.Slot16.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/ActualEnd"
+      }
+    },
+    {
+      "id": "Job16_LotID",
+      "name": "JobOrders.Slot16.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot16/LotID"
+      }
+    },
+    {
+      "id": "Job17_JobOrderID",
+      "name": "JobOrders.Slot17.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/JobOrderID"
+      }
+    },
+    {
+      "id": "Job17_ItemID",
+      "name": "JobOrders.Slot17.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/ItemID"
+      }
+    },
+    {
+      "id": "Job17_Description",
+      "name": "JobOrders.Slot17.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/Description"
+      }
+    },
+    {
+      "id": "Job17_WorkCenter",
+      "name": "JobOrders.Slot17.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/WorkCenter"
+      }
+    },
+    {
+      "id": "Job17_State",
+      "name": "JobOrders.Slot17.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job17_StateNumber",
+      "name": "JobOrders.Slot17.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job17_Priority",
+      "name": "JobOrders.Slot17.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/Priority"
+      }
+    },
+    {
+      "id": "Job17_QtyPlanned",
+      "name": "JobOrders.Slot17.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job17_QtyGood",
+      "name": "JobOrders.Slot17.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/QtyGood"
+      }
+    },
+    {
+      "id": "Job17_QtyScrap",
+      "name": "JobOrders.Slot17.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/QtyScrap"
+      }
+    },
+    {
+      "id": "Job17_Progress",
+      "name": "JobOrders.Slot17.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job17_ScheduledStart",
+      "name": "JobOrders.Slot17.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job17_ScheduledEnd",
+      "name": "JobOrders.Slot17.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job17_ActualStart",
+      "name": "JobOrders.Slot17.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/ActualStart"
+      }
+    },
+    {
+      "id": "Job17_ActualEnd",
+      "name": "JobOrders.Slot17.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/ActualEnd"
+      }
+    },
+    {
+      "id": "Job17_LotID",
+      "name": "JobOrders.Slot17.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot17/LotID"
+      }
+    },
+    {
+      "id": "Job18_JobOrderID",
+      "name": "JobOrders.Slot18.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/JobOrderID"
+      }
+    },
+    {
+      "id": "Job18_ItemID",
+      "name": "JobOrders.Slot18.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/ItemID"
+      }
+    },
+    {
+      "id": "Job18_Description",
+      "name": "JobOrders.Slot18.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/Description"
+      }
+    },
+    {
+      "id": "Job18_WorkCenter",
+      "name": "JobOrders.Slot18.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/WorkCenter"
+      }
+    },
+    {
+      "id": "Job18_State",
+      "name": "JobOrders.Slot18.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job18_StateNumber",
+      "name": "JobOrders.Slot18.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job18_Priority",
+      "name": "JobOrders.Slot18.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/Priority"
+      }
+    },
+    {
+      "id": "Job18_QtyPlanned",
+      "name": "JobOrders.Slot18.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job18_QtyGood",
+      "name": "JobOrders.Slot18.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/QtyGood"
+      }
+    },
+    {
+      "id": "Job18_QtyScrap",
+      "name": "JobOrders.Slot18.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/QtyScrap"
+      }
+    },
+    {
+      "id": "Job18_Progress",
+      "name": "JobOrders.Slot18.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job18_ScheduledStart",
+      "name": "JobOrders.Slot18.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job18_ScheduledEnd",
+      "name": "JobOrders.Slot18.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job18_ActualStart",
+      "name": "JobOrders.Slot18.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/ActualStart"
+      }
+    },
+    {
+      "id": "Job18_ActualEnd",
+      "name": "JobOrders.Slot18.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/ActualEnd"
+      }
+    },
+    {
+      "id": "Job18_LotID",
+      "name": "JobOrders.Slot18.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot18/LotID"
+      }
+    },
+    {
+      "id": "Job19_JobOrderID",
+      "name": "JobOrders.Slot19.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/JobOrderID"
+      }
+    },
+    {
+      "id": "Job19_ItemID",
+      "name": "JobOrders.Slot19.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/ItemID"
+      }
+    },
+    {
+      "id": "Job19_Description",
+      "name": "JobOrders.Slot19.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/Description"
+      }
+    },
+    {
+      "id": "Job19_WorkCenter",
+      "name": "JobOrders.Slot19.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/WorkCenter"
+      }
+    },
+    {
+      "id": "Job19_State",
+      "name": "JobOrders.Slot19.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job19_StateNumber",
+      "name": "JobOrders.Slot19.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job19_Priority",
+      "name": "JobOrders.Slot19.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/Priority"
+      }
+    },
+    {
+      "id": "Job19_QtyPlanned",
+      "name": "JobOrders.Slot19.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job19_QtyGood",
+      "name": "JobOrders.Slot19.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/QtyGood"
+      }
+    },
+    {
+      "id": "Job19_QtyScrap",
+      "name": "JobOrders.Slot19.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/QtyScrap"
+      }
+    },
+    {
+      "id": "Job19_Progress",
+      "name": "JobOrders.Slot19.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job19_ScheduledStart",
+      "name": "JobOrders.Slot19.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job19_ScheduledEnd",
+      "name": "JobOrders.Slot19.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job19_ActualStart",
+      "name": "JobOrders.Slot19.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/ActualStart"
+      }
+    },
+    {
+      "id": "Job19_ActualEnd",
+      "name": "JobOrders.Slot19.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/ActualEnd"
+      }
+    },
+    {
+      "id": "Job19_LotID",
+      "name": "JobOrders.Slot19.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot19/LotID"
+      }
+    },
+    {
+      "id": "Job20_JobOrderID",
+      "name": "JobOrders.Slot20.JobOrderID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/JobOrderID"
+      }
+    },
+    {
+      "id": "Job20_ItemID",
+      "name": "JobOrders.Slot20.ItemID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/ItemID"
+      }
+    },
+    {
+      "id": "Job20_Description",
+      "name": "JobOrders.Slot20.Description",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/Description"
+      }
+    },
+    {
+      "id": "Job20_WorkCenter",
+      "name": "JobOrders.Slot20.WorkCenter",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/WorkCenter"
+      }
+    },
+    {
+      "id": "Job20_State",
+      "name": "JobOrders.Slot20.State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/State"
+      },
+      "description": "NotAllowedToStart | AllowedToStart | Running | Interrupted.Held | Interrupted.Suspended | Ended.Completed | Ended.Closed | Aborted (empty = free slot)"
+    },
+    {
+      "id": "Job20_StateNumber",
+      "name": "JobOrders.Slot20.StateNumber",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/StateNumber"
+      },
+      "description": "ISA-95 top state number 1..6 (0 = free slot)"
+    },
+    {
+      "id": "Job20_Priority",
+      "name": "JobOrders.Slot20.Priority",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/Priority"
+      }
+    },
+    {
+      "id": "Job20_QtyPlanned",
+      "name": "JobOrders.Slot20.QtyPlanned",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/QtyPlanned"
+      }
+    },
+    {
+      "id": "Job20_QtyGood",
+      "name": "JobOrders.Slot20.QtyGood",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/QtyGood"
+      }
+    },
+    {
+      "id": "Job20_QtyScrap",
+      "name": "JobOrders.Slot20.QtyScrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/QtyScrap"
+      }
+    },
+    {
+      "id": "Job20_Progress",
+      "name": "JobOrders.Slot20.Progress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/Progress"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "decimals": 1
+    },
+    {
+      "id": "Job20_ScheduledStart",
+      "name": "JobOrders.Slot20.ScheduledStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/ScheduledStart"
+      }
+    },
+    {
+      "id": "Job20_ScheduledEnd",
+      "name": "JobOrders.Slot20.ScheduledEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/ScheduledEnd"
+      }
+    },
+    {
+      "id": "Job20_ActualStart",
+      "name": "JobOrders.Slot20.ActualStart",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/ActualStart"
+      }
+    },
+    {
+      "id": "Job20_ActualEnd",
+      "name": "JobOrders.Slot20.ActualEnd",
+      "dataType": "datetime",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/ActualEnd"
+      }
+    },
+    {
+      "id": "Job20_LotID",
+      "name": "JobOrders.Slot20.LotID",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "MES/JobOrders/Slot20/LotID"
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "DB_OFFLINE",
+      "code": "MES-DB-001",
+      "text": "MES database offline (variables BadResourceUnavailable, methods refuse)",
+      "severity": 900,
+      "category": "system"
+    },
+    {
+      "id": "MATERIAL_SHORTAGE_MIX01",
+      "code": "MES-MAT-MIX01",
+      "text": "Material shortage at WC-MIX01 (running job held, starts refused)",
+      "severity": 600,
+      "category": "material"
+    },
+    {
+      "id": "MATERIAL_SHORTAGE_FILL01",
+      "code": "MES-MAT-FILL01",
+      "text": "Material shortage at WC-FILL01 (running job held, starts refused)",
+      "severity": 600,
+      "category": "material"
+    },
+    {
+      "id": "MATERIAL_SHORTAGE_PACK01",
+      "code": "MES-MAT-PACK01",
+      "text": "Material shortage at WC-PACK01 (running job held, starts refused)",
+      "severity": 600,
+      "category": "material"
+    },
+    {
+      "id": "MATERIAL_SHORTAGE_ASSY01",
+      "code": "MES-MAT-ASSY01",
+      "text": "Material shortage at WC-ASSY01 (running job held, starts refused)",
+      "severity": 600,
+      "category": "material"
+    },
+    {
+      "id": "WC_DOWN_MIX01",
+      "code": "MES-WC-MIX01",
+      "text": "WC-MIX01 down (unplanned stop)",
+      "severity": 500,
+      "category": "equipment"
+    },
+    {
+      "id": "WC_DOWN_FILL01",
+      "code": "MES-WC-FILL01",
+      "text": "WC-FILL01 down (unplanned stop)",
+      "severity": 500,
+      "category": "equipment"
+    },
+    {
+      "id": "WC_DOWN_PACK01",
+      "code": "MES-WC-PACK01",
+      "text": "WC-PACK01 down (unplanned stop)",
+      "severity": 500,
+      "category": "equipment"
+    },
+    {
+      "id": "WC_DOWN_ASSY01",
+      "code": "MES-WC-ASSY01",
+      "text": "WC-ASSY01 down (unplanned stop)",
+      "severity": 500,
+      "category": "equipment"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "database-outage",
+      "name": "Database outage (2 min)",
+      "description": "Every MES variable reads BadResourceUnavailable and every method answers \"Unable to accept\" + bit 35, then it recovers.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "DB_OFFLINE"
+        },
+        {
+          "atS": 120,
+          "action": "clearAlarm",
+          "id": "DB_OFFLINE"
+        }
+      ]
+    },
+    {
+      "id": "material-shortage-fill",
+      "name": "Material shortage on the filling line",
+      "description": "The running job on WC-FILL01 goes Interrupted.Held for 5 simulated minutes; Resume is refused meanwhile.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "MATERIAL_SHORTAGE_FILL01"
+        },
+        {
+          "atS": 300,
+          "action": "clearAlarm",
+          "id": "MATERIAL_SHORTAGE_FILL01"
+        }
+      ]
+    },
+    {
+      "id": "rush-order",
+      "name": "Rush order through the dispatch path",
+      "description": "Writes a StoreAndStart request for a priority-9 job on WC-PACK01.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Dispatch_Request",
+          "value": "{\"command\":\"StoreAndStart\",\"jobOrder\":{\"jobOrderID\":\"WO-RUSH-001\",\"item\":\"CASE-TOM-12\",\"quantity\":120,\"workCenter\":\"WC-PACK01\",\"priority\":9,\"description\":\"Rush order for key account\"}}"
+        }
+      ]
+    },
+    {
+      "id": "slow-mes",
+      "name": "Slow MES (3 s replies, 2 min)",
+      "description": "Every service request is delayed by about 3 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 3000,
+              "jitterMs": 500
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    },
+    {
+      "id": "network-flap",
+      "name": "Network flap (2 min)",
+      "description": "10 s up / 5 s down: sessions drop and clients must reconnect.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "flap",
+            "params": {
+              "upS": 10,
+              "downS": 5
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": [],
+  "settings": {
+    "resourcePath": "/UA/MES",
+    "security": "none",
+    "allowAnonymous": true,
+    "username": "",
+    "password": "",
+    "maxJobOrders": 20,
+    "autoStart": true,
+    "autoSchedule": true,
+    "methodDelayMs": 0,
+    "workCenters": [
+      {
+        "id": "WC-MIX01",
+        "name": "Batch mixing",
+        "kind": "batch",
+        "idealRatePerMin": 40,
+        "scrapRate": 0.01,
+        "mtbfMin": 90,
+        "mttrMin": 6,
+        "items": [
+          "SAUCE-TOM-5L",
+          "SAUCE-BBQ-5L"
+        ]
+      },
+      {
+        "id": "WC-FILL01",
+        "name": "Filling line 1",
+        "kind": "line",
+        "idealRatePerMin": 120,
+        "scrapRate": 0.015,
+        "mtbfMin": 45,
+        "mttrMin": 4,
+        "items": [
+          "JAR-TOM-500G",
+          "JAR-BBQ-500G"
+        ]
+      },
+      {
+        "id": "WC-PACK01",
+        "name": "Case packing",
+        "kind": "line",
+        "idealRatePerMin": 20,
+        "scrapRate": 0.005,
+        "mtbfMin": 60,
+        "mttrMin": 3,
+        "items": [
+          "CASE-TOM-12",
+          "CASE-BBQ-12"
+        ]
+      },
+      {
+        "id": "WC-ASSY01",
+        "name": "Gift-box assembly",
+        "kind": "cell",
+        "idealRatePerMin": 8,
+        "scrapRate": 0.02,
+        "mtbfMin": 120,
+        "mttrMin": 8,
+        "items": [
+          "GIFT-DUO"
+        ]
+      }
+    ],
+    "items": [
+      {
+        "id": "SAUCE-TOM-5L",
+        "description": "Tomato sauce bulk, 5 L",
+        "uom": "L",
+        "materialClass": "Intermediate",
+        "workMaster": "WM-MIX-TOM r3"
+      },
+      {
+        "id": "SAUCE-BBQ-5L",
+        "description": "BBQ sauce bulk, 5 L",
+        "uom": "L",
+        "materialClass": "Intermediate",
+        "workMaster": "WM-MIX-BBQ r2"
+      },
+      {
+        "id": "JAR-TOM-500G",
+        "description": "Tomato sauce jar 500 g",
+        "uom": "ea",
+        "materialClass": "FinishedGood",
+        "workMaster": "WM-FILL-500G r5"
+      },
+      {
+        "id": "JAR-BBQ-500G",
+        "description": "BBQ sauce jar 500 g",
+        "uom": "ea",
+        "materialClass": "FinishedGood",
+        "workMaster": "WM-FILL-500G r5"
+      },
+      {
+        "id": "CASE-TOM-12",
+        "description": "Case of 12 tomato jars",
+        "uom": "case",
+        "materialClass": "FinishedGood",
+        "workMaster": "WM-PACK-12 r1"
+      },
+      {
+        "id": "CASE-BBQ-12",
+        "description": "Case of 12 BBQ jars",
+        "uom": "case",
+        "materialClass": "FinishedGood",
+        "workMaster": "WM-PACK-12 r1"
+      },
+      {
+        "id": "GIFT-DUO",
+        "description": "Gift box, tomato + BBQ",
+        "uom": "ea",
+        "materialClass": "FinishedGood",
+        "workMaster": "WM-GIFT r1"
+      }
+    ],
+    "materials": {
+      "SAUCE-TOM-5L": [
+        {
+          "materialDefinitionID": "RM-TOMATO-PASTE",
+          "perUnit": 0.62,
+          "uom": "kg"
+        },
+        {
+          "materialDefinitionID": "RM-SUGAR",
+          "perUnit": 0.05,
+          "uom": "kg"
+        }
+      ],
+      "SAUCE-BBQ-5L": [
+        {
+          "materialDefinitionID": "RM-TOMATO-PASTE",
+          "perUnit": 0.4,
+          "uom": "kg"
+        },
+        {
+          "materialDefinitionID": "RM-MOLASSES",
+          "perUnit": 0.12,
+          "uom": "kg"
+        }
+      ],
+      "JAR-TOM-500G": [
+        {
+          "materialDefinitionID": "SAUCE-TOM-5L",
+          "perUnit": 0.1,
+          "uom": "L"
+        },
+        {
+          "materialDefinitionID": "PK-JAR-500",
+          "perUnit": 1,
+          "uom": "ea"
+        },
+        {
+          "materialDefinitionID": "PK-LID-63",
+          "perUnit": 1,
+          "uom": "ea"
+        }
+      ],
+      "JAR-BBQ-500G": [
+        {
+          "materialDefinitionID": "SAUCE-BBQ-5L",
+          "perUnit": 0.1,
+          "uom": "L"
+        },
+        {
+          "materialDefinitionID": "PK-JAR-500",
+          "perUnit": 1,
+          "uom": "ea"
+        },
+        {
+          "materialDefinitionID": "PK-LID-63",
+          "perUnit": 1,
+          "uom": "ea"
+        }
+      ],
+      "CASE-TOM-12": [
+        {
+          "materialDefinitionID": "JAR-TOM-500G",
+          "perUnit": 12,
+          "uom": "ea"
+        },
+        {
+          "materialDefinitionID": "PK-CASE-12",
+          "perUnit": 1,
+          "uom": "ea"
+        }
+      ],
+      "CASE-BBQ-12": [
+        {
+          "materialDefinitionID": "JAR-BBQ-500G",
+          "perUnit": 12,
+          "uom": "ea"
+        },
+        {
+          "materialDefinitionID": "PK-CASE-12",
+          "perUnit": 1,
+          "uom": "ea"
+        }
+      ],
+      "GIFT-DUO": [
+        {
+          "materialDefinitionID": "JAR-TOM-500G",
+          "perUnit": 1,
+          "uom": "ea"
+        },
+        {
+          "materialDefinitionID": "JAR-BBQ-500G",
+          "perUnit": 1,
+          "uom": "ea"
+        },
+        {
+          "materialDefinitionID": "PK-GIFTBOX",
+          "perUnit": 1,
+          "uom": "ea"
+        }
+      ]
+    },
+    "operators": [
+      "OP-1001 A. Garcia",
+      "OP-1002 B. Chen",
+      "OP-1003 C. Okafor",
+      "OP-1004 D. Novak",
+      "OP-1005 E. Silva",
+      "OP-1006 F. Haddad",
+      "OP-1007 G. Muller",
+      "OP-1008 H. Tanaka"
+    ],
+    "shifts": [
+      {
+        "name": "Day",
+        "startHour": 6,
+        "crew": "A"
+      },
+      {
+        "name": "Swing",
+        "startHour": 14,
+        "crew": "B"
+      },
+      {
+        "name": "Night",
+        "startHour": 22,
+        "crew": "C"
+      }
+    ]
+  }
+}

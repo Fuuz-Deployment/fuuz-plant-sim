@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "openprotocol-torque",
+  "title": "Torque controller (Open Protocol)",
+  "ui": 7101,
+  "ports": [
+    7101,
+    4545
+  ],
+  "short": "Torque",
+  "needs": [],
+  "bundles": [
+    "discrete",
+    "protocols"
+  ],
+  "env": {
+    "PRESET": "fastening-station",
+    "PROTOCOL_PORT": "4545",
+    "ADVERTISE_HOST": "localhost"
+  },
+  "fuuz": {
+    "package": "Plant Sim Torque Station (Open Protocol)",
+    "packageVersion": "1.0.4",
+    "dashboardRoute": "/simsTorque/plantSimTorqueStationDashboard",
+    "devices": [
+      "simsTorqueSt10"
+    ]
+  }
+}

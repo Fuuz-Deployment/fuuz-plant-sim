@@ -1,0 +1,67 @@
+{
+  "title": "Fastening station (one nutrunner)",
+  "description": "Final assembly station ST-10: a DC nutrunner on an Open Protocol torque controller tightens 4 wheel-hub bolts per vehicle (batch of 4) at 20 Nm ± 2. Each rundown pushes MID 0061 to subscribed clients.",
+  "device": {
+    "name": "TQ-ST10",
+    "description": "Wheel hub fastening, final assembly line 1, station 10",
+    "identity": { "controllerName": "TQ-ST10", "vendor": "Generic", "model": "DC nutrunner controller", "serial": "TQ10-000417", "firmware": "OP 2.16" },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261130",
+    "run": "run"
+  },
+  "settings": { "keepAliveTimeoutS": 15, "maxClients": 4, "cellId": 1, "channelId": 1 },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": { "dwellS": { "min": 900, "max": 2400 }, "next": { "Idle": 3, "Starved": 2, "ToolFault": 1 } },
+      "Idle": { "dwellS": { "min": 60, "max": 240 }, "next": { "Running": 1 } },
+      "Starved": { "dwellS": { "min": 30, "max": 180 }, "next": { "Running": 1 } },
+      "ToolFault": { "dwellS": { "min": 45, "max": 180 }, "next": { "Running": 1 }, "alarm": "TOOL_FAULT" }
+    }
+  },
+  "groups": [],
+  "tags": [
+    { "id": "State", "name": "Station.State", "dataType": "string", "generator": { "type": "expr", "expr": "state" }, "address": {} },
+    { "id": "ToolEnabled", "name": "Tool.Enabled", "description": "MID 0042 disables, MID 0043 enables; no rundowns while false", "dataType": "bool", "writable": true, "generator": { "type": "manual", "value": true }, "address": { "mid": "0043" } },
+    { "id": "Pset", "name": "Pset.Id", "description": "Parameter set (tightening program), MID 0018", "dataType": "int32", "writable": true, "generator": { "type": "manual", "value": 1 }, "address": { "mid": "0061", "param": "06" } },
+    { "id": "PsetChangedAt", "name": "Pset.ChangedAt", "dataType": "string", "generator": { "type": "manual", "value": "2026-11-30:06:00:00" }, "address": { "mid": "0061", "param": "21" } },
+    { "id": "JobId", "name": "Job.Id", "dataType": "int32", "writable": true, "generator": { "type": "manual", "value": 1 }, "address": { "mid": "0061", "param": "05" } },
+    { "id": "VIN", "name": "Product.VIN", "description": "Identifier of the part being tightened (the VIN on a vehicle line)", "dataType": "string", "writable": true, "generator": { "type": "manual", "value": "1FTFW1E50PFA00417" }, "address": { "mid": "0061", "param": "04" } },
+    { "id": "BatchSize", "name": "Batch.Size", "description": "Bolts per part, MID 0019; 0 = no batch", "dataType": "int32", "writable": true, "generator": { "type": "manual", "value": 4 }, "address": { "mid": "0061", "param": "07" } },
+    { "id": "TorqueMin", "name": "Limits.TorqueMin", "dataType": "float32", "unit": "Nm", "writable": true, "decimals": 2, "generator": { "type": "manual", "value": 18 }, "address": { "mid": "0061", "param": "12" } },
+    { "id": "TorqueMax", "name": "Limits.TorqueMax", "dataType": "float32", "unit": "Nm", "writable": true, "decimals": 2, "generator": { "type": "manual", "value": 22 }, "address": { "mid": "0061", "param": "13" } },
+    { "id": "TorqueTarget", "name": "Limits.TorqueTarget", "dataType": "float32", "unit": "Nm", "writable": true, "decimals": 2, "generator": { "type": "manual", "value": 20 }, "address": { "mid": "0061", "param": "14" } },
+    { "id": "TorqueSigma", "name": "Process.TorqueSigma", "description": "Spread of the final torque around the target (simulation only)", "dataType": "float32", "unit": "Nm", "writable": true, "generator": { "type": "manual", "value": 0.45 }, "address": {} },
+    { "id": "AngleMin", "name": "Limits.AngleMin", "dataType": "int32", "unit": "deg", "writable": true, "generator": { "type": "manual", "value": 30 }, "address": { "mid": "0061", "param": "16" } },
+    { "id": "AngleMax", "name": "Limits.AngleMax", "dataType": "int32", "unit": "deg", "writable": true, "generator": { "type": "manual", "value": 90 }, "address": { "mid": "0061", "param": "17" } },
+    { "id": "AngleTarget", "name": "Limits.AngleTarget", "dataType": "int32", "unit": "deg", "writable": true, "generator": { "type": "manual", "value": 60 }, "address": { "mid": "0061", "param": "18" } },
+    { "id": "CycleTimeS", "name": "Process.CycleTime", "description": "Seconds between rundowns while Running (simulated time, ±20 %)", "dataType": "float32", "unit": "s", "writable": true, "range": { "min": 0.5, "max": 600 }, "generator": { "type": "manual", "value": 8 }, "address": {} },
+    { "id": "NokRate", "name": "Process.NokRate", "description": "Share of rundowns that end outside the torque / angle limits (simulation only)", "dataType": "float32", "writable": true, "range": { "min": 0, "max": 1 }, "generator": { "type": "manual", "value": 0.03 }, "address": {} },
+    { "id": "TighteningId", "name": "Result.TighteningId", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": { "mid": "0061", "param": "23" } },
+    { "id": "TighteningStatus", "name": "Result.Status", "dataType": "string", "generator": { "type": "manual", "value": "OK" }, "address": { "mid": "0061", "param": "09" } },
+    { "id": "LastTorque", "name": "Result.Torque", "dataType": "float32", "unit": "Nm", "decimals": 2, "generator": { "type": "manual", "value": 20 }, "address": { "mid": "0061", "param": "15" },
+      "alarms": [ { "type": "lo", "limit": 18, "deadband": 0, "text": "Last tightening torque below minimum", "code": "TQ_LO", "severity": 600 }, { "type": "hi", "limit": 22, "deadband": 0, "text": "Last tightening torque above maximum", "code": "TQ_HI", "severity": 600 } ] },
+    { "id": "TorqueStatus", "name": "Result.TorqueStatus", "dataType": "string", "generator": { "type": "manual", "value": "OK" }, "address": { "mid": "0061", "param": "10" } },
+    { "id": "LastAngle", "name": "Result.Angle", "dataType": "int32", "unit": "deg", "generator": { "type": "manual", "value": 60 }, "address": { "mid": "0061", "param": "19" } },
+    { "id": "AngleStatus", "name": "Result.AngleStatus", "dataType": "string", "generator": { "type": "manual", "value": "OK" }, "address": { "mid": "0061", "param": "11" } },
+    { "id": "BatchCounter", "name": "Batch.Counter", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": { "mid": "0061", "param": "08" } },
+    { "id": "BatchStatus", "name": "Batch.Status", "dataType": "string", "generator": { "type": "manual", "value": "NOK" }, "address": { "mid": "0061", "param": "22" } },
+    { "id": "LastResultAt", "name": "Result.Timestamp", "dataType": "string", "generator": { "type": "manual", "value": "" }, "address": { "mid": "0061", "param": "20" } },
+    { "id": "OkCount", "name": "Counters.Ok", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": {} },
+    { "id": "NokCount", "name": "Counters.Nok", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": {} }
+  ],
+  "alarms": [
+    { "id": "TOOL_FAULT", "code": "E301", "text": "Nutrunner fault: tool needs service", "severity": 800, "category": "equipment" },
+    { "id": "TRANSDUCER", "code": "E305", "text": "Torque transducer error", "severity": 700, "category": "equipment" },
+    { "id": "CABLE", "code": "E310", "text": "Tool cable disconnected", "severity": 700, "category": "equipment" }
+  ],
+  "scenarios": [
+    { "id": "worn-socket", "name": "Worn socket: NOK burst", "description": "The socket wears: one rundown in three ends out of limits for two minutes, then the socket is changed.",
+      "steps": [ { "atS": 0, "action": "write", "tag": "NokRate", "value": 0.35 }, { "atS": 120, "action": "write", "tag": "NokRate", "value": 0.03 } ] },
+    { "id": "tool-fault", "name": "Tool fault", "description": "The nutrunner faults: no rundowns for 90 s, E301 raised.",
+      "steps": [ { "atS": 0, "action": "state", "state": "ToolFault" }, { "atS": 90, "action": "releaseState" } ] },
+    { "id": "fast-line", "name": "Line speeds up", "description": "Takt drops to 3 s per rundown for five minutes.",
+      "steps": [ { "atS": 0, "action": "write", "tag": "CycleTimeS", "value": 3 }, { "atS": 300, "action": "write", "tag": "CycleTimeS", "value": 8 } ] }
+  ]
+}

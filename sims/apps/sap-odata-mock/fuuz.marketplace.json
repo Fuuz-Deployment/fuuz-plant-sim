@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "factory-sim-sap-odata-mock",
+  "name": "Factory Sim SAP OData",
+  "type": "tool",
+  "tagline": "Part 1 of 2: the SAP OData simulator, running on your own computer in the fuuz-sim app. You connect to it from your own Fuuz flows.",
+  "categories": [
+    "Business Systems"
+  ],
+  "hosting": {
+    "cloud": {
+      "supported": true,
+      "minVersion": "2026.12.0",
+      "notes": "Runs on your computer in the fuuz-sim app (Windows, macOS, Linux) and reaches this environment through the Fuuz device gateway (sims-gateway)"
+    },
+    "onprem": {
+      "supported": true,
+      "minVersion": "2026.12.0",
+      "notes": "Runs on your computer in the fuuz-sim app (Windows, macOS, Linux) and reaches this environment through the Fuuz device gateway (sims-gateway)"
+    },
+    "edge": {
+      "supported": true,
+      "minVersion": "",
+      "notes": "Runs next to the device gateway on the same computer"
+    }
+  },
+  "dependsOn": []
+}

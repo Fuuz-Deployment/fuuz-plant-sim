@@ -1,0 +1,3884 @@
+{
+  "title": "Aerostructures plant (composites, AS9100)",
+  "description": "ACME Aerostructures, Wichita: composite cleanroom with AFP and hand layup, prepreg out-time, two autoclaves running real cure recipes, two 5-axis trim-and-drill machining centers (OPC 40501 vocabulary), ultrasonic C-scan, CMM with AS9102 FAI and KC Cpk, two assembly jigs, serialized traceability with NCR / MRB, utilities.",
+  "device": {
+    "name": "AERO-WICHITA-01",
+    "description": "Aerostructures plant SCADA / MES OPC UA server",
+    "identity": {
+      "manufacturerName": "ACME Aerostructures",
+      "productUri": "urn:acme:aerostructures:scada",
+      "softwareVersion": "7.3.0",
+      "buildNumber": "7300",
+      "applicationUri": "urn:plant-sims:opcua-aerospace"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261129",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Production",
+    "states": {
+      "Production": {},
+      "Maintenance": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "SITE_PlantState",
+      "name": "SITE.PlantState",
+      "dataType": "string",
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": "Production",
+          "Maintenance": "Maintenance"
+        },
+        "default": "Unknown"
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-SCADA/SITE/PlantState"
+      }
+    },
+    {
+      "id": "SITE_PlantStateCode",
+      "name": "SITE.PlantStateCode",
+      "dataType": "int16",
+      "generator": {
+        "type": "state",
+        "values": {
+          "Production": 1,
+          "Maintenance": 2
+        },
+        "default": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-SCADA/SITE/PlantStateCode"
+      },
+      "description": "1 Production, 2 Maintenance stand-down"
+    },
+    {
+      "id": "SITE_ActiveAlarmCount",
+      "name": "ALM01.ActiveAlarmCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-SCADA/ALM01/ActiveAlarmCount"
+      }
+    },
+    {
+      "id": "SITE_ActiveAlarmCode",
+      "name": "ALM01.ActiveAlarmCode",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-SCADA/ALM01/ActiveAlarmCode"
+      },
+      "description": "Code of the highest-severity active alarm (newest first on a tie); empty when none"
+    },
+    {
+      "id": "SITE_ActiveAlarmText",
+      "name": "ALM01.ActiveAlarmText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-SCADA/ALM01/ActiveAlarmText"
+      }
+    },
+    {
+      "id": "SITE_ActiveAlarmSeverity",
+      "name": "ALM01.ActiveAlarmSeverity",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-SCADA/ALM01/ActiveAlarmSeverity"
+      }
+    },
+    {
+      "id": "TRACE_WorkOrder",
+      "name": "MES01.WorkOrder",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/WorkOrder"
+      }
+    },
+    {
+      "id": "TRACE_PartNumber",
+      "name": "MES01.PartNumber",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/PartNumber"
+      }
+    },
+    {
+      "id": "TRACE_PartDescription",
+      "name": "MES01.PartDescription",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/PartDescription"
+      }
+    },
+    {
+      "id": "TRACE_WOQty",
+      "name": "MES01.WOQty",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/WOQty"
+      }
+    },
+    {
+      "id": "TRACE_WOStarted",
+      "name": "MES01.WOStarted",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/WOStarted"
+      },
+      "description": "Serials released to op 10 on the current work order"
+    },
+    {
+      "id": "TRACE_LastSerialStarted",
+      "name": "MES01.LastSerialStarted",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/LastSerialStarted"
+      }
+    },
+    {
+      "id": "TRACE_LastSerialShipped",
+      "name": "MES01.LastSerialShipped",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/LastSerialShipped"
+      }
+    },
+    {
+      "id": "TRACE_FAIRequired",
+      "name": "MES01.FAIRequired",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/FAIRequired"
+      },
+      "description": "AS9102 first article inspection still open on the current work order"
+    },
+    {
+      "id": "TRACE_FAISerial",
+      "name": "MES01.FAISerial",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/FAISerial"
+      }
+    },
+    {
+      "id": "TRACE_FAIStatus",
+      "name": "MES01.FAIStatus",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Open"
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/FAIStatus"
+      },
+      "description": "Open, Complete or Failed"
+    },
+    {
+      "id": "TRACE_NCROpen",
+      "name": "MES01.NCROpen",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/NCROpen"
+      }
+    },
+    {
+      "id": "TRACE_NCRTotal",
+      "name": "MES01.NCRTotal",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/NCRTotal"
+      }
+    },
+    {
+      "id": "TRACE_LastNCR",
+      "name": "MES01.LastNCR",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/LastNCR"
+      }
+    },
+    {
+      "id": "TRACE_MRBHold",
+      "name": "MES01.MRBHold",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/MRBHold"
+      },
+      "description": "Parts on Material Review Board hold"
+    },
+    {
+      "id": "TRACE_ScrapCount",
+      "name": "MES01.ScrapCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/ScrapCount"
+      }
+    },
+    {
+      "id": "TRACE_ShippedCount",
+      "name": "MES01.ShippedCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/ShippedCount"
+      }
+    },
+    {
+      "id": "TRACE_WIPCount",
+      "name": "MES01.WIPCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/WIPCount"
+      }
+    },
+    {
+      "id": "TRACE_FPY",
+      "name": "MES01.FirstPassYield",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/FirstPassYield"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "description": "Parts through final inspection with no NCR ÷ parts through final inspection or scrapped"
+    },
+    {
+      "id": "TRACE_LastEvent",
+      "name": "MES01.LastEvent",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/LastEvent"
+      }
+    },
+    {
+      "id": "TRACE_QueueCure",
+      "name": "MES01.QueueCure",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/QueueCure"
+      },
+      "description": "Parts waiting for Cure"
+    },
+    {
+      "id": "TRACE_QueueMachining",
+      "name": "MES01.QueueMachining",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/QueueMachining"
+      },
+      "description": "Parts waiting for Machining"
+    },
+    {
+      "id": "TRACE_QueueNDT",
+      "name": "MES01.QueueNDT",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/QueueNDT"
+      },
+      "description": "Parts waiting for NDT"
+    },
+    {
+      "id": "TRACE_QueueCMM",
+      "name": "MES01.QueueCMM",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/QueueCMM"
+      },
+      "description": "Parts waiting for CMM"
+    },
+    {
+      "id": "TRACE_QueueAssembly",
+      "name": "MES01.QueueAssembly",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-OPS/LINE-TRACE/MES01/QueueAssembly"
+      },
+      "description": "Parts waiting for Assembly"
+    },
+    {
+      "id": "CR_Temp",
+      "name": "CR01.Temp",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 20.3,
+        "max": 22.8,
+        "mean": 21.5,
+        "start": 21.5,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/CR01/Temp"
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "range": {
+        "min": 10,
+        "max": 35
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 24,
+          "deadband": 0.2,
+          "delayS": 120,
+          "severity": 600,
+          "code": "CR_TEMP_HI",
+          "text": "Cleanroom above 24 °C: layup on hold"
+        },
+        {
+          "type": "lo",
+          "limit": 18,
+          "deadband": 0.2,
+          "delayS": 120,
+          "severity": 600,
+          "code": "CR_TEMP_LO",
+          "text": "Cleanroom below 18 °C: layup on hold"
+        }
+      ]
+    },
+    {
+      "id": "CR_RH",
+      "name": "CR01.RH",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 38,
+        "max": 52,
+        "mean": 45,
+        "start": 45,
+        "stepSigma": 0.15,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/CR01/RH"
+      },
+      "unit": "%RH",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 60,
+          "deadband": 1,
+          "delayS": 120,
+          "severity": 600,
+          "code": "CR_RH_HI",
+          "text": "Cleanroom humidity above 60 %RH: layup on hold"
+        }
+      ]
+    },
+    {
+      "id": "CR_Particles05",
+      "name": "CR01.Particles0_5um",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 150000,
+        "max": 900000,
+        "mean": 380000,
+        "start": 380000,
+        "stepSigma": 9000,
+        "revert": 0.03
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/CR01/Particles0_5um"
+      },
+      "unit": "count/m3",
+      "decimals": 0,
+      "range": {
+        "min": 0,
+        "max": 5000000
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 3520000,
+          "deadband": 50000,
+          "delayS": 60,
+          "severity": 700,
+          "code": "CR_ISO8_EXCEEDED",
+          "text": "Cleanroom particles ≥0.5 µm above ISO 14644-1 Class 8 (3,520,000 /m³)"
+        }
+      ]
+    },
+    {
+      "id": "CR_Particles5",
+      "name": "CR01.Particles5um",
+      "dataType": "float64",
+      "generator": {
+        "type": "follow",
+        "tag": "CR_Particles05",
+        "gain": 0.0075,
+        "tauS": 30
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/CR01/Particles5um"
+      },
+      "unit": "count/m3",
+      "decimals": 0
+    },
+    {
+      "id": "CR_DiffPressure",
+      "name": "CR01.DiffPressure",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 10,
+        "max": 15,
+        "mean": 12.5,
+        "start": 12.5,
+        "stepSigma": 0.05,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/CR01/DiffPressure"
+      },
+      "unit": "Pa",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 5,
+          "deadband": 0.5,
+          "delayS": 60,
+          "severity": 500,
+          "code": "CR_DP_LO",
+          "text": "Cleanroom differential pressure below 5 Pa"
+        }
+      ]
+    },
+    {
+      "id": "PREPREG_MaterialLot",
+      "name": "MAT01.MaterialLot",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/MAT01/MaterialLot"
+      },
+      "writable": true,
+      "description": "Prepreg lot on the floor; writing a new lot number issues a fresh lot (out-time 0)"
+    },
+    {
+      "id": "PREPREG_MaterialType",
+      "name": "MAT01.MaterialType",
+      "dataType": "string",
+      "generator": {
+        "type": "constant",
+        "value": "IM7/8552 UD 194 gsm"
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/MAT01/MaterialType"
+      }
+    },
+    {
+      "id": "PREPREG_OutTimeH",
+      "name": "MAT01.OutTimeH",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/MAT01/OutTimeH"
+      },
+      "unit": "h",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 0,
+        "max": 800
+      },
+      "description": "Accumulated time out of the freezer (writable: the runtime continues from the written value)",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 648,
+          "severity": 500,
+          "code": "PREPREG_OUTLIFE_90",
+          "text": "Prepreg lot past 90 % of its out-life"
+        },
+        {
+          "type": "hihi",
+          "limit": 720,
+          "severity": 850,
+          "code": "PREPREG_OUTLIFE_EXPIRED",
+          "text": "Prepreg out-life (720 h) expired: layup on hold, lot to be replaced"
+        }
+      ]
+    },
+    {
+      "id": "PREPREG_OutLifeLimitH",
+      "name": "MAT01.OutLifeLimitH",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 720
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/MAT01/OutLifeLimitH"
+      },
+      "unit": "h",
+      "decimals": 0
+    },
+    {
+      "id": "PREPREG_OutLifeRemainingH",
+      "name": "MAT01.OutLifeRemainingH",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "max(0, PREPREG_OutLifeLimitH - PREPREG_OutTimeH)"
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/MAT01/OutLifeRemainingH"
+      },
+      "unit": "h",
+      "decimals": 1
+    },
+    {
+      "id": "PREPREG_UsedKg",
+      "name": "MAT01.UsedKg",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/MAT01/UsedKg"
+      },
+      "unit": "kg",
+      "decimals": 1
+    },
+    {
+      "id": "PREPREG_FreezerTemp",
+      "name": "FRZ01.Temp",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": -23,
+        "max": -19.5,
+        "mean": -21,
+        "start": -21,
+        "stepSigma": 0.05,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CLEANROOM/FRZ01/Temp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": -18,
+          "deadband": 0.3,
+          "delayS": 300,
+          "severity": 700,
+          "code": "FRZ_TEMP_HI",
+          "text": "Prepreg freezer above -18 °C"
+        }
+      ]
+    },
+    {
+      "id": "LAY1_State",
+      "name": "LAY01.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/State"
+      },
+      "description": "Unit state: 0 Stopped, 1 Idle (starved), 2 Running, 3 Blocked, 4 Held, 5 Down"
+    },
+    {
+      "id": "LAY1_StateText",
+      "name": "LAY01.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/StateText"
+      }
+    },
+    {
+      "id": "LAY1_Phase",
+      "name": "LAY01.Phase",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/Phase"
+      },
+      "description": "0 Idle, 1 Kitting, 2 Layup, 3 Debulk, 4 Bagging, 5 Transfer"
+    },
+    {
+      "id": "LAY1_PhaseText",
+      "name": "LAY01.PhaseText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/PhaseText"
+      }
+    },
+    {
+      "id": "LAY1_PartSerial",
+      "name": "LAY01.PartSerial",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/PartSerial"
+      }
+    },
+    {
+      "id": "LAY1_PartNumber",
+      "name": "LAY01.PartNumber",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/PartNumber"
+      }
+    },
+    {
+      "id": "LAY1_PlyCount",
+      "name": "LAY01.PlyCount",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/PlyCount"
+      }
+    },
+    {
+      "id": "LAY1_PlyTotal",
+      "name": "LAY01.PlyTotal",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/PlyTotal"
+      }
+    },
+    {
+      "id": "LAY1_PartsCompleted",
+      "name": "LAY01.PartsCompleted",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/PartsCompleted"
+      }
+    },
+    {
+      "id": "LAY1_CycleTimeMin",
+      "name": "LAY01.CycleTimeMin",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/CycleTimeMin"
+      },
+      "unit": "min",
+      "decimals": 1,
+      "description": "Last part, kitting to transfer"
+    },
+    {
+      "id": "LAY1_LayupRate",
+      "name": "LAY01.LayupRate",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/LayupRate"
+      },
+      "unit": "kg/h",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 60
+      }
+    },
+    {
+      "id": "LAY1_HeadTemp",
+      "name": "LAY01.HeadTemp",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 22
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/HeadTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 80
+      }
+    },
+    {
+      "id": "LAY1_CompactionForce",
+      "name": "LAY01.CompactionForce",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/CompactionForce"
+      },
+      "unit": "N",
+      "decimals": 0,
+      "range": {
+        "min": 0,
+        "max": 1000
+      }
+    },
+    {
+      "id": "LAY1_TowsActive",
+      "name": "LAY01.TowsActive",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY01/TowsActive"
+      },
+      "description": "Tows feeding (16-tow head)"
+    },
+    {
+      "id": "LAY2_State",
+      "name": "LAY02.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/State"
+      },
+      "description": "Unit state: 0 Stopped, 1 Idle (starved), 2 Running, 3 Blocked, 4 Held, 5 Down"
+    },
+    {
+      "id": "LAY2_StateText",
+      "name": "LAY02.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/StateText"
+      }
+    },
+    {
+      "id": "LAY2_Phase",
+      "name": "LAY02.Phase",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/Phase"
+      },
+      "description": "0 Idle, 1 Kitting, 2 Layup, 3 Debulk, 4 Bagging, 5 Transfer"
+    },
+    {
+      "id": "LAY2_PhaseText",
+      "name": "LAY02.PhaseText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/PhaseText"
+      }
+    },
+    {
+      "id": "LAY2_PartSerial",
+      "name": "LAY02.PartSerial",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/PartSerial"
+      }
+    },
+    {
+      "id": "LAY2_PartNumber",
+      "name": "LAY02.PartNumber",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/PartNumber"
+      }
+    },
+    {
+      "id": "LAY2_PlyCount",
+      "name": "LAY02.PlyCount",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/PlyCount"
+      }
+    },
+    {
+      "id": "LAY2_PlyTotal",
+      "name": "LAY02.PlyTotal",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/PlyTotal"
+      }
+    },
+    {
+      "id": "LAY2_PartsCompleted",
+      "name": "LAY02.PartsCompleted",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/PartsCompleted"
+      }
+    },
+    {
+      "id": "LAY2_CycleTimeMin",
+      "name": "LAY02.CycleTimeMin",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/CycleTimeMin"
+      },
+      "unit": "min",
+      "decimals": 1,
+      "description": "Last part, kitting to transfer"
+    },
+    {
+      "id": "LAY2_DebulkVacuum",
+      "name": "LAY02.DebulkVacuum",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-LAYUP/LAY02/DebulkVacuum"
+      },
+      "unit": "inHg",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 30
+      }
+    },
+    {
+      "id": "AC1_State",
+      "name": "AC01.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/State"
+      },
+      "description": "Unit state: 0 Stopped, 1 Idle (starved), 2 Running, 3 Blocked, 4 Held, 5 Down"
+    },
+    {
+      "id": "AC1_StateText",
+      "name": "AC01.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/StateText"
+      }
+    },
+    {
+      "id": "AC1_Phase",
+      "name": "AC01.Phase",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/Phase"
+      },
+      "description": "0 Idle, 1 Loading, 2 LeakCheck, 3 Rebag, 4 Pressurize, 5 Ramp1, 6 IntermediateHold, 7 Ramp2, 8 CureDwell, 9 Cooldown, 10 Vent, 11 Unload"
+    },
+    {
+      "id": "AC1_PhaseText",
+      "name": "AC01.PhaseText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/PhaseText"
+      }
+    },
+    {
+      "id": "AC1_LoadId",
+      "name": "AC01.LoadId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/LoadId"
+      },
+      "description": "Cure load (lot) id on the cure record"
+    },
+    {
+      "id": "AC1_RecipeId",
+      "name": "AC01.RecipeId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/RecipeId"
+      }
+    },
+    {
+      "id": "AC1_CureSpec",
+      "name": "AC01.CureSpec",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/CureSpec"
+      }
+    },
+    {
+      "id": "AC1_PartCount",
+      "name": "AC01.PartCount",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/PartCount"
+      }
+    },
+    {
+      "id": "AC1_PartSerials",
+      "name": "AC01.PartSerials",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/PartSerials"
+      },
+      "description": "Serials in the load, comma separated"
+    },
+    {
+      "id": "AC1_AirTempSP",
+      "name": "AC01.AirTempSP",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 24
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/AirTempSP"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 250
+      }
+    },
+    {
+      "id": "AC1_AirTempDemand",
+      "name": "AC01.AirTempDemand",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 24
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/AirTempDemand"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "description": "Heater controller demand (the setpoint while the heaters are healthy)"
+    },
+    {
+      "id": "AC1_AirTemp",
+      "name": "AC01.AirTemp",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "AC1_AirTempDemand",
+        "tauS": 60
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/AirTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "noise": {
+        "sigma": 0.15
+      },
+      "range": {
+        "min": 0,
+        "max": 250
+      },
+      "alarms": [
+        {
+          "type": "hihi",
+          "limit": 196,
+          "severity": 950,
+          "code": "AC1_OVERTEMP",
+          "text": "AC01 air over-temperature (196 °C)"
+        }
+      ]
+    },
+    {
+      "id": "AC1_LeadTC",
+      "name": "AC01.LeadTC",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "AC1_AirTemp",
+        "tauS": 240
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/LeadTC"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "noise": {
+        "sigma": 0.1
+      },
+      "range": {
+        "min": 0,
+        "max": 250
+      },
+      "description": "Leading (hottest) part thermocouple"
+    },
+    {
+      "id": "AC1_LagTC",
+      "name": "AC01.LagTC",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "AC1_AirTemp",
+        "tauS": 600
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/LagTC"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "noise": {
+        "sigma": 0.1
+      },
+      "range": {
+        "min": 0,
+        "max": 250
+      },
+      "description": "Lagging (coldest) part thermocouple; dwell is timed on it"
+    },
+    {
+      "id": "AC1_HeatRate",
+      "name": "AC01.HeatRate",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/HeatRate"
+      },
+      "unit": "degC/min",
+      "decimals": 2,
+      "description": "Leading TC heat-up rate over the last 10 simulated minutes"
+    },
+    {
+      "id": "AC1_Pressure",
+      "name": "AC01.Pressure",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/Pressure"
+      },
+      "unit": "psig",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "AC1_PressureSP",
+      "name": "AC01.PressureSP",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/PressureSP"
+      },
+      "unit": "psig",
+      "decimals": 0
+    },
+    {
+      "id": "AC1_BagVacuum",
+      "name": "AC01.BagVacuum",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/BagVacuum"
+      },
+      "unit": "inHg",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 30
+      }
+    },
+    {
+      "id": "AC1_LeakRate",
+      "name": "AC01.LeakRate",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/LeakRate"
+      },
+      "unit": "inHg/5min",
+      "decimals": 2,
+      "description": "Bag leak check: vacuum loss over the 5 min hold (limit 2.0)"
+    },
+    {
+      "id": "AC1_LeakCheckResult",
+      "name": "AC01.LeakCheckResult",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/LeakCheckResult"
+      },
+      "description": "Pass, Fail or empty"
+    },
+    {
+      "id": "AC1_DwellElapsedMin",
+      "name": "AC01.DwellElapsedMin",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/DwellElapsedMin"
+      },
+      "unit": "min",
+      "decimals": 1
+    },
+    {
+      "id": "AC1_CycleElapsedMin",
+      "name": "AC01.CycleElapsedMin",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/CycleElapsedMin"
+      },
+      "unit": "min",
+      "decimals": 1
+    },
+    {
+      "id": "AC1_OutOfSpec",
+      "name": "AC01.OutOfSpec",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/OutOfSpec"
+      },
+      "description": "A cure-spec condition is violated right now",
+      "alarms": [
+        {
+          "type": "discrete",
+          "on": true,
+          "severity": 900,
+          "code": "AC1_CURE_OOS",
+          "text": "AC01 cure out of specification"
+        }
+      ]
+    },
+    {
+      "id": "AC1_CureDeviation",
+      "name": "AC01.CureDeviation",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/CureDeviation"
+      },
+      "description": "Latched for the load: the parts get an NCR at unload"
+    },
+    {
+      "id": "AC1_DeviationText",
+      "name": "AC01.DeviationText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/DeviationText"
+      }
+    },
+    {
+      "id": "AC1_HeaterPower",
+      "name": "AC01.HeaterPower",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/HeaterPower"
+      },
+      "unit": "kW",
+      "decimals": 0,
+      "range": {
+        "min": 0,
+        "max": 900
+      }
+    },
+    {
+      "id": "AC1_CycleCount",
+      "name": "AC01.CycleCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/CycleCount"
+      }
+    },
+    {
+      "id": "AC1_DoorLocked",
+      "name": "AC01.DoorLocked",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC01/DoorLocked"
+      }
+    },
+    {
+      "id": "AC2_State",
+      "name": "AC02.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/State"
+      },
+      "description": "Unit state: 0 Stopped, 1 Idle (starved), 2 Running, 3 Blocked, 4 Held, 5 Down"
+    },
+    {
+      "id": "AC2_StateText",
+      "name": "AC02.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/StateText"
+      }
+    },
+    {
+      "id": "AC2_Phase",
+      "name": "AC02.Phase",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/Phase"
+      },
+      "description": "0 Idle, 1 Loading, 2 LeakCheck, 3 Rebag, 4 Pressurize, 5 Ramp1, 6 IntermediateHold, 7 Ramp2, 8 CureDwell, 9 Cooldown, 10 Vent, 11 Unload"
+    },
+    {
+      "id": "AC2_PhaseText",
+      "name": "AC02.PhaseText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/PhaseText"
+      }
+    },
+    {
+      "id": "AC2_LoadId",
+      "name": "AC02.LoadId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/LoadId"
+      },
+      "description": "Cure load (lot) id on the cure record"
+    },
+    {
+      "id": "AC2_RecipeId",
+      "name": "AC02.RecipeId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/RecipeId"
+      }
+    },
+    {
+      "id": "AC2_CureSpec",
+      "name": "AC02.CureSpec",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/CureSpec"
+      }
+    },
+    {
+      "id": "AC2_PartCount",
+      "name": "AC02.PartCount",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/PartCount"
+      }
+    },
+    {
+      "id": "AC2_PartSerials",
+      "name": "AC02.PartSerials",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/PartSerials"
+      },
+      "description": "Serials in the load, comma separated"
+    },
+    {
+      "id": "AC2_AirTempSP",
+      "name": "AC02.AirTempSP",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 24
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/AirTempSP"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 250
+      }
+    },
+    {
+      "id": "AC2_AirTempDemand",
+      "name": "AC02.AirTempDemand",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 24
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/AirTempDemand"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "description": "Heater controller demand (the setpoint while the heaters are healthy)"
+    },
+    {
+      "id": "AC2_AirTemp",
+      "name": "AC02.AirTemp",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "AC2_AirTempDemand",
+        "tauS": 60
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/AirTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "noise": {
+        "sigma": 0.15
+      },
+      "range": {
+        "min": 0,
+        "max": 250
+      },
+      "alarms": [
+        {
+          "type": "hihi",
+          "limit": 196,
+          "severity": 950,
+          "code": "AC2_OVERTEMP",
+          "text": "AC02 air over-temperature (196 °C)"
+        }
+      ]
+    },
+    {
+      "id": "AC2_LeadTC",
+      "name": "AC02.LeadTC",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "AC2_AirTemp",
+        "tauS": 240
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/LeadTC"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "noise": {
+        "sigma": 0.1
+      },
+      "range": {
+        "min": 0,
+        "max": 250
+      },
+      "description": "Leading (hottest) part thermocouple"
+    },
+    {
+      "id": "AC2_LagTC",
+      "name": "AC02.LagTC",
+      "dataType": "float32",
+      "generator": {
+        "type": "follow",
+        "tag": "AC2_AirTemp",
+        "tauS": 600
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/LagTC"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "noise": {
+        "sigma": 0.1
+      },
+      "range": {
+        "min": 0,
+        "max": 250
+      },
+      "description": "Lagging (coldest) part thermocouple; dwell is timed on it"
+    },
+    {
+      "id": "AC2_HeatRate",
+      "name": "AC02.HeatRate",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/HeatRate"
+      },
+      "unit": "degC/min",
+      "decimals": 2,
+      "description": "Leading TC heat-up rate over the last 10 simulated minutes"
+    },
+    {
+      "id": "AC2_Pressure",
+      "name": "AC02.Pressure",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/Pressure"
+      },
+      "unit": "psig",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 150
+      }
+    },
+    {
+      "id": "AC2_PressureSP",
+      "name": "AC02.PressureSP",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/PressureSP"
+      },
+      "unit": "psig",
+      "decimals": 0
+    },
+    {
+      "id": "AC2_BagVacuum",
+      "name": "AC02.BagVacuum",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/BagVacuum"
+      },
+      "unit": "inHg",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 30
+      }
+    },
+    {
+      "id": "AC2_LeakRate",
+      "name": "AC02.LeakRate",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/LeakRate"
+      },
+      "unit": "inHg/5min",
+      "decimals": 2,
+      "description": "Bag leak check: vacuum loss over the 5 min hold (limit 2.0)"
+    },
+    {
+      "id": "AC2_LeakCheckResult",
+      "name": "AC02.LeakCheckResult",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/LeakCheckResult"
+      },
+      "description": "Pass, Fail or empty"
+    },
+    {
+      "id": "AC2_DwellElapsedMin",
+      "name": "AC02.DwellElapsedMin",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/DwellElapsedMin"
+      },
+      "unit": "min",
+      "decimals": 1
+    },
+    {
+      "id": "AC2_CycleElapsedMin",
+      "name": "AC02.CycleElapsedMin",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/CycleElapsedMin"
+      },
+      "unit": "min",
+      "decimals": 1
+    },
+    {
+      "id": "AC2_OutOfSpec",
+      "name": "AC02.OutOfSpec",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/OutOfSpec"
+      },
+      "description": "A cure-spec condition is violated right now",
+      "alarms": [
+        {
+          "type": "discrete",
+          "on": true,
+          "severity": 900,
+          "code": "AC2_CURE_OOS",
+          "text": "AC02 cure out of specification"
+        }
+      ]
+    },
+    {
+      "id": "AC2_CureDeviation",
+      "name": "AC02.CureDeviation",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/CureDeviation"
+      },
+      "description": "Latched for the load: the parts get an NCR at unload"
+    },
+    {
+      "id": "AC2_DeviationText",
+      "name": "AC02.DeviationText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/DeviationText"
+      }
+    },
+    {
+      "id": "AC2_HeaterPower",
+      "name": "AC02.HeaterPower",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/HeaterPower"
+      },
+      "unit": "kW",
+      "decimals": 0,
+      "range": {
+        "min": 0,
+        "max": 900
+      }
+    },
+    {
+      "id": "AC2_CycleCount",
+      "name": "AC02.CycleCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/CycleCount"
+      }
+    },
+    {
+      "id": "AC2_DoorLocked",
+      "name": "AC02.DoorLocked",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-COMPOSITES/LINE-CURE/AC02/DoorLocked"
+      }
+    },
+    {
+      "id": "CNC1_State",
+      "name": "CNC01.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/State"
+      },
+      "description": "Unit state: 0 Stopped, 1 Idle (starved), 2 Running, 3 Blocked, 4 Held, 5 Down"
+    },
+    {
+      "id": "CNC1_StateText",
+      "name": "CNC01.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/StateText"
+      }
+    },
+    {
+      "id": "CNC1_OperationMode",
+      "name": "MachineTool.OperationMode",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Monitoring/MachineTool/OperationMode"
+      },
+      "description": "MachineOperationMode: 0 Manual, 1 Automatic, 2 Setup, 3 AutoWithManualIntervention, 4 Service, 5 Other"
+    },
+    {
+      "id": "CNC1_ChannelState",
+      "name": "Channel1.ChannelState",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 2
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Monitoring/Channel1/ChannelState"
+      },
+      "description": "ChannelState: 0 Active, 1 Interrupted, 2 Reset"
+    },
+    {
+      "id": "CNC1_FeedOverride",
+      "name": "Channel1.FeedOverride",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Monitoring/Channel1/FeedOverride"
+      },
+      "unit": "%",
+      "decimals": 0,
+      "writable": true,
+      "range": {
+        "min": 0,
+        "max": 120
+      },
+      "description": "Scales the cutting phases (writable)"
+    },
+    {
+      "id": "CNC1_SpindleIsRotating",
+      "name": "Spindle1.IsRotating",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Monitoring/Spindle1/IsRotating"
+      }
+    },
+    {
+      "id": "CNC1_SpindleSpeed",
+      "name": "Spindle1.Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Monitoring/Spindle1/Speed"
+      },
+      "unit": "rpm",
+      "decimals": 0,
+      "range": {
+        "min": 0,
+        "max": 24000
+      }
+    },
+    {
+      "id": "CNC1_SpindleLoad",
+      "name": "Spindle1.Load",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Monitoring/Spindle1/Load"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 120
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 90,
+          "deadband": 2,
+          "delayS": 10,
+          "severity": 600,
+          "code": "CNC1_SPINDLE_LOAD_HI",
+          "text": "CNC01 spindle load above 90 %"
+        }
+      ]
+    },
+    {
+      "id": "CNC1_SpindleTemp",
+      "name": "Spindle1.Temperature",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 28
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Monitoring/Spindle1/Temperature"
+      },
+      "unit": "degC",
+      "decimals": 1
+    },
+    {
+      "id": "CNC1_ProgramState",
+      "name": "ActiveProgram.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 2
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Production/ActiveProgram/State"
+      },
+      "description": "ProductionProgramState: 0 Initializing, 1 Running, 2 Ended, 3 Interrupted, 4 Aborted"
+    },
+    {
+      "id": "CNC1_ProgramStateText",
+      "name": "ActiveProgram.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Ended"
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Production/ActiveProgram/StateText"
+      }
+    },
+    {
+      "id": "CNC1_ActiveProgram",
+      "name": "ActiveProgram.Name",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Production/ActiveProgram/Name"
+      }
+    },
+    {
+      "id": "CNC1_JobIdentifier",
+      "name": "ActiveProgram.JobIdentifier",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Production/ActiveProgram/JobIdentifier"
+      },
+      "description": "Work order"
+    },
+    {
+      "id": "CNC1_PartSerial",
+      "name": "ActiveProgram.PartSerial",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Production/ActiveProgram/PartSerial"
+      }
+    },
+    {
+      "id": "CNC1_PartsProduced",
+      "name": "Production.PartsProduced",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Production/PartsProduced"
+      }
+    },
+    {
+      "id": "CNC1_CycleTimeMin",
+      "name": "Production.CycleTimeMin",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Production/CycleTimeMin"
+      },
+      "unit": "min",
+      "decimals": 1
+    },
+    {
+      "id": "CNC1_ToolNumber",
+      "name": "ActiveTool.ToolNumber",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 12
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Equipment/ActiveTool/ToolNumber"
+      },
+      "description": "T12 PCD router (trim), T7 carbide drill"
+    },
+    {
+      "id": "CNC1_ToolLife",
+      "name": "ActiveTool.ToolLife",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Equipment/ActiveTool/ToolLife"
+      },
+      "unit": "min",
+      "decimals": 1,
+      "description": "Router time in cut, counting up (ToolLifeIndication 0 Time)"
+    },
+    {
+      "id": "CNC1_ToolLifeLimit",
+      "name": "ActiveTool.ToolLifeLimit",
+      "dataType": "float32",
+      "generator": {
+        "type": "constant",
+        "value": 60
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/Equipment/ActiveTool/ToolLifeLimit"
+      },
+      "unit": "min",
+      "decimals": 0
+    },
+    {
+      "id": "CNC1_DustExtractionFlow",
+      "name": "CNC01.DustExtractionFlow",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 450
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/DustExtractionFlow"
+      },
+      "unit": "m3/h",
+      "decimals": 0
+    },
+    {
+      "id": "CNC1_DustExtractionLow",
+      "name": "CNC01.DustExtractionLow",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "CNC1_SpindleIsRotating && CNC1_DustExtractionFlow < 1500"
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/DustExtractionLow"
+      },
+      "alarms": [
+        {
+          "type": "discrete",
+          "on": true,
+          "delayS": 20,
+          "severity": 650,
+          "code": "CNC1_DUST_LOW",
+          "text": "CNC01 carbon dust extraction low while cutting"
+        }
+      ]
+    },
+    {
+      "id": "CNC1_FixtureOffset",
+      "name": "CNC01.FixtureOffset",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/FixtureOffset"
+      },
+      "unit": "mm",
+      "decimals": 3,
+      "writable": true,
+      "description": "Fixture / datum shift written by setup (moves the trim edge KC-07 at the CMM)"
+    },
+    {
+      "id": "CNC1_OEE",
+      "name": "CNC01.OEE",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC01/OEE"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "CNC2_State",
+      "name": "CNC02.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/State"
+      },
+      "description": "Unit state: 0 Stopped, 1 Idle (starved), 2 Running, 3 Blocked, 4 Held, 5 Down"
+    },
+    {
+      "id": "CNC2_StateText",
+      "name": "CNC02.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/StateText"
+      }
+    },
+    {
+      "id": "CNC2_OperationMode",
+      "name": "MachineTool.OperationMode",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Monitoring/MachineTool/OperationMode"
+      },
+      "description": "MachineOperationMode: 0 Manual, 1 Automatic, 2 Setup, 3 AutoWithManualIntervention, 4 Service, 5 Other"
+    },
+    {
+      "id": "CNC2_ChannelState",
+      "name": "Channel1.ChannelState",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 2
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Monitoring/Channel1/ChannelState"
+      },
+      "description": "ChannelState: 0 Active, 1 Interrupted, 2 Reset"
+    },
+    {
+      "id": "CNC2_FeedOverride",
+      "name": "Channel1.FeedOverride",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Monitoring/Channel1/FeedOverride"
+      },
+      "unit": "%",
+      "decimals": 0,
+      "writable": true,
+      "range": {
+        "min": 0,
+        "max": 120
+      },
+      "description": "Scales the cutting phases (writable)"
+    },
+    {
+      "id": "CNC2_SpindleIsRotating",
+      "name": "Spindle1.IsRotating",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Monitoring/Spindle1/IsRotating"
+      }
+    },
+    {
+      "id": "CNC2_SpindleSpeed",
+      "name": "Spindle1.Speed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Monitoring/Spindle1/Speed"
+      },
+      "unit": "rpm",
+      "decimals": 0,
+      "range": {
+        "min": 0,
+        "max": 24000
+      }
+    },
+    {
+      "id": "CNC2_SpindleLoad",
+      "name": "Spindle1.Load",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Monitoring/Spindle1/Load"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 120
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 90,
+          "deadband": 2,
+          "delayS": 10,
+          "severity": 600,
+          "code": "CNC2_SPINDLE_LOAD_HI",
+          "text": "CNC02 spindle load above 90 %"
+        }
+      ]
+    },
+    {
+      "id": "CNC2_SpindleTemp",
+      "name": "Spindle1.Temperature",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 28
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Monitoring/Spindle1/Temperature"
+      },
+      "unit": "degC",
+      "decimals": 1
+    },
+    {
+      "id": "CNC2_ProgramState",
+      "name": "ActiveProgram.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 2
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Production/ActiveProgram/State"
+      },
+      "description": "ProductionProgramState: 0 Initializing, 1 Running, 2 Ended, 3 Interrupted, 4 Aborted"
+    },
+    {
+      "id": "CNC2_ProgramStateText",
+      "name": "ActiveProgram.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Ended"
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Production/ActiveProgram/StateText"
+      }
+    },
+    {
+      "id": "CNC2_ActiveProgram",
+      "name": "ActiveProgram.Name",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Production/ActiveProgram/Name"
+      }
+    },
+    {
+      "id": "CNC2_JobIdentifier",
+      "name": "ActiveProgram.JobIdentifier",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Production/ActiveProgram/JobIdentifier"
+      },
+      "description": "Work order"
+    },
+    {
+      "id": "CNC2_PartSerial",
+      "name": "ActiveProgram.PartSerial",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Production/ActiveProgram/PartSerial"
+      }
+    },
+    {
+      "id": "CNC2_PartsProduced",
+      "name": "Production.PartsProduced",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Production/PartsProduced"
+      }
+    },
+    {
+      "id": "CNC2_CycleTimeMin",
+      "name": "Production.CycleTimeMin",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Production/CycleTimeMin"
+      },
+      "unit": "min",
+      "decimals": 1
+    },
+    {
+      "id": "CNC2_ToolNumber",
+      "name": "ActiveTool.ToolNumber",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 12
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Equipment/ActiveTool/ToolNumber"
+      },
+      "description": "T12 PCD router (trim), T7 carbide drill"
+    },
+    {
+      "id": "CNC2_ToolLife",
+      "name": "ActiveTool.ToolLife",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Equipment/ActiveTool/ToolLife"
+      },
+      "unit": "min",
+      "decimals": 1,
+      "description": "Router time in cut, counting up (ToolLifeIndication 0 Time)"
+    },
+    {
+      "id": "CNC2_ToolLifeLimit",
+      "name": "ActiveTool.ToolLifeLimit",
+      "dataType": "float32",
+      "generator": {
+        "type": "constant",
+        "value": 60
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/Equipment/ActiveTool/ToolLifeLimit"
+      },
+      "unit": "min",
+      "decimals": 0
+    },
+    {
+      "id": "CNC2_DustExtractionFlow",
+      "name": "CNC02.DustExtractionFlow",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 450
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/DustExtractionFlow"
+      },
+      "unit": "m3/h",
+      "decimals": 0
+    },
+    {
+      "id": "CNC2_DustExtractionLow",
+      "name": "CNC02.DustExtractionLow",
+      "dataType": "bool",
+      "generator": {
+        "type": "expr",
+        "expr": "CNC2_SpindleIsRotating && CNC2_DustExtractionFlow < 1500"
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/DustExtractionLow"
+      },
+      "alarms": [
+        {
+          "type": "discrete",
+          "on": true,
+          "delayS": 20,
+          "severity": 650,
+          "code": "CNC2_DUST_LOW",
+          "text": "CNC02 carbon dust extraction low while cutting"
+        }
+      ]
+    },
+    {
+      "id": "CNC2_FixtureOffset",
+      "name": "CNC02.FixtureOffset",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/FixtureOffset"
+      },
+      "unit": "mm",
+      "decimals": 3,
+      "writable": true,
+      "description": "Fixture / datum shift written by setup (moves the trim edge KC-07 at the CMM)"
+    },
+    {
+      "id": "CNC2_OEE",
+      "name": "CNC02.OEE",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-MACHINING/LINE-5AXIS/CNC02/OEE"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "UT1_State",
+      "name": "UT01.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/State"
+      },
+      "description": "Unit state: 0 Stopped, 1 Idle (starved), 2 Running, 3 Blocked, 4 Held, 5 Down"
+    },
+    {
+      "id": "UT1_StateText",
+      "name": "UT01.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/StateText"
+      }
+    },
+    {
+      "id": "UT1_Phase",
+      "name": "UT01.Phase",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/Phase"
+      },
+      "description": "0 Idle, 1 Load, 2 Calibrate, 3 Scan, 4 Evaluate, 5 Unload"
+    },
+    {
+      "id": "UT1_PhaseText",
+      "name": "UT01.PhaseText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/PhaseText"
+      }
+    },
+    {
+      "id": "UT1_PartSerial",
+      "name": "UT01.PartSerial",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/PartSerial"
+      }
+    },
+    {
+      "id": "UT1_ScanProgress",
+      "name": "UT01.ScanProgress",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/ScanProgress"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "UT1_ScanSpeed",
+      "name": "UT01.ScanSpeed",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/ScanSpeed"
+      },
+      "unit": "mm/s",
+      "decimals": 0
+    },
+    {
+      "id": "UT1_Gain",
+      "name": "UT01.Gain",
+      "dataType": "float32",
+      "generator": {
+        "type": "constant",
+        "value": 42
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/Gain"
+      },
+      "unit": "dB",
+      "decimals": 1
+    },
+    {
+      "id": "UT1_Attenuation",
+      "name": "UT01.Attenuation",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/Attenuation"
+      },
+      "unit": "dB",
+      "decimals": 2,
+      "description": "Through-transmission attenuation vs. the reference standard"
+    },
+    {
+      "id": "UT1_WaterTemp",
+      "name": "UT01.WaterTemp",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 20.5,
+        "max": 23.5,
+        "mean": 22,
+        "start": 22,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/WaterTemp"
+      },
+      "unit": "degC",
+      "decimals": 1
+    },
+    {
+      "id": "UT1_Indications",
+      "name": "UT01.Indications",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/Indications"
+      }
+    },
+    {
+      "id": "UT1_Result",
+      "name": "UT01.Result",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/Result"
+      },
+      "description": "0 None, 1 Accept, 2 Reject"
+    },
+    {
+      "id": "UT1_ResultText",
+      "name": "UT01.ResultText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/ResultText"
+      }
+    },
+    {
+      "id": "UT1_Inspected",
+      "name": "UT01.Inspected",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/Inspected"
+      }
+    },
+    {
+      "id": "UT1_Rejected",
+      "name": "UT01.Rejected",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-NDT/UT01/Rejected"
+      }
+    },
+    {
+      "id": "CMM1_State",
+      "name": "CMM01.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/State"
+      },
+      "description": "Unit state: 0 Stopped, 1 Idle (starved), 2 Running, 3 Blocked, 4 Held, 5 Down"
+    },
+    {
+      "id": "CMM1_StateText",
+      "name": "CMM01.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/StateText"
+      }
+    },
+    {
+      "id": "CMM1_Phase",
+      "name": "CMM01.Phase",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/Phase"
+      },
+      "description": "0 Idle, 1 Load, 2 Align, 3 Measure, 4 Report, 5 Unload"
+    },
+    {
+      "id": "CMM1_PhaseText",
+      "name": "CMM01.PhaseText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/PhaseText"
+      }
+    },
+    {
+      "id": "CMM1_PartSerial",
+      "name": "CMM01.PartSerial",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/PartSerial"
+      }
+    },
+    {
+      "id": "CMM1_Program",
+      "name": "CMM01.Program",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/Program"
+      }
+    },
+    {
+      "id": "CMM1_FAIPart",
+      "name": "CMM01.FAIPart",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/FAIPart"
+      },
+      "description": "Measuring an AS9102 first article (all features)"
+    },
+    {
+      "id": "CMM1_FeaturesMeasured",
+      "name": "CMM01.FeaturesMeasured",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/FeaturesMeasured"
+      }
+    },
+    {
+      "id": "CMM1_FeaturesTotal",
+      "name": "CMM01.FeaturesTotal",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/FeaturesTotal"
+      }
+    },
+    {
+      "id": "CMM1_OOTCount",
+      "name": "CMM01.OOTCount",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/OOTCount"
+      }
+    },
+    {
+      "id": "CMM1_Result",
+      "name": "CMM01.Result",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/Result"
+      },
+      "description": "0 None, 1 Pass, 2 Fail"
+    },
+    {
+      "id": "CMM1_ResultText",
+      "name": "CMM01.ResultText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/ResultText"
+      }
+    },
+    {
+      "id": "CMM1_KCValue",
+      "name": "KC07.Deviation",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/KC07/Deviation"
+      },
+      "unit": "mm",
+      "decimals": 3,
+      "description": "KC-07 trim edge position deviation, tolerance ±0.76 mm"
+    },
+    {
+      "id": "CMM1_KCCpk",
+      "name": "KC07.Cpk",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 1.6
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/KC07/Cpk"
+      },
+      "unit": "",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 3
+      },
+      "description": "Cpk of KC-07 over the last 30 parts",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 1.33,
+          "deadband": 0.02,
+          "severity": 700,
+          "code": "CMM_KC07_CPK_LOW",
+          "text": "KC-07 Cpk below 1.33: key characteristic not capable"
+        }
+      ]
+    },
+    {
+      "id": "CMM1_Inspected",
+      "name": "CMM01.Inspected",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/Inspected"
+      }
+    },
+    {
+      "id": "CMM1_Failed",
+      "name": "CMM01.Failed",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/Failed"
+      }
+    },
+    {
+      "id": "CMM1_RoomTemp",
+      "name": "CMM01.RoomTemp",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 19.6,
+        "max": 20.5,
+        "mean": 20.05,
+        "start": 20.05,
+        "stepSigma": 0.01,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-QUALITY/LINE-CMM/CMM01/RoomTemp"
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 21,
+          "deadband": 0.1,
+          "delayS": 120,
+          "severity": 600,
+          "text": "CMM room above 21 °C: measurement on hold"
+        },
+        {
+          "type": "lo",
+          "limit": 19,
+          "deadband": 0.1,
+          "delayS": 120,
+          "severity": 600,
+          "text": "CMM room below 19 °C: measurement on hold"
+        }
+      ]
+    },
+    {
+      "id": "JIG1_State",
+      "name": "JIG01.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/State"
+      },
+      "description": "Unit state: 0 Stopped, 1 Idle (starved), 2 Running, 3 Blocked, 4 Held, 5 Down"
+    },
+    {
+      "id": "JIG1_StateText",
+      "name": "JIG01.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/StateText"
+      }
+    },
+    {
+      "id": "JIG1_JigStatus",
+      "name": "JIG01.JigStatus",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/JigStatus"
+      },
+      "description": "0 Empty, 1 Loading, 2 Drilling, 3 Fastening, 4 Inspection, 5 Releasing"
+    },
+    {
+      "id": "JIG1_JigStatusText",
+      "name": "JIG01.JigStatusText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Empty"
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/JigStatusText"
+      }
+    },
+    {
+      "id": "JIG1_PartSerial",
+      "name": "JIG01.PartSerial",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/PartSerial"
+      }
+    },
+    {
+      "id": "JIG1_HolesDrilled",
+      "name": "JIG01.HolesDrilled",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/HolesDrilled"
+      }
+    },
+    {
+      "id": "JIG1_HolesTotal",
+      "name": "JIG01.HolesTotal",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/HolesTotal"
+      }
+    },
+    {
+      "id": "JIG1_FastenersInstalled",
+      "name": "JIG01.FastenersInstalled",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/FastenersInstalled"
+      }
+    },
+    {
+      "id": "JIG1_FastenersTotal",
+      "name": "JIG01.FastenersTotal",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/FastenersTotal"
+      }
+    },
+    {
+      "id": "JIG1_LastTorque",
+      "name": "JIG01.LastTorque",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/LastTorque"
+      },
+      "unit": "N.m",
+      "decimals": 2,
+      "description": "Last fastener install torque, window 6.8–8.5 N·m"
+    },
+    {
+      "id": "JIG1_TorqueOOTCount",
+      "name": "JIG01.TorqueOOTCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/TorqueOOTCount"
+      },
+      "description": "Fasteners removed and reinstalled (torque out of window)"
+    },
+    {
+      "id": "JIG1_ClampPressure",
+      "name": "JIG01.ClampPressure",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/ClampPressure"
+      },
+      "unit": "bar",
+      "decimals": 2
+    },
+    {
+      "id": "JIG1_Completed",
+      "name": "JIG01.Completed",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG01/Completed"
+      }
+    },
+    {
+      "id": "JIG2_State",
+      "name": "JIG02.State",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/State"
+      },
+      "description": "Unit state: 0 Stopped, 1 Idle (starved), 2 Running, 3 Blocked, 4 Held, 5 Down"
+    },
+    {
+      "id": "JIG2_StateText",
+      "name": "JIG02.StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/StateText"
+      }
+    },
+    {
+      "id": "JIG2_JigStatus",
+      "name": "JIG02.JigStatus",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/JigStatus"
+      },
+      "description": "0 Empty, 1 Loading, 2 Drilling, 3 Fastening, 4 Inspection, 5 Releasing"
+    },
+    {
+      "id": "JIG2_JigStatusText",
+      "name": "JIG02.JigStatusText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": "Empty"
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/JigStatusText"
+      }
+    },
+    {
+      "id": "JIG2_PartSerial",
+      "name": "JIG02.PartSerial",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/PartSerial"
+      }
+    },
+    {
+      "id": "JIG2_HolesDrilled",
+      "name": "JIG02.HolesDrilled",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/HolesDrilled"
+      }
+    },
+    {
+      "id": "JIG2_HolesTotal",
+      "name": "JIG02.HolesTotal",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/HolesTotal"
+      }
+    },
+    {
+      "id": "JIG2_FastenersInstalled",
+      "name": "JIG02.FastenersInstalled",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/FastenersInstalled"
+      }
+    },
+    {
+      "id": "JIG2_FastenersTotal",
+      "name": "JIG02.FastenersTotal",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/FastenersTotal"
+      }
+    },
+    {
+      "id": "JIG2_LastTorque",
+      "name": "JIG02.LastTorque",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/LastTorque"
+      },
+      "unit": "N.m",
+      "decimals": 2,
+      "description": "Last fastener install torque, window 6.8–8.5 N·m"
+    },
+    {
+      "id": "JIG2_TorqueOOTCount",
+      "name": "JIG02.TorqueOOTCount",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/TorqueOOTCount"
+      },
+      "description": "Fasteners removed and reinstalled (torque out of window)"
+    },
+    {
+      "id": "JIG2_ClampPressure",
+      "name": "JIG02.ClampPressure",
+      "dataType": "float32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/ClampPressure"
+      },
+      "unit": "bar",
+      "decimals": 2
+    },
+    {
+      "id": "JIG2_Completed",
+      "name": "JIG02.Completed",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "AREA-ASSEMBLY/LINE-JIGS/JIG02/Completed"
+      }
+    },
+    {
+      "id": "UTIL_N2TankLevel",
+      "name": "N2TANK01.Level",
+      "dataType": "float32",
+      "generator": {
+        "type": "triangle",
+        "min": 32,
+        "max": 88,
+        "periodS": 172800
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-UTIL/N2TANK01/Level"
+      },
+      "unit": "%",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 20,
+          "deadband": 1,
+          "severity": 700,
+          "code": "N2_LEVEL_LO",
+          "text": "Liquid nitrogen tank below 20 % (autoclave pressurization)"
+        }
+      ]
+    },
+    {
+      "id": "UTIL_N2SupplyPressure",
+      "name": "N2TANK01.SupplyPressure",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 205,
+        "max": 225,
+        "mean": 215,
+        "start": 215,
+        "stepSigma": 0.3,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-UTIL/N2TANK01/SupplyPressure"
+      },
+      "unit": "psig",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 150,
+          "deadband": 2,
+          "delayS": 30,
+          "severity": 800,
+          "code": "N2_PRESS_LO",
+          "text": "Nitrogen supply below 150 psig: autoclaves cannot hold pressure"
+        }
+      ]
+    },
+    {
+      "id": "UTIL_AirHeaderPressure",
+      "name": "AIR01.HeaderPressure",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 6.4,
+        "max": 7.2,
+        "mean": 6.8,
+        "start": 6.8,
+        "stepSigma": 0.01,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-UTIL/AIR01/HeaderPressure"
+      },
+      "unit": "bar",
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 5.5,
+          "delayS": 10,
+          "severity": 600,
+          "text": "Compressed air header below 5.5 bar"
+        }
+      ]
+    },
+    {
+      "id": "UTIL_ChilledWaterTemp",
+      "name": "CHW01.SupplyTemp",
+      "dataType": "float32",
+      "generator": {
+        "type": "walk",
+        "min": 6,
+        "max": 8.5,
+        "mean": 7,
+        "start": 7,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-UTIL/CHW01/SupplyTemp"
+      },
+      "unit": "degC",
+      "decimals": 1
+    },
+    {
+      "id": "UTIL_DustCollectorDP",
+      "name": "DC01.DiffPressure",
+      "dataType": "float32",
+      "generator": {
+        "type": "ramp",
+        "min": 600,
+        "max": 1400,
+        "periodS": 86400
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-UTIL/DC01/DiffPressure"
+      },
+      "unit": "Pa",
+      "decimals": 0,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1500,
+          "severity": 500,
+          "text": "Dust collector filter differential pressure high"
+        }
+      ]
+    },
+    {
+      "id": "UTIL_PlantDemand",
+      "name": "MCC01.PlantDemand",
+      "dataType": "float32",
+      "generator": {
+        "type": "expr",
+        "expr": "780 + AC1_HeaterPower + AC2_HeaterPower + (CNC1_SpindleIsRotating ? 45 : 0) + (CNC2_SpindleIsRotating ? 45 : 0)"
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-UTIL/MCC01/PlantDemand"
+      },
+      "unit": "kW",
+      "decimals": 0,
+      "noise": {
+        "sigma": 8
+      }
+    },
+    {
+      "id": "UTIL_EnergyTotal",
+      "name": "MCC01.EnergyTotal",
+      "dataType": "uint32",
+      "generator": {
+        "type": "counter",
+        "ratePerS": 0.25
+      },
+      "address": {
+        "path": "AREA-UTILITIES/LINE-UTIL/MCC01/EnergyTotal"
+      },
+      "unit": "kWh"
+    }
+  ],
+  "alarms": [
+    {
+      "id": "COMPOSITES_ESTOP",
+      "code": "CMP-001",
+      "text": "Composites area emergency stop",
+      "severity": 1000,
+      "category": "safety"
+    },
+    {
+      "id": "LAY1_TOW_JAM",
+      "code": "AFP-110",
+      "text": "LAY01 AFP: tow jam / cut failure at the head",
+      "severity": 600,
+      "category": "equipment"
+    },
+    {
+      "id": "LAY2_PROJECTOR_FAULT",
+      "code": "LAY-210",
+      "text": "LAY02: laser ply projector fault",
+      "severity": 500,
+      "category": "equipment"
+    },
+    {
+      "id": "AC1_HEATER_FAULT",
+      "code": "ACL-101",
+      "text": "AC01: heater bank fault, cycle held",
+      "severity": 900,
+      "category": "process"
+    },
+    {
+      "id": "AC1_BAG_LEAK",
+      "code": "ACL-102",
+      "text": "AC01: vacuum bag leak detected",
+      "severity": 800,
+      "category": "process"
+    },
+    {
+      "id": "AC1_LEAK_CHECK_FAIL",
+      "code": "ACL-103",
+      "text": "AC01: bag leak check failed (> 2 inHg / 5 min): rebag",
+      "severity": 700,
+      "category": "process"
+    },
+    {
+      "id": "AC2_HEATER_FAULT",
+      "code": "ACL-201",
+      "text": "AC02: heater bank fault, cycle held",
+      "severity": 900,
+      "category": "process"
+    },
+    {
+      "id": "AC2_BAG_LEAK",
+      "code": "ACL-202",
+      "text": "AC02: vacuum bag leak detected",
+      "severity": 800,
+      "category": "process"
+    },
+    {
+      "id": "AC2_LEAK_CHECK_FAIL",
+      "code": "ACL-203",
+      "text": "AC02: bag leak check failed (> 2 inHg / 5 min): rebag",
+      "severity": 700,
+      "category": "process"
+    },
+    {
+      "id": "CNC1_TOOL_BREAK",
+      "code": "CNC-111",
+      "text": "CNC01: broken tool detected (T12 router)",
+      "severity": 700,
+      "category": "equipment"
+    },
+    {
+      "id": "CNC1_SPINDLE_FAULT",
+      "code": "CNC-112",
+      "text": "CNC01: spindle drive fault",
+      "severity": 800,
+      "category": "equipment"
+    },
+    {
+      "id": "CNC2_TOOL_BREAK",
+      "code": "CNC-211",
+      "text": "CNC02: broken tool detected (T12 router)",
+      "severity": 700,
+      "category": "equipment"
+    },
+    {
+      "id": "CNC2_SPINDLE_FAULT",
+      "code": "CNC-212",
+      "text": "CNC02: spindle drive fault",
+      "severity": 800,
+      "category": "equipment"
+    },
+    {
+      "id": "UT1_SQUIRTER_FAULT",
+      "code": "NDT-401",
+      "text": "UT01: squirter water path fault (no coupling)",
+      "severity": 600,
+      "category": "equipment"
+    },
+    {
+      "id": "CMM1_PROBE_CRASH",
+      "code": "CMM-501",
+      "text": "CMM01: probe collision, requalification required",
+      "severity": 700,
+      "category": "equipment"
+    },
+    {
+      "id": "JIG1_DRILL_FAULT",
+      "code": "ASM-601",
+      "text": "JIG01: drill end effector fault",
+      "severity": 600,
+      "category": "equipment"
+    },
+    {
+      "id": "JIG2_DRILL_FAULT",
+      "code": "ASM-602",
+      "text": "JIG02: drill end effector fault",
+      "severity": 600,
+      "category": "equipment"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "autoclave-heater-fault",
+      "name": "Autoclave 1 heater fault",
+      "description": "AC01 heater bank trips for 25 min: the cycle is held and the air and part temperatures fall. During a dwell the part TCs leave the cure band, which is a cure deviation: the load gets NCRs at unload and goes to MRB.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "AC1_HEATER_FAULT"
+        },
+        {
+          "atS": 1500,
+          "action": "clearAlarm",
+          "id": "AC1_HEATER_FAULT"
+        }
+      ]
+    },
+    {
+      "id": "bag-leak",
+      "name": "Autoclave 2 bag leak",
+      "description": "A vacuum bag on AC02 leaks. Before cure: the leak check fails and the load is rebagged. During cure: bag vacuum falls below the spec minimum, a cure deviation.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "AC2_BAG_LEAK"
+        }
+      ]
+    },
+    {
+      "id": "lag-tc-low",
+      "name": "Lagging thermocouple reads low",
+      "description": "AC02 lagging TC reads 9 °C low for 20 min (connector or TC drift): in a dwell it is out of band, a cure deviation, and the dwell timer stops.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "AC2_LagTC",
+            "type": "offset",
+            "params": {
+              "value": -9
+            },
+            "durationS": 1200
+          }
+        }
+      ]
+    },
+    {
+      "id": "fixture-shift",
+      "name": "CNC01 fixture shift",
+      "description": "The CNC01 trim fixture datum moves 0.85 mm: parts trimmed on it fail KC-07 at the CMM, NCRs open, KC Cpk falls below 1.33. Setup corrects it after 8 h.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "CNC1_FixtureOffset",
+          "value": 0.85
+        },
+        {
+          "atS": 28800,
+          "action": "write",
+          "tag": "CNC1_FixtureOffset",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "prepreg-outlife",
+      "name": "Prepreg out-life expiring",
+      "description": "The prepreg lot on the floor is at 716 h of its 720 h out-life: it expires, layup is held and the part being laid up goes to MRB; a new lot is issued 30 min later.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "PREPREG_OutTimeH",
+          "value": 716
+        }
+      ]
+    },
+    {
+      "id": "cnc-tool-break",
+      "name": "CNC02 tool break",
+      "description": "Broken router on CNC02: channel Interrupted, program Interrupted, unit Down for 30 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "CNC2_TOOL_BREAK"
+        },
+        {
+          "atS": 1800,
+          "action": "clearAlarm",
+          "id": "CNC2_TOOL_BREAK"
+        }
+      ]
+    },
+    {
+      "id": "cleanroom-excursion",
+      "name": "Cleanroom excursion",
+      "description": "Humidity and particle counts rise (HVAC fault, doors open) for 30 min: both layup cells hold until the room is back in limits.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "CR_RH",
+            "type": "offset",
+            "params": {
+              "value": 18
+            },
+            "durationS": 1800
+          }
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "CR_Particles05",
+            "type": "offset",
+            "params": {
+              "value": 3400000
+            },
+            "durationS": 1800
+          }
+        }
+      ]
+    },
+    {
+      "id": "network-flap",
+      "name": "Network flap",
+      "description": "Two minutes of 10 s up / 5 s down with 300 ms latency: OPC UA sessions drop and reconnect.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "flap",
+            "params": {
+              "upS": 10,
+              "downS": 5
+            },
+            "durationS": 120
+          }
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 300,
+              "jitterMs": 100
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "CR_Particles05",
+      "type": "offset",
+      "params": {
+        "value": 1200000
+      },
+      "mtbfS": 28800,
+      "durationS": {
+        "min": 300,
+        "max": 900
+      },
+      "enabled": true
+    },
+    {
+      "target": "AC1_LeadTC",
+      "type": "spike",
+      "params": {
+        "probability": 0.05,
+        "magnitude": 15
+      },
+      "mtbfS": 172800,
+      "durationS": {
+        "min": 60,
+        "max": 300
+      },
+      "enabled": false
+    },
+    {
+      "target": "device",
+      "type": "commLoss",
+      "params": {},
+      "mtbfS": 43200,
+      "durationS": {
+        "min": 10,
+        "max": 60
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "enterprise": "ENT-ACME",
+    "site": "SITE-WICHITA",
+    "security": "none",
+    "allowAnonymous": true,
+    "username": "",
+    "password": "",
+    "alternateHostnames": "",
+    "alarmsAndConditions": true,
+    "plant": {
+      "autoRun": true,
+      "breakdowns": true,
+      "mtbfScale": 1,
+      "queueCap": 6,
+      "woQty": 40,
+      "loadWaitS": 10800,
+      "mrbHoldS": 14400,
+      "leakLimitInHg": 2,
+      "outLifeH": 720,
+      "lotKg": 400,
+      "lotReplaceS": 1800,
+      "ndtRejectRate": 0.03,
+      "serialStart": 417,
+      "woStart": 114
+    }
+  }
+}

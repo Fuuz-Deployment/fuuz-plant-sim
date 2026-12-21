@@ -1,0 +1,26 @@
+{
+  "name": "@fuuz-sims/opcua-aerospace",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OPC UA aerostructures plant simulator: composite layup, autoclave cure, 5-axis machining, NDT, CMM, assembly jigs and serialized traceability (AS9100).",
+  "main": "src/main.ts",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test --test-reporter=spec --test-timeout=600000 \"test/*.test.mjs\"",
+    "make-preset": "node scripts/make-preset.mjs"
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "*",
+    "effect": "4.2.1",
+    "node-opcua": "2.186.15"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/opcua-aerospace"
+  }
+}

@@ -11,6 +11,10 @@
     "core",
     "ui",
     "apps/_template",
+    "apps/opcua-aerospace",
+    "apps/opcua-mes",
+    "apps/openprotocol-torque",
+    "apps/sap-odata-mock",
     "gateway/console"
   ],
   "scripts": {
