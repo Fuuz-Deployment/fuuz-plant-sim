@@ -1,0 +1,359 @@
+/*
+ * The MQTT side of the AMR fleet: VDA 5050 2.0 per robot plus the fleet manager's own topics, and a small
+ * fleet-manager REST API. The fleet itself is the FleetRuntime (../fleet.ts); this layer only publishes it.
+ *
+ *   one MQTT session per robot (its Will = connection CONNECTIONBROKEN):
+ *     <iface>/<major>/<manufacturer>/<serial>/connection     QoS 1 retained  ONLINE on connect, OFFLINE on a clean stop
+ *     …/state                                                QoS 0           on every robot event (min 250 ms apart) and every stateIntervalMs
+ *     …/visualization                                        QoS 0           every visualizationIntervalMs
+ *     …/factsheet                                            QoS 1 retained  on connect and on factsheetRequest
+ *     …/order, …/instantActions                              subscribed      from a master control (Fuuz, a test)
+ *   one session for the fleet manager (its Will = status offline):
+ *     <fleetTopic>/status     retained   {"value":"online"|"offline", …}
+ *     <fleetTopic>/kpi        retained   fleet KPIs, robots summary, chargers, closed aisles   every fleetIntervalMs
+ *     <fleetTopic>/missions   retained   queue, active and recent missions                    every fleetIntervalMs and on change
+ *     <fleetTopic>/events     not retained, one message per fleet event (mission done, fault, aisle closed …)
+ *
+ * Device faults (sim.link()) act on every session through Conn (@plant-sim/mqtt-factory v1.4.0, src/server/conn.mjs):
+ * comm loss / power off drop the sockets without DISCONNECT, so the broker publishes each Will.
+ *
+ * What comes in (env, settings, addresses, VDA 5050 order / instantActions, mission requests) is decoded by schemas.ts.
+ */
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Link, SettingsEvent, Settings, Simulator } from '@fuuz-sims/sdk';
+import { Conn, sleep } from '@plant-sim/mqtt-factory/src/server/conn.mjs';
+import type { FleetRuntime, MissionRequestResult, Robot } from '../fleet.ts';
+import { ROBOTS, SITE, TYPES } from '../site.ts';
+import { VDA_VERSION, stateBody, visualizationBody, factsheetBody } from '../vda.ts';
+import { addressErrors, decodeEnv, json, settingsErrors, vdaInstantActions, vdaOrder } from './schemas.ts';
+
+/* the settings with their defaults; the values are as validateSettings let them through (numbers may be numeric strings) */
+export interface FleetSettings {
+  brokerUrl: string; username: string; password: string; mqttVersion: number | string; keepaliveS: number | string; reconnectDelayMs: number | string;
+  clientIdPrefix: string; interfaceName: string; majorVersion: string; stateIntervalMs: number | string; visualizationIntervalMs: number | string;
+  fleetIntervalMs: number | string; fleetTopic: string; restPort: number | string; fleet: Record<string, unknown>;
+}
+type VdaTopic = 'state' | 'visualization' | 'connection' | 'factsheet';
+
+export const DEFAULT_SETTINGS: FleetSettings = {
+  brokerUrl: '', username: '', password: '', mqttVersion: 4, keepaliveS: 30, reconnectDelayMs: 2000, clientIdPrefix: 'amr-fleet',
+  interfaceName: 'uagv', majorVersion: 'v2', stateIntervalMs: 5000, visualizationIntervalMs: 1000, fleetIntervalMs: 5000,
+  fleetTopic: 'acme/columbus-dc/fleet', restPort: 8090, fleet: {}
+};
+const SOFT = new Set(['stateIntervalMs', 'visualizationIntervalMs', 'fleetIntervalMs', 'reconnectDelayMs', 'fleet', 'restPort']);
+
+/* the settings (defaults filled in), settings.fleet among them; [] when valid */
+export function validateSettings(s: Settings): string[] {
+  return settingsErrors({ ...DEFAULT_SETTINGS, ...s });
+}
+
+/* a tag address: { robot, field }, { kpi } or { fleetControl } */
+export function validateAddress(tag: { address?: Record<string, unknown> | null }): string[] {
+  return addressErrors(tag.address || {});
+}
+
+/* one robot's MQTT session */
+class AgvSession {
+  p: FleetPublisher;
+  serial: string;
+  headers: Record<VdaTopic, number>;
+  lastState: number; lastViz: number; dirty: boolean;
+  conn: Conn;
+  constructor(pub: FleetPublisher, robot: { serial: string }) {
+    this.p = pub; this.serial = robot.serial;
+    this.headers = { state: 0, visualization: 0, connection: 0, factsheet: 0 };
+    this.lastState = 0; this.lastViz = 0; this.dirty = true;
+    this.conn = new Conn(pub, {
+      kind: 'VDA 5050',
+      clientId: () => pub.clientId('agv', this.serial),
+      info: () => ({ robot: this.serial, base: this.base() }),
+      will: () => ({ topic: this.base() + '/connection', payload: JSON.stringify(this.header('connection', false, { connectionState: 'CONNECTIONBROKEN' })), qos: 1, retain: true }),
+      onConnect: c => this._onConnect(c),
+      onMessage: (t, p) => this._onMessage(t, p)
+    });
+  }
+  robot(): Robot | undefined { return this.p.fleet.robots.find(r => r.serial === this.serial); }
+  manufacturer(): string { return TYPES[ROBOTS.find(r => r.serial === this.serial)!.type].manufacturer; }
+  base(): string { const s = this.p.settings(); return `${s.interfaceName}/${s.majorVersion}/${this.manufacturer()}/${this.serial}`; }
+  header(topic: VdaTopic, bump = true, body: object = {}) {
+    const id = bump ? this.headers[topic]++ : this.headers[topic];
+    return { headerId: id, timestamp: new Date().toISOString(), version: VDA_VERSION, manufacturer: this.manufacturer(), serialNumber: this.serial, ...body };
+  }
+  start(): void { this.conn.open(); }
+  async _onConnect(c: Conn): Promise<void> {
+    await c.subscribe([this.base() + '/order', this.base() + '/instantActions'], 0);
+    await c.publish(this.base() + '/connection', JSON.stringify(this.header('connection', true, { connectionState: 'ONLINE' })), { qos: 1, retain: true });
+    await this.publishFactsheet();
+    await this.publishState();
+    await this.publishViz();
+  }
+  async send(topic: VdaTopic, body: object, opts: { qos?: 0 | 1 | 2; retain?: boolean } = { qos: 0 }): Promise<boolean> {
+    const l = this.p.sim.link();
+    if (!this.conn.connected) { return false; }
+    if (l.latencyMs) { await sleep(l.latencyMs); }
+    let text = JSON.stringify(this.header(topic, true, body));
+    if (l.error) { text = text.slice(0, text.length >> 1); this.conn.handle?.error('malformed VDA 5050 ' + topic); }
+    return this.conn.publish(`${this.base()}/${topic}`, text, opts);
+  }
+  async publishState(): Promise<void> {
+    const r = this.robot(); if (!r) { return; }
+    this.dirty = false;
+    if (await this.send('state', stateBody(this.p.fleet, r))) {
+      this.lastState = Date.now();
+      if (this.p.sim.log.on) { this.conn.log('out', `VDA 5050 state ${this.serial} #${this.headers.state - 1} ${r.state}${r.order && !r.order.done ? ' ' + r.order.orderId : ''}`); }
+    }
+  }
+  async publishViz(): Promise<void> { const r = this.robot(); if (r && await this.send('visualization', visualizationBody(r))) { this.lastViz = Date.now(); } }
+  async publishFactsheet(): Promise<void> { const r = this.robot(); if (r) { await this.send('factsheet', factsheetBody(r), { qos: 1, retain: true }); } }
+
+  _onMessage(topic: string, payload: Buffer): void {
+    const kind = topic.split('/').pop();
+    const parsed = json(payload.toString('utf8'));
+    if (!parsed.ok) { this.conn.log('error', `VDA 5050: invalid JSON on ${topic}`); return; }
+    const msg = parsed.value;
+    const orderId = msg && typeof msg === 'object' ? (msg as { orderId?: unknown }).orderId : undefined;
+    this.conn.log('in', `VDA 5050 ${kind} ${this.serial}${orderId ? ' ' + String(orderId) : ''}`);
+    const f = this.p.fleet, r = this.robot();
+    if (!r) { return; }
+    if (kind === 'order') {
+      const order = vdaOrder(msg);
+      if (order.ok) { f.acceptOrder(r, order.value); } else { f.rejectOrder(r, orderId, order.error); }
+    }
+    else if (kind === 'instantActions') {
+      const actions = vdaInstantActions(msg);
+      if (!actions.ok) { this.conn.log('error', `VDA 5050: ${actions.error} on ${topic}`); return; }
+      for (const a of actions.value) {
+        let status = 'FINISHED', result = '';
+        switch (a.actionType) {
+          case 'startPause': r.paused = true; break;
+          case 'stopPause': r.paused = false; break;
+          case 'cancelOrder': f.cancelOrder(r); break;
+          case 'initPosition': if (r.lost) { f.relocalize(r, 'initPosition instant action'); } else { result = 'position already initialized'; } break;
+          case 'factsheetRequest': void this.publishFactsheet(); break;
+          case 'stateRequest': break;
+          case 'startCharging': {
+            const ch = f.freeSpot(r, 'charger');
+            if (ch && !r.mission) { f.setTask(r, { kind: 'charge', dest: ch, action: 'startCharging' }); } else { status = 'FAILED'; result = r.mission ? 'busy with a mission' : 'no free charger'; }
+            break;
+          }
+          default: status = 'FAILED'; result = 'actionType not supported';
+        }
+        r.instant.unshift({ actionId: String(a.actionId || ''), actionType: String(a.actionType || ''), actionStatus: status, resultDescription: result || undefined });
+        r.instant.length = Math.min(r.instant.length, 5);
+      }
+    }
+    void this.publishState();
+  }
+  async stop(): Promise<void> { await this.conn.end(async c => { await c.publish(this.base() + '/connection', JSON.stringify(this.header('connection', true, { connectionState: 'OFFLINE' })), { qos: 1, retain: true }); }); }
+}
+
+export interface PublisherOptions { brokerUrl?: string | undefined; restPort?: number | undefined }
+
+export class FleetPublisher {
+  sim: Simulator;
+  fleet: FleetRuntime;
+  envBroker: string;
+  restHost: string;
+  restPortOverride: number | undefined;
+  restPort = 0;
+  agvs: Map<string, AgvSession>;
+  fleetConn: Conn | null;
+  lastFleet: number; missionsDirty: boolean; lastMissions: string;
+  timer: NodeJS.Timeout | null;
+  busy: Promise<unknown>;
+  http: http.Server | null;
+  handlers: Array<[string, (e: never) => void]>;
+  off: () => boolean;
+
+  constructor(sim: Simulator, fleet: FleetRuntime, { brokerUrl, restPort }: PublisherOptions = {}) {
+    this.sim = sim; this.fleet = fleet;
+    const env = decodeEnv(process.env);
+    this.envBroker = brokerUrl || env.brokerUrl;
+    this.restHost = env.restHost;
+    this.restPortOverride = restPort;
+    this.agvs = new Map();
+    this.fleetConn = null; this.lastFleet = 0; this.missionsDirty = true; this.lastMissions = '';
+    this.timer = null; this.busy = Promise.resolve(); this.http = null;
+    this.handlers = [
+      ['link', (l: Link) => { if (!l.powered || !l.up) { for (const c of this.conns()) { if (c.connected) { c.drop(!l.powered ? 'power off' : 'link down'); } } } }],
+      ['settings', (e: SettingsEvent) => {
+        const keys = new Set([...Object.keys(e.settings || {}), ...Object.keys(e.prev || {})]);
+        const hard = [...keys].filter(k => !SOFT.has(k) && JSON.stringify(e.settings?.[k]) !== JSON.stringify(e.prev?.[k]));
+        if (hard.length) { this.serial(() => this.rebuild('settings changed: ' + hard.join(', '))); }
+        if (JSON.stringify(e.settings?.restPort) !== JSON.stringify(e.prev?.restPort)) { this.serial(() => this.startRest()); }
+      }]
+    ];
+    for (const [ev, fn] of this.handlers) { sim.on(ev, fn as (...a: unknown[]) => void); }
+    this.off = fleet.on((kind, p) => {
+      if (kind === 'robot') { const a = this.agvs.get(p.serial); if (a) { a.dirty = true; } this.missionsDirty = true; }
+      else if (kind === 'mission') { this.missionsDirty = true; }
+      else if (kind === 'event') { this.missionsDirty = true; this.serial(() => this.fleetPub('events', p, false)); }
+    });
+  }
+  settings(): FleetSettings { return { ...DEFAULT_SETTINGS, ...(this.sim.cfg.settings || {}) } as FleetSettings; }
+  brokerUrl(): string { return this.settings().brokerUrl || this.envBroker; }
+  clientId(kind: string, ...parts: string[]): string { return [this.settings().clientIdPrefix, kind, ...parts].join('-').replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 120); }
+  conns(): Conn[] { return [...[...this.agvs.values()].map(a => a.conn), ...(this.fleetConn ? [this.fleetConn] : [])]; }
+  serial(fn: () => unknown): Promise<unknown> { this.busy = this.busy.then(fn).catch((e: Error) => this.sim.log.add({ dir: 'error', summary: 'fleet publisher: ' + e.message })); return this.busy; }
+  fleetTopic(): string { return this.settings().fleetTopic; }
+  status(v: string): string { return JSON.stringify({ value: v, timestamp: Date.now(), site: SITE.name, robots: ROBOTS.length }); }
+
+  build(): void {
+    for (const r of ROBOTS) { const a = new AgvSession(this, r); this.agvs.set(r.serial, a); a.start(); }
+    this.fleetConn = new Conn(this, {
+      kind: 'Fleet manager',
+      clientId: () => this.clientId('fleet-manager'),
+      info: () => ({ base: this.fleetTopic() }),
+      will: () => ({ topic: this.fleetTopic() + '/status', payload: this.status('offline'), qos: 1, retain: true }),
+      onMessage: (t, p) => this._onRequest(t, p),
+      onConnect: async c => {
+        await c.subscribe([this.fleetTopic() + '/missions/request'], 1);
+        await c.publish(this.fleetTopic() + '/status', this.status('online'), { qos: 1, retain: true });
+        this.missionsDirty = true; await this.publishFleet();
+      }
+    });
+    this.fleetConn.open();
+  }
+  async stopAll(): Promise<void> {
+    const agvs = [...this.agvs.values()], fc = this.fleetConn;
+    this.agvs.clear(); this.fleetConn = null;
+    await Promise.all([...agvs.map(a => a.stop().catch(() => {})), fc ? fc.end(async c => { await c.publish(this.fleetTopic() + '/status', this.status('offline'), { qos: 1, retain: true }); }).catch(() => {}) : null]);
+  }
+  async rebuild(why: string): Promise<void> { this.sim.log.add({ dir: 'info', summary: 'reconnecting every session: ' + why }); await this.stopAll(); this.build(); }
+
+  /* <fleetTopic>/missions/request {type, from, to, robot, priority, load, requestId} → <fleetTopic>/missions/reply */
+  _onRequest(_topic: string, payload: Buffer): void {
+    const parsed = json(payload.toString('utf8'));
+    const req = parsed.ok ? parsed.value : null;
+    const res: MissionRequestResult = req && typeof req === 'object' ? this.fleet.requestMission(req, 'MQTT') : { accepted: false, reason: 'invalid JSON', requestId: null };
+    this.fleetConn?.log('in', `mission request over MQTT: ${res.accepted ? 'accepted ' + res.missionId : 'rejected: ' + res.reason}`);
+    this.missionsDirty = true;
+    this.serial(() => this.fleetPub('missions/reply', { timestamp: new Date().toISOString(), ...res }, false));
+  }
+
+  async fleetPub(sub: string, body: unknown, retain: boolean): Promise<boolean> {
+    const c = this.fleetConn;
+    if (!c?.connected) { return false; }
+    const l = this.sim.link();
+    if (l.latencyMs) { await sleep(l.latencyMs); }
+    return c.publish(`${this.fleetTopic()}/${sub}`, JSON.stringify(body), { qos: 0, retain });
+  }
+  async publishFleet(): Promise<void> {
+    const k = { ...this.fleet.kpi(), robotsOnline: [...this.agvs.values()].filter(a => a.conn.connected).length };
+    await this.fleetPub('kpi', k, true);
+    await this.publishMissions(true);
+    this.lastFleet = Date.now();
+  }
+  async publishMissions(force: boolean): Promise<void> {
+    const m = this.fleet.missions();
+    const sig = JSON.stringify([m.queued.map(x => x.id + x.phase), m.active.map(x => x.id + x.phase + x.robot), m.recent.map(x => x.id)]);
+    if (!force && sig === this.lastMissions) { this.missionsDirty = false; return; }
+    this.lastMissions = sig; this.missionsDirty = false;
+    await this.fleetPub('missions', m, true);
+  }
+
+  /* the publish loop: 100 ms, everything by its own interval; robot events publish state at once (250 ms apart) */
+  async cycle(): Promise<void> {
+    const s = this.settings(), now = Date.now();
+    const jobs: Array<Promise<unknown>> = [];
+    for (const a of this.agvs.values()) {
+      if (!a.conn.connected) { continue; }
+      if (now - a.lastState >= +s.stateIntervalMs - 5 || (a.dirty && now - a.lastState >= 250)) { jobs.push(a.publishState()); }
+      if (now - a.lastViz >= +s.visualizationIntervalMs - 5) { jobs.push(a.publishViz()); }
+    }
+    if (now - this.lastFleet >= +s.fleetIntervalMs - 5) { jobs.push(this.publishFleet()); }
+    else if (this.missionsDirty && now - this.lastFleet > 500) { jobs.push(this.publishMissions(false)); }
+    await Promise.all(jobs);
+  }
+
+  async start(): Promise<void> {
+    this.build();
+    let running = false;
+    this.timer = setInterval(() => { if (running) { return; } running = true; this.serial(() => this.cycle()).finally(() => { running = false; }); }, 100);
+    await this.startRest();
+    console.log(`[${this.sim.app.id}] ${ROBOTS.length} AMRs (VDA 5050 ${VDA_VERSION}) + fleet manager → ${this.brokerUrl()}${this.restPort ? `, fleet REST on :${this.restPort}` : ''}`);
+  }
+  async stop(): Promise<void> {
+    clearInterval(this.timer ?? undefined);
+    for (const [ev, fn] of this.handlers) { this.sim.off(ev, fn as (...a: unknown[]) => void); }
+    this.off();
+    await this.busy;
+    await this.stopAll();
+    await this.stopRest();
+  }
+
+  /* ── fleet-manager REST API (read + mission requests), like a MiR Fleet / OTTO Fleet Manager API ── */
+  async stopRest(): Promise<void> { const h = this.http; this.http = null; this.restPort = 0; if (h) { await new Promise<void>(r => h.close(() => r())); } }
+  async startRest(): Promise<void> {
+    await this.stopRest();
+    /* opts.restPort (tests: 0 = any free port) wins; settings.restPort 0 = off */
+    const port = this.restPortOverride !== undefined ? +this.restPortOverride : +this.settings().restPort;
+    if (this.restPortOverride === undefined && !port) { return; }
+    const f = this.fleet;
+    const send = (res: http.ServerResponse, code: number, body: unknown): void => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(body)); };
+    const robotView = (r: Robot) => ({ serial: r.serial, type: r.type, model: r.T.seriesName, manufacturer: r.T.manufacturer, state: r.state, mode: r.mode, battery: Math.round(r.battery * 10) / 10, charging: r.charging,
+      position: { x: r.x, y: r.y, theta: r.theta, mapId: SITE.mapId, initialized: !r.lost }, speed: r.v, node: r.node, missionId: r.mission?.id || null, orderId: r.order && !r.order.done ? r.order.orderId : null,
+      loads: r.loads, errors: f.errors(r), distanceM: Math.round(r.distance), missionsDone: r.missionsDone, batteryHealth: r.soh, chargeCycles: r.cycles });
+    const server = this.http = http.createServer((req, res) => {
+      let u: URL;   /* a malformed request line answers 400 and must not end the process */
+      try { u = new URL(String(req.url), 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); res.end('bad request'); return; }
+      const p = u.pathname.replace(/\/+$/, '');
+      if (this.sim.log.on) { this.sim.log.add({ dir: 'in', summary: `REST ${req.method} ${p}` }); }
+      const l = this.sim.link();
+      if (!l.powered || !l.up || !l.accept) { req.socket.destroy(); return; }
+      try {
+        if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,DELETE' }); res.end(); return; }
+        /* the root and /api/v1 answer like /status: an HTTP client's connection check (Fuuz HTTPClient) requests the base URL */
+        if ((req.method === 'GET' || req.method === 'HEAD') && (p === '' || p === '/api/v1' || p === '/api/v1/status')) { return send(res, 200, { site: SITE.name, mapId: SITE.mapId, robots: ROBOTS.length, vda5050: VDA_VERSION, running: this.sim.isRunning() }); }
+        if (req.method === 'GET' && p === '/api/v1/kpi') { return send(res, 200, f.kpi()); }
+        if (req.method === 'GET' && p === '/api/v1/robots') { return send(res, 200, f.robots.map(robotView)); }
+        if (req.method === 'GET' && p.startsWith('/api/v1/robots/')) { const r = f.robots.find(x => x.serial === decodeURIComponent(p.split('/').pop()!)); return r ? send(res, 200, robotView(r)) : send(res, 404, { error: 'no such robot' }); }
+        if (req.method === 'GET' && p === '/api/v1/missions') { return send(res, 200, f.missions()); }
+        if (req.method === 'GET' && p === '/api/v1/map') { return send(res, 200, { ...SITE, blocked: [...f.blocked.keys()] }); }
+        if (req.method === 'GET' && p === '/api/v1/events') { return send(res, 200, f.events.slice(-50).reverse()); }
+        if (req.method === 'GET' && p === '/api/v1/mission-options') { return send(res, 200, f.requestOptions()); }
+        if (req.method === 'GET' && p.startsWith('/api/v1/missions/')) {
+          const id = decodeURIComponent(p.split('/').pop()!);
+          const m = f.queue.find(x => x.id === id) || f.active.get(id);
+          const d = m ? f.missionView(m) : f.done.find(x => x.id === id);
+          return d ? send(res, 200, d) : send(res, 404, { error: 'no mission ' + id });
+        }
+        /* POST /api/v1/missions: 201 with the mission, or 400 with the reason. POST /api/v1/mission-requests: always 200
+           with { accepted, missionId, mission } or { accepted: false, reason } (for clients that treat 4xx as a failure). */
+        if (req.method === 'POST' && (p === '/api/v1/missions' || p === '/api/v1/mission-requests')) {
+          let b = '';
+          req.on('data', (d: Buffer) => { b += d; if (b.length > 65536) { req.destroy(); } });
+          req.on('end', () => {
+            const parsed = json(b || '{}');
+            if (!parsed.ok) { return send(res, p.endsWith('requests') ? 200 : 400, { accepted: false, reason: 'invalid JSON', error: 'invalid JSON' }); }
+            const body = parsed.value;
+            const source = body && typeof body === 'object' ? (body as { source?: unknown }).source : undefined;
+            const r = f.requestMission(body && typeof body === 'object' ? body : {}, String(source || '').slice(0, 24) || 'REST');
+            this.missionsDirty = true;
+            if (p.endsWith('requests')) { return send(res, 200, r); }
+            return r.accepted ? send(res, 201, r.mission) : send(res, 400, { error: r.reason });
+          });
+          return;
+        }
+        if (req.method === 'DELETE' && p.startsWith('/api/v1/missions/')) {
+          const id = decodeURIComponent(p.split('/').pop()!), i = f.queue.findIndex(m => m.id === id);
+          if (i < 0) { return send(res, 404, { error: 'no queued mission ' + id }); }
+          const m = f.queue.splice(i, 1)[0]!; m.state = 'CANCELLED'; f.setPhase(m, 'CANCELLED');
+          f.event('INFO', 'mission', `${m.id} canceled over REST`, null, m.id);
+          this.missionsDirty = true;
+          return send(res, 200, f.missionView(m));
+        }
+        send(res, 404, { error: 'not found', endpoints: ['GET /api/v1/status', 'GET /api/v1/kpi', 'GET /api/v1/robots[/<serial>]', 'GET /api/v1/missions[/<id>]', 'GET /api/v1/mission-options', 'POST /api/v1/missions {type, from, to, robot, priority, load}', 'POST /api/v1/mission-requests', 'DELETE /api/v1/missions/<id>', 'GET /api/v1/map', 'GET /api/v1/events'] });
+      } catch (e) { send(res, 500, { error: (e as Error).message }); }
+    });
+    await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(port, this.restHost, resolve); });
+    this.restPort = (server.address() as AddressInfo).port;
+  }
+}
+
+export async function startServer(sim: Simulator, fleet: FleetRuntime, opts: PublisherOptions = {}): Promise<FleetPublisher> {
+  const p = new FleetPublisher(sim, fleet, opts);
+  await p.start();
+  return p;
+}

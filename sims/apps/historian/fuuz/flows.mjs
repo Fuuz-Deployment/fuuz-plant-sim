@@ -1,5 +1,3 @@
-/* Copied from Fuuz-Deployment/factory-sim-historian fuuz/flows.mjs (the InfluxDB 3 version, PR #5), unchanged below
-   this line: the package Plant Sim Historian 0.2.0 carries these flows. Change them there and copy them here. */
 /*
  * The Fuuz package's flows for the InfluxDB historian: what fuuz/influx-package.mjs writes into the package
  * (Plant Sim Historian, Fuuz-Deployment/factory-pkg-historian), and what test/flows.mjs runs against a real InfluxDB.

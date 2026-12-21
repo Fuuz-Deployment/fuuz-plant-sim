@@ -1,0 +1,2579 @@
+{
+  "title": "E-coat line (truck frames)",
+  "description": "Nine-tank pretreatment and electrocoat dip line with two hoists and a four-zone cure oven. Fourteen frames (F-150, Super Duty, Ranger) released ten minutes apart on the hoist plan of the MES Process Configuration screen, repeated every cycle. OPC UA string node ids ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/<unit>/<module>/<Signal>, as the MES device ecoatSimOpcua reads them.",
+  "device": {
+    "name": "MOCK-LN-ECOAT",
+    "description": "E-coat line OPC UA server (plant sim)",
+    "identity": {
+      "productName": "EcoatPlantSim",
+      "manufacturerName": "plant-sims",
+      "softwareVersion": "0.1.0",
+      "buildNumber": "0.1.0",
+      "productUri": "urn:plant-sims:ecoat-line",
+      "applicationUri": "urn:plant-sims:ecoat-line"
+    },
+    "updateMs": 500,
+    "timeFactor": 1,
+    "seed": "20261111",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "T1_State",
+      "name": "Tank T1 Alkaline clean State",
+      "description": "MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "T1_Occupied",
+      "name": "Tank T1 Alkaline clean Occupied",
+      "description": "MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T1_CarrierId",
+      "name": "Tank T1 Alkaline clean CarrierId",
+      "description": "MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T1_DwellSeconds",
+      "name": "Tank T1 Alkaline clean DwellSeconds",
+      "description": "MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN DwellSeconds (Measurement)",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN/DwellSeconds",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "T1_Temperature",
+      "name": "Tank T1 Alkaline clean Temperature",
+      "description": "MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 55.00005445487556
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "T1_Level",
+      "name": "Tank T1 Alkaline clean Level",
+      "description": "MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN Level (Measurement)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 91.24756863626281
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN/Level",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "T1_pH",
+      "name": "Tank T1 Alkaline clean pH",
+      "description": "MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN pH (Measurement)",
+      "dataType": "float64",
+      "unit": "pH",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 11.202401436789705
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN/pH",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 14
+      }
+    },
+    {
+      "id": "T1_Conductivity",
+      "name": "Tank T1 Alkaline clean Conductivity",
+      "description": "MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN Conductivity (Measurement)",
+      "dataType": "float64",
+      "unit": "uS/cm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 4238.305461206134
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN/Conductivity",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 8000
+      }
+    },
+    {
+      "id": "T1_AlkalinityPoints",
+      "name": "Tank T1 Alkaline clean AlkalinityPoints",
+      "description": "MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN AlkalinityPoints (Measurement)",
+      "dataType": "float64",
+      "unit": "points",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 20.89349887661049
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T1-ALKALINE-CLEAN/AlkalinityPoints",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "T2_State",
+      "name": "Tank T2 Rinse 1 State",
+      "description": "MOCK-ECOAT-DIP-T2-RINSE-1 State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T2-RINSE-1/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "T2_Occupied",
+      "name": "Tank T2 Rinse 1 Occupied",
+      "description": "MOCK-ECOAT-DIP-T2-RINSE-1 Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T2-RINSE-1/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T2_CarrierId",
+      "name": "Tank T2 Rinse 1 CarrierId",
+      "description": "MOCK-ECOAT-DIP-T2-RINSE-1 CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T2-RINSE-1/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T2_DwellSeconds",
+      "name": "Tank T2 Rinse 1 DwellSeconds",
+      "description": "MOCK-ECOAT-DIP-T2-RINSE-1 DwellSeconds (Measurement)",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T2-RINSE-1/DwellSeconds",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "T2_Temperature",
+      "name": "Tank T2 Rinse 1 Temperature",
+      "description": "MOCK-ECOAT-DIP-T2-RINSE-1 Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 25.13779226459927
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T2-RINSE-1/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "T2_Level",
+      "name": "Tank T2 Rinse 1 Level",
+      "description": "MOCK-ECOAT-DIP-T2-RINSE-1 Level (Measurement)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 92.30862210168483
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T2-RINSE-1/Level",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "T2_pH",
+      "name": "Tank T2 Rinse 1 pH",
+      "description": "MOCK-ECOAT-DIP-T2-RINSE-1 pH (Measurement)",
+      "dataType": "float64",
+      "unit": "pH",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 7.008314920049819
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T2-RINSE-1/pH",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 14
+      }
+    },
+    {
+      "id": "T2_Conductivity",
+      "name": "Tank T2 Rinse 1 Conductivity",
+      "description": "MOCK-ECOAT-DIP-T2-RINSE-1 Conductivity (Measurement)",
+      "dataType": "float64",
+      "unit": "uS/cm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 182.5570517293695
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T2-RINSE-1/Conductivity",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 8000
+      }
+    },
+    {
+      "id": "T3_State",
+      "name": "Tank T3 Phosphate State",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "T3_Occupied",
+      "name": "Tank T3 Phosphate Occupied",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T3_CarrierId",
+      "name": "Tank T3 Phosphate CarrierId",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T3_DwellSeconds",
+      "name": "Tank T3 Phosphate DwellSeconds",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE DwellSeconds (Measurement)",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/DwellSeconds",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "T3_Temperature",
+      "name": "Tank T3 Phosphate Temperature",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 48.266538042008925
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "T3_Level",
+      "name": "Tank T3 Phosphate Level",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE Level (Measurement)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 91.89522398566604
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/Level",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "T3_pH",
+      "name": "Tank T3 Phosphate pH",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE pH (Measurement)",
+      "dataType": "float64",
+      "unit": "pH",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 3.220567671294068
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/pH",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 14
+      }
+    },
+    {
+      "id": "T3_Conductivity",
+      "name": "Tank T3 Phosphate Conductivity",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE Conductivity (Measurement)",
+      "dataType": "float64",
+      "unit": "uS/cm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 5218.637351041456
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/Conductivity",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 8000
+      }
+    },
+    {
+      "id": "T3_FreeAcidPoints",
+      "name": "Tank T3 Phosphate FreeAcidPoints",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE FreeAcidPoints (Measurement)",
+      "dataType": "float64",
+      "unit": "points",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0.9164819433730617
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/FreeAcidPoints",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 3
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1.2,
+          "deadband": 0.05,
+          "delayS": 60,
+          "severity": 400,
+          "code": "PHOS-FA-HI",
+          "text": "Phosphate free acid high"
+        }
+      ]
+    },
+    {
+      "id": "T3_TotalAcidPoints",
+      "name": "Tank T3 Phosphate TotalAcidPoints",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE TotalAcidPoints (Measurement)",
+      "dataType": "float64",
+      "unit": "points",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 24.236768739817393
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/TotalAcidPoints",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "T3_AcceleratorPoints",
+      "name": "Tank T3 Phosphate AcceleratorPoints",
+      "description": "MOCK-ECOAT-DIP-T3-PHOSPHATE AcceleratorPoints (Measurement)",
+      "dataType": "float64",
+      "unit": "points",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 3.0557192842787764
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T3-PHOSPHATE/AcceleratorPoints",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 6
+      }
+    },
+    {
+      "id": "T4_State",
+      "name": "Tank T4 Rinse 2 State",
+      "description": "MOCK-ECOAT-DIP-T4-RINSE-2 State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T4-RINSE-2/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "T4_Occupied",
+      "name": "Tank T4 Rinse 2 Occupied",
+      "description": "MOCK-ECOAT-DIP-T4-RINSE-2 Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T4-RINSE-2/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T4_CarrierId",
+      "name": "Tank T4 Rinse 2 CarrierId",
+      "description": "MOCK-ECOAT-DIP-T4-RINSE-2 CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T4-RINSE-2/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T4_DwellSeconds",
+      "name": "Tank T4 Rinse 2 DwellSeconds",
+      "description": "MOCK-ECOAT-DIP-T4-RINSE-2 DwellSeconds (Measurement)",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T4-RINSE-2/DwellSeconds",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "T4_Temperature",
+      "name": "Tank T4 Rinse 2 Temperature",
+      "description": "MOCK-ECOAT-DIP-T4-RINSE-2 Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 24.90202921240536
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T4-RINSE-2/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "T4_Level",
+      "name": "Tank T4 Rinse 2 Level",
+      "description": "MOCK-ECOAT-DIP-T4-RINSE-2 Level (Measurement)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 90.70702902506959
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T4-RINSE-2/Level",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "T4_pH",
+      "name": "Tank T4 Rinse 2 pH",
+      "description": "MOCK-ECOAT-DIP-T4-RINSE-2 pH (Measurement)",
+      "dataType": "float64",
+      "unit": "pH",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 6.991016412632464
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T4-RINSE-2/pH",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 14
+      }
+    },
+    {
+      "id": "T4_Conductivity",
+      "name": "Tank T4 Rinse 2 Conductivity",
+      "description": "MOCK-ECOAT-DIP-T4-RINSE-2 Conductivity (Measurement)",
+      "dataType": "float64",
+      "unit": "uS/cm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 179.17941819365024
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T4-RINSE-2/Conductivity",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 8000
+      }
+    },
+    {
+      "id": "T5_State",
+      "name": "Tank T5 Seal State",
+      "description": "MOCK-ECOAT-DIP-T5-SEAL State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T5-SEAL/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "T5_Occupied",
+      "name": "Tank T5 Seal Occupied",
+      "description": "MOCK-ECOAT-DIP-T5-SEAL Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T5-SEAL/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T5_CarrierId",
+      "name": "Tank T5 Seal CarrierId",
+      "description": "MOCK-ECOAT-DIP-T5-SEAL CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T5-SEAL/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T5_DwellSeconds",
+      "name": "Tank T5 Seal DwellSeconds",
+      "description": "MOCK-ECOAT-DIP-T5-SEAL DwellSeconds (Measurement)",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T5-SEAL/DwellSeconds",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "T5_Temperature",
+      "name": "Tank T5 Seal Temperature",
+      "description": "MOCK-ECOAT-DIP-T5-SEAL Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 25.23072381768998
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T5-SEAL/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "T5_Level",
+      "name": "Tank T5 Seal Level",
+      "description": "MOCK-ECOAT-DIP-T5-SEAL Level (Measurement)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 91.69532867305749
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T5-SEAL/Level",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "T5_pH",
+      "name": "Tank T5 Seal pH",
+      "description": "MOCK-ECOAT-DIP-T5-SEAL pH (Measurement)",
+      "dataType": "float64",
+      "unit": "pH",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 7.017002316695023
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T5-SEAL/pH",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 14
+      }
+    },
+    {
+      "id": "T5_Conductivity",
+      "name": "Tank T5 Seal Conductivity",
+      "description": "MOCK-ECOAT-DIP-T5-SEAL Conductivity (Measurement)",
+      "dataType": "float64",
+      "unit": "uS/cm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 180.72828483254142
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T5-SEAL/Conductivity",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 8000
+      }
+    },
+    {
+      "id": "T6_State",
+      "name": "Tank T6 DI rinse State",
+      "description": "MOCK-ECOAT-DIP-T6-DI-RINSE State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T6-DI-RINSE/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "T6_Occupied",
+      "name": "Tank T6 DI rinse Occupied",
+      "description": "MOCK-ECOAT-DIP-T6-DI-RINSE Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T6-DI-RINSE/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T6_CarrierId",
+      "name": "Tank T6 DI rinse CarrierId",
+      "description": "MOCK-ECOAT-DIP-T6-DI-RINSE CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T6-DI-RINSE/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T6_DwellSeconds",
+      "name": "Tank T6 DI rinse DwellSeconds",
+      "description": "MOCK-ECOAT-DIP-T6-DI-RINSE DwellSeconds (Measurement)",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T6-DI-RINSE/DwellSeconds",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "T6_Temperature",
+      "name": "Tank T6 DI rinse Temperature",
+      "description": "MOCK-ECOAT-DIP-T6-DI-RINSE Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 23.973691637140732
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T6-DI-RINSE/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "T6_Level",
+      "name": "Tank T6 DI rinse Level",
+      "description": "MOCK-ECOAT-DIP-T6-DI-RINSE Level (Measurement)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 90.7035376243369
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T6-DI-RINSE/Level",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "T6_pH",
+      "name": "Tank T6 DI rinse pH",
+      "description": "MOCK-ECOAT-DIP-T6-DI-RINSE pH (Measurement)",
+      "dataType": "float64",
+      "unit": "pH",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 6.799940841019487
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T6-DI-RINSE/pH",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 14
+      }
+    },
+    {
+      "id": "T6_Conductivity",
+      "name": "Tank T6 DI rinse Conductivity",
+      "description": "MOCK-ECOAT-DIP-T6-DI-RINSE Conductivity (Measurement)",
+      "dataType": "float64",
+      "unit": "uS/cm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 10.94369545989235
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T6-DI-RINSE/Conductivity",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 8000
+      }
+    },
+    {
+      "id": "T7_State",
+      "name": "Tank T7 E-coat State",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "T7_Occupied",
+      "name": "Tank T7 E-coat Occupied",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T7_CarrierId",
+      "name": "Tank T7 E-coat CarrierId",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T7_DwellSeconds",
+      "name": "Tank T7 E-coat DwellSeconds",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT DwellSeconds (Measurement)",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/DwellSeconds",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "T7_Temperature",
+      "name": "Tank T7 E-coat Temperature",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 31.910641143527442
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "T7_Level",
+      "name": "Tank T7 E-coat Level",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT Level (Measurement)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 90.37931187927956
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/Level",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "T7_pH",
+      "name": "Tank T7 E-coat pH",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT pH (Measurement)",
+      "dataType": "float64",
+      "unit": "pH",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 5.8359736582020005
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/pH",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 14
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 6.1,
+          "deadband": 0.02,
+          "delayS": 30,
+          "severity": 500,
+          "code": "ECOAT-PH-HI",
+          "text": "E-coat bath pH high"
+        },
+        {
+          "type": "lo",
+          "limit": 5.6,
+          "deadband": 0.02,
+          "delayS": 30,
+          "severity": 500,
+          "code": "ECOAT-PH-LO",
+          "text": "E-coat bath pH low"
+        }
+      ]
+    },
+    {
+      "id": "T7_Conductivity",
+      "name": "Tank T7 E-coat Conductivity",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT Conductivity (Measurement)",
+      "dataType": "float64",
+      "unit": "uS/cm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 1440.469610984489
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/Conductivity",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 8000
+      }
+    },
+    {
+      "id": "T7_RectifierVoltage",
+      "name": "Tank T7 E-coat RectifierVoltage",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT RectifierVoltage (Measurement)",
+      "dataType": "float64",
+      "unit": "V",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/RectifierVoltage",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 400
+      }
+    },
+    {
+      "id": "T7_RectifierCurrent",
+      "name": "Tank T7 E-coat RectifierCurrent",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT RectifierCurrent (Measurement)",
+      "dataType": "float64",
+      "unit": "A",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/RectifierCurrent",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 1500
+      }
+    },
+    {
+      "id": "T7_FilmBuild",
+      "name": "Tank T7 E-coat FilmBuild",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT FilmBuild (Measurement)",
+      "dataType": "float64",
+      "unit": "um",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/FilmBuild",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 40
+      }
+    },
+    {
+      "id": "T7_SolidsPct",
+      "name": "Tank T7 E-coat SolidsPct",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT SolidsPct (Measurement)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 19.142745904630075
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/SolidsPct",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 30
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 18.5,
+          "deadband": 0.1,
+          "delayS": 30,
+          "severity": 600,
+          "code": "ECOAT-SOLIDS-LO",
+          "text": "E-coat bath solids low (check paint feed / drum)"
+        }
+      ]
+    },
+    {
+      "id": "T7_AnodeCellFlowLpm",
+      "name": "Tank T7 E-coat AnodeCellFlowLpm",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT AnodeCellFlowLpm (Measurement)",
+      "dataType": "float64",
+      "unit": "L/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 37.58009488083621
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/AnodeCellFlowLpm",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 80
+      }
+    },
+    {
+      "id": "T7_BathTurnovers",
+      "name": "Tank T7 E-coat BathTurnovers",
+      "description": "MOCK-ECOAT-DIP-T7-E-COAT BathTurnovers (Measurement)",
+      "dataType": "float64",
+      "unit": "turnovers/h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 4.1
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T7-E-COAT/BathTurnovers",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 10
+      }
+    },
+    {
+      "id": "T8_State",
+      "name": "Tank T8 UF rinse 1 State",
+      "description": "MOCK-ECOAT-DIP-T8-UF-RINSE-1 State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T8-UF-RINSE-1/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "T8_Occupied",
+      "name": "Tank T8 UF rinse 1 Occupied",
+      "description": "MOCK-ECOAT-DIP-T8-UF-RINSE-1 Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T8-UF-RINSE-1/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T8_CarrierId",
+      "name": "Tank T8 UF rinse 1 CarrierId",
+      "description": "MOCK-ECOAT-DIP-T8-UF-RINSE-1 CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T8-UF-RINSE-1/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T8_DwellSeconds",
+      "name": "Tank T8 UF rinse 1 DwellSeconds",
+      "description": "MOCK-ECOAT-DIP-T8-UF-RINSE-1 DwellSeconds (Measurement)",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T8-UF-RINSE-1/DwellSeconds",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "T8_Temperature",
+      "name": "Tank T8 UF rinse 1 Temperature",
+      "description": "MOCK-ECOAT-DIP-T8-UF-RINSE-1 Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 28.307225704547545
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T8-UF-RINSE-1/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "T8_Level",
+      "name": "Tank T8 UF rinse 1 Level",
+      "description": "MOCK-ECOAT-DIP-T8-UF-RINSE-1 Level (Measurement)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 91.61501140355068
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T8-UF-RINSE-1/Level",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "T8_pH",
+      "name": "Tank T8 UF rinse 1 pH",
+      "description": "MOCK-ECOAT-DIP-T8-UF-RINSE-1 pH (Measurement)",
+      "dataType": "float64",
+      "unit": "pH",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 6.127174291230181
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T8-UF-RINSE-1/pH",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 14
+      }
+    },
+    {
+      "id": "T8_Conductivity",
+      "name": "Tank T8 UF rinse 1 Conductivity",
+      "description": "MOCK-ECOAT-DIP-T8-UF-RINSE-1 Conductivity (Measurement)",
+      "dataType": "float64",
+      "unit": "uS/cm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 426.06096503232556
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T8-UF-RINSE-1/Conductivity",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 8000
+      }
+    },
+    {
+      "id": "T9_State",
+      "name": "Tank T9 UF rinse 2 State",
+      "description": "MOCK-ECOAT-DIP-T9-UF-RINSE-2 State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T9-UF-RINSE-2/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "T9_Occupied",
+      "name": "Tank T9 UF rinse 2 Occupied",
+      "description": "MOCK-ECOAT-DIP-T9-UF-RINSE-2 Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T9-UF-RINSE-2/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T9_CarrierId",
+      "name": "Tank T9 UF rinse 2 CarrierId",
+      "description": "MOCK-ECOAT-DIP-T9-UF-RINSE-2 CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T9-UF-RINSE-2/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "T9_DwellSeconds",
+      "name": "Tank T9 UF rinse 2 DwellSeconds",
+      "description": "MOCK-ECOAT-DIP-T9-UF-RINSE-2 DwellSeconds (Measurement)",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T9-UF-RINSE-2/DwellSeconds",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 600
+      }
+    },
+    {
+      "id": "T9_Temperature",
+      "name": "Tank T9 UF rinse 2 Temperature",
+      "description": "MOCK-ECOAT-DIP-T9-UF-RINSE-2 Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 28.315497559741225
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T9-UF-RINSE-2/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "T9_Level",
+      "name": "Tank T9 UF rinse 2 Level",
+      "description": "MOCK-ECOAT-DIP-T9-UF-RINSE-2 Level (Measurement)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 92.13867916599743
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T9-UF-RINSE-2/Level",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "T9_pH",
+      "name": "Tank T9 UF rinse 2 pH",
+      "description": "MOCK-ECOAT-DIP-T9-UF-RINSE-2 pH (Measurement)",
+      "dataType": "float64",
+      "unit": "pH",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 6.126149276526715
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T9-UF-RINSE-2/pH",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 14
+      }
+    },
+    {
+      "id": "T9_Conductivity",
+      "name": "Tank T9 UF rinse 2 Conductivity",
+      "description": "MOCK-ECOAT-DIP-T9-UF-RINSE-2 Conductivity (Measurement)",
+      "dataType": "float64",
+      "unit": "uS/cm",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 427.6111036372843
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-DIP-T9-UF-RINSE-2/Conductivity",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 8000
+      }
+    },
+    {
+      "id": "HOIST1_State",
+      "name": "Hoist 1 State",
+      "description": "MOCK-ECOAT-HOIST1 State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Productive"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST1/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "HOIST1_MotionState",
+      "name": "Hoist 1 MotionState",
+      "description": "MOCK-ECOAT-HOIST1 MotionState (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Lifting"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST1/MotionState",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "HOIST1_Position",
+      "name": "Hoist 1 Position",
+      "description": "MOCK-ECOAT-HOIST1 Position (Measurement)",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST1/Position",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 90
+      }
+    },
+    {
+      "id": "HOIST1_CarrierId",
+      "name": "Hoist 1 CarrierId",
+      "description": "MOCK-ECOAT-HOIST1 CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "C01"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST1/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "HOIST1_LoadKg",
+      "name": "Hoist 1 LoadKg",
+      "description": "MOCK-ECOAT-HOIST1 LoadKg (Measurement)",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 1420
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST1/LoadKg",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 6000
+      }
+    },
+    {
+      "id": "HOIST1_MovesCompleted",
+      "name": "Hoist 1 MovesCompleted",
+      "description": "MOCK-ECOAT-HOIST1 MovesCompleted (CountTotal)",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST1/MovesCompleted",
+        "signalType": "CountTotal"
+      }
+    },
+    {
+      "id": "HOIST2_State",
+      "name": "Hoist 2 State",
+      "description": "MOCK-ECOAT-HOIST2 State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST2/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "HOIST2_MotionState",
+      "name": "Hoist 2 MotionState",
+      "description": "MOCK-ECOAT-HOIST2 MotionState (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST2/MotionState",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "HOIST2_Position",
+      "name": "Hoist 2 Position",
+      "description": "MOCK-ECOAT-HOIST2 Position (Measurement)",
+      "dataType": "float64",
+      "unit": "m",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 80
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST2/Position",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 90
+      }
+    },
+    {
+      "id": "HOIST2_CarrierId",
+      "name": "Hoist 2 CarrierId",
+      "description": "MOCK-ECOAT-HOIST2 CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST2/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "HOIST2_LoadKg",
+      "name": "Hoist 2 LoadKg",
+      "description": "MOCK-ECOAT-HOIST2 LoadKg (Measurement)",
+      "dataType": "float64",
+      "unit": "kg",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST2/LoadKg",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 6000
+      }
+    },
+    {
+      "id": "HOIST2_MovesCompleted",
+      "name": "Hoist 2 MovesCompleted",
+      "description": "MOCK-ECOAT-HOIST2 MovesCompleted (CountTotal)",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/MOCK-ECOAT-HOIST2/MovesCompleted",
+        "signalType": "CountTotal"
+      }
+    },
+    {
+      "id": "DIP_State",
+      "name": "Dip line State",
+      "description": "MOCK-ECOAT-DIP State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Productive"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "DIP_CarriersInLine",
+      "name": "Dip line CarriersInLine",
+      "description": "MOCK-ECOAT-DIP CarriersInLine (Measurement)",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/CarriersInLine",
+        "signalType": "Measurement"
+      }
+    },
+    {
+      "id": "DIP_CarriersCompleted",
+      "name": "Dip line CarriersCompleted",
+      "description": "MOCK-ECOAT-DIP CarriersCompleted (CountGood)",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/CarriersCompleted",
+        "signalType": "CountGood"
+      }
+    },
+    {
+      "id": "DIP_ThroughputPerHour",
+      "name": "Dip line ThroughputPerHour",
+      "description": "MOCK-ECOAT-DIP ThroughputPerHour (Measurement)",
+      "dataType": "float64",
+      "unit": "carriers/h",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 3.5
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/ThroughputPerHour",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "DIP_CycleMinutes",
+      "name": "Dip line CycleMinutes",
+      "description": "MOCK-ECOAT-DIP CycleMinutes (Measurement)",
+      "dataType": "int32",
+      "unit": "min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 280
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-DIP/CycleMinutes",
+        "signalType": "Measurement"
+      }
+    },
+    {
+      "id": "OVEN_FLASH_State",
+      "name": "Oven FLASH State",
+      "description": "MOCK-ECOAT-OVEN-FLASH State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-FLASH/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "OVEN_FLASH_Occupied",
+      "name": "Oven FLASH Occupied",
+      "description": "MOCK-ECOAT-OVEN-FLASH Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-FLASH/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "OVEN_FLASH_CarrierId",
+      "name": "Oven FLASH CarrierId",
+      "description": "MOCK-ECOAT-OVEN-FLASH CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-FLASH/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "OVEN_FLASH_Setpoint",
+      "name": "Oven FLASH Setpoint",
+      "description": "MOCK-ECOAT-OVEN-FLASH Setpoint (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 110
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-FLASH/Setpoint",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "OVEN_FLASH_Temperature",
+      "name": "Oven FLASH Temperature",
+      "description": "MOCK-ECOAT-OVEN-FLASH Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 109.62219248380381
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-FLASH/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "OVEN_FLASH_BurnerOn",
+      "name": "Oven FLASH BurnerOn",
+      "description": "MOCK-ECOAT-OVEN-FLASH BurnerOn (Alarm)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-FLASH/BurnerOn",
+        "signalType": "Alarm"
+      }
+    },
+    {
+      "id": "OVEN_FLASH_FanSpeedPct",
+      "name": "Oven FLASH FanSpeedPct",
+      "description": "MOCK-ECOAT-OVEN-FLASH FanSpeedPct (Speed)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 60.67704105705913
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-FLASH/FanSpeedPct",
+        "signalType": "Speed"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OVEN_BAKE1_State",
+      "name": "Oven BAKE-1 State",
+      "description": "MOCK-ECOAT-OVEN-BAKE-1 State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-1/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "OVEN_BAKE1_Occupied",
+      "name": "Oven BAKE-1 Occupied",
+      "description": "MOCK-ECOAT-OVEN-BAKE-1 Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-1/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "OVEN_BAKE1_CarrierId",
+      "name": "Oven BAKE-1 CarrierId",
+      "description": "MOCK-ECOAT-OVEN-BAKE-1 CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-1/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "OVEN_BAKE1_Setpoint",
+      "name": "Oven BAKE-1 Setpoint",
+      "description": "MOCK-ECOAT-OVEN-BAKE-1 Setpoint (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 180
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-1/Setpoint",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "OVEN_BAKE1_Temperature",
+      "name": "Oven BAKE-1 Temperature",
+      "description": "MOCK-ECOAT-OVEN-BAKE-1 Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 179.82436543849911
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-1/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 165,
+          "deadband": 1,
+          "delayS": 120,
+          "severity": 700,
+          "code": "OVEN-BAKE1-LO",
+          "text": "Bake zone 1 under temperature (cure at risk)"
+        }
+      ]
+    },
+    {
+      "id": "OVEN_BAKE1_BurnerOn",
+      "name": "Oven BAKE-1 BurnerOn",
+      "description": "MOCK-ECOAT-OVEN-BAKE-1 BurnerOn (Alarm)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-1/BurnerOn",
+        "signalType": "Alarm"
+      }
+    },
+    {
+      "id": "OVEN_BAKE1_FanSpeedPct",
+      "name": "Oven BAKE-1 FanSpeedPct",
+      "description": "MOCK-ECOAT-OVEN-BAKE-1 FanSpeedPct (Speed)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 61.28507621890573
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-1/FanSpeedPct",
+        "signalType": "Speed"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OVEN_BAKE2_State",
+      "name": "Oven BAKE-2 State",
+      "description": "MOCK-ECOAT-OVEN-BAKE-2 State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-2/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "OVEN_BAKE2_Occupied",
+      "name": "Oven BAKE-2 Occupied",
+      "description": "MOCK-ECOAT-OVEN-BAKE-2 Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-2/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "OVEN_BAKE2_CarrierId",
+      "name": "Oven BAKE-2 CarrierId",
+      "description": "MOCK-ECOAT-OVEN-BAKE-2 CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-2/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "OVEN_BAKE2_Setpoint",
+      "name": "Oven BAKE-2 Setpoint",
+      "description": "MOCK-ECOAT-OVEN-BAKE-2 Setpoint (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 180
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-2/Setpoint",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "OVEN_BAKE2_Temperature",
+      "name": "Oven BAKE-2 Temperature",
+      "description": "MOCK-ECOAT-OVEN-BAKE-2 Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 179.80215381305757
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-2/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      },
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 165,
+          "deadband": 1,
+          "delayS": 120,
+          "severity": 700,
+          "code": "OVEN-BAKE2-LO",
+          "text": "Bake zone 2 under temperature (cure at risk)"
+        }
+      ]
+    },
+    {
+      "id": "OVEN_BAKE2_BurnerOn",
+      "name": "Oven BAKE-2 BurnerOn",
+      "description": "MOCK-ECOAT-OVEN-BAKE-2 BurnerOn (Alarm)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-2/BurnerOn",
+        "signalType": "Alarm"
+      }
+    },
+    {
+      "id": "OVEN_BAKE2_FanSpeedPct",
+      "name": "Oven BAKE-2 FanSpeedPct",
+      "description": "MOCK-ECOAT-OVEN-BAKE-2 FanSpeedPct (Speed)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 61.01680303294728
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-BAKE-2/FanSpeedPct",
+        "signalType": "Speed"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OVEN_COOL_State",
+      "name": "Oven COOL State",
+      "description": "MOCK-ECOAT-OVEN-COOL State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-COOL/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "OVEN_COOL_Occupied",
+      "name": "Oven COOL Occupied",
+      "description": "MOCK-ECOAT-OVEN-COOL Occupied (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-COOL/Occupied",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "OVEN_COOL_CarrierId",
+      "name": "Oven COOL CarrierId",
+      "description": "MOCK-ECOAT-OVEN-COOL CarrierId (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-COOL/CarrierId",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "OVEN_COOL_Setpoint",
+      "name": "Oven COOL Setpoint",
+      "description": "MOCK-ECOAT-OVEN-COOL Setpoint (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 35
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-COOL/Setpoint",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "OVEN_COOL_Temperature",
+      "name": "Oven COOL Temperature",
+      "description": "MOCK-ECOAT-OVEN-COOL Temperature (Measurement)",
+      "dataType": "float64",
+      "unit": "degC",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 34.892340486966894
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-COOL/Temperature",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0,
+        "max": 220
+      }
+    },
+    {
+      "id": "OVEN_COOL_BurnerOn",
+      "name": "Oven COOL BurnerOn",
+      "description": "MOCK-ECOAT-OVEN-COOL BurnerOn (Alarm)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-COOL/BurnerOn",
+        "signalType": "Alarm"
+      }
+    },
+    {
+      "id": "OVEN_COOL_FanSpeedPct",
+      "name": "Oven COOL FanSpeedPct",
+      "description": "MOCK-ECOAT-OVEN-COOL FanSpeedPct (Speed)",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 78.63338271373306
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/MOCK-ECOAT-OVEN-COOL/FanSpeedPct",
+        "signalType": "Speed"
+      },
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OVEN_State",
+      "name": "Cure oven State",
+      "description": "MOCK-ECOAT-OVEN State (State)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "Idle"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/State",
+        "signalType": "State"
+      }
+    },
+    {
+      "id": "OVEN_ConveyorSpeed",
+      "name": "Cure oven ConveyorSpeed",
+      "description": "MOCK-ECOAT-OVEN ConveyorSpeed (Speed)",
+      "dataType": "float64",
+      "unit": "m/min",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 2.991059631631961
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/ConveyorSpeed",
+        "signalType": "Speed"
+      },
+      "range": {
+        "min": 0,
+        "max": 8
+      }
+    },
+    {
+      "id": "OVEN_CarriersInOven",
+      "name": "Cure oven CarriersInOven",
+      "description": "MOCK-ECOAT-OVEN CarriersInOven (Measurement)",
+      "dataType": "int32",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/MOCK-ECOAT-OVEN/CarriersInOven",
+        "signalType": "Measurement"
+      }
+    },
+    {
+      "id": "SimSpeed",
+      "name": "Simulation SimSpeed",
+      "description": "Simulation control SimSpeed (Measurement)",
+      "dataType": "float64",
+      "unit": "x",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 1
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/Sim/SimSpeed",
+        "signalType": "Measurement"
+      },
+      "range": {
+        "min": 0.1,
+        "max": 600
+      }
+    },
+    {
+      "id": "ScenarioFilmLow",
+      "name": "Simulation ScenarioFilmLow",
+      "description": "Simulation control ScenarioFilmLow (Text)",
+      "dataType": "bool",
+      "unit": "",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/Sim/ScenarioFilmLow",
+        "signalType": "Text"
+      }
+    },
+    {
+      "id": "SimClock",
+      "name": "Simulation SimClock",
+      "description": "Simulation control SimClock (Text)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "2026-11-11T11:00:00.000Z"
+      },
+      "address": {
+        "path": "ENT-ACME/SITE-DETROIT/AREA-COATING/MOCK-LN-ECOAT/Sim/SimClock",
+        "signalType": "Text"
+      }
+    }
+  ],
+  "alarms": [],
+  "scenarios": [
+    {
+      "id": "paint-drum-b",
+      "name": "Paint drum B (low film)",
+      "description": "A low-solids paint drum goes on the e-coat tank for two simulated hours: bath solids fall about 1.4 points (solids-low alarm) and film build tops out near 17 um instead of 21 um, so frames coated in that window come out under spec.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "ScenarioFilmLow",
+          "value": true
+        },
+        {
+          "atS": 7200,
+          "action": "write",
+          "tag": "ScenarioFilmLow",
+          "value": false
+        }
+      ]
+    },
+    {
+      "id": "gateway-comm-loss",
+      "name": "Communication loss (5 min)",
+      "description": "The OPC UA endpoint stops answering for five minutes: client connections drop and reconnect attempts fail, then it recovers. For store-and-forward and stale-data drills.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "commLoss",
+            "durationS": 300
+          }
+        }
+      ]
+    },
+    {
+      "id": "oven-bake1-sensor-stuck",
+      "name": "Bake 1 thermocouple stuck",
+      "description": "The bake zone 1 temperature freezes for 30 simulated minutes while the oven keeps running.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "OVEN_BAKE1_Temperature",
+            "type": "stuck",
+            "durationS": 1800
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": [],
+  "settings": {
+    "security": "none",
+    "allowAnonymous": true,
+    "username": "",
+    "password": "",
+    "alternateHostnames": ""
+  }
+}

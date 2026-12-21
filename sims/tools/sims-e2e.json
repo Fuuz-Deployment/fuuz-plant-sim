@@ -2,20 +2,20 @@
   "$comment": "The simulators tools/sims-e2e.mjs installs, tests and uninstalls. app: a simulator in sims/apps/<id> of this checkout (source: where its code came from); repo: Fuuz-Deployment/<repo> for one still in its own repo; ref: the branch to test (git: origin/<ref> of <root>/<repo>; github: the branch's tarball). Devices come from the simulator's Fuuz package (the repo root's '<fuuz.package>@<fuuz.packageVersion>.fuuz', else this repo's install/packages copy). calls: HTTP requests a device's flows build in JSONata (not literal in a flow node), as the flows send them. extra: what Fuuz is documented to call where no package names a device. In strings, ${NAME} is the simulator's sim.json env value. startTimeoutSec: how long health may take (default 120).",
   "sims": [
     { "app": "opcua-aerospace", "source": "factory-sim-aerospace-plant@fec8818" },
-    { "repo": "factory-sim-ai-data-center", "ref": "wt/pkg-lineage" },
+    { "app": "ai-datacenter", "source": "factory-sim-ai-data-center@5764482" },
     {
-      "repo": "factory-sim-amr-fleet", "ref": "wt/pkg-lineage",
+      "app": "mqtt-amr-fleet", "source": "factory-sim-amr-fleet@2d119df",
       "calls": { "simsAmrFleetRest": [{ "method": "GET", "path": "/api/v1/mission-options", "expect": "json" }] }
     },
     { "app": "mqtt-auto-plant", "source": "factory-sim-auto-assembly-plant@e4c30d0" },
     { "app": "bms-building", "source": "factory-sim-building-management@f858153" },
     { "app": "coil-line", "source": "factory-sim-coil-line@db62f4e" },
     { "app": "modbus-distillery", "source": "factory-sim-distillery@5b8b976" },
-    { "repo": "factory-sim-e-coat-line", "ref": "wt/pkg-lineage" },
+    { "app": "ecoat-line", "source": "factory-sim-e-coat-line@b20750d" },
     { "app": "modbus-energy", "source": "factory-sim-energy-meters-drive@b8ecda4" },
     { "app": "modbus-fanuc-robot", "source": "factory-sim-fanuc-robot-modbus-tcp@7e20e46" },
     { "app": "i3x-packaging", "source": "factory-sim-i3x-packaging-line@90cae36" },
-    { "repo": "factory-sim-mqtt-factory", "ref": "wt/pkg-lineage" },
+    { "app": "mqtt-factory", "source": "factory-sim-mqtt-factory@089940a" },
     { "repo": "factory-sim-mtconnect-cncs", "ref": "wt/pkg-lineage" },
     { "repo": "factory-sim-omron-flow-wrapper", "ref": "wt/pkg-lineage" },
     { "repo": "factory-sim-opc-ua-food-plant", "ref": "wt/pkg-lineage" },
@@ -28,7 +28,7 @@
     { "app": "enip-logix", "source": "factory-sim-controllogix-ethernet-ip@e266c24" },
     { "app": "enip-cheese", "source": "factory-sim-cheese-plant@bd1b462" },
     {
-      "repo": "factory-sim-historian", "ref": "wt/no-docker-docs", "startTimeoutSec": 900,
+      "app": "historian", "source": "factory-sim-historian@e25b64c", "startTimeoutSec": 900,
       "calls": {
         "simsHistorian": [
           { "method": "GET", "path": "/api/v3/query_sql?db=historian_catalog&format=json&q=SELECT%20site%2C%20asset%2C%20tag%2C%20unit%20FROM%20tags%20ORDER%20BY%20site%2C%20tag%20LIMIT%2020", "expect": "rows" },

@@ -13,7 +13,8 @@ the computer (198.18.0.31, .32 and .92, port 44818: [install/README.md](install/
 | `gateway/` | the shared Fuuz device gateway and its console (Docker) |
 | `broker/` | the shared plant-floor MQTT broker (Docker) |
 | `fuuz/` | the Fuuz packages: native dashboards, gateway drivers, the Plant Sim Labels app ([fuuz/README.md](fuuz/README.md)) |
-| `apps/<sim>/fuuz`, `fuuz-edge` | Fuuz packages that go with one simulator (SAP ECC, S/4HANA, historian, …), with their tests in `apps/<sim>/test` |
+| `apps/<sim>/fuuz` | Fuuz packages that go with one simulator (SAP ECC, S/4HANA, …), with their tests in `apps/<sim>/test` |
+| `fuuz/historian` (`edge/`) | the historian's Fuuz packages (InfluxDB flows; edge data reduction), with their tests in `fuuz/historian/test`; they run against `apps/historian` |
 | `conformance/` | the simulators checked against the protocol specs, official schemas and test kits |
 | `sources.json` | each simulator's repo and the release this repo builds and tests against |
 | `tools/` | fetch-sims.mjs and sims-e2e.mjs (below), the Fuuz wiring scripts |

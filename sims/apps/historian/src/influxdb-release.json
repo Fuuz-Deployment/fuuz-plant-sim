@@ -1,0 +1,24 @@
+{
+  "$comment": "The InfluxDB 3 Core release src/influxdb-server.ts downloads, per host (process.platform-process.arch), with the SHA-256 of each archive. The checksums are InfluxData's published .sha256 files (the same URL plus .sha256), checked against the downloaded archives on 2026-12-19. InfluxDB 3 Core is MIT OR Apache-2.0. InfluxData publishes no macOS Intel or Windows ARM build of InfluxDB 3 Core: there, set HISTORIAN_INFLUXDB to an influxdb3 program or HISTORIAN_URL to a running InfluxDB 3.",
+  "product": "InfluxDB 3 Core",
+  "version": "3.12.4",
+  "license": "MIT OR Apache-2.0",
+  "builds": {
+    "win32-x64": {
+      "url": "https://dl.influxdata.com/influxdb/releases/influxdb3-core-3.12.4-windows_amd64.zip",
+      "sha256": "ca13539592b8092502d10e1d84bfd3efc8bd30b02add4861e14662a2cfd4d5dd"
+    },
+    "linux-x64": {
+      "url": "https://dl.influxdata.com/influxdb/releases/influxdb3-core-3.12.4_linux_amd64.tar.gz",
+      "sha256": "f5462c7abf696e90713de1d0ba8523ee3e56ee7941e36e52aad28367d13febab"
+    },
+    "linux-arm64": {
+      "url": "https://dl.influxdata.com/influxdb/releases/influxdb3-core-3.12.4_linux_arm64.tar.gz",
+      "sha256": "3d43aeca9056961abad41720fb39d04b61f99605039da0694d0e81b230e42581"
+    },
+    "darwin-arm64": {
+      "url": "https://dl.influxdata.com/influxdb/releases/influxdb3-core-3.12.4_darwin_arm64.tar.gz",
+      "sha256": "375962ae864eafbabbcad7ecdcfd6a865a6da49b39070c9b493761772cb07812"
+    }
+  }
+}

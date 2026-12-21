@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "mqtt-amr-fleet",
+  "title": "AMR fleet (VDA 5050 over MQTT)",
+  "ui": 7053,
+  "ports": [
+    7053,
+    8053
+  ],
+  "short": "AMRFleet",
+  "needs": [
+    "broker"
+  ],
+  "bundles": [],
+  "env": {
+    "PRESET": "acme-columbus-dc",
+    "BROKER_URL": "mqtt://localhost:1883",
+    "REST_PORT": "8053"
+  },
+  "fuuz": {
+    "package": "Plant Sim AMR Fleet",
+    "packageVersion": "1.2.6",
+    "dashboardRoute": "/simsAmr/plantSimAmrFleetDashboard",
+    "devices": [
+      "simsAmrFleetMqtt",
+      "simsAmrFleetRest"
+    ]
+  }
+}

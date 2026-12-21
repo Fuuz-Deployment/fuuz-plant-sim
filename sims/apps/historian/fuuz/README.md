@@ -1,61 +1,19 @@
-# Fuuz package: plant historian over the InfluxDB 3 HTTP API
+# The Fuuz package's flows (InfluxDB)
 
-System flows that read history from the plant historian (factory-sim-historian, InfluxDB 3 Core) and write values
-into it, with one **HTTP Client** device on the gateway. They are the flows of **Plant Sim Historian 0.2.0**
-(Fuuz-Deployment/factory-pkg-historian; `sims/install/packages/Plant Sim Historian@0.2.0.fuuz`). Up to 0.1.0 the
-historian was QuestDB and the device logged on with Basic auth; 0.2.0 has neither.
+The historian's Fuuz package, **Plant Sim Historian**, lives in its own repo,
+[Fuuz-Deployment/factory-pkg-historian](https://github.com/Fuuz-Deployment/factory-pkg-historian) (Part 2 on the
+marketplace), and a copy of the same `.fuuz` file sits at this repo's root so the fuuz-sim app can offer it. This folder
+holds its InfluxDB flows as source, and the script that writes them into the package:
 
-| File | |
-|---|---|
-| [flows.mjs](flows.mjs) | the flows' JSONata and the device configuration: a copy of factory-sim-historian's `fuuz/flows.mjs`. Change them there, then copy the file here |
-| [config.json](config.json) | tenant, gateway, module, device `baseUrl`, package id and version |
-| [build.mjs](build.mjs) | the device and the flows; `node build.mjs` writes `dist/fuuz-historian.json` |
-| [package.mjs](package.mjs) | Package Builder definition; `node package.mjs` writes `dist/package-definition.json` (`--emit <dir>` adds GraphQL for the API Explorer) |
+- [flows.mjs](flows.mjs): the HTTP Client device's configuration and the "call" transform of each System flow
+  (`simsHistorianTags`, `History`, `Latest`, `Events`, `Query`, `Write`), in JSONata, for the InfluxDB 3 HTTP API.
+- [influx-package.mjs](influx-package.mjs): edits those records inside a `.fuuz` and repacks it, nothing else.
 
-## Device
+Make a new package version (on the computer that has the SDK checked out):
 
-`simsHistorian`, driver `HTTPClient`, bound to `sims-gateway`. Configuration:
-
-| Setting | Value |
-|---|---|
-| `baseUrl` | `http://host.docker.internal:9124` (the historian's InfluxDB on this computer, as the gateway in Docker reaches it; from a gateway on another computer, `http://<this computer>:9124`) |
-| `headers` | `Accept: application/json`. No `Authorization`: the historian's InfluxDB runs without a logon (sim only). For an InfluxDB 3 with a logon add `Authorization: Bearer <token>` |
-
-## Flows
-
-Every flow is `request -> try { call } catch { fail } -> response` and answers `{ data: … }`, in the same shapes as
-0.1.0. Reads go to `GET /api/v3/query_sql` (SQL on database `historian`, the tag catalog in `historian_catalog`),
-writes to `POST /api/v3/write_lp` (line protocol). An InfluxDB error is `{ ok: false, status, error: { message, … } }`;
-the historian not reachable goes down the catch path as `{ ok: false, error }`. Times are ISO 8601, epoch
-milliseconds, or relative to now: `"-8h"`, `"-30m"`, `"-7d"`.
-
-| Flow | Input | Answer |
-|---|---|---|
-| `simsHistorianTags` | `{ site?, asset?, search? }` | `{ ok, count, tags: [ … ] }` |
-| `simsHistorianHistory` | `{ tag, site?, from?, to?, interval?, fill?, source?, limit? }` | `{ ok, tag, from, to, interval, unit, count, points }` |
-| `simsHistorianLatest` | `{ site?, asset?, tags? }` | `{ ok, count, values }` |
-| `simsHistorianEvents` | `{ site?, asset?, tag?, kind?, state?, from?, to?, limit? }` | `{ ok, from, to, count, events }` (newest first) |
-| `simsHistorianQuery` | `{ query, limit? }` (read-only SQL, one statement) | `{ ok, count, rows }` |
-| `simsHistorianWrite` | `{ site, tag, value, … }` or `{ site?, values: [ … ] }` | `{ ok, written, rows }` |
-
-Each flow's own description (in `flows.mjs`) gives the details.
-
-### Examples
-
-```json
-{ "tag": "FV2.Temperature", "site": "BARDSTOWN", "from": "-7d", "interval": "1h" }
-{ "site": "DETROIT", "asset": ["HTST01", "HOM01"] }
-{ "kind": "alarm", "state": "ACTIVE", "from": "-24h" }
-{ "query": "SELECT tag, avg(value), max(value) FROM tag_history WHERE site = 'SPARTANBURG' AND time >= '2026-11-30T00:00:00Z' AND time < '2026-12-01T00:00:00Z' GROUP BY tag" }
-{ "site": "BARDSTOWN", "values": [ { "tag": "FV1.Temperature", "value": 31.4, "unit": "degC" }, { "tag": "BeerWell.Level", "value": 62.5, "unit": "%" } ] }
+```
+node fuuz/influx-package.mjs --in "Plant Sim Historian@0.1.0.fuuz" --out <tmp> --sdk <factory-sim-sdk>/sdk/tools/package-retarget.mjs
+node <factory-sim-sdk>/sdk/tools/package-retarget.mjs --in "<tmp>/Plant Sim Historian@0.1.0.fuuz" --version 0.2.0 --map 172.30.0.124:9000=host.docker.internal:9124 --out .
 ```
 
-## Tests
-
-`test/fuuz.test.mjs` (in `npm test` of the app) checks the records, that every transform is valid JSONata that calls
-only the InfluxDB 3 API, and the catch path. Running every flow against a real InfluxDB 3 Core is
-factory-sim-historian's `npm run test:e2e` (`test/influxdb.e2e.test.mjs`): the historian this repo pins in
-`sources.json` (v1.0.1) is still the QuestDB one, so these tests have no InfluxDB to run against.
-
-The edge data reduction package ([../fuuz-edge](../fuuz-edge)) still reads QuestDB's `tag_raw` table; it is not
-ported to InfluxDB yet.
+`npm run test:e2e` runs every flow against a real InfluxDB 3 Core (test/flows.mjs).

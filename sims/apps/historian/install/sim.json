@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "historian",
+  "title": "Plant historian (InfluxDB)",
+  "ui": 7124,
+  "ports": [
+    7124,
+    9124,
+    7127
+  ],
+  "short": "Historian",
+  "needs": [],
+  "bundles": [
+    "bootcamp-301",
+    "process"
+  ],
+  "health": "/api/health",
+  "open": "/",
+  "env": {
+    "HISTORIAN_DB_PORT": "9124",
+    "HF_STATUS_PORT": "7127",
+    "HISTORY_DAYS": "28",
+    "HISTORY_TTL_HOURS": "24",
+    "LIVE": "1",
+    "SEED": "20261203",
+    "HF_ASSETS": "8",
+    "HF_RATE_HZ": "10",
+    "HF_TTL_HOURS": "4",
+    "HF_BACKFILL_MINUTES": "15"
+  },
+  "fuuz": {
+    "package": "Plant Sim Historian",
+    "packageVersion": "0.2.0",
+    "devices": [
+      "simsHistorian"
+    ]
+  }
+}
