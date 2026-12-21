@@ -110,6 +110,7 @@ iptables -w -A PSIM_WAN -d 172.16.0.0/12  -j RETURN      # RFC1918 (Docker netwo
 iptables -w -A PSIM_WAN -d 192.168.0.0/16 -j RETURN      # RFC1918
 iptables -w -A PSIM_WAN -d 100.64.0.0/10  -j RETURN      # CGNAT / Tailscale
 iptables -w -A PSIM_WAN -d 169.254.0.0/16 -j RETURN      # link-local
+iptables -w -A PSIM_WAN -d 198.18.0.0/15  -j RETURN      # RFC2544 (the EtherNet/IP PLC simulators)
 iptables -w -A PSIM_WAN -m conntrack --ctstate ESTABLISHED,RELATED --ctdir REPLY -j RETURN   # replies to inbound (UI)
 iptables -w -A PSIM_WAN -j DROP                          # reject mode: -p tcp REJECT tcp-reset, then REJECT icmp-admin-prohibited
 iptables -w -C OUTPUT -j PSIM_WAN 2>/dev/null || iptables -w -I OUTPUT 1 -j PSIM_WAN

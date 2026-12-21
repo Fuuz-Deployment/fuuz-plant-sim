@@ -11,7 +11,7 @@ const quiet = { log() {}, warn() {}, error() {} };
 const bins = { 4: 'iptables', 6: 'ip6tables' };
 
 test('rule set: the allow list from PLAN §9, then drop or reject', () => {
-  assert.deepEqual(ALLOW_V4.map(a => a[0]), ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '169.254.0.0/16']);
+  assert.deepEqual(ALLOW_V4.map(a => a[0]), ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '100.64.0.0/10', '169.254.0.0/16', '198.18.0.0/15']);
   assert.deepEqual(ALLOW_V6.map(a => a[0]), ['::1/128', 'fc00::/7', 'fe80::/10', 'ff02::/16']);
   const d4 = chainRules(4, 'drop');
   assert.deepEqual(d4[0].slice(0, 6), ['-A', CHAIN, '-o', 'lo', '-j', 'RETURN']);
@@ -84,6 +84,8 @@ test('semantics while down (drop): the cloud dies, plant-sim / questdb / DNS / U
   assert.equal(v4('10.1.2.3'), 'ACCEPT');
   assert.equal(v4('100.101.102.103'), 'ACCEPT', 'CGNAT / tailnet');
   assert.equal(v4('169.254.169.254'), 'ACCEPT');
+  for (const plc of ['198.18.0.31', '198.18.0.32', '198.18.0.92']) { assert.equal(v4(plc), 'ACCEPT', plc); } // EtherNet/IP PLCs
+  assert.equal(v4('198.20.0.1'), 'DROP');
   assert.equal(v4('203.0.113.50', { ctstate: 'ESTABLISHED', ctdir: 'REPLY' }), 'ACCEPT', 'reply to a browser that opened the UI');
   assert.equal(v6('2606:4700::6810:84e5'), 'DROP');
   assert.equal(v6('fd00:abcd::5'), 'ACCEPT');
