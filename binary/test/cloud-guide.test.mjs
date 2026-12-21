@@ -336,3 +336,9 @@ test('steps: exposed but not running asks to start it, with a Start button; runn
   g = cloudSteps(d, { now: NOW });
   assert.equal(g.steps[1].state, 'y', 'no run state (an older page): as before');
 });
+
+test('explainTest: Kojo\'s own 404 for a route it does not forward', () => {
+  const r = explainTest({ status: 404, body: '{"error":"GET api/current is not an allowed route on mtconnect-cnc (route not allowed)"}' });
+  assert.equal(r.verdict, 'route');
+  assert.equal(explainTest({ status: 404, body: 'Not Found' }).verdict, 'notfound');
+});

@@ -367,7 +367,10 @@ simulator's page (opens `#/cloud/start?sim=<id>` with that simulator picked), a 
 Reading the answers (the test explains them, and Help › Cloud connector lists them):
 - **200**: it works.
 - **401**: Kojo refused the key (wrong, malformed, revoked, expired, not scoped to the simulator); the request log
-  says which, as it does for "simulator not exposed" and "query parameter not allowed".
+  says which, as it does for "simulator not exposed".
+- **404 "... is not an allowed route"**: the key works, but the path is not one Kojo forwards (often the
+  connection's base URL is another face's, such as `api/` instead of the MTConnect machine). The answer lists the
+  base URLs that work.
 - **403 "Just a moment..."**: Cloudflare bot protection. With **Bot Fight Mode** on in the tunnel's zone, Fuuz's
   calls (from AWS, user agent axios) get a challenge page and never reach Kojo. Turn it off (Security › Bots).
   With the future Fuuz tunnel service, Fuuz runs the zone.
@@ -402,8 +405,10 @@ Reading the answers (the test explains them, and Help › Cloud connector lists 
   once. The table shows created, expiry, last use and request count.
 - **Every request** is checked: `Authorization: Bearer <key>`, a constant-time compare of its hash with every
   stored hash (no early exit, malformed keys too), not expired, revoked or retired, the simulator exposed and in
-  the key's scope, the route on the allowlist. Anything else gets `401 {"error":"unauthorized"}` and nothing more;
-  the reason goes to the request log on this computer only. Failed attempts are logged (never the key) and
+  the key's scope, the route on the allowlist. A request without a good key for that simulator gets
+  `401 {"error":"unauthorized"}` and nothing more; the reason goes to the request log on this computer only. A good
+  key on a route the allowlist does not forward gets 404, naming the route and listing the simulator's base URLs
+  (so a connection with the wrong base URL says so in Fuuz). Failed attempts are logged (never the key) and
   limited to 10 a minute per source (then 429, even for a good key); 300 requests a minute per source and 600
   per simulator; bodies up to 64 KB (413); a 15 s response timeout (504); 10 s to send the request. The source
   is the caller's address, or cloudflared's `cf-connecting-ip` with the cloudflared provider.

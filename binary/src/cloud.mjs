@@ -56,7 +56,8 @@ export function explainTest({ status = null, body = '', error = null, local = fa
   if (status === 401) { return say(false, 'key', 'Kojo refused the key (401). It is wrong, revoked, expired, or not for this simulator: the Request log says which. Copy the key again, or issue a new one.'); }
   if (status === 403 && /just a moment|challenge-platform|cf[-_]chl|enable javascript and cookies/i.test(b)) { return say(false, 'bot', 'Cloudflare bot protection answered instead of Kojo (403 "Just a moment..."). Fuuz cannot pass that challenge. In the Cloudflare dashboard for the tunnel\'s zone, turn off Bot Fight Mode (Security › Bots), or skip it for this hostname.'); }
   if (status === 403 && /you have been blocked|attention required|cloudflare ray id/i.test(b)) { return say(false, 'edge', 'A Cloudflare rule blocked the request at the edge (403 "you have been blocked"). Check the zone\'s WAF custom rules and Security › Events for this hostname.'); }
-  if (status === 403) { return say(false, 'forbidden', 'Something in front of Kojo refused the request (403). Kojo itself answers 401, never 403: check the Cloudflare zone\'s security settings for this hostname.'); }
+  if (status === 403) { return say(false, 'forbidden', 'Something in front of Kojo refused the request (403). Kojo itself answers 401 or 404, never 403: check the Cloudflare zone\'s security settings for this hostname.'); }
+  if (status === 404 && /is not an allowed route/.test(b)) { return say(false, 'route', 'The tunnel and the key work, but Kojo does not forward that path (404). Check the connection\'s base URL and the path against the list in the answer.'); }
   if (status === 404) { return say(false, 'notfound', 'Not found (404): the hostname leads to something other than Kojo\'s cloud listener. Check the tunnel\'s public hostname route in Cloudflare (it should point at http://127.0.0.1:<listener port>).'); }
   if (status === 429) { return say(false, 'limited', 'Rate limited (429): too many requests or failed attempts in the last minute. Wait a minute and test again.'); }
   if (seen && seen.status >= 500 && /^upstream|^timeout/.test(seen.reason || '')) { return say(false, 'sim', 'The tunnel and the key work, but the simulator ' + (/ECONNREFUSED/.test(seen.reason) ? 'is not running' : 'did not answer') + ' (' + seen.status + '): start it (step 2, or its page).'); }
@@ -163,7 +164,13 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
     if (!sim) { req.resume(); return deny('simulator not installed'); }
     const a = allow({ sim, method: req.method, rest: m[2], search: u.search, writeFields: exp.writes || [] });
     entry.face = a.face?.name || m[2].split('/')[0];
-    if (!a.ok) { req.resume(); return deny(a.reason); }
+    /* the key is good and scoped to this simulator: say what is wrong with the route (404), and which work */
+    if (!a.ok) {
+      req.resume();
+      log('[cloud] refused ' + src + ' ' + req.method + ' ' + entry.path + ' (' + a.reason + ')');
+      return done(404, { error: req.method + ' ' + m[2].split('?')[0].slice(0, 120) + ' is not an allowed route on ' + simId + ' (' + a.reason + ')',
+        baseUrls: describeFaces(sim).map(f => ({ face: f.name, base: '/s/' + simId + '/' + f.name + '/', example: f.example || null })) }, a.reason);
+    }
     if (a.write && v.key.access !== 'read-write') { req.resume(); return deny('key is read-only'); }
     if (!perSim.hit(simId)) { req.resume(); return done(429, { error: 'too many requests' }, 'rate limited (simulator)', { 'retry-after': String(perSim.retryAfter(simId)) }); }
     keys.touch(v.key.id);

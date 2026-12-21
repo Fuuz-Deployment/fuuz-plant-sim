@@ -260,7 +260,7 @@ async function rig(t, { limits = {}, simJson = {} } = {}) {
   return { home, up, cloud, logs, list };
 }
 
-test('listener: local provider, expose one simulator, read with the key; without, wrong, forbidden route, other sim, revoked all 401', async t => {
+test('listener: local provider, expose one simulator, read with the key; without, wrong, other sim, revoked all 401; a forbidden route 404', async t => {
   const { cloud, up, logs } = await rig(t, { limits: { failsPerSourcePerMin: 100 } });
   assert.equal(cloud.status().listener.running, false, 'nothing listens until something is exposed');
   await cloud.expose('opcua-food-plant', true);
@@ -287,13 +287,15 @@ test('listener: local provider, expose one simulator, read with the key; without
   assert.deepEqual(same(await call(port, '/s/opcua-food-plant/api/api/tags')), unauth, 'no key');
   assert.deepEqual(same(await call(port, '/s/opcua-food-plant/api/api/tags', { headers: { authorization: 'Bearer kojo_' + cloud.identity.installId + '_' + 'x'.repeat(43) } })), unauth, 'wrong key');
   assert.deepEqual(same(await call(port, '/s/opcua-food-plant/api/api/tags', { headers: { authorization: 'Basic ' + key } })), unauth, 'not a bearer');
-  assert.deepEqual(same(await call(port, '/s/opcua-food-plant/api/api/faults', { headers: auth, method: 'POST', body: '{}' })), unauth, 'fault injection');
-  assert.deepEqual(same(await call(port, '/s/opcua-food-plant/api/api/config/export', { headers: auth })), unauth);
+  /* a good key on a route the allowlist does not forward: 404, saying so and listing the base URLs that work */
+  const route = r => { assert.equal(r.status, 404); const j = JSON.parse(r.body); assert.match(j.error, /is not an allowed route on opcua-food-plant/); assert.ok(j.baseUrls.some(b => b.base === '/s/opcua-food-plant/api/')); };
+  route(await call(port, '/s/opcua-food-plant/api/api/faults', { headers: auth, method: 'POST', body: '{}' }));
+  route(await call(port, '/s/opcua-food-plant/api/api/config/export', { headers: auth }));
   assert.deepEqual(same(await call(port, '/s/opcua-mes/api/api/tags', { headers: auth })), unauth, 'in scope but not exposed');
   assert.deepEqual(same(await call(port, '/api/hub/info', { headers: auth })), unauth, 'the console API is not here');
   assert.deepEqual(same(await call(port, '/', { headers: auth })), unauth, 'nor the console');
   assert.deepEqual(same(await call(port, '/mcp', { headers: auth, method: 'POST', body: '{}' })), unauth, 'nor MCP');
-  assert.deepEqual(same(await call(port, '/s/opcua-food-plant/api/api/hub/quit', { headers: auth, method: 'POST' })), unauth);
+  route(await call(port, '/s/opcua-food-plant/api/api/hub/quit', { headers: auth, method: 'POST' }));
   assert.equal(up.seen.filter(s => /faults|config|hub|mcp/.test(s.url)).length, 0, 'none of them reached the simulator');
 
   assert.equal(cloud.keys.get(record.id).requests, 2, 'use is counted');
@@ -320,7 +322,7 @@ test('listener: other kinds of key scope: another simulator, read-only key writi
   assert.equal((await call(port, '/s/opcua-food-plant/api/api/tags', { headers: h(ro) })).status, 401, 'not in its scope');
   assert.equal((await call(port, '/s/opcua-mes/api/api/tags', { headers: h(ro) })).status, 200);
   assert.equal((await call(port, '/s/opcua-food-plant/api/api/tags/Setpoint/write', { method: 'POST', headers: h(roFood), body: '{"value":1}' })).status, 401, 'read-only key');
-  assert.equal((await call(port, '/s/opcua-food-plant/api/api/tags/Other/write', { method: 'POST', headers: h(rw), body: '{"value":1}' })).status, 401, 'field not named');
+  assert.equal((await call(port, '/s/opcua-food-plant/api/api/tags/Other/write', { method: 'POST', headers: h(rw), body: '{"value":1}' })).status, 404, 'field not named');
   const w = await call(port, '/s/opcua-food-plant/api/api/tags/Setpoint/write', { method: 'POST', headers: h(rw), body: '{"value":1}' });
   assert.equal(w.status, 200);
   assert.equal(up.seen.at(-1).body, '{"value":1}');

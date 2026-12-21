@@ -143,7 +143,7 @@
           '<p style="margin:6px 0">' + esc(t.text) + '</p>' + (t.snippet ? '<pre class="box">' + esc(t.snippet) + '</pre>' : '') + '</div>' : '') +
         (g.fuuz ? '<div class="success"><div class="big">✓ Fuuz got through</div><p><code>' + esc(g.fuuz.method + ' ' + g.fuuz.path) + '</code> answered ' + esc(g.fuuz.status) + ' at ' + esc(new Date(g.fuuz.at).toLocaleTimeString()) + ' (from ' + esc(g.fuuz.source) + ').</p></div>'
           : t?.ok ? '<div class="checks">' + check(null, 'Waiting for the first request from Fuuz… This turns green when the <a href="#/cloud/log">Request log</a> shows Fuuz calling with this key.') + '</div>' : '') +
-        '<div class="legend"><b>Reading the answer:</b> 200 it works · 401 Kojo refused the key (the Request log says why) · 403 "Just a moment" Cloudflare bot protection (Bot Fight Mode) · 403 "blocked" a Cloudflare edge rule · no answer in 10 s the tunnel is down. <a href="#/help/cloud">More</a></div>';
+        '<div class="legend"><b>Reading the answer:</b> 200 it works · 401 Kojo refused the key (the Request log says why) · 404 "not an allowed route" the key works but the base URL or path is wrong · 403 "Just a moment" Cloudflare bot protection (Bot Fight Mode) · 403 "blocked" a Cloudflare edge rule · no answer in 10 s the tunnel is down. <a href="#/help/cloud">More</a></div>';
     }
   };
   function startTab(g) {
@@ -201,7 +201,7 @@
     }
     if (r.tab === 'log') {
       const lg = d.log || [];
-      return cardFrame(r, head, '<p class="lead">The last requests through the tunnel (keys are never logged). Refused requests got 401 with no detail; the reason is here only.</p>' +
+      return cardFrame(r, head, '<p class="lead">The last requests through the tunnel (keys are never logged). Requests without a good key got 401 with no detail; the reason is here only.</p>' +
         (lg.length ? '<table class="cloudlog"><thead><tr><th>Time</th><th>Source</th><th>Request</th><th>Simulator</th><th>Key</th><th>Status</th><th>ms</th><th>Reason</th></tr></thead><tbody>' + lg.map(e =>
           '<tr><td>' + esc(new Date(e.at).toLocaleTimeString()) + '</td><td>' + esc(e.source) + '</td><td><code>' + esc(e.method + ' ' + e.path) + '</code></td><td>' + esc(e.sim || '') + (e.face ? ' · ' + esc(e.face) : '') + '</td><td>' + esc(e.key || '') + '</td>' +
           '<td><span class="pill ' + (e.status < 400 ? 'ok' : e.status >= 500 ? 'err' : 'warn') + '">' + esc(e.status) + '</span></td><td>' + esc(e.ms) + '</td><td class="sub2">' + esc(e.reason || '') + '</td></tr>').join('') + '</tbody></table>' : '<p class="empty">No requests yet.</p>'));
@@ -234,7 +234,8 @@
     '<h3>5. Test</h3><p><b>Test through the tunnel</b> has ' + esc(APP) + ' call its own public URL with the key and shows the answer (the key is not logged or kept). Then run the flow in Fuuz: Get started turns green when the Request log shows Fuuz\'s first request with that key.</p>' +
     '<h2>Troubleshooting</h2><ul>' +
     '<li><b>200</b>: it works.</li>' +
-    '<li><b>401</b>: ' + esc(APP) + ' refused the key: wrong, malformed, revoked, expired, or not scoped to that simulator. The <a href="#/cloud/log">Request log</a> says which, as it does for "simulator not exposed" and "query parameter not allowed".</li>' +
+    '<li><b>401</b>: ' + esc(APP) + ' refused the key: wrong, malformed, revoked, expired, or not scoped to that simulator. The <a href="#/cloud/log">Request log</a> says which, as it does for "simulator not exposed".</li>' +
+    '<li><b>404 "... is not an allowed route"</b>: the key works, but ' + esc(APP) + ' does not forward that path. Often the connection\'s base URL is another face\'s (<code>api/</code> instead of the machine\'s). The answer lists the base URLs that work.</li>' +
     '<li><b>403 with "Just a moment..."</b>: Cloudflare bot protection. Fuuz calls from AWS with a non-browser client (axios), so with <b>Bot Fight Mode</b> on, Cloudflare answers with a challenge page and the call never reaches ' + esc(APP) + '. Turn it off in the zone\'s Security › Bots. (With the Fuuz tunnel service, Fuuz will run the zone.)</li>' +
     '<li><b>403 "you have been blocked"</b>: a Cloudflare rule (WAF) blocked it at the edge, often a request without an Authorization header. Check the zone\'s Security › Events.</li>' +
     '<li><b>No answer, or 530 / error 1033</b>: the tunnel is down. Check cloudflared on the Tunnel tab and <code>cloud/cloudflared.log</code> in ' + esc(APP) + '\'s data folder.</li>' +
