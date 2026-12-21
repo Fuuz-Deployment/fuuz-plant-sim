@@ -1,0 +1,28 @@
+{
+  "name": "@fuuz-sims/mtconnect-cnc",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MTConnect CNC simulator: FANUC, Haas and Mori Seiki machines as MTConnect agents (cppagent 2.8 or a Haas-style Node agent), several machines in one process.",
+  "main": "src/launch.ts",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/launch.ts",
+    "test": "node --test --test-reporter=spec --test-concurrency=1 \"test/*.test.mjs\"",
+    "make-presets": "node tools/make-presets.mjs"
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "*",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "fast-xml-parser": "5.12.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/mtconnect-cnc"
+  }
+}

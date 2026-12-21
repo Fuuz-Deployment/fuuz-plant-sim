@@ -1,0 +1,8 @@
+mtconnect-cnc bundles third-party software in its Docker image:
+
+MTConnect C++ Agent (cppagent) 2.8.0.6
+  Copyright (c) the MTConnect Institute and contributors
+  Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+  Source: https://github.com/mtconnect/cppagent   Image: docker.io/mtconnect/agent:2.8.0.6
+  Copied unmodified: /usr/bin/mtcagent and /mtconnect/data (schemas, styles; the schemas carry
+  their own LICENSE.TXT in /mtconnect/data/schemas).

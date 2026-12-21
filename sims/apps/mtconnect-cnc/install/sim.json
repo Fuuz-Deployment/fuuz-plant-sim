@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "mtconnect-cnc",
+  "title": "CNC machines (MTConnect)",
+  "ui": 7021,
+  "ports": [
+    7021,
+    5021,
+    7022,
+    5022,
+    7023,
+    5023,
+    7024,
+    5024
+  ],
+  "short": "MTConnectCNC",
+  "needs": [],
+  "bundles": [
+    "discrete",
+    "protocols"
+  ],
+  "env": {
+    "INSTANCES": "fanuc-lathe,haas-vf2,haas-st20,mori-nhx5000",
+    "AGENT_BACKEND": "node",
+    "ADVERTISE_HOST": "localhost",
+    "FANUC_LATHE_PRESET": "fanuc-0i-tf-lathe",
+    "FANUC_LATHE_PROTOCOL_PORT": "5021",
+    "HAAS_VF2_PRESET": "haas-vf2-ngc",
+    "HAAS_VF2_UI_PORT": "7022",
+    "HAAS_VF2_PROTOCOL_PORT": "5022",
+    "HAAS_ST20_PRESET": "haas-st20-ngc",
+    "HAAS_ST20_UI_PORT": "7023",
+    "HAAS_ST20_PROTOCOL_PORT": "5023",
+    "MORI_NHX5000_PRESET": "mori-nhx5000",
+    "MORI_NHX5000_UI_PORT": "7024",
+    "MORI_NHX5000_PROTOCOL_PORT": "5024"
+  },
+  "fuuz": {
+    "package": "Plant Sim MTConnect CNCs",
+    "packageVersion": "1.2.6",
+    "dashboardRoute": "/simsMtconnect/plantSimFanucLatheDashboard"
+  }
+}

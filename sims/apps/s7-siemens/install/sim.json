@@ -1,0 +1,39 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "s7-siemens",
+  "title": "Siemens S7 PLCs (S7comm + OPC UA)",
+  "ui": 7041,
+  "ports": [
+    7041,
+    102,
+    4941,
+    7042,
+    10242,
+    4942
+  ],
+  "short": "SiemensS7",
+  "needs": [],
+  "bundles": [
+    "mes-developer",
+    "protocols"
+  ],
+  "env": {
+    "INSTANCES": "s7-1516,s7-1215c",
+    "ADVERTISE_HOST": "localhost",
+    "S7_1516_PRESET": "siemens-1516-3pn",
+    "S7_1516_PROTOCOL_PORT": "102",
+    "S7_1516_OPCUA_PORT": "4941",
+    "S7_1215C_PRESET": "siemens-1215c",
+    "S7_1215C_UI_PORT": "7042",
+    "S7_1215C_PROTOCOL_PORT": "10242",
+    "S7_1215C_OPCUA_PORT": "4942"
+  },
+  "fuuz": {
+    "package": "Plant Sim Siemens S7 (OPC UA)",
+    "packageVersion": "1.1.5",
+    "dashboardRoute": "/simsS7/plantSimSiemensS7Dashboard",
+    "devices": [
+      "simsS7Opcua"
+    ]
+  }
+}

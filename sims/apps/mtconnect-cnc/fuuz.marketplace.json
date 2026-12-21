@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "factory-sim-mtconnect-cncs",
+  "name": "Factory Sim MTConnect CNCs",
+  "type": "tool",
+  "tagline": "Part 1 of 2: the CNC machines (MTConnect) simulator, running on your own computer in the fuuz-sim app (Windows, macOS, Linux). Part 2, its Fuuz package, adds the devices and dashboard.",
+  "categories": [
+    "Manufacturing"
+  ],
+  "hosting": {
+    "cloud": {
+      "supported": true,
+      "minVersion": "2026.12.0",
+      "notes": "Runs on your computer in the fuuz-sim app (Windows, macOS, Linux) and reaches this environment through the Fuuz device gateway (sims-gateway)"
+    },
+    "onprem": {
+      "supported": true,
+      "minVersion": "2026.12.0",
+      "notes": "Runs on your computer in the fuuz-sim app (Windows, macOS, Linux) and reaches this environment through the Fuuz device gateway (sims-gateway)"
+    },
+    "edge": {
+      "supported": true,
+      "minVersion": "",
+      "notes": "Runs next to the device gateway on the same computer"
+    }
+  },
+  "package": {
+    "path": "Plant Sim MTConnect CNCs@1.2.6.fuuz"
+  },
+  "dependsOn": []
+}

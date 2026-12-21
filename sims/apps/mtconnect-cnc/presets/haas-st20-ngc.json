@@ -1,0 +1,1285 @@
+{
+  "title": "Haas ST-20 (NGC)",
+  "description": "Turning center on a Haas NGC, built-in agent on port 8082, same real-probe shape as the VF (toolidlathe, machineType LATHE).",
+  "device": {
+    "name": "ST-20",
+    "description": "Haas turning center",
+    "identity": {
+      "deviceId": "dev1",
+      "uuid": "000",
+      "manufacturer": "Haas",
+      "model": "ST-20",
+      "serialNumber": "3456789",
+      "softwareVersion": "REL-100.24.000.1200",
+      "netshareHostname": "HaasCNC3456789",
+      "machineType": "LATHE",
+      "sampleInterval": 1000
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "st20-1",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Running",
+    "states": {
+      "Running": {
+        "dwellS": {
+          "min": 900,
+          "max": 2400
+        },
+        "next": {
+          "Idle": 2,
+          "FeedHold": 1,
+          "Setup": 1
+        }
+      },
+      "Idle": {
+        "dwellS": {
+          "min": 60,
+          "max": 300
+        },
+        "next": {
+          "Running": 4,
+          "Setup": 1
+        }
+      },
+      "Setup": {
+        "dwellS": {
+          "min": 300,
+          "max": 900
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "FeedHold": {
+        "dwellS": {
+          "min": 20,
+          "max": 90
+        },
+        "next": {
+          "Running": 1
+        }
+      },
+      "Alarm": {
+        "dwellS": {
+          "min": 60,
+          "max": 180
+        },
+        "next": {
+          "Idle": 1
+        }
+      }
+    }
+  },
+  "groups": [
+    {
+      "id": "motion",
+      "name": "Axes and spindle (500 ms)",
+      "updateMs": 500
+    },
+    {
+      "id": "slow",
+      "name": "Slow (5 s)",
+      "updateMs": 5000
+    }
+  ],
+  "tags": [
+    {
+      "id": "avail",
+      "name": "Availability",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "AVAILABLE"
+      },
+      "address": {
+        "component": "device",
+        "dataItemId": "avail",
+        "category": "EVENT",
+        "type": "AVAILABILITY",
+        "name": "Availability",
+        "source": "Machine Availability",
+        "role": "availability"
+      }
+    },
+    {
+      "id": "mcond",
+      "name": "MachineCondition",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NORMAL"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "mcond",
+        "category": "CONDITION",
+        "type": "SYSTEM",
+        "name": "MachineCondition",
+        "source": "Any Non Operational Condition"
+      }
+    },
+    {
+      "id": "aalarms",
+      "name": "ActiveAlarms",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "OK"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "aalarms",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "ActiveAlarms",
+        "source": "List Of All Active Alarms",
+        "role": "alarmText"
+      }
+    },
+    {
+      "id": "elog",
+      "name": "EventLog",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "steps",
+        "values": [
+          "PROGRAM START",
+          "CYCLE START",
+          "M30 PROGRAM END",
+          "DOOR OPENED",
+          "DOOR CLOSED"
+        ],
+        "dwellS": 300
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "elog",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "EventLog",
+        "source": "Last 10 Events"
+      }
+    },
+    {
+      "id": "mode",
+      "name": "Mode",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "AUTOMATIC",
+          "Idle": "AUTOMATIC",
+          "Setup": "MANUAL",
+          "FeedHold": "AUTOMATIC",
+          "Alarm": "AUTOMATIC"
+        },
+        "default": "AUTOMATIC"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "mode",
+        "category": "EVENT",
+        "type": "CONTROLLER_MODE",
+        "name": "Mode",
+        "source": "Control Mode"
+      }
+    },
+    {
+      "id": "rstat",
+      "name": "RunStatus",
+      "description": "Haas value vocabulary not captured yet (standard EXECUTION values used)",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "state",
+        "values": {
+          "Running": "ACTIVE",
+          "Idle": "READY",
+          "Setup": "READY",
+          "FeedHold": "FEED_HOLD",
+          "Alarm": "STOPPED"
+        },
+        "default": "READY"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "rstat",
+        "category": "EVENT",
+        "type": "EXECUTION",
+        "name": "RunStatus",
+        "source": "Run Status",
+        "role": "execution"
+      }
+    },
+    {
+      "id": "ncprog",
+      "name": "Program",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "O00012 SHAFT-OP10.nc"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "ncprog",
+        "category": "EVENT",
+        "type": "PROGRAM",
+        "name": "Program",
+        "source": "Active Program O-number and Filename"
+      }
+    },
+    {
+      "id": "estop",
+      "name": "EmergencyStop",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "ARMED"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "estop",
+        "category": "EVENT",
+        "type": "EMERGENCY_STOP",
+        "name": "EmergencyStop",
+        "source": "Emergency Stop",
+        "role": "estop"
+      }
+    },
+    {
+      "id": "m30c1",
+      "name": "M30Counter1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 418,
+        "ratePerS": 0.00833,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "m30c1",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "M30Counter1",
+        "source": "M30 Parts Counter #1"
+      }
+    },
+    {
+      "id": "m30c2",
+      "name": "M30Counter2",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 1418,
+        "ratePerS": 0.00833,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "m30c2",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "M30Counter2",
+        "source": "M30 Parts Counter #2"
+      }
+    },
+    {
+      "id": "lpremain",
+      "name": "LoopsRemaining",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "0"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "lpremain",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "LoopsRemaining",
+        "source": "Loops Remaining"
+      }
+    },
+    {
+      "id": "macdsp1",
+      "name": "MacroDispl1",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "0."
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "macdsp1",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "MacroDispl1",
+        "source": "Macro Display Variable #1"
+      }
+    },
+    {
+      "id": "macdsp2",
+      "name": "MacroDispl2",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "0."
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "macdsp2",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "MacroDispl2",
+        "source": "Macro Display Variable #2"
+      }
+    },
+    {
+      "id": "tcycle",
+      "name": "ThisCycle",
+      "description": "",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? floor(t) % 120 : tcycle"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "tcycle",
+        "category": "SAMPLE",
+        "type": "ACCUMULATED_TIME",
+        "name": "ThisCycle",
+        "units": "SECOND",
+        "source": "This Cycle Time"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "lcycle",
+      "name": "LastCycle",
+      "description": "",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": 118
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "lcycle",
+        "category": "SAMPLE",
+        "type": "ACCUMULATED_TIME",
+        "name": "LastCycle",
+        "units": "SECOND",
+        "source": "Last Cycle Time"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "cyremtim",
+      "name": "CycleRemainingTime",
+      "description": "",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 120 - floor(t) % 120 : cyremtim"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "cyremtim",
+        "category": "SAMPLE",
+        "type": "ACCUMULATED_TIME",
+        "name": "CycleRemainingTime",
+        "units": "SECOND",
+        "source": "Cycle Remaining Time"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "machineruntime",
+      "name": "MachineRunTime",
+      "description": "",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 8100000,
+        "ratePerS": 1
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "machineruntime",
+        "category": "SAMPLE",
+        "type": "ACCUMULATED_TIME",
+        "name": "MachineRunTime",
+        "units": "SECOND",
+        "source": "Total Machine Run Time (id from field reports; type unconfirmed)"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "spindletime",
+      "name": "SpindleTime",
+      "description": "",
+      "dataType": "float64",
+      "unit": "s",
+      "writable": false,
+      "generator": {
+        "type": "counter",
+        "start": 5400000,
+        "ratePerS": 1,
+        "when": "state == 'Running'"
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "spindletime",
+        "category": "SAMPLE",
+        "type": "ACCUMULATED_TIME",
+        "name": "SpindleTime",
+        "units": "SECOND",
+        "source": "Total Spindle Run Time (id from field reports; type unconfirmed)"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "fdovrd",
+      "name": "FeedrateOverride",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "fdovrd",
+        "category": "SAMPLE",
+        "type": "PATH_FEEDRATE",
+        "name": "FeedrateOverride",
+        "subType": "OVERRIDE",
+        "units": "PERCENT",
+        "source": "Feedrate Override"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "rovrd",
+      "name": "RapidOverride",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "component": "cont1",
+        "dataItemId": "rovrd",
+        "category": "SAMPLE",
+        "type": "AXIS_FEEDRATE",
+        "name": "RapidOverride",
+        "subType": "OVERRIDE",
+        "units": "PERCENT",
+        "source": "Rapid Override"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "mfdrate",
+      "name": "MaxFeedrate",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "400."
+      },
+      "address": {
+        "component": "cc1",
+        "dataItemId": "mfdrate",
+        "category": "EVENT",
+        "type": "PATH_FEEDRATE",
+        "name": "MaxFeedrate",
+        "units": "MILLIMETER/SECOND",
+        "source": "Maximum Feedrate"
+      }
+    },
+    {
+      "id": "smooth",
+      "name": "Smoothness",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "DEFAULT"
+      },
+      "address": {
+        "component": "cc1",
+        "dataItemId": "smooth",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "Smoothness",
+        "source": "Machining Smoothness (Setting 191)"
+      }
+    },
+    {
+      "id": "xyzabc",
+      "name": "XYZABC",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "X Z"
+      },
+      "address": {
+        "component": "lr1",
+        "dataItemId": "xyzabc",
+        "category": "EVENT",
+        "type": "ACTIVE_AXES",
+        "name": "XYZABC",
+        "source": "Axes Present"
+      }
+    },
+    {
+      "id": "sspeed",
+      "name": "SpindleSpeed",
+      "description": "",
+      "dataType": "float64",
+      "unit": "rpm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? 1800 * ssovrd / 100 + gauss(0, 3.6) : 0"
+      },
+      "address": {
+        "component": "spdl1",
+        "dataItemId": "sspeed",
+        "category": "SAMPLE",
+        "type": "SPINDLE_SPEED",
+        "name": "SpindleSpeed",
+        "subType": "ACTUAL",
+        "units": "REVOLUTION/MINUTE",
+        "source": "Spindle Speed"
+      },
+      "decimals": 0,
+      "group": "motion"
+    },
+    {
+      "id": "ssovrd",
+      "name": "SpindleSpeedOverride",
+      "description": "",
+      "dataType": "float64",
+      "unit": "%",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 100
+      },
+      "address": {
+        "component": "spdl1",
+        "dataItemId": "ssovrd",
+        "category": "SAMPLE",
+        "type": "SPINDLE_SPEED",
+        "name": "SpindleSpeedOverride",
+        "subType": "OVERRIDE",
+        "units": "PERCENT",
+        "source": "Spindle Speed Override"
+      },
+      "decimals": 0
+    },
+    {
+      "id": "xyzact",
+      "name": "XYZActual",
+      "description": "",
+      "dataType": "float64",
+      "unit": "mm",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "state == 'Running' ? (index == 0 ? 30 + 20 * sin(t / 7) : (index == 2 ? -80 + 70 * sin(t / 11) : 0)) : 0"
+      },
+      "address": {
+        "component": "pp1",
+        "dataItemId": "xyzact",
+        "category": "SAMPLE",
+        "type": "PATH_POSITION",
+        "name": "XYZActual",
+        "subType": "ACTUAL",
+        "units": "MILLIMETER_3D",
+        "source": "XYZ Actual Position"
+      },
+      "decimals": 4,
+      "arrayLength": 3,
+      "group": "motion"
+    },
+    {
+      "id": "toolidlathe",
+      "name": "ToolNumberLathe",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "steps",
+        "values": [
+          "T0101",
+          "T0303",
+          "T0505",
+          "T0707"
+        ],
+        "dwellS": 40
+      },
+      "address": {
+        "component": "ti1",
+        "dataItemId": "toolidlathe",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "ToolNumberLathe",
+        "source": "Active Tool Number (lathe)"
+      }
+    },
+    {
+      "id": "pockets",
+      "name": "Pockets",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "12"
+      },
+      "address": {
+        "component": "ti1",
+        "dataItemId": "pockets",
+        "category": "EVENT",
+        "type": "STATION",
+        "name": "Pockets",
+        "source": "Number of Tool Pockets"
+      }
+    },
+    {
+      "id": "gcodes",
+      "name": "Gcodes",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "G00 G18 G40 G54 G80 G97 G99"
+      },
+      "address": {
+        "component": "ac1",
+        "dataItemId": "gcodes",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "Gcodes",
+        "source": "Active G-codes"
+      }
+    },
+    {
+      "id": "addresscodes",
+      "name": "AddressCodes",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "F0.25 S1800 T0101"
+      },
+      "address": {
+        "component": "ac1",
+        "dataItemId": "addresscodes",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "AddressCodes",
+        "source": "Active Address Codes"
+      }
+    },
+    {
+      "id": "dhmtcodes",
+      "name": "DHMTCodes",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "M03 M08"
+      },
+      "address": {
+        "component": "ac1",
+        "dataItemId": "dhmtcodes",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "DHMTCodes",
+        "source": "Active D H M T Codes"
+      }
+    },
+    {
+      "id": "g54",
+      "name": "G54",
+      "description": "",
+      "dataType": "float64",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": [
+          0,
+          0,
+          -312.5
+        ]
+      },
+      "address": {
+        "component": "go1",
+        "dataItemId": "g54",
+        "category": "EVENT",
+        "type": "WORK_OFFSET",
+        "name": "G54",
+        "units": "MILLIMETER",
+        "source": "G54 Work Offset"
+      },
+      "decimals": 4,
+      "arrayLength": 3
+    },
+    {
+      "id": "g55",
+      "name": "G55",
+      "description": "",
+      "dataType": "float64",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": [
+          0,
+          0,
+          0
+        ]
+      },
+      "address": {
+        "component": "go1",
+        "dataItemId": "g55",
+        "category": "EVENT",
+        "type": "WORK_OFFSET",
+        "name": "G55",
+        "units": "MILLIMETER",
+        "source": "G55 Work Offset"
+      },
+      "decimals": 4,
+      "arrayLength": 3
+    },
+    {
+      "id": "g56",
+      "name": "G56",
+      "description": "",
+      "dataType": "float64",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": [
+          0,
+          0,
+          0
+        ]
+      },
+      "address": {
+        "component": "go1",
+        "dataItemId": "g56",
+        "category": "EVENT",
+        "type": "WORK_OFFSET",
+        "name": "G56",
+        "units": "MILLIMETER",
+        "source": "G56 Work Offset"
+      },
+      "decimals": 4,
+      "arrayLength": 3
+    },
+    {
+      "id": "g57",
+      "name": "G57",
+      "description": "",
+      "dataType": "float64",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": [
+          0,
+          0,
+          0
+        ]
+      },
+      "address": {
+        "component": "go1",
+        "dataItemId": "g57",
+        "category": "EVENT",
+        "type": "WORK_OFFSET",
+        "name": "G57",
+        "units": "MILLIMETER",
+        "source": "G57 Work Offset"
+      },
+      "decimals": 4,
+      "arrayLength": 3
+    },
+    {
+      "id": "g58",
+      "name": "G58",
+      "description": "",
+      "dataType": "float64",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": [
+          0,
+          0,
+          0
+        ]
+      },
+      "address": {
+        "component": "go1",
+        "dataItemId": "g58",
+        "category": "EVENT",
+        "type": "WORK_OFFSET",
+        "name": "G58",
+        "units": "MILLIMETER",
+        "source": "G58 Work Offset"
+      },
+      "decimals": 4,
+      "arrayLength": 3
+    },
+    {
+      "id": "g59",
+      "name": "G59",
+      "description": "",
+      "dataType": "float64",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": [
+          0,
+          0,
+          0
+        ]
+      },
+      "address": {
+        "component": "go1",
+        "dataItemId": "g59",
+        "category": "EVENT",
+        "type": "WORK_OFFSET",
+        "name": "G59",
+        "units": "MILLIMETER",
+        "source": "G59 Work Offset"
+      },
+      "decimals": 4,
+      "arrayLength": 3
+    },
+    {
+      "id": "workmaterial",
+      "name": "WorkMaterial",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "STEEL"
+      },
+      "address": {
+        "component": "gen1",
+        "dataItemId": "workmaterial",
+        "category": "EVENT",
+        "type": "MATERIAL",
+        "name": "WorkMaterial",
+        "source": "Work Material"
+      }
+    },
+    {
+      "id": "dprint",
+      "name": "Dprint",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "component": "gen1",
+        "dataItemId": "dprint",
+        "category": "EVENT",
+        "type": "DPRINT",
+        "name": "Dprint",
+        "source": "DPRNT Output"
+      }
+    },
+    {
+      "id": "tsc",
+      "name": "TscEnabled",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "NO"
+      },
+      "address": {
+        "component": "gen1",
+        "dataItemId": "tsc",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "TscEnabled",
+        "source": "Through Spindle Coolant Enabled"
+      }
+    },
+    {
+      "id": "maxrpm",
+      "name": "MaxSpindleRpm",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "4000"
+      },
+      "address": {
+        "component": "cap1",
+        "dataItemId": "maxrpm",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "MaxSpindleRpm",
+        "source": "Maximum Spindle Speed (illustrative id)"
+      }
+    },
+    {
+      "id": "travels",
+      "name": "Travels",
+      "description": "",
+      "dataType": "string",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "manual",
+        "value": "X 210 Z 533"
+      },
+      "address": {
+        "component": "cap1",
+        "dataItemId": "travels",
+        "category": "EVENT",
+        "type": "MESSAGE",
+        "name": "Travels",
+        "source": "Axis Travels mm (illustrative id)"
+      }
+    }
+  ],
+  "alarms": [
+    {
+      "id": "A107",
+      "code": "107",
+      "text": "EMERGENCY OFF",
+      "severity": 1000,
+      "category": "safety",
+      "estop": true,
+      "level": "FAULT"
+    },
+    {
+      "id": "A1_108",
+      "code": "1.108",
+      "text": "X AXIS SERVO OVERLOAD",
+      "severity": 900,
+      "category": "servo",
+      "level": "FAULT"
+    },
+    {
+      "id": "A3_108",
+      "code": "3.108",
+      "text": "Z AXIS SERVO OVERLOAD",
+      "severity": 900,
+      "category": "servo",
+      "level": "FAULT"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "servo-overload",
+      "name": "Servo overload",
+      "description": "A servo alarm stops the machine; cleared after a minute.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "A1_108"
+        },
+        {
+          "atS": 60,
+          "action": "clearAlarm",
+          "id": "A1_108"
+        }
+      ]
+    },
+    {
+      "id": "estop",
+      "name": "E-stop and reset",
+      "description": "Operator hits E-stop, resets after 20 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "A107"
+        },
+        {
+          "atS": 20,
+          "action": "clearAlarm",
+          "id": "A107"
+        }
+      ]
+    },
+    {
+      "id": "feed-hold",
+      "name": "Feed hold",
+      "description": "Operator holds the cycle for 45 s.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "state",
+          "state": "FeedHold"
+        },
+        {
+          "atS": 45,
+          "action": "releaseState"
+        },
+        {
+          "atS": 45,
+          "action": "state",
+          "state": "Running"
+        },
+        {
+          "atS": 46,
+          "action": "releaseState"
+        }
+      ]
+    },
+    {
+      "id": "adapter-drop",
+      "name": "Adapter link drops",
+      "description": "The machine side of the agent drops for 30 s: every item goes UNAVAILABLE, the agent keeps answering.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "commLoss",
+            "durationS": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "power-cycle",
+      "name": "Power cycle",
+      "description": "Machine off for 15 s: the agent port closes; on power-up a new instanceId.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "powerOff",
+            "durationS": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "slow-agent",
+      "name": "Slow agent",
+      "description": "Replies take 2 s (±0.5 s) for two minutes.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 2000,
+              "jitterMs": 500
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "device",
+      "type": "commLoss",
+      "params": {},
+      "mtbfS": 14400,
+      "durationS": {
+        "min": 10,
+        "max": 60
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "agentBackend": "node",
+    "port": 8082,
+    "schemaVersion": "1.2",
+    "sender": "NGC",
+    "headerVersion": "1.2.0.1.2",
+    "bufferSize": 333,
+    "assetBufferSize": 0,
+    "streaming": "allow",
+    "nativeCodeFormat": "asIs",
+    "defaultCondition": "mcond",
+    "alarmTextIdle": "OK",
+    "alarmState": "Alarm",
+    "recoverState": "Idle",
+    "executionWhenStopped": "STOPPED",
+    "components": [
+      {
+        "id": "cont1",
+        "type": "Controller",
+        "name": "MachineController"
+      },
+      {
+        "id": "cc1",
+        "type": "Contourcontrol",
+        "name": "ContourControl",
+        "parent": "cont1"
+      },
+      {
+        "id": "axes1",
+        "type": "Axes",
+        "name": "Axes"
+      },
+      {
+        "id": "lr1",
+        "type": "Linearrotary",
+        "name": "LinearRotary",
+        "parent": "axes1"
+      },
+      {
+        "id": "spdl1",
+        "type": "Spindles",
+        "name": "Spindles"
+      },
+      {
+        "id": "pp1",
+        "type": "Pathposition",
+        "name": "PathPosition"
+      },
+      {
+        "id": "ti1",
+        "type": "Toolinformation",
+        "name": "ToolInformation"
+      },
+      {
+        "id": "ac1",
+        "type": "Activecodes",
+        "name": "ActiveCodes"
+      },
+      {
+        "id": "wo1",
+        "type": "Workoffset",
+        "name": "WorkOffset"
+      },
+      {
+        "id": "go1",
+        "type": "Gcodeoffset",
+        "name": "GcodeOffset",
+        "parent": "wo1"
+      },
+      {
+        "id": "set1",
+        "type": "Settings",
+        "name": "Settings"
+      },
+      {
+        "id": "set2",
+        "type": "Setting",
+        "name": "Setting",
+        "parent": "set1"
+      },
+      {
+        "id": "gen1",
+        "type": "General",
+        "name": "General",
+        "parent": "set2"
+      },
+      {
+        "id": "cap1",
+        "type": "Capability",
+        "name": "Capability"
+      }
+    ]
+  }
+}
