@@ -1,0 +1,26 @@
+{
+  "name": "@fuuz-sims/sdk",
+  "version": "1.1.1",
+  "private": true,
+  "type": "module",
+  "description": "The simulators' shared engine (tags, generators, faults, alarms, scenarios, state model, control API, WebSocket, persistence), from Fuuz-Deployment/factory-sim-sdk v1.1.1 (sdk/core), now strict TypeScript in this repo. It serves the built config UI from ../ui/dist.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sim.schema.json": "./sim.schema.json",
+    "./package.json": "./package.json"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "effect": "4.2.1",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.1"
+  }
+}

@@ -12,7 +12,7 @@ test('the shipped config parses: 25 simulators, each once, with a branch', () =>
   const c = parseConfig(fs.readFileSync(path.join(HERE, '..', 'sims-e2e.json'), 'utf8'));
   assert.equal(c.length, 25);
   assert.equal(new Set(c.map(s => s.repo)).size, 25);
-  assert.ok(c.every(s => s.repo.startsWith('factory-sim-') && s.ref && s.startTimeoutSec > 0));
+  assert.ok(c.every(s => (s.app ? s.repo === 'apps/' + s.app && s.ref === 'HEAD' : s.repo.startsWith('factory-sim-')) && s.ref && s.startTimeoutSec > 0));
   assert.equal(c.find(s => s.repo === 'factory-sim-historian').startTimeoutSec, 900);
 });
 
@@ -23,6 +23,15 @@ test('config errors name the entry', () => {
   assert.throws(() => parseConfig({ sims: [{ repo: 'x', ref: 'main', calls: { d: [{ method: 'GET', path: 'no-slash' }] } }] }), /calls\.d/);
   assert.throws(() => parseConfig({ sims: [{ repo: 'x', ref: 'main', extra: [{ kind: 'http' }] }] }), /id and a kind/);
   assert.throws(() => parseConfig({ sims: [{ repo: 'x', ref: 'main', startTimeoutSec: -1 }] }), /startTimeoutSec/);
+});
+
+test('an app entry runs from sims/apps/<id> of this checkout', () => {
+  const [a, r] = parseConfig({ sims: [{ app: 'openprotocol-torque', source: 'factory-sim-torque-station-open-protocol@8f7f0e7' }, { repo: 'factory-sim-x', ref: 'main' }] });
+  assert.deepEqual(a, { repo: 'apps/openprotocol-torque', ref: 'HEAD', app: 'openprotocol-torque', source: 'factory-sim-torque-station-open-protocol@8f7f0e7', calls: {}, extra: [], startTimeoutSec: 120 });
+  assert.equal(r.app, undefined);
+  assert.throws(() => parseConfig({ sims: [{ app: 'Bad/Id' }] }), /sims\[0\]: app must be a folder name/);
+  assert.throws(() => parseConfig({ sims: [{ app: 'x', ref: 'main' }] }), /has no ref/);
+  assert.throws(() => parseConfig({ sims: [{ app: 'x' }, { app: 'x' }] }), /listed twice/);
 });
 
 test('${NAME} comes from the simulator env, and a missing one is an error', () => {
