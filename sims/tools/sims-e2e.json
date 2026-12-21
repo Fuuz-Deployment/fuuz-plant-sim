@@ -71,6 +71,10 @@
     {
       "app": "zpl-printer",
       "extra": [{ "id": "zpl", "kind": "zpl", "host": "host.docker.internal", "port": "${PROTOCOL_PORT}", "api": "http://host.docker.internal:${UI_PORT}", "note": "A label on the raw ZPL port, then found in the printer's /api/labels (README, Connect it to Fuuz)" }]
+    },
+    {
+      "app": "weigh-scale",
+      "extra": [{ "id": "scale", "kind": "weighscale", "host": "host.docker.internal", "target": "host.docker.internal:${SICS_PORT},${CONTINUOUS_PORT},${SHARED_DATA_PORT}", "sics": "${SICS_PORT}", "continuous": "${CONTINUOUS_PORT}", "shared": "${SHARED_DATA_PORT}", "note": "MT-SICS I4 / SI / S, a second of the continuous output (checksums), shared data read, write and read-back (README, Connect it to Fuuz)" }]
     }
   ]
 }

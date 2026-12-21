@@ -1,0 +1,47 @@
+{
+  "$comment": "The weigh-scale package. Edit (gateway, the simulator's REST base URL, poll rate, ingest port), then `node package.mjs` rebuilds the .fuuz.",
+  "gateway": "sims-gateway",
+  "module": "simsScale",
+  "moduleName": "Plant Sim Weigh Scale",
+  "moduleGroup": {
+    "id": "plantSimulators",
+    "name": "Plant Simulators",
+    "icon": "sitemap",
+    "description": "Equipment simulators from fuuz-plant-sim (sims/), installed by their Fuuz packages."
+  },
+  "rest": {
+    "deviceId": "simsScaleRest",
+    "name": "sims: weigh scale WS-FILL-01 (simulator REST API, HTTP Client)",
+    "baseUrl": "http://host.docker.internal:7141"
+  },
+  "pollCron": "* * * * *",
+  "pollEverySeconds": 2,
+  "ingest": {
+    "port": 5744,
+    "path": "/scale/snapshot",
+    "key": "scale"
+  },
+  "screen": {
+    "id": "plantSimWeighScaleDashboard",
+    "name": "Plant Sim Weigh Scale Dashboard",
+    "route": "Weigh Scale Dashboard",
+    "routeId": "simsScaleDashboard",
+    "menuIcon": "scale-balanced"
+  },
+  "package": {
+    "id": "simsScale",
+    "name": "Plant Sim Weigh Scale",
+    "version": "1.0.0",
+    "tags": [
+      "scale",
+      "weighing",
+      "filling",
+      "http",
+      "simulator",
+      "edge",
+      "write-back"
+    ],
+    "description": "An industrial weigh scale and filling terminal (MT-SICS compatible), from the fuuz-plant-sim weigh-scale simulator. An edge flow reads the scale every 2 s through an HTTP Client device on the simulator's REST API and posts a flat snapshot into an HTTP Server subscription; the dashboard shows weight, stability, unit, tare, the target band, the produce output, the fill count and the event history. Its Scale settings tab writes target, tolerances, spill, fine feed, unit, motion settings, tare and zero back to the scale through the gateway (System flow simsScaleWrite) and confirms every write by reading the scale again.\nCompanion to the fuuz-plant-sim weigh-scale simulator. Needs a device gateway with id sims-gateway that reaches the computer the simulator runs on.",
+    "versionNotes": "1.0.0: HTTP Client device on the simulator REST API (host.docker.internal:7141), HTTP Server ingest (port 5744) + client, edge poll flow (every 2 s), subscriptions created by the simsScaleSubscriptions flow, the write-back System flow simsScaleWrite (settings, tare, zero, clear tare, preset tare, reset latch; each confirmed by a read-back), and a dashboard with Native, Scale settings and Event Console tabs."
+  }
+}

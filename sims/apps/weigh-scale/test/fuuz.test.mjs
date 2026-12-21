@@ -1,0 +1,149 @@
+/* The Fuuz package against the running simulator: the committed .fuuz matches its builder and lints clean, the shared
+ * flows are the repo's copies, the poll flow's shape transform turns a real GET /api/scale into the snapshot the
+ * dashboard reads, and the write-back flow (simsScaleWrite) writes, reads back and confirms against the live scale,
+ * with the gateway's HTTPRequest device function played by fetch. */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import os from 'node:os';
+import path from 'node:path';
+import { main } from '../src/main.ts';
+import { build, readFuuz, SHAPE, WHITELIST, CALL, SHARED_FLOWS, SHARED_SOURCE, VALUES, LAYOUT } from '../fuuz/build.mjs';
+import { lint, FILE } from '../fuuz/package.mjs';
+import { liveFlow } from '../../../fuuz/native/generic.mjs';
+
+let jsonata = null;
+try { jsonata = (await import('jsonata')).default; } catch { /* not installed: the transform tests skip */ }
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'scale-fuuz-'));
+let ctx, base;
+const api = async (m, p, b) => (await fetch(base + p, { method: m, headers: { 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined })).json();
+async function until(fn, ms = 8000) { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v || Date.now() > end) { return v; } await new Promise(r => setTimeout(r, 50)); } }
+
+/* the gateway's HTTP Client device, as $executeDeviceFunction answers: { response: { status, body } } or { error } */
+const device = async ({ deviceId, functionId, request }) => {
+  assert.equal(deviceId, 'simsScaleRest');
+  assert.equal(functionId, 'HTTPRequest');
+  const r = await fetch(base + request.path, { method: request.type, headers: { 'content-type': 'application/json' }, body: request.type === 'GET' ? undefined : JSON.stringify(request.data ?? {}) });
+  const body = await r.json();
+  return r.ok ? { response: { status: r.status, body } } : { error: `Request failed with status code ${r.status}` };
+};
+async function writeFlow(payload) {
+  const context = await jsonata(WHITELIST).evaluate(payload);
+  return jsonata(CALL).evaluate({}, { state: { context }, executeDeviceFunction: device });
+}
+
+before(async () => {
+  ctx = await main({ env: { STATE_FILE: path.join(tmp, 's.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, ports: { sics: 0, continuous: 0, sharedData: 0 }, rng: () => 0.5 });
+  base = `http://127.0.0.1:${ctx.port}`;
+  await api('PUT', '/api/settings', { powerUpZero: false });
+  await until(async () => (await api('GET', '/api/scale')).stable);
+});
+after(async () => { await ctx.shutdown(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test('the committed package is what the builder makes, lints clean, and carries the shared flows unchanged', () => {
+  const p = build();
+  assert.deepEqual(lint(p), []);
+  const have = readFuuz(FILE);
+  assert.deepEqual(have.manifest, p.manifest);
+  assert.deepEqual(have.definition, p.definition);
+  assert.equal(JSON.stringify(have.data), JSON.stringify(p.data), 'run node apps/weigh-scale/fuuz/package.mjs');
+  assert.equal(p.manifest.version, '1.0.0');
+  const src = fs.readdirSync(path.join(import.meta.dirname, '..', '..', SHARED_SOURCE)).find(f => f.endsWith('.fuuz'));
+  const theirs = readFuuz(path.join(import.meta.dirname, '..', '..', SHARED_SOURCE, src)).data.dataFlows;
+  for (const id of SHARED_FLOWS) { assert.deepEqual(p.data.dataFlows.find(f => f.header.id === id), theirs.find(f => f.header.id === id), id); }
+  const ids = p.data.dataFlows.map(f => f.header.id);
+  assert.deepEqual(ids, ['simsScalePoll', 'simsIngestHealth', 'simsDeviceDashboard', 'simsNativeSeed', 'simsScaleRestLive', 'simsScaleWrite', 'simsScaleSubscriptions']);
+  assert.deepEqual(p.data.screens[0].version.design.components.map(c => c.tabTitle), ['Native', 'Scale settings', 'Event Console']);
+  const pol = p.data.data.find(e => e.modelName === 'AccessControlPolicy').payload[0].policy.statements;
+  assert.ok(pol[0].resources.includes('screen:plantSimWeighScaleDashboard'));
+  assert.ok(pol[1].resources.includes('orchestration:dataFlow:simsScaleWrite'));
+  const bound = p.data.data.find(e => e.modelName === 'DeviceGatewayDataFlow').payload.map(x => x.id);
+  assert.deepEqual(bound, ['sims-gateway.simsScalePoll', 'sims-gateway.simsIngestHealth']);
+});
+
+test('poll shape: GET /api/scale becomes the flat snapshot the dashboard decodes', { skip: !jsonata && 'jsonata not installed' }, async () => {
+  await api('POST', '/api/scale/load', { set: 24.98 });
+  await until(async () => (await api('GET', '/api/scale')).stable);
+  const reply = await api('GET', '/api/scale');
+  const snap = await jsonata(SHAPE).evaluate({ response: { status: 200, body: reply } });
+  assert.equal(snap.status, 'ok');
+  assert.deepEqual(Object.keys(snap.values).sort(), VALUES.map(v => v[0]).sort());
+  assert.deepEqual([snap.values.gross, snap.values.net, snap.values.unit, snap.values.stable, snap.values.inTolerance, snap.values.produce, snap.values.fillCount],
+    [24.98, 24.98, 'kg', true, true, true, 1]);
+  assert.equal(snap.values.band, '24.95 to 25.05 kg');
+  assert.equal(snap.values.tolerance, '-0.05 / +0.05 kg');
+  assert.equal(snap.values.fillPct, 99.9);
+  assert.match(snap.values.ev1, /^\d\d:\d\d:\d\d produce: in tolerance/);
+  assert.deepEqual({ ...snap.quality }, { scale: 'Good' });
+  /* a reply the HTTP Client hands over as text decodes the same */
+  assert.deepEqual((await jsonata(SHAPE).evaluate({ response: { body: JSON.stringify(reply) } })).values.net, 24.98);
+  /* the Native tab's live flow decodes the subscription message into value rows (as fuuz/native/test/decode.test.mjs runs it) */
+  const body = liveFlow(LAYOUT).nodes.find(n => n.id === 'decode').data.transform;
+  const msg = { topic: 'mfgx.tenant.x.deviceSubscription.server.HTTPServer.simsScaleIngestServer.sims-gateway.httpEndpoint.sims.simsScaleIngestServer.scale', value: { body: JSON.parse(JSON.stringify(snap)), query: {}, parameters: {} } };
+  const G = ['Date', 'isNaN', 'isFinite', 'parseFloat', 'parseInt', 'Infinity', 'NaN', 'Boolean', 'Buffer', 'console'];
+  const rows = JSON.parse(JSON.stringify(vm.runInContext('(function(' + G.join(',') + '){' + body + '\n})()', vm.createContext({ $state: { context: { msg } } })))).rows;
+  const by = Object.fromEntries(rows.map(x => [x.id, x]));
+  assert.equal(by.net.num, 24.98);
+  assert.equal(by.stable.state, 'Stable');
+  assert.equal(by.phase.state, 'Idle');
+  assert.equal(by['q:scale'].state, 'Good');
+  assert.match(by.scale.state, /^\d+ values · all Good$/);
+  for (const w of LAYOUT.sections.flatMap(s => s.widgets)) { for (const k of [w.key, ...(w.series || []).map(s => s.key)].filter(Boolean)) { assert.ok(k in snap.values, `widget key ${k}`); } }
+  await api('POST', '/api/scale/unload');
+});
+
+test('write-back: settings are written through the device, read back and confirmed', { skip: !jsonata && 'jsonata not installed' }, async () => {
+  const r = await writeFlow({ action: 'settings', target: '20', fineFeed: '1.5', spill: 0.15, tolPlus: '0.1', tolMinus: '0.08', tolMode: 'weight', unit: 'kg', motionBand: '2', motionPeriod: '0.5', junk: 'x' });
+  assert.equal(r.ok, true, r.text);
+  assert.equal(r.confirmed, true, r.text);
+  assert.deepEqual(r.mismatches, []);
+  assert.match(r.text, /^Written and confirmed by read-back: target 20, fineFeed 1.5/);
+  const s = await api('GET', '/api/scale');
+  assert.deepEqual([s.target, s.fineFeed, s.spill, s.tolPlus, s.tolMinus, s.motionBandD, s.motionPeriodS], [20, 1.5, 0.15, 0.1, 0.08, 2, 0.5]);
+  assert.deepEqual({ ...r.form }, { target: 20, fineFeed: 1.5, spill: 0.15, tolPlus: 0.1, tolMinus: 0.08, tolMode: 'weight', unit: 'kg', motionBand: 2, motionPeriod: 0.5, latchMode: true, presetTare: 0 });
+  /* the unit and a target in that unit in one write */
+  const lb = await writeFlow({ action: 'settings', unit: 'lb', target: 44 });
+  assert.equal(lb.confirmed, true, lb.text);
+  assert.equal((await api('GET', '/api/scale')).unitLabel, 'lb');
+  assert.ok(Math.abs((await api('GET', '/api/scale')).targetKg - 44 * 0.45359237) < 1e-9);
+  /* percent tolerance */
+  const pc = await writeFlow({ action: 'settings', tolMode: 'percent', tolPlus: 1, tolMinus: 0.5 });
+  assert.equal(pc.confirmed, true, pc.text);
+  /* refused: the scale's own validation answers and nothing changes */
+  const bad = await writeFlow({ action: 'settings', motionPeriod: 99 });
+  assert.deepEqual([bad.ok, bad.confirmed], [false, false]);
+  assert.match(bad.text, /refused|did not answer/);
+  assert.equal((await api('GET', '/api/scale')).motionPeriodS, 0.5);
+  const none = await writeFlow({ action: 'settings', unit: 'stone' });
+  assert.deepEqual([none.ok, none.text], [false, 'Nothing to write']);
+  await writeFlow({ action: 'settings', unit: 'kg', target: 25, fineFeed: 2, spill: 0.2, tolMode: 'weight', tolPlus: 0.05, tolMinus: 0.05, motionBand: 1, motionPeriod: 0.3 });
+});
+
+test('write-back: tare, preset tare, clear tare, zero and reset latch, each confirmed by the read-back', { skip: !jsonata && 'jsonata not installed' }, async () => {
+  await api('POST', '/api/scale/load', { set: 1 });
+  await until(async () => (await api('GET', '/api/scale')).stable);
+  const t = await writeFlow({ action: 'tare' });
+  assert.deepEqual([t.ok, t.code, t.confirmed], [true, 'S', true], t.text);
+  assert.equal(t.readBack.tare, 1);
+  const p = await writeFlow({ action: 'presetTare', presetTare: '0.75' });
+  assert.deepEqual([p.code, p.confirmed, p.readBack.tare], ['A', true, 0.75], p.text);
+  const c = await writeFlow({ action: 'clearTare' });
+  assert.deepEqual([c.confirmed, c.readBack.tare], [true, 0]);
+  const z = await writeFlow({ action: 'zero' });
+  assert.deepEqual([z.code, z.confirmed, z.readBack.gross], ['A', true, 0], z.text);
+  await api('POST', '/api/scale/load', { add: 25 });
+  await until(async () => (await api('GET', '/api/scale')).latched);
+  const l = await writeFlow({ action: 'resetLatch' });
+  assert.deepEqual([l.ok, l.confirmed, l.readBack.latched], [true, true, false], l.text);
+  await api('POST', '/api/scale/load', { add: 10 });
+  await until(async () => (await api('GET', '/api/scale')).stable);
+  const far = await writeFlow({ action: 'zero' });
+  assert.deepEqual([far.ok, far.confirmed], [false, false], 'zero outside the zero range is refused');
+  const read = await writeFlow({ action: 'read' });
+  assert.equal(read.ok, true);
+  assert.match(read.now, /^Net \*\*35\.00 kg\*\* · gross 35\.00 · tare 0\.00 · stable/);
+  const nothing = await writeFlow({ action: 'presetTare' });
+  assert.equal(nothing.text, 'Preset tare needs a weight');
+  await api('POST', '/api/scale/unload');
+});

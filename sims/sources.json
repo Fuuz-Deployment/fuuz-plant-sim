@@ -97,6 +97,10 @@
       "title": "SAP S/4HANA",
       "short": "SAPS4HANA"
     },
+    "weigh-scale": {
+      "title": "Industrial weigh scale (MT-SICS compatible)",
+      "short": "WeighScale"
+    },
     "zpl-printer": {
       "title": "ZPL label printer",
       "short": "ZPLPrinter"

@@ -35,6 +35,7 @@
     "apps/sap-ecc",
     "apps/sap-odata-mock",
     "apps/sap-s4hana",
+    "apps/weigh-scale",
     "apps/zpl-printer",
     "gateway/console"
   ],
@@ -48,7 +49,7 @@
     "build:sims": "node install/build-sims.mjs",
     "test:historian:e2e": "node -e \"process.env.HISTORIAN_E2E='1'; require('node:child_process').execFileSync(process.execPath, ['--test', 'fuuz/historian/test/influxdb.e2e.test.mjs'], { stdio: 'inherit', env: process.env })\"",
     "check:shared-flows": "node install/check-shared-flows.mjs",
-    "check:builders": "node fuuz/package.mjs && node apps/ai-datacenter/fuuz/package.mjs && node apps/i3x-packaging/fuuz/package.mjs && node apps/mtconnect-cnc/fuuz/package.mjs && node apps/sap-ecc/fuuz/package.mjs && node apps/sap-s4hana/fuuz/build.mjs && node apps/sap-s4hana/fuuz/package.mjs && node fuuz/historian/build.mjs && node fuuz/historian/package.mjs && node fuuz/historian/edge/build.mjs && node fuuz/historian/edge/package.mjs && node fuuz/labels/build.mjs && node fuuz/labels/package.mjs && node install/build.mjs",
+    "check:builders": "node fuuz/package.mjs && node apps/ai-datacenter/fuuz/package.mjs && node apps/i3x-packaging/fuuz/package.mjs && node apps/mtconnect-cnc/fuuz/package.mjs && node apps/sap-ecc/fuuz/package.mjs && node apps/sap-s4hana/fuuz/build.mjs && node apps/sap-s4hana/fuuz/package.mjs && node apps/weigh-scale/fuuz/package.mjs --check && node fuuz/historian/build.mjs && node fuuz/historian/package.mjs && node fuuz/historian/edge/build.mjs && node fuuz/historian/edge/package.mjs && node fuuz/labels/build.mjs && node fuuz/labels/package.mjs && node install/build.mjs",
     "test:all": "npm test && npm run test:fuuz && npm run test:apps && npm run test:labels && npm run test:tools && npm run check:shared-flows && npm run check:builders",
     "conformance": "node conformance/run.mjs",
     "e2e:sims": "node tools/sims-e2e.mjs",

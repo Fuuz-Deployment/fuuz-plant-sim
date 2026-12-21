@@ -27,6 +27,7 @@ const VIEWS = {
   'bms-building': () => import('./BmsView.jsx'),
   'sap-ecc': () => import('./SapEccView.jsx'),
   'sap-s4hana': () => import('./SapS4View.jsx'),
+  'weigh-scale': () => import('./ScaleView.jsx'),
   'zpl-printer': () => import('./PrinterView.jsx')
 };
 

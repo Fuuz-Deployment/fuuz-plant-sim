@@ -284,5 +284,19 @@
 "title": "Energy (Meters + Drive) Package",
 "accent": "green",
 "seed": "modbus-energyp"
+},
+{
+"out": "out/sim/weigh-scale.png",
+"eyebrow": "Factory Sim \u00b7 Part 1 \u00b7 Simulator",
+"title": "Weigh Scale",
+"accent": "amber",
+"seed": "weigh-scale"
+},
+{
+"out": "out/pkg/weigh-scale.png",
+"eyebrow": "Factory Sim \u00b7 Part 2 \u00b7 Fuuz package",
+"title": "Weigh Scale Package",
+"accent": "green",
+"seed": "weigh-scalep"
 }
 ]
