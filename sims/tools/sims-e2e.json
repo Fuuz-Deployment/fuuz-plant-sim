@@ -1,34 +1,34 @@
 {
-  "$comment": "The simulators tools/sims-e2e.mjs installs, tests and uninstalls. app: a simulator in sims/apps/<id> of this checkout (source: where its code came from); repo: Fuuz-Deployment/<repo> for one still in its own repo; ref: the branch to test (git: origin/<ref> of <root>/<repo>; github: the branch's tarball). Devices come from the simulator's Fuuz package ('<fuuz.package>@<fuuz.packageVersion>.fuuz' in its app folder, sims/apps/<id>/, or at the root of a simulator still in its own repo). calls: HTTP requests a device's flows build in JSONata (not literal in a flow node), as the flows send them. extra: what Fuuz is documented to call where no package names a device. In strings, ${NAME} is the simulator's sim.json env value. startTimeoutSec: how long health may take (default 120).",
+  "$comment": "The simulators tools/sims-e2e.mjs installs, tests and uninstalls. app: the simulator's folder, sims/apps/<id> of this checkout (every simulator lives there; there are no per-simulator repos or refs any more). Devices come from the simulator's Fuuz package ('<fuuz.package>@<fuuz.packageVersion>.fuuz' in sims/apps/<id>/). calls: HTTP requests a device's flows build in JSONata (not literal in a flow node), as the flows send them. extra: what Fuuz is documented to call where no package names a device. In strings, ${NAME} is the simulator's sim.json env value. startTimeoutSec: how long health may take (default 120).",
   "sims": [
-    { "app": "opcua-aerospace", "source": "factory-sim-aerospace-plant@fec8818" },
-    { "app": "ai-datacenter", "source": "factory-sim-ai-data-center@5764482" },
+    { "app": "opcua-aerospace" },
+    { "app": "ai-datacenter" },
     {
-      "app": "mqtt-amr-fleet", "source": "factory-sim-amr-fleet@2d119df",
+      "app": "mqtt-amr-fleet",
       "calls": { "simsAmrFleetRest": [{ "method": "GET", "path": "/api/v1/mission-options", "expect": "json" }] }
     },
-    { "app": "mqtt-auto-plant", "source": "factory-sim-auto-assembly-plant@e4c30d0" },
-    { "app": "bms-building", "source": "factory-sim-building-management@f858153" },
-    { "app": "coil-line", "source": "factory-sim-coil-line@db62f4e" },
-    { "app": "modbus-distillery", "source": "factory-sim-distillery@5b8b976" },
-    { "app": "ecoat-line", "source": "factory-sim-e-coat-line@b20750d" },
-    { "app": "modbus-energy", "source": "factory-sim-energy-meters-drive@b8ecda4" },
-    { "app": "modbus-fanuc-robot", "source": "factory-sim-fanuc-robot-modbus-tcp@7e20e46" },
-    { "app": "i3x-packaging", "source": "factory-sim-i3x-packaging-line@90cae36" },
-    { "app": "mqtt-factory", "source": "factory-sim-mqtt-factory@089940a" },
-    { "app": "mtconnect-cnc", "source": "factory-sim-mtconnect-cncs@d11807c" },
-    { "app": "omron-nx", "source": "factory-sim-omron-flow-wrapper@97adfc2" },
-    { "app": "opcua-food-plant", "source": "factory-sim-opc-ua-food-plant@5ab08fc" },
-    { "app": "opcua-mes", "source": "factory-sim-opc-ua-mes@90a90a5" },
+    { "app": "mqtt-auto-plant" },
+    { "app": "bms-building" },
+    { "app": "coil-line" },
+    { "app": "modbus-distillery" },
+    { "app": "ecoat-line" },
+    { "app": "modbus-energy" },
+    { "app": "modbus-fanuc-robot" },
+    { "app": "i3x-packaging" },
+    { "app": "mqtt-factory" },
+    { "app": "mtconnect-cnc" },
+    { "app": "omron-nx" },
+    { "app": "opcua-food-plant" },
+    { "app": "opcua-mes" },
     {
-      "app": "s7-siemens", "source": "factory-sim-siemens-s7-opc-ua@b0123fe",
+      "app": "s7-siemens",
       "extra": [{ "id": "s7comm-1516", "kind": "s7", "host": "host.docker.internal", "port": "${S7_1516_PROTOCOL_PORT}", "rack": 0, "slot": 1, "note": "S7comm on the 1516's protocol port (no package device; python-snap7)" }]
     },
-    { "app": "openprotocol-torque", "source": "factory-sim-torque-station-open-protocol@a6488c9+8f7f0e7" },
-    { "app": "enip-logix", "source": "factory-sim-controllogix-ethernet-ip@e266c24" },
-    { "app": "enip-cheese", "source": "factory-sim-cheese-plant@bd1b462" },
+    { "app": "openprotocol-torque" },
+    { "app": "enip-logix" },
+    { "app": "enip-cheese" },
     {
-      "app": "historian", "source": "factory-sim-historian@e25b64c", "startTimeoutSec": 900,
+      "app": "historian", "startTimeoutSec": 900,
       "calls": {
         "simsHistorian": [
           { "method": "GET", "path": "/api/v3/query_sql?db=historian_catalog&format=json&q=SELECT%20site%2C%20asset%2C%20tag%2C%20unit%20FROM%20tags%20ORDER%20BY%20site%2C%20tag%20LIMIT%2020", "expect": "rows" },
@@ -39,7 +39,7 @@
       }
     },
     {
-      "app": "sap-ecc", "source": "factory-sim-sap-ecc@fbe9b46",
+      "app": "sap-ecc",
       "calls": {
         "simsSapEccSoap": [
           { "method": "POST", "path": "/sap/bc/soap/rfc?sap-client=100", "expect": "soap", "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap-env:Envelope xmlns:soap-env=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap-env:Body><urn:BAPI_MATERIAL_GET_DETAIL xmlns:urn=\"urn:sap-com:document:sap:rfc:functions\"><MATERIAL>100001</MATERIAL><PLANT>1000</PLANT></urn:BAPI_MATERIAL_GET_DETAIL></soap-env:Body></soap-env:Envelope>" },
@@ -48,7 +48,7 @@
       }
     },
     {
-      "app": "sap-odata-mock", "source": "factory-sim-sap-odata-mock@ae9de03",
+      "app": "sap-odata-mock",
       "extra": [{
         "id": "odata", "kind": "http", "baseUrl": "http://host.docker.internal:${PORT}", "basicAuthFromEnv": "ODATA_USERS", "headers": { "Accept": "application/json" },
         "note": "No package: an HTTP Client device at host.docker.internal:<port> (README, Connect it to Fuuz)",
@@ -60,7 +60,7 @@
       }]
     },
     {
-      "app": "sap-s4hana", "source": "factory-sim-sap-s4hana@d95e427",
+      "app": "sap-s4hana",
       "calls": {
         "simsSapS4": [
           { "method": "GET", "path": "/sap/opu/odata/sap/API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2?$filter=ProductionPlant%20eq%20'1000'&$top=5&$format=json", "expect": "odata" },
@@ -69,7 +69,7 @@
       }
     },
     {
-      "app": "zpl-printer", "source": "factory-sim-zpl-printer@65e9e36",
+      "app": "zpl-printer",
       "extra": [{ "id": "zpl", "kind": "zpl", "host": "host.docker.internal", "port": "${PROTOCOL_PORT}", "api": "http://host.docker.internal:${UI_PORT}", "note": "A label on the raw ZPL port, then found in the printer's /api/labels (README, Connect it to Fuuz)" }]
     }
   ]

@@ -50,9 +50,8 @@ environment its `install/sim.json` lists (`env`), the way the fuuz-sim app does.
 
 `tools/sims-e2e.mjs` installs, tests and uninstalls each simulator in turn, several times, then all of them at once:
 
-- **install**: the simulator from `apps/<id>` of this checkout (a `{ repo, ref }` entry in `tools/sims-e2e.json`: that
-  branch copied into a work folder with `git archive` or the GitHub tarball, and `npm ci`-ed), then started as
-  the fuuz-sim app starts it: `node <start script>` with `install/sim.json`'s `env`, `UI_PORT` and `STATE_FILE` in a fresh data folder. Its health answers 200 and every port in `ports` listens.
+- **install**: the simulator from `apps/<id>` of this checkout (every entry of `tools/sims-e2e.json` is `{ app: <id> }`;
+  the old per-simulator repos and their refs are gone), then started as the fuuz-sim app starts it: `node <start script>` with `install/sim.json`'s `env`, `UI_PORT` and `STATE_FILE` in a fresh data folder. Its health answers 200 and every port in `ports` listens.
 - **test**: every device in its Fuuz package (`<package>@<version>.fuuz` in its app folder, `apps/<id>/`),
   reached from a container set up like the shared gateway (`plant-floor`, the gateway's DNS and `extra_hosts`), the way
   the gateway's driver reaches it: OPC UA (the device's security, endpoint checked, every subscribed node read twice),
@@ -71,13 +70,10 @@ python-snap7) is built on first use.
 cd sims
 node tools/sims-e2e.mjs --plan                              # what it would read for each simulator
 node tools/sims-e2e.mjs --cycles 3 --all-at-once            # the full run; a table at the end, JSON in --out
-node tools/sims-e2e.mjs --cycles 1 --only historian,sap-ecc # some (repo names, factory-sim- optional)
+node tools/sims-e2e.mjs --cycles 1 --only historian,sap-ecc # some (app ids)
 node install/build-sims.mjs --folders <dir>                 # the release's folders, then:
 node tools/sims-e2e.mjs --cycles 1 --built <dir>            # the same reads against the release build (plain node, JS)
 ```
 
-A `{ repo, ref }` entry (none in `tools/sims-e2e.json` now; it is how a baseline of the old repos is run) comes from
-`--root` (default: the folder that holds this repo's main folder) as `<root>/<repo>`, at
-`origin/<ref>` after a `git fetch` (`--no-fetch` skips it); `--from github` downloads the branch's tarball instead and
-needs no local repos. With a Docker engine inside WSL on Windows, `host.docker.internal` is the WSL switch's address
+With a Docker engine inside WSL on Windows, `host.docker.internal` is the WSL switch's address
 (found on its own; `--host-ip` sets it). The coil line and the plant-sim engine both use port 4850: stop the engine first.

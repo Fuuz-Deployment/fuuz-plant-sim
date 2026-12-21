@@ -52,10 +52,10 @@ Each flow's own description (in `flows.mjs`) gives the details.
 
 ## Tests
 
-`test/fuuz.test.mjs` (in `npm test` of the app) checks the records, that every transform is valid JSONata that calls
-only the InfluxDB 3 API, and the catch path. Running every flow against a real InfluxDB 3 Core is
-factory-sim-historian's `npm run test:e2e` (`test/influxdb.e2e.test.mjs`): the historian this repo pins in
-`sources.json` (v1.0.1) is still the QuestDB one, so these tests have no InfluxDB to run against.
+`test/fuuz.test.mjs` (in `npm run test:fuuz` in `sims/`) checks the records, that every transform is valid JSONata that
+calls only the InfluxDB 3 API, and the catch path. Every flow runs against a real InfluxDB 3 Core in the historian
+simulator's own e2e (`sims/apps/historian`, `npm run test:e2e`: `test/influxdb.e2e.test.mjs`).
 
-The edge data reduction package ([edge](edge)) still reads QuestDB's `tag_raw` table; it is not
-ported to InfluxDB yet.
+The edge data reduction package ([edge](edge), Plant Sim Edge Aggregation 0.2.0) reads the 10 Hz table `tag_raw` of
+database `historian_raw` over the same API; its flows run against an InfluxDB stand-in that checks every query against
+the simulator's schema (`npm run test:fuuz`) and against a real InfluxDB 3 Core (`npm run test:historian:e2e`).

@@ -3,14 +3,12 @@
  * sims-e2e.mjs: install, test and uninstall every Factory Simulation Suite simulator the way the fuuz-sim app runs it,
  * several times, and read every device its Fuuz package names from a container set up like the shared Fuuz gateway.
  *
- *   node tools/sims-e2e.mjs [--cycles 3] [--all-at-once] [--only <repo|id,...>] [--from git|github] [--root <dir>]
- *                           [--host-ip <ip>] [--work <dir>] [--out <file.json>] [--no-fetch] [--plan]
- *                           [--hold <minutes>] [--built <folders>]
+ *   node tools/sims-e2e.mjs [--cycles 3] [--all-at-once] [--only <id,...>] [--host-ip <ip>] [--work <dir>]
+ *                           [--out <file.json>] [--plan] [--hold <minutes>] [--built <folders>]
  *
- * Sources (tools/sims-e2e.json): a simulator moved into this repo ({ app: <id> }) runs from sims/apps/<id> of this
- * checkout as it is, with the sims/ workspace's node_modules (`npm ci` in sims/ once if they are missing). One still in
- * its own repo ({ repo, ref }) runs at its branch, copied into <work>/src (git archive of origin/<ref> from <root>/<repo>,
- * or the branch's tarball from GitHub with --from github) and `npm ci`-ed once per commit; the repos' folders are only read.
+ * Sources (tools/sims-e2e.json): every simulator ({ app: <id> }) runs from sims/apps/<id> of this checkout as it is,
+ * with the sims/ workspace's node_modules (`npm ci` in sims/ once if they are missing). There are no per-simulator
+ * repos any more: an entry with repo, ref or source (the old per-repo refs) is refused.
  * --built <folders> runs each app from <folders>/<id> instead: the release folders install/build-sims.mjs makes
  * (--folders), compiled JavaScript with their own node_modules, started with plain node from outside the repo, as the
  * fuuz-sim app runs a simulator from the suite's release. The devices are read from the same Fuuz packages.
@@ -54,23 +52,20 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 /* ============================== pure parts (tested in tools/test/sims-e2e.test.mjs) ============================== */
 
-/* the config file: { sims: [ { app, source?, calls?, extra?, startTimeoutSec? } | { repo, ref, calls?, … } ] }.
-   app: the simulator's folder under sims/apps (it runs from this checkout); source: where its code came from (a note).
-   A parsed entry always has repo (for an app: apps/<id>) and ref (for an app: HEAD). */
+/* the config file: { sims: [ { app, calls?, extra?, startTimeoutSec? } ] }.
+   app: the simulator's folder under sims/apps (it runs from this checkout). A parsed entry also has repo (apps/<id>,
+   its folder in this repo) and ref (HEAD), which the results name. */
 export function parseConfig(json) {
   const c = typeof json === 'string' ? JSON.parse(json) : json;
   if (!c || !Array.isArray(c.sims) || !c.sims.length) { throw new Error('sims-e2e config: sims must be a non-empty list'); }
   const seen = new Set();
   return c.sims.map((s, i) => {
     const where = `sims[${i}]`;
-    if (s.app !== undefined) {
-      if (typeof s.app !== 'string' || !/^[a-z0-9][a-z0-9_-]*$/.test(s.app)) { throw new Error(`${where}: app must be a folder name under sims/apps`); }
-      if (s.ref !== undefined) { throw new Error(`${where} (${s.app}): an app runs from this checkout; it has no ref`); }
-      s = { ...s, repo: 'apps/' + s.app, ref: 'HEAD' };
-    } else {
-      if (typeof s.repo !== 'string' || !/^[A-Za-z0-9._-]+$/.test(s.repo)) { throw new Error(`${where}: repo must be a repository name`); }
-      if (typeof s.ref !== 'string' || !/^[A-Za-z0-9._/-]+$/.test(s.ref)) { throw new Error(`${where} (${s.repo}): ref must be a branch name`); }
+    for (const k of ['repo', 'ref', 'source']) {
+      if (s[k] !== undefined) { throw new Error(`${where}: ${k} is from the per-simulator repos; every simulator runs from sims/apps/<id> (give app only)`); }
     }
+    if (typeof s.app !== 'string' || !/^[a-z0-9][a-z0-9_-]*$/.test(s.app)) { throw new Error(`${where}: app must be a folder name under sims/apps`); }
+    s = { ...s, repo: 'apps/' + s.app, ref: 'HEAD' };
     if (seen.has(s.repo)) { throw new Error(`${where}: ${s.repo} is listed twice`); }
     seen.add(s.repo);
     for (const [dev, calls] of Object.entries(s.calls || {})) {
@@ -78,7 +73,7 @@ export function parseConfig(json) {
     }
     for (const x of s.extra || []) { if (!x || typeof x.id !== 'string' || typeof x.kind !== 'string') { throw new Error(`${where} (${s.repo}): every extra needs an id and a kind`); } }
     if (s.startTimeoutSec !== undefined && !(Number(s.startTimeoutSec) > 0)) { throw new Error(`${where} (${s.repo}): startTimeoutSec must be a positive number`); }
-    return { repo: s.repo, ref: s.ref, ...(s.app ? { app: s.app, source: s.source || null } : {}), calls: s.calls || {}, extra: s.extra || [], startTimeoutSec: Number(s.startTimeoutSec) || 120 };
+    return { repo: s.repo, ref: s.ref, app: s.app, calls: s.calls || {}, extra: s.extra || [], startTimeoutSec: Number(s.startTimeoutSec) || 120 };
   });
 }
 
@@ -247,11 +242,9 @@ export function listenHosts(env) {
 function args() {
   const a = process.argv.slice(2);
   const opt = (f, d) => (a.includes(f) ? a[a.indexOf(f) + 1] : d);
-  const defRoot = path.basename(path.dirname(REPO)) === '.wt' ? path.dirname(path.dirname(REPO)) : path.dirname(REPO);
   return {
-    cycles: Number(opt('--cycles', 3)), allAtOnce: a.includes('--all-at-once'), only: opt('--only', ''), from: opt('--from', ''),
-    root: opt('--root', defRoot), hostIp: opt('--host-ip', ''), work: opt('--work', path.join(os.tmpdir(), 'sims-e2e')),
-    out: opt('--out', ''), fetch: !a.includes('--no-fetch'), plan: a.includes('--plan'), hold: Number(opt('--hold', 0)), built: opt('--built', ''), config: opt('--config', path.join(HERE, 'sims-e2e.json'))
+    cycles: Number(opt('--cycles', 3)), allAtOnce: a.includes('--all-at-once'), only: opt('--only', ''), hostIp: opt('--host-ip', ''), work: opt('--work', path.join(os.tmpdir(), 'sims-e2e')),
+    out: opt('--out', ''), plan: a.includes('--plan'), hold: Number(opt('--hold', 0)), built: opt('--built', ''), config: opt('--config', path.join(HERE, 'sims-e2e.json'))
   };
 }
 
@@ -260,47 +253,9 @@ function sh(cmd, argv, opts = {}) {
   return { code: r.status ?? -1, out: (r.stdout || '') + (r.stderr || '') + (r.error ? r.error.message : '') };
 }
 const docker = (argv, opts) => sh('docker', argv, opts);
-const TAR = WIN ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
 
-/* the simulator's source at its branch, unpacked and npm-ci'd once per commit */
-async function prepare(sim, o) {
-  if (sim.app) { return o.built ? prepareBuilt(sim, o) : prepareApp(sim); }
-  let sha, tarFile;
-  const dl = path.join(o.work, 'dl'); fs.mkdirSync(dl, { recursive: true });
-  const repoDir = path.join(o.root, sim.repo);
-  const from = o.from || (fs.existsSync(path.join(repoDir, '.git')) ? 'git' : 'github');
-  if (from === 'git') {
-    if (o.fetch) { const f = sh('git', ['-C', repoDir, 'fetch', '-q', 'origin', sim.ref]); if (f.code) { throw new Error(`git fetch ${sim.repo} ${sim.ref}: ${f.out.trim()}`); } }
-    const r = sh('git', ['-C', repoDir, 'rev-parse', `origin/${sim.ref}`]);
-    if (r.code) { throw new Error(`${sim.repo}: no origin/${sim.ref}: ${r.out.trim()}`); }
-    sha = r.out.trim();
-  } else {
-    const r = await fetch(`https://api.github.com/repos/Fuuz-Deployment/${sim.repo}/commits/${encodeURIComponent(sim.ref)}`, { headers: { accept: 'application/vnd.github.sha' } });
-    if (!r.ok) { throw new Error(`${sim.repo}@${sim.ref}: GitHub HTTP ${r.status}`); }
-    sha = (await r.text()).trim();
-  }
-  const dir = path.join(o.work, 'src', `${sim.repo}@${sha.slice(0, 12)}`);
-  if (fs.existsSync(path.join(dir, '.sims-e2e-ready'))) { return { dir, sha, from }; }
-  fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
-  tarFile = path.join(dl, `${sim.repo}-${sha.slice(0, 12)}.tar${from === 'github' ? '.gz' : ''}`);
-  if (from === 'git') {
-    const r = sh('git', ['-C', repoDir, 'archive', '--format=tar', '-o', tarFile, sha]);
-    if (r.code) { throw new Error(`git archive ${sim.repo}: ${r.out}`); }
-    const x = sh(TAR, ['-xf', tarFile, '-C', dir]);
-    if (x.code) { throw new Error(`tar ${sim.repo}: ${x.out}`); }
-  } else {
-    const r = await fetch(`https://codeload.github.com/Fuuz-Deployment/${sim.repo}/tar.gz/${sha}`);
-    if (!r.ok) { throw new Error(`${sim.repo}@${sha}: tarball HTTP ${r.status}`); }
-    fs.writeFileSync(tarFile, Buffer.from(await r.arrayBuffer()));
-    const x = sh(TAR, ['-xzf', tarFile, '-C', dir, '--strip-components=1']);
-    if (x.code) { throw new Error(`tar ${sim.repo}: ${x.out}`); }
-  }
-  fs.rmSync(tarFile, { force: true });
-  const ci = sh(WIN ? 'npm.cmd' : 'npm', ['ci', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: dir, shell: WIN });
-  if (ci.code) { throw new Error(`npm ci ${sim.repo}: ${ci.out.slice(-1500)}`); }
-  fs.writeFileSync(path.join(dir, '.sims-e2e-ready'), sha + '\n');
-  return { dir, sha, from };
-}
+/* the simulator's source: its app folder in this checkout, or its release folder (--built) */
+function prepare(sim, o) { return o.built ? prepareBuilt(sim, o) : prepareApp(sim); }
 
 /* a simulator in this repo: sims/apps/<id> as checked out, on the sims/ workspace's node_modules */
 let workspaceReady = false;
@@ -334,13 +289,14 @@ function loadSim(sim, src) {
   if (simJson.fuuz?.package) {
     const name = `${simJson.fuuz.package}@${simJson.fuuz.packageVersion}.fuuz`;
     /* the package's one home is its app folder (sims/apps/<id>/); a release folder carries no .fuuz, so a built one
-       reads its app folder's, as from the checkout; a simulator still in its own repo has it at that repo's root */
-    for (const p of [path.join(src.dir, name), ...(sim.app ? [path.join(SIMS, 'apps', sim.app, name)] : [])]) { if (fs.existsSync(p)) { pkgFile = p; break; } }
+       reads its app folder's, as from the checkout */
+    const p = path.join(SIMS, 'apps', sim.app, name);
+    if (fs.existsSync(p)) { pkgFile = p; }
   }
   const pkg = pkgFile ? readPackage(pkgFile) : null;
   const env = { ...(simJson.env || {}), UI_PORT: String(simJson.ui) };
   const plan = planFor({ cfg: sim, simJson, pkg, env });
-  return { simJson, pkgJson, pkgFile, pkgWhere: pkgFile ? (sim.app ? sim.repo : 'repo root') : 'none', env, plan, cmd: startCommand(pkgJson) };
+  return { simJson, pkgJson, pkgFile, pkgWhere: pkgFile ? sim.repo : 'none', env, plan, cmd: startCommand(pkgJson) };
 }
 
 const canConnect = (host, port, ms = 1500) => new Promise(res => {
@@ -579,7 +535,7 @@ async function main() {
   fs.mkdirSync(o.work, { recursive: true });
   const list = [];
   for (const c of cfg) {
-    if (wanted && !wanted.some(w => c.repo === w || c.repo === 'factory-sim-' + w || c.app === w || c.source?.startsWith(w + '@') || c.source?.startsWith('factory-sim-' + w + '@'))) { continue; }   /* a repo, its name without factory-sim-, or an app id */
+    if (wanted && !wanted.some(w => c.app === w || c.repo === w)) { continue; }   /* an app id (or apps/<id>) */
     log(`prepare ${c.repo}@${c.ref}`);
     const src = await prepare(c, o);
     const s = { cfg: c, src, ...loadSim(c, src) };

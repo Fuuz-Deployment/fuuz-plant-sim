@@ -162,8 +162,8 @@ InfluxDB v1 / v2 compatible endpoints (`/query`, `/write`, `/api/v2/write`). The
 ## High-rate edge data
 
 For the scenario **"slow edge data down with edge flows, then historize it in the cloud"** (its edge package is
-[fuuz-edge/](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/historian/fuuz-edge/README.md) in
-fuuz-plant-sim).
+[sims/fuuz/historian/edge](../../fuuz/historian/edge/README.md) in
+fuuz-plant-sim, Plant Sim Edge Aggregation).
 
 The high-rate feeder ([src/hf-feeder.ts](src/hf-feeder.ts), started by src/main.ts next to the 1-minute one) writes
 condition-monitoring data from SPARTANBURG into its own table, `tag_raw` in the database `historian_raw`, at a rate no
