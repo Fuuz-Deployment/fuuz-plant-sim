@@ -8,10 +8,10 @@ import { parseConfig, subst, packageSubscriptions, literalCalls, planFor, startC
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-test('the shipped config parses: 25 simulators, each once, with a branch', () => {
+test('the shipped config parses: 26 simulators, each once, with a branch', () => {
   const c = parseConfig(fs.readFileSync(path.join(HERE, '..', 'sims-e2e.json'), 'utf8'));
-  assert.equal(c.length, 25);
-  assert.equal(new Set(c.map(s => s.repo)).size, 25);
+  assert.equal(c.length, 26);
+  assert.equal(new Set(c.map(s => s.repo)).size, 26);
   assert.ok(c.every(s => (s.app ? s.repo === 'apps/' + s.app && s.ref === 'HEAD' : s.repo.startsWith('factory-sim-')) && s.ref && s.startTimeoutSec > 0));
   assert.equal(c.find(s => s.app === 'historian' || s.repo === 'factory-sim-historian').startTimeoutSec, 900);
 });

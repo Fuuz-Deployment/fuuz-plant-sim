@@ -156,6 +156,19 @@
         "title": "A label designer",
         "body": "Plant Sim Label Designs: ZPL labels designed in Fuuz, five samples, and print flows that send them to the simulated printer on TCP 9100."
       }
+    },
+    {
+      "sim": "weigh-scale",
+      "slug": "weigh-scale",
+      "package": "Plant Sim Weigh Scale",
+      "simName": "Factory Sim Weigh Scale",
+      "title": "industrial weigh scale (MT-SICS compatible)",
+      "offer": "a live scale dashboard and a settings screen that writes back to the scale",
+      "lastStep": "Open **Weigh Scale Dashboard** (/simsScale/plantSimWeighScaleDashboard); on its **Scale settings** tab, write a target or tare the scale and watch the read-back confirm it.",
+      "highlight": {
+        "title": "Write-back with read-back",
+        "body": "The Scale settings tab writes target, tolerances, spill, unit, motion settings, tare and zero to the scale through the gateway, then reads the scale again to confirm each write."
+      }
     }
   ]
 }
