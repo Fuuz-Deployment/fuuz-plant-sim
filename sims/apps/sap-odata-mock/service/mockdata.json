@@ -1,0 +1,1 @@
+{ "madeOn": "2026-12-12", "by": "tools/make-mockdata.mjs", "note": "the day data/ was made: the server ages its dates from this day to today (src/aging.ts)" }

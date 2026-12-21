@@ -29,7 +29,8 @@ PRESET=ecc-plant-1000 UI_PORT=7121 PROTOCOL_PORT=8121 RFC_PORT=3321 npm start
 ```
 
 Without those variables it opens the UI on 8080, RFC over SOAP / JSON on 8000 and classic RFC on 3300.
-Other variables: `ECC_DB`, `ECC_RESEED=1` (wipe and reseed on start), `ECC_RFC_PASSWORD`,
+Other variables: `ECC_DB`, `ECC_RESEED=1` (wipe and reseed on start), `ECC_AGE=0` (do not age the dates on start,
+see below), `ECC_RFC_PASSWORD`,
 `ADVERTISE_HOST` / `ADVERTISE_PORT` / `ADVERTISE_GATEWAY_PORT` (what the Device page shows clients).
 
 ## How Fuuz reaches it: RFC over SOAP now, classic RFC once the driver loads
@@ -262,6 +263,14 @@ Behavior worth knowing, as on ECC:
 ## Objects and tables
 
 The seeded plant 1000 (dates relative to the day of seeding):
+
+**Dates stay current.** The database lives on between starts, so on every start the simulator ages it
+(`src/ecc/aging.ts`): every date field of every table (DDIC type `D`) moves forward by the whole days since
+the data was last current (`SIM_META` `agedTo`; for an older database the day of `seededAt`), in one
+transaction. While it runs, `agedTo` follows the calendar and no data moves, so a restart shifts by the days
+the simulator was off: open orders stay due this week, and everything posted keeps its distance to today.
+Initial (`00000000`) and open-ended (`9999…`) dates stay, and so do document years (`MJAHR`, a key).
+`ECC_AGE=0` turns it off; `ECC_RESEED=1` or Reset in the UI starts from a fresh seed.
 
 - **Materials** (`MARA`, `MAKT`, `MARC`, `MBEW`): front and rear caliper assemblies (`FERT` 100001,
   100002), machined housing, plated piston, machined bracket (`HALB` 200001–200003), castings, blanks,
