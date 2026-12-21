@@ -41,3 +41,8 @@ sims/install/listings/
 
 # simulator source fetched from each sim's own repo by sims/tools/fetch-sims.mjs (pinned in sims/sources.json)
 sims/.sims/
+
+# fuuz-sim executables and downloaded Node binaries
+binary/dist/
+binary/.cache/
+binary/home/

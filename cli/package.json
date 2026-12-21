@@ -1,0 +1,17 @@
+{
+  "name": "plant-sim-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "plant-sim CLI: author and check plant types offline, and drive a running sim through its control API. Every command has --json for agents.",
+  "bin": {
+    "plant-sim": "bin/plant-sim.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"test/*.test.mjs\"",
+    "e2e": "node test/e2e/real-sim.mjs"
+  }
+}
