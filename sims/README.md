@@ -3,7 +3,7 @@
 Every simulator's source is here, in `apps/<id>` (TypeScript, one npm workspace each), and the suite's one release
 ships them all: each simulator built as compiled JavaScript with its own production `node_modules`
 (`sim-<id>-<version>.tar.gz`, listed in `sims.json`, [install/README.md](install/README.md)), next to the fuuz-sim app
-(Fuuz Kojo). The `Fuuz-Deployment/factory-sim-*` repos they used to be released from are retired.
+(Fuuz Kōjō). The `Fuuz-Deployment/factory-sim-*` repos they used to be released from are retired.
 They run on the user's computer in the **fuuz-sim** app (Windows, macOS, Linux: a dashboard to install and run them,
 and an MCP server). The Fuuz
 device gateway (`sims-gateway`) and the plant-floor MQTT broker stay in Docker next to them, and the gateway reaches each

@@ -11,7 +11,7 @@ device gateway, which you pair once.
 
 ## How it works
 
-The simulators run on your computer in the **fuuz-sim** app, Fuuz Kojo (Windows, macOS, Linux): a dashboard to
+The simulators run on your computer in the **fuuz-sim** app, Fuuz Kōjō (Windows, macOS, Linux): a dashboard to
 install simulators and turn each one on and off, and an MCP server. This listing's release carries the app, every
 simulator (one archive each, listed in `sims.json`, installed by the app) and the two shared services that run in
 Docker next to them: the Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker.
@@ -50,7 +50,7 @@ listings yet, because their Fuuz packages are still being built.
 
 ## Install
 
-**The simulators:** the fuuz-sim app (Fuuz Kojo) for Windows, macOS and Linux, `fuuz-sim-<os>-<arch>` in the suite's
+**The simulators:** the fuuz-sim app (Fuuz Kōjō) for Windows, macOS and Linux, `fuuz-sim-<os>-<arch>` in the suite's
 release, installs and runs them: pick the simulators (or a bundle) in its dashboard and turn them on. Each simulator
 is `sim-<id>-<version>.tar.gz` in the same release, listed in `sims.json`.
 
