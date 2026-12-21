@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "modbus-energy",
+  "title": "Energy meters and drive (Modbus TCP)",
+  "ui": 7065,
+  "ports": [
+    7065,
+    5565,
+    7066,
+    5566
+  ],
+  "short": "Energy",
+  "needs": [],
+  "bundles": [
+    "protocols",
+    "facilities"
+  ],
+  "env": {
+    "INSTANCES": "msb1,drive",
+    "ADVERTISE_HOST": "localhost",
+    "MSB1_PRESET": "schneider-link150-pm5560",
+    "MSB1_PROTOCOL_PORT": "5565",
+    "MSB1_ADVERTISE_PORT": "5565",
+    "DRIVE_PRESET": "abb-acs880-fena21",
+    "DRIVE_UI_PORT": "7066",
+    "DRIVE_PROTOCOL_PORT": "5566",
+    "DRIVE_ADVERTISE_PORT": "5566"
+  },
+  "fuuz": {
+    "package": "Plant Sim Energy (Meters + Drive)",
+    "packageVersion": "1.1.5",
+    "dashboardRoute": "/simsEnergy/plantSimEnergyDashboard",
+    "devices": [
+      "simsEnergyMsb1",
+      "simsEnergyDrive"
+    ]
+  }
+}

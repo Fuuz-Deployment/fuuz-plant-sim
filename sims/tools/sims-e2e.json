@@ -10,11 +10,11 @@
     { "repo": "factory-sim-auto-assembly-plant", "ref": "wt/pkg-lineage" },
     { "repo": "factory-sim-building-management", "ref": "wt/pkg-lineage" },
     { "repo": "factory-sim-coil-line", "ref": "wt/pkg-lineage" },
-    { "repo": "factory-sim-distillery", "ref": "wt/pkg-lineage" },
+    { "app": "modbus-distillery", "source": "factory-sim-distillery@5b8b976" },
     { "repo": "factory-sim-e-coat-line", "ref": "wt/pkg-lineage" },
-    { "repo": "factory-sim-energy-meters-drive", "ref": "wt/pkg-lineage" },
-    { "repo": "factory-sim-fanuc-robot-modbus-tcp", "ref": "wt/pkg-lineage" },
-    { "repo": "factory-sim-i3x-packaging-line", "ref": "wt/pkg-lineage" },
+    { "app": "modbus-energy", "source": "factory-sim-energy-meters-drive@b8ecda4" },
+    { "app": "modbus-fanuc-robot", "source": "factory-sim-fanuc-robot-modbus-tcp@7e20e46" },
+    { "app": "i3x-packaging", "source": "factory-sim-i3x-packaging-line@90cae36" },
     { "repo": "factory-sim-mqtt-factory", "ref": "wt/pkg-lineage" },
     { "repo": "factory-sim-mtconnect-cncs", "ref": "wt/pkg-lineage" },
     { "repo": "factory-sim-omron-flow-wrapper", "ref": "wt/pkg-lineage" },
@@ -69,7 +69,7 @@
       }
     },
     {
-      "repo": "factory-sim-zpl-printer", "ref": "main",
+      "app": "zpl-printer", "source": "factory-sim-zpl-printer@65e9e36",
       "extra": [{ "id": "zpl", "kind": "zpl", "host": "host.docker.internal", "port": "${PROTOCOL_PORT}", "api": "http://host.docker.internal:${UI_PORT}", "note": "A label on the raw ZPL port, then found in the printer's /api/labels (README, Connect it to Fuuz)" }]
     }
   ]

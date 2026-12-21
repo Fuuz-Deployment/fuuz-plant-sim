@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "zpl-printer",
+  "title": "ZPL label printer",
+  "ui": 7126,
+  "ports": [
+    7126,
+    9126
+  ],
+  "short": "ZPLPrinter",
+  "needs": [],
+  "bundles": [
+    "bootcamp-301",
+    "discrete"
+  ],
+  "env": {
+    "PRESET": "line-printer",
+    "PROTOCOL_PORT": "9126",
+    "ADVERTISE_HOST": "localhost"
+  },
+  "fuuz": {
+    "package": "Plant Sim Labels",
+    "packageVersion": "0.2.0",
+    "dashboardRoute": "/simsLabels/plantSimLabelDesigns"
+  }
+}
