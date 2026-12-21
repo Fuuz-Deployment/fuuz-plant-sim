@@ -1,0 +1,9 @@
+{
+  "id": "shift-change",
+  "name": "Shift change",
+  "description": "At the end of a shift the S7-1516 line slows from its speed setpoint to 40 over one minute, runs slow for 3 minutes while the crews change over, then ramps back up over 3 minutes. Its speed setpoint is put back at the end.",
+  "steps": [
+    { "at": 0, "sim": "s7-siemens", "instance": "s7-1516", "action": "ramp", "tag": "SpeedSP", "to": 40, "overS": 60, "everyS": 5, "label": "Line slows down" },
+    { "at": 240, "sim": "s7-siemens", "instance": "s7-1516", "action": "ramp", "tag": "SpeedSP", "to": 120, "overS": 180, "everyS": 10, "label": "New shift ramps the line back up" }
+  ]
+}

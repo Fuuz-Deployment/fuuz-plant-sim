@@ -1,0 +1,9 @@
+{
+  "id": "line-stop-recovery",
+  "name": "Line stop and recovery",
+  "description": "The Siemens S7-1516 PLC loses communication for 2 minutes (it accepts connections, then drops them), then comes back. Watch the gateway's connection and the dashboard's data gap in Fuuz.",
+  "steps": [
+    { "at": 0, "sim": "s7-siemens", "instance": "s7-1516", "action": "fault", "fault": { "target": "device", "type": "commLoss" }, "label": "Comm loss on the S7-1516" },
+    { "at": 120, "sim": "s7-siemens", "instance": "s7-1516", "action": "clearFaults", "label": "Communication restored" }
+  ]
+}

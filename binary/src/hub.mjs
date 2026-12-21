@@ -139,6 +139,39 @@ export function portClashes(sims, enginePorts = {}) {
   return out;
 }
 
+/*
+ * Ports below 1024 (the Siemens S7 simulator's S7comm on 102) need rights on Linux: a process without
+ * CAP_NET_BIND_SERVICE gets EACCES (macOS has let anyone bind them since 10.14). Kojo checks before a start
+ * and after a failed one, says how to fix it, and can move such a port to another (Settings in hub.json
+ * simPorts: { simId: { "102": 10102 } }): every *_PORT variable of the simulator's env with that value, and
+ * its ports, take the new one. The simulator's install/sim.json and its Fuuz package stay as they are.
+ */
+export const ALT_PORT = p => 10000 + Number(p);
+export function applyPortMap(sim, map) {
+  const m = Object.fromEntries(Object.entries(map || {}).map(([a, b]) => [Number(a), Number(b)]).filter(([a, b]) => a && b && a !== b && (sim.ports || []).includes(a)));
+  if (!Object.keys(m).length) { return sim; }
+  const env = Object.fromEntries(Object.entries(sim.env || {}).map(([k, v]) => [k, /PORT$/.test(k) && /^\d+$/.test(String(v).trim()) && m[Number(v)] ? String(m[Number(v)]) : v]));
+  return { ...sim, env, ui: m[sim.ui] || sim.ui, ports: sim.ports.map(p => m[p] || p), portsMoved: Object.entries(m).map(([from, to]) => ({ from: Number(from), to })) };
+}
+/* can this process listen on the port: ok | eacces (needs rights) | in-use | another error code */
+export const bindCheck = (port, host = '0.0.0.0') => new Promise(res => {
+  const s = net.createServer();
+  s.once('error', e => res(e.code === 'EACCES' ? 'eacces' : e.code === 'EADDRINUSE' ? 'in-use' : String(e.code || 'error').toLowerCase()));
+  s.listen({ port, host, exclusive: true }, () => s.close(() => res('ok')));
+});
+/* what to tell the user when a simulator cannot listen on a port below 1024 */
+export function privilegedFix({ port, exe, platform = process.platform, sim = null }) {
+  const alt = ALT_PORT(port);
+  const base = { port, platform, alternate: alt, sim };
+  if (platform === 'linux') {
+    return { ...base, message: 'Port ' + port + ' is below 1024, which Linux lets only privileged programs use, so the simulator cannot listen on it. Give ' + APP_EXE(exe) + ' the right to (setcap), lower the limit for this computer (sysctl), or move the simulator to port ' + alt + ' and point its clients (the gateway connection) there.',
+      setcap: "sudo setcap 'cap_net_bind_service=+ep' \"" + exe + '"',setcapNote: 'Run it again after every update of the program: a new file loses the right.',
+      sysctl: 'sudo sysctl -w net.ipv4.ip_unprivileged_port_start=' + port, sysctlKeep: "echo 'net.ipv4.ip_unprivileged_port_start=" + port + "' | sudo tee /etc/sysctl.d/60-fuuz-kojo.conf" };
+  }
+  return { ...base, message: 'The simulator was refused port ' + port + ' (below 1024) on this computer. Move it to port ' + alt + ' and point its clients (the gateway connection) there' + (platform === 'darwin' ? '; macOS normally allows these ports, so check that no firewall or security tool blocks it.' : '.') };
+}
+const APP_EXE = exe => path.basename(String(exe || 'the program'));
+
 const canConnect = (host, port, ms = 500) => new Promise(res => {
   const s = net.connect({ host, port });
   const done = v => { clearTimeout(t); s.destroy(); res(v); };
@@ -184,13 +217,29 @@ export function fuuzFor(s, packageBase = null, tenant = null, status = null, url
 export class SimManager {
   /* runtime = how to run a Node script: { command, args } (args come before the script) */
   /* suites: () => suite checkouts (fuuz-plant-sim folders) whose sims/apps run in place of a release; npm: how to run npm */
-  constructor({ home, roots, runtime, enginePorts = {}, log = () => {}, suites = () => [], npm = null }) {
-    Object.assign(this, { home, roots, runtime, enginePorts, log, suites, npm: npm || (WIN ? { command: 'npm.cmd', shell: true } : { command: 'npm' }) });
+  /* portMap: simId → { from: to } (ports moved, applyPortMap); platform and bind: for the port-below-1024 checks */
+  constructor({ home, roots, runtime, enginePorts = {}, log = () => {}, suites = () => [], npm = null, portMap = () => ({}), platform = process.platform, bind = bindCheck }) {
+    Object.assign(this, { home, roots, runtime, enginePorts, log, suites, portMap, platform, bind, npm: npm || (WIN ? { command: 'npm.cmd', shell: true } : { command: 'npm' }) });
     this.procs = new Map();
     this.preparing = new Map();
+    this.bound = new Map();
   }
 
-  sims() { return findSims(this.roots, this.suites()); }
+  sims() { return findSims(this.roots, this.suites()).map(s => (s.error ? s : applyPortMap(s, this.portMap(s.id)))); }
+
+  /* the ports below 1024 a simulator listens on, and (not on Windows, while it is stopped) whether this computer lets it: cached 30 s */
+  async lowPorts(s, up) {
+    const low = (s.ports || []).filter(p => p < 1024);
+    return Promise.all(low.map(async port => {
+      if (this.platform === 'win32' || up) { return { port, bind: null }; }
+      const c = this.bound.get(port);
+      if (c && Date.now() - c.at < 30000) { return { port, bind: c.v }; }
+      const v = await this.bind(port);
+      this.bound.set(port, { at: Date.now(), v });
+      return { port, bind: v };
+    }));
+  }
+  privilegedFix(port, simId) { return privilegedFix({ port, exe: this.runtime?.command, platform: this.platform, sim: simId }); }
   uiUp(s) { return canConnect('127.0.0.1', s.ui); }
 
   /* npm ci and the UI build in the suite, once at a time, into the simulator's log */
@@ -229,7 +278,11 @@ export class SimManager {
       const up = await canConnect('127.0.0.1', s.ui);
       const alive = isAlive(p);
       const state = alive ? (p.preparing ? 'preparing' : up ? 'running' : 'starting') : up ? 'running-elsewhere' : p?.exit && p.exit.code && !p.stopping ? 'failed' : 'stopped';
+      const low = await this.lowPorts(s, up || alive);
+      /* refused now, or it stopped with EACCES in its log */
+      const refused = low.find(l => l.bind === 'eacces') || (state === 'failed' && low.length && /EACCES/.test(this.tail(s.id)) ? low[0] : null);
       return {
+        portsMoved: s.portsMoved || [], lowPorts: low, privileged: refused ? this.privilegedFix(refused.port, s.id) : null,
         id: s.id, title: s.title, short: s.short, ui: s.ui, ports: s.ports, dir: s.dir, bundles: s.bundles, needs: s.needs,
         from: s.from || 'release', suite: s.suite || null, release: s.release || null, version: s.version || null, installedHere: path.dirname(s.dir) === path.join(this.home, 'sims'),
         setupNeeds: await setupNeeds(s),
@@ -258,6 +311,13 @@ export class SimManager {
     if (isAlive(cur)) { return { started: false, already: true }; }
     const hosts = listenHosts(s.env);
     for (const p of s.ports) { for (const h of hosts) { if (await canConnect(h, p)) { throw Object.assign(new Error('port ' + p + ' on ' + h + ' is in use' + (Object.values(this.enginePorts).includes(p) ? ' (by fuuz-sim itself)' : '')), { status: 409 }); } } }
+    if (this.platform !== 'win32') {
+      for (const p of s.ports.filter(x => x < 1024)) {
+        const v = await this.bind(p);
+        this.bound.set(p, { at: Date.now(), v });
+        if (v === 'eacces') { const fix = this.privilegedFix(p, id); throw Object.assign(new Error(s.title + ' cannot listen on port ' + p + ': ' + fix.message), { status: 409, code: 'EACCES', fix }); }
+      }
+    }
     const data = this.dataDir(id);
     fs.mkdirSync(data, { recursive: true });
     if (s.suite?.needs.length) {
@@ -370,6 +430,22 @@ export function hubSettings(home) {
       if (!this.tenant(id)) { throw bad('no tenant ' + id, 404); }
       write({ ...this.get(), activeTenant: id });
     },
+    /* ports moved for a simulator ({ "102": 10102 }, applyPortMap); null or {} puts them back */
+    simPorts(simId) { return this.get().simPorts?.[simId] || {}; },
+    setSimPorts(simId, map) {
+      const v = this.get(), all = { ...(v.simPorts || {}) };
+      const m = {};
+      for (const [a, b] of Object.entries(map || {})) {
+        const from = Number(a), to = Number(b);
+        if (!Number.isInteger(from) || from < 1 || from > 65535) { throw bad('not a port: ' + a); }
+        if (b === null || b === '' || to === from) { continue; }
+        if (!Number.isInteger(to) || to < 1 || to > 65535) { throw bad('not a port: ' + b); }
+        m[from] = to;
+      }
+      if (Object.keys(m).length) { all[simId] = m; } else { delete all[simId]; }
+      write({ ...v, simPorts: all });
+      return m;
+    },
     /* tenantId null: the simulator follows the active tenant */
     assignSim(simId, tenantId) {
       if (tenantId && !this.tenant(tenantId)) { throw bad('no tenant ' + tenantId, 404); }
@@ -430,7 +506,7 @@ function localWrite(req) {
  * tenant, ?refresh=1), sims/<id>/start|stop, settings (POST; apiKey is stored, never returned),
  * mcp (how to connect an AI assistant), quit
  */
-export function hubApi({ manager, settings, release = null, tenant, urls = null, setup = null, engine, quit, version, appName, mcp = () => null, about = () => ({}), logs = () => [] }) {
+export function hubApi({ manager, settings, release = null, tenant, urls = null, setup = null, scenarios = null, engine, quit, version, appName, mcp = () => null, about = () => ({}), logs = () => [] }) {
   const send = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
   const keys = id => (tenant ? tenant.keys(id) : keyStore('', id));
   const publicTenant = (t, active) => ({ id: t.id, name: t.name, host: t.host, gateway: t.gateway || null, apiUrl: t.apiUrl || null, apiUrlInUse: apiUrl(t),
@@ -481,6 +557,8 @@ export function hubApi({ manager, settings, release = null, tenant, urls = null,
         return send(res, 200, { tenant: id || null, ...summary(st), api: st.api || null, packages: Object.keys(st.packages || {}).length });
       }
       if (parts[0] === 'mcp' && req.method === 'GET') { return send(res, 200, mcp()); }
+      /* the Scenarios page (scenarios.mjs scenarioApi) */
+      if (scenarios && (parts[0] === 'scenarios' || parts[0] === 'scenario-runs')) { const done = await scenarios(req, res, parts, url, send, readBody); if (done !== undefined || res.writableEnded) { return done; } }
       /* the setup wizard: its progress, this computer's gateway checks, the compose file, a simulator's Fuuz status */
       if (parts[0] === 'setup' && parts.length === 1 && req.method === 'GET') {
         return send(res, 200, { state: settings.setup(), gateway: setup ? await setup.check({ refresh: url.searchParams.has('refresh') }) : null, ...(setup?.info || {}) });
@@ -512,6 +590,18 @@ export function hubApi({ manager, settings, release = null, tenant, urls = null,
         const body = await readBody(req);
         return send(res, 200, await release.remove(decodeURIComponent(parts[1]), { data: body.data === true }));
       }
+      /* move a simulator's ports: { map: { "102": 10102 } }, { map: null } puts them back */
+      if (parts[0] === 'sims' && parts.length === 3 && req.method === 'POST' && parts[2] === 'ports') {
+        const id = decodeURIComponent(parts[1]), body = await readBody(req);
+        const raw = findSims(manager.roots, manager.suites()).find(s => s.id === id);
+        if (!raw) { return send(res, 404, { error: 'no simulator ' + id }); }
+        if (manager.procs.has(id) && isAlive(manager.procs.get(id))) { return send(res, 409, { error: 'stop ' + raw.title + ' first: its ports change on the next start' }); }
+        const bad2 = Object.keys(body.map || {}).filter(p => !(raw.ports || []).includes(Number(p)));
+        if (bad2.length) { return send(res, 400, { error: raw.title + ' does not use port ' + bad2.join(', ') }); }
+        const map = settings.setSimPorts(id, body.map || null);
+        const moved = applyPortMap(raw, map);
+        return send(res, 200, { simulator: id, map, ports: moved.ports, env: Object.fromEntries(Object.entries(moved.env || {}).filter(([k]) => /PORT$/.test(k))) });
+      }
       if (parts[0] === 'sims' && parts.length === 3 && req.method === 'POST' && parts[2] === 'tenant') {
         const id = decodeURIComponent(parts[1]), body = await readBody(req);
         if (!manager.sims().some(s => s.id === id)) { return send(res, 404, { error: 'no simulator ' + id }); }
@@ -538,6 +628,6 @@ export function hubApi({ manager, settings, release = null, tenant, urls = null,
       }
       if (parts[0] === 'quit' && req.method === 'POST') { send(res, 200, { quitting: true }); setTimeout(quit, 100); return; }
       return send(res, 404, { error: 'no such hub call' });
-    } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+    } catch (e) { return send(res, e.status || 500, { error: e.message, ...(e.details ? { details: e.details } : {}), ...(e.needs ? { needs: e.needs } : {}), ...(e.fix ? { fix: e.fix } : {}) }); }
   };
 }
