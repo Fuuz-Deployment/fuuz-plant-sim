@@ -191,6 +191,12 @@ function relResolve(placed, rel, name) {
   }
 }
 
+/* package.json `os` or `cpu` names only some platforms */
+function platformOnly(dir) {
+  const j = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  return (Array.isArray(j.os) && j.os.length > 0) || (Array.isArray(j.cpu) && j.cpu.length > 0);
+}
+
 /* the dependencies Node will load: dependencies, the optional and peer ones that are installed */
 function depsOf(json, fromDir) {
   const want = [];
@@ -202,6 +208,9 @@ function depsOf(json, fromDir) {
     if (out.some(o => o.name === n)) { continue; }
     const target = wsResolve(fromDir, n);
     if (!target) { if (kind === 'required') { throw new Error(`${json.name}: dependency ${n} is not installed (npm ci in sims/)`); } continue; }
+    /* an optional package limited to some OSes or CPUs (fsevents: macOS only, under chokidar) is installed only where
+       the build runs, and its parent works without it: leave it out, so every build OS writes the same archive */
+    if (kind !== 'required' && platformOnly(target)) { continue; }
     out.push({ name: n, target });
   }
   return out;
