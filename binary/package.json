@@ -7,7 +7,7 @@
   "engines": { "node": "22.x" },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test --test-reporter=spec \"test/*.test.mjs\""
+    "test": "node --import ./test/svg-text-loader.mjs --test --test-reporter=spec \"test/*.test.mjs\""
   },
   "devDependencies": {
     "esbuild": "0.25.12",

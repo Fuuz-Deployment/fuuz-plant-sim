@@ -316,7 +316,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   const settings = hubSettings(home);
   const hub = {
     html: hubPage(),
-    icon: () => (iconPng ??= png(64)),
+    icon: () => (iconPng ??= png(64, { markOnly: true })), /* the browser tab's icon: the Fuuz mark */
     api: hubApi({
       release: releaseInstaller({ home, manager, source: () => settings.get().releaseSource, log }),
       manager, settings, tenant: tenantStatus({ home }),

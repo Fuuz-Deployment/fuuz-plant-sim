@@ -80,7 +80,7 @@ charcoal": primary #FF9804 on #101010 / #222222 cards, Roboto, 4 px spacing, 4/6
 status colours), dark or light with the OS. The Fuuz wordmark is the kit's `fuuz-logo.svg`
 (`src/fuuz-logo.svg`, white parts drawn in the header's colour). The simulators' own launch panels
 use the SDK's violet brand (`fuuzBrand.js`); this page follows the Fuuz app header instead. The
-icon (`src/icon.mjs`, drawn in code, written as ICNS, ICO and PNG) is an amber factory on charcoal.
+icon (`src/icon.mjs`, drawn in code, written as ICNS, ICO and PNG) is the Fuuz logo and word mark (read from `src/fuuz-logo.svg`) over a faint rule and "Kojo", on charcoal; at 32 px and below, and as the dashboard's tab icon, it is the Fuuz mark alone.
 
 ### Installing, updating and removing simulators
 One release of the suite carries every simulator: a listing, `sims.json` (`sims/install/build-sims.mjs`), and one
