@@ -66,7 +66,7 @@ export default function App() {
     return () => clearInterval(h);
   }, [refresh]);
 
-  /* with no ?theme and no saved choice, follow the system's light/dark preference live, as the Kojo hub does */
+  /* with no ?theme and no saved choice, follow the system's light/dark preference live, as the Kōjō hub does */
   useEffect(() => {
     let mq; try { mq = window.matchMedia('(prefers-color-scheme: light)'); } catch { return undefined; }
     const on = e => { if (chosenTheme()) { return; } const t = e.matches ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', t); setTheme(t); };

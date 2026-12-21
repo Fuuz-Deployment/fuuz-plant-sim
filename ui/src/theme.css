@@ -1,6 +1,6 @@
 /* plant-sim console theme.
  *
- * The Kojo style (binary/src/hub.html): the Fuuz platform tokens as the shared UI kit carries them, variant P
+ * The Kōjō style (binary/src/hub.html): the Fuuz platform tokens as the shared UI kit carries them, variant P
  * "amber + charcoal". Roboto, 4-6 px corners, cards with a 1 px divider border, an uppercase tab strip with an amber
  * underline, and the Fuuz violet top bar with white ink. Dark is the default (a control-room console); light uses
  * the hub's light values. Spacing is an 8 px grid; controls never touch (gap >= 8 px).
@@ -512,7 +512,7 @@ dl.facts.big { font-size: 15px; padding: 0; gap: 10px 16px; }
 }
 
 /* Product identity stays above every view and dialog. It is the platform's dark drawer charcoal with an amber rule
-   and an amber SIM mark in both themes, so it reads as part of the Kojo chrome but never as the violet app bar,
+   and an amber SIM mark in both themes, so it reads as part of the Kōjō chrome but never as the violet app bar,
    a fault or a real plant. */
 .sim-banner { position: sticky; top: 0; z-index: 60; flex: none; background: var(--nav); color: #FFFFFF;
   border-bottom: 3px solid var(--bar-accent); padding: 12px 24px 10px; box-shadow: 0 2px 6px rgba(0,0,0,.45); }

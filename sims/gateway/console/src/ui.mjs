@@ -4,7 +4,7 @@ export const UI_HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sims gateway console</title>
 <style>
-  /* the Kojo style (binary/src/hub.html): the shared kit's variant P "amber + charcoal", Roboto, the Fuuz violet bar */
+  /* the Kōjō style (binary/src/hub.html): the shared kit's variant P "amber + charcoal", Roboto, the Fuuz violet bar */
   :root { color-scheme:dark light;
     --page:#101010; --panel:#222222; --raised:#303030; --head:#3A3A3A; --line:#4A4A4A; --control:#8C8C8C;
     --text:#F5F5F5; --text2:#D2D2D2; --dim:#ABABAB; --primary:#FF9804; --primary-hover:#FFAB33; --on-primary:#1A1A1A; --focus:#8CC8FF;

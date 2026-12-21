@@ -68,7 +68,7 @@ export function page(s: Snapshot): string {
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="15">
 <meta name="color-scheme" content="dark light">
 <style>
-/* the Kojo style (binary/src/hub.html): the shared kit's variant P "amber + charcoal", Roboto, the Fuuz violet bar */
+/* the Kōjō style (binary/src/hub.html): the shared kit's variant P "amber + charcoal", Roboto, the Fuuz violet bar */
 :root{--page:#101010;--card:#222222;--head:#3A3A3A;--line:#4A4A4A;--text:#F5F5F5;--text2:#D2D2D2;--muted:#ABABAB;--link:#7CB8FF;--focus:#8CC8FF;--ok:#5ED67C;--err:#FF9890;--code:#303030;--bar:#4E25E2;--bar-ink:#FFFFFF;--bar-accent:#FF9804;
 --font:Roboto,'Helvetica Neue',Helvetica,Arial,-apple-system,'Segoe UI',system-ui,sans-serif;--mono:'Roboto Mono',ui-monospace,Menlo,Consolas,monospace}
 @media (prefers-color-scheme: light){:root{--page:#E4E4E4;--card:#FFFFFF;--head:#EDEDED;--line:#D0D0D0;--text:#141414;--text2:#3D3D3D;--muted:#5C5C5C;--link:#084789;--focus:#0B3D91;--ok:#096C2A;--err:#BC1610;--code:#F5F5F5}}

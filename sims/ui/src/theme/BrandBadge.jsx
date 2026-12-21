@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import { BRAND, FONTS } from './fuuzBrand.js';
 
 /*
- * A status chip on the violet top bar, as the Kojo hub draws them (hub .chip): a translucent white pill, white text
+ * A status chip on the violet top bar, as the Kōjō hub draws them (hub .chip): a translucent white pill, white text
  * and a status dot. tone: ok | warn | err | info | neutral. The bar is violet in both themes, so the chip is too.
  */
 const DOTS = { ok: BRAND.dotOn, warn: BRAND.dotMid, err: BRAND.dotBad, info: BRAND.dotInfo, neutral: BRAND.dotOff };

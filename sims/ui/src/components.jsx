@@ -60,7 +60,7 @@ export const Span = ({ children, cols = 2 }) => (
   <Box sx={{ minWidth: 0, [`@container (min-width: ${380 * 3 + 32}px)`]: { gridColumn: `span ${cols}` } }}>{children}</Box>
 );
 
-/* The page's toolbar: the page title (Roboto, as the Kojo hub's page headings), its description and its actions.
+/* The page's toolbar: the page title (Roboto, as the Kōjō hub's page headings), its description and its actions.
    The top bar names the device, so the title here says which page this is. */
 export function PageHead({ title, question, actions }) {
   return (

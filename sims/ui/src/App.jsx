@@ -31,10 +31,10 @@ import Connect from './tabs/Connect.jsx';
 import Troubleshooting from './tabs/Troubleshooting.jsx';
 
 /*
- * The simulator in the Kojo frame, the same look as the Kojo hub (binary/src/hub.html): the Fuuz violet top bar with the
+ * The simulator in the Kōjō frame, the same look as the Kōjō hub (binary/src/hub.html): the Fuuz violet top bar with the
  * Fuuz wordmark, the device name, status badges, the gateway heartbeat and a live pulse; the shared-ui SideNav on
  * desktop and a scrolling tab strip on phones; the page on the kit's page surface; a status footer. Everything inside
- * follows the kit, themed by the Kojo token variant (theme/fuuzBrand.js: amber + charcoal, Roboto, light and dark).
+ * follows the kit, themed by the Kōjō token variant (theme/fuuzBrand.js: amber + charcoal, Roboto, light and dark).
  * Connect to Fuuz appears only when the sim was installed with a gateway (meta.fuuz).
  * Enterprise systems (the SAP simulators) drop the device-only pages (device: true) and use enterpriseLabel.
  */
@@ -82,7 +82,7 @@ export default function App() {
   );
 }
 
-/* the top bar is Fuuz violet in both themes, as in the Kojo hub, so its parts use the bar tokens directly */
+/* the top bar is Fuuz violet in both themes, as in the Kōjō hub, so its parts use the bar tokens directly */
 const BAR = { bg: BRAND.bar, text: BRAND.barInk, muted: BRAND.barMuted };
 const barBtn = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 0.75, color: BAR.text, textDecoration: 'none', fontSize: 13, fontWeight: 500,
@@ -214,7 +214,7 @@ function Shell({ mode, flip }) {
   return (
     <Box sx={{ height: '100dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden', bgcolor: 'var(--mes-bg-page)' }}>
 
-      {/* top bar: the Kojo hub's, Fuuz violet with the white wordmark */}
+      {/* top bar: the Kōjō hub's, Fuuz violet with the white wordmark */}
       <Box component="header" sx={{ flex: 'none', bgcolor: BAR.bg, color: BAR.text, boxShadow: '0 1px 3px rgba(0,0,0,.35)', zIndex: 3, fontFamily: FONTS.body }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: phone ? 1.25 : 2, px: phone ? 1.5 : 2.5, py: phone ? 1 : 1.25, minWidth: 0 }}>
           {!narrow && (

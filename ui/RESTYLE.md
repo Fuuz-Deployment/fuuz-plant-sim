@@ -3,7 +3,7 @@
 Branch: `feature/plant-sim-fuuz-console`, based on `worktree-plant-sim` at `04871e5a0a576e505bac5b3f3d11347f7d178c32`.
 Only `external/plant-sim/ui/` changes. Agent A owns integration and deployment.
 
-> **Kojo restyle (2026-12):** the console now uses the Kojo hub's tokens (binary/src/hub.html, the shared kit's
+> **Kōjō restyle (2026-12):** the console now uses the Kōjō hub's tokens (binary/src/hub.html, the shared kit's
 > variant P "amber + charcoal"), Roboto, and the Fuuz violet top bar. The identity band keeps its meaning and
 > behaviour but is drawn in the platform's dark drawer charcoal (#1A1A1A) with an amber rule and an amber SIM mark
 > instead of teal. The notes below describe the earlier restyle; its colour values are superseded.

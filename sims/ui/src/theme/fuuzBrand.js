@@ -1,11 +1,11 @@
 /*
- * The Kojo style for every simulator UI, matching the Kojo hub (binary/src/hub.html), which is the Fuuz platform
+ * The Kōjō style for every simulator UI, matching the Kōjō hub (binary/src/hub.html), which is the Fuuz platform
  * shell: variant P "amber + charcoal" from the shared kit, Roboto, and the Fuuz violet top bar.
  *
  * The vendored kit (./kit) is a byte copy of the shared-ui kit and must not be edited, so this file registers one
  * more token variant, 'F', next to the kit's 'P' and the app mounts <KitTheme variant="F">. 'F' is the kit's P
  * with the hub's density (14px body) and the hub's light-theme surfaces, so everything the kit draws (MUI parts,
- * --mes-* CSS variables, charts, pills, tables, the side nav) matches the Kojo hub the simulators are shown in.
+ * --mes-* CSS variables, charts, pills, tables, the side nav) matches the Kōjō hub the simulators are shown in.
  *
  * The device drawings in ./views keep their own realistic hardware colors on purpose: they are illustrations
  * of the equipment, not chrome.
@@ -58,7 +58,7 @@ const LIGHT = {
 function registerKojoVariant() {
   if (MES_TOKENS.variants[VARIANT]) { return; }
   const V = clone(MES_TOKENS.variants.P);
-  V.name = 'Kojo (platform amber + charcoal, hub density)';
+  V.name = 'Kōjō (platform amber + charcoal, hub density)';
   V.source = 'binary/src/hub.html :root tokens: the kit variant P "amber + charcoal", Roboto, Fuuz violet top bar';
   const T = V.typography;
   T.fontFamily = FONTS.body;

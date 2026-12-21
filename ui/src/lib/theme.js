@@ -4,7 +4,7 @@ import React from 'react';
  * BEFORE this context changes, so a child reading CSS tokens in its effect sees the new values. */
 export const ThemeContext = React.createContext('dark');
 
-/* The theme the system asks for (prefers-color-scheme), as the Kojo hub follows it; dark when unknown. */
+/* The theme the system asks for (prefers-color-scheme), as the Kōjō hub follows it; dark when unknown. */
 export function systemTheme() {
   try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch { return 'dark'; }
 }

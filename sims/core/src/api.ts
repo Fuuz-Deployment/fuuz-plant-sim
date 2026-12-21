@@ -444,7 +444,7 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
   return { server, wss, close };
 }
 
-/* the "config UI is not built" page, in the Kojo style (binary/src/hub.html tokens, both themes) */
+/* the "config UI is not built" page, in the Kōjō style (binary/src/hub.html tokens, both themes) */
 export function uiMissingPage(title: string): string {
   const t = String(title).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>${t}</title>
