@@ -32,7 +32,7 @@ import { scenarioTools, SCENARIO_INSTRUCTIONS } from './scenario-tools.mjs';
 import { scenarioStore, ScenarioRunner, scenarioApi } from './scenarios.mjs';
 import { GATEWAY, COMMANDS as GATEWAY_COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from './setup.mjs';
 import GATEWAY_COMPOSE from '../../sims/gateway/install/docker-compose.yml';
-import { APP_NAME, TAGLINE } from './brand.mjs';
+import { APP_NAME, APP_SHORT, APP_MEANING, TAGLINE } from './brand.mjs';
 import { installShortcuts, uninstallShortcuts, shortcutsOnStart, shortcutDirs } from './shortcuts.mjs';
 import { png } from './icon.mjs';
 import HUB_HTML from './hub.html';
@@ -125,7 +125,7 @@ function mcpConfigText(apiPort) {
 }
 
 /* the home page with the name and the Fuuz wordmark; the top bar shows the wordmark then only the
-   name after "Fuuz" (Kojo), so Fuuz is not said twice */
+   name after "Fuuz" (Kōjō), so Fuuz is not said twice */
 const htmlEsc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /* the Cloud page, with the Get started checklist's logic (cloud-guide.mjs) put in */
 const CLOUD_PAGE = CLOUD_PAGE_HTML.replace('/*{{CLOUD_STEPS}}*/null', () => cloudSteps.toString());
@@ -133,7 +133,8 @@ export function hubPage() {
   const logo = FUUZ_LOGO.replace(/<\?xml[^>]*>\s*/, '').replace(/fill="#FFFFFF"/gi, 'fill="currentColor"').replace(/<svg\b/, '<svg class="logo" role="img" aria-label="Fuuz"');
   const [first, ...rest] = APP_NAME.split(' ');
   return HUB_HTML.replace('</body>', CLOUD_PAGE + '\n</body>').replaceAll('{{APP_NAME_JSON}}', JSON.stringify(APP_NAME).replace(/</g, '\\u003c')).replaceAll('{{APP_NAME_HTML}}', rest.length ? '<b>' + htmlEsc(rest.join(' ')) + '</b>' : htmlEsc(first))
-    .replaceAll('{{APP_NAME}}', htmlEsc(APP_NAME)).replaceAll('{{TAGLINE_JSON}}', JSON.stringify(TAGLINE).replace(/</g, '\\u003c')).replaceAll('{{TAGLINE}}', htmlEsc(TAGLINE)).replace('{{FUUZ_LOGO}}', logo);
+    .replaceAll('{{APP_NAME}}', htmlEsc(APP_NAME)).replaceAll('{{TAGLINE_JSON}}', JSON.stringify(TAGLINE).replace(/</g, '\\u003c')).replaceAll('{{TAGLINE}}', htmlEsc(TAGLINE))
+    .replaceAll('{{APP_SHORT_JSON}}', JSON.stringify(APP_SHORT)).replaceAll('{{APP_MEANING_JSON}}', JSON.stringify(APP_MEANING)).replaceAll('{{APP_MEANING}}', htmlEsc(APP_MEANING)).replace('{{FUUZ_LOGO}}', logo);
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain' };

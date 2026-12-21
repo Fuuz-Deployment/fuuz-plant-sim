@@ -1,6 +1,6 @@
-# Fuuz Kojo: fuuz-sim as one executable (spike)
+# Fuuz Kōjō: fuuz-sim as one executable (spike)
 
-The app is called **Fuuz Kojo** (工場, factory); the command stays `fuuz-sim`. The display name is
+The app is called **Fuuz Kōjō** (工場, factory); the command stays `fuuz-sim`. The display name is
 one constant, `APP_NAME` in `src/brand.mjs`, with the machine name `kojo` (bundle id `com.fuuz.kojo`).
 
 One file per OS that runs the engine, OPC UA, the control API and the console, with the plant
@@ -9,7 +9,7 @@ catalogue inside. No Node, Docker or npm on the customer's computer.
 ```
 fuuz-sim                       # opens the dashboard; pick a plant from there
 fuuz-sim open                  # the dashboard, starting fuuz-sim when it is not running
-fuuz-sim install-shortcuts     # the Fuuz Kojo app shortcut (made on the first start anyway)
+fuuz-sim install-shortcuts     # the Fuuz Kōjō app shortcut (made on the first start anyway)
 fuuz-sim --plant food-beverage --size S --time-factor 30
 fuuz-sim mcp-config            # how to connect Claude (or another MCP client) to build plants
 fuuz-sim types                 # any plant-sim command: new, save, validate, preview, start, inject, …
@@ -31,10 +31,10 @@ Two ways in:
 | data | `%LOCALAPPDATA%\FuuzSim`, `~/Library/Application Support/FuuzSim`, `~/.local/share/fuuz-sim` (`FUUZ_SIM_HOME`) |
 | your plants | `<data>/plants/profiles/<id>/profile.json`, `<data>/plants/profiles/_archetypes/<id>.json`; the schemas are kept in `<data>/plants/contracts/` for editors |
 
-## The home page and the Fuuz Kojo shortcut
-The home page at http://localhost:4880 is laid out like the Fuuz platform: a Fuuz blue (#4E25E2) top bar (the white Fuuz wordmark followed by "Kojo" in amber,
+## The home page and the Fuuz Kōjō shortcut
+The home page at http://localhost:4880 is laid out like the Fuuz platform: a Fuuz blue (#4E25E2) top bar (the white Fuuz wordmark followed by "Kōjō" in amber,
 page title, and status chips for the engine and the running simulators), a breadcrumb row
-(Kojo / section / page), a dark navigation drawer on the left (topped, as in Fuuz, by the active
+(Kōjō / section / page), a dark navigation drawer on the left (topped, as in Fuuz, by the active
 tenant: its name and connection state; a click lists every tenant with its state dot to switch to,
 and Manage tenants) (pinned, or collapsed to icons that
 open on hover; the choice is remembered), a content card with an uppercase tab strip, and a status
@@ -292,9 +292,9 @@ moved, and never after an uninstall; an install removes the ones an earlier name
 
 | OS | What | Clicking it |
 |---|---|---|
-| macOS | `~/Applications/Fuuz Kojo.app` (Finder > Applications, Launchpad, Spotlight); `--desktop` adds a Desktop alias | A stay-open AppleScript app (compiled with `osacompile`, bundle id `com.fuuz.kojo`, ad hoc signed, our icon). It starts fuuz-sim and stays in the Dock while it runs; every click opens the home page; Quit stops fuuz-sim. If fuuz-sim was already running (from a terminal), it opens the page and quits. |
-| Windows | Start Menu `Fuuz Kojo.lnk` and Desktop `Fuuz Kojo.lnk` (`--no-desktop` skips it; OneDrive Desktops are found) | Runs `fuuz-sim open`, minimised: it opens the home page, or first starts fuuz-sim in a console window of its own (its log; closing it stops fuuz-sim). |
-| Linux | `~/.local/share/applications/fuuz-kojo.desktop` (Name=Fuuz Kojo); `--desktop` adds `~/Desktop/fuuz-kojo.desktop` | Runs `fuuz-sim open`; fuuz-sim runs detached and logs to `<data>/fuuz-sim.log`. |
+| macOS | `~/Applications/Fuuz Kōjō.app` (Finder > Applications, Launchpad, Spotlight); `--desktop` adds a Desktop alias | A stay-open AppleScript app (compiled with `osacompile`, bundle id `com.fuuz.kojo`, ad hoc signed, our icon). It starts fuuz-sim and stays in the Dock while it runs; every click opens the home page; Quit stops fuuz-sim. If fuuz-sim was already running (from a terminal), it opens the page and quits. |
+| Windows | Start Menu `Fuuz Kōjō.lnk` and Desktop `Fuuz Kōjō.lnk` (`--no-desktop` skips it; OneDrive Desktops are found) | Runs `fuuz-sim open`, minimised: it opens the home page, or first starts fuuz-sim in a console window of its own (its log; closing it stops fuuz-sim). |
+| Linux | `~/.local/share/applications/fuuz-kojo.desktop` (Name=Fuuz Kōjō); `--desktop` adds `~/Desktop/fuuz-kojo.desktop` | Runs `fuuz-sim open`; fuuz-sim runs detached and logs to `<data>/fuuz-sim.log`. |
 
 Why macOS needs the applet: macOS ends whatever an app leaves running when the app exits (a launchd
 job it registers too), and a second click on an app that is still running only brings it forward.
@@ -305,7 +305,7 @@ A shell-script app can do neither, so the app has to stay and handle "reopen".
 gives the assistant its instructions and the plant authoring skill through the spec's own mechanisms:
 - **Both protocol eras.** 2025-11-25 (and older) clients use `initialize`
   ([Lifecycle, Initialization](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)):
-  the result carries `instructions` and `serverInfo` (name, title "Fuuz Kojo", version, description).
+  the result carries `instructions` and `serverInfo` (name, title "Fuuz Kōjō", version, description).
   2026-07-28 clients send `server/discover` and the protocol version in each request's `_meta`
   ([2026-07-28 lifecycle](https://modelcontextprotocol.io/specification/2026-07-28/basic/lifecycle));
   the result has `supportedVersions`, `capabilities`, `instructions` and the server info in `_meta`,
@@ -324,7 +324,7 @@ gives the assistant its instructions and the plant authoring skill through the s
   `stop_scenario`, `save_scenario` (Scenarios above).
 - **Fuuz tools** (`src/fuuz-tools.mjs`), added by fuuz-sim to the plant tools: `list_tenants`,
   `fuuz_packages` (each simulator's package state, dashboard link and install URL in a tenant, by id
-  or name, default the active one) and `set_simulator_tenant`. They ask the running Fuuz Kojo
+  or name, default the active one) and `set_simulator_tenant`. They ask the running Fuuz Kōjō
   (`--hub-port`, default 4880), which holds the profiles and keys, so no API key reaches the
   assistant.
 - The `instructions` tell the assistant to read the skill first. The skills come from the repo's
@@ -369,11 +369,11 @@ gives the assistant its instructions and the plant authoring skill through the s
 - `test/smoke.mjs` on Windows: the home page (title, wordmark), the console at `/console`, the hub
   API (logs, MCP page data), the MCP setup, and through the executable `initialize` (title, instructions), `skills/list`
   and the skill's text.
-- Windows (home pc): `Fuuz Kojo.lnk` in the Start Menu and on the Desktop replaced the earlier
+- Windows (home pc): `Fuuz Kōjō.lnk` in the Start Menu and on the Desktop replaced the earlier
   shortcuts; the page listed the 25 suite simulators with dashboard links and install URLs. Earlier
   (same day): a Start Menu click started fuuz-sim in its own window in 3 to 5 s, a second click made
   no second fuuz-sim, and a food plant copy started from the page on fuuz-sim's Node and stopped clean.
-- macOS (Mac Studio): `Fuuz Kojo.app` (`com.fuuz.kojo`) replaced the earlier app; a click starts
+- macOS (Mac Studio): `Fuuz Kōjō.app` (`com.fuuz.kojo`) replaced the earlier app; a click starts
   fuuz-sim and the page in about 1 s; Quit from the app or the page stops both.
 - Package state against a tenant with a key was not checked end to end here (no key on this
   machine); the query was validated against a tenant's schema and the states are unit-tested.
@@ -387,7 +387,7 @@ gives the assistant its instructions and the plant authoring skill through the s
   `packageVersion`; checking the marketplace's latest waits for the packages to be listed there.
 - **The OS keychain.** The API key is in a user-only file, not the macOS Keychain or Windows
   Credential Manager.
-- **The data folder** is still `FuuzSim` / `fuuz-sim` (the command's name), not Kojo.
+- **The data folder** is still `FuuzSim` / `fuuz-sim` (the command's name), not Kōjō.
 - **The shared services** a simulator `needs` (the MQTT broker), and the EtherNet/IP simulators'
   loopback addresses (198.18.0.31/.32/.92): the page checks them and gives the commands, but does
   not run them (Docker, administrator).
@@ -667,7 +667,7 @@ and Linux, the gateway is the Docker container (`sims-gateway`) as today. The ot
 pointing a gateway that already runs elsewhere at this machine's OPC UA endpoint.
 
 ### Windows Firewall
-On Windows, the gateway's reads reach Kojo inbound over the WSL / Docker virtual switch, so
+On Windows, the gateway's reads reach Kōjō inbound over the WSL / Docker virtual switch, so
 `fuuz-sim.exe` needs an inbound Allow rule. Windows asks on first run: choose Allow (Private
 networks). Started without a desktop (over ssh, or as a service), there is no prompt and the reads
 are dropped silently. Add the rule yourself in that case, naming the exe's real path (a folder on a

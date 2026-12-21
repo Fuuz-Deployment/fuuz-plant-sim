@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { shortcutPlan, lnkScript, applyPlan, installShortcuts, uninstallShortcuts, shortcutsOnStart, readState, BUNDLE_ID } from '../src/shortcuts.mjs';
+import { shortcutPlan, lnkScript, applyPlan, installShortcuts, uninstallShortcuts, shortcutsOnStart, readState, psArgs, BUNDLE_ID } from '../src/shortcuts.mjs';
 import { png, ico, icns, drawIcon } from '../src/icon.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fuuz-sim-shortcuts-'));
@@ -14,7 +14,7 @@ const byName = (plan, end) => plan.files.find(f => f.path.endsWith(end));
 test('macOS: a stay-open applet in Applications that runs fuuz-sim and opens the dashboard on every click', () => {
   const exe = '/Users/pat/Apps/fuuz sim/fuuz-sim-darwin-arm64';
   const plan = shortcutPlan({ platform: 'darwin', launch: { command: exe, args: [] }, home: '/Users/pat/Library/Application Support/FuuzSim', dirs: { applications: '/Users/pat/Applications', desktop: '/Users/pat/Desktop' }, desktop: false });
-  const app = '/Users/pat/Applications/Fuuz Kojo.app';
+  const app = '/Users/pat/Applications/Fuuz Kōjō.app';
   assert.deepEqual(plan.files, []);
   assert.equal(plan.applets.length, 1);
   assert.equal(plan.applets[0].path, app);
@@ -28,7 +28,7 @@ test('macOS: a stay-open applet in Applications that runs fuuz-sim and opens the
   assert.deepEqual(plan.links, []);
   assert.deepEqual(plan.remove, [app]);
   const withAlias = shortcutPlan({ platform: 'darwin', launch: { command: exe, args: [] }, home: '/h', dirs: { applications: '/Users/pat/Applications', desktop: '/Users/pat/Desktop' }, desktop: true });
-  assert.deepEqual(withAlias.links, [{ path: '/Users/pat/Desktop/Fuuz Kojo', target: app }]);
+  assert.deepEqual(withAlias.links, [{ path: '/Users/pat/Desktop/Fuuz Kōjō', target: app }]);
 });
 
 test('macOS: quotes in the path survive the shell and AppleScript', () => {
@@ -41,19 +41,23 @@ test('Windows: Start Menu and Desktop .lnk to `<exe> open`, with the .ico; the D
   const dirs = { startMenu: 'C:\\Users\\Pat\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs', desktop: 'C:\\Users\\Pat\\OneDrive\\Desktop' };
   const home = 'C:\\Users\\Pat\\AppData\\Local\\FuuzSim';
   const plan = shortcutPlan({ platform: 'win32', launch: { command: exe, args: [] }, home, dirs, desktop: true });
-  assert.deepEqual(plan.lnks.map(l => l.path), [dirs.startMenu + '\\Fuuz Kojo.lnk', dirs.desktop + '\\Fuuz Kojo.lnk']);
+  assert.deepEqual(plan.lnks.map(l => l.path), [dirs.startMenu + '\\Fuuz Kōjō.lnk', dirs.desktop + '\\Fuuz Kōjō.lnk']);
   const icon = home + '\\icons\\fuuz-kojo.ico';
   for (const l of plan.lnks) { assert.equal(l.target, exe); assert.equal(l.args, 'open'); assert.equal(l.icon, icon); }
   assert.equal(plan.files[0].path, icon);
   const ps = lnkScript(plan.lnks);
-  assert.ok(ps.includes("$s = $sh.CreateShortcut('C:\\Users\\Pat\\OneDrive\\Desktop\\Fuuz Kojo.lnk')"));
+  /* WScript works on a plain-ASCII copy (it would drop the ō); PowerShell moves it into place */
+  assert.ok(ps.includes("$tmp = 'C:\\Users\\Pat\\OneDrive\\Desktop\\.fuuz-sim-shortcut-1.lnk'"));
+  assert.ok(ps.includes('$s = $sh.CreateShortcut($tmp)'));
+  assert.ok(ps.includes("Move-Item -LiteralPath $tmp -Destination 'C:\\Users\\Pat\\OneDrive\\Desktop\\Fuuz Kōjō.lnk' -Force"));
+  assert.ok(!/CreateShortcut\('[^']*ō/.test(ps), 'WScript never sees the ō');
   assert.ok(ps.includes("$s.TargetPath = '" + exe + "'"));
   assert.ok(ps.includes("$s.Arguments = 'open'"));
   assert.ok(ps.includes("$s.IconLocation = '" + icon + ",0'"));
   assert.ok(ps.includes("New-Item -ItemType Directory -Force -Path '" + dirs.startMenu + "'"));
   assert.equal((ps.match(/\$s\.Save\(\)/g) || []).length, 2);
-  assert.ok(ps.includes("\"SAVED \" + 'C:\\Users\\Pat\\OneDrive\\Desktop\\Fuuz Kojo.lnk'"), 'saves only what changed, and says so');
-  assert.deepEqual(shortcutPlan({ platform: 'win32', launch: { command: exe, args: [] }, home, dirs, desktop: false }).lnks.map(l => l.path), [dirs.startMenu + '\\Fuuz Kojo.lnk']);
+  assert.ok(ps.includes("\"SAVED \" + 'C:\\Users\\Pat\\OneDrive\\Desktop\\Fuuz Kōjō.lnk'"), 'saves only what changed, and says so');
+  assert.deepEqual(shortcutPlan({ platform: 'win32', launch: { command: exe, args: [] }, home, dirs, desktop: false }).lnks.map(l => l.path), [dirs.startMenu + '\\Fuuz Kōjō.lnk']);
 });
 
 test('Windows: development launch (node + app.cjs) and quotes in PowerShell strings', () => {
@@ -98,15 +102,15 @@ for (const platform of ['darwin', 'linux']) {
       assert.ok(first.made.length >= 2);
       const again = installShortcuts({ ...opts, desktop: true });
       assert.equal(again.made.length, 0, 'nothing changed the second time');
-      const shortcut = platform === 'darwin' ? path.join(dirs.applications, 'Fuuz Kojo.app', 'Contents', 'MacOS', 'applet') : path.join(dirs.applications, 'fuuz-kojo.desktop');
+      const shortcut = platform === 'darwin' ? path.join(dirs.applications, 'Fuuz Kōjō.app', 'Contents', 'MacOS', 'applet') : path.join(dirs.applications, 'fuuz-kojo.desktop');
       assert.ok(fs.existsSync(shortcut));
       if (process.platform !== 'win32') { assert.equal(fs.statSync(shortcut).mode & 0o111, 0o111, 'executable'); }
       if (platform === 'darwin') {
-        assert.equal(fs.readlinkSync(path.join(dirs.desktop, 'Fuuz Kojo')), path.join(dirs.applications, 'Fuuz Kojo.app'));
-        const plist = fs.readFileSync(path.join(dirs.applications, 'Fuuz Kojo.app', 'Contents', 'Info.plist'), 'utf8');
+        assert.equal(fs.readlinkSync(path.join(dirs.desktop, 'Fuuz Kōjō')), path.join(dirs.applications, 'Fuuz Kōjō.app'));
+        const plist = fs.readFileSync(path.join(dirs.applications, 'Fuuz Kōjō.app', 'Contents', 'Info.plist'), 'utf8');
         assert.match(plist, /<key>CFBundleIdentifier<\/key>\s*<string>com\.fuuz\.kojo<\/string>/);
-        assert.match(plist, /<key>CFBundleName<\/key>\s*<string>Fuuz Kojo<\/string>/);
-        assert.equal(fs.readFileSync(path.join(dirs.applications, 'Fuuz Kojo.app', 'Contents', 'Resources', 'applet.icns')).subarray(0, 4).toString(), 'icns');
+        assert.match(plist, /<key>CFBundleName<\/key>\s*<string>Fuuz Kōjō<\/string>/);
+        assert.equal(fs.readFileSync(path.join(dirs.applications, 'Fuuz Kōjō.app', 'Contents', 'Resources', 'applet.icns')).subarray(0, 4).toString(), 'icns');
       }
       assert.equal(shortcutsOnStart(opts), null, 'already made for this executable');
       const moved = { ...opts, launch: { command: path.join(root, 'elsewhere', 'fuuz-sim'), args: [] } };
@@ -130,14 +134,14 @@ test('macOS: uninstall leaves an app of the same name that is not ours', { skip:
   const root = tmp();
   try {
     const dirs = { applications: path.join(root, 'Applications'), desktop: path.join(root, 'Desktop') };
-    const other = path.join(dirs.applications, 'Fuuz Kojo.app', 'Contents');
+    const other = path.join(dirs.applications, 'Fuuz Kōjō.app', 'Contents');
     fs.mkdirSync(other, { recursive: true });
     fs.writeFileSync(path.join(other, 'Info.plist'), '<plist><dict><key>CFBundleIdentifier</key><string>com.example.other</string></dict></plist>');
     fs.mkdirSync(dirs.desktop, { recursive: true });
-    fs.writeFileSync(path.join(dirs.desktop, 'Fuuz Kojo'), 'a file of the user');
+    fs.writeFileSync(path.join(dirs.desktop, 'Fuuz Kōjō'), 'a file of the user');
     uninstallShortcuts({ home: path.join(root, 'home'), launch: { command: '/x', args: [] }, platform: 'darwin', dirs });
     assert.ok(fs.existsSync(path.join(other, 'Info.plist')));
-    assert.ok(fs.existsSync(path.join(dirs.desktop, 'Fuuz Kojo')));
+    assert.ok(fs.existsSync(path.join(dirs.desktop, 'Fuuz Kōjō')));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -148,11 +152,11 @@ test('Windows: applyPlan hands the .lnk script to PowerShell', () => {
   try {
     const plan = shortcutPlan({ platform: 'win32', launch: { command: 'C:\\f.exe', args: [] }, home: win ? root : 'C:\\h', dirs: { startMenu: 'C:\\sm', desktop: 'C:\\d' }, desktop: true, icons: win });
     let script = null;
-    const r = applyPlan(plan, { runPowerShell: s => { script = s; return 'SAVED C:\\sm\\Fuuz Kojo.lnk\r\nSAVED C:\\d\\Fuuz Kojo.lnk\r\n'; }, runAfter: false });
+    const r = applyPlan(plan, { runPowerShell: s => { script = s; return 'SAVED C:\\sm\\Fuuz Kōjō.lnk\r\nSAVED C:\\d\\Fuuz Kōjō.lnk\r\n'; }, runAfter: false });
     assert.deepEqual(applyPlan(plan, { runPowerShell: () => '', runAfter: false }).made, [], 'unchanged shortcuts are not counted');
     assert.ok(script.includes('CreateShortcut'));
     if (win) { assert.ok(fs.existsSync(plan.files[0].path)); }
-    assert.deepEqual(r.made.filter(p => p.endsWith('.lnk')), ['C:\\sm\\Fuuz Kojo.lnk', 'C:\\d\\Fuuz Kojo.lnk']);
+    assert.deepEqual(r.made.filter(p => p.endsWith('.lnk')), ['C:\\sm\\Fuuz Kōjō.lnk', 'C:\\d\\Fuuz Kōjō.lnk']);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -172,7 +176,32 @@ test('the shortcuts are named from brand.mjs, and an install removes the ones an
     assert.deepEqual(r.removed.sort(), [old, oldAlias].sort());
     assert.ok(!fs.existsSync(old) && !fs.existsSync(oldAlias));
     assert.ok(fs.existsSync(mine));
-    assert.match(fs.readFileSync(path.join(dirs.applications, 'fuuz-kojo.desktop'), 'utf8'), /\nName=Fuuz Kojo\n/);
+    assert.match(fs.readFileSync(path.join(dirs.applications, 'fuuz-kojo.desktop'), 'utf8'), /\nName=Fuuz Kōjō\n/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('Windows: the shortcut script goes to PowerShell encoded, so Kōjō keeps its ō; output is UTF-8', () => {
+  const a = psArgs("$s = 'Fuuz Kōjō.lnk'");
+  assert.equal(a[a.length - 2], '-EncodedCommand');
+  const text = Buffer.from(a[a.length - 1], 'base64').toString('utf16le');
+  assert.match(text, /^\[Console\]::OutputEncoding = \[Text\.Encoding\]::UTF8\n/);
+  assert.ok(text.includes("'Fuuz Kōjō.lnk'"));
+});
+
+test('first start after a rename: the shortcuts are remade under the new name, the old ones removed', { skip: process.platform === 'win32' && 'POSIX paths' }, () => {
+  const root = tmp();
+  try {
+    const home = path.join(root, 'home'), dirs = { applications: path.join(root, 'apps'), desktop: path.join(root, 'Desktop') };
+    const launch = { command: path.join(root, 'bin', 'fuuz-sim'), args: [] };
+    fs.mkdirSync(home, { recursive: true }); fs.mkdirSync(dirs.applications, { recursive: true });
+    const old = path.join(dirs.applications, 'fuuz-kojo-old.desktop');
+    fs.writeFileSync(old, '[Desktop Entry]\nName=Fuuz Kojo\n');
+    fs.writeFileSync(path.join(home, 'shortcuts.json'), JSON.stringify({ installed: true, launch, desktop: false, paths: [old] }));
+    const r = shortcutsOnStart({ home, launch, platform: 'linux', dirs, runAfter: false });
+    assert.ok(r, 'remade although the launch is the same');
+    assert.equal(fs.existsSync(old), false);
+    assert.match(fs.readFileSync(path.join(dirs.applications, 'fuuz-kojo.desktop'), 'utf8'), /\nName=Fuuz Kōjō\n/);
+    assert.equal(shortcutsOnStart({ home, launch, platform: 'linux', dirs, runAfter: false }), null, 'then nothing until something changes');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

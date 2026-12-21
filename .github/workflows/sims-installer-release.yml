@@ -1,8 +1,8 @@
-# Publishes the Factory Simulation Suite (the Fuuz Kojo release) as one release of the public suite repo:
+# Publishes the Factory Simulation Suite (the Fuuz Kōjō release) as one release of the public suite repo:
 #   - every simulator in sims/apps, built as compiled JavaScript with its production node_modules
 #     (sims/install/build-sims.mjs): sim-<id>-<version>.tar.gz each, and sims.json, the listing the fuuz-sim app
 #     installs from. One archive serves every OS (native code only as prebuilds for every OS: build-sims.mjs checks)
-#   - the fuuz-sim app (Fuuz Kojo) for each OS, from binary/ (binary/build.mjs, called as it is): fuuz-sim-<target>
+#   - the fuuz-sim app (Fuuz Kōjō) for each OS, from binary/ (binary/build.mjs, called as it is): fuuz-sim-<target>
 #   - the shared Docker services: the gateway console image (linux/amd64 and linux/arm64, so Apple-silicon Macs run
 #     it natively), gateway.compose.yml and broker.compose.yml
 #   - SHA256SUMS over all of it
@@ -135,7 +135,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # the fuuz-sim app (Fuuz Kojo), one executable per OS, from binary/ with its own build (binary/build.mjs, unchanged).
+  # the fuuz-sim app (Fuuz Kōjō), one executable per OS, from binary/ with its own build (binary/build.mjs, unchanged).
   # macOS executables must be built on a Mac (codesign); the other targets of a runner's OS are made from the same
   # pack with the official Node binary of the same version (binary/build.mjs downloads and checks it).
   app:
@@ -337,7 +337,7 @@ jobs:
         run: |
           tag="v$V"
           flags=(); [ "$PRERELEASE" = true ] && flags+=(--prerelease)
-          notes="Fuuz Kojo (the fuuz-sim app, fuuz-sim-<os>-<arch>), every simulator it installs (sim-<id>-<version>.tar.gz, listed in sims.json), and the shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml) in Docker. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
+          notes="Fuuz Kōjō (the fuuz-sim app, fuuz-sim-<os>-<arch>), every simulator it installs (sim-<id>-<version>.tar.gz, listed in sims.json), and the shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml) in Docker. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
           if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
           else

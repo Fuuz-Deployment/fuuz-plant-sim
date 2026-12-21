@@ -1,6 +1,6 @@
 # The suite's release: every simulator, the fuuz-sim app, the shared gateway and broker, and the listings
 
-The simulators run on the user's computer in the **fuuz-sim** app, Fuuz Kojo (Windows, macOS, Linux): a dashboard to
+The simulators run on the user's computer in the **fuuz-sim** app, Fuuz Kōjō (Windows, macOS, Linux): a dashboard to
 install simulators or a bundle and turn each one on and off, and an MCP server. One release carries all of it: every
 simulator in `../apps/<id>`, built here (the `Fuuz-Deployment/factory-sim-*` repos each one used to be released from
 are retired), the app for each OS, and the two shared services that stay in Docker. Each simulator describes itself in
@@ -11,7 +11,7 @@ bundles and its Fuuz package.
 |---|---|
 | `sim-<id>-<version>.tar.gz` | one simulator, ready to run (`build-sims.mjs`, below): one folder `<id>/` with `install/sim.json`, `install/release.json`, `package.json` (`start` = `node dist/….js`), `dist/` (compiled JavaScript), its runtime files (presets, data, …) and its production `node_modules`. One archive for every OS (native code only as prebuilds for every OS, below). `<version>` is the app's `package.json` version |
 | `sims.json` | the listing the app installs from: every simulator's id, title, version, ports, env, Fuuz package, start file, archive, URL, size and SHA-256 |
-| `fuuz-sim-win-x64.exe`, `fuuz-sim-darwin-arm64`, `fuuz-sim-darwin-x64`, `fuuz-sim-linux-x64`, `fuuz-sim-linux-arm64` | the fuuz-sim app (Fuuz Kojo), from `../../binary` (`binary/build.mjs`) |
+| `fuuz-sim-win-x64.exe`, `fuuz-sim-darwin-arm64`, `fuuz-sim-darwin-x64`, `fuuz-sim-linux-x64`, `fuuz-sim-linux-arm64` | the fuuz-sim app (Fuuz Kōjō), from `../../binary` (`binary/build.mjs`) |
 | `gateway.compose.yml` | the shared Fuuz device gateway stack (`../gateway/install/docker-compose.yml`) |
 | `broker.compose.yml` | the shared plant-floor MQTT broker (`../broker/install/docker-compose.yml`) |
 | `README.md`, `fuuz.marketplace.json` | the public repo's front page and its Fuuz Marketplace manifest (`marketplace/`) |

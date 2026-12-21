@@ -20,7 +20,7 @@
     --ok: #5ED67C; --ok-soft: #14301C; --warn: #FFD04D; --warn-soft: #3A2E05; --err: #FF9890; --err-soft: #3D1513;
     --info: #7FBFFF; --info-soft: #112B45; --neutral: #C9C9C9; --neutral-soft: #333333;
     /* the drawer and the status bar stay dark in both themes, as in the platform */
-    /* the top bar: Fuuz blue (factory-sim-sdk ui/src/theme/fuuzBrand.js primary #4E25E2), white text, Kojo in amber */
+    /* the top bar: Fuuz blue (factory-sim-sdk ui/src/theme/fuuzBrand.js primary #4E25E2), white text, Kōjō in amber */
     --bar: #4E25E2; --bar-ink: #FFFFFF; --bar-accent: #FF9804;
     --nav: #1A1A1A; --nav-text: #D2D2D2; --nav-muted: #8C8C8C; --nav-hover: #2B2B2B; --nav-active: #3D3426; --nav-line: #333333;
     --font: Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif;
@@ -251,6 +251,7 @@
 <script>
 const APP = {{APP_NAME_JSON}};
 const TAGLINE = {{TAGLINE_JSON}};
+const APP_SHORT = {{APP_SHORT_JSON}}, APP_MEANING = {{APP_MEANING_JSON}};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = msg => { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 4000); };
@@ -376,7 +377,7 @@ function renderShell(r) {
   const tab = p.tabs.find(t => t[0] === r.tab);
   $('title').textContent = title;
   document.title = title + ' · ' + APP;
-  const crumbs = [['#/sims', 'Kojo'], [r.page === 'sim' ? '#/sims' : href(r.page), p.group]];
+  const crumbs = [['#/sims', APP_SHORT], [r.page === 'sim' ? '#/sims' : href(r.page), p.group]];
   if (r.page === 'sim') { crumbs.push(['#/sims', 'All simulators']); }
   crumbs.push([r.page === 'sim' ? href('sim', null, r.id) : href(r.page), title]);
   if (p.tabs.length > 1) { crumbs.push([null, tab[1]]); }
@@ -782,7 +783,7 @@ const RENDER = {
 
   'system/about'(r) {
     const a = D.info?.about || {}, i = D.info || {};
-    return cardFrame(r, '<h1>About ' + esc(APP) + '</h1>', '<p class="lead">' + esc(TAGLINE) + ': the plant engine, the Factory Simulation Suite simulators on this computer, their Fuuz packages, and an MCP server for AI assistants.</p><dl class="kv">' +
+    return cardFrame(r, '<h1>About ' + esc(APP) + '</h1>', '<p class="lead">' + esc(APP_MEANING) + ' ' + esc(TAGLINE) + ': the plant engine, the Factory Simulation Suite simulators on this computer, their Fuuz packages, and an MCP server for AI assistants.</p><dl class="kv">' +
       '<dt>Version</dt><dd>fuuz-sim ' + esc(i.version) + '</dd><dt>Program</dt><dd><code>' + esc(a.exe || 'development (node app.cjs)') + '</code></dd>' +
       '<dt>Runtime</dt><dd>Node ' + esc(a.node) + ' · ' + esc(a.platform) + '</dd><dt>Data</dt><dd><code>' + esc(a.home) + '</code></dd>' +
       '<dt>Ports</dt><dd>home page ' + esc(a.ports?.console) + ' · control API ' + esc(a.ports?.api) + ' · OPC UA ' + esc(a.ports?.opcua) + '</dd>' +
@@ -891,7 +892,7 @@ function wizard(r) {
 }
 
 const HELP = {
-  start: () => '<h2>What ' + esc(APP) + ' is</h2><p>' + esc(APP) + ' runs simulated factory equipment on this computer so you can connect it to Fuuz and build on live data without a plant. It has three parts:</p><ul>' +
+  start: () => '<h2>What ' + esc(APP) + ' is</h2><p>' + esc(APP_MEANING) + ' ' + esc(APP) + ' runs simulated factory equipment on this computer so you can connect it to Fuuz and build on live data without a plant. It has three parts:</p><ul>' +
     '<li><b>Simulators</b>: one program per machine or line (OPC UA, MQTT, Modbus TCP, EtherNet/IP and more). Each has its own page with live values and buttons to cause faults.</li>' +
     '<li><b>The gateway</b>: the Fuuz device gateway, in Docker on this computer. It reads the simulators and sends the data to your Fuuz tenant.</li>' +
     '<li><b>Fuuz packages</b>: each simulator has one, with its device, data flows and dashboard. You install it in your tenant.</li></ul>' +
