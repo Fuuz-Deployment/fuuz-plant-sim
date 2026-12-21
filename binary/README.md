@@ -48,10 +48,11 @@ bar (version, tenant, connection, engine, simulators running).
 | | Running, and By protocol (OPC UA, MQTT, Modbus TCP, EtherNet/IP, Siemens S7, MTConnect, Open Protocol, SAP, Other): one item per simulator, `#/sims/<id>` | Overview, Live data (its own page, framed), Fuuz package, Logs |
 | FUUZ | Packages (`#/fuuz/packages`) | Installed state, Update available, Failed, Install by URL |
 | | Dashboards (`#/fuuz/dashboards`) | Dashboards |
+| | Cloud (`#/cloud`) | Simulators, Keys, Tunnel, Request log (the cloud tunnel, below) |
 | (the tenant box above the menu) | Tenants (`#/fuuz/tenant`) | Tenants, Add or edit |
 | AGENTS | MCP (`#/agents/mcp`) | Connect, Instructions, Skills, Tools |
 | HELP | Setup wizard (`#/setup`) | Steps |
-| | Help (`#/help`) | Getting started, Installing simulators, Connecting a gateway, Installing a package, Tenants, MCP and agents, Scenarios, Port 102 on Linux, Troubleshooting |
+| | Help (`#/help`) | Getting started, Installing simulators, Connecting a gateway, Installing a package, Tenants, MCP and agents, Scenarios, Port 102 on Linux, Troubleshooting, Cloud tunnel |
 | | Authoring (`#/agents/authoring`) | Build a plant, Commands |
 | SYSTEM | Settings (`#/system/settings`), Logs (`#/system/logs`), About (`#/system/about`) | Logs: fuuz-sim, Simulators |
 
@@ -417,6 +418,153 @@ gives the assistant its instructions and the plant authoring skill through the s
   Import (a bad one refused, a good one listed, then removed), the S7 Overview with its moved ports.
 - Builds: win-x64 on Windows; linux-x64 and linux-arm64 (cross) under WSL. darwin-arm64 and darwin-x64 not built
   here (they need a Mac; this work ran on the pc only).
+
+## Cloud tunnel (phase 1)
+A Fuuz **cloud** connector (an HTTP connection with a Bearer Token field) can read the HTTP simulators running in
+Kōjō without a Fuuz gateway, through a tunnel. Phase 1 is the Kōjō side: exposure, keys, the listener, the
+allowlist and a pluggable tunnel provider. The Fuuz tunnel service that hands out hostnames and connector tokens
+is phase 2.
+
+```
+Fuuz ──https──▶ <random>.sims.fuuz.app ──cloudflared──▶ 127.0.0.1:4895 (Kōjō's tunnel listener) ──▶ 127.0.0.1:<simulator port>
+                                        Authorization: Bearer kojo_<install id>_<key>
+```
+
+### Setting it up: Cloud › Get started
+The Cloud page opens on **Get started**, a checklist of five steps that tick themselves from live state. A step
+that is done folds to one line; a step that is not says what to do next. Ways in: **Use from Fuuz cloud** on every
+simulator's page (opens `#/cloud/start?sim=<id>` with that simulator picked), a line on the home page, and
+"No gateway? Use the cloud connector" on the setup wizard's last step.
+
+1. **Tunnel.** The Fuuz tunnel service that will hand out a hostname and a connector token does not exist yet.
+   Until it does, bring your own: in Cloudflare (a zone you own) Zero Trust › Networks › Tunnels › Create a
+   tunnel, copy its token, give it a public hostname (e.g. `kojo.example.com`) with the service
+   `http://127.0.0.1:4895`; download cloudflared; on Cloud › Tunnel choose cloudflared and give its path, the token
+   and the hostname. **Local only** works for trying the steps (`http://127.0.0.1:4895`), but Fuuz cloud cannot
+   reach it; the step says so and shows as done with a caveat.
+2. **Expose a simulator**: pick one and switch on Expose to Fuuz cloud, right there.
+3. **Generate a key**: label (the active tenant's name), scope (that simulator), access, expiry. The key is shown
+   once, with each face's real base URL and a copy button, and stays in the page (not stored) for step 5.
+4. **Create the Fuuz connection**: the exact values with copy buttons. Connector **HTTP**; base URL
+   `https://<hostname>/s/<simulator>/<face>/` per face (e.g.
+   `https://kojo.example.com/s/mtconnect-cnc/mtconnect-fanuc-lathe/`); a connection name (`kojo-<simulator>-<face>`);
+   authentication **Bearer Token** with the key (Fuuz sends `Authorization: Bearer kojo_...`); and an example path
+   per face, its first useful allowed GET (`current` for MTConnect, `api/tags` for the control API). In a data flow
+   the HTTP node takes the connection, method get and the path. MTConnect answers XML as a string: add an
+   xmlToJson node.
+5. **Test**: **Test through the tunnel** has Kōjō call `<base>/s/<simulator>/<face>/<example path>` itself with
+   the key the page still holds (after a reload it asks you to paste it, and does not keep it), and shows the
+   status, time, the first 300 characters and what they mean. Then "Waiting for the first request from Fuuz…"
+   turns green when the request log shows an accepted request with that key that is not Kōjō's own test.
+
+Reading the answers (the test explains them, and Help › Cloud connector lists them):
+- **200**: it works.
+- **401**: Kōjō refused the key (wrong, malformed, revoked, expired, not scoped to the simulator); the request log
+  says which, as it does for "simulator not exposed".
+- **404 "... is not an allowed route"**: the key works, but the path is not one Kōjō forwards (often the
+  connection's base URL is another face's, such as `api/` instead of the MTConnect machine). The answer lists the
+  base URLs that work.
+- **403 "Just a moment..."**: Cloudflare bot protection. With **Bot Fight Mode** on in the tunnel's zone, Fuuz's
+  calls (from AWS, user agent axios) get a challenge page and never reach Kōjō. Turn it off (Security › Bots).
+  With the future Fuuz tunnel service, Fuuz runs the zone.
+- **403 "you have been blocked"**: a Cloudflare edge rule (WAF), often for a request with no Authorization header.
+- **No answer in 10 s, 530 or error 1033**: the tunnel is down; check cloudflared and `cloud/cloudflared.log`.
+- **502 "the simulator is not running"**: the tunnel and key work; start the simulator.
+
+- **Nothing is exposed by default.** Cloud › Simulators has an "Expose to Fuuz cloud" switch per simulator; there
+  is no "expose all". Exposure ends when the switch goes off. "Keep after quit" (pinned) is on by default: the
+  exposure survives a quit, a crash or a reboot, and when Kōjō starts again the tunnel comes back and Kōjō starts
+  that simulator, so the Fuuz connection keeps working. Untick it to end the exposure on quit. A simulator whose `install/sim.json` says
+  `"realDevice": true` or `"cloud": { "expose": false }`, or that is set up against something real (the historian
+  with `HISTORIAN_URL`), is refused. No simulator in the suite has such a flag today.
+- **Its own listener** (`src/cloud.mjs`): a separate HTTP server on 127.0.0.1, port 4895 (Cloud › Tunnel, or
+  `--cloud-port`), running only while something is exposed. It is never the console port, so the console,
+  settings, MCP, fault injection, run/stop, plant swap, upload and backfill are not reachable through it.
+- **The allowlist** (`src/cloud-routes.mjs`, data): per simulator, its faces (an HTTP port from its sim.json env)
+  and the routes allowed on each. A request is `/s/<simulator>/<face>/<path>`, for example
+  `/s/sap-s4hana/odata/sap/opu/odata/sap/API_PRODUCT_SRV/A_Product`, `/s/mtconnect-cnc/mtconnect-fanuc-lathe/current`,
+  `/s/opcua-food-plant/api/api/tags`. Only GET/HEAD reads: the control API's read side (tags, device, alarms,
+  postings), OData (S/4HANA, the OData mock), MTConnect (`interval=` streaming refused), i3X (its POST queries
+  too), the historian's status and read-only SQL, the AMR fleet REST, the data-centre's DCGM/Prometheus/Redfish/Slurm,
+  the coil line's plant API reads, ZPL label reads, SAP ECC's object browser and RFC listing. Never: faults,
+  scenarios, config, presets, log, clients, reset, import, upload, backfill, `/api/hub`, `/mcp`, `/ws`, dot
+  segments or encoded slashes. Every simulator in `sims/apps` has an entry (a test checks the ports against each
+  sim.json). **Writes** are a separate opt-in per simulator, limited to named fields (the control API's
+  `POST /api/tags/<field>/write`), and need a read-write key.
+- **Keys** (`src/cloud-keys.mjs`): `kojo_<install id>_<256 random bits, base64url>`, one per tenant connection,
+  issued on Cloud › Keys with a label (the tenant), a scope (simulators; read or read-write) and an expiry
+  (90 days by default). Kōjō stores only the SHA-256 (`<data>/cloud/keys.json`, mode 0600), shows the key once and
+  never logs it. Rotate issues the new key first and keeps the old one working for 24 hours; Revoke stops it at
+  once. The table shows created, expiry, last use and request count.
+- **Every request** is checked: `Authorization: Bearer <key>`, a constant-time compare of its hash with every
+  stored hash (no early exit, malformed keys too), not expired, revoked or retired, the simulator exposed and in
+  the key's scope, the route on the allowlist. A request without a good key for that simulator gets
+  `401 {"error":"unauthorized"}` and nothing more; the reason goes to the request log on this computer only. A good
+  key on a route the allowlist does not forward gets 404, naming the route and listing the simulator's base URLs
+  (so a connection with the wrong base URL says so in Fuuz). Failed attempts are logged (never the key) and
+  limited to 10 a minute per source (then 429, even for a good key); 300 requests a minute per source and 600
+  per simulator; bodies up to 64 KB (413); a 15 s response timeout (504); 10 s to send the request. The source
+  is the caller's address, or cloudflared's `cf-connecting-ip` with the cloudflared provider.
+- **Credentials of a simulator** (SAP's Basic users) go in `X-Sim-Authorization`, which is sent on as
+  `Authorization`. The Kōjō key, cookies and every other header stay behind; `Set-Cookie` does not come back.
+- **Tunnel providers** (`src/cloud-tunnel.mjs`): `local` (nothing leaves this computer: the listener at
+  http://127.0.0.1:4895; the tests use it) and `cloudflared`: Kōjō runs the cloudflared binary at the path given
+  in Cloud › Tunnel as `cloudflared tunnel --no-autoupdate run`, with the connector token in `TUNNEL_TOKEN`
+  (cloudflared's variable for `--token`, so the token is not in the process list), restarts it with backoff
+  (1, 2, 5, 10, 30 s) when it exits, and stops it with the last exposure and on quit. Without a binary or a
+  token, the Tunnel tab says what is missing. Kōjō never downloads cloudflared or contacts Cloudflare.
+- **Secrets**: binary/ has no OS keychain helper yet, so the connector token (`<data>/cloud/connector-token`) and
+  this install's id and Ed25519 key pair (`<data>/cloud/install.json`, for the tunnel service in phase 2) are
+  user-only files (0600), like the tenant API keys. Neither is ever sent to the page.
+- **The tunnel test** (`POST /api/hub/cloud/test`, `{ key, sim, face, path? }`): the key must look like a Kōjō
+  key, the simulator must be exposed, and the path (the face's example unless given) must be a GET the allowlist
+  lets through, with no query. Kōjō calls only its configured base (`https://<hostname>` with cloudflared, the
+  listener with Local only), never a URL from the page, does not follow redirects, and gives up after 10 s. The
+  key is not logged, kept or returned. The request carries a per-run marker header, so the log tells Kōjō's own
+  test from Fuuz.
+- **The Cloud page** (FUUZ › Cloud, `#/cloud`): Get started (above), Simulators (the switches, each one's paths, keys, writable
+  fields), Keys (issue, rotate, revoke), Tunnel (provider, cloudflared path, token, hostname, port, the listener's
+  state), Request log. While anything is exposed a banner on every page and the status bar show what, the
+  hostname and the request count. Help › Cloud connector follows the same five steps, with Troubleshooting and a
+  short security note.
+- API: `GET /api/hub/cloud`, `POST /api/hub/cloud/expose` (`{ sim, on, pinned, writes }`),
+  `POST /api/hub/cloud/keys` (`{ label, sims, access, days }`; the answer is the only time the key is shown),
+  `POST /api/hub/cloud/keys/<id>/revoke|rotate`, `POST /api/hub/cloud/settings`
+  (`{ provider, cloudflaredPath, hostname, port, token, removeToken }`), `POST /api/hub/cloud/test`,
+  `GET /api/hub/cloud/log`. Local-only, as the rest of `/api/hub`. `GET /api/hub/cloud` also gives `base` (where
+  Fuuz calls) and each face's `example` path.
+
+### Checked: the cloud tunnel (2026-12-20)
+- `test/cloud.test.mjs` (Windows, home pc): keys (format, hash only, expiry, revoke, rotate with overlap, use
+  counts), the constant-time compare over every key, the allowlist (every suite simulator; allowed and refused
+  routes per simulator; console, MCP and hub unreachable; named-field writes), the listener on localhost with the
+  local provider (200 with a key; 401 without, with a wrong key, a forbidden route, another simulator, revoked;
+  headers not passed on; the key in no log), the 64 KB limit, failed-attempt and per-source limits, the response
+  timeout, exposure ending on off and on quit unless pinned, the cloudflared provider with a fake cloudflared
+  (token in `TUNNEL_TOKEN` not argv, restart after a crash, stop), and the hub API.
+- `test/cloud-e2e.mjs`: the MTConnect CNC simulator from the suite started on free ports, exposed, read through
+  the listener with a key (MTConnect `/current` and the control API: 200), then without a key, a wrong key,
+  fault injection, config export, streaming, the console API and MCP (401), and after revoke (401).
+
+### Checked: Get started (2026-12-21)
+- `test/cloud-guide.test.mjs`: every face of every suite simulator has an example path the allowlist lets
+  through; the steps for each state (nothing set up, cloudflared missing pieces or failed, a simulator picked or
+  not exposable, keys in memory, older, revoked, expired, retired or of another scope, the connection, a test
+  passed and waiting, failed, Kōjō's own test versus Fuuz); every status-code explanation; the test endpoint with a
+  fake fetch (validation before any call, only the configured hostname, the bearer, no redirects, 10 s timeout,
+  the key in no answer, log or file) and end to end through the real local listener and the hub API.
+- Screenshots of Get started in each state, from the built exe on a temp home (Local only):
+  `D:\dev\.wt\kojo-demo-scripts\cloud-guide\`.
+
+### Phase 2 (not done)
+- **The Fuuz tunnel service**: issues a hostname (`<random>.sims.fuuz.app`) and a cloudflared connector token per
+  install (registered with the install's public key), sets the tunnel's ingress to `http://127.0.0.1:<cloud port>`,
+  and revokes it. Kōjō then fetches the token and hostname instead of the user pasting them.
+- **A Cloudflare account** (zone `sims.fuuz.app`, a tunnel per install or per tenant) behind that service.
+- **The Fuuz package Cloud variants**: each simulator's package with an HTTP connection (base URL
+  `https://<hostname>/s/<simulator>/<face>/`, Bearer Token) in place of the gateway connection.
+- Reads that are POSTs today (SAP ECC RFC calls of read-only function modules, OData `$batch` of GETs), i3X
+  writes by element, the OS keychain for the token and keys.
 
 ## How it is built
 - `src/launcher.cjs` is the code inside the executable, a Node single executable application.

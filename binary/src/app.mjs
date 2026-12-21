@@ -24,6 +24,9 @@ import { serveMcp, INSTRUCTIONS, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VER
 import { SimManager, hubSettings, hubApi } from './hub.mjs';
 import { releaseInstaller } from './release.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
+import { cloudManager } from './cloud.mjs';
+import CLOUD_PAGE_HTML from './cloud-page.html';
+import { cloudSteps } from './cloud-guide.mjs';
 import { fuuzTools, FUUZ_INSTRUCTIONS } from './fuuz-tools.mjs';
 import { scenarioTools, SCENARIO_INSTRUCTIONS } from './scenario-tools.mjs';
 import { scenarioStore, ScenarioRunner, scenarioApi } from './scenarios.mjs';
@@ -42,9 +45,11 @@ const HELP = `${APP_NAME} (fuuz-sim ${VERSION}): simulated plants for Fuuz, over
   fuuz-sim [serve] [--plant <type>] [--size S|M|L] [--seed n] [--time-factor x]
                    [--port 4880] [--api-port 4851] [--opcua-port 4850] [--no-open]
                    [--sims-dir <folder>]... [--suite <fuuz-plant-sim checkout>]... [--no-shortcuts]
+                   [--cloud-port 4895]
       Run the sim and open the dashboard: the plant engine and the Factory Simulation Suite
       simulators installed here (<home>/sims, and each --sims-dir). --plant starts a plant straight
       away. The first start makes the ${APP_NAME} shortcuts, unless --no-shortcuts.
+      --cloud-port: the cloud tunnel's own listener (127.0.0.1), only while a simulator is exposed.
 
   fuuz-sim open [--port 4880] [--page <route>]
       Open the home page, starting fuuz-sim first when it is not running (what the shortcuts run).
@@ -122,10 +127,12 @@ function mcpConfigText(apiPort) {
 /* the home page with the name and the Fuuz wordmark; the top bar shows the wordmark then only the
    name after "Fuuz" (Kojo), so Fuuz is not said twice */
 const htmlEsc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/* the Cloud page, with the Get started checklist's logic (cloud-guide.mjs) put in */
+const CLOUD_PAGE = CLOUD_PAGE_HTML.replace('/*{{CLOUD_STEPS}}*/null', () => cloudSteps.toString());
 export function hubPage() {
   const logo = FUUZ_LOGO.replace(/<\?xml[^>]*>\s*/, '').replace(/fill="#FFFFFF"/gi, 'fill="currentColor"').replace(/<svg\b/, '<svg class="logo" role="img" aria-label="Fuuz"');
   const [first, ...rest] = APP_NAME.split(' ');
-  return HUB_HTML.replaceAll('{{APP_NAME_JSON}}', JSON.stringify(APP_NAME).replace(/</g, '\\u003c')).replaceAll('{{APP_NAME_HTML}}', rest.length ? '<b>' + htmlEsc(rest.join(' ')) + '</b>' : htmlEsc(first))
+  return HUB_HTML.replace('</body>', CLOUD_PAGE + '\n</body>').replaceAll('{{APP_NAME_JSON}}', JSON.stringify(APP_NAME).replace(/</g, '\\u003c')).replaceAll('{{APP_NAME_HTML}}', rest.length ? '<b>' + htmlEsc(rest.join(' ')) + '</b>' : htmlEsc(first))
     .replaceAll('{{APP_NAME}}', htmlEsc(APP_NAME)).replaceAll('{{TAGLINE_JSON}}', JSON.stringify(TAGLINE).replace(/</g, '\\u003c')).replaceAll('{{TAGLINE}}', htmlEsc(TAGLINE)).replace('{{FUUZ_LOGO}}', logo);
 }
 
@@ -270,7 +277,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
       help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' }, 'no-open': { type: 'boolean' },
       plant: { type: 'string' }, size: { type: 'string' }, seed: { type: 'string' }, 'time-factor': { type: 'string' },
       port: { type: 'string' }, 'api-port': { type: 'string' }, 'opcua-port': { type: 'string' },
-      'sims-dir': { type: 'string', multiple: true }, suite: { type: 'string', multiple: true }, 'no-shortcuts': { type: 'boolean' }, page: { type: 'string' }
+      'sims-dir': { type: 'string', multiple: true }, suite: { type: 'string', multiple: true }, 'no-shortcuts': { type: 'boolean' }, page: { type: 'string' }, 'cloud-port': { type: 'string' }
     }
   });
   if (o.version) { console.log(VERSION); return 0; }
@@ -318,12 +325,14 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   let stop = () => {};
   let iconPng = null;
   const settings = hubSettings(home);
+  /* the cloud tunnel: its own listener on 127.0.0.1, only while a simulator is exposed (cloud.mjs) */
+  const cloud = cloudManager({ home, sims: () => manager.sims(), log, runtime, port: o['cloud-port'] ? Number(o['cloud-port']) : null });
   const hub = {
     html: hubPage(),
     icon: () => (iconPng ??= png(64)),
     api: hubApi({
       release: releaseInstaller({ home, manager, source: () => settings.get().releaseSource, log }),
-      manager, settings, tenant: tenantStatus({ home }), scenarios: scenarioApi({ store: scenarioRunner.store, runner: scenarioRunner }),
+      manager, settings, cloud, tenant: tenantStatus({ home }), scenarios: scenarioApi({ store: scenarioRunner.store, runner: scenarioRunner }),
       setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: GATEWAY_COMPOSE, info: { gatewayInfo: { ...GATEWAY, uiUrl: 'http://localhost:' + GATEWAY.ui, download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
       mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), instructions: INSTRUCTIONS + '\n\n' + FUUZ_INSTRUCTIONS + '\n\n' + SCENARIO_INSTRUCTIONS, protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
         tools: Object.entries({ ...TOOLS, ...fuuzTools(), ...scenarioTools() }).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
@@ -336,6 +345,10 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   };
   const ui = consoleServer({ uiDir: path.join(runtimeDir, 'ui'), api, hub });
   await listen(ui, ports.console, 'console');
+  /* simulators kept exposed (Keep after quit) start again, so their Fuuz connections keep working */
+  for (const id of await cloud.init()) {
+    manager.start(id).then(r => { if (r?.started !== false) { log('[cloud] started ' + id + ': it is kept exposed to Fuuz cloud'); } }).catch(e => log('[cloud] could not start ' + id + ' (kept exposed): ' + e.message));
+  }
 
   if (exe && !o['no-shortcuts'] && !process.env.FUUZ_SIM_NO_SHORTCUTS) {
     try {
@@ -357,6 +370,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
       stopping = true;
       log('[fuuz-sim] ' + sig + ': saving and stopping');
       try { await scenarioRunner.stopAll(); } catch (e) { log('[fuuz-sim] ' + e.message); }
+      try { await cloud.shutdown(); } catch (e) { log('[fuuz-sim] ' + e.message); }
       try { await manager.stopAll(); } catch (e) { log('[fuuz-sim] ' + e.message); }
       try { await sim?.shutdown(); } catch (e) { log('[fuuz-sim] ' + e.message); }
       ui.close(); api.close(); api.closeAllConnections?.(); ui.closeAllConnections?.();

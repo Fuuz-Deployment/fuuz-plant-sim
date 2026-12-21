@@ -322,7 +322,8 @@ const PAGES = {
 function parseRoute() {
   const q = new URLSearchParams(location.search);
   if (q.get('page')) { history.replaceState(null, '', location.pathname + '#/' + q.get('page').replace(/^[#/]+/, '') + (q.get('tab') ? '/' + q.get('tab') : '')); }
-  const seg = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  /* a query after the route (#/cloud/start?sim=<id>) is the page's own */
+  const seg = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
   if (seg[0] === 'sims' && seg[1] && !PAGES.sims.tabs.some(t => t[0] === seg[1])) {
     return { page: 'sim', id: seg[1], tab: PAGES.sim.tabs.some(t => t[0] === seg[2]) ? seg[2] : 'overview' };
   }
@@ -361,7 +362,7 @@ function renderNav(r) {
     '<div class="grp">Simulators</div>' + pg('sims', { badge: list.length || '' }) + pg('engine') + pg('scenarios', { badge: scnRunning().length ? scnRunning().length + ' running' : '' }) +
     navItem({ label: 'Running', ic: 'play', badge: running.length, key: 'running', kids: running.map(simItem).join('') }) +
     navItem({ label: 'By protocol', ic: 'lan', key: 'protocols', kids: protoKids }) +
-    '<div class="grp">Fuuz</div>' + pg('fuuz/packages', { badge: fix ? fix + ' to fix' : '' }) + pg('fuuz/dashboards') +
+    '<div class="grp">Fuuz</div>' + pg('fuuz/packages', { badge: fix ? fix + ' to fix' : '' }) + pg('fuuz/dashboards') + (PAGES.cloud ? pg('cloud', { badge: window.cloudBadge?.() || '' }) : '') +
     '<div class="grp">Agents</div>' + pg('agents/mcp') + pg('agents/authoring') +
     '<div class="grp">Help</div>' + pg('setup', { badge: wizDoneLabel() }) + pg('help') +
     '<div class="grp">System</div>' + pg('system/settings') + pg('system/logs') + pg('system/about');
@@ -399,14 +400,14 @@ function renderShell(r) {
     '<span>Tenant: ' + esc(at ? at.name : 'none') + '</span>' +
     '<span class="' + ({ ok: 'g', err: 'b' }[tone] || 'y') + '">' + esc(tenantState(at)) + '</span>' +
     '<span class="' + (e?.running ? 'g' : 'b') + '">Engine ' + (e ? (e.running ? 'running' : 'not running') : '…') + '</span>' +
-    '<span>' + up + ' / ' + list.length + ' simulators running</span><span class="sp"></span>' +
+    '<span>' + up + ' / ' + list.length + ' simulators running</span>' + (window.cloudStatusBar?.() || '') + '<span class="sp"></span>' +
     '<span class="' + (D.error ? 'b' : '') + '">' + (D.error ? 'fuuz-sim is not answering' : D.at ? 'Updated ' + D.at.toLocaleTimeString() : 'Loading…') + '</span>';
 }
 
 /* ── pages ── */
 function cardFrame(r, head, body) {
   const p = PAGES[r.page];
-  return '<div class="card"><div class="cardhead">' + head + '</div><div class="tabs" role="tablist">' +
+  return '<div id="cloudbanner">' + (window.cloudBanner?.() || '') + '</div><div class="card"><div class="cardhead">' + head + '</div><div class="tabs" role="tablist">' +
     p.tabs.map(([id, l]) => '<a role="tab" href="' + href(r.page, id, r.id) + '"' + (id === r.tab ? ' class="active" aria-selected="true"' : '') + '>' + esc(l) + '</a>').join('') +
     '</div><div class="panel">' + body + '</div></div>';
 }
@@ -599,7 +600,8 @@ const RENDER = {
           return '<tr><td class="mono">' + p + '</td><td>' + ss.map(s => '<a href="' + href('sim', null, s.id) + '">' + esc(s.short || s.title) + '</a>' + (isUp(s) ? ' <span class="pill ok">running</span>' : '')).join(', ') + (eng ? ', <a href="#/engine">plant engine</a>' : '') + '</td><td>' + (ss.length > 1 || eng ? '<span class="pill warn">Shared</span>' : '') + '</td></tr>';
         }).join('') + '</tbody></table>';
     } else {
-      body = banner + '<div class="tiles"><a class="tile" href="#/sims/running"><div class="n">' + up.length + ' / ' + list.length + '</div><div class="l">Running</div></a>' +
+      const cloudLine = PAGES.cloud ? '<p class="sub2" style="margin:-6px 0 14px">No gateway? A Fuuz cloud connector (an HTTP connection) can read a simulator through ' + esc(APP) + '\'s cloud tunnel: <a href="#/cloud/start">Cloud › Get started</a>.</p>' : '';
+      body = banner + cloudLine + '<div class="tiles"><a class="tile" href="#/sims/running"><div class="n">' + up.length + ' / ' + list.length + '</div><div class="l">Running</div></a>' +
         '<a class="tile" href="#/fuuz/packages"><div class="n">' + pk.filter(s => s.fuuzActive.status?.state === 'installed').length + ' / ' + pk.length + '</div><div class="l">Packages installed in ' + esc(at?.name || 'Fuuz') + '</div></a>' +
         '<a class="tile" href="#/fuuz/packages/updates"><div class="n">' + pk.filter(s => s.fuuzActive.status?.updateAvailable).length + '</div><div class="l">Updates available</div></a>' +
         '<a class="tile" href="#/sims/ports"><div class="n">' + list.filter(s => s.clashes?.length).length + '</div><div class="l">On a shared port</div></a></div>' + simTable(list);
@@ -626,7 +628,8 @@ const RENDER = {
   sim(r) {
     const s = sims().find(x => x.id === r.id);
     if (!s) { const e = relOf(r.id); return cardFrame(r, '<h1>' + esc(e?.title || r.id) + '</h1>' + relPill(e) + '<span class="sp"></span>' + relActions(e), D.sims ? '<p class="empty">' + esc(e?.title || r.id) + ' is not installed. ' + (e ? '' : '<a href="#/sims/install">Install simulators</a>') + '</p>' + jobLine(e?.job) : loading); }
-    const head = '<h1>' + esc(s.title) + '</h1>' + statePill(s) + '<span class="sp"></span>' + (isUp(s) ? ext(s.uiUrl, 'Open its UI') : '') + (s.fuuz?.dashboardUrl ? ext(s.fuuz.dashboardUrl, 'Fuuz dashboard') : '') + simAction(s);
+    const head = '<h1>' + esc(s.title) + '</h1>' + statePill(s) + '<span class="sp"></span>' + (isUp(s) ? ext(s.uiUrl, 'Open its UI') : '') + (s.fuuz?.dashboardUrl ? ext(s.fuuz.dashboardUrl, 'Fuuz dashboard') : '') +
+      (window.cloudStartHref ? '<a class="btn small" href="' + esc(window.cloudStartHref(s.id)) + '" title="Read it from a Fuuz cloud connector (HTTP connection), without a gateway">' + icon('cloud') + ' Use from Fuuz cloud</a>' : '') + simAction(s);
     let body;
     if (r.tab === 'live') {
       body = isUp(s) ? '<p class="sub2" style="margin-top:0">The simulator\'s own page, ' + ext(s.uiUrl, s.uiUrl) + '.</p><iframe class="live" src="' + esc(s.uiUrl) + '" title="' + esc(s.title) + '"></iframe>'
@@ -868,10 +871,12 @@ function stepView(id) {
   return { ok: streaming ? true : fs ? false : null, body: streaming
     ? '<div class="success"><div class="big">✓ Data is streaming into Fuuz</div><p>The gateway is polling ' + esc(s.title) + ' (' + fs.clients + ' connection' + (fs.clients === 1 ? '' : 's') + ').</p>' +
       (s.fuuz?.dashboardUrl ? '<p><a class="btn primary" href="' + esc(s.fuuz.dashboardUrl) + '" target="_blank" rel="noopener">Open the ' + esc(s.short || s.title) + ' dashboard in ' + esc(tOf?.name || 'Fuuz') + '</a></p>' : '') +
-      '<p class="sub2">Next: start more simulators (each one needs only steps 4, 5 and 7), or break this one from its own page to see the dashboard react.</p></div>'
+      '<p class="sub2">Next: start more simulators (each one needs only steps 4, 5 and 7), or break this one from its own page to see the dashboard react.</p></div>' + cloudAlt(s)
     : '<p class="lead">Waiting for the gateway to poll ' + esc(s?.title || 'the simulator') + '. This checks every few seconds.</p><div class="checks">' +
-      check(s ? isUp(s) : false, 'The simulator is running', hint) + check(fs ? fs.gateway?.up !== false && fs.answered : null, 'The gateway is reachable', hint) + check(fs ? streaming : null, 'The gateway is polling it', hint) + '</div>' };
+      check(s ? isUp(s) : false, 'The simulator is running', hint) + check(fs ? fs.gateway?.up !== false && fs.answered : null, 'The gateway is reachable', hint) + check(fs ? streaming : null, 'The gateway is polling it', hint) + '</div>' + cloudAlt(s) };
 }
+/* the wizard's other road: no gateway, a Fuuz cloud connector through the cloud tunnel (cloud-page.html) */
+const cloudAlt = s => !window.cloudStartHref ? '' : '<div class="banner" style="margin-top:20px">' + icon('cloud') + '<span><b>No gateway? Use the cloud connector.</b> A Fuuz HTTP connection can read ' + esc(s?.short || s?.title || 'a simulator') + ' through ' + esc(APP) + '\'s cloud tunnel instead: expose it, generate a key, and paste the base URL and key into Fuuz.</span><span class="sp"></span><a class="btn" href="' + esc(window.cloudStartHref(s?.id)) + '">Cloud › Get started</a></div>';
 function wizard(r) {
   const st = wizState(), i = Math.min(st.step || 0, STEPS.length - 1), cur = STEPS[i];
   const views = STEPS.map(x => ({ ...x, v: stepView(x.id) }));
@@ -1091,7 +1096,7 @@ document.addEventListener('change', async ev => {
 document.addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, isTenant = f.id === 'tenantform';
-  if (f.id === 'simtenant') { return; }
+  if (f.id === 'simtenant' || f.dataset.own != null) { return; }
   if (f.id === 'scnimport') {
     let body;
     try { body = JSON.parse($('scntext').value); } catch (e) { $('scnmsg').textContent = scnImportMsg = 'Not JSON: ' + e.message; return; }

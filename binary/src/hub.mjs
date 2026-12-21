@@ -520,7 +520,7 @@ function localWrite(req) {
  * tenant, ?refresh=1), sims/<id>/start|stop, settings (POST; apiKey is stored, never returned),
  * mcp (how to connect an AI assistant), quit
  */
-export function hubApi({ manager, settings, release = null, tenant, urls = null, setup = null, scenarios = null, engine, quit, version, appName, mcp = () => null, about = () => ({}), logs = () => [] }) {
+export function hubApi({ manager, settings, release = null, cloud = null, tenant, urls = null, setup = null, scenarios = null, engine, quit, version, appName, mcp = () => null, about = () => ({}), logs = () => [] }) {
   const send = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
   const keys = id => (tenant ? tenant.keys(id) : keyStore('', id));
   const publicTenant = (t, active) => ({ id: t.id, name: t.name, host: t.host, gateway: t.gateway || null, apiUrl: t.apiUrl || null, apiUrlInUse: apiUrl(t),
@@ -573,6 +573,8 @@ export function hubApi({ manager, settings, release = null, tenant, urls = null,
       if (parts[0] === 'mcp' && req.method === 'GET') { return send(res, 200, mcp()); }
       /* the Scenarios page (scenarios.mjs scenarioApi) */
       if (scenarios && (parts[0] === 'scenarios' || parts[0] === 'scenario-runs')) { const done = await scenarios(req, res, parts, url, send, readBody); if (done !== undefined || res.writableEnded) { return done; } }
+      /* the cloud tunnel (cloud.mjs): exposures, keys, the tunnel, the request log */
+      if (parts[0] === 'cloud') { return cloud ? send(res, 200, await cloud.hub(req, parts.slice(1), url, readBody)) : send(res, 404, { error: 'off' }); }
       /* the setup wizard: its progress, this computer's gateway checks, the compose file, a simulator's Fuuz status */
       if (parts[0] === 'setup' && parts.length === 1 && req.method === 'GET') {
         return send(res, 200, { state: settings.setup(), gateway: setup ? await setup.check({ refresh: url.searchParams.has('refresh') }) : null, ...(setup?.info || {}) });
