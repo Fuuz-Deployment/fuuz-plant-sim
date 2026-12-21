@@ -153,6 +153,23 @@ export function allow({ sim, method, rest, search = '', writeFields = [], list =
   return { ok: false, reason: 'route not allowed' };
 }
 
-/* for the Cloud tab: each face's port and routes as text */
-export const describeFaces = sim => facesFor(sim).map(f => ({ name: f.name, port: f.port,
+/*
+ * a face's example request path for the Get started guide and the tunnel test (no leading slash):
+ * the first of PREFER it allows, else its first fixed GET route that is not a health check or the
+ * root, else a health check, else the root. A final `*` is cut off (the OData service root).
+ */
+const PREFER = ['/current', '/api/tags', '/probe', '/v1/info', '/api/v1/status', '/api/v1/targets', '/metrics', '/api/status', '/status', '/rfc/v1/functions', '/redfish'];
+const HEALTH = /(^|\/)(health|healthy|ready|ping)$/;
+/* a face with only parameter routes (Slurm's /slurm/:v/jobs): a sample value for the parameter */
+const SAMPLE = { v: 'v0.0.40' };
+export function examplePath(face) {
+  const gets = face.routes.filter(r => r.m.includes('GET')).map(r => r.p.replace(/\/\*$/, '')).filter(p => p && !p.includes('*'));
+  let fixed = gets.filter(p => !p.includes(':'));
+  if (!fixed.length) { fixed = gets.filter(p => p.split('/').every(x => !x.startsWith(':') || SAMPLE[x.slice(1)])).map(p => p.split('/').map(x => (x.startsWith(':') ? SAMPLE[x.slice(1)] : x)).join('/')); }
+  const pick = PREFER.find(p => fixed.includes(p)) || fixed.find(p => p !== '/' && !HEALTH.test(p)) || fixed.find(p => HEALTH.test(p)) || fixed[0] || '/';
+  return pick.replace(/^\/+/, '');
+}
+
+/* for the Cloud tab: each face's port and routes as text, and its example path */
+export const describeFaces = sim => facesFor(sim).map(f => ({ name: f.name, port: f.port, example: examplePath(f),
   routes: f.routes.map(r => (r.q ? 'POST (query) ' : 'GET ') + r.p), writes: f.writes.map(r => r.m.join('/') + ' ' + r.p), refuseQuery: f.refuseQuery }));

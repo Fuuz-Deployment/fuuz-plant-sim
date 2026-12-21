@@ -48,7 +48,7 @@ export class CloudflaredProvider {
     const b = this.binaryOf?.();
     const out = [];
     if (!b) { out.push('the path to a cloudflared binary (Cloud › Tunnel)'); } else if (!fs.existsSync(b)) { out.push('cloudflared is not at ' + b); }
-    if (!this.tokenOf?.()) { out.push('a connector token from the Fuuz tunnel service'); }
+    if (!this.tokenOf?.()) { out.push('a connector token (today your Cloudflare tunnel\'s token; later from the Fuuz tunnel service)'); }
     return out;
   }
 

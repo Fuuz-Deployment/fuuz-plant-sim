@@ -337,6 +337,44 @@ Fuuz ──https──▶ <random>.sims.fuuz.app ──cloudflared──▶ 127.
                                         Authorization: Bearer kojo_<install id>_<key>
 ```
 
+### Setting it up: Cloud › Get started
+The Cloud page opens on **Get started**, a checklist of five steps that tick themselves from live state. A step
+that is done folds to one line; a step that is not says what to do next. Ways in: **Use from Fuuz cloud** on every
+simulator's page (opens `#/cloud/start?sim=<id>` with that simulator picked), a line on the home page, and
+"No gateway? Use the cloud connector" on the setup wizard's last step.
+
+1. **Tunnel.** The Fuuz tunnel service that will hand out a hostname and a connector token does not exist yet.
+   Until it does, bring your own: in Cloudflare (a zone you own) Zero Trust › Networks › Tunnels › Create a
+   tunnel, copy its token, give it a public hostname (e.g. `kojo.example.com`) with the service
+   `http://127.0.0.1:4895`; download cloudflared; on Cloud › Tunnel choose cloudflared and give its path, the token
+   and the hostname. **Local only** works for trying the steps (`http://127.0.0.1:4895`), but Fuuz cloud cannot
+   reach it; the step says so and shows as done with a caveat.
+2. **Expose a simulator**: pick one and switch on Expose to Fuuz cloud, right there.
+3. **Generate a key**: label (the active tenant's name), scope (that simulator), access, expiry. The key is shown
+   once, with each face's real base URL and a copy button, and stays in the page (not stored) for step 5.
+4. **Create the Fuuz connection**: the exact values with copy buttons. Connector **HTTP**; base URL
+   `https://<hostname>/s/<simulator>/<face>/` per face (e.g.
+   `https://kojo.example.com/s/mtconnect-cnc/mtconnect-fanuc-lathe/`); a connection name (`kojo-<simulator>-<face>`);
+   authentication **Bearer Token** with the key (Fuuz sends `Authorization: Bearer kojo_...`); and an example path
+   per face, its first useful allowed GET (`current` for MTConnect, `api/tags` for the control API). In a data flow
+   the HTTP node takes the connection, method get and the path. MTConnect answers XML as a string: add an
+   xmlToJson node.
+5. **Test**: **Test through the tunnel** has Kojo call `<base>/s/<simulator>/<face>/<example path>` itself with
+   the key the page still holds (after a reload it asks you to paste it, and does not keep it), and shows the
+   status, time, the first 300 characters and what they mean. Then "Waiting for the first request from Fuuz…"
+   turns green when the request log shows an accepted request with that key that is not Kojo's own test.
+
+Reading the answers (the test explains them, and Help › Cloud connector lists them):
+- **200**: it works.
+- **401**: Kojo refused the key (wrong, malformed, revoked, expired, not scoped to the simulator); the request log
+  says which, as it does for "simulator not exposed" and "query parameter not allowed".
+- **403 "Just a moment..."**: Cloudflare bot protection. With **Bot Fight Mode** on in the tunnel's zone, Fuuz's
+  calls (from AWS, user agent axios) get a challenge page and never reach Kojo. Turn it off (Security › Bots).
+  With the future Fuuz tunnel service, Fuuz runs the zone.
+- **403 "you have been blocked"**: a Cloudflare edge rule (WAF), often for a request with no Authorization header.
+- **No answer in 10 s, 530 or error 1033**: the tunnel is down; check cloudflared and `cloud/cloudflared.log`.
+- **502 "the simulator is not running"**: the tunnel and key work; start the simulator.
+
 - **Nothing is exposed by default.** Cloud › Simulators has an "Expose to Fuuz cloud" switch per simulator; there
   is no "expose all". Exposure ends when the switch goes off, and on quit unless "Keep after quit" (pinned) is
   ticked; a start after a crash ends the unpinned ones too. A simulator whose `install/sim.json` says
@@ -379,15 +417,23 @@ Fuuz ──https──▶ <random>.sims.fuuz.app ──cloudflared──▶ 127.
 - **Secrets**: binary/ has no OS keychain helper yet, so the connector token (`<data>/cloud/connector-token`) and
   this install's id and Ed25519 key pair (`<data>/cloud/install.json`, for the tunnel service in phase 2) are
   user-only files (0600), like the tenant API keys. Neither is ever sent to the page.
-- **The Cloud page** (FUUZ › Cloud, `#/cloud`): Simulators (the switches, each one's paths, keys, writable
+- **The tunnel test** (`POST /api/hub/cloud/test`, `{ key, sim, face, path? }`): the key must look like a Kojo
+  key, the simulator must be exposed, and the path (the face's example unless given) must be a GET the allowlist
+  lets through, with no query. Kojo calls only its configured base (`https://<hostname>` with cloudflared, the
+  listener with Local only), never a URL from the page, does not follow redirects, and gives up after 10 s. The
+  key is not logged, kept or returned. The request carries a per-run marker header, so the log tells Kojo's own
+  test from Fuuz.
+- **The Cloud page** (FUUZ › Cloud, `#/cloud`): Get started (above), Simulators (the switches, each one's paths, keys, writable
   fields), Keys (issue, rotate, revoke), Tunnel (provider, cloudflared path, token, hostname, port, the listener's
   state), Request log. While anything is exposed a banner on every page and the status bar show what, the
-  hostname and the request count. Help › Cloud tunnel explains it with a short security note.
+  hostname and the request count. Help › Cloud connector follows the same five steps, with Troubleshooting and a
+  short security note.
 - API: `GET /api/hub/cloud`, `POST /api/hub/cloud/expose` (`{ sim, on, pinned, writes }`),
   `POST /api/hub/cloud/keys` (`{ label, sims, access, days }`; the answer is the only time the key is shown),
   `POST /api/hub/cloud/keys/<id>/revoke|rotate`, `POST /api/hub/cloud/settings`
-  (`{ provider, cloudflaredPath, hostname, port, token, removeToken }`), `GET /api/hub/cloud/log`. Local-only, as
-  the rest of `/api/hub`.
+  (`{ provider, cloudflaredPath, hostname, port, token, removeToken }`), `POST /api/hub/cloud/test`,
+  `GET /api/hub/cloud/log`. Local-only, as the rest of `/api/hub`. `GET /api/hub/cloud` also gives `base` (where
+  Fuuz calls) and each face's `example` path.
 
 ### Checked: the cloud tunnel (2026-12-20)
 - `test/cloud.test.mjs` (Windows, home pc): keys (format, hash only, expiry, revoke, rotate with overlap, use
@@ -400,6 +446,16 @@ Fuuz ──https──▶ <random>.sims.fuuz.app ──cloudflared──▶ 127.
 - `test/cloud-e2e.mjs`: the MTConnect CNC simulator from the suite started on free ports, exposed, read through
   the listener with a key (MTConnect `/current` and the control API: 200), then without a key, a wrong key,
   fault injection, config export, streaming, the console API and MCP (401), and after revoke (401).
+
+### Checked: Get started (2026-12-21)
+- `test/cloud-guide.test.mjs`: every face of every suite simulator has an example path the allowlist lets
+  through; the steps for each state (nothing set up, cloudflared missing pieces or failed, a simulator picked or
+  not exposable, keys in memory, older, revoked, expired, retired or of another scope, the connection, a test
+  passed and waiting, failed, Kojo's own test versus Fuuz); every status-code explanation; the test endpoint with a
+  fake fetch (validation before any call, only the configured hostname, the bearer, no redirects, 10 s timeout,
+  the key in no answer, log or file) and end to end through the real local listener and the hub API.
+- Screenshots of Get started in each state, from the built exe on a temp home (Local only):
+  `D:\dev\.wt\kojo-demo-scripts\cloud-guide\`.
 
 ### Phase 2 (not done)
 - **The Fuuz tunnel service**: issues a hostname (`<random>.sims.fuuz.app`) and a cloudflared connector token per

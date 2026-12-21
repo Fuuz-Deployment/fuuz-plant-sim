@@ -25,7 +25,8 @@ import { SimManager, hubSettings, hubApi } from './hub.mjs';
 import { releaseInstaller } from './release.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
 import { cloudManager } from './cloud.mjs';
-import CLOUD_PAGE from './cloud-page.html';
+import CLOUD_PAGE_HTML from './cloud-page.html';
+import { cloudSteps } from './cloud-guide.mjs';
 import { fuuzTools, FUUZ_INSTRUCTIONS } from './fuuz-tools.mjs';
 import { GATEWAY, COMMANDS as GATEWAY_COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from './setup.mjs';
 import GATEWAY_COMPOSE from '../../sims/gateway/install/docker-compose.yml';
@@ -124,6 +125,8 @@ function mcpConfigText(apiPort) {
 /* the home page with the name and the Fuuz wordmark; the top bar shows the wordmark then only the
    name after "Fuuz" (Kojo), so Fuuz is not said twice */
 const htmlEsc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/* the Cloud page, with the Get started checklist's logic (cloud-guide.mjs) put in */
+const CLOUD_PAGE = CLOUD_PAGE_HTML.replace('/*{{CLOUD_STEPS}}*/null', () => cloudSteps.toString());
 export function hubPage() {
   const logo = FUUZ_LOGO.replace(/<\?xml[^>]*>\s*/, '').replace(/fill="#FFFFFF"/gi, 'fill="currentColor"').replace(/<svg\b/, '<svg class="logo" role="img" aria-label="Fuuz"');
   const [first, ...rest] = APP_NAME.split(' ');

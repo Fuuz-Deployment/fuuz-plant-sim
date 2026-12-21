@@ -105,6 +105,7 @@ try {
   assert.equal((await fetch(CONSOLE + '/hub/icon.png')).headers.get('content-type'), 'image/png');
   /* the cloud tunnel: the Cloud page is in the home page; nothing exposed, so no listener */
   assert.ok(hubPage.includes('PAGES.cloud') && hubPage.includes('HELP.cloud'), 'the Cloud page and its help');
+  assert.ok(hubPage.includes('function cloudSteps(') && !hubPage.includes('CLOUD_STEPS'), 'Get started has its checklist logic (cloud-guide.mjs)');
   const cloud = await json(CONSOLE + '/api/hub/cloud');
   assert.equal(cloud.anyExposed, false); assert.equal(cloud.listener.running, false);
   assert.match(cloud.install.installId, /^[a-z0-9]{8}$/); assert.ok(!JSON.stringify(cloud).includes('PRIVATE KEY'));

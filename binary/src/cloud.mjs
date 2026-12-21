@@ -15,6 +15,10 @@
  * - A simulator's own credentials (SAP's Basic user) go in X-Sim-Authorization, which the listener
  *   sends on as Authorization; the Kojo key is never sent on.
  * - Exposure ends when the switch goes off, and on quit unless pinned.
+ * - The tunnel test (Cloud › Get started): Kojo calls its own public URL with a key the page holds,
+ *   for one allowed GET path of an exposed simulator, and says what the answer means. It calls only
+ *   the configured hostname (never a URL from the page), does not follow redirects, gives up after
+ *   10 s, and neither logs nor keeps the key.
  *
  * <home>/cloud/: cloud.json (exposures and settings), keys.json (key hashes, 0600), install.json
  * (install id and key pair, 0600), connector-token (0600), cloudflared.log.
@@ -22,15 +26,39 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { keyStore, installIdentity, secretFile, bearer, writePrivate } from './cloud-keys.mjs';
-import { allow, refusal, describeFaces, facesFor } from './cloud-routes.mjs';
+import crypto from 'node:crypto';
+import { keyStore, installIdentity, secretFile, bearer, writePrivate, KEY_RE } from './cloud-keys.mjs';
+import { allow, refusal, describeFaces, facesFor, examplePath } from './cloud-routes.mjs';
 import { LocalProvider, CloudflaredProvider } from './cloud-tunnel.mjs';
 
 export const DEFAULT_CLOUD_PORT = 4895;
-export const LIMITS = { bodyBytes: 64 * 1024, perSourcePerMin: 300, perSimPerMin: 600, failsPerSourcePerMin: 10, timeoutMs: 15000, requestTimeoutMs: 10000 };
+export const LIMITS = { bodyBytes: 64 * 1024, perSourcePerMin: 300, perSimPerMin: 600, failsPerSourcePerMin: 10, timeoutMs: 15000, requestTimeoutMs: 10000, testTimeoutMs: 10000 };
 const LOG_KEEP = 500;
 
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
+
+/*
+ * what a tunnel test's answer means, in plain words: { ok, verdict, text }. status: the HTTP status
+ * (none when error is set: 'timeout' or a network error code); body: the start of the answer;
+ * local: the Local only provider (the test stayed on this computer).
+ */
+export function explainTest({ status = null, body = '', error = null, local = false, timeoutS = 10 } = {}) {
+  const b = String(body || '');
+  const say = (ok, verdict, text) => ({ ok, verdict, text });
+  if (error === 'timeout') { return say(false, 'timeout', 'No answer within ' + timeoutS + ' s: the tunnel is down or the hostname does not lead to it. Check cloudflared on the Tunnel tab and its log (cloud/cloudflared.log).'); }
+  if (error) { return say(false, 'unreachable', 'Could not reach the hostname (' + error + '). Check the hostname on the Tunnel tab' + (local ? ', and that a simulator is exposed (the listener runs only then).' : ', and that its DNS name points at your Cloudflare tunnel.')); }
+  if (status >= 200 && status < 300) { return say(true, 'ok', local ? 'Kojo answered on this computer with the simulator\'s data: the key and the exposure work. Local only is not reachable from Fuuz cloud; use cloudflared for that.' : 'Kojo answered through the tunnel with the simulator\'s data. Fuuz can use the same base URL and key.'); }
+  if (status >= 300 && status < 400) { return say(false, 'redirect', 'Something in front of Kojo answered with a redirect (' + status + '), for example a Cloudflare Access login. Fuuz cannot follow it: let this hostname through without a login.'); }
+  if (status === 401) { return say(false, 'key', 'Kojo refused the key (401). It is wrong, revoked, expired, or not for this simulator: the Request log says which. Copy the key again, or issue a new one.'); }
+  if (status === 403 && /just a moment|challenge-platform|cf[-_]chl|enable javascript and cookies/i.test(b)) { return say(false, 'bot', 'Cloudflare bot protection answered instead of Kojo (403 "Just a moment..."). Fuuz cannot pass that challenge. In the Cloudflare dashboard for the tunnel\'s zone, turn off Bot Fight Mode (Security › Bots), or skip it for this hostname.'); }
+  if (status === 403 && /you have been blocked|attention required|cloudflare ray id/i.test(b)) { return say(false, 'edge', 'A Cloudflare rule blocked the request at the edge (403 "you have been blocked"). Check the zone\'s WAF custom rules and Security › Events for this hostname.'); }
+  if (status === 403) { return say(false, 'forbidden', 'Something in front of Kojo refused the request (403). Kojo itself answers 401, never 403: check the Cloudflare zone\'s security settings for this hostname.'); }
+  if (status === 404) { return say(false, 'notfound', 'Not found (404): the hostname leads to something other than Kojo\'s cloud listener. Check the tunnel\'s public hostname route in Cloudflare (it should point at http://127.0.0.1:<listener port>).'); }
+  if (status === 429) { return say(false, 'limited', 'Rate limited (429): too many requests or failed attempts in the last minute. Wait a minute and test again.'); }
+  if ((status === 502 || status === 504) && /the simulator/.test(b)) { return say(false, 'sim', 'The tunnel and the key work, but the simulator did not answer (' + status + '): start it on its page.'); }
+  if (status === 530 || status === 502 || /error 1033|error code: 10\d\d/i.test(b)) { return say(false, 'tunnel', 'Cloudflare could not reach the tunnel (' + status + '): cloudflared is not connected. Check it on the Tunnel tab.'); }
+  return say(false, 'other', 'Unexpected answer (' + status + '): see the start of it below.');
+}
 
 /* fixed one-minute windows: hit(k) → true while under the limit */
 export function rateLimiter(limit, windowMs = 60000, now = () => Date.now()) {
@@ -55,7 +83,7 @@ const DROP_BACK = new Set(['set-cookie', 'connection', 'keep-alive', 'transfer-e
  * the cloud manager. sims: () => the simulators (SimManager.sims()); readSimJson(sim) the raw sim.json
  * (for real-device flags). provider: forced in tests ('local' or a provider object).
  */
-export function cloudManager({ home, sims, log = () => {}, runtime = { command: process.execPath, args: [] }, port = null, provider = null, limits = {}, now = () => Date.now(), readSimJson = null }) {
+export function cloudManager({ home, sims, log = () => {}, runtime = { command: process.execPath, args: [] }, port = null, provider = null, limits = {}, now = () => Date.now(), readSimJson = null, fetch: fetchImpl = globalThis.fetch }) {
   const dir = path.join(home, 'cloud');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const L = { ...LIMITS, ...limits };
@@ -78,6 +106,8 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
   const totals = { requests: 0, ok: 0, refused: 0, since: new Date(now()).toISOString() };
   const perSource = rateLimiter(L.perSourcePerMin, 60000, now), perSim = rateLimiter(L.perSimPerMin, 60000, now), fails = rateLimiter(L.failsPerSourcePerMin, 60000, now);
   const record = e => { ring.push(e); if (ring.length > LOG_KEEP) { ring.shift(); } };
+  /* marks Kojo's own tunnel test in the request log, so the page can tell a request from Fuuz */
+  const selfTest = crypto.randomBytes(16).toString('hex');
 
   const simById = id => sims().find(s => s.id === id) || null;
   const simJson = s => { if (readSimJson) { return readSimJson(s) || {}; } try { return JSON.parse(fs.readFileSync(path.join(s.dir, 'install', 'sim.json'), 'utf8')); } catch { return {}; } };
@@ -89,7 +119,8 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
     const t0 = Date.now();
     const src = (prov().name === 'cloudflared' && String(req.headers['cf-connecting-ip'] || '').slice(0, 64)) || req.socket.remoteAddress || '?';
     const u = (() => { try { return new URL(req.url, 'http://x'); } catch { return null; } })();
-    const entry = { at: new Date(now()).toISOString(), source: src, method: req.method, path: (u ? u.pathname : '?').slice(0, 200) + (u?.search ? '?…' : ''), sim: null, face: null, status: 0, ms: 0, key: null, reason: null };
+    const entry = { at: new Date(now()).toISOString(), source: src, method: req.method, path: (u ? u.pathname : '?').slice(0, 200) + (u?.search ? '?…' : ''), sim: null, face: null, status: 0, ms: 0, key: null, keyId: null, reason: null,
+      selfTest: req.headers['x-kojo-selftest'] === selfTest };
     totals.requests++;
     const done = (status, body, reason = null, headers = {}) => {
       entry.status = status; entry.reason = reason; entry.ms = Date.now() - t0;
@@ -112,6 +143,7 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
 
     const v = keys.validate(bearer(req.headers.authorization));
     entry.key = v.key ? v.key.id + ' (' + v.key.label + ')' : null;
+    entry.keyId = v.key?.id || null;
     if (!v.ok) { req.resume(); return deny('key: ' + v.reason); }
     const m = /^\/s\/([a-z0-9][a-z0-9._-]{0,80})\/(.+)$/.exec(u.pathname);
     if (!m) { req.resume(); return deny('not a simulator path'); }
@@ -188,6 +220,13 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
     log('[cloud] tunnel listener stopped');
   }
   const listenPort = () => (server?.address()?.port) || null;
+  /* where Fuuz calls: https://<hostname> with cloudflared, the listener with Local only; from settings only */
+  const publicBase = () => {
+    const p = prov();
+    if (p.name === 'cloudflared') { return settings().hostname ? 'https://' + settings().hostname : null; }
+    if (p.name === 'local') { const n = listenPort() || settings().port; return n ? 'http://127.0.0.1:' + n : null; }
+    return p.status().url || null;
+  };
 
   /* the listener and the tunnel run while anything is exposed */
   async function reconcile() {
@@ -216,7 +255,42 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
       const exposed = Object.entries(state.exposed).map(([id, e]) => ({ id, title: simById(id)?.title || id, ...e }));
       const p = prov().status();
       return { exposed, anyExposed: exposed.length > 0, listener: { running: !!server, port: listenPort(), configuredPort: settings().port, url: listenPort() ? 'http://127.0.0.1:' + listenPort() : null },
-        provider: p, hostname: p.url, totals: { ...totals }, limits: { ...L } };
+        provider: p, hostname: p.url, base: publicBase(), totals: { ...totals }, limits: { ...L } };
+    },
+    /*
+     * the tunnel test: GET <base>/s/<sim>/<face>/<path> with the key, from this process.
+     * → { url, status, ms, contentType, snippet, ok, verdict, text, local }. The key is not logged or kept.
+     */
+    async test({ key, sim: simId, face: faceName, path: p = null } = {}) {
+      const k = typeof key === 'string' ? key.trim() : '';
+      if (!KEY_RE.test(k)) { throw bad('paste the whole key: it starts kojo_ and has no spaces'); }
+      const sim = simById(String(simId || ''));
+      if (!sim) { throw bad('no simulator ' + simId, 404); }
+      if (!state.exposed[sim.id]) { throw bad(sim.id + ' is not exposed: switch it on first', 409); }
+      const faces = facesFor(sim);
+      const face = faceName ? faces.find(f => f.name === faceName) : faces[0];
+      if (!face) { throw bad('no face ' + faceName + ' on ' + sim.id); }
+      const rest = String(p ?? examplePath(face)).replace(/^\/+/, '');
+      if (/[?#\s]/.test(rest) || rest.length > 300) { throw bad('the test path is a plain path, with no query'); }
+      const a = allow({ sim, method: 'GET', rest: face.name + '/' + rest });
+      if (!a.ok || a.write) { throw bad('the allowlist does not let GET ' + face.name + '/' + rest + ' through (' + (a.reason || 'a write') + ')'); }
+      const base = publicBase();
+      if (!base) { throw bad('the tunnel has no hostname yet: set it on the Tunnel tab', 409); }
+      const url = base + '/s/' + sim.id + '/' + face.name + '/' + rest;
+      const local = prov().name !== 'cloudflared';
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), L.testTimeoutMs);
+      const t0 = Date.now();
+      const out = (r, extra) => ({ url, ms: Date.now() - t0, local, ...extra, ...explainTest({ ...r, local, timeoutS: Math.round(L.testTimeoutMs / 1000) }) });
+      try {
+        const r = await fetchImpl(url, { method: 'GET', redirect: 'manual', signal: ac.signal,
+          headers: { authorization: 'Bearer ' + k, accept: '*/*', 'user-agent': 'Kojo-tunnel-test', 'x-kojo-selftest': selfTest } });
+        const text = await r.text();
+        return out({ status: r.status, body: text.slice(0, 2000) }, { status: r.status, contentType: r.headers.get('content-type') || null, snippet: text.slice(0, 300) });
+      } catch (e) {
+        const error = ac.signal.aborted || e.name === 'AbortError' || e.name === 'TimeoutError' ? 'timeout' : String(e.cause?.code || e.code || e.message || 'network error').slice(0, 120);
+        return out({ error }, { status: null, contentType: null, snippet: '' });
+      } finally { clearTimeout(timer); }
     },
     async expose(simId, on = true, { pinned = false, writes = [] } = {}) {
       if (!on) {
@@ -298,6 +372,7 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
       if (parts[0] === 'keys' && parts[2] === 'revoke') { return { key: api.revoke(decodeURIComponent(parts[1])) }; }
       if (parts[0] === 'keys' && parts[2] === 'rotate') { return api.rotate(decodeURIComponent(parts[1]), { overlapHours: body.overlapHours ?? 24, days: body.days ?? 90 }); }
       if (parts[0] === 'settings') { await api.setSettings(body); return { ...api.status(), settings: { ...settings(), hasToken: token.has() } }; }
+      if (parts[0] === 'test') { return api.test({ key: body.key, sim: body.sim, face: body.face, path: body.path ?? null }); }
       throw bad('no such cloud call', 404);
     }
   };
