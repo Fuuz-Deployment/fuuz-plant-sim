@@ -7,7 +7,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
-import { start, CONN } from '../../../.sims/sap-ecc/test/lib.mjs';
+import { start, CONN } from './lib.mjs';
 import { XMLParser } from 'fast-xml-parser';
 import { build, transformOf, DEVICE, CALL_FN } from '../fuuz/build.mjs';
 import { soapCallTransform, soapParseTransform, soapDevice, SOAP_DEVICE } from '../fuuz/soap.mjs';

@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+ <edmx:DataServices m:DataServiceVersion="2.0">
+  <Schema Namespace="API_PRODUCTION_ORDER_2_SRV" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+   <EntityType Name="A_ProductionOrder_2Type">
+    <Key><PropertyRef Name="ManufacturingOrder"/></Key>
+    <Property Name="ManufacturingOrder" Type="Edm.String" Nullable="false" MaxLength="12"/>
+    <Property Name="ManufacturingOrderCategory" Type="Edm.String" MaxLength="2"/>
+    <Property Name="ManufacturingOrderType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="OrderLongText" Type="Edm.String"/>
+    <Property Name="ManufacturingOrderImportance" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsCreated" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsReleased" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsPrinted" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsConfirmed" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsPartiallyConfirmed" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsDelivered" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsDeleted" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsPreCosted" Type="Edm.String" MaxLength="1"/>
+    <Property Name="SettlementRuleIsCreated" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsPartiallyReleased" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsLocked" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsTechnicallyCompleted" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsClosed" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsPartiallyDelivered" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsMarkedForDeletion" Type="Edm.String" MaxLength="1"/>
+    <Property Name="SettlementRuleIsCrtedManually" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsScheduled" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderHasGeneratedOperations" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OrderIsToBeHandledInBatches" Type="Edm.String" MaxLength="1"/>
+    <Property Name="MaterialAvailyIsNotChecked" Type="Edm.String" MaxLength="1"/>
+    <Property Name="MfgOrderCreationDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="MfgOrderCreationTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="LastChangeDateTime" Type="Edm.String" MaxLength="14"/>
+    <Property Name="Material" Type="Edm.String" MaxLength="40"/>
+    <Property Name="StorageLocation" Type="Edm.String" MaxLength="4"/>
+    <Property Name="GoodsRecipientName" Type="Edm.String" MaxLength="12"/>
+    <Property Name="UnloadingPointName" Type="Edm.String" MaxLength="25"/>
+    <Property Name="InventoryUsabilityCode" Type="Edm.String" MaxLength="1"/>
+    <Property Name="MaterialGoodsReceiptDuration" Type="Edm.Decimal"/>
+    <Property Name="QuantityDistributionKey" Type="Edm.String" MaxLength="4"/>
+    <Property Name="StockSegment" Type="Edm.String" MaxLength="40"/>
+    <Property Name="OrderInternalBillOfOperations" Type="Edm.String" MaxLength="10"/>
+    <Property Name="ProductionPlant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="Plant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="MRPArea" Type="Edm.String" MaxLength="10"/>
+    <Property Name="MRPController" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ProductionSupervisor" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ProductionVersion" Type="Edm.String" MaxLength="4"/>
+    <Property Name="PlannedOrder" Type="Edm.String" MaxLength="10"/>
+    <Property Name="SalesOrder" Type="Edm.String" MaxLength="10"/>
+    <Property Name="SalesOrderItem" Type="Edm.String" MaxLength="6"/>
+    <Property Name="BasicSchedulingType" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ManufacturingObject" Type="Edm.String" MaxLength="22"/>
+    <Property Name="ProductConfiguration" Type="Edm.String" MaxLength="18"/>
+    <Property Name="OrderSequenceNumber" Type="Edm.String" MaxLength="14"/>
+    <Property Name="BusinessArea" Type="Edm.String" MaxLength="4"/>
+    <Property Name="CompanyCode" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ProfitCenter" Type="Edm.String" MaxLength="10"/>
+    <Property Name="ActualCostsCostingVariant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="PlannedCostsCostingVariant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="FunctionalArea" Type="Edm.String" MaxLength="16"/>
+    <Property Name="MfgOrderPlannedStartDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="MfgOrderPlannedStartTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="MfgOrderPlannedEndDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="MfgOrderPlannedEndTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="MfgOrderScheduledStartDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="MfgOrderScheduledStartTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="MfgOrderScheduledEndDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="MfgOrderScheduledEndTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="MfgOrderActualReleaseDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ProductionUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ProductionUnitISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ProductionUnitSAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="TotalQuantity" Type="Edm.Decimal"/>
+    <Property Name="MfgOrderPlannedScrapQty" Type="Edm.Decimal"/>
+    <Property Name="MfgOrderConfirmedYieldQty" Type="Edm.Decimal"/>
+    <Property Name="CustomerName" Type="Edm.String" MaxLength="80"/>
+    <Property Name="WBSElementExternalID" Type="Edm.String" MaxLength="24"/>
+    <NavigationProperty Name="to_ProductionOrderItem" Relationship="API_PRODUCTION_ORDER_2_SRV.assoc_A_ProductionOrder_2_to_ProductionOrderItem" FromRole="FromRole_assoc_A_ProductionOrder_2_to_ProductionOrderItem" ToRole="ToRole_assoc_A_ProductionOrder_2_to_ProductionOrderItem"/>
+    <NavigationProperty Name="to_ProductionOrderOperation" Relationship="API_PRODUCTION_ORDER_2_SRV.assoc_A_ProductionOrder_2_to_ProductionOrderOperation" FromRole="FromRole_assoc_A_ProductionOrder_2_to_ProductionOrderOperation" ToRole="ToRole_assoc_A_ProductionOrder_2_to_ProductionOrderOperation"/>
+    <NavigationProperty Name="to_ProductionOrderStatus" Relationship="API_PRODUCTION_ORDER_2_SRV.assoc_A_ProductionOrder_2_to_ProductionOrderStatus" FromRole="FromRole_assoc_A_ProductionOrder_2_to_ProductionOrderStatus" ToRole="ToRole_assoc_A_ProductionOrder_2_to_ProductionOrderStatus"/>
+   </EntityType>
+   <EntityType Name="A_ProductionOrderOperation_2Type">
+    <Key><PropertyRef Name="OrderInternalBillOfOperations"/><PropertyRef Name="OrderIntBillOfOperationsItem"/></Key>
+    <Property Name="OrderInternalBillOfOperations" Type="Edm.String" Nullable="false" MaxLength="10"/>
+    <Property Name="OrderIntBillOfOperationsItem" Type="Edm.String" Nullable="false" MaxLength="8"/>
+    <Property Name="ManufacturingOrder" Type="Edm.String" MaxLength="12"/>
+    <Property Name="ManufacturingOrderSequence" Type="Edm.String" MaxLength="6"/>
+    <Property Name="MfgOrderSequenceText" Type="Edm.String" MaxLength="40"/>
+    <Property Name="ManufacturingOrderOperation" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ManufacturingOrderSubOperation" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ManufacturingOrderCategory" Type="Edm.String" MaxLength="2"/>
+    <Property Name="ManufacturingOrderType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="MfgOrderOperationText" Type="Edm.String" MaxLength="40"/>
+    <Property Name="OrderOperationLongText" Type="Edm.String"/>
+    <Property Name="OrderSequenceLongText" Type="Edm.String"/>
+    <Property Name="OperationIsCreated" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OperationIsReleased" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OperationIsPrinted" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OperationIsConfirmed" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OperationIsPartiallyConfirmed" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OperationIsDeleted" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OperationIsTechlyCompleted" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OperationIsClosed" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OperationIsScheduled" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OperationIsPartiallyDelivered" Type="Edm.String" MaxLength="1"/>
+    <Property Name="OperationIsDelivered" Type="Edm.String" MaxLength="1"/>
+    <Property Name="ProductionPlant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="WorkCenterInternalID" Type="Edm.String" MaxLength="8"/>
+    <Property Name="WorkCenterTypeCode" Type="Edm.String" MaxLength="1"/>
+    <Property Name="WorkCenter" Type="Edm.String" MaxLength="8"/>
+    <Property Name="OperationControlProfile" Type="Edm.String" MaxLength="4"/>
+    <Property Name="OpErlstSchedldExecStrtDte" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="OpErlstSchedldExecStrtTme" Type="Edm.Time" Precision="0"/>
+    <Property Name="OpErlstSchedldExecEndDte" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="OpErlstSchedldExecEndTme" Type="Edm.Time" Precision="0"/>
+    <Property Name="OpActualExecutionStartDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="OpActualExecutionStartTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="OpActualExecutionEndDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="OpActualExecutionEndTime" Type="Edm.Time" Precision="0"/>
+    <Property Name="OpErlstSchedldProcgStrtDte" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="OpErlstSchedldProcgStrtTme" Type="Edm.Time" Precision="0"/>
+    <Property Name="OpErlstSchedldTrdwnStrtDte" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="OpErlstSchedldTrdwnStrtTme" Type="Edm.Time" Precision="0"/>
+    <Property Name="ErlstSchedldExecDurnInWorkdays" Type="Edm.Int32"/>
+    <Property Name="OpActualExecutionDays" Type="Edm.Int32"/>
+    <Property Name="OperationUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="OperationUnitISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="OperationUnitSAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="OpPlannedTotalQuantity" Type="Edm.Decimal"/>
+    <Property Name="OpTotalConfirmedYieldQty" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit1" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit1ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit1SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQty1" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit2" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit2ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit2SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQty2" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit3" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit3ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit3SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQty3" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit4" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit4ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit4SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQty4" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit5" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit5ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit5SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQty5" Type="Edm.Decimal"/>
+    <Property Name="WorkCenterStandardWorkQtyUnit6" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit6ISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StdWrkQtyUnit6SAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WorkCenterStandardWorkQty6" Type="Edm.Decimal"/>
+    <Property Name="LastChangeDateTime" Type="Edm.String" MaxLength="14"/>
+   </EntityType>
+   <EntityType Name="A_ProductionOrderItem_2Type">
+    <Key><PropertyRef Name="ManufacturingOrder"/><PropertyRef Name="ManufacturingOrderItem"/></Key>
+    <Property Name="ManufacturingOrder" Type="Edm.String" Nullable="false" MaxLength="12"/>
+    <Property Name="ManufacturingOrderItem" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="ManufacturingOrderCategory" Type="Edm.String" MaxLength="2"/>
+    <Property Name="ManufacturingOrderType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="IsCompletelyDelivered" Type="Edm.Boolean"/>
+    <Property Name="Material" Type="Edm.String" MaxLength="40"/>
+    <Property Name="ProductionPlant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="Plant" Type="Edm.String" MaxLength="4"/>
+    <Property Name="MRPArea" Type="Edm.String" MaxLength="10"/>
+    <Property Name="QuantityDistributionKey" Type="Edm.String" MaxLength="4"/>
+    <Property Name="MaterialGoodsReceiptDuration" Type="Edm.Decimal"/>
+    <Property Name="StorageLocation" Type="Edm.String" MaxLength="4"/>
+    <Property Name="Batch" Type="Edm.String" MaxLength="10"/>
+    <Property Name="InventoryUsabilityCode" Type="Edm.String" MaxLength="1"/>
+    <Property Name="GoodsRecipientName" Type="Edm.String" MaxLength="12"/>
+    <Property Name="UnloadingPointName" Type="Edm.String" MaxLength="25"/>
+    <Property Name="StockSegment" Type="Edm.String" MaxLength="40"/>
+    <Property Name="MfgOrderItemPlndDeliveryDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="MfgOrderItemActualDeliveryDate" Type="Edm.DateTime" Precision="0"/>
+    <Property Name="ProductionUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ProductionUnitISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="ProductionUnitSAPCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="MfgOrderItemPlannedTotalQty" Type="Edm.Decimal"/>
+    <Property Name="MfgOrderItemPlannedScrapQty" Type="Edm.Decimal"/>
+    <Property Name="MfgOrderItemGoodsReceiptQty" Type="Edm.Decimal"/>
+    <Property Name="MfgOrderItemActualDeviationQty" Type="Edm.Decimal"/>
+   </EntityType>
+   <EntityType Name="A_ProductionOrderStatus_2Type">
+    <Key><PropertyRef Name="ManufacturingOrder"/><PropertyRef Name="StatusCode"/></Key>
+    <Property Name="ManufacturingOrder" Type="Edm.String" Nullable="false" MaxLength="12"/>
+    <Property Name="StatusCode" Type="Edm.String" Nullable="false" MaxLength="5"/>
+    <Property Name="IsUserStatus" Type="Edm.Boolean"/>
+    <Property Name="StatusShortName" Type="Edm.String" MaxLength="4"/>
+    <Property Name="StatusName" Type="Edm.String" MaxLength="30"/>
+   </EntityType>
+   <Association Name="assoc_A_ProductionOrder_2_to_ProductionOrderItem">
+    <End Type="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrder_2Type" Multiplicity="1" Role="FromRole_assoc_A_ProductionOrder_2_to_ProductionOrderItem"/>
+    <End Type="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrderItem_2Type" Multiplicity="*" Role="ToRole_assoc_A_ProductionOrder_2_to_ProductionOrderItem"/>
+   </Association>
+   <Association Name="assoc_A_ProductionOrder_2_to_ProductionOrderOperation">
+    <End Type="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrder_2Type" Multiplicity="1" Role="FromRole_assoc_A_ProductionOrder_2_to_ProductionOrderOperation"/>
+    <End Type="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrderOperation_2Type" Multiplicity="*" Role="ToRole_assoc_A_ProductionOrder_2_to_ProductionOrderOperation"/>
+   </Association>
+   <Association Name="assoc_A_ProductionOrder_2_to_ProductionOrderStatus">
+    <End Type="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrder_2Type" Multiplicity="1" Role="FromRole_assoc_A_ProductionOrder_2_to_ProductionOrderStatus"/>
+    <End Type="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrderStatus_2Type" Multiplicity="*" Role="ToRole_assoc_A_ProductionOrder_2_to_ProductionOrderStatus"/>
+   </Association>
+   <EntityContainer Name="API_PRODUCTION_ORDER_2_SRV_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="json">
+    <EntitySet Name="A_ProductionOrder_2" EntityType="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrder_2Type"/>
+    <EntitySet Name="A_ProductionOrderOperation_2" EntityType="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrderOperation_2Type"/>
+    <EntitySet Name="A_ProductionOrderItem_2" EntityType="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrderItem_2Type"/>
+    <EntitySet Name="A_ProductionOrderStatus_2" EntityType="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrderStatus_2Type"/>
+    <AssociationSet Name="assoc_A_ProductionOrder_2_to_ProductionOrderItemSet" Association="API_PRODUCTION_ORDER_2_SRV.assoc_A_ProductionOrder_2_to_ProductionOrderItem"><End EntitySet="A_ProductionOrder_2" Role="FromRole_assoc_A_ProductionOrder_2_to_ProductionOrderItem"/><End EntitySet="A_ProductionOrderItem_2" Role="ToRole_assoc_A_ProductionOrder_2_to_ProductionOrderItem"/></AssociationSet>
+    <AssociationSet Name="assoc_A_ProductionOrder_2_to_ProductionOrderOperationSet" Association="API_PRODUCTION_ORDER_2_SRV.assoc_A_ProductionOrder_2_to_ProductionOrderOperation"><End EntitySet="A_ProductionOrder_2" Role="FromRole_assoc_A_ProductionOrder_2_to_ProductionOrderOperation"/><End EntitySet="A_ProductionOrderOperation_2" Role="ToRole_assoc_A_ProductionOrder_2_to_ProductionOrderOperation"/></AssociationSet>
+    <AssociationSet Name="assoc_A_ProductionOrder_2_to_ProductionOrderStatusSet" Association="API_PRODUCTION_ORDER_2_SRV.assoc_A_ProductionOrder_2_to_ProductionOrderStatus"><End EntitySet="A_ProductionOrder_2" Role="FromRole_assoc_A_ProductionOrder_2_to_ProductionOrderStatus"/><End EntitySet="A_ProductionOrderStatus_2" Role="ToRole_assoc_A_ProductionOrder_2_to_ProductionOrderStatus"/></AssociationSet>
+    <FunctionImport Name="ReleaseOrder" ReturnType="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrder_2Type" EntitySet="A_ProductionOrder_2" m:HttpMethod="POST">
+     <Parameter Name="ManufacturingOrder" Type="Edm.String" Mode="In" MaxLength="12"/>
+    </FunctionImport>
+    <FunctionImport Name="CompleteTechnically" ReturnType="API_PRODUCTION_ORDER_2_SRV.A_ProductionOrder_2Type" EntitySet="A_ProductionOrder_2" m:HttpMethod="POST">
+     <Parameter Name="ManufacturingOrder" Type="Edm.String" Mode="In" MaxLength="12"/>
+    </FunctionImport>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>

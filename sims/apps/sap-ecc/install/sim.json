@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "sap-ecc",
+  "title": "SAP ECC 6.0",
+  "ui": 7121,
+  "ports": [
+    7121,
+    8121,
+    3321
+  ],
+  "short": "SAPECC",
+  "needs": [],
+  "bundles": [
+    "business"
+  ],
+  "env": {
+    "PRESET": "ecc-plant-1000",
+    "PROTOCOL_PORT": "8121",
+    "RFC_PORT": "3321",
+    "ADVERTISE_HOST": "localhost",
+    "ADVERTISE_PORT": "8121",
+    "ADVERTISE_GATEWAY_PORT": "3321",
+    "ECC_RESEED": "0"
+  },
+  "fuuz": {
+    "package": "Plant Sim SAP ECC",
+    "packageVersion": "0.4.1"
+  }
+}

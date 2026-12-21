@@ -1,0 +1,5669 @@
+{
+ "source": "ace-keyring sap/models/models-core.json (generated from S/4 sandbox $metadata, s4-sandbox-2026-08-09)",
+ "generatedFrom": "s4-sandbox-2026-08-09",
+ "missing": [],
+ "services": {
+  "API_PRODUCTION_ORDER_2_SRV": {
+   "namespace": "API_PRODUCTION_ORDER_2_SRV",
+   "container": "API_PRODUCTION_ORDER_2_SRV_Entities",
+   "sets": {
+    "A_ProductionOrder_2": {
+     "type": "A_ProductionOrder_2Type",
+     "keys": [
+      "ManufacturingOrder"
+     ],
+     "props": [
+      {
+       "name": "ManufacturingOrder",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "ManufacturingOrderCategory",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ManufacturingOrderType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "OrderLongText",
+       "type": "Edm.String"
+      },
+      {
+       "name": "ManufacturingOrderImportance",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsCreated",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsReleased",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsPrinted",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsConfirmed",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsPartiallyConfirmed",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsDelivered",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsDeleted",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsPreCosted",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "SettlementRuleIsCreated",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsPartiallyReleased",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsLocked",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsTechnicallyCompleted",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsClosed",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsPartiallyDelivered",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsMarkedForDeletion",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "SettlementRuleIsCrtedManually",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsScheduled",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderHasGeneratedOperations",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OrderIsToBeHandledInBatches",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "MaterialAvailyIsNotChecked",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "MfgOrderCreationDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "MfgOrderCreationTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "LastChangeDateTime",
+       "type": "Edm.String",
+       "maxLength": 14
+      },
+      {
+       "name": "Material",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "StorageLocation",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "GoodsRecipientName",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "UnloadingPointName",
+       "type": "Edm.String",
+       "maxLength": 25
+      },
+      {
+       "name": "InventoryUsabilityCode",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "MaterialGoodsReceiptDuration",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "QuantityDistributionKey",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StockSegment",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "OrderInternalBillOfOperations",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ProductionPlant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "Plant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "MRPArea",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "MRPController",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ProductionSupervisor",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ProductionVersion",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "PlannedOrder",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SalesOrder",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SalesOrderItem",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "BasicSchedulingType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ManufacturingObject",
+       "type": "Edm.String",
+       "maxLength": 22
+      },
+      {
+       "name": "ProductConfiguration",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "OrderSequenceNumber",
+       "type": "Edm.String",
+       "maxLength": 14
+      },
+      {
+       "name": "BusinessArea",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "CompanyCode",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ProfitCenter",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ActualCostsCostingVariant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "PlannedCostsCostingVariant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "FunctionalArea",
+       "type": "Edm.String",
+       "maxLength": 16
+      },
+      {
+       "name": "MfgOrderPlannedStartDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "MfgOrderPlannedStartTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "MfgOrderPlannedEndDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "MfgOrderPlannedEndTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "MfgOrderScheduledStartDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "MfgOrderScheduledStartTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "MfgOrderScheduledEndDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "MfgOrderScheduledEndTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "MfgOrderActualReleaseDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ProductionUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ProductionUnitISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ProductionUnitSAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "TotalQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "MfgOrderPlannedScrapQty",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "MfgOrderConfirmedYieldQty",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "CustomerName",
+       "type": "Edm.String",
+       "maxLength": 80
+      },
+      {
+       "name": "WBSElementExternalID",
+       "type": "Edm.String",
+       "maxLength": 24
+      }
+     ],
+     "navs": [
+      {
+       "name": "to_ProductionOrderItem",
+       "target": "A_ProductionOrderItem_2",
+       "many": true,
+       "on": {
+        "ManufacturingOrder": "ManufacturingOrder"
+       }
+      },
+      {
+       "name": "to_ProductionOrderOperation",
+       "target": "A_ProductionOrderOperation_2",
+       "many": true,
+       "on": {
+        "ManufacturingOrder": "ManufacturingOrder"
+       }
+      },
+      {
+       "name": "to_ProductionOrderStatus",
+       "target": "A_ProductionOrderStatus_2",
+       "many": true,
+       "on": {
+        "ManufacturingOrder": "ManufacturingOrder"
+       }
+      }
+     ]
+    },
+    "A_ProductionOrderOperation_2": {
+     "type": "A_ProductionOrderOperation_2Type",
+     "keys": [
+      "OrderInternalBillOfOperations",
+      "OrderIntBillOfOperationsItem"
+     ],
+     "props": [
+      {
+       "name": "OrderInternalBillOfOperations",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "OrderIntBillOfOperationsItem",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "ManufacturingOrder",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "ManufacturingOrderSequence",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "MfgOrderSequenceText",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "ManufacturingOrderOperation",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ManufacturingOrderSubOperation",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ManufacturingOrderCategory",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ManufacturingOrderType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "MfgOrderOperationText",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "OrderOperationLongText",
+       "type": "Edm.String"
+      },
+      {
+       "name": "OrderSequenceLongText",
+       "type": "Edm.String"
+      },
+      {
+       "name": "OperationIsCreated",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OperationIsReleased",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OperationIsPrinted",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OperationIsConfirmed",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OperationIsPartiallyConfirmed",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OperationIsDeleted",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OperationIsTechlyCompleted",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OperationIsClosed",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OperationIsScheduled",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OperationIsPartiallyDelivered",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OperationIsDelivered",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ProductionPlant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WorkCenterInternalID",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "WorkCenterTypeCode",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WorkCenter",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "OperationControlProfile",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "OpErlstSchedldExecStrtDte",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "OpErlstSchedldExecStrtTme",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "OpErlstSchedldExecEndDte",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "OpErlstSchedldExecEndTme",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "OpActualExecutionStartDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "OpActualExecutionStartTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "OpActualExecutionEndDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "OpActualExecutionEndTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "OpErlstSchedldProcgStrtDte",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "OpErlstSchedldProcgStrtTme",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "OpErlstSchedldTrdwnStrtDte",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "OpErlstSchedldTrdwnStrtTme",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "ErlstSchedldExecDurnInWorkdays",
+       "type": "Edm.Int32"
+      },
+      {
+       "name": "OpActualExecutionDays",
+       "type": "Edm.Int32"
+      },
+      {
+       "name": "OperationUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "OperationUnitISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "OperationUnitSAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "OpPlannedTotalQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "OpTotalConfirmedYieldQty",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit1",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit1ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit1SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQty1",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit2",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit2ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit2SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQty2",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit3",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit3ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit3SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQty3",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit4",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit4ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit4SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQty4",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit5",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit5ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit5SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQty5",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit6",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit6ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StdWrkQtyUnit6SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQty6",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "LastChangeDateTime",
+       "type": "Edm.String",
+       "maxLength": 14
+      }
+     ],
+     "navs": []
+    },
+    "A_ProductionOrderItem_2": {
+     "type": "A_ProductionOrderItem_2Type",
+     "keys": [
+      "ManufacturingOrder",
+      "ManufacturingOrderItem"
+     ],
+     "props": [
+      {
+       "name": "ManufacturingOrder",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "ManufacturingOrderItem",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ManufacturingOrderCategory",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ManufacturingOrderType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "IsCompletelyDelivered",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "Material",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "ProductionPlant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "Plant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "MRPArea",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "QuantityDistributionKey",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "MaterialGoodsReceiptDuration",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "StorageLocation",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "Batch",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "InventoryUsabilityCode",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "GoodsRecipientName",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "UnloadingPointName",
+       "type": "Edm.String",
+       "maxLength": 25
+      },
+      {
+       "name": "StockSegment",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "MfgOrderItemPlndDeliveryDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "MfgOrderItemActualDeliveryDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ProductionUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ProductionUnitISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ProductionUnitSAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "MfgOrderItemPlannedTotalQty",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "MfgOrderItemPlannedScrapQty",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "MfgOrderItemGoodsReceiptQty",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "MfgOrderItemActualDeviationQty",
+       "type": "Edm.Decimal"
+      }
+     ],
+     "navs": []
+    },
+    "A_ProductionOrderStatus_2": {
+     "type": "A_ProductionOrderStatus_2Type",
+     "keys": [
+      "ManufacturingOrder",
+      "StatusCode"
+     ],
+     "props": [
+      {
+       "name": "ManufacturingOrder",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "StatusCode",
+       "type": "Edm.String",
+       "maxLength": 5
+      },
+      {
+       "name": "IsUserStatus",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "StatusShortName",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StatusName",
+       "type": "Edm.String",
+       "maxLength": 30
+      }
+     ],
+     "navs": []
+    }
+   },
+   "functionImports": [
+    {
+     "name": "ReleaseOrder",
+     "method": "POST",
+     "returns": "A_ProductionOrder_2",
+     "params": [
+      {
+       "name": "ManufacturingOrder",
+       "type": "Edm.String",
+       "maxLength": 12
+      }
+     ]
+    },
+    {
+     "name": "CompleteTechnically",
+     "method": "POST",
+     "returns": "A_ProductionOrder_2",
+     "params": [
+      {
+       "name": "ManufacturingOrder",
+       "type": "Edm.String",
+       "maxLength": 12
+      }
+     ],
+     "guess": true
+    }
+   ]
+  },
+  "API_PROD_ORDER_CONFIRMATION_2_SRV": {
+   "namespace": "API_PROD_ORDER_CONFIRMATION_2_SRV",
+   "container": "API_PROD_ORDER_CONFIRMATION_2_SRV_Entities",
+   "sets": {
+    "ProdnOrdConf2": {
+     "type": "ProdnOrdConf2Type",
+     "keys": [
+      "ConfirmationGroup",
+      "ConfirmationCount"
+     ],
+     "props": [
+      {
+       "name": "ConfirmationGroup",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ConfirmationCount",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "OrderID",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "Sequence",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "OrderOperation",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "OrderSuboperation",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "OrderType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "OrderOperationInternalID",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "ConfirmationText",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "Language",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "Material",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "OrderPlannedTotalQty",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ProductionUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "FinalConfirmationType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "IsFinalConfirmation",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "OpenReservationsIsCleared",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "IsReversed",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "IsReversal",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "APIConfHasNoGoodsMovements",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "OrderConfirmationRecordType",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ConfirmationEntryDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ConfirmationEntryTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "EnteredByUser",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "LastChangeDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "LastChangedByUser",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "ConfirmationExternalEntryDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ConfirmationExternalEntryTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "EnteredByExternalUser",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "ExternalSystemConfirmation",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "Plant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WorkCenterTypeCode",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "WorkCenter",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "CapacityCategoryCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "CapacityRequirementSplit",
+       "type": "Edm.Byte"
+      },
+      {
+       "name": "ShiftGrouping",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ShiftDefinition",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "Personnel",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "TimeRecording",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "EmployeeWageType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "EmployeeWageGroup",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "BreakDurationUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "BreakDurationUnitISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "BreakDurationUnitSAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ConfirmedBreakDuration",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "EmployeeSuitability",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "NumberOfEmployees",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "PostingDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ConfirmedExecutionStartDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ConfirmedExecutionStartTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "ConfirmedSetupEndDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ConfirmedSetupEndTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "ConfirmedProcessingStartDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ConfirmedProcessingStartTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "ConfirmedProcessingEndDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ConfirmedProcessingEndTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "ConfirmedTeardownStartDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ConfirmedTeardownStartTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "ConfirmedExecutionEndDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ConfirmedExecutionEndTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "ConfirmationUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ConfirmationUnitISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ConfirmationUnitSAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ConfirmationYieldQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ConfirmationScrapQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ConfirmationReworkQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "VarianceReasonCode",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "OpWorkQuantityUnit1",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit1ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit1SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "OpConfirmedWorkQuantity1",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "NoFurtherOpWorkQuantity1IsExpd",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "OpWorkQuantityUnit2",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit2ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit2SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "OpConfirmedWorkQuantity2",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "NoFurtherOpWorkQuantity2IsExpd",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "OpWorkQuantityUnit3",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit3ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit3SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "OpConfirmedWorkQuantity3",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "NoFurtherOpWorkQuantity3IsExpd",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "OpWorkQuantityUnit4",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit4ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit4SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "OpConfirmedWorkQuantity4",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "NoFurtherOpWorkQuantity4IsExpd",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "OpWorkQuantityUnit5",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit5ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit5SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "OpConfirmedWorkQuantity5",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "NoFurtherOpWorkQuantity5IsExpd",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "OpWorkQuantityUnit6",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit6ISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkQuantityUnit6SAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "OpConfirmedWorkQuantity6",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "NoFurtherOpWorkQuantity6IsExpd",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "BusinessProcessEntryUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "BusProcessEntrUnitISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "BusProcessEntryUnitSAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "BusinessProcessConfirmedQty",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "NoFurtherBusinessProcQtyIsExpd",
+       "type": "Edm.Boolean"
+      }
+     ],
+     "navs": []
+    }
+   },
+   "functionImports": [
+    {
+     "name": "CancelProdnOrdConf",
+     "method": "POST",
+     "returns": "ProdnOrdConf2",
+     "params": [
+      {
+       "name": "ConfirmationGroup",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ConfirmationCount",
+       "type": "Edm.String",
+       "maxLength": 8
+      }
+     ]
+    }
+   ]
+  },
+  "API_PRODUCT_SRV": {
+   "namespace": "API_PRODUCT_SRV",
+   "container": "API_PRODUCT_SRV_Entities",
+   "sets": {
+    "A_Product": {
+     "type": "A_ProductType",
+     "keys": [
+      "Product"
+     ],
+     "props": [
+      {
+       "name": "Product",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "ProductType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "CrossPlantStatus",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "CrossPlantStatusValidityDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "CreationDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "CreatedByUser",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "LastChangeDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "LastChangedByUser",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "LastChangeDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "IsMarkedForDeletion",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ProductOldID",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "GrossWeight",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "PurchaseOrderQuantityUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "SourceOfSupply",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WeightUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "NetWeight",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "CountryOfOrigin",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "CompetitorID",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ProductGroup",
+       "type": "Edm.String",
+       "maxLength": 9
+      },
+      {
+       "name": "BaseUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ItemCategoryGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ProductHierarchy",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "Division",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "VarblPurOrdUnitIsActive",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "VolumeUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "MaterialVolume",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ANPCode",
+       "type": "Edm.String",
+       "maxLength": 9
+      },
+      {
+       "name": "Brand",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ProcurementRule",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ValidityStartDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "LowLevelCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ProdNoInGenProdInPrepackProd",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "SerialIdentifierAssgmtProfile",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "SizeOrDimensionText",
+       "type": "Edm.String",
+       "maxLength": 32
+      },
+      {
+       "name": "IndustryStandardName",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "ProductStandardID",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "InternationalArticleNumberCat",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ProductIsConfigurable",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "IsBatchManagementRequired",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ExternalProductGroup",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "CrossPlantConfigurableProduct",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "SerialNoExplicitnessLevel",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ProductManufacturerNumber",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "ManufacturerNumber",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ManufacturerPartProfile",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "QltyMgmtInProcmtIsActive",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "IndustrySector",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ChangeNumber",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "MaterialRevisionLevel",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "HandlingIndicator",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WarehouseProductGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WarehouseStorageCondition",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "StandardHandlingUnitType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "SerialNumberProfile",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "AdjustmentProfile",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "PreferredUnitOfMeasure",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "IsPilferable",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "IsRelevantForHzdsSubstances",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "QuarantinePeriod",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "TimeUnitForQuarantinePeriod",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "QualityInspectionGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "AuthorizationGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "DocumentIsCreatedByCAD",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "HandlingUnitType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "HasVariableTareWeight",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "MaximumPackagingLength",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "MaximumPackagingWidth",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "MaximumPackagingHeight",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "UnitForMaxPackagingDimensions",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "YY1_BonusValidityEnd_PRD",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "YY1_BonusPercentage_PRD",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "YY1_BonusPercentage_PRDU",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "YY1_BonusValidityStart_PRD",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "VarblPurOrdUnitStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "PurchasingAcknProfile",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "SalesStatus",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "SalesStatusValidityDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "TaxClassification",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "TransportationGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StorageConditions",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "TemperatureConditionInd",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "HazardousMaterialNumber",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "NmbrOfGROrGISlipsToPrintQty",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "LabelType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "LabelForm",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "MinRemainingShelfLife",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ExpirationDate",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ShelfLifeExpirationDatePeriod",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "TotalShelfLife",
+       "type": "Edm.Decimal"
+      }
+     ],
+     "navs": [
+      {
+       "name": "to_Plant",
+       "target": "A_ProductPlant",
+       "many": true,
+       "on": {
+        "Product": "Product"
+       }
+      }
+     ]
+    },
+    "A_ProductPlant": {
+     "type": "A_ProductPlantType",
+     "keys": [
+      "Product",
+      "Plant"
+     ],
+     "props": [
+      {
+       "name": "Product",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "Plant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "PurchasingGroup",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "CountryOfOrigin",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "RegionOfOrigin",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ProductionInvtryManagedLoc",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ProfileCode",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ProfileValidityStartDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "AvailabilityCheckType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "FiscalYearVariant",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "PeriodType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ProfitCenter",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "Commodity",
+       "type": "Edm.String",
+       "maxLength": 17
+      },
+      {
+       "name": "GoodsReceiptDuration",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "MaintenanceStatusName",
+       "type": "Edm.String",
+       "maxLength": 15
+      },
+      {
+       "name": "IsMarkedForDeletion",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "MRPType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "MRPResponsible",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ABCIndicator",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "MinimumLotSizeQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "MaximumLotSizeQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "FixedLotSizeQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ConsumptionTaxCtrlCode",
+       "type": "Edm.String",
+       "maxLength": 16
+      },
+      {
+       "name": "IsCoProduct",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ProductIsConfigurable",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "StockDeterminationGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StockInTransferQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "StockInTransitQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "HasPostToInspectionStock",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "IsBatchManagementRequired",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "SerialNumberProfile",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "IsNegativeStockAllowed",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "GoodsReceiptBlockedStockQty",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "HasConsignmentCtrl",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "FiscalYearCurrentPeriod",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "FiscalMonthCurrentPeriod",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ProcurementType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "IsInternalBatchManaged",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ProductCFOPCategory",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ProductIsExciseTaxRelevant",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "BaseUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ConfigurableProduct",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "GoodsIssueUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "MaterialFreightGroup",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "OriginalBatchReferenceMaterial",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "OriglBatchManagementIsRequired",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ProductIsCriticalPrt",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ProductLogisticsHandlingGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "CostingLotSize",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "VarianceKey",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "TaskListGroupCounter",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "TaskListGroup",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "TaskListType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "CostingProductionVersion",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "IsFixedPriceCoProduct",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "CostingSpecialProcurementType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "SourceBOMAlternative",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ProductBOMUsage",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ProductIsCostingRelevant",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ConsumptionRefUsageEndDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ConsumptionQtyMultiplier",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ConsumptionReferenceProduct",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "ConsumptionReferencePlant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ProductCASNumber",
+       "type": "Edm.String",
+       "maxLength": 15
+      },
+      {
+       "name": "ProdIntlTradeClassification",
+       "type": "Edm.String",
+       "maxLength": 9
+      },
+      {
+       "name": "ExportAndImportProductGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "IsAutoPurOrdCreationAllowed",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "IsSourceListRequired",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "SourceOfSupplyCategory",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ItmIsRlvtToJITDelivSchedules",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "MaximumStoragePeriod",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "QualityMgmtCtrlKey",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "MatlQualityAuthorizationGroup",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "InspLotDocumentationIsRequired",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "SuplrQualityManagementSystem",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "RecrrgInspIntervalTimeInDays",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ProductQualityCertificateType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "LoadingGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ReplacementPartType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "CapPlanningQuantityInBaseUoM",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ProductShippingProcessingTime",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WrkCentersShipgSetupTimeInDays",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "InventoryForCycleCountInd",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ProvisioningServiceLevel",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "CycleCountingIndicatorIsFixed",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ProdMaximumStoragePeriodUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WrhsMgmtPtwyAndStkRemovalStrgy",
+       "type": "Edm.String",
+       "maxLength": 1
+      }
+     ],
+     "navs": [
+      {
+       "name": "to_StorageLocation",
+       "target": "A_ProductStorageLocation",
+       "many": true,
+       "on": {
+        "Product": "Product",
+        "Plant": "Plant"
+       }
+      }
+     ]
+    },
+    "A_ProductStorageLocation": {
+     "type": "A_ProductStorageLocationType",
+     "keys": [
+      "Product",
+      "Plant",
+      "StorageLocation"
+     ],
+     "props": [
+      {
+       "name": "Product",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "Plant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StorageLocation",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WarehouseStorageBin",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "MaintenanceStatus",
+       "type": "Edm.String",
+       "maxLength": 15
+      },
+      {
+       "name": "PhysicalInventoryBlockInd",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "CreationDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "IsMarkedForDeletion",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "DateOfLastPostedCntUnRstrcdStk",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "InventoryCorrectionFactor",
+       "type": "Edm.Double"
+      },
+      {
+       "name": "InvtryRestrictedUseStockInd",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "InvtryCurrentYearStockInd",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "InvtryQualInspCurrentYrStkInd",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "InventoryBlockStockInd",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "InvtryRestStockPrevPeriodInd",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "InventoryStockPrevPeriod",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "InvtryStockQltyInspPrevPeriod",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "HasInvtryBlockStockPrevPeriod",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "FiscalYearCurrentPeriod",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "FiscalMonthCurrentPeriod",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "FiscalYearCurrentInvtryPeriod",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "LeanWrhsManagementPickingArea",
+       "type": "Edm.String",
+       "maxLength": 3
+      }
+     ],
+     "navs": []
+    }
+   },
+   "functionImports": []
+  },
+  "API_MATERIAL_STOCK_SRV": {
+   "namespace": "API_MATERIAL_STOCK_SRV",
+   "container": "API_MATERIAL_STOCK_SRV_Entities",
+   "sets": {
+    "A_MaterialStock": {
+     "type": "A_MaterialStockType",
+     "keys": [
+      "Material"
+     ],
+     "props": [
+      {
+       "name": "Material",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "MaterialBaseUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      }
+     ],
+     "navs": [
+      {
+       "name": "to_MatlStkInAcctMod",
+       "target": "A_MatlStkInAcctMod",
+       "many": true,
+       "on": {
+        "Material": "Material"
+       }
+      }
+     ]
+    },
+    "A_MatlStkInAcctMod": {
+     "type": "A_MatlStkInAcctModType",
+     "keys": [
+      "Material",
+      "Plant",
+      "StorageLocation",
+      "Batch",
+      "Supplier",
+      "Customer",
+      "WBSElementInternalID",
+      "SDDocument",
+      "SDDocumentItem",
+      "InventorySpecialStockType",
+      "InventoryStockType"
+     ],
+     "props": [
+      {
+       "name": "Material",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "Plant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StorageLocation",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "Batch",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "Supplier",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "Customer",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "WBSElementInternalID",
+       "type": "Edm.String",
+       "maxLength": 24
+      },
+      {
+       "name": "SDDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SDDocumentItem",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "InventorySpecialStockType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "InventoryStockType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "MaterialBaseUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "MatlWrhsStkQtyInMatlBaseUnit",
+       "type": "Edm.Decimal"
+      }
+     ],
+     "navs": [],
+     "handDeclared": true
+    }
+   },
+   "functionImports": []
+  },
+  "API_MATERIAL_DOCUMENT_SRV": {
+   "namespace": "API_MATERIAL_DOCUMENT_SRV",
+   "container": "API_MATERIAL_DOCUMENT_SRV_Entities",
+   "sets": {
+    "A_MaterialDocumentHeader": {
+     "type": "A_MaterialDocumentHeaderType",
+     "keys": [
+      "MaterialDocumentYear",
+      "MaterialDocument"
+     ],
+     "props": [
+      {
+       "name": "MaterialDocumentYear",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "MaterialDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "InventoryTransactionType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "DocumentDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "PostingDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "CreationDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "CreationTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "CreatedByUser",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "MaterialDocumentHeaderText",
+       "type": "Edm.String",
+       "maxLength": 25
+      },
+      {
+       "name": "ReferenceDocument",
+       "type": "Edm.String",
+       "maxLength": 16
+      },
+      {
+       "name": "VersionForPrintingSlip",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ManualPrintIsTriggered",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "CtrlPostgForExtWhseMgmtSyst",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "GoodsMovementCode",
+       "type": "Edm.String",
+       "maxLength": 2
+      }
+     ],
+     "navs": [
+      {
+       "name": "to_MaterialDocumentItem",
+       "target": "A_MaterialDocumentItem",
+       "many": true,
+       "on": {
+        "MaterialDocumentYear": "MaterialDocumentYear",
+        "MaterialDocument": "MaterialDocument"
+       }
+      }
+     ]
+    },
+    "A_MaterialDocumentItem": {
+     "type": "A_MaterialDocumentItemType",
+     "keys": [
+      "MaterialDocumentYear",
+      "MaterialDocument",
+      "MaterialDocumentItem"
+     ],
+     "props": [
+      {
+       "name": "MaterialDocumentYear",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "MaterialDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "MaterialDocumentItem",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "Material",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "Plant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StorageLocation",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "Batch",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "BatchBySupplier",
+       "type": "Edm.String",
+       "maxLength": 15
+      },
+      {
+       "name": "GoodsMovementType",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "InventoryStockType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "InventoryValuationType",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "InventorySpecialStockType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "Supplier",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "Customer",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SalesOrder",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SalesOrderItem",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "SalesOrderScheduleLine",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "PurchaseOrder",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "PurchaseOrderItem",
+       "type": "Edm.String",
+       "maxLength": 5
+      },
+      {
+       "name": "WBSElement",
+       "type": "Edm.String",
+       "maxLength": 24
+      },
+      {
+       "name": "ManufacturingOrder",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "ManufacturingOrderItem",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "GoodsMovementRefDocType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "GoodsMovementReasonCode",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "Delivery",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "DeliveryItem",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "AccountAssignmentCategory",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "CostCenter",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ControllingArea",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "CostObject",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "GLAccount",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "FunctionalArea",
+       "type": "Edm.String",
+       "maxLength": 16
+      },
+      {
+       "name": "ProfitabilitySegment",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ProfitCenter",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "MasterFixedAsset",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "FixedAsset",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "MaterialBaseUnitISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "MaterialBaseUnitSAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "MaterialBaseUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "QuantityInBaseUnit",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "EntryUnitISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "EntryUnitSAPCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "EntryUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "QuantityInEntryUnit",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "CompanyCodeCurrency",
+       "type": "Edm.String",
+       "maxLength": 5
+      },
+      {
+       "name": "GdsMvtExtAmtInCoCodeCrcy",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "SlsPrcAmtInclVATInCoCodeCrcy",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "FiscalYear",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "FiscalYearPeriod",
+       "type": "Edm.String",
+       "maxLength": 7
+      },
+      {
+       "name": "FiscalYearVariant",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "IssgOrRcvgMaterial",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "IssgOrRcvgBatch",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "IssuingOrReceivingPlant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "IssuingOrReceivingStorageLoc",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "IssuingOrReceivingStockType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "IssgOrRcvgSpclStockInd",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "IssuingOrReceivingValType",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "IsCompletelyDelivered",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "MaterialDocumentItemText",
+       "type": "Edm.String",
+       "maxLength": 50
+      },
+      {
+       "name": "GoodsRecipientName",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "UnloadingPointName",
+       "type": "Edm.String",
+       "maxLength": 25
+      },
+      {
+       "name": "ShelfLifeExpirationDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ManufactureDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "SerialNumbersAreCreatedAutomly",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "Reservation",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ReservationItem",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ReservationItemRecordType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ReservationIsFinallyIssued",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "SpecialStockIdfgSalesOrder",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SpecialStockIdfgSalesOrderItem",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "SpecialStockIdfgWBSElement",
+       "type": "Edm.String",
+       "maxLength": 24
+      },
+      {
+       "name": "IsAutomaticallyCreated",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "MaterialDocumentLine",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "MaterialDocumentParentLine",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "HierarchyNodeLevel",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "GoodsMovementIsCancelled",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ReversedMaterialDocumentYear",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ReversedMaterialDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ReversedMaterialDocumentItem",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ReferenceDocumentFiscalYear",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "InvtryMgmtRefDocumentItem",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "InvtryMgmtReferenceDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "MaterialDocumentPostingType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "InventoryUsabilityCode",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "EWMWarehouse",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "EWMStorageBin",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "HandlingUnitExternalID",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "DebitCreditCode",
+       "type": "Edm.String",
+       "maxLength": 1
+      }
+     ],
+     "navs": [
+      {
+       "name": "to_MaterialDocumentHeader",
+       "target": "A_MaterialDocumentHeader",
+       "many": false,
+       "on": {
+        "MaterialDocumentYear": "MaterialDocumentYear",
+        "MaterialDocument": "MaterialDocument"
+       }
+      }
+     ]
+    }
+   },
+   "functionImports": []
+  },
+  "API_WORK_CENTERS": {
+   "namespace": "API_WORK_CENTERS",
+   "container": "API_WORK_CENTERS_Entities",
+   "sets": {
+    "A_WorkCenters": {
+     "type": "A_WorkCentersType",
+     "keys": [
+      "WorkCenterInternalID",
+      "WorkCenterTypeCode"
+     ],
+     "props": [
+      {
+       "name": "WorkCenterInternalID",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "WorkCenterTypeCode",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "WorkCenter",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "WorkCenterDesc",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "Plant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WorkCenterCategoryCode",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WorkCenterResponsible",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterResponsibleName",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "SupplyArea",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "WorkCenterUsage",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "CapacityInternalID",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "WorkCenterIsToBeDeleted",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ValidityStartDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ValidityEndDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "WorkCenterFormulaParam1",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "WorkCenterFormulaParam2",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "WorkCenterFormulaParam3",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "WorkCenterFormulaParam4",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "WorkCenterFormulaParam5",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "WorkCenterFormulaParam6",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "WorkCenterFmlaParamValue1",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterFmlaParamValue2",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterFmlaParamValue3",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterFmlaParamValue4",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterFmlaParamValue5",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterFmlaParamValue6",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WorkCenterFmlaParamUnit1",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterFmlaParamUnit2",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterFmlaParamUnit3",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterFmlaParamUnit4",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterFmlaParamUnit5",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterFmlaParamUnit6",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StandardWorkFormulaParamGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WrkCtrStdValMaintRule1",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WrkCtrStdValMaintRule2",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WrkCtrStdValMaintRule3",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WrkCtrStdValMaintRule4",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WrkCtrStdValMaintRule5",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WrkCtrStdValMaintRule6",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit1",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit2",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit3",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit4",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit5",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WorkCenterStandardWorkQtyUnit6",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "OperationControlProfile",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "MatlCompIsMarkedForBackflush",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "WorkCenterLocation",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "WorkCenterLocationGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WrkCtrSetupSchedgFmla",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "WrkCtrProcgSchedgFmla",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "WrkCtrTeardownSchedgFmla",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "WrkCtrIntProcgSchedgFmla",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "WorkCenterLastChangeDateTime",
+       "type": "Edm.DateTimeOffset"
+      }
+     ],
+     "navs": []
+    }
+   },
+   "functionImports": []
+  },
+  "API_WAREHOUSE": {
+   "namespace": "API_WAREHOUSE",
+   "container": "API_WAREHOUSE_Entities",
+   "sets": {
+    "Warehouse": {
+     "type": "WarehouseType",
+     "keys": [
+      "Warehouse"
+     ],
+     "props": [
+      {
+       "name": "Warehouse",
+       "type": "Edm.String",
+       "maxLength": 4
+      }
+     ],
+     "navs": []
+    }
+   },
+   "functionImports": []
+  },
+  "API_WAREHOUSE_STORAGE_BIN": {
+   "namespace": "API_WAREHOUSE_STORAGE_BIN",
+   "container": "API_WAREHOUSE_STORAGE_BIN_Entities",
+   "sets": {
+    "WarehouseStorageBin": {
+     "type": "WarehouseStorageBinType",
+     "keys": [
+      "Warehouse",
+      "StorageBin"
+     ],
+     "props": [
+      {
+       "name": "Warehouse",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StorageBin",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "StorageType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StorageBinIsEmpty",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "StorageBinIsFull",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "StorageBinVerifiedByMobileID",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "StorageBinIsBlockedForRemoval",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "StorageBinIsBlockedForPutaway",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "StorageBinIsBlockedDueToPInv",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "StorageBinFreeDefinedAisleText",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "StorageBinFreeDefinedStackText",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "StorageBinFreeDefinedLevelText",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "WeightUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "LoadCapacityOfStorageBin",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WeightOfMaterialsInStorageBin",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "VolumeUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StorageBinMaxVolume",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "StorageBinOccupiedVolume",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "StorageBinRowPositionInWhse",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "StorageBinStackPositionInWhse",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "StorageBinLevelPositionInWhse",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "EWMPhysicalInventoryType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "PhysicalInventoryDocNumber",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "PhysicalInventoryItemNumber",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "PInvCountedUTCDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "EWMStorageBinLastChangedByUser",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "EWMStorageBinLastChgDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "EWMStorageBinLastWarehouseTask",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "EWMStorageBinFirstPutawayDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "EWMStorageBinLastMvtDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "EWMStorageBinLastClrgDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "EWMStorageBinFixedBinType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "EWMStorageBinAngleValue",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "EWMStorBinNumberOfHndlgUnits",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "EWMStorBinMaxNmbrOfHndlgUnits",
+       "type": "Edm.String",
+       "maxLength": 6
+      }
+     ],
+     "navs": []
+    }
+   },
+   "functionImports": []
+  },
+  "API_WAREHOUSE_ORDER_TASK": {
+   "namespace": "API_WAREHOUSE_ORDER_TASK",
+   "container": "API_WAREHOUSE_ORDER_TASK_Entities",
+   "sets": {
+    "WarehouseOrder": {
+     "type": "WarehouseOrderType",
+     "keys": [
+      "Warehouse",
+      "WarehouseOrder"
+     ],
+     "props": [
+      {
+       "name": "Warehouse",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WarehouseOrder",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "WarehouseOrderStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WarehouseOrderStatusName",
+       "type": "Edm.String",
+       "maxLength": 60
+      },
+      {
+       "name": "CreationDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "WarehouseOrderStartDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "WhseOrderConfirmedDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "LastChangeDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "WhseOrderLatestStartDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "ExecutingResource",
+       "type": "Edm.String",
+       "maxLength": 18
+      }
+     ],
+     "navs": [
+      {
+       "name": "to_WarehouseTask",
+       "target": "WarehouseTask",
+       "many": true,
+       "on": {
+        "Warehouse": "Warehouse",
+        "WarehouseOrder": "WarehouseOrder"
+       },
+       "guess": true
+      }
+     ]
+    },
+    "WarehouseTask": {
+     "type": "WarehouseTaskType",
+     "keys": [
+      "Warehouse",
+      "WarehouseTask",
+      "WarehouseTaskItem"
+     ],
+     "props": [
+      {
+       "name": "Warehouse",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WarehouseTask",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "WarehouseTaskItem",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WarehouseOrder",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "CreationDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "LastChangeDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "ConfirmationUTCDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "WhseTaskPlannedClosingDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "WhseTaskGoodsReceiptDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "WarehouseTaskStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WarehouseTaskStatusName",
+       "type": "Edm.String",
+       "maxLength": 60
+      },
+      {
+       "name": "WarehouseProcessType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WarehouseProcessTypeName",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "IsHandlingUnitWarehouseTask",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ProductName",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "ProductDescription",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "Batch",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "BatchChangeIsNotAllowed",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "StockType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "StockTypeName",
+       "type": "Edm.String",
+       "maxLength": 30
+      },
+      {
+       "name": "StockOwner",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "EntitledToDisposeParty",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "StockDocumentCategory",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StockDocumentNumber",
+       "type": "Edm.String",
+       "maxLength": 35
+      },
+      {
+       "name": "StockItemNumber",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "WBSElementInternalID",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "WBSElementExternalID",
+       "type": "Edm.String",
+       "maxLength": 24
+      },
+      {
+       "name": "SpecialStockIdfgSalesOrder",
+       "type": "Edm.String",
+       "maxLength": 35
+      },
+      {
+       "name": "SpecialStockIdfgSalesOrderItem",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ExecutingResource",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "ProductionOrder",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "ProductionSupplyArea",
+       "type": "Edm.String",
+       "maxLength": 15
+      },
+      {
+       "name": "Delivery",
+       "type": "Edm.String",
+       "maxLength": 35
+      },
+      {
+       "name": "DeliveryItem",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "PurchasingDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "PurchasingDocumentItem",
+       "type": "Edm.String",
+       "maxLength": 5
+      },
+      {
+       "name": "SalesDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SalesDocumentItem",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "BaseUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "EWMBaseUnitISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AlternativeUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "EWMAlternativeUnitISOCode",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "TargetQuantityInBaseUnit",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "TargetQuantityInAltvUnit",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ActualQuantityInBaseUnit",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ActualQuantityInAltvUnit",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "DifferenceQuantityInBaseUnit",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "DifferenceQuantityInAltvUnit",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WhseTaskNetWeightUnitOfMeasure",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "NetWeight",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "WhseTaskNetVolumeUnitOfMeasure",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WhseTaskNetVolume",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "SourceStorageType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "SourceStorageTypeName",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "SourceStorageSection",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "SourceStorageBin",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "DestinationStorageType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "DestinationStorageTypeName",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "DestinationStorageSection",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "DestinationStorageBin",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "DestinationResource",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "ActivityArea",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ActivityAreaName",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "SourceHandlingUnit",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "DestinationHandlingUnit",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "WarehouseTaskExceptionCode",
+       "type": "Edm.String",
+       "maxLength": 1
+      }
+     ],
+     "navs": []
+    }
+   },
+   "functionImports": [
+    {
+     "name": "ConfirmWarehouseTaskExact",
+     "method": "POST",
+     "returns": "WarehouseTask",
+     "params": [
+      {
+       "name": "Warehouse",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WarehouseTask",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "WarehouseTaskItem",
+       "type": "Edm.String",
+       "maxLength": 4
+      }
+     ]
+    },
+    {
+     "name": "ConfirmWarehouseTaskProduct",
+     "method": "POST",
+     "returns": "WarehouseTask",
+     "params": [
+      {
+       "name": "Warehouse",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "WarehouseTask",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "WarehouseTaskItem",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ActualQuantityInAltvUnit",
+       "type": "Edm.Decimal",
+       "nullable": true
+      },
+      {
+       "name": "AlternativeUnit",
+       "type": "Edm.String",
+       "maxLength": 3,
+       "nullable": true
+      },
+      {
+       "name": "DestinationStorageBin",
+       "type": "Edm.String",
+       "maxLength": 18,
+       "nullable": true
+      },
+      {
+       "name": "WarehouseTaskExceptionCode",
+       "type": "Edm.String",
+       "maxLength": 4,
+       "nullable": true
+      }
+     ]
+    }
+   ]
+  },
+  "API_WHSE_PHYSINVENTORYITEM": {
+   "namespace": "API_WHSE_PHYSINVENTORYITEM",
+   "container": "API_WHSE_PHYSINVENTORYITEM_Entities",
+   "sets": {
+    "WhsePhysicalInventoryItem": {
+     "type": "WhsePhysicalInventoryItemType",
+     "keys": [
+      "PhysicalInventoryDocumentUUID",
+      "PhysicalInventoryItemNumber"
+     ],
+     "props": [
+      {
+       "name": "PhysicalInventoryDocumentUUID",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "PhysicalInventoryItemNumber",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "PhysicalInventoryDocNumber",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "PhysicalInventoryDocYear",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "PhysicalInventoryDocumentType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ReasonForPhysInvtryDifference",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "PriorityCode",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "PhysicalInventoryStatusText",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "PhysInventoryCrtnUTCDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "PInvCountedUTCDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "PhysicalInventoryCountUserName",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "WarehouseOrder",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "PInvDocumentItemIsPrinted",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "PhysicalInventoryIsBlock",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "PInvBookQuantityIsFreeze",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "Warehouse",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StorageType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StorageBin",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "PhysicalInventoryArea",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "ActivityArea",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ProductUUID",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "Product",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "BatchUUID",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "Batch",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "StockType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "StockUsage",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "StockOwner",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "StockOwnerName",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "EntitledToDisposeParty",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "NameOfEntitledToDisposeParty",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "StockDocumentCategory",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StockDocumentNumber",
+       "type": "Edm.String",
+       "maxLength": 35
+      },
+      {
+       "name": "StockItemNumber",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "WBSElementExternalID",
+       "type": "Edm.String",
+       "maxLength": 24
+      },
+      {
+       "name": "PhysicalInventoryRefDocYear",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "PhysicalInventoryRefDocNumber",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "PhysicalInventoryRefDocItem",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "PInvFreeDefinedRefText",
+       "type": "Edm.String",
+       "maxLength": 70
+      },
+      {
+       "name": "PInvItemChgUTCDateTime",
+       "type": "Edm.DateTimeOffset"
+      }
+     ],
+     "navs": [
+      {
+       "name": "to_WhsePhysicalInventoryCountItem",
+       "target": "WhsePhysicalInventoryCountItem",
+       "many": true,
+       "on": {
+        "PhysicalInventoryDocumentUUID": "PhysicalInventoryDocumentUUID",
+        "PhysicalInventoryItemNumber": "PhysicalInventoryItemNumber"
+       },
+       "guess": true
+      }
+     ]
+    },
+    "WhsePhysicalInventoryCountItem": {
+     "type": "WhsePhysicalInventoryCountItemType",
+     "keys": [
+      "PhysicalInventoryDocumentUUID",
+      "PhysicalInventoryItemNumber",
+      "LineIndexOfPInvItem",
+      "PInvQuantitySequence"
+     ],
+     "props": [
+      {
+       "name": "PhysicalInventoryDocumentUUID",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "PhysicalInventoryItemNumber",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "LineIndexOfPInvItem",
+       "type": "Edm.Int32"
+      },
+      {
+       "name": "PInvQuantitySequence",
+       "type": "Edm.Int32"
+      },
+      {
+       "name": "PhysicalInventoryItemLevel",
+       "type": "Edm.Int32"
+      },
+      {
+       "name": "PInvItemParentType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "StorageBin",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "StorageType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ParentHandlingUnitNumber",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "PhysicalInventoryItemType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "HandlingUnitNumber",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "Product",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "ProductUUID",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "BatchUUID",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "Batch",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SerialNumberRequiredLevel",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "StockType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "StockOwner",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "StockOwnerPartnerRole",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "StockUsage",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "EntitledToDisposeParty",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "EntitledToDisposePartnerRole",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "StockDocumentCategory",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "StockDocumentNumber",
+       "type": "Edm.String",
+       "maxLength": 35
+      },
+      {
+       "name": "StockItemNumber",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "WBSElementExternalID",
+       "type": "Edm.String",
+       "maxLength": 24
+      },
+      {
+       "name": "DocumentReltdStockDocCat",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WhseQualityInspectionType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "QualityInspectionDocUUID",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "StockIdentificationNumber",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "DocumentReltdStockDocUUID",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "DocumentReltdStockDocItemUUID",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "WhseTaskGoodsReceiptDateTime",
+       "type": "Edm.DateTimeOffset"
+      },
+      {
+       "name": "ShelfLifeExpirationDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "CountryOfOrigin",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "MatlBatchIsInRstrcdUseStock",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "HndlgUnitItemCountedIsComplete",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "HndlgUnitItemCountedIsEmpty",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "HndlgUnitItemCountedIsNotExist",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "PackagingMaterial",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "HandlingUnitType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StorageBinIsEmpty",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "PInvIsZeroCount",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "RequestedQuantityUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "RequestedQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "PInvItemChgUTCDateTime",
+       "type": "Edm.DateTimeOffset"
+      }
+     ],
+     "navs": []
+    }
+   },
+   "functionImports": [
+    {
+     "name": "PostDifferences",
+     "method": "POST",
+     "returns": "WhsePhysicalInventoryItem",
+     "params": [
+      {
+       "name": "PhysicalInventoryDocumentUUID",
+       "type": "Edm.Guid"
+      },
+      {
+       "name": "PhysicalInventoryItemNumber",
+       "type": "Edm.String",
+       "maxLength": 6
+      }
+     ],
+     "guess": true
+    }
+   ]
+  },
+  "API_OUTBOUND_DELIVERY_SRV": {
+   "namespace": "API_OUTBOUND_DELIVERY_SRV",
+   "container": "API_OUTBOUND_DELIVERY_SRV_Entities",
+   "sets": {
+    "A_OutbDeliveryHeader": {
+     "type": "A_OutbDeliveryHeaderType",
+     "keys": [
+      "DeliveryDocument"
+     ],
+     "props": [
+      {
+       "name": "Shippinglocationtimezone",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "ActualDeliveryRoute",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "Receivinglocationtimezone",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "ActualGoodsMovementDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ActualGoodsMovementTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "BillingDocumentDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "BillOfLading",
+       "type": "Edm.String",
+       "maxLength": 35
+      },
+      {
+       "name": "CompleteDeliveryIsDefined",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ConfirmationTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "CreatedByUser",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "CreationDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "CreationTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "CustomerGroup",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "DeliveryBlockReason",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "DeliveryDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "DeliveryDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "DeliveryDocumentBySupplier",
+       "type": "Edm.String",
+       "maxLength": 35
+      },
+      {
+       "name": "DeliveryDocumentType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "DeliveryIsInPlant",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "DeliveryPriority",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "DeliveryTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "DeliveryVersion",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "DepreciationPercentage",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "DistrStatusByDecentralizedWrhs",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "DocumentDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ExternalIdentificationType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ExternalTransportSystem",
+       "type": "Edm.String",
+       "maxLength": 5
+      },
+      {
+       "name": "FactoryCalendarByCustomer",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "GoodsIssueOrReceiptSlipNumber",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "GoodsIssueTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "HandlingUnitInStock",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "HdrGeneralIncompletionStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "HdrGoodsMvtIncompletionStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "HeaderBillgIncompletionStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "HeaderBillingBlockReason",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "HeaderDelivIncompletionStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "HeaderGrossWeight",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "HeaderNetWeight",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "HeaderPackingIncompletionSts",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "HeaderPickgIncompletionStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "HeaderVolume",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "HeaderVolumeUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "HeaderWeightUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "IncotermsClassification",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "IncotermsTransferLocation",
+       "type": "Edm.String",
+       "maxLength": 28
+      },
+      {
+       "name": "IntercompanyBillingDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "InternalFinancialDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "IsDeliveryForSingleWarehouse",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "IsExportDelivery",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "LastChangeDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "LastChangedByUser",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "LoadingDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "LoadingPoint",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "LoadingTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "MeansOfTransport",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "MeansOfTransportRefMaterial",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "MeansOfTransportType",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "OrderCombinationIsAllowed",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "OrderID",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "OverallDelivConfStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OverallDelivReltdBillgStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OverallGoodsMovementStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OverallIntcoBillingStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OverallPackingStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OverallPickingConfStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OverallPickingStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OverallProofOfDeliveryStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OverallSDProcessStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OverallWarehouseActivityStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OvrlItmDelivIncompletionSts",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OvrlItmGdsMvtIncompletionSts",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OvrlItmGeneralIncompletionSts",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OvrlItmPackingIncompletionSts",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "OvrlItmPickingIncompletionSts",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "PaymentGuaranteeProcedure",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "PickedItemsLocation",
+       "type": "Edm.String",
+       "maxLength": 20
+      },
+      {
+       "name": "PickingDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "PickingTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "PlannedGoodsIssueDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ProofOfDeliveryDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ProposedDeliveryRoute",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "ReceivingPlant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "RouteSchedule",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SalesDistrict",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "SalesOffice",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "SalesOrganization",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "SDDocumentCategory",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ShipmentBlockReason",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ShippingCondition",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ShippingPoint",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ShippingType",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ShipToParty",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SoldToParty",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SpecialProcessingCode",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StatisticsCurrency",
+       "type": "Edm.String",
+       "maxLength": 5
+      },
+      {
+       "name": "Supplier",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "TotalBlockStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "TotalCreditCheckStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "TotalNumberOfPackage",
+       "type": "Edm.String",
+       "maxLength": 5
+      },
+      {
+       "name": "TransactionCurrency",
+       "type": "Edm.String",
+       "maxLength": 5
+      },
+      {
+       "name": "TransportationGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "TransportationPlanningDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "TransportationPlanningStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "TransportationPlanningTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "UnloadingPointName",
+       "type": "Edm.String",
+       "maxLength": 25
+      },
+      {
+       "name": "Warehouse",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WarehouseGate",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WarehouseStagingArea",
+       "type": "Edm.String",
+       "maxLength": 10
+      }
+     ],
+     "navs": [
+      {
+       "name": "to_DeliveryDocumentItem",
+       "target": "A_OutbDeliveryItem",
+       "many": true,
+       "on": {
+        "DeliveryDocument": "DeliveryDocument"
+       }
+      }
+     ]
+    },
+    "A_OutbDeliveryItem": {
+     "type": "A_OutbDeliveryItemType",
+     "keys": [
+      "DeliveryDocument",
+      "DeliveryDocumentItem"
+     ],
+     "props": [
+      {
+       "name": "ActualDeliveredQtyInBaseUnit",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "DeliveryVersion",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ActualDeliveryQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "AdditionalCustomerGroup1",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AdditionalCustomerGroup2",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AdditionalCustomerGroup3",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AdditionalCustomerGroup4",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AdditionalCustomerGroup5",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AdditionalMaterialGroup1",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AdditionalMaterialGroup2",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AdditionalMaterialGroup3",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AdditionalMaterialGroup4",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AdditionalMaterialGroup5",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "AlternateProductNumber",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "BaseUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "Batch",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "BatchBySupplier",
+       "type": "Edm.String",
+       "maxLength": 15
+      },
+      {
+       "name": "BatchClassification",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "BOMExplosion",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "BusinessArea",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ConsumptionPosting",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ControllingArea",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "CostCenter",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "CreatedByUser",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "CreationDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "CreationTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "CustEngineeringChgStatus",
+       "type": "Edm.String",
+       "maxLength": 17
+      },
+      {
+       "name": "DeliveryDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "DeliveryDocumentItem",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "DeliveryDocumentItemCategory",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "DeliveryDocumentItemText",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "DeliveryGroup",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "DeliveryQuantityUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "DeliveryRelatedBillingStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "DeliveryToBaseQuantityDnmntr",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "DeliveryToBaseQuantityNmrtr",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "DepartmentClassificationByCust",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "DistributionChannel",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "Division",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "FixedShipgProcgDurationInDays",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "GLAccount",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "GoodsMovementReasonCode",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "GoodsMovementStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "GoodsMovementType",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "HigherLevelItem",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "InspectionLot",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "InspectionPartialLot",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "IntercompanyBillingStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "InternationalArticleNumber",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "InventorySpecialStockType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "InventoryValuationType",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "IsCompletelyDelivered",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "IsNotGoodsMovementsRelevant",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "IsSeparateValuation",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "IssgOrRcvgBatch",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "IssgOrRcvgMaterial",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "IssgOrRcvgSpclStockInd",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "IssgOrRcvgStockCategory",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "IssgOrRcvgValuationType",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "IssuingOrReceivingPlant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "IssuingOrReceivingStorageLoc",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ItemBillingBlockReason",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "ItemBillingIncompletionStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ItemDeliveryIncompletionStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ItemGdsMvtIncompletionSts",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ItemGeneralIncompletionStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ItemGrossWeight",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ItemIsBillingRelevant",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ItemNetWeight",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ItemPackingIncompletionStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ItemPickingIncompletionStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ItemVolume",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "ItemVolumeUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "ItemWeightUnit",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "LastChangeDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "LoadingGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ManufactureDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "Material",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "MaterialByCustomer",
+       "type": "Edm.String",
+       "maxLength": 35
+      },
+      {
+       "name": "MaterialFreightGroup",
+       "type": "Edm.String",
+       "maxLength": 8
+      },
+      {
+       "name": "MaterialGroup",
+       "type": "Edm.String",
+       "maxLength": 9
+      },
+      {
+       "name": "MaterialIsBatchManaged",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "MaterialIsIntBatchManaged",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "NumberOfSerialNumbers",
+       "type": "Edm.Int32"
+      },
+      {
+       "name": "OrderID",
+       "type": "Edm.String",
+       "maxLength": 12
+      },
+      {
+       "name": "OrderItem",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "OriginalDeliveryQuantity",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "OriginallyRequestedMaterial",
+       "type": "Edm.String",
+       "maxLength": 40
+      },
+      {
+       "name": "OverdelivTolrtdLmtRatioInPct",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "PackingStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "PartialDeliveryIsAllowed",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "PaymentGuaranteeForm",
+       "type": "Edm.String",
+       "maxLength": 2
+      },
+      {
+       "name": "PickingConfirmationStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "PickingControl",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "PickingStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "Plant",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "PrimaryPostingSwitch",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ProductAvailabilityDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "ProductAvailabilityTime",
+       "type": "Edm.Time"
+      },
+      {
+       "name": "ProductConfiguration",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "ProductHierarchyNode",
+       "type": "Edm.String",
+       "maxLength": 18
+      },
+      {
+       "name": "ProfitabilitySegment",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ProfitCenter",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ProofOfDeliveryRelevanceCode",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ProofOfDeliveryStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "QuantityIsFixed",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "ReceivingPoint",
+       "type": "Edm.String",
+       "maxLength": 25
+      },
+      {
+       "name": "ReferenceDocumentLogicalSystem",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ReferenceSDDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "ReferenceSDDocumentCategory",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "ReferenceSDDocumentItem",
+       "type": "Edm.String",
+       "maxLength": 6
+      },
+      {
+       "name": "RetailPromotion",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "SalesDocumentItemType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "SalesGroup",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "SalesOffice",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "SDDocumentCategory",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "SDProcessStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "ShelfLifeExpirationDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "StatisticsDate",
+       "type": "Edm.DateTime"
+      },
+      {
+       "name": "StockType",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "StorageBin",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "StorageLocation",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "StorageType",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "SubsequentMovementType",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "TransportationGroup",
+       "type": "Edm.String",
+       "maxLength": 4
+      },
+      {
+       "name": "UnderdelivTolrtdLmtRatioInPct",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "UnlimitedOverdeliveryIsAllowed",
+       "type": "Edm.Boolean"
+      },
+      {
+       "name": "VarblShipgProcgDurationInDays",
+       "type": "Edm.Decimal"
+      },
+      {
+       "name": "Warehouse",
+       "type": "Edm.String",
+       "maxLength": 3
+      },
+      {
+       "name": "WarehouseActivityStatus",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WarehouseStagingArea",
+       "type": "Edm.String",
+       "maxLength": 10
+      },
+      {
+       "name": "WarehouseStockCategory",
+       "type": "Edm.String",
+       "maxLength": 1
+      },
+      {
+       "name": "WarehouseStorageBin",
+       "type": "Edm.String",
+       "maxLength": 10
+      }
+     ],
+     "navs": []
+    }
+   },
+   "functionImports": [
+    {
+     "name": "PostGoodsIssue",
+     "method": "POST",
+     "returns": "A_OutbDeliveryHeader",
+     "params": [
+      {
+       "name": "DeliveryDocument",
+       "type": "Edm.String",
+       "maxLength": 10
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

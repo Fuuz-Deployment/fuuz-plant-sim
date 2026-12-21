@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<edmx:Edmx Version="1.0" xmlns:edmx="http://schemas.microsoft.com/ado/2007/06/edmx" xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata" xmlns:sap="http://www.sap.com/Protocols/SAPData">
+ <edmx:DataServices m:DataServiceVersion="2.0">
+  <Schema Namespace="API_WAREHOUSE_ORDER_TASK" xml:lang="en" sap:schema-version="1" xmlns="http://schemas.microsoft.com/ado/2008/09/edm">
+   <EntityType Name="WarehouseOrderType">
+    <Key><PropertyRef Name="Warehouse"/><PropertyRef Name="WarehouseOrder"/></Key>
+    <Property Name="Warehouse" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="WarehouseOrder" Type="Edm.String" Nullable="false" MaxLength="10"/>
+    <Property Name="WarehouseOrderStatus" Type="Edm.String" MaxLength="1"/>
+    <Property Name="WarehouseOrderStatusName" Type="Edm.String" MaxLength="60"/>
+    <Property Name="CreationDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="WarehouseOrderStartDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="WhseOrderConfirmedDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="LastChangeDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="WhseOrderLatestStartDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="ExecutingResource" Type="Edm.String" MaxLength="18"/>
+    <NavigationProperty Name="to_WarehouseTask" Relationship="API_WAREHOUSE_ORDER_TASK.assoc_WarehouseOrder_to_WarehouseTask" FromRole="FromRole_assoc_WarehouseOrder_to_WarehouseTask" ToRole="ToRole_assoc_WarehouseOrder_to_WarehouseTask"/>
+   </EntityType>
+   <EntityType Name="WarehouseTaskType">
+    <Key><PropertyRef Name="Warehouse"/><PropertyRef Name="WarehouseTask"/><PropertyRef Name="WarehouseTaskItem"/></Key>
+    <Property Name="Warehouse" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="WarehouseTask" Type="Edm.String" Nullable="false" MaxLength="12"/>
+    <Property Name="WarehouseTaskItem" Type="Edm.String" Nullable="false" MaxLength="4"/>
+    <Property Name="WarehouseOrder" Type="Edm.String" MaxLength="10"/>
+    <Property Name="CreationDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="LastChangeDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="ConfirmationUTCDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="WhseTaskPlannedClosingDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="WhseTaskGoodsReceiptDateTime" Type="Edm.DateTimeOffset" Precision="0"/>
+    <Property Name="WarehouseTaskStatus" Type="Edm.String" MaxLength="1"/>
+    <Property Name="WarehouseTaskStatusName" Type="Edm.String" MaxLength="60"/>
+    <Property Name="WarehouseProcessType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="WarehouseProcessTypeName" Type="Edm.String" MaxLength="40"/>
+    <Property Name="IsHandlingUnitWarehouseTask" Type="Edm.Boolean"/>
+    <Property Name="ProductName" Type="Edm.String" MaxLength="18"/>
+    <Property Name="ProductDescription" Type="Edm.String" MaxLength="40"/>
+    <Property Name="Batch" Type="Edm.String" MaxLength="10"/>
+    <Property Name="BatchChangeIsNotAllowed" Type="Edm.Boolean"/>
+    <Property Name="StockType" Type="Edm.String" MaxLength="2"/>
+    <Property Name="StockTypeName" Type="Edm.String" MaxLength="30"/>
+    <Property Name="StockOwner" Type="Edm.String" MaxLength="10"/>
+    <Property Name="EntitledToDisposeParty" Type="Edm.String" MaxLength="10"/>
+    <Property Name="StockDocumentCategory" Type="Edm.String" MaxLength="3"/>
+    <Property Name="StockDocumentNumber" Type="Edm.String" MaxLength="35"/>
+    <Property Name="StockItemNumber" Type="Edm.String" MaxLength="10"/>
+    <Property Name="WBSElementInternalID" Type="Edm.String" MaxLength="8"/>
+    <Property Name="WBSElementExternalID" Type="Edm.String" MaxLength="24"/>
+    <Property Name="SpecialStockIdfgSalesOrder" Type="Edm.String" MaxLength="35"/>
+    <Property Name="SpecialStockIdfgSalesOrderItem" Type="Edm.String" MaxLength="10"/>
+    <Property Name="ExecutingResource" Type="Edm.String" MaxLength="18"/>
+    <Property Name="ProductionOrder" Type="Edm.String" MaxLength="12"/>
+    <Property Name="ProductionSupplyArea" Type="Edm.String" MaxLength="15"/>
+    <Property Name="Delivery" Type="Edm.String" MaxLength="35"/>
+    <Property Name="DeliveryItem" Type="Edm.String" MaxLength="10"/>
+    <Property Name="PurchasingDocument" Type="Edm.String" MaxLength="10"/>
+    <Property Name="PurchasingDocumentItem" Type="Edm.String" MaxLength="5"/>
+    <Property Name="SalesDocument" Type="Edm.String" MaxLength="10"/>
+    <Property Name="SalesDocumentItem" Type="Edm.String" MaxLength="6"/>
+    <Property Name="BaseUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="EWMBaseUnitISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="AlternativeUnit" Type="Edm.String" MaxLength="3"/>
+    <Property Name="EWMAlternativeUnitISOCode" Type="Edm.String" MaxLength="3"/>
+    <Property Name="TargetQuantityInBaseUnit" Type="Edm.Decimal"/>
+    <Property Name="TargetQuantityInAltvUnit" Type="Edm.Decimal"/>
+    <Property Name="ActualQuantityInBaseUnit" Type="Edm.Decimal"/>
+    <Property Name="ActualQuantityInAltvUnit" Type="Edm.Decimal"/>
+    <Property Name="DifferenceQuantityInBaseUnit" Type="Edm.Decimal"/>
+    <Property Name="DifferenceQuantityInAltvUnit" Type="Edm.Decimal"/>
+    <Property Name="WhseTaskNetWeightUnitOfMeasure" Type="Edm.String" MaxLength="3"/>
+    <Property Name="NetWeight" Type="Edm.Decimal"/>
+    <Property Name="WhseTaskNetVolumeUnitOfMeasure" Type="Edm.String" MaxLength="3"/>
+    <Property Name="WhseTaskNetVolume" Type="Edm.Decimal"/>
+    <Property Name="SourceStorageType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="SourceStorageTypeName" Type="Edm.String" MaxLength="40"/>
+    <Property Name="SourceStorageSection" Type="Edm.String" MaxLength="4"/>
+    <Property Name="SourceStorageBin" Type="Edm.String" MaxLength="18"/>
+    <Property Name="DestinationStorageType" Type="Edm.String" MaxLength="4"/>
+    <Property Name="DestinationStorageTypeName" Type="Edm.String" MaxLength="40"/>
+    <Property Name="DestinationStorageSection" Type="Edm.String" MaxLength="4"/>
+    <Property Name="DestinationStorageBin" Type="Edm.String" MaxLength="18"/>
+    <Property Name="DestinationResource" Type="Edm.String" MaxLength="18"/>
+    <Property Name="ActivityArea" Type="Edm.String" MaxLength="4"/>
+    <Property Name="ActivityAreaName" Type="Edm.String" MaxLength="40"/>
+    <Property Name="SourceHandlingUnit" Type="Edm.String" MaxLength="20"/>
+    <Property Name="DestinationHandlingUnit" Type="Edm.String" MaxLength="20"/>
+    <Property Name="WarehouseTaskExceptionCode" Type="Edm.String" MaxLength="1"/>
+   </EntityType>
+   <Association Name="assoc_WarehouseOrder_to_WarehouseTask">
+    <End Type="API_WAREHOUSE_ORDER_TASK.WarehouseOrderType" Multiplicity="1" Role="FromRole_assoc_WarehouseOrder_to_WarehouseTask"/>
+    <End Type="API_WAREHOUSE_ORDER_TASK.WarehouseTaskType" Multiplicity="*" Role="ToRole_assoc_WarehouseOrder_to_WarehouseTask"/>
+   </Association>
+   <EntityContainer Name="API_WAREHOUSE_ORDER_TASK_Entities" m:IsDefaultEntityContainer="true" sap:supported-formats="json">
+    <EntitySet Name="WarehouseOrder" EntityType="API_WAREHOUSE_ORDER_TASK.WarehouseOrderType"/>
+    <EntitySet Name="WarehouseTask" EntityType="API_WAREHOUSE_ORDER_TASK.WarehouseTaskType"/>
+    <AssociationSet Name="assoc_WarehouseOrder_to_WarehouseTaskSet" Association="API_WAREHOUSE_ORDER_TASK.assoc_WarehouseOrder_to_WarehouseTask"><End EntitySet="WarehouseOrder" Role="FromRole_assoc_WarehouseOrder_to_WarehouseTask"/><End EntitySet="WarehouseTask" Role="ToRole_assoc_WarehouseOrder_to_WarehouseTask"/></AssociationSet>
+    <FunctionImport Name="ConfirmWarehouseTaskExact" ReturnType="API_WAREHOUSE_ORDER_TASK.WarehouseTaskType" EntitySet="WarehouseTask" m:HttpMethod="POST">
+     <Parameter Name="Warehouse" Type="Edm.String" Mode="In" MaxLength="4"/>
+     <Parameter Name="WarehouseTask" Type="Edm.String" Mode="In" MaxLength="12"/>
+     <Parameter Name="WarehouseTaskItem" Type="Edm.String" Mode="In" MaxLength="4"/>
+    </FunctionImport>
+    <FunctionImport Name="ConfirmWarehouseTaskProduct" ReturnType="API_WAREHOUSE_ORDER_TASK.WarehouseTaskType" EntitySet="WarehouseTask" m:HttpMethod="POST">
+     <Parameter Name="Warehouse" Type="Edm.String" Mode="In" MaxLength="4"/>
+     <Parameter Name="WarehouseTask" Type="Edm.String" Mode="In" MaxLength="12"/>
+     <Parameter Name="WarehouseTaskItem" Type="Edm.String" Mode="In" MaxLength="4"/>
+     <Parameter Name="ActualQuantityInAltvUnit" Type="Edm.Decimal" Mode="In" Nullable="true"/>
+     <Parameter Name="AlternativeUnit" Type="Edm.String" Mode="In" MaxLength="3" Nullable="true"/>
+     <Parameter Name="DestinationStorageBin" Type="Edm.String" Mode="In" MaxLength="18" Nullable="true"/>
+     <Parameter Name="WarehouseTaskExceptionCode" Type="Edm.String" Mode="In" MaxLength="4" Nullable="true"/>
+    </FunctionImport>
+   </EntityContainer>
+  </Schema>
+ </edmx:DataServices>
+</edmx:Edmx>

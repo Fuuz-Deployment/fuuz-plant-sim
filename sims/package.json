@@ -32,7 +32,9 @@
     "apps/opcua-mes",
     "apps/openprotocol-torque",
     "apps/s7-siemens",
+    "apps/sap-ecc",
     "apps/sap-odata-mock",
+    "apps/sap-s4hana",
     "apps/zpl-printer",
     "gateway/console"
   ],

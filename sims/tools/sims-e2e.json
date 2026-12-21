@@ -39,7 +39,7 @@
       }
     },
     {
-      "repo": "factory-sim-sap-ecc", "ref": "wt/pkg-version",
+      "app": "sap-ecc", "source": "factory-sim-sap-ecc@fbe9b46",
       "calls": {
         "simsSapEccSoap": [
           { "method": "POST", "path": "/sap/bc/soap/rfc?sap-client=100", "expect": "soap", "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap-env:Envelope xmlns:soap-env=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap-env:Body><urn:BAPI_MATERIAL_GET_DETAIL xmlns:urn=\"urn:sap-com:document:sap:rfc:functions\"><MATERIAL>100001</MATERIAL><PLANT>1000</PLANT></urn:BAPI_MATERIAL_GET_DETAIL></soap-env:Body></soap-env:Envelope>" },
@@ -60,7 +60,7 @@
       }]
     },
     {
-      "repo": "factory-sim-sap-s4hana", "ref": "wt/pkg-version",
+      "app": "sap-s4hana", "source": "factory-sim-sap-s4hana@d95e427",
       "calls": {
         "simsSapS4": [
           { "method": "GET", "path": "/sap/opu/odata/sap/API_PRODUCTION_ORDER_2_SRV/A_ProductionOrder_2?$filter=ProductionPlant%20eq%20'1000'&$top=5&$format=json", "expect": "odata" },

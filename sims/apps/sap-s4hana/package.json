@@ -1,0 +1,32 @@
+{
+  "name": "@fuuz-sims/sap-s4hana",
+  "version": "2.1.0",
+  "private": true,
+  "description": "SAP S/4HANA (on-premise style) simulator with embedded EWM: the released OData V2 APIs (API_PRODUCTION_ORDER_2_SRV, API_PROD_ORDER_CONFIRMATION_2_SRV, API_MATERIAL_DOCUMENT_SRV, API_WAREHOUSE_ORDER_TASK \u2026) with production, goods movement and warehouse logic behind them, on the sap-ecc simulator's plant 1000.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "src/main.ts",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "metadata": "node tools/make-metadata.mjs",
+    "seed": "node tools/make-seed.mjs",
+    "start": "node src/main.ts",
+    "test": "node tools/make-seed.mjs --if-missing && node --test --test-reporter=spec \"test/*.test.mjs\"",
+    "start:odata-only": "node src/server.ts"
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "*",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "jsonata": "2.3.0",
+    "@plant-sim/sap-ecc": "https://codeload.github.com/Fuuz-Deployment/factory-sim-sap-ecc/tar.gz/refs/tags/v1.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/sap-s4hana"
+  }
+}
