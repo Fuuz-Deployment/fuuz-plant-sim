@@ -40,7 +40,8 @@
   const qsim = () => new URLSearchParams(location.hash.split('?')[1] || '').get('sim');
   const startHref = id => '#/cloud/start' + (id ? '?sim=' + encodeURIComponent(id) : '');
   const cp = t => '<span class="cpl"><code>' + esc(t) + '</code><button type="button" class="small" data-copy="' + esc(t) + '">Copy</button></span>';
-  const guide = () => cloudSteps(C.data, { sim: qsim() || C.pick, key: C.newKey, test: C.test, made: C.made, now: Date.now() });
+  const guide = () => cloudSteps(C.data, { sim: qsim() || C.pick, key: C.newKey, test: C.test, made: C.made, now: Date.now(),
+    run: Object.fromEntries((D.sims?.sims || []).map(s => [s.id, { state: s.state, canStart: s.canStart }])) });
   const cs = () => C.data || {};
   const exposed = () => cs().exposed || [];
   const when = t => (t ? new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '');
@@ -97,6 +98,7 @@
       return '<form class="row" data-own onsubmit="return false"><label class="sub2" for="cgsim">Simulator</label> <select id="cgsim" data-cloudpick>' + (g.sim ? '' : '<option value="">Pick one…</option>') +
         all.map(s => '<option value="' + esc(s.id) + '"' + (g.sim?.id === s.id ? ' selected' : '') + (s.exposable ? '' : ' disabled') + '>' + esc(s.title) + (s.exposable ? (s.exposed ? ' (exposed)' : '') : ' (cannot be exposed)') + '</option>').join('') + '</select>' +
         (g.sim?.exposable ? ' <label class="filt"><input type="checkbox" data-cloudexpose="' + esc(g.sim.id) + '"' + (g.sim.exposed ? ' checked' : '') + '>Expose to Fuuz cloud</label>' : '') + '</form>' +
+        (g.steps.find(s => s.id === 'expose')?.start ? '<div class="row" style="margin-top:8px"><button type="button" class="primary" data-start="' + esc(g.sim.id) + '">Start ' + esc(g.sim.title) + '</button></div>' : '') +
         (g.sim?.exposable ? '<div class="sub2" style="margin-top:6px">Only its read routes are forwarded (' + g.sim.faces.map(f => esc(f.name)).join(', ') + '). Writes and Keep after quit are on the <a href="#/cloud/expose">Simulators</a> tab.</div>' : '');
     },
     key(g) {
@@ -250,7 +252,7 @@
     if (b && b.innerHTML !== html) { b.innerHTML = html; }
     renderShell(route); renderNav(route);
     if (route.page === 'cloud') {
-      const sig = JSON.stringify([route, location.hash, C.data && { ...C.data, totals: route.tab === 'log' ? C.data.totals : null, listener: C.data.listener }, C.newKey, C.err, C.test, C.testing, C.open, C.face, C.made, C.pick]);
+      const sig = JSON.stringify([route, location.hash, C.data && { ...C.data, totals: route.tab === 'log' ? C.data.totals : null, listener: C.data.listener }, C.newKey, C.err, C.test, C.testing, C.open, C.face, C.made, C.pick, (D.sims?.sims || []).map(s => s.id + ':' + s.state + ':' + s.canStart)]);
       if (sig !== C.sig && !document.activeElement?.closest?.('form')) { C.sig = sig; $('main').innerHTML = RENDER.cloud(route); }
     }
   }

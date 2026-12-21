@@ -40,9 +40,11 @@ const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
 /*
  * what a tunnel test's answer means, in plain words: { ok, verdict, text }. status: the HTTP status
  * (none when error is set: 'timeout' or a network error code); body: the start of the answer;
- * local: the Local only provider (the test stayed on this computer).
+ * local: the Local only provider (the test stayed on this computer). seen: what Kojo's listener itself
+ * answered this request ({ status, reason }), when it got there: Cloudflare replaces an origin 502 with
+ * its own error page, so the body alone cannot tell a stopped simulator from a tunnel that is down.
  */
-export function explainTest({ status = null, body = '', error = null, local = false, timeoutS = 10 } = {}) {
+export function explainTest({ status = null, body = '', error = null, local = false, timeoutS = 10, seen = null } = {}) {
   const b = String(body || '');
   const say = (ok, verdict, text) => ({ ok, verdict, text });
   if (error === 'timeout') { return say(false, 'timeout', 'No answer within ' + timeoutS + ' s: the tunnel is down or the hostname does not lead to it. Check cloudflared on the Tunnel tab and its log (cloud/cloudflared.log).'); }
@@ -55,8 +57,9 @@ export function explainTest({ status = null, body = '', error = null, local = fa
   if (status === 403) { return say(false, 'forbidden', 'Something in front of Kojo refused the request (403). Kojo itself answers 401, never 403: check the Cloudflare zone\'s security settings for this hostname.'); }
   if (status === 404) { return say(false, 'notfound', 'Not found (404): the hostname leads to something other than Kojo\'s cloud listener. Check the tunnel\'s public hostname route in Cloudflare (it should point at http://127.0.0.1:<listener port>).'); }
   if (status === 429) { return say(false, 'limited', 'Rate limited (429): too many requests or failed attempts in the last minute. Wait a minute and test again.'); }
+  if (seen && seen.status >= 500 && /^upstream|^timeout/.test(seen.reason || '')) { return say(false, 'sim', 'The tunnel and the key work, but the simulator ' + (/ECONNREFUSED/.test(seen.reason) ? 'is not running' : 'did not answer') + ' (' + seen.status + '): start it (step 2, or its page).'); }
   if ((status === 502 || status === 504) && /the simulator/.test(b)) { return say(false, 'sim', 'The tunnel and the key work, but the simulator did not answer (' + status + '): start it on its page.'); }
-  if (status === 530 || status === 502 || /error 1033|error code: 10\d\d/i.test(b)) { return say(false, 'tunnel', 'Cloudflare could not reach the tunnel (' + status + '): cloudflared is not connected. Check it on the Tunnel tab.'); }
+  if (!seen && (status === 530 || status === 502 || /error 1033|error code: 10\d\d/i.test(b))) { return say(false, 'tunnel', 'Cloudflare could not reach the tunnel (' + status + '): cloudflared is not connected. Check it on the Tunnel tab.'); }
   return say(false, 'other', 'Unexpected answer (' + status + '): see the start of it below.');
 }
 
@@ -121,6 +124,8 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
     const u = (() => { try { return new URL(req.url, 'http://x'); } catch { return null; } })();
     const entry = { at: new Date(now()).toISOString(), source: src, method: req.method, path: (u ? u.pathname : '?').slice(0, 200) + (u?.search ? '?…' : ''), sim: null, face: null, status: 0, ms: 0, key: null, keyId: null, reason: null,
       selfTest: req.headers['x-kojo-selftest'] === selfTest };
+    /* the test's own id, so test() can find what Kojo saw, whatever answer Cloudflare passed back */
+    if (entry.selfTest) { entry.testId = String(req.headers['x-kojo-test-id'] || '').slice(0, 40) || null; }
     totals.requests++;
     const done = (status, body, reason = null, headers = {}) => {
       entry.status = status; entry.reason = reason; entry.ms = Date.now() - t0;
@@ -280,11 +285,12 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
       const local = prov().name !== 'cloudflared';
       const ac = new AbortController();
       const timer = setTimeout(() => ac.abort(), L.testTimeoutMs);
-      const t0 = Date.now();
-      const out = (r, extra) => ({ url, ms: Date.now() - t0, local, ...extra, ...explainTest({ ...r, local, timeoutS: Math.round(L.testTimeoutMs / 1000) }) });
+      const t0 = Date.now(), testId = crypto.randomBytes(8).toString('hex');
+      const seenBy = () => { const e = ring.find(x => x.testId === testId); return e ? { status: e.status, reason: e.reason } : null; };
+      const out = (r, extra) => ({ url, ms: Date.now() - t0, local, ...extra, ...explainTest({ ...r, seen: seenBy(), local, timeoutS: Math.round(L.testTimeoutMs / 1000) }) });
       try {
         const r = await fetchImpl(url, { method: 'GET', redirect: 'manual', signal: ac.signal,
-          headers: { authorization: 'Bearer ' + k, accept: '*/*', 'user-agent': 'Kojo-tunnel-test', 'x-kojo-selftest': selfTest } });
+          headers: { authorization: 'Bearer ' + k, accept: '*/*', 'user-agent': 'Kojo-tunnel-test', 'x-kojo-selftest': selfTest, 'x-kojo-test-id': testId } });
         const text = await r.text();
         return out({ status: r.status, body: text.slice(0, 2000) }, { status: r.status, contentType: r.headers.get('content-type') || null, snippet: text.slice(0, 300) });
       } catch (e) {

@@ -312,3 +312,27 @@ test('tunnel test end to end (Local only, the real listener): 200, marked as Koj
   await fetch(st.base + '/s/mtconnect-cnc/mtconnect-fanuc-lathe/current', { headers: { authorization: 'Bearer ' + k.key, 'x-kojo-selftest': 'guess' } });
   assert.equal(cloud.log().at(-1).selfTest, false);
 });
+
+test('explainTest: Cloudflare\'s own 502 page is read with what Kojo saw (found on a real tunnel)', () => {
+  const cf502 = '<!DOCTYPE html><html><head><title>kojo-custtest.fuuz.dev | 502: Bad gateway</title></head></html>';
+  /* Kojo answered 502 "the simulator is not running" and Cloudflare passed back its own page */
+  const r = explainTest({ status: 502, body: cf502, seen: { status: 502, reason: 'upstream: ECONNREFUSED' } });
+  assert.equal(r.verdict, 'sim');
+  assert.match(r.text, /is not running/);
+  assert.equal(explainTest({ status: 502, body: cf502, seen: { status: 504, reason: 'timeout' } }).verdict, 'sim');
+  /* Kojo never saw it: the tunnel is down */
+  assert.equal(explainTest({ status: 502, body: cf502, seen: null }).verdict, 'tunnel');
+});
+
+test('steps: exposed but not running asks to start it, with a Start button; running is done', () => {
+  const d = data({ sims: [mtcSim({ exposed: true })], provider: { provider: 'local', state: 'running' } });
+  let g = cloudSteps(d, { now: NOW, run: { 'mtconnect-cnc': { state: 'stopped', canStart: true } } });
+  assert.equal(g.steps[1].state, 'n');
+  assert.match(g.steps[1].summary, /not running/);
+  assert.match(g.steps[1].next, /Start/);
+  assert.equal(g.steps[1].start, 'mtconnect-cnc');
+  g = cloudSteps(d, { now: NOW, run: { 'mtconnect-cnc': { state: 'running', canStart: false } } });
+  assert.equal(g.steps[1].state, 'y');
+  g = cloudSteps(d, { now: NOW });
+  assert.equal(g.steps[1].state, 'y', 'no run state (an older page): as before');
+});

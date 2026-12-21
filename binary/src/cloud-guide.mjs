@@ -6,7 +6,8 @@
  * cloudSteps(d, o) → { sim, local, base, faces, key, keys, fuuz, test, steps, current }
  *   d: GET /api/hub/cloud. o: { sim (the simulator picked, ?sim=), key ({ key, record } issued in
  *   this page and still in memory), test (the last tunnel test, with its sim), made (the user said
- *   the Fuuz connection exists: true, or { <sim id>: true }), now }.
+ *   the Fuuz connection exists: true, or { <sim id>: true }), now, run ({ <sim id>: { state, canStart } }
+ *   from the hub's simulator list: a simulator that is exposed but not running cannot answer Fuuz) }.
  *   steps: [{ id, title, state, done, summary, next }] in order tunnel, expose, key, connection, test.
  *   state: y (done), w (done, with a caveat), n (to do), u (needs you: Kojo cannot see it).
  *   current: the first step that is not done (steps.length when all are).
@@ -25,6 +26,7 @@ export function cloudSteps(d, o = {}) {
   const watch = key ? [key.record.id] : keys.map(k => k.id);
   const fuuz = sim ? (d.log || []).find(e => e.sim === sim.id && e.status >= 200 && e.status < 400 && !e.selfTest && watch.includes(e.keyId)) || null : null;
   const test = o.test && sim && o.test.sim === sim.id ? o.test : null;
+  const run = sim && o.run ? o.run[sim.id] || null : null;
   /* the simulator's own protocol faces first (MTConnect, OData), the shared control API (api) last */
   const faces = sim && sim.exposable ? (sim.faces || []).slice().sort((a, b) => (a.name === 'api') - (b.name === 'api')).map(f => ({ name: f.name, example: f.example || '',
     connection: 'kojo-' + sim.id + ((sim.faces || []).length > 1 ? '-' + f.name : ''), baseUrl: base ? base + '/s/' + sim.id + '/' + f.name + '/' : null })) : [];
@@ -56,6 +58,8 @@ export function cloudSteps(d, o = {}) {
     steps.push(step('expose', 'Expose a simulator', 'n', 'Nothing picked.', exposable.length ? 'Pick a simulator and switch on Expose to Fuuz cloud.' : 'No simulator here can be exposed: install one with an HTTP interface (All simulators › Install and update).'));
   } else if (!sim.exposable) {
     steps.push(step('expose', 'Expose a simulator', 'n', sim.title + ' cannot be exposed.', 'It cannot be: ' + sim.why + '. Pick another simulator.'));
+  } else if (sim.exposed && run && run.state && !/^running/.test(run.state)) {
+    steps.push({ ...step('expose', 'Expose a simulator', 'n', sim.title + ' is exposed, but it is ' + (run.state === 'failed' ? 'failed' : 'not running') + '.', 'Start ' + sim.title + ': until it runs, Fuuz and the tunnel test get 502.'), start: run.canStart ? sim.id : null });
   } else if (sim.exposed) {
     steps.push(step('expose', 'Expose a simulator', 'y', sim.title + ' is exposed (read routes only).'));
   } else {
