@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "factory-sim-auto-assembly-plant",
+  "name": "Factory Sim Auto Assembly Plant",
+  "type": "tool",
+  "tagline": "Part 1 of 2: the Automotive assembly plant (MQTT) simulator, running in the fuuz-sim app on your own computer. Part 2, its Fuuz package, adds the devices and dashboard.",
+  "categories": [
+    "Manufacturing"
+  ],
+  "hosting": {
+    "cloud": {
+      "supported": true,
+      "minVersion": "2026.12.0",
+      "notes": "Runs on your computer in the fuuz-sim app (Windows, macOS, Linux) and reaches this environment through the Fuuz device gateway (sims-gateway)"
+    },
+    "onprem": {
+      "supported": true,
+      "minVersion": "2026.12.0",
+      "notes": "Runs on your computer in the fuuz-sim app (Windows, macOS, Linux) and reaches this environment through the Fuuz device gateway (sims-gateway)"
+    },
+    "edge": {
+      "supported": true,
+      "minVersion": "",
+      "notes": "Runs next to the device gateway on the same computer"
+    }
+  },
+  "package": {
+    "path": "Plant Sim Auto Assembly Plant@1.1.5.fuuz"
+  },
+  "dependsOn": []
+}

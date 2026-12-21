@@ -1,0 +1,36 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "metalDetector", "kind": "module", "name": "Balanced-coil metal detector with reject",
+  "description": "Inline balanced-coil metal detector (Fe 1.5 mm / non-Fe 2.0 / SS 2.5 mm). Product effect about 20 % of the trip threshold, balance drift within +/-10 %, reject rate 0.1-0.2 % (mostly product effect). Head drift (moisture ingress, coil ageing) is a real detector degradation: false rejects climb. Needs a cyclic or flow machine (uses speed).",
+  "industries": ["food-beverage"], "params": {},
+  "signals": [
+    {
+      "name": "ProductSignal", "description": "Product effect, % of the trip threshold", "dataType": "Double", "unit": "%", "lo": 0, "hi": 200,
+      "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "running * 22", "lagSec": 5, "noise": { "sigma": 1.8, "pink": true } }
+    },
+    {
+      "name": "BalanceDrift", "dataType": "Double", "unit": "%", "lo": -100, "hi": 100, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": 0, "lagSec": 600, "noise": { "sigma": 0.4 } }
+    },
+    {
+      "name": "RejectRate", "description": "Rolling 15-min reject rate", "dataType": "Double", "unit": "%", "lo": 0, "hi": 100, "class": "PROCESS",
+      "decimals": 3, "sampleMs": 5000, "deadband": 0.02, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * 0.15", "lagSec": 300, "noise": { "sigma": 0.02 } }
+    },
+    {
+      "name": "Rejects", "dataType": "Double", "unit": "packs", "lo": 0, "hi": 100000000, "class": "COUNTER", "decimals": 1,
+      "behavior": { "type": "counter", "rate": "running * speed / 60 * sig.RejectRate / 100" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "headBalanceDrift", "name": "Detector head balance drift", "category": "electrical", "mtbfHours": 4000, "onsetToPHours": { "min": 48, "max": 200 },
+      "pfHours": { "min": 100, "max": 400 },
+      "effects": [
+        { "signal": "BalanceDrift", "mode": "add", "shape": "linear", "magnitude": 45, "applyTo": "target" },
+        { "signal": "RejectRate", "mode": "add", "shape": "exp", "magnitude": "running * 2.5", "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "QUALITY", "durationMin": { "min": 30, "max": 90 } }
+    }
+  ]
+}

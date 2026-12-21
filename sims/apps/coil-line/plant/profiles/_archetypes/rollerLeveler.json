@@ -1,0 +1,42 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "rollerLeveler", "kind": "module", "name": "Precision roller leveler (work rolls on backed-up flights)",
+  "description": "15-21 small work rolls with backup flights, flattening coil set and crossbow before shearing or slitting. Entry intermesh is set per gauge (about 2 x thickness). Levelling force grows with t^2 x width x yield: roughly 150-250 kN on 0.6 x 1200 mm G300. Roll bearings run 15-25 K over ambient; work-roll vibration 0.8-1.5 mm/s. A failing backup bearing heats first, then vibrates, and the sheet loses flatness (I-units rise) before the bearing seizes.",
+  "industries": ["steel-processing"],
+  "params": { "intermeshFactor": 2.2, "forceK": 460, "bearingRiseC": 22, "vibBase": 1.1 },
+  "signals": [
+    {
+      "name": "Intermesh", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "sampleMs": 2000, "deadband": 0.02,
+      "behavior": { "type": "follow", "target": "uow.thicknessMm * param.intermeshFactor", "lagSec": 20, "noise": { "sigma": 0.005 } }
+    },
+    {
+      "name": "LevelingForce", "dataType": "Double", "unit": "kN", "lo": 0, "hi": 2000, "class": "PROCESS", "decimals": 1, "deadband": 1, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * param.forceK * uow.thicknessMm ^ 2 * uow.widthMm / 1000 * (0.9 + 0.1 * speedPct)", "lagSec": 2, "noise": { "sigmaPct": 0.12 } }
+    },
+    {
+      "name": "LevelerTorque", "dataType": "Double", "unit": "%", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * (18 + 30 * speedPct * uow.thicknessMm / 0.6)", "lagSec": 1.5, "noise": { "sigma": 0.6, "pink": true } }
+    },
+    {
+      "name": "RollBearingTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3, "push": "5m",
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.bearingRiseC", "load": "running * (0.5 + 0.5 * speedPct)", "tauSec": 1800, "noise": { "sigma": 0.12 } }
+    },
+    {
+      "name": "RollVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 25, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
+      "behavior": { "type": "follow", "target": "0.1 + running * param.vibBase * (0.4 + 0.6 * speedPct)", "lagSec": 3, "noise": { "sigma": 0.05, "pink": true } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "levelerRollBearingWear", "name": "Leveler backup roll bearing wear", "category": "bearing",
+      "mtbfHours": 500, "onsetToPHours": { "min": 30, "max": 100 }, "pfHours": { "min": 50, "max": 150 },
+      "effects": [
+        { "signal": "RollBearingTemp", "mode": "add", "shape": "exp", "magnitude": 20, "applyTo": "target" },
+        { "signal": "RollVibration", "mode": "add", "shape": "exp", "magnitude": "running * 4.5", "applyTo": "target" },
+        { "signal": "LevelingForce", "mode": "add", "shape": "noise", "magnitude": 3 }
+      ],
+      "quality": [ { "characteristic": "flatness", "shift": 6, "shape": "exp" } ],
+      "atFailure": { "state": "Fault", "reason": "COIL-BREAKDOWN", "durationMin": { "min": 180, "max": 480 } },
+      "repair": { "atP": 0.5, "planProb": 0.5 }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "../../../archetype.schema.json",
+  "id": "rollFormer",
+  "kind": "machine",
+  "name": "Roll forming line (fixture)",
+  "description": "Contract fixture: a roll former WorkUnit. The real archetype lives in profiles/_archetypes and is richer.",
+  "params": { "mainMotorKw": 75, "nominalMpm": 60 },
+  "signals": [
+    {
+      "name": "LineSpeed", "dataType": "Double", "unit": "m/min", "lo": 0, "hi": 120, "class": "PROCESS",
+      "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "follow", "target": "speed", "lagSec": 4, "noise": { "sigma": 0.2 } }
+    },
+    {
+      "name": "MainMotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 250, "class": "PROCESS",
+      "decimals": 1, "deadband": 1, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * (40 + 1.2 * speed * uow.thicknessMm / 0.5)", "lagSec": 2, "noise": { "sigmaPct": 0.5 } }
+    },
+    {
+      "name": "LubeFlow", "dataType": "Double", "unit": "L/min", "lo": 0, "hi": 20, "class": "PROCESS",
+      "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running * 8", "lagSec": 10, "noise": { "sigma": 0.15 } }
+    },
+    {
+      "name": "Running", "dataType": "Boolean", "class": "STATE",
+      "behavior": { "type": "expr", "expr": "running" }
+    },
+    {
+      "name": "CoilId", "dataType": "String", "class": "STRING",
+      "behavior": { "type": "expr", "expr": "uow.id" }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "lubePumpWear", "name": "Lube pump wear", "category": "lubrication",
+      "mtbfHours": 900, "onsetToPHours": { "min": 24, "max": 72 }, "pfHours": { "min": 48, "max": 120 },
+      "effects": [ { "signal": "LubeFlow", "mode": "mul", "shape": "exp", "magnitude": -0.6 } ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 60, "max": 180 }, "alarm": "lubeLow" }
+    }
+  ],
+  "alarms": [
+    { "id": "lubeLow", "code": "LUBE_LOW", "severity": 4, "text": "Lube flow low", "trips": true }
+  ]
+}

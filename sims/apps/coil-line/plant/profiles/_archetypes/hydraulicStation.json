@@ -1,0 +1,30 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "hydraulicStation", "kind": "machine", "name": "Central hydraulic station",
+  "description": "Host WorkUnit for a central hydraulic system: header pressure 160-250 bar, bladder accumulators pre-charged to about 60 % of working pressure. Put one or more hydraulicPowerUnit modules (the pump sets) underneath. Use with process continuousFlow, rateUnit L (oil delivered).",
+  "industries": ["steel-mill", "steel-processing"], "params": { "headerPressureBar": 210, "demandLpm": 250 },
+  "signals": [
+    {
+      "name": "HeaderPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 350, "class": "PROCESS", "decimals": 1, "deadband": 1, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * param.headerPressureBar", "lagSec": 2, "noise": { "sigmaPct": 0.3, "pink": true } }
+    },
+    {
+      "name": "FlowDemand", "dataType": "Double", "unit": "L/min", "lo": 0, "hi": 1500, "class": "PROCESS", "decimals": 1, "deadband": 2,
+      "behavior": { "type": "follow", "target": "running * param.demandLpm * (0.7 + 0.25 * sin(t * 0.013))", "lagSec": 5, "noise": { "sigmaPct": 1 } }
+    },
+    {
+      "name": "AccumulatorPrecharge", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 250, "class": "PROCESS", "decimals": 1, "sampleMs": 10000,
+      "deadband": 0.5, "behavior": { "type": "follow", "target": "param.headerPressureBar * 0.6", "lagSec": 600, "noise": { "sigma": 0.3 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "accumulatorBladderLeak", "name": "Accumulator bladder / pre-charge loss", "category": "hydraulic", "mtbfHours": 10000,
+      "onsetToPHours": { "min": 100, "max": 500 }, "pfHours": { "min": 300, "max": 1000 },
+      "effects": [
+        { "signal": "AccumulatorPrecharge", "mode": "mul", "shape": "linear", "magnitude": -0.45, "applyTo": "target" },
+        { "signal": "HeaderPressure", "mode": "add", "shape": "noise", "magnitude": 3 }
+      ],
+      "atFailure": { "state": "Slow", "reason": "HYDRAULIC", "durationMin": { "min": 60, "max": 180 } }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "rollFormingStands", "kind": "module", "name": "Roll forming stands (common AC drive, stand gearboxes)",
+  "description": "12-24 forming stands driven by one AC motor through a line shaft and per-stand gearboxes. Drive torque rises with gauge and speed: about 50 % of rated on 0.42 mm corrugated, 65-70 % on 0.48 mm trim with more passes. Gearbox oil runs 25-35 K over ambient at full speed; bearing housings 30-40 K. Overall gearbox vibration 1-2 mm/s RMS in service (ISO 10816 class II: zone A < 1.4, B < 2.8, C < 7.1 mm/s). A failing gearbox bearing shows as vibration climbing into zone C/D and a bearing temperature rise of 15-25 K before it seizes.",
+  "industries": ["steel-processing"],
+  "params": { "standCount": 16, "torquePerMm": 70, "motorFlaA": 160, "gearboxRiseC": 30, "bearingRiseC": 35, "vibBase": 1.3 },
+  "signals": [
+    {
+      "name": "DriveTorque", "dataType": "Double", "unit": "%", "lo": 0, "hi": 200, "class": "PROCESS", "decimals": 1, "deadband": 0.5, "push": "5m",
+      "behavior": { "type": "follow", "target": "running * (22 + param.torquePerMm * uow.thicknessMm * (0.6 + 0.4 * speedPct))", "lagSec": 1.5, "noise": { "sigma": 0.7, "pink": true } }
+    },
+    {
+      "name": "DriveMotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 600, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "param.motorFlaA * (0.06 + 0.9 * sig.DriveTorque / 100)", "lagSec": 1, "noise": { "sigmaPct": 0.2 } }
+    },
+    {
+      "name": "GearboxOilTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3, "push": "5m",
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.gearboxRiseC", "load": "running * (0.4 + 0.6 * speedPct)", "tauSec": 2400, "noise": { "sigma": 0.1 } }
+    },
+    {
+      "name": "GearboxBearingTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3, "push": "5m",
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.bearingRiseC", "load": "running * (0.4 + 0.6 * speedPct)", "tauSec": 1500, "noise": { "sigma": 0.12 } }
+    },
+    {
+      "name": "GearboxVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 25, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
+      "behavior": { "type": "follow", "target": "0.12 + running * param.vibBase * (0.5 + 0.5 * speedPct ^ 2)", "lagSec": 3, "noise": { "sigma": 0.06, "pink": true } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "gearboxBearingWear", "name": "Stand gearbox bearing wear (outer-race spall)", "category": "bearing",
+      "mtbfHours": 600, "onsetToPHours": { "min": 40, "max": 120 }, "pfHours": { "min": 60, "max": 180 },
+      "effects": [
+        { "signal": "GearboxVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6", "applyTo": "target" },
+        { "signal": "GearboxVibration", "mode": "add", "shape": "noise", "magnitude": 1.5 },
+        { "signal": "GearboxBearingTemp", "mode": "add", "shape": "exp", "magnitude": 22, "applyTo": "target" },
+        { "signal": "GearboxOilTemp", "mode": "add", "shape": "exp", "magnitude": 6, "applyTo": "target" }
+      ],
+      "atFailure": { "state": "Fault", "reason": "COIL-BREAKDOWN", "durationMin": { "min": 240, "max": 600 } },
+      "repair": { "atP": 0.5, "planProb": 0.5 }
+    }
+  ]
+}

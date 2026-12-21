@@ -1,0 +1,77 @@
+{
+  "$schema": "../../../profile.schema.json",
+  "id": "example",
+  "name": "Contract fixture (one roll former)",
+  "description": "The smallest complete profile: one MES-driven roll former with two modules, bound to the real RF01 in mesIsa95. Used by contract tests and as the engine's first test plant. Not shown in the picker.",
+  "version": "1.0.0",
+  "unitOfWork": {
+    "kind": "coil", "label": "Coil", "idPrefix": "C-",
+    "attributes": [
+      { "name": "id", "type": "string" },
+      { "name": "materialCode", "type": "string" },
+      { "name": "thicknessMm", "type": "number", "unit": "mm" },
+      { "name": "widthMm", "type": "number", "unit": "mm" },
+      { "name": "weightKg", "type": "number", "unit": "kg" }
+    ]
+  },
+  "materials": [
+    { "code": "COIL-048-PM-CHAR", "name": "Prepainted 0.48 charcoal", "weight": 1, "attributes": { "thicknessMm": 0.48, "widthMm": 1220 } },
+    { "code": "COIL-048-PM-WHITE", "name": "Prepainted 0.48 white", "weight": 1, "attributes": { "thicknessMm": 0.48, "widthMm": 1220 } }
+  ],
+  "products": [
+    { "code": "TRIM-048-CHAR", "materialCodes": ["COIL-048-PM-CHAR"], "toolingCode": "T-TRIM" },
+    { "code": "TRIM-048-WHITE", "materialCodes": ["COIL-048-PM-WHITE"], "toolingCode": "T-TRIM" }
+  ],
+  "shifts": { "timeZone": "America/Detroit", "starts": ["06:00", "14:00", "22:00"], "plannedDownMinPerShift": 30 },
+  "ambient": { "meanC": 21, "dailySwingC": 6 },
+  "reasons": { "COIL_CHANGE": "Coil change", "JAM": "Jam", "TOOLING": "Tooling change", "BREAKDOWN": "Breakdown", "WAIT_COIL": "Waiting for coil" },
+  "sizes": {
+    "S": { "include": ["RF01"], "description": "RF01 only" },
+    "M": { "include": "*" }
+  },
+  "tree": [
+    {
+      "key": "ROLLFORM", "level": "Area", "name": "Roll forming",
+      "children": [
+        {
+          "key": "LINE-RF", "level": "ProductionLine", "name": "Roll forming line",
+          "children": [
+            {
+              "key": "WC-RF01", "level": "WorkCell", "name": "RF01 cell",
+              "children": [
+                {
+                  "key": "RF01", "level": "WorkUnit", "name": "Roll former 1",
+                  "machine": {
+                    "archetype": "rollFormer",
+                    "mode": "mesDriven",
+                    "plc": { "commands": true, "countBatchPieces": 10, "countBatchSec": 30 },
+                    "process": {
+                      "type": "continuousStrip",
+                      "nominalSpeed": "uow.thicknessMm > 0.6 ? 40 : 60",
+                      "threadSpeed": 10, "accelSec": 20,
+                      "pieceLengthM": { "min": 2.4, "max": 7.2 },
+                      "piecesPerCutLine": { "min": 20, "max": 200 },
+                      "uowWeightKg": { "min": 2500, "max": 6000 },
+                      "setupMin": { "min": 12, "max": 25 },
+                      "changeoverMin": { "min": 30, "max": 60 },
+                      "changeoverEveryUow": { "min": 3, "max": 6 }
+                    },
+                    "availability": { "minorStopMtbfMin": 90, "minorStopDurationMin": { "min": 1, "max": 8 }, "minorStopReasons": ["JAM"], "starvedProb": 0.05 },
+                    "quality": {
+                      "scrapRate": 0.01, "startupScrapPieces": 2,
+                      "characteristics": [ { "name": "profileHeight", "unit": "mm", "target": 32, "lsl": 31.5, "usl": 32.5, "sigma": 0.12, "per": "piece", "sampleEvery": 25 } ]
+                    }
+                  },
+                  "children": [
+                    { "key": "RF01-STANDS", "level": "EquipmentModule", "name": "Forming stands", "module": { "archetype": "formingStands" } },
+                    { "key": "RF01-SHEAR", "level": "EquipmentModule", "name": "Flying shear", "module": { "archetype": "flyingShear" } }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

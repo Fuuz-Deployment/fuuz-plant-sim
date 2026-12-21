@@ -1,0 +1,42 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "recoiler", "kind": "module", "name": "Recoiler (expanding mandrel, gearbox, AC drive)",
+  "description": "Winds the slit mults on a 508 mm mandrel at constant strip tension (about 95 % of the tension-stand setting). Coil OD builds as OD' = 2 t v / (pi OD) and drops back to the core at each drop (cut). Drive current rises with build-up OD at constant tension. Gearbox vibration 1-2.5 mm/s RMS; bearing housing 25-35 K over ambient. A failing gearbox bearing shows as rising vibration (zone C at about 4.5 mm/s, D above 7) and a bearing temperature rise of 20-30 K. P-F in running hours is short because the slitter runs only 20-30 % of the time; in calendar time it is 1-3 weeks.",
+  "industries": ["steel-processing"],
+  "params": { "idMm": 508, "tensionNPerMm2": 14, "motorFlaA": 420, "gearboxRiseC": 28, "bearingRiseC": 32, "vibBase": 1.5 },
+  "signals": [
+    {
+      "name": "RecoilTension", "dataType": "Double", "unit": "kN", "lo": 0, "hi": 80, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running * 0.95 * param.tensionNPerMm2 * uow.thicknessMm * uow.widthMm / 1000", "lagSec": 2, "noise": { "sigmaPct": 0.12 } }
+    },
+    {
+      "name": "RecoilOd", "dataType": "Double", "unit": "mm", "lo": 0, "hi": 2200, "class": "PROCESS", "decimals": 0, "deadband": 2,
+      "behavior": { "type": "integrate", "start": "param.idMm", "rate": "2 * uow.thicknessMm * speed * 1000 / 60 / (3.14159 * max(sig.RecoilOd, param.idMm))", "resetOn": "piece", "min": 508, "max": 2200 }
+    },
+    {
+      "name": "MotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 1000, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "follow", "target": "param.motorFlaA * (0.08 + running * (0.3 + 0.3 * speedPct) * (0.7 + 0.3 * (sig.RecoilOd - param.idMm) / 1000))", "lagSec": 1.5, "noise": { "sigmaPct": 0.15 } }
+    },
+    {
+      "name": "GearboxVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 25, "class": "PROCESS", "decimals": 2, "deadband": 0.05, "push": "5m",
+      "behavior": { "type": "follow", "target": "0.12 + running * param.vibBase * (0.5 + 0.5 * speedPct ^ 2)", "lagSec": 3, "noise": { "sigma": 0.06, "pink": true } }
+    },
+    {
+      "name": "GearboxBearingTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3, "push": "5m",
+      "behavior": { "type": "thermal", "ambient": "ambient", "rise": "param.bearingRiseC", "load": "running * (0.4 + 0.6 * speedPct)", "tauSec": 1200, "noise": { "sigma": 0.12 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "recoilerGearboxBearingWear", "name": "Recoiler gearbox bearing wear", "category": "bearing",
+      "mtbfHours": 200, "onsetToPHours": { "min": 10, "max": 30 }, "pfHours": { "min": 20, "max": 50 },
+      "effects": [
+        { "signal": "GearboxVibration", "mode": "add", "shape": "exp", "magnitude": "running * 7", "applyTo": "target" },
+        { "signal": "GearboxVibration", "mode": "add", "shape": "noise", "magnitude": 1.5 },
+        { "signal": "GearboxBearingTemp", "mode": "add", "shape": "exp", "magnitude": 26, "applyTo": "target" },
+        { "signal": "MotorCurrent", "mode": "mul", "shape": "exp", "magnitude": 0.05 }
+      ],
+      "atFailure": { "state": "Fault", "reason": "COIL-BREAKDOWN", "durationMin": { "min": 300, "max": 720 } },
+      "repair": { "atP": 0.5, "planProb": 0.5 }
+    }
+  ]
+}

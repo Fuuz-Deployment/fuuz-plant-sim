@@ -1,0 +1,16 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "edgeTrimWinder", "kind": "module", "name": "Edge-trim scrap winders (both sides)",
+  "description": "Two scrap winders take the edge trim off the slitter. Trim mass rate = 2 x trim width x thickness x 7.85 kg/dm3 x line speed: 25 mm a side on 0.6 mm at 250 m/min is about 1 kg/s, roughly 4 % of a 1250 mm master. TrimScrapWeight is the trim wound for the current master coil (it restarts at each coil on). It uses the nominal trimWidthMm param: the running slit pattern's trim width is not in the expression context (only uow.mults is), so this signal is an estimate; the exact trim per drop is the SlitTrim fact.",
+  "industries": ["steel-processing"],
+  "params": { "trimWidthMm": 25 },
+  "signals": [
+    {
+      "name": "TrimScrapWeight", "dataType": "Double", "unit": "kg", "lo": 0, "hi": 3000, "class": "PROCESS", "decimals": 1, "deadband": 1, "push": "5m",
+      "behavior": { "type": "integrate", "start": 0, "rate": "2 * param.trimWidthMm * uow.thicknessMm * 0.00785 * speed / 60", "resetOn": "uowStart", "min": 0 }
+    },
+    {
+      "name": "WinderTorque", "dataType": "Double", "unit": "%", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * (20 + 25 * speedPct)", "lagSec": 2, "noise": { "sigma": 0.8 } }
+    }
+  ]
+}

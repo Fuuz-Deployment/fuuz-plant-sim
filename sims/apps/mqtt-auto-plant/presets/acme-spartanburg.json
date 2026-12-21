@@ -1,0 +1,4447 @@
+{
+  "title": "ACME Motors Spartanburg",
+  "description": "Vehicle assembly plant: press shop, body-in-white, paint, general assembly with andon, end-of-line test, shifts and OEE. UNS JSON under acme/spartanburg/# and Sparkplug B group ACME-Spartanburg (one edge node per shop).",
+  "device": {
+    "name": "ACME-Spartanburg",
+    "description": "ACME Motors vehicle assembly plant, Spartanburg SC",
+    "identity": {
+      "vendor": "plant-sims",
+      "model": "MQTT auto plant",
+      "softwareVersion": "0.1.0"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261129",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Production",
+    "states": {
+      "Production": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "PL1_State",
+      "name": "PL1/State",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "State",
+        "onChange": true
+      },
+      "unit": "",
+      "description": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHANGEOVER, 7 BREAK",
+      "range": {
+        "min": 0,
+        "max": 7
+      }
+    },
+    {
+      "id": "PL1_StateText",
+      "name": "PL1/StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "StateText",
+        "onChange": true
+      }
+    },
+    {
+      "id": "PL1_SPM",
+      "name": "PL1/SPM",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "SPM"
+      },
+      "unit": "SPM",
+      "description": "Strokes per minute (0 when stopped)",
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "PL1_RatedSPM",
+      "name": "PL1/RatedSPM",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "RatedSPM"
+      },
+      "unit": "SPM",
+      "description": "Rated stroke rate of the die in the press"
+    },
+    {
+      "id": "PL1_SpeedOverride",
+      "name": "PL1/SpeedOverride",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 90
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "SpeedOverride"
+      },
+      "unit": "%",
+      "writable": true,
+      "range": {
+        "min": 50,
+        "max": 110
+      },
+      "description": "Line speed override, % of the die rated SPM"
+    },
+    {
+      "id": "PL1_Tonnage",
+      "name": "PL1/Tonnage",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Tonnage"
+      },
+      "unit": "t",
+      "description": "Peak tonnage of the last stroke (head press)"
+    },
+    {
+      "id": "PL1_TonnageCapacity",
+      "name": "PL1/TonnageCapacity",
+      "dataType": "uint16",
+      "generator": {
+        "type": "constant",
+        "value": 2500
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "TonnageCapacity"
+      },
+      "unit": "t"
+    },
+    {
+      "id": "PL1_TonnagePct",
+      "name": "PL1/TonnagePct",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "TonnagePct"
+      },
+      "unit": "%",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 97,
+          "deadband": 1,
+          "code": "PL1-TON-HI",
+          "text": "Press line 1 tonnage above 97 % of capacity",
+          "severity": 700
+        }
+      ]
+    },
+    {
+      "id": "PL1_Die_Id",
+      "name": "PL1/Die/Id",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Die/Id",
+        "onChange": true
+      }
+    },
+    {
+      "id": "PL1_Die_Part",
+      "name": "PL1/Die/Part",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Die/Part"
+      }
+    },
+    {
+      "id": "PL1_Die_PartsPerStroke",
+      "name": "PL1/Die/PartsPerStroke",
+      "dataType": "uint8",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Die/PartsPerStroke"
+      },
+      "unit": "panels"
+    },
+    {
+      "id": "PL1_Run_Id",
+      "name": "PL1/Run/Id",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Run/Id",
+        "onChange": true
+      },
+      "description": "Die run (batch) id"
+    },
+    {
+      "id": "PL1_Run_Qty",
+      "name": "PL1/Run/Qty",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Run/Qty"
+      },
+      "unit": "panels"
+    },
+    {
+      "id": "PL1_Run_Count",
+      "name": "PL1/Run/Count",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Run/Count"
+      },
+      "unit": "panels"
+    },
+    {
+      "id": "PL1_Panels_Good",
+      "name": "PL1/Panels/Good",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Panels/Good"
+      },
+      "unit": "panels",
+      "description": "Good panels this shift"
+    },
+    {
+      "id": "PL1_Panels_Scrap",
+      "name": "PL1/Panels/Scrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Panels/Scrap"
+      },
+      "unit": "panels",
+      "description": "Scrap panels this shift"
+    },
+    {
+      "id": "PL1_Strokes",
+      "name": "PL1/Strokes",
+      "dataType": "uint64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Strokes"
+      },
+      "unit": "strokes",
+      "description": "Lifetime stroke counter"
+    },
+    {
+      "id": "PL1_DieChange_Active",
+      "name": "PL1/DieChange/Active",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "DieChange/Active",
+        "onChange": true
+      }
+    },
+    {
+      "id": "PL1_DieChange_ElapsedMin",
+      "name": "PL1/DieChange/ElapsedMin",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "DieChange/ElapsedMin"
+      },
+      "unit": "min"
+    },
+    {
+      "id": "PL1_DieChange_LastMin",
+      "name": "PL1/DieChange/LastMin",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "DieChange/LastMin"
+      },
+      "unit": "min",
+      "description": "Duration of the last die change (SMED)"
+    },
+    {
+      "id": "PL1_Fault_Text",
+      "name": "PL1/Fault/Text",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "Fault/Text",
+        "onChange": true
+      }
+    },
+    {
+      "id": "PL1_OEE",
+      "name": "PL1/OEE",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "OEE"
+      },
+      "unit": "%",
+      "description": "Line OEE, rolling 1 h"
+    },
+    {
+      "id": "PL1_LubeOilTemp",
+      "name": "PL1/LubeOilTemp",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 39,
+        "max": 47,
+        "mean": 43,
+        "start": 43,
+        "stepSigma": 0.05,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "LubeOilTemp"
+      },
+      "unit": "degC",
+      "decimals": 1
+    },
+    {
+      "id": "PL1_CushionPressure",
+      "name": "PL1/CushionPressure",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 170,
+        "max": 190,
+        "mean": 180,
+        "start": 180,
+        "stepSigma": 0.3,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "PL1",
+        "metric": "CushionPressure"
+      },
+      "unit": "bar",
+      "decimals": 1
+    },
+    {
+      "id": "PL2_State",
+      "name": "PL2/State",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "State",
+        "onChange": true
+      },
+      "unit": "",
+      "description": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHANGEOVER, 7 BREAK",
+      "range": {
+        "min": 0,
+        "max": 7
+      }
+    },
+    {
+      "id": "PL2_StateText",
+      "name": "PL2/StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "StateText",
+        "onChange": true
+      }
+    },
+    {
+      "id": "PL2_SPM",
+      "name": "PL2/SPM",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "SPM"
+      },
+      "unit": "SPM",
+      "description": "Strokes per minute (0 when stopped)",
+      "range": {
+        "min": 0,
+        "max": 20
+      }
+    },
+    {
+      "id": "PL2_RatedSPM",
+      "name": "PL2/RatedSPM",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "RatedSPM"
+      },
+      "unit": "SPM",
+      "description": "Rated stroke rate of the die in the press"
+    },
+    {
+      "id": "PL2_SpeedOverride",
+      "name": "PL2/SpeedOverride",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 90
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "SpeedOverride"
+      },
+      "unit": "%",
+      "writable": true,
+      "range": {
+        "min": 50,
+        "max": 110
+      },
+      "description": "Line speed override, % of the die rated SPM"
+    },
+    {
+      "id": "PL2_Tonnage",
+      "name": "PL2/Tonnage",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Tonnage"
+      },
+      "unit": "t",
+      "description": "Peak tonnage of the last stroke (head press)"
+    },
+    {
+      "id": "PL2_TonnageCapacity",
+      "name": "PL2/TonnageCapacity",
+      "dataType": "uint16",
+      "generator": {
+        "type": "constant",
+        "value": 2500
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "TonnageCapacity"
+      },
+      "unit": "t"
+    },
+    {
+      "id": "PL2_TonnagePct",
+      "name": "PL2/TonnagePct",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "TonnagePct"
+      },
+      "unit": "%",
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 97,
+          "deadband": 1,
+          "code": "PL2-TON-HI",
+          "text": "Press line 2 tonnage above 97 % of capacity",
+          "severity": 700
+        }
+      ]
+    },
+    {
+      "id": "PL2_Die_Id",
+      "name": "PL2/Die/Id",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Die/Id",
+        "onChange": true
+      }
+    },
+    {
+      "id": "PL2_Die_Part",
+      "name": "PL2/Die/Part",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Die/Part"
+      }
+    },
+    {
+      "id": "PL2_Die_PartsPerStroke",
+      "name": "PL2/Die/PartsPerStroke",
+      "dataType": "uint8",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Die/PartsPerStroke"
+      },
+      "unit": "panels"
+    },
+    {
+      "id": "PL2_Run_Id",
+      "name": "PL2/Run/Id",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Run/Id",
+        "onChange": true
+      },
+      "description": "Die run (batch) id"
+    },
+    {
+      "id": "PL2_Run_Qty",
+      "name": "PL2/Run/Qty",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Run/Qty"
+      },
+      "unit": "panels"
+    },
+    {
+      "id": "PL2_Run_Count",
+      "name": "PL2/Run/Count",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Run/Count"
+      },
+      "unit": "panels"
+    },
+    {
+      "id": "PL2_Panels_Good",
+      "name": "PL2/Panels/Good",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Panels/Good"
+      },
+      "unit": "panels",
+      "description": "Good panels this shift"
+    },
+    {
+      "id": "PL2_Panels_Scrap",
+      "name": "PL2/Panels/Scrap",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Panels/Scrap"
+      },
+      "unit": "panels",
+      "description": "Scrap panels this shift"
+    },
+    {
+      "id": "PL2_Strokes",
+      "name": "PL2/Strokes",
+      "dataType": "uint64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Strokes"
+      },
+      "unit": "strokes",
+      "description": "Lifetime stroke counter"
+    },
+    {
+      "id": "PL2_DieChange_Active",
+      "name": "PL2/DieChange/Active",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "DieChange/Active",
+        "onChange": true
+      }
+    },
+    {
+      "id": "PL2_DieChange_ElapsedMin",
+      "name": "PL2/DieChange/ElapsedMin",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "DieChange/ElapsedMin"
+      },
+      "unit": "min"
+    },
+    {
+      "id": "PL2_DieChange_LastMin",
+      "name": "PL2/DieChange/LastMin",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "DieChange/LastMin"
+      },
+      "unit": "min",
+      "description": "Duration of the last die change (SMED)"
+    },
+    {
+      "id": "PL2_Fault_Text",
+      "name": "PL2/Fault/Text",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "Fault/Text",
+        "onChange": true
+      }
+    },
+    {
+      "id": "PL2_OEE",
+      "name": "PL2/OEE",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "OEE"
+      },
+      "unit": "%",
+      "description": "Line OEE, rolling 1 h"
+    },
+    {
+      "id": "PL2_LubeOilTemp",
+      "name": "PL2/LubeOilTemp",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 40,
+        "max": 48,
+        "mean": 44,
+        "start": 44,
+        "stepSigma": 0.05,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "LubeOilTemp"
+      },
+      "unit": "degC",
+      "decimals": 1
+    },
+    {
+      "id": "PL2_CushionPressure",
+      "name": "PL2/CushionPressure",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 170,
+        "max": 190,
+        "mean": 180,
+        "start": 180,
+        "stepSigma": 0.3,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "PL2",
+        "metric": "CushionPressure"
+      },
+      "unit": "bar",
+      "decimals": 1
+    },
+    {
+      "id": "BIW_UB_State",
+      "name": "BIW-UB/State",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "State",
+        "onChange": true
+      },
+      "unit": "",
+      "description": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHANGEOVER, 7 BREAK",
+      "range": {
+        "min": 0,
+        "max": 7
+      }
+    },
+    {
+      "id": "BIW_UB_StateText",
+      "name": "BIW-UB/StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "StateText",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_UB_BodyId",
+      "name": "BIW-UB/BodyId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "BodyId",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_UB_Robots",
+      "name": "BIW-UB/Robots",
+      "dataType": "uint8",
+      "generator": {
+        "type": "constant",
+        "value": 8
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "Robots"
+      }
+    },
+    {
+      "id": "BIW_UB_WeldsPerBody",
+      "name": "BIW-UB/WeldsPerBody",
+      "dataType": "uint16",
+      "generator": {
+        "type": "constant",
+        "value": 1350
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "WeldsPerBody"
+      },
+      "unit": "welds"
+    },
+    {
+      "id": "BIW_UB_WeldCount",
+      "name": "BIW-UB/WeldCount",
+      "dataType": "uint64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "WeldCount"
+      },
+      "unit": "welds",
+      "description": "Lifetime spot welds of the cell"
+    },
+    {
+      "id": "BIW_UB_WeldCurrent",
+      "name": "BIW-UB/WeldCurrent",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "WeldCurrent"
+      },
+      "unit": "kA",
+      "description": "Secondary current of the last weld",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 8.2,
+          "deadband": 0.1,
+          "delayS": 5,
+          "code": "BIW-UB-KA-LO",
+          "text": "BIW-UB weld current low (risk of undersized nuggets)",
+          "severity": 700
+        }
+      ]
+    },
+    {
+      "id": "BIW_UB_WeldCurrentSetpoint",
+      "name": "BIW-UB/WeldCurrentSetpoint",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 9.5
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "WeldCurrentSetpoint"
+      },
+      "unit": "kA",
+      "writable": true,
+      "range": {
+        "min": 6,
+        "max": 14
+      }
+    },
+    {
+      "id": "BIW_UB_WeldTime",
+      "name": "BIW-UB/WeldTime",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "WeldTime"
+      },
+      "unit": "ms",
+      "description": "Weld time of the last weld"
+    },
+    {
+      "id": "BIW_UB_TipDressCount",
+      "name": "BIW-UB/TipDressCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "TipDressCount"
+      },
+      "unit": "dresses"
+    },
+    {
+      "id": "BIW_UB_ElectrodeLife",
+      "name": "BIW-UB/ElectrodeLife",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "ElectrodeLife"
+      },
+      "unit": "%",
+      "description": "Electrode cap life left (cap change at 0 %)"
+    },
+    {
+      "id": "BIW_UB_CapChanges",
+      "name": "BIW-UB/CapChanges",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "CapChanges"
+      },
+      "unit": ""
+    },
+    {
+      "id": "BIW_UB_RobotFaults",
+      "name": "BIW-UB/RobotFaults",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "RobotFaults"
+      },
+      "unit": "",
+      "description": "Robot faults since start"
+    },
+    {
+      "id": "BIW_UB_Fault_Text",
+      "name": "BIW-UB/Fault/Text",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-UB",
+        "metric": "Fault/Text",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_FR_State",
+      "name": "BIW-FR/State",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "State",
+        "onChange": true
+      },
+      "unit": "",
+      "description": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHANGEOVER, 7 BREAK",
+      "range": {
+        "min": 0,
+        "max": 7
+      }
+    },
+    {
+      "id": "BIW_FR_StateText",
+      "name": "BIW-FR/StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "StateText",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_FR_BodyId",
+      "name": "BIW-FR/BodyId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "BodyId",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_FR_Robots",
+      "name": "BIW-FR/Robots",
+      "dataType": "uint8",
+      "generator": {
+        "type": "constant",
+        "value": 12
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "Robots"
+      }
+    },
+    {
+      "id": "BIW_FR_WeldsPerBody",
+      "name": "BIW-FR/WeldsPerBody",
+      "dataType": "uint16",
+      "generator": {
+        "type": "constant",
+        "value": 1800
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "WeldsPerBody"
+      },
+      "unit": "welds"
+    },
+    {
+      "id": "BIW_FR_WeldCount",
+      "name": "BIW-FR/WeldCount",
+      "dataType": "uint64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "WeldCount"
+      },
+      "unit": "welds",
+      "description": "Lifetime spot welds of the cell"
+    },
+    {
+      "id": "BIW_FR_WeldCurrent",
+      "name": "BIW-FR/WeldCurrent",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "WeldCurrent"
+      },
+      "unit": "kA",
+      "description": "Secondary current of the last weld",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 8.2,
+          "deadband": 0.1,
+          "delayS": 5,
+          "code": "BIW-FR-KA-LO",
+          "text": "BIW-FR weld current low (risk of undersized nuggets)",
+          "severity": 700
+        }
+      ]
+    },
+    {
+      "id": "BIW_FR_WeldCurrentSetpoint",
+      "name": "BIW-FR/WeldCurrentSetpoint",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 10.2
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "WeldCurrentSetpoint"
+      },
+      "unit": "kA",
+      "writable": true,
+      "range": {
+        "min": 6,
+        "max": 14
+      }
+    },
+    {
+      "id": "BIW_FR_WeldTime",
+      "name": "BIW-FR/WeldTime",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "WeldTime"
+      },
+      "unit": "ms",
+      "description": "Weld time of the last weld"
+    },
+    {
+      "id": "BIW_FR_TipDressCount",
+      "name": "BIW-FR/TipDressCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "TipDressCount"
+      },
+      "unit": "dresses"
+    },
+    {
+      "id": "BIW_FR_ElectrodeLife",
+      "name": "BIW-FR/ElectrodeLife",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "ElectrodeLife"
+      },
+      "unit": "%",
+      "description": "Electrode cap life left (cap change at 0 %)"
+    },
+    {
+      "id": "BIW_FR_CapChanges",
+      "name": "BIW-FR/CapChanges",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "CapChanges"
+      },
+      "unit": ""
+    },
+    {
+      "id": "BIW_FR_RobotFaults",
+      "name": "BIW-FR/RobotFaults",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "RobotFaults"
+      },
+      "unit": "",
+      "description": "Robot faults since start"
+    },
+    {
+      "id": "BIW_FR_Fault_Text",
+      "name": "BIW-FR/Fault/Text",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-FR",
+        "metric": "Fault/Text",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_RS_State",
+      "name": "BIW-RS/State",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "State",
+        "onChange": true
+      },
+      "unit": "",
+      "description": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHANGEOVER, 7 BREAK",
+      "range": {
+        "min": 0,
+        "max": 7
+      }
+    },
+    {
+      "id": "BIW_RS_StateText",
+      "name": "BIW-RS/StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "StateText",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_RS_BodyId",
+      "name": "BIW-RS/BodyId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "BodyId",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_RS_Robots",
+      "name": "BIW-RS/Robots",
+      "dataType": "uint8",
+      "generator": {
+        "type": "constant",
+        "value": 10
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "Robots"
+      }
+    },
+    {
+      "id": "BIW_RS_WeldsPerBody",
+      "name": "BIW-RS/WeldsPerBody",
+      "dataType": "uint16",
+      "generator": {
+        "type": "constant",
+        "value": 1450
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "WeldsPerBody"
+      },
+      "unit": "welds"
+    },
+    {
+      "id": "BIW_RS_WeldCount",
+      "name": "BIW-RS/WeldCount",
+      "dataType": "uint64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "WeldCount"
+      },
+      "unit": "welds",
+      "description": "Lifetime spot welds of the cell"
+    },
+    {
+      "id": "BIW_RS_WeldCurrent",
+      "name": "BIW-RS/WeldCurrent",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "WeldCurrent"
+      },
+      "unit": "kA",
+      "description": "Secondary current of the last weld",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 8.2,
+          "deadband": 0.1,
+          "delayS": 5,
+          "code": "BIW-RS-KA-LO",
+          "text": "BIW-RS weld current low (risk of undersized nuggets)",
+          "severity": 700
+        }
+      ]
+    },
+    {
+      "id": "BIW_RS_WeldCurrentSetpoint",
+      "name": "BIW-RS/WeldCurrentSetpoint",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 9.8
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "WeldCurrentSetpoint"
+      },
+      "unit": "kA",
+      "writable": true,
+      "range": {
+        "min": 6,
+        "max": 14
+      }
+    },
+    {
+      "id": "BIW_RS_WeldTime",
+      "name": "BIW-RS/WeldTime",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "WeldTime"
+      },
+      "unit": "ms",
+      "description": "Weld time of the last weld"
+    },
+    {
+      "id": "BIW_RS_TipDressCount",
+      "name": "BIW-RS/TipDressCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "TipDressCount"
+      },
+      "unit": "dresses"
+    },
+    {
+      "id": "BIW_RS_ElectrodeLife",
+      "name": "BIW-RS/ElectrodeLife",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "ElectrodeLife"
+      },
+      "unit": "%",
+      "description": "Electrode cap life left (cap change at 0 %)"
+    },
+    {
+      "id": "BIW_RS_CapChanges",
+      "name": "BIW-RS/CapChanges",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "CapChanges"
+      },
+      "unit": ""
+    },
+    {
+      "id": "BIW_RS_RobotFaults",
+      "name": "BIW-RS/RobotFaults",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "RobotFaults"
+      },
+      "unit": "",
+      "description": "Robot faults since start"
+    },
+    {
+      "id": "BIW_RS_Fault_Text",
+      "name": "BIW-RS/Fault/Text",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-RS",
+        "metric": "Fault/Text",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_LINE_State",
+      "name": "BIW-LINE/State",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "State",
+        "onChange": true
+      },
+      "unit": "",
+      "description": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHANGEOVER, 7 BREAK",
+      "range": {
+        "min": 0,
+        "max": 7
+      }
+    },
+    {
+      "id": "BIW_LINE_StateText",
+      "name": "BIW-LINE/StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "StateText",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_LINE_CycleTime",
+      "name": "BIW-LINE/CycleTime",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "CycleTime"
+      },
+      "unit": "s"
+    },
+    {
+      "id": "BIW_LINE_BodiesPerHour",
+      "name": "BIW-LINE/BodiesPerHour",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "BodiesPerHour"
+      },
+      "unit": "bodies/h"
+    },
+    {
+      "id": "BIW_LINE_WeldsPerHour",
+      "name": "BIW-LINE/WeldsPerHour",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "WeldsPerHour"
+      },
+      "unit": "welds/h"
+    },
+    {
+      "id": "BIW_LINE_BodiesCompleted",
+      "name": "BIW-LINE/BodiesCompleted",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "BodiesCompleted"
+      },
+      "unit": "bodies",
+      "description": "This shift"
+    },
+    {
+      "id": "BIW_LINE_WeldDefects",
+      "name": "BIW-LINE/WeldDefects",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "WeldDefects"
+      },
+      "unit": "bodies",
+      "description": "Bodies with a weld below the current limit, this shift"
+    },
+    {
+      "id": "BIW_LINE_BodyStore_Level",
+      "name": "BIW-LINE/BodyStore/Level",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "BodyStore/Level"
+      },
+      "unit": "bodies"
+    },
+    {
+      "id": "BIW_LINE_BodyStore_Capacity",
+      "name": "BIW-LINE/BodyStore/Capacity",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "BodyStore/Capacity"
+      },
+      "unit": "bodies"
+    },
+    {
+      "id": "BIW_LINE_LastBody_Id",
+      "name": "BIW-LINE/LastBody/Id",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "LastBody/Id",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_LINE_LastBody_VIN",
+      "name": "BIW-LINE/LastBody/VIN",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "LastBody/VIN",
+        "onChange": true
+      }
+    },
+    {
+      "id": "BIW_LINE_LastBody_Model",
+      "name": "BIW-LINE/LastBody/Model",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BIW-LINE",
+        "metric": "LastBody/Model"
+      }
+    },
+    {
+      "id": "PT_BodyId",
+      "name": "PT/BodyId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PT",
+        "metric": "BodyId"
+      }
+    },
+    {
+      "id": "PT_BathTemp",
+      "name": "PT/BathTemp",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 50.5,
+        "max": 53.5,
+        "mean": 52,
+        "start": 52,
+        "stepSigma": 0.03,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "PT",
+        "metric": "BathTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 48,
+          "deadband": 0.5,
+          "code": "PT-TEMP-LO",
+          "text": "Pretreatment bath temperature low"
+        },
+        {
+          "type": "hi",
+          "limit": 56,
+          "deadband": 0.5,
+          "code": "PT-TEMP-HI",
+          "text": "Pretreatment bath temperature high"
+        }
+      ]
+    },
+    {
+      "id": "PT_SprayPressure",
+      "name": "PT/SprayPressure",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 1.3,
+        "max": 1.7,
+        "mean": 1.5,
+        "start": 1.5,
+        "stepSigma": 0.005,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "PT",
+        "metric": "SprayPressure"
+      },
+      "unit": "bar",
+      "decimals": 2
+    },
+    {
+      "id": "ED_BodyId",
+      "name": "ED/BodyId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "ED",
+        "metric": "BodyId"
+      }
+    },
+    {
+      "id": "ED_FilmBuild",
+      "name": "ED/FilmBuild",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "ED",
+        "metric": "FilmBuild"
+      },
+      "unit": "um",
+      "description": "E-coat dry film of the body in the tank (target 18-25 um)"
+    },
+    {
+      "id": "ED_BathTemp",
+      "name": "ED/BathTemp",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 31.2,
+        "max": 32.8,
+        "mean": 32,
+        "start": 32,
+        "stepSigma": 0.02,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "ED",
+        "metric": "BathTemp"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 35,
+          "deadband": 0.3,
+          "code": "ED-TEMP-HI",
+          "text": "E-coat bath temperature high"
+        }
+      ]
+    },
+    {
+      "id": "ED_Voltage",
+      "name": "ED/Voltage",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 288,
+        "max": 312,
+        "mean": 300,
+        "start": 300,
+        "stepSigma": 0.4,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "ED",
+        "metric": "Voltage"
+      },
+      "unit": "V",
+      "decimals": 0,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 260,
+          "deadband": 3,
+          "code": "ED-VOLT-LO",
+          "text": "E-coat rectifier voltage low"
+        }
+      ]
+    },
+    {
+      "id": "ED_SolidsPct",
+      "name": "ED/SolidsPct",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 19,
+        "max": 21,
+        "mean": 20,
+        "start": 20,
+        "stepSigma": 0.01,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "ED",
+        "metric": "SolidsPct"
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "ED_OVEN_Temperature",
+      "name": "ED-OVEN/Temperature",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 177,
+        "max": 183,
+        "mean": 180,
+        "start": 180,
+        "stepSigma": 0.06,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "ED-OVEN",
+        "metric": "Temperature"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 170,
+          "deadband": 1,
+          "code": "ED-OVEN-LO",
+          "text": "E-coat oven below cure temperature",
+          "severity": 800
+        },
+        {
+          "type": "hi",
+          "limit": 195,
+          "deadband": 1,
+          "code": "ED-OVEN-HI",
+          "text": "E-coat oven over temperature"
+        }
+      ]
+    },
+    {
+      "id": "ED_OVEN_ExhaustTemp",
+      "name": "ED-OVEN/ExhaustTemp",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 120,
+        "max": 130,
+        "mean": 125,
+        "start": 125,
+        "stepSigma": 0.1,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "ED-OVEN",
+        "metric": "ExhaustTemp"
+      },
+      "unit": "degC",
+      "decimals": 1
+    },
+    {
+      "id": "ED_OVEN_BodiesInOven",
+      "name": "ED-OVEN/BodiesInOven",
+      "dataType": "uint8",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "ED-OVEN",
+        "metric": "BodiesInOven"
+      },
+      "unit": "bodies"
+    },
+    {
+      "id": "BOOTH_BC_Temperature",
+      "name": "BOOTH-BC/Temperature",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 22.3,
+        "max": 23.7,
+        "mean": 23,
+        "start": 23,
+        "stepSigma": 0.015,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "BOOTH-BC",
+        "metric": "Temperature"
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 21.5,
+          "deadband": 0.2,
+          "code": "BOOTH-BC-T-LO",
+          "text": "Basecoat booth temperature low"
+        },
+        {
+          "type": "hi",
+          "limit": 24.5,
+          "deadband": 0.2,
+          "code": "BOOTH-BC-T-HI",
+          "text": "Basecoat booth temperature high"
+        }
+      ]
+    },
+    {
+      "id": "BOOTH_BC_Humidity",
+      "name": "BOOTH-BC/Humidity",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 57,
+        "max": 67,
+        "mean": 62,
+        "start": 62,
+        "stepSigma": 0.08,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "BOOTH-BC",
+        "metric": "Humidity"
+      },
+      "unit": "%RH",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 52,
+          "deadband": 1,
+          "code": "BOOTH-BC-RH-LO",
+          "text": "Basecoat booth humidity low"
+        },
+        {
+          "type": "hi",
+          "limit": 72,
+          "deadband": 1,
+          "code": "BOOTH-BC-RH-HI",
+          "text": "Basecoat booth humidity high",
+          "severity": 700
+        }
+      ]
+    },
+    {
+      "id": "BOOTH_BC_Airflow",
+      "name": "BOOTH-BC/Airflow",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 0.35000000000000003,
+        "max": 0.45,
+        "mean": 0.4,
+        "start": 0.4,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "BOOTH-BC",
+        "metric": "Airflow"
+      },
+      "unit": "m/s",
+      "decimals": 3,
+      "description": "Downdraft air velocity",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 0.3,
+          "deadband": 0.01,
+          "code": "BOOTH-BC-AIR-LO",
+          "text": "Basecoat booth downdraft low"
+        }
+      ]
+    },
+    {
+      "id": "BOOTH_BC_BodyId",
+      "name": "BOOTH-BC/BodyId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BOOTH-BC",
+        "metric": "BodyId"
+      }
+    },
+    {
+      "id": "BOOTH_BC_Color",
+      "name": "BOOTH-BC/Color",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BOOTH-BC",
+        "metric": "Color"
+      }
+    },
+    {
+      "id": "BOOTH_BC_FilmBuild",
+      "name": "BOOTH-BC/FilmBuild",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BOOTH-BC",
+        "metric": "FilmBuild"
+      },
+      "unit": "um"
+    },
+    {
+      "id": "BOOTH_CC_Temperature",
+      "name": "BOOTH-CC/Temperature",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 22.3,
+        "max": 23.7,
+        "mean": 23,
+        "start": 23,
+        "stepSigma": 0.015,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "BOOTH-CC",
+        "metric": "Temperature"
+      },
+      "unit": "degC",
+      "decimals": 2,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 21.5,
+          "deadband": 0.2,
+          "code": "BOOTH-CC-T-LO",
+          "text": "Clearcoat booth temperature low"
+        },
+        {
+          "type": "hi",
+          "limit": 24.5,
+          "deadband": 0.2,
+          "code": "BOOTH-CC-T-HI",
+          "text": "Clearcoat booth temperature high"
+        }
+      ]
+    },
+    {
+      "id": "BOOTH_CC_Humidity",
+      "name": "BOOTH-CC/Humidity",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 57,
+        "max": 67,
+        "mean": 62,
+        "start": 62,
+        "stepSigma": 0.08,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "BOOTH-CC",
+        "metric": "Humidity"
+      },
+      "unit": "%RH",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 52,
+          "deadband": 1,
+          "code": "BOOTH-CC-RH-LO",
+          "text": "Clearcoat booth humidity low"
+        },
+        {
+          "type": "hi",
+          "limit": 72,
+          "deadband": 1,
+          "code": "BOOTH-CC-RH-HI",
+          "text": "Clearcoat booth humidity high",
+          "severity": 700
+        }
+      ]
+    },
+    {
+      "id": "BOOTH_CC_Airflow",
+      "name": "BOOTH-CC/Airflow",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 0.35000000000000003,
+        "max": 0.45,
+        "mean": 0.4,
+        "start": 0.4,
+        "stepSigma": 0.002,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "BOOTH-CC",
+        "metric": "Airflow"
+      },
+      "unit": "m/s",
+      "decimals": 3,
+      "description": "Downdraft air velocity",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 0.3,
+          "deadband": 0.01,
+          "code": "BOOTH-CC-AIR-LO",
+          "text": "Clearcoat booth downdraft low"
+        }
+      ]
+    },
+    {
+      "id": "BOOTH_CC_BodyId",
+      "name": "BOOTH-CC/BodyId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "BOOTH-CC",
+        "metric": "BodyId"
+      }
+    },
+    {
+      "id": "BOOTH_CC_FilmBuild",
+      "name": "BOOTH-CC/FilmBuild",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "BOOTH-CC",
+        "metric": "FilmBuild"
+      },
+      "unit": "um"
+    },
+    {
+      "id": "TC_OVEN_Temperature",
+      "name": "TC-OVEN/Temperature",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 137,
+        "max": 143,
+        "mean": 140,
+        "start": 140,
+        "stepSigma": 0.06,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "TC-OVEN",
+        "metric": "Temperature"
+      },
+      "unit": "degC",
+      "decimals": 1,
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 135,
+          "deadband": 1,
+          "code": "TC-OVEN-LO",
+          "text": "Topcoat oven below cure temperature",
+          "severity": 800
+        },
+        {
+          "type": "hi",
+          "limit": 155,
+          "deadband": 1,
+          "code": "TC-OVEN-HI",
+          "text": "Topcoat oven over temperature"
+        }
+      ]
+    },
+    {
+      "id": "TC_OVEN_ExhaustTemp",
+      "name": "TC-OVEN/ExhaustTemp",
+      "dataType": "float64",
+      "generator": {
+        "type": "walk",
+        "min": 100,
+        "max": 110,
+        "mean": 105,
+        "start": 105,
+        "stepSigma": 0.1,
+        "revert": 0.05
+      },
+      "address": {
+        "device": "TC-OVEN",
+        "metric": "ExhaustTemp"
+      },
+      "unit": "degC",
+      "decimals": 1
+    },
+    {
+      "id": "TC_OVEN_BodiesInOven",
+      "name": "TC-OVEN/BodiesInOven",
+      "dataType": "uint8",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "TC-OVEN",
+        "metric": "BodiesInOven"
+      },
+      "unit": "bodies"
+    },
+    {
+      "id": "PAINT_LINE_State",
+      "name": "PAINT-LINE/State",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "State",
+        "onChange": true
+      },
+      "unit": "",
+      "description": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHANGEOVER, 7 BREAK",
+      "range": {
+        "min": 0,
+        "max": 7
+      }
+    },
+    {
+      "id": "PAINT_LINE_StateText",
+      "name": "PAINT-LINE/StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "StateText",
+        "onChange": true
+      }
+    },
+    {
+      "id": "PAINT_LINE_BodiesPainted",
+      "name": "PAINT-LINE/BodiesPainted",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "BodiesPainted"
+      },
+      "unit": "bodies"
+    },
+    {
+      "id": "PAINT_LINE_FirstTimeOK",
+      "name": "PAINT-LINE/FirstTimeOK",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "FirstTimeOK"
+      },
+      "unit": "bodies"
+    },
+    {
+      "id": "PAINT_LINE_Repairs",
+      "name": "PAINT-LINE/Repairs",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "Repairs"
+      },
+      "unit": "bodies"
+    },
+    {
+      "id": "PAINT_LINE_FTT",
+      "name": "PAINT-LINE/FTT",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "FTT"
+      },
+      "unit": "%",
+      "description": "Paint first-time-through, rolling 1 h",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 80,
+          "deadband": 1,
+          "code": "PAINT-FTT-LO",
+          "text": "Paint first-time-through below 80 %"
+        }
+      ]
+    },
+    {
+      "id": "PAINT_LINE_PBS_Level",
+      "name": "PAINT-LINE/PBS/Level",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "PBS/Level"
+      },
+      "unit": "bodies",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 5,
+          "deadband": 1,
+          "code": "PBS-LO",
+          "text": "Painted body store almost empty"
+        }
+      ]
+    },
+    {
+      "id": "PAINT_LINE_PBS_Capacity",
+      "name": "PAINT-LINE/PBS/Capacity",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "PBS/Capacity"
+      },
+      "unit": "bodies"
+    },
+    {
+      "id": "PAINT_LINE_BodiesOnLine",
+      "name": "PAINT-LINE/BodiesOnLine",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "BodiesOnLine"
+      },
+      "unit": "bodies"
+    },
+    {
+      "id": "PAINT_LINE_LastBody_Id",
+      "name": "PAINT-LINE/LastBody/Id",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "LastBody/Id"
+      }
+    },
+    {
+      "id": "PAINT_LINE_LastBody_Color",
+      "name": "PAINT-LINE/LastBody/Color",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "LastBody/Color"
+      }
+    },
+    {
+      "id": "PAINT_LINE_LastBody_Result",
+      "name": "PAINT-LINE/LastBody/Result",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "LastBody/Result",
+        "onChange": true
+      }
+    },
+    {
+      "id": "PAINT_LINE_LastBody_FilmTotal",
+      "name": "PAINT-LINE/LastBody/FilmTotal",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "PAINT-LINE",
+        "metric": "LastBody/FilmTotal"
+      },
+      "unit": "um"
+    },
+    {
+      "id": "GA_LINE_State",
+      "name": "GA-LINE/State",
+      "dataType": "int16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "State",
+        "onChange": true
+      },
+      "unit": "",
+      "description": "0 IDLE, 1 RUNNING, 2 STARVED, 3 BLOCKED, 4 FAULT, 5 ANDON STOP, 6 CHANGEOVER, 7 BREAK",
+      "range": {
+        "min": 0,
+        "max": 7
+      }
+    },
+    {
+      "id": "GA_LINE_StateText",
+      "name": "GA-LINE/StateText",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "StateText",
+        "onChange": true
+      }
+    },
+    {
+      "id": "GA_LINE_TaktTime",
+      "name": "GA-LINE/TaktTime",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 60
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "TaktTime"
+      },
+      "unit": "s",
+      "writable": true,
+      "range": {
+        "min": 45,
+        "max": 90
+      },
+      "description": "Takt time (writable)"
+    },
+    {
+      "id": "GA_LINE_JPH",
+      "name": "GA-LINE/JPH",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "JPH"
+      },
+      "unit": "jobs/h",
+      "description": "Jobs per hour, rolling 15 min"
+    },
+    {
+      "id": "GA_LINE_LineSpeed",
+      "name": "GA-LINE/LineSpeed",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "LineSpeed"
+      },
+      "unit": "m/min"
+    },
+    {
+      "id": "GA_LINE_TaktRemaining",
+      "name": "GA-LINE/TaktRemaining",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "TaktRemaining"
+      },
+      "unit": "s"
+    },
+    {
+      "id": "GA_LINE_BodiesOnLine",
+      "name": "GA-LINE/BodiesOnLine",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "BodiesOnLine"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "GA_LINE_VehiclesCompleted",
+      "name": "GA-LINE/VehiclesCompleted",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "VehiclesCompleted"
+      },
+      "unit": "vehicles",
+      "description": "Off the line this shift"
+    },
+    {
+      "id": "GA_LINE_Station1_VIN",
+      "name": "GA-LINE/Station1/VIN",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "Station1/VIN",
+        "onChange": true
+      }
+    },
+    {
+      "id": "GA_LINE_Station1_BodyId",
+      "name": "GA-LINE/Station1/BodyId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "Station1/BodyId",
+        "onChange": true
+      }
+    },
+    {
+      "id": "GA_LINE_Station1_Model",
+      "name": "GA-LINE/Station1/Model",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "Station1/Model",
+        "onChange": true
+      }
+    },
+    {
+      "id": "GA_LINE_Station1_Trim",
+      "name": "GA-LINE/Station1/Trim",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "Station1/Trim",
+        "onChange": true
+      }
+    },
+    {
+      "id": "GA_LINE_Station1_Color",
+      "name": "GA-LINE/Station1/Color",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "Station1/Color",
+        "onChange": true
+      }
+    },
+    {
+      "id": "GA_LINE_LastOff_VIN",
+      "name": "GA-LINE/LastOff/VIN",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "LastOff/VIN",
+        "onChange": true
+      }
+    },
+    {
+      "id": "GA_LINE_StarvedMinutes",
+      "name": "GA-LINE/StarvedMinutes",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "StarvedMinutes"
+      },
+      "unit": "min"
+    },
+    {
+      "id": "GA_LINE_LineStopMinutes",
+      "name": "GA-LINE/LineStopMinutes",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "GA-LINE",
+        "metric": "LineStopMinutes"
+      },
+      "unit": "min",
+      "description": "Andon line stops this shift"
+    },
+    {
+      "id": "ANDON_ActiveCount",
+      "name": "ANDON/ActiveCount",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "ANDON",
+        "metric": "ActiveCount",
+        "onChange": true
+      },
+      "unit": ""
+    },
+    {
+      "id": "ANDON_LineStop",
+      "name": "ANDON/LineStop",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "device": "ANDON",
+        "metric": "LineStop",
+        "onChange": true
+      }
+    },
+    {
+      "id": "ANDON_PullsShift",
+      "name": "ANDON/PullsShift",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "ANDON",
+        "metric": "PullsShift",
+        "onChange": true
+      },
+      "unit": "pulls"
+    },
+    {
+      "id": "ANDON_LineStopMinutes",
+      "name": "ANDON/LineStopMinutes",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "ANDON",
+        "metric": "LineStopMinutes"
+      },
+      "unit": "min"
+    },
+    {
+      "id": "ANDON_Latest_Station",
+      "name": "ANDON/Latest/Station",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "ANDON",
+        "metric": "Latest/Station",
+        "onChange": true
+      }
+    },
+    {
+      "id": "ANDON_Latest_Reason",
+      "name": "ANDON/Latest/Reason",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "ANDON",
+        "metric": "Latest/Reason",
+        "onChange": true
+      }
+    },
+    {
+      "id": "ANDON_Latest_State",
+      "name": "ANDON/Latest/State",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "ANDON",
+        "metric": "Latest/State",
+        "onChange": true
+      },
+      "description": "ACTIVE, ACKNOWLEDGED or CLEARED"
+    },
+    {
+      "id": "ANDON_Latest_VIN",
+      "name": "ANDON/Latest/VIN",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "ANDON",
+        "metric": "Latest/VIN",
+        "onChange": true
+      }
+    },
+    {
+      "id": "ANDON_Latest_PulledAt",
+      "name": "ANDON/Latest/PulledAt",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "ANDON",
+        "metric": "Latest/PulledAt",
+        "onChange": true
+      }
+    },
+    {
+      "id": "ANDON_Latest_DurationS",
+      "name": "ANDON/Latest/DurationS",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "ANDON",
+        "metric": "Latest/DurationS"
+      },
+      "unit": "s"
+    },
+    {
+      "id": "EOL_ALIGN_VIN",
+      "name": "EOL-ALIGN/VIN",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "EOL-ALIGN",
+        "metric": "VIN",
+        "onChange": true
+      }
+    },
+    {
+      "id": "EOL_ALIGN_Result",
+      "name": "EOL-ALIGN/Result",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "EOL-ALIGN",
+        "metric": "Result",
+        "onChange": true
+      }
+    },
+    {
+      "id": "EOL_ALIGN_Tested",
+      "name": "EOL-ALIGN/Tested",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-ALIGN",
+        "metric": "Tested"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_ALIGN_Failed",
+      "name": "EOL-ALIGN/Failed",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-ALIGN",
+        "metric": "Failed"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_ALIGN_ToeTotal",
+      "name": "EOL-ALIGN/ToeTotal",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-ALIGN",
+        "metric": "ToeTotal"
+      },
+      "unit": "deg"
+    },
+    {
+      "id": "EOL_ALIGN_Camber",
+      "name": "EOL-ALIGN/Camber",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-ALIGN",
+        "metric": "Camber"
+      },
+      "unit": "deg"
+    },
+    {
+      "id": "EOL_ALIGN_ThrustAngle",
+      "name": "EOL-ALIGN/ThrustAngle",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-ALIGN",
+        "metric": "ThrustAngle"
+      },
+      "unit": "deg"
+    },
+    {
+      "id": "EOL_ROLL_VIN",
+      "name": "EOL-ROLL/VIN",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "EOL-ROLL",
+        "metric": "VIN",
+        "onChange": true
+      }
+    },
+    {
+      "id": "EOL_ROLL_Result",
+      "name": "EOL-ROLL/Result",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "EOL-ROLL",
+        "metric": "Result",
+        "onChange": true
+      }
+    },
+    {
+      "id": "EOL_ROLL_Tested",
+      "name": "EOL-ROLL/Tested",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-ROLL",
+        "metric": "Tested"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_ROLL_Failed",
+      "name": "EOL-ROLL/Failed",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-ROLL",
+        "metric": "Failed"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_ROLL_MaxSpeed",
+      "name": "EOL-ROLL/MaxSpeed",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-ROLL",
+        "metric": "MaxSpeed"
+      },
+      "unit": "km/h"
+    },
+    {
+      "id": "EOL_BRAKE_VIN",
+      "name": "EOL-BRAKE/VIN",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "EOL-BRAKE",
+        "metric": "VIN",
+        "onChange": true
+      }
+    },
+    {
+      "id": "EOL_BRAKE_Result",
+      "name": "EOL-BRAKE/Result",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "EOL-BRAKE",
+        "metric": "Result",
+        "onChange": true
+      }
+    },
+    {
+      "id": "EOL_BRAKE_Tested",
+      "name": "EOL-BRAKE/Tested",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-BRAKE",
+        "metric": "Tested"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_BRAKE_Failed",
+      "name": "EOL-BRAKE/Failed",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-BRAKE",
+        "metric": "Failed"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_BRAKE_ForceFront",
+      "name": "EOL-BRAKE/ForceFront",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-BRAKE",
+        "metric": "ForceFront"
+      },
+      "unit": "kN"
+    },
+    {
+      "id": "EOL_BRAKE_ForceRear",
+      "name": "EOL-BRAKE/ForceRear",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-BRAKE",
+        "metric": "ForceRear"
+      },
+      "unit": "kN"
+    },
+    {
+      "id": "EOL_BRAKE_Imbalance",
+      "name": "EOL-BRAKE/Imbalance",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-BRAKE",
+        "metric": "Imbalance"
+      },
+      "unit": "%"
+    },
+    {
+      "id": "EOL_WATER_VIN",
+      "name": "EOL-WATER/VIN",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "EOL-WATER",
+        "metric": "VIN",
+        "onChange": true
+      }
+    },
+    {
+      "id": "EOL_WATER_Result",
+      "name": "EOL-WATER/Result",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "EOL-WATER",
+        "metric": "Result",
+        "onChange": true
+      }
+    },
+    {
+      "id": "EOL_WATER_Tested",
+      "name": "EOL-WATER/Tested",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-WATER",
+        "metric": "Tested"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_WATER_Failed",
+      "name": "EOL-WATER/Failed",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL-WATER",
+        "metric": "Failed"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_WATER_LeakDetected",
+      "name": "EOL-WATER/LeakDetected",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "device": "EOL-WATER",
+        "metric": "LeakDetected",
+        "onChange": true
+      }
+    },
+    {
+      "id": "EOL_FTT",
+      "name": "EOL/FTT",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL",
+        "metric": "FTT"
+      },
+      "unit": "%",
+      "description": "EOL first-time-through, rolling 1 h",
+      "alarms": [
+        {
+          "type": "lo",
+          "limit": 90,
+          "deadband": 0.5,
+          "code": "EOL-FTT-LO",
+          "text": "EOL first-time-through below 90 %",
+          "severity": 600
+        }
+      ]
+    },
+    {
+      "id": "EOL_Tested",
+      "name": "EOL/Tested",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL",
+        "metric": "Tested"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_PassedFirstTime",
+      "name": "EOL/PassedFirstTime",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL",
+        "metric": "PassedFirstTime"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_Failed",
+      "name": "EOL/Failed",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL",
+        "metric": "Failed"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_InRepair",
+      "name": "EOL/InRepair",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL",
+        "metric": "InRepair"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_Shipped",
+      "name": "EOL/Shipped",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL",
+        "metric": "Shipped"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "EOL_Queue",
+      "name": "EOL/Queue",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "EOL",
+        "metric": "Queue"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "OEE_Press_Availability",
+      "name": "OEE/Press/Availability",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Press/Availability"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Press_Performance",
+      "name": "OEE/Press/Performance",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Press/Performance"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Press_Quality",
+      "name": "OEE/Press/Quality",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Press/Quality"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Press_OEE",
+      "name": "OEE/Press/OEE",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Press/OEE"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Body_Availability",
+      "name": "OEE/Body/Availability",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Body/Availability"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Body_Performance",
+      "name": "OEE/Body/Performance",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Body/Performance"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Body_Quality",
+      "name": "OEE/Body/Quality",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Body/Quality"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Body_OEE",
+      "name": "OEE/Body/OEE",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Body/OEE"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Paint_Availability",
+      "name": "OEE/Paint/Availability",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Paint/Availability"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Paint_Performance",
+      "name": "OEE/Paint/Performance",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Paint/Performance"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Paint_Quality",
+      "name": "OEE/Paint/Quality",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Paint/Quality"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Paint_OEE",
+      "name": "OEE/Paint/OEE",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Paint/OEE"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Assembly_Availability",
+      "name": "OEE/Assembly/Availability",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Assembly/Availability"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Assembly_Performance",
+      "name": "OEE/Assembly/Performance",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Assembly/Performance"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Assembly_Quality",
+      "name": "OEE/Assembly/Quality",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Assembly/Quality"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Assembly_OEE",
+      "name": "OEE/Assembly/OEE",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Assembly/OEE"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Plant_Availability",
+      "name": "OEE/Plant/Availability",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Plant/Availability"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Plant_Performance",
+      "name": "OEE/Plant/Performance",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Plant/Performance"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Plant_Quality",
+      "name": "OEE/Plant/Quality",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Plant/Quality"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Plant_OEE",
+      "name": "OEE/Plant/OEE",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Plant/OEE"
+      },
+      "unit": "%",
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "OEE_Plant_GoodCount",
+      "name": "OEE/Plant/GoodCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Plant/GoodCount"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "OEE_Plant_ScrapCount",
+      "name": "OEE/Plant/ScrapCount",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "OEE",
+        "metric": "Plant/ScrapCount"
+      },
+      "unit": "vehicles",
+      "description": "EOL failures + paint repairs this shift"
+    },
+    {
+      "id": "SHIFT_ShiftId",
+      "name": "SHIFT/ShiftId",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "SHIFT",
+        "metric": "ShiftId",
+        "onChange": true
+      }
+    },
+    {
+      "id": "SHIFT_ShiftStart",
+      "name": "SHIFT/ShiftStart",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "SHIFT",
+        "metric": "ShiftStart"
+      }
+    },
+    {
+      "id": "SHIFT_Clock",
+      "name": "SHIFT/Clock",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "SHIFT",
+        "metric": "Clock"
+      },
+      "description": "Plant clock (simulated, ISO UTC)"
+    },
+    {
+      "id": "SHIFT_Break",
+      "name": "SHIFT/Break",
+      "dataType": "bool",
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "address": {
+        "device": "SHIFT",
+        "metric": "Break",
+        "onChange": true
+      }
+    },
+    {
+      "id": "SHIFT_Plan",
+      "name": "SHIFT/Plan",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "SHIFT",
+        "metric": "Plan"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "SHIFT_PlanToDate",
+      "name": "SHIFT/PlanToDate",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "SHIFT",
+        "metric": "PlanToDate"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "SHIFT_Actual",
+      "name": "SHIFT/Actual",
+      "dataType": "uint32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "SHIFT",
+        "metric": "Actual"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "SHIFT_Variance",
+      "name": "SHIFT/Variance",
+      "dataType": "int32",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "SHIFT",
+        "metric": "Variance"
+      },
+      "unit": "vehicles"
+    },
+    {
+      "id": "SHIFT_Attainment",
+      "name": "SHIFT/Attainment",
+      "dataType": "float64",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "SHIFT",
+        "metric": "Attainment"
+      },
+      "unit": "%"
+    },
+    {
+      "id": "ALARMS_ActiveCount",
+      "name": "ALARMS/ActiveCount",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "ALARMS",
+        "metric": "ActiveCount",
+        "onChange": true
+      },
+      "unit": ""
+    },
+    {
+      "id": "ALARMS_Latest_Code",
+      "name": "ALARMS/Latest/Code",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "ALARMS",
+        "metric": "Latest/Code",
+        "onChange": true
+      }
+    },
+    {
+      "id": "ALARMS_Latest_Text",
+      "name": "ALARMS/Latest/Text",
+      "dataType": "string",
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "device": "ALARMS",
+        "metric": "Latest/Text",
+        "onChange": true
+      }
+    },
+    {
+      "id": "ALARMS_Latest_Severity",
+      "name": "ALARMS/Latest/Severity",
+      "dataType": "uint16",
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "device": "ALARMS",
+        "metric": "Latest/Severity",
+        "onChange": true
+      },
+      "unit": ""
+    },
+    {
+      "id": "Sim_AndonPull",
+      "name": "Sim_AndonPull",
+      "dataType": "uint8",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "plantControl": "AndonPull"
+      },
+      "description": "Write a GA station number (1-30) to pull the andon there"
+    },
+    {
+      "id": "Sim_AndonReason",
+      "name": "Sim_AndonReason",
+      "dataType": "string",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "address": {
+        "plantControl": "AndonReason"
+      },
+      "description": "Reason for the next Sim_AndonPull (empty = random)"
+    },
+    {
+      "id": "Sim_AndonHoldS",
+      "name": "Sim_AndonHoldS",
+      "dataType": "uint16",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "plantControl": "AndonHoldS"
+      },
+      "description": "Resolve time of the next Sim_AndonPull in s (0 = random)"
+    },
+    {
+      "id": "Sim_PressFault",
+      "name": "Sim_PressFault",
+      "dataType": "uint8",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "plantControl": "PressFault"
+      },
+      "description": "Write 1 or 2: fault on that press line"
+    },
+    {
+      "id": "Sim_PressDieChange",
+      "name": "Sim_PressDieChange",
+      "dataType": "uint8",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "plantControl": "PressDieChange"
+      },
+      "description": "Write 1 or 2: start a die change on that press line"
+    },
+    {
+      "id": "Sim_RobotFault",
+      "name": "Sim_RobotFault",
+      "dataType": "uint8",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "plantControl": "RobotFault"
+      },
+      "description": "Write 1-3: robot fault in the underbody / framing / respot cell"
+    },
+    {
+      "id": "Sim_PaintStopS",
+      "name": "Sim_PaintStopS",
+      "dataType": "uint32",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "address": {
+        "plantControl": "PaintStopS"
+      },
+      "description": "Write seconds: stop the paint conveyor that long"
+    },
+    {
+      "id": "Sim_EolLeakRate",
+      "name": "Sim_EolLeakRate",
+      "dataType": "float64",
+      "writable": true,
+      "generator": {
+        "type": "manual",
+        "value": 0.012
+      },
+      "address": {
+        "plantControl": "EolLeakRate"
+      },
+      "description": "Probability that a vehicle fails the water test"
+    }
+  ],
+  "alarms": [
+    {
+      "id": "PL1_FAULT",
+      "code": "PRS-101",
+      "text": "Press line 1 fault",
+      "severity": 700,
+      "category": "press"
+    },
+    {
+      "id": "PL2_FAULT",
+      "code": "PRS-201",
+      "text": "Press line 2 fault",
+      "severity": 700,
+      "category": "press"
+    },
+    {
+      "id": "BIW_UB_FAULT",
+      "code": "BIW-110",
+      "text": "Underbody cell robot fault",
+      "severity": 700,
+      "category": "body"
+    },
+    {
+      "id": "BIW_FR_FAULT",
+      "code": "BIW-120",
+      "text": "Framing station robot fault",
+      "severity": 700,
+      "category": "body"
+    },
+    {
+      "id": "BIW_RS_FAULT",
+      "code": "BIW-130",
+      "text": "Respot cell robot fault",
+      "severity": 700,
+      "category": "body"
+    },
+    {
+      "id": "PAINT_CONVEYOR_FAULT",
+      "code": "PNT-301",
+      "text": "Paint conveyor fault",
+      "severity": 700,
+      "category": "paint"
+    },
+    {
+      "id": "PAINT_OVEN_BURNER",
+      "code": "PNT-320",
+      "text": "E-coat oven burner flame failure",
+      "severity": 800,
+      "category": "paint"
+    },
+    {
+      "id": "GA_ANDON_STOP",
+      "code": "GA-401",
+      "text": "GA line stopped by andon",
+      "severity": 600,
+      "category": "assembly"
+    },
+    {
+      "id": "GA_CONVEYOR_FAULT",
+      "code": "GA-410",
+      "text": "GA conveyor fault",
+      "severity": 700,
+      "category": "assembly"
+    },
+    {
+      "id": "GA_STARVED",
+      "code": "GA-420",
+      "text": "GA line starved",
+      "severity": 500,
+      "category": "assembly"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "paint-hvac-failure",
+      "name": "Paint booth HVAC failure",
+      "description": "Booth humidity climbs ~0.03 %RH/s for 15 min: humidity high alarms, paint FTT drops, then recovers.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "BOOTH_BC_Humidity",
+            "type": "drift",
+            "params": {
+              "ratePerS": 0.03
+            },
+            "durationS": 900
+          }
+        },
+        {
+          "atS": 60,
+          "action": "fault",
+          "fault": {
+            "target": "BOOTH_CC_Humidity",
+            "type": "drift",
+            "params": {
+              "ratePerS": 0.025
+            },
+            "durationS": 840
+          }
+        }
+      ]
+    },
+    {
+      "id": "ecoat-oven-burner",
+      "name": "E-coat oven burner trip",
+      "description": "Burner flame failure: oven cools ~0.05 °C/s for 10 min, below-cure alarm, undercured bodies go to repair.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "PAINT_OVEN_BURNER"
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "ED_OVEN_Temperature",
+            "type": "drift",
+            "params": {
+              "ratePerS": -0.05
+            },
+            "durationS": 600
+          }
+        },
+        {
+          "atS": 600,
+          "action": "clearAlarm",
+          "id": "PAINT_OVEN_BURNER"
+        }
+      ]
+    },
+    {
+      "id": "andon-material-shortage",
+      "name": "Andon: material shortage at CH-14",
+      "description": "Andon pulled at chassis station 14 for a missing part, held 5 min: the GA line stops at the end of the takt.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_AndonReason",
+          "value": "Missing / short part"
+        },
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_AndonHoldS",
+          "value": 300
+        },
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_AndonPull",
+          "value": 14
+        },
+        {
+          "atS": 1,
+          "action": "write",
+          "tag": "Sim_AndonReason",
+          "value": ""
+        },
+        {
+          "atS": 1,
+          "action": "write",
+          "tag": "Sim_AndonHoldS",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "biw-robot-fault",
+      "name": "Framing robot fault",
+      "description": "A framing-station robot faults: the BIW line stops 2-8 min, the body store drains.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_RobotFault",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "weld-current-drop",
+      "name": "Underbody weld current drop",
+      "description": "Underbody weld current setpoint falls to 7.6 kA for 10 min (worn secondary cable): low current alarm, weld defects.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "BIW_UB_WeldCurrentSetpoint",
+          "value": 7.6
+        },
+        {
+          "atS": 600,
+          "action": "write",
+          "tag": "BIW_UB_WeldCurrentSetpoint",
+          "value": 9.5
+        }
+      ]
+    },
+    {
+      "id": "press-die-change",
+      "name": "Press line 1 die change now",
+      "description": "Starts a SMED die change on press line 1 (about 8 min).",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_PressDieChange",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "press-double-blank",
+      "name": "Press line 2 fault",
+      "description": "Press line 2 stops on a fault (double blank, misfeed …) for 2-10 min.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_PressFault",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "paint-conveyor-stop",
+      "name": "Paint conveyor down 40 min",
+      "description": "The paint conveyor stops for 40 min: the painted body store drains and GA runs starved.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_PaintStopS",
+          "value": 2400
+        }
+      ]
+    },
+    {
+      "id": "eol-water-leaks",
+      "name": "Water test leaks",
+      "description": "A sealing problem: 25 % of vehicles fail the water test for 30 min; EOL FTT falls below 90 %.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "write",
+          "tag": "Sim_EolLeakRate",
+          "value": 0.25
+        },
+        {
+          "atS": 1800,
+          "action": "write",
+          "tag": "Sim_EolLeakRate",
+          "value": 0.012
+        }
+      ]
+    },
+    {
+      "id": "broker-outage",
+      "name": "Network loss 60 s",
+      "description": "Every MQTT session drops without DISCONNECT: Wills fire (NDEATH, UNS _status offline), sessions return with bdSeq + 1.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "commLoss",
+            "durationS": 60
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "BOOTH_BC_Humidity",
+      "type": "quality",
+      "params": {
+        "quality": "bad"
+      },
+      "mtbfS": 14400,
+      "durationS": {
+        "min": 30,
+        "max": 120
+      },
+      "enabled": true
+    },
+    {
+      "target": "device",
+      "type": "commLoss",
+      "params": {},
+      "mtbfS": 28800,
+      "durationS": {
+        "min": 10,
+        "max": 60
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "publishIntervalMs": 5000,
+    "publishMode": "all",
+    "mqttVersion": 4,
+    "groupId": "ACME-Spartanburg",
+    "defaultEdgeNode": "Plant-GW",
+    "defaultStyles": [
+      "sparkplug",
+      "uns"
+    ],
+    "aliases": true,
+    "primaryHostId": "",
+    "legacyState": false,
+    "unsPrefix": "acme/spartanburg",
+    "unsEnvelope": "envelope",
+    "unsTimestamp": "ms",
+    "reconnectDelayMs": 2000,
+    "clientIdPrefix": "acme-spartanburg",
+    "devices": {
+      "PL1": {
+        "edgeNode": "Press-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "press/press-line-1"
+      },
+      "PL2": {
+        "edgeNode": "Press-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "press/press-line-2"
+      },
+      "BIW-UB": {
+        "edgeNode": "Body-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "body/underbody"
+      },
+      "BIW-FR": {
+        "edgeNode": "Body-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "body/framing"
+      },
+      "BIW-RS": {
+        "edgeNode": "Body-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "body/respot"
+      },
+      "BIW-LINE": {
+        "edgeNode": "Body-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "body/biw-line"
+      },
+      "PT": {
+        "edgeNode": "Paint-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "paint/pretreatment"
+      },
+      "ED": {
+        "edgeNode": "Paint-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "paint/ecoat"
+      },
+      "ED-OVEN": {
+        "edgeNode": "Paint-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "paint/ecoat-oven"
+      },
+      "BOOTH-BC": {
+        "edgeNode": "Paint-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "paint/booth-base"
+      },
+      "BOOTH-CC": {
+        "edgeNode": "Paint-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "paint/booth-clear"
+      },
+      "TC-OVEN": {
+        "edgeNode": "Paint-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "paint/topcoat-oven"
+      },
+      "PAINT-LINE": {
+        "edgeNode": "Paint-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "paint/paint-line"
+      },
+      "GA-LINE": {
+        "edgeNode": "Assembly-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "assembly/ga-line"
+      },
+      "ANDON": {
+        "edgeNode": "Assembly-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "assembly/andon"
+      },
+      "EOL-ALIGN": {
+        "edgeNode": "EOL-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "eol/alignment"
+      },
+      "EOL-ROLL": {
+        "edgeNode": "EOL-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "eol/roll-test"
+      },
+      "EOL-BRAKE": {
+        "edgeNode": "EOL-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "eol/brake-test"
+      },
+      "EOL-WATER": {
+        "edgeNode": "EOL-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "eol/water-test"
+      },
+      "EOL": {
+        "edgeNode": "EOL-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "eol/summary"
+      },
+      "OEE": {
+        "edgeNode": "Plant-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "plant/oee"
+      },
+      "SHIFT": {
+        "edgeNode": "Plant-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "plant/shift"
+      },
+      "ALARMS": {
+        "edgeNode": "Plant-GW",
+        "styles": [
+          "sparkplug",
+          "uns"
+        ],
+        "unsPath": "plant/alarms"
+      }
+    },
+    "bdSeq": {},
+    "plant": {}
+  }
+}

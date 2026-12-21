@@ -1,0 +1,23 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "runoutStacker", "kind": "module", "name": "Run-out table and panel stacker",
+  "description": "Run-out table after the flying shear of a roofing roll former, with a drop stacker that builds the bundle. The table runs at line speed while panels are cut and stops when the stack is full; PiecesOnTable is the open bundle (Bundle/Pieces on the PLC), DropCount counts every drop. StackerState: 0 Idle, 1 Stacking, 2 Full (waiting for the bundle to be confirmed and removed), 3 Fault. Roll Former HMI-SPEC §3.1 (B).",
+  "industries": ["steel-processing"],
+  "signals": [
+    {
+      "name": "TableSpeed", "dataType": "Double", "unit": "m/min", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "follow", "target": "running * speed", "lagSec": 1, "noise": { "sigma": 0.1 } }
+    },
+    {
+      "name": "PiecesOnTable", "dataType": "UInt32", "unit": "pcs", "lo": 0, "hi": 500, "class": "STATE",
+      "behavior": { "type": "expr", "expr": "roof.bundlePieces" }
+    },
+    {
+      "name": "StackerState", "dataType": "Int32", "lo": 0, "hi": 3, "class": "ENUM", "states": ["Idle", "Stacking", "Full", "Fault"],
+      "behavior": { "type": "expr", "expr": "roof.bundleFull ? 2 : (running ? 1 : 0)" }
+    },
+    {
+      "name": "DropCount", "dataType": "UInt32", "unit": "drops", "lo": 0, "hi": 100000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "piece", "initial": { "min": 400000, "max": 900000 } }
+    }
+  ]
+}

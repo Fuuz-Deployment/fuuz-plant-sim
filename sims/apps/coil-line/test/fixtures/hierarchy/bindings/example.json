@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../binding.schema.json",
+  "plantType": "example",
+  "tenant": "mesIsa95",
+  "snapshot": "../mesIsa95.equipment.json",
+  "enterprise": { "code": "ENT-ACME", "status": "existing" },
+  "site": { "code": "SITE-DETROIT", "status": "existing" },
+  "nodes": {
+    "ROLLFORM": { "code": "AREA-ROLLFORM", "status": "existing" },
+    "LINE-RF": { "code": "LINE-RF", "status": "existing" },
+    "WC-RF01": { "code": "WC-RF01", "status": "existing" },
+    "RF01": { "code": "RF01", "status": "existing" },
+    "RF01-STANDS": { "code": "RF01-STANDS", "status": "proposed", "description": "EquipmentModule under RF01: forming stands" },
+    "RF01-SHEAR": { "code": "RF01-SHEAR", "status": "proposed", "description": "EquipmentModule under RF01: flying cut-off shear" }
+  }
+}

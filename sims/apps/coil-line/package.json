@@ -1,0 +1,27 @@
+{
+  "name": "@fuuz-sims/coil-line",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Coil processing line simulator (steel service center): slitting, cut-to-length and roofing lines on OPC UA, ported from the original plant-sim engine.",
+  "main": "src/main.ts",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test --test-force-exit --test-reporter=spec --test-concurrency=1 --test-timeout=300000 \"test/*.test.mjs\"",
+    "make-presets": "node scripts/make-presets.mjs",
+    "snapshot-original": "node scripts/snapshot-original.mjs S"
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "*",
+    "effect": "4.2.1",
+    "node-opcua": "2.186.15"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/coil-line"
+  }
+}

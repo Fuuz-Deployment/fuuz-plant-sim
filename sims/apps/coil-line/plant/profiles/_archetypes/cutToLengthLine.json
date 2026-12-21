@@ -1,0 +1,24 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "cutToLengthLine", "kind": "machine", "name": "Cut-to-length line (payoff, leveler, servo feed, shear, stacker)",
+  "description": "Light-gauge cut-to-length line counted in pieces (continuousStrip with a stop-start servo feed). Average strip speed is 35-50 m/min on 0.6 mm sheet in 1.2-3 m lengths, i.e. 15-35 shear strokes a minute. CoilLengthRemaining is the coil remaining length (uow.lengthM, depleted as the feed draws strip).",
+  "industries": ["steel-processing"],
+  "params": {},
+  "signals": [
+    {
+      "name": "LineSpeed", "dataType": "Double", "unit": "m/min", "lo": 0, "hi": 150, "class": "PROCESS", "decimals": 1, "deadband": 0.3, "push": "5m",
+      "behavior": { "type": "follow", "target": "speed", "lagSec": 2, "noise": { "sigma": 0.2 } }
+    },
+    {
+      "name": "CoilLengthRemaining", "dataType": "Double", "unit": "m", "lo": 0, "hi": 10000, "class": "PROCESS", "decimals": 1, "deadband": 1,
+      "behavior": { "type": "expr", "expr": "max(0, uow.lengthM)" }
+    },
+    {
+      "name": "CutLengthSetpoint", "dataType": "Double", "unit": "m", "lo": 0, "hi": 20, "class": "SETPOINT", "decimals": 3, "sampleMs": 2000,
+      "behavior": { "type": "expr", "expr": "cutLength" }
+    },
+    {
+      "name": "StrokesPerMin", "dataType": "Double", "unit": "spm", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 1, "deadband": 0.3,
+      "behavior": { "type": "expr", "expr": "cutLength > 0 ? speed / cutLength : 0" }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "slicerBagger", "kind": "machine", "name": "Bread slicer and bagger",
+  "description": "Reciprocating band-blade slicer feeding a bagger, 30-45 bags/min, one bag per cycle. Slicer motor 8-10 A; band blades are changed about weekly (300-400 k loaves), and a dull set raises slicer current and slice-thickness scatter. Process: cyclic, with metalDetector and checkweigher modules. Instances should define quality characteristic sliceThickness.",
+  "industries": ["food-beverage"], "params": {},
+  "signals": [
+    {
+      "name": "SlicerMotorCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 40, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running * 9", "lagSec": 2, "noise": { "sigmaPct": 0.6 } }
+    },
+    {
+      "name": "BagOpenAirPressure", "dataType": "Double", "unit": "bar", "lo": 0, "hi": 10, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "5.8 - 0.3 * running", "lagSec": 2, "noise": { "sigma": 0.04 } }
+    },
+    {
+      "name": "BladeCycles", "dataType": "UInt32", "unit": "loaves", "lo": 0, "hi": 100000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "cycle", "resetOn": "toolChange", "initial": { "min": 0, "max": 250000 } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "slicerBladeWear", "name": "Slicer band-blade wear", "category": "tooling", "usageDriven": { "signal": "BladeCycles", "pAt": 300000, "fAt": 420000 },
+      "effects": [{ "signal": "SlicerMotorCurrent", "mode": "add", "shape": "exp", "magnitude": "running * 3", "applyTo": "target" }],
+      "quality": [{ "characteristic": "sliceThickness", "shift": 0.6 }], "atFailure": { "reason": "TOOLING", "durationMin": { "min": 20, "max": 40 } },
+      "repair": { "resetsSignals": ["BladeCycles"], "event": "toolChange" }
+    }
+  ]
+}

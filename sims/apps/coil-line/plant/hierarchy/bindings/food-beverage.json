@@ -1,0 +1,101 @@
+{
+  "$schema": "../../contracts/binding.schema.json", "plantType": "food-beverage", "tenant": "mesIsa95", "snapshot": "../mesIsa95.equipment.json",
+  "enterprise": { "code": "ENT-ACME", "status": "existing" },
+  "site": { "code": "SITE-FOODS", "status": "proposed", "description": "Create Site SITE-FOODS \"Food & beverage plant\" under ENT-ACME" },
+  "nodes": {
+    "AREA-BAKERY": { "code": "AREA-BAKERY", "status": "proposed", "description": "Create Area AREA-BAKERY \"Bakery\" under SITE-FOODS" },
+    "LINE-BREAD-1": { "code": "LINE-BREAD-1", "status": "proposed", "description": "Create ProductionLine LINE-BREAD-1 \"Pan bread line 1\" under AREA-BAKERY" },
+    "WC-BREAD1-MIX": { "code": "WC-BREAD1-MIX", "status": "proposed", "description": "Create WorkCell WC-BREAD1-MIX \"Mixing\" under LINE-BREAD-1" },
+    "MIXER-1": { "code": "MIXER-1", "status": "proposed", "description": "Create WorkUnit MIXER-1 \"Spiral mixer 1\" (Spiral dough mixer) under WC-BREAD1-MIX" },
+    "MIXER-1-DRIVE": {
+      "code": "MIXER-1-DRIVE", "status": "proposed",
+      "description": "Create EquipmentModule MIXER-1-DRIVE \"Spiral drive\" (Motor + gearbox drive train) under MIXER-1"
+    },
+    "WC-BREAD1-BAKE": { "code": "WC-BREAD1-BAKE", "status": "proposed", "description": "Create WorkCell WC-BREAD1-BAKE \"Baking\" under LINE-BREAD-1" },
+    "OVEN-1": {
+      "code": "OVEN-1", "status": "proposed",
+      "description": "Create WorkUnit OVEN-1 \"Tunnel oven 1\" (Indirect-fired tunnel oven (4 zones)) under WC-BREAD1-BAKE"
+    },
+    "WC-BREAD1-COOL": { "code": "WC-BREAD1-COOL", "status": "proposed", "description": "Create WorkCell WC-BREAD1-COOL \"Cooling\" under LINE-BREAD-1" },
+    "COOLER-1": { "code": "COOLER-1", "status": "proposed", "description": "Create WorkUnit COOLER-1 \"Spiral cooler 1\" (Spiral bread cooler) under WC-BREAD1-COOL" },
+    "COOLER-1-SPIRAL": {
+      "code": "COOLER-1-SPIRAL", "status": "proposed",
+      "description": "Create EquipmentModule COOLER-1-SPIRAL \"Spiral belt drive\" (Belt / chain conveyor drive) under COOLER-1"
+    },
+    "WC-BREAD1-PACK": { "code": "WC-BREAD1-PACK", "status": "proposed", "description": "Create WorkCell WC-BREAD1-PACK \"Slicing and packing\" under LINE-BREAD-1" },
+    "BAGGER-1": { "code": "BAGGER-1", "status": "proposed", "description": "Create WorkUnit BAGGER-1 \"Slicer / bagger 1\" (Bread slicer and bagger) under WC-BREAD1-PACK" },
+    "BAGGER-1-MD": {
+      "code": "BAGGER-1-MD", "status": "proposed",
+      "description": "Create EquipmentModule BAGGER-1-MD \"Metal detector\" (Balanced-coil metal detector with reject) under BAGGER-1"
+    },
+    "BAGGER-1-CW": { "code": "BAGGER-1-CW", "status": "proposed", "description": "Create EquipmentModule BAGGER-1-CW \"Checkweigher\" (Checkweigher) under BAGGER-1" },
+    "LINE-BREAD-2": { "code": "LINE-BREAD-2", "status": "proposed", "description": "Create ProductionLine LINE-BREAD-2 \"Pan bread line 2\" under AREA-BAKERY" },
+    "WC-BREAD2-MIX": { "code": "WC-BREAD2-MIX", "status": "proposed", "description": "Create WorkCell WC-BREAD2-MIX \"Mixing\" under LINE-BREAD-2" },
+    "MIXER-2": { "code": "MIXER-2", "status": "proposed", "description": "Create WorkUnit MIXER-2 \"Spiral mixer 2\" (Spiral dough mixer) under WC-BREAD2-MIX" },
+    "MIXER-2-DRIVE": {
+      "code": "MIXER-2-DRIVE", "status": "proposed",
+      "description": "Create EquipmentModule MIXER-2-DRIVE \"Spiral drive\" (Motor + gearbox drive train) under MIXER-2"
+    },
+    "WC-BREAD2-BAKE": { "code": "WC-BREAD2-BAKE", "status": "proposed", "description": "Create WorkCell WC-BREAD2-BAKE \"Baking\" under LINE-BREAD-2" },
+    "OVEN-2": {
+      "code": "OVEN-2", "status": "proposed",
+      "description": "Create WorkUnit OVEN-2 \"Tunnel oven 2\" (Indirect-fired tunnel oven (4 zones)) under WC-BREAD2-BAKE"
+    },
+    "WC-BREAD2-COOL": { "code": "WC-BREAD2-COOL", "status": "proposed", "description": "Create WorkCell WC-BREAD2-COOL \"Cooling\" under LINE-BREAD-2" },
+    "COOLER-2": { "code": "COOLER-2", "status": "proposed", "description": "Create WorkUnit COOLER-2 \"Spiral cooler 2\" (Spiral bread cooler) under WC-BREAD2-COOL" },
+    "COOLER-2-SPIRAL": {
+      "code": "COOLER-2-SPIRAL", "status": "proposed",
+      "description": "Create EquipmentModule COOLER-2-SPIRAL \"Spiral belt drive\" (Belt / chain conveyor drive) under COOLER-2"
+    },
+    "WC-BREAD2-PACK": { "code": "WC-BREAD2-PACK", "status": "proposed", "description": "Create WorkCell WC-BREAD2-PACK \"Slicing and packing\" under LINE-BREAD-2" },
+    "BAGGER-2": { "code": "BAGGER-2", "status": "proposed", "description": "Create WorkUnit BAGGER-2 \"Slicer / bagger 2\" (Bread slicer and bagger) under WC-BREAD2-PACK" },
+    "BAGGER-2-MD": {
+      "code": "BAGGER-2-MD", "status": "proposed",
+      "description": "Create EquipmentModule BAGGER-2-MD \"Metal detector\" (Balanced-coil metal detector with reject) under BAGGER-2"
+    },
+    "BAGGER-2-CW": { "code": "BAGGER-2-CW", "status": "proposed", "description": "Create EquipmentModule BAGGER-2-CW \"Checkweigher\" (Checkweigher) under BAGGER-2" },
+    "AREA-DAIRY": { "code": "AREA-DAIRY", "status": "proposed", "description": "Create Area AREA-DAIRY \"Dairy\" under SITE-FOODS" },
+    "CELL-PASTEUR-1": { "code": "CELL-PASTEUR-1", "status": "proposed", "description": "Create ProcessCell CELL-PASTEUR-1 \"Pasteurising and filling 1\" under AREA-DAIRY" },
+    "HTST-1": { "code": "HTST-1", "status": "proposed", "description": "Create Unit HTST-1 \"HTST pasteuriser 1\" (HTST plate pasteuriser) under CELL-PASTEUR-1" },
+    "HTST-1-BOOSTER": {
+      "code": "HTST-1-BOOSTER", "status": "proposed",
+      "description": "Create EquipmentModule HTST-1-BOOSTER \"Booster pump\" (Centrifugal pump set) under HTST-1"
+    },
+    "FILLER-1": { "code": "FILLER-1", "status": "proposed", "description": "Create Unit FILLER-1 \"Jug filler 1\" (Rotary gravity filler and capper) under CELL-PASTEUR-1" },
+    "FILLER-1-CW": { "code": "FILLER-1-CW", "status": "proposed", "description": "Create EquipmentModule FILLER-1-CW \"Checkweigher\" (Checkweigher) under FILLER-1" },
+    "CELL-PASTEUR-2": { "code": "CELL-PASTEUR-2", "status": "proposed", "description": "Create ProcessCell CELL-PASTEUR-2 \"Pasteurising and filling 2\" under AREA-DAIRY" },
+    "HTST-2": { "code": "HTST-2", "status": "proposed", "description": "Create Unit HTST-2 \"HTST pasteuriser 2\" (HTST plate pasteuriser) under CELL-PASTEUR-2" },
+    "HTST-2-BOOSTER": {
+      "code": "HTST-2-BOOSTER", "status": "proposed",
+      "description": "Create EquipmentModule HTST-2-BOOSTER \"Booster pump\" (Centrifugal pump set) under HTST-2"
+    },
+    "FILLER-2": { "code": "FILLER-2", "status": "proposed", "description": "Create Unit FILLER-2 \"Jug filler 2\" (Rotary gravity filler and capper) under CELL-PASTEUR-2" },
+    "FILLER-2-CW": { "code": "FILLER-2-CW", "status": "proposed", "description": "Create EquipmentModule FILLER-2-CW \"Checkweigher\" (Checkweigher) under FILLER-2" },
+    "CELL-CIP": { "code": "CELL-CIP", "status": "proposed", "description": "Create ProcessCell CELL-CIP \"CIP\" under AREA-DAIRY" },
+    "CIP-1": { "code": "CIP-1", "status": "proposed", "description": "Create Unit CIP-1 \"CIP skid 1\" (CIP skid (caustic / acid)) under CELL-CIP" },
+    "CIP-1-PUMP": { "code": "CIP-1-PUMP", "status": "proposed", "description": "Create EquipmentModule CIP-1-PUMP \"CIP supply pump\" (Centrifugal pump set) under CIP-1" },
+    "AREA-FDS-UTIL": { "code": "AREA-FDS-UTIL", "status": "proposed", "description": "Create Area AREA-FDS-UTIL \"Utilities\" under SITE-FOODS" },
+    "LINE-FDS-UTIL": { "code": "LINE-FDS-UTIL", "status": "proposed", "description": "Create ProductionLine LINE-FDS-UTIL \"Plant utilities\" under AREA-FDS-UTIL" },
+    "WC-FDS-REFRIG": { "code": "WC-FDS-REFRIG", "status": "proposed", "description": "Create WorkCell WC-FDS-REFRIG \"Refrigeration\" under LINE-FDS-UTIL" },
+    "CHILLER-FDS-01": {
+      "code": "CHILLER-FDS-01", "status": "proposed",
+      "description": "Create WorkUnit CHILLER-FDS-01 \"Glycol chiller (HTST cooling, cooler)\" (Process chiller (air-cooled screw, R-134a)) under WC-FDS-REFRIG"
+    },
+    "WC-FDS-AIR": { "code": "WC-FDS-AIR", "status": "proposed", "description": "Create WorkCell WC-FDS-AIR \"Compressed air\" under LINE-FDS-UTIL" },
+    "COMP-FDS-01": {
+      "code": "COMP-FDS-01", "status": "proposed",
+      "description": "Create WorkUnit COMP-FDS-01 \"Air compressor 1 (75 kW)\" (Rotary screw air compressor) under WC-FDS-AIR"
+    },
+    "WC-FDS-DUST": { "code": "WC-FDS-DUST", "status": "proposed", "description": "Create WorkCell WC-FDS-DUST \"Flour handling\" under LINE-FDS-UTIL" },
+    "DC-FDS-01": {
+      "code": "DC-FDS-01", "status": "proposed",
+      "description": "Create WorkUnit DC-FDS-01 \"Flour silo / mixer dust collector\" (Pulse-jet baghouse dust / fume collector) under WC-FDS-DUST"
+    },
+    "WC-FDS-PWR": { "code": "WC-FDS-PWR", "status": "proposed", "description": "Create WorkCell WC-FDS-PWR \"Switchgear\" under LINE-FDS-UTIL" },
+    "PWR-FDS-MAIN": {
+      "code": "PWR-FDS-MAIN", "status": "proposed",
+      "description": "Create WorkUnit PWR-FDS-MAIN \"Main incomer meter\" (Main incomer power meter) under WC-FDS-PWR"
+    }
+  },
+  "notes": "Everything is proposed: SITE-FOODS does not exist in mesIsa95. The bakery uses ProductionLine/WorkCell/WorkUnit; the dairy uses ProcessCell/Unit (ISA-88). Utilities carry an FDS infix so they never collide with other sites."
+}

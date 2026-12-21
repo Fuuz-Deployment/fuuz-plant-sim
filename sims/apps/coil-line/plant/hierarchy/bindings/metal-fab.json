@@ -1,0 +1,136 @@
+{
+  "$schema": "../../contracts/binding.schema.json", "plantType": "metal-fab", "tenant": "mesIsa95", "snapshot": "../mesIsa95.equipment.json",
+  "enterprise": { "code": "ENT-ACME", "status": "existing" }, "site": { "code": "SITE-DETROIT", "status": "existing" },
+  "nodes": {
+    "AREA-MACHINING": { "code": "AREA-MACHINING", "status": "existing" }, "LINE-CNC-A": { "code": "LINE-CNC-A", "status": "existing" },
+    "WC-CNC-A1": { "code": "WC-CNC-A1", "status": "existing" }, "MILL-01": { "code": "MILL-01", "status": "existing" },
+    "SPINDLE-MILL-01": { "code": "SPINDLE-MILL-01", "status": "existing" }, "COOLANT-MILL-01": { "code": "COOLANT-MILL-01", "status": "existing" },
+    "PLC-MILL-01": { "code": "PLC-MILL-01", "status": "existing" }, "MILL-02": { "code": "MILL-02", "status": "existing" },
+    "MILL-02-SPINDLE": { "code": "SPINDLE-MILL-02", "status": "proposed", "description": "Create EquipmentModule SPINDLE-MILL-02 \"Spindle\" (Motor spindle (CNC)) under MILL-02" },
+    "MILL-02-COOLANT": {
+      "code": "COOLANT-MILL-02", "status": "proposed",
+      "description": "Create EquipmentModule COOLANT-MILL-02 \"Coolant system\" (Machine coolant system (sump, pump, filter)) under MILL-02"
+    },
+    "MILL-02-PLC": {
+      "code": "PLC-MILL-02", "status": "proposed",
+      "description": "Create ControlModule PLC-MILL-02 \"CNC control\" (CNC control cabinet (ControlModule)) under MILL-02"
+    },
+    "WC-CNC-A2": { "code": "WC-CNC-A2", "status": "existing" }, "LATHE-01": { "code": "LATHE-01", "status": "existing" },
+    "LATHE-01-SPINDLE": {
+      "code": "SPINDLE-LATHE-01", "status": "proposed",
+      "description": "Create EquipmentModule SPINDLE-LATHE-01 \"Main spindle\" (Motor spindle (CNC)) under LATHE-01"
+    },
+    "LATHE-01-COOLANT": {
+      "code": "COOLANT-LATHE-01", "status": "proposed",
+      "description": "Create EquipmentModule COOLANT-LATHE-01 \"Coolant system\" (Machine coolant system (sump, pump, filter)) under LATHE-01"
+    },
+    "LINE-CNC-B": { "code": "LINE-CNC-B", "status": "existing" }, "WC-CNC-B1": { "code": "WC-CNC-B1", "status": "existing" },
+    "GRINDER-01": { "code": "GRINDER-01", "status": "existing" },
+    "GRINDER-01-SPINDLE": {
+      "code": "SPINDLE-GRINDER-01", "status": "proposed",
+      "description": "Create EquipmentModule SPINDLE-GRINDER-01 \"Wheel spindle\" (Motor spindle (CNC)) under GRINDER-01"
+    },
+    "GRINDER-01-COOLANT": {
+      "code": "COOLANT-GRINDER-01", "status": "proposed",
+      "description": "Create EquipmentModule COOLANT-GRINDER-01 \"Coolant and paper-band filter\" (Machine coolant system (sump, pump, filter)) under GRINDER-01"
+    },
+    "AREA-ASSEMBLY": { "code": "AREA-ASSEMBLY", "status": "existing" }, "LINE-ASSY-1": { "code": "LINE-ASSY-1", "status": "existing" },
+    "WC-ASSY-1A": { "code": "WC-ASSY-1A", "status": "existing" }, "PRESS-01": { "code": "PRESS-01", "status": "existing" },
+    "PRESS-01-HPU": {
+      "code": "HPU-PRESS-01", "status": "proposed",
+      "description": "Create EquipmentModule HPU-PRESS-01 \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under PRESS-01"
+    },
+    "WC-ASSY-1B": { "code": "WC-ASSY-1B", "status": "existing" }, "TORQUE-STN-01": { "code": "TORQUE-STN-01", "status": "existing" },
+    "AREA-FAB": { "code": "AREA-FAB", "status": "proposed", "description": "Create Area AREA-FAB \"Sheet metal fabrication\" under SITE-DETROIT" },
+    "LINE-LASER": { "code": "LINE-LASER", "status": "proposed", "description": "Create ProductionLine LINE-LASER \"Laser cutting\" under AREA-FAB" },
+    "WC-LASER-1": { "code": "WC-LASER-1", "status": "proposed", "description": "Create WorkCell WC-LASER-1 \"Laser cell 1\" under LINE-LASER" },
+    "LASER-01": {
+      "code": "LASER-01", "status": "proposed",
+      "description": "Create WorkUnit LASER-01 \"Fiber laser 1 (6 kW)\" (Fiber laser cutting machine) under WC-LASER-1"
+    },
+    "WC-LASER-2": { "code": "WC-LASER-2", "status": "proposed", "description": "Create WorkCell WC-LASER-2 \"Laser cell 2\" under LINE-LASER" },
+    "LASER-02": {
+      "code": "LASER-02", "status": "proposed",
+      "description": "Create WorkUnit LASER-02 \"Fiber laser 2 (12 kW)\" (Fiber laser cutting machine) under WC-LASER-2"
+    },
+    "LINE-BRAKE": { "code": "LINE-BRAKE", "status": "proposed", "description": "Create ProductionLine LINE-BRAKE \"Press brakes\" under AREA-FAB" },
+    "WC-BRAKE-1": { "code": "WC-BRAKE-1", "status": "proposed", "description": "Create WorkCell WC-BRAKE-1 \"Brake cell 1\" under LINE-BRAKE" },
+    "BRAKE-01": {
+      "code": "BRAKE-01", "status": "proposed",
+      "description": "Create WorkUnit BRAKE-01 \"Press brake 1 (170 t)\" (Hydraulic CNC press brake (Y1/Y2)) under WC-BRAKE-1"
+    },
+    "BRAKE-01-HPU": {
+      "code": "BRAKE-01-HPU", "status": "proposed",
+      "description": "Create EquipmentModule BRAKE-01-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under BRAKE-01"
+    },
+    "BRAKE-02": {
+      "code": "BRAKE-02", "status": "proposed",
+      "description": "Create WorkUnit BRAKE-02 \"Press brake 2 (220 t)\" (Hydraulic CNC press brake (Y1/Y2)) under WC-BRAKE-1"
+    },
+    "BRAKE-02-HPU": {
+      "code": "BRAKE-02-HPU", "status": "proposed",
+      "description": "Create EquipmentModule BRAKE-02-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under BRAKE-02"
+    },
+    "WC-BRAKE-2": { "code": "WC-BRAKE-2", "status": "proposed", "description": "Create WorkCell WC-BRAKE-2 \"Brake cell 2\" under LINE-BRAKE" },
+    "BRAKE-03": {
+      "code": "BRAKE-03", "status": "proposed",
+      "description": "Create WorkUnit BRAKE-03 \"Press brake 3 (320 t)\" (Hydraulic CNC press brake (Y1/Y2)) under WC-BRAKE-2"
+    },
+    "BRAKE-03-HPU": {
+      "code": "BRAKE-03-HPU", "status": "proposed",
+      "description": "Create EquipmentModule BRAKE-03-HPU \"Hydraulic power unit\" (Hydraulic power unit (pump set, tank, filtration)) under BRAKE-03"
+    },
+    "LINE-WELD": { "code": "LINE-WELD", "status": "proposed", "description": "Create ProductionLine LINE-WELD \"Robotic welding\" under AREA-FAB" },
+    "WC-WELD-1": { "code": "WC-WELD-1", "status": "proposed", "description": "Create WorkCell WC-WELD-1 \"Weld cell 1\" under LINE-WELD" },
+    "WELD-01": { "code": "WELD-01", "status": "proposed", "description": "Create WorkUnit WELD-01 \"Robotic MIG cell 1\" (Robotic GMAW (MIG) weld cell) under WC-WELD-1" },
+    "WELD-01-ROBOT": {
+      "code": "WELD-01-ROBOT", "status": "proposed",
+      "description": "Create EquipmentModule WELD-01-ROBOT \"Weld robot\" (Six-axis industrial robot) under WELD-01"
+    },
+    "WELD-02": { "code": "WELD-02", "status": "proposed", "description": "Create WorkUnit WELD-02 \"Robotic MIG cell 2\" (Robotic GMAW (MIG) weld cell) under WC-WELD-1" },
+    "WELD-02-ROBOT": {
+      "code": "WELD-02-ROBOT", "status": "proposed",
+      "description": "Create EquipmentModule WELD-02-ROBOT \"Weld robot\" (Six-axis industrial robot) under WELD-02"
+    },
+    "WC-WELD-2": { "code": "WC-WELD-2", "status": "proposed", "description": "Create WorkCell WC-WELD-2 \"Weld cell 2\" under LINE-WELD" },
+    "WELD-03": { "code": "WELD-03", "status": "proposed", "description": "Create WorkUnit WELD-03 \"Robotic MIG cell 3\" (Robotic GMAW (MIG) weld cell) under WC-WELD-2" },
+    "WELD-03-ROBOT": {
+      "code": "WELD-03-ROBOT", "status": "proposed",
+      "description": "Create EquipmentModule WELD-03-ROBOT \"Weld robot\" (Six-axis industrial robot) under WELD-03"
+    },
+    "WELD-04": { "code": "WELD-04", "status": "proposed", "description": "Create WorkUnit WELD-04 \"Robotic MIG cell 4\" (Robotic GMAW (MIG) weld cell) under WC-WELD-2" },
+    "WELD-04-ROBOT": {
+      "code": "WELD-04-ROBOT", "status": "proposed",
+      "description": "Create EquipmentModule WELD-04-ROBOT \"Weld robot\" (Six-axis industrial robot) under WELD-04"
+    },
+    "LINE-PCOAT": { "code": "LINE-PCOAT", "status": "proposed", "description": "Create ProductionLine LINE-PCOAT \"Powder coat line\" under AREA-FAB" },
+    "WC-PCOAT-1": { "code": "WC-PCOAT-1", "status": "proposed", "description": "Create WorkCell WC-PCOAT-1 \"Powder coat cell\" under LINE-PCOAT" },
+    "PCOAT-01": {
+      "code": "PCOAT-01", "status": "proposed",
+      "description": "Create WorkUnit PCOAT-01 \"Powder coating line 1\" (Powder coating line (pretreat, booth, cure oven)) under WC-PCOAT-1"
+    },
+    "PCOAT-01-CONV": {
+      "code": "PCOAT-01-CONV", "status": "proposed",
+      "description": "Create EquipmentModule PCOAT-01-CONV \"Overhead conveyor\" (Belt / chain conveyor drive) under PCOAT-01"
+    },
+    "AREA-UTIL": { "code": "AREA-UTIL", "status": "proposed", "description": "Create Area AREA-UTIL \"Utilities\" under SITE-DETROIT" },
+    "LINE-UTIL": { "code": "LINE-UTIL", "status": "proposed", "description": "Create ProductionLine LINE-UTIL \"Site utilities\" under AREA-UTIL" },
+    "WC-UTIL-AIR": { "code": "WC-UTIL-AIR", "status": "proposed", "description": "Create WorkCell WC-UTIL-AIR \"Compressor room\" under LINE-UTIL" },
+    "COMP-01": {
+      "code": "COMP-01", "status": "proposed",
+      "description": "Create WorkUnit COMP-01 \"Air compressor 1 (110 kW)\" (Rotary screw air compressor) under WC-UTIL-AIR"
+    },
+    "COMP-02": {
+      "code": "COMP-02", "status": "proposed",
+      "description": "Create WorkUnit COMP-02 \"Air compressor 2 (75 kW, trim)\" (Rotary screw air compressor) under WC-UTIL-AIR"
+    },
+    "WC-UTIL-PWR": { "code": "WC-UTIL-PWR", "status": "proposed", "description": "Create WorkCell WC-UTIL-PWR \"Main switchgear\" under LINE-UTIL" },
+    "PWR-MAIN": { "code": "PWR-MAIN", "status": "proposed", "description": "Create WorkUnit PWR-MAIN \"Main incomer meter\" (Main incomer power meter) under WC-UTIL-PWR" },
+    "WC-UTIL-DUST": { "code": "WC-UTIL-DUST", "status": "proposed", "description": "Create WorkCell WC-UTIL-DUST \"Fume extraction\" under LINE-UTIL" },
+    "DC-01": {
+      "code": "DC-01", "status": "proposed",
+      "description": "Create WorkUnit DC-01 \"Laser / weld fume collector\" (Pulse-jet baghouse dust / fume collector) under WC-UTIL-DUST"
+    }
+  },
+  "notes": "AREA-MACHINING and AREA-ASSEMBLY mirror the app exactly (OSP-HEATTREAT is outside processing, not a machine, so it is not modelled). Modules added under existing WorkUnits are proposed and follow <MACHINE>-<PART>; note the app's own MILL-01 modules use <PART>-<MACHINE>. AREA-UTIL codes are meant to be shared with the steel-processing profile on the same site."
+}

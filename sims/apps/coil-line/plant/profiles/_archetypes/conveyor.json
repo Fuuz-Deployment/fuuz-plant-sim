@@ -1,0 +1,50 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "conveyor", "kind": "module", "name": "Belt / chain conveyor drive",
+  "description": "Geared-motor conveyor drive. Belt speed follows the machine (speedPct), gearbox 35-60 C, gearbox vibration 1-2 mm/s RMS, belt tracking within +/-10 mm (wander switch near 30 mm). Use under cyclic or continuousFlow machines (it reads speedPct).",
+  "industries": ["food-beverage", "metal-fab", "plastics-molding", "aerospace"], "params": { "beltSpeedMpm": 20, "driveFlaA": 12, "gearboxRiseC": 25 },
+  "signals": [
+    {
+      "name": "BeltSpeed", "dataType": "Double", "unit": "m/min", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running * param.beltSpeedMpm * min(speedPct, 1.1)", "lagSec": 3, "noise": { "sigmaPct": 0.2 } }
+    },
+    {
+      "name": "DriveCurrent", "dataType": "Double", "unit": "A", "lo": 0, "hi": 100, "class": "PROCESS", "decimals": 2, "deadband": 0.1,
+      "behavior": { "type": "follow", "target": "running * param.driveFlaA * (0.45 + 0.3 * speedPct)", "lagSec": 2, "noise": { "sigmaPct": 0.8 } }
+    },
+    {
+      "name": "GearboxTemp", "dataType": "Double", "unit": "degC", "lo": 0, "hi": 120, "class": "PROCESS", "decimals": 1, "sampleMs": 5000, "deadband": 0.3,
+      "behavior": {
+        "type": "thermal", "ambient": "ambient", "rise": "param.gearboxRiseC", "load": "running * (0.5 + 0.5 * speedPct)", "tauSec": 1800,
+        "noise": { "sigma": 0.1 }
+      }
+    },
+    {
+      "name": "GearboxVibration", "dataType": "Double", "unit": "mm/s", "lo": 0, "hi": 20, "class": "PROCESS", "decimals": 2, "deadband": 0.05,
+      "behavior": { "type": "follow", "target": "running * (0.9 + 0.6 * speedPct)", "lagSec": 3, "noise": { "sigma": 0.05, "pink": true } }
+    },
+    {
+      "name": "BeltTracking", "description": "Belt edge offset from centre", "dataType": "Double", "unit": "mm", "lo": -50, "hi": 50, "class": "PROCESS",
+      "decimals": 1, "deadband": 0.5, "behavior": { "type": "follow", "target": 0, "lagSec": 30, "noise": { "sigma": 0.7, "pink": true } }
+    }
+  ],
+  "failureModes": [
+    {
+      "id": "gearboxBearingWear", "name": "Conveyor gearbox bearing wear", "category": "bearing", "mtbfHours": 10000,
+      "onsetToPHours": { "min": 300, "max": 1000 }, "pfHours": { "min": 200, "max": 700 },
+      "effects": [
+        { "signal": "GearboxVibration", "mode": "add", "shape": "exp", "magnitude": "running * 6", "applyTo": "target" },
+        { "signal": "GearboxTemp", "mode": "add", "shape": "exp", "magnitude": "running * 15", "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "BREAKDOWN", "durationMin": { "min": 120, "max": 480 } }
+    },
+    {
+      "id": "beltMistracking", "name": "Belt mistracking (worn lagging / misaligned idler)", "category": "structural", "mtbfHours": 3000,
+      "onsetToPHours": { "min": 12, "max": 72 }, "pfHours": { "min": 24, "max": 120 },
+      "effects": [
+        { "signal": "BeltTracking", "mode": "add", "shape": "linear", "magnitude": 30, "applyTo": "target" },
+        { "signal": "DriveCurrent", "mode": "mul", "shape": "linear", "magnitude": 0.1, "applyTo": "target" }
+      ],
+      "atFailure": { "reason": "JAM", "durationMin": { "min": 30, "max": 90 } }
+    }
+  ]
+}

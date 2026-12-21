@@ -1,0 +1,19 @@
+{
+  "$schema": "../../contracts/archetype.schema.json", "id": "bundler", "kind": "module", "name": "Panel bundler (strapping with scale)",
+  "description": "Strapping station at the end of the stacker of a roofing roll former. It straps a bundle once Fuuz has confirmed it (BundleAck) and weighs the stack while it builds: ScaleKg follows the open bundle's weight. BundlerState: 0 Idle, 1 Strapping, 2 Done, 3 Fault. StrapCount counts strapped bundles (a CMMS usage meter candidate). Roll Former HMI-SPEC §3.1 (B).",
+  "industries": ["steel-processing"],
+  "signals": [
+    {
+      "name": "BundlerState", "dataType": "Int32", "lo": 0, "hi": 3, "class": "ENUM", "states": ["Idle", "Strapping", "Done", "Fault"],
+      "behavior": { "type": "expr", "expr": "roof.bundlerState" }
+    },
+    {
+      "name": "StrapCount", "dataType": "UInt32", "unit": "bundles", "lo": 0, "hi": 10000000, "class": "COUNTER", "push": "5m",
+      "behavior": { "type": "counter", "on": "bundle", "initial": { "min": 8000, "max": 20000 } }
+    },
+    {
+      "name": "ScaleKg", "dataType": "Double", "unit": "kg", "lo": 0, "hi": 6000, "class": "PROCESS", "decimals": 1, "deadband": 0.5,
+      "behavior": { "type": "expr", "expr": "roof.bundleKg", "noise": { "sigma": 0.4 } }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "name": "@fuuz-sims/enip-cheese",
+  "version": "2.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ACME Creamery cheese plant (milk reception, HTST, cheese vats, cheddaring, brine, ripening, packaging) on a ControlLogix 1756-L85E over EtherNet/IP; the CIP server comes from @plant-sim/enip-logix.",
+  "main": "src/main.ts",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "preset": "node scripts/make-preset.mjs",
+    "test": "node --test --test-force-exit --test-timeout=120000 --test-reporter=spec \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@fuuz-sims/sdk": "*",
+    "@plant-sim/enip-logix": "https://codeload.github.com/Fuuz-Deployment/factory-sim-controllogix-ethernet-ip/tar.gz/refs/tags/v1.4.0",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "st-ethernet-ip": "2.7.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fuuz-Deployment/fuuz-plant-sim",
+    "directory": "sims/apps/enip-cheese"
+  }
+}

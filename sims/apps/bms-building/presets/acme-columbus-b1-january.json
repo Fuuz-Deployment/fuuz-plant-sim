@@ -1,0 +1,5211 @@
+{
+  "title": "ACME Columbus, Building 1 (office + light assembly) — January design week",
+  "description": "The building on a January Monday at 05:00 (plant clock fixed at load): morning warmup, the boiler and reheat working, the chiller locked out. A two-floor, 38,000 ft² office and light-assembly building on one building automation controller: two VAV air handlers, eight VAV zones with reheat, a water-cooled chiller with cooling tower, a hot water boiler, nine lighting zones and electric, water and gas meters. Occupancy schedule with optimal start, weather by date (Columbus, Ohio normals), zone, filter and equipment alarms. Modbus TCP (unit 1, 32-bit values high word first) and OPC UA (None, anonymous).",
+  "device": {
+    "name": "ACME-CMH-B1-BAS01",
+    "description": "ACME Columbus Building 1: building automation controller",
+    "identity": {
+      "vendor": "ACME Controls",
+      "model": "BAS-4800 supervisory controller",
+      "serial": "BAS48-2612-01177",
+      "firmware": "3.8.2",
+      "project": "ACME_CMH_B1_HVAC_r7",
+      "manufacturerName": "ACME Controls",
+      "softwareVersion": "3.8.2",
+      "applicationUri": "urn:acme:columbus:b1:bas01",
+      "productUri": "urn:acme:bas-4800"
+    },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261202",
+    "run": "run"
+  },
+  "model": {
+    "initial": "Unoccupied",
+    "states": {
+      "Occupied": {},
+      "Unoccupied": {},
+      "Warmup": {},
+      "Cooldown": {},
+      "Stopped": {}
+    }
+  },
+  "groups": [],
+  "tags": [
+    {
+      "id": "BLD_Mode",
+      "name": "Building.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 0,
+        "path": "Building/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Unoccupied, 1 Occupied, 2 Warmup, 3 Cooldown, 4 Stopped, 5 Fire shutdown"
+    },
+    {
+      "id": "BLD_AlarmCount",
+      "name": "Building.AlarmCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 1,
+        "path": "Building/AlarmCount"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "BLD_AlarmCode",
+      "name": "Building.AlarmCode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 2,
+        "path": "Building/AlarmCode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "Code of the highest-severity active alarm, 0 = none"
+    },
+    {
+      "id": "BLD_Heartbeat",
+      "name": "Building.Heartbeat",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 3,
+        "path": "Building/Heartbeat"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "Counts once a second while the controller runs"
+    },
+    {
+      "id": "WX_OAT",
+      "name": "Weather.OutsideAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 4,
+        "path": "Weather/OutsideAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "range": {
+        "min": -30,
+        "max": 120
+      }
+    },
+    {
+      "id": "WX_OARH",
+      "name": "Weather.OutsideAirRH",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 6,
+        "path": "Weather/OutsideAirRH"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 2,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "WX_WetBulb",
+      "name": "Weather.WetBulbTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 8,
+        "path": "Weather/WetBulbTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "WX_Solar",
+      "name": "Weather.SolarIrradiance",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 10,
+        "path": "Weather/SolarIrradiance"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "W/m2",
+      "decimals": 0,
+      "range": {
+        "min": 0,
+        "max": 1200
+      }
+    },
+    {
+      "id": "BLD_AvgZoneTemp",
+      "name": "Building.AverageZoneTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 12,
+        "path": "Building/AverageZoneTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "BLD_OccupiedZones",
+      "name": "Building.OccupiedZones",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 14,
+        "path": "Building/OccupiedZones"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "Zones whose occupancy sensor sees people"
+    },
+    {
+      "id": "BLD_People",
+      "name": "Building.PeopleCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 15,
+        "path": "Building/PeopleCount"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "BLD_DayOfWeek",
+      "name": "Building.DayOfWeek",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 16,
+        "path": "Building/DayOfWeek"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "Plant clock: 0 Sunday … 6 Saturday"
+    },
+    {
+      "id": "BLD_MinuteOfDay",
+      "name": "Building.MinuteOfDay",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 17,
+        "path": "Building/MinuteOfDay"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "min",
+      "description": "Plant clock: minutes after local midnight"
+    },
+    {
+      "id": "BLD_ModeText",
+      "name": "Building.ModeText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 18,
+        "length": 16,
+        "path": "Building/ModeText"
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "BLD_AlarmText",
+      "name": "Building.AlarmText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 26,
+        "length": 40,
+        "path": "Building/AlarmText"
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 40
+    },
+    {
+      "id": "AHU1_Mode",
+      "name": "AHU-1.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 100,
+        "path": "AHU-1/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Off, 1 Occupied, 2 Night cycle, 3 Warmup, 4 Cooldown, 5 Shutdown (safety or fault)"
+    },
+    {
+      "id": "AHU1_FanState",
+      "name": "AHU-1.SupplyFan.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 101,
+        "path": "AHU-1/SupplyFan/State"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Off, 1 Starting, 2 Running (proven), 3 Failed"
+    },
+    {
+      "id": "AHU1_SAT",
+      "name": "AHU-1.SupplyAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 102,
+        "path": "AHU-1/SupplyAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "AHU1_RAT",
+      "name": "AHU-1.ReturnAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 104,
+        "path": "AHU-1/ReturnAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "AHU1_MAT",
+      "name": "AHU-1.MixedAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 106,
+        "path": "AHU-1/MixedAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "AHU1_SATSPActive",
+      "name": "AHU-1.SupplyAirTempSetpointActive",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 108,
+        "path": "AHU-1/SupplyAirTempSetpointActive"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "AHU1_FanSpeed",
+      "name": "AHU-1.SupplyFan.Speed",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 110,
+        "path": "AHU-1/SupplyFan/Speed"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "AHU1_FanKW",
+      "name": "AHU-1.SupplyFan.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 112,
+        "path": "AHU-1/SupplyFan/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "AHU1_DuctStatic",
+      "name": "AHU-1.DuctStaticPressure",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 114,
+        "path": "AHU-1/DuctStaticPressure"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "inWC",
+      "decimals": 3
+    },
+    {
+      "id": "AHU1_FilterDP",
+      "name": "AHU-1.FilterDifferentialPressure",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 116,
+        "path": "AHU-1/FilterDifferentialPressure"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "inWC",
+      "decimals": 3,
+      "range": {
+        "min": 0,
+        "max": 2
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1,
+          "deadband": 0.05,
+          "delayS": 300,
+          "severity": 400,
+          "code": "131",
+          "text": "AHU-1 filter dirty: differential pressure above 1.0 inWC"
+        }
+      ]
+    },
+    {
+      "id": "AHU1_OADamper",
+      "name": "AHU-1.OutsideAirDamper",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 118,
+        "path": "AHU-1/OutsideAirDamper"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "AHU1_RADamper",
+      "name": "AHU-1.ReturnAirDamper",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 120,
+        "path": "AHU-1/ReturnAirDamper"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "AHU1_CoolValve",
+      "name": "AHU-1.CoolingValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 122,
+        "path": "AHU-1/CoolingValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "AHU1_HeatValve",
+      "name": "AHU-1.HeatingValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 124,
+        "path": "AHU-1/HeatingValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "AHU1_SupplyCFM",
+      "name": "AHU-1.SupplyAirflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 126,
+        "path": "AHU-1/SupplyAirflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "AHU1_OutdoorCFM",
+      "name": "AHU-1.OutsideAirflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 128,
+        "path": "AHU-1/OutsideAirflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "AHU1_CoolingTons",
+      "name": "AHU-1.CoolingCoilLoad",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 130,
+        "path": "AHU-1/CoolingCoilLoad"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "tons",
+      "decimals": 2
+    },
+    {
+      "id": "AHU1_HeatingMBH",
+      "name": "AHU-1.HeatingCoilLoad",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 132,
+        "path": "AHU-1/HeatingCoilLoad"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "MBH",
+      "decimals": 1
+    },
+    {
+      "id": "AHU1_ModeText",
+      "name": "AHU-1.ModeText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 134,
+        "length": 16,
+        "path": "AHU-1/ModeText"
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "AHU2_Mode",
+      "name": "AHU-2.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 150,
+        "path": "AHU-2/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Off, 1 Occupied, 2 Night cycle, 3 Warmup, 4 Cooldown, 5 Shutdown (safety or fault)"
+    },
+    {
+      "id": "AHU2_FanState",
+      "name": "AHU-2.SupplyFan.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 151,
+        "path": "AHU-2/SupplyFan/State"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Off, 1 Starting, 2 Running (proven), 3 Failed"
+    },
+    {
+      "id": "AHU2_SAT",
+      "name": "AHU-2.SupplyAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 152,
+        "path": "AHU-2/SupplyAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "AHU2_RAT",
+      "name": "AHU-2.ReturnAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 154,
+        "path": "AHU-2/ReturnAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "AHU2_MAT",
+      "name": "AHU-2.MixedAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 156,
+        "path": "AHU-2/MixedAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "AHU2_SATSPActive",
+      "name": "AHU-2.SupplyAirTempSetpointActive",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 158,
+        "path": "AHU-2/SupplyAirTempSetpointActive"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "AHU2_FanSpeed",
+      "name": "AHU-2.SupplyFan.Speed",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 160,
+        "path": "AHU-2/SupplyFan/Speed"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1,
+      "range": {
+        "min": 0,
+        "max": 100
+      }
+    },
+    {
+      "id": "AHU2_FanKW",
+      "name": "AHU-2.SupplyFan.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 162,
+        "path": "AHU-2/SupplyFan/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "AHU2_DuctStatic",
+      "name": "AHU-2.DuctStaticPressure",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 164,
+        "path": "AHU-2/DuctStaticPressure"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "inWC",
+      "decimals": 3
+    },
+    {
+      "id": "AHU2_FilterDP",
+      "name": "AHU-2.FilterDifferentialPressure",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 166,
+        "path": "AHU-2/FilterDifferentialPressure"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "inWC",
+      "decimals": 3,
+      "range": {
+        "min": 0,
+        "max": 2
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1,
+          "deadband": 0.05,
+          "delayS": 300,
+          "severity": 400,
+          "code": "132",
+          "text": "AHU-2 filter dirty: differential pressure above 1.0 inWC"
+        }
+      ]
+    },
+    {
+      "id": "AHU2_OADamper",
+      "name": "AHU-2.OutsideAirDamper",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 168,
+        "path": "AHU-2/OutsideAirDamper"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "AHU2_RADamper",
+      "name": "AHU-2.ReturnAirDamper",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 170,
+        "path": "AHU-2/ReturnAirDamper"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "AHU2_CoolValve",
+      "name": "AHU-2.CoolingValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 172,
+        "path": "AHU-2/CoolingValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "AHU2_HeatValve",
+      "name": "AHU-2.HeatingValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 174,
+        "path": "AHU-2/HeatingValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "AHU2_SupplyCFM",
+      "name": "AHU-2.SupplyAirflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 176,
+        "path": "AHU-2/SupplyAirflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "AHU2_OutdoorCFM",
+      "name": "AHU-2.OutsideAirflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 178,
+        "path": "AHU-2/OutsideAirflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "AHU2_CoolingTons",
+      "name": "AHU-2.CoolingCoilLoad",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 180,
+        "path": "AHU-2/CoolingCoilLoad"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "tons",
+      "decimals": 2
+    },
+    {
+      "id": "AHU2_HeatingMBH",
+      "name": "AHU-2.HeatingCoilLoad",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 182,
+        "path": "AHU-2/HeatingCoilLoad"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "MBH",
+      "decimals": 1
+    },
+    {
+      "id": "AHU2_ModeText",
+      "name": "AHU-2.ModeText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 184,
+        "length": 16,
+        "path": "AHU-2/ModeText"
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 16
+    },
+    {
+      "id": "Z101_Temp",
+      "name": "Zones.Z101-OfficeNorth.SpaceTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 200,
+        "path": "Zones/Z101-OfficeNorth/SpaceTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "range": {
+        "min": 40,
+        "max": 100
+      }
+    },
+    {
+      "id": "Z101_HeatSP",
+      "name": "Zones.Z101-OfficeNorth.EffectiveHeatingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 202,
+        "path": "Zones/Z101-OfficeNorth/EffectiveHeatingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z101_CoolSP",
+      "name": "Zones.Z101-OfficeNorth.EffectiveCoolingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 204,
+        "path": "Zones/Z101-OfficeNorth/EffectiveCoolingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z101_CFM",
+      "name": "Zones.Z101-OfficeNorth.Airflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 206,
+        "path": "Zones/Z101-OfficeNorth/Airflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z101_CFMSP",
+      "name": "Zones.Z101-OfficeNorth.AirflowSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 208,
+        "path": "Zones/Z101-OfficeNorth/AirflowSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z101_Damper",
+      "name": "Zones.Z101-OfficeNorth.DamperPosition",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 210,
+        "path": "Zones/Z101-OfficeNorth/DamperPosition"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z101_Reheat",
+      "name": "Zones.Z101-OfficeNorth.ReheatValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 212,
+        "path": "Zones/Z101-OfficeNorth/ReheatValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z101_DAT",
+      "name": "Zones.Z101-OfficeNorth.DischargeAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 214,
+        "path": "Zones/Z101-OfficeNorth/DischargeAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z101_CO2",
+      "name": "Zones.Z101-OfficeNorth.CO2",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 216,
+        "path": "Zones/Z101-OfficeNorth/CO2"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "ppm",
+      "decimals": 0,
+      "range": {
+        "min": 300,
+        "max": 5000
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1200,
+          "deadband": 50,
+          "delayS": 600,
+          "severity": 300,
+          "code": "1301",
+          "text": "Z101 Office North CO2 above 1200 ppm"
+        }
+      ]
+    },
+    {
+      "id": "Z101_People",
+      "name": "Zones.Z101-OfficeNorth.PeopleCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 218,
+        "path": "Zones/Z101-OfficeNorth/PeopleCount"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "Z101_Mode",
+      "name": "Zones.Z101-OfficeNorth.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 219,
+        "path": "Zones/Z101-OfficeNorth/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating"
+    },
+    {
+      "id": "Z102_Temp",
+      "name": "Zones.Z102-OfficeSouth.SpaceTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 220,
+        "path": "Zones/Z102-OfficeSouth/SpaceTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "range": {
+        "min": 40,
+        "max": 100
+      }
+    },
+    {
+      "id": "Z102_HeatSP",
+      "name": "Zones.Z102-OfficeSouth.EffectiveHeatingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 222,
+        "path": "Zones/Z102-OfficeSouth/EffectiveHeatingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z102_CoolSP",
+      "name": "Zones.Z102-OfficeSouth.EffectiveCoolingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 224,
+        "path": "Zones/Z102-OfficeSouth/EffectiveCoolingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z102_CFM",
+      "name": "Zones.Z102-OfficeSouth.Airflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 226,
+        "path": "Zones/Z102-OfficeSouth/Airflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z102_CFMSP",
+      "name": "Zones.Z102-OfficeSouth.AirflowSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 228,
+        "path": "Zones/Z102-OfficeSouth/AirflowSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z102_Damper",
+      "name": "Zones.Z102-OfficeSouth.DamperPosition",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 230,
+        "path": "Zones/Z102-OfficeSouth/DamperPosition"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z102_Reheat",
+      "name": "Zones.Z102-OfficeSouth.ReheatValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 232,
+        "path": "Zones/Z102-OfficeSouth/ReheatValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z102_DAT",
+      "name": "Zones.Z102-OfficeSouth.DischargeAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 234,
+        "path": "Zones/Z102-OfficeSouth/DischargeAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z102_CO2",
+      "name": "Zones.Z102-OfficeSouth.CO2",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 236,
+        "path": "Zones/Z102-OfficeSouth/CO2"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "ppm",
+      "decimals": 0,
+      "range": {
+        "min": 300,
+        "max": 5000
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1200,
+          "deadband": 50,
+          "delayS": 600,
+          "severity": 300,
+          "code": "1302",
+          "text": "Z102 Office South CO2 above 1200 ppm"
+        }
+      ]
+    },
+    {
+      "id": "Z102_People",
+      "name": "Zones.Z102-OfficeSouth.PeopleCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 238,
+        "path": "Zones/Z102-OfficeSouth/PeopleCount"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "Z102_Mode",
+      "name": "Zones.Z102-OfficeSouth.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 239,
+        "path": "Zones/Z102-OfficeSouth/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating"
+    },
+    {
+      "id": "Z103_Temp",
+      "name": "Zones.Z103-OfficeCore.SpaceTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 240,
+        "path": "Zones/Z103-OfficeCore/SpaceTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "range": {
+        "min": 40,
+        "max": 100
+      }
+    },
+    {
+      "id": "Z103_HeatSP",
+      "name": "Zones.Z103-OfficeCore.EffectiveHeatingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 242,
+        "path": "Zones/Z103-OfficeCore/EffectiveHeatingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z103_CoolSP",
+      "name": "Zones.Z103-OfficeCore.EffectiveCoolingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 244,
+        "path": "Zones/Z103-OfficeCore/EffectiveCoolingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z103_CFM",
+      "name": "Zones.Z103-OfficeCore.Airflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 246,
+        "path": "Zones/Z103-OfficeCore/Airflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z103_CFMSP",
+      "name": "Zones.Z103-OfficeCore.AirflowSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 248,
+        "path": "Zones/Z103-OfficeCore/AirflowSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z103_Damper",
+      "name": "Zones.Z103-OfficeCore.DamperPosition",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 250,
+        "path": "Zones/Z103-OfficeCore/DamperPosition"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z103_Reheat",
+      "name": "Zones.Z103-OfficeCore.ReheatValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 252,
+        "path": "Zones/Z103-OfficeCore/ReheatValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z103_DAT",
+      "name": "Zones.Z103-OfficeCore.DischargeAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 254,
+        "path": "Zones/Z103-OfficeCore/DischargeAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z103_CO2",
+      "name": "Zones.Z103-OfficeCore.CO2",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 256,
+        "path": "Zones/Z103-OfficeCore/CO2"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "ppm",
+      "decimals": 0,
+      "range": {
+        "min": 300,
+        "max": 5000
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1200,
+          "deadband": 50,
+          "delayS": 600,
+          "severity": 300,
+          "code": "1303",
+          "text": "Z103 Office Core CO2 above 1200 ppm"
+        }
+      ]
+    },
+    {
+      "id": "Z103_People",
+      "name": "Zones.Z103-OfficeCore.PeopleCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 258,
+        "path": "Zones/Z103-OfficeCore/PeopleCount"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "Z103_Mode",
+      "name": "Zones.Z103-OfficeCore.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 259,
+        "path": "Zones/Z103-OfficeCore/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating"
+    },
+    {
+      "id": "Z104_Temp",
+      "name": "Zones.Z104-Conference.SpaceTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 260,
+        "path": "Zones/Z104-Conference/SpaceTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "range": {
+        "min": 40,
+        "max": 100
+      }
+    },
+    {
+      "id": "Z104_HeatSP",
+      "name": "Zones.Z104-Conference.EffectiveHeatingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 262,
+        "path": "Zones/Z104-Conference/EffectiveHeatingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z104_CoolSP",
+      "name": "Zones.Z104-Conference.EffectiveCoolingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 264,
+        "path": "Zones/Z104-Conference/EffectiveCoolingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z104_CFM",
+      "name": "Zones.Z104-Conference.Airflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 266,
+        "path": "Zones/Z104-Conference/Airflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z104_CFMSP",
+      "name": "Zones.Z104-Conference.AirflowSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 268,
+        "path": "Zones/Z104-Conference/AirflowSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z104_Damper",
+      "name": "Zones.Z104-Conference.DamperPosition",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 270,
+        "path": "Zones/Z104-Conference/DamperPosition"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z104_Reheat",
+      "name": "Zones.Z104-Conference.ReheatValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 272,
+        "path": "Zones/Z104-Conference/ReheatValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z104_DAT",
+      "name": "Zones.Z104-Conference.DischargeAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 274,
+        "path": "Zones/Z104-Conference/DischargeAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z104_CO2",
+      "name": "Zones.Z104-Conference.CO2",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 276,
+        "path": "Zones/Z104-Conference/CO2"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "ppm",
+      "decimals": 0,
+      "range": {
+        "min": 300,
+        "max": 5000
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1200,
+          "deadband": 50,
+          "delayS": 600,
+          "severity": 300,
+          "code": "1304",
+          "text": "Z104 Conference CO2 above 1200 ppm"
+        }
+      ]
+    },
+    {
+      "id": "Z104_People",
+      "name": "Zones.Z104-Conference.PeopleCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 278,
+        "path": "Zones/Z104-Conference/PeopleCount"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "Z104_Mode",
+      "name": "Zones.Z104-Conference.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 279,
+        "path": "Zones/Z104-Conference/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating"
+    },
+    {
+      "id": "Z201_Temp",
+      "name": "Zones.Z201-AssemblyEast.SpaceTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 280,
+        "path": "Zones/Z201-AssemblyEast/SpaceTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "range": {
+        "min": 40,
+        "max": 100
+      }
+    },
+    {
+      "id": "Z201_HeatSP",
+      "name": "Zones.Z201-AssemblyEast.EffectiveHeatingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 282,
+        "path": "Zones/Z201-AssemblyEast/EffectiveHeatingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z201_CoolSP",
+      "name": "Zones.Z201-AssemblyEast.EffectiveCoolingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 284,
+        "path": "Zones/Z201-AssemblyEast/EffectiveCoolingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z201_CFM",
+      "name": "Zones.Z201-AssemblyEast.Airflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 286,
+        "path": "Zones/Z201-AssemblyEast/Airflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z201_CFMSP",
+      "name": "Zones.Z201-AssemblyEast.AirflowSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 288,
+        "path": "Zones/Z201-AssemblyEast/AirflowSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z201_Damper",
+      "name": "Zones.Z201-AssemblyEast.DamperPosition",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 290,
+        "path": "Zones/Z201-AssemblyEast/DamperPosition"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z201_Reheat",
+      "name": "Zones.Z201-AssemblyEast.ReheatValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 292,
+        "path": "Zones/Z201-AssemblyEast/ReheatValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z201_DAT",
+      "name": "Zones.Z201-AssemblyEast.DischargeAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 294,
+        "path": "Zones/Z201-AssemblyEast/DischargeAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z201_CO2",
+      "name": "Zones.Z201-AssemblyEast.CO2",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 296,
+        "path": "Zones/Z201-AssemblyEast/CO2"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "ppm",
+      "decimals": 0,
+      "range": {
+        "min": 300,
+        "max": 5000
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1200,
+          "deadband": 50,
+          "delayS": 600,
+          "severity": 300,
+          "code": "1305",
+          "text": "Z201 Assembly East CO2 above 1200 ppm"
+        }
+      ]
+    },
+    {
+      "id": "Z201_People",
+      "name": "Zones.Z201-AssemblyEast.PeopleCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 298,
+        "path": "Zones/Z201-AssemblyEast/PeopleCount"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "Z201_Mode",
+      "name": "Zones.Z201-AssemblyEast.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 299,
+        "path": "Zones/Z201-AssemblyEast/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating"
+    },
+    {
+      "id": "Z202_Temp",
+      "name": "Zones.Z202-AssemblyWest.SpaceTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 300,
+        "path": "Zones/Z202-AssemblyWest/SpaceTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "range": {
+        "min": 40,
+        "max": 100
+      }
+    },
+    {
+      "id": "Z202_HeatSP",
+      "name": "Zones.Z202-AssemblyWest.EffectiveHeatingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 302,
+        "path": "Zones/Z202-AssemblyWest/EffectiveHeatingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z202_CoolSP",
+      "name": "Zones.Z202-AssemblyWest.EffectiveCoolingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 304,
+        "path": "Zones/Z202-AssemblyWest/EffectiveCoolingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z202_CFM",
+      "name": "Zones.Z202-AssemblyWest.Airflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 306,
+        "path": "Zones/Z202-AssemblyWest/Airflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z202_CFMSP",
+      "name": "Zones.Z202-AssemblyWest.AirflowSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 308,
+        "path": "Zones/Z202-AssemblyWest/AirflowSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z202_Damper",
+      "name": "Zones.Z202-AssemblyWest.DamperPosition",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 310,
+        "path": "Zones/Z202-AssemblyWest/DamperPosition"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z202_Reheat",
+      "name": "Zones.Z202-AssemblyWest.ReheatValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 312,
+        "path": "Zones/Z202-AssemblyWest/ReheatValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z202_DAT",
+      "name": "Zones.Z202-AssemblyWest.DischargeAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 314,
+        "path": "Zones/Z202-AssemblyWest/DischargeAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z202_CO2",
+      "name": "Zones.Z202-AssemblyWest.CO2",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 316,
+        "path": "Zones/Z202-AssemblyWest/CO2"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "ppm",
+      "decimals": 0,
+      "range": {
+        "min": 300,
+        "max": 5000
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1200,
+          "deadband": 50,
+          "delayS": 600,
+          "severity": 300,
+          "code": "1306",
+          "text": "Z202 Assembly West CO2 above 1200 ppm"
+        }
+      ]
+    },
+    {
+      "id": "Z202_People",
+      "name": "Zones.Z202-AssemblyWest.PeopleCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 318,
+        "path": "Zones/Z202-AssemblyWest/PeopleCount"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "Z202_Mode",
+      "name": "Zones.Z202-AssemblyWest.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 319,
+        "path": "Zones/Z202-AssemblyWest/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating"
+    },
+    {
+      "id": "Z203_Temp",
+      "name": "Zones.Z203-QALab.SpaceTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 320,
+        "path": "Zones/Z203-QALab/SpaceTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "range": {
+        "min": 40,
+        "max": 100
+      }
+    },
+    {
+      "id": "Z203_HeatSP",
+      "name": "Zones.Z203-QALab.EffectiveHeatingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 322,
+        "path": "Zones/Z203-QALab/EffectiveHeatingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z203_CoolSP",
+      "name": "Zones.Z203-QALab.EffectiveCoolingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 324,
+        "path": "Zones/Z203-QALab/EffectiveCoolingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z203_CFM",
+      "name": "Zones.Z203-QALab.Airflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 326,
+        "path": "Zones/Z203-QALab/Airflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z203_CFMSP",
+      "name": "Zones.Z203-QALab.AirflowSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 328,
+        "path": "Zones/Z203-QALab/AirflowSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z203_Damper",
+      "name": "Zones.Z203-QALab.DamperPosition",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 330,
+        "path": "Zones/Z203-QALab/DamperPosition"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z203_Reheat",
+      "name": "Zones.Z203-QALab.ReheatValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 332,
+        "path": "Zones/Z203-QALab/ReheatValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z203_DAT",
+      "name": "Zones.Z203-QALab.DischargeAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 334,
+        "path": "Zones/Z203-QALab/DischargeAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z203_CO2",
+      "name": "Zones.Z203-QALab.CO2",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 336,
+        "path": "Zones/Z203-QALab/CO2"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "ppm",
+      "decimals": 0,
+      "range": {
+        "min": 300,
+        "max": 5000
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1200,
+          "deadband": 50,
+          "delayS": 600,
+          "severity": 300,
+          "code": "1307",
+          "text": "Z203 QA Lab CO2 above 1200 ppm"
+        }
+      ]
+    },
+    {
+      "id": "Z203_People",
+      "name": "Zones.Z203-QALab.PeopleCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 338,
+        "path": "Zones/Z203-QALab/PeopleCount"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "Z203_Mode",
+      "name": "Zones.Z203-QALab.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 339,
+        "path": "Zones/Z203-QALab/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating"
+    },
+    {
+      "id": "Z204_Temp",
+      "name": "Zones.Z204-BreakRoom.SpaceTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 340,
+        "path": "Zones/Z204-BreakRoom/SpaceTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "range": {
+        "min": 40,
+        "max": 100
+      }
+    },
+    {
+      "id": "Z204_HeatSP",
+      "name": "Zones.Z204-BreakRoom.EffectiveHeatingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 342,
+        "path": "Zones/Z204-BreakRoom/EffectiveHeatingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z204_CoolSP",
+      "name": "Zones.Z204-BreakRoom.EffectiveCoolingSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 344,
+        "path": "Zones/Z204-BreakRoom/EffectiveCoolingSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z204_CFM",
+      "name": "Zones.Z204-BreakRoom.Airflow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 346,
+        "path": "Zones/Z204-BreakRoom/Airflow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z204_CFMSP",
+      "name": "Zones.Z204-BreakRoom.AirflowSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 348,
+        "path": "Zones/Z204-BreakRoom/AirflowSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfm",
+      "decimals": 0
+    },
+    {
+      "id": "Z204_Damper",
+      "name": "Zones.Z204-BreakRoom.DamperPosition",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 350,
+        "path": "Zones/Z204-BreakRoom/DamperPosition"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z204_Reheat",
+      "name": "Zones.Z204-BreakRoom.ReheatValve",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 352,
+        "path": "Zones/Z204-BreakRoom/ReheatValve"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "Z204_DAT",
+      "name": "Zones.Z204-BreakRoom.DischargeAirTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 354,
+        "path": "Zones/Z204-BreakRoom/DischargeAirTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "Z204_CO2",
+      "name": "Zones.Z204-BreakRoom.CO2",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 356,
+        "path": "Zones/Z204-BreakRoom/CO2"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "ppm",
+      "decimals": 0,
+      "range": {
+        "min": 300,
+        "max": 5000
+      },
+      "alarms": [
+        {
+          "type": "hi",
+          "limit": 1200,
+          "deadband": 50,
+          "delayS": 600,
+          "severity": 300,
+          "code": "1308",
+          "text": "Z204 Break Room CO2 above 1200 ppm"
+        }
+      ]
+    },
+    {
+      "id": "Z204_People",
+      "name": "Zones.Z204-BreakRoom.PeopleCount",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 358,
+        "path": "Zones/Z204-BreakRoom/PeopleCount"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      }
+    },
+    {
+      "id": "Z204_Mode",
+      "name": "Zones.Z204-BreakRoom.Mode",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 359,
+        "path": "Zones/Z204-BreakRoom/Mode"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 No air (AHU off), 1 Deadband, 2 Cooling, 3 Heating"
+    },
+    {
+      "id": "CH1_State",
+      "name": "CentralPlant.Chiller-1.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 400,
+        "path": "CentralPlant/Chiller-1/State"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Off, 1 Starting, 2 Running, 3 Tripped, 4 Locked out (outside air below the chiller lockout)"
+    },
+    {
+      "id": "BLR1_State",
+      "name": "CentralPlant.Boiler-1.State",
+      "dataType": "uint16",
+      "address": {
+        "table": "input",
+        "address": 401,
+        "path": "CentralPlant/Boiler-1/State"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "description": "0 Off, 1 Purge, 2 Firing, 3 Lockout, 4 Locked out (outside air above the boiler lockout)"
+    },
+    {
+      "id": "CH1_CHWS",
+      "name": "CentralPlant.Chiller-1.ChilledWaterSupplyTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 402,
+        "path": "CentralPlant/Chiller-1/ChilledWaterSupplyTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "CH1_CHWR",
+      "name": "CentralPlant.Chiller-1.ChilledWaterReturnTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 404,
+        "path": "CentralPlant/Chiller-1/ChilledWaterReturnTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "CH1_Tons",
+      "name": "CentralPlant.Chiller-1.Load",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 406,
+        "path": "CentralPlant/Chiller-1/Load"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "tons",
+      "decimals": 1
+    },
+    {
+      "id": "CH1_LoadPct",
+      "name": "CentralPlant.Chiller-1.LoadPercent",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 408,
+        "path": "CentralPlant/Chiller-1/LoadPercent"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "CH1_KW",
+      "name": "CentralPlant.Chiller-1.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 410,
+        "path": "CentralPlant/Chiller-1/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 1
+    },
+    {
+      "id": "CH1_KWPerTon",
+      "name": "CentralPlant.Chiller-1.Efficiency",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 412,
+        "path": "CentralPlant/Chiller-1/Efficiency"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW/ton",
+      "decimals": 3
+    },
+    {
+      "id": "CHW_GPM",
+      "name": "CentralPlant.ChilledWater.Flow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 414,
+        "path": "CentralPlant/ChilledWater/Flow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "gpm",
+      "decimals": 0
+    },
+    {
+      "id": "CHWP1_Speed",
+      "name": "CentralPlant.Pumps.CHWP-1.Speed",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 416,
+        "path": "CentralPlant/Pumps/CHWP-1/Speed"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "CHWP1_KW",
+      "name": "CentralPlant.Pumps.CHWP-1.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 418,
+        "path": "CentralPlant/Pumps/CHWP-1/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "CT1_CWS",
+      "name": "CentralPlant.CoolingTower-1.CondenserWaterSupplyTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 420,
+        "path": "CentralPlant/CoolingTower-1/CondenserWaterSupplyTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "range": {
+        "min": 40,
+        "max": 110
+      }
+    },
+    {
+      "id": "CT1_CWR",
+      "name": "CentralPlant.CoolingTower-1.CondenserWaterReturnTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 422,
+        "path": "CentralPlant/CoolingTower-1/CondenserWaterReturnTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "CT1_FanSpeed",
+      "name": "CentralPlant.CoolingTower-1.FanSpeed",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 424,
+        "path": "CentralPlant/CoolingTower-1/FanSpeed"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "CT1_FanKW",
+      "name": "CentralPlant.CoolingTower-1.FanPower",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 426,
+        "path": "CentralPlant/CoolingTower-1/FanPower"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "CWP1_KW",
+      "name": "CentralPlant.Pumps.CWP-1.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 428,
+        "path": "CentralPlant/Pumps/CWP-1/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "BLR1_HWS",
+      "name": "CentralPlant.Boiler-1.HotWaterSupplyTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 430,
+        "path": "CentralPlant/Boiler-1/HotWaterSupplyTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "BLR1_HWR",
+      "name": "CentralPlant.Boiler-1.HotWaterReturnTemp",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 432,
+        "path": "CentralPlant/Boiler-1/HotWaterReturnTemp"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2
+    },
+    {
+      "id": "BLR1_HWSSP",
+      "name": "CentralPlant.Boiler-1.HotWaterSupplySetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 434,
+        "path": "CentralPlant/Boiler-1/HotWaterSupplySetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "description": "Outside-air reset: SP_HWSMax at 0 °F outside, 140 °F at 60 °F"
+    },
+    {
+      "id": "BLR1_FiringRate",
+      "name": "CentralPlant.Boiler-1.FiringRate",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 436,
+        "path": "CentralPlant/Boiler-1/FiringRate"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 1
+    },
+    {
+      "id": "BLR1_GasCFH",
+      "name": "CentralPlant.Boiler-1.GasFlow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 438,
+        "path": "CentralPlant/Boiler-1/GasFlow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfh",
+      "decimals": 0
+    },
+    {
+      "id": "HW_GPM",
+      "name": "CentralPlant.HotWater.Flow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 440,
+        "path": "CentralPlant/HotWater/Flow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "gpm",
+      "decimals": 0
+    },
+    {
+      "id": "HWP1_KW",
+      "name": "CentralPlant.Pumps.HWP-1.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 442,
+        "path": "CentralPlant/Pumps/HWP-1/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "BLR1_LoadMBH",
+      "name": "CentralPlant.Boiler-1.Load",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 444,
+        "path": "CentralPlant/Boiler-1/Load"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "MBH",
+      "decimals": 1
+    },
+    {
+      "id": "CT1_MakeupGPM",
+      "name": "CentralPlant.CoolingTower-1.MakeupWaterFlow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 446,
+        "path": "CentralPlant/CoolingTower-1/MakeupWaterFlow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "gpm",
+      "decimals": 2
+    },
+    {
+      "id": "CH1_StateText",
+      "name": "CentralPlant.Chiller-1.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 448,
+        "length": 12,
+        "path": "CentralPlant/Chiller-1/StateText"
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "BLR1_StateText",
+      "name": "CentralPlant.Boiler-1.StateText",
+      "dataType": "string",
+      "address": {
+        "table": "input",
+        "address": 454,
+        "length": 12,
+        "path": "CentralPlant/Boiler-1/StateText"
+      },
+      "generator": {
+        "type": "manual",
+        "value": ""
+      },
+      "maxLength": 12
+    },
+    {
+      "id": "LT101_Level",
+      "name": "Lighting.LT101-OfficeNorth.Level",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 500,
+        "path": "Lighting/LT101-OfficeNorth/Level"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 0
+    },
+    {
+      "id": "LT101_KW",
+      "name": "Lighting.LT101-OfficeNorth.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 502,
+        "path": "Lighting/LT101-OfficeNorth/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "LT102_Level",
+      "name": "Lighting.LT102-OfficeSouth.Level",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 504,
+        "path": "Lighting/LT102-OfficeSouth/Level"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 0
+    },
+    {
+      "id": "LT102_KW",
+      "name": "Lighting.LT102-OfficeSouth.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 506,
+        "path": "Lighting/LT102-OfficeSouth/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "LT103_Level",
+      "name": "Lighting.LT103-OfficeCore.Level",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 508,
+        "path": "Lighting/LT103-OfficeCore/Level"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 0
+    },
+    {
+      "id": "LT103_KW",
+      "name": "Lighting.LT103-OfficeCore.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 510,
+        "path": "Lighting/LT103-OfficeCore/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "LT104_Level",
+      "name": "Lighting.LT104-Conference.Level",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 512,
+        "path": "Lighting/LT104-Conference/Level"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 0
+    },
+    {
+      "id": "LT104_KW",
+      "name": "Lighting.LT104-Conference.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 514,
+        "path": "Lighting/LT104-Conference/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "LT201_Level",
+      "name": "Lighting.LT201-AssemblyEast.Level",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 516,
+        "path": "Lighting/LT201-AssemblyEast/Level"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 0
+    },
+    {
+      "id": "LT201_KW",
+      "name": "Lighting.LT201-AssemblyEast.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 518,
+        "path": "Lighting/LT201-AssemblyEast/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "LT202_Level",
+      "name": "Lighting.LT202-AssemblyWest.Level",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 520,
+        "path": "Lighting/LT202-AssemblyWest/Level"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 0
+    },
+    {
+      "id": "LT202_KW",
+      "name": "Lighting.LT202-AssemblyWest.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 522,
+        "path": "Lighting/LT202-AssemblyWest/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "LT203_Level",
+      "name": "Lighting.LT203-QALab.Level",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 524,
+        "path": "Lighting/LT203-QALab/Level"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 0
+    },
+    {
+      "id": "LT203_KW",
+      "name": "Lighting.LT203-QALab.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 526,
+        "path": "Lighting/LT203-QALab/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "LT204_Level",
+      "name": "Lighting.LT204-BreakRoom.Level",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 528,
+        "path": "Lighting/LT204-BreakRoom/Level"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 0
+    },
+    {
+      "id": "LT204_KW",
+      "name": "Lighting.LT204-BreakRoom.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 530,
+        "path": "Lighting/LT204-BreakRoom/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "LTEXT_Level",
+      "name": "Lighting.LTEXT-Exteriorandparking.Level",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 532,
+        "path": "Lighting/LTEXT-Exteriorandparking/Level"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "%",
+      "decimals": 0
+    },
+    {
+      "id": "LTEXT_KW",
+      "name": "Lighting.LTEXT-Exteriorandparking.Power",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 534,
+        "path": "Lighting/LTEXT-Exteriorandparking/Power"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 2
+    },
+    {
+      "id": "EM_KW",
+      "name": "Metering.Electric.Main.Demand",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 600,
+        "path": "Metering/Electric/Main/Demand"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 1
+    },
+    {
+      "id": "EM_KWh",
+      "name": "Metering.Electric.Main.Energy",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 602,
+        "path": "Metering/Electric/Main/Energy"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kWh",
+      "description": "Main meter energy register (rolls over at 2^32)"
+    },
+    {
+      "id": "EM_DemandKW",
+      "name": "Metering.Electric.Main.IntervalDemand",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 604,
+        "path": "Metering/Electric/Main/IntervalDemand"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 1,
+      "description": "Average of the last completed 15-minute interval"
+    },
+    {
+      "id": "EM_PeakKW",
+      "name": "Metering.Electric.Main.PeakDemandToday",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 606,
+        "path": "Metering/Electric/Main/PeakDemandToday"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 1
+    },
+    {
+      "id": "EM_PF",
+      "name": "Metering.Electric.Main.PowerFactor",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 608,
+        "path": "Metering/Electric/Main/PowerFactor"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "",
+      "decimals": 3
+    },
+    {
+      "id": "EM_VoltsLL",
+      "name": "Metering.Electric.Main.VoltageLL",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 610,
+        "path": "Metering/Electric/Main/VoltageLL"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "V",
+      "decimals": 1
+    },
+    {
+      "id": "EM_Amps",
+      "name": "Metering.Electric.Main.Current",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 612,
+        "path": "Metering/Electric/Main/Current"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "A",
+      "decimals": 1
+    },
+    {
+      "id": "EM_HVACKW",
+      "name": "Metering.Electric.HVAC.Demand",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 614,
+        "path": "Metering/Electric/HVAC/Demand"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 1
+    },
+    {
+      "id": "EM_LightingKW",
+      "name": "Metering.Electric.Lighting.Demand",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 616,
+        "path": "Metering/Electric/Lighting/Demand"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 1
+    },
+    {
+      "id": "EM_PlugKW",
+      "name": "Metering.Electric.PlugAndProcess.Demand",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 618,
+        "path": "Metering/Electric/PlugAndProcess/Demand"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kW",
+      "decimals": 1
+    },
+    {
+      "id": "EM_KWhToday",
+      "name": "Metering.Electric.Main.EnergyToday",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 620,
+        "path": "Metering/Electric/Main/EnergyToday"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "kWh",
+      "decimals": 1
+    },
+    {
+      "id": "WM_DomGPM",
+      "name": "Metering.Water.Domestic.Flow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 622,
+        "path": "Metering/Water/Domestic/Flow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "gpm",
+      "decimals": 2
+    },
+    {
+      "id": "WM_DomTotalGal",
+      "name": "Metering.Water.Domestic.Total",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 624,
+        "path": "Metering/Water/Domestic/Total"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "gal"
+    },
+    {
+      "id": "WM_CTTotalGal",
+      "name": "Metering.Water.CoolingTowerMakeup.Total",
+      "dataType": "uint32",
+      "address": {
+        "table": "input",
+        "address": 626,
+        "path": "Metering/Water/CoolingTowerMakeup/Total"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "gal"
+    },
+    {
+      "id": "WM_GalToday",
+      "name": "Metering.Water.TotalToday",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 628,
+        "path": "Metering/Water/TotalToday"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "gal",
+      "decimals": 0
+    },
+    {
+      "id": "GM_CFH",
+      "name": "Metering.Gas.Main.Flow",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 630,
+        "path": "Metering/Gas/Main/Flow"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "cfh",
+      "decimals": 0
+    },
+    {
+      "id": "GM_Therms",
+      "name": "Metering.Gas.Main.Total",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 632,
+        "path": "Metering/Gas/Main/Total"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "therm",
+      "decimals": 1
+    },
+    {
+      "id": "GM_ThermsToday",
+      "name": "Metering.Gas.Main.TotalToday",
+      "dataType": "float32",
+      "address": {
+        "table": "input",
+        "address": 634,
+        "path": "Metering/Gas/Main/TotalToday"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 0
+      },
+      "unit": "therm",
+      "decimals": 1
+    },
+    {
+      "id": "BLD_Occupied",
+      "name": "Building.Occupied",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 0,
+        "path": "Building/Occupied"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "description": "The schedule (or a held Occupied state) says occupied"
+    },
+    {
+      "id": "BLD_AlarmActive",
+      "name": "Building.AlarmActive",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 1,
+        "path": "Building/AlarmActive"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "BLD_FireAlarm",
+      "name": "Building.FireAlarm",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 2,
+        "path": "Building/FireAlarm"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "description": "Fire alarm panel input: air handlers shut down"
+    },
+    {
+      "id": "AHU1_FanStatus",
+      "name": "AHU-1.SupplyFan.Status",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 3,
+        "path": "AHU-1/SupplyFan/Status"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "description": "Supply fan proven (current switch)"
+    },
+    {
+      "id": "AHU2_FanStatus",
+      "name": "AHU-2.SupplyFan.Status",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 4,
+        "path": "AHU-2/SupplyFan/Status"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "AHU1_Economizer",
+      "name": "AHU-1.EconomizerActive",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 5,
+        "path": "AHU-1/EconomizerActive"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "AHU2_Economizer",
+      "name": "AHU-2.EconomizerActive",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 6,
+        "path": "AHU-2/EconomizerActive"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "AHU1_FilterDirty",
+      "name": "AHU-1.FilterDirty",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 7,
+        "path": "AHU-1/FilterDirty"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "description": "Filter dP at or above settings.filterAlarmInWC"
+    },
+    {
+      "id": "AHU2_FilterDirty",
+      "name": "AHU-2.FilterDirty",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 8,
+        "path": "AHU-2/FilterDirty"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "AHU1_FreezeStat",
+      "name": "AHU-1.FreezeStat",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 9,
+        "path": "AHU-1/FreezeStat"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "description": "Low-limit (freeze) thermostat tripped: unit shut down until reset"
+    },
+    {
+      "id": "AHU2_FreezeStat",
+      "name": "AHU-2.FreezeStat",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 10,
+        "path": "AHU-2/FreezeStat"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "CH1_Running",
+      "name": "CentralPlant.Chiller-1.Running",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 11,
+        "path": "CentralPlant/Chiller-1/Running"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "CHWP1_Running",
+      "name": "CentralPlant.Pumps.CHWP-1.Running",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 12,
+        "path": "CentralPlant/Pumps/CHWP-1/Running"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "CWP1_Running",
+      "name": "CentralPlant.Pumps.CWP-1.Running",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 13,
+        "path": "CentralPlant/Pumps/CWP-1/Running"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "CT1_FanRunning",
+      "name": "CentralPlant.CoolingTower-1.FanRunning",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 14,
+        "path": "CentralPlant/CoolingTower-1/FanRunning"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "BLR1_Firing",
+      "name": "CentralPlant.Boiler-1.Firing",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 15,
+        "path": "CentralPlant/Boiler-1/Firing"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "HWP1_Running",
+      "name": "CentralPlant.Pumps.HWP-1.Running",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 16,
+        "path": "CentralPlant/Pumps/HWP-1/Running"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "Z101_Occupied",
+      "name": "Zones.Z101-OfficeNorth.OccupancySensor",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 20,
+        "path": "Zones/Z101-OfficeNorth/OccupancySensor"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "Z102_Occupied",
+      "name": "Zones.Z102-OfficeSouth.OccupancySensor",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 21,
+        "path": "Zones/Z102-OfficeSouth/OccupancySensor"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "Z103_Occupied",
+      "name": "Zones.Z103-OfficeCore.OccupancySensor",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 22,
+        "path": "Zones/Z103-OfficeCore/OccupancySensor"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "Z104_Occupied",
+      "name": "Zones.Z104-Conference.OccupancySensor",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 23,
+        "path": "Zones/Z104-Conference/OccupancySensor"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "Z201_Occupied",
+      "name": "Zones.Z201-AssemblyEast.OccupancySensor",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 24,
+        "path": "Zones/Z201-AssemblyEast/OccupancySensor"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "Z202_Occupied",
+      "name": "Zones.Z202-AssemblyWest.OccupancySensor",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 25,
+        "path": "Zones/Z202-AssemblyWest/OccupancySensor"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "Z203_Occupied",
+      "name": "Zones.Z203-QALab.OccupancySensor",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 26,
+        "path": "Zones/Z203-QALab/OccupancySensor"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "Z204_Occupied",
+      "name": "Zones.Z204-BreakRoom.OccupancySensor",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 27,
+        "path": "Zones/Z204-BreakRoom/OccupancySensor"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "LT101_On",
+      "name": "Lighting.LT101-OfficeNorth.On",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 30,
+        "path": "Lighting/LT101-OfficeNorth/On"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "LT102_On",
+      "name": "Lighting.LT102-OfficeSouth.On",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 31,
+        "path": "Lighting/LT102-OfficeSouth/On"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "LT103_On",
+      "name": "Lighting.LT103-OfficeCore.On",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 32,
+        "path": "Lighting/LT103-OfficeCore/On"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "LT104_On",
+      "name": "Lighting.LT104-Conference.On",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 33,
+        "path": "Lighting/LT104-Conference/On"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "LT201_On",
+      "name": "Lighting.LT201-AssemblyEast.On",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 34,
+        "path": "Lighting/LT201-AssemblyEast/On"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "LT202_On",
+      "name": "Lighting.LT202-AssemblyWest.On",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 35,
+        "path": "Lighting/LT202-AssemblyWest/On"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "LT203_On",
+      "name": "Lighting.LT203-QALab.On",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 36,
+        "path": "Lighting/LT203-QALab/On"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "LT204_On",
+      "name": "Lighting.LT204-BreakRoom.On",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 37,
+        "path": "Lighting/LT204-BreakRoom/On"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "LTEXT_On",
+      "name": "Lighting.LTEXT-Exteriorandparking.On",
+      "dataType": "bool",
+      "address": {
+        "table": "discrete",
+        "address": 38,
+        "path": "Lighting/LTEXT-Exteriorandparking/On"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      }
+    },
+    {
+      "id": "CMD_AlarmAck",
+      "name": "Building.AlarmAcknowledge",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 0,
+        "path": "Building/AlarmAcknowledge"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Write 1: acknowledge all alarms (the controller resets it to 0)"
+    },
+    {
+      "id": "AHU1_Enable",
+      "name": "AHU-1.Enable",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 1,
+        "path": "AHU-1/Enable"
+      },
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "writable": true,
+      "description": "Auto enable: off = the unit stays off whatever the schedule"
+    },
+    {
+      "id": "AHU2_Enable",
+      "name": "AHU-2.Enable",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 2,
+        "path": "AHU-2/Enable"
+      },
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "writable": true
+    },
+    {
+      "id": "CH1_Enable",
+      "name": "CentralPlant.Chiller-1.Enable",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 3,
+        "path": "CentralPlant/Chiller-1/Enable"
+      },
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "writable": true,
+      "description": "Chilled water plant auto enable"
+    },
+    {
+      "id": "BLR1_Enable",
+      "name": "CentralPlant.Boiler-1.Enable",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 4,
+        "path": "CentralPlant/Boiler-1/Enable"
+      },
+      "generator": {
+        "type": "manual",
+        "value": true
+      },
+      "writable": true,
+      "description": "Hot water plant auto enable"
+    },
+    {
+      "id": "AHU1_FilterReset",
+      "name": "AHU-1.FilterReplaced",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 5,
+        "path": "AHU-1/FilterReplaced"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Write 1 after changing the filters: loading back to clean (resets to 0)"
+    },
+    {
+      "id": "AHU2_FilterReset",
+      "name": "AHU-2.FilterReplaced",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 6,
+        "path": "AHU-2/FilterReplaced"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true
+    },
+    {
+      "id": "Z101_Override",
+      "name": "Zones.Z101-OfficeNorth.OccupancyOverride",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 10,
+        "path": "Zones/Z101-OfficeNorth/OccupancyOverride"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Thermostat override button: 1 = occupied for settings.overrideMin minutes outside the schedule (the controller resets it when it expires); write 0 to cancel"
+    },
+    {
+      "id": "Z102_Override",
+      "name": "Zones.Z102-OfficeSouth.OccupancyOverride",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 11,
+        "path": "Zones/Z102-OfficeSouth/OccupancyOverride"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Thermostat override button: 1 = occupied for settings.overrideMin minutes outside the schedule (the controller resets it when it expires); write 0 to cancel"
+    },
+    {
+      "id": "Z103_Override",
+      "name": "Zones.Z103-OfficeCore.OccupancyOverride",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 12,
+        "path": "Zones/Z103-OfficeCore/OccupancyOverride"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Thermostat override button: 1 = occupied for settings.overrideMin minutes outside the schedule (the controller resets it when it expires); write 0 to cancel"
+    },
+    {
+      "id": "Z104_Override",
+      "name": "Zones.Z104-Conference.OccupancyOverride",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 13,
+        "path": "Zones/Z104-Conference/OccupancyOverride"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Thermostat override button: 1 = occupied for settings.overrideMin minutes outside the schedule (the controller resets it when it expires); write 0 to cancel"
+    },
+    {
+      "id": "Z201_Override",
+      "name": "Zones.Z201-AssemblyEast.OccupancyOverride",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 14,
+        "path": "Zones/Z201-AssemblyEast/OccupancyOverride"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Thermostat override button: 1 = occupied for settings.overrideMin minutes outside the schedule (the controller resets it when it expires); write 0 to cancel"
+    },
+    {
+      "id": "Z202_Override",
+      "name": "Zones.Z202-AssemblyWest.OccupancyOverride",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 15,
+        "path": "Zones/Z202-AssemblyWest/OccupancyOverride"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Thermostat override button: 1 = occupied for settings.overrideMin minutes outside the schedule (the controller resets it when it expires); write 0 to cancel"
+    },
+    {
+      "id": "Z203_Override",
+      "name": "Zones.Z203-QALab.OccupancyOverride",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 16,
+        "path": "Zones/Z203-QALab/OccupancyOverride"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Thermostat override button: 1 = occupied for settings.overrideMin minutes outside the schedule (the controller resets it when it expires); write 0 to cancel"
+    },
+    {
+      "id": "Z204_Override",
+      "name": "Zones.Z204-BreakRoom.OccupancyOverride",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 17,
+        "path": "Zones/Z204-BreakRoom/OccupancyOverride"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Thermostat override button: 1 = occupied for settings.overrideMin minutes outside the schedule (the controller resets it when it expires); write 0 to cancel"
+    },
+    {
+      "id": "LT101_Override",
+      "name": "Lighting.LT101-OfficeNorth.Override",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 20,
+        "path": "Lighting/LT101-OfficeNorth/Override"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Lights on for settings.overrideMin minutes (the controller resets it when it expires)"
+    },
+    {
+      "id": "LT102_Override",
+      "name": "Lighting.LT102-OfficeSouth.Override",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 21,
+        "path": "Lighting/LT102-OfficeSouth/Override"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Lights on for settings.overrideMin minutes (the controller resets it when it expires)"
+    },
+    {
+      "id": "LT103_Override",
+      "name": "Lighting.LT103-OfficeCore.Override",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 22,
+        "path": "Lighting/LT103-OfficeCore/Override"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Lights on for settings.overrideMin minutes (the controller resets it when it expires)"
+    },
+    {
+      "id": "LT104_Override",
+      "name": "Lighting.LT104-Conference.Override",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 23,
+        "path": "Lighting/LT104-Conference/Override"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Lights on for settings.overrideMin minutes (the controller resets it when it expires)"
+    },
+    {
+      "id": "LT201_Override",
+      "name": "Lighting.LT201-AssemblyEast.Override",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 24,
+        "path": "Lighting/LT201-AssemblyEast/Override"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Lights on for settings.overrideMin minutes (the controller resets it when it expires)"
+    },
+    {
+      "id": "LT202_Override",
+      "name": "Lighting.LT202-AssemblyWest.Override",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 25,
+        "path": "Lighting/LT202-AssemblyWest/Override"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Lights on for settings.overrideMin minutes (the controller resets it when it expires)"
+    },
+    {
+      "id": "LT203_Override",
+      "name": "Lighting.LT203-QALab.Override",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 26,
+        "path": "Lighting/LT203-QALab/Override"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Lights on for settings.overrideMin minutes (the controller resets it when it expires)"
+    },
+    {
+      "id": "LT204_Override",
+      "name": "Lighting.LT204-BreakRoom.Override",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 27,
+        "path": "Lighting/LT204-BreakRoom/Override"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Lights on for settings.overrideMin minutes (the controller resets it when it expires)"
+    },
+    {
+      "id": "LTEXT_Override",
+      "name": "Lighting.LTEXT-Exteriorandparking.Override",
+      "dataType": "bool",
+      "address": {
+        "table": "coil",
+        "address": 28,
+        "path": "Lighting/LTEXT-Exteriorandparking/Override"
+      },
+      "generator": {
+        "type": "manual",
+        "value": false
+      },
+      "writable": true,
+      "description": "Lights on for settings.overrideMin minutes (the controller resets it when it expires)"
+    },
+    {
+      "id": "Z101_SP",
+      "name": "Zones.Z101-OfficeNorth.Setpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 0,
+        "path": "Zones/Z101-OfficeNorth/Setpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 72
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 85
+      },
+      "description": "Occupied setpoint; heating = SP - deadband/2, cooling = SP + deadband/2"
+    },
+    {
+      "id": "Z102_SP",
+      "name": "Zones.Z102-OfficeSouth.Setpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 2,
+        "path": "Zones/Z102-OfficeSouth/Setpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 72
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 85
+      },
+      "description": "Occupied setpoint; heating = SP - deadband/2, cooling = SP + deadband/2"
+    },
+    {
+      "id": "Z103_SP",
+      "name": "Zones.Z103-OfficeCore.Setpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 4,
+        "path": "Zones/Z103-OfficeCore/Setpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 72
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 85
+      },
+      "description": "Occupied setpoint; heating = SP - deadband/2, cooling = SP + deadband/2"
+    },
+    {
+      "id": "Z104_SP",
+      "name": "Zones.Z104-Conference.Setpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 6,
+        "path": "Zones/Z104-Conference/Setpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 71
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 85
+      },
+      "description": "Occupied setpoint; heating = SP - deadband/2, cooling = SP + deadband/2"
+    },
+    {
+      "id": "Z201_SP",
+      "name": "Zones.Z201-AssemblyEast.Setpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 8,
+        "path": "Zones/Z201-AssemblyEast/Setpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 70
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 85
+      },
+      "description": "Occupied setpoint; heating = SP - deadband/2, cooling = SP + deadband/2"
+    },
+    {
+      "id": "Z202_SP",
+      "name": "Zones.Z202-AssemblyWest.Setpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 10,
+        "path": "Zones/Z202-AssemblyWest/Setpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 70
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 85
+      },
+      "description": "Occupied setpoint; heating = SP - deadband/2, cooling = SP + deadband/2"
+    },
+    {
+      "id": "Z203_SP",
+      "name": "Zones.Z203-QALab.Setpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 12,
+        "path": "Zones/Z203-QALab/Setpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 71
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 85
+      },
+      "description": "Occupied setpoint; heating = SP - deadband/2, cooling = SP + deadband/2"
+    },
+    {
+      "id": "Z204_SP",
+      "name": "Zones.Z204-BreakRoom.Setpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 14,
+        "path": "Zones/Z204-BreakRoom/Setpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 72
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 60,
+        "max": 85
+      },
+      "description": "Occupied setpoint; heating = SP - deadband/2, cooling = SP + deadband/2"
+    },
+    {
+      "id": "SP_UnoccHeat",
+      "name": "Building.Setpoints.UnoccupiedHeating",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 16,
+        "path": "Building/Setpoints/UnoccupiedHeating"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 60
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 45,
+        "max": 70
+      }
+    },
+    {
+      "id": "SP_UnoccCool",
+      "name": "Building.Setpoints.UnoccupiedCooling",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 18,
+        "path": "Building/Setpoints/UnoccupiedCooling"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 85
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 75,
+        "max": 95
+      }
+    },
+    {
+      "id": "SP_Deadband",
+      "name": "Building.Setpoints.ZoneDeadband",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 20,
+        "path": "Building/Setpoints/ZoneDeadband"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 2
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 0.5,
+        "max": 8
+      }
+    },
+    {
+      "id": "AHU1_SATSP",
+      "name": "AHU-1.SupplyAirTempSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 22,
+        "path": "AHU-1/SupplyAirTempSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 55
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 50,
+        "max": 70
+      }
+    },
+    {
+      "id": "AHU2_SATSP",
+      "name": "AHU-2.SupplyAirTempSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 24,
+        "path": "AHU-2/SupplyAirTempSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 56
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 50,
+        "max": 70
+      }
+    },
+    {
+      "id": "AHU1_StaticSP",
+      "name": "AHU-1.DuctStaticSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 26,
+        "path": "AHU-1/DuctStaticSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 1.5
+      },
+      "unit": "inWC",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 0.5,
+        "max": 3
+      }
+    },
+    {
+      "id": "AHU2_StaticSP",
+      "name": "AHU-2.DuctStaticSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 28,
+        "path": "AHU-2/DuctStaticSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 1.25
+      },
+      "unit": "inWC",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 0.5,
+        "max": 3
+      }
+    },
+    {
+      "id": "SP_MinOAPct",
+      "name": "Building.Setpoints.MinimumOutsideAir",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 30,
+        "path": "Building/Setpoints/MinimumOutsideAir"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 20
+      },
+      "unit": "%",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 0,
+        "max": 100
+      },
+      "description": "Minimum outside air damper while occupied"
+    },
+    {
+      "id": "SP_CHWS",
+      "name": "CentralPlant.Chiller-1.ChilledWaterSupplySetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 32,
+        "path": "CentralPlant/Chiller-1/ChilledWaterSupplySetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 44
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 38,
+        "max": 55
+      }
+    },
+    {
+      "id": "SP_CWS",
+      "name": "CentralPlant.CoolingTower-1.CondenserWaterSetpoint",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 34,
+        "path": "CentralPlant/CoolingTower-1/CondenserWaterSetpoint"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 80
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 65,
+        "max": 90
+      }
+    },
+    {
+      "id": "SP_HWSMax",
+      "name": "CentralPlant.Boiler-1.HotWaterResetMax",
+      "dataType": "float32",
+      "address": {
+        "table": "holding",
+        "address": 36,
+        "path": "CentralPlant/Boiler-1/HotWaterResetMax"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 180
+      },
+      "unit": "degF",
+      "decimals": 2,
+      "writable": true,
+      "range": {
+        "min": 140,
+        "max": 200
+      },
+      "description": "Hot water supply at 0 °F outside"
+    },
+    {
+      "id": "SP_OccStartMin",
+      "name": "Building.Schedule.OccupiedStart",
+      "dataType": "uint16",
+      "address": {
+        "table": "holding",
+        "address": 38,
+        "path": "Building/Schedule/OccupiedStart"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 420
+      },
+      "writable": true,
+      "unit": "min",
+      "range": {
+        "min": 0,
+        "max": 1439
+      },
+      "description": "Minutes after local midnight (420 = 07:00)"
+    },
+    {
+      "id": "SP_OccEndMin",
+      "name": "Building.Schedule.OccupiedEnd",
+      "dataType": "uint16",
+      "address": {
+        "table": "holding",
+        "address": 39,
+        "path": "Building/Schedule/OccupiedEnd"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 1080
+      },
+      "writable": true,
+      "unit": "min",
+      "range": {
+        "min": 1,
+        "max": 1440
+      },
+      "description": "Minutes after local midnight (1080 = 18:00)"
+    },
+    {
+      "id": "SP_OccDays",
+      "name": "Building.Schedule.OccupiedDays",
+      "dataType": "uint16",
+      "address": {
+        "table": "holding",
+        "address": 40,
+        "path": "Building/Schedule/OccupiedDays"
+      },
+      "generator": {
+        "type": "manual",
+        "value": 62
+      },
+      "writable": true,
+      "unit": "",
+      "range": {
+        "min": 0,
+        "max": 127
+      },
+      "description": "Bit mask, bit 0 Sunday … bit 6 Saturday (62 = Monday-Friday)"
+    }
+  ],
+  "alarms": [
+    {
+      "id": "FIRE_ALARM",
+      "code": "901",
+      "text": "Fire alarm: air handlers shut down",
+      "severity": 1000,
+      "category": "safety"
+    },
+    {
+      "id": "AHU1_SF_FAIL",
+      "code": "111",
+      "text": "AHU-1 supply fan failure (no proof of flow)",
+      "severity": 800,
+      "category": "equipment"
+    },
+    {
+      "id": "AHU2_SF_FAIL",
+      "code": "112",
+      "text": "AHU-2 supply fan failure (no proof of flow)",
+      "severity": 800,
+      "category": "equipment"
+    },
+    {
+      "id": "AHU1_FREEZE",
+      "code": "121",
+      "text": "AHU-1 freeze stat tripped: unit shut down, reset required",
+      "severity": 850,
+      "category": "equipment"
+    },
+    {
+      "id": "AHU2_FREEZE",
+      "code": "122",
+      "text": "AHU-2 freeze stat tripped: unit shut down, reset required",
+      "severity": 850,
+      "category": "equipment"
+    },
+    {
+      "id": "CH1_TRIP",
+      "code": "401",
+      "text": "Chiller-1 trip (compressor fault or high condenser pressure)",
+      "severity": 800,
+      "category": "equipment"
+    },
+    {
+      "id": "CHWP1_FAIL",
+      "code": "402",
+      "text": "CHWP-1 chilled water pump failure: no flow",
+      "severity": 750,
+      "category": "equipment"
+    },
+    {
+      "id": "CT1_FAN_FAIL",
+      "code": "403",
+      "text": "Cooling tower fan VFD fault",
+      "severity": 600,
+      "category": "equipment"
+    },
+    {
+      "id": "BLR1_LOCKOUT",
+      "code": "411",
+      "text": "Boiler-1 flame failure lockout",
+      "severity": 800,
+      "category": "equipment"
+    },
+    {
+      "id": "Z101_HI_TEMP",
+      "code": "1101",
+      "text": "Z101 Office North high temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z101_LO_TEMP",
+      "code": "1201",
+      "text": "Z101 Office North low temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z102_HI_TEMP",
+      "code": "1102",
+      "text": "Z102 Office South high temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z102_LO_TEMP",
+      "code": "1202",
+      "text": "Z102 Office South low temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z103_HI_TEMP",
+      "code": "1103",
+      "text": "Z103 Office Core high temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z103_LO_TEMP",
+      "code": "1203",
+      "text": "Z103 Office Core low temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z104_HI_TEMP",
+      "code": "1104",
+      "text": "Z104 Conference high temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z104_LO_TEMP",
+      "code": "1204",
+      "text": "Z104 Conference low temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z201_HI_TEMP",
+      "code": "1105",
+      "text": "Z201 Assembly East high temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z201_LO_TEMP",
+      "code": "1205",
+      "text": "Z201 Assembly East low temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z202_HI_TEMP",
+      "code": "1106",
+      "text": "Z202 Assembly West high temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z202_LO_TEMP",
+      "code": "1206",
+      "text": "Z202 Assembly West low temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z203_HI_TEMP",
+      "code": "1107",
+      "text": "Z203 QA Lab high temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z203_LO_TEMP",
+      "code": "1207",
+      "text": "Z203 QA Lab low temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z204_HI_TEMP",
+      "code": "1108",
+      "text": "Z204 Break Room high temperature",
+      "severity": 500,
+      "category": "comfort"
+    },
+    {
+      "id": "Z204_LO_TEMP",
+      "code": "1208",
+      "text": "Z204 Break Room low temperature",
+      "severity": 500,
+      "category": "comfort"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "chiller-trip",
+      "name": "Chiller trip on a hot afternoon",
+      "description": "Chiller-1 trips for 2 simulated hours: chilled water warms, the cooling valves go to 100 %, supply air rises and the zones drift up past their cooling setpoints (zone high temperature alarms after 10 minutes above SP + 4 °F). Best in summer (preset acme-columbus-b1-july) with timeFactor 60.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "CH1_TRIP"
+        },
+        {
+          "atS": 7200,
+          "action": "clearAlarm",
+          "id": "CH1_TRIP"
+        }
+      ]
+    },
+    {
+      "id": "dirty-filter",
+      "name": "AHU-2 dirty filter",
+      "description": "The AHU-2 filter dP reading jumps 0.45 inWC for 4 hours (as after a dusty construction week): above 1.0 inWC the FilterDirty bit and alarm 132. For real filter loading (the fan speeds up, coil 6 AHU2_FilterReset cleans it) raise settings.filterLoadingPerDay.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "AHU2_FilterDP",
+            "type": "offset",
+            "params": {
+              "value": 0.45
+            },
+            "durationS": 14400
+          }
+        }
+      ]
+    },
+    {
+      "id": "heat-wave",
+      "name": "Heat wave",
+      "description": "Outside air 15 °F above normal for 8 simulated hours: the economizer closes, coil loads, chiller kW and the electric demand rise.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "WX_OAT",
+            "type": "offset",
+            "params": {
+              "value": 15
+            },
+            "durationS": 28800
+          }
+        }
+      ]
+    },
+    {
+      "id": "supply-fan-failure",
+      "name": "AHU-1 supply fan failure",
+      "description": "AHU-1 loses its supply fan for 90 minutes: no airflow to the office zones, which drift with the weather and their internal loads.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "AHU1_SF_FAIL"
+        },
+        {
+          "atS": 5400,
+          "action": "clearAlarm",
+          "id": "AHU1_SF_FAIL"
+        }
+      ]
+    },
+    {
+      "id": "boiler-lockout",
+      "name": "Boiler lockout on a cold morning",
+      "description": "Boiler-1 locks out for 3 hours: hot water cools, reheat and the preheat coil lose capacity; in winter the zones fall below their heating setpoints and a freeze stat can trip if outside air stays open.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "BLR1_LOCKOUT"
+        },
+        {
+          "atS": 10800,
+          "action": "clearAlarm",
+          "id": "BLR1_LOCKOUT"
+        }
+      ]
+    },
+    {
+      "id": "tower-fan-fault",
+      "name": "Cooling tower fan fault",
+      "description": "The tower fan VFD faults for 2 hours: condenser water warms, chiller kW/ton rises, and above 95 °F condenser water the chiller trips on high head pressure.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "CT1_FAN_FAIL"
+        },
+        {
+          "atS": 7200,
+          "action": "clearAlarm",
+          "id": "CT1_FAN_FAIL"
+        }
+      ]
+    },
+    {
+      "id": "fire-alarm",
+      "name": "Fire alarm",
+      "description": "Fire alarm for 10 minutes: both air handlers shut down, building mode 5.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "alarm",
+          "id": "FIRE_ALARM"
+        },
+        {
+          "atS": 600,
+          "action": "clearAlarm",
+          "id": "FIRE_ALARM"
+        }
+      ]
+    },
+    {
+      "id": "stuck-zone-sensor",
+      "name": "Stuck space sensor (Z102)",
+      "description": "The Office South space sensor sticks for 3 hours: the VAV box controls to the stuck reading while the real space temperature follows the solar load.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "Z102_Temp",
+            "type": "stuck",
+            "params": {},
+            "durationS": 10800
+          }
+        }
+      ]
+    },
+    {
+      "id": "network-flap",
+      "name": "Network flap",
+      "description": "Two minutes of 10 s up / 5 s down with 300 ms latency: Modbus and OPC UA connections drop and reconnect.",
+      "steps": [
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "flap",
+            "params": {
+              "upS": 10,
+              "downS": 5
+            },
+            "durationS": 120
+          }
+        },
+        {
+          "atS": 0,
+          "action": "fault",
+          "fault": {
+            "target": "device",
+            "type": "latency",
+            "params": {
+              "ms": 300,
+              "jitterMs": 100
+            },
+            "durationS": 120
+          }
+        }
+      ]
+    }
+  ],
+  "randomFaults": [
+    {
+      "target": "Z203_Temp",
+      "type": "spike",
+      "params": {
+        "probability": 0.05,
+        "magnitude": 6
+      },
+      "mtbfS": 43200,
+      "durationS": {
+        "min": 30,
+        "max": 120
+      },
+      "enabled": true
+    },
+    {
+      "target": "device",
+      "type": "commLoss",
+      "params": {},
+      "mtbfS": 86400,
+      "durationS": {
+        "min": 10,
+        "max": 60
+      },
+      "enabled": false
+    }
+  ],
+  "settings": {
+    "wordOrder": "highFirst",
+    "unitIdPolicy": "any",
+    "unitId": 1,
+    "maxConnections": 16,
+    "idleTimeoutS": 0,
+    "unmapped": "range",
+    "enterprise": "ACME",
+    "site": "COLUMBUS-B1",
+    "security": "none",
+    "allowAnonymous": true,
+    "username": "",
+    "password": "",
+    "alternateHostnames": "",
+    "utcOffsetH": -5,
+    "clockStart": "2027-01-11T05:00",
+    "weatherOffsetF": 0,
+    "weatherVariability": 1,
+    "optimalStart": true,
+    "overrideMin": 120,
+    "chillerLockoutF": 50,
+    "boilerLockoutF": 65,
+    "econHighLimitF": 65,
+    "filterLoadingPerDay": 0.02,
+    "filterAlarmInWC": 1,
+    "zoneAlarmDevF": 4,
+    "zoneAlarmDelayMin": 10,
+    "autoFaults": true,
+    "equipmentMtbfDays": 20
+  }
+}
