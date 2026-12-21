@@ -6,7 +6,7 @@ import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { findSims, startCommand, simEnv, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
+import { findSims, startCommand, simEnv, SIM_NODE_OPTIONS, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
 import { fuuzTools } from '../src/fuuz-tools.mjs';
 import { GATEWAY, COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from '../src/setup.mjs';
 import { packageFileName, installUrl, sourceRepo, dashboardUrl, packageManagementUrl, apiUrl, packageState, compareVersions, keyStore, tenantStatus, urlChecker } from '../src/fuuz.mjs';
@@ -26,6 +26,15 @@ test('startCommand: `node <file> args` from scripts.start, else main', () => {
   assert.deepEqual(startCommand({ scripts: { start: 'node "src/main.mjs"' } }), ['src/main.mjs']);
   assert.deepEqual(startCommand({ scripts: { start: 'vite' }, main: 'index.js' }), ['index.js']);
   assert.throws(() => startCommand({ scripts: { start: 'vite' } }));
+});
+
+test('simEnv: Node memory settings for every simulator, which the environment or sim.json can change', () => {
+  assert.equal(simEnv({ ui: 1 }, '/d', {}).NODE_OPTIONS, SIM_NODE_OPTIONS);
+  assert.equal(simEnv({ ui: 1 }, '/d', { NODE_OPTIONS: '--enable-source-maps' }).NODE_OPTIONS, '--enable-source-maps ' + SIM_NODE_OPTIONS, 'keeps NODE_OPTIONS already set');
+  assert.equal(simEnv({ ui: 1 }, '/d', { NODE_OPTIONS: '--max-semi-space-size=8' }).NODE_OPTIONS, '--max-semi-space-size=8', 'its own semi-space size wins');
+  assert.equal(simEnv({ ui: 1 }, '/d', { FUUZ_SIM_NODE_OPTIONS: '' }).NODE_OPTIONS, undefined, "FUUZ_SIM_NODE_OPTIONS='' means Node's defaults");
+  assert.equal(simEnv({ ui: 1 }, '/d', { FUUZ_SIM_NODE_OPTIONS: '--max-old-space-size=512' }).NODE_OPTIONS, '--max-old-space-size=512');
+  assert.equal(simEnv({ ui: 1, env: { NODE_OPTIONS: '--jitless' } }, '/d', {}).NODE_OPTIONS, '--jitless', 'sim.json env wins');
 });
 
 test('simEnv: sim.json env, UI_PORT, STATE_FILE and the FUUZ_* variables', () => {

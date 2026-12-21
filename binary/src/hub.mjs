@@ -37,15 +37,29 @@ export function listenHosts(env = {}) {
   return ['127.0.0.1', ...new Set(ips)];
 }
 
+/*
+ * Node's memory settings for every simulator. V8's young generation defaults to 32 MB per process (16 MB semi-spaces);
+ * a simulator allocates little per tick, so 1 MB semi-spaces cost a few more minor GCs and save tens of MB per process,
+ * about 0.5 GB across 25. FUUZ_SIM_NODE_OPTIONS replaces them ('' = Node's defaults); NODE_OPTIONS already set in the
+ * environment is kept, and sim.json env can set its own NODE_OPTIONS.
+ */
+export const SIM_NODE_OPTIONS = '--max-semi-space-size=1';
+export function simNodeOptions(env = process.env) {
+  if (env.FUUZ_SIM_NODE_OPTIONS !== undefined) { return env.FUUZ_SIM_NODE_OPTIONS.trim(); }
+  const own = (env.NODE_OPTIONS || '').trim();
+  return /--max-semi-space-size/.test(own) ? own : [own, SIM_NODE_OPTIONS].filter(Boolean).join(' ');
+}
+
 /* the environment fuuz-sim starts it with */
-export function simEnv(sim, dataDir) {
+export function simEnv(sim, dataDir, base = process.env) {
   const f = sim.fuuz || {};
   const fuuz = Object.fromEntries(Object.entries({
     FUUZ_PACKAGE_NAME: f.package, FUUZ_PACKAGE_VERSION: f.packageVersion, FUUZ_DASHBOARD_ROUTE: f.dashboardRoute, FUUZ_ROLE: f.role, FUUZ_DEVICES: (f.devices || []).join(',') || undefined,
     /* the shared sims gateway (setup.mjs GATEWAY): the simulator's own Connect to Fuuz guide and GET /api/fuuz/status */
     ...(f.package ? { FUUZ_GATEWAY_NAME: 'sims-gateway', FUUZ_GATEWAY_URL: 'http://localhost:5990', FUUZ_GATEWAY_PROBE: 'http://127.0.0.1:5990' } : {})
   }).filter(([, v]) => v));
-  return { ...fuuz, ...(sim.env || {}), UI_PORT: String(sim.ui), STATE_FILE: path.join(dataDir, 'config.json') };
+  const nodeOptions = simNodeOptions(base);
+  return { ...fuuz, ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}), ...(sim.env || {}), UI_PORT: String(sim.ui), STATE_FILE: path.join(dataDir, 'config.json') };
 }
 
 function readSim(dir, suite = null) {

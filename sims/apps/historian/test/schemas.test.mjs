@@ -23,7 +23,7 @@ test('the shipped settings (install/sim.json env, as the fuuz-sim app passes it)
   assert.deepEqual(decodeHfEnv({ ...common, STATUS_PORT: '7127' }), {
     url: 'http://127.0.0.1:50123', token: '', assets: 8, rateHz: 10, ttlHours: 4, backfillMinutes: 15, seed: '20261203', end: '', reset: false, port: 7127
   });
-  assert.deepEqual(decodeServerEnv(env), { exe: '', queryFileLimit: 20000, logFilter: 'warn' });
+  assert.deepEqual(decodeServerEnv(env), { exe: '', queryFileLimit: 20000, logFilter: 'warn', memoryCaps: true });
 });
 
 test('main env: defaults, an empty HF_STATUS_PORT turns the 10 Hz status off, bad ports and URLs refused at start', () => {
@@ -68,8 +68,9 @@ test('10 Hz feeder env: defaults, an empty HF_BACKFILL_MINUTES fills nothing, th
 });
 
 test('InfluxDB server env: the program, the query file limit and the log filter', () => {
-  assert.deepEqual(decodeServerEnv({ HISTORIAN_INFLUXDB: '/opt/influxdb3', HISTORIAN_QUERY_FILE_LIMIT: '5000', HISTORIAN_INFLUXDB_LOG: 'info' }), { exe: '/opt/influxdb3', queryFileLimit: 5000, logFilter: 'info' });
-  assert.deepEqual(decodeServerEnv({ HISTORIAN_QUERY_FILE_LIMIT: 'many' }), { exe: '', queryFileLimit: 20000, logFilter: 'warn' });
+  assert.deepEqual(decodeServerEnv({ HISTORIAN_INFLUXDB: '/opt/influxdb3', HISTORIAN_QUERY_FILE_LIMIT: '5000', HISTORIAN_INFLUXDB_LOG: 'info' }), { exe: '/opt/influxdb3', queryFileLimit: 5000, logFilter: 'info', memoryCaps: true });
+  assert.deepEqual(decodeServerEnv({ HISTORIAN_QUERY_FILE_LIMIT: 'many' }), { exe: '', queryFileLimit: 20000, logFilter: 'warn', memoryCaps: true });
+  assert.equal(decodeServerEnv({ HISTORIAN_INFLUXDB_MEMORY: 'Default' }).memoryCaps, false, "'default' keeps InfluxDB's own memory settings");
 });
 
 test('files: catalog/tags.json and the pinned release pass, served as they are; a broken one names the field', () => {
