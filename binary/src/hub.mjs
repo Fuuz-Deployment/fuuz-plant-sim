@@ -141,7 +141,7 @@ export function portClashes(sims, enginePorts = {}) {
 
 /*
  * Ports below 1024 (the Siemens S7 simulator's S7comm on 102) need rights on Linux: a process without
- * CAP_NET_BIND_SERVICE gets EACCES (macOS has let anyone bind them since 10.14). Kojo checks before a start
+ * CAP_NET_BIND_SERVICE gets EACCES (macOS has let anyone bind them since 10.14). Kōjō checks before a start
  * and after a failed one, says how to fix it, and can move such a port to another (Settings in hub.json
  * simPorts: { simId: { "102": 10102 } }): every *_PORT variable of the simulator's env with that value, and
  * its ports, take the new one. The simulator's install/sim.json and its Fuuz package stay as they are.

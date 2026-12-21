@@ -1,5 +1,5 @@
 /*
- * scenario-tools.mjs: the MCP tools for Kojo's Scenarios page. They ask the running Fuuz Kojo (its hub
+ * scenario-tools.mjs: the MCP tools for Kōjō's Scenarios page. They ask the running Fuuz Kōjō (its hub
  * API on localhost), which runs the scenarios against the simulators it knows.
  */
 const READ = { readOnlyHint: true, openWorldHint: false };
@@ -7,12 +7,12 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
 const obj = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const ID = { type: 'string', description: 'Scenario id (list_scenarios)' };
 
-export const SCENARIO_INSTRUCTIONS = 'Scenarios: Fuuz Kojo has ready-made demo scenarios (line stop, quality drift, shift change, power outage, ...) that drive the running simulators over their control APIs: faults, tag writes and ramps, run / stop, held states, alarms, a simulator\'s own scenarios, and failures on the plant engine. list_scenarios shows them with the simulators each needs and whether it can run now; run_scenario starts one; scenario_runs shows the live timeline and log; stop_scenario stops it and restores what it changed. save_scenario adds one (JSON: id, name, steps [{ at, sim, instance?, action, ... }]). These need Fuuz Kojo running.';
+export const SCENARIO_INSTRUCTIONS = 'Scenarios: Fuuz Kōjō has ready-made demo scenarios (line stop, quality drift, shift change, power outage, ...) that drive the running simulators over their control APIs: faults, tag writes and ramps, run / stop, held states, alarms, a simulator\'s own scenarios, and failures on the plant engine. list_scenarios shows them with the simulators each needs and whether it can run now; run_scenario starts one; scenario_runs shows the live timeline and log; stop_scenario stops it and restores what it changed. save_scenario adds one (JSON: id, name, steps [{ at, sim, instance?, action, ... }]). These need Fuuz Kōjō running.';
 
 export function scenarioTools({ hub = 'http://localhost:4880', fetch = globalThis.fetch } = {}) {
   const call = async (p, init) => {
     let r;
-    try { r = await fetch(hub + '/api/hub/' + p, init); } catch { throw Object.assign(new Error('Fuuz Kojo is not running at ' + hub + ': ask the user to open it'), { code: 'NOT_RUNNING' }); }
+    try { r = await fetch(hub + '/api/hub/' + p, init); } catch { throw Object.assign(new Error('Fuuz Kōjō is not running at ' + hub + ': ask the user to open it'), { code: 'NOT_RUNNING' }); }
     const b = await r.json();
     if (!r.ok) { throw Object.assign(new Error((b.error || 'HTTP ' + r.status) + (b.details ? ': ' + b.details.join('; ') : '')), { code: r.status === 404 ? 'NOT_FOUND' : 'FAILED' }); }
     return b;
@@ -22,7 +22,7 @@ export function scenarioTools({ hub = 'http://localhost:4880', fetch = globalThi
     steps: r.steps.map(s => ({ at: s.at, sim: s.sim, instance: s.instance, action: s.action, label: s.label, status: s.status, result: s.result || null, error: s.error || null })), restored: r.restored, log: r.log.slice(-40) });
   return {
     list_scenarios: {
-      description: 'The demo scenarios in Fuuz Kojo (built in and imported): id, name, what they do, how long they take, their steps, the simulators each needs (installed, running) and whether it can run now, and whether one is running.',
+      description: 'The demo scenarios in Fuuz Kōjō (built in and imported): id, name, what they do, how long they take, their steps, the simulators each needs (installed, running) and whether it can run now, and whether one is running.',
       inputSchema: obj({}), annotations: READ,
       run: async () => {
         const r = await call('scenarios');
@@ -52,7 +52,7 @@ export function scenarioTools({ hub = 'http://localhost:4880', fetch = globalThi
       run: async a => ({ runs: (await call('scenario-runs')).runs.filter(r => !a.id || r.scenario === a.id).slice(0, a.limit || 5).map(brief) })
     },
     save_scenario: {
-      description: 'Add a scenario to Fuuz Kojo (or replace one of the user\'s own with replace). The JSON: { id, name, description?, restore? (default true), steps: [{ at (seconds), sim (simulator id), instance?, action, label?, ...}] }; list_scenarios gives the actions and their fields. Use only tag ids, alarm ids and scenario ids the simulator has (its own page or its /api/tags).',
+      description: 'Add a scenario to Fuuz Kōjō (or replace one of the user\'s own with replace). The JSON: { id, name, description?, restore? (default true), steps: [{ at (seconds), sim (simulator id), instance?, action, label?, ...}] }; list_scenarios gives the actions and their fields. Use only tag ids, alarm ids and scenario ids the simulator has (its own page or its /api/tags).',
       inputSchema: obj({ scenario: { type: 'object', description: 'The scenario JSON' }, replace: { type: 'boolean', description: 'Replace the user\'s scenario with this id' } }, ['scenario']), annotations: WRITE,
       run: async a => post('scenarios', { scenario: a.scenario, replace: !!a.replace })
     }

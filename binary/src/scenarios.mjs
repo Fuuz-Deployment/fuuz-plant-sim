@@ -2,7 +2,7 @@
  * scenarios.mjs: ready-made demo scenarios that drive the running simulators over the control API every
  * simulator already has (sims/core/API.md: faults, tag writes, run / stop, model state, alarms, its own
  * scenarios) and the plant engine's control API (sim/src/api.mjs: scenarios/inject, scenarios/clear), plus
- * Kojo's own start and stop of a simulator. Nothing here adds an API to a simulator.
+ * Kōjō's own start and stop of a simulator. Nothing here adds an API to a simulator.
  *
  * A scenario is a JSON file:
  *   { id, name, description?, restore?: true, steps: [{ at, action, sim?, instance?, label?, ...action fields }] }
@@ -47,7 +47,7 @@ export const ACTION_HELP = {
   state: 'hold the model state: state, hold? (default true)', releaseState: 'the model state back to automatic',
   alarm: 'raise an alarm from its catalog: id', clearAlarm: 'clear an alarm: id',
   simScenario: 'run one of the simulator\'s own scenarios: id', stopSimScenario: 'stop it: id',
-  startSim: 'start the simulator (Kojo starts its program)', stopSim: 'stop the simulator\'s program (one Kojo started)',
+  startSim: 'start the simulator (Kōjō starts its program)', stopSim: 'stop the simulator\'s program (one Kōjō started)',
   inject: 'plant engine: start a failure developing: machine?, failureMode? (default the first not active), startP? (0-1), hold?',
   clear: 'plant engine: clear failures: machine? (default those this run injected), failureMode?',
   note: 'write a line to the run\'s log: message'
@@ -453,7 +453,7 @@ export class ScenarioRunner {
       case 'stopSim': {
         if (!(await this.manager.uiUp(sim))) { return { text: 'not running' }; }
         const r0 = await this.manager.stop(sim.id);
-        if (!r0.stopped) { throw bad(sim.id + ' was not started by Kojo, so Kojo cannot stop it', 409); }
+        if (!r0.stopped) { throw bad(sim.id + ' was not started by Kōjō, so Kōjō cannot stop it', 409); }
         push('stopSim', null, 'start ' + sim.id + ' again', () => this.manager.start(sim.id));
         return { text: 'stopped' };
       }
