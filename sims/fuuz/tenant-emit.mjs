@@ -20,8 +20,7 @@
  * already make the create fail: change them through the MCP mutation tools instead.
  *
  * Device headers carry the build's placeholder for passwords unless the package's build() puts the real value in
- * (historian: HISTORIAN_PASSWORD, S/4: SAP_S4_PASSWORD); the emitted variables then hold that value, so keep <out>
- * outside the repository.
+ * (S/4: SAP_S4_PASSWORD); the emitted variables then hold that value, so keep <out> outside the repository.
  */
 import fs from 'node:fs';
 import path from 'node:path';

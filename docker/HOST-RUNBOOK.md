@@ -221,6 +221,24 @@ first light now, these are **read-only** checks once he approves creating two de
 - `plantSimQuestdb`: QuestDB, server `questdb`, ilpPort 9000, pgPort 8812, user `admin`, password
   `quest`, TLS off. Run its `status` function.
 
+## The EtherNet/IP PLC addresses (the Factory Simulation Suite's simulators)
+
+The suite's EtherNet/IP PLC simulators each listen on 44818 of a fixed address of their own, because Fuuz's
+`ethernetIpPlc` driver takes an IP and no port: 198.18.0.31 (ControlLogix L83E), 198.18.0.32 (CompactLogix L330ER)
+and 198.18.0.92 (cheese plant). On this PC they are on `Loopback Pseudo-Interface 1` (added 2026-12-19, kept across
+restarts). From an elevated PowerShell:
+```powershell
+# add (once)
+foreach ($ip in '198.18.0.31','198.18.0.32','198.18.0.92') { New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress $ip -PrefixLength 32 -SkipAsSource $true }
+# check
+Get-NetIPAddress -IPAddress 198.18.*
+# remove
+foreach ($ip in '198.18.0.31','198.18.0.32','198.18.0.92') { Remove-NetIPAddress -IPAddress $ip -Confirm:$false }
+```
+Docker Engine here runs inside WSL, where `host.docker.internal` is the WSL VM, but a container still reaches these
+addresses: its packets go out the WSL VM's default route to Windows, which owns them. Checked from a container on
+`plant-floor` with both Logix controllers and the cheese plant running natively on their addresses.
+
 ## 5. Day to day
 ```bash
 docker compose --profile local-collect --profile gateway logs -f collector

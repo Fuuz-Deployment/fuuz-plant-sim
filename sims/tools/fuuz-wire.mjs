@@ -83,7 +83,7 @@ export const DEVICES = [
   },
   {
     id: 'simsLogixL83e', name: 'sims: ControlLogix 1756-L83E', driver: 'ethernetIpPlc', uiPort: 7031,
-    configuration: { ip: 'host.docker.internal', slot: 0, scanRateSeconds: 1 },  /* the simulator on this computer, EtherNet/IP on the standard port 44818 */
+    configuration: { ip: '198.18.0.31', slot: 0, scanRateSeconds: 1 },  /* the L83E's own fixed address on this computer (the driver takes no port and dials 44818; see fuuz/README.md) */
     async subscriptions(tags) {
       const ok = tags.filter(t => LOGIX_TYPE[t.dataType] && !t.arrayLength && t.address?.tagPath && !/\[/.test(t.address.tagPath));
       /* the fast scan group (1 s); the set point and recipe are on simsLogixL83eSlow (10 s) */
@@ -100,7 +100,7 @@ export const DEVICES = [
     /* The same PLC as a second device. The driver reads every tag of a device as one group at the device's scanRateSeconds
        and publishes only changes, so a separate device is how tags get a different scan rate. */
     id: 'simsLogixL83eSlow', name: 'sims: ControlLogix 1756-L83E (slow scan)', driver: 'ethernetIpPlc', uiPort: 7031,
-    configuration: { ip: 'host.docker.internal', slot: 0, scanRateSeconds: 10 },
+    configuration: { ip: '198.18.0.31', slot: 0, scanRateSeconds: 10 },
     async subscriptions(tags) {
       const chosen = pick(tags.filter(t => LOGIX_TYPE[t.dataType] && !t.arrayLength && t.address?.tagPath), [/^Line_SpeedSP$/, /^Recipe_Name$/]);
       /* subscription names are unique in a tenant, and the fast device may already have these tags: the name says which group */

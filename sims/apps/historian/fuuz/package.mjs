@@ -7,8 +7,7 @@
  *   node package.mjs --emit <dir>    also writes package.graphql + package.variables.json for the API Explorer
  *
  * Selections: the module group and module, the HTTP Client device and its gateway link, the System flows. No
- * screens or dashboard. The device configuration carries the Basic auth header (the password), so export the package
- * only from a tenant whose device holds a password you are willing to ship.
+ * screens or dashboard. The device has no logon (the historian's InfluxDB runs without authentication).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +24,7 @@ const LINTER = { linterOptions: { lintOnSave: true, failOnError: true, ignoreSys
   ignoreWarnings: { InvalidMutationField: false, MissingRequiredField: false, MissingVersion: false, NoDataSelected: false, UnselectedScreen: false } } };
 
 export function packageDefinition() {
-  const p = build({ passwd: '' });
+  const p = build();
   const versionId = `${PKG.id}_pdv_${PKG.version.replace(/\./g, '_')}`;
   const sel = (modelName, rows, fields, label, insertBefore) => ({
     id: `${versionId}_${modelName}`, packageDefinitionVersionId: versionId, api: 'application', modelName,

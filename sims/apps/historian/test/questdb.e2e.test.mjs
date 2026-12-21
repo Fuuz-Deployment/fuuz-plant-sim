@@ -1,15 +1,14 @@
 /*
- * Against a real QuestDB (questdb/questdb:10.0.1): the feeder's schema and backfill, every Fuuz flow check of
- * test/flows.mjs, the feeder filling only the missing minutes after a restart, the high-rate table (hourly partitions,
+ * Against a real QuestDB (questdb/questdb:10.0.1), for what still runs on QuestDB here: the pinned historian's feeder
+ * (.sims/historian) filling only the missing minutes after a restart, the high-rate table (hourly partitions,
  * TTL, dedup) and every check of the edge aggregation package (test/edge.mjs) on ten minutes of 10 Hz data. Skipped unless
  * HISTORIAN_TEST_URL points at a QuestDB or HISTORIAN_E2E=1 (starts one in Docker for the run and removes it):
  *
  *   npm run test:e2e
  *   HISTORIAN_TEST_URL=http://127.0.0.1:9124 npm test        (drops and refills the historian's tables there!)
  */
-import { test } from 'node:test';
+import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { flowSuite } from './flows.mjs';
 import { questdbBackend, questdbWanted, TO, model, M1 } from '../../../.sims/historian/test/lib.mjs';
 import { run, lastFed } from '../../../.sims/historian/src/feeder.mjs';
 import { runHf, ensureHfSchema, fillRaw, rawApplied, lastRaw } from '../../../.sims/historian/src/hf-feeder.mjs';
@@ -17,7 +16,12 @@ import { edgeSuite, edgeModel, RAW_FROM, RAW_TO } from './edge.mjs';
 
 const how = questdbWanted();
 const skip = how ? false : 'set HISTORIAN_E2E=1 (Docker) or HISTORIAN_TEST_URL to run against a real QuestDB';
-const backend = flowSuite('QuestDB', questdbBackend, { skip });
+/* The package's flows (fuuz/flows.mjs) speak InfluxDB 3 now (Plant Sim Historian 0.2.0); factory-sim-historian runs
+   them against a real InfluxDB (test/influxdb.e2e.test.mjs). The edge package (fuuz-edge) still reads QuestDB. */
+let qdbBackend = null;
+const backend = () => qdbBackend;
+before(async () => { if (!skip) { qdbBackend = await questdbBackend(); } });
+after(async () => { if (qdbBackend) { await qdbBackend.stop(); } });
 
 test('QuestDB: the feeder fills only what is missing, then reports ready', { skip }, async () => {
   const b = backend();
@@ -40,7 +44,7 @@ test('QuestDB: the feeder fills only what is missing, then reports ready', { ski
 
 /* the edge package's checks, on tag_raw in the same QuestDB */
 edgeSuite('QuestDB', async () => {
-  /* the root before hooks start together: wait for the flow suite's QuestDB */
+  /* the root before hooks start together: wait for the QuestDB above */
   for (let i = 0; i < 600 && !backend(); i++) { await new Promise(r => setTimeout(r, 200)); }
   const b = backend();
   await ensureHfSchema(b.qdb, { reset: true, ttlHours: 4 });
