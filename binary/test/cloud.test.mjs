@@ -1,4 +1,4 @@
-/* the Kojo cloud tunnel (phase 1): keys, the allowlist, the tunnel listener, the providers, the hub API */
+/* the Kōjō cloud tunnel (phase 1): keys, the allowlist, the tunnel listener, the providers, the hub API */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -280,7 +280,7 @@ test('listener: local provider, expose one simulator, read with the key; without
   assert.equal(fwd.cookie, null, 'nothing else goes on');
   const plain = await call(port, '/s/opcua-food-plant/api/api/tags', { headers: auth });
   assert.equal(plain.status, 200);
-  assert.equal(up.seen.at(-1).authorization, null, 'the Kojo key is never sent on');
+  assert.equal(up.seen.at(-1).authorization, null, 'the Kōjō key is never sent on');
 
   const unauth = { status: 401, body: '{"error":"unauthorized"}' };
   const same = r => ({ status: r.status, body: r.body });
@@ -480,7 +480,7 @@ async function hubCall(h, method, p, body, headers) { const res = fakeRes(); h(f
 
 test('hub API /api/hub/cloud: status, issue (the key once), revoke, settings without the token; changes only from this computer', async t => {
   const { cloud, list } = await rig(t);
-  const h = hubApi({ manager: { sims: () => list, roots: [] }, settings: { get: () => ({}), tenants: () => [], active: () => null, setup: () => ({}) }, cloud, engine: () => ({}), quit: () => {}, version: 'x', appName: 'Kojo' });
+  const h = hubApi({ manager: { sims: () => list, roots: [] }, settings: { get: () => ({}), tenants: () => [], active: () => null, setup: () => ({}) }, cloud, engine: () => ({}), quit: () => {}, version: 'x', appName: 'Kōjō' });
   const st = await hubCall(h, 'GET', '/api/hub/cloud');
   assert.equal(st.status, 200);
   assert.deepEqual(st.json.sims.map(s => [s.id, s.exposable]), [['opcua-food-plant', true], ['opcua-mes', true]]);

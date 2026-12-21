@@ -54,7 +54,7 @@ try {
   check('forbidden route: fault injection', (await get('/s/mtconnect-cnc/api/api/faults', auth, 'POST')).status, [401, 403]);
   check('forbidden route: config export', (await get('/s/mtconnect-cnc/api/api/config/export', auth)).status, [401, 403]);
   check('forbidden route: streaming sample', (await get('/s/mtconnect-cnc/mtconnect-fanuc-lathe/sample?interval=1000', auth)).status, [401, 403]);
-  check('the Kojo console API', (await get('/api/hub/info', auth)).status, [401]);
+  check('the Kōjō console API', (await get('/api/hub/info', auth)).status, [401]);
   check('MCP', (await get('/mcp', auth, 'POST')).status, [401]);
   cloud.revoke(record.id);
   check('after revoke', (await get('/s/mtconnect-cnc/mtconnect-fanuc-lathe/current', auth)).status, [401]);

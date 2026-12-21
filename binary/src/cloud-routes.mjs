@@ -1,5 +1,5 @@
 /*
- * cloud-routes.mjs: what the Kojo cloud tunnel may forward to each simulator. Data, not code: one entry
+ * cloud-routes.mjs: what the Kōjō cloud tunnel may forward to each simulator. Data, not code: one entry
  * per simulator id, each with its faces (an HTTP port of the simulator) and the routes allowed on it.
  *
  * A tunnel request is  /s/<sim id>/<face>/<path on that port>

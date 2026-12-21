@@ -99,12 +99,12 @@
         all.map(s => '<option value="' + esc(s.id) + '"' + (g.sim?.id === s.id ? ' selected' : '') + (s.exposable ? '' : ' disabled') + '>' + esc(s.title) + (s.exposable ? (s.exposed ? ' (exposed)' : '') : ' (cannot be exposed)') + '</option>').join('') + '</select>' +
         (g.sim?.exposable ? ' <label class="filt"><input type="checkbox" data-cloudexpose="' + esc(g.sim.id) + '"' + (g.sim.exposed ? ' checked' : '') + '>Expose to Fuuz cloud</label>' : '') + '</form>' +
         (g.steps.find(s => s.id === 'expose')?.start ? '<div class="row" style="margin-top:8px"><button type="button" class="primary" data-start="' + esc(g.sim.id) + '">Start ' + esc(g.sim.title) + '</button></div>' : '') +
-        (g.sim?.exposable ? '<div class="sub2" style="margin-top:6px">Only its read routes are forwarded (' + g.sim.faces.map(f => esc(f.name)).join(', ') + '). It stays exposed after a quit or restart, and Kojo starts it again (Keep after quit, on the <a href="#/cloud/expose">Simulators</a> tab with Writes).</div>' : '');
+        (g.sim?.exposable ? '<div class="sub2" style="margin-top:6px">Only its read routes are forwarded (' + g.sim.faces.map(f => esc(f.name)).join(', ') + '). It stays exposed after a quit or restart, and Kōjō starts it again (Keep after quit, on the <a href="#/cloud/expose">Simulators</a> tab with Writes).</div>' : '');
     },
     key(g) {
       if (g.key) { return newKeyPanel(); }
       if (!g.sim?.exposed) { return ''; }
-      return (g.keys.length ? '<p class="sub2">Active: ' + g.keys.map(k => esc(k.label) + ' <code>' + esc(k.hint) + '</code> until ' + esc(when(k.expires))).join('; ') + '. Kojo shows a key only once: issue another if you do not have it.</p>' : '') +
+      return (g.keys.length ? '<p class="sub2">Active: ' + g.keys.map(k => esc(k.label) + ' <code>' + esc(k.hint) + '</code> until ' + esc(when(k.expires))).join('; ') + '. Kōjō shows a key only once: issue another if you do not have it.</p>' : '') +
         '<form class="settings" id="cloudguidekey" data-own autocomplete="off">' +
         '<label for="cgl">Label</label><input type="text" id="cgl" required maxlength="80" value="' + esc(activeTenant()?.name || '') + '"><div class="help">The Fuuz tenant that uses it.</div>' +
         '<label>Scope</label><div>' + esc(g.sim.title) + ' <span class="sub2">(' + esc(g.sim.id) + ')</span></div>' +
@@ -123,7 +123,7 @@
         g.faces.map(f => '<tr><td>' + esc(f.name) + '</td><td>' + cp(f.connection) + '</td><td>' + (f.baseUrl ? cp(f.baseUrl) : '<span class="sub2">set the hostname (step 1)</span>') + '</td><td class="nw">' + cp(f.example || '/') + '</td></tr>').join('') + '</tbody></table>' +
         '<p>Then in a data flow, an <b>HTTP</b> node: the connection name, method <b>get</b>, and the example path' + (g.faces[0] ? ' (e.g. <code>' + esc(g.faces[0].example || '/') + '</code>)' : '') + '.' +
         (xml ? ' This simulator answers XML as a string: add an <b>xmlToJson</b> node after the HTTP node.' : '') + '</p>' +
-        (/^sap/.test(g.sim.id) ? '<p class="sub2">The SAP simulator has its own login: send it in the <code>X-Sim-Authorization</code> header (Kojo passes it on as Authorization).</p>' : '') +
+        (/^sap/.test(g.sim.id) ? '<p class="sub2">The SAP simulator has its own login: send it in the <code>X-Sim-Authorization</code> header (Kōjō passes it on as Authorization).</p>' : '') +
         (g.steps[3].done ? '' : '<p><button type="button" data-cloudmade="' + esc(g.sim.id) + '">I created it</button></p>');
     },
     test(g) {
@@ -143,7 +143,7 @@
           '<p style="margin:6px 0">' + esc(t.text) + '</p>' + (t.snippet ? '<pre class="box">' + esc(t.snippet) + '</pre>' : '') + '</div>' : '') +
         (g.fuuz ? '<div class="success"><div class="big">✓ Fuuz got through</div><p><code>' + esc(g.fuuz.method + ' ' + g.fuuz.path) + '</code> answered ' + esc(g.fuuz.status) + ' at ' + esc(new Date(g.fuuz.at).toLocaleTimeString()) + ' (from ' + esc(g.fuuz.source) + ').</p></div>'
           : t?.ok ? '<div class="checks">' + check(null, 'Waiting for the first request from Fuuz… This turns green when the <a href="#/cloud/log">Request log</a> shows Fuuz calling with this key.') + '</div>' : '') +
-        '<div class="legend"><b>Reading the answer:</b> 200 it works · 401 Kojo refused the key (the Request log says why) · 404 "not an allowed route" the key works but the base URL or path is wrong · 403 "Just a moment" Cloudflare bot protection (Bot Fight Mode) · 403 "blocked" a Cloudflare edge rule · no answer in 10 s the tunnel is down. <a href="#/help/cloud">More</a></div>';
+        '<div class="legend"><b>Reading the answer:</b> 200 it works · 401 Kōjō refused the key (the Request log says why) · 404 "not an allowed route" the key works but the base URL or path is wrong · 403 "Just a moment" Cloudflare bot protection (Bot Fight Mode) · 403 "blocked" a Cloudflare edge rule · no answer in 10 s the tunnel is down. <a href="#/help/cloud">More</a></div>';
     }
   };
   function startTab(g) {
@@ -170,7 +170,7 @@
     if (r.tab === 'keys') {
       const ks = d.keys || [];
       const ex = exposable();
-      return cardFrame(r, head, nk + '<p class="lead">One key per Fuuz tenant connection. Kojo keeps only a hash of each key; it shows a key once, when it is issued. A key calls only the simulators in its scope, and only while they are exposed.</p>' +
+      return cardFrame(r, head, nk + '<p class="lead">One key per Fuuz tenant connection. Kōjō keeps only a hash of each key; it shows a key once, when it is issued. A key calls only the simulators in its scope, and only while they are exposed.</p>' +
         (ks.length ? '<table><thead><tr><th>Label (tenant)</th><th>Scope</th><th>Created</th><th>Expires</th><th>Last use</th><th>Requests</th><th>State</th><th></th></tr></thead><tbody>' + ks.map(k => {
           const [tone, lbl] = keyState(k);
           return '<tr><td><div class="t">' + esc(k.label) + '</div><div class="sub2"><code>' + esc(k.hint) + '</code></div></td><td>' + esc(k.sims.join(', ')) + '<div class="sub2">' + esc(k.access) + '</div></td><td>' + esc(when(k.created)) + '</td><td>' + esc(when(k.expires)) + '</td>' +
@@ -187,13 +187,13 @@
     }
     if (r.tab === 'tunnel') {
       const st = d.settings || {}, p = d.provider || {};
-      return cardFrame(r, head, '<p class="lead">The tunnel carries Kojo\'s cloud listener to a public hostname. It runs only while a simulator is exposed. The listener is its own server on this computer (127.0.0.1), not the Kojo console.</p>' +
+      return cardFrame(r, head, '<p class="lead">The tunnel carries Kōjō\'s cloud listener to a public hostname. It runs only while a simulator is exposed. The listener is its own server on this computer (127.0.0.1), not the Kōjō console.</p>' +
         '<div class="kv"><span>Listener</span><span>' + (d.listener?.running ? '<code>' + esc(d.listener.url) + '</code>' : 'not running (port ' + esc(d.listener?.configuredPort) + ')') + '</span>' +
         '<span>Tunnel</span><span>' + provPill(p) + (p.url ? ' <code>' + esc(p.url) + '</code>' : '') + (p.note ? '<div class="note w">' + esc(p.note) + '</div>' : '') + (p.error ? '<div class="note e">' + esc(p.error) + '</div>' : '') + '</span>' +
         '<span>This install</span><span><code>' + esc(d.install?.installId) + '</code> <span class="sub2">(keys start kojo_' + esc(d.install?.installId) + '_)</span></span></div>' +
         '<form class="settings" id="cloudsetform" data-own autocomplete="off" style="margin-top:16px">' +
         '<label for="cpv">Provider</label><select id="cpv"><option value="local"' + (st.provider === 'local' ? ' selected' : '') + '>Local only (this computer)</option><option value="cloudflared"' + (st.provider === 'cloudflared' ? ' selected' : '') + '>cloudflared</option></select>' +
-        '<label for="cbin">cloudflared binary</label><input type="text" id="cbin" placeholder="C:\\Tools\\cloudflared.exe or /opt/homebrew/bin/cloudflared" value="' + esc(st.cloudflaredPath || '') + '"><div class="help">Kojo does not download it. Its full path.</div>' +
+        '<label for="cbin">cloudflared binary</label><input type="text" id="cbin" placeholder="C:\\Tools\\cloudflared.exe or /opt/homebrew/bin/cloudflared" value="' + esc(st.cloudflaredPath || '') + '"><div class="help">Kōjō does not download it. Its full path.</div>' +
         '<label for="ctok">Connector token</label><input type="password" id="ctok" placeholder="' + (st.hasToken ? 'saved (paste a new one to replace it)' : 'your Cloudflare tunnel\'s token') + '"><div class="help">Today: the token of a tunnel in your own Cloudflare account (Zero Trust › Networks › Tunnels); later, from the Fuuz tunnel service. Kept in a file only your user can read; never shown again.</div>' +
         '<label for="chost">Hostname</label><input type="text" id="chost" placeholder="kojo.example.com" value="' + esc(st.hostname || '') + '"><div class="help">The tunnel\'s public hostname, routed in Cloudflare to http://127.0.0.1:' + esc(st.port) + '. Fuuz calls https://&lt;hostname&gt;/s/&lt;simulator&gt;/&lt;face&gt;/.</div>' +
         '<label for="cport">Listener port</label><input type="number" id="cport" min="1024" max="65535" value="' + esc(st.port) + '">' +

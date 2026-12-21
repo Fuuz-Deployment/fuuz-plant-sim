@@ -1,8 +1,8 @@
 /*
  * cloud-keys.mjs: the API keys a Fuuz tenant's cloud connector uses to call simulators through the
- * Kojo cloud tunnel, issued and checked here.
+ * Kōjō cloud tunnel, issued and checked here.
  *
- * A key is kojo_<install id>_<43 characters: 256 random bits, base64url>. Kojo keeps only its SHA-256,
+ * A key is kojo_<install id>_<43 characters: 256 random bits, base64url>. Kōjō keeps only its SHA-256,
  * in <home>/cloud/keys.json (mode 0600, like the tenant API keys), shows the key once when it is
  * issued, and never logs it. Each key has a label (the tenant), a scope (simulators, read or
  * read-write), an expiry (90 days by default), and its use (last use, request count).

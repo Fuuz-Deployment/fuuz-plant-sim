@@ -1,5 +1,5 @@
 /*
- * cloud-tunnel.mjs: tunnel providers for the Kojo cloud tunnel. A provider carries the tunnel
+ * cloud-tunnel.mjs: tunnel providers for the Kōjō cloud tunnel. A provider carries the tunnel
  * listener (127.0.0.1:<port>) to a public hostname, or does not:
  *
  *   provider.name, .start({ port }), .stop(), .status() → { provider, state, url, public, error, needs, ... }
@@ -11,8 +11,8 @@
  *   Fuuz tunnel service (phase 2), as `cloudflared tunnel --no-autoupdate run` with the token in
  *   TUNNEL_TOKEN (cloudflared's own variable for --token, so the token is not on the command line
  *   where other users' process lists show it). The tunnel's ingress (the hostname, e.g.
- *   <random>.sims.fuuz.app → http://127.0.0.1:<port>) is set by the service. Kojo supervises it:
- *   restarted with backoff when it exits, stopped with the exposure. Kojo never downloads cloudflared
+ *   <random>.sims.fuuz.app → http://127.0.0.1:<port>) is set by the service. Kōjō supervises it:
+ *   restarted with backoff when it exits, stopped with the exposure. Kōjō never downloads cloudflared
  *   and never contacts Cloudflare itself.
  */
 import fs from 'node:fs';
@@ -76,7 +76,7 @@ export class CloudflaredProvider {
     const cmd = script ? this.runtime.command : bin;
     const args = [...(script ? [...this.runtime.args, bin] : []), 'tunnel', '--no-autoupdate', 'run'];
     let out = 'ignore';
-    if (this.logFile) { fs.mkdirSync(path.dirname(this.logFile), { recursive: true }); out = fs.openSync(this.logFile, 'a'); fs.writeSync(out, '\n--- ' + new Date().toISOString() + ' Kojo starts cloudflared\n'); }
+    if (this.logFile) { fs.mkdirSync(path.dirname(this.logFile), { recursive: true }); out = fs.openSync(this.logFile, 'a'); fs.writeSync(out, '\n--- ' + new Date().toISOString() + ' Kōjō starts cloudflared\n'); }
     this.state = this.starts ? 'restarting' : 'starting';
     this.connected = false; this.error = null;
     let child;

@@ -9,7 +9,7 @@
  *   the Fuuz connection exists: true, or { <sim id>: true }), now, run ({ <sim id>: { state, canStart } }
  *   from the hub's simulator list: a simulator that is exposed but not running cannot answer Fuuz) }.
  *   steps: [{ id, title, state, done, summary, next }] in order tunnel, expose, key, connection, test.
- *   state: y (done), w (done, with a caveat), n (to do), u (needs you: Kojo cannot see it).
+ *   state: y (done), w (done, with a caveat), n (to do), u (needs you: Kōjō cannot see it).
  *   current: the first step that is not done (steps.length when all are).
  */
 export function cloudSteps(d, o = {}) {
@@ -37,7 +37,7 @@ export function cloudSteps(d, o = {}) {
   /* 1. the tunnel */
   if (local) {
     steps.push(step('tunnel', 'Tunnel', 'w', 'Local only: ' + (base || 'http://127.0.0.1') + ', on this computer. Fuuz cloud cannot reach it.',
-      'To reach Kojo from Fuuz cloud, choose cloudflared on the Tunnel tab, with your own Cloudflare tunnel token and public hostname. The Fuuz tunnel service that will hand these out is not available yet.'));
+      'To reach Kōjō from Fuuz cloud, choose cloudflared on the Tunnel tab, with your own Cloudflare tunnel token and public hostname. The Fuuz tunnel service that will hand these out is not available yet.'));
   } else {
     const needs = (p.needs || []).slice();
     if (!st.hostname) { needs.push('the tunnel\'s public hostname'); }
@@ -75,7 +75,7 @@ export function cloudSteps(d, o = {}) {
     steps.push(step('key', 'Generate a key', 'n', 'No key for ' + (sim ? sim.title : 'this simulator') + ' yet.', sim && sim.exposed ? 'Generate a key for your Fuuz tenant and copy it.' : 'Expose a simulator first (step 2).'));
   }
 
-  /* 4. the Fuuz connection: Kojo cannot see it, so the user says, or Fuuz's first request shows it */
+  /* 4. the Fuuz connection: Kōjō cannot see it, so the user says, or Fuuz's first request shows it */
   const made = o.made === true || !!(o.made && sim && o.made[sim.id]);
   if (fuuz || made) {
     steps.push(step('connection', 'Create the Fuuz connection', 'y', fuuz ? 'Fuuz is calling with the key.' : 'You created the HTTP connection in Fuuz.'));

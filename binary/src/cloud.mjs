@@ -1,11 +1,11 @@
 /*
- * cloud.mjs: the Kojo cloud tunnel, phase 1 (the Kojo side). A Fuuz cloud connector (an HTTP
+ * cloud.mjs: the Kōjō cloud tunnel, phase 1 (the Kōjō side). A Fuuz cloud connector (an HTTP
  * connection with a Bearer token) reads HTTP simulators running here without a Fuuz gateway:
  *
  *   Fuuz ──https──▶ <random>.sims.fuuz.app ──tunnel (cloudflared)──▶ 127.0.0.1:<cloud port> ──▶ the simulator
  *
  * - Nothing is exposed until a simulator's "Expose to Fuuz cloud" switch is on; there is no "all".
- * - The tunnel listener is its own server on 127.0.0.1, never the Kojo console: the console,
+ * - The tunnel listener is its own server on 127.0.0.1, never the Kōjō console: the console,
  *   settings, MCP, fault injection, run/stop, plant swap, upload and backfill are not on it.
  * - It forwards only the routes in cloud-routes.mjs, for exposed simulators, to 127.0.0.1.
  * - Every request: Authorization: Bearer <kojo key> (cloud-keys.mjs), the key allowed for that
@@ -13,11 +13,11 @@
  *   are logged without the key and rate-limited per source. Bodies up to 64 KB, per-source and
  *   per-simulator rate limits, a response timeout.
  * - A simulator's own credentials (SAP's Basic user) go in X-Sim-Authorization, which the listener
- *   sends on as Authorization; the Kojo key is never sent on.
+ *   sends on as Authorization; the Kōjō key is never sent on.
  * - Exposure ends when the switch goes off. It is pinned (Keep after quit) by default: it survives a quit
- *   or a crash, and on the next start the tunnel comes back and Kojo starts the simulator again, so the
+ *   or a crash, and on the next start the tunnel comes back and Kōjō starts the simulator again, so the
  *   Fuuz connection keeps working. Switch Keep after quit off to end it on quit.
- * - The tunnel test (Cloud › Get started): Kojo calls its own public URL with a key the page holds,
+ * - The tunnel test (Cloud › Get started): Kōjō calls its own public URL with a key the page holds,
  *   for one allowed GET path of an exposed simulator, and says what the answer means. It calls only
  *   the configured hostname (never a URL from the page), does not follow redirects, gives up after
  *   10 s, and neither logs nor keeps the key.
@@ -42,7 +42,7 @@ const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
 /*
  * what a tunnel test's answer means, in plain words: { ok, verdict, text }. status: the HTTP status
  * (none when error is set: 'timeout' or a network error code); body: the start of the answer;
- * local: the Local only provider (the test stayed on this computer). seen: what Kojo's listener itself
+ * local: the Local only provider (the test stayed on this computer). seen: what Kōjō's listener itself
  * answered this request ({ status, reason }), when it got there: Cloudflare replaces an origin 502 with
  * its own error page, so the body alone cannot tell a stopped simulator from a tunnel that is down.
  */
@@ -51,14 +51,14 @@ export function explainTest({ status = null, body = '', error = null, local = fa
   const say = (ok, verdict, text) => ({ ok, verdict, text });
   if (error === 'timeout') { return say(false, 'timeout', 'No answer within ' + timeoutS + ' s: the tunnel is down or the hostname does not lead to it. Check cloudflared on the Tunnel tab and its log (cloud/cloudflared.log).'); }
   if (error) { return say(false, 'unreachable', 'Could not reach the hostname (' + error + '). Check the hostname on the Tunnel tab' + (local ? ', and that a simulator is exposed (the listener runs only then).' : ', and that its DNS name points at your Cloudflare tunnel.')); }
-  if (status >= 200 && status < 300) { return say(true, 'ok', local ? 'Kojo answered on this computer with the simulator\'s data: the key and the exposure work. Local only is not reachable from Fuuz cloud; use cloudflared for that.' : 'Kojo answered through the tunnel with the simulator\'s data. Fuuz can use the same base URL and key.'); }
-  if (status >= 300 && status < 400) { return say(false, 'redirect', 'Something in front of Kojo answered with a redirect (' + status + '), for example a Cloudflare Access login. Fuuz cannot follow it: let this hostname through without a login.'); }
-  if (status === 401) { return say(false, 'key', 'Kojo refused the key (401). It is wrong, revoked, expired, or not for this simulator: the Request log says which. Copy the key again, or issue a new one.'); }
-  if (status === 403 && /just a moment|challenge-platform|cf[-_]chl|enable javascript and cookies/i.test(b)) { return say(false, 'bot', 'Cloudflare bot protection answered instead of Kojo (403 "Just a moment..."). Fuuz cannot pass that challenge. In the Cloudflare dashboard for the tunnel\'s zone, turn off Bot Fight Mode (Security › Bots), or skip it for this hostname.'); }
+  if (status >= 200 && status < 300) { return say(true, 'ok', local ? 'Kōjō answered on this computer with the simulator\'s data: the key and the exposure work. Local only is not reachable from Fuuz cloud; use cloudflared for that.' : 'Kōjō answered through the tunnel with the simulator\'s data. Fuuz can use the same base URL and key.'); }
+  if (status >= 300 && status < 400) { return say(false, 'redirect', 'Something in front of Kōjō answered with a redirect (' + status + '), for example a Cloudflare Access login. Fuuz cannot follow it: let this hostname through without a login.'); }
+  if (status === 401) { return say(false, 'key', 'Kōjō refused the key (401). It is wrong, revoked, expired, or not for this simulator: the Request log says which. Copy the key again, or issue a new one.'); }
+  if (status === 403 && /just a moment|challenge-platform|cf[-_]chl|enable javascript and cookies/i.test(b)) { return say(false, 'bot', 'Cloudflare bot protection answered instead of Kōjō (403 "Just a moment..."). Fuuz cannot pass that challenge. In the Cloudflare dashboard for the tunnel\'s zone, turn off Bot Fight Mode (Security › Bots), or skip it for this hostname.'); }
   if (status === 403 && /you have been blocked|attention required|cloudflare ray id/i.test(b)) { return say(false, 'edge', 'A Cloudflare rule blocked the request at the edge (403 "you have been blocked"). Check the zone\'s WAF custom rules and Security › Events for this hostname.'); }
-  if (status === 403) { return say(false, 'forbidden', 'Something in front of Kojo refused the request (403). Kojo itself answers 401 or 404, never 403: check the Cloudflare zone\'s security settings for this hostname.'); }
-  if (status === 404 && /is not an allowed route/.test(b)) { return say(false, 'route', 'The tunnel and the key work, but Kojo does not forward that path (404). Check the connection\'s base URL and the path against the list in the answer.'); }
-  if (status === 404) { return say(false, 'notfound', 'Not found (404): the hostname leads to something other than Kojo\'s cloud listener. Check the tunnel\'s public hostname route in Cloudflare (it should point at http://127.0.0.1:<listener port>).'); }
+  if (status === 403) { return say(false, 'forbidden', 'Something in front of Kōjō refused the request (403). Kōjō itself answers 401 or 404, never 403: check the Cloudflare zone\'s security settings for this hostname.'); }
+  if (status === 404 && /is not an allowed route/.test(b)) { return say(false, 'route', 'The tunnel and the key work, but Kōjō does not forward that path (404). Check the connection\'s base URL and the path against the list in the answer.'); }
+  if (status === 404) { return say(false, 'notfound', 'Not found (404): the hostname leads to something other than Kōjō\'s cloud listener. Check the tunnel\'s public hostname route in Cloudflare (it should point at http://127.0.0.1:<listener port>).'); }
   if (status === 429) { return say(false, 'limited', 'Rate limited (429): too many requests or failed attempts in the last minute. Wait a minute and test again.'); }
   if (seen && seen.status >= 500 && /^upstream|^timeout/.test(seen.reason || '')) { return say(false, 'sim', 'The tunnel and the key work, but the simulator ' + (/ECONNREFUSED/.test(seen.reason) ? 'is not running' : 'did not answer') + ' (' + seen.status + '): start it (step 2, or its page).'); }
   if ((status === 502 || status === 504) && /the simulator/.test(b)) { return say(false, 'sim', 'The tunnel and the key work, but the simulator did not answer (' + status + '): start it on its page.'); }
@@ -112,7 +112,7 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
   const totals = { requests: 0, ok: 0, refused: 0, since: new Date(now()).toISOString() };
   const perSource = rateLimiter(L.perSourcePerMin, 60000, now), perSim = rateLimiter(L.perSimPerMin, 60000, now), fails = rateLimiter(L.failsPerSourcePerMin, 60000, now);
   const record = e => { ring.push(e); if (ring.length > LOG_KEEP) { ring.shift(); } };
-  /* marks Kojo's own tunnel test in the request log, so the page can tell a request from Fuuz */
+  /* marks Kōjō's own tunnel test in the request log, so the page can tell a request from Fuuz */
   const selfTest = crypto.randomBytes(16).toString('hex');
 
   const simById = id => sims().find(s => s.id === id) || null;
@@ -127,7 +127,7 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
     const u = (() => { try { return new URL(req.url, 'http://x'); } catch { return null; } })();
     const entry = { at: new Date(now()).toISOString(), source: src, method: req.method, path: (u ? u.pathname : '?').slice(0, 200) + (u?.search ? '?…' : ''), sim: null, face: null, status: 0, ms: 0, key: null, keyId: null, reason: null,
       selfTest: req.headers['x-kojo-selftest'] === selfTest };
-    /* the test's own id, so test() can find what Kojo saw, whatever answer Cloudflare passed back */
+    /* the test's own id, so test() can find what Kōjō saw, whatever answer Cloudflare passed back */
     if (entry.selfTest) { entry.testId = String(req.headers['x-kojo-test-id'] || '').slice(0, 40) || null; }
     totals.requests++;
     const done = (status, body, reason = null, headers = {}) => {

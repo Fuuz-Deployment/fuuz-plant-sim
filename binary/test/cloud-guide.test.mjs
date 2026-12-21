@@ -112,7 +112,7 @@ test('steps: a key in memory, an older key, and keys that do not count (revoked,
   assert.equal(g.key, null, 'a key revoked since it was issued is not used for the test');
 });
 
-test('steps: the connection and the test: passed and waiting, Kojo\'s own test is not Fuuz, Fuuz got through', () => {
+test('steps: the connection and the test: passed and waiting, Kōjō\'s own test is not Fuuz, Fuuz got through', () => {
   const base = data({ sims: [mtcSim({ exposed: true })], keys: [keyRec()] });
   const mem = { key: 'k', record: keyRec() };
   let g = cloudSteps(base, { key: mem, now: NOW });
@@ -132,7 +132,7 @@ test('steps: the connection and the test: passed and waiting, Kojo\'s own test i
   assert.equal(g.steps[4].state, 'n');
   assert.match(g.steps[4].next, /bot protection/);
   assert.equal(cloudSteps(base, { key: mem, test: { ...passed, sim: 'other' }, now: NOW }).steps[4].state, 'u', 'a test of another simulator does not count');
-  /* the request log: Kojo's own test, a refused call, then Fuuz */
+  /* the request log: Kōjō's own test, a refused call, then Fuuz */
   const at = new Date(NOW).toISOString();
   const selfTest = { at, sim: 'mtconnect-cnc', method: 'GET', path: '/s/mtconnect-cnc/mtconnect-fanuc-lathe/current', status: 200, keyId: 'k_1', selfTest: true, source: '127.0.0.1' };
   const refused = { ...selfTest, selfTest: false, status: 401, source: '3.3.3.3' };
@@ -275,7 +275,7 @@ const fakeReq = (method, url, body = null, headers = {}) => {
 const fakeRes = () => { const r = { status: 0, body: '', writeHead(s) { r.status = s; }, end(b) { r.body = b || ''; r.done?.(); } }; r.wait = new Promise(res => { r.done = res; }); return r; };
 async function hubCall(h, method, p, body, headers) { const res = fakeRes(); h(fakeReq(method, p, body, headers), res, p); await res.wait; return { status: res.status, json: JSON.parse(res.body) }; }
 
-test('tunnel test end to end (Local only, the real listener): 200, marked as Kojo\'s own test in the log, then a Fuuz request turns the step green', async t => {
+test('tunnel test end to end (Local only, the real listener): 200, marked as Kōjō\'s own test in the log, then a Fuuz request turns the step green', async t => {
   const up = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/xml' }); res.end('<MTConnectStreams path="' + req.url + '"/>'); });
   await new Promise(r => up.listen(0, '127.0.0.1', r));
   t.after(() => new Promise(r => { up.closeAllConnections?.(); up.close(r); }));
@@ -283,7 +283,7 @@ test('tunnel test end to end (Local only, the real listener): 200, marked as Koj
   const list = [{ id: 'mtconnect-cnc', title: 'CNC', ui: up.address().port, env: { INSTANCES: 'fanuc-lathe', FANUC_LATHE_PROTOCOL_PORT: String(up.address().port) }, dir: home }];
   const cloud = cloudManager({ home, sims: () => list, port: 0, provider: 'local', readSimJson: () => ({}) });
   t.after(async () => { await cloud.shutdown(); fs.rmSync(home, { recursive: true, force: true }); });
-  const h = hubApi({ manager: { sims: () => list, roots: [] }, settings: { get: () => ({}), tenants: () => [], active: () => null, setup: () => ({}) }, cloud, engine: () => ({}), quit: () => {}, version: 'x', appName: 'Kojo' });
+  const h = hubApi({ manager: { sims: () => list, roots: [] }, settings: { get: () => ({}), tenants: () => [], active: () => null, setup: () => ({}) }, cloud, engine: () => ({}), quit: () => {}, version: 'x', appName: 'Kōjō' });
   await hubCall(h, 'POST', '/api/hub/cloud/expose', { sim: 'mtconnect-cnc' });
   const k = (await hubCall(h, 'POST', '/api/hub/cloud/keys', { label: 'Build', sims: ['mtconnect-cnc'] })).json;
   assert.equal((await hubCall(h, 'POST', '/api/hub/cloud/test', { key: k.key, sim: 'mtconnect-cnc', face: 'mtconnect-fanuc-lathe' }, { origin: 'https://evil.example' })).status, 403, 'not from another page');
@@ -300,7 +300,7 @@ test('tunnel test end to end (Local only, the real listener): 200, marked as Koj
   assert.equal(own.selfTest, true); assert.equal(own.keyId, k.record.id);
   const mem = { key: k.key, record: k.record };
   let g = cloudSteps(st, { key: mem, test: { ...r.json, sim: 'mtconnect-cnc' } });
-  assert.equal(g.steps[4].state, 'w', 'Kojo\'s own test is not Fuuz');
+  assert.equal(g.steps[4].state, 'w', 'Kōjō\'s own test is not Fuuz');
   /* Fuuz calls (no self-test header) */
   const res = await fetch(st.base + '/s/mtconnect-cnc/mtconnect-fanuc-lathe/current', { headers: { authorization: 'Bearer ' + k.key, 'user-agent': 'axios/1.7' } });
   assert.equal(res.status, 200);
@@ -313,14 +313,14 @@ test('tunnel test end to end (Local only, the real listener): 200, marked as Koj
   assert.equal(cloud.log().at(-1).selfTest, false);
 });
 
-test('explainTest: Cloudflare\'s own 502 page is read with what Kojo saw (found on a real tunnel)', () => {
+test('explainTest: Cloudflare\'s own 502 page is read with what Kōjō saw (found on a real tunnel)', () => {
   const cf502 = '<!DOCTYPE html><html><head><title>kojo-custtest.fuuz.dev | 502: Bad gateway</title></head></html>';
-  /* Kojo answered 502 "the simulator is not running" and Cloudflare passed back its own page */
+  /* Kōjō answered 502 "the simulator is not running" and Cloudflare passed back its own page */
   const r = explainTest({ status: 502, body: cf502, seen: { status: 502, reason: 'upstream: ECONNREFUSED' } });
   assert.equal(r.verdict, 'sim');
   assert.match(r.text, /is not running/);
   assert.equal(explainTest({ status: 502, body: cf502, seen: { status: 504, reason: 'timeout' } }).verdict, 'sim');
-  /* Kojo never saw it: the tunnel is down */
+  /* Kōjō never saw it: the tunnel is down */
   assert.equal(explainTest({ status: 502, body: cf502, seen: null }).verdict, 'tunnel');
 });
 
@@ -337,7 +337,7 @@ test('steps: exposed but not running asks to start it, with a Start button; runn
   assert.equal(g.steps[1].state, 'y', 'no run state (an older page): as before');
 });
 
-test('explainTest: Kojo\'s own 404 for a route it does not forward', () => {
+test('explainTest: Kōjō\'s own 404 for a route it does not forward', () => {
   const r = explainTest({ status: 404, body: '{"error":"GET api/current is not an allowed route on mtconnect-cnc (route not allowed)"}' });
   assert.equal(r.verdict, 'route');
   assert.equal(explainTest({ status: 404, body: 'Not Found' }).verdict, 'notfound');
