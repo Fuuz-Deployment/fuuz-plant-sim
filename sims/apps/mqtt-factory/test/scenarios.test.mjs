@@ -76,10 +76,12 @@ test('primary host: no births until STATE online (retained, JSON 3.0); offline â
 });
 
 test('session takeover: the new NBIRTH has bdSeq + 1 and the old session\'s NDEATH carries the old bdSeq', async () => {
-  /* Utilities-GW's NBIRTH from the session after the previous test's reconnect, not an earlier one: reading bdSeq
-     while that reconnect is still pending let it reserve before + 1, so the takeover's NBIRTH carried before + 2 */
-  await waitFor(m => m.topic === 'spBv1.0/ACME-Detroit/NBIRTH/Utilities-GW', 4000, gatingOff);
+  /* start from the session after the previous test's settings change. An NBIRTH after gatingOff is not enough: the
+     old session can still be born then, with the rebuild pending; the rebuild reserves before + 1 and the takeover's
+     NBIRTH carries before + 2. So let the rebuild finish, then wait for the NBIRTH with the bdSeq it reserved */
+  await ctx.server.busy;
   const before = ctx.server.bdSeq('Utilities-GW');
+  await waitFor(m => m.topic === 'spBv1.0/ACME-Detroit/NBIRTH/Utilities-GW' && bdSeqOf(m) === before, 4000, gatingOff);
   const from = msgs.length;
   sim.write('Sim_SessionTakeover', true, 'ui');
   /* wait for the takeover's own NBIRTH / NDEATH: one from just before the write (an earlier rebirth) can still
