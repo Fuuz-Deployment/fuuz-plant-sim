@@ -144,10 +144,11 @@ describe('Eclipse Sparkplug TCK 3.0.0 — Edge Node profile (HiveMQ CE in Docker
   /* one config file for the whole run: bdSeq is persisted in it, and the TCK Monitor follows bdSeq across tests */
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spb-tck-'));
   const cfgFile = path.join(tmp, 'config.json');
+  /* the settings for a run where only these devices publish */
+  const only = ids => Object.fromEntries(ALL_DEVICES.map(d => [d, { ...(preset.settings.devices?.[d] || {}), styles: ids.includes(d) ? ['sparkplug'] : [] }]));
+  const devices = only(DEVICES);
   {
     const cfg = JSON.parse(JSON.stringify(preset));
-    const devices = {};
-    for (const d of ALL_DEVICES) { devices[d] = { ...(cfg.settings.devices?.[d] || {}), styles: edgeOf(d) === EDGE ? ['sparkplug'] : [] }; }
     Object.assign(cfg.settings, { publishIntervalMs: 500, reconnectDelayMs: 300, bdSeq: {}, defaultStyles: ['sparkplug'], publishMode: 'changed', devices });
     cfg.preset = 'factory-10';
     fs.writeFileSync(cfgFile, JSON.stringify(cfg));
@@ -156,7 +157,7 @@ describe('Eclipse Sparkplug TCK 3.0.0 — Edge Node profile (HiveMQ CE in Docker
 
   async function startSim(patch = {}) {
     const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
-    Object.assign(cfg.settings, { primaryHostId: '' }, patch);
+    Object.assign(cfg.settings, { primaryHostId: '', devices }, patch);
     fs.writeFileSync(cfgFile, JSON.stringify(cfg));
     const { main } = await import(new URL('mqtt-factory/src/main.ts', APPS));
     const ctx = await main({ env: { STATE_FILE: cfgFile, UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, brokerUrl: url });
@@ -220,8 +221,10 @@ describe('Eclipse Sparkplug TCK 3.0.0 — Edge Node profile (HiveMQ CE in Docker
   });
 
   test('SendDataTest', async t => {
+    /* one device: the TCK checks the topic of the last DDATA before the test ends (NDATA and DDATA both seen)
+       against the device it was given, so a DDATA from another device fails topics-ddata-topic */
     const r = await runTck('SendDataTest', [HOST_ID, GROUP, EDGE, DEVICES[0]], async () => {
-      const app = await startSim();
+      const app = await startSim({ devices: only([DEVICES[0]]) });
       /* node-level data (NDATA) comes from the factory's alarms */
       setTimeout(() => {
         try {
