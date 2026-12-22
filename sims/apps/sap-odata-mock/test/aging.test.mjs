@@ -6,7 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { start, SERVICE_PATH } from '../src/server.ts';
-import { ageDays, madeOn, shiftDates } from '../src/aging.ts';
+import os from 'node:os';
+import { spawn } from 'node:child_process';
+import { ageDays, madeOn, shiftDates, agedCopy, sweepStaleCopies, COPY_PREFIX } from '../src/aging.ts';
 import { Store } from '@fuuz-sims/sap-ecc/src/ecc/store.ts';
 import { seed } from '@fuuz-sims/sap-ecc/src/ecc/seed.ts';
 
@@ -72,4 +74,41 @@ test('a fixed clock N days after madeOn: the served dates are N days later; age:
     const one = await get(u, "/ProductionOrderSet('1000000')?$format=json");
     assert.equal(one.StartDate, committed.find(o => o.OrderNumber === '1000000').StartDate);
   } finally { await u.stop(); }
+});
+
+test('aged copies: removed on remove(); a killed run\'s copy is swept on the next start; live, unmarked and user folders are kept', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sap-odata-aging-'));
+  try {
+    const data = path.join(tmp, 'user-data');                    /* a data folder a user configured: only read */
+    fs.mkdirSync(data);
+    fs.writeFileSync(path.join(data, 'OrderSet.json'), '[{"d":"/Date(0)/"}]');
+    const c = agedCopy(data, 1, tmp);
+    assert.ok(path.basename(c.root).startsWith(COPY_PREFIX) && c.dir === path.join(c.root, 'data'));
+    assert.equal(fs.readFileSync(path.join(c.dir, 'OrderSet.json'), 'utf8'), '[{"d":"/Date(86400000)/"}]');
+    c.remove();
+    assert.equal(fs.existsSync(c.root), false, 'remove() takes the copy away');
+    /* a run that was killed: its copy names a pid that is gone */
+    const dead = await new Promise(res => { const p = spawn(process.execPath, ['-e', '0']); p.on('exit', () => res(p.pid)); });
+    const killed = agedCopy(data, 1, tmp);
+    fs.writeFileSync(path.join(killed.root, 'owner.json'), JSON.stringify({ pid: dead }));
+    const live = agedCopy(data, 1, tmp);                          /* this process: running */
+    const old = fs.mkdtempSync(path.join(tmp, COPY_PREFIX));      /* an older version's copy: no owner.json */
+    const other = fs.mkdtempSync(path.join(tmp, 'something-else-'));
+    fs.writeFileSync(path.join(other, 'owner.json'), JSON.stringify({ pid: dead }));
+    assert.deepEqual(sweepStaleCopies(tmp, pid => pid !== dead), [killed.root]);
+    for (const d of [live.root, old, other, data]) { assert.ok(fs.existsSync(d), d + ' kept'); }
+    assert.deepEqual(sweepStaleCopies(tmp), [], 'nothing more to sweep (the real pid check: this process is alive)');
+    live.remove();
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('the server removes its aged copy on stop', async () => {
+  /* this process's copies only (other test files run in parallel processes) */
+  const ours = () => fs.readdirSync(os.tmpdir()).filter(n => { if (!n.startsWith(COPY_PREFIX)) { return false; } try { return JSON.parse(fs.readFileSync(path.join(os.tmpdir(), n, 'owner.json'), 'utf8')).pid === process.pid; } catch { return false; } });
+  const before = new Set(ours());
+  const s = await start({ port: 0, host: '127.0.0.1', clock: () => Date.parse('2030-01-01T00:00:00Z') });
+  const mine = ours().filter(n => !before.has(n));
+  assert.ok(s.agedDays > 0 && mine.length >= 1, 'a copy while it runs');
+  await s.stop();
+  for (const n of mine) { assert.equal(fs.existsSync(path.join(os.tmpdir(), n)), false, n + ' removed'); }
 });
