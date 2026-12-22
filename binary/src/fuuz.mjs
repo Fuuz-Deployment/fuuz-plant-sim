@@ -55,15 +55,16 @@ export function sourceRepo(pkgJson, dir) {
 
 /*
  * does the package file exist at its install URL? A HEAD request in the background, remembered for
- * ttlMs, so the page never waits on GitHub: 'ok' | 'missing' | 'checking' | 'unknown' (not reachable)
+ * ttlMs, so the page never waits on GitHub: 'ok' | 'missing' | 'checking' | 'unknown' (not reachable, asked again
+ * after retryMs: a busy moment, such as installing every simulator, must not hide it for ttlMs)
  */
-export function urlChecker({ fetch = globalThis.fetch, ttlMs = 10 * 60000, timeoutMs = 10000 } = {}) {
+export function urlChecker({ fetch = globalThis.fetch, ttlMs = 10 * 60000, retryMs = 30000, timeoutMs = 10000 } = {}) {
   const seen = new Map();
   return {
     status(url) {
       if (!url) { return null; }
       const c = seen.get(url);
-      if (c && (c.state === 'checking' || Date.now() - c.at < ttlMs)) { return c.state; }
+      if (c && (c.state === 'checking' || Date.now() - c.at < (c.state === 'unknown' ? retryMs : ttlMs))) { return c.state; }
       seen.set(url, { state: c?.state && c.state !== 'checking' ? c.state : 'checking', at: Date.now() });
       fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) })
         .then(r => (r.ok ? 'ok' : r.status === 404 ? 'missing' : 'unknown'), () => 'unknown')

@@ -335,6 +335,19 @@ test('urlChecker: a background HEAD, remembered; missing on 404, unknown when un
   assert.deepEqual(calls, ['HEAD', 'HEAD', 'HEAD'], 'asked once each');
 });
 
+test('urlChecker: an unreachable address is asked again after retryMs, not ttlMs', async () => {
+  let up = false, calls = 0;
+  const c = urlChecker({ retryMs: 30, fetch: async () => { calls++; if (!up) { throw new Error('busy'); } return new Response(null, { status: 200 }); } });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  c.status('https://x/a'); await wait(5);
+  assert.equal(c.status('https://x/a'), 'unknown');
+  up = true; await wait(40);
+  c.status('https://x/a'); await wait(5);
+  assert.equal(c.status('https://x/a'), 'ok');
+  await wait(40); c.status('https://x/a');
+  assert.equal(calls, 2, 'a good answer is kept for ttlMs');
+});
+
 test('setup: the gateway checks say what is missing; a simulator\'s Fuuz status says when the gateway polls it', async () => {
   const replies = { version: { ok: true, out: '27.3.1' }, network: { ok: false, out: '' }, ps: { ok: true, out: 'abc123def4567890' }, inspect: { ok: true, out: JSON.stringify({ Status: 'running', Running: true, StartedAt: '2026-12-20T10:00:00Z', Health: { Status: 'healthy' } }) } };
   const exec = async (cmd, args) => replies[args[0] === 'network' ? 'network' : args[0]];
