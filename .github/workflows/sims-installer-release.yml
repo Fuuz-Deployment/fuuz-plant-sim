@@ -147,7 +147,8 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, targets: 'win-x64' }
-          - { os: macos-latest, targets: 'darwin-arm64 darwin-x64' }
+          # not macos-latest: on 2026-12-22 five of its jobs were cancelled, no machine free within GitHub's 15 minutes
+          - { os: macos-15, targets: 'darwin-arm64 darwin-x64' }
           - { os: ubuntu-latest, targets: 'linux-x64 linux-arm64' }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
