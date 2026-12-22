@@ -259,6 +259,17 @@ test('hubApi: tenants added, switched and given to simulators; keys stored but n
     }
     assert.equal(keyStore(home, 'build').get(), 'sekrit-456');
     assert.equal(keyStore(home, 'mes').get(), 'sekrit-789');
+    assert.equal((await call('GET', '/api/hub/tenants', { headers: { host: 'evil.example:4880' } })).status, 403, 'nothing to read either');
+    assert.equal((await call('POST', '/api/hub/tenants', { body: { name: 'x'.repeat(2e5) }, headers: local })).status, 413);
+    /* a saved key is not sent to another address */
+    await call('POST', '/api/hub/tenants', { body: { name: 'Moved', host: 'moved.fuuz.app', apiKey: 'sekrit-000' }, headers: local });
+    const same = await call('POST', '/api/hub/tenants', { body: { id: 'moved', name: 'Moved', host: 'moved.fuuz.app', apiUrl: 'https://api.moved.fuuz.app/' }, headers: local });
+    assert.deepEqual([same.body.keyRemoved, keyStore(home, 'moved').get()], [false, 'sekrit-000'], 'the same server');
+    const other = await call('POST', '/api/hub/tenants', { body: { id: 'moved', name: 'Moved', host: 'moved.fuuz.app', apiUrl: 'https://evil.example' }, headers: local });
+    assert.deepEqual([other.status, other.body.keyRemoved, keyStore(home, 'moved').has()], [200, true, false]);
+    await call('POST', '/api/hub/tenants', { body: { id: 'moved', name: 'Moved', host: 'moved.fuuz.app', apiKey: 'sekrit-001' }, headers: local });
+    assert.equal(keyStore(home, 'moved').get(), 'sekrit-001', 'a key given with the new address is kept');
+    await call('POST', '/api/hub/tenants/moved/delete', { body: {}, headers: local });
     /* the distillery's gateway is in the MES tenant */
     assert.equal((await call('POST', '/api/hub/sims/modbus-distillery/tenant', { body: { tenant: 'mes' }, headers: local })).body.tenant, 'mes');
     assert.equal((await call('POST', '/api/hub/sims/modbus-distillery/tenant', { body: { tenant: 'nope' }, headers: local })).status, 404);

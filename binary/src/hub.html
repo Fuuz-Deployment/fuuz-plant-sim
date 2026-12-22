@@ -1128,7 +1128,7 @@ document.addEventListener('submit', async ev => {
     const t = tenantById(id);
     editTenant = null; location.hash = '#/fuuz/tenant';
     render(true);
-    toast(!t ? 'Saved' : t.status?.connected ? t.name + ': connected' : t.name + ': saved. ' + (t.status?.error || t.status?.reason || ''));
+    toast(saved.keyRemoved ? 'Saved. The API address changed, so the saved API key was removed: enter the key for the new address' : !t ? 'Saved' : t.status?.connected ? t.name + ': connected' : t.name + ': saved. ' + (t.status?.error || t.status?.reason || ''));
   } catch (e) { $('savestate').textContent = e.message; }
 });
 

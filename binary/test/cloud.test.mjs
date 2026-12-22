@@ -160,6 +160,28 @@ test('allowlist: the control API read side only; faults, config, run/stop, write
   }
 });
 
+test('allowlist: a path is decoded once, so the check and the simulator read the same name', () => {
+  const s = sim('opcua-food-plant'), write = f => allow({ sim: s, method: 'POST', rest: 'api/api/tags/' + f + '/write', writeFields: ['A'] });
+  assert.equal(write('%41').ok, true, '%41 is A');
+  assert.equal(write('%2541').ok, false, '%2541 is the name %41');
+  assert.equal(allow({ sim: s, method: 'GET', rest: 'api/api/tags/%25zz' }).ok, true, 'a name with a percent sign: no throw');
+  assert.equal(allow({ sim: s, method: 'GET', rest: 'api/api/tags/%zz' }).ok, false);
+});
+
+test('listener: a simulator that dies in the middle of an answer ends the request, once in the log', async t => {
+  const { cloud, list } = await rig(t);
+  const dies = http.createServer((q, r) => { r.writeHead(200, { 'content-length': '1000' }); r.write('half'); setTimeout(() => q.socket.destroy(), 30); });
+  await new Promise(r => dies.listen(0, '127.0.0.1', r));
+  t.after(() => { dies.closeAllConnections(); dies.close(); });
+  list[1].ui = dies.address().port;
+  await cloud.expose('opcua-mes', true);
+  const key = cloud.issue({ label: 'A', sims: ['opcua-mes'] }).key;
+  const before = cloud.log().length;
+  await assert.rejects(fetch('http://127.0.0.1:' + cloud.port() + '/s/opcua-mes/api/api/tags', { headers: { authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(3000) }).then(r => r.text()), e => e.name !== 'TimeoutError');
+  await new Promise(r => setTimeout(r, 50));
+  assert.equal(cloud.log().length, before + 1);
+});
+
 test('allowlist: writes only to named fields', () => {
   const s = sim('opcua-food-plant');
   assert.equal(ok(s, 'POST', 'api/api/tags/Setpoint/write'), false, 'off by default');
@@ -338,13 +360,13 @@ test('listener: 64 KB body limit, failed attempts and per-source rate limits, re
   const big = await call(port, '/s/opcua-food-plant/api/api/tags/Setpoint/write', { method: 'POST', headers: { ...h, 'content-length': String(64 * 1024 + 1) }, body: 'x'.repeat(64 * 1024 + 1) });
   assert.equal(big.status, 413);
   assert.equal((await call(port, '/s/opcua-food-plant/api/api/tags/Setpoint/write', { method: 'POST', headers: h, body: '{"value":"' + 'x'.repeat(60000) + '"}' })).status, 200, 'under 64 KB is fine');
-  /* failed attempts: 3 get 401, then 429, and then even a good key from that source waits */
+  /* failed attempts: 3 get 401, then 429; a good key from that source still works (tenants can share an address) */
   const st = [];
   for (let i = 0; i < 5; i++) { st.push((await call(port, '/s/opcua-food-plant/api/api/tags', { headers: { authorization: 'Bearer nope' } })).status); }
   assert.deepEqual(st.slice(0, 3), [401, 401, 401]);
   assert.equal(st[3], 429); assert.equal(st[4], 429);
-  const locked = await call(port, '/s/opcua-food-plant/api/api/tags', { headers: h });
-  assert.equal(locked.status, 429);
+  assert.equal((await call(port, '/s/opcua-food-plant/api/api/tags', { headers: h })).status, 200);
+  const locked = await call(port, '/s/opcua-food-plant/api/api/tags', { headers: { authorization: 'Bearer nope' } });
   assert.ok(Number(locked.headers['retry-after']) >= 1);
 });
 

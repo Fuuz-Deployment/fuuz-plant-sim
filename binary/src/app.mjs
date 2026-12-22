@@ -24,6 +24,7 @@ import { serveMcp, INSTRUCTIONS, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VER
 import { SimManager, hubSettings, hubApi } from './hub.mjs';
 import { releaseInstaller } from './release.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
+import { listenLocal } from './local.mjs';
 import { cloudManager } from './cloud.mjs';
 import CLOUD_PAGE_HTML from './cloud-page.html';
 import { cloudSteps } from './cloud-guide.mjs';
@@ -169,9 +170,8 @@ export function consoleServer({ uiDir, api, hub = null }) {
   });
 }
 
-const listen = (srv, port, what) => new Promise((resolve, reject) => {
-  srv.once('error', e => reject(new Error(e.code === 'EADDRINUSE' ? what + ' port ' + port + ' is in use (another fuuz-sim or the Docker stack?). Pick another with --' + (what === 'console' ? 'port' : what + '-port') : e.message)));
-  srv.listen(port, resolve);
+const listen = (srv, port, what) => listenLocal(srv, port).catch(e => {
+  throw new Error(e.code === 'EADDRINUSE' ? what + ' port ' + port + ' is in use (another fuuz-sim or the Docker stack?). Pick another with --' + (what === 'console' ? 'port' : what + '-port') : e.message);
 });
 
 export function openBrowser(url) {
@@ -292,7 +292,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
 
   /* the plant engine: OPC UA, the sim, the control API. When it cannot start (a port in use), the
      dashboard still comes up and says why, so the shortcut always lands somewhere useful. */
-  let opcua = null, sim = null, api = null, engineError = null;
+  let opcua = null, sim = null, api = null, apiFront = null, engineError = null;
   try {
     opcua = new PlantOpcua({ port: ports.opcua, altHosts: ['localhost', '127.0.0.1', 'host.docker.internal'], log });
     try { await opcua.start(); } catch (e) { throw new Error('OPC UA did not start on port ' + ports.opcua + ': ' + e.message + ' (another program uses it? start fuuz-sim with --opcua-port)'); }
@@ -305,7 +305,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     /* --plant on a home that already has a saved selection: apply it anyway */
     if (o.plant && sim.health().plant?.type !== o.plant) { await sim.apply({ type: o.plant, size: (o.size || 'S').toUpperCase(), ...(o.seed ? { seed: Number(o.seed) } : {}) }); }
     api = createApi(sim);
-    await listen(api, ports.api, 'api');
+    apiFront = await listen(api, ports.api, 'api');
   } catch (e) {
     engineError = e.message;
     log('[fuuz-sim] the plant engine is not running: ' + engineError);
@@ -346,7 +346,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     })
   };
   const ui = consoleServer({ uiDir: path.join(runtimeDir, 'ui'), api, hub });
-  await listen(ui, ports.console, 'console');
+  const uiFront = await listen(ui, ports.console, 'console');
   /* simulators kept exposed (Keep after quit) start again, so their Fuuz connections keep working */
   for (const id of await cloud.init()) {
     manager.start(id).then(r => { if (r?.started !== false) { log('[cloud] started ' + id + ': it is kept exposed to Fuuz cloud'); } }).catch(e => log('[cloud] could not start ' + id + ' (kept exposed): ' + e.message));
@@ -375,7 +375,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
       try { await cloud.shutdown(); } catch (e) { log('[fuuz-sim] ' + e.message); }
       try { await manager.stopAll(); } catch (e) { log('[fuuz-sim] ' + e.message); }
       try { await sim?.shutdown(); } catch (e) { log('[fuuz-sim] ' + e.message); }
-      ui.close(); api.close(); api.closeAllConnections?.(); ui.closeAllConnections?.();
+      uiFront.close(); apiFront?.close();
       try { await opcua?.stop(); } catch { /* exiting */ }
       resolve(0);
       setTimeout(() => process.exit(0), 500).unref();

@@ -28,6 +28,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import crypto from 'node:crypto';
 import { keyStore, installIdentity, secretFile, bearer, writePrivate, KEY_RE } from './cloud-keys.mjs';
 import { allow, refusal, describeFaces, facesFor, examplePath } from './cloud-routes.mjs';
@@ -76,7 +77,6 @@ export function rateLimiter(limit, windowMs = 60000, now = () => Date.now()) {
       e.n++;
       return e.n <= limit;
     },
-    count: k => { const e = m.get(k); return e && now() - e.at < windowMs ? e.n : 0; },
     retryAfter: k => { const e = m.get(k); return e ? Math.max(1, Math.ceil((windowMs - (now() - e.at)) / 1000)) : 1; }
   };
 }
@@ -143,7 +143,6 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
       log('[cloud] refused ' + src + ' ' + req.method + ' ' + entry.path + ' (' + reason + ')');
       return done(401, { error: 'unauthorized' }, reason, { 'www-authenticate': 'Bearer' });
     };
-    if (fails.count(src) > L.failsPerSourcePerMin) { req.resume(); return done(429, { error: 'too many requests' }, 'rate limited (failed attempts)', { 'retry-after': String(fails.retryAfter(src)) }); }
     if (!perSource.hit(src)) { req.resume(); return done(429, { error: 'too many requests' }, 'rate limited (source)', { 'retry-after': String(perSource.retryAfter(src)) }); }
     if (!u) { req.resume(); return deny('bad url'); }
     const len = Number(req.headers['content-length'] || 0);
@@ -196,15 +195,18 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
         for (const [k, val] of Object.entries(r.headers)) { if (!DROP_BACK.has(k)) { out[k] = val; } }
         entry.status = r.statusCode;
         res.writeHead(r.statusCode, out);
-        r.pipe(res);
-        r.on('end', () => { entry.ms = Date.now() - t0; totals.ok++; record(entry); });
+        pipeline(r, res, e => {
+          entry.ms = Date.now() - t0;
+          if (e) { entry.reason = 'cut off: ' + e.message; totals.refused++; } else { totals.ok++; }
+          record(entry);
+        });
       });
       const total = setTimeout(() => { up.destroy(new Error('timeout')); }, L.timeoutMs);
       total.unref?.();
       up.on('timeout', () => up.destroy(new Error('timeout')));
       up.on('close', () => clearTimeout(total));
       up.on('error', e => {
-        if (res.headersSent) { res.destroy(); entry.reason = 'upstream: ' + e.message; totals.refused++; record(entry); return; }
+        if (res.headersSent) { return; } /* the pipeline above ends and records it */
         if (e.message === 'timeout') { return done(504, { error: 'the simulator did not answer in time' }, 'timeout'); }
         done(502, { error: e.code === 'ECONNREFUSED' ? 'the simulator is not running' : 'the simulator did not answer' }, 'upstream: ' + (e.code || e.message));
       });
