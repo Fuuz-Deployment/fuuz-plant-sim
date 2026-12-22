@@ -56,11 +56,16 @@ test('a setpoint written over Modbus moves the zone: down and back up', async ()
   const c = await app.client();
   try {
     await runTo(app, 10 * 60);
-    const cfm0 = await irF(c, Z102 + 6);
+    const cfm0 = await irF(c, Z102 + 6), t0 = await irF(c, Z102);
     await c.writeRegisters(2, toF32(67));                       /* Z102_SP */
+    /* the zone settles around 68 and drifts about 1 °F with people and weather, so one reading at the end can be
+       just over 69: look for the lowest on the way, and at the end only for a clear drop */
+    const temps = record(app, 'Z102_Temp');
     await runFor(app, 60);
-    const t1 = await irF(c, Z102);
-    assert.ok(t1 < 69, 'Z102 cooled toward 67 (+1 deadband): ' + t1);
+    temps.stop();
+    const t1 = await irF(c, Z102), low = Math.min(...temps.seen);
+    assert.ok(low < 69, 'Z102 cooled toward 67 (+1 deadband): lowest ' + low);
+    assert.ok(t1 < t0 - 2.5, `Z102 stayed cooler: ${t0} → ${t1}`);
     assert.ok(await irF(c, Z102 + 6) > cfm0, 'VAV opened for more cooling air');
     assert.equal(await irF(c, Z102 + 4), 68, 'effective cooling setpoint 67 + 1');
     await c.writeRegisters(2, toF32(76));
