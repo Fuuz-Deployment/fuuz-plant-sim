@@ -138,7 +138,8 @@ export async function startInfluxdb({ dataDir, binDir = dataDir, port = 9124, bi
     '--wal-flush-interval', '100ms',
     /* the default (432 files, about 72 hours) is too few for HISTORY_TTL_HOURS 0 with 28 days of backfill */
     '--query-file-limit', String(scfg.queryFileLimit),
-    '--log-filter', scfg.logFilter];
+    '--log-filter', scfg.logFilter,
+    ...(scfg.memoryCaps ? MEMORY_ARGS : [])];
   const child = spawn(exe, args, { cwd: path.dirname(exe), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   const tail: string[] = [];
   const keep = (d: unknown): void => { for (const l of String(d).split(/\r?\n/)) { if (l.trim()) { tail.push(l); if (tail.length > 50) { tail.shift(); } } } };
@@ -160,6 +161,21 @@ export async function startInfluxdb({ dataDir, binDir = dataDir, port = 9124, bi
   };
   return { url: `http://127.0.0.1:${inner}`, pid: child.pid, port, innerPort: inner, exe, version: RELEASE.version, child, tail, stop, exited: () => exited };
 }
+
+/*
+ * InfluxDB 3 sizes its caches from the computer's RAM: a file cache of 20 %, a write buffer that snapshots at 50 %,
+ * a query pool of 20 % and a thread per core. The historian keeps a few days of a few hundred tags, so on a 128 GB
+ * PC that grew to about 0.9 GB for data that fits in tens of MB. These caps keep it small; a query that needs more
+ * than the pool fails with "resources exhausted" instead of growing. HISTORIAN_INFLUXDB_MEMORY=default turns them off.
+ */
+export const MEMORY_ARGS: readonly string[] = [
+  '--exec-mem-pool-size', '512mb',
+  '--file-cache-size', '64mb',
+  '--force-snapshot-mem-size', '128mb',
+  '--num-datafusion-threads', '2',
+  '--snapshot-concurrency-limit', '2',
+  '--wal-replay-concurrency-limit', '4'
+];
 
 /* a free TCP port on loopback, for influxdb3's own listener */
 export function freeLoopbackPort(): Promise<number> {

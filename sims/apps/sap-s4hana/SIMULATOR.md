@@ -148,7 +148,12 @@ older ones go with their documents, seed data is never removed). All are in Devi
 - No sales orders, batches, handling units, serial numbers, special stock, costing, or Atom XML.
 - **Changes live in memory**; Reset data in the UI, `POST /sim/reset` (user with change rights) or a restart goes back to
   the seed. The UI's settings (users, faults, tags) are kept in `STATE_FILE` (the fuuz-sim app's data folder).
-  Dates in the seed are relative to the day it was made (`npm run seed`; the result is committed in `data/`).
+  Dates in the seed are relative to the day it was made (`seededAt`; `npm run seed`, the result is committed in
+  `data/`). On start and on every reset they are aged to today: every date moves by the whole days (UTC) since
+  `seededAt` (`src/aging.ts`), so open orders are still due this week and open deliveries next week however old the
+  committed seed is (`agedDays` on `/` says by how much). Initial (`00000000`) and open-ended (`9999…`) dates stay,
+  and so do document keys: a material document keeps its year (`MaterialDocumentYear`) even when its posting date
+  moves into the next year.
 
 ## Settings (environment)
 

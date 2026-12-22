@@ -118,7 +118,7 @@ export function raw(port, pdu, unit = 1, ms = 1000) {
 
 /* the Python test venv (.venv-test) or SIMS_PYTHON, when it has the module */
 export function python(mod) {
-  const root = fileURLToPath(new URL('../.venv-test/', import.meta.url));
+  const root = fileURLToPath(new URL('../../../.venv-test/', import.meta.url));
   const cands = [process.env.SIMS_PYTHON, path.join(root, 'Scripts', 'python.exe'), path.join(root, 'bin', 'python')].filter(p => p && fs.existsSync(p));
   return cands.find(p => spawnSync(p, ['-I', '-c', 'import ' + mod], { encoding: 'utf8' }).status === 0) || null;
 }

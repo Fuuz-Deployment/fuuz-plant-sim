@@ -42,7 +42,11 @@ A customer SEGW service of the kind an ECC plant builds for its MES. The definit
 
 The data is made by `tools/make-mockdata.mjs` (`npm run data`) and committed in `data/`. It seeds a throwaway ECC database and
 reads it through the BAPIs and tables, so orders, operations, materials and stock match the sap-ecc simulator
-**as seeded**. Dates are relative to the day it was made.
+**as seeded**. Dates are relative to the day it was made, which it records in `service/mockdata.json` (`madeOn`,
+outside `data/` so the mock server never reads it as an entity set). On start the server ages the data to today:
+it gives the mock server a temporary copy of `data/` with every `/Date(ms)/` moved by the whole days (UTC) since
+`madeOn` (`src/aging.ts`; removed again on stop), so the orders are due this week however old the commit is. `/`
+shows `dataMadeOn` and `agedDays`.
 
 ## What a client meets, as on a real SAP Gateway
 

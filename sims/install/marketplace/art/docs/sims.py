@@ -21,7 +21,7 @@ SIMS = [
     ('Facilities and energy', 'bms-building', 'Building management', 'Modbus TCP, OPC UA', 'building-management', ''),
     ('Facilities and energy', 'ai-datacenter', 'AI data center pod', 'Modbus TCP, OPC UA', 'ai-data-center', ''),
     ('Facilities and energy', 'modbus-energy', 'Energy meters and drive', 'Modbus TCP', 'energy-meters-drive', ''),
-    ('Business systems and labels', 'historian', 'Plant historian (QuestDB)', 'REST', None, 'Bootcamp 4'),
+    ('Business systems and labels', 'historian', 'Plant historian (InfluxDB)', 'REST', None, 'Bootcamp 4'),
     ('Business systems and labels', 'sap-ecc', 'SAP ECC 6.0', 'BAPI, RFC over SOAP', None, ''),
     ('Business systems and labels', 'sap-s4hana', 'SAP S/4HANA', 'OData V2', None, 'Bootcamp 3, 11; MES course'),
     ('Business systems and labels', 'zpl-printer', 'ZPL label printer', 'Raw TCP 9100', None, 'Bootcamp 1'),

@@ -6,7 +6,7 @@
  *   node sims-e2e-client.cjs <plan.json>        prints one line: RESULT <json array of device results>
  *
  * plan.json: { sims: [ { id, devices: [ { id, kind, ... } ] } ] }. Simulators run in parallel, their devices one after
- * another. Kinds: opcua, modbus, eip, mqtt, http, openprotocol, tcp, zpl, s7, local (a device on the gateway itself,
+ * another. Kinds: opcua, modbus, eip, mqtt, http, openprotocol, tcp, zpl, weighscale, s7, local (a device on the gateway itself,
  * e.g. an HTTP Server ingest: nothing to reach on the simulator).
  * A device result: { sim, id, kind, target, ok, reads, failed, errors: [..], detail }. Every value read counts in reads
  * or failed; a device passes when nothing failed and something was read.
@@ -257,7 +257,53 @@ async function zpl(d, r) {
   if (found) { r.reads++; r.sample.label = { id: found.id, nonce }; } else { r.failed++; r.errors.push(`label ${nonce} sent to ${d.host}:${d.port} did not show in ${d.api}/api/labels`); }
 }
 
-const KINDS = { opcua, modbus, eip, s7, mqtt, http, openprotocol, tcp, zpl };
+/* ---------- weigh scale: MT-SICS (I4, SI, S), the continuous output (frames with a good checksum) and shared data
+   (read wt0101 / wt0103, write sp0105 and read it back), each on its own TCP port ---------- */
+function lineReader(s) {
+  let buf = '';
+  const lines = [], waiters = [];
+  s.setEncoding('latin1');
+  s.on('data', x => { buf += x; let i; while ((i = buf.indexOf('\r\n')) >= 0) { lines.push(buf.slice(0, i)); buf = buf.slice(i + 2); } while (waiters.length && lines.length) { waiters.shift()(lines.shift()); } });
+  return (line, ms = 5000) => new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error(`${line}: no answer in ${ms / 1000} s`)), ms);
+    waiters.push(l => { clearTimeout(t); res(l); });
+    s.write(line + '\r\n');
+  });
+}
+async function weighscale(d, r) {
+  const check = (what, line, re) => { if (re.test(line)) { r.reads++; r.sample[what] = line; } else { r.failed++; r.errors.push(`${what}: ${line}`); } };
+  const sics = await modbusConnect(d.host, d.sics);
+  try {
+    const ask = lineReader(sics);
+    check('I4', await ask('I4'), /^I4 A "[^"]+"$/);
+    check('SI', await ask('SI'), /^S [SD] +-?\d+(\.\d+)? \S+$/);
+    check('S', await ask('S', 8000), /^S S +-?\d+(\.\d+)? \S+$/);
+  } catch (e) { r.failed++; r.errors.push('MT-SICS: ' + errText(e)); } finally { sics.destroy(); }
+  try {
+    const c = await modbusConnect(d.host, d.continuous);
+    let buf = Buffer.alloc(0);
+    c.on('data', x => { buf = Buffer.concat([buf, x]); });
+    await sleep(1000);
+    c.destroy();
+    const frames = [];
+    for (let i = buf.indexOf(2); i >= 0 && i + 18 <= buf.length; i = buf.indexOf(2, i + 18)) { frames.push(buf.subarray(i, i + 18)); }
+    const good = frames.filter(f => f[16] === 0x0d && (f.reduce((a, b) => a + b, 0) & 0x7f) === 0);
+    if (frames.length >= 5 && good.length === frames.length) { r.reads++; r.sample.continuous = `${frames.length} frames in 1 s, checksums good, weight ${good[good.length - 1].toString('latin1', 4, 10)}`; }
+    else { r.failed++; r.errors.push(`continuous: ${frames.length} frames, ${frames.length - good.length} bad`); }
+  } catch (e) { r.failed++; r.errors.push('continuous: ' + errText(e)); }
+  const sd = await modbusConnect(d.host, d.shared);
+  try {
+    const ask = lineReader(sd);
+    check('read wt0101 wt0103', await ask('read wt0101 wt0103'), /^00R\d{3}~-?\d+(\.\d+)?~\S+~\S+~~$/);
+    const before = await ask('read sp0105');
+    check('read sp0105', before, /^00R\d{3}~\d+(\.\d+)?~\S+~$/);
+    const v = before.split('~')[1];
+    check('write sp0105', await ask(`write sp0105=${v}`), /^00R\d{3}~OK~$/);
+    check('read back sp0105', await ask('read sp0105'), new RegExp(`^00R\\d{3}~${v.replace('.', '\\.')}~`));
+  } catch (e) { r.failed++; r.errors.push('shared data: ' + errText(e)); } finally { sd.destroy(); }
+}
+
+const KINDS = { opcua, modbus, eip, s7, mqtt, http, openprotocol, tcp, zpl, weighscale };
 
 async function runDevice(simId, d, since) {
   d = { since, ...d };

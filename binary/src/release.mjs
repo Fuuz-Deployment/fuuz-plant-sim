@@ -1,5 +1,5 @@
 /*
- * release.mjs: install, update and remove simulators from the suite's release (one Fuuz Kojo release carries every
+ * release.mjs: install, update and remove simulators from the suite's release (one Fuuz Kōjō release carries every
  * simulator). The release has a listing, sims.json (sims/install/build-sims.mjs), and one archive per simulator:
  *
  *   https://github.com/<repo>/releases/latest/download/sims.json        (or .../releases/download/v<suite>/sims.json)

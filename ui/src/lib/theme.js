@@ -4,10 +4,21 @@ import React from 'react';
  * BEFORE this context changes, so a child reading CSS tokens in its effect sees the new values. */
 export const ThemeContext = React.createContext('dark');
 
-export function initialTheme() {
+/* The theme the system asks for (prefers-color-scheme), as the Kōjō hub follows it; dark when unknown. */
+export function systemTheme() {
+  try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch { return 'dark'; }
+}
+
+/* The user's explicit choice: ?theme=, else the toggle's saved choice; null when there is none. */
+export function chosenTheme() {
   let t = null;
   try { t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('plant-sim.theme'); } catch { /* storage blocked */ }
-  t = t === 'light' ? 'light' : 'dark';
+  return t === 'light' || t === 'dark' ? t : null;
+}
+
+/* ?theme, then the saved choice, then the system's preference. */
+export function initialTheme() {
+  const t = chosenTheme() || systemTheme();
   document.documentElement.setAttribute('data-theme', t);
   return t;
 }
