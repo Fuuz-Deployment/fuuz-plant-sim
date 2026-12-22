@@ -91,8 +91,8 @@ test('queries: $filter, $select, $orderby, $top, $skip, $inlinecount, $count, ke
   assert.equal(one.to_ProductionOrderOperation.__deferred.uri, `${one.__metadata.uri}/to_ProductionOrderOperation`);
   const sub = await t.get(S.PROD, "/A_Product?$filter=startswith(Product,'3') and substringof('Brake',ProductGroup) eq false&$select=Product");
   assert.ok(sub.results.length >= 9);
-  /* the seed plans orders relative to the day it was made (data/ is committed, so that day moves into the past) and
-     the scheduler moves them onto workdays: compare the datetime filter with the planned dates themselves, from the
+  /* the seed plans orders relative to the day it was made (aged to today on start, src/aging.ts) and the scheduler
+     moved them onto workdays: compare the datetime filter with the planned dates themselves, from the
      middle planned date on */
   const dates = await t.get(S.PO, '/A_ProductionOrder_2?$select=ManufacturingOrder,MfgOrderPlannedStartDate');
   const planned = dates.results.map(o => +o.MfgOrderPlannedStartDate.match(/\d+/)[0]).sort((a, b) => a - b);

@@ -9,7 +9,7 @@ import { startApp } from './lib.mjs';
 
 const run = promisify(execFile);
 
-const PY = [process.env.SIMS_PYTHON, ...['Scripts/python.exe', 'bin/python'].map(p => new URL('../.venv-test/' + p, import.meta.url)).filter(u => fs.existsSync(u)).map(u => fileURLToPath(u)), 'python3', 'python', 'py'].filter(Boolean).find(p => spawnSync(p, ['-c', 'import pymodbus'], { encoding: 'utf8' }).status === 0);
+const PY = [process.env.SIMS_PYTHON, ...['Scripts/python.exe', 'bin/python'].map(p => new URL('../../../.venv-test/' + p, import.meta.url)).filter(u => fs.existsSync(u)).map(u => fileURLToPath(u)), 'python3', 'python', 'py'].filter(Boolean).find(p => spawnSync(p, ['-c', 'import pymodbus'], { encoding: 'utf8' }).status === 0);
 
 const SCRIPT = `
 import sys, json, struct

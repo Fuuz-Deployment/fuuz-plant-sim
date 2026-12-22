@@ -1,0 +1,48 @@
+{
+  "title": "Platform scale 60 kg × 0.01 kg (filling station)",
+  "description": "A 60 kg stainless platform scale on an industrial weigh terminal at a filling station: d = 0.01 kg, target 25 kg net with a 0.2 kg spill, 2 kg fine feed and ±0.05 kg tolerance. MT-SICS on TCP 4001, continuous output on 4002 (10 Hz, checksum), shared data on 1701.",
+  "device": {
+    "name": "WS-FILL-01",
+    "description": "Filling station scale, line 1 (Fuuz device simsScaleRest)",
+    "identity": { "vendor": "Generic", "model": "WS-60", "serial": "WS60-26-000141", "firmware": "1.0.0" },
+    "updateMs": 1000,
+    "timeFactor": 1,
+    "seed": "20261220",
+    "run": "run"
+  },
+  "settings": {
+    "capacityKg": 60, "incrementKg": 0.01, "unit": "kg", "hostUnit": "kg",
+    "customName": "pcs", "customMode": "pieces", "customPieceWeightKg": 0.05, "customFactor": 1,
+    "targetKg": 25, "spillKg": 0.2, "fineFeedKg": 2, "tolPlus": 0.05, "tolMinus": 0.05, "tolMode": "weight", "latchMode": true,
+    "motionBandD": 1, "motionPeriodS": 0.3, "settleTimeS": 1.2,
+    "zeroRangePct": 2, "powerUpZero": true, "overloadD": 9, "underloadD": 20, "noiseD": 0.1,
+    "fastRateKgS": 2.5, "fineRateKgS": 0.25, "containerKg": 1.2, "holdS": 3, "spillVariation": 0.15,
+    "continuousHz": 10, "continuousChecksum": true, "expandX10": false, "sirHz": 10,
+    "sharedUser": "", "sharedPass": ""
+  },
+  "model": {
+    "initial": "Ready",
+    "states": { "Ready": {}, "Filling": {}, "InTolerance": {}, "Overload": {}, "Underload": {}, "Off": {} }
+  },
+  "groups": [],
+  "tags": [
+    { "id": "Gross", "name": "Weight.Gross", "description": "Gross weight in the display unit (wt0101)", "dataType": "float64", "generator": { "type": "manual", "value": 0 }, "address": { "sdf": "wt0101" } },
+    { "id": "Net", "name": "Weight.Net", "description": "Net weight in the display unit (wt0102)", "dataType": "float64", "generator": { "type": "manual", "value": 0 }, "address": { "sdf": "wt0102" } },
+    { "id": "Tare", "name": "Weight.Tare", "description": "Tare in the display unit (wt0104)", "dataType": "float64", "generator": { "type": "manual", "value": 0 }, "address": { "sdf": "wt0104" } },
+    { "id": "Unit", "name": "Weight.Unit", "description": "Display unit (wt0103)", "dataType": "string", "generator": { "type": "manual", "value": "kg" }, "address": { "sdf": "wt0103" } },
+    { "id": "Stable", "name": "Status.Stable", "description": "No motion (st0101 is its inverse)", "dataType": "bool", "generator": { "type": "manual", "value": false }, "address": { "sdf": "st0101" } },
+    { "id": "Overload", "name": "Status.Overload", "description": "Gross above capacity + 9 d", "dataType": "bool", "generator": { "type": "manual", "value": false }, "address": {},
+      "alarms": [ { "type": "discrete", "on": true, "code": "OVERLOAD", "text": "Scale overload: remove weight", "severity": 700, "category": "equipment" } ] },
+    { "id": "Underload", "name": "Status.Underload", "description": "Gross below -20 d", "dataType": "bool", "generator": { "type": "manual", "value": false }, "address": {},
+      "alarms": [ { "type": "discrete", "on": true, "code": "UNDERLOAD", "text": "Scale underload: check the platform and zero", "severity": 500, "category": "equipment" } ] },
+    { "id": "Target", "name": "Fill.Target", "description": "Target net weight in the display unit (sp0105)", "dataType": "float64", "generator": { "type": "manual", "value": 25 }, "address": { "sdf": "sp0105" } },
+    { "id": "InTolerance", "name": "Fill.InTolerance", "description": "Stable and within target ± tolerance (st0107)", "dataType": "bool", "generator": { "type": "manual", "value": false }, "address": { "sdf": "st0107" } },
+    { "id": "Produce", "name": "Fill.Produce", "description": "Latched: this fill was in tolerance (st0102); reset by unload, tare, zero or a latch reset", "dataType": "bool", "generator": { "type": "manual", "value": false }, "address": { "sdf": "st0102" } },
+    { "id": "Feeding", "name": "Fill.Feeding", "description": "Feeding (st0103)", "dataType": "bool", "generator": { "type": "manual", "value": false }, "address": { "sdf": "st0103" } },
+    { "id": "FastFeed", "name": "Fill.FastFeed", "description": "Fast feed (st0104)", "dataType": "bool", "generator": { "type": "manual", "value": false }, "address": { "sdf": "st0104" } },
+    { "id": "FillCount", "name": "Fill.Count", "description": "Fills that latched in tolerance (st0108)", "dataType": "int32", "generator": { "type": "manual", "value": 0 }, "address": { "sdf": "st0108" } },
+    { "id": "Phase", "name": "Fill.Phase", "description": "Fill sequence: idle, container, fast, fine, spill, settle, hold, unload", "dataType": "string", "generator": { "type": "manual", "value": "idle" }, "address": {} }
+  ],
+  "alarms": [],
+  "scenarios": []
+}

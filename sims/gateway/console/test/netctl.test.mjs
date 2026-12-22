@@ -69,7 +69,7 @@ test('idempotent and no residue: down, down, mode change, up, up', async () => {
   assert.equal(m.dump(), clean);
 });
 
-test('semantics while down (drop): the cloud dies, plant-sim / questdb / DNS / UI keep working', async () => {
+test('semantics while down (drop): the cloud dies, plant-sim / historian / DNS / UI keep working', async () => {
   const m = createModel();
   const n = createNetctl({ exec: m.exec, bins, log: quiet });
   await n.apply({ state: 'down', mode: 'drop' });
@@ -78,7 +78,7 @@ test('semantics while down (drop): the cloud dies, plant-sim / questdb / DNS / U
   assert.equal(v4('52.20.1.9'), 'DROP', 'Fuuz cloud (public IP) — new connection');
   assert.equal(v4('52.20.1.9', { ctstate: 'ESTABLISHED', ctdir: 'ORIGINAL' }), 'DROP', 'an already-open cloud WebSocket dies too');
   assert.equal(v4('8.8.8.8', { proto: 'udp' }), 'DROP', 'public DNS');
-  assert.equal(v4('172.18.0.4'), 'ACCEPT', 'plant-sim:4850 / questdb:9000 on the compose network');
+  assert.equal(v4('172.18.0.4'), 'ACCEPT', 'plant-sim:4850 / the historian on the compose network');
   assert.equal(v4('127.0.0.11', { oif: 'lo', proto: 'udp' }), 'ACCEPT', 'Docker embedded DNS');
   assert.equal(v4('192.168.1.20'), 'ACCEPT');
   assert.equal(v4('10.1.2.3'), 'ACCEPT');
@@ -113,7 +113,7 @@ test('CLOUD_HOSTS: a Fuuz instance on the tailnet is cut even though 100.64/10 i
   assert.equal(v4('100.88.1.2', { ctstate: 'ESTABLISHED', ctdir: 'ORIGINAL' }), 'DROP', 'its open WebSocket dies too');
   assert.equal(v4('100.99.4.5'), 'DROP', 'a literal CIDR in CLOUD_HOSTS');
   assert.equal(v4('100.101.102.103'), 'ACCEPT', 'other tailnet peers stay reachable');
-  assert.equal(v4('172.18.0.4'), 'ACCEPT', 'plant-sim / questdb still reachable');
+  assert.equal(v4('172.18.0.4'), 'ACCEPT', 'plant-sim / historian still reachable');
   assert.deepEqual(s.cloudUnresolved.map(u => u.host), ['nope.invalid'], 'an unresolved host is reported, not fatal');
   assert.equal(s.cloud.length, 2);
   await n.apply({ state: 'up' });
@@ -129,7 +129,7 @@ test('CLOUD_HOSTS: the fuuz-proxy alias (a private compose IP) is cut; the rest 
   const v4 = (dst, extra = {}) => m.evaluate({ family: 4, dst, proto: 'tcp', oif: 'eth0', ...extra });
   assert.equal(v4('172.18.0.9'), 'DROP', 'gateway -> fuuz-proxy is cut, so Fuuz is unreachable');
   assert.equal(v4('172.18.0.9', { ctstate: 'ESTABLISHED', ctdir: 'ORIGINAL' }), 'DROP', 'the open socket.io connection through the proxy dies');
-  assert.equal(v4('172.18.0.4'), 'ACCEPT', 'plant-sim / questdb on the same network still reachable');
+  assert.equal(v4('172.18.0.4'), 'ACCEPT', 'plant-sim / historian on the same network still reachable');
   assert.equal(v4('100.88.1.2'), 'DROP', 'the real API host is cut too');
   await n.apply({ state: 'up' });
   assert.equal(v4('172.18.0.9'), 'ACCEPT', 'restored');

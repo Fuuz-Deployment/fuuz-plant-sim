@@ -1,7 +1,7 @@
 /*
  * The Fuuz package (fuuz/build.mjs, Plant Sim Historian 0.2.0): its records, every transform valid JSONata that calls
- * the InfluxDB 3 HTTP API only, and the catch path. Every flow against a real InfluxDB 3 Core runs in
- * factory-sim-historian (npm run test:e2e); the historian pinned in sources.json is still the QuestDB one.
+ * the InfluxDB 3 HTTP API only, and the catch path. Every flow against a real InfluxDB 3 Core runs in the historian
+ * simulator's own e2e (sims/apps/historian, npm run test:e2e).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

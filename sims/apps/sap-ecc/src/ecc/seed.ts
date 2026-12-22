@@ -4,7 +4,8 @@
  * movements, deliveries) is posted through the same logic the BAPIs use, so the history is
  * consistent (statuses, quantities, stock, material documents, number ranges).
  *
- * Dates are relative to the day of seeding, so a fresh system always has orders due this week.
+ * Dates are relative to the day of seeding, so a fresh system always has orders due this week; src/ecc/aging.ts keeps
+ * them so in a database that lives on.
  */
 import { Luw } from './store.ts';
 import type { KeyLike, Store } from './store.ts';
@@ -249,5 +250,6 @@ export function seed(store: Store, { now = new Date() }: { now?: Date } = {}): {
   luw.commit();
   store.meta('seedVersion', SEED_VERSION);
   store.meta('seededAt', now.toISOString());
+  store.meta('agedTo', today(now));   /* the dates are current as of today (src/ecc/aging.ts) */
   return { orders: luw.store.count('AUFK'), salesOrders: so.length };
 }

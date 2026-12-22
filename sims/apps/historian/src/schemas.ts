@@ -182,7 +182,9 @@ const ServerEnv = {
   HISTORIAN_INFLUXDB: anyString,
   /* anything that is not a positive number means the default, as before */
   HISTORIAN_QUERY_FILE_LIMIT: anyString,
-  HISTORIAN_INFLUXDB_LOG: anyString
+  HISTORIAN_INFLUXDB_LOG: anyString,
+  /* 'default' leaves InfluxDB's own memory settings (caches sized from the computer's RAM); anything else caps them */
+  HISTORIAN_INFLUXDB_MEMORY: anyString
 };
 const decodeServer = Schema.decodeUnknownResult(Schema.Struct(ServerEnv), OPTS);
 export interface ServerConfig {
@@ -190,10 +192,13 @@ export interface ServerConfig {
   exe: string;
   queryFileLimit: number;
   logFilter: string;
+  /* false: InfluxDB's own defaults; true: the small caps in influxdb-server.ts MEMORY_ARGS */
+  memoryCaps: boolean;
 }
 export function decodeServerEnv(env: Env): ServerConfig {
   const e = orThrow(decodeServer(pick(env, Object.keys(ServerEnv))));
-  return { exe: e.HISTORIAN_INFLUXDB || '', queryFileLimit: Number(e.HISTORIAN_QUERY_FILE_LIMIT) || 20000, logFilter: e.HISTORIAN_INFLUXDB_LOG || 'warn' };
+  return { exe: e.HISTORIAN_INFLUXDB || '', queryFileLimit: Number(e.HISTORIAN_QUERY_FILE_LIMIT) || 20000, logFilter: e.HISTORIAN_INFLUXDB_LOG || 'warn',
+    memoryCaps: (e.HISTORIAN_INFLUXDB_MEMORY || '').trim().toLowerCase() !== 'default' };
 }
 
 /* ── files ── */

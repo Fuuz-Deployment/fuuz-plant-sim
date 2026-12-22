@@ -1,0 +1,9 @@
+{
+  "id": "pasteurizer-divert",
+  "name": "Pasteurizer divert (the food plant's own)",
+  "description": "Runs the food plant's own pasteurizer-divert scenario: heating falls behind, the hold tube drops below 72.0 °C and the flow diversion valve diverts for 45 seconds, then recovers.",
+  "steps": [
+    { "at": 0, "sim": "opcua-food-plant", "action": "simScenario", "id": "pasteurizer-divert", "label": "The food plant's pasteurizer-divert scenario" },
+    { "at": 60, "sim": "opcua-food-plant", "action": "stopSimScenario", "id": "pasteurizer-divert", "label": "Done" }
+  ]
+}

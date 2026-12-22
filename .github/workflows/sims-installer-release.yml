@@ -1,8 +1,8 @@
-# Publishes the Factory Simulation Suite (the Fuuz Kojo release) as one release of the public suite repo:
+# Publishes the Factory Simulation Suite (the Fuuz Kōjō release) as one release of the public suite repo:
 #   - every simulator in sims/apps, built as compiled JavaScript with its production node_modules
 #     (sims/install/build-sims.mjs): sim-<id>-<version>.tar.gz each, and sims.json, the listing the fuuz-sim app
 #     installs from. One archive serves every OS (native code only as prebuilds for every OS: build-sims.mjs checks)
-#   - the fuuz-sim app (Fuuz Kojo) for each OS, from binary/ (binary/build.mjs, called as it is): fuuz-sim-<target>
+#   - the fuuz-sim app (Fuuz Kōjō) for each OS, from binary/ (binary/build.mjs, called as it is): fuuz-sim-<target>
 #   - the shared Docker services: the gateway console image (linux/amd64 and linux/arm64, so Apple-silicon Macs run
 #     it natively), gateway.compose.yml and broker.compose.yml
 #   - SHA256SUMS over all of it
@@ -135,7 +135,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # the fuuz-sim app (Fuuz Kojo), one executable per OS, from binary/ with its own build (binary/build.mjs, unchanged).
+  # the fuuz-sim app (Fuuz Kōjō), one executable per OS, from binary/ with its own build (binary/build.mjs, unchanged).
   # macOS executables must be built on a Mac (codesign); the other targets of a runner's OS are made from the same
   # pack with the official Node binary of the same version (binary/build.mjs downloads and checks it).
   app:
@@ -167,6 +167,33 @@ jobs:
           node binary/build.mjs pack
           for t in ${{ matrix.targets }}; do node binary/build.mjs exe --target "$t"; done
           ls -l binary/dist/fuuz-sim-*
+      # each executable starts: --version, then `types --json` (unpacks its runtime and reads the plant catalogue).
+      # The runner's own target natively; darwin-x64 under Rosetta 2 on the arm64 Mac; linux-arm64 under QEMU
+      # (Ubuntu's qemu-user-static) in an arm64 Debian container. Nothing more is run there: the full
+      # binary/test/smoke.mjs runs on Windows and macOS arm64 by hand (binary/README.md).
+      - name: Smoke-check each executable
+        shell: bash
+        run: |
+          check() {
+            t=$1; shift
+            export FUUZ_SIM_HOME="$RUNNER_TEMP/kojo-$t"
+            v=$("$@" --version) || { echo "::error::fuuz-sim-$t: --version failed"; exit 1; }
+            "$@" types --json > "$RUNNER_TEMP/types-$t.json" || { echo "::error::fuuz-sim-$t: types --json failed"; exit 1; }
+            node -e "const d = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).data; if (!d.length) { process.exit(1); } console.log(process.argv[2] + ': fuuz-sim ' + process.argv[3] + ', ' + d.length + ' plant types')" "$RUNNER_TEMP/types-$t.json" "$t" "$v" \
+              || { echo "::error::fuuz-sim-$t: types --json listed no plants"; exit 1; }
+          }
+          for t in ${{ matrix.targets }}; do
+            exe="binary/dist/fuuz-sim-$t"; [ "$t" = win-x64 ] && exe="$exe.exe"
+            case "$t" in
+              darwin-x64)
+                /usr/bin/pgrep -q oahd || sudo softwareupdate --install-rosetta --agree-to-license
+                check "$t" arch -x86_64 "$exe" ;;
+              linux-arm64)
+                sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user-static >/dev/null
+                check "$t" docker run --rm --platform linux/arm64 -e FUUZ_SIM_HOME=/tmp/kojo -v "$PWD/binary/dist:/d:ro" debian:bookworm-slim /d/fuuz-sim-linux-arm64 ;;
+              *) check "$t" "$exe" ;;
+            esac
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: app-${{ runner.os }}
@@ -310,7 +337,7 @@ jobs:
         run: |
           tag="v$V"
           flags=(); [ "$PRERELEASE" = true ] && flags+=(--prerelease)
-          notes="Fuuz Kojo (the fuuz-sim app, fuuz-sim-<os>-<arch>), every simulator it installs (sim-<id>-<version>.tar.gz, listed in sims.json), and the shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml) in Docker. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
+          notes="Fuuz Kōjō (the fuuz-sim app, fuuz-sim-<os>-<arch>), every simulator it installs (sim-<id>-<version>.tar.gz, listed in sims.json), and the shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml) in Docker. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
           if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
           else

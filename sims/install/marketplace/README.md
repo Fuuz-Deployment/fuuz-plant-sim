@@ -11,7 +11,7 @@ device gateway, which you pair once.
 
 ## How it works
 
-The simulators run on your computer in the **fuuz-sim** app, Fuuz Kojo (Windows, macOS, Linux): a dashboard to
+The simulators run on your computer in the **fuuz-sim** app, Fuuz Kōjō (Windows, macOS, Linux): a dashboard to
 install simulators and turn each one on and off, and an MCP server. This listing's release carries the app, every
 simulator (one archive each, listed in `sims.json`, installed by the app) and the two shared services that run in
 Docker next to them: the Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker.
@@ -50,7 +50,7 @@ listings yet, because their Fuuz packages are still being built.
 
 ## Install
 
-**The simulators:** the fuuz-sim app (Fuuz Kojo) for Windows, macOS and Linux, `fuuz-sim-<os>-<arch>` in the suite's
+**The simulators:** the fuuz-sim app (Fuuz Kōjō) for Windows, macOS and Linux, `fuuz-sim-<os>-<arch>` in the suite's
 release, installs and runs them: pick the simulators (or a bundle) in its dashboard and turn them on. Each simulator
 is `sim-<id>-<version>.tar.gz` in the same release, listed in `sims.json`.
 
@@ -105,7 +105,7 @@ The setup wizard offers these bundles:
 |---|---|---|
 | `bootcamp-301` | Everything the Fuuz Bootcamp 301 integration courses use | zpl-printer, opcua-food-plant, opcua-mes, sap-s4hana, historian, enip-logix, mqtt-factory, enip-cheese |
 | `mes-developer` | Everything the Fuuz MES developer course uses | opcua-food-plant, enip-logix, s7-siemens, sap-s4hana |
-| `discrete` | Discrete manufacturing and MES: machining, robots, fastening, assembly, an MES | opcua-mes, mtconnect-cnc, modbus-fanuc-robot, openprotocol-torque, mqtt-auto-plant, opcua-aerospace, coil-line, zpl-printer |
+| `discrete` | Discrete manufacturing and MES: machining, robots, fastening, assembly, an MES | opcua-mes, mtconnect-cnc, modbus-fanuc-robot, openprotocol-torque, mqtt-auto-plant, opcua-aerospace, coil-line, zpl-printer, weigh-scale |
 | `process` | Process and batch: food, dairy, cheese, distilling, painting, packaging, a historian | opcua-food-plant, enip-cheese, modbus-distillery, ecoat-line, omron-nx, historian |
 | `protocols` | Protocols starter: one simulator per common plant protocol | opcua-food-plant, enip-logix, modbus-energy, s7-siemens, mqtt-factory, mtconnect-cnc, openprotocol-torque, i3x-packaging |
 | `business` | Business systems: SAP ECC, S/4HANA and Gateway OData, with an MES | sap-ecc, sap-s4hana, sap-odata-mock, opcua-mes |
@@ -135,8 +135,9 @@ The setup wizard offers these bundles:
 | `mtconnect-cnc` | CNC machines served as MTConnect agents | Machine monitoring on MTConnect, which Fuuz reads with flows | [Factory Sim MTConnect CNCs](https://marketplace.fuuz.com/apps/factory-sim-mtconnect-cncs) | [Factory Sim MTConnect CNCs Package](https://marketplace.fuuz.com/apps/factory-pkg-mtconnect-cncs) |
 | `openprotocol-torque` | A wheel-hub fastening station: a nutrunner on an Open Protocol torque controller | Bolt-by-bolt torque traceability tied to the VIN | [Factory Sim Torque Station (Open Protocol)](https://marketplace.fuuz.com/apps/factory-sim-torque-station-open-protocol) | [Factory Sim Torque Station (Open Protocol) Package](https://marketplace.fuuz.com/apps/factory-pkg-torque-station-open-protocol) |
 | `i3x-packaging` | A CESMII i3X 1.0 server over a bottling and packaging line | Contextualized data from an i3X platform: types, hierarchy, relationships | [Factory Sim i3X Packaging Line](https://marketplace.fuuz.com/apps/factory-sim-i3x-packaging-line) | [Factory Sim i3X Packaging Line Package](https://marketplace.fuuz.com/apps/factory-pkg-i3x-packaging-line) |
-| `historian` | A QuestDB historian holding four weeks of history from three of the plants | Read history from and write values to an on-premise historian. Bootcamp course 4 | [Factory Sim Historian](https://marketplace.fuuz.com/apps/factory-sim-historian) | [Factory Sim Historian Package](https://marketplace.fuuz.com/apps/factory-pkg-historian) |
+| `historian` | An InfluxDB 3 historian holding a day of history from three of the plants | Read history from and write values to an on-premise historian. Bootcamp course 4 | [Factory Sim Historian](https://marketplace.fuuz.com/apps/factory-sim-historian) | [Factory Sim Historian Package](https://marketplace.fuuz.com/apps/factory-pkg-historian) |
 | `zpl-printer` | A 4-inch industrial thermal label printer on raw TCP 9100 that shows what it printed | Design and print labels from Fuuz. Bootcamp course 1 | [Factory Sim ZPL Printer](https://marketplace.fuuz.com/apps/factory-sim-zpl-printer) | [Factory Sim Labels Package](https://marketplace.fuuz.com/apps/factory-pkg-zpl-printer) |
+| `weigh-scale` | An industrial weigh scale and filling terminal (MT-SICS compatible), with continuous output and shared data | Reading weights, tare and zero, fills to a target, and writing setpoints back from Fuuz | [Factory Sim Weigh Scale](https://marketplace.fuuz.com/apps/factory-sim-weigh-scale) | [Factory Sim Weigh Scale Package](https://marketplace.fuuz.com/apps/factory-pkg-weigh-scale) |
 | `sap-ecc` | SAP ECC 6.0 with real BAPI and RFC interfaces and persistent data | ERP integration over BAPIs: orders, confirmations, goods movements | [Factory Sim SAP ECC](https://marketplace.fuuz.com/apps/factory-sim-sap-ecc) | [Factory Sim SAP ECC Package](https://marketplace.fuuz.com/apps/factory-pkg-sap-ecc) |
 | `sap-s4hana` | On-premise S/4HANA over SAP Gateway: the released `API_*` OData services, with embedded EWM | Push and pull orders and confirmations with S/4HANA. Bootcamp courses 3 and 11 | [Factory Sim SAP S/4HANA](https://marketplace.fuuz.com/apps/factory-sim-sap-s4hana) | [Factory Sim SAP S-4HANA Package](https://marketplace.fuuz.com/apps/factory-pkg-sap-s4hana) |
 | `sap-odata-mock` | An ECC with SAP Gateway serving production orders over OData V2 | The SAP OData path in Fuuz without an SAP system | [Factory Sim SAP OData](https://marketplace.fuuz.com/apps/factory-sim-sap-odata-mock) | none (use your own flows) |

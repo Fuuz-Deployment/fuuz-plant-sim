@@ -282,7 +282,7 @@ test('power off closes the port; power on brings the server back with the same a
 
 test('asyncua (Python) as an independent client, if installed', async (t) => {
   const { spawnSync } = await import('node:child_process');
-  const py = [process.env.SIMS_PYTHON, ...['Scripts/python.exe', 'bin/python'].map(p => new URL('../.venv-test/' + p, import.meta.url)).filter(u => fs.existsSync(u)).map(u => fileURLToPath(u)), 'python3', 'python', 'py'].filter(Boolean).find(p => spawnSync(p, ['-c', 'import asyncua'], { encoding: 'utf8' }).status === 0);
+  const py = [process.env.SIMS_PYTHON, ...['Scripts/python.exe', 'bin/python'].map(p => new URL('../../../.venv-test/' + p, import.meta.url)).filter(u => fs.existsSync(u)).map(u => fileURLToPath(u)), 'python3', 'python', 'py'].filter(Boolean).find(p => spawnSync(p, ['-c', 'import asyncua'], { encoding: 'utf8' }).status === 0);
   if (!py) { t.skip('Python with asyncua is not installed (pip install asyncua) — skipped'); return; }
   const script = `
 import asyncio, sys

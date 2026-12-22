@@ -2,7 +2,7 @@
  * sim-descriptor.mjs: the checks a simulator's install/sim.json and its Fuuz package must pass before the suite's
  * release ships it. Copied from Fuuz-Deployment/factory-sim-sdk sdk/tools/sim-build.mjs (fuuz-sim-build v2), which
  * each factory-sim-* repo ran on its own release; the suite's release (install/build-sims.mjs) runs them for every
- * simulator in sims/apps. Keep the rules in step with sim.schema.json and with what the fuuz-sim app (Kojo) reads.
+ * simulator in sims/apps. Keep the rules in step with sim.schema.json and with what the fuuz-sim app (Kōjō) reads.
  *
  *   readDescriptor(file)                  the descriptor, checked; throws with the file and the rule broken
  *   checkPackage(file, name, version)     a <Package Name>@<version>.fuuz: the version inside, built for sims-gateway,

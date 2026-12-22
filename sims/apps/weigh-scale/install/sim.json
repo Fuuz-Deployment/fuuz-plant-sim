@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Fuuz-Deployment/factory-sim-sdk/main/sdk/sim.schema.json",
+  "id": "weigh-scale",
+  "title": "Industrial weigh scale (MT-SICS compatible)",
+  "ui": 7141,
+  "ports": [
+    7141,
+    4001,
+    4002,
+    1701
+  ],
+  "short": "WeighScale",
+  "needs": [],
+  "bundles": [
+    "discrete"
+  ],
+  "env": {
+    "PRESET": "platform-scale-60kg",
+    "SICS_PORT": "4001",
+    "CONTINUOUS_PORT": "4002",
+    "SHARED_DATA_PORT": "1701",
+    "ADVERTISE_HOST": "localhost"
+  },
+  "fuuz": {
+    "package": "Plant Sim Weigh Scale",
+    "packageVersion": "1.0.0",
+    "dashboardRoute": "/simsScale/plantSimWeighScaleDashboard"
+  }
+}
