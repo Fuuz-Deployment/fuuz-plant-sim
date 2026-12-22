@@ -331,6 +331,12 @@ gives the assistant its instructions and the plant authoring skill through the s
      `<data>/runtime/<id>/`.
   2. It then loads `app.cjs` from there.
 
+  Versions that share a data folder can run at the same time. Each process marks the version it runs
+  in `<data>/runtime/in-use/<id>/<pid>`, and a start removes only the versions whose marks all belong
+  to ended processes. Builds from before these marks leave none, so their folders are kept (about
+  26 MB each; delete them by hand when that version is not running). Those older builds still delete
+  every other version's folder when they first unpack.
+
   Loading from disk keeps every path the bundled code computes true. node-opcua finds its nodeset
   XML beside its own source, and the backfill worker and the DDL are found beside `sim/src`.
 - `src/app.mjs` dispatches: no command or `serve` runs the sim and the dashboard (`src/hub.mjs`,
