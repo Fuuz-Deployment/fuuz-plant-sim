@@ -37,28 +37,88 @@ function unpack(buf, dir) {
   return header;
 }
 
-function runtimeDir(home) {
-  const sea = require('node:sea');
-  const id = Buffer.from(sea.getAsset('runtime.id')).toString('utf8').trim();
+/*
+ * Several versions can share one data folder and run at the same time (an installed one and a test
+ * copy, or `fuuz-sim mcp` left open across an upgrade), and each reads its runtime folder for as long
+ * as it runs. So every process leaves a mark, <home>/runtime/in-use/<id>/<pid>, and only a version
+ * whose marks all belong to ended processes is removed. A version that never left a mark comes from a
+ * build older than the marks: it cannot be told whether it is running, so it is kept.
+ */
+const marksDir = (home, id) => path.join(home, 'runtime', 'in-use', id);
+
+function alive(pid) {
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code !== 'ESRCH'; }
+}
+
+function markInUse(home, id) {
+  const f = path.join(marksDir(home, id), String(process.pid));
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, '');
+  process.on('exit', () => { try { fs.unlinkSync(f); } catch { /* an ended process's mark does not count */ } });
+}
+
+function inUse(home, id) {
+  let marks;
+  try { marks = fs.readdirSync(marksDir(home, id)); } catch (e) { if (e.code === 'ENOENT') { return true; } throw e; }
+  return marks.some(m => alive(Number(m)));
+}
+
+/* remove the versions no process uses, and what an interrupted start left. Never stops the start. */
+function removeUnused(home, id) {
+  const root = path.join(home, 'runtime');
+  for (const d of fs.readdirSync(root)) {
+    try {
+      const temp = /^[0-9a-f]+\.(?:tmp|old)-(\d+)$/.exec(d);
+      if (temp) {
+        if (!alive(Number(temp[1]))) { fs.rmSync(path.join(root, d), { recursive: true, force: true }); }
+        continue;
+      }
+      if (d === id || !/^[0-9a-f]+$/.test(d) || inUse(home, d)) { continue; }
+      /* move it away in one step, then look again: that version may have been starting meanwhile */
+      const old = path.join(root, d + '.old-' + process.pid);
+      fs.renameSync(path.join(root, d), old);
+      if (inUse(home, d) && !fs.existsSync(path.join(root, d))) { fs.renameSync(old, path.join(root, d)); continue; }
+      fs.rmSync(old, { recursive: true, force: true });
+    } catch { /* another start is removing it too, or Windows has a file of it open: next start */ }
+  }
+}
+
+function runtimeDir(home, id, pack) {
   const dir = path.join(home, 'runtime', id);
-  if (fs.existsSync(path.join(dir, '.complete'))) { return dir; }
-  const tmp = dir + '.tmp-' + process.pid;
-  fs.rmSync(tmp, { recursive: true, force: true });
-  const t0 = Date.now();
-  unpack(Buffer.from(sea.getAsset('runtime.pack')), tmp);
-  fs.writeFileSync(path.join(tmp, '.complete'), new Date().toISOString());
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.renameSync(tmp, dir);
-  /* keep only this version's runtime */
-  for (const d of fs.readdirSync(path.join(home, 'runtime'))) { if (d !== id) { fs.rmSync(path.join(home, 'runtime', d), { recursive: true, force: true }); } }
-  console.error('[fuuz-sim] unpacked runtime ' + id + ' in ' + (Date.now() - t0) + ' ms');
+  const complete = () => fs.existsSync(path.join(dir, '.complete'));
+  markInUse(home, id);
+  if (!complete()) {
+    const tmp = dir + '.tmp-' + process.pid;
+    fs.rmSync(tmp, { recursive: true, force: true });
+    const t0 = Date.now();
+    unpack(pack(), tmp);
+    fs.writeFileSync(path.join(tmp, '.complete'), new Date().toISOString());
+    /* the same version may have been started twice at once: whichever folder is there first is in use,
+       so it is replaced only when it is incomplete */
+    try { fs.renameSync(tmp, dir); } catch {
+      if (!complete()) {
+        fs.rmSync(dir, { recursive: true, force: true });
+        try { fs.renameSync(tmp, dir); } catch (e) { if (!complete()) { throw e; } }
+      }
+    }
+    fs.rmSync(tmp, { recursive: true, force: true });
+    console.error('[fuuz-sim] unpacked runtime ' + id + ' in ' + (Date.now() - t0) + ' ms');
+  }
+  removeUnused(home, id);
   return dir;
 }
 
-(async () => {
+async function start() {
+  const sea = require('node:sea');
   const home = homeDir();
   fs.mkdirSync(home, { recursive: true });
-  const dir = runtimeDir(home);
+  const dir = runtimeDir(home, Buffer.from(sea.getAsset('runtime.id')).toString('utf8').trim(), () => Buffer.from(sea.getAsset('runtime.pack')));
   const app = createRequire(path.join(dir, 'app.cjs'))(path.join(dir, 'app.cjs'));
   process.exitCode = await app.main({ home, runtimeDir: dir, argv: process.argv.slice(2), exe: process.execPath });
-})().catch(e => { console.error('[fuuz-sim] ' + (e.stack || e.message)); process.exit(1); });
+}
+
+if (require('node:sea').isSea()) {
+  start().catch(e => { console.error('[fuuz-sim] ' + (e.stack || e.message)); process.exit(1); });
+} else {
+  module.exports = { runtimeDir }; /* test/launcher.test.mjs */
+}

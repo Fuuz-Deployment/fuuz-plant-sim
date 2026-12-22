@@ -103,11 +103,12 @@ export class Store {
     st.run(...KEYS[tab].map(k => row[k] as Value));
   }
 
-  /* apply a LUW's overlay atomically; returns the number of rows written */
-  apply(overlay: Overlay): number {
+  /* apply a LUW's overlay atomically, with SIM_META entries in the same transaction; returns the number of rows written */
+  apply(overlay: Overlay, meta: Readonly<Record<string, string>> = {}): number {
     let n = 0;
     this.db.exec('BEGIN');
     try {
+      for (const [k, v] of Object.entries(meta)) { this.db.prepare('INSERT OR REPLACE INTO SIM_META (K, V) VALUES (?, ?)').run(k, v); }
       for (const [tab, rows] of overlay) {
         for (const [k, row] of rows) {
           if (row === null) { const old = this.rows(tab).get(k); if (old) { this._del(tab, old); } } else { this._put(tab, row); }

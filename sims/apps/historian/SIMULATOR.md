@@ -162,8 +162,8 @@ InfluxDB v1 / v2 compatible endpoints (`/query`, `/write`, `/api/v2/write`). The
 ## High-rate edge data
 
 For the scenario **"slow edge data down with edge flows, then historize it in the cloud"** (its edge package is
-[fuuz-edge/](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/historian/fuuz-edge/README.md) in
-fuuz-plant-sim).
+[sims/fuuz/historian/edge](../../fuuz/historian/edge/README.md) in
+fuuz-plant-sim, Plant Sim Edge Aggregation).
 
 The high-rate feeder ([src/hf-feeder.ts](src/hf-feeder.ts), started by src/main.ts next to the 1-minute one) writes
 condition-monitoring data from SPARTANBURG into its own table, `tag_raw` in the database `historian_raw`, at a rate no
@@ -228,6 +228,7 @@ The fuuz-sim app starts the historian with the `env` of [install/sim.json](insta
 | `HISTORIAN_URL` | (none) | use this InfluxDB 3 instead of starting one (`HISTORIAN_TOKEN`: its token) |
 | `HISTORIAN_INFLUXDB` | (none) | the `influxdb3` program to run instead of downloading the pinned one |
 | `HISTORIAN_QUERY_FILE_LIMIT` | `20000` | InfluxDB's `--query-file-limit` (its default, 432 files, covers about 72 hours) |
+| `HISTORIAN_INFLUXDB_MEMORY` | (caps) | `default` keeps InfluxDB's own memory settings, which size its caches from the computer's RAM; otherwise the historian caps them (512 MB query pool, 64 MB file cache, snapshot at 128 MB, 2 query threads) |
 | `HISTORY_DAYS` | `28` | how far back the first backfill reaches, never past the retention |
 | `HISTORY_TTL_HOURS` | `24` | retention of the `historian` database (`tag_history`, `events`); `0` keeps everything |
 | `HISTORY_END` | (now) | ISO time to end the history at, for a fixed data set; turns live appending off |

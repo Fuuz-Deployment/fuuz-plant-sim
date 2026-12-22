@@ -3,7 +3,7 @@
  *
  * netctl runs inside the gateway's network namespace (compose: network_mode: service:gateway,
  * cap_add NET_ADMIN). "WAN down" = everything leaving the namespace is dropped (or rejected) unless
- * it goes to a private / local range. OPC UA to plant-sim, ILP/PG to questdb, Docker's embedded DNS
+ * it goes to a private / local range. OPC UA to plant-sim, HTTP to the historian, Docker's embedded DNS
  * (127.0.0.11) and the gateway UI keep working; the cloud link to Fuuz dies, like a cut cable.
  *
  * Everything lives in ONE chain of our own (PSIM_WAN) in the filter table, jumped to from the top

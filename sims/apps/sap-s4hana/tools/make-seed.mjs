@@ -7,7 +7,8 @@
  *
  *   node tools/make-seed.mjs      (npm run seed; the tests run it when data/ is missing; the result is committed)
  *
- * Dates are relative to the day it runs, as in the ECC seed. The EWM warehouse and the outbound deliveries are not
+ * Dates are relative to the day it runs (seededAt), as in the ECC seed; the server ages them from that day to the day it
+ * starts or resets (src/aging.ts). The EWM warehouse and the outbound deliveries are not
  * in ECC; src/world.ts adds them on top.
  */
 import fs from 'node:fs';

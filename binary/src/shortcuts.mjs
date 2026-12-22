@@ -2,9 +2,9 @@
  * shortcuts.mjs: `fuuz-sim install-shortcuts` and `uninstall-shortcuts`: the app shortcut, named
  * APP_NAME (brand.mjs). Each one opens the home page, starting fuuz-sim when it is not running.
  *
- *   macOS    ~/Applications/Fuuz Kojo.app (Finder > Applications, Launchpad, Spotlight);
+ *   macOS    ~/Applications/Fuuz Kōjō.app (Finder > Applications, Launchpad, Spotlight);
  *            with --desktop also a Desktop alias (a symlink to the app)
- *   Windows  Start Menu\Programs\Fuuz Kojo.lnk and, unless --no-desktop, Desktop\Fuuz Kojo.lnk
+ *   Windows  Start Menu\Programs\Fuuz Kōjō.lnk and, unless --no-desktop, Desktop\Fuuz Kōjō.lnk
  *   Linux    ~/.local/share/applications/fuuz-kojo.desktop; with --desktop also ~/Desktop/fuuz-kojo.desktop
  *
  * Everything is in the user's own folders: no sudo, no admin. Installing again rewrites what
@@ -75,7 +75,9 @@ export function shortcutPlan({ platform, launch, home, dirs, desktop, icons = tr
   if (platform === 'win32') {
     const icon = path.join(iconDir, FILE + '.ico');
     if (icons) { plan.files.push({ path: icon, data: () => ico() }); }
-    const lnk = p => ({ path: p, target: launch.command, args: [...(launch.args || []), 'open'].map(winArg).join(' '), icon, workdir: home, description: DESCRIPTION });
+    const lnk = p => ({ path: p, target: launch.command, args: [...(launch.args || []), 'open'].map(winArg).join(' '), icon, workdir: home,
+      /* a .lnk's description goes through WScript's ANSI strings too, which drop the ō: the tagline, without the name */
+      description: TAGLINE + ': opens the dashboard' });
     plan.lnks.push(lnk(path.join(dirs.startMenu, APP_NAME + '.lnk')));
     if (desktop !== false) { plan.lnks.push(lnk(path.join(dirs.desktop, APP_NAME + '.lnk'))); }
     plan.remove.push(...plan.lnks.map(l => l.path), iconDir);
@@ -204,16 +206,22 @@ function isOurApp(p) {
 
 /* the PowerShell that makes the Windows shortcuts (WScript.Shell: no admin) */
 export function lnkScript(lnks) {
-  return ['$ErrorActionPreference = "Stop"', '$sh = New-Object -ComObject WScript.Shell', ...lnks.flatMap(l => [
+  /* WScript.Shell opens and saves a .lnk by an ANSI path, which has no ō (Kōjō): it works on a plain-ASCII
+     copy next to it, and PowerShell (Unicode) moves that into place */
+  return ['$ErrorActionPreference = "Stop"', '$ProgressPreference = "SilentlyContinue"', '$sh = New-Object -ComObject WScript.Shell', ...lnks.flatMap((l, i) => [
     'New-Item -ItemType Directory -Force -Path ' + ps(path.win32.dirname(l.path)) + ' | Out-Null',
-    '$s = $sh.CreateShortcut(' + ps(l.path) + ')',
-    '$was = if (Test-Path -LiteralPath ' + ps(l.path) + ') { $s.TargetPath, $s.Arguments, $s.WorkingDirectory, $s.IconLocation, $s.Description, $s.WindowStyle -join "|" } else { "" }',
+    '$tmp = ' + ps(path.win32.join(path.win32.dirname(l.path), '.fuuz-sim-shortcut-' + i + '.lnk')),
+    'if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }',
+    'if (Test-Path -LiteralPath ' + ps(l.path) + ') { Copy-Item -LiteralPath ' + ps(l.path) + ' -Destination $tmp -Force }',
+    '$s = $sh.CreateShortcut($tmp)',
+    '$was = if (Test-Path -LiteralPath $tmp) { $s.TargetPath, $s.Arguments, $s.WorkingDirectory, $s.IconLocation, $s.Description, $s.WindowStyle -join "|" } else { "" }',
     '$s.TargetPath = ' + ps(l.target), '$s.Arguments = ' + ps(l.args), '$s.WorkingDirectory = ' + ps(l.workdir),
     '$s.IconLocation = ' + ps(l.icon + ',0'), '$s.Description = ' + ps(l.description),
     /* 7 = minimised: `fuuz-sim open` only hands over to the running app, or starts it in a window of its own */
     '$s.WindowStyle = 7',
-    'if ($was -ne ($s.TargetPath, $s.Arguments, $s.WorkingDirectory, $s.IconLocation, $s.Description, $s.WindowStyle -join "|")) { $s.Save(); "SAVED " + ' + ps(l.path) + ' }'
-  ])].join('\n');
+    'if ($was -ne ($s.TargetPath, $s.Arguments, $s.WorkingDirectory, $s.IconLocation, $s.Description, $s.WindowStyle -join "|")) { $s.Save(); Move-Item -LiteralPath $tmp -Destination ' + ps(l.path) + ' -Force; "SAVED " + ' + ps(l.path) + ' }',
+    'if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }'
+  ]), 'exit 0'].join('\n');
 }
 
 const same = (f, data) => { try { return fs.readFileSync(f).equals(Buffer.from(data)); } catch { return false; } };
@@ -265,8 +273,12 @@ export function removePlan(plan) {
   return plan.remove.filter(p => removeOurs(p, plan));
 }
 
+/* -EncodedCommand (UTF-16LE) and UTF-8 output: Windows PowerShell reads stdin and writes stdout in the console's
+   code page, which turns the ō of Kōjō in a shortcut's name into something else */
+export const psArgs = script => ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',
+  Buffer.from('[Console]::OutputEncoding = [Text.Encoding]::UTF8\n' + script, 'utf16le').toString('base64')];
 function runPs(script) {
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', '-'], { input: script, encoding: 'utf8', windowsHide: true });
+  const r = spawnSync('powershell.exe', psArgs(script), { encoding: 'utf8', windowsHide: true });
   if (r.status !== 0) { throw new Error('making the Windows shortcuts failed: ' + ((r.stderr || '') + (r.stdout || '') || r.error?.message || 'exit ' + r.status).trim()); }
   return r.stdout;
 }
@@ -303,6 +315,12 @@ export function uninstallShortcuts({ home, launch, platform = process.platform, 
 /* at start: make them the first time, and remake them when the executable moved; never after an uninstall */
 export function shortcutsOnStart({ home, launch, ...opts }) {
   const s = readState(home);
-  if (s && (!s.installed || JSON.stringify(s.launch) === JSON.stringify(launch))) { return null; }
+  if (s && !s.installed) { return null; }
+  if (s && JSON.stringify(s.launch) === JSON.stringify(launch)) {
+    /* the same launch: nothing to do unless the names changed (a rename, such as Kōjō → Kōjō) */
+    const platform = opts.platform || process.platform;
+    const want = shortcutPlan({ platform, launch, home, dirs: opts.dirs || shortcutDirs(platform), desktop: s.desktop }).remove;
+    if ([...want].sort().join('\n') === [...(s.paths || [])].sort().join('\n')) { return null; }
+  }
   return installShortcuts({ home, launch, ...(s ? { desktop: s.desktop } : {}), ...opts });
 }

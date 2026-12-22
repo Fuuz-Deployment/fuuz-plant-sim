@@ -9,6 +9,7 @@
  *   RFC_PORT             classic RFC gateway port (default: settings.rfcPort, else 33<sysnr>, 3300 for 00)
  *   ECC_DB               SQLite database (default ecc.sqlite next to STATE_FILE, else /data/ecc.sqlite, else <app>/.data/ecc.sqlite)
  *   ECC_RESEED=1         wipe and reseed the database on start
+ *   ECC_AGE=0            do not age the database's dates to today on start (src/ecc/aging.ts; on by default)
  *   ECC_RFC_PASSWORD     overrides the password of every configured RFC user
  *   ADVERTISE_HOST / ADVERTISE_PORT / ADVERTISE_GATEWAY_PORT   what the Device page shows clients
  */
@@ -19,6 +20,7 @@ import { startSim } from '@fuuz-sims/sdk';
 import type { ApiMeta, Settings, Sim, SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
 import { Store } from './ecc/store.ts';
 import { seed } from './ecc/seed.ts';
+import { ageStore, keepCurrent } from './ecc/aging.ts';
 import { EccSystem, usersOf } from './ecc/system.ts';
 import { startServer } from './server/index.ts';
 import type { RfcHttpServer } from './server/index.ts';
@@ -93,6 +95,15 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     const r = seed(store, { now: overrides.now?.() || new Date() });
     console.log(`[sap-ecc] seeded plant 1000: ${r.orders} production orders, ${r.salesOrders} sales orders (${store.file})`);
   }
+  /* a store that lives on keeps its dates current: moved by the days the simulator was off, then kept current */
+  const now = (): Date => overrides.now?.() || new Date();
+  let aging: ReturnType<typeof setInterval> | null = null;
+  if (e.age) {
+    const a = ageStore(store, now());
+    if (a.days) { console.log(`[sap-ecc] aged the data ${a.days} day(s), ${a.from} -> ${a.to}: ${a.rows} rows`); }
+    aging = setInterval(() => keepCurrent(store, now()), 15 * 60e3);
+    aging.unref?.();
+  }
   let simRef: Sim | null = null;
   const settings = (): Settings => {
     const s = simRef?.cfg.settings || {};
@@ -126,7 +137,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     host: overrides.protocolHost,
     idleS
   });
-  const shutdown = async (): Promise<void> => { stopKpis(); await rfc.close(); await server.close(); await ctx.shutdown(); store.close(); };
+  const shutdown = async (): Promise<void> => { if (aging) { clearInterval(aging); keepCurrent(store, now()); } stopKpis(); await rfc.close(); await server.close(); await ctx.shutdown(); store.close(); };
   return { ...ctx, sys, store, server, rfc, shutdown };
 }
 

@@ -103,18 +103,22 @@ test('IMM births carry the IMM template (definition in NBIRTH, instance in DBIRT
 
 test('10 devices publish every metric every interval: one DDATA per device, one UNS message per metric', async () => {
   await sleep(INTERVAL * 2);
-  const from = msgs.length;
+  const from = msgs.length, t0 = Date.now();
   await sleep(INTERVAL * 5 + 100);
-  const win = msgs.slice(from);
+  const win = msgs.slice(from), cycles = (Date.now() - t0) / INTERVAL;
   const ddata = win.filter(m => parts(m)[2] === 'DDATA');
   const devs = new Set(ddata.map(m => parts(m)[4]));
   assert.equal(devs.size, 10, 'all 10 devices: ' + [...devs]);
-  const perInterval = ddata.length / 5;
-  assert.ok(perInterval >= 9 && perInterval <= 11.5, 'about one DDATA per device per interval, got ' + perInterval);
+  /* the window is a little over 5 intervals, so it holds 5 or 6 publish cycles depending on where it starts */
+  for (const dev of devs) {
+    const n = ddata.filter(m => parts(m)[4] === dev).length;
+    assert.ok(Math.abs(n - cycles) <= 1.5, `one DDATA per interval from ${dev}: ${n} in ${cycles.toFixed(1)} intervals`);
+  }
   assert.ok(ddata.every(m => dec(m).metrics.length >= 10), '~10 metrics in every DDATA');
   assert.ok(ddata.every(m => dec(m).metrics.every(x => x.alias !== undefined && x.name === undefined)), 'aliases only in DATA');
   const uns = win.filter(m => m.topic.startsWith('acme/detroit/') && !m.topic.endsWith('/_status'));
-  assert.ok(uns.length / 5 >= 100, 'about 114 UNS messages per interval, got ' + uns.length / 5);
+  const perCycle = uns.length / (ddata.length / devs.size);
+  assert.ok(perCycle >= 100, 'about 114 UNS messages per publish cycle, got ' + perCycle);
 });
 
 test('seq: one counter across NBIRTH, DBIRTH and DATA per edge node, +1 each message, wrapping at 255', async () => {

@@ -1,0 +1,10 @@
+{
+  "id": "quality-drift",
+  "name": "Quality drift",
+  "description": "On the food plant, the pasteurizer's hold tube temperature drifts down slowly (about 0.3 °C a minute) for 10 minutes, below the 72.0 °C cut-out, so the flow diversion valve diverts; the separator's skim fat creeps up at the same time. Then both recover.",
+  "steps": [
+    { "at": 0, "sim": "opcua-food-plant", "action": "fault", "fault": { "target": "HTST_HoldTubeTemp", "type": "drift", "params": { "ratePerS": -0.005 } }, "label": "Hold tube temperature starts drifting down" },
+    { "at": 0, "sim": "opcua-food-plant", "action": "fault", "fault": { "target": "SEP_SkimFat", "type": "drift", "params": { "ratePerS": 0.0001 } }, "label": "Skim fat starts creeping up" },
+    { "at": 600, "sim": "opcua-food-plant", "action": "clearFaults", "label": "Back in control" }
+  ]
+}

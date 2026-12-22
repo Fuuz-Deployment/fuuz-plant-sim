@@ -7,7 +7,8 @@
  *
  *   node tools/make-mockdata.mjs          (npm run data; the result is committed in data/)
  *
- * Dates are relative to the day it runs, as in the ECC seed, so freshly made data has orders due this week.
+ * Dates are relative to the day it runs, as in the ECC seed, so freshly made data has orders due this week. That day goes
+ * into service/mockdata.json (madeOn), and the server ages the dates from it to the day it starts (src/aging.ts).
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,7 +27,8 @@ const full = users.find(u => u.role === 'full') || users[0];
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sap-odata-mock-'));
 const store = new Store(path.join(tmp, 'ecc.sqlite'));
-seed(store);
+const now = new Date();
+seed(store, { now });
 const sys = new EccSystem({ store, settings: () => preset.settings || {} });
 const conn = sys.open({ user: full.user, passwd: full.password, client: '100', lang: 'EN' });
 
@@ -78,3 +80,7 @@ console.log([
   write('ProductionOrderSet', orders), write('OperationSet', operations), write('MaterialSet', materials),
   write('StockSet', stock), write('ConfirmationSet', [])
 ].join(', '));
+/* the day the dates are relative to (the ECC seed's local day), outside data/ so the mock server does not read it */
+const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+fs.writeFileSync(path.join(HERE, '..', 'service', 'mockdata.json'), JSON.stringify({ madeOn: day, by: 'tools/make-mockdata.mjs', note: 'the day data/ was made: the server ages its dates from this day to today (src/aging.ts)' }) + '\n');
+console.log(`service/mockdata.json: made on ${day}`);

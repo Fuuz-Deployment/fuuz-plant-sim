@@ -18,7 +18,8 @@
  * Environment: PORT (8000), SAP_CLIENT (100), SAP_SID (S4H), S4_USERS ("USER:password:full|read,…"),
  *              S4_PASSWORD (overrides every user's password), S4_APIKEY, S4_APIKEY_ROLE, LOG_REQUESTS=1
  *              (checked by schemas.ts decodeEnv).
- * State: in memory, from data/ecc-plant-1000.json (tools/make-seed.mjs); gone on restart.
+ * State: in memory, from data/ecc-plant-1000.json (tools/make-seed.mjs); gone on restart. The seed's dates are aged
+ *        to the clock first (src/aging.ts), on start and on reset, so its open orders and deliveries stay current.
  *
  * src/main.ts runs this inside the simulator framework (config UI on 8080) and passes three hooks:
  *   users     a function, so the users come from the Protocol settings
@@ -36,6 +37,7 @@ import { Engine, ODATA_ROOT } from './odata.ts';
 import type { User } from './odata.ts';
 import { HANDLERS } from './services.ts';
 import { buildWorld, WAREHOUSE } from './world.ts';
+import { ageDays, ageSeed } from './aging.ts';
 import type { World } from './world.ts';
 import { errorBody, errorMessageOf, ODataError } from './edm.ts';
 import { decodeEnv, decodeSeed, decodeServiceSchema, parseUsers } from './schemas.ts';
@@ -55,6 +57,8 @@ export interface StartOptions {
   port?: number; host?: string; client?: string; sid?: string;
   users?: Map<string, User> | (() => Map<string, User>);
   apiKey?: string; apiKeyRole?: string; seedFile?: string; logRequests?: boolean; clock?: () => number;
+  /* false: the seed's dates as committed, not aged to the clock */
+  age?: boolean;
   gate?: ((req: IncomingMessage) => Promise<'drop' | GateAnswer | null> | 'drop' | GateAnswer | null) | null;
   onRequest?: ((r: RequestNote) => void) | null;
   accept?: () => boolean;
@@ -71,18 +75,20 @@ export async function start(opts: StartOptions = {}): Promise<S4Server> {
     users = parseUsers(env.S4_USERS || 'RFC_FUUZ:Fuuz-Sim-1:full,RFC_READ:Fuuz-Sim-1:read', env.S4_PASSWORD),
     apiKey = env.S4_APIKEY || '', apiKeyRole = env.S4_APIKEY_ROLE || 'read',
     seedFile = SEED_FILE, logRequests = env.LOG_REQUESTS === '1', clock = () => Date.now(),
-    gate = null, onRequest = null, accept = () => true
+    gate = null, onRequest = null, accept = () => true, age = true
   } = opts;
   const userMap = () => (typeof users === 'function' ? users() : users);
   if (!fs.existsSync(seedFile)) { throw new Error(`${seedFile} is missing: run node tools/make-seed.mjs (from the app folder, inside the sims checkout)`); }
   const seed = decodeSeed(JSON.parse(fs.readFileSync(seedFile, 'utf8')), seedFile);
   const schemaFile = path.join(ROOT, 'service', 'schema.json');
   const schema = decodeServiceSchema(JSON.parse(fs.readFileSync(schemaFile, 'utf8')), schemaFile);
-  const world = { S: buildWorld(seed, { now: clock() }) };
+  /* the seed as of now (src/aging.ts), then the world built from it */
+  const fresh = (): World => { const now = clock(); return buildWorld(age ? ageSeed(seed, now) : seed, { now }); };
+  const world = { S: fresh() };
   const engine = new Engine({ schema, handlers: HANDLERS, world, metadataDir: path.join(ROOT, 'service'), clock });
   const realm = `SAP NetWeaver Application Server [${sid}/${client}]`;
   const tokens = new Map<string, string>();   /* token -> user */
-  const reset = () => { world.S = buildWorld(seed, { now: clock() }); tokens.clear(); };
+  const reset = () => { world.S = fresh(); tokens.clear(); };
 
   const send = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
     const text = typeof body === 'string' ? body : JSON.stringify(body);
@@ -136,7 +142,7 @@ export async function start(opts: StartOptions = {}): Promise<S4Server> {
           system: sid, client, release: 'S/4HANA (simulated, on-premise style)', plant: '1000', ewmWarehouse: WAREHOUSE,
           services: Object.fromEntries(engine.services().map(s => [s, { url: `${origin}${ODATA_ROOT}${s}/`, metadata: `${origin}${ODATA_ROOT}${s}/$metadata` }])),
           auth: { basic: [...userMap().values()].map(u => ({ user: u.user, role: u.role })), apiKey: apiKey ? `header APIKey (role ${apiKeyRole})` : 'off' },
-          seededAt: seed.seededAt, simulator: { reset: 'POST /sim/reset', binStock: 'GET /sim/ewm/stock' }
+          seededAt: seed.seededAt, agedDays: age ? ageDays(seed.seededAt, clock()) : 0, simulator: { reset: 'POST /sim/reset', binStock: 'GET /sim/ewm/stock' }
         });
         return;
       }

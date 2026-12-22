@@ -3,7 +3,7 @@
  * build.mjs: the suite's release assets, in dist/ (attached to a GitHub release of the public repo,
  * Fuuz-Deployment/factory-simulation-suite). The release workflow (.github/workflows/sims-installer-release.yml) runs this
  * first; build-sims.mjs then adds every simulator (sim-<id>-<version>.tar.gz and the listing sims.json), the workflow
- * adds the fuuz-sim app (Fuuz Kojo) for each OS, and `build.mjs --sums` writes SHA256SUMS over all of it.
+ * adds the fuuz-sim app (Fuuz Kōjō) for each OS, and `build.mjs --sums` writes SHA256SUMS over all of it.
  *
  *   gateway.compose.yml                           the shared Fuuz device gateway stack (gateway/install), in Docker
  *   broker.compose.yml                            the shared plant-floor MQTT broker (broker/install), in Docker
