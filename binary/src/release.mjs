@@ -66,6 +66,27 @@ export function installedRelease(dir) {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'install', 'release.json'), 'utf8')); } catch { return null; }
 }
 
+/* suite versions x.y.z and x.y.z-rc.N, in release order: 1.0.0-rc.2 < 1.0.0-rc.10 < 1.0.0 */
+function compareSuites(a, b) {
+  const rc = v => { const m = /-rc\.(\d+)$/.exec(v); return m ? +m[1] : Infinity; };
+  return compareVersions(a, b) || Math.sign(rc(a) - rc(b)) || 0;
+}
+
+/*
+ * what the listing offers an installed simulator (rel = its install/release.json): 'version' (a higher version, or no
+ * release.json), 'build' (the same version with other files: a release that changed it without raising its version) or
+ * null. Releases up to 1.0.0-rc.2 have no content hash: there a later suite counts as another build.
+ */
+export function updateKind(entry, suite, rel) {
+  if (!rel) { return 'version'; }
+  const c = compareVersions(entry.version, rel.version);
+  if (c) { return c > 0 ? 'version' : null; }
+  const newer = suite && rel.suite ? compareSuites(suite, rel.suite) : 0;
+  if (newer < 0) { return null; }
+  if (entry.content && rel.content) { return entry.content === rel.content ? null : 'build'; }
+  return newer > 0 ? 'build' : null;
+}
+
 /* unpack a gzipped tar of files and folders into dest (from sims/install/sims-archive.mjs extractTarGz, Node built-ins only) */
 export function extractTarGz(buf, dest) {
   const BLOCK = 512;
@@ -148,14 +169,14 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
     return value;
   }
 
-  /* each listed simulator with what is installed: { entry, installed: { dir, version, from } | null, update } */
+  /* each listed simulator with what is installed: { entry, installed: { dir, version, suite, from } | null, update: updateKind } */
   async function available(opts) {
     const l = await listing(opts);
     const have = new Map(manager.sims().map(s => [s.id, s]));
     const sims = (l.listing?.sims || []).map(e => {
       const s = have.get(e.id), rel = s ? installedRelease(s.dir) : null;
       const installed = s ? { dir: s.dir, version: rel?.version || null, suite: rel?.suite || null, from: s.from || 'release', managed: isMine(s.dir) } : null;
-      return { ...e, installed, update: !!(installed && installed.from !== 'suite' && (!rel || compareVersions(e.version, rel.version) > 0)), job: jobs.get(e.id) || null };
+      return { ...e, installed, update: installed && installed.from !== 'suite' ? updateKind(e, l.listing.suite, rel) : null, job: jobs.get(e.id) || null };
     });
     return { source: l.source, error: l.error, suite: l.listing?.suite || null, built: l.listing?.built || null, node: l.listing?.node || null, at: l.at, sims };
   }

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { releaseSource, checkListing, archiveLocation, releaseInstaller, extractTarGz, missingLoopback, loopbackCommands, isWorkFolder } from '../src/release.mjs';
+import { releaseSource, checkListing, archiveLocation, releaseInstaller, updateKind, extractTarGz, missingLoopback, loopbackCommands, isWorkFolder } from '../src/release.mjs';
 import { SimManager, findSims } from '../src/hub.mjs';
 import { installUrl, sourceRepo } from '../src/fuuz.mjs';
 
@@ -72,6 +72,22 @@ test('releaseSource: a repository (latest or pinned), an https URL, a folder or 
   assert.deepEqual(archiveLocation({ kind: 'url', listing: 'http://localhost:9/r/sims.json' }, { ...e, url: null }), { url: 'http://localhost:9/r/sim-a-1.tar.gz' });
 });
 
+test('updateKind: a higher version, or the same version with other files in the same or a later release', () => {
+  const kind = (e, suite, rel) => updateKind({ version: '2.1.0', ...e }, suite, rel && { version: '2.1.0', ...rel });
+  assert.equal(kind({}, '1.0.0', null), 'version', 'no release.json');
+  assert.equal(kind({ version: '2.2.0', content: 'a' }, '1.0.0', { suite: '1.0.0-rc.3', content: 'a' }), 'version');
+  assert.equal(kind({ version: '2.0.0', content: 'b' }, '1.1.0', { suite: '1.0.0', content: 'a' }), null, 'never to a lower version');
+  assert.equal(kind({ content: 'b' }, '1.0.0', { suite: '1.0.0-rc.3', content: 'a' }), 'build');
+  assert.equal(kind({ content: 'a' }, '1.0.0', { suite: '1.0.0-rc.3', content: 'a' }), null, 'a later release with the same files');
+  assert.equal(kind({ content: 'b' }, '1.0.0', { suite: '1.0.0', content: 'a' }), 'build', 'a replaced release');
+  assert.equal(kind({ content: 'b' }, '1.0.0-rc.3', { suite: '1.0.0', content: 'a' }), null, 'pinned to an older release');
+  assert.equal(kind({ content: 'b' }, '1.0.0-rc.10', { suite: '1.0.0-rc.9', content: 'a' }), 'build');
+  assert.equal(kind({ content: 'b' }, null, { suite: null, content: 'a' }), 'build', 'local builds');
+  assert.equal(kind({ content: 'b' }, '1.0.0-rc.3', { suite: '1.0.0-rc.1' }), 'build', 'installed from a release without content hashes');
+  assert.equal(kind({}, '1.0.0-rc.2', { suite: '1.0.0-rc.1' }), 'build');
+  assert.equal(kind({}, '1.0.0-rc.2', { suite: '1.0.0-rc.2' }), null);
+});
+
 test('extractTarGz refuses paths outside the folder', () => {
   const d = tmp();
   try {
@@ -100,7 +116,7 @@ test('install: verified, unpacked into <home>/sims/<id>; an update swaps in one 
     const ins = releaseInstaller({ home, manager, source: () => source });
     let av = await ins.available();
     assert.equal(av.error, null);
-    assert.deepEqual(av.sims.map(e => [e.id, !!e.installed, e.update]), [['coil-line', true, true], ['opcua-mes', false, false]], 'no release.json: an update');
+    assert.deepEqual(av.sims.map(e => [e.id, !!e.installed, e.update]), [['coil-line', true, 'version'], ['opcua-mes', false, null]], 'no release.json: an update');
 
     await ins.install('opcua-mes').done;
     const mes = path.join(sims, 'opcua-mes');
@@ -121,7 +137,7 @@ test('install: verified, unpacked into <home>/sims/<id>; an update swaps in one 
     makeRelease(relDir, [{ id: 'coil-line', version: '1.2.0' }, { id: 'opcua-mes', version: '2.0.0' }]);
     ins.invalidate();
     av = await ins.available();
-    assert.deepEqual(av.sims.map(e => [e.id, e.installed?.version, e.update]), [['coil-line', '1.1.0', true], ['opcua-mes', '2.0.0', false]]);
+    assert.deepEqual(av.sims.map(e => [e.id, e.installed?.version, e.update]), [['coil-line', '1.1.0', 'version'], ['opcua-mes', '2.0.0', null]]);
     fs.mkdirSync(manager.dataDir('coil-line'), { recursive: true });
     fs.writeFileSync(path.join(manager.dataDir('coil-line'), 'config.json'), '{}');
     await ins.install('coil-line').done;

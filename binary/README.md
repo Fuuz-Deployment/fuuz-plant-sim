@@ -89,7 +89,8 @@ One release of the suite carries every simulator: a listing, `sims.json` (`sims/
 archive per simulator (compiled JavaScript with its production `node_modules`, one top folder `<id>/`). All
 simulators › **Install and update** reads the listing (`src/release.mjs`) and shows each simulator's title, version,
 ports, what it needs, its Fuuz package and size, with **Install**, **Update to x.y.z** (the listing's version is
-newer than the installed `install/release.json`, or there is none) and **Remove**; each simulator's page has the same,
+newer than the installed `install/release.json`, or there is none), **Update** (same version, but a newer release whose
+files differ: `content`, a hash of the simulator's files) and **Remove**; each simulator's page has the same,
 plus **Remove with its data**.
 
 - **Where from**: Settings › Simulator release, else `SIMS_RELEASE_REPO`, else

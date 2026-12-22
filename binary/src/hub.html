@@ -186,6 +186,9 @@
   tbody tr:nth-child(even) td { background: var(--row-alt); }
   tbody tr.click { cursor: pointer; } tbody tr.click:hover td { background: var(--hover); }
   td .t { font-weight: 500; }
+  /* a table with buttons in its last column: they stay in view when the table is wider than the window */
+  table.act { overflow: clip; } table.act td:last-child, table.act th:last-child { position: sticky; right: -20px; /* the .panel padding */ }
+  table.act tbody tr:nth-child(odd) td:last-child { background: var(--card); } table.act tbody tr.click:hover td:last-child { background: var(--hover); }
   .note { font-size: 12px; line-height: 16px; margin-top: 4px; }
   .note.e { color: var(--err); white-space: pre-wrap; } .note.w { color: var(--warn); } .note.i { color: var(--muted, #555); }
   .acts { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -424,13 +427,14 @@ const jobLine = j => !j ? '' : j.stage === 'failed' ? '<div class="note e">' + e
   : '<div class="note i">' + esc({ listing: 'Reading the release', downloading: 'Downloading', verifying: 'Checking size and sha256', stopping: 'Stopping it', unpacking: 'Unpacking', installing: 'Moving it in' }[j.stage] || j.stage) + (j.stage === 'downloading' && j.size ? ' ' + Math.floor(100 * (j.received || 0) / j.size) + '% of ' + fmtMB(j.size) : '') + '…</div>';
 const relPill = e => !e ? '' : e.job?.active ? '<span class="pill info">' + (e.job.action === 'update' ? 'Updating' : 'Installing') + '</span>'
   : e.installed?.from === 'suite' ? '<span class="pill info">From the checkout</span>'
+  : e.update === 'build' ? '<span class="pill warn" title="' + esc('Same version, newer files' + (e.installed.suite && rel().suite ? ': release ' + e.installed.suite + ' → ' + rel().suite : '')) + '">Update available: newer build</span>'
   : e.update ? '<span class="pill warn">Update available: ' + esc(e.installed.version || 'older') + ' → ' + esc(e.version) + '</span>'
   : e.installed ? '<span class="pill ok">Installed ' + esc(e.installed.version || '') + '</span>' : '<span class="pill neutral">Not installed</span>';
 const relActions = (e, { remove = true } = {}) => {
   if (!e || e.job?.active || e.installed?.from === 'suite') { return ''; }
   const notMine = e.installed && !e.installed.managed;
   return (!e.installed ? '<button type="button" class="primary small" data-install="' + esc(e.id) + '">Install</button>'
-    : e.update && !notMine ? '<button type="button" class="primary small" data-install="' + esc(e.id) + '">Update to ' + esc(e.version) + '</button>' : '') +
+    : e.update && !notMine ? '<button type="button" class="primary small" data-install="' + esc(e.id) + '">Update' + (e.update === 'build' ? '' : ' to ' + esc(e.version)) + '</button>' : '') +
     (remove && e.installed && !notMine ? '<button type="button" class="small" data-remove="' + esc(e.id) + '">Remove</button>' : '');
 };
 /* what it needs on this computer: the MQTT broker, loopback addresses */
@@ -468,8 +472,8 @@ const howTo = (t = activeTenant()) => {
 const dashLink = f => !f?.dashboardRoute ? '<span class="sub2">none</span>' : f.dashboardUrl ? ext(f.dashboardUrl, 'Open dashboard') + '<div class="sub2">' + esc(f.dashboardRoute) + '</div>' : '<span class="sub2" title="Set your Fuuz tenant to make this a link">' + esc(f.dashboardRoute) + '</span>';
 
 function simTable(list) {
-  return '<table><thead><tr><th>Simulator</th><th>Protocol</th><th>Status</th><th>Simulator UI</th><th>Tenant</th><th>Fuuz package</th><th></th></tr></thead><tbody>' + list.map(s =>
-    '<tr class="click" data-go="' + esc(href('sim', null, s.id)) + '"><td><div class="t">' + esc(s.title) + fromBadge(s) + (relOf(s.id)?.update ? ' <span class="pill warn">Update ' + esc(relOf(s.id).version) + '</span>' : '') + '</div><div class="sub2">' + esc(s.id) + '</div>' + simNotes(s) + '</td><td>' + esc(protocolOf(s)) + '</td><td>' + statePill(s) + '</td>' +
+  return '<table class="act"><thead><tr><th>Simulator</th><th>Protocol</th><th>Status</th><th>Simulator UI</th><th>Tenant</th><th>Fuuz package</th><th></th></tr></thead><tbody>' + list.map(s =>
+    '<tr class="click" data-go="' + esc(href('sim', null, s.id)) + '"><td><div class="t">' + esc(s.title) + fromBadge(s) + (relOf(s.id)?.update ? ' <span class="pill warn">Update' + (relOf(s.id).update === 'build' ? '' : ' ' + esc(relOf(s.id).version)) + '</span>' : '') + '</div><div class="sub2">' + esc(s.id) + '</div>' + simNotes(s) + '</td><td>' + esc(protocolOf(s)) + '</td><td>' + statePill(s) + '</td>' +
     '<td>' + (isUp(s) ? ext(s.uiUrl, 'localhost:' + s.ui) : '<span class="sub2">localhost:' + esc(s.ui) + '</span>') + '</td>' +
     '<td>' + (s.tenant ? tenantPill(tenantById(s.tenant.id) || s.tenant) + (s.tenantAssigned ? '' : '<div class="sub2">the active one</div>') : '<span class="sub2">none</span>') + '</td><td>' + pkgPill(s.fuuz) + '</td>' +
     '<td><div class="acts">' + simAction(s) + '</div></td></tr>').join('') + '</tbody></table>';
@@ -492,7 +496,7 @@ function installTab() {
   if (R.error) { return src + '<div class="note e">' + esc(R.error) + '</div><p class="sub2">Simulators already installed still run. Or install from a folder that holds a <code>sims.json</code> and its archives (Settings › Simulator release).</p>'; }
   const list = R.sims, upd = list.filter(e => e.update), missing = list.filter(e => !e.installed);
   return src + '<div class="tiles"><div class="tile"><div class="n">' + (list.length - missing.length) + ' / ' + list.length + '</div><div class="l">Installed</div></div><div class="tile"><div class="n">' + upd.length + '</div><div class="l">Updates available</div></div></div>' +
-    '<table><thead><tr><th>Simulator</th><th>Version</th><th>Ports</th><th>Needs</th><th>Fuuz package</th><th>Size</th><th></th></tr></thead><tbody>' + list.map(e => {
+    '<table class="act"><thead><tr><th>Simulator</th><th>Version</th><th>Ports</th><th>Needs</th><th>Fuuz package</th><th>Size</th><th></th></tr></thead><tbody>' + list.map(e => {
       const s = sims().find(x => x.id === e.id);
       return '<tr' + (s ? ' class="click" data-go="' + esc(href('sim', null, e.id)) + '"' : '') + '><td><div class="t">' + esc(e.title) + '</div><div class="sub2">' + esc(e.id) + (e.short && e.short !== e.title ? ' · ' + esc(e.short) : '') + '</div>' + jobLine(e.job) + (s ? needNotes(s) : '') + '</td>' +
         '<td>' + esc(e.version) + '<div>' + relPill(e) + '</div></td><td class="mono">' + esc((e.ports || []).join(', ')) + '</td>' +

@@ -11,7 +11,8 @@
  * Writes to --out (default install/dist; other files there are kept):
  *   sim-<id>-<version>.tar.gz     one folder <id>/ (sims-archive.mjs: gzipped ustar, files and folders only):
  *     install/sim.json            the descriptor as in sims/apps/<id> (checked: core/tools/sim-descriptor.mjs)
- *     install/release.json        { id, version, suite, commit, built }
+ *     install/release.json        { id, version, suite, commit, built, content }: content = contentHash of the other
+ *                                 files, so a changed simulator is an update even at the same version
  *     package.json                the app's, for the release: scripts.start / main -> dist/*.js, workspace
  *                                 dependencies at their versions, no devDependencies or test scripts
  *     dist/                       src/ compiled by tsc (tsconfig.build.json), same layout, plus src/'s other files
@@ -22,7 +23,7 @@
  *                                 the dependencies' TypeScript and source maps (*.ts, *.d.ts, *.map) are left out
  *   sims.json                     the listing: { schemaVersion, suite, commit, repo, base, built, node, sims: [{ id,
  *                                 title, short, version, ui, ports, needs, bundles, health, open, env, fuuz, start,
- *                                 folder, files, unpackedSize, archive, url, size, sha256 }] }; base and url are
+ *                                 folder, files, unpackedSize, archive, url, size, sha256, content }] }; base and url are
  *                                 https://github.com/<SIMS_RELEASE_REPO>/releases/download/v<suite>/… (null without
  *                                 --suite-version)
  *                                 (+ prebuilt: the packages with native prebuilds, below)
@@ -115,6 +116,14 @@ function sh(cmd, args, opts = {}) {
 const copy = (src, dst, filter) => fs.cpSync(src, dst, { recursive: true, dereference: true, ...(filter ? { filter } : {}) });
 
 /* every file under dir, relative, with '/' */
+/* one hash over every file's path and bytes, except install/release.json (which differs in every release) */
+export function contentHash(dir) {
+  const h = crypto.createHash('sha256');
+  for (const f of files(dir).filter(f => f !== 'install/release.json').sort()) {
+    h.update(f + '\0' + crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex') + '\n');
+  }
+  return h.digest('hex');
+}
 function files(dir, rel = '') {
   const out = [];
   for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
@@ -364,7 +373,6 @@ export async function build({ out, folders, only = null, archive = true, suite =
       fs.mkdirSync(path.join(dir, 'install'), { recursive: true });
       copy(path.join(SIMS, 'apps', id, 'install', 'sim.json'), path.join(dir, 'install', 'sim.json'));
       const version = app.json.version;
-      fs.writeFileSync(path.join(dir, 'install', 'release.json'), JSON.stringify({ id, version, suite, commit, built: new Date(mtime * 1000).toISOString() }, null, 2) + '\n');
       const placed = nodeModules(appName, ctx);
       for (const [rel, target] of [...placed].sort(([a], [b]) => a.length - b.length)) {
         const dst = path.join(dir, ...rel.split('/'));
@@ -379,12 +387,14 @@ export async function build({ out, folders, only = null, archive = true, suite =
       const ts = files(dir).filter(f => /\.(c|m)?ts$/.test(f) && !f.endsWith('.d.ts') && !f.endsWith('.d.mts') && !f.endsWith('.d.cts'));
       const ownTs = ts.filter(f => !f.startsWith('node_modules/') || f.startsWith('node_modules/@fuuz-sims/'));
       if (ownTs.length) { throw new Error(`${id}: TypeScript left in the release: ${ownTs.slice(0, 5).join(', ')}`); }
+      const content = contentHash(dir);
+      fs.writeFileSync(path.join(dir, 'install', 'release.json'), JSON.stringify({ id, version, suite, commit, built: new Date(mtime * 1000).toISOString(), content }, null, 2) + '\n');
       const all = files(dir);
       const entry = {
         id, title: d.title, short: d.short, version, ui: d.ui, ports: d.ports, needs: d.needs, bundles: d.bundles, health: d.health, open: d.open, env: d.env,
         /* the fuuz block as install/sim.json has it (the app adds the defaults: gateway sims-gateway, role Plant Simulators) */
         fuuz: JSON.parse(fs.readFileSync(path.join(dir, 'install', 'sim.json'), 'utf8')).fuuz ?? null,
-        start, folder: id, prebuilt: nat.ok, files: all.length, unpackedSize: all.reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, 0)
+        start, folder: id, content, prebuilt: nat.ok, files: all.length, unpackedSize: all.reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, 0)
       };
       if (archive) {
         const name = `sim-${id}-${version}.tar.gz`;
