@@ -20,7 +20,7 @@ export const DEFAULT_PACKAGE_BASE = 'https://raw.githubusercontent.com/{owner}/{
 export function tenantHost(s) {
   const h = String(s || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
   if (!h) { return null; }
-  if (!/^[a-z0-9.-]+(:\d+)?$/.test(h)) { throw Object.assign(new Error('the tenant host is a name like build.mfgx.fuuz.app'), { status: 400 }); }
+  if (!/^[a-z0-9.-]+(:\d+)?$/.test(h)) { throw Object.assign(new Error('the tenant host is a name like acme.fuuz.app'), { status: 400 }); }
   return h;
 }
 
@@ -159,11 +159,11 @@ export async function fetchPackages({ api, key, names, fetch = globalThis.fetch,
  * package state per tenant, cached: the page asks every few seconds, each tenant is asked at most once
  * a minute. get(tenant, packageNames) → { connected, reason?, error?, at?, api?, packages: { name: node } }
  */
-export function tenantStatus({ home, fetch = globalThis.fetch, ttlMs = 60000 }) {
+export function tenantStatus({ home, fetch = globalThis.fetch, ttlMs = 60000, waitMs = 2500 }) {
   const cache = new Map(), inflight = new Map();
   return {
     keys: id => keyStore(home, id),
-    invalidate(id) { if (id == null) { cache.clear(); } else { cache.delete(id); } },
+    invalidate(id) { if (id == null) { cache.clear(); inflight.clear(); } else { cache.delete(id); inflight.delete(id); } },
     async get(t, pkgs, { refresh = false } = {}) {
       if (!t) { return { connected: false, reason: 'no tenant', packages: {} }; }
       const api = apiUrl(t), key = keyStore(home, t.id).get();
@@ -173,14 +173,22 @@ export function tenantStatus({ home, fetch = globalThis.fetch, ttlMs = 60000 }) 
       const c = cache.get(t.id);
       if (!refresh && c && c.sig === sig && Date.now() - c.at < ttlMs) { return c.value; }
       if (!inflight.has(t.id)) {
-        inflight.set(t.id, (async () => {
+        const read = (async () => {
           try { return { connected: true, api, at: new Date().toISOString(), packages: names.length ? await fetchPackages({ api, key, names, fetch }) : {} }; }
           catch (e) { return { connected: false, reason: 'error', error: e.message, api, packages: {} }; }
-        })().finally(() => inflight.delete(t.id)));
+        })().then(value => {
+          /* the key or address changed meanwhile (invalidate): not this answer */
+          if (inflight.get(t.id) === read) { inflight.delete(t.id); cache.set(t.id, { sig, at: Date.now(), value }); }
+          return value;
+        });
+        inflight.set(t.id, read);
       }
-      const value = await inflight.get(t.id);
-      cache.set(t.id, { sig, at: Date.now(), value });
-      return value;
+      /* a slow or unreachable tenant does not hold up the page: the last answer, or "reading", until this one is in */
+      if (refresh) { return inflight.get(t.id); }
+      if (c && c.sig === sig) { return c.value; }
+      let timer;
+      const wait = new Promise(r => { timer = setTimeout(() => r({ connected: false, reason: 'reading…', packages: {} }), waitMs); });
+      return Promise.race([inflight.get(t.id), wait]).finally(() => clearTimeout(timer));
     }
   };
 }

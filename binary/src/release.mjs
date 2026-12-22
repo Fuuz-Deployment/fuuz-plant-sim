@@ -163,7 +163,7 @@ export function loopbackCommands(ip, platform = process.platform) {
   if (platform === 'darwin') { return { add: 'sudo ifconfig lo0 alias ' + ip + '/32', remove: 'sudo ifconfig lo0 -alias ' + ip, shell: 'Terminal', keeps: false }; }
   return { add: 'sudo ip addr add ' + ip + '/32 dev lo', remove: 'sudo ip addr del ' + ip + '/32 dev lo', shell: 'a terminal', keeps: false };
 }
-export const BROKER = { project: 'fuuz-sims-broker', port: 1883, file: 'broker.compose.yml', up: 'docker compose -p fuuz-sims-broker -f broker.compose.yml up -d', rawUrl: 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/main/sims/broker/install/docker-compose.yml' };
+export const BROKER = { project: 'fuuz-sims-broker', port: 1883, file: 'broker.compose.yml', up: 'docker network create --subnet 172.30.0.0/24 plant-floor\ndocker compose -p fuuz-sims-broker -f broker.compose.yml up -d', rawUrl: 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/main/sims/broker/install/docker-compose.yml' };
 
 /*
  * The installer: listing() reads (and remembers for ttlMs) the release's sims.json; install(id) and remove(id) work in

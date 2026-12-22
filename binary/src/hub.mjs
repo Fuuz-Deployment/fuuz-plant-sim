@@ -450,7 +450,7 @@ export function hubSettings(home, { log } = {}) {
     saveTenant(p) {
       const v = this.get(), ts = [...(v.tenants || [])];
       const host = tenantHost(p.host);
-      if (!host) { throw bad('the tenant needs its host, like build.mfgx.fuuz.app'); }
+      if (!host) { throw bad('the tenant needs its host, like acme.fuuz.app'); }
       const name = String(p.name || '').trim().slice(0, 80) || host;
       const gateway = String(p.gateway || '').trim().slice(0, 120) || null;
       const apiUrlV = httpsUrl(p.apiUrl, 'the API URL');
@@ -620,6 +620,11 @@ export function hubApi({ manager, settings, release = null, cloud = null, tenant
         if (!setup?.compose) { return send(res, 404, { error: 'not bundled' }); }
         res.writeHead(200, { 'content-type': 'text/yaml; charset=utf-8', 'content-disposition': 'attachment; filename="docker-compose.yml"', 'cache-control': 'no-store' });
         return res.end(setup.compose);
+      }
+      if (parts[0] === 'broker' && parts[1] === BROKER.file && req.method === 'GET') {
+        if (!setup?.brokerCompose) { return send(res, 404, { error: 'not bundled' }); }
+        res.writeHead(200, { 'content-type': 'text/yaml; charset=utf-8', 'content-disposition': 'attachment; filename="' + BROKER.file + '"', 'cache-control': 'no-store' });
+        return res.end(setup.brokerCompose);
       }
       if (parts[0] === 'sims' && parts.length === 3 && parts[2] === 'fuuz-status' && req.method === 'GET') {
         const sim = manager.sims().find(x => x.id === decodeURIComponent(parts[1]));

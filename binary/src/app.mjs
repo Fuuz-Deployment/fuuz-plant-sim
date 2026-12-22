@@ -34,6 +34,7 @@ import { scenarioTools, SCENARIO_INSTRUCTIONS } from './scenario-tools.mjs';
 import { scenarioStore, ScenarioRunner, scenarioApi } from './scenarios.mjs';
 import { GATEWAY, COMMANDS as GATEWAY_COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from './setup.mjs';
 import GATEWAY_COMPOSE from '../../sims/gateway/install/docker-compose.yml';
+import BROKER_COMPOSE from '../../sims/broker/install/docker-compose.yml';
 import { APP_NAME, APP_SHORT, APP_MEANING, TAGLINE } from './brand.mjs';
 import { installShortcuts, uninstallShortcuts, shortcutsOnStart } from './shortcuts.mjs';
 import { png } from './icon.mjs';
@@ -288,7 +289,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     }
   });
   if (o.version) { console.log(VERSION); return 0; }
-  if (o.help) { console.log(HELP.replace('<home>', home).replace('<plants>', plantsDir)); return 0; }
+  if (o.help) { console.log(HELP.replaceAll('<home>', home).replaceAll('<plants>', plantsDir)); return 0; }
 
   /* the log: stdout, and the last lines for the home page's Logs */
   const ring = [];
@@ -359,7 +360,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     api: hubApi({
       release: releaseInstaller({ home, manager, source: () => settings.get().releaseSource, log }),
       manager, settings, cloud, tenant: tenantStatus({ home }), scenarios: scenarioApi({ store: scenarioRunner.store, runner: scenarioRunner }),
-      setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: GATEWAY_COMPOSE, info: { gatewayInfo: { ...GATEWAY, uiUrl: 'http://localhost:' + GATEWAY.ui, download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
+      setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: GATEWAY_COMPOSE, brokerCompose: BROKER_COMPOSE, info: { gatewayInfo: { ...GATEWAY, uiUrl: 'http://localhost:' + GATEWAY.ui, download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
       mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), instructions: INSTRUCTIONS + '\n\n' + FUUZ_INSTRUCTIONS + '\n\n' + SCENARIO_INSTRUCTIONS, protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
         tools: Object.entries({ ...TOOLS, ...fuuzTools(), ...scenarioTools() }).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
         skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body, files: k.files.map(f => ({ uri: f.uri, size: f.size, digest: f.digest })) })) }),
