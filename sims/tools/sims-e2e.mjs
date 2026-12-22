@@ -5,6 +5,7 @@
  *
  *   node tools/sims-e2e.mjs [--cycles 3] [--all-at-once] [--only <id,...>] [--host-ip <ip>] [--work <dir>]
  *                           [--out <file.json>] [--plan] [--hold <minutes>] [--built <folders>]
+ *                           [--rounds <n>] [--every <seconds>] [--fail-on-growth] [--new-client-cert]
  *
  * Sources (tools/sims-e2e.json): every simulator ({ app: <id> }) runs from sims/apps/<id> of this checkout as it is,
  * with the sims/ workspace's node_modules (`npm ci` in sims/ once if they are missing). There are no per-simulator
@@ -29,6 +30,17 @@
  * --all-at-once adds one cycle with every simulator running together (all ports at once) and every device read.
  * --hold <minutes> keeps that all-at-once cycle running for so long after the reads before uninstalling, so the Fuuz
  * gateway's devices can be checked against live simulators (--cycles 0 --all-at-once --hold 30 runs only that).
+ * --rounds <n> makes the all-at-once cycle a short soak: every device is read n times, one read round every
+ * --every <seconds> (default 60). After each round the open files (macOS, Linux) or handles (Windows) of each
+ * simulator's process tree are counted (tools/proc-stats.mjs); the results carry the series and its trend, and the
+ * table shows base -> last for each simulator, marked GROWING when it rose more than max(10, rounds / 2), as a leak of
+ * one per round does. --fail-on-growth fails such a simulator. (--cycles 0 --all-at-once --only omron-nx --rounds 60
+ * --every 30: half an hour of read rounds.)
+ * Each round also counts the certificate files in the simulator's pki/trusted folders (trustedCerts in the results).
+ * The client keeps one OPC UA client certificate for the whole run (<work>/client-pki-<pid>, copied into each client
+ * container and deleted at the end), as a gateway does: a new certificate per read round grew the simulators' trusted
+ * certificate folders. --new-client-cert makes a new one for every client container instead (the old behaviour), to
+ * check that a simulator stays flat even so.
  *
  * Writes the per-simulator results to --out (default <work>/sims-e2e-<time>.json) and prints a table. Exit 0 when all
  * passed. Docker output is read back with `docker logs` (an ssh session on Windows drops an attached container's output).
@@ -42,6 +54,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { openHandles, handleTrend } from './proc-stats.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SIMS = path.resolve(HERE, '..');
@@ -244,7 +257,9 @@ function args() {
   const opt = (f, d) => (a.includes(f) ? a[a.indexOf(f) + 1] : d);
   return {
     cycles: Number(opt('--cycles', 3)), allAtOnce: a.includes('--all-at-once'), only: opt('--only', ''), hostIp: opt('--host-ip', ''), work: opt('--work', path.join(os.tmpdir(), 'sims-e2e')),
-    out: opt('--out', ''), plan: a.includes('--plan'), hold: Number(opt('--hold', 0)), built: opt('--built', ''), config: opt('--config', path.join(HERE, 'sims-e2e.json'))
+    out: opt('--out', ''), plan: a.includes('--plan'), hold: Number(opt('--hold', 0)), built: opt('--built', ''), config: opt('--config', path.join(HERE, 'sims-e2e.json')),
+    rounds: Math.max(1, Number(opt('--rounds', 1)) || 1), every: Math.max(1, Number(opt('--every', 60)) || 60), failOnGrowth: a.includes('--fail-on-growth'),
+    newClientCert: a.includes('--new-client-cert')
   };
 }
 
@@ -435,6 +450,9 @@ async function readDevices(planSims, o, gw) {
   const name = `sims-e2e-${process.pid}-${++runSeq}`;
   const dir = fs.mkdtempSync(path.join(o.work, 'client-'));
   for (const f of ['sims-e2e-client.cjs', 'sims-e2e-client.py']) { fs.copyFileSync(path.join(HERE, f), path.join(dir, f)); }
+  /* the run's client certificates (sims-e2e-client.cjs clientPkiDir): in from the last run, out after the first */
+  const keepPki = !!o.clientPki && !o.newClientCert, hadPki = keepPki && fs.existsSync(o.clientPki);
+  if (hadPki) { fs.cpSync(o.clientPki, path.join(dir, 'pki'), { recursive: true }); }
   fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify({ sims: planSims }));
   docker(['rm', '-f', name]);
   const c = docker(['create', '--name', name, '--network', 'plant-floor', ...(gw.dns ? ['--dns', gw.dns] : []), ...gw.hosts.flatMap(h => ['--add-host', h]), IMAGE, 'node', '/e2e/sims-e2e-client.cjs', '/e2e/plan.json']);
@@ -443,6 +461,7 @@ async function readDevices(planSims, o, gw) {
   if (cp.code) { docker(['rm', '-f', name]); throw new Error('docker cp: ' + cp.out); }
   await new Promise(res => { const p = spawn('docker', ['start', '-a', name], { stdio: 'ignore', windowsHide: true }); p.on('close', res); p.on('error', res); });
   const logs = docker(['logs', name]).out;
+  if (keepPki && !hadPki) { docker(['cp', `${name}:/e2e/pki`, o.clientPki]); }
   docker(['rm', '-f', name]);
   fs.rmSync(dir, { recursive: true, force: true });
   const m = /RESULT (.*)/.exec(logs);
@@ -450,6 +469,20 @@ async function readDevices(planSims, o, gw) {
   return JSON.parse(m[1]);
 }
 const leftContainers = () => docker(['ps', '-a', '--filter', `name=sims-e2e-${process.pid}-`, '--format', '{{.Names}}']).out.trim();
+
+/* the certificate files in every pki/trusted/certs under a simulator's data folder (a device's PKI may sit in its own
+   subfolder: omron-nx keeps <data>/<device>/pki) */
+export function trustedCertCount(dir, depth = 4) {
+  let n = 0;
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return 0; }
+  for (const e of entries) {
+    if (!e.isDirectory()) { continue; }
+    const p = path.join(dir, e.name);
+    if (e.name === 'trusted' && path.basename(dir) === 'pki') { try { n += fs.readdirSync(path.join(p, 'certs')).length; } catch { /* no certs folder */ } } else if (depth > 0) { n += trustedCertCount(p, depth - 1); }
+  }
+  return n;
+}
 
 /* ------------------------------ cycles ------------------------------ */
 function devSummary(results) {
@@ -498,19 +531,42 @@ async function allAtOnce(list, o, gw) {
   await Promise.all(list.map(async (s, i) => {
     try { const inst = await install(s, o, tag); insts.set(s, inst); out[i].startMs = inst.healthMs; out[i].steps.install = !inst.missing.length; if (inst.missing.length) { out[i].errors.push(`ports not listening: ${inst.missing.join(', ')}`); } } catch (e) { out[i].errors.push('install: ' + e.message); }
   }));
-  log(`  ${insts.size}/${list.length} running; reading every device`);
-  try {
-    const running = list.filter(s => insts.has(s));
-    const results = await readDevices(running.map(s => ({ id: s.simJson.id, since: insts.get(s).t0, devices: s.plan.devices })), o, gw);
-    list.forEach((s, i) => {
-      const r = results.filter(x => x.sim === s.simJson.id);
-      if (!insts.has(s)) { return; }
-      out[i].devices = r; Object.assign(out[i], devSummary(r));
-      out[i].steps.test = r.length > 0 && r.every(x => x.ok) && !s.plan.problems.length;
-      for (const p of s.plan.problems) { out[i].errors.push('plan: ' + p); }
-      for (const x of r.filter(y => !y.ok)) { out[i].errors.push(`${x.id} (${x.kind} ${x.target}): ${x.errors.slice(0, 4).join('; ')}`); }
-    });
-  } catch (e) { out.forEach(r => r.errors.push('test: ' + e.message)); }
+  log(`  ${insts.size}/${list.length} running; reading every device${o.rounds > 1 ? `, ${o.rounds} rounds every ${o.every} s` : ''}`);
+  const running = list.filter(s => insts.has(s));
+  const series = new Map(running.map(s => [s, []])), trusted = new Map(running.map(s => [s, []]));
+  for (let round = 1; round <= o.rounds; round++) {
+    const t0 = Date.now();
+    try {
+      const results = await readDevices(running.map(s => ({ id: s.simJson.id, since: insts.get(s).t0, devices: s.plan.devices })), o, gw);
+      list.forEach((s, i) => {
+        if (!insts.has(s)) { return; }
+        const r = results.filter(x => x.sim === s.simJson.id);
+        const sum = devSummary(r);
+        if (round === 1) { out[i].devices = r; Object.assign(out[i], sum); out[i].steps.test = r.length > 0 && !s.plan.problems.length; for (const p of s.plan.problems) { out[i].errors.push('plan: ' + p); } } else { out[i].reads = (out[i].reads || 0) + sum.reads; out[i].failed = (out[i].failed || 0) + sum.failed; }
+        out[i].steps.test = out[i].steps.test && r.length > 0 && r.every(x => x.ok);
+        for (const x of r.filter(y => !y.ok)) { out[i].errors.push(`${o.rounds > 1 ? `round ${round}: ` : ''}${x.id} (${x.kind} ${x.target}): ${x.errors.slice(0, 4).join('; ')}`); }
+      });
+    } catch (e) { out.forEach(r => r.errors.push(`test${o.rounds > 1 ? ` round ${round}` : ''}: ` + e.message)); }
+    if (o.rounds > 1) {
+      /* one count per simulator: its whole process tree (the historian runs InfluxDB under it) */
+      const table = processTable();
+      const trees = running.map(s => { const pid = insts.get(s).proc.pid; return [s, [pid, ...descendants(pid, table).map(k => k.pid)]]; });
+      const counts = openHandles(trees.flatMap(([, pids]) => pids));
+      for (const [s, pids] of trees) { const n = pids.map(p => counts.get(p)); series.get(s).push(n.every(v => v === null) ? null : n.reduce((a, v) => a + (v || 0), 0)); trusted.get(s).push(trustedCertCount(insts.get(s).data)); }
+      log(`  round ${round}/${o.rounds}: ${trees.map(([s]) => `${s.simJson.id} ${series.get(s).at(-1) ?? '?'} (trusted ${trusted.get(s).at(-1)})`).join(', ')}`);
+      if (round < o.rounds) { await sleep(Math.max(0, o.every * 1000 - (Date.now() - t0))); }
+    }
+  }
+  if (o.rounds > 1) {
+    const what = process.platform === 'win32' ? 'handles' : 'open files';
+    for (const s of running) {
+      const i = list.indexOf(s), tr = handleTrend(series.get(s));
+      out[i].rounds = o.rounds;
+      out[i].handles = { what, series: series.get(s), trend: tr };
+      out[i].trustedCerts = trusted.get(s);
+      if (tr?.growing) { const m = `${what} grew ${tr.base} -> ${tr.last} over ${o.rounds} rounds (${tr.perRound} per round)`; log(`  GROWING ${s.simJson.id}: ${m}`); if (o.failOnGrowth) { out[i].errors.push(m); } }
+    }
+  }
   if (o.hold > 0) { log(`  holding ${o.hold} min with every simulator running`); await sleep(o.hold * 60000); }
   for (const [s, inst] of insts) {
     const i = list.indexOf(s);
@@ -551,6 +607,12 @@ async function main() {
   }
   ensureImage();
   const gw = gatewayNet(o);
+  o.clientPki = path.join(o.work, `client-pki-${process.pid}`);
+  fs.rmSync(o.clientPki, { recursive: true, force: true });
+  try { await runAll(list, o, gw); } finally { fs.rmSync(o.clientPki, { recursive: true, force: true }); }
+}
+
+async function runAll(list, o, gw) {
   log(`sims-e2e: ${list.length} simulators, ${o.cycles} cycles${o.allAtOnce ? ' + all at once' : ''}; client on plant-floor (dns ${gw.dns || 'docker'}, extra_hosts ${gw.hosts.join(' ') || 'none'})`);
   const results = [];
   const outFile = o.out || path.join(o.work, `sims-e2e-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
@@ -566,7 +628,8 @@ async function main() {
   console.log('\n' + ['simulator'.padEnd(26), ...cycles.map(c => (c === 'all' ? 'all' : 'c' + c).padEnd(16))].join(''));
   for (const s of list) {
     const row = cycles.map(c => { const r = results.find(x => x.sim === s.simJson.id && x.cycle === c); return r ? `${r.ok ? 'PASS' : 'FAIL'} ${r.reads ?? 0}/${r.failed ?? 0}`.padEnd(16) : '-'.padEnd(16); });
-    console.log(s.simJson.id.padEnd(26) + row.join(''));
+    const tr = results.find(x => x.sim === s.simJson.id && x.handles)?.handles;
+    console.log(s.simJson.id.padEnd(26) + row.join('') + (tr?.trend ? `${tr.what} ${tr.trend.base} -> ${tr.trend.last}${tr.trend.growing ? ' GROWING' : ''}, trusted certs ${results.find(x => x.sim === s.simJson.id && x.trustedCerts)?.trustedCerts.at(-1) ?? '?'}` : ''));
   }
   const bad = results.filter(r => !r.ok);
   console.log(`\n${results.length - bad.length}/${results.length} passed; results in ${outFile}`);

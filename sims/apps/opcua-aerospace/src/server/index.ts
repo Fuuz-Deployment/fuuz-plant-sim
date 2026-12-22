@@ -31,6 +31,7 @@ import * as opcua from 'node-opcua';
 import type { OPCUAServerEndPoint, ServerSecureChannelLayer, ServerSession } from 'node-opcua';
 import { nodesets } from 'node-opcua-nodesets';
 import type { ClientHandle, Link, Simulator, Tag } from '@fuuz-sims/sdk';
+import { trustAnyClientCertificate } from '@fuuz-sims/sdk';
 import { TagNodes } from './nodes.ts';
 import { AlarmNodes } from './alarms.ts';
 import type { PlantRuntime } from '../plant.ts';
@@ -131,7 +132,7 @@ export class AerospaceServer {
     const secure = s['security'] === 'all';
     const users = s['username'] ? [{ username: s['username'], password: s['password'] || '' }] : [];
     fs.mkdirSync(this.pkiDir, { recursive: true });
-    const serverCertificateManager = new OPCUACertificateManager({ rootFolder: this.pkiDir, automaticallyAcceptUnknownCertificate: true });
+    const serverCertificateManager = trustAnyClientCertificate(new OPCUACertificateManager({ rootFolder: this.pkiDir }), opcua.StatusCodes);
     const altHostnames = [...new Set([...this.altHosts, ...String(s['alternateHostnames'] || '').split(',').map(x => x.trim()).filter(Boolean)])];
     const server = new OPCUAServer({
       port: this.port,

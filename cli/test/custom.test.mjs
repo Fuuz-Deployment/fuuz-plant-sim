@@ -1,5 +1,5 @@
 /* A user's own plants folder layered over the shipped catalogue (how the fuuz-sim binary runs). */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,8 +11,13 @@ import { plantTypes } from '../../sim/src/plant.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+/* the scratch folders this file made, removed when its tests end (only these) */
+const scratchDirs = [];
+after(() => { for (const d of scratchDirs) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* still in use (Windows): left for the OS */ } } });
+
 function custom() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plant-sim-custom-'));
+  scratchDirs.push(dir);
   const io = { roots: [REPO, dir], writeRoot: dir, prog: 'fuuz-sim' };
   const cli = async (argv, input) => {
     const out = [];

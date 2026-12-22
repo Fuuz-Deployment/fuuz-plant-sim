@@ -10,7 +10,7 @@
  *              settings.anonymousRole (Observer by default)
  *   certs      self-signed server certificate made on first start (pki/own); client certificates:
  *              settings.clientCertificates 'trusted' rejects unknown ones into pki/rejected until moved
- *              to pki/trusted, 'auto' (default here) trusts any
+ *              to pki/trusted, 'auto' (default here) trusts any, in memory: it writes nothing to pki/trusted
  *   limits     settings.maxSessions (5), maxSubscriptions (100), maxMonitoredItems (2000)
  *   namespaces ns=1 the server's application URI, ns=2 DI, ns=3 PLCopen, ns=4 Omron (PROTOCOL.md §2.3)
  *   modes      the server keeps serving in PROGRAM mode and on a major fault;
@@ -26,6 +26,7 @@ import path from 'node:path';
 import * as opcua from 'node-opcua';
 import type { OPCUAServerEndPoint, ServerSecureChannelLayer, ServerSession } from 'node-opcua';
 import type { ClientHandle, DeviceEvent, Link, SettingsEvent, Simulator, Tag } from '@fuuz-sims/sdk';
+import { trustAnyClientCertificate } from '@fuuz-sims/sdk';
 import { NxNodes } from './nodes.ts';
 import type { ControllerStatus } from './nodes.ts';
 import { opcuaEnabled, POLICY_NAMES } from '../schemas.ts';
@@ -181,7 +182,10 @@ export class NxOpcuaServer {
     const d = this.sim.cfg.device;
     const id = (d.identity || {}) as Record<string, unknown>;
     fs.mkdirSync(this.pkiDir, { recursive: true });
-    const serverCertificateManager = new OPCUACertificateManager({ rootFolder: this.pkiDir, automaticallyAcceptUnknownCertificate: s.clientCertificates !== 'trusted' });
+    /* 'auto' trusts any client certificate in memory: nothing is written to pki/trusted (one file and, on macOS, one
+       open file per certificate ever seen, @fuuz-sims/sdk opcua-pki.ts); 'trusted' files unknown ones in pki/rejected */
+    const serverCertificateManager = new OPCUACertificateManager({ rootFolder: this.pkiDir, automaticallyAcceptUnknownCertificate: false });
+    if (s.clientCertificates !== 'trusted') { trustAnyClientCertificate(serverCertificateManager, opcua.StatusCodes); }
     await serverCertificateManager.initialize();
     this.certManager = serverCertificateManager;
     const policies = ((s.securityPolicies || []) as unknown[]).filter(p => policyOf(p));

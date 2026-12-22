@@ -2,7 +2,7 @@
    (seqs continue, never reused), another selection starts fresh, tunables clamped, apply errors,
    no plant → still healthy. Ported from plant-sim; the selection now comes from the core config
    (startup(desired)), the time factor from the core's device (here a stand-alone clock). */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,6 +12,7 @@ import { readState } from '../src/engine/plant.ts';
 import { FIXTURES } from './lib/mini.mjs';
 
 const stateFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coil-live-')), 'plant.json');
+after(() => fs.rmSync(path.dirname(stateFile), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));   /* only the folder made above */
 const mk = (defaults = {}) => new LiveSim({ plantRoot: FIXTURES, stateFile, qdbHttp: null, defaults, log: () => {} });
 
 test('no plant: healthy, /state has plant null; unknown type 404, bad size 400', async () => {

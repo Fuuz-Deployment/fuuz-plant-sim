@@ -1,5 +1,5 @@
 /* plant-sim mcp: the MCP handshake and tools over stdio, against a scratch copy of the repo. */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,8 +13,13 @@ import { COMMANDS } from '../src/cli.mjs';
 const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = path.resolve(CLI, '..');
 
+/* the scratch folders this file made, removed when its tests end (only these) */
+const scratchDirs = [];
+after(() => { for (const d of scratchDirs) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* still in use (Windows): left for the OS */ } } });
+
 function scratchRoot() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plant-sim-mcp-'));
+  scratchDirs.push(dir);
   fs.cpSync(path.join(REPO, 'profiles', '_archetypes'), path.join(dir, 'profiles', '_archetypes'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'hierarchy', 'bindings'), { recursive: true });
   fs.copyFileSync(path.join(REPO, 'hierarchy', 'mesIsa95.equipment.json'), path.join(dir, 'hierarchy', 'mesIsa95.equipment.json'));

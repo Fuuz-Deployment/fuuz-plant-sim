@@ -27,7 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import feMockserver from '@sap-ux/fe-mockserver-core';
 import { decodeBasicAuth, decodeEnv, parseUsers } from './schemas.ts';
-import { ageDays, agedCopy, madeOn } from './aging.ts';
+import { ageDays, agedCopy, madeOn, sweepStaleCopies } from './aging.ts';
 import type { User } from './schemas.ts';
 
 export { parseUsers };
@@ -60,6 +60,7 @@ export async function start(opts: StartOptions = {}): Promise<ODataMock> {
   } = opts;
   /* the data as of today: a temporary aged copy, removed on stop (and when the process exits) */
   const agedDays = age ? ageDays(made, clock()) : 0;
+  if (agedDays) { sweepStaleCopies(); }                          /* copies of runs that were killed (src/aging.ts) */
   const copy = agedDays ? agedCopy(dataPath, agedDays) : null;
   const cleanup = (): void => copy?.remove();
   if (copy) { process.once('exit', cleanup); }

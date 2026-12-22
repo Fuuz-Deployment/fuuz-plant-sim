@@ -29,6 +29,7 @@ import path from 'node:path';
 import * as opcua from 'node-opcua';
 import type { OPCUAServerEndPoint, ServerSecureChannelLayer, ServerSession } from 'node-opcua';
 import type { ClientHandle, DeviceEvent, Link, SettingsEvent, Simulator, StructureEvent } from '@fuuz-sims/sdk';
+import { trustAnyClientCertificate } from '@fuuz-sims/sdk';
 import { TagNodes } from './nodes.ts';
 
 const { OPCUAServer, OPCUACertificateManager, SecurityPolicy, MessageSecurityMode } = opcua;
@@ -138,7 +139,7 @@ export class EcoatServer {
     const secure = s['security'] === 'all';
     const users = s['username'] ? [{ username: s['username'], password: s['password'] || '' }] : [];
     fs.mkdirSync(this.pkiDir, { recursive: true });
-    const serverCertificateManager = new OPCUACertificateManager({ rootFolder: this.pkiDir, automaticallyAcceptUnknownCertificate: true });
+    const serverCertificateManager = trustAnyClientCertificate(new OPCUACertificateManager({ rootFolder: this.pkiDir }), opcua.StatusCodes);
     const altHostnames = [...new Set([...this.altHosts, ...String(s['alternateHostnames'] || '').split(',').map(x => x.trim()).filter(Boolean)])];
     const server = new OPCUAServer({
       port: this.port,
