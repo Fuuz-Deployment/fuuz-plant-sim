@@ -134,9 +134,11 @@ test('write-back: tare, preset tare, clear tare, zero and reset latch, each conf
   assert.deepEqual([z.code, z.confirmed, z.readBack.gross], ['A', true, 0], z.text);
   await api('POST', '/api/scale/load', { add: 25 });
   await until(async () => (await api('GET', '/api/scale')).latched);
+  /* move the load out of tolerance first (the latch holds): in tolerance, the next 50 ms tick latches again, before the read-back */
+  await api('POST', '/api/scale/load', { add: 1 });
   const l = await writeFlow({ action: 'resetLatch' });
   assert.deepEqual([l.ok, l.confirmed, l.readBack.latched], [true, true, false], l.text);
-  await api('POST', '/api/scale/load', { add: 10 });
+  await api('POST', '/api/scale/load', { add: 9 });
   await until(async () => (await api('GET', '/api/scale')).stable);
   const far = await writeFlow({ action: 'zero' });
   assert.deepEqual([far.ok, far.confirmed], [false, false], 'zero outside the zero range is refused');
