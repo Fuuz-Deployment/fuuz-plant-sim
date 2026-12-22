@@ -1,5 +1,5 @@
 /*
- * fuuz-tools.mjs: the MCP tools that touch Fuuz. They ask the running Fuuz Kojo (its hub API on
+ * fuuz-tools.mjs: the MCP tools that touch Fuuz. They ask the running Fuuz Kōjō (its hub API on
  * localhost), which holds the tenant profiles and their API keys; no key ever reaches the assistant.
  * Each takes an optional tenant (a tenant id or name; default: the active tenant).
  */
@@ -8,12 +8,12 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
 const obj = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const TENANT = { type: 'string', description: 'Tenant id or name (list_tenants). Default: the active tenant.' };
 
-export const FUUZ_INSTRUCTIONS = 'Fuuz tenants: the user can connect several Fuuz tenants, one of them active, and give each simulator its own tenant (its gateway lives there). list_tenants shows them; fuuz_packages shows each simulator\'s Fuuz package state, dashboard link and install URL in a tenant; set_simulator_tenant moves a simulator to a tenant. These need Fuuz Kojo running.';
+export const FUUZ_INSTRUCTIONS = 'Fuuz tenants: the user can connect several Fuuz tenants, one of them active, and give each simulator its own tenant (its gateway lives there). list_tenants shows them; fuuz_packages shows each simulator\'s Fuuz package state, dashboard link and install URL in a tenant; set_simulator_tenant moves a simulator to a tenant. These need Fuuz Kōjō running.';
 
 export function fuuzTools({ hub = 'http://localhost:4880', fetch = globalThis.fetch } = {}) {
   const call = async (p, init) => {
     let r;
-    try { r = await fetch(hub + '/api/hub/' + p, init); } catch { throw Object.assign(new Error('Fuuz Kojo is not running at ' + hub + ': ask the user to open it'), { code: 'NOT_RUNNING' }); }
+    try { r = await fetch(hub + '/api/hub/' + p, init); } catch { throw Object.assign(new Error('Fuuz Kōjō is not running at ' + hub + ': ask the user to open it'), { code: 'NOT_RUNNING' }); }
     const b = await r.json();
     if (!r.ok) { throw Object.assign(new Error(b.error || 'HTTP ' + r.status), { code: r.status === 404 ? 'NOT_FOUND' : 'FAILED' }); }
     return b;
@@ -28,7 +28,7 @@ export function fuuzTools({ hub = 'http://localhost:4880', fetch = globalThis.fe
   };
   return {
     list_tenants: {
-      description: 'The Fuuz tenants connected in Fuuz Kojo: id, name, host, gateway, whether it is the active one, its connection state, and the simulators that use it.',
+      description: 'The Fuuz tenants connected in Fuuz Kōjō: id, name, host, gateway, whether it is the active one, its connection state, and the simulators that use it.',
       inputSchema: obj({}), annotations: READ,
       run: async () => {
         const r = await call('tenants');
@@ -46,7 +46,7 @@ export function fuuzTools({ hub = 'http://localhost:4880', fetch = globalThis.fe
         if (a.refresh) { q.set('refresh', '1'); }
         const r = await call('sims' + (q.size ? '?' + q : ''));
         const tid = id || r.activeTenant;
-        if (!tid) { return { tenant: null, note: 'No Fuuz tenant is connected: the user adds one in Fuuz Kojo (the tenant box at the top of the menu).' }; }
+        if (!tid) { return { tenant: null, note: 'No Fuuz tenant is connected: the user adds one in Fuuz Kōjō (the tenant box at the top of the menu).' }; }
         return {
           tenant: tid, connection: r.tenants[tid] || null,
           packages: r.sims.filter(s => s.fuuz && (!a.simulator || s.id === a.simulator)).map(s => {

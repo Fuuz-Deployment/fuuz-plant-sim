@@ -19,11 +19,11 @@ export function chartTokens() {
     accent: v('--accent'), ok: v('--ok'), warn: v('--warn'), bad: v('--bad'), info: v('--info'),
     okSoft: v('--ok-soft'), warnSoft: v('--warn-soft'), badSoft: v('--bad-soft'),
     state: s => v('--st-' + s),
-    /* categorical series colours, checked on both grounds */
+    /* categorical series colours: the shared kit's chart series (variant P), checked on both grounds */
     series: document.documentElement.dataset.theme === 'light'
-      ? ['#1e6fd9', '#c25e00', '#14866d', '#8e3fc2', '#c43c5a', '#00838f']
-      : ['#6aa9ff', '#ffa552', '#4fd1a5', '#c792ea', '#ff7a90', '#4dd0e1'],
-    font: 'Roboto, Helvetica, Arial, sans-serif'
+      ? ['#0072B2', '#CC7824', '#056130', '#B264F7', '#F20D80', '#6F5A06']
+      : ['#56B4E9', '#CC7824', '#0CE471', '#A055F6', '#E40C4D', '#E4B90C'],
+    font: v('--font') || "Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif"
   };
 }
 

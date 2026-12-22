@@ -1,0 +1,17 @@
+{
+  "id": "power-outage",
+  "name": "Power outage",
+  "description": "A power dip takes down the food plant, both Siemens PLCs and the energy meter and drive at once (their ports close). Power comes back in stages: the food plant after 1 minute, the PLCs after 90 seconds, the energy meters and drive after 2 minutes.",
+  "steps": [
+    { "at": 0, "sim": "opcua-food-plant", "action": "fault", "fault": { "target": "device", "type": "powerOff" }, "label": "Food plant loses power" },
+    { "at": 0, "sim": "s7-siemens", "instance": "s7-1516", "action": "fault", "fault": { "target": "device", "type": "powerOff" }, "label": "S7-1516 loses power" },
+    { "at": 0, "sim": "s7-siemens", "instance": "s7-1215c", "action": "fault", "fault": { "target": "device", "type": "powerOff" }, "label": "S7-1215C loses power" },
+    { "at": 0, "sim": "modbus-energy", "instance": "msb1", "action": "fault", "fault": { "target": "device", "type": "powerOff" }, "label": "Energy meter loses power" },
+    { "at": 0, "sim": "modbus-energy", "instance": "drive", "action": "fault", "fault": { "target": "device", "type": "powerOff" }, "label": "Drive loses power" },
+    { "at": 60, "sim": "opcua-food-plant", "action": "clearFaults", "label": "Food plant back" },
+    { "at": 90, "sim": "s7-siemens", "instance": "s7-1516", "action": "clearFaults", "label": "S7-1516 back" },
+    { "at": 90, "sim": "s7-siemens", "instance": "s7-1215c", "action": "clearFaults", "label": "S7-1215C back" },
+    { "at": 120, "sim": "modbus-energy", "instance": "msb1", "action": "clearFaults", "label": "Energy meter back" },
+    { "at": 120, "sim": "modbus-energy", "instance": "drive", "action": "clearFaults", "label": "Drive back" }
+  ]
+}

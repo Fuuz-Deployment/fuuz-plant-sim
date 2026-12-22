@@ -4,33 +4,48 @@ export const UI_HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sims gateway console</title>
 <style>
-  :root { --bg:#0f141a; --panel:#161d26; --line:#263241; --text:#e6edf3; --dim:#8b98a8; --up:#2ea043; --down:#da3633; --acc:#2f81f7; --warn:#d29922; }
-  * { box-sizing:border-box } body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text) }
-  header { display:flex; align-items:center; gap:14px; padding:12px 20px; background:#1f6feb; color:#fff }
-  header h1 { font-size:20px; margin:0; font-weight:600 } header .sub { opacity:.85; font-size:13px }
-  .pill { padding:3px 12px; border-radius:999px; font-weight:600; font-size:13px } .pill.up { background:var(--up) } .pill.down { background:var(--down) }
-  main { padding:18px 20px; display:grid; gap:16px; grid-template-columns: 1fr 1fr; max-width:1400px }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px }
-  section.wide { grid-column: 1 / -1 } h2 { font-size:15px; margin:0 0 4px } .note { color:var(--dim); font-size:12.5px; margin:0 0 12px }
+  /* the Kōjō style (binary/src/hub.html): the shared kit's variant P "amber + charcoal", Roboto, the Fuuz violet bar */
+  :root { color-scheme:dark light;
+    --page:#101010; --panel:#222222; --raised:#303030; --head:#3A3A3A; --line:#4A4A4A; --control:#8C8C8C;
+    --text:#F5F5F5; --text2:#D2D2D2; --dim:#ABABAB; --primary:#FF9804; --primary-hover:#FFAB33; --on-primary:#1A1A1A; --focus:#8CC8FF;
+    --up:#5ED67C; --up-fill:#4CC96C; --down:#FF9890; --down-fill:#FF6659; --warn:#FFD04D; --fill-ink:#101010;
+    --bar:#4E25E2; --bar-ink:#FFFFFF; --bar-accent:#FF9804;
+    --font:Roboto,'Helvetica Neue',Helvetica,Arial,-apple-system,'Segoe UI',system-ui,sans-serif; --mono:'Roboto Mono',ui-monospace,Menlo,Consolas,monospace }
+  @media (prefers-color-scheme: light) { :root {
+    --page:#E4E4E4; --panel:#FFFFFF; --raised:#FFFFFF; --head:#EDEDED; --line:#D0D0D0; --control:#6B6B6B;
+    --text:#141414; --text2:#3D3D3D; --dim:#5C5C5C; --primary-hover:#E88800; --on-primary:#1F1F1F; --focus:#0B3D91;
+    --up:#096C2A; --up-fill:#1B7A34; --down:#BC1610; --down-fill:#C62828; --warn:#914A03; --fill-ink:#FFFFFF } }
+  * { box-sizing:border-box } body { margin:0; font:400 14px/20px var(--font); background:var(--page); color:var(--text); font-variant-numeric:tabular-nums lining-nums }
+  :focus-visible { outline:2px solid var(--focus); outline-offset:2px }
+  header { display:flex; align-items:center; gap:12px; height:48px; padding:0 20px; background:var(--bar); color:var(--bar-ink); box-shadow:0 1px 3px rgba(0,0,0,.35) }
+  header h1 { font-size:18px; margin:0; font-weight:500 } header h1 b { color:var(--bar-accent); font-weight:500 }
+  header .sep { width:1px; height:24px; background:rgba(255,255,255,.3) } header .sub { font-size:14px; opacity:.9 }
+  .pill { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 12px; border-radius:14px; font-weight:500; font-size:13px; background:rgba(255,255,255,.14); color:var(--bar-ink); margin-left:auto }
+  .pill::before { content:''; width:8px; height:8px; border-radius:50%; background:#9E9AB8 } .pill.up::before { background:#4BF486 } .pill.down::before { background:#FF7A82 }
+  main { padding:24px; display:grid; gap:16px; grid-template-columns: 1fr 1fr; max-width:1400px }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:16px }
+  section.wide { grid-column: 1 / -1 } h2 { font-size:16px; font-weight:500; margin:0 0 4px } .note { color:var(--dim); font-size:13px; margin:0 0 12px }
   .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
-  button { font:inherit; font-weight:600; border:0; border-radius:6px; padding:8px 16px; cursor:pointer; color:#fff }
-  button.cut { background:var(--down) } button.restore { background:var(--up) } button:disabled { opacity:.4; cursor:default }
+  button { font:inherit; font-weight:500; letter-spacing:.02em; border:1px solid transparent; border-radius:4px; padding:0 16px; height:36px; cursor:pointer; color:var(--fill-ink) }
+  button.cut { background:var(--down-fill) } button.restore { background:var(--up-fill) } button:disabled { opacity:.4; cursor:default }
   .kpis { display:grid; grid-template-columns:repeat(5,1fr); gap:10px }
-  .kpi { background:#0f141a; border:1px solid var(--line); border-radius:6px; padding:10px 12px }
-  .kpi b { display:block; font-size:26px; font-variant-numeric:tabular-nums } .kpi span { color:var(--dim); font-size:12px }
+  .kpi { background:var(--raised); border:1px solid var(--line); border-radius:6px; padding:10px 12px }
+  .kpi b { display:block; font-size:26px; font-weight:500; font-variant-numeric:tabular-nums } .kpi span { color:var(--dim); font-size:12px }
   .kpi.hot b { color:var(--warn) } .drain { color:var(--up); font-weight:600 }
   table { width:100%; border-collapse:collapse; font-size:13px } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line) }
-  th { color:var(--dim); font-weight:500 } td.num { font-variant-numeric:tabular-nums } code { font-family:ui-monospace,Consolas,monospace; font-size:12.5px }
-  svg { width:100%; height:150px; display:block } .state { font-size:13px; color:var(--dim) } .err { color:var(--down) }
+  th { background:var(--head); color:var(--text2); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em } td.num { font-variant-numeric:tabular-nums } code { font-family:var(--mono); font-size:12.5px }
+  svg { width:100%; height:150px; display:block } svg polyline { stroke:var(--primary) } svg text { fill:var(--dim) } .state { font-size:13px; color:var(--dim) } .err { color:var(--down) }
   .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 14px; margin:10px 0 }
-  label { display:grid; gap:4px; font-size:12.5px; color:var(--dim) } label.full { grid-column:1 / -1 }
-  input { font:inherit; color:var(--text); background:#0f141a; border:1px solid var(--line); border-radius:6px; padding:7px 9px }
-  input:disabled { opacity:.45 } button.save { background:var(--acc) } .ok { color:var(--up) }
-  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden }
-  .seg label { display:flex; gap:6px; align-items:center; padding:6px 12px; color:var(--text); cursor:pointer } .seg label + label { border-left:1px solid var(--line) }
+  label { display:grid; gap:4px; font-size:13px; color:var(--text2) } label.full { grid-column:1 / -1 }
+  input { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--control); border-radius:4px; padding:7px 9px }
+  input:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 1px var(--primary) }
+  input:disabled { opacity:.45 } button.save { background:var(--primary); color:var(--on-primary) } button.save:hover { background:var(--primary-hover) } .ok { color:var(--up) }
+  input[type=radio] { accent-color:var(--primary) }
+  .seg { display:inline-flex; border:1px solid var(--control); border-radius:4px; overflow:hidden }
+  .seg label { display:flex; gap:6px; align-items:center; padding:6px 12px; color:var(--text); cursor:pointer } .seg label + label { border-left:1px solid var(--control) }
 </style></head>
 <body>
-<header><h1>Sims gateway</h1><span class="sub">Fuuz connection, WAN and store and forward</span><span id="pill" class="pill">…</span></header>
+<header><h1>Sims <b>gateway</b></h1><span class="sep"></span><span class="sub">Fuuz connection, WAN and store and forward</span><span id="pill" class="pill">…</span></header>
 <main>
   <section class="wide">
     <h2>Fuuz connection</h2>
@@ -130,8 +145,8 @@ function chart(h) {
   const x = i => n < 2 ? 1000 : i * 1000 / (n - 1), y = v => 170 - v * 160 / max;
   const pts = h.map((p, i) => x(i).toFixed(1) + ',' + y(p.backlog).toFixed(1)).join(' ');
   svg.innerHTML = '<polyline points="0,170 ' + pts + ' 1000,170" fill="rgba(210,153,34,.18)" stroke="none"/>' +
-    '<polyline points="' + pts + '" fill="none" stroke="#d29922" stroke-width="2.5" vector-effect="non-scaling-stroke"/>' +
-    '<text x="6" y="16" fill="#8b98a8" font-size="13">' + max + '</text><text x="6" y="166" fill="#8b98a8" font-size="13">0</text>';
+    '<polyline points="' + pts + '" fill="none" stroke="#FF9804" stroke-width="2.5" vector-effect="non-scaling-stroke"/>' +
+    '<text x="6" y="16" fill="#ABABAB" font-size="13">' + max + '</text><text x="6" y="166" fill="#ABABAB" font-size="13">0</text>';
 }
 async function tick() {
   try {

@@ -15,8 +15,9 @@
  *
  * Environment (decoded in schemas.ts): PORT (8000), HOST (0.0.0.0), SAP_CLIENT (100), SAP_SID (EC1),
  *              ODATA_USERS ("USER:password:full|read,…"), ODATA_PASSWORD (overrides every user's password), LOG_REQUESTS=1.
- * Data: data/*.json, made from the sap-ecc simulator's seed by tools/make-mockdata.mjs. Changes live in memory
- * until it restarts.
+ * Data: data/*.json, made from the sap-ecc simulator's seed by tools/make-mockdata.mjs on the day in
+ * service/mockdata.json. On start its dates are aged to today (src/aging.ts: a temporary copy with every /Date(ms)/
+ * moved by the days since then), so its orders stay due this week. Changes live in memory until it restarts.
  */
 import http from 'node:http';
 import type { IncomingMessage, OutgoingHttpHeader, OutgoingHttpHeaders, Server, ServerResponse } from 'node:http';
@@ -26,6 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import feMockserver from '@sap-ux/fe-mockserver-core';
 import { decodeBasicAuth, decodeEnv, parseUsers } from './schemas.ts';
+import { ageDays, agedCopy, madeOn } from './aging.ts';
 import type { User } from './schemas.ts';
 
 export { parseUsers };
@@ -44,24 +46,32 @@ const MODIFY = new Set(['POST', 'PUT', 'PATCH', 'MERGE', 'DELETE']);
 
 export interface StartOptions {
   port?: number; host?: string; client?: string; sid?: string; users?: Map<string, User>; dataPath?: string; logRequests?: boolean;
+  /* the day dataPath's data was made (YYYY-MM-DD; default: service/mockdata.json), now (ms), false: no aging */
+  madeOn?: string; clock?: () => number; age?: boolean;
 }
-export interface ODataMock { server: Server; port: number; stop: () => Promise<void> }
+export interface ODataMock { server: Server; port: number; agedDays: number; stop: () => Promise<void> }
 
 export async function start(opts: StartOptions = {}): Promise<ODataMock> {
   const env = decodeEnv(process.env);
   const {
     port = env.port, host = env.host, client = env.client, sid = env.sid, users = env.users,
-    dataPath = path.join(ROOT, 'data'), logRequests = env.logRequests
+    dataPath = path.join(ROOT, 'data'), logRequests = env.logRequests,
+    madeOn: made = madeOn(path.join(ROOT, 'service', 'mockdata.json')), clock = () => Date.now(), age = true
   } = opts;
+  /* the data as of today: a temporary aged copy, removed on stop (and when the process exits) */
+  const agedDays = age ? ageDays(made, clock()) : 0;
+  const copy = agedDays ? agedCopy(dataPath, agedDays) : null;
+  const cleanup = (): void => copy?.remove();
+  if (copy) { process.once('exit', cleanup); }
   const mock = new FEMockserver({
     services: [{
       urlPath: SERVICE_PATH,
       metadataPath: path.join(ROOT, 'service', 'metadata.xml'),
-      mockdataPath: dataPath,
+      mockdataPath: copy ? copy.dir : dataPath,
       generateMockData: false, watch: false, noETag: false, validateETag: true, logRequests
     }]
   });
-  await mock.isReady;
+  try { await mock.isReady; } catch (e) { cleanup(); throw e; }
   const router = mock.getRouter() as unknown as Router;
   const realm = `SAP NetWeaver Application Server [${sid}/${client}]`;
   const tokens = new Map<string, string>();   /* token -> user */
@@ -77,7 +87,7 @@ export async function start(opts: StartOptions = {}): Promise<ODataMock> {
     if (url.pathname === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"ok":true}'); return; }
     if (url.pathname === '/' ) {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ system: sid, client, service: SERVICE_PATH + '/', metadata: SERVICE_PATH + '/$metadata', engine: '@sap-ux/fe-mockserver-core' }));
+      res.end(JSON.stringify({ system: sid, client, service: SERVICE_PATH + '/', metadata: SERVICE_PATH + '/$metadata', engine: '@sap-ux/fe-mockserver-core', dataMadeOn: made, agedDays }));
       return;
     }
     if (!url.pathname.startsWith('/sap/opu/odata/')) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('Not found'); return; }
@@ -120,9 +130,12 @@ export async function start(opts: StartOptions = {}): Promise<ODataMock> {
       sapError(res, 404, '/IWFND/CM_MGW/020', `Resource not found for segment '${url.pathname.slice(SERVICE_PATH.length)}'`);
     });
   });
-  await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
+  try {
+    await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });
+  } catch (e) { cleanup(); throw e; }
   const actual = (server.address() as AddressInfo).port;
-  return { server, port: actual, stop: () => new Promise<void>(r => { server.closeAllConnections?.(); server.close(() => r()); }) };
+  const stop = (): Promise<void> => new Promise<void>(r => { server.closeAllConnections?.(); server.close(() => { cleanup(); process.off('exit', cleanup); r(); }); });
+  return { server, port: actual, agedDays, stop };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

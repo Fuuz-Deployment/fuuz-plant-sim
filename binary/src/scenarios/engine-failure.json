@@ -1,0 +1,9 @@
+{
+  "id": "engine-failure",
+  "name": "Plant engine: a machine failure",
+  "description": "On the built-in plant engine (whatever plant it runs), the first failure mode not already active starts developing and is held for 3 minutes, then cleared.",
+  "steps": [
+    { "at": 0, "action": "inject", "startP": 0.6, "hold": true, "label": "A failure starts developing" },
+    { "at": 180, "action": "clear", "label": "Repaired" }
+  ]
+}

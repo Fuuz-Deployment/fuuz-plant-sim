@@ -1,7 +1,7 @@
 /*
  * schemas.ts: Effect Schemas for what comes in from outside the process:
  *
- *   env              PROTOCOL_PORT, RFC_PORT, ECC_DB, ECC_RESEED, ECC_RFC_PASSWORD, STATE_FILE,
+ *   env              PROTOCOL_PORT, RFC_PORT, ECC_DB, ECC_RESEED, ECC_AGE, ECC_RFC_PASSWORD, STATE_FILE,
  *                    ADVERTISE_HOST, ADVERTISE_PORT, ADVERTISE_GATEWAY_PORT (read once at start)
  *   settings         validateSettings: client, sysnr, sid, ports, failure rates, session timeout, users
  *   tag addresses    the informational KPI path
@@ -58,12 +58,13 @@ const Env = Schema.Struct({
   ADVERTISE_GATEWAY_PORT: envPort('ADVERTISE_GATEWAY_PORT'),
   ADVERTISE_HOST: Schema.optionalKey(Schema.String.check(Schema.makeFilter(s => !/[\s/]/.test(s), msg('ADVERTISE_HOST must be a host name or address')))),
   ECC_RESEED: Schema.optionalKey(Schema.String.check(Schema.makeFilter(s => /^[01]?$/.test(s), msg('ECC_RESEED must be 0 or 1')))),
+  ECC_AGE: Schema.optionalKey(Schema.String.check(Schema.makeFilter(s => /^[01]?$/.test(s), msg('ECC_AGE must be 0 or 1')))),
   ECC_DB: Schema.optionalKey(Schema.String),
   ECC_RFC_PASSWORD: Schema.optionalKey(Schema.String),
   STATE_FILE: Schema.optionalKey(Schema.String)
 });
 const decodeEnvResult = Schema.decodeUnknownResult(Env, OPTS);
-const ENV_KEYS = ['PROTOCOL_PORT', 'RFC_PORT', 'ADVERTISE_PORT', 'ADVERTISE_GATEWAY_PORT', 'ADVERTISE_HOST', 'ECC_RESEED', 'ECC_DB', 'ECC_RFC_PASSWORD', 'STATE_FILE'] as const;
+const ENV_KEYS = ['PROTOCOL_PORT', 'RFC_PORT', 'ADVERTISE_PORT', 'ADVERTISE_GATEWAY_PORT', 'ADVERTISE_HOST', 'ECC_RESEED', 'ECC_AGE', 'ECC_DB', 'ECC_RFC_PASSWORD', 'STATE_FILE'] as const;
 
 export interface EccEnv {
   /* the HTTP endpoint port; undefined = settings.httpPort (8000) */
@@ -77,6 +78,8 @@ export interface EccEnv {
   /* the SQLite file; '' = next to STATE_FILE, else /data/ecc.sqlite, else <app>/.data/ecc.sqlite */
   db: string;
   reseed: boolean;
+  /* age the store's dates to today on start (src/ecc/aging.ts); ECC_AGE=0 turns it off */
+  age: boolean;
   /* '' = the passwords in settings.users */
   rfcPassword: string;
   stateFile: string;
@@ -97,6 +100,7 @@ export function decodeEnv(env: Readonly<Record<string, string | undefined>>): Ec
     advertiseGatewayPort: e.ADVERTISE_GATEWAY_PORT || e.RFC_PORT || '',
     db: e.ECC_DB || '',
     reseed: e.ECC_RESEED === '1',
+    age: e.ECC_AGE !== '0',
     rfcPassword: e.ECC_RFC_PASSWORD || '',
     stateFile: e.STATE_FILE || ''
   };

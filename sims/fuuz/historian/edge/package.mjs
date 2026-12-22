@@ -8,8 +8,8 @@
  *
  * Selections, in dependency order: module group and modules (simsEdgeAgg, simsShared for the shared health flow), the
  * two data models and their versions, the three devices and their gateway links, the ingest subscription, the four
- * flows and the edge flow's gateway binding. The historian device's configuration carries the Basic auth header, so
- * export only from a tenant whose device holds a password you are willing to ship (the sim's: quest).
+ * flows and the edge flow's gateway binding. The historian device carries no logon (the sim's InfluxDB has none); if a
+ * tenant's device has an Authorization header added, remove it before exporting the package.
  *
  * To create the records in the source tenant first: SIMS_GATEWAY=<id> node ../../../fuuz/tenant-emit.mjs --out <dir>
  * build.mjs (devices, links, flows; the models go to <dir>/fuuz-edge.datamodels.json for the MCP model tool), then the
@@ -30,7 +30,7 @@ const LINTER = { linterOptions: { lintOnSave: true, failOnError: true, ignoreSys
   ignoreWarnings: { InvalidMutationField: false, MissingRequiredField: false, MissingVersion: false, NoDataSelected: false, UnselectedScreen: false } } };
 
 export function packageDefinition() {
-  const p = build({ passwd: '' });
+  const p = build();
   const versionId = `${PKG.id}_pdv_${PKG.version.replace(/\./g, '_')}`;
   const sel = (modelName, rows, fields, label, insertBefore) => ({
     id: `${versionId}_${modelName}`, packageDefinitionVersionId: versionId, api: 'application', modelName,
@@ -81,7 +81,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     fs.writeFileSync(path.join(dir, 'package.graphql'), '# Creates the Package Builder definition. Then open it in Fuuz (Package Builder), lint, and export the .fuuz archive.\n' + PACKAGE_DOC + '\n');
     fs.writeFileSync(path.join(dir, 'package.variables.json'), JSON.stringify(packageVars(d), null, 1) + '\n');
     fs.writeFileSync(path.join(dir, 'extras.graphql'), '# After tenant-emit.mjs build.mjs: the ingest subscription and the edge flow binding.\n' + EXTRAS_DOC + '\n');
-    fs.writeFileSync(path.join(dir, 'extras.variables.json'), JSON.stringify(extrasVars(build({ passwd: '' }), d), null, 1) + '\n');
+    fs.writeFileSync(path.join(dir, 'extras.variables.json'), JSON.stringify(extrasVars(build(), d), null, 1) + '\n');
     console.log(`wrote package.graphql, extras.graphql (+ .variables.json) to ${dir}`);
   }
 }

@@ -1,15 +1,14 @@
 /*
  * The edge data reduction package (edge/build.mjs): the edge flow's steps run the way the gateway runs them
- * (the window transform, the HTTP Client's GET /exec, the shape transform) against a backend holding ten minutes of
- * raw 10 Hz data, and the answer checked against the high-rate model; then the cloud flows' transforms on that batch.
- * Run on the stub by edge.test.mjs and on a real QuestDB by questdb.e2e.test.mjs.
+ * (the window transform, the HTTP Client's GET /api/v3/query_sql, the shape transform) against a backend holding ten
+ * minutes of raw 10 Hz data, and the answer checked against the high-rate model; then the cloud flows' transforms on
+ * that batch. Run on the InfluxDB stand-in by edge.test.mjs and on a real InfluxDB 3 Core by influxdb.e2e.test.mjs.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
 import { createHfModel } from '../../../apps/historian/src/hf-model.ts';
-import { rawLine } from '../../../apps/historian/src/hf-feeder.ts';
-import { startStub, writeIlp } from './questdb-stub.mjs';
+import { startInfluxStub } from './influxdb-stub.mjs';
 import { httpClientDevice } from '../../../apps/historian/test/lib.mjs';
 import {
   build, historianDevice, QUERY_TRANSFORM, SHAPE_TRANSFORM, EDGE_FAIL_TRANSFORM, PARSE_TRANSFORM, AGG_VARIABLES, BATCH_VARIABLES,
@@ -21,10 +20,8 @@ export const edgeModel = createHfModel({ seed: '20261203', assets: 4, rateHz: 10
 export const RAW_FROM = Date.parse('2026-12-01T10:00:00Z'), RAW_TO = Date.parse('2026-12-01T10:10:00Z');
 
 export async function edgeStub() {
-  const s = await startStub();
-  const rows = edgeModel.generate(RAW_FROM, RAW_TO);
-  for (let i = 0; i < rows.length; i += 20000) { writeIlp(s.db, rows.slice(i, i + 20000).map(rawLine).join('\n')); }
-  return { url: s.url, password: 'quest', stop: s.close };
+  const s = await startInfluxStub({ rows: edgeModel.generate(RAW_FROM, RAW_TO) });
+  return { url: s.url, queries: s.queries, stop: s.close };
 }
 
 /* JSONata builds objects without a prototype; compare plain JSON */
@@ -47,14 +44,13 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
   before(async () => { if (!skip) { b = await startBackend(); } });
   after(async () => { if (b?.stop) { await b.stop(); } });
   const t = (name, fn) => test(`${label}: ${name}`, { skip }, fn);
-  const pkg = build({ passwd: 'quest' });
+  const pkg = build();
   const edge = pkg.flows.find(f => f.id === FLOW_EDGE);
   const node = id => edge.nodes.find(x => x.id === id);
 
   /* the edge flow, try path: win -> get -> shape; a throw goes down the catch path (fail) */
-  async function runEdge(input, { passwd } = {}) {
-    const dev = historianDevice(passwd ?? b.password);
-    const call = httpClientDevice(b.url, dev);
+  async function runEdge(input, { status = null } = {}) {
+    const call = httpClientDevice(b.url, historianDevice(), { status });
     try {
       const q = await ev(node('win').data.transform, input);
       const res = await deviceNode(node('get'), q, call);
@@ -114,8 +110,8 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     assert.deepEqual(empty.aggregates, []);
   });
 
-  t('edge flow: a refused logon goes down the catch path and reaches the cloud as { error }', async () => {
-    const { batch, failed } = await runEdge({ windowEnd: '2026-12-01T10:05:00Z' }, { passwd: 'wrong' });
+  t('edge flow: a refused request (an InfluxDB that wants a token) goes down the catch path and reaches the cloud as { error }', async () => {
+    const { batch, failed } = await runEdge({ windowEnd: '2026-12-01T10:05:00Z' }, { status: 401 });
     assert.match(failed, /HTTP 401/);
     assert.match(batch.error, /historian query failed \(HTTP 401\)/);
     assert.deepEqual(batch.aggregates, []);
@@ -142,7 +138,7 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     assert.equal(run.p[0].create.aggregateRows, 48);
     assert.equal(run.p[0].create.error, undefined);
     assert.match(await ev(LOG_TRANSFORM, {}, { state }), /144000 raw rows on-prem -> 48 aggregate rows stored \(3000:1\)/);
-    const failed = (await runEdge({ windowEnd: '2026-12-01T10:05:00Z' }, { passwd: 'wrong' })).batch;
+    const failed = (await runEdge({ windowEnd: '2026-12-01T10:05:00Z' }, { status: 401 })).batch;
     const fr = await ev(BATCH_VARIABLES, {}, { state: { context: { batches: [failed] } } });
     assert.match(fr.p[0].create.id, /^sims-gateway\.error\./);
     assert.equal(fr.p[0].create.windowStart, undefined);
@@ -178,7 +174,7 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     assert.deepEqual(await ev(VOLUME_VARIABLES, {}), { n: 288 });
     assert.deepEqual(await ev(VOLUME_VARIABLES, { windows: 12 }), { n: 12 });
     const e = jsonata(VOLUME_TRANSFORM);
-    e.registerFunction('executeDeviceFunction', httpClientDevice(b.url, historianDevice(b.password)));
+    e.registerFunction('executeDeviceFunction', httpClientDevice(b.url, historianDevice()));
     const out = await e.evaluate(answer);
     assert.equal(out.windows, 2);
     assert.equal(out.failedRuns, 1);
@@ -192,11 +188,11 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     assert.equal(Date.parse(out.onPrem.oldest), RAW_FROM);
     assert.equal(Date.parse(out.onPrem.newest), RAW_TO - 100);
     const down = jsonata(VOLUME_TRANSFORM);
-    down.registerFunction('executeDeviceFunction', httpClientDevice(b.url, historianDevice(b.password), { unreachable: true }));
+    down.registerFunction('executeDeviceFunction', httpClientDevice(b.url, historianDevice(), { unreachable: true }));
     assert.match((await down.evaluate(answer)).onPrem.error, /ECONNREFUSED/);
     /* the cloud's $executeDeviceFunction answers { error: null, response } on success (bootcamp301Sandbox, 2026-12-04) */
     const cloud = jsonata(VOLUME_TRANSFORM);
-    cloud.registerFunction('executeDeviceFunction', nullError(httpClientDevice(b.url, historianDevice(b.password))));
+    cloud.registerFunction('executeDeviceFunction', nullError(httpClientDevice(b.url, historianDevice())));
     const ok = (await cloud.evaluate(answer)).onPrem;
     assert.equal(ok.error, undefined, ok.error);
     assert.equal(ok.rows, 288000);
@@ -204,7 +200,7 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
 
   t('backfill: windows redone from the historian through the gateway, stored with the store flow upserts', async () => {
     const e = jsonata(BACKFILL_TRANSFORM);
-    e.registerFunction('executeDeviceFunction', nullError(httpClientDevice(b.url, historianDevice(b.password))));
+    e.registerFunction('executeDeviceFunction', nullError(httpClientDevice(b.url, historianDevice())));
     /* two windows with raw rows, one long before the data (as past the TTL): it is skipped, not stored empty */
     const context = plain(await e.evaluate({ windowEnds: ['2026-12-01T10:05:00Z', '2026-12-01T10:10:00Z', '2026-12-01T08:00:00Z'] }));
     assert.deepEqual(context.batches.map(x => x.windowStart), ['2026-12-01T10:00:00.000Z', '2026-12-01T10:05:00.000Z']);
@@ -223,7 +219,7 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
     assert.equal(plain(await e.evaluate({ windowEnds: '2026-12-01T10:05:00Z' })).batches.length, 1);
     await assert.rejects(e.evaluate({}), x => /windowEnds/.test(x.message));
     const down = jsonata(BACKFILL_TRANSFORM);
-    down.registerFunction('executeDeviceFunction', httpClientDevice(b.url, historianDevice(b.password), { unreachable: true }));
+    down.registerFunction('executeDeviceFunction', httpClientDevice(b.url, historianDevice(), { unreachable: true }));
     await assert.rejects(down.evaluate({ windowEnds: ['2026-12-01T10:05:00Z'] }), x => /historian call failed/.test(x.message));
   });
 

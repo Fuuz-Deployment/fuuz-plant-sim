@@ -20,7 +20,7 @@
     --ok: #5ED67C; --ok-soft: #14301C; --warn: #FFD04D; --warn-soft: #3A2E05; --err: #FF9890; --err-soft: #3D1513;
     --info: #7FBFFF; --info-soft: #112B45; --neutral: #C9C9C9; --neutral-soft: #333333;
     /* the drawer and the status bar stay dark in both themes, as in the platform */
-    /* the top bar: Fuuz blue (factory-sim-sdk ui/src/theme/fuuzBrand.js primary #4E25E2), white text, Kojo in amber */
+    /* the top bar: Fuuz blue (factory-sim-sdk ui/src/theme/fuuzBrand.js primary #4E25E2), white text, Kōjō in amber */
     --bar: #4E25E2; --bar-ink: #FFFFFF; --bar-accent: #FF9804;
     --nav: #1A1A1A; --nav-text: #D2D2D2; --nav-muted: #8C8C8C; --nav-hover: #2B2B2B; --nav-active: #3D3426; --nav-line: #333333;
     --font: Roboto, 'Helvetica Neue', Helvetica, Arial, -apple-system, 'Segoe UI', system-ui, sans-serif;
@@ -204,6 +204,15 @@
   .help { color: var(--muted); font-size: 12px; line-height: 16px; grid-column: 2; margin-top: -6px; }
   iframe.live { width: 100%; height: calc(100vh - 300px); min-height: 420px; border: 1px solid var(--divider); border-radius: 4px; background: #fff; }
   .empty { color: var(--text2); padding: 8px 0; margin: 0; }
+  /* scenarios: the run's timeline */
+  .tl { position: relative; height: 10px; background: var(--neutral-soft); border-radius: 5px; margin: 14px 0 22px; }
+  .tl .fill { position: absolute; inset: 0 auto 0 0; background: var(--primary); border-radius: 5px; transition: width .9s linear; }
+  .tl .mk { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: var(--control); }
+  .tl .mk.done { background: var(--ok); } .tl .mk.failed { background: var(--err); } .tl .mk.running { background: var(--info); } .tl .mk.skipped { background: var(--divider); }
+  .tl .ticks { position: absolute; top: 14px; left: 0; right: 0; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .st-done { color: var(--ok); } .st-failed { color: var(--err); } .st-running { color: var(--info); } .st-skipped, .st-pending { color: var(--muted); }
+  textarea { font: 13px/18px var(--mono); width: 100%; min-height: 260px; padding: 10px 12px; border-radius: 4px; border: 1px solid var(--control); background: var(--page); color: var(--text); }
+  .scn td:first-child { width: 40%; }
 
   /* status bar */
   .status { position: fixed; inset: auto 0 0 0; height: var(--status); z-index: 10; display: flex; align-items: center; padding: 0 12px; background: var(--nav); color: var(--nav-muted); font-size: 12px; border-top: 1px solid var(--nav-line); }
@@ -242,6 +251,7 @@
 <script>
 const APP = {{APP_NAME_JSON}};
 const TAGLINE = {{TAGLINE_JSON}};
+const APP_SHORT = {{APP_SHORT_JSON}}, APP_MEANING = {{APP_MEANING_JSON}};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = msg => { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 4000); };
@@ -268,12 +278,13 @@ const P = {
   building: 'M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z',
   flag: 'M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6z',
   help: 'M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z',
-  chev: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z'
+  chev: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+  bolt: 'M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z'
 };
 const icon = n => '<svg class="i" viewBox="0 0 24 24"><path d="' + P[n] + '"/></svg>';
 
 /* ── data ── */
-const D = { info: null, sims: null, tenants: null, setup: null, fstat: {}, mcp: null, log: null, simLog: {}, at: null, error: null };
+const D = { info: null, sims: null, tenants: null, setup: null, fstat: {}, mcp: null, log: null, simLog: {}, scn: null, at: null, error: null };
 const PROTOCOLS = [['opcua', 'OPC UA'], ['mqtt', 'MQTT'], ['modbus', 'Modbus TCP'], ['enip', 'EtherNet/IP'], ['s7', 'Siemens S7'], ['mtconnect', 'MTConnect'], ['openprotocol', 'Open Protocol'], ['sap', 'SAP']];
 const protocolOf = s => (PROTOCOLS.find(([p]) => s.id === p || s.id.startsWith(p + '-')) || [null, 'Other'])[1];
 const isUp = s => s.state === 'running' || s.state === 'running-elsewhere';
@@ -296,6 +307,7 @@ const statePill = s => { const [tone, label] = s.error ? ['err', 'Not runnable']
 const PAGES = {
   'sims': { group: 'Simulators', title: 'All simulators', icon: 'grid', live: true, tabs: [['all', 'All'], ['running', 'Running'], ['install', 'Install and update'], ['ports', 'Ports']] },
   'engine': { group: 'Simulators', title: 'Plant engine', icon: 'factory', live: true, tabs: [['overview', 'Overview'], ['connect', 'Connect a gateway']] },
+  'scenarios': { group: 'Simulators', title: 'Scenarios', icon: 'bolt', live: true, tabs: [['list', 'All'], ['runs', 'Runs'], ['import', 'Import']] },
   'sim': { group: 'Simulators', live: true, tabs: [['overview', 'Overview'], ['live', 'Live data'], ['fuuz', 'Fuuz package'], ['logs', 'Logs']] },
   'fuuz/packages': { group: 'Fuuz', title: 'Packages', icon: 'box', live: true, tabs: [['all', 'Installed state'], ['updates', 'Update available'], ['failed', 'Failed'], ['install', 'Install by URL']] },
   'fuuz/dashboards': { group: 'Fuuz', title: 'Dashboards', icon: 'dash', live: true, tabs: [['all', 'Dashboards']] },
@@ -303,7 +315,7 @@ const PAGES = {
   'agents/mcp': { group: 'Agents', title: 'MCP', icon: 'bot', tabs: [['connect', 'Connect'], ['instructions', 'Instructions'], ['skills', 'Skills'], ['tools', 'Tools']] },
   'agents/authoring': { group: 'Agents', title: 'Authoring', icon: 'edit', tabs: [['overview', 'Build a plant'], ['commands', 'Commands']] },
   'setup': { group: 'Help', title: 'Setup wizard', icon: 'flag', live: true, tabs: [['steps', 'Steps']] },
-  'help': { group: 'Help', title: 'Help', icon: 'help', tabs: [['start', 'Getting started'], ['simulators', 'Installing simulators'], ['gateway', 'Connecting a gateway'], ['package', 'Installing a package'], ['tenants', 'Tenants'], ['agents', 'MCP and agents'], ['troubleshooting', 'Troubleshooting']] },
+  'help': { group: 'Help', title: 'Help', icon: 'help', tabs: [['start', 'Getting started'], ['simulators', 'Installing simulators'], ['gateway', 'Connecting a gateway'], ['package', 'Installing a package'], ['tenants', 'Tenants'], ['agents', 'MCP and agents'], ['scenarios', 'Scenarios'], ['ports', 'Port 102 on Linux'], ['troubleshooting', 'Troubleshooting']] },
   'system/settings': { group: 'System', title: 'Settings', icon: 'tune', tabs: [['general', 'General']] },
   'system/logs': { group: 'System', title: 'Logs', icon: 'list', live: true, tabs: [['app', 'fuuz-sim'], ['sims', 'Simulators']] },
   'system/about': { group: 'System', title: 'About', icon: 'info', tabs: [['about', 'About']] }
@@ -311,7 +323,8 @@ const PAGES = {
 function parseRoute() {
   const q = new URLSearchParams(location.search);
   if (q.get('page')) { history.replaceState(null, '', location.pathname + '#/' + q.get('page').replace(/^[#/]+/, '') + (q.get('tab') ? '/' + q.get('tab') : '')); }
-  const seg = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  /* a query after the route (#/cloud/start?sim=<id>) is the page's own */
+  const seg = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
   if (seg[0] === 'sims' && seg[1] && !PAGES.sims.tabs.some(t => t[0] === seg[1])) {
     return { page: 'sim', id: seg[1], tab: PAGES.sim.tabs.some(t => t[0] === seg[2]) ? seg[2] : 'overview' };
   }
@@ -347,10 +360,10 @@ function renderNav(r) {
   const fix = pkgs.filter(s => s.fuuz.status?.updateAvailable || s.fuuz.status?.state === 'failed').length;
   const pg = (k, extra = {}) => navItem({ to: href(k), label: PAGES[k].title, ic: PAGES[k].icon, active: r.page === k, ...extra });
   $('nav').innerHTML =
-    '<div class="grp">Simulators</div>' + pg('sims', { badge: list.length || '' }) + pg('engine') +
+    '<div class="grp">Simulators</div>' + pg('sims', { badge: list.length || '' }) + pg('engine') + pg('scenarios', { badge: scnRunning().length ? scnRunning().length + ' running' : '' }) +
     navItem({ label: 'Running', ic: 'play', badge: running.length, key: 'running', kids: running.map(simItem).join('') }) +
     navItem({ label: 'By protocol', ic: 'lan', key: 'protocols', kids: protoKids }) +
-    '<div class="grp">Fuuz</div>' + pg('fuuz/packages', { badge: fix ? fix + ' to fix' : '' }) + pg('fuuz/dashboards') +
+    '<div class="grp">Fuuz</div>' + pg('fuuz/packages', { badge: fix ? fix + ' to fix' : '' }) + pg('fuuz/dashboards') + (PAGES.cloud ? pg('cloud', { badge: window.cloudBadge?.() || '' }) : '') +
     '<div class="grp">Agents</div>' + pg('agents/mcp') + pg('agents/authoring') +
     '<div class="grp">Help</div>' + pg('setup', { badge: wizDoneLabel() }) + pg('help') +
     '<div class="grp">System</div>' + pg('system/settings') + pg('system/logs') + pg('system/about');
@@ -364,7 +377,7 @@ function renderShell(r) {
   const tab = p.tabs.find(t => t[0] === r.tab);
   $('title').textContent = title;
   document.title = title + ' · ' + APP;
-  const crumbs = [['#/sims', 'Kojo'], [r.page === 'sim' ? '#/sims' : href(r.page), p.group]];
+  const crumbs = [['#/sims', APP_SHORT], [r.page === 'sim' ? '#/sims' : href(r.page), p.group]];
   if (r.page === 'sim') { crumbs.push(['#/sims', 'All simulators']); }
   crumbs.push([r.page === 'sim' ? href('sim', null, r.id) : href(r.page), title]);
   if (p.tabs.length > 1) { crumbs.push([null, tab[1]]); }
@@ -388,14 +401,14 @@ function renderShell(r) {
     '<span>Tenant: ' + esc(at ? at.name : 'none') + '</span>' +
     '<span class="' + ({ ok: 'g', err: 'b' }[tone] || 'y') + '">' + esc(tenantState(at)) + '</span>' +
     '<span class="' + (e?.running ? 'g' : 'b') + '">Engine ' + (e ? (e.running ? 'running' : 'not running') : '…') + '</span>' +
-    '<span>' + up + ' / ' + list.length + ' simulators running</span><span class="sp"></span>' +
+    '<span>' + up + ' / ' + list.length + ' simulators running</span>' + (window.cloudStatusBar?.() || '') + '<span class="sp"></span>' +
     '<span class="' + (D.error ? 'b' : '') + '">' + (D.error ? 'fuuz-sim is not answering' : D.at ? 'Updated ' + D.at.toLocaleTimeString() : 'Loading…') + '</span>';
 }
 
 /* ── pages ── */
 function cardFrame(r, head, body) {
   const p = PAGES[r.page];
-  return '<div class="card"><div class="cardhead">' + head + '</div><div class="tabs" role="tablist">' +
+  return '<div id="cloudbanner">' + (window.cloudBanner?.() || '') + '</div><div class="card"><div class="cardhead">' + head + '</div><div class="tabs" role="tablist">' +
     p.tabs.map(([id, l]) => '<a role="tab" href="' + href(r.page, id, r.id) + '"' + (id === r.tab ? ' class="active" aria-selected="true"' : '') + '>' + esc(l) + '</a>').join('') +
     '</div><div class="panel">' + body + '</div></div>';
 }
@@ -425,6 +438,8 @@ const needNotes = (s, full = false) => (s.setupNeeds || []).filter(n => !n.ok).m
   ? '<div class="note w">Needs the shared MQTT broker on port ' + esc(n.port) + ' (not answering).' + (full ? ' Start it once with Docker:' + copyBox(n.up) + '<span class="sub2">in a folder holding <code>' + esc(n.file) + '</code> (from the release, or ' + ext(n.rawUrl, 'GitHub') + ').</span>' : '') + '</div>'
   : '<div class="note w">Needs the loopback address ' + esc(n.ip) + ' on this computer.' + (full ? ' Add it in ' + esc(n.shell) + ':' + copyBox(n.add) + '<span class="sub2">' + (n.keeps ? 'It stays after a restart.' : 'Gone after a restart: add it again.') + ' To take it away: <code>' + esc(n.remove) + '</code></span>' : '') + '</div>').join('');
 const simNotes = s => needNotes(s) + (s.error ? '<div class="note e">' + esc(s.error) + '</div>' : '') +
+  (s.privileged ? '<div class="note e">Cannot use port ' + esc(s.privileged.port) + ' on this computer (below 1024): see its <a href="' + href('sim', null, s.id) + '">Overview</a> for the fix.</div>' : '') +
+  (s.portsMoved?.length ? '<div class="note i">Port ' + s.portsMoved.map(m => esc(m.from) + ' moved to ' + esc(m.to)).join(', ') + '</div>' : '') +
   (s.clashes?.length ? '<div class="note w">Shares port ' + s.clashes.map(c => esc(c.port) + ' with ' + esc(c.with.join(', '))).join('; ') + '</div>' : '');
 
 function pkgPill(f) {
@@ -488,7 +503,83 @@ function installTab() {
     '<p class="sub2">Each archive is checked against the size and sha256 in the release\'s <code>sims.json</code> before it is unpacked. An update stops the simulator, swaps in the new version and starts it again. Remove deletes the program; its settings and data (<code>sim-data</code>) stay unless you remove them too.</p>';
 }
 
+/* ── ports below 1024 (S7comm 102): the fix when this computer refuses them, and moving one ── */
+function lowPortSection(s) {
+  const moved = s.portsMoved || [], low = s.lowPorts || [];
+  if (!moved.length && !low.length) { return ''; }
+  const fx = s.privileged, os = D.info?.about?.platform || '';
+  const fix = !fx ? '' : '<div class="note e">' + esc(fx.message) + '</div>' + (fx.setcap ? '<div class="sub2" style="margin-top:8px">1. Let the program use low ports (once per install or update):</div>' + copyBox(fx.setcap) +
+      '<div class="sub2">2. Or let every program use ports from ' + esc(fx.port) + ' up, now and after a restart:</div>' + copyBox(fx.sysctl) + copyBox(fx.sysctlKeep) +
+      '<div class="sub2">3. Or move it to port ' + esc(fx.alternate) + ' (below): no sudo, but its clients must use the new port.</div>' : '') + '<div class="sub2">Then start it again. <a href="#/help/ports">More in Help</a>.</div>';
+  const movedTxt = !moved.length ? '' : '<div class="note i">Moved on this computer: ' + moved.map(m => '<b>' + esc(m.from) + ' → ' + esc(m.to) + '</b>').join(', ') + '. Point its clients at the new port' + (moved.length > 1 ? 's' : '') + ' (the gateway\'s ' + esc(protocolOf(s)) + ' connection: <code>host.docker.internal:' + esc(moved[0].to) + '</code>' + (moved.length > 1 ? ', …' : '') + '). Its install/sim.json and its Fuuz package stay as they are. ' +
+    '<button type="button" class="small" data-portback="' + esc(s.id) + '" data-from="' + esc(moved.map(m => m.from).join(', ')) + '"' + (s.managed ? ' disabled title="Stop it first"' : '') + '>Move back</button></div>';
+  const form = low.filter(l => !moved.some(m => m.to === l.port)).map(l => '<form class="row" data-portform="' + esc(s.id) + '" data-from="' + esc(l.port) + '" onsubmit="return false" style="margin-top:6px"><span class="sub2">Move port ' + esc(l.port) + ' to</span>' +
+    '<input type="text" inputmode="numeric" style="width:100px" name="to" value="' + esc(10000 + Number(l.port)) + '" aria-label="New port for ' + esc(l.port) + '"><button type="submit" class="small"' + (s.managed ? ' disabled title="Stop it first"' : '') + '>Move</button>' +
+    (l.bind === 'ok' ? '<span class="pill ok">this computer allows ' + esc(l.port) + '</span>' : l.bind === 'eacces' ? '<span class="pill err">refused (needs rights)</span>' : '') + '</form>').join('');
+  return '<dt>' + (low.length ? 'Port below 1024' : 'Ports moved') + '</dt><dd>' + fix + movedTxt + (os.startsWith('win') && !moved.length ? '<div class="sub2">Windows lets any program use port ' + low.map(l => esc(l.port)).join(', ') + '; Linux needs rights for it.</div>' : '') + form + '</dd>';
+}
+
+/* ── scenarios ── */
+const scnList = () => D.scn?.scenarios || [];
+const scnRuns = () => D.scn?.runs || [];
+const scnRunning = () => scnRuns().filter(x => x.state === 'running' || x.state === 'stopping');
+const SCN_STATE = { running: ['info', 'Running'], stopping: ['warn', 'Stopping: restoring'], stopped: ['neutral', 'Stopped and restored'], done: ['ok', 'Done'], 'done-with-errors': ['warn', 'Done with errors'], failed: ['err', 'Failed'] };
+const STEP_MARK = { pending: '○', running: '◔', done: '✓', failed: '✕', skipped: '–' };
+const fmtS = v => { v = Math.max(0, Math.round(v)); return v >= 60 ? Math.floor(v / 60) + ' min' + (v % 60 ? ' ' + (v % 60) + ' s' : '') : v + ' s'; };
+const scnPill = st => { const [tone, l] = SCN_STATE[st] || ['neutral', st]; return '<span class="pill ' + tone + '">' + esc(l) + '</span>'; };
+const needPill = n => n.sim === 'engine' ? '<a href="#/engine"><span class="pill ' + (n.ok ? 'ok' : 'err') + '" title="' + esc(n.why || 'running') + '">Plant engine</span></a>'
+  : '<a href="' + href('sim', null, n.sim) + '"><span class="pill ' + (n.ok ? 'ok' : n.installed ? 'warn' : 'err') + '" title="' + esc(n.why || (n.up ? 'running' : 'installed')) + '">' + esc(n.title) + (n.instances?.length ? ' · ' + esc(n.instances.join(', ')) : '') + '</span></a>';
+/* elapsed seconds of a run, ticking on the page between reads */
+const elapsedOf = run => run.endedAt ? run.elapsedS : (Date.now() - Date.parse(run.startedAt)) / 1000;
+function runView(run, full = true) {
+  const dur = Math.max(run.durationS, 1), el = elapsedOf(run), pct = Math.min(100, (100 * el) / dur);
+  const live = run.state === 'running';
+  const head = '<div class="row"><h2 style="margin:0">' + esc(run.name) + '</h2>' + scnPill(run.state) + '<span class="sub2"' + (live ? ' data-tick="' + esc(run.startedAt) + '" data-dur="' + esc(run.durationS) + '"' : '') + '>' + esc(fmtS(el)) + ' of ' + esc(fmtS(run.durationS)) + '</span>' +
+    '<span class="sub2">started ' + esc(new Date(run.startedAt).toLocaleTimeString()) + (run.errors ? ' · ' + run.errors + ' failed' : '') + '</span><span class="grow"></span>' +
+    (live ? '<button type="button" class="primary" data-scnstop="' + esc(run.scenario) + '">Stop and restore</button>' : '') + '</div>';
+  const bar = '<div class="tl"><div class="fill" style="width:' + pct.toFixed(1) + '%"' + (live ? ' data-fill="' + esc(run.startedAt) + '" data-dur="' + esc(run.durationS) + '"' : '') + '></div>' +
+    run.steps.map(st => '<span class="mk ' + esc(st.status) + '" style="left:' + Math.min(100, (100 * st.at) / dur).toFixed(1) + '%" title="' + esc('+' + fmtS(st.at) + ' ' + st.label + ' (' + st.status + ')') + '"></span>').join('') +
+    '<div class="ticks"><span>0</span><span>' + esc(fmtS(dur / 2)) + '</span><span>' + esc(fmtS(dur)) + '</span></div></div>';
+  if (!full) { return head + bar; }
+  const steps = '<table><thead><tr><th>At</th><th>Simulator</th><th>Step</th><th>Status</th></tr></thead><tbody>' + run.steps.map(st =>
+    '<tr><td class="mono">+' + esc(fmtS(st.at)) + '</td><td>' + esc(st.sim === 'engine' ? 'Plant engine' : st.sim || '—') + (st.instance ? '<div class="sub2">' + esc(st.instance) + '</div>' : '') + '</td><td>' + esc(st.label) + (st.result ? '<div class="sub2">' + esc(st.result) + '</div>' : '') + (st.error ? '<div class="note e">' + esc(st.error) + '</div>' : '') + '</td>' +
+    '<td class="st-' + esc(st.status) + '">' + esc(STEP_MARK[st.status] || '') + ' ' + esc(st.status) + (st.progress != null && st.status === 'running' ? ' ' + Math.round(st.progress * 100) + '%' : '') + '</td></tr>').join('') + '</tbody></table>';
+  return head + bar + steps + (run.restored?.length ? '<p class="sub2">Restored: ' + esc(run.restored.join('; ')) + '</p>' : '') + '<h2>Log</h2><pre class="box" id="logbox">' + esc(run.log.join('\n')) + '</pre>';
+}
+let scnRunSel = null, scnImportMsg = null;
+function scenariosPage(r) {
+  if (!D.scn) { return cardFrame(r, '<h1>Scenarios</h1>', loading); }
+  const head = '<h1>Scenarios</h1><span class="sp"></span><span class="sub2">' + scnList().length + ' scenarios · yours in <code>' + esc(D.scn.dir) + '</code></span>';
+  if (r.tab === 'runs') {
+    const runs = scnRuns(), sel = runs.find(x => x.runId === scnRunSel) || runs[0];
+    if (!runs.length) { return cardFrame(r, head, '<p class="empty">No scenario has run since ' + esc(APP) + ' started.</p>'); }
+    return cardFrame(r, head, '<table><thead><tr><th>Scenario</th><th>Started</th><th>State</th><th>Took</th></tr></thead><tbody>' + runs.map(x =>
+      '<tr class="click" data-scnsel="' + esc(x.runId) + '"' + (x === sel ? ' style="outline:2px solid var(--primary)"' : '') + '><td>' + esc(x.name) + '</td><td class="sub2">' + esc(new Date(x.startedAt).toLocaleString()) + '</td><td>' + scnPill(x.state) + '</td><td>' + esc(fmtS(x.elapsedS)) + '</td></tr>').join('') + '</tbody></table>' +
+      '<div style="margin-top:20px">' + runView(sel) + '</div>');
+  }
+  if (r.tab === 'import') {
+    const acts = Object.entries(D.scn.actions || {}).map(([k, v]) => '<tr><td class="mono">' + esc(k) + '</td><td>' + esc(v) + '</td></tr>').join('');
+    return cardFrame(r, head, '<p class="lead">A scenario is a JSON file: an id, a name, and steps, each at a time in seconds from the start, on a simulator (its id; <code>instance</code> picks one PLC of a simulator that runs several), with an action. Paste one or open a file, then Import. Export any scenario from its row to start from.</p>' +
+      '<form id="scnimport" onsubmit="return false"><div class="row" style="margin-bottom:8px"><input type="file" id="scnfile" accept=".json,application/json"><label class="filt"><input type="checkbox" id="scnreplace"> Replace one of mine with the same id</label></div>' +
+      '<textarea id="scntext" spellcheck="false" placeholder=\'{ "id": "my-scenario", "name": "My scenario", "steps": [ { "at": 0, "sim": "opcua-food-plant", "action": "fault", "fault": { "target": "device", "type": "commLoss" } }, { "at": 30, "sim": "opcua-food-plant", "action": "clearFaults" } ] }\'></textarea>' +
+      '<div class="row" style="margin-top:8px"><button type="submit" class="primary">Import</button><span class="sub2" id="scnmsg">' + (scnImportMsg ? esc(scnImportMsg) : '') + '</span></div></form>' +
+      '<h2>Actions</h2><table><thead><tr><th>Action</th><th>Fields</th></tr></thead><tbody>' + acts + '</tbody></table>' +
+      '<p class="sub2">Device faults: ' + esc((D.scn.deviceFaults || []).join(', ')) + '. Tag faults (target a tag id): ' + esc((D.scn.tagFaults || []).join(', ')) + '. A run remembers every change; Stop, or its end (unless <code>"restore": false</code>), undoes what is still in effect.</p>');
+  }
+  const running = scnRunning();
+  const live = running.map(x => '<div style="border:1px solid var(--divider);border-radius:6px;padding:16px;margin-bottom:16px">' + runView(x, false) + '<a href="#/scenarios/runs" data-scnsel="' + esc(x.runId) + '">Steps and log</a></div>').join('');
+  return cardFrame(r, head, live + '<p class="lead">Ready-made demos that drive the simulators running here over their own control API: faults, setpoints, run and stop, power, and the plant engine\'s failures. A scenario needs its simulators running; Stop puts everything back.</p>' +
+    '<table class="scn"><thead><tr><th>Scenario</th><th>Needs</th><th>Takes</th><th></th></tr></thead><tbody>' + scnList().map(x => x.errors
+      ? '<tr><td><div class="t">' + esc(x.name) + '</div><div class="sub2">' + esc(x.file) + '</div><div class="note e">' + esc(x.errors.join('\n')) + '</div></td><td></td><td></td><td><button type="button" class="small" data-scndel="' + esc(x.id) + '">Remove</button></td></tr>'
+      : '<tr><td><div class="t">' + esc(x.name) + (x.builtin ? '' : ' <span class="pill info">yours</span>') + '</div><div class="sub2">' + esc(x.description) + '</div>' +
+        '<details><summary class="sub2">' + x.steps.length + ' steps</summary><ul class="sub2">' + x.steps.map(st => '<li>+' + esc(fmtS(st.at)) + ' ' + esc(st.sim && st.sim !== 'engine' ? st.sim + (st.instance ? '/' + st.instance : '') + ': ' : '') + esc(st.label) + '</li>').join('') + '</ul></details></td>' +
+        '<td>' + x.needs.map(needPill).join(' ') + (x.ready ? '' : '<div class="note w">' + esc(x.needs.filter(n => !n.ok).map(n => n.why).join('; ')) + '</div>') + '</td><td>' + esc(fmtS(x.durationS)) + '</td>' +
+        '<td><div class="acts">' + (x.activeRun ? '<button type="button" class="primary small" data-scnstop="' + esc(x.id) + '">Stop</button>' : '<button type="button" class="primary small" data-scnrun="' + esc(x.id) + '"' + (x.ready ? '' : ' disabled title="' + esc(x.needs.filter(n => !n.ok).map(n => n.why).join('; ')) + '"') + '>Run</button>') +
+        '<a class="btn small" href="/api/hub/scenarios/' + encodeURIComponent(x.id) + '?download=1" download="' + esc(x.id) + '.json">Export</a>' + (x.builtin ? '' : '<button type="button" class="small" data-scndel="' + esc(x.id) + '"' + (x.activeRun ? ' disabled' : '') + '>Remove</button>') + '</div></td></tr>').join('') + '</tbody></table>');
+}
+
 const RENDER = {
+  scenarios: r => scenariosPage(r),
   sims(r) {
     const all = sims(), list = onlyActive ? all.filter(inActive) : all, up = list.filter(isUp), pk = list.filter(s => s.fuuzActive?.package), at = activeTenant();
     const head = '<h1>All simulators</h1>' + (onlyActive && at ? '<span class="pill info">' + list.length + ' of ' + all.length + ' in ' + esc(at.name) + '</span>' : '') + '<span class="sp"></span>' + tenantFilter() + '<span class="sub2">' + esc((D.sims?.simsDirs || []).join(', ')) + '</span>';
@@ -510,7 +601,8 @@ const RENDER = {
           return '<tr><td class="mono">' + p + '</td><td>' + ss.map(s => '<a href="' + href('sim', null, s.id) + '">' + esc(s.short || s.title) + '</a>' + (isUp(s) ? ' <span class="pill ok">running</span>' : '')).join(', ') + (eng ? ', <a href="#/engine">plant engine</a>' : '') + '</td><td>' + (ss.length > 1 || eng ? '<span class="pill warn">Shared</span>' : '') + '</td></tr>';
         }).join('') + '</tbody></table>';
     } else {
-      body = banner + '<div class="tiles"><a class="tile" href="#/sims/running"><div class="n">' + up.length + ' / ' + list.length + '</div><div class="l">Running</div></a>' +
+      const cloudLine = PAGES.cloud ? '<p class="sub2" style="margin:-6px 0 14px">No gateway? A Fuuz cloud connector (an HTTP connection) can read a simulator through ' + esc(APP) + '\'s cloud tunnel: <a href="#/cloud/start">Cloud › Get started</a>.</p>' : '';
+      body = banner + cloudLine + '<div class="tiles"><a class="tile" href="#/sims/running"><div class="n">' + up.length + ' / ' + list.length + '</div><div class="l">Running</div></a>' +
         '<a class="tile" href="#/fuuz/packages"><div class="n">' + pk.filter(s => s.fuuzActive.status?.state === 'installed').length + ' / ' + pk.length + '</div><div class="l">Packages installed in ' + esc(at?.name || 'Fuuz') + '</div></a>' +
         '<a class="tile" href="#/fuuz/packages/updates"><div class="n">' + pk.filter(s => s.fuuzActive.status?.updateAvailable).length + '</div><div class="l">Updates available</div></a>' +
         '<a class="tile" href="#/sims/ports"><div class="n">' + list.filter(s => s.clashes?.length).length + '</div><div class="l">On a shared port</div></a></div>' + simTable(list);
@@ -537,7 +629,8 @@ const RENDER = {
   sim(r) {
     const s = sims().find(x => x.id === r.id);
     if (!s) { const e = relOf(r.id); return cardFrame(r, '<h1>' + esc(e?.title || r.id) + '</h1>' + relPill(e) + '<span class="sp"></span>' + relActions(e), D.sims ? '<p class="empty">' + esc(e?.title || r.id) + ' is not installed. ' + (e ? '' : '<a href="#/sims/install">Install simulators</a>') + '</p>' + jobLine(e?.job) : loading); }
-    const head = '<h1>' + esc(s.title) + '</h1>' + statePill(s) + '<span class="sp"></span>' + (isUp(s) ? ext(s.uiUrl, 'Open its UI') : '') + (s.fuuz?.dashboardUrl ? ext(s.fuuz.dashboardUrl, 'Fuuz dashboard') : '') + simAction(s);
+    const head = '<h1>' + esc(s.title) + '</h1>' + statePill(s) + '<span class="sp"></span>' + (isUp(s) ? ext(s.uiUrl, 'Open its UI') : '') + (s.fuuz?.dashboardUrl ? ext(s.fuuz.dashboardUrl, 'Fuuz dashboard') : '') +
+      (window.cloudStartHref ? '<a class="btn small" href="' + esc(window.cloudStartHref(s.id)) + '" title="Read it from a Fuuz cloud connector (HTTP connection), without a gateway">' + icon('cloud') + ' Use from Fuuz cloud</a>' : '') + simAction(s);
     let body;
     if (r.tab === 'live') {
       body = isUp(s) ? '<p class="sub2" style="margin-top:0">The simulator\'s own page, ' + ext(s.uiUrl, s.uiUrl) + '.</p><iframe class="live" src="' + esc(s.uiUrl) + '" title="' + esc(s.title) + '"></iframe>'
@@ -562,7 +655,7 @@ const RENDER = {
         '<dt>Release</dt><dd>' + (relOf(s.id) ? relPill(relOf(s.id)) + jobLine(relOf(s.id).job) + '<div class="acts" style="margin-top:6px">' + relActions(relOf(s.id)) + (relOf(s.id).installed?.managed && relOf(s.id).installed.from !== 'suite' ? '<button type="button" class="small" data-remove="' + esc(s.id) + '" data-withdata="1">Remove with its data</button>' : '') + '</div>' : (s.version ? esc(s.version) + ' ' : '') + '<span class="sub2">' + (rel()?.error ? 'release not read: ' + esc(rel().error) : 'not in the release') + '</span>') + '</dd>' +
         '<dt>Runs from</dt><dd>' + (s.from === 'suite' ? 'the suite checkout <code>' + esc(s.dir) + '</code>' + (s.suite?.needs?.length ? '<div class="note w">First start runs ' + esc(s.suite.needs.join(' and ')) + ' in <code>' + esc(s.suite.root) + '</code> (a few minutes).</div>' : '') + (s.release ? '<div class="sub2">The installed release in <code>' + esc(s.release) + '</code> is not used while the checkout has it.</div>' : '') : 'its installed release') + '</dd>' +
         '<dt>Protocol</dt><dd>' + esc(protocolOf(s)) + '</dd><dt>Simulator UI</dt><dd>' + (isUp(s) ? ext(s.uiUrl, s.uiUrl) : esc(s.uiUrl)) + '</dd>' +
-        '<dt>Ports</dt><dd class="mono">' + esc(s.ports.join(', ')) + '</dd>' +
+        '<dt>Ports</dt><dd class="mono">' + esc(s.ports.join(', ')) + '</dd>' + lowPortSection(s) +
         (s.needs?.length ? '<dt>Needs</dt><dd>' + esc(s.needs.join(', ')) + '</dd>' : '') + (s.bundles?.length ? '<dt>Bundles</dt><dd>' + esc(s.bundles.join(', ')) + '</dd>' : '') +
         '<dt>Fuuz tenant</dt><dd>' + (s.tenant ? tenantPill(tenantById(s.tenant.id) || s.tenant) + (s.tenantAssigned ? '' : ' <span class="sub2">(follows the active tenant)</span>') + (s.tenant.gateway ? ' <span class="sub2">gateway ' + esc(s.tenant.gateway) + '</span>' : '') : '<a href="#/fuuz/tenant">Connect a tenant</a>') + ' <a href="' + href('sim', 'fuuz', s.id) + '">Change</a></dd>' +
         '<dt>Fuuz package</dt><dd>' + pkgPill(s.fuuz) + ' <a href="' + href('sim', 'fuuz', s.id) + '">Details</a></dd><dt>Folder</dt><dd><code>' + esc(s.dir) + '</code></dd>' +
@@ -690,7 +783,7 @@ const RENDER = {
 
   'system/about'(r) {
     const a = D.info?.about || {}, i = D.info || {};
-    return cardFrame(r, '<h1>About ' + esc(APP) + '</h1>', '<p class="lead">' + esc(TAGLINE) + ': the plant engine, the Factory Simulation Suite simulators on this computer, their Fuuz packages, and an MCP server for AI assistants.</p><dl class="kv">' +
+    return cardFrame(r, '<h1>About ' + esc(APP) + '</h1>', '<p class="lead">' + esc(APP_MEANING) + ' ' + esc(TAGLINE) + ': the plant engine, the Factory Simulation Suite simulators on this computer, their Fuuz packages, and an MCP server for AI assistants.</p><dl class="kv">' +
       '<dt>Version</dt><dd>fuuz-sim ' + esc(i.version) + '</dd><dt>Program</dt><dd><code>' + esc(a.exe || 'development (node app.cjs)') + '</code></dd>' +
       '<dt>Runtime</dt><dd>Node ' + esc(a.node) + ' · ' + esc(a.platform) + '</dd><dt>Data</dt><dd><code>' + esc(a.home) + '</code></dd>' +
       '<dt>Ports</dt><dd>home page ' + esc(a.ports?.console) + ' · control API ' + esc(a.ports?.api) + ' · OPC UA ' + esc(a.ports?.opcua) + '</dd>' +
@@ -779,10 +872,12 @@ function stepView(id) {
   return { ok: streaming ? true : fs ? false : null, body: streaming
     ? '<div class="success"><div class="big">✓ Data is streaming into Fuuz</div><p>The gateway is polling ' + esc(s.title) + ' (' + fs.clients + ' connection' + (fs.clients === 1 ? '' : 's') + ').</p>' +
       (s.fuuz?.dashboardUrl ? '<p><a class="btn primary" href="' + esc(s.fuuz.dashboardUrl) + '" target="_blank" rel="noopener">Open the ' + esc(s.short || s.title) + ' dashboard in ' + esc(tOf?.name || 'Fuuz') + '</a></p>' : '') +
-      '<p class="sub2">Next: start more simulators (each one needs only steps 4, 5 and 7), or break this one from its own page to see the dashboard react.</p></div>'
+      '<p class="sub2">Next: start more simulators (each one needs only steps 4, 5 and 7), or break this one from its own page to see the dashboard react.</p></div>' + cloudAlt(s)
     : '<p class="lead">Waiting for the gateway to poll ' + esc(s?.title || 'the simulator') + '. This checks every few seconds.</p><div class="checks">' +
-      check(s ? isUp(s) : false, 'The simulator is running', hint) + check(fs ? fs.gateway?.up !== false && fs.answered : null, 'The gateway is reachable', hint) + check(fs ? streaming : null, 'The gateway is polling it', hint) + '</div>' };
+      check(s ? isUp(s) : false, 'The simulator is running', hint) + check(fs ? fs.gateway?.up !== false && fs.answered : null, 'The gateway is reachable', hint) + check(fs ? streaming : null, 'The gateway is polling it', hint) + '</div>' + cloudAlt(s) };
 }
+/* the wizard's other road: no gateway, a Fuuz cloud connector through the cloud tunnel (cloud-page.html) */
+const cloudAlt = s => !window.cloudStartHref ? '' : '<div class="banner" style="margin-top:20px">' + icon('cloud') + '<span><b>No gateway? Use the cloud connector.</b> A Fuuz HTTP connection can read ' + esc(s?.short || s?.title || 'a simulator') + ' through ' + esc(APP) + '\'s cloud tunnel instead: expose it, generate a key, and paste the base URL and key into Fuuz.</span><span class="sp"></span><a class="btn" href="' + esc(window.cloudStartHref(s?.id)) + '">Cloud › Get started</a></div>';
 function wizard(r) {
   const st = wizState(), i = Math.min(st.step || 0, STEPS.length - 1), cur = STEPS[i];
   const views = STEPS.map(x => ({ ...x, v: stepView(x.id) }));
@@ -797,7 +892,7 @@ function wizard(r) {
 }
 
 const HELP = {
-  start: () => '<h2>What ' + esc(APP) + ' is</h2><p>' + esc(APP) + ' runs simulated factory equipment on this computer so you can connect it to Fuuz and build on live data without a plant. It has three parts:</p><ul>' +
+  start: () => '<h2>What ' + esc(APP) + ' is</h2><p>' + esc(APP_MEANING) + ' ' + esc(APP) + ' runs simulated factory equipment on this computer so you can connect it to Fuuz and build on live data without a plant. It has three parts:</p><ul>' +
     '<li><b>Simulators</b>: one program per machine or line (OPC UA, MQTT, Modbus TCP, EtherNet/IP and more). Each has its own page with live values and buttons to cause faults.</li>' +
     '<li><b>The gateway</b>: the Fuuz device gateway, in Docker on this computer. It reads the simulators and sends the data to your Fuuz tenant.</li>' +
     '<li><b>Fuuz packages</b>: each simulator has one, with its device, data flows and dashboard. You install it in your tenant.</li></ul>' +
@@ -824,10 +919,21 @@ const HELP = {
   agents: () => '<h2>MCP and AI assistants</h2><p>' + esc(APP) + ' includes an MCP server, <code>fuuz-sim mcp</code>, so an assistant such as Claude can build plants for the plant engine, run them, inject failures, and look at your tenants and packages.</p><ul>' +
     '<li><a href="#/agents/mcp">MCP › Connect</a> has the exact setup for Claude Code, Claude Desktop and other clients.</li><li>The assistant gets its instructions and the plant authoring skill from the server itself (<a href="#/agents/mcp/skills">Skills</a>).</li>' +
     '<li>The Fuuz tools (<code>list_tenants</code>, <code>fuuz_packages</code>, <code>set_simulator_tenant</code>) ask ' + esc(APP) + ' while it runs; API keys never reach the assistant.</li></ul>',
+  scenarios: () => '<h2>Scenarios</h2><p><a href="#/scenarios">Scenarios</a> are ready-made demos that drive the simulators running on this computer, so a dashboard in Fuuz has something to show: a line stopping and recovering, a process drifting out of spec, a shift change, a power outage. Each one is a list of timed steps on one or more simulators.</p><ul>' +
+    '<li><b>Needs</b> shows the simulators a scenario uses: green when running, amber when installed but stopped, red when not installed. Run is greyed out until all of them run; start them from <a href="#/sims">All simulators</a>.</li>' +
+    '<li><b>Run</b> starts it; the bar fills as it goes, each mark is a step, and the Runs tab has every step\'s result and the log.</li>' +
+    '<li><b>Stop and restore</b> stops it at once and puts back what it changed: faults cleared, setpoints written back, states released, simulators it started stopped. A scenario also restores at its end, unless it says <code>"restore": false</code>.</li>' +
+    '<li><b>Your own</b>: Export a scenario to get its JSON, change it, and Import it under a new id. Steps use only what the simulators already offer: their faults, tags, alarms and their own scenarios (on each simulator\'s own page).</li>' +
+    '<li>An AI assistant connected through <a href="#/agents/mcp">MCP</a> can list, run, follow and stop scenarios too (<code>list_scenarios</code>, <code>run_scenario</code>, <code>scenario_runs</code>, <code>stop_scenario</code>, <code>save_scenario</code>).</li></ul>',
+  ports: () => '<h2>Port 102 on Linux (and other ports below 1024)</h2><p>The Siemens S7 simulator speaks S7comm on TCP port 102, as a real PLC does. Linux lets only privileged programs listen on ports below 1024, so there it fails to start with <code>EACCES</code> unless you allow it. ' + esc(APP) + ' checks before it starts the simulator and says so on its page. Windows has no such rule; macOS has allowed it since 10.14.</p>' +
+    '<h3>Three ways to fix it</h3><ol><li><b>Let ' + esc(APP) + ' use low ports</b> (the simulators run on its own program, so they get the right too):' + copyBox("sudo setcap 'cap_net_bind_service=+ep' " + (D.info?.about?.exe || '/path/to/fuuz-sim')) + 'Run it again after every update: a new file loses the right.</li>' +
+    '<li><b>Lower the limit for the whole computer</b>, now and after a restart:' + copyBox('sudo sysctl -w net.ipv4.ip_unprivileged_port_start=102') + copyBox("echo 'net.ipv4.ip_unprivileged_port_start=102' | sudo tee /etc/sysctl.d/60-fuuz-kojo.conf") + '</li>' +
+    '<li><b>Move it to another port</b>, such as 10102: on the simulator\'s Overview, <b>Move port 102 to</b>. No sudo; S7 clients then connect to the new port (in the gateway\'s S7 connection, <code>host.docker.internal:10102</code>, rack 0, slot 1). The simulator\'s files are not changed, and its Fuuz package reads the PLC over OPC UA (port 4941), which does not move. <b>Move back</b> undoes it.</li></ol>',
   troubleshooting: () => '<h2>Troubleshooting</h2>' +
     '<h3>The gateway is not polling a simulator</h3><ul><li>Is the simulator running? Its row in All simulators says Running.</li><li>Is its package installed in the tenant the gateway is paired with? The simulator\'s Fuuz package tab shows the state.</li><li>Restart the gateway after installing a package: ' + copyBox(CMD().restart || '') + '</li><li>In Fuuz, the simulator\'s device should show the gateway <code>' + esc(G().name) + '</code>. On its own page the simulator shows how many clients are connected.</li><li>The gateway reaches simulators at <code>host.docker.internal</code>. On Linux the compose file maps it; a firewall on this computer must allow the simulator\'s protocol port.</li></ul>' +
     '<h3>The dashboard is empty</h3><ul><li>Give yourself the <b>Plant Simulators</b> role, then sign out and in.</li><li>Check that data is arriving: the <a href="#/setup">setup wizard</a>\'s last step watches it for you.</li><li>Make sure the simulator\'s package version matches the simulator (Packages › Update available).</li><li>Some charts fill over a few minutes; the simulator\'s own page shows the live values meanwhile.</li></ul>' +
     '<h3>A port is in use</h3><ul><li><a href="#/sims/ports">All simulators › Ports</a> lists every port and which simulators share it; two simulators on one port cannot run together.</li><li>The plant engine uses 4850 (OPC UA) and 4851; start ' + esc(APP) + ' with <code>--opcua-port</code> and <code>--api-port</code> to move it.</li><li>Another program may hold the port: stop it, then start the simulator again. Its <b>Logs</b> tab says which port failed.</li></ul>' +
+    '<h3>The S7 simulator does not start on Linux</h3><ul><li>Port 102 needs rights there: see <a href="#/help/ports">Port 102 on Linux</a>.</li></ul>' +
     '<h3>The gateway\'s page does not open</h3><ul><li>Check the container:' + copyBox(CMD().status || '') + 'and its log:' + copyBox(CMD().logs || '') + '</li><li>Port ' + esc(G().ui) + ' must be free on this computer.</li></ul>' +
     '<h3>A package install failed</h3><ul><li><a href="#/fuuz/packages/failed">Packages › Failed</a> shows the error from Fuuz. A clash with a shared flow version usually means updating the other simulators\' packages first.</li></ul>' +
     '<h3>The tenant shows Not reachable</h3><ul><li>Check the API key and, for a development tenant, the API URL on the <a href="#/fuuz/tenant">Tenants</a> page.</li></ul>'
@@ -851,7 +957,7 @@ function render(force) {
   /* the tenant form is drawn once (per tenant edited), so a status read never wipes what is being typed */
   const sig = route.page === 'fuuz/tenant' && route.tab === 'edit' ? JSON.stringify([route, editTenant, !!D.tenants])
     : liveSim ? JSON.stringify([route, liveSim.uiUrl, isUp(liveSim), liveSim.managed, liveSim.canStart])
-    : JSON.stringify([route, p.live ? [D.sims, D.release, D.info?.engine, D.log, D.simLog[route.id]] : D.info?.about, D.mcp ? 1 : 0, settings(), D.tenants, editTenant, route.page === 'setup' ? [D.setup, D.fstat] : D.setup ? 1 : 0]);
+    : JSON.stringify([route, p.live ? [D.sims, D.release, D.info?.engine, D.log, D.simLog[route.id], route.page === 'scenarios' ? [route.tab === 'import' ? !!D.scn : D.scn, scnRunSel] : null] : D.info?.about, D.mcp ? 1 : 0, settings(), D.tenants, editTenant, route.page === 'setup' ? [D.setup, D.fstat] : D.setup ? 1 : 0]);
   const editing = document.activeElement?.closest?.('form');
   if (!force && (sig === lastSig || editing)) { return; }
   lastSig = sig;
@@ -879,6 +985,8 @@ async function refresh({ fuuz = false } = {}) {
       D.release = await api('release' + (relRefresh ? '?refresh=1' : '')).catch(e => ({ error: e.message, sims: [] })); relRefresh = false;
     }
     if (route.page === 'system/logs' && route.tab === 'app') { D.log = (await api('log')).lines; }
+    /* the Scenarios page, and the menu's running count */
+    if (route.page === 'scenarios' || scnRunning().length || !D.scn) { D.scn = await api('scenarios'); }
     if (route.page === 'sim' && route.tab === 'logs') { D.simLog[route.id] = await api('sims/' + encodeURIComponent(route.id) + '/log'); }
   } catch (e) { D.error = e.message; }
   render(false);
@@ -955,11 +1063,25 @@ document.addEventListener('click', async ev => {
     refresh();
     return;
   }
+  const sr = ev.target.closest('button[data-scnrun],button[data-scnstop],button[data-scndel],[data-scnsel],button[data-portback]');
+  if (sr) {
+    const d = sr.dataset;
+    if (d.scnsel) { scnRunSel = d.scnsel; if (sr.tagName !== 'A') { render(true); } return; }
+    ev.stopPropagation(); sr.disabled = true;
+    try {
+      if (d.scnrun) { const run = await post('scenarios/' + encodeURIComponent(d.scnrun) + '/run'); toast(run.name + ' started'); }
+      else if (d.scnstop) { toast('Stopping and restoring…'); const run = await post('scenarios/' + encodeURIComponent(d.scnstop) + '/stop'); toast(run.name + ': ' + (SCN_STATE[run.state]?.[1] || run.state)); }
+      else if (d.scndel) { if (!confirm('Remove the scenario ' + d.scndel + ' (its file in ' + (D.scn?.dir || 'the data folder') + ')?')) { sr.disabled = false; return; } await post('scenarios/' + encodeURIComponent(d.scndel) + '/delete'); toast('Removed'); }
+      else if (d.portback) { await post('sims/' + encodeURIComponent(d.portback) + '/ports', { map: null }); toast('Port ' + d.from + ' is back'); }
+    } catch (e) { toast(e.message); sr.disabled = false; }
+    await refresh(); render(true); return;
+  }
   const row = ev.target.closest('tr[data-go]');
   if (row && !ev.target.closest('a,button')) { location.hash = row.dataset.go; }
 });
 const tenantFields = () => ({ name: $('tname')?.value, host: $('thost')?.value, gateway: $('tgw')?.value, apiUrl: $('tapi')?.value });
 document.addEventListener('change', async ev => {
+  if (ev.target.id === 'scnfile' && ev.target.files?.[0]) { $('scntext').value = await ev.target.files[0].text(); return; }
   const wt = ev.target.closest('[data-wiztenant]');
   if (wt) { try { await post('tenants/' + encodeURIComponent(wt.value) + '/activate'); toast('Active tenant: ' + (tenantById(wt.value)?.name || wt.value)); } catch (e) { toast(e.message); } wt.blur(); await refresh(); render(true); return; }
   const wsim = ev.target.closest('[data-wizsim]');
@@ -975,7 +1097,21 @@ document.addEventListener('change', async ev => {
 document.addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target, isTenant = f.id === 'tenantform';
-  if (f.id === 'simtenant') { return; }
+  if (f.id === 'simtenant' || f.dataset.own != null) { return; }
+  if (f.id === 'scnimport') {
+    let body;
+    try { body = JSON.parse($('scntext').value); } catch (e) { $('scnmsg').textContent = scnImportMsg = 'Not JSON: ' + e.message; return; }
+    try {
+      const out = await post('scenarios', { scenario: body, replace: $('scnreplace').checked });
+      scnImportMsg = null; document.activeElement?.blur(); toast('Imported ' + out.saved.name); location.hash = '#/scenarios'; await refresh(); render(true);
+    } catch (e) { $('scnmsg').textContent = scnImportMsg = e.message; }
+    return;
+  }
+  if (f.dataset.portform) {
+    const to = Number(f.elements.to.value);
+    try { await post('sims/' + encodeURIComponent(f.dataset.portform) + '/ports', { map: { ...Object.fromEntries((sims().find(x => x.id === f.dataset.portform)?.portsMoved || []).map(m => [m.from, m.to])), [f.dataset.from]: to } }); document.activeElement?.blur(); toast('Port ' + f.dataset.from + ' moved to ' + to + ': start it to use it'); } catch (e) { toast(e.message); }
+    await refresh(); render(true); return;
+  }
   const body = isTenant ? { id: $('tid').value || undefined, ...tenantFields() } : { packageBase: $('packageBase').value, suiteDir: $('suiteDir').value, releaseSource: $('releaseSource').value };
   if (isTenant && $('tkey').value.trim()) { body.apiKey = $('tkey').value; }
   try {
@@ -1008,6 +1144,11 @@ api('mcp').then(m => { D.mcp = m; render(true); }, () => {});
 render(true);
 refresh();
 timer = setInterval(() => { if (!document.hidden) { refresh(); } }, 3000);
+/* a running scenario's clock and bar move every second between reads */
+setInterval(() => {
+  for (const el of document.querySelectorAll('[data-tick]')) { el.textContent = fmtS((Date.now() - Date.parse(el.dataset.tick)) / 1000) + ' of ' + fmtS(Number(el.dataset.dur)); }
+  for (const el of document.querySelectorAll('[data-fill]')) { el.style.width = Math.min(100, (100 * (Date.now() - Date.parse(el.dataset.fill)) / 1000) / Math.max(1, Number(el.dataset.dur))).toFixed(1) + '%'; }
+}, 1000);
 </script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * build-sims.mjs: every simulator in sims/apps, built for the suite's release (the Fuuz Kojo release) as compiled
+ * build-sims.mjs: every simulator in sims/apps, built for the suite's release (the Fuuz Kōjō release) as compiled
  * JavaScript with its own production node_modules: one archive per simulator and a listing the fuuz-sim app installs
  * from. The release workflow (.github/workflows/sims-installer-release.yml) runs it after install/build.mjs.
  *
