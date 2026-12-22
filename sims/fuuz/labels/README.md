@@ -90,7 +90,7 @@ Until the fields exist, saves still work: the custom-field write is wrapped in a
 
 Every printed (or recorded) label is a `DocumentRender` with format `Zpl`:
 
-- `payload`: `{ event, values, auto }`. `auto` is `{ versionId, n }` for a label from a signal: the n-th of that version.
+- `payload`: `{ event, values, auto }`. `auto` is `{ versionId, n }` for a label from a signal: the n-th of that version, with `count` and `epoch` for a design that prints every N counts.
 - `metadata`: `{ renderedContent: <the ZPL>, printed, printError, printerDeviceId, source: signal|manual, copies, stock }`.
 
 The flows also use this history to decide whether a new message should print.

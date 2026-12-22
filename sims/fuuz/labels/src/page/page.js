@@ -165,7 +165,7 @@
         + '<textarea class="in mono big' + (D.sampleOk ? '' : ' err') + '" rows="18" data-f="sampleText" spellcheck="false">' + esc(f.sampleText) + '</textarea><div class="tiny err-text" id="sampleErr">' + (D.sampleOk ? '' : 'Not valid JSON') + '</div></div>';
     }
     var limit = C.stopLimit(t), autos = S.renders.filter(function (r) { return r.auto; });
-    var made = autos.length ? C.autoCount(autos[0].auto, S.liveVersionId) : 0;
+    var made = autos.length ? C.autoCount(C.furthestAuto(autos.map(function (r) { return r.auto; }), S.liveVersionId), S.liveVersionId) : 0;
     var stopped = t.device && limit > 0 && made >= limit;
     return '<div class="stack">' + (stopped ? '<div class="alert info">Stopped after ' + made + ' labels from the production signal. Save the design to print ' + limit + ' more.</div>' : '') + (S.renders.length ? '' : '<div class="small muted">No labels printed from this design yet.</div>') + S.renders.map(function (r, i) {
       var K = window.FzKit, chip = r.printed ? K.pill('Printed on ' + r.printerDeviceId, { tone: 'ok', dot: true }) : r.printError ? K.pill('Print failed', { tone: 'error', dot: true, title: r.printError }) : K.pill('Not printed', { tone: 'neutral' });

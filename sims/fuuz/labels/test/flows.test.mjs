@@ -67,6 +67,26 @@ test('signal: the milk case label stops after its limit; a manual print does not
   assert.equal((await signal()).printed, 1);
 });
 
+test('signal: the automatic stop counts right when messages run in parallel', async () => {
+  const t = tenant();
+  const f = byId('zplLabel_MilkCaseDetroit');
+  const design = { ...SEEDS.find(s => s.id === f.id).design, printerDeviceId: PRINTER };
+  design.trigger = { ...design.trigger, stopAfter: 20 };
+  const save = () => runFlow(t.flows[ID.api], { action: 'save', id: f.id, design: { ...design, name: f.name, widthIn: 4, heightIn: 3, dpi: 203 } }, t);
+  const signal = count => runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: { ...f.sample.message, value: String(count) } }, t);
+  await save();
+  let count = 1200;
+  await signal(count);
+  /* four cases at a time, the later one first: every run of a burst sees the same last label */
+  const line = async bursts => { for (let b = 0; b < bursts; b++) { await Promise.all([4, 2, 3, 1].map(k => signal(count + 12 * k))); count += 48; } };
+  await line(12);
+  assert.equal(t.db.renders.length, 20);
+  await save();
+  await signal(count += 12);
+  await line(12);
+  assert.equal(t.db.renders.length, 40);
+});
+
 test('signal: parallel and late counter messages print each case once', async () => {
   const t = tenant();
   const f = byId('zplLabel_MilkCaseDetroit');

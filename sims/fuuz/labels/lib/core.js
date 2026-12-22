@@ -300,6 +300,18 @@ var LABEL_CORE = (function () {
   function autoCount(auto, versionId) {
     return isObj(auto) && (auto.versionId || null) === (versionId || null) ? Math.max(0, Math.floor(num(auto.n) || 0)) : 0;
   }
+  /* of a design's recent labels (newest first), the auto that is furthest: labels are recorded out of order, so the newest
+     record is not always the last label. Labels of the deployed version win; without any, the newest one tells the count. */
+  function furthestAuto(autos, versionId) {
+    var best = null;
+    for (var i = 0; i < (autos || []).length; i++) {
+      var a = autos[i];
+      if (!isObj(a) || (a.versionId || null) !== (versionId || null)) { continue; }
+      var de = best ? (num(a.epoch) || 0) - (num(best.epoch) || 0) : 1;
+      if (de > 0 || (de === 0 && (num(a.n) || 0) > (num(best.n) || 0))) { best = a; }
+    }
+    return best || (autos || [])[0] || null;
+  }
   function planJobs(designs, ev, lastRenders, lastAuto) {
     var jobs = [], skipped = [];
     for (var i = 0; i < (designs || []).length; i++) {
@@ -308,7 +320,7 @@ var LABEL_CORE = (function () {
       if (!isObj(tr) || !tr.device || tr.enabled === false) { continue; }
       var m = matchTrigger(tr, ev);
       if (!m.ok) { if (tr.device === ev.device) { skipped.push({ designId: d.id, reason: m.reason }); } continue; }
-      var e = m.event, last = isObj(lastRenders) ? lastRenders[d.id] : null, mode = tr.mode || 'change', why = null, claim = null, epoch = 0;
+      var e = m.event, last = isObj(lastRenders) ? lastRenders[d.id] : null, mode = tr.mode || 'change', why = null, claim = null, epoch = 0, step = 1;
       if (mode === 'change') {
         var key = keyOf(e, tr.keyPath);
         if (key === null || key === undefined || key === '' || key === 0) { why = 'no key value at ' + (tr.keyPath || 'value'); }
@@ -322,15 +334,19 @@ var LABEL_CORE = (function () {
         if (c === null) { why = 'no count at ' + (tr.countPath || 'value'); }
         else if (lc !== null && !reset && block <= Math.floor(lc / n)) { why = 'count ' + c + ': next label at ' + (Math.floor(lc / n) + 1) * n; }
         e.count = c;
+        /* labels since the one this run sees as the last: parallel runs see the same last label, but not the same block.
+           After a longer jump (the flow was off, or a reset) the blocks in between were not printed. */
+        if (c !== null && lc !== null && !reset && block - Math.floor(lc / n) <= 10) { step = Math.max(1, block - Math.floor(lc / n)); }
         epoch = Math.max(0, Math.floor(num(la && la.epoch) || 0)) + (reset ? 1 : 0);
         claim = d.id.replace(/^zplLabel_/, '') + '-e' + epoch + '-n' + n + '-' + block;
       }
       var limit = stopLimit(tr), made = autoCount(isObj(lastAuto) ? lastAuto[d.id] : null, d.versionId);
-      if (!why && limit > 0 && made >= limit) { why = 'stopped after ' + made + ' labels: save the design to print more'; }
+      var nth = made > 0 ? made + step : 1;
+      if (!why && limit > 0 && (made >= limit || nth > limit)) { why = 'stopped after ' + Math.max(made, limit) + ' labels: save the design to print more'; }
       if (why) { skipped.push({ designId: d.id, reason: why }); continue; }
       jobs.push({ designId: d.id, designName: d.name, versionId: d.versionId || null, deploymentId: d.deploymentId || null,
         printerDeviceId: dz.printerDeviceId || null, copies: dz.copies || 1, event: e, claim: claim,
-        auto: claim ? { versionId: d.versionId || null, n: made + 1, count: e.count, epoch: epoch } : { versionId: d.versionId || null, n: made + 1 } });
+        auto: claim ? { versionId: d.versionId || null, n: nth, count: e.count, epoch: epoch } : { versionId: d.versionId || null, n: nth } });
     }
     return { jobs: jobs, skipped: skipped };
   }
@@ -442,7 +458,7 @@ var LABEL_CORE = (function () {
     ENGINE: ENGINE, DPMM: DPMM,
     placeholders: placeholders, merge: merge, formatValue: formatValue, gs1Check: gs1Check, escapeField: escapeField,
     normalizeSignal: normalizeSignal, decodeWords: decodeWords, mqttMatch: mqttMatch, getPath: getPath,
-    matchTrigger: matchTrigger, keyOf: keyOf, readFields: readFields, planJobs: planJobs, stopLimit: stopLimit, autoCount: autoCount, normalizeDesign: normalizeDesign, customFields: customFields,
+    matchTrigger: matchTrigger, keyOf: keyOf, readFields: readFields, planJobs: planJobs, stopLimit: stopLimit, autoCount: autoCount, furthestAuto: furthestAuto, normalizeDesign: normalizeDesign, customFields: customFields,
     sampleValues: sampleValues, formatsOf: formatsOf, slugId: slugId
   };
 })();

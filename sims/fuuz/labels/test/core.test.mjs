@@ -90,6 +90,8 @@ test('planJobs everyN: late messages do not print, a reset counter does, and one
   assert.equal(plan(5, 690770).jobs[0].claim, 'X-e1-n12-0', 'a counter that starts again gets a new epoch');
   assert.deepEqual(plan(5, 690770).jobs[0].auto, { versionId: 'v1', n: 2, count: 5, epoch: 1 });
   assert.equal(plan(24, 5, 1).jobs[0].claim, 'X-e1-n12-2');
+  assert.equal(plan(690800, 690763).jobs[0].auto.n, 4, 'three cases after the last label this run sees');
+  assert.equal(plan(700000, 690763).jobs[0].auto.n, 2, 'the cases made while the flow was off were not printed');
 });
 
 test('normalizeDesign: stopAfter is 500, 0 for a design that acknowledges, or what was typed', () => {

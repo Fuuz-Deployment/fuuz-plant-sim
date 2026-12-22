@@ -209,13 +209,14 @@ for (var i = 0; i < rows.length; i++) {
 return { candidates: out, candidateIds: ids };
 `);
 const SIGNAL_PLAN_JS = js(`
-var rows = ((ctx.r || {}).renders || {}).edges || [], last = {}, lastAuto = {};
+var rows = ((ctx.r || {}).renders || {}).edges || [], last = {}, autos = {}, lastAuto = {};
 for (var i = 0; i < rows.length; i++) {
   var x = rows[i].node || {}, p = x.payload;
   if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = null; } }
   if (!last[x.documentDesignId] && p && p.event) { last[x.documentDesignId] = p.event; }
-  if (!lastAuto[x.documentDesignId] && p && p.auto) { lastAuto[x.documentDesignId] = p.auto; }
+  if (p && p.auto) { (autos[x.documentDesignId] = autos[x.documentDesignId] || []).push(p.auto); }
 }
+for (var a = 0; a < ctx.candidates.length; a++) { lastAuto[ctx.candidates[a].id] = C.furthestAuto(autos[ctx.candidates[a].id], ctx.candidates[a].versionId); }
 var plan = C.planJobs(ctx.candidates, ctx.event, last, lastAuto);
 for (var j = 0; j < plan.jobs.length; j++) {
   for (var k = 0; k < ctx.candidates.length; k++) { if (ctx.candidates[k].id === plan.jobs[j].designId) { plan.jobs[j].read = ctx.candidates[k].design.trigger.read || null; plan.jobs[j].device = ctx.candidates[k].design.trigger.device; } }
