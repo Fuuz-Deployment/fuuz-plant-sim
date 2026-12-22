@@ -49,6 +49,58 @@ for (const f of FORMATS) {
   });
 }
 
+test('signal: the milk case label stops after its limit; a manual print does not restart it, a save does', async () => {
+  const t = tenant();
+  const f = byId('zplLabel_MilkCaseDetroit');
+  const design = { ...SEEDS.find(s => s.id === f.id).design, printerDeviceId: PRINTER };
+  design.trigger = { ...design.trigger, stopAfter: 3 };
+  const save = () => runFlow(t.flows[ID.api], { action: 'save', id: f.id, design: { ...design, name: f.name, widthIn: 4, heightIn: 3, dpi: 203 } }, t);
+  assert.equal((await save()).ok, true);
+  let count = 1200;
+  const signal = () => { count += 12; return runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: { ...f.sample.message, value: String(count) } }, t); };
+  for (let i = 0; i < 3; i++) { assert.equal((await signal()).printed, 1); }
+  assert.deepEqual(t.db.renders.map(r => r.payload.auto.n), [1, 2, 3]);
+  assert.match((await signal()).skipped[0].reason, /stopped after 3 labels/);
+  assert.equal((await runFlow(t.flows[ID.print], { designId: f.id, message: f.sample.message }, t)).printed, true);
+  assert.equal((await signal()).printed, 0, 'a manual print is not a new start');
+  assert.equal((await save()).ok, true);
+  assert.equal((await signal()).printed, 1);
+});
+
+test('signal: the automatic stop counts right when messages run in parallel', async () => {
+  const t = tenant();
+  const f = byId('zplLabel_MilkCaseDetroit');
+  const design = { ...SEEDS.find(s => s.id === f.id).design, printerDeviceId: PRINTER };
+  design.trigger = { ...design.trigger, stopAfter: 20 };
+  const save = () => runFlow(t.flows[ID.api], { action: 'save', id: f.id, design: { ...design, name: f.name, widthIn: 4, heightIn: 3, dpi: 203 } }, t);
+  const signal = count => runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: { ...f.sample.message, value: String(count) } }, t);
+  await save();
+  let count = 1200;
+  await signal(count);
+  /* four cases at a time, the later one first: every run of a burst sees the same last label */
+  const line = async bursts => { for (let b = 0; b < bursts; b++) { await Promise.all([4, 2, 3, 1].map(k => signal(count + 12 * k))); count += 48; } };
+  await line(12);
+  assert.equal(t.db.renders.length, 20);
+  await save();
+  await signal(count += 12);
+  await line(12);
+  assert.equal(t.db.renders.length, 40);
+});
+
+test('signal: parallel and late counter messages print each case once', async () => {
+  const t = tenant();
+  const f = byId('zplLabel_MilkCaseDetroit');
+  const signal = count => runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: { ...f.sample.message, value: String(count) } }, t);
+  /* the counts of one second, in the order a tenant ran them */
+  for (const burst of [[690747, 690754, 690751, 690748, 690752, 690749], [690756, 690763, 690753, 690761, 690758, 690757], [690760, 690732, 690743, 690770]]) { await Promise.all(burst.map(signal)); }
+  const prints = t.calls.device.filter(c => c.functionId === 'printerPrintRaw');
+  const cases = t.db.renders.map(r => Math.floor(r.payload.event.count / 12)).sort();
+  assert.deepEqual(cases, [...new Set(cases)], 'no case twice');
+  assert.deepEqual(cases, [57562, 57563, 57564]);
+  assert.equal(prints.length, 3);
+  assert.ok(t.db.renders.every(r => r.metadata.printed === true));
+});
+
 test('signal: no printer configured -> recorded, not printed, PLC not acknowledged wrongly', async () => {
   const t = tenant({ printer: false });
   const f = byId('zplLabel_BourbonPalletBardstown');

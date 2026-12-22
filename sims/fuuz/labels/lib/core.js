@@ -10,7 +10,7 @@
  *   LABEL_CORE.normalizeSignal(msg, device, nowIso) -> event                    one device subscription message
  *   LABEL_CORE.decodeWords(words, spec)             -> { field: value }         Modbus register block -> fields
  *   LABEL_CORE.mqttMatch(filter, topic)             -> bool                     MQTT topic filter (+ and #)
- *   LABEL_CORE.planJobs(designs, event, lastRenders)-> { jobs, skipped }        which labels this event prints
+ *   LABEL_CORE.planJobs(designs, event, lastRenders, lastAuto) -> { jobs, skipped }   which labels this event prints
  *   LABEL_CORE.normalizeDesign(input)               -> { ok, errors, design }   what the save stores
  *
  * Placeholders are {{name}} (or {{{name}}}, the Label Designer's form); name is letters, digits, _ and dots.
@@ -276,11 +276,43 @@ var LABEL_CORE = (function () {
    * designs: [{ id, name, active, versionId, deploymentId, design }]; lastRenders: { designId: event of its last label }.
    * Trigger modes:
    *   change  print when the value at keyPath differs from the last printed label's (a posting number, a VIN)
-   *   everyN  print when the counter at countPath crosses a multiple of everyN since the last label (or was reset)
+   *   everyN  print when the counter at countPath crosses a multiple of everyN since the last label (or was reset).
+   *           The gateway's messages run in parallel and arrive out of order, so several runs can see the same last label.
+   *           Each job therefore carries claim, an id made of the design, the counter's epoch and the block (count / N):
+   *           labelsPrint records the label under that id before it prints, and only one run can. A counter a little
+   *           below the last label is a late message; one more than 10 blocks below was reset and starts a new epoch.
    *   always  print on every matching message
    * The first message after a design is created prints (there is no last label to compare with).
+   *
+   * A design stops by itself after stopAfter labels from the production signal (stopLimit), so a flow nobody watches
+   * does not print and store labels for weeks. Each label's history record carries auto = { versionId, n }, the count since the
+   * design's version was deployed: saving the design deploys a new version, and it prints again.
+   * lastAuto: { designId: auto of its last label from a signal }, with count and epoch for everyN.
    */
-  function planJobs(designs, ev, lastRenders) {
+  var STOP_AFTER = 500;
+  /* 0 = never. A design that acknowledges the PLC never stops unless told to: the machine waits for that answer. */
+  function stopLimit(tr) {
+    var t = isObj(tr) ? tr : {}, x = t.stopAfter === '' ? null : num(t.stopAfter);
+    if (x !== null && x >= 0) { return Math.floor(x); }
+    return isObj(t.ack) && t.ack.functionId ? 0 : STOP_AFTER;
+  }
+  /* labels this design's deployed version already printed from the signal */
+  function autoCount(auto, versionId) {
+    return isObj(auto) && (auto.versionId || null) === (versionId || null) ? Math.max(0, Math.floor(num(auto.n) || 0)) : 0;
+  }
+  /* of a design's recent labels (newest first), the auto that is furthest: labels are recorded out of order, so the newest
+     record is not always the last label. Labels of the deployed version win; without any, the newest one tells the count. */
+  function furthestAuto(autos, versionId) {
+    var best = null;
+    for (var i = 0; i < (autos || []).length; i++) {
+      var a = autos[i];
+      if (!isObj(a) || (a.versionId || null) !== (versionId || null)) { continue; }
+      var de = best ? (num(a.epoch) || 0) - (num(best.epoch) || 0) : 1;
+      if (de > 0 || (de === 0 && (num(a.n) || 0) > (num(best.n) || 0))) { best = a; }
+    }
+    return best || (autos || [])[0] || null;
+  }
+  function planJobs(designs, ev, lastRenders, lastAuto) {
     var jobs = [], skipped = [];
     for (var i = 0; i < (designs || []).length; i++) {
       var d = designs[i], dz = d.design || {}, tr = dz.trigger;
@@ -288,7 +320,7 @@ var LABEL_CORE = (function () {
       if (!isObj(tr) || !tr.device || tr.enabled === false) { continue; }
       var m = matchTrigger(tr, ev);
       if (!m.ok) { if (tr.device === ev.device) { skipped.push({ designId: d.id, reason: m.reason }); } continue; }
-      var e = m.event, last = isObj(lastRenders) ? lastRenders[d.id] : null, mode = tr.mode || 'change', why = null;
+      var e = m.event, last = isObj(lastRenders) ? lastRenders[d.id] : null, mode = tr.mode || 'change', why = null, claim = null, epoch = 0, step = 1;
       if (mode === 'change') {
         var key = keyOf(e, tr.keyPath);
         if (key === null || key === undefined || key === '' || key === 0) { why = 'no key value at ' + (tr.keyPath || 'value'); }
@@ -296,14 +328,25 @@ var LABEL_CORE = (function () {
         e.key = key;
       } else if (mode === 'everyN') {
         var c = num(getPath(e, tr.countPath || 'value')), n = Math.max(1, Math.floor(num(tr.everyN) || 1));
-        var lc = last ? num(getPath(last, tr.countPath || 'value')) : null;
+        var la = isObj(lastAuto) && isObj(lastAuto[d.id]) ? lastAuto[d.id] : null;
+        var lc = la && num(la.count) !== null ? num(la.count) : last ? num(getPath(last, tr.countPath || 'value')) : null;
+        var reset = c !== null && lc !== null && lc - c > 10 * n, block = Math.floor(c / n);
         if (c === null) { why = 'no count at ' + (tr.countPath || 'value'); }
-        else if (lc !== null && c >= lc && Math.floor(c / n) <= Math.floor(lc / n)) { why = 'count ' + c + ': next label at ' + (Math.floor(lc / n) + 1) * n; }
+        else if (lc !== null && !reset && block <= Math.floor(lc / n)) { why = 'count ' + c + ': next label at ' + (Math.floor(lc / n) + 1) * n; }
         e.count = c;
+        /* labels since the one this run sees as the last: parallel runs see the same last label, but not the same block.
+           After a longer jump (the flow was off, or a reset) the blocks in between were not printed. */
+        if (c !== null && lc !== null && !reset && block - Math.floor(lc / n) <= 10) { step = Math.max(1, block - Math.floor(lc / n)); }
+        epoch = Math.max(0, Math.floor(num(la && la.epoch) || 0)) + (reset ? 1 : 0);
+        claim = d.id.replace(/^zplLabel_/, '') + '-e' + epoch + '-n' + n + '-' + block;
       }
+      var limit = stopLimit(tr), made = autoCount(isObj(lastAuto) ? lastAuto[d.id] : null, d.versionId);
+      var nth = made > 0 ? made + step : 1;
+      if (!why && limit > 0 && (made >= limit || nth > limit)) { why = 'stopped after ' + Math.max(made, limit) + ' labels: save the design to print more'; }
       if (why) { skipped.push({ designId: d.id, reason: why }); continue; }
       jobs.push({ designId: d.id, designName: d.name, versionId: d.versionId || null, deploymentId: d.deploymentId || null,
-        printerDeviceId: dz.printerDeviceId || null, copies: dz.copies || 1, event: e });
+        printerDeviceId: dz.printerDeviceId || null, copies: dz.copies || 1, event: e, claim: claim,
+        auto: claim ? { versionId: d.versionId || null, n: nth, count: e.count, epoch: epoch } : { versionId: d.versionId || null, n: nth } });
     }
     return { jobs: jobs, skipped: skipped };
   }
@@ -353,9 +396,11 @@ var LABEL_CORE = (function () {
       if (trim(tr.keyPath)) { trigger.keyPath = trim(tr.keyPath); }
       if (trim(tr.countPath)) { trigger.countPath = trim(tr.countPath); }
       if (trigger.mode === 'everyN') { var n = num(tr.everyN); if (!(n >= 1)) { errors.push('every N must be 1 or more'); } trigger.everyN = Math.floor(n || 1); }
+      if (tr.stopAfter !== undefined && tr.stopAfter !== null && tr.stopAfter !== '' && !(num(tr.stopAfter) >= 0)) { errors.push('stop after must be 0 (never) or more'); }
       if (isArr(tr.decode) && tr.decode.length) { trigger.decode = tr.decode; }
       if (isObj(tr.read) && trim(tr.read.functionId)) { trigger.read = tr.read; }
       if (isObj(tr.ack) && trim(tr.ack.functionId)) { trigger.ack = tr.ack; }
+      trigger.stopAfter = stopLimit({ stopAfter: tr.stopAfter, ack: trigger.ack });
       if (!trigger.subscription && !trigger.topicFilter) { warnings.push('the trigger names no subscription or topic: every message of ' + trigger.device + ' is a candidate'); }
     }
     /* the native mapping: a Fuuz Data Mapping run by a System flow (event -> { values }); without one, each placeholder
@@ -413,7 +458,7 @@ var LABEL_CORE = (function () {
     ENGINE: ENGINE, DPMM: DPMM,
     placeholders: placeholders, merge: merge, formatValue: formatValue, gs1Check: gs1Check, escapeField: escapeField,
     normalizeSignal: normalizeSignal, decodeWords: decodeWords, mqttMatch: mqttMatch, getPath: getPath,
-    matchTrigger: matchTrigger, keyOf: keyOf, readFields: readFields, planJobs: planJobs, normalizeDesign: normalizeDesign, customFields: customFields,
+    matchTrigger: matchTrigger, keyOf: keyOf, readFields: readFields, planJobs: planJobs, stopLimit: stopLimit, autoCount: autoCount, furthestAuto: furthestAuto, normalizeDesign: normalizeDesign, customFields: customFields,
     sampleValues: sampleValues, formatsOf: formatsOf, slugId: slugId
   };
 })();

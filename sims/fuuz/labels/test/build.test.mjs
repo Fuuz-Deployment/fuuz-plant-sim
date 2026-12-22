@@ -62,7 +62,7 @@ test('package: selections in dependency order, labels by name', () => {
   assert.deepEqual(d.selections.map(s => s.modelName), ['ModuleGroup', 'Module', 'DataMapping', 'DataFlow', 'Screen', 'Route']);
   assert.equal(d.selections.find(s => s.modelName === 'DataFlow').selected.length, 14);
   assert.equal(d.selections.find(s => s.modelName === 'DataMapping').selected.length, 5);
-  assert.equal(d.version.version, '0.2.0');
+  assert.equal(d.version.version, '0.3.0');
 });
 
 test('screen: canvas page over the screen bridge, with the flows\' core and the ZPL renderer', () => {
