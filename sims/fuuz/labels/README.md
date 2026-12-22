@@ -90,10 +90,23 @@ Until the fields exist, saves still work: the custom-field write is wrapped in a
 
 Every printed (or recorded) label is a `DocumentRender` with format `Zpl`:
 
-- `payload`: `{ event, values }`.
+- `payload`: `{ event, values, auto }`. `auto` is `{ versionId, n }` for a label from a signal: the n-th of that version.
 - `metadata`: `{ renderedContent: <the ZPL>, printed, printError, printerDeviceId, source: signal|manual, copies, stock }`.
 
 The flows also use this history to decide whether a new message should print.
+
+### Automatic stop
+
+A design stops by itself after 500 labels from its production signal, so a flow that nobody watches does not print and
+store labels for weeks. The **History** tab then says so. To print that many again, save the design (a save deploys a new
+version, and the count is per version). A label printed by hand does not count.
+
+- **Stop after (labels)** on the Mapping tab changes the limit. 0 means never.
+- Designs that acknowledge a PLC posting (bourbon and cheddar pallets) have no limit, because the machine waits for the
+  answer. Switch their signal flow off when you are done.
+- The signal flow itself keeps running. Switch it off to stop that too.
+- The count comes from the newest 100 history records of the designs that share the message. If two designs listen to
+  the same subscription, one can start over when the other fills those 100.
 
 ## Screen: Plant Sim Label Designs (`/simsLabels/plantSimLabelDesigns`)
 
@@ -160,7 +173,7 @@ It ignores printer settings (`^CI ^PQ ^PR ^MD …`) and warns about anything els
 |---|---|---|---|
 | `zplLabel_BourbonPalletBardstown` | ACME Distilling, Bardstown: bourbon cases | 4x6 in, 203 dpi | Distillery Modbus `POST` = input registers 550+21 (production posting block). Prints when the posting number `fields.seq` changes. Acknowledges with `modbusWriteCoils { address: 16, values: [true] }`. |
 | `zplLabel_CheddarPalletSscc` | ACME Creamery, Green Bay: cheddar 40 lb blocks (GS1 SSCC pallet label) | 4x6 in, 203 dpi | Cheese ControlLogix `pkgpost_seq` = `PkgPost.Seq`. Prints when it changes. Reads the posting with `plcReadTags` (PkgPost members) and acknowledges with `plcWriteTag PkgPost.Ack BOOL true`. |
-| `zplLabel_MilkCaseDetroit` | ACME Detroit Dairy: half-gallon milk cases | 4x3 in, 203 dpi | Food plant OPC UA `Filler_ProdProcessedCount` (already in the Food Plant package). Prints every 12 bottles. |
+| `zplLabel_MilkCaseDetroit` | ACME Detroit Dairy: half-gallon milk cases | 4x3 in, 203 dpi | Food plant OPC UA `Filler_ProdProcessedCount` (already in the Food Plant package). Prints every 12 bottles, and stops after 500 labels. |
 | `zplLabel_VinTagSpartanburg` | ACME Motors, Spartanburg: vehicle VIN tag | 4x2 in, 300 dpi | Auto plant MQTT `lastoff_vin`, topic `acme/spartanburg/assembly/ga-line/LastOff/VIN`. Prints when the VIN changes. |
 | `zplLabel_Asm01CaseLabel` | ACME Detroit Assembly line 1: brake assembly cases | 4x3 in, 203 dpi | MQTT factory `postproduction`, topic `acme/detroit/assembly/line1/+/PostProduction`. Prints when the posting changes. |
 

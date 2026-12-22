@@ -67,6 +67,29 @@ test('planJobs: change prints once per key, everyN crosses multiples, inactive n
   assert.deepEqual(CORE.planJobs(designs, { ...ev, value: 23 }, last).jobs.map(j => j.designId), ['a'], 'a: key changed; b: 23 has not crossed 24');
 });
 
+test('planJobs: a design stops by itself, and a new version starts a new count', () => {
+  const d = (versionId, more = {}) => [{ id: 'a', name: 'a', versionId, design: { trigger: { device: 'dev', mode: 'always', ...more } } }];
+  const ev = { device: 'dev', value: 1 };
+  const at = (n, designs, versionId = 'v1') => CORE.planJobs(designs, ev, {}, { a: { versionId, n } });
+  assert.deepEqual(CORE.planJobs(d('v1'), ev, {}).jobs[0].auto, { versionId: 'v1', n: 1 });
+  assert.equal(at(499, d('v1')).jobs[0].auto.n, 500, 'a design saved before stopAfter existed stops at 500 too');
+  assert.equal(at(500, d('v1')).jobs.length, 0);
+  assert.match(at(500, d('v1')).skipped[0].reason, /stopped after 500 labels/);
+  assert.equal(at(500, d('v2')).jobs[0].auto.n, 1, 'saving deploys a new version');
+  assert.equal(at(3, d('v1', { stopAfter: 3 })).jobs.length, 0);
+  assert.equal(at(99999, d('v1', { stopAfter: 0 })).jobs.length, 1, '0 = never');
+  assert.equal(at(99999, d('v1', { ack: { functionId: 'plcWriteTag' } })).jobs.length, 1, 'the PLC waits for its answer');
+});
+
+test('normalizeDesign: stopAfter is 500, 0 for a design that acknowledges, or what was typed', () => {
+  const stop = trigger => CORE.normalizeDesign({ name: 'x', widthIn: 4, heightIn: 2, dpi: 203, template: '^XA^XZ', trigger: { device: 'dev', subscription: 'k', ...trigger } });
+  assert.equal(stop({}).design.trigger.stopAfter, 500);
+  assert.equal(stop({ stopAfter: '' }).design.trigger.stopAfter, 500);
+  assert.equal(stop({ stopAfter: 0 }).design.trigger.stopAfter, 0);
+  assert.equal(stop({ ack: { functionId: 'plcWriteTag' } }).design.trigger.stopAfter, 0);
+  assert.equal(stop({ stopAfter: -1 }).ok, false);
+});
+
 test('normalizeDesign: errors and warnings', () => {
   const bad = CORE.normalizeDesign({ name: '', widthIn: 4, heightIn: 6, dpi: 999, template: 'no label' });
   assert.equal(bad.ok, false);

@@ -10,7 +10,7 @@
  *   LABEL_CORE.normalizeSignal(msg, device, nowIso) -> event                    one device subscription message
  *   LABEL_CORE.decodeWords(words, spec)             -> { field: value }         Modbus register block -> fields
  *   LABEL_CORE.mqttMatch(filter, topic)             -> bool                     MQTT topic filter (+ and #)
- *   LABEL_CORE.planJobs(designs, event, lastRenders)-> { jobs, skipped }        which labels this event prints
+ *   LABEL_CORE.planJobs(designs, event, lastRenders, lastAuto) -> { jobs, skipped }   which labels this event prints
  *   LABEL_CORE.normalizeDesign(input)               -> { ok, errors, design }   what the save stores
  *
  * Placeholders are {{name}} (or {{{name}}}, the Label Designer's form); name is letters, digits, _ and dots.
@@ -279,8 +279,24 @@ var LABEL_CORE = (function () {
    *   everyN  print when the counter at countPath crosses a multiple of everyN since the last label (or was reset)
    *   always  print on every matching message
    * The first message after a design is created prints (there is no last label to compare with).
+   *
+   * A design stops by itself after stopAfter labels from the production signal (stopLimit), so a flow nobody watches
+   * does not print and store labels for weeks. Each label's history record carries auto = { versionId, n }, the count since the
+   * design's version was deployed: saving the design deploys a new version, and it prints again.
+   * lastAuto: { designId: auto of its last label from a signal }.
    */
-  function planJobs(designs, ev, lastRenders) {
+  var STOP_AFTER = 500;
+  /* 0 = never. A design that acknowledges the PLC never stops unless told to: the machine waits for that answer. */
+  function stopLimit(tr) {
+    var t = isObj(tr) ? tr : {}, x = t.stopAfter === '' ? null : num(t.stopAfter);
+    if (x !== null && x >= 0) { return Math.floor(x); }
+    return isObj(t.ack) && t.ack.functionId ? 0 : STOP_AFTER;
+  }
+  /* labels this design's deployed version already printed from the signal */
+  function autoCount(auto, versionId) {
+    return isObj(auto) && (auto.versionId || null) === (versionId || null) ? Math.max(0, Math.floor(num(auto.n) || 0)) : 0;
+  }
+  function planJobs(designs, ev, lastRenders, lastAuto) {
     var jobs = [], skipped = [];
     for (var i = 0; i < (designs || []).length; i++) {
       var d = designs[i], dz = d.design || {}, tr = dz.trigger;
@@ -301,9 +317,11 @@ var LABEL_CORE = (function () {
         else if (lc !== null && c >= lc && Math.floor(c / n) <= Math.floor(lc / n)) { why = 'count ' + c + ': next label at ' + (Math.floor(lc / n) + 1) * n; }
         e.count = c;
       }
+      var limit = stopLimit(tr), made = autoCount(isObj(lastAuto) ? lastAuto[d.id] : null, d.versionId);
+      if (!why && limit > 0 && made >= limit) { why = 'stopped after ' + made + ' labels: save the design to print more'; }
       if (why) { skipped.push({ designId: d.id, reason: why }); continue; }
       jobs.push({ designId: d.id, designName: d.name, versionId: d.versionId || null, deploymentId: d.deploymentId || null,
-        printerDeviceId: dz.printerDeviceId || null, copies: dz.copies || 1, event: e });
+        printerDeviceId: dz.printerDeviceId || null, copies: dz.copies || 1, event: e, auto: { versionId: d.versionId || null, n: made + 1 } });
     }
     return { jobs: jobs, skipped: skipped };
   }
@@ -353,9 +371,11 @@ var LABEL_CORE = (function () {
       if (trim(tr.keyPath)) { trigger.keyPath = trim(tr.keyPath); }
       if (trim(tr.countPath)) { trigger.countPath = trim(tr.countPath); }
       if (trigger.mode === 'everyN') { var n = num(tr.everyN); if (!(n >= 1)) { errors.push('every N must be 1 or more'); } trigger.everyN = Math.floor(n || 1); }
+      if (tr.stopAfter !== undefined && tr.stopAfter !== null && tr.stopAfter !== '' && !(num(tr.stopAfter) >= 0)) { errors.push('stop after must be 0 (never) or more'); }
       if (isArr(tr.decode) && tr.decode.length) { trigger.decode = tr.decode; }
       if (isObj(tr.read) && trim(tr.read.functionId)) { trigger.read = tr.read; }
       if (isObj(tr.ack) && trim(tr.ack.functionId)) { trigger.ack = tr.ack; }
+      trigger.stopAfter = stopLimit({ stopAfter: tr.stopAfter, ack: trigger.ack });
       if (!trigger.subscription && !trigger.topicFilter) { warnings.push('the trigger names no subscription or topic: every message of ' + trigger.device + ' is a candidate'); }
     }
     /* the native mapping: a Fuuz Data Mapping run by a System flow (event -> { values }); without one, each placeholder
@@ -413,7 +433,7 @@ var LABEL_CORE = (function () {
     ENGINE: ENGINE, DPMM: DPMM,
     placeholders: placeholders, merge: merge, formatValue: formatValue, gs1Check: gs1Check, escapeField: escapeField,
     normalizeSignal: normalizeSignal, decodeWords: decodeWords, mqttMatch: mqttMatch, getPath: getPath,
-    matchTrigger: matchTrigger, keyOf: keyOf, readFields: readFields, planJobs: planJobs, normalizeDesign: normalizeDesign, customFields: customFields,
+    matchTrigger: matchTrigger, keyOf: keyOf, readFields: readFields, planJobs: planJobs, stopLimit: stopLimit, autoCount: autoCount, normalizeDesign: normalizeDesign, customFields: customFields,
     sampleValues: sampleValues, formatsOf: formatsOf, slugId: slugId
   };
 })();

@@ -133,6 +133,7 @@
         + select('Print when', 't.mode', t.mode, [['change', 'the key changes (one label per posting)'], ['everyN', 'every N counts'], ['always', 'every message']]);
       if (t.mode === 'change') { out += field('Key path', 't.keyPath', t.keyPath || '', { help: 'e.g. fields.seq or payload.posting,payload.seq' }); }
       if (t.mode === 'everyN') { out += field('Counter path', 't.countPath', t.countPath || '') + field('N', 't.everyN', t.everyN || 1, { type: 'number' }); }
+      out += field('Stop after (labels)', 't.stopAfter', C.stopLimit(t), { type: 'number', help: '0 = never stop. Save to print that many again.' });
       out += select('Printer', 'printerDeviceId', f.printerDeviceId, printers, { help: S.printers.length ? 'Device of a printer driver' : 'No printer devices yet (README: labelsZebraLine1)' }) + '</div>';
       if (t.decode || t.read || t.ack) {
         out += '<div class="alert info">' + (t.decode ? 'Decodes ' + t.decode.length + ' fields from the Modbus words. ' : '') + (t.read ? 'Reads the posting with ' + esc(t.read.functionId) + '. ' : '')
@@ -163,7 +164,10 @@
       return '<div class="stack"><div class="small muted">A raw message as the gateway delivers it ({ "message": { "topic": &lt;routing key&gt;, "value": ... } }), optionally with a device read answer, or an already shaped event. Test with sample runs the mapping on the server.</div>'
         + '<textarea class="in mono big' + (D.sampleOk ? '' : ' err') + '" rows="18" data-f="sampleText" spellcheck="false">' + esc(f.sampleText) + '</textarea><div class="tiny err-text" id="sampleErr">' + (D.sampleOk ? '' : 'Not valid JSON') + '</div></div>';
     }
-    return '<div class="stack">' + (S.renders.length ? '' : '<div class="small muted">No labels printed from this design yet.</div>') + S.renders.map(function (r, i) {
+    var limit = C.stopLimit(t), autos = S.renders.filter(function (r) { return r.auto; });
+    var made = autos.length ? C.autoCount(autos[0].auto, S.liveVersionId) : 0;
+    var stopped = t.device && limit > 0 && made >= limit;
+    return '<div class="stack">' + (stopped ? '<div class="alert info">Stopped after ' + made + ' labels from the production signal. Save the design to print ' + limit + ' more.</div>' : '') + (S.renders.length ? '' : '<div class="small muted">No labels printed from this design yet.</div>') + S.renders.map(function (r, i) {
       var K = window.FzKit, chip = r.printed ? K.pill('Printed on ' + r.printerDeviceId, { tone: 'ok', dot: true }) : r.printError ? K.pill('Print failed', { tone: 'error', dot: true, title: r.printError }) : K.pill('Not printed', { tone: 'neutral' });
       return '<div class="card"><div class="row"><span class="small grow">' + esc((r.createdAt || '').slice(0, 19).replace('T', ' ')) + ' - v' + esc(r.version) + ' - ' + esc(r.source) + '</span>' + chip
         + '<button class="btn text small" data-act="showRender" data-i="' + i + '">Show</button></div>'
@@ -251,7 +255,7 @@
       if (!r.ok) { throw new Error(r.error); }
       var live = (r.versions || []).filter(function (v) { return v.live; })[0] || (r.versions || [])[0];
       S.form = formOf(r.id, r.name, r.description, r.active, r.design, live ? live.description : '');
-      S.versions = r.versions || []; S.renders = r.renders || []; S.dirty = false; S.eventZpl = null; S.previewMode = 'sample';
+      S.versions = r.versions || []; S.renders = r.renders || []; S.liveVersionId = r.deployedVersionId || null; S.dirty = false; S.eventZpl = null; S.previewMode = 'sample';
     }).catch(function (e) { toast('error', msg(e)); }).then(function () { S.busy = false; render(); });
   }
   function busy(p) { S.busy = true; render(); return p.catch(function (e) { toast('error', msg(e)); }).then(function () { S.busy = false; render(); }); }
@@ -352,7 +356,7 @@
     if (!f || (!k && !b)) { return; }
     if (b) { var p = b.split(':'); f.bindings[Number(p[0])][p[1]] = t.value; }
     else if (k.indexOf('m.') === 0) { f.mapping = Object.assign({ flowId: '', dataMappingId: '' }, f.mapping); f.mapping[k.slice(2)] = t.value.trim(); }
-    else if (k.indexOf('t.') === 0) { f.trigger[k.slice(2)] = t.type === 'number' ? Number(t.value) : t.value; }
+    else if (k.indexOf('t.') === 0) { f.trigger[k.slice(2)] = t.type === 'number' && t.value !== '' ? Number(t.value) : t.value; }
     else if (t.type === 'checkbox') { f[k] = t.checked; }
     else { f[k] = t.type === 'number' || k === 'dpi' ? Number(t.value) : t.value; }
     S.dirty = true;

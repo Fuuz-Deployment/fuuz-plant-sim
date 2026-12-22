@@ -138,7 +138,7 @@ export function labelsPrint() {
     "name": $replace($c.designId, "zplLabel_", "") & "-" & $string($millis()) & ".zpl",
     "documentDesignId": $c.designId, "documentDesignVersionId": $c.versionId, "documentDesignDeploymentId": $c.deploymentId,
     "documentRenderFormatId": "Zpl", "culture": "en-US",
-    "payload": { "event": $c.event, "values": $c.values },
+    "payload": $merge([{ "event": $c.event, "values": $c.values }, $exists($c.input.auto) ? { "auto": $c.input.auto } : {}]),
     "metadata": { "engine": "zpl-handlebars", "app": "simsLabels", "source": $exists($c.input.source) ? $c.input.source : "manual",
       "renderedContent": $c.zpl, "copies": $c.copies, "stock": $c.d.stock, "printerDeviceId": $c.printer,
       "printed": $c.printed = true, "printError": $c.printError, "missing": $c.missing, "renderedAt": $c.now }
@@ -188,13 +188,14 @@ for (var i = 0; i < rows.length; i++) {
 return { candidates: out, candidateIds: ids };
 `);
 const SIGNAL_PLAN_JS = js(`
-var rows = ((ctx.r || {}).renders || {}).edges || [], last = {};
+var rows = ((ctx.r || {}).renders || {}).edges || [], last = {}, lastAuto = {};
 for (var i = 0; i < rows.length; i++) {
   var x = rows[i].node || {}, p = x.payload;
   if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = null; } }
   if (!last[x.documentDesignId] && p && p.event) { last[x.documentDesignId] = p.event; }
+  if (!lastAuto[x.documentDesignId] && p && p.auto) { lastAuto[x.documentDesignId] = p.auto; }
 }
-var plan = C.planJobs(ctx.candidates, ctx.event, last);
+var plan = C.planJobs(ctx.candidates, ctx.event, last, lastAuto);
 for (var j = 0; j < plan.jobs.length; j++) {
   for (var k = 0; k < ctx.candidates.length; k++) { if (ctx.candidates[k].id === plan.jobs[j].designId) { plan.jobs[j].read = ctx.candidates[k].design.trigger.read || null; plan.jobs[j].device = ctx.candidates[k].design.trigger.device; } }
 }
@@ -202,7 +203,7 @@ return { plan: plan };
 `);
 /* JSONata: the device function a job's trigger reads (cheese: plcReadTags), or nothing */
 const READ_EXPR = '$exists($j.read.functionId) ? $executeDeviceFunction({ "deviceId": $j.device, "functionId": $j.read.functionId, "request": $j.read.request, "functionTimeoutSeconds": 10 }) : null';
-const JOB_PAYLOAD = '{ "designId": $j.designId, "event": $j.event, "read": $read, "printerDeviceId": $j.printerDeviceId, "copies": $j.copies, "ack": true, "source": "signal" }';
+const JOB_PAYLOAD = '{ "designId": $j.designId, "event": $j.event, "read": $read, "printerDeviceId": $j.printerDeviceId, "copies": $j.copies, "ack": true, "source": "signal", "auto": $j.auto }';
 
 export function labelsOnSignal() {
   const nodes = [
@@ -219,7 +220,7 @@ export function labelsOnSignal() {
     n('none', 'Respond: nothing listens', 'response', { responseTransform: '{ "ok": true, "printed": 0, "reason": "No active label design listens to " & $string($state.context.event.device) & " " & $string($state.context.event.subscription) & ($state.context.event.topic ? " (" & $state.context.event.topic & ")" : "") & "." }', nextNodes: [] }),
     n('r', 'Load their last labels', 'query', { api: 'application', query: SIGNAL_RENDERS_QUERY, variablesTransform: '{ "where": { "documentDesignId": { "_in": $state.context.candidateIds } } }', nextNodes: ['rk'] }),
     n('rk', 'Keep the last labels', 'mergeContext', { transform: '{ "r": $ }', nextNodes: ['plan'] }),
-    n('plan', 'Decide what prints', 'javascriptTransform', { transform: SIGNAL_PLAN_JS, nextNodes: ['plank'] }, 'change: the key differs from the last label; everyN: the counter crossed a multiple of N; always.'),
+    n('plan', 'Decide what prints', 'javascriptTransform', { transform: SIGNAL_PLAN_JS, nextNodes: ['plank'] }, 'change: the key differs from the last label; everyN: the counter crossed a multiple of N; always. Stops after the design\'s stopAfter labels, until the design is saved again.'),
     n('plank', 'Keep the plan', 'mergeContext', { transform: '$', nextNodes: ['jobs'] }),
     n('jobs', 'Anything to print?', 'ifElse', { transform: '$count($state.context.plan.jobs) > 0', onTrueNextNodes: ['tryR'], onFalseNextNodes: ['skip'] }),
     n('skip', 'Respond: nothing to print', 'response', { responseTransform: '{ "ok": true, "printed": 0, "skipped": $state.context.plan.skipped }', nextNodes: [] }),
@@ -382,7 +383,7 @@ export function labelsDesignApi() {
     "versions": [$v.{ "id": id, "number": number, "description": description, "deployed": deployed, "createdAt": createdAt, "live": id = $dep.documentDesignVersionId }],
     "renders": [renders.edges.node.( $m := metadata; { "id": id, "name": name, "createdAt": createdAt, "version": documentDesignVersion.number,
       "source": $m.source, "printed": $m.printed, "printError": $m.printError, "printerDeviceId": $m.printerDeviceId, "zpl": $m.renderedContent,
-      "event": ($parse(payload)).event, "values": ($parse(payload)).values } )]
+      "event": ($parse(payload)).event, "values": ($parse(payload)).values, "auto": ($parse(payload)).auto } )]
   } : { "ok": false, "error": "No label design " & $string($state.context.input.id) & "." }
 )` }),
 

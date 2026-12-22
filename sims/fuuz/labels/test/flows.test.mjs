@@ -49,6 +49,24 @@ for (const f of FORMATS) {
   });
 }
 
+test('signal: the milk case label stops after its limit; a manual print does not restart it, a save does', async () => {
+  const t = tenant();
+  const f = byId('zplLabel_MilkCaseDetroit');
+  const design = { ...SEEDS.find(s => s.id === f.id).design, printerDeviceId: PRINTER };
+  design.trigger = { ...design.trigger, stopAfter: 3 };
+  const save = () => runFlow(t.flows[ID.api], { action: 'save', id: f.id, design: { ...design, name: f.name, widthIn: 4, heightIn: 3, dpi: 203 } }, t);
+  assert.equal((await save()).ok, true);
+  let count = 1200;
+  const signal = () => { count += 12; return runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: { ...f.sample.message, value: String(count) } }, t); };
+  for (let i = 0; i < 3; i++) { assert.equal((await signal()).printed, 1); }
+  assert.deepEqual(t.db.renders.map(r => r.payload.auto.n), [1, 2, 3]);
+  assert.match((await signal()).skipped[0].reason, /stopped after 3 labels/);
+  assert.equal((await runFlow(t.flows[ID.print], { designId: f.id, message: f.sample.message }, t)).printed, true);
+  assert.equal((await signal()).printed, 0, 'a manual print is not a new start');
+  assert.equal((await save()).ok, true);
+  assert.equal((await signal()).printed, 1);
+});
+
 test('signal: no printer configured -> recorded, not printed, PLC not acknowledged wrongly', async () => {
   const t = tenant({ printer: false });
   const f = byId('zplLabel_BourbonPalletBardstown');
