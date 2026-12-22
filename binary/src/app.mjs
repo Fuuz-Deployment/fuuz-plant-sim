@@ -38,7 +38,8 @@ import { png } from './icon.mjs';
 import HUB_HTML from './hub.html';
 import FUUZ_LOGO from './fuuz-logo.svg';
 
-export const VERSION = '0.1.0-spike';
+/* the release's version: `build.mjs pack --version x.y.z` writes it into the bundle; any other build is 0.0.0-dev */
+export const VERSION = process.env.FUUZ_SIM_BUILD_VERSION || '0.0.0-dev';
 
 const HELP = `${APP_NAME} (fuuz-sim ${VERSION}): simulated plants for Fuuz, over OPC UA
 

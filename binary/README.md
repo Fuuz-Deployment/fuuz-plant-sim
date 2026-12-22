@@ -609,6 +609,9 @@ node build.mjs                                # pack + exe for this machine -> d
 node test/smoke.mjs                           # starts the exe twice and checks it
 ```
 
+The app reports `0.0.0-dev` unless the pack is given a version: `node build.mjs pack --version 1.0.0-rc.2`. The
+release workflow passes the release's version and stops if an executable reports another one.
+
 macOS executables have to be built on a Mac because of codesign. `node build.mjs pack` runs anywhere.
 Copy the `dist/` pack to the Mac and run `node build.mjs exe --target darwin-arm64` there with Node 22.
 

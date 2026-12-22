@@ -5,6 +5,7 @@
  *   node build.mjs pack                      # bundle the app and pack the runtime (any OS)
  *   node build.mjs exe [--target <os-arch>]  # wrap the pack in a Node executable for one target
  *   node build.mjs                           # pack, then exe for this machine
+ *   ... pack --version 1.0.0-rc.2            # the version the app reports (the release workflow); without it 0.0.0-dev
  *
  * Targets: win-x64, darwin-arm64, darwin-x64, linux-x64, linux-arm64. The executable is the official
  * Node binary of THIS Node version for the target (downloaded once into .cache/) with the app
@@ -23,6 +24,8 @@ const args = process.argv.slice(2);
 const flag = (name, dflt = null) => { const i = args.indexOf('--' + name); return i > -1 ? args[i + 1] : dflt; };
 const OUT = path.resolve(flag('out', path.join(HERE, 'dist')));
 const RUNTIME = path.join(OUT, 'runtime');
+const VERSION = args.includes('--version') ? flag('version') : '0.0.0-dev';
+if (!/^\d+\.\d+\.\d+(-[0-9a-z.]+)?$/.test(VERSION || '')) { throw new Error('--version needs x.y.z or x.y.z-rc.N, got ' + VERSION); }
 const CACHE = path.join(HERE, '.cache');
 const FUSE = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2';
 const log = (...a) => console.log('[build]', ...a);
@@ -102,11 +105,11 @@ async function pack() {
     if (r.status !== 0) { throw new Error('ui build failed'); }
   }
 
-  log('bundle app.cjs');
+  log('bundle app.cjs, version ' + VERSION);
   const common = { bundle: true, platform: 'node', target: 'node22', logLevel: 'warning', legalComments: 'none',
     /* optional providers node-opcua's deps import only when configured; not installed, not used */
     external: ['proper-lockfile'], plugins: [importMetaPlugin], loader: { '.html': 'text', '.svg': 'text', '.yml': 'text' }, nodePaths: [path.join(REPO, 'sim', 'node_modules'), path.join(REPO, 'contracts', 'node_modules')] };
-  await esbuild.build({ ...common, entryPoints: [path.join(HERE, 'src', 'app.mjs')], format: 'cjs', outfile: path.join(RUNTIME, 'app.cjs'), banner: { js: 'var __rtRoot = __dirname;' } });
+  await esbuild.build({ ...common, entryPoints: [path.join(HERE, 'src', 'app.mjs')], format: 'cjs', outfile: path.join(RUNTIME, 'app.cjs'), define: { 'process.env.FUUZ_SIM_BUILD_VERSION': JSON.stringify(VERSION) }, banner: { js: 'var __rtRoot = __dirname;' } });
   log('bundle the backfill worker');
   await esbuild.build({
     ...common, entryPoints: [path.join(REPO, 'sim', 'src', 'backfill-worker.mjs')], format: 'esm', outfile: path.join(RUNTIME, 'sim', 'src', 'backfill-worker.mjs'),

@@ -164,10 +164,10 @@ jobs:
       - name: Build fuuz-sim
         shell: bash
         run: |
-          node binary/build.mjs pack
+          node binary/build.mjs pack --version "${{ needs.plan.outputs.version }}"
           for t in ${{ matrix.targets }}; do node binary/build.mjs exe --target "$t"; done
           ls -l binary/dist/fuuz-sim-*
-      # each executable starts: --version, then `types --json` (unpacks its runtime and reads the plant catalogue).
+      # each executable starts: --version (it must be this release's), then `types --json` (unpacks its runtime and reads the plant catalogue).
       # The runner's own target natively; darwin-x64 under Rosetta 2 on the arm64 Mac; linux-arm64 under QEMU
       # (Ubuntu's qemu-user-static) in an arm64 Debian container. Nothing more is run there: the full
       # binary/test/smoke.mjs runs on Windows and macOS arm64 by hand (binary/README.md).
@@ -178,6 +178,7 @@ jobs:
             t=$1; shift
             export FUUZ_SIM_HOME="$RUNNER_TEMP/kojo-$t"
             v=$("$@" --version) || { echo "::error::fuuz-sim-$t: --version failed"; exit 1; }
+            [ "$v" = "${{ needs.plan.outputs.version }}" ] || { echo "::error::fuuz-sim-$t says it is version '$v', not ${{ needs.plan.outputs.version }}"; exit 1; }
             "$@" types --json > "$RUNNER_TEMP/types-$t.json" || { echo "::error::fuuz-sim-$t: types --json failed"; exit 1; }
             node -e "const d = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).data; if (!d.length) { process.exit(1); } console.log(process.argv[2] + ': fuuz-sim ' + process.argv[3] + ', ' + d.length + ' plant types')" "$RUNNER_TEMP/types-$t.json" "$t" "$v" \
               || { echo "::error::fuuz-sim-$t: types --json listed no plants"; exit 1; }
