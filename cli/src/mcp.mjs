@@ -161,8 +161,8 @@ export const TOOLS = {
   },
   sensor_fault: {
     command: 'sensor-fault', annotations: WRITE,
-    inputSchema: obj({ path: str('One tag path'), machine: str('Every signal of this machine'), fault: str('Fault kind', { enum: SENSOR_FAULTS }), holdSec: num('How long, in SIM seconds (at x600, 600 s is one real second)') }, ['fault']),
-    description: 'Make a sensor misbehave (comms loss, stale, flatline, drift, spike, counter reset) so its OPC UA quality and values show it. Give path or machine.',
+    inputSchema: obj({ path: str('One tag path'), machine: str('Every signal of this machine'), fault: str('Fault kind', { enum: [...SENSOR_FAULTS, 'NONE'] }), holdSec: num('How long, in SIM seconds (at x600, 600 s is one real second)') }, ['fault']),
+    description: 'Make a sensor misbehave (comms loss, stale, flatline, drift, spike, counter reset and others) so its OPC UA quality and values show it; NONE clears it. Give path or machine.',
     ctx: a => ({ opts: { path: a.path, machine: a.machine, fault: a.fault, 'hold-sec': a.holdSec === undefined ? undefined : String(a.holdSec) } })
   },
   list_events: {

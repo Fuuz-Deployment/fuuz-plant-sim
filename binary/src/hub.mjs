@@ -19,6 +19,8 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, compareVersions, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
 import { localHost } from './local.mjs';
+import { trimLog, tailFile, readJson, writeJson } from './files.mjs';
+import { leftover, writeRun } from './leftover.mjs';
 import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, BROKER } from './release.mjs';
 
 const WIN = process.platform === 'win32';
@@ -238,7 +240,20 @@ export class SimManager {
     this.procs = new Map();
     this.preparing = new Map();
     this.bound = new Map();
+    this.starting = new Map();   /* id → the start in progress */
+    this.closing = false;
   }
+
+  /* take back the simulators a Kōjō that crashed left running (leftover.mjs) */
+  adopt() {
+    for (const s of this.sims()) {
+      const rec = this.procs.has(s.id) ? null : leftover(this.runFile(s.id));
+      if (rec) { this.procs.set(s.id, rec); this.log('[hub] ' + s.id + ' was still running (pid ' + rec.child.pid + '): it can be stopped here again'); }
+    }
+  }
+
+  /* the running simulators' logs, kept under LOG_MAX */
+  trimLogs(max) { for (const id of this.procs.keys()) { trimLog(this.logFile(id), max); } }
 
   sims() { return findSims(this.roots, this.suites()).map(s => (s.error ? s : applyPortMap(s, this.portMap(s.id)))); }
 
@@ -316,9 +331,17 @@ export class SimManager {
 
   dataDir(id) { return path.join(this.home, 'sim-data', id); }
   logFile(id) { return path.join(this.dataDir(id), 'sim.log'); }
-  tail(id, n = 2000) { try { const b = fs.readFileSync(this.logFile(id), 'utf8'); return b.slice(-n); } catch { return ''; } }
+  runFile(id) { return path.join(this.dataDir(id), 'run.json'); }
+  tail(id, n = 2000) { return tailFile(this.logFile(id), n); }
 
-  async start(id) {
+  /* one start at a time per simulator: a second call gets the first one's answer */
+  start(id) {
+    if (this.closing) { return Promise.reject(Object.assign(new Error('Fuuz Kōjō is stopping'), { status: 409 })); }
+    if (!this.starting.has(id)) { this.starting.set(id, this.launch(id).finally(() => this.starting.delete(id))); }
+    return this.starting.get(id);
+  }
+
+  async launch(id) {
     const s = this.sims().find(x => x.id === id);
     if (!s) { throw Object.assign(new Error('no simulator ' + id), { status: 404 }); }
     if (s.error) { throw Object.assign(new Error(s.error), { status: 409 }); }
@@ -333,8 +356,10 @@ export class SimManager {
         if (v === 'eacces') { const fix = this.privilegedFix(p, id); throw Object.assign(new Error(s.title + ' cannot listen on port ' + p + ': ' + fix.message), { status: 409, code: 'EACCES', fix }); }
       }
     }
+    if (this.closing) { throw Object.assign(new Error('Fuuz Kōjō is stopping'), { status: 409 }); }
     const data = this.dataDir(id);
     fs.mkdirSync(data, { recursive: true });
+    trimLog(this.logFile(id));
     if (s.suite?.needs.length) {
       /* the first start from a checkout installs its dependencies and builds the UI: minutes, so in the background */
       const rec = { child: null, preparing: true, exit: null, at: Date.now() };
@@ -353,15 +378,17 @@ export class SimManager {
     });
     fs.closeSync(out);
     const rec = { child, exit: null, at: Date.now() };
-    child.on('exit', (code, signal) => { rec.exit = { code, signal, at: new Date().toISOString() }; this.log('[hub] ' + id + ' exited ' + (signal || code)); });
+    child.on('exit', (code, signal) => { rec.exit = { code, signal, at: new Date().toISOString() }; fs.rmSync(this.runFile(id), { force: true }); this.log('[hub] ' + id + ' exited ' + (signal || code)); });
     child.on('error', e => { rec.exit = { code: -1, error: e.message }; });
     this.procs.set(id, rec);
+    if (child.pid) { writeRun(this.runFile(id), child.pid); }
     this.log('[hub] started ' + id + ' (pid ' + child.pid + ') on http://localhost:' + s.ui);
     return { started: true, pid: child.pid };
   }
 
   /* the process and its children */
   async stop(id) {
+    await this.starting.get(id)?.catch(() => {}); /* a start in progress first, so nothing is left behind */
     const rec = this.procs.get(id);
     if (!isAlive(rec)) { return { stopped: false }; }
     /* still preparing: it will not start; npm finishes the suite for the next start */
@@ -371,10 +398,15 @@ export class SimManager {
     if (WIN) { spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } else { try { process.kill(-pid, 'SIGTERM'); } catch { /* gone */ } }
     for (let i = 0; i < 50 && isAlive(rec); i++) { await new Promise(r => setTimeout(r, 100)); }
     if (isAlive(rec) && !WIN) { try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ } }
+    if (rec.leftover) { fs.rmSync(this.runFile(id), { force: true }); }
     return { stopped: true };
   }
 
-  async stopAll() { await Promise.all([...this.procs.keys()].map(id => this.stop(id))); }
+  /* for quitting: no start after this */
+  async stopAll() {
+    this.closing = true;
+    await Promise.all([...new Set([...this.starting.keys(), ...this.procs.keys()])].map(id => this.stop(id)));
+  }
 }
 
 /*
@@ -390,10 +422,10 @@ const httpsUrl = (u, what) => {
   if (v && !/^https:\/\/[^\s/]+/.test(v)) { throw bad(what + ' must start with https://'); }
   return v || null;
 };
-export function hubSettings(home) {
+export function hubSettings(home, { log } = {}) {
   const f = path.join(home, 'hub.json');
-  const read = () => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
-  const write = v => { fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2)); return v; };
+  const read = () => readJson(f, log);
+  const write = v => writeJson(f, v);
   const migrate = v => {
     if (!('tenantHost' in v) && !('apiUrl' in v) && !('fuuzUrl' in v)) { return v; }
     const next = { ...v };

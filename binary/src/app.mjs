@@ -22,9 +22,10 @@ import { createApi } from '../../sim/src/api.mjs';
 import { run as runCli, COMMANDS, helpText as cliHelp } from '../../cli/src/cli.mjs';
 import { serveMcp, INSTRUCTIONS, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VERSIONS, MODERN_VERSIONS, SKILLS_EXTENSION } from '../../cli/src/mcp.mjs';
 import { SimManager, hubSettings, hubApi } from './hub.mjs';
-import { releaseInstaller } from './release.mjs';
+import { releaseInstaller, recoverInstalls } from './release.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
 import { listenLocal } from './local.mjs';
+import { trimLog } from './files.mjs';
 import { cloudManager } from './cloud.mjs';
 import CLOUD_PAGE_HTML from './cloud-page.html';
 import { cloudSteps } from './cloud-guide.mjs';
@@ -34,7 +35,7 @@ import { scenarioStore, ScenarioRunner, scenarioApi } from './scenarios.mjs';
 import { GATEWAY, COMMANDS as GATEWAY_COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from './setup.mjs';
 import GATEWAY_COMPOSE from '../../sims/gateway/install/docker-compose.yml';
 import { APP_NAME, APP_SHORT, APP_MEANING, TAGLINE } from './brand.mjs';
-import { installShortcuts, uninstallShortcuts, shortcutsOnStart, shortcutDirs } from './shortcuts.mjs';
+import { installShortcuts, uninstallShortcuts, shortcutsOnStart } from './shortcuts.mjs';
 import { png } from './icon.mjs';
 import HUB_HTML from './hub.html';
 import FUUZ_LOGO from './fuuz-logo.svg';
@@ -176,7 +177,8 @@ const listen = (srv, port, what) => listenLocal(srv, port).catch(e => {
 
 export function openBrowser(url) {
   const cmd = process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  try { spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore' }).unref(); } catch { /* no browser: the URL is printed */ }
+  /* no browser, or no xdg-open (a server): the URL is printed */
+  try { spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* as above */ }
 }
 
 /* how to start this fuuz-sim again (shortcuts, `open`): the executable, or node + app.cjs while developing */
@@ -196,10 +198,12 @@ async function runScript(argv) {
   await import(pathToFileURL(file).href);
 }
 
+/* is a fuuz-sim dashboard on this port? true, false, or 'starting' */
 async function hubUp(port) {
   try {
     const r = await fetch('http://localhost:' + port + '/api/hub/info', { signal: AbortSignal.timeout(1500) });
-    return r.ok && (await r.json()).app === 'fuuz-sim';
+    const j = await r.json();
+    return j.app === 'fuuz-sim' && (r.ok || (j.starting ? 'starting' : false));
   } catch { return false; }
 }
 
@@ -209,7 +213,7 @@ async function openDashboard({ home, launch, argv }) {
   const port = Number(o.port || 4880);
   /* --page sims/coil-line/fuuz: open that page (the home page's routes, #/<page>) */
   const url = 'http://localhost:' + port + (o.page ? '/#/' + o.page.replace(/^[#/]+/, '') : '');
-  if (await hubUp(port)) { openBrowser(url); console.log('fuuz-sim is running: opened ' + url); return 0; }
+  if (await hubUp(port) === true) { openBrowser(url); console.log('fuuz-sim is running: opened ' + url); return 0; }
   const args = [...launch.args, 'serve', ...(o.port ? ['--port', String(port)] : []), ...(o.page ? ['--page', o.page] : [])];
   const logFile = path.join(home, 'fuuz-sim.log');
   let child;
@@ -222,10 +226,11 @@ async function openDashboard({ home, launch, argv }) {
     child = spawn(launch.command, args, { detached: true, stdio: ['ignore', out, out], cwd: home });
     fs.closeSync(out);
   }
+  child.on('error', () => {});
   child.unref();
   console.log('starting fuuz-sim' + (process.platform === 'win32' ? '' : ' (log: ' + logFile + ')'));
   for (let i = 0; i < 120; i++) {
-    if (await hubUp(port)) { console.log('fuuz-sim is up: ' + url); return 0; }
+    if (await hubUp(port) === true) { console.log('fuuz-sim is up: ' + url); return 0; }
     await new Promise(r => setTimeout(r, 500));
   }
   console.error('fuuz-sim did not answer on ' + url + ' in 60 s' + (process.platform === 'win32' ? ': see its window' : ':\n' + (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8').slice(-2000) : '')));
@@ -290,6 +295,25 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   const log = (...a) => { const line = new Date().toISOString() + ' ' + a.join(' '); console.log(line); ring.push(line); if (ring.length > 500) { ring.shift(); } };
   const ports = { console: Number(o.port || 4880), api: Number(o['api-port'] || 4851), opcua: Number(o['opcua-port'] || 4850) };
 
+  /* the dashboard's port first: when a Fuuz Kōjō already has it, show that one instead of starting half of a second */
+  let ui = null;
+  const front = http.createServer((q, r) => {
+    if (ui) { ui.emit('request', q, r); return; }
+    r.writeHead(503, { 'content-type': 'application/json', 'retry-after': '1' }); r.end(JSON.stringify({ app: 'fuuz-sim', starting: true, error: APP_NAME + ' is starting' }));
+  });
+  const uiFront = await listen(front, ports.console, 'console').catch(async e => {
+    let up = await hubUp(ports.console);
+    for (let i = 0; i < 60 && up === 'starting'; i++) { await new Promise(r => setTimeout(r, 500)); up = await hubUp(ports.console); }
+    if (up !== true || o['no-open']) { throw e; }
+    return null;
+  });
+  if (!uiFront) {
+    const url = 'http://localhost:' + ports.console;
+    console.log(APP_NAME + ' is already running: ' + url);
+    openBrowser(url + (o.page ? '/#/' + o.page.replace(/^[#/]+/, '') : ''));
+    return 0;
+  }
+
   /* the plant engine: OPC UA, the sim, the control API. When it cannot start (a port in use), the
      dashboard still comes up and says why, so the shortcut always lands somewhere useful. */
   let opcua = null, sim = null, api = null, apiFront = null, engineError = null;
@@ -326,7 +350,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   const scenarioRunner = new ScenarioRunner({ store: scenarioStore({ home }), manager, engine: { base: 'http://127.0.0.1:' + ports.api, up: () => !!sim }, log });
   let stop = () => {};
   let iconPng = null;
-  const settings = hubSettings(home);
+  const settings = hubSettings(home, { log });
   /* the cloud tunnel: its own listener on 127.0.0.1, only while a simulator is exposed (cloud.mjs) */
   const cloud = cloudManager({ home, sims: () => manager.sims(), log, runtime, port: o['cloud-port'] ? Number(o['cloud-port']) : null });
   const hub = {
@@ -345,8 +369,38 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
         : { running: false, error: engineError, ports })
     })
   };
-  const ui = consoleServer({ uiDir: path.join(runtimeDir, 'ui'), api, hub });
-  const uiFront = await listen(ui, ports.console, 'console');
+  /* from here on a stop signal ends everything in order */
+  let ended;
+  const end = new Promise(r => { ended = r; });
+  let stopping = false;
+  stop = async sig => {
+    if (stopping) { return; }
+    stopping = true;
+    log('[fuuz-sim] ' + sig + ': saving and stopping');
+    clearInterval(trimmer);
+    try { await scenarioRunner.stopAll(); } catch (e) { log('[fuuz-sim] ' + e.message); }
+    try { await cloud.shutdown(); } catch (e) { log('[fuuz-sim] ' + e.message); }
+    try { await manager.stopAll(); } catch (e) { log('[fuuz-sim] ' + e.message); }
+    try { await sim?.shutdown(); } catch (e) { log('[fuuz-sim] ' + e.message); }
+    uiFront.close(); apiFront?.close();
+    try { await opcua?.stop(); } catch { /* exiting */ }
+    ended(0);
+    setTimeout(() => process.exit(0), 500).unref();
+  };
+  process.on('SIGINT', () => stop('SIGINT'));
+  process.on('SIGTERM', () => stop('SIGTERM'));
+  /* Windows: the console window closed */
+  process.on('SIGHUP', () => stop('SIGHUP'));
+  process.on('uncaughtException', e => log('[fuuz-sim] uncaught: ' + (e.stack || e.message)));
+  process.on('unhandledRejection', e => log('[fuuz-sim] unhandled rejection: ' + (e?.stack || e)));
+  /* logs stay small while everything runs for days */
+  const trimmer = setInterval(() => { manager.trimLogs(); trimLog(path.join(home, 'fuuz-sim.log')); trimLog(cloud.logFile); }, 60000);
+  trimmer.unref();
+
+  /* what a crash left: a half-done install, simulators still running */
+  await recoverInstalls({ home, log });
+  try { manager.adopt(); } catch (e) { log('[fuuz-sim] could not check for simulators still running: ' + e.message); }
+  ui = consoleServer({ uiDir: path.join(runtimeDir, 'ui'), api, hub });
   /* simulators kept exposed (Keep after quit) start again, so their Fuuz connections keep working */
   for (const id of await cloud.init()) {
     manager.start(id).then(r => { if (r?.started !== false) { log('[cloud] started ' + id + ': it is kept exposed to Fuuz cloud'); } }).catch(e => log('[cloud] could not start ' + id + ' (kept exposed): ' + e.message));
@@ -354,7 +408,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
 
   if (exe && !o['no-shortcuts'] && !process.env.FUUZ_SIM_NO_SHORTCUTS) {
     try {
-      const r = shortcutsOnStart({ home, launch, dirs: shortcutDirs() });
+      const r = shortcutsOnStart({ home, launch });
       if (r) { log('[fuuz-sim] made the ' + APP_NAME + ' shortcuts: ' + r.paths.filter(p => !/[\\/]icons$/.test(p)).join(', ') + ' (fuuz-sim uninstall-shortcuts removes them)'); }
     } catch (e) { log('[fuuz-sim] could not make the shortcuts: ' + e.message); }
   }
@@ -365,28 +419,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     '\n  plant        ' + (h.plant ? h.plant.type + ' ' + h.plant.size : 'none yet: pick one in the console') + '\n  your plants  ' + plantsDir + '\n  data         ' + home + '\n  AI assistant fuuz-sim mcp-config\n\n  Ctrl+C stops it.\n');
   if (!o['no-open']) { openBrowser(consoleUrl + (o.page ? '/#/' + o.page.replace(/^[#/]+/, '') : '')); }
 
-  return new Promise(resolve => {
-    let stopping = false;
-    stop = async sig => {
-      if (stopping) { return; }
-      stopping = true;
-      log('[fuuz-sim] ' + sig + ': saving and stopping');
-      try { await scenarioRunner.stopAll(); } catch (e) { log('[fuuz-sim] ' + e.message); }
-      try { await cloud.shutdown(); } catch (e) { log('[fuuz-sim] ' + e.message); }
-      try { await manager.stopAll(); } catch (e) { log('[fuuz-sim] ' + e.message); }
-      try { await sim?.shutdown(); } catch (e) { log('[fuuz-sim] ' + e.message); }
-      uiFront.close(); apiFront?.close();
-      try { await opcua?.stop(); } catch { /* exiting */ }
-      resolve(0);
-      setTimeout(() => process.exit(0), 500).unref();
-    };
-    process.on('SIGINT', () => stop('SIGINT'));
-    process.on('SIGTERM', () => stop('SIGTERM'));
-    /* Windows: the console window closed */
-    process.on('SIGHUP', () => stop('SIGHUP'));
-    process.on('uncaughtException', e => log('[fuuz-sim] uncaught: ' + (e.stack || e.message)));
-    process.on('unhandledRejection', e => log('[fuuz-sim] unhandled rejection: ' + (e?.stack || e)));
-  });
+  return end;
 }
 
 /* `node dist/runtime/app.cjs` while developing: the runtime folder is this file's folder */

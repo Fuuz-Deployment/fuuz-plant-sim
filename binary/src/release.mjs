@@ -21,11 +21,33 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { compareVersions } from './fuuz.mjs';
+import { pidAlive } from './leftover.mjs';
 
 export const DEFAULT_RELEASE_REPO = 'Fuuz-Deployment/factory-simulation-suite';
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
 /* folders an install or update leaves for a moment: never a simulator */
-export const isWorkFolder = name => /\.(tmp|old)-\d+$/.test(name);
+export const isWorkFolder = name => WORK.test(name);
+const WORK = /^(.+)\.(tmp|old)-(\d+)(-\d+)?$/;
+
+/*
+ * At start: what an install that was cut off (a crash, power) left in <home>/sims. The old copy goes back when the new
+ * one never arrived; everything else is deleted. Folders of a Kōjō that still runs are left alone.
+ */
+export async function recoverInstalls({ home, log = () => {} }) {
+  const dir = path.join(home, 'sims');
+  let names;
+  try { names = fs.readdirSync(dir); } catch { return; }
+  const work = names.map(n => WORK.exec(n)).filter(m => m && !(+m[3] !== process.pid && pidAlive(+m[3])));
+  const spare = [];
+  for (const m of work.sort((a, b) => (a[4] || '').length - (b[4] || '').length)) {
+    const from = path.join(dir, m[0]), to = path.join(dir, m[1]);
+    if (m[2] === 'old' && !fs.existsSync(to) && fs.existsSync(path.join(from, 'install', 'sim.json'))) {
+      try { fs.renameSync(from, to); log('[release] an update of ' + m[1] + ' was cut off: its old version is back'); continue; } catch (e) { log('[release] could not put ' + m[1] + ' back: ' + e.message); continue; }
+    }
+    spare.push(from);
+  }
+  for (const d of spare) { await rmrf(d).catch(e => log('[release] could not delete ' + d + ': ' + e.message)); }
+}
 
 /* where the listing is: { kind: 'github' | 'url' | 'file', listing, label } */
 export function releaseSource(src) {
@@ -203,8 +225,8 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
     return buf;
   }
 
-  /* unpack, check, then swap in; the old copies (same id in <home>/sims) go aside and are deleted */
-  async function put(entry, buf, job) {
+  /* unpack and check, next to the installed copy: { tmp, unpacked } */
+  async function unpack(entry, buf, job) {
     job.stage = 'unpacking';
     fs.mkdirSync(simsDir, { recursive: true });
     const tmp = path.join(simsDir, entry.id + '.tmp-' + process.pid);
@@ -216,19 +238,25 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
       const unpacked = path.join(tmp, tops[0]);
       const sim = JSON.parse(fs.readFileSync(path.join(unpacked, 'install', 'sim.json'), 'utf8'));
       if (sim.id !== entry.id) { throw new Error(entry.archive + ' holds ' + sim.id + ', not ' + entry.id); }
-      job.stage = 'installing';
-      const dest = path.join(simsDir, entry.id);
-      const old = manager.sims().filter(s => s.id === entry.id && isMine(s.dir)).map(s => s.dir);
-      if (fs.existsSync(dest) && !old.includes(dest)) { old.push(dest); }
-      const aside = [];
-      for (const [i, d] of old.entries()) { const a = path.join(simsDir, entry.id + '.old-' + process.pid + (i ? '-' + i : '')); await retry(() => fs.renameSync(d, a)); aside.push(a); }
-      try { await retry(() => fs.renameSync(unpacked, dest)); } catch (e) {
-        if (old[0]) { try { fs.renameSync(aside[0], old[0]); } catch { /* left aside */ } }
-        throw e;
-      }
-      for (const a of aside) { await rmrf(a).catch(e => log('[release] could not delete ' + a + ': ' + e.message)); }
-      return { dir: dest, replaced: old };
-    } finally { await rmrf(tmp).catch(() => {}); }
+      return { tmp, unpacked };
+    } catch (e) { await rmrf(tmp).catch(() => {}); throw e; }
+  }
+
+  /* swap it in; the old copies (same id in <home>/sims) go aside and are deleted, or come back when it fails */
+  async function swap(entry, unpacked) {
+    const dest = path.join(simsDir, entry.id);
+    const old = manager.sims().filter(s => s.id === entry.id && isMine(s.dir)).map(s => s.dir);
+    if (fs.existsSync(dest) && !old.includes(dest)) { old.push(dest); }
+    const aside = [];
+    try {
+      for (const [i, d] of old.entries()) { const a = path.join(simsDir, entry.id + '.old-' + process.pid + (i ? '-' + i : '')); await retry(() => fs.renameSync(d, a)); aside.push([a, d]); }
+      await retry(() => fs.renameSync(unpacked, dest));
+    } catch (e) {
+      for (const [a, d] of aside) { await retry(() => fs.renameSync(a, d)).catch(x => log('[release] could not put ' + d + ' back: ' + x.message)); }
+      throw e;
+    }
+    for (const [a] of aside) { await rmrf(a).catch(e => log('[release] could not delete ' + a + ': ' + e.message)); }
+    return { dir: dest, replaced: old };
   }
 
   function install(id) {
@@ -243,20 +271,26 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
       if (s?.from === 'suite') { throw bad(id + ' runs from the suite checkout (' + s.dir + '): the release is not used while the checkout has it', 409); }
       if (s && !isMine(s.dir)) { throw bad(id + ' is installed in ' + s.dir + ', a folder fuuz-sim does not manage', 409); }
       Object.assign(job, { action: s ? 'update' : 'install', version: entry.version, from: s ? installedRelease(s.dir)?.version || null : null, size: entry.size, stage: 'downloading' });
-      if (s && running(id)) { job.restart = true; }
       const buf = await download(l.source, entry, job);
-      if (s) {
-        const rec = manager.procs.get(id);
-        if (!rec || rec.exit) {
+      const work = await unpack(entry, buf, job);
+      let done, restartError = null;
+      try {
+        if (s) {
           /* listening, but not ours: someone else runs it from this folder */
-          if (await manager.uiUp(s)) { throw bad(id + ' is running, started outside fuuz-sim: stop it, then update', 409); }
+          if (!running(id) && await manager.uiUp(s)) { throw bad(id + ' is running, started outside fuuz-sim: stop it, then update', 409); }
+          job.restart = running(id);
+          job.stage = 'stopping'; await manager.stop(id);
         }
-        job.stage = 'stopping'; await manager.stop(id);
+        job.stage = 'installing';
+        done = await swap(entry, work.unpacked);
+      } finally {
+        await rmrf(work.tmp).catch(() => {});
+        /* it ran before: it runs again, the new version or, when the swap failed, the old one */
+        if (job.restart) { await manager.start(id).catch(e => { restartError = e.message; log('[release] ' + id + ' did not start again: ' + e.message); }); }
       }
-      const done = await put(entry, buf, job);
+      if (restartError) { job.error = 'installed, but did not start again: ' + restartError; }
       Object.assign(job, { stage: 'done', active: false, dir: done.dir, replaced: done.replaced, finished: new Date().toISOString() });
       log('[release] ' + job.action + ' ' + id + ' ' + entry.version + ' -> ' + done.dir);
-      if (job.restart) { await manager.start(id).catch(e => { job.error = 'installed, but did not start again: ' + e.message; }); }
     })().catch(e => { Object.assign(job, { stage: 'failed', active: false, error: e.message, status: e.status || 500 }); log('[release] ' + id + ': ' + e.message); });
     job.done = run;
     jobs.set(id, job);

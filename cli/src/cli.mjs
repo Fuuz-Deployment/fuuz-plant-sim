@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import * as author from './author.mjs';
+import { SENSOR_FAULTS } from './author.mjs';
 import * as live from './live.mjs';
 
 import { EXIT, CliError, usageError } from './errors.mjs';
@@ -57,7 +58,7 @@ export const COMMANDS = {
   machine: { group: 'live', run: live.machine, help: 'machine <code>             one machine: state, signals with quality, recent events' },
   inject: { group: 'live', run: live.inject, help: 'inject <machine> <failureMode> [--start-p 0..1] [--pf-hours h] [--hold]   start a failure mode episode' },
   clear: { group: 'live', run: live.clear, help: 'clear <machine> [failureMode]   clear failure modes on a machine' },
-  'sensor-fault': { group: 'live', run: live.sensorFault, help: 'sensor-fault (--path p | --machine m) --fault COMMS|STALE|FLATLINE|DRIFT|SPIKE|COUNTER_RESET [--hold-sec n]   hold is in SIM seconds (at x600, 600 s is one real second)' },
+  'sensor-fault': { group: 'live', run: live.sensorFault, help: 'sensor-fault (--path p | --machine m) --fault ' + SENSOR_FAULTS.join('|') + '|NONE [--hold-sec n]   hold is in SIM seconds (at x600, 600 s is one real second)' },
   events: { group: 'live', run: live.events, help: 'events [--machine m] [--since-seq n] [--limit n]' },
   tags: { group: 'live', run: live.tags, help: 'tags [--subscription A|B|none] [--format csv]   the active plant\'s tag list' }
 };

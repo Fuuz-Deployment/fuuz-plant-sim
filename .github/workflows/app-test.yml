@@ -1,0 +1,54 @@
+name: app tests
+
+# the fuuz-sim app (binary/), the plant engine (sim/), the plant-sim command line (cli/) and the contracts they share
+on:
+  pull_request:
+    paths: ['binary/**', 'sim/**', 'cli/**', 'contracts/**', 'ui/**', 'sims/install/**', '.github/workflows/app-test.yml', '.gitattributes']
+  push:
+    branches: [main]
+    paths: ['binary/**', 'sim/**', 'cli/**', 'contracts/**', 'ui/**', 'sims/install/**', '.github/workflows/app-test.yml', '.gitattributes']
+  workflow_dispatch:
+  workflow_call:        # the release workflow runs these too
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: app tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            binary/package-lock.json
+            sim/package-lock.json
+            contracts/package-lock.json
+      - run: for d in binary sim contracts; do (cd "$d" && npm ci --no-audit --no-fund); done
+      - name: The app
+        run: npm test --prefix binary
+      - name: The plant engine
+        if: always()
+        run: npm test --prefix sim
+      - name: The command line
+        if: always()
+        run: npm test --prefix cli
+      - name: The contracts
+        if: always()
+        run: npm test --prefix contracts

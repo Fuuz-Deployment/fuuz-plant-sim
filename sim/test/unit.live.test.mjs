@@ -58,3 +58,17 @@ test('selection, tunables and modes persist; a clean restart continues the seqs,
   await c.startup();
   assert.ok(c.engine.machines[0].factsSeq >= st2.seqs.RF01.facts + 100, 'unclean restart skips a margin: a visible gap, never a reused id');
 });
+
+test('apply: a value that is not a number is refused before anything changes', async () => {
+  fs.rmSync(stateFile, { force: true });
+  const s = mk();
+  await s.startup();
+  await s.apply({ type: 'example', size: 'S', faultRate: 2 });
+  for (const bad of [{ faultRate: 'x' }, { noise: 'NaN' }, { timeFactor: 'fast' }, { timeFactor: 5, noise: '' }, { timeFactor: 5, modes: { NOPE: 'autonomous' } }]) {
+    await assert.rejects(s.apply({ type: 'example', size: 'S', ...bad }), e => e.status === 400, JSON.stringify(bad));
+  }
+  assert.deepEqual([s.tun.faultRate, s.tun.noise, s.tun.timeFactor], [2, 1, 1]);
+  await s.apply({ type: 'example', size: 'S', timeFactor: '5', faultRate: null });
+  assert.deepEqual([s.tun.faultRate, s.tun.timeFactor], [2, 5]);
+  await s.shutdown();
+});

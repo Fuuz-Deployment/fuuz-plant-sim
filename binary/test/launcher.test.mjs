@@ -58,6 +58,15 @@ test('a version that was killed does not stay forever', async t => {
   assert.deepEqual(folders(h), [B]);
 });
 
+test('marks of killed processes do not pile up', async t => {
+  const h = home(t), marks = () => fs.readdirSync(path.join(h, 'runtime', 'in-use', A));
+  for (let i = 0; i < 3; i++) { await (await run(h, A)).kill(); }
+  assert.equal(marks().length, 1, 'only the last one');
+  const a = await run(h, A);
+  assert.deepEqual(marks(), [String(a.pid)]);
+  await a.stop();
+});
+
 test('a folder without marks (an older build) and unknown names are kept; an interrupted unpack is not', async t => {
   const h = home(t);
   const gone = await run(h, C); await gone.stop();

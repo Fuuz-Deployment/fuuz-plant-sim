@@ -118,15 +118,20 @@ export class LiveSim {
     const size = body.size || 'M';
     const seed = body.seed ?? Math.floor(Math.random() * 1e9);
     const loaded = loadPlant(this.root, String(body.type), size);
-    if (body.timeFactor !== undefined) { this.tun.timeFactor = clamp(Number(body.timeFactor) || 1, 0.1, 600); }
-    if (body.faultRate !== undefined) { this.tun.faultRate = clamp(Number(body.faultRate), 0, 5); }
-    if (body.noise !== undefined) { this.tun.noise = clamp(Number(body.noise), 0, 5); }
+    /* everything is checked before anything changes */
+    const tun = {};
+    for (const [k, min, max] of [['timeFactor', 0.1, 600], ['faultRate', 0, 5], ['noise', 0, 5]]) {
+      if (body[k] === undefined || body[k] === null) { continue; }
+      if (body[k] === '' || !Number.isFinite(Number(body[k]))) { throw httpError(400, k + ' must be a number from ' + min + ' to ' + max); }
+      tun[k] = clamp(Number(body[k]), min, max);
+    }
     const modes = {};
     for (const [code, mode] of Object.entries(body.modes || {})) {
       if (!loaded.plant.machines.some(m => m.code === code)) { throw httpError(400, 'modes: unknown machine ' + code); }
       if (mode !== 'autonomous' && mode !== 'mesDriven') { throw httpError(400, 'modes.' + code + ': must be autonomous or mesDriven'); }
       modes[code] = mode;
     }
+    Object.assign(this.tun, tun);
     const startMs = resumeAt ?? Date.now();
     /* seqs: time-based for a fresh apply; persisted (+ margin after a crash) when resuming (machine.mjs) */
     const engine = new Engine(loaded.plant, {

@@ -31,7 +31,8 @@
 #
 # What a release must pass before anything is published:
 #   - the commit is on main (a tag or a manual run from another branch stops in `plan`)
-#   - the `sims tests` workflow passes on that commit
+#   - the `sims tests` and `app tests` workflows pass on that commit
+#   - the simulators and all five apps are built and start; only then is the gateway image pushed
 #   - the version is x.y.z, or x.y.z-rc.N for a pre-release: testers on "latest" do not get a pre-release, and it does
 #     not move the images' :latest and :x.y tags
 #   - the version is not published yet, unless the run sets `replace` (a manual run only): a published version's files
@@ -59,6 +60,10 @@ concurrency:
   group: sims-installer-release
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash      # with pipefail: a failure inside a pipe fails the step
+
 env:
   RELEASE_REPO: ${{ vars.SIMS_RELEASE_REPO || 'Fuuz-Deployment/factory-simulation-suite' }}
   IMAGE_OWNER: ${{ vars.SIMS_IMAGE_OWNER || 'fuuz-deployment' }}
@@ -72,6 +77,7 @@ jobs:
       images: ${{ steps.sims.outputs.images }}
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      latest: ${{ steps.latest.outputs.latest }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -99,6 +105,19 @@ jobs:
             200) if [ "$REPLACE" = true ]; then echo "::warning::v$V is already published and will be replaced (replace was set)"; else echo "::error::v$V is already published in $RELEASE_REPO. Pick the next version, or run by hand with 'replace' to overwrite it."; exit 1; fi ;;
             *) echo "::error::could not check $RELEASE_REPO for v$V (HTTP $code)"; exit 1 ;;
           esac
+      # a fix for an older line (1.0.4 after 1.1.0) is published without moving "latest" or the front page back
+      - name: Is it the highest full release?
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          top="$(gh api --paginate "repos/$RELEASE_REPO/releases" --jq '.[] | select(.prerelease == false and .draft == false) | .tag_name' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sed 's/^v//' | sort -V | tail -n 1)"
+          latest=false
+          if [ "$PRERELEASE" != true ] && [ "$(printf '%s\n' "$V" "${top:-0.0.0}" | sort -V | tail -n 1)" = "$V" ]; then latest=true; fi
+          echo "highest full release so far: ${top:-none}; $V becomes latest: $latest"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
       - id: sims
         run: echo "images=$(node sims/install/build.mjs --images)" >> "$GITHUB_OUTPUT"
 
@@ -107,9 +126,13 @@ jobs:
     needs: plan
     uses: ./.github/workflows/sims-test.yml
 
+  app-tests:
+    needs: plan
+    uses: ./.github/workflows/app-test.yml
+
   # every simulator from sims/apps, as the fuuz-sim app installs it
   sims:
-    needs: [plan, tests]
+    needs: [plan, tests, app-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -139,7 +162,7 @@ jobs:
   # macOS executables must be built on a Mac (codesign); the other targets of a runner's OS are made from the same
   # pack with the official Node binary of the same version (binary/build.mjs downloads and checks it).
   app:
-    needs: [plan, tests]
+    needs: [plan, tests, app-tests]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -208,8 +231,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # public as soon as it is pushed, so only after the simulators and every app are built and checked
   image:
-    needs: [plan, tests]
+    needs: [plan, tests, app-tests, sims, app]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -235,12 +259,13 @@ jobs:
         env:
           V: ${{ needs.plan.outputs.version }}
           PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+          LATEST: ${{ needs.plan.outputs.latest }}
           NAME: ${{ matrix.name }}
         run: |
           img="ghcr.io/${IMAGE_OWNER,,}/plant-sim-$NAME"
           # a pre-release gets its own tag only: :latest and :x.y stay on the last full release
           if [ "$PRERELEASE" = true ]; then { echo "tags<<EOF"; echo "$img:$V"; echo "EOF"; } >> "$GITHUB_OUTPUT"
-          else { echo "tags<<EOF"; echo "$img:$V"; echo "$img:${V%.*}"; echo "$img:latest"; echo "EOF"; } >> "$GITHUB_OUTPUT"; fi
+          else { echo "tags<<EOF"; echo "$img:$V"; echo "$img:${V%.*}"; if [ "$LATEST" = true ]; then echo "$img:latest"; fi; echo "EOF"; } >> "$GITHUB_OUTPUT"; fi
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: sims
@@ -306,7 +331,7 @@ jobs:
       # and "Reload from repo" read it (validate: curl -X POST --data-binary @listing.json
       # https://marketplace.fuuz.com/api/template/validate)
       - name: Update the public repo's README, marketplace manifest and listing
-        if: needs.plan.outputs.prerelease != 'true'      # the front page describes the last full release
+        if: needs.plan.outputs.latest == 'true'      # the front page describes the last full release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
         run: |
@@ -341,9 +366,10 @@ jobs:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
           V: ${{ needs.plan.outputs.version }}
           PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+          LATEST: ${{ needs.plan.outputs.latest }}
         run: |
           tag="v$V"
-          flags=(); [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          flags=(); if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=("--latest=$LATEST"); fi
           notes="Fuuz Kōjō (the fuuz-sim app, fuuz-sim-<os>-<arch>), every simulator it installs (sim-<id>-<version>.tar.gz, listed in sims.json), and the shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml) in Docker. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
           if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
@@ -356,7 +382,7 @@ jobs:
       # Fuuz-Deployment/factory-sim-<slug>, which this step never writes to. A repo that doesn't exist yet is skipped
       # with a warning (create it, then re-run).
       - name: Publish each package's marketplace repo
-        if: needs.plan.outputs.prerelease != 'true'
+        if: needs.plan.outputs.latest == 'true'
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
         run: |

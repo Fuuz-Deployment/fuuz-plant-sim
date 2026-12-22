@@ -73,7 +73,8 @@ What the pages hold:
   Claude Desktop (the `mcpServers` JSON and where its config file is on this OS) and any other stdio
   client (command and arguments), the same as `fuuz-sim mcp-config`; and what the server serves: its
   instructions, its skills (with resources and digests) and its tools.
-- **Logs**: the last 500 lines of fuuz-sim's own log, and each simulator's `sim.log`.
+- **Logs**: the last 500 lines of fuuz-sim's own log, and each simulator's `sim.log`. A log file over 5 MB is moved
+  to `<name>.1` (one copy is kept) and starts again.
 - **Quit** (top bar), which also stops every simulator it started.
 
 **The look** is the Fuuz platform's: the fuuz-design `--fp-*` tokens as the shared UI kit carries them

@@ -110,7 +110,7 @@ export async function clear(ctx) {
 
 export async function sensorFault(ctx) {
   const { path: tagPath, machine: machineCode, fault } = ctx.opts;
-  if (!fault || !SENSOR_FAULTS.includes(fault)) { throw usageError('--fault must be one of ' + SENSOR_FAULTS.join(', ')); }
+  if (!fault || !(fault === 'NONE' || SENSOR_FAULTS.includes(fault))) { throw usageError('--fault must be one of ' + SENSOR_FAULTS.join(', ') + ', or NONE to clear it'); }
   if (!tagPath === !machineCode) { throw usageError('give exactly one of --path <tag path> or --machine <code>'); }
   const body = { fault, ...(tagPath ? { path: tagPath } : { machine: machineCode }) };
   if (ctx.opts['hold-sec'] !== undefined) { body.holdSec = num(ctx.opts['hold-sec'], '--hold-sec', 1); }
