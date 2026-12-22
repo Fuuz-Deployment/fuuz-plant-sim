@@ -22,7 +22,7 @@
  */
 import * as opcua from 'node-opcua';
 import { NAMESPACE_URI } from '../../contracts/lib/resolve.mjs';
-import { Q } from './util.mjs';
+import { Q, OPCUA_LIMITS } from './util.mjs';
 
 const { OPCUAServer, Variant, DataType, DataValue, StatusCodes, makeEUInformation, SecurityPolicy, MessageSecurityMode, Range, VariantArrayType } = opcua;
 
@@ -38,15 +38,10 @@ const ANALOG_CLASSES = new Set(['PROCESS', 'SETPOINT', 'COUNTER']);
  * Server limits, sized for the Fuuz gateway's one-session-per-DeviceSubscription behaviour (see start()). The rule,
  * checked by test/unit.opcuaLimits.test.mjs: maxSessions and maxConnectionsPerEndpoint must exceed the number of
  * subscribable data points of the largest plant (all types, all sizes) plus SESSION_HEADROOM (collector, console,
- * a second gateway, test clients). Matches the PC fix of 2026-10-07 (coordinator).
+ * a second gateway, test clients).
  */
 export const SESSION_HEADROOM = 50;
-export const OPCUA_LIMITS = Object.freeze({
-  maxSessions: 2000,
-  maxConnectionsPerEndpoint: 1000,
-  maxSubscriptionsPerSession: 1000,
-  maxSubscriptions: 20000
-});
+export { OPCUA_LIMITS };
 const STOP_TIMEOUT_MS = 3000;
 
 /*

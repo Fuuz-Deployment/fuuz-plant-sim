@@ -3,7 +3,7 @@
  *
  * An archive is a gzipped POSIX tar (ustar, pax headers for long or non-ASCII paths) of one folder <id>/: regular
  * files and directories only (no links), sorted, every entry with the same mtime, mode 0644 / 0755. `tar -xzf` reads it
- * on Windows 10+ (tar.exe), macOS and Linux; extractTarGz below does the same in Node (the fuuz-sim app can copy it).
+ * on Windows 10+ (tar.exe), macOS and Linux; extractTarGz below does the same in Node (Kōjō installs with it).
  *
  *   tarGz(dir, prefix, { mtime })   Buffer: every file under dir, as <prefix>/<relative path>
  *   extractTarGz(buf, dest)         unpacks into dest (refuses absolute paths and ..), returns the paths written

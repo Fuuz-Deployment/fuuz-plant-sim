@@ -216,9 +216,6 @@ export class Engine {
   _buildLines(profile) { return buildLines(this, profile); }
   _couplingBefore() { couplingBefore(this.lines, this.stepIdx); }
   _buffersAfter(dt) { buffersAfter(this.lines, dt); }
-  lineView() {
-    return this.lines.map(l => ({ key: l.key, sequence: l.seq.map(m => m.code), buffers: l.bufs.map((b, k) => (b ? { after: l.seq[k].code, capacity: b.capacity, unit: b.unit, basis: b.basis, minutes: Math.round(b.minutes * 10) / 10, levelPct: b.minutes ? Math.round(b.level / b.minutes * 100) : 0 } : null)) }));
-  }
 
   /* ───────────────────────────── tag store ───────────────────────────── */
   /* one sample of a profile signal → the tag store, through the sensor-effect chain when it has one (sensor.mjs) */
@@ -437,6 +434,4 @@ export class Engine {
     for (const m of this.machines) { out[m.code] = { facts: m.factsSeq, events: m.eventsSeq, cmdLastSeq: m.cmdLastSeq }; }
     return out;
   }
-
-  qualityOf(i) { return this.q[i] >>> 0; }
 }

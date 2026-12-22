@@ -20,7 +20,7 @@ import { PlantOpcua } from '../../sim/src/opcua.mjs';
 import { LiveSim } from '../../sim/src/live.mjs';
 import { createApi } from '../../sim/src/api.mjs';
 import { run as runCli, COMMANDS, helpText as cliHelp } from '../../cli/src/cli.mjs';
-import { serveMcp, INSTRUCTIONS, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VERSIONS, MODERN_VERSIONS, SKILLS_EXTENSION } from '../../cli/src/mcp.mjs';
+import { serveMcp, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VERSIONS, MODERN_VERSIONS, SKILLS_EXTENSION } from '../../cli/src/mcp.mjs';
 import { SimManager, hubSettings, hubApi } from './hub.mjs';
 import { releaseInstaller, recoverInstalls } from './release.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
@@ -114,17 +114,18 @@ export function mcpSetup({ command, args }, platform = process.platform) {
 }
 
 function mcpConfigText(apiPort) {
-  const { command, args } = mcpLaunch(apiPort);
+  const s = mcpSetup(mcpLaunch(apiPort));
+  const indent = t => t.split('\n').map(l => '  ' + l).join('\n');
   return [
     'Connect an AI assistant to fuuz-sim (it starts "fuuz-sim mcp" itself; keep fuuz-sim running for the live tools).',
     '',
     'Claude Code:',
-    '  claude mcp add fuuz-sim -- ' + [command, ...args].map(q).join(' '),
+    indent(s.claudeCode),
     '',
     'Claude Desktop (Settings > Developer > Edit Config, then restart it), and most other MCP clients:',
-    JSON.stringify({ mcpServers: { 'fuuz-sim': { command, args } } }, null, 2).split('\n').map(l => '  ' + l).join('\n'),
+    indent(s.desktopJson),
     '',
-    'Then ask it, for example: ' + EXAMPLE
+    'Then ask it, for example: ' + s.example
   ].join('\n');
 }
 
@@ -361,9 +362,9 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
       release: releaseInstaller({ home, manager, source: () => settings.get().releaseSource, log }),
       manager, settings, cloud, tenant: tenantStatus({ home }), scenarios: scenarioApi({ store: scenarioRunner.store, runner: scenarioRunner }),
       setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: GATEWAY_COMPOSE, brokerCompose: BROKER_COMPOSE, info: { gatewayInfo: { ...GATEWAY, uiUrl: 'http://localhost:' + GATEWAY.ui, download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
-      mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), instructions: INSTRUCTIONS + '\n\n' + FUUZ_INSTRUCTIONS + '\n\n' + SCENARIO_INSTRUCTIONS, protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
+      mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
         tools: Object.entries({ ...TOOLS, ...fuuzTools(), ...scenarioTools() }).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
-        skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body, files: k.files.map(f => ({ uri: f.uri, size: f.size, digest: f.digest })) })) }),
+        skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body })) }),
       logs: () => ring.slice(),
       about: () => ({ home, plantsDir, exe: exe || null, node: process.version, platform: process.platform + '-' + process.arch, ports, log: process.platform === 'win32' ? null : path.join(home, 'fuuz-sim.log') }),
       engine: () => (sim ? { running: true, plant: sim.health().plant || null, opcua: opcua.endpointUrl, api: 'http://localhost:' + ports.api, console: 'http://localhost:' + ports.console + '/console' }

@@ -19,9 +19,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import { compareVersions } from './fuuz.mjs';
 import { pidAlive } from './leftover.mjs';
+import { extractTarGz } from '../../sims/install/sims-archive.mjs';
 
 export const DEFAULT_RELEASE_REPO = 'Fuuz-Deployment/factory-simulation-suite';
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
@@ -107,40 +107,6 @@ export function updateKind(entry, suite, rel) {
   if (newer < 0) { return null; }
   if (entry.content && rel.content) { return entry.content === rel.content ? null : 'build'; }
   return newer > 0 ? 'build' : null;
-}
-
-/* unpack a gzipped tar of files and folders into dest (from sims/install/sims-archive.mjs extractTarGz, Node built-ins only) */
-export function extractTarGz(buf, dest) {
-  const BLOCK = 512;
-  const tar = zlib.gunzipSync(buf);
-  const root = path.resolve(dest);
-  const written = [];
-  let paxPath = null, longName = null;
-  for (let off = 0; off + BLOCK <= tar.length;) {
-    const h = tar.subarray(off, off + BLOCK);
-    if (h.every(b => b === 0)) { break; }
-    const str = (a, b) => h.subarray(a, b).toString('utf8').replace(/\0.*$/s, '');
-    const size = parseInt(str(124, 136).trim() || '0', 8);
-    const type = String.fromCharCode(h[156] || 48);
-    const data = tar.subarray(off + BLOCK, off + BLOCK + size);
-    off += BLOCK + Math.ceil(size / BLOCK) * BLOCK;
-    if (type === 'x') {
-      for (const m of data.toString('utf8').matchAll(/\d+ ([^=]+)=([^\n]*)\n/g)) { if (m[1] === 'path') { paxPath = m[2]; } }
-      continue;
-    }
-    if (type === 'g') { continue; }
-    if (type === 'L') { longName = data.toString('utf8').replace(/\0.*$/s, ''); continue; }
-    const name = paxPath ?? longName ?? [str(345, 500), str(0, 100)].filter(Boolean).join('/');
-    paxPath = null; longName = null;
-    const target = path.resolve(root, name);
-    if (path.isAbsolute(name) || (target !== root && !target.startsWith(root + path.sep))) { throw new Error('archive entry outside the folder: ' + name); }
-    if (type === '5') { fs.mkdirSync(target, { recursive: true }); continue; }
-    if (type !== '0' && type !== '\0') { throw new Error('archive entry ' + name + ': type ' + type + ' (only files and folders)'); }
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, data);
-    written.push(name);
-  }
-  return written;
 }
 
 /* Windows keeps a folder busy for a moment after its process ends (antivirus, the indexer): a few tries */

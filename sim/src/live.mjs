@@ -8,7 +8,7 @@
  */
 import { Worker } from 'node:worker_threads';
 import { randomUUID } from 'node:crypto';
-import { Engine, seqBaseFor } from './engine.mjs';
+import { Engine } from './engine.mjs';
 import { loadPlant, previewOf, readState, writeState } from './plant.mjs';
 import { IlpQueue, truthLine, commandLine } from './ilp.mjs';
 import { iso } from './util.mjs';
@@ -156,8 +156,6 @@ export class LiveSim {
     this.emit('plant', { type: this.sel.type, size, seed });   /* sent once the swap has completed */
     return { type: this.sel.type, size, seed, counts: loaded.plant.counts };
   }
-
-  sameSelection(type, size, seed) { return this.sel && this.sel.type === type && this.sel.size === size && String(this.sel.seed) === String(seed); }
 
   _wire(engine) {
     engine.on('event', (m, rec) => this.emit('event', rec));
@@ -326,5 +324,3 @@ export class LiveSim {
     this.ilp.close();
   }
 }
-
-export { seqBaseFor };

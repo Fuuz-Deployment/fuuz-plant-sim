@@ -1,4 +1,4 @@
-# Fuuz Kōjō: fuuz-sim as one executable (spike)
+# Fuuz Kōjō: fuuz-sim as one executable
 
 The app is called **Fuuz Kōjō** (工場, factory); the command stays `fuuz-sim`. The display name is
 one constant, `APP_NAME` in `src/brand.mjs`, with the machine name `kojo` (bundle id `com.fuuz.kojo`).
@@ -26,8 +26,8 @@ Two ways in:
 | | Default |
 |---|---|
 | dashboard | http://localhost:4880 (`--port`); the console is http://localhost:4880/console |
-| control API | http://localhost:4851 (`--api-port`), same as the Docker stack |
-| OPC UA | opc.tcp://<host>:4850/UA/PlantSim (`--opcua-port`), same as the Docker stack |
+| control API | http://localhost:4851 (`--api-port`) |
+| OPC UA | opc.tcp://<host>:4850/UA/PlantSim (`--opcua-port`) |
 | data | `%LOCALAPPDATA%\FuuzSim`, `~/Library/Application Support/FuuzSim`, `~/.local/share/fuuz-sim` (`FUUZ_SIM_HOME`) |
 | your plants | `<data>/plants/profiles/<id>/profile.json`, `<data>/plants/profiles/_archetypes/<id>.json`; the schemas are kept in `<data>/plants/contracts/` for editors |
 
@@ -50,7 +50,7 @@ bar (version, tenant, connection, engine, simulators running).
 | | Dashboards (`#/fuuz/dashboards`) | Dashboards |
 | | Cloud (`#/cloud`) | Simulators, Keys, Tunnel, Request log (the cloud tunnel, below) |
 | (the tenant box above the menu) | Tenants (`#/fuuz/tenant`) | Tenants, Add or edit |
-| AGENTS | MCP (`#/agents/mcp`) | Connect, Instructions, Skills, Tools |
+| AGENTS | MCP (`#/agents/mcp`) | Connect, Skills, Tools |
 | HELP | Setup wizard (`#/setup`) | Steps |
 | | Help (`#/help`) | Getting started, Installing simulators, Connecting a gateway, Installing a package, Tenants, MCP and agents, Scenarios, Port 102 on Linux, Troubleshooting, Cloud tunnel |
 | | Authoring (`#/agents/authoring`) | Build a plant, Commands |
@@ -62,7 +62,7 @@ starting fuuz-sim first when needed.
 
 What the pages hold:
 - **The plant engine**: running or not, its plant, OPC UA endpoint and control API, and links into
-  the console (`/console`). When its ports are taken (4850 is also the coil-line simulator's), the
+  the console (`/console`). When its ports are taken (another program uses one), the
   page still comes up and says which port, instead of fuuz-sim failing to start.
 - **The Factory Simulation Suite simulators installed on this computer**: name, protocol, Running /
   Stopped, the link to its own UI (`install/sim.json` `ui`), Start / Stop for the ones fuuz-sim
@@ -71,19 +71,14 @@ What the pages hold:
   simulator and the engine, both declare are flagged.
 - **MCP**: the steps and copy buttons for Claude Code (`claude mcp add fuuz-sim -- <exe> mcp`),
   Claude Desktop (the `mcpServers` JSON and where its config file is on this OS) and any other stdio
-  client (command and arguments), the same as `fuuz-sim mcp-config`; and what the server serves: its
-  instructions, its skills (with resources and digests) and its tools.
+  client, the same as `fuuz-sim mcp-config`; and the skills and tools it serves.
 - **Logs**: the last 500 lines of fuuz-sim's own log, and each simulator's `sim.log`. A log file over 5 MB is moved
   to `<name>.1` (one copy is kept) and starts again.
 - **Quit** (top bar), which also stops every simulator it started.
 
-**The look** is the Fuuz platform's: the fuuz-design `--fp-*` tokens as the shared UI kit carries them
-(`ui/src/kit/theme/DenseTheme.tsx` in factory-sim-sdk / fuuz-shared-ui, variant P "amber +
-charcoal": primary #FF9804 on #101010 / #222222 cards, Roboto, 4 px spacing, 4/6/8 px radii, the
-status colours), dark or light with the OS. The Fuuz wordmark is the kit's `fuuz-logo.svg`
-(`src/fuuz-logo.svg`, white parts drawn in the header's colour). The simulators' own launch panels
-use the SDK's violet brand (`fuuzBrand.js`); this page follows the Fuuz app header instead. The
-icon (`src/icon.mjs`, drawn in code, written as ICNS, ICO and PNG) is the Fuuz logo and word mark (read from `src/fuuz-logo.svg`) over a faint rule and "Kōjō" (a macron bar over each O), on charcoal; at 32 px and below, and as the dashboard's tab icon, it is the Fuuz mark alone.
+**The look** follows the Fuuz platform: the fuuz-design `--fp-*` tokens as in the shared UI kit
+(`ui/src/kit/theme/DenseTheme.tsx`), dark or light with the OS. The icon is drawn in `src/icon.mjs` from
+`src/fuuz-logo.svg`.
 
 ### Installing, updating and removing simulators
 One release of the suite carries every simulator: a listing, `sims.json` (`sims/install/build-sims.mjs`), and one
@@ -114,29 +109,16 @@ plus **Remove with its data**.
   answers, with the `docker compose -p fuuz-sims-broker -f broker.compose.yml up -d` command; one whose env binds an
   address this computer does not have (198.18.0.x) shows the command to add it for this OS (as
   `sims/install/README.md`).
-- **Its Fuuz package URL** is `https://raw.githubusercontent.com/<owner>/<repo>/main/<repository.directory>/<package>@<version>.fuuz`
-  (the default base is now `…/{owner}/{repo}/{ref}/{dir}`): the simulator's own folder, `sims/apps/<id>/`, the
-  only place the suite keeps its current `.fuuz`. A HEAD request checks it; the page says when it is not there yet.
+- **Its Fuuz package URL** is `https://raw.githubusercontent.com/<owner>/<repo>/main/<repository.directory>/<package>@<version>.fuuz`:
+  the simulator's own folder, `sims/apps/<id>/`. A HEAD request checks it; the page says when it is not there yet.
 - With a suite checkout (`--suite`), its simulators run from it and the release's are not installed over them.
 
 ### Simulators from a suite checkout
-The simulators are moving into this repository (`sims/apps/<id>`, npm workspaces in `sims/`, the
-shared engine in `sims/core`, the config UI in `sims/ui`). Given a checkout (`--suite <folder>`,
-`FUUZ_SIM_SUITE`, or Settings › Suite checkout; the checkout or its `sims` folder), each simulator in
-`sims/apps` (not `_template`) runs from there in place of its installed release, which the page
-names as not used; every other simulator still runs from its release. Without a checkout nothing
-changes. The first start runs, in `sims/`, `npm ci` (when `node_modules/.package-lock.json` is
-missing or older than `package-lock.json`) and `npm run build:ui` (when `ui/dist/index.html` is
-missing), shown as "Preparing", logged to the simulator's log, once at a time; then the app's
-`package.json` start script (`node src/main.ts`, run by fuuz-sim's own Node 22.19, which strips the
-types) with `install/sim.json`'s environment, as for a release. It needs Node.js and npm on the
-computer (a developer checkout has them); without npm the start fails and says so.
-
-Checked against a checkout of `wt/sims-batch1` (#109) on the home pc, with the releases installed:
-the four simulators there (opcua-mes, opcua-aerospace, openprotocol-torque, sap-odata-mock) were
-listed from the checkout, the other 21 from their releases; starting opcua-mes ran npm ci and the UI
-build and started it in 40 s (its UI and `/api/fuuz/status` answered); openprotocol-torque then
-started at once.
+For developing simulators. Given a checkout of this repository (`--suite <folder>` or `FUUZ_SIM_SUITE`; the checkout or
+its `sims` folder), each simulator in `sims/apps` (not `_template`) runs from there in place of its installed release;
+the others still run from theirs. The first start runs `npm ci` and `npm run build:ui` in `sims/` when needed (shown
+as "Preparing", logged to the simulator's log), so it needs Node.js and npm on the computer. Settings shows the
+checkout's folder while one is in use.
 
 ### Scenarios
 Simulators › **Scenarios** (`#/scenarios`) has ready-made demos that drive the simulators running here, so a
@@ -231,31 +213,27 @@ one it was paired with (step 3), which the wizard cannot read.
 
 ### Fuuz tenants
 Several Fuuz tenants can be connected, for app tenants tested side by side. Each is a profile: name,
-URL (the host, e.g. `build.mfgx.fuuz.app`), API key, optional gateway name and API URL; added,
+URL (the host, e.g. `acme.fuuz.app`), API key, optional gateway name and API URL; added,
 edited and removed on the Tenants page. One is active: the tenant box at the top of the menu shows it
 and switches it, and the choice is kept. Each simulator follows the active tenant unless it is given
 its own (its Fuuz package tab, or the `set_simulator_tenant` MCP tool) because its gateway is in
 another tenant. A simulator's Fuuz tab, dashboard link, install URL and package state use its own
 tenant; the Packages page shows the active tenant; All simulators shows each simulator's tenant and
 can show only the active tenant's. Profiles are in `<data>/hub.json` (`tenants`, `activeTenant`,
-`simTenants`); the single tenant of before (`tenantHost`, `<data>/fuuz-api-key`) becomes the first
-profile the first time it is read. Removing a tenant removes its key; its simulators go back to the
+`simTenants`). Removing a tenant removes its key; its simulators go back to the
 active one.
 
 ### Each simulator's Fuuz package
 From the simulator's `install/sim.json` `fuuz` block (`package`, `packageVersion`, `dashboardRoute`):
 - **Open dashboard**: `https://<tenant>/<dashboardRoute>` in the simulator's tenant (for example
-  `build.mfgx.fuuz.app`).
+  `acme.fuuz.app`).
 - **Copy install URL**, and the how-to under the table: in Fuuz, Package Management > Fuuz Packages >
   Manual Installation > Install From URL, paste, leave Standalone unticked, install. "Open Package
   Management" goes to `https://<tenant>/system/configuration/installedPackages?component=ManualInstallation`.
   The URL is `<base><file>`, the file `<package>@<version>.fuuz` with every reserved character
   escaped (space %20, ( %28, ) %29, + %2B, @ %40). The default base is
-  `https://raw.githubusercontent.com/{owner}/{repo}/{ref}/`, where `{owner}/{repo}` is the simulator's
-  GitHub repository (`package.json` `repository`, else `Fuuz-Deployment/<folder>`) and `{ref}` is
-  `main`. Settings can point the base elsewhere (the Fuuz-Marketplace repository later). fuuz-sim
-  checks each URL with a HEAD request (remembered for 10 minutes) and says when the file is not there
-  yet: on the home pc the suite's local copies are one version ahead of what their `main` has.
+  the simulator's folder in its GitHub repository (above); Settings can point it elsewhere. fuuz-sim checks each URL
+  with a HEAD request (remembered for 10 minutes) and says when the file is not there yet.
 - **Installed state** in the tenant, with an API key: Not installed, Installed X.Y.Z, Update
   available (installed older than the simulator's `packageVersion`), Installing (stage), or Failed
   with the error log's message. One query per tenant per minute (`src/fuuz.mjs` `PACKAGES_QUERY`, checked
@@ -304,124 +282,16 @@ Why macOS needs the applet: macOS ends whatever an app leaves running when the a
 job it registers too), and a second click on an app that is still running only brings it forward.
 A shell-script app can do neither, so the app has to stay and handle "reopen".
 
-## The MCP server: instructions and skills, by the spec
-`fuuz-sim mcp` (`cli/src/mcp.mjs`) follows the MCP specification at modelcontextprotocol.io and
-gives the assistant its instructions and the plant authoring skill through the spec's own mechanisms:
-- **Both protocol eras.** 2025-11-25 (and older) clients use `initialize`
-  ([Lifecycle, Initialization](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)):
-  the result carries `instructions` and `serverInfo` (name, title "Fuuz Kōjō", version, description).
-  2026-07-28 clients send `server/discover` and the protocol version in each request's `_meta`
-  ([2026-07-28 lifecycle](https://modelcontextprotocol.io/specification/2026-07-28/basic/lifecycle));
-  the result has `supportedVersions`, `capabilities`, `instructions` and the server info in `_meta`,
-  results carry `resultType`, and lists and reads carry `ttlMs` / `cacheScope` (caching). An
-  unsupported version gets -32602 with the supported ones.
-- **Skills extension** `io.modelcontextprotocol/skills`
-  ([Skills extension overview](https://modelcontextprotocol.io/extensions/skills/overview), SEP-2640,
-  spec in modelcontextprotocol/ext-skills): declared in `capabilities.extensions`; `skills/list` and
-  `skills/get` return each skill's `uri`, `frontmatter` and its files with `sha256` digests and sizes.
-- **Resources** ([Server, Resources](https://modelcontextprotocol.io/specification/2025-11-25/server/resources)):
-  each skill file is a resource, `skill://plant-sim-authoring/SKILL.md`, in `resources/list` and
-  `resources/read` (not found: -32002 in 2025-11-25, -32602 in 2026-07-28).
-- **Prompts** ([Server, Prompts](https://modelcontextprotocol.io/specification/2025-11-25/server/prompts)):
-  each skill is also a prompt, for clients without the extension.
-- **Scenario tools** (`src/scenario-tools.mjs`): `list_scenarios`, `run_scenario`, `scenario_runs`,
-  `stop_scenario`, `save_scenario` (Scenarios above).
-- **Fuuz tools** (`src/fuuz-tools.mjs`), added by fuuz-sim to the plant tools: `list_tenants`,
-  `fuuz_packages` (each simulator's package state, dashboard link and install URL in a tenant, by id
-  or name, default the active one) and `set_simulator_tenant`. They ask the running Fuuz Kōjō
-  (`--hub-port`, default 4880), which holds the profiles and keys, so no API key reaches the
-  assistant.
-- The `instructions` tell the assistant to read the skill first. The skills come from the repo's
-  `.claude/skills/`; the build copies them into the executable.
-- `cli/test/mcp.test.mjs` runs `initialize` and `server/discover` and checks the instructions, the
-  skill listing, reads and errors; `test/smoke.mjs` does it through the executable.
-
-### Checked: help and the setup wizard (2026-12-20)
-- `test/hub.test.mjs`: the gateway checks (Docker missing, stopped, running; network; container and
-  health; the gateway page), the cached check, a simulator's Fuuz status (polling, not polling, no
-  gateway), the wizard's progress kept and checked, local-only, the compose download, the status
-  proxy, the new simulator variables. Windows and macOS.
-- `test/smoke.mjs` through the Windows executable: the compose file served from the executable, the
-  setup checks (they found the home pc's running, healthy `sims-gateway`).
-- In the browser on the home pc: steps 1 and 2 passed on their own checks; step 3 found the gateway
-  page; step 4 started the Food Plant; step 8 showed "Data is streaming" within seconds (the home
-  pc's gateway, already paired, polled it: 1 connection). The Food Plant was stopped after.
-
-### Checked: Fuuz tenants (2026-12-20)
-- `test/hub.test.mjs`: profiles (ids, checks, edit keeps the key, removing one removes its key and
-  frees its simulators), the active tenant kept, a simulator's own tenant, the migration of the single
-  tenant and its key file (mode 0600), one key file per tenant, `/api/hub/sims` reading every tenant in
-  play with links to each simulator's own tenant, switching, local-only changes on every new call, and
-  the three MCP tools against a fake hub. Windows 12 pass (2 POSIX skipped), macOS 14 pass, `cli` 25.
-- `test/smoke.mjs` through the Windows executable: two tenants added on the hub API, listed and read
-  through `fuuz-sim mcp` (27 tools). SMOKE OK.
-- In the browser on the home pc (a scratch data folder seeded with the real `hub.json`): the old
-  tenant became the first profile; a second added on the page and one through the API; the switcher;
-  the distillery moved to the second tenant (its dashboard link and Package Management link follow);
-  the Packages page in the active tenant; the filter (24 of 25).
-
-### Checked (2026-12-20)
-- `npm test` (`test/shortcuts.test.mjs`, `test/hub.test.mjs`): the shortcut files for each OS with
-  the paths passed in, install twice / first start / uninstall in a scratch folder, an app or a
-  Desktop entry that is not ours left alone, renamed shortcuts removed, the icons' formats, finding
-  simulators (folders, junctions, broken ones), start command and environment, port clashes,
-  start / list / stop of a real Node process, the settings' checks, install URL escaping and bases,
-  package states (installed but last install errored is Failed; update available), the key file's
-  mode and that no answer or error contains the key, local-only changes, the URL check.
-  Windows: 19 pass (4 POSIX or macOS-only skipped). macOS: 23 pass, including a real `osacompile`
-  build. `cli` tests on Windows: 24 pass.
-- `test/smoke.mjs` on Windows: the home page (title, wordmark), the console at `/console`, the hub
-  API (logs, MCP page data), the MCP setup, and through the executable `initialize` (title, instructions), `skills/list`
-  and the skill's text.
-- Windows (home pc): `Fuuz Kōjō.lnk` in the Start Menu and on the Desktop replaced the earlier
-  shortcuts; the page listed the 25 suite simulators with dashboard links and install URLs. Earlier
-  (same day): a Start Menu click started fuuz-sim in its own window in 3 to 5 s, a second click made
-  no second fuuz-sim, and a food plant copy started from the page on fuuz-sim's Node and stopped clean.
-- macOS (Mac Studio): `Fuuz Kōjō.app` (`com.fuuz.kojo`) replaced the earlier app; a click starts
-  fuuz-sim and the page in about 1 s; Quit from the app or the page stops both.
-- Package state against a tenant with a key was not checked end to end here (no key on this
-  machine); the query was validated against a tenant's schema and the states are unit-tested.
-
-### Not done yet
-- **Scenarios across simulators** are on the Scenarios page (above). A step can start one of a simulator's own
-  scenarios by id, but the page does not list them: each simulator's own page (Live data) does.
-- **Darwin x64 and Linux arm64** are built and started (`--version`, `types --json`) only in CI; the full
-  `test/smoke.mjs` has not run on them.
-- **Marketplace latest version.** "Update available" compares with the simulator's own
-  `packageVersion`; checking the marketplace's latest waits for the packages to be listed there.
-- **The OS keychain.** The API key is in a user-only file, not the macOS Keychain or Windows
-  Credential Manager.
-- **The data folder** is still `FuuzSim` / `fuuz-sim` (the command's name), not Kōjō.
-- **The shared services** a simulator `needs` (the MQTT broker), and the EtherNet/IP simulators'
-  loopback addresses (198.18.0.31/.32/.92): the page checks them and gives the commands, but does
-  not run them (Docker, administrator).
-- **Ports.** The engine's ports come only from flags, which the shortcuts do not pass; the 4850 clash
-  with the coil-line simulator stays until one of them moves.
-- **The console has no link back** to the home page (it is the `ui/` app the Docker stack also
-  serves); the browser's Back button or http://localhost:4880 does it.
-
-### Checked: scenarios, port 102, build targets (2026-12-20)
-- `test/scenarios.test.mjs`: the scenario check (every built-in passes; mistakes say where), needs and readiness
-  (instances, the engine, a scenario that starts its simulator), the store (import, built-in ids kept, replace,
-  export that imports again, a broken file listed, remove), runs against a fake simulator control API (steps on
-  time, a ramp, a clear step that clears only its own faults, a failed step that does not stop the run, the restore
-  at the end), stop (restore, skipped steps, two instances on their own ports, a simulator's own scenario, the
-  engine's inject and clear), refused and forced runs, the hub API (only from this computer), the MCP tools, ports
-  moved (env, ports, the API, back again), the port-below-1024 fix and refused start (with an injected check), and
-  a real `EACCES` on port 102 as an unprivileged Linux user. Windows: 36 pass, 6 skipped (POSIX, macOS, Linux
-  only). WSL Ubuntu as root: 40 pass, 2 skipped; `scenarios.test.mjs` as uid 65534: 9 of 9, port 102 refused.
-- `test/smoke.mjs` (now also: the six built-in scenarios in the executable, `engine-failure` run on the live
-  engine through MCP, then stopped and restored): SMOKE OK with the Windows executable and with the linux-x64 one
-  under WSL.
-- Real simulators (home pc, a scratch data folder, Kōjō on 24880): the food plant, the S7 PLCs and the energy
-  meters, from their installed releases, all moved to free ports through `POST /api/hub/sims/<id>/ports`, S7comm
-  102 → 10102 (it listened there). Power outage: all five devices powered off (ports closed), the food plant back
-  at 60 s, Stop at 75 s restored the other four. Shift change: SpeedSP ramped 120 → 100 in 16 s, Stop wrote 120
-  back. An imported scenario (a tag offset, a write on the drive instance, the food plant's own `cooler-door`) ran
-  to its end and restored itself. In the browser: the list, a run's timeline and Stop, Runs with steps and log,
-  Import (a bad one refused, a good one listed, then removed), the S7 Overview with its moved ports.
-- Builds: win-x64 on Windows; linux-x64 and linux-arm64 (cross) under WSL. darwin-arm64 and darwin-x64 not built
-  here (they need a Mac; this work ran on the pc only).
+## The MCP server
+`fuuz-sim mcp` (`cli/src/mcp.mjs`) follows the MCP specification (modelcontextprotocol.io), over stdio:
+- **Protocol versions**: 2025-11-25 and older (`initialize`) and 2026-07-28 (`server/discover`, the version in each
+  request's `_meta`). An unsupported version gets -32602 with the supported ones.
+- **Skills**: the plant authoring skill, from the repo's `.claude/skills/` (the build copies it in), is served through
+  the skills extension (`io.modelcontextprotocol/skills`), as resources (`skill://plant-sim-authoring/SKILL.md`) and
+  as a prompt. The server's `instructions` tell the assistant to read it first.
+- **Tools**: the plant tools, the scenario tools (Scenarios above) and the Fuuz tools (`src/fuuz-tools.mjs`):
+  `list_tenants`, `fuuz_packages` and `set_simulator_tenant`. The last two groups ask the running Kōjō (`--hub-port`,
+  default 4880), which holds the API keys, so no key reaches the assistant.
 
 ## Cloud tunnel (phase 1)
 A Fuuz **cloud** connector (an HTTP connection with a Bearer Token field) can read the HTTP simulators running in
@@ -538,37 +408,11 @@ Reading the answers (the test explains them, and Help › Cloud connector lists 
   `GET /api/hub/cloud/log`. Local-only, as the rest of `/api/hub`. `GET /api/hub/cloud` also gives `base` (where
   Fuuz calls) and each face's `example` path.
 
-### Checked: the cloud tunnel (2026-12-20)
-- `test/cloud.test.mjs` (Windows, home pc): keys (format, hash only, expiry, revoke, rotate with overlap, use
-  counts), the constant-time compare over every key, the allowlist (every suite simulator; allowed and refused
-  routes per simulator; console, MCP and hub unreachable; named-field writes), the listener on localhost with the
-  local provider (200 with a key; 401 without, with a wrong key, a forbidden route, another simulator, revoked;
-  headers not passed on; the key in no log), the 64 KB limit, failed-attempt and per-source limits, the response
-  timeout, exposure ending on off and on quit unless pinned, the cloudflared provider with a fake cloudflared
-  (token in `TUNNEL_TOKEN` not argv, restart after a crash, stop), and the hub API.
-- `test/cloud-e2e.mjs`: the MTConnect CNC simulator from the suite started on free ports, exposed, read through
-  the listener with a key (MTConnect `/current` and the control API: 200), then without a key, a wrong key,
-  fault injection, config export, streaming, the console API and MCP (401), and after revoke (401).
-
-### Checked: Get started (2026-12-21)
-- `test/cloud-guide.test.mjs`: every face of every suite simulator has an example path the allowlist lets
-  through; the steps for each state (nothing set up, cloudflared missing pieces or failed, a simulator picked or
-  not exposable, keys in memory, older, revoked, expired, retired or of another scope, the connection, a test
-  passed and waiting, failed, Kōjō's own test versus Fuuz); every status-code explanation; the test endpoint with a
-  fake fetch (validation before any call, only the configured hostname, the bearer, no redirects, 10 s timeout,
-  the key in no answer, log or file) and end to end through the real local listener and the hub API.
-- Screenshots of Get started in each state, from the built exe on a temp home (Local only):
-  `D:\dev\.wt\kojo-demo-scripts\cloud-guide\`.
-
-### Phase 2 (not done)
-- **The Fuuz tunnel service**: issues a hostname (`<random>.sims.fuuz.app`) and a cloudflared connector token per
-  install (registered with the install's public key), sets the tunnel's ingress to `http://127.0.0.1:<cloud port>`,
-  and revokes it. Kōjō then fetches the token and hostname instead of the user pasting them.
-- **A Cloudflare account** (zone `sims.fuuz.app`, a tunnel per install or per tenant) behind that service.
-- **The Fuuz package Cloud variants**: each simulator's package with an HTTP connection (base URL
-  `https://<hostname>/s/<simulator>/<face>/`, Bearer Token) in place of the gateway connection.
-- Reads that are POSTs today (SAP ECC RFC calls of read-only function modules, OData `$batch` of GETs), i3X
-  writes by element, the OS keychain for the token and keys.
+### Not built yet: the Fuuz tunnel service
+Until it exists, users bring their own Cloudflare tunnel (above). The service will give each install a hostname
+(`<random>.sims.fuuz.app`) and a connector token, registered with the install's public key, and can revoke them.
+Also open: package variants with an HTTP connection in place of the gateway's, and reads that are POSTs today (SAP ECC
+RFC calls, OData `$batch`).
 
 ## How it is built
 - `src/launcher.cjs` is the code inside the executable, a Node single executable application.
@@ -622,8 +466,8 @@ Copy the `dist/` pack to the Mac and run `node build.mjs exe --target darwin-arm
 ### Build targets
 | Target | Built on | Node runtime inside | Checked |
 |---|---|---|---|
-| `win-x64` | Windows (or any OS: the official zip is downloaded) | node-v22 win-x64 | `npm test`, `test/smoke.mjs`, by hand on the home pc; CI starts it |
-| `darwin-arm64` | a Mac (codesign) | node-v22 darwin-arm64 | `test/smoke.mjs` on the Mac Studio (spike); CI starts it |
+| `win-x64` | Windows (or any OS: the official zip is downloaded) | node-v22 win-x64 | `npm test`, `test/smoke.mjs`; CI starts it |
+| `darwin-arm64` | a Mac (codesign) | node-v22 darwin-arm64 | `test/smoke.mjs`; CI starts it |
 | `darwin-x64` | a Mac, arm64 or Intel (codesign) | node-v22 darwin-x64, downloaded | CI only: started under Rosetta 2 on the arm64 runner |
 | `linux-x64` | Linux (or any OS but macOS-only signing does not apply) | node-v22 linux-x64 | `npm test` and `test/smoke.mjs` under WSL (Ubuntu); CI starts it |
 | `linux-arm64` | Linux x64 (cross) | node-v22 linux-arm64, downloaded | built under WSL (an aarch64 ELF, 126 MB); started only in CI, under QEMU |
@@ -637,47 +481,20 @@ and checked against that release's `SHASUMS256.txt`. The release workflow
 `arch -x86_64`, linux-arm64 in an arm64 Debian container under QEMU (`docker/setup-qemu-action`). Nothing more runs on
 those two: the full smoke test needs the real machines.
 
-## Spike results (2026-12-18)
-| | Windows x64 (home pc) | macOS arm64 (Mac Studio) |
-|---|---|---|
-| executable | 89 MB | 113 MB |
-| runtime unpacked | 25.6 MB (192 files) | same |
-| first start, ready | 2.4 s (unpack about 0.2 s) | 1.5 s |
-| later starts | 1.0 s | 0.5 s |
-| `test/smoke.mjs` | pass | pass, including the clean Ctrl+C stop |
-
-The smoke test checks:
-- the console page, the SPA fallback, and the 503 for the Docker-only APIs;
-- all six plant types listed;
-- a plant swap, and an OPC UA read of a live signal (Good);
-- that the plant choice survives a restart.
-
-In the browser, the console's Plant, Floor and live tabs work. The Historian says "QuestDB is not
-reachable".
-
-## Step 2: custom plants and the MCP server (2026-12-18)
-`test/smoke.mjs` now also starts `fuuz-sim mcp` as a client would and, through MCP tools, creates a
-plant in the home's plants folder, validates it, checks the running console lists it as custom,
-starts it, injects a failure mode and reads the machine back. It then runs `fuuz-sim types --json`
-and `fuuz-sim mcp-config`. Windows: pass (24 tools; executable 89 MB).
-
-## What it does not do yet
-- **Starting the sim from the assistant.** The live tools need fuuz-sim running; when it is not,
-  they say so and the assistant asks the user to start it.
-- **QuestDB and the historian, the collector, analytics and netctl.** They stay in the Docker stack.
-- **The device simulators** (Logix, FANUC, S7, MTConnect, …). They live in their own repos on a
-  different core, and each one needs porting in as a protocol module.
-- **Signing.** Windows gets a SmartScreen warning, and macOS quarantines a downloaded executable
-  that is only ad-hoc signed. Shipping needs an Authenticode certificate, plus an Apple Developer ID
-  with notarization.
-- **Linux** x64: built and smoke-tested under WSL (Ubuntu, below). Not yet on a real Linux desktop (shortcuts,
-  `xdg-open`).
+## Known limits
+- **Signing**: Windows shows a SmartScreen warning, and macOS quarantines the download (it is ad-hoc signed only).
+- **API keys** are in a user-only file, not the macOS Keychain or Windows Credential Manager.
+- **The data folder** is `FuuzSim` / `fuuz-sim` (the command's name), not Kōjō.
+- **Not in the app**: the plant engine's historian, collector and network simulation. They run in the Docker stack;
+  the console says they are not there.
+- **The MQTT broker and the EtherNet/IP loopback addresses** (198.18.0.x): the page checks them and gives the
+  commands, but does not run them (Docker, administrator).
+- **"Update available"** compares with the simulator's own `packageVersion`, not the marketplace.
+- **darwin-x64 and linux-arm64** are only started in CI; the full smoke test has not run on them.
 
 ## The gateway
-The Fuuz Gateway also ships as a Windows application or service (Fuuz help, "Gateway Deployment &
-Architecture"). On Windows, this executable plus the native gateway needs no Docker at all. On macOS
-and Linux, the gateway is the Docker container (`sims-gateway`) as today. The other choice there is
-pointing a gateway that already runs elsewhere at this machine's OPC UA endpoint.
+The Fuuz Gateway runs in Docker (`sims-gateway`, the setup wizard's step 2). A gateway installed as a Windows
+application or service, or one on another computer, can read this computer's OPC UA endpoint instead.
 
 ### Windows Firewall
 On Windows, the gateway's reads reach Kōjō inbound over the WSL / Docker virtual switch, so

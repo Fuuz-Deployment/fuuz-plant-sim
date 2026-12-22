@@ -112,9 +112,6 @@ export const EFFECTS = {
     apply(fx, st) { if (fx.rng.next() < fx.p) { st.skip = true; } }
   }
 };
-export const EFFECT_TYPES = Object.keys(EFFECTS);
-/* the effects a profile may configure permanently on a signal (the instrument model); the rest are faults */
-export const PROFILE_EFFECTS = ['NOISE', 'QUANTIZE', 'DEADBAND', 'GAP', 'OUTLIER'];
 const RANDOM = new Set(['NOISE', 'OUTLIER', 'GAP']);
 
 /* can this effect run on this signal? */

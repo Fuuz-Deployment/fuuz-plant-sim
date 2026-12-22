@@ -24,7 +24,7 @@ const ROOT = path.join(HERE, '..');
 /* Roots an expression may read (contracts/profile.md § Expression context). */
 export const CONTEXT_ROOTS = new Set(['speed', 'speedPct', 'running', 'state', 'load', 'ambient', 't', 'hour', 'shift', 'phase', 'uow', 'job', 'param', 'sig', 'wu', 'sp', 'cutLength', 'peer', 'product', 'roof']);
 
-/* signal.sensor: every profile sensor effect is numeric (sim/src/sensor.mjs PROFILE_EFFECTS) */
+/* signal.sensor: every sensor effect a profile may set is numeric (sim/src/sensor.mjs) */
 const sensorErrors = s => ((s.sensor || []).length && (s.dataType === 'String' || s.dataType === 'Boolean') ? [s.name + ': sensor effects (' + s.sensor.map(e => e.type).join(', ') + ') need a numeric signal, not ' + s.dataType] : []);
 
 export function validateAll({ root = ROOT, only = null } = {}) {

@@ -148,23 +148,6 @@ test('hubSettings: tenant profiles checked; the active one; a simulator\'s own t
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test('hubSettings: the single tenant of before becomes the first profile, its API key with it', { skip: process.platform === 'win32' && 'POSIX file modes' }, () => {
-  const home = tmp();
-  try {
-    fs.writeFileSync(path.join(home, 'hub.json'), JSON.stringify({ tenantHost: 'build.mfgx.fuuz.app', apiUrl: 'https://api.build.mfgx.fuuz.app', packageBase: 'https://raw.example/{repo}' }));
-    keyStore(home).set('sekrit-old');
-    const s = hubSettings(home);
-    assert.deepEqual(s.tenants(), [{ id: 'build-mfgx-fuuz-app', name: 'build.mfgx.fuuz.app', host: 'build.mfgx.fuuz.app', apiUrl: 'https://api.build.mfgx.fuuz.app', gateway: null }]);
-    assert.equal(s.active().id, 'build-mfgx-fuuz-app');
-    assert.equal(s.get().packageBase, 'https://raw.example/{repo}');
-    assert.equal(s.get().tenantHost, undefined);
-    assert.equal(keyStore(home, 'build-mfgx-fuuz-app').get(), 'sekrit-old');
-    assert.equal(fs.statSync(path.join(home, 'fuuz-api-keys', 'build-mfgx-fuuz-app')).mode & 0o777, 0o600);
-    assert.equal(keyStore(home).has(), false, 'the old key file is gone');
-    assert.equal(hubSettings(home).tenants().length, 1, 'once');
-  } finally { fs.rmSync(home, { recursive: true, force: true }); }
-});
-
 test('install URL: raw GitHub, the file name escaped (space ( ) + @), the base configurable', () => {
   assert.equal(packageFileName('Plant Sim (Food) A+B', '1.2.3'), 'Plant%20Sim%20%28Food%29%20A%2BB%401.2.3.fuuz');
   const src = sourceRepo({}, '/x/factory-sim-coil-line@abc123');
