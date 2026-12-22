@@ -29,6 +29,7 @@ import type {
   StatusCode, UAEventType, UAObject, UAVariable, VariantOptions
 } from 'node-opcua';
 import type { ClientHandle, Link, Simulator, Tag } from '@fuuz-sims/sdk';
+import { trustAnyClientCertificate } from '@fuuz-sims/sdk';
 import { STATE, RS, rsText } from './mes.ts';
 import type { CmdResult, Job, JobOrderInput, Mes } from './mes.ts';
 
@@ -145,7 +146,7 @@ export class MesServer {
     const resourcePath = (s['resourcePath'] as string | undefined) || '/UA/MES';
     const secure = s['security'] === 'all';
     fs.mkdirSync(this.opts.pkiDir, { recursive: true });
-    const certificateManager = new OPCUACertificateManager({ rootFolder: this.opts.pkiDir, automaticallyAcceptUnknownCertificate: true });
+    const certificateManager = trustAnyClientCertificate(new OPCUACertificateManager({ rootFolder: this.opts.pkiDir }), StatusCodes);
     const userManager = s['username'] ? { isValidUser: (u: string, p: string) => u === s['username'] && p === (s['password'] ?? '') } : undefined;
     const server = new OPCUAServer({
       port: this.opts.port,

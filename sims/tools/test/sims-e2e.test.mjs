@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseConfig, subst, packageSubscriptions, literalCalls, planFor, startCommand, listenHosts, descendants } from '../sims-e2e.mjs';
+import os from 'node:os';
+import { parseConfig, subst, packageSubscriptions, literalCalls, planFor, startCommand, listenHosts, descendants, trustedCertCount } from '../sims-e2e.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -127,4 +128,17 @@ test('a simulator\'s children are its whole tree, younger than their parent (Win
     [13, { ppid: 12, start: 103, name: 'x.exe' }], [20, { ppid: 10, start: 50, name: 'git.exe' }]]);
   assert.deepEqual(descendants(10, t), [{ pid: 11, name: 'influxdb3.exe', start: 101 }, { pid: 12, name: 'node.exe', start: 102 }, { pid: 13, name: 'x.exe', start: 103 }]);
   assert.deepEqual(descendants(99, t), []);
+});
+
+test('trustedCertCount: the files of every pki/trusted/certs in a data folder, a device subfolder included', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sims-e2e-pki-'));
+  try {
+    const put = (dir, n) => { fs.mkdirSync(path.join(d, dir), { recursive: true }); for (let i = 0; i < n; i++) { fs.writeFileSync(path.join(d, dir, `c${i}.pem`), 'x'); } };
+    put('pki/trusted/certs', 2);
+    put('nx102/pki/trusted/certs', 3);
+    put('nx102/pki/rejected/certs', 4);
+    put('other/trusted/certs', 5);
+    assert.equal(trustedCertCount(d), 5);
+    assert.equal(trustedCertCount(path.join(d, 'missing')), 0);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

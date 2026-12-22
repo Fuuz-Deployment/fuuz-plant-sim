@@ -91,6 +91,10 @@ Enumerations are Int32.
 - `settings.clientCertificates: 'trusted'` keeps unknown client certificates in `pki/rejected` until
   you move them to `pki/trusted`.
 - The default `'auto'` trusts any certificate, so a Fuuz gateway connects without a manual step.
+  It decides in memory and writes nothing to `pki/trusted`, so a client that makes a new certificate
+  for each connection does not fill the folder (or, on macOS, the simulator's open files). Switching to
+  `'trusted'` later therefore rejects that gateway once: move its certificate from `pki/rejected` to
+  `pki/trusted`.
 
 ### 2.7 Controller modes and faults
 - The OPC UA server keeps serving in PROGRAM mode and on a major fault. Variables are frozen while

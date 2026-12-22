@@ -199,7 +199,7 @@ There are also scenarios for E-stop, the guard door and a heater trip.
 | `anonymous` | allow anonymous login |
 | `anonymousRole` | Observer, or Administrator as on old unit versions |
 | `users` | up to 20 `{ name, password, role }` |
-| `clientCertificates` | `auto` trusts any client certificate; `trusted` rejects unknown ones as a real CPU does: move them from `pki/rejected` to `pki/trusted` |
+| `clientCertificates` | `auto` trusts any client certificate (in memory: nothing is written to `pki/trusted`); `trusted` rejects unknown ones as a real CPU does: move them from `pki/rejected` to `pki/trusted` |
 | `expandArrays` | publish array element nodes |
 | `maxSessions` / `maxSubscriptions` / `maxMonitoredItems` | 5 / 100 / 2000 on the OPC UA personas |
 | `modbus` | Modbus server program on or off |

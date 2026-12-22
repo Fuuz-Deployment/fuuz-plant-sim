@@ -61,9 +61,22 @@ const clientPki = async (name = 'shared') => {
   return pkis.get(name).m;
 };
 export async function disposeClients() {
-  for (const { m, dir } of pkis.values()) { try { await m.dispose(); } catch { /* gone */ } fs.rmSync(dir, { recursive: true, force: true }); }
-  pkis.clear();
+  for (const name of [...pkis.keys()]) { await disposeClient(name); }
 }
+/* one client PKI by name: its certificate manager disposed (its folder watchers closed) and its folder deleted */
+export async function disposeClient(name) {
+  const p = pkis.get(name);
+  if (!p) { return; }
+  pkis.delete(name);
+  try { await p.m.dispose(); } catch { /* gone */ }
+  fs.rmSync(p.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
+/* the client certificate a client PKI presents (base64 of its DER, as in a .pem), once a client has made it */
+export const clientCertificateBase64 = name => {
+  const p = pkis.get(name);
+  const pem = p ? fs.readFileSync(path.join(p.dir, 'own', 'certs', 'client_certificate.pem'), 'utf8') : '';
+  return pem.replace(/-----[^-]+-----|\s+/g, '');
+};
 
 export async function ua(p, { user = OPERATOR, mode = 'SignAndEncrypt', policy = 'Basic256Sha256', anonymous = false, pki: pkiName } = {}) {
   const client = OPCUAClient.create({

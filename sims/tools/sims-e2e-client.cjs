@@ -24,12 +24,19 @@ const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => se
 const errText = e => (e && (e.message || e.code || String(e))) || 'error';
 
 /* ---------- OPC UA: connect with the device's security settings, the endpoint checked; read every node twice ---------- */
+/* One client certificate per application name for the whole run, as a Fuuz gateway keeps one: <plan dir>/pki/<name>.
+   sims-e2e.mjs copies that folder in and keeps it from the first run to the last, so every read round presents the
+   same certificate. A new certificate per read filled the simulators' pki/trusted (one file, and on macOS one open
+   file, per round in omron-nx). */
+const clientPkiDir = name => path.join(HERE, 'pki', String(name).replace(/[^\w.-]+/g, '_'));
 async function opcua(d, r) {
   const { OPCUAClient, AttributeIds, MessageSecurityMode, SecurityPolicy, OPCUACertificateManager } = require('node-opcua');
-  const certDir = fs.mkdtempSync('/tmp/pki-');
+  const applicationName = d.applicationName || 'FuuzDeviceGateway';
+  const certDir = clientPkiDir(applicationName);
+  fs.mkdirSync(certDir, { recursive: true });
   const clientCertificateManager = new OPCUACertificateManager({ rootFolder: certDir, automaticallyAcceptUnknownCertificate: true });
   const c = OPCUAClient.create({
-    applicationName: d.applicationName || 'FuuzDeviceGateway', endpointMustExist: true, clientCertificateManager,
+    applicationName, endpointMustExist: true, clientCertificateManager,
     securityMode: MessageSecurityMode[d.securityMode || 'None'], securityPolicy: SecurityPolicy[d.securityPolicy || 'None'],
     connectionStrategy: { maxRetry: 3, initialDelay: 1000, maxDelay: 3000 }, requestedSessionTimeout: 60000
   });
@@ -46,7 +53,7 @@ async function opcua(d, r) {
         });
       }
     } finally { await s.close().catch(() => {}); }
-  } finally { await c.disconnect().catch(() => {}); fs.rmSync(certDir, { recursive: true, force: true }); }
+  } finally { await c.disconnect().catch(() => {}); await clientCertificateManager.dispose().catch(() => {}); }
 }
 
 /* ---------- Modbus TCP: read each configured block twice (FC 1, 2, 3, 4) ---------- */
