@@ -161,8 +161,9 @@ test('max 5 sessions: the 6th CreateSession fails', async () => {
   } finally { for (const c of open) { await c.close(); } }
 });
 
-/* the certificate files in pki/<folder>/certs */
-const certFiles = (p, folder) => { const d = path.join(p.opcua.pkiDir, folder, 'certs'); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.pem') || f.endsWith('.der')) : []; };
+/* the certificate files in pki/trusted/certs or pki/rejected */
+const certDir = (p, folder) => path.join(p.opcua.pkiDir, folder, ...(folder === 'trusted' ? ['certs'] : []));    /* node-opcua-pki: trusted/certs, rejected */
+const certFiles = (p, folder) => { const d = certDir(p, folder); return fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.pem') || f.endsWith('.der')) : []; };
 
 test('client certificates "auto": many clients, each with a new certificate, leave pki/trusted and pki/rejected as they were and the open files / handles flat', async () => {
   const connectOnce = async name => { const c = await ua(nx, { pki: name }); try { assert.equal(typeof await c.value(N('FlowWrap1/NumOfVars')), 'number'); } finally { await c.close(); await disposeClient(name); } };
@@ -190,10 +191,10 @@ test('client certificates "trusted": an unknown client certificate is rejected i
     /* auto mode accepted the shared certificate in memory only, so 'trusted' rejects it too, as a real CPU would */
     await assert.rejects(ua(nx), 'the shared certificate was not written to pki/trusted in auto mode');
     const mine = clientCertificateBase64('shared');
-    const dir = path.join(nx.opcua.pkiDir, 'rejected', 'certs');
-    const file = await until(() => fs.readdirSync(dir).find(f => fs.readFileSync(path.join(dir, f), 'utf8').replace(/-----[^-]+-----|\s+/g, '').includes(mine)), 5000);
-    assert.ok(file, 'the rejected certificate is in pki/rejected/certs');
-    fs.renameSync(path.join(dir, file), path.join(nx.opcua.pkiDir, 'trusted', 'certs', file));
+    const dir = certDir(nx, 'rejected');
+    const file = await until(() => fs.existsSync(dir) && fs.readdirSync(dir).find(f => fs.readFileSync(path.join(dir, f), 'utf8').replace(/-----[^-]+-----|\s+/g, '').includes(mine)), 5000);
+    assert.ok(file, 'the rejected certificate is in pki/rejected');
+    fs.renameSync(path.join(dir, file), path.join(certDir(nx, 'trusted'), file));
     const ok = await until(async () => { try { const c = await ua(nx); await c.close(); return true; } catch { return false; } }, 15000, 500);
     assert.ok(ok, 'moved to pki/trusted, the certificate is accepted');
   } finally { nx.sim.setSettings({ clientCertificates: 'auto' }); await settled(nx); }
