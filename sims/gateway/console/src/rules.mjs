@@ -24,7 +24,8 @@ export const ALLOW_V4 = [
   ['172.16.0.0/12', 'RFC1918 (Docker bridge networks)'],
   ['192.168.0.0/16', 'RFC1918'],
   ['100.64.0.0/10', 'RFC6598 CGNAT / Tailscale'],
-  ['169.254.0.0/16', 'link-local']
+  ['169.254.0.0/16', 'link-local'],
+  ['198.18.0.0/15', 'RFC2544 (the EtherNet/IP PLC simulators on this computer)']
 ];
 export const ALLOW_V6 = [
   ['::1/128', 'loopback'],

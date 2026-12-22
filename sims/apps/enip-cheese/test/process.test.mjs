@@ -88,7 +88,11 @@ test('htst-steam-fault: hold tube < 72.0 °C trips the limit alarm, the FDV dive
   } finally { await ctx.stop(); }
 });
 
-test('antibiotic-positive: the next tanker is rejected and the alarm shows in Plant.AlarmCode', async () => {
+test('antibiotic-positive: the next tanker is rejected and the alarm shows in Plant.AlarmCode', async t => {
+  // the plant's day starts from the real clock and RejectsToday clears at its midnight (UTC); at 600x a run that
+  // starts around 23:35 UTC gets there, so start this one at noon
+  const realNow = Date.now, toNoon = new Date(realNow()).setUTCHours(12, 0, 0, 0) - realNow();
+  t.mock.method(Date, 'now', () => realNow() + toNoon);
   const ctx = await start({ timeFactor: 600 });
   try {
     const { v, until, alarm, sim } = ctx;
