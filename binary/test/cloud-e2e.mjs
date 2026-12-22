@@ -51,9 +51,11 @@ try {
   check('control API /api/tags with the key', (await get('/s/mtconnect-cnc/api/api/tags', auth)).status, [200]);
   check('without a key', (await get('/s/mtconnect-cnc/mtconnect-fanuc-lathe/current')).status, [401]);
   check('with a wrong key', (await get('/s/mtconnect-cnc/mtconnect-fanuc-lathe/current', { authorization: 'Bearer kojo_' + cloud.identity.installId + '_' + 'A'.repeat(43) })).status, [401]);
-  check('forbidden route: fault injection', (await get('/s/mtconnect-cnc/api/api/faults', auth, 'POST')).status, [401, 403]);
-  check('forbidden route: config export', (await get('/s/mtconnect-cnc/api/api/config/export', auth)).status, [401, 403]);
-  check('forbidden route: streaming sample', (await get('/s/mtconnect-cnc/mtconnect-fanuc-lathe/sample?interval=1000', auth)).status, [401, 403]);
+  /* a good key on a route Kojo does not forward: 404 that names the route as not allowed (nothing reaches the simulator) */
+  const refused = async (p, method) => { const r = await get(p, auth, method); const b = await r.text(); return r.status === 404 && /is not an allowed route/.test(b) ? 'refused 404' : r.status + ' ' + b.slice(0, 80); };
+  check('forbidden route: fault injection', await refused('/s/mtconnect-cnc/api/api/faults', 'POST'), ['refused 404']);
+  check('forbidden route: config export', await refused('/s/mtconnect-cnc/api/api/config/export'), ['refused 404']);
+  check('forbidden route: streaming sample', await refused('/s/mtconnect-cnc/mtconnect-fanuc-lathe/sample?interval=1000'), ['refused 404']);
   check('the Kōjō console API', (await get('/api/hub/info', auth)).status, [401]);
   check('MCP', (await get('/mcp', auth, 'POST')).status, [401]);
   cloud.revoke(record.id);
