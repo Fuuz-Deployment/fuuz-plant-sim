@@ -47,6 +47,8 @@ export { StateModel } from './model.ts';
 export { normalizePosting, validatePostings, postingTags } from './postings.ts';
 export { normalizeConfig, validateConfig, tagsToCsv, csvToTags, TAG_ID } from './config.ts';
 export { Rng, Pink } from './rng.ts';
+export { trustAnyClientCertificate, trustAnyVerdict, ACCEPTED_UNKNOWN } from './opcua-pki.ts';
+export type { ClientCertificateStore } from './opcua-pki.ts';
 
 /* the types a simulator uses (sim.d.ts no longer needed) */
 export type { Simulator as Sim, AppInfo, Clock, SimulatorOptions, Link, DeviceView, TagValue, ValueChange, TagView, TagRuntime, Snapshot, PostingsView, StructureEvent, DeviceEvent, SettingsEvent, StateEvent, RunEvent, FaultEvent, ScenarioEvent, HttpError } from './engine.ts';

@@ -1,5 +1,5 @@
 /* Offline authoring commands against the real repo, and scaffolding into a throwaway root. */
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,8 +17,13 @@ async function cli(...argv) {
 }
 
 /* a root with the shared archetypes and hierarchy but no plant types yet */
+/* the scratch folders this file made, removed when its tests end (only these) */
+const scratchDirs = [];
+after(() => { for (const d of scratchDirs) { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* still in use (Windows): left for the OS */ } } });
+
 function scratchRoot() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plant-sim-cli-'));
+  scratchDirs.push(dir);
   fs.cpSync(path.join(REPO, 'profiles', '_archetypes'), path.join(dir, 'profiles', '_archetypes'), { recursive: true });
   /* the app snapshot only: a binding without its profile is an error */
   fs.mkdirSync(path.join(dir, 'hierarchy', 'bindings'), { recursive: true });

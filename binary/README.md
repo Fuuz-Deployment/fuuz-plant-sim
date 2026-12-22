@@ -609,6 +609,9 @@ node build.mjs                                # pack + exe for this machine -> d
 node test/smoke.mjs                           # starts the exe twice and checks it
 ```
 
+The app reports `0.0.0-dev` unless the pack is given a version: `node build.mjs pack --version 1.0.0-rc.2`. The
+release workflow passes the release's version and stops if an executable reports another one.
+
 macOS executables have to be built on a Mac because of codesign. `node build.mjs pack` runs anywhere.
 Copy the `dist/` pack to the Mac and run `node build.mjs exe --target darwin-arm64` there with Node 22.
 
@@ -627,7 +630,7 @@ and checked against that release's `SHASUMS256.txt`. The release workflow
 (`.github/workflows/sims-installer-release.yml`, job `app`) builds `win-x64` on Windows, `darwin-arm64` and
 `darwin-x64` on macOS, `linux-x64` and `linux-arm64` on Ubuntu, then starts each one where the runner can:
 `--version` and `types --json` (which unpacks the runtime and reads the plant catalogue), darwin-x64 with
-`arch -x86_64`, linux-arm64 in an arm64 Debian container under QEMU (`qemu-user-static`). Nothing more runs on
+`arch -x86_64`, linux-arm64 in an arm64 Debian container under QEMU (`docker/setup-qemu-action`). Nothing more runs on
 those two: the full smoke test needs the real machines.
 
 ## Spike results (2026-12-18)

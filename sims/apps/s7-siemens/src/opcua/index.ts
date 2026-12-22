@@ -22,6 +22,7 @@ import path from 'node:path';
 import * as opcua from 'node-opcua';
 import type { OPCUAServerEndPoint, ServerSecureChannelLayer, ServerSession } from 'node-opcua';
 import type { ClientHandle, DeviceEvent, Link, SettingsEvent, Simulator } from '@fuuz-sims/sdk';
+import { trustAnyClientCertificate } from '@fuuz-sims/sdk';
 import { S7Nodes } from './nodes.ts';
 import type { Memory } from '../s7/memory.ts';
 import type { RejectLog } from '../s7/rejects.ts';
@@ -158,7 +159,7 @@ export class S7OpcuaServer {
     const series = fam === '300' ? 'S7-300' : `S7-${fam}`;
     const applicationUri = `urn:SIMATIC.${series}.OPC-UA.Application:${d.name}`;
     fs.mkdirSync(this.pkiDir, { recursive: true });
-    const serverCertificateManager = new OPCUACertificateManager({ rootFolder: this.pkiDir, automaticallyAcceptUnknownCertificate: true });
+    const serverCertificateManager = trustAnyClientCertificate(new OPCUACertificateManager({ rootFolder: this.pkiDir }), opcua.StatusCodes);
     const alternateHostname = [...new Set([...this.altHosts, ...ownIps()])];
     const id = (d.identity || {}) as Record<string, unknown>;
     const server = new OPCUAServer({

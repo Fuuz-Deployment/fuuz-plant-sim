@@ -83,3 +83,7 @@ full `snapshot` on reload), `device` (also every 1 s), `alarm` (+ `active`), `fa
 403 / 404) · `sim.link()` → `{ powered, accept, up, latencyMs, error, running }` · `sim.clients.add()`
 · `sim.log.add()` · events `values`, `structure`, `device`, `state`, `run`, `link`, `alarm`. See the
 template's `src/server/index.ts` for the pattern every server follows.
+
+OPC UA servers (node-opcua): `trustAnyClientCertificate(new OPCUACertificateManager({ rootFolder }), StatusCodes)`
+trusts any client certificate in memory, instead of `automaticallyAcceptUnknownCertificate`, which writes each one
+to `pki/trusted` (and, watched there, holds an open file per certificate on macOS). See `src/opcua-pki.ts`.

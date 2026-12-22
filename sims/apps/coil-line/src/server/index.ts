@@ -28,6 +28,7 @@ import path from 'node:path';
 import * as opcua from 'node-opcua';
 import type { OPCUAServerEndPoint, ServerSecureChannelLayer, ServerSession } from 'node-opcua';
 import type { ClientHandle, DeviceEvent, Link, Sim, StructureEvent } from '@fuuz-sims/sdk';
+import { trustAnyClientCertificate } from '@fuuz-sims/sdk';
 import { PlantAddressSpace } from './address-space.ts';
 import type { PlantBridge } from '../bridge.ts';
 import type { Engine } from '../engine/engine.ts';
@@ -141,7 +142,7 @@ export class PlantSimServer {
     const d = this.sim.cfg.device;
     const id = (d.identity || {}) as Record<string, string | undefined>;
     fs.mkdirSync(this.pkiDir, { recursive: true });
-    const serverCertificateManager = new OPCUACertificateManager({ rootFolder: this.pkiDir, automaticallyAcceptUnknownCertificate: true });
+    const serverCertificateManager = trustAnyClientCertificate(new OPCUACertificateManager({ rootFolder: this.pkiDir }), opcua.StatusCodes);
     const productUri = id.productUri || 'plant-sim';
     const server = new OPCUAServer({
       port: this.port,

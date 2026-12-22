@@ -89,5 +89,6 @@ test('the real engine serves every subscribed node Good, plant by plant', { time
   } finally {
     try { await client.disconnect(); } catch { /* closed */ }
     await srv.stop();
+    fs.rmSync(path.dirname(stateFile), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });   /* only the folder made above */
   }
 });
