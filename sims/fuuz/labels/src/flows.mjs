@@ -48,6 +48,23 @@ export const SEEDS = FORMATS.map(f => {
 export const PRINT_DESIGN_QUERY = 'query LabelsPrintDesign($where: DocumentDesignWhereInput!) { designs: documentDesign(where: $where, first: 1) { edges { node { id name active effectiveDeployment { id documentDesignVersionId design } } } } }';
 export const RENDER_MUTATION = 'mutation LabelsArchive($payload: [DocumentRenderCreatePayloadInput!]!) { createDocumentRender(payload: $payload) { id } }';
 
+export const RENDER_UPDATE = 'mutation LabelsResult($payload: [DocumentRenderUpdatePayloadInput!]!) { updateDocumentRender(payload: $payload) { id } }';
+export const RENDER_CLAIMED_QUERY = 'query LabelsClaimed($where: DocumentRenderWhereInput!) { renders: documentRender(where: $where, first: 1) { edges { node { id } } } }';
+/* $c = the flow's context */
+const RENDER_METADATA = `{ "engine": "zpl-handlebars", "app": "simsLabels", "source": $exists($c.input.source) ? $c.input.source : "manual",
+      "renderedContent": $c.zpl, "copies": $c.copies, "stock": $c.d.stock, "printerDeviceId": $c.printer,
+      "printed": $c.printed = true, "printError": $c.printError, "missing": $c.missing, "renderedAt": $c.now }`;
+const renderCreate = idField => `(
+  $c := $state.context;
+  { "payload": [ { "create": { ${idField}
+    "name": $replace($c.designId, "zplLabel_", "") & "-" & $string($millis()) & ".zpl",
+    "documentDesignId": $c.designId, "documentDesignVersionId": $c.versionId, "documentDesignDeploymentId": $c.deploymentId,
+    "documentRenderFormatId": "Zpl", "culture": "en-US",
+    "payload": $merge([{ "event": $c.event, "values": $c.values }, $exists($c.input.auto) ? { "auto": $c.input.auto } : {}]),
+    "metadata": ${RENDER_METADATA}
+  } } ] }
+)`;
+
 /* JSONata: the placeholder values. A design with a native mapping runs its mapping flow (Data Mapping node, see
  * lib/mapping.mjs) over the event; a design without one (drafts from the screen) reads each binding path ($eval).
  * The caller's values (Print now with typed values) go on top. */
@@ -121,7 +138,17 @@ export function labelsPrint() {
     n('preview', 'Respond: preview', 'response', { responseTransform: '( $c := $state.context; { "ok": true, "dryRun": true, "designId": $c.designId, "zpl": $c.zpl, "values": $c.values, "missing": $c.missing, "mappingError": $c.mappingError, "event": $c.event, "stock": $c.d.stock } )', nextNodes: [] }),
     n('complete', 'Every value present?', 'ifElse', { transform: '$count($state.context.missing) = 0 or $state.context.input.allowMissing = true', onTrueNextNodes: ['prn'], onFalseNextNodes: ['missing'] }),
     n('missing', 'Respond: values missing', 'response', { responseTransform: '( $c := $state.context; { "ok": false, "stage": "values", "error": "No value for " & $join($c.missing, ", ") & ": nothing was printed." & ($c.mappingError ? " The Data Mapping did not run: " & $c.mappingError : ""), "missing": $c.missing, "mappingError": $c.mappingError, "values": $c.values, "event": $c.event, "zpl": $c.zpl } )', nextNodes: [] }),
-    n('prn', 'Which printer', 'mergeContext', { transform: '( $p := $state.context.input.printerDeviceId; { "printer": $type($p) = "string" and $p != "" ? $p : $state.context.d.printerDeviceId } )', nextNodes: ['hasPrn'] }),
+    n('prn', 'Which printer', 'mergeContext', { transform: '( $p := $state.context.input.printerDeviceId; { "printer": $type($p) = "string" and $p != "" ? $p : $state.context.d.printerDeviceId } )', nextNodes: ['wantClaim'] }),
+    n('wantClaim', 'One label per claim?', 'ifElse', { transform: '$type($state.context.input.claim) = "string" and $type($state.context.deploymentId) = "string"', onTrueNextNodes: ['tryC'], onFalseNextNodes: ['hasPrn'] },
+      'A counter signal names its label (design, epoch, block). Messages run in parallel, so the first run to record that id prints and the others stop.'),
+    n('tryC', 'Try recording the label first', 'tryCatch', { tryNextNodes: ['claim'], catchNextNodes: ['claimErr'] }),
+    n('claim', 'Record the label before printing', 'mutate', { api: 'Application', mutation: RENDER_MUTATION, nextNodes: ['claimOk'], variablesTransform: renderCreate('"id": $c.input.claim,') }),
+    n('claimOk', 'This run prints it', 'mergeContext', { transform: '{ "renderId": createDocumentRender[0].id, "claimed": true }', nextNodes: ['hasPrn'] }),
+    n('claimErr', 'Not recorded', 'mergeContext', { transform: '{ "claimError": $state.lastError.message ? $state.lastError.message : "The history record was not written." }', nextNodes: ['claimQ'] }),
+    n('claimQ', 'Did another run record it?', 'query', { api: 'application', query: RENDER_CLAIMED_QUERY, variablesTransform: '{ "where": { "id": { "_eq": $state.context.input.claim } } }', nextNodes: ['claimDup'] }),
+    n('claimDup', 'Already recorded?', 'ifElse', { transform: '$count(renders.edges) > 0 and $not($state.context.claimed = true)', onTrueNextNodes: ['dup'], onFalseNextNodes: ['noRecord'] }),
+    n('dup', 'Respond: another run prints it', 'response', { responseTransform: '( $c := $state.context; { "ok": true, "duplicate": true, "printed": false, "designId": $c.designId, "renderId": $c.input.claim, "event": $c.event } )', nextNodes: [] }),
+    n('noRecord', 'Respond: not recorded, or a later step failed', 'response', { responseTransform: '( $c := $state.context; { "ok": false, "stage": "history", "printed": false, "designId": $c.designId, "error": ($c.claimed = true ? "The label was recorded, but a later step failed: " : "The label was not recorded, so it was not printed: ") & $c.claimError, "event": $c.event } )', nextNodes: [] }),
     n('hasPrn', 'Printer configured?', 'ifElse', { transform: '$type($state.context.printer) = "string" and $state.context.printer != ""', onTrueNextNodes: ['tryP'], onFalseNextNodes: ['canArchive'] }),
     n('tryP', 'Try printing', 'tryCatch', { tryNextNodes: ['print'], catchNextNodes: ['printErr'] }),
     n('print', 'Print raw ZPL', 'executeDeviceFunction V2', {
@@ -131,19 +158,13 @@ export function labelsPrint() {
     n('printOk', 'Printed', 'mergeContext', { transform: '$exists(error) and error != null ? { "printed": false, "printError": $type(error) = "string" ? error : $string(error.message) } : { "printed": true, "printResult": $ }', nextNodes: ['canArchive'] }),
     n('printErr', 'Print failed', 'mergeContext', { transform: '{ "printed": false, "printError": $state.lastError.message ? $state.lastError.message : "The printer did not take the label." }', nextNodes: ['canArchive'] }),
     n('canArchive', 'Deployed design (history possible)?', 'ifElse', { transform: '$type($state.context.deploymentId) = "string" and $not($type($state.context.input.design) = "object")', onTrueNextNodes: ['tryA'], onFalseNextNodes: ['wantAck'] }),
-    n('tryA', 'Try the history record', 'tryCatch', { tryNextNodes: ['archive'], catchNextNodes: ['archiveErr'] }),
-    n('archive', 'Record the printed label', 'mutate', { api: 'Application', mutation: RENDER_MUTATION, nextNodes: ['archiveOk'], variablesTransform: `(
-  $c := $state.context;
-  { "payload": [ { "create": {
-    "name": $replace($c.designId, "zplLabel_", "") & "-" & $string($millis()) & ".zpl",
-    "documentDesignId": $c.designId, "documentDesignVersionId": $c.versionId, "documentDesignDeploymentId": $c.deploymentId,
-    "documentRenderFormatId": "Zpl", "culture": "en-US",
-    "payload": $merge([{ "event": $c.event, "values": $c.values }, $exists($c.input.auto) ? { "auto": $c.input.auto } : {}]),
-    "metadata": { "engine": "zpl-handlebars", "app": "simsLabels", "source": $exists($c.input.source) ? $c.input.source : "manual",
-      "renderedContent": $c.zpl, "copies": $c.copies, "stock": $c.d.stock, "printerDeviceId": $c.printer,
-      "printed": $c.printed = true, "printError": $c.printError, "missing": $c.missing, "renderedAt": $c.now }
-  } } ] }
-)` }, 'DocumentRender = the label history: payload { event, values }, metadata { renderedContent (the ZPL), printed, printError, source }.'),
+    n('tryA', 'Try the history record', 'tryCatch', { tryNextNodes: ['claimed'], catchNextNodes: ['archiveErr'] }),
+    n('claimed', 'Recorded before printing?', 'ifElse', { transform: '$state.context.claimed = true', onTrueNextNodes: ['update'], onFalseNextNodes: ['archive'] }),
+    n('update', 'Add the result to the record', 'mutate', { api: 'Application', mutation: RENDER_UPDATE, nextNodes: ['updateOk'],
+      variablesTransform: `( $c := $state.context; { "payload": [ { "where": { "id": $c.renderId }, "update": { "metadata": ${RENDER_METADATA} } } ] } )` }),
+    n('updateOk', 'Result added', 'mergeContext', { transform: '{ "archived": true }', nextNodes: ['wantAck'] }),
+    n('archive', 'Record the printed label', 'mutate', { api: 'Application', mutation: RENDER_MUTATION, nextNodes: ['archiveOk'], variablesTransform: renderCreate('') },
+      'DocumentRender = the label history: payload { event, values, auto }, metadata { renderedContent (the ZPL), printed, printError, source }.'),
     n('archiveOk', 'Recorded', 'mergeContext', { transform: '{ "renderId": createDocumentRender[0].id, "archived": true }', nextNodes: ['wantAck'] }),
     n('archiveErr', 'Recording failed', 'mergeContext', { transform: '{ "archived": false, "archiveError": $state.lastError.message ? $state.lastError.message : "The history record was not written." }', nextNodes: ['wantAck'] }),
     n('wantAck', 'Acknowledge the PLC?', 'ifElse', { transform: '$state.context.input.ack = true and $type($state.context.d.trigger.ack.functionId) = "string" and $not($exists($state.context.printError))', onTrueNextNodes: ['tryK'], onFalseNextNodes: ['done'] },
@@ -203,7 +224,7 @@ return { plan: plan };
 `);
 /* JSONata: the device function a job's trigger reads (cheese: plcReadTags), or nothing */
 const READ_EXPR = '$exists($j.read.functionId) ? $executeDeviceFunction({ "deviceId": $j.device, "functionId": $j.read.functionId, "request": $j.read.request, "functionTimeoutSeconds": 10 }) : null';
-const JOB_PAYLOAD = '{ "designId": $j.designId, "event": $j.event, "read": $read, "printerDeviceId": $j.printerDeviceId, "copies": $j.copies, "ack": true, "source": "signal", "auto": $j.auto }';
+const JOB_PAYLOAD = '{ "designId": $j.designId, "event": $j.event, "read": $read, "printerDeviceId": $j.printerDeviceId, "copies": $j.copies, "ack": true, "source": "signal", "auto": $j.auto, "claim": $j.claim }';
 
 export function labelsOnSignal() {
   const nodes = [
@@ -240,8 +261,8 @@ export function labelsOnSignal() {
     n('restk', 'Keep the results', 'mergeContext', { transform: '$', nextNodes: ['done'] }),
     n('done', 'Respond', 'response', { nextNodes: [], responseTransform: `(
   $c := $state.context;
-  { "ok": $count($c.results[ok != true]) = 0, "printed": $count($c.results[printed = true]), "labels": $count($c.results[ok = true]),
-    "results": [$c.results.{ "designId": designId, "ok": ok, "renderId": renderId, "printed": printed, "printError": printError, "acked": acked, "missing": missing, "error": error }],
+  { "ok": $count($c.results[ok != true]) = 0, "printed": $count($c.results[printed = true]), "labels": $count($c.results[ok = true and $not(duplicate = true)]),
+    "results": [$c.results.{ "designId": designId, "ok": ok, "renderId": renderId, "printed": printed, "duplicate": duplicate, "printError": printError, "acked": acked, "missing": missing, "error": error }],
     "skipped": $c.plan.skipped, "readError": $c.readError, "event": $c.event }
 )` })
   ];

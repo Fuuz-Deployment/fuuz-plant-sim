@@ -119,7 +119,8 @@ export function memoryTenant({ designs = [], printers = [], now } = {}) {
     mutate(m, v) {
       calls.mutate.push({ m, v });
       const out = {};
-      if (/createDocumentRender\(/.test(m)) { out.createDocumentRender = v.payload.map(p => { const r = { id: id('render'), createdAt: `2026-12-03T14:05:${String(seq).padStart(2, '0')}.000Z`, ...p.create }; db.renders.push(r); return { id: r.id }; }); }
+      if (/updateDocumentRender\(/.test(m)) { out.updateDocumentRender = v.payload.map(p => { const r = db.renders.find(x => x.id === p.where.id); Object.assign(r, p.update); return { id: r.id }; }); }
+      if (/createDocumentRender\(/.test(m)) { out.createDocumentRender = v.payload.map(p => { if (p.create.id && db.renders.some(x => x.id === p.create.id)) { throw new Error('Unique constraint failed on the fields: (`id`)'); } const r = { id: id('render'), createdAt: `2026-12-03T14:05:${String(seq).padStart(2, '0')}.000Z`, ...p.create }; db.renders.push(r); return { id: r.id }; }); }
       if (/createDocumentRenderFormat\(/.test(m)) { v.f.forEach(f => db.formats.add(f.create.id)); out.createDocumentRenderFormat = v.f.map(f => ({ id: f.create.id })); }
       if (/createDocumentDesign\(/.test(m)) { const p = v.d || v.p; out.createDocumentDesign = p.map(x => { db.designs.set(x.create.id, { ...x.create, customFields: {} }); return { id: x.create.id }; }); }
       if (/createDocumentDesignVersion\(/.test(m)) {

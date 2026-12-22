@@ -95,6 +95,15 @@ Every printed (or recorded) label is a `DocumentRender` with format `Zpl`:
 
 The flows also use this history to decide whether a new message should print.
 
+### One label per case
+
+The gateway's messages run in parallel and can arrive seconds late and out of order. For a design that prints every N
+counts, `labelsPrint` therefore records the label before it prints, under an id made of the design, the counter's epoch
+and the block (`MilkCaseDetroit-e0-n12-57563`). Only one run can create that record, and only that run prints. It then
+adds the result (`printed`, `printError`) to the record. If the record cannot be written, nothing prints.
+
+A counter that falls more than 10 blocks was reset, which starts a new epoch. A smaller step back is a late message.
+
 ### Automatic stop
 
 A design stops by itself after 500 labels from its production signal, so a flow that nobody watches does not print and
@@ -244,4 +253,4 @@ To print from a new source, give a design a trigger on that device and add a `la
   - The `plcReadTags` answer shape. `readFields` accepts `[{ tag, value }]`, a plain array in request order, or `{ tag: value }`.
   - The routing-key layout `…<subscriptionType>.sims.<device>.<key>`. Only the last segment is used.
 - **Install:** a Device Subscription node deploying before its subscription exists. The flows ship inactive for this reason.
-- **Concurrency:** two messages arriving within the same second for the same key can each print. Deduplication reads the last recorded label.
+- **Concurrency:** for designs that print when a key changes, two messages for the same key at the same moment can each print, because that check only reads the last recorded label. Designs that print every N counts are safe (One label per case).

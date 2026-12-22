@@ -67,6 +67,20 @@ test('signal: the milk case label stops after its limit; a manual print does not
   assert.equal((await signal()).printed, 1);
 });
 
+test('signal: parallel and late counter messages print each case once', async () => {
+  const t = tenant();
+  const f = byId('zplLabel_MilkCaseDetroit');
+  const signal = count => runFlow(t.flows[ID.onSignal], { device: f.trigger.device, message: { ...f.sample.message, value: String(count) } }, t);
+  /* the counts of one second, in the order a tenant ran them */
+  for (const burst of [[690747, 690754, 690751, 690748, 690752, 690749], [690756, 690763, 690753, 690761, 690758, 690757], [690760, 690732, 690743, 690770]]) { await Promise.all(burst.map(signal)); }
+  const prints = t.calls.device.filter(c => c.functionId === 'printerPrintRaw');
+  const cases = t.db.renders.map(r => Math.floor(r.payload.event.count / 12)).sort();
+  assert.deepEqual(cases, [...new Set(cases)], 'no case twice');
+  assert.deepEqual(cases, [57562, 57563, 57564]);
+  assert.equal(prints.length, 3);
+  assert.ok(t.db.renders.every(r => r.metadata.printed === true));
+});
+
 test('signal: no printer configured -> recorded, not printed, PLC not acknowledged wrongly', async () => {
   const t = tenant({ printer: false });
   const f = byId('zplLabel_BourbonPalletBardstown');

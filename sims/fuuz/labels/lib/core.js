@@ -276,14 +276,18 @@ var LABEL_CORE = (function () {
    * designs: [{ id, name, active, versionId, deploymentId, design }]; lastRenders: { designId: event of its last label }.
    * Trigger modes:
    *   change  print when the value at keyPath differs from the last printed label's (a posting number, a VIN)
-   *   everyN  print when the counter at countPath crosses a multiple of everyN since the last label (or was reset)
+   *   everyN  print when the counter at countPath crosses a multiple of everyN since the last label (or was reset).
+   *           The gateway's messages run in parallel and arrive out of order, so several runs can see the same last label.
+   *           Each job therefore carries claim, an id made of the design, the counter's epoch and the block (count / N):
+   *           labelsPrint records the label under that id before it prints, and only one run can. A counter a little
+   *           below the last label is a late message; one more than 10 blocks below was reset and starts a new epoch.
    *   always  print on every matching message
    * The first message after a design is created prints (there is no last label to compare with).
    *
    * A design stops by itself after stopAfter labels from the production signal (stopLimit), so a flow nobody watches
    * does not print and store labels for weeks. Each label's history record carries auto = { versionId, n }, the count since the
    * design's version was deployed: saving the design deploys a new version, and it prints again.
-   * lastAuto: { designId: auto of its last label from a signal }.
+   * lastAuto: { designId: auto of its last label from a signal }, with count and epoch for everyN.
    */
   var STOP_AFTER = 500;
   /* 0 = never. A design that acknowledges the PLC never stops unless told to: the machine waits for that answer. */
@@ -304,7 +308,7 @@ var LABEL_CORE = (function () {
       if (!isObj(tr) || !tr.device || tr.enabled === false) { continue; }
       var m = matchTrigger(tr, ev);
       if (!m.ok) { if (tr.device === ev.device) { skipped.push({ designId: d.id, reason: m.reason }); } continue; }
-      var e = m.event, last = isObj(lastRenders) ? lastRenders[d.id] : null, mode = tr.mode || 'change', why = null;
+      var e = m.event, last = isObj(lastRenders) ? lastRenders[d.id] : null, mode = tr.mode || 'change', why = null, claim = null, epoch = 0;
       if (mode === 'change') {
         var key = keyOf(e, tr.keyPath);
         if (key === null || key === undefined || key === '' || key === 0) { why = 'no key value at ' + (tr.keyPath || 'value'); }
@@ -312,16 +316,21 @@ var LABEL_CORE = (function () {
         e.key = key;
       } else if (mode === 'everyN') {
         var c = num(getPath(e, tr.countPath || 'value')), n = Math.max(1, Math.floor(num(tr.everyN) || 1));
-        var lc = last ? num(getPath(last, tr.countPath || 'value')) : null;
+        var la = isObj(lastAuto) && isObj(lastAuto[d.id]) ? lastAuto[d.id] : null;
+        var lc = la && num(la.count) !== null ? num(la.count) : last ? num(getPath(last, tr.countPath || 'value')) : null;
+        var reset = c !== null && lc !== null && lc - c > 10 * n, block = Math.floor(c / n);
         if (c === null) { why = 'no count at ' + (tr.countPath || 'value'); }
-        else if (lc !== null && c >= lc && Math.floor(c / n) <= Math.floor(lc / n)) { why = 'count ' + c + ': next label at ' + (Math.floor(lc / n) + 1) * n; }
+        else if (lc !== null && !reset && block <= Math.floor(lc / n)) { why = 'count ' + c + ': next label at ' + (Math.floor(lc / n) + 1) * n; }
         e.count = c;
+        epoch = Math.max(0, Math.floor(num(la && la.epoch) || 0)) + (reset ? 1 : 0);
+        claim = d.id.replace(/^zplLabel_/, '') + '-e' + epoch + '-n' + n + '-' + block;
       }
       var limit = stopLimit(tr), made = autoCount(isObj(lastAuto) ? lastAuto[d.id] : null, d.versionId);
       if (!why && limit > 0 && made >= limit) { why = 'stopped after ' + made + ' labels: save the design to print more'; }
       if (why) { skipped.push({ designId: d.id, reason: why }); continue; }
       jobs.push({ designId: d.id, designName: d.name, versionId: d.versionId || null, deploymentId: d.deploymentId || null,
-        printerDeviceId: dz.printerDeviceId || null, copies: dz.copies || 1, event: e, auto: { versionId: d.versionId || null, n: made + 1 } });
+        printerDeviceId: dz.printerDeviceId || null, copies: dz.copies || 1, event: e, claim: claim,
+        auto: claim ? { versionId: d.versionId || null, n: made + 1, count: e.count, epoch: epoch } : { versionId: d.versionId || null, n: made + 1 } });
     }
     return { jobs: jobs, skipped: skipped };
   }

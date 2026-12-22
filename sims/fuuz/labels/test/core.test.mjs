@@ -81,6 +81,17 @@ test('planJobs: a design stops by itself, and a new version starts a new count',
   assert.equal(at(99999, d('v1', { ack: { functionId: 'plcWriteTag' } })).jobs.length, 1, 'the PLC waits for its answer');
 });
 
+test('planJobs everyN: late messages do not print, a reset counter does, and one case has one claim', () => {
+  const design = [{ id: 'zplLabel_X', name: 'x', versionId: 'v1', design: { trigger: { device: 'dev', mode: 'everyN', everyN: 12, countPath: 'value' } } }];
+  const plan = (value, count, epoch = 0) => CORE.planJobs(design, { device: 'dev', value }, {}, count === undefined ? {} : { zplLabel_X: { versionId: 'v1', n: 1, count, epoch } });
+  assert.equal(plan(690760, 690750).jobs[0].claim, 'X-e0-n12-57563');
+  assert.equal(plan(690763, 690750).jobs[0].claim, 'X-e0-n12-57563', 'parallel runs of the same case ask for the same id');
+  assert.equal(plan(690732, 690770).jobs.length, 0, 'a message that comes three cases late');
+  assert.equal(plan(5, 690770).jobs[0].claim, 'X-e1-n12-0', 'a counter that starts again gets a new epoch');
+  assert.deepEqual(plan(5, 690770).jobs[0].auto, { versionId: 'v1', n: 2, count: 5, epoch: 1 });
+  assert.equal(plan(24, 5, 1).jobs[0].claim, 'X-e1-n12-2');
+});
+
 test('normalizeDesign: stopAfter is 500, 0 for a design that acknowledges, or what was typed', () => {
   const stop = trigger => CORE.normalizeDesign({ name: 'x', widthIn: 4, heightIn: 2, dpi: 203, template: '^XA^XZ', trigger: { device: 'dev', subscription: 'k', ...trigger } });
   assert.equal(stop({}).design.trigger.stopAfter, 500);
