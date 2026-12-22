@@ -630,7 +630,7 @@ and checked against that release's `SHASUMS256.txt`. The release workflow
 (`.github/workflows/sims-installer-release.yml`, job `app`) builds `win-x64` on Windows, `darwin-arm64` and
 `darwin-x64` on macOS, `linux-x64` and `linux-arm64` on Ubuntu, then starts each one where the runner can:
 `--version` and `types --json` (which unpacks the runtime and reads the plant catalogue), darwin-x64 with
-`arch -x86_64`, linux-arm64 in an arm64 Debian container under QEMU (`qemu-user-static`). Nothing more runs on
+`arch -x86_64`, linux-arm64 in an arm64 Debian container under QEMU (`docker/setup-qemu-action`). Nothing more runs on
 those two: the full smoke test needs the real machines.
 
 ## Spike results (2026-12-18)

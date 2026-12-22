@@ -167,9 +167,15 @@ jobs:
           node binary/build.mjs pack --version "${{ needs.plan.outputs.version }}"
           for t in ${{ matrix.targets }}; do node binary/build.mjs exe --target "$t"; done
           ls -l binary/dist/fuuz-sim-*
+      # not Ubuntu's qemu-user-static package: ubuntu-26.04 no longer has it
+      - name: QEMU, to start linux-arm64
+        if: runner.os == 'Linux'
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: arm64
       # each executable starts: --version (it must be this release's), then `types --json` (unpacks its runtime and reads the plant catalogue).
       # The runner's own target natively; darwin-x64 under Rosetta 2 on the arm64 Mac; linux-arm64 under QEMU
-      # (Ubuntu's qemu-user-static) in an arm64 Debian container. Nothing more is run there: the full
+      # (set up by the step above) in an arm64 Debian container. Nothing more is run there: the full
       # binary/test/smoke.mjs runs on Windows and macOS arm64 by hand (binary/README.md).
       - name: Smoke-check each executable
         shell: bash
@@ -190,7 +196,6 @@ jobs:
                 /usr/bin/pgrep -q oahd || sudo softwareupdate --install-rosetta --agree-to-license
                 check "$t" arch -x86_64 "$exe" ;;
               linux-arm64)
-                sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user-static >/dev/null
                 check "$t" docker run --rm --platform linux/arm64 -e FUUZ_SIM_HOME=/tmp/kojo -v "$PWD/binary/dist:/d:ro" debian:bookworm-slim /d/fuuz-sim-linux-arm64 ;;
               *) check "$t" "$exe" ;;
             esac
