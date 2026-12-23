@@ -5,6 +5,7 @@
  * compose file's text (bundled) to the hub API.
  */
 import { execFile } from 'node:child_process';
+import os from 'node:os';
 import { DEFAULT_RELEASE_REPO } from './release.mjs';
 
 export const GATEWAY = {
@@ -33,8 +34,16 @@ export const COMMANDS = {
   status: 'docker compose -p ' + GATEWAY.project + ' ps'
 };
 
+/* A Mac app started from its icon gets only the system's PATH, not the shell's, so the docker command is not found even
+   with Docker running. These are where Docker Desktop, OrbStack, Homebrew and Rancher Desktop put it. */
+export function dockerEnv(env = process.env, platform = process.platform, home = os.homedir()) {
+  if (platform !== 'darwin') { return env; }
+  const have = (env.PATH || '').split(':').filter(Boolean);
+  const more = ['/usr/local/bin', home + '/.docker/bin', '/Applications/Docker.app/Contents/Resources/bin', '/opt/homebrew/bin', home + '/.orbstack/bin', home + '/.rd/bin'];
+  return { ...env, PATH: [...have, ...more.filter(d => !have.includes(d))].join(':') };
+}
 const run = (cmd, args, ms = 8000) => new Promise(resolve => {
-  execFile(cmd, args, { timeout: ms, windowsHide: true }, (err, stdout, stderr) => resolve({ ok: !err, code: err?.code ?? 0, out: String(stdout || '').trim(), err: String(stderr || '').trim() }));
+  execFile(cmd, args, { timeout: ms, windowsHide: true, env: dockerEnv() }, (err, stdout, stderr) => resolve({ ok: !err, code: err?.code ?? 0, out: String(stdout || '').trim(), err: String(stderr || '').trim() }));
 });
 
 /* Docker, the plant-floor network, the gateway container and its UI. Each part says what failed. */
