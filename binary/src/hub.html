@@ -508,7 +508,7 @@ const pkgDetail = f => {
 };
 const howTo = (t = activeTenant()) => {
   const pm = t?.packageManagementUrl;
-  return '<p class="sub2" style="margin-top:12px">Install or update a package: copy its install URL, then in Fuuz go to Package Management › Fuuz Packages › Manual Installation › Install From URL, paste it, leave <b>Standalone</b> unticked, and install. ' +
+  return '<p class="sub2" style="margin-top:12px">Install or update a package: copy its install URL, then in Fuuz go to Package Management › Fuuz Packages › Manual Installation › Install From URL, paste it, ' + STANDALONE + ', and install. ' +
     (pm ? ext(pm, 'Open Package Management in ' + t.name) + '.' : '<a href="#/fuuz/tenant">Connect a Fuuz tenant</a> for a link to Package Management.') + '</p>';
 };
 const dashLink = f => !f?.dashboardRoute ? '<span class="sub2">none</span>' : f.dashboardUrl ? ext(f.dashboardUrl, 'Open dashboard') + '<div class="sub2">' + esc(f.dashboardRoute) + '</div>' : '<span class="sub2" title="Set your Fuuz tenant to make this a link">' + esc(f.dashboardRoute) + '</span>';
@@ -717,7 +717,7 @@ const RENDER = {
     if (!D.sims) { return cardFrame(r, head, loading); }
     const pk = sims().filter(x => x.fuuzActive?.package);
     if (r.tab === 'install') {
-      return cardFrame(r, head, '<p class="lead">Each simulator\'s package is a <code>.fuuz</code> file at a URL Fuuz can fetch. In Fuuz: Package Management › Fuuz Packages › Manual Installation › Install From URL, paste the URL, leave <b>Standalone</b> unticked, install. The URL base is in <a href="#/system/settings">Settings</a>.</p>' +
+      return cardFrame(r, head, '<p class="lead">Each simulator\'s package is a <code>.fuuz</code> file at a URL Fuuz can fetch. In Fuuz: Package Management › Fuuz Packages › Manual Installation › Install From URL, paste the URL, ' + STANDALONE + ', install. The URL base is in <a href="#/system/settings">Settings</a>.</p>' +
         (pk.length ? '<table><thead><tr><th>Package</th><th>Version</th><th>Install URL</th></tr></thead><tbody>' + pk.map(x => '<tr><td><div class="t">' + esc(x.fuuzActive.package) + '</div><div class="sub2"><a href="' + href('sim', 'fuuz', x.id) + '">' + esc(x.short || x.title) + '</a></div></td><td>' + esc(x.fuuzActive.packageVersion) + '</td><td>' + pkgDetail({ ...x.fuuzActive, status: {} }) + '</td></tr>').join('') + '</tbody></table>' : noSims()) + howTo(at));
     }
     const list = r.tab === 'updates' ? pk.filter(x => x.fuuzActive.status?.updateAvailable) : r.tab === 'failed' ? pk.filter(x => x.fuuzActive.status?.state === 'failed') : pk;
@@ -838,6 +838,8 @@ const RENDER = {
 
 
 /* ── help pages and the setup wizard ── */
+/* Fuuz shows the box as a dash first, and its install button stays disabled until the box is clicked */
+const STANDALONE = 'click <b>Standalone</b> until its box is empty (the install button stays disabled until you click it)';
 const G = () => D.setup?.gatewayInfo || { name: 'sims-gateway', ui: 5990, uiUrl: 'http://localhost:5990', project: 'fuuz-sims-gateway', network: 'plant-floor', rawUrl: '', download: '/api/hub/gateway/docker-compose.yml' };
 const CMD = () => D.setup?.commands || {};
 const wizState = () => D.setup?.state || D.info?.setup || { step: 0, sim: null, done: {} };
@@ -859,6 +861,11 @@ const STEPS = [
   { id: 'restart', title: 'Restart the gateway' },
   { id: 'verify', title: 'See data streaming' }
 ];
+/* a connection to the simulator alone does not show data in Fuuz: any client counts as one. The steps still open before it does */
+function verifyOpen() {
+  const s = wizSim(), done = wizState().done || {};
+  return [['tenant', !!(s && tenantById(s.tenant?.id))], ['pair', !!done.pair], ['package', stepView('package').ok === true]].filter(x => !x[1]).map(x => STEPS.findIndex(y => y.id === x[0]));
+}
 /* each step: { ok: true | false | null (needs you), body } */
 function stepView(id) {
   const st = wizState(), g = D.setup?.gateway, s = wizSim(), at = activeTenant(), done = st.done || {};
@@ -897,7 +904,7 @@ function stepView(id) {
     return { ok: auto || done.package ? true : pst.state === 'failed' ? false : null, body: !f ? '<p class="empty">Start a simulator first.</p>' :
       '<p class="lead">The simulator\'s Fuuz package holds its device, data flows and dashboard. Install <b>' + esc(f.package) + ' ' + esc(f.packageVersion) + '</b> into ' + esc(tOf?.name || 'your tenant') + '.</p><ol>' +
       '<li>Copy the install URL:' + (f.installUrl ? copyBox(f.installUrl) : '<span class="sub2">unknown for this simulator</span>') + '</li>' +
-      '<li>In Fuuz open ' + (tOf?.packageManagementUrl ? ext(tOf.packageManagementUrl, 'Package Management › Fuuz Packages › Manual Installation') : 'Package Management › Fuuz Packages › Manual Installation') + ', choose <b>Install From URL</b>, paste it, leave <b>Standalone</b> unticked, and install.</li><li>Wait until it says installed.</li></ol>' +
+      '<li>In Fuuz open ' + (tOf?.packageManagementUrl ? ext(tOf.packageManagementUrl, 'Package Management › Fuuz Packages › Manual Installation') : 'Package Management › Fuuz Packages › Manual Installation') + ', choose <b>Install From URL</b>, paste it, ' + STANDALONE + ', and install.</li><li>Wait until it says installed.</li></ol>' +
       '<div class="checks">' + check(auto ? true : pst.state === 'failed' ? false : null, auto ? 'Installed ' + esc(pst.installed) + ' in ' + esc(tOf?.name || 'the tenant') : pst.state === 'installed' ? 'Installed ' + esc(pst.installed) + ', but ' + esc(pst.expected) + ' is newer: install it' : tOf?.hasApiKey ? 'Not installed yet' + (tOf.status?.connected ? tOf.status.at ? ' (read at ' + esc(new Date(tOf.status.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) + ')' : '' : ' (' + esc(tenantState(tOf)) + ')') : 'Confirm it below (no API key to check with)', pst.state === 'failed' ? esc(pst.error) : '') +
       (f.installUrlState === 'missing' ? '<div class="note w">That file is not at the URL yet (not released?).</div>' : '') + '</div>' + (auto ? '' : manual('package', 'It is installed')) };
   }
@@ -912,6 +919,11 @@ function stepView(id) {
   const fs = s ? D.fstat[s.id] : null, streaming = !!fs?.streaming;
   const hint = !s ? 'Start a simulator (step 4).' : !isUp(s) ? 'The simulator is not running: step 4.' : !fs ? '' : !fs.answered ? 'The simulator did not answer (' + esc(fs.error) + '): it may be starting.'
     : fs.gateway?.up === false ? 'The gateway is not reachable from here: steps 2 and 3.' : 'The gateway runs but is not polling this simulator. Check that the package is installed (step 5), restart the gateway (step 7), and see <a href="#/help/troubleshooting">Troubleshooting</a>.';
+  const open = streaming ? verifyOpen() : [];
+  if (open.length) {
+    return { ok: null, body: '<p class="lead">Something is reading ' + esc(s.title) + ' (' + fs.clients + ' connection' + (fs.clients === 1 ? '' : 's') + '), but these steps are not done yet, so its data may not be in your Fuuz tenant:</p><ul>' +
+      open.map(k => '<li><a href="#" data-wizstep="' + k + '">Step ' + (k + 1) + ': ' + esc(STEPS[k].title) + '</a></li>').join('') + '</ul>' + cloudAlt(s) };
+  }
   return { ok: streaming ? true : fs ? false : null, body: streaming
     ? '<div class="success"><div class="big">✓ Data is streaming into Fuuz</div><p>The gateway is polling ' + esc(s.title) + ' (' + fs.clients + ' connection' + (fs.clients === 1 ? '' : 's') + ').</p>' +
       (s.fuuz?.dashboardUrl ? '<p><a class="btn primary" href="' + esc(s.fuuz.dashboardUrl) + '" target="_blank" rel="noopener">Open the ' + esc(s.short || s.title) + ' dashboard in ' + esc(tOf?.name || 'Fuuz') + '</a></p>' : '') +
@@ -953,7 +965,7 @@ const HELP = {
     '<h2>Day to day</h2><dl class="kv"><dt>Status</dt><dd>' + copyBox(CMD().status || '') + '</dd><dt>Restart (after installing a package)</dt><dd>' + copyBox(CMD().restart || '') + '</dd><dt>Its log</dt><dd>' + copyBox(CMD().logs || '') + '</dd></dl>' +
     '<p>The gateway reaches the simulators through <code>host.docker.internal</code>, the address Docker gives this computer, on each simulator\'s protocol port.</p>',
   package: () => '<h2>Install a simulator\'s Fuuz package</h2><p>Each simulator lists its package and version in its <b>Fuuz package</b> tab, with an install URL.</p><ol>' +
-    '<li>Copy the install URL (simulator › Fuuz package, or <a href="#/fuuz/packages/install">Packages › Install by URL</a>).</li><li>In Fuuz go to Package Management › Fuuz Packages › Manual Installation and choose <b>Install From URL</b>.</li><li>Paste the URL, leave <b>Standalone</b> unticked, and install.</li><li>' + roleHow + '</li><li>Restart the gateway so it loads the new devices:' + copyBox(CMD().restart || '') + '</li></ol>' +
+    '<li>Copy the install URL (simulator › Fuuz package, or <a href="#/fuuz/packages/install">Packages › Install by URL</a>).</li><li>In Fuuz go to Package Management › Fuuz Packages › Manual Installation and choose <b>Install From URL</b>.</li><li>Paste the URL, ' + STANDALONE + ', and install.</li><li>' + roleHow + '</li><li>Restart the gateway so it loads the new devices:' + copyBox(CMD().restart || '') + '</li></ol>' +
     '<p>With an API key on the tenant, <a href="#/fuuz/packages">Packages</a> shows each package as Not installed, Installed, Update available or Failed (with the error), read from Fuuz once a minute.</p>',
   tenants: () => '<h2>Tenants</h2><p>Connect every Fuuz tenant you test against on the <a href="#/fuuz/tenant">Tenants</a> page: a name, its URL (the host you open Fuuz at), an API key and, for reference, the gateway it uses.</p><ul>' +
     '<li><b>The active tenant</b> is the one in the box at the top of the menu. Click the box to switch; the choice is kept.</li><li><b>Each simulator</b> follows the active tenant, unless you give it its own on its Fuuz package tab: for simulators whose gateway is paired with another tenant.</li>' +
@@ -1028,7 +1040,7 @@ async function readAll({ fuuz = false } = {}) {
       if (seq === setupSeq) { D.setup = got; }
       const ws = wizSim();
       if (ws && STEPS[wizState().step]?.id === 'verify') { D.fstat[ws.id] = isUp(ws) ? await api('sims/' + encodeURIComponent(ws.id) + '/fuuz-status') : null; }
-      if (D.fstat[ws?.id]?.streaming && !wizState().done?.verify) { D.setup.state = (await post('setup', { done: { verify: true } })).state; }
+      if (D.fstat[ws?.id]?.streaming && !verifyOpen().length && !wizState().done?.verify) { D.setup.state = (await post('setup', { done: { verify: true } })).state; }
     } else if (route.page === 'help' && !D.setup) { D.setup = await api('setup'); }
     if (route.page === 'sims' || route.page === 'sim') {
       /* the listing is cached on the server; while an install runs, every refresh shows its progress */
