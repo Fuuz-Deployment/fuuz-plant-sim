@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Starter for a new Factory Simulation Suite simulator. Copy this folder into a new factory-sim-<name> repo (see README).",
+  "description": "Starter for a new Factory Simulation Suite simulator. Copy this folder to sims/apps/<id> (see README).",
   "main": "src/main.ts",
   "engines": {
     "node": ">=22.18"

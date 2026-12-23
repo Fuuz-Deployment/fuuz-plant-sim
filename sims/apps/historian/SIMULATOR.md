@@ -20,7 +20,7 @@ backfill the history on first start and append one value per tag every minute (a
 | High-rate feeder status | `http://localhost:7127/status`, `/health`, `/tags` |
 | History | 3 sites, 41 tags, 1-minute samples, the last 24 hours plus live minutes; events (alarms, stops, communication losses). The `historian` database keeps a day (retention, `HISTORY_TTL_HOURS`), so it stays small however long it runs |
 | High-rate edge data | 96 condition-monitoring tags at 10 Hz (~960 rows/s) in `tag_raw`, kept 4 hours ([below](#high-rate-edge-data)) |
-| Fuuz | the package **Plant Sim Historian** ([factory-pkg-historian](https://github.com/Fuuz-Deployment/factory-pkg-historian), also at this repo's root): HTTP Client device `simsHistorian`, 6 System flows ([fuuz/](fuuz/README.md)) |
+| Fuuz | the package **Plant Sim Historian** (the `.fuuz` in this folder): HTTP Client device `simsHistorian`, 6 System flows ([fuuz/](fuuz/README.md)) |
 
 ## Install and run
 
@@ -97,9 +97,9 @@ Which tags, and how each behaves over a week, is [src/plants.ts](src/plants.ts).
 
 | Site | Simulator (how Fuuz reads it live) | Tags |
 |---|---|---|
-| `BARDSTOWN` | `modbus-distillery` ([factory-sim-distillery](https://github.com/Fuuz-Deployment/factory-sim-distillery)), Modbus TCP | `Cooker.MashTemp`, `Cooker.SteamFlow`, `FV1.Temperature`, `FV2.Temperature`, `FV3.Temperature`, `FV1.ABV`, `FV1.SpecificGravity`, `BeerStill.BeerFeed`, `BeerStill.TopTemp`, `BeerStill.SteamFlow`, `BeerWell.Level`, `Doubler.SpiritSafeTemp`, `Boiler.SteamHeaderPressure`, `Warehouse.RickhouseTemp`, `Warehouse.RickhouseRH`, `Bottling.BottlesPerMinute` |
-| `DETROIT` | `opcua-food-plant` ([factory-sim-opc-ua-food-plant](https://github.com/Fuuz-Deployment/factory-sim-opc-ua-food-plant), dairy), OPC UA | `RCV01.MilkTemp`, `SILO01.Level`, `SILO01.Temp`, `HTST01.HoldTubeTemp`, `HTST01.TimingPumpFlow`, `HOM01.Stage1Pressure`, `FILLER01.CurMachSpeed`, `CW01.ActualWeight`, `COLD01.RoomTemp`, `NH3COMP01.DischargePressure`, `BOILER01.SteamPressure`, `AIR01.HeaderPressure`, `MCC01.PlantDemand`, `CIP01.SupplyTemp` |
-| `SPARTANBURG` | `mqtt-auto-plant` ([factory-sim-mqtt-factory](https://github.com/Fuuz-Deployment/factory-sim-mqtt-factory)), MQTT (UNS `acme/spartanburg/…`) | `PL1/State`, `PL1/SPM`, `PL1/TonnagePct`, `PL1/LubeOilTemp`, `BIW-UB/WeldCurrent`, `BIW-LINE/BodiesPerHour`, `PT/BathTemp`, `ED/Voltage`, `ED-OVEN/Temperature`, `BOOTH-BC/Temperature`, `BOOTH-BC/Humidity` |
+| `BARDSTOWN` | `modbus-distillery` ([apps/modbus-distillery](../modbus-distillery)), Modbus TCP | `Cooker.MashTemp`, `Cooker.SteamFlow`, `FV1.Temperature`, `FV2.Temperature`, `FV3.Temperature`, `FV1.ABV`, `FV1.SpecificGravity`, `BeerStill.BeerFeed`, `BeerStill.TopTemp`, `BeerStill.SteamFlow`, `BeerWell.Level`, `Doubler.SpiritSafeTemp`, `Boiler.SteamHeaderPressure`, `Warehouse.RickhouseTemp`, `Warehouse.RickhouseRH`, `Bottling.BottlesPerMinute` |
+| `DETROIT` | `opcua-food-plant` ([apps/opcua-food-plant](../opcua-food-plant), dairy), OPC UA | `RCV01.MilkTemp`, `SILO01.Level`, `SILO01.Temp`, `HTST01.HoldTubeTemp`, `HTST01.TimingPumpFlow`, `HOM01.Stage1Pressure`, `FILLER01.CurMachSpeed`, `CW01.ActualWeight`, `COLD01.RoomTemp`, `NH3COMP01.DischargePressure`, `BOILER01.SteamPressure`, `AIR01.HeaderPressure`, `MCC01.PlantDemand`, `CIP01.SupplyTemp` |
+| `SPARTANBURG` | `mqtt-auto-plant` ([apps/mqtt-auto-plant](../mqtt-auto-plant)), MQTT (UNS `acme/spartanburg/…`) | `PL1/State`, `PL1/SPM`, `PL1/TonnagePct`, `PL1/LubeOilTemp`, `BIW-UB/WeldCurrent`, `BIW-LINE/BodiesPerHour`, `PT/BathTemp`, `ED/Voltage`, `ED-OVEN/Temperature`, `BOOTH-BC/Temperature`, `BOOTH-BC/Humidity` |
 
 The plants run to a week, in local time (all three are on US Eastern, modelled as a fixed **UTC-5**):
 

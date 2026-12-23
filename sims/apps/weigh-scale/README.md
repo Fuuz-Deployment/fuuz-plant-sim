@@ -1,7 +1,5 @@
 # Factory Sim Weigh Scale
 
-**Part 1 of 2: the simulator.** Part 2 is its Fuuz package, listed separately.
-
 An industrial weigh scale and filling terminal (MT-SICS compatible): a 60 kg stainless platform with 0.01 kg
 divisions, units g, kg, lb, oz, t and a custom unit (pieces), motion detection, zero and tare, over and under capacity,
 and a target with fine feed, spill and ± tolerance that sets a produce output once per fill. It speaks three terminal
@@ -9,8 +7,7 @@ protocols at once on TCP: MT-SICS compatible host commands, a continuous weight 
 server, and Fuuz can write its setpoints back.
 
 This is the **Industrial weigh scale** simulator (`weigh-scale`) of the [Factory Simulation Suite](https://github.com/Fuuz-Deployment/factory-simulation-suite).
-It runs on your own computer in the fuuz-sim app and has its page at http://localhost:7141. Nothing is installed into
-Fuuz from here.
+It runs on your own computer in the fuuz-sim app and has its page at http://localhost:7141.
 
 | Port | What | Variable |
 |---|---|---|
@@ -22,23 +19,13 @@ Fuuz from here.
 None of these ports is used by another simulator in the suite. [SIMULATOR.md](SIMULATOR.md) has every command, frame
 and field.
 
-## How the parts fit
-
-| | What it is | Where it runs | Marketplace listing |
-|---|---|---|---|
-| Part 1 | This simulator | Your computer, in the fuuz-sim app | [Factory Sim Weigh Scale](https://marketplace.fuuz.com/apps/factory-sim-weigh-scale) |
-| Part 2 | Its Fuuz package, Plant Sim Weigh Scale | Your Fuuz tenant | Factory Sim Weigh Scale Package (listed separately) |
-| Suite | The fuuz-sim app (installer, setup wizard, dashboard) and the shared device gateway (`sims-gateway`, in Docker) | Your computer | [Factory Simulation Suite](https://marketplace.fuuz.com/apps/factory-simulation-suite) |
-
-The fuuz-sim app installs only the version Fuuz approved on this simulator's listing: the release has to come from
-the approved commit.
-
 ## Install the simulator
 
-The fuuz-sim installer (Factory Simulation Suite) for Windows, macOS and Linux runs this simulator: pick
-**Industrial weigh scale** in the setup wizard (it is in the Discrete bundle) and turn it on in the dashboard. Its page
-is http://localhost:7141. The Fuuz device gateway (`sims-gateway`) runs in Docker and reaches the scale on the host at
-`host.docker.internal`.
+The fuuz-sim app (Fuuz Kōjō, from the [Factory Simulation
+Suite](https://github.com/Fuuz-Deployment/factory-simulation-suite)) for Windows, macOS and Linux runs this
+simulator: pick **Industrial weigh scale** in the setup wizard (it is in the Discrete bundle) and turn it on in the
+dashboard. Its page is http://localhost:7141. The Fuuz device gateway (`sims-gateway`) runs in Docker and reaches
+the scale on the host at `host.docker.internal`.
 
 ### Run from source (for developers)
 
@@ -62,12 +49,13 @@ nc localhost 4002 | xxd | head                      # continuous output frames
 curl localhost:7141/api/scale                       # the whole status as JSON
 ```
 
-## Connect it to Fuuz (Part 2)
+## Connect it to Fuuz
 
 1. Pair the gateway once: open http://localhost:5990, sign in with your Fuuz email, password and domain, pick your
    tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as `sims-gateway`.
-2. Install **Factory Sim Weigh Scale Package** (Plant Sim Weigh Scale 1.0.0, the `.fuuz` in this folder) into the same
-   tenant.
+2. Install its Fuuz package, **Plant Sim Weigh Scale** (the `.fuuz` in this folder), into the same tenant: copy its
+   install URL from the fuuz-sim dashboard, and in Fuuz use **Package Management › Fuuz Packages › Manual
+   Installation › Install From URL**.
 3. Open **Weigh Scale Dashboard** (`/simsScale/plantSimWeighScaleDashboard`). The **Native** tab shows weight,
    stability, unit, tare, the target band, the produce output, the fill count and the event history, live every 2 s.
 
@@ -88,5 +76,6 @@ in SIMULATOR.md in that command set's format; it is not affiliated with, or a pr
 
 ## The simulator's source
 
-`src/` is the simulator (TypeScript on the suite's SDK in `sims/core`), `test/` its tests, `fuuz/` the builder of its
-Fuuz package, `tools/e2e.mjs` the end-to-end run. See [SIMULATOR.md](SIMULATOR.md) for the device and its protocols.
+`src/` is the simulator (TypeScript on the suite's SDK in `sims/core`), `test/` its tests, `fuuz/` the builder of
+its Fuuz package, `tools/e2e.mjs` the end-to-end run. See [SIMULATOR.md](SIMULATOR.md) for the device and its
+protocols.

@@ -34,10 +34,7 @@ sims/apps/mtconnect-cnc/fuuz/test-gateway/.gatewaydata/
 **/.env
 !**/.env.example
 **/.gatewaydata/
-sims/install/listings/
 
-# the marketplace explainers are published with the suite (install/marketplace/docs)
-!sims/install/marketplace/docs/*.pdf
 
 # left over in older checkouts: the simulators' source fetched by the retired tools/fetch-sims.mjs (now sims/apps/<id>)
 sims/.sims/

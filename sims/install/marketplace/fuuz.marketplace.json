@@ -3,7 +3,7 @@
   "id": "factory-simulation-suite",
   "name": "Factory Simulation Suite",
   "type": "tool",
-  "tagline": "The shared Fuuz device gateway (sims-gateway) and MQTT broker, in Docker, for the Factory Sim simulators: realistic plant machines and business systems that run on your computer in the fuuz-sim app.",
+  "tagline": "Realistic plant machines and business systems on your computer in the fuuz-sim app, with a Fuuz package and live dashboard for nearly every one.",
   "categories": [
     "Manufacturing",
     "Developer tools"

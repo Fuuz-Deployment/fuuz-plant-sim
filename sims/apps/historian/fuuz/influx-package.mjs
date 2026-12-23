@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /*
- * influx-package.mjs: turns the QuestDB version of the historian's Fuuz package (Plant Sim Historian 0.1.0,
- * Fuuz-Deployment/factory-pkg-historian) into the InfluxDB version, without touching anything else in it.
+ * influx-package.mjs: turns the QuestDB version of the historian's Fuuz package (Plant Sim Historian 0.1.0) into the InfluxDB version, without touching anything else in it.
  *
  *   node fuuz/influx-package.mjs --in "Plant Sim Historian@0.1.0.fuuz" --out <dir> --sdk <factory-sim-sdk>/sdk/tools/package-retarget.mjs
  *

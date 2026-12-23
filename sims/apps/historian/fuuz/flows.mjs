@@ -1,6 +1,6 @@
 /*
  * The Fuuz package's flows for the InfluxDB historian: what fuuz/influx-package.mjs writes into the package
- * (Plant Sim Historian, Fuuz-Deployment/factory-pkg-historian), and what test/flows.mjs runs against a real InfluxDB.
+ * (Plant Sim Historian), and what test/flows.mjs runs against a real InfluxDB.
  *
  *   device   simsHistorian: HTTP Client, baseUrl = the historian's InfluxDB (http://host.docker.internal:9124 from the
  *            Fuuz gateway), no logon (the historian's InfluxDB runs without authentication; sim only).

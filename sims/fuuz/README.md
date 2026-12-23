@@ -9,21 +9,21 @@ the gateway's `plant-floor` network (the simulators publish to it at `mqtt://loc
 
 | Package | Simulator | Device (driver) | Subscriptions |
 |---|---|---|---|
-| `simsFoodPlant`: Plant Sim OPC UA Food Plant | [opcua-food-plant](https://github.com/Fuuz-Deployment/factory-sim-opc-ua-food-plant) | `simsFoodPlantOpcua` (opcuaClient) | 11 nodes |
-| `simsMes`: Plant Sim OPC UA MES | [opcua-mes](https://github.com/Fuuz-Deployment/factory-sim-opc-ua-mes) | `simsMesOpcua` (opcuaClient) | 12 nodes |
-| `simsLogix`: Plant Sim ControlLogix EtherNet-IP | [enip-logix](https://github.com/Fuuz-Deployment/factory-sim-controllogix-ethernet-ip) | `simsLogixL83e` (ethernetIpPlc, 198.18.0.31) | 8 tags |
-| `simsRobot`: Plant Sim FANUC Robot (Modbus TCP) | [modbus-fanuc-robot](https://github.com/Fuuz-Deployment/factory-sim-fanuc-robot-modbus-tcp) | `simsRobotModbus` (modbusTCP) | 6 register blocks |
-| `simsMqtt`: Plant Sim MQTT Factory | [mqtt-factory](https://github.com/Fuuz-Deployment/factory-sim-mqtt-factory) | `simsMqttFactory` (mqttClient) | 2 topics (UNS, Sparkplug B) |
-| `simsAerospace`: Plant Sim Aerospace Plant | [opcua-aerospace](https://github.com/Fuuz-Deployment/factory-sim-aerospace-plant) | `simsAerospaceOpcua` (opcuaClient) | 18 nodes |
-| `simsCheese`: Plant Sim Cheese Plant | [enip-cheese](https://github.com/Fuuz-Deployment/factory-sim-cheese-plant) | `simsCheeseLogix` (ethernetIpPlc, 198.18.0.92) | 18 tags |
-| `simsDistillery`: Plant Sim Distillery | [modbus-distillery](https://github.com/Fuuz-Deployment/factory-sim-distillery) | `simsDistilleryModbus` (modbusTCP) | 8 register blocks |
-| `simsAutoPlant`: Plant Sim Auto Assembly Plant | [mqtt-auto-plant](https://github.com/Fuuz-Deployment/factory-sim-auto-assembly-plant) | `simsAutoPlantMqtt` (mqttClient, broker `mqtt-broker`) | 2 topics (UNS, Sparkplug B) |
-| `simsAmr`: Plant Sim AMR Fleet | [mqtt-amr-fleet](https://github.com/Fuuz-Deployment/factory-sim-amr-fleet) | `simsAmrFleetMqtt` (mqttClient, broker `mqtt-broker`) + `simsAmrFleetRest` (HTTPClient, mission requests via flow `simsAmrMissionRequest`) | 5 topics (VDA 5050 state, visualization, connection, factsheet; fleet manager) |
-| `simsBms`: Plant Sim Building Management | [bms-building](https://github.com/Fuuz-Deployment/factory-sim-building-management) | `simsBmsModbus` (modbusTCP, host.docker.internal:5611) | 11 register blocks (building, AHU-1, AHU-2, zones ×2, plant, lighting, meters, status, setpoints, commands) |
-| `simsTorque`: Plant Sim Torque Station (Open Protocol) | [openprotocol-torque](https://github.com/Fuuz-Deployment/factory-sim-torque-station-open-protocol) | `simsTorqueSt10` (tcpSocket, host.docker.internal:4545) + Edge flows `simsTorqueOpenProtocol` (session) and `simsTorqueKeepAlive`, bound to the gateway; flow `simsTorqueCommand` | 1 (tightening results, MID 0061) |
-| `simsOmron`: Plant Sim Omron Flow Wrapper | [omron-nx](https://github.com/Fuuz-Deployment/factory-sim-omron-flow-wrapper) | `simsOmronNx102Modbus` and `simsOmronCp2eModbus` (modbusTCP, host.docker.internal:5545 / :5546) + `simsOmronNx102Opcua` (opcuaClient, anonymous) | 3 + 3 register blocks (status, set points, bits), 4 nodes (alarm text and code, mode, error status) |
-| `simsCoilLine`: Plant Sim Coil Line | [coil-line](https://github.com/Fuuz-Deployment/factory-sim-coil-line) | `simsCoilLine` (opcuaClient, host.docker.internal:4850) | 24 nodes (RF01, RF02, CTL01, SL01) |
-| `simsEcoat`: Plant Sim E-coat Line | [ecoat-line](https://github.com/Fuuz-Deployment/factory-sim-e-coat-line) | `simsEcoatLine` (opcuaClient, host.docker.internal:4870) | 24 nodes (dip line, tanks, hoists, cure oven) |
+| `simsFoodPlant`: Plant Sim OPC UA Food Plant | [opcua-food-plant](../apps/opcua-food-plant) | `simsFoodPlantOpcua` (opcuaClient) | 11 nodes |
+| `simsMes`: Plant Sim OPC UA MES | [opcua-mes](../apps/opcua-mes) | `simsMesOpcua` (opcuaClient) | 12 nodes |
+| `simsLogix`: Plant Sim ControlLogix EtherNet-IP | [enip-logix](../apps/enip-logix) | `simsLogixL83e` (ethernetIpPlc, 198.18.0.31) | 8 tags |
+| `simsRobot`: Plant Sim FANUC Robot (Modbus TCP) | [modbus-fanuc-robot](../apps/modbus-fanuc-robot) | `simsRobotModbus` (modbusTCP) | 6 register blocks |
+| `simsMqtt`: Plant Sim MQTT Factory | [mqtt-factory](../apps/mqtt-factory) | `simsMqttFactory` (mqttClient) | 2 topics (UNS, Sparkplug B) |
+| `simsAerospace`: Plant Sim Aerospace Plant | [opcua-aerospace](../apps/opcua-aerospace) | `simsAerospaceOpcua` (opcuaClient) | 18 nodes |
+| `simsCheese`: Plant Sim Cheese Plant | [enip-cheese](../apps/enip-cheese) | `simsCheeseLogix` (ethernetIpPlc, 198.18.0.92) | 18 tags |
+| `simsDistillery`: Plant Sim Distillery | [modbus-distillery](../apps/modbus-distillery) | `simsDistilleryModbus` (modbusTCP) | 8 register blocks |
+| `simsAutoPlant`: Plant Sim Auto Assembly Plant | [mqtt-auto-plant](../apps/mqtt-auto-plant) | `simsAutoPlantMqtt` (mqttClient, broker `mqtt-broker`) | 2 topics (UNS, Sparkplug B) |
+| `simsAmr`: Plant Sim AMR Fleet | [mqtt-amr-fleet](../apps/mqtt-amr-fleet) | `simsAmrFleetMqtt` (mqttClient, broker `mqtt-broker`) + `simsAmrFleetRest` (HTTPClient, mission requests via flow `simsAmrMissionRequest`) | 5 topics (VDA 5050 state, visualization, connection, factsheet; fleet manager) |
+| `simsBms`: Plant Sim Building Management | [bms-building](../apps/bms-building) | `simsBmsModbus` (modbusTCP, host.docker.internal:5611) | 11 register blocks (building, AHU-1, AHU-2, zones ×2, plant, lighting, meters, status, setpoints, commands) |
+| `simsTorque`: Plant Sim Torque Station (Open Protocol) | [openprotocol-torque](../apps/openprotocol-torque) | `simsTorqueSt10` (tcpSocket, host.docker.internal:4545) + Edge flows `simsTorqueOpenProtocol` (session) and `simsTorqueKeepAlive`, bound to the gateway; flow `simsTorqueCommand` | 1 (tightening results, MID 0061) |
+| `simsOmron`: Plant Sim Omron Flow Wrapper | [omron-nx](../apps/omron-nx) | `simsOmronNx102Modbus` and `simsOmronCp2eModbus` (modbusTCP, host.docker.internal:5545 / :5546) + `simsOmronNx102Opcua` (opcuaClient, anonymous) | 3 + 3 register blocks (status, set points, bits), 4 nodes (alarm text and code, mode, error status) |
+| `simsCoilLine`: Plant Sim Coil Line | [coil-line](../apps/coil-line) | `simsCoilLine` (opcuaClient, host.docker.internal:4850) | 24 nodes (RF01, RF02, CTL01, SL01) |
+| `simsEcoat`: Plant Sim E-coat Line | [ecoat-line](../apps/ecoat-line) | `simsEcoatLine` (opcuaClient, host.docker.internal:4870) | 24 nodes (dip line, tanks, hoists, cure oven) |
 | `simsScale`: Plant Sim Weigh Scale | [weigh-scale](../apps/weigh-scale) | `simsScaleRest` (HTTPClient, host.docker.internal:7141) + Edge flow `simsScalePoll` into `simsScaleIngestServer` (HTTPServer :5744); write-back flow `simsScaleWrite` (settings, tare, zero; confirmed by read-back) | 1 (scale snapshot, `/scale/snapshot`) |
 | `simsEngine<Plant>`: Plant Sim Engine Aerospace Structures, Food and Beverage, Metal Fabrication, Injection Moulding, Steel Mini-mill, Steel Coil Processing | the plant-sim engine on this computer ([sim/](../../sim), or the fuuz-sim executable), running that plant type at size S | `simsEngine<Plant>` (opcuaClient, `host.docker.internal:4850`) | 16 to 28 nodes: per machine its state, good and scrap counts and first process value |
 

@@ -1,36 +1,26 @@
 # Factory Sim ControlLogix EtherNet-IP
 
-**Part 1 of 2: the simulator.** Part 2 is its Fuuz package, [Factory Sim ControlLogix EtherNet-IP Package](https://marketplace.fuuz.com/apps/factory-pkg-controllogix-ethernet-ip) ([repo](https://github.com/Fuuz-Deployment/factory-pkg-controllogix-ethernet-ip)).
-
 An Allen-Bradley ControlLogix 5580 on EtherNet/IP: tags, UDTs, program-scoped tags.
 
 This is the **Allen-Bradley ControlLogix (EtherNet/IP)** simulator (`enip-logix`) of the [Factory Simulation Suite](https://github.com/Fuuz-Deployment/factory-simulation-suite). It runs on
 your own computer in the fuuz-sim app, speaks EtherNet/IP on port 44818 of two addresses of its own (198.18.0.31 and
 198.18.0.32, one per controller), and has its own web pages at http://localhost:7031 and http://localhost:7032
-to watch it run and inject faults. Nothing is installed into Fuuz from here: that is Part 2.
-
-## How the two parts fit
-
-| | What it is | Where it runs | Marketplace listing |
-|---|---|---|---|
-| Part 1 | This simulator | Your computer, in the fuuz-sim app | [Factory Sim ControlLogix EtherNet-IP](https://marketplace.fuuz.com/apps/factory-sim-controllogix-ethernet-ip) |
-| Part 2 | Its Fuuz package: 2 devices, 8 device subscriptions, 4 data flows and 2 screens | Your Fuuz tenant | [Factory Sim ControlLogix EtherNet-IP Package](https://marketplace.fuuz.com/apps/factory-pkg-controllogix-ethernet-ip) |
-| Suite | The fuuz-sim app (setup wizard, dashboard, MCP server) and the shared device gateway (`sims-gateway`, in Docker) | Your computer | [Factory Simulation Suite](https://marketplace.fuuz.com/apps/factory-simulation-suite) |
-
-The fuuz-sim app installs only the version Fuuz approved on this simulator's listing: the release has to come from
-the approved commit.
+to watch it run and inject faults. Its Fuuz package connects it to your tenant (below).
 
 ## Install the simulator
 
-The fuuz-sim installer (Factory Simulation Suite) for Windows, macOS and Linux runs this simulator: pick
-**ControlLogix** in the setup wizard and turn it on in the dashboard. The ControlLogix 5580's page is at
-http://localhost:7031 and the CompactLogix 5380's at http://localhost:7032. The installer is not released yet.
+The fuuz-sim app (Fuuz Kōjō, from the [Factory Simulation
+Suite](https://github.com/Fuuz-Deployment/factory-simulation-suite)) for Windows, macOS and Linux runs this
+simulator: pick **ControlLogix** in the setup wizard and turn it on in the dashboard. The ControlLogix 5580's page
+is at http://localhost:7031 and the CompactLogix 5380's at http://localhost:7032.
 
-## Connect it to Fuuz (Part 2)
+## Connect it to Fuuz
 
 1. Pair the gateway once: open http://localhost:5990, sign in with your Fuuz email, password and domain, pick your
    tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as `sims-gateway`.
-2. Install [Factory Sim ControlLogix EtherNet-IP Package](https://marketplace.fuuz.com/apps/factory-pkg-controllogix-ethernet-ip) into the same tenant from the Fuuz Marketplace.
+2. Install its Fuuz package, **Plant Sim ControlLogix EtherNet-IP** (the `.fuuz` in this folder), into the same
+   tenant: copy its install URL from the fuuz-sim dashboard, and in Fuuz use **Package Management › Fuuz Packages ›
+   Manual Installation › Install From URL**. It adds 2 devices, 8 device subscriptions, 4 data flows and 2 screens.
 3. Give yourself the **Plant Simulators** role, then open **ControlLogix Dashboard**. The simulator's own page walks through
    the same steps under **Connect to Fuuz**.
 
@@ -38,12 +28,10 @@ For development, demos and training, not for production use.
 
 ## The simulator's source
 
-This repo holds the simulator's source and tests. See [SIMULATOR.md](SIMULATOR.md) for the device, its protocol
+This folder holds the simulator's source and tests. See [SIMULATOR.md](SIMULATOR.md) for the device, its protocol
 and how to run it from source. `install/sim.json` tells the fuuz-sim app its ports, the environment it starts it
-with and its Fuuz package. Running the `sim` workflow on main with **release** ticked (or a `vX.Y.Z` tag matching
-`package.json`) runs the tests and publishes the release (its `sim.json` and the Fuuz package) that the fuuz-sim app
-installs once Fuuz approves the version on the marketplace. It is built on the
-[Factory Simulation Suite SDK](https://github.com/Fuuz-Deployment/factory-sim-sdk).
+with and its Fuuz package. Each suite release ships it. It is built on the suite's shared core
+([sims/core](../../core)).
 
 ### Two controllers in one process
 

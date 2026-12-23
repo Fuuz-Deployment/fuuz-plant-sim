@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "visibility": "public",
   "overview": {
-    "tagline": "Run realistic plant machines and business systems on your computer in the fuuz-sim app, with the shared Fuuz device gateway and MQTT broker in Docker that every Factory Sim connects through.",
+    "tagline": "Realistic plant machines and business systems on your computer in the fuuz-sim app, with a Fuuz package and live dashboard for nearly every one.",
     "categories": [
       "Manufacturing",
       "Developer tools"
@@ -12,10 +12,10 @@
       "alt": "Factory Simulation Suite cover: the Fuuz logo and an isometric cube cluster"
     },
     "description": [
-      "The Factory Simulation Suite puts realistic plant equipment and business systems on your own computer, so you can build, test, demo and teach Fuuz integrations without a real plant. The simulators run in the fuuz-sim app (Windows, macOS, Linux), with a setup wizard and a dashboard. This listing provides the shared Fuuz device gateway (sims-gateway) and the plant-floor MQTT broker, which run in Docker next to them. You set them up once.",
-      "Every simulator has two listings of its own. Part 1 is the simulator, for example Factory Sim OPC UA Food Plant: one machine or system on its native protocol (OPC UA, EtherNet/IP, Modbus TCP, S7, MQTT and Sparkplug B, MTConnect, Open Protocol, CESMII i3X, SAP), with a web page to watch it and inject faults. It runs on your computer in the fuuz-sim app and reaches this environment through the Fuuz device gateway (sims-gateway). Part 2 is its Fuuz package: devices, flows and a live dashboard for your tenant.",
-      "The gateway reaches each simulator on your computer's own ports (host.docker.internal), and the MQTT simulators publish to the broker at localhost:1883. Each simulator and each package updates on its own.",
-      "Historian, SAP ECC, SAP S/4HANA, the ZPL label printer and SAP Gateway OData have their own releases but no listings yet, until their Fuuz packages are ready. The Documentation tab links two short explainers: how the suite works, and which Fuuz package goes with each simulator."
+      "The Factory Simulation Suite puts realistic plant equipment and business systems on your own computer, so you can build, test, demo and teach Fuuz integrations without a real plant. The simulators run in the fuuz-sim app, Fuuz Kōjō (Windows, macOS, Linux), with a setup wizard and a dashboard.",
+      "Each simulator is one machine or system on its native protocol (OPC UA, EtherNet/IP, Modbus TCP, S7, MQTT and Sparkplug B, MTConnect, Open Protocol, CESMII i3X, SAP, ZPL), with a web page to watch it and inject faults. Its Fuuz package adds devices, flows and, for most, a live dashboard to your tenant. The app shows each package's install URL.",
+      "The shared Fuuz device gateway (sims-gateway) and the plant-floor MQTT broker run in Docker next to the app; you set them up once. The gateway reaches each simulator on your computer's own ports (host.docker.internal), and the MQTT simulators publish to the broker at localhost:1883.",
+      "Everything comes with this one listing. The Documentation tab lists every simulator, what it is for and its Fuuz package."
     ],
     "highlights": [
       {
@@ -28,13 +28,21 @@
       },
       {
         "title": "Simulator plus Fuuz package",
-        "body": "Part 1 runs the equipment on your computer; Part 2 adds its devices, flows and live dashboard to your tenant through the paired gateway."
+        "body": "The simulator runs the equipment on your computer; its Fuuz package adds the devices, flows and dashboard to your tenant through the paired gateway."
       }
     ],
     "screenshots": [
       {
-        "file": "images/screenshot-4.png",
-        "caption": "How it works: the suite on your computer, the two listings per simulator, and your Fuuz tenant"
+        "file": "images/kojo-simulators.png",
+        "caption": "Fuuz Kōjō: install simulators and turn each one on and off"
+      },
+      {
+        "file": "images/simulator-distillery.png",
+        "caption": "The bourbon distillery simulator, live in 3D, on Modbus TCP"
+      },
+      {
+        "file": "images/simulator-aerospace.png",
+        "caption": "The aerostructures plant simulator, live in 3D, on OPC UA"
       },
       {
         "file": "images/screenshot-3.png",
@@ -62,7 +70,7 @@
   "install": {
     "prerequisites": [
       "A 64-bit Windows 10 or 11, macOS or Linux computer with 8 GB of memory (16 GB to run many simulators at once) and 10 GB of free disk",
-      "The fuuz-sim app for the simulators (its installer is not released yet)",
+      "The fuuz-sim app for your computer, from the suite's release",
       "Docker for the gateway and broker: Docker Desktop (Windows, macOS) or Docker Engine (Linux)",
       "A Fuuz tenant you can sign in to, with a role that allows Gateway Access and installing packages"
     ],
@@ -80,7 +88,7 @@
         "image": ""
       },
       {
-        "text": "For each simulator, install its Fuuz package (Part 2, the Factory Sim ... Package listing) into the same tenant from the Fuuz Marketplace. Its dashboard shows live values.",
+        "text": "For each simulator, copy its Fuuz package's install URL from the fuuz-sim app and install it in Fuuz under Package Management, Fuuz Packages, Manual Installation, Install From URL. Its dashboard shows live values.",
         "image": ""
       }
     ],
