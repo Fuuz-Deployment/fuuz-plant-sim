@@ -231,7 +231,7 @@ From the simulator's `install/sim.json` `fuuz` block (`package`, `packageVersion
 - **Open dashboard**: `https://<tenant>/<dashboardRoute>` in the simulator's tenant (for example
   `acme.fuuz.app`).
 - **Copy install URL**, and the how-to under the table: in Fuuz, Package Management > Fuuz Packages >
-  Manual Installation > Install From URL, paste, leave Standalone unticked, install. "Open Package
+  Manual Installation > Install From URL, paste, click Standalone until its box is empty (the install button needs that click), install. "Open Package
   Management" goes to `https://<tenant>/system/configuration/installedPackages?component=ManualInstallation`.
   The URL is `<base><file>`, the file `<package>@<version>.fuuz` with every reserved character
   escaped (space %20, ( %28, ) %29, + %2B, @ %40). The default base is
