@@ -383,7 +383,7 @@ export class SimManager {
     const out = fs.openSync(this.logFile(id), 'a');
     fs.writeSync(out, '\n--- ' + new Date().toISOString() + ' fuuz-sim starts ' + id + '\n');
     const child = spawn(this.runtime.command, [...this.runtime.args, ...s.cmd], {
-      cwd: s.dir, env: { ...process.env, ...simEnv(s, data) }, stdio: ['ignore', out, out], windowsHide: true, detached: !WIN
+      cwd: s.dir, env: { ...process.env, ...(this.enginePorts.dashboard ? { SIM_PORTAL_URL: 'http://localhost:' + this.enginePorts.dashboard + '/' } : {}), ...simEnv(s, data) }, stdio: ['ignore', out, out], windowsHide: true, detached: !WIN
     });
     fs.closeSync(out);
     const rec = { child, exit: null, at: Date.now() };

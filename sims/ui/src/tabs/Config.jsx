@@ -79,7 +79,7 @@ export default function Config({ state, refresh, notify, onError }) {
 
   return (
     <Box>
-      <PageHead title="Config" question="Where this simulator runs, who is connected, and its configuration. Every change is saved automatically to the container's volume; export to keep a copy or move it to another simulator." />
+      <PageHead title="Config" question="Where this simulator runs, who is connected, and its configuration. Every change is saved automatically on this computer; export to keep a copy or move it to another simulator." />
       <CardGrid>
         <Card title="Host" hint="Point the Fuuz gateway at one of these addresses.">
           {host ? (

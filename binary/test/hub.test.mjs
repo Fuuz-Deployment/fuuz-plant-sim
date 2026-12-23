@@ -110,10 +110,10 @@ test('SimManager: start runs `node <start script>` with UI_PORT and STATE_FILE, 
   try {
     const ui = await freePort();
     const main = `import http from 'node:http'; import fs from 'node:fs';
-fs.writeFileSync(process.env.STATE_FILE, JSON.stringify({ preset: process.env.PRESET, route: process.env.FUUZ_DASHBOARD_ROUTE }));
+fs.writeFileSync(process.env.STATE_FILE, JSON.stringify({ preset: process.env.PRESET, route: process.env.FUUZ_DASHBOARD_ROUTE, portal: process.env.SIM_PORTAL_URL }));
 http.createServer((q, r) => r.end('ok')).listen(Number(process.env.UI_PORT), '127.0.0.1');`;
     makeSim(path.join(root, 'demo'), { id: 'demo', title: 'Demo (HTTP)', ui, ports: [ui], env: { PRESET: 'p1' }, fuuz: { dashboardRoute: '/demo/dash' } }, { main });
-    const m = new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } });
+    const m = new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] }, enginePorts: { dashboard: 4999 } });
     let [s] = await m.list();
     assert.equal(s.state, 'stopped'); assert.equal(s.canStart, true); assert.equal(s.dashboardRoute, '/demo/dash');
     await m.start('demo');
@@ -121,7 +121,7 @@ http.createServer((q, r) => r.end('ok')).listen(Number(process.env.UI_PORT), '12
     assert.equal(s.state, 'running');
     assert.equal(s.managed, true);
     assert.equal(s.uiUrl, 'http://localhost:' + ui);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'sim-data', 'demo', 'config.json'), 'utf8')), { preset: 'p1', route: '/demo/dash' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'sim-data', 'demo', 'config.json'), 'utf8')), { preset: 'p1', route: '/demo/dash', portal: 'http://localhost:4999/' });
     await assert.rejects(new SimManager({ home: tmp(), roots: [root], runtime: { command: process.execPath, args: [] } }).start('demo'), /in use/, 'a second one refuses a busy port');
     const other = await new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } }).list();
     assert.equal(other[0].state, 'running-elsewhere');

@@ -109,7 +109,7 @@ export default function Connect({ state }) {
 
         <Step n={2} title="Gateway running" status={steps.gateway}>
           The Fuuz device gateway runs in Docker next to the simulators, shared by all of them.
-          {gw && !gw.up && <> It is not answering yet ({gw.error}). It takes up to a minute after install; if it stays like this, run the installer again.</>}
+          {gw && !gw.up && <> It is not answering yet ({gw.error}). It takes up to a minute to start; if it stays like this, check it in Docker.</>}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }} title={link.detail}>
             <StatusDot status={link.tone} pulse={link.tone === 'ok' && !allDone} size={10} />
             <span>Heartbeat seen by the simulator: <b>{link.label}</b>{link.gateways?.length ? <> ({link.detail})</> : null}</span>
@@ -131,9 +131,12 @@ export default function Connect({ state }) {
           <ol>
             <li>{f.packageUrl
               ? <>Download <Link href={f.packageUrl} {...ext}>{f.packageName || 'the package'}{f.packageVersion ? ` ${f.packageVersion}` : ''}</Link>.</>
-              : <>Get <b>{f.packageName || 'the package'}</b>{f.packageVersion ? ` ${f.packageVersion}` : ''} from the Fuuz Marketplace.</>}</li>
-            <li>In Fuuz, open <b>Packages</b> (search the menu for it) and install the file.</li>
+              : <>In Fuuz Kōjō, open this simulator&apos;s <b>Fuuz package</b> tab and copy the install URL of <b>{f.packageName || 'the package'}</b>{f.packageVersion ? ` ${f.packageVersion}` : ''}.</>}</li>
+            <li>{f.packageUrl
+              ? <>In Fuuz, open <b>Package Management › Fuuz Packages › Manual Installation</b> and install the file.</>
+              : <>In Fuuz, open <b>Package Management › Fuuz Packages › Manual Installation</b>, choose <b>Install From URL</b>, paste it, click <b>Standalone</b> until its box is empty (the install button stays disabled until you click it), and install.</>}</li>
             <li>It creates {devices.length ? <>the device{devices.length > 1 ? 's' : ''} {devices.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<Box component="span" sx={MONO}>{d.id}</Box>{d.address ? <span> ({d.address})</span> : null}</span>)}</> : 'the devices'}, their subscriptions and the dashboard, all bound to {f.gatewayName}.</li>
+            <li>Restart the gateway so it loads the new devices.</li>
           </ol>
         </Step>
 

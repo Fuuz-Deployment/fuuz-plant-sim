@@ -54,13 +54,8 @@ const PAGES = [
   { id: 'help', label: 'Troubleshooting', icon: 'help', C: Troubleshooting, section: 'admin' }
 ];
 const SECTIONS = [['fuuz', 'Fuuz'], ['simulate', 'Simulate'], ['monitor', 'Monitor'], ['admin', 'Administration']];
-/* The "all simulators" landing page (sims/portal): SIM_PORTAL_URL on the sim if set; otherwise the portal on this host,
-   which is :8099 when browsing locally and port 80 on the tailnet (http://fuuz-sims/). */
-function portalUrl(meta, loc = window.location) {
-  if (meta?.portalUrl) { return meta.portalUrl; }
-  const local = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(loc.hostname);
-  return `${loc.protocol}//${loc.hostname}${local ? ':8099' : ''}/`;
-}
+/* The "All simulators" page: the Fuuz Kōjō dashboard. The app passes its address (SIM_PORTAL_URL); its usual one otherwise. */
+const portalUrl = meta => meta?.portalUrl || 'http://localhost:4880/';
 
 function stored(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
 function store(key, v) { try { localStorage.setItem(key, v); } catch { /* blocked */ } }
@@ -220,7 +215,7 @@ function Shell({ mode, flip }) {
           {!narrow && (
             <IconButton size="small" onClick={() => setMenu(!collapsed)} aria-label="Toggle menu" sx={{ color: BAR.muted, borderRadius: '6px', p: 0.5, ml: -0.75, '&:hover': { color: BAR.text, bgcolor: BRAND.barFill } }}><Icon name="menu" size={18} /></IconButton>
           )}
-          <Box component="a" href={portalUrl(state.meta)} aria-label="Fuuz: all simulators" sx={{ display: 'flex', alignItems: 'center', flex: 'none' }}>
+          <Box component="a" href={portalUrl(state.meta)} target="_top" aria-label="Fuuz: all simulators" sx={{ display: 'flex', alignItems: 'center', flex: 'none' }}>
             {phone
               ? <Box component="img" src="fuuz-mark-white.svg" alt="Fuuz" sx={{ height: 22, display: 'block' }} />
               : <Box component="img" src="fuuz-logo-white.svg" alt="Fuuz" sx={{ height: 18, display: 'block' }} />}
@@ -238,8 +233,8 @@ function Shell({ mode, flip }) {
           <Box sx={{ flex: 1 }} />
           {!phone && <LivePulse on={state.connected} label={state.connected ? 'Live' : 'Reconnecting…'} />}
           {!narrow && gwChip}
-          <Tooltip title="Open the launch panel with every running simulator">
-            <Box component="a" href={portalUrl(state.meta)} aria-label="All simulators" sx={barBtn}>
+          <Tooltip title="Open Fuuz Kōjō with every simulator">
+            <Box component="a" href={portalUrl(state.meta)} target="_top" aria-label="All simulators" sx={barBtn}>
               <Icon name="home" size={15} />{!narrow && 'All simulators'}
             </Box>
           </Tooltip>

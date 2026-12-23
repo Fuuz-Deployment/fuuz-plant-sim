@@ -243,7 +243,7 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
     limitTypes: LIMIT_TYPES, stepActions: STEP_ACTIONS,
     presets: presets ? presets.list() : [],
     fuuz: fuuz ? { ...fuuz, gatewayProbe: undefined } : null,
-    /* the "all simulators" landing page; empty = the UI works it out (sims/portal: :8099 locally, port 80 on the tailnet) */
+    /* the "All simulators" page (the fuuz-sim app's dashboard sets it); empty = its usual address */
     portalUrl: process.env['SIM_PORTAL_URL'] || null,
     host: hostInfo(),
     /* the UI asks for the token when a write is refused; it never learns it from here */

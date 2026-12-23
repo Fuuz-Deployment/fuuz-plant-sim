@@ -15,32 +15,32 @@ const C = ({ children }) => <Box component="code" sx={{ ...MONO, px: 0.5, border
 /* symptom → cause → fix, grouped by where the problem shows */
 const TOPICS = [
   {
-    area: 'Install and Docker',
+    area: 'Simulator',
     items: [
-      { s: 'The installer says ports are already in use', c: 'Another simulator, a gateway or another program listens on one of the ports.', f: <>Stop whatever uses it (the installer names the ports), or stop the other simulator in the launch panel (<C>http://localhost:7990</C>), then run the installer again.</> },
-      { s: <>Windows: Docker reports <C>ports are not available … access permissions</C> although nothing uses the port</>, c: 'Windows reserves blocks of ports for Hyper-V and WSL, and the blocks move on each restart. A port inside one cannot be used even when nothing listens on it.', f: <>List the blocks with <C>netsh int ipv4 show excludedportrange protocol=tcp</C> and use a port outside them; ports below 49152 are the safest.</> },
-      { s: 'Nothing opens after the computer restarts', c: 'Docker is not running, so neither is anything installed in it.', f: <>Windows and macOS: start Docker Desktop (or OrbStack, Colima…). To make it automatic: Docker Desktop → Settings → General → <i>Start Docker Desktop when you sign in</i>. Linux: <C>sudo systemctl enable --now docker</C>.</> },
-      { s: <>Linux: <C>permission denied</C> on <C>/var/run/docker.sock</C> when you run <C>docker</C></>, c: 'The installer added you to the docker group, which takes effect only in a new session. Until then it runs Docker through sudo.', f: <>Log out and back in (or run <C>newgrp docker</C>), or keep using <C>sudo docker</C>.</> },
-      { s: <>macOS: <C>docker: command not found</C> right after Docker Desktop was installed</>, c: <>Docker Desktop puts its command in <C>~/.docker/bin</C> and adds it to the PATH only for new Terminal windows.</>, f: 'Open a new Terminal window. The installer finds Docker there by itself, so running it again works either way.' },
-      { s: <>Linux on ARM (a Raspberry Pi, an ARM server): the gateway stops with <C>exec format error</C></>, c: 'The Fuuz gateway image is built only for Intel/AMD (amd64). Docker Desktop on a Mac emulates it by itself; Docker Engine on ARM Linux does not.', f: <>Install the amd64 emulator once with <C>docker run --privileged --rm tonistiigi/binfmt --install amd64</C>, then run the installer again. It runs slower emulated, as on a Mac.</> },
-      { s: 'Docker will not install or start ("virtualization")', c: 'Hardware virtualization is off in the BIOS, or the computer is a VM without nested virtualization.', f: 'Turn virtualization on in the BIOS/UEFI (Windows PCs and Linux machines that run Docker Desktop), or enable nested virtualization on the VM. A laptop that cannot run Docker cannot run the simulators; use a shared simulator host instead.' }
+      { s: 'The simulator does not start: a port is in use', c: 'Another program, or a second copy of the simulator, listens on one of its ports.', f: <>Fuuz Kōjō → All simulators → Ports lists every port, and the simulator&apos;s Logs tab says which one failed. Stop the other program, then start the simulator again.</> },
+      { s: <>Windows: <C>EACCES</C> or <C>permission denied</C> on a port although nothing uses it</>, c: 'Windows reserves blocks of ports for Hyper-V and WSL, and the blocks move on each restart. A port inside one cannot be used even when nothing listens on it.', f: <>List the blocks with <C>netsh int ipv4 show excludedportrange protocol=tcp</C>. Restarting the computer usually moves them.</> },
+      { s: 'This page does not open after the computer restarts', c: 'The simulators run in Fuuz Kōjō, and it is not running.', f: 'Open Fuuz Kōjō from its shortcut, then start the simulator there if it is stopped.' },
+      { s: 'This page does not open from another computer', c: "A simulator's page answers only the computer it runs on. Its protocol port does answer the network.", f: 'Open the page on the computer that runs Fuuz Kōjō.' },
+      { s: 'An MQTT simulator says it cannot reach its broker', c: 'MQTT simulators publish to a broker, which runs apart from them.', f: <>Start the broker (Fuuz Kōjō → Help shows how), or point <C>BROKER_URL</C> at your own.</> }
     ]
   },
   {
     area: 'Gateway',
     items: [
+      { s: 'The gateway does not start after the computer restarts', c: 'The Fuuz gateway runs in Docker, and Docker is not running.', f: <>Windows and macOS: start Docker Desktop. To make it automatic: Settings → General → <i>Start Docker Desktop when you sign in</i>. Linux: <C>sudo systemctl enable --now docker</C>.</> },
+      { s: <>Linux on ARM (a Raspberry Pi, an ARM server): the gateway stops with <C>exec format error</C></>, c: 'The Fuuz gateway image is built only for Intel/AMD (amd64). Docker Desktop on a Mac emulates it by itself; Docker Engine on ARM Linux does not.', f: <>Install the amd64 emulator once with <C>docker run --privileged --rm tonistiigi/binfmt --install amd64</C>, then start the gateway again. It runs slower emulated.</> },
       { s: 'The gateway will not connect to Fuuz after signing in', c: 'Gateway images are built per Fuuz channel. A QA gateway connects to QA environments, a build gateway to build environments.', f: 'Use the gateway image for the channel of the environment you sign in to (QA or build). Ask us if you are not sure which you have.' },
-      { s: 'Right after pairing the gateway has no drivers', c: 'Drivers are not in the image. The gateway downloads each one when the first device that needs it arrives from Fuuz.', f: 'That is expected. Install the Fuuz package (step 4 on Connect to Fuuz); the drivers install with its devices within a minute or two.' },
-      { s: 'Should I turn on automatic updates in the gateway?', c: 'In Docker, an update inside the container is lost when the container is recreated, and can leave it half-updated.', f: 'Keep automatic updates off. Run the installer again to update; it pulls the latest gateway for your channel and keeps the pairing.' },
-      { s: 'The gateway is paired, the devices exist, but no data arrives', c: 'The device address does not match where the gateway runs.', f: <>Use the address for your setup: the gateway our installer added → the simulator's container name and its own port; another gateway in Docker on this PC → <C>host.docker.internal</C> and the published port; a gateway installed as a Windows service on this PC → <C>127.0.0.1</C> and the published port; a gateway on another PC → this PC's network address and the published port (after turning on remote access, see below).</> },
-      { s: 'A gateway on another PC cannot reach this simulator', c: 'The simulators answer only this computer until remote access is turned on. After that: a firewall on this computer, or the two computers are on different networks.', f: <>Run the installer with <C>-RemoteAccess</C> (Windows) or <C>--remote-access</C> (macOS, Linux). Then test from the gateway's computer: <C>Test-NetConnection &lt;this PC&gt; -Port &lt;port&gt;</C> in PowerShell, or <C>nc -vz &lt;this computer&gt; &lt;port&gt;</C> on macOS and Linux. If it fails, allow the port in this computer's firewall: Windows Defender Firewall, or on macOS System Settings → Network → Firewall (allow Docker). On Linux, Docker opens published ports itself, ahead of ufw or firewalld. Windows with Docker Engine inside WSL (not Docker Desktop) reaches other computers only with WSL mirrored networking or a <C>netsh interface portproxy</C> rule.</> }
+      { s: 'Right after pairing the gateway has no drivers', c: 'Drivers are not in the image. The gateway downloads each one when the first device that needs it arrives from Fuuz.', f: "That is expected. Install the simulator's Fuuz package; the drivers install with its devices within a minute or two." },
+      { s: 'Should I turn on automatic updates in the gateway?', c: 'In Docker, an update inside the container is lost when the container is recreated, and can leave it half-updated.', f: 'Keep automatic updates off.' },
+      { s: 'The gateway is paired, the devices exist, but no data arrives', c: 'The gateway loads new devices when it starts, or the device address does not match where the gateway runs.', f: <>Restart the gateway after installing a package. The packages reach the simulators at <C>host.docker.internal</C>, which is right for a gateway in Docker on this computer. For a gateway installed on this computer without Docker use <C>127.0.0.1</C>, and for one on another computer this computer&apos;s network address, with the same port.</> },
+      { s: 'A gateway on another computer cannot reach this simulator', c: 'A firewall on this computer blocks the port, or the two computers are on different networks.', f: <>Test from the gateway&apos;s computer: <C>Test-NetConnection &lt;this computer&gt; -Port &lt;port&gt;</C> in PowerShell, or <C>nc -vz &lt;this computer&gt; &lt;port&gt;</C> on macOS and Linux. If it fails, allow Fuuz Kōjō or the port in this computer&apos;s firewall.</> }
     ]
   },
   {
     area: 'Fuuz',
     items: [
       { s: 'After installing the base package, the simulator screens are nowhere to be found', c: 'Fuuz does not add you to the new role or move you to it during an install.', f: 'Open the Roles page, add yourself to the Plant Simulators role, refresh the browser, then choose Plant Simulators from the role menu.' },
-      { s: 'Installing a package fails on its device subscriptions', c: 'The tenant already has subscriptions of the same type from another package.', f: 'Ask us for the workaround: the subscriptions can be created by hand after the rest of the package installs.' }
+      { s: 'Installing a package fails on its device subscriptions', c: 'The tenant has an older package of another simulator, with older versions of the parts they share.', f: 'Update the other simulators\' packages first, then install this one again.' }
     ]
   },
   {
@@ -55,16 +55,16 @@ const TOPICS = [
   {
     area: 'Performance',
     items: [
-      { s: 'The computer is slow with several simulators running', c: "The gateway's CPU grows with the number of values it reads and how often, not with the number of simulators. On a Mac the gateway is emulated, which costs more.", f: 'Run up to 6 simulators at once (4 on a Mac), and stop the ones you do not need in the launch panel. A stopped simulator uses no CPU or memory.' },
-      { s: 'Simulators stop or restart when many run at once, though the computer has memory left', c: 'On Windows and macOS, Docker runs in a virtual machine with its own memory limit (on Windows, WSL 2 takes half the memory by default). Docker Engine on Linux has none (Docker Desktop for Linux does: Settings → Resources).', f: <>macOS: Docker Desktop → Settings → Resources → Memory. Windows: set <C>memory=</C> under <C>[wsl2]</C> in <C>%UserProfile%\.wslconfig</C>, then <C>wsl --shutdown</C> and start Docker Desktop again.</> }
+      { s: 'The computer is slow with several simulators running', c: "The gateway's CPU grows with the number of values it reads and how often, not with the number of simulators. On Apple silicon the gateway is emulated, which costs more.", f: 'Stop the simulators you do not need in Fuuz Kōjō. A stopped simulator uses no CPU or memory.' },
+      { s: 'The gateway stops or restarts though the computer has memory left', c: 'On Windows and macOS, Docker runs in a virtual machine with its own memory limit (on Windows, WSL 2 takes half the memory by default).', f: <>macOS: Docker Desktop → Settings → Resources → Memory. Windows: set <C>memory=</C> under <C>[wsl2]</C> in <C>%UserProfile%\.wslconfig</C>, then <C>wsl --shutdown</C> and start Docker again.</> }
     ]
   }
 ];
 
 const CONCERNS = [
-  ['The gateway runs slower on a Mac', 'The Fuuz gateway is built for Intel/AMD computers, so on Apple silicon it runs emulated (as on ARM Linux). Run up to 4 simulators at once there, and keep Docker Desktop → Settings → General → Use Rosetta for x86_64/amd64 emulation on.'],
-  ['Keep the gateway name you were given', "The package's devices look for the gateway by the name on the Connect page; a gateway paired under another name gets no devices."],
-  ['A port can be unusable even when nothing uses it', 'Windows reserves blocks of ports that change on each restart. If the installer or Docker reports a port problem with nothing running on it, see Install and Docker above.']
+  ['The gateway runs slower on a Mac', 'The Fuuz gateway is built for Intel/AMD computers, so on Apple silicon it runs emulated (as on ARM Linux). Keep Docker Desktop → Settings → General → Use Rosetta for x86_64/amd64 emulation on.'],
+  ['Keep the gateway name you were given', "The package's devices look for the gateway by the ID sims-gateway; a gateway paired under another name gets no devices."],
+  ['A port can be unusable even when nothing uses it', 'Windows reserves blocks of ports that change on each restart. If a simulator reports a port problem with nothing running on it, see Simulator above.']
 ];
 
 function Check({ label, tone, detail }) {
@@ -114,9 +114,9 @@ export default function Troubleshooting({ state }) {
   const endpoint = state.meta?.endpoints?.[0];
   const clients = state.clients || [];
   const checks = [
-    { label: 'Simulator', tone: state.connected ? 'ok' : 'error', detail: state.connected ? `${state.device?.name || 'The simulator'} is running and this page is connected to it.` : 'This page cannot reach the simulator. Check that it is running in the launch panel (http://localhost:7990) or Docker Desktop.' },
+    { label: 'Simulator', tone: state.connected ? 'ok' : 'error', detail: state.connected ? `${state.device?.name || 'The simulator'} is running and this page is connected to it.` : 'This page cannot reach the simulator. Check that it is running in Fuuz Kōjō.' },
     endpoint && { label: 'Protocol endpoint', tone: state.connected ? 'ok' : 'warning', detail: <>{endpoint.label}: <C>{endpoint.url}</C> from this PC.</> },
-    f && { label: 'Gateway', tone: !gw ? 'warning' : gw.up ? 'ok' : 'error', detail: !gw ? 'Checking…' : gw.up ? `${f.gatewayName} answers.` : `${f.gatewayName} does not answer${gw.error ? ` (${gw.error})` : ''}. It takes up to a minute after install; if it stays like this, run the installer again.` },
+    f && { label: 'Gateway', tone: !gw ? 'warning' : gw.up ? 'ok' : 'error', detail: !gw ? 'Checking…' : gw.up ? `${f.gatewayName} answers.` : `${f.gatewayName} does not answer${gw.error ? ` (${gw.error})` : ''}. It takes up to a minute to start; if it stays like this, check it in Docker.` },
     { label: 'Clients reading this simulator', tone: clients.length ? 'ok' : 'warning', detail: clients.length ? `${clients.length} connection${clients.length > 1 ? 's' : ''} (see Clients).` : 'No gateway or client is reading this simulator yet. That starts once the gateway is paired and its devices exist.' }
   ].filter(Boolean);
 
