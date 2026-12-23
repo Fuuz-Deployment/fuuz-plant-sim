@@ -105,7 +105,7 @@ export function validateWrite(kind, variant) {
     try { req = JSON.parse(v); } catch (e) { return no('invalid-argument', 'request is not JSON: ' + e.message); }
     if (!req || typeof req !== 'object' || Array.isArray(req)) { return no('invalid-argument', 'request must be a JSON object {seq, code, type, payload}'); }
     if (typeof req.seq !== 'number' && typeof req.seq !== 'string') { return no('invalid-argument', 'request needs a numeric seq'); }
-    if (!Number.isFinite(Number(req.seq)) || req.seq === '') { return no('invalid-argument', 'request needs a numeric seq'); }
+    if (!Number.isSafeInteger(Number(req.seq)) || String(req.seq).trim() === '') { return no('invalid-argument', 'request needs a whole number seq'); }
     return { ok: true, value: v };
   }
   /* watchdog: any changing UInt32 */

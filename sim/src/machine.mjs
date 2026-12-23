@@ -270,7 +270,7 @@ export class Machine {
     this._setProductCtx();
     this.tooling = this.product?.toolingCode || null;
     if (this.mode === 'mesDriven') { this._setActivity(this._waitActivity(), t); }
-    else { this._setActivity({ type: 'timer', state: 'Idle', reason: null, remaining: Math.round(this.rProc.uniform(0, 10) * 60000), next: () => this._nextAuto(t) }, t); }
+    else { this._setActivity({ type: 'timer', state: 'Idle', reason: null, remaining: Math.round(this.rProc.uniform(0, 10) * 60000), next: tt => this._nextAuto(tt) }, t); }
     this._applyState(t);
   }
 
@@ -1133,7 +1133,7 @@ export class Machine {
   writeRequest(raw, t, source = 'opcua') {
     let req;
     try { req = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return { processed: false, error: 'request is not JSON: ' + e.message }; }
-    if (!req || typeof req !== 'object' || !Number.isFinite(Number(req.seq))) { return { processed: false, error: 'request needs a numeric seq' }; }
+    if (!req || typeof req !== 'object' || !Number.isSafeInteger(Number(req.seq))) { return { processed: false, error: 'request needs a whole number seq' }; }
     /* a refused write leaves the mailbox as it was; an accepted one (even an ignored repeat) is what the PLC holds */
     this.cmdRequest = typeof raw === 'string' ? raw : JSON.stringify(raw);
     const seq = Number(req.seq);

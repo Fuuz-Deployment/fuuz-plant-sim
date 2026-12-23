@@ -54,13 +54,18 @@ function markInUse(home, id) {
   const f = path.join(marksDir(home, id), String(process.pid));
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f, '');
+  liveMarks(home, id);
   process.on('exit', () => { try { fs.unlinkSync(f); } catch { /* an ended process's mark does not count */ } });
 }
 
+/* the marks of running processes; those of ended ones are deleted */
+function liveMarks(home, id) {
+  const dir = marksDir(home, id);
+  return fs.readdirSync(dir).filter(m => { if (alive(Number(m))) { return true; } fs.rmSync(path.join(dir, m), { force: true }); return false; });
+}
+
 function inUse(home, id) {
-  let marks;
-  try { marks = fs.readdirSync(marksDir(home, id)); } catch (e) { if (e.code === 'ENOENT') { return true; } throw e; }
-  return marks.some(m => alive(Number(m)));
+  try { return liveMarks(home, id).length > 0; } catch (e) { if (e.code === 'ENOENT') { return true; } throw e; }
 }
 
 /* remove the versions no process uses, and what an interrupted start left. Never stops the start. */

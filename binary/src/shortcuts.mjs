@@ -296,7 +296,7 @@ export function installShortcuts({ home, launch, platform = process.platform, di
   const gone = stale.length ? removePlan({ ...plan, remove: stale, links: [...plan.links, ...stale.filter(p => !/\.(app|lnk|desktop)$/.test(p)).map(p => ({ path: p, target: null }))] }) : [];
   const r = applyPlan(plan, opts);
   fs.mkdirSync(home, { recursive: true });
-  fs.writeFileSync(stateFile(home), JSON.stringify({ installed: true, at: new Date().toISOString(), launch, desktop, paths: plan.remove }, null, 2));
+  fs.writeFileSync(stateFile(home), JSON.stringify({ installed: true, at: new Date().toISOString(), launch, desktop, dirs, paths: plan.remove }, null, 2));
   return { ...r, removed: gone, paths: plan.remove };
 }
 
@@ -319,7 +319,7 @@ export function shortcutsOnStart({ home, launch, ...opts }) {
   if (s && JSON.stringify(s.launch) === JSON.stringify(launch)) {
     /* the same launch: nothing to do unless the names changed (a rename, such as Kōjō → Kōjō) */
     const platform = opts.platform || process.platform;
-    const want = shortcutPlan({ platform, launch, home, dirs: opts.dirs || shortcutDirs(platform), desktop: s.desktop }).remove;
+    const want = shortcutPlan({ platform, launch, home, dirs: s.dirs || opts.dirs || shortcutDirs(platform), desktop: s.desktop }).remove;
     if ([...want].sort().join('\n') === [...(s.paths || [])].sort().join('\n')) { return null; }
   }
   return installShortcuts({ home, launch, ...(s ? { desktop: s.desktop } : {}), ...opts });

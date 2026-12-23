@@ -16,6 +16,19 @@
     "needs": { "type": "array", "items": { "enum": ["broker"] }, "description": "Shared services to start first: broker = the plant-floor MQTT broker" },
     "bundles": { "type": "array", "items": { "type": "string" }, "description": "Bundles it belongs to (ids from install/bundles.json)" },
     "health": { "type": "string", "description": "Only without the simulator UI: the path that answers once it is up (default /api/health)" },
-    "open": { "type": "string", "description": "Only without the simulator UI: the path to open after installing (default /#connect)" }
+    "open": { "type": "string", "description": "Only without the simulator UI: the path to open after installing (default /#connect)" },
+    "env": { "type": "object", "additionalProperties": { "type": "string" }, "description": "The environment it starts with (its protocol ports, plant and seed)" },
+    "fuuz": {
+      "type": "object",
+      "required": ["package", "packageVersion"],
+      "additionalProperties": false,
+      "description": "The Fuuz package that goes with it",
+      "properties": {
+        "package": { "type": "string" },
+        "packageVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "dashboardRoute": { "type": "string", "pattern": "^/" },
+        "devices": { "type": "array", "items": { "type": "string" }, "description": "The gateway devices the package makes" }
+      }
+    }
   }
 }

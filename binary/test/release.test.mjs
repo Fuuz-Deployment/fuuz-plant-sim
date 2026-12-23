@@ -144,6 +144,27 @@ test('install: verified, unpacked into <home>/sims/<id>; an update swaps in one 
     assert.equal(findSims([sims]).find(s => s.id === 'coil-line').version, '1.2.0');
     assert.ok(fs.existsSync(path.join(manager.dataDir('coil-line'), 'config.json')), 'an update keeps the data');
 
+    /* the swap fails (the new folder cannot be moved in): the old version is back and runs again */
+    const calls = [], rename = fs.renameSync;
+    const m2 = Object.assign(Object.create(manager), { procs: new Map([['coil-line', { exit: null }]]), stop: async id => { calls.push('stop ' + id); }, start: async id => { calls.push('start ' + id + ' ' + findSims([sims]).find(s => s.id === id)?.version); } });
+    const ins2 = releaseInstaller({ home, manager: m2, source: () => source });
+    fs.renameSync = (a, b) => { if (/\.tmp-/.test(a)) { throw Object.assign(new Error('no space'), { code: 'ENOSPC' }); } return rename(a, b); };
+    try { await ins2.install('coil-line').done; } finally { fs.renameSync = rename; }
+    assert.match(ins2.jobs()['coil-line'].error, /no space/);
+    assert.deepEqual(calls, ['stop coil-line', 'start coil-line 1.2.0']);
+    assert.ok(!fs.readdirSync(sims).some(n => isWorkFolder(n) && n.startsWith('coil-line')), 'nothing left behind');
+    /* a bad archive is found before anything is stopped */
+    calls.length = 0;
+    const good = fs.readFileSync(path.join(relDir, 'sims.json'), 'utf8'), swapped = JSON.parse(good);
+    Object.assign(swapped.sims[0], { ...swapped.sims[1], id: 'coil-line' });
+    fs.writeFileSync(path.join(relDir, 'sims.json'), JSON.stringify(swapped));
+    ins2.invalidate();
+    await ins2.install('coil-line').done;
+    assert.match(ins2.jobs()['coil-line'].error, /holds opcua-mes, not coil-line/);
+    assert.deepEqual(calls, []);
+    fs.writeFileSync(path.join(relDir, 'sims.json'), good);
+    assert.ok(isWorkFolder('coil-line.old-12-1'));
+
     /* a tampered archive is refused, and nothing changes */
     fs.appendFileSync(path.join(relDir, a.archive.replace('1.1.0', '1.2.0')), 'x');
     const list = JSON.parse(fs.readFileSync(path.join(relDir, 'sims.json'), 'utf8'));

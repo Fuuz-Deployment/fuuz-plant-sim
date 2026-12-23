@@ -264,7 +264,7 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
   }
 
   const api = {
-    dir, keys, token, identity: { installId: ident.installId, publicKey: ident.publicKey },
+    dir, logFile: path.join(dir, 'cloudflared.log'), keys, token, identity: { installId: ident.installId, publicKey: ident.publicKey },
     port: listenPort, settings, log: () => ring.slice(),
     provider: prov,
     status() {
