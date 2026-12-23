@@ -267,7 +267,7 @@ From the simulator's `install/sim.json` `fuuz` block (`package`, `packageVersion
 - **Each tenant's API key** goes to `<data>/fuuz-api-keys/<tenant id>`, readable by this user only (mode 0600; on Windows
   the user's own `%LOCALAPPDATA%`). It is sent only as the Bearer header to the tenant's API, never
   logged, and never sent back to the page (the page only learns that one is saved; it can replace or
-  remove it). Errors never include it.
+  remove it). Errors never include it. Changing the tenant's API address removes the key: enter it again.
 
 A simulator is a folder as its release unpacks: `install/sim.json` (schema v2, factory-sim-sdk
 `sdk/sim.schema.json`), `package.json` and `node_modules`. fuuz-sim looks in `<data>/sims/<folder>`
@@ -283,7 +283,9 @@ tenant's view), `GET /api/hub/tenants` (with each one's state; `?refresh=1` read
 the active one), `POST /api/hub/tenants` (add, or edit with `id`; `apiKey`, `removeApiKey`),
 `POST /api/hub/tenants/<id>/activate|delete`, `POST /api/hub/settings` (`packageBase`),
 `POST /api/hub/sims/<id>/ports` (`{ map }`, ports moved), the scenario calls (Scenarios above),
-`POST /api/hub/quit`. Changes are accepted only with a `localhost` Host and a matching Origin.
+`POST /api/hub/quit`. The dashboard (4880) and the control API (4851) listen on
+127.0.0.1 and ::1 only, answer only a `localhost` Host, and take changes only from their own page (Origin). OPC UA and
+the simulators' own ports stay reachable from the network, for the Fuuz gateway.
 
 **Shortcuts.** The first start makes them (not with `--no-shortcuts` or `FUUZ_SIM_NO_SHORTCUTS=1`);
 `fuuz-sim install-shortcuts` makes or refreshes them and `fuuz-sim uninstall-shortcuts` removes
@@ -503,7 +505,7 @@ Reading the answers (the test explains them, and Help › Cloud connector lists 
   `401 {"error":"unauthorized"}` and nothing more; the reason goes to the request log on this computer only. A good
   key on a route the allowlist does not forward gets 404, naming the route and listing the simulator's base URLs
   (so a connection with the wrong base URL says so in Fuuz). Failed attempts are logged (never the key) and
-  limited to 10 a minute per source (then 429, even for a good key); 300 requests a minute per source and 600
+  limited to 10 a minute per source (then 429; a good key from the same source still works); 300 requests a minute per source and 600
   per simulator; bodies up to 64 KB (413); a 15 s response timeout (504); 10 s to send the request. The source
   is the caller's address, or cloudflared's `cf-connecting-ip` with the cloudflared provider.
 - **Credentials of a simulator** (SAP's Basic users) go in `X-Sim-Authorization`, which is sent on as

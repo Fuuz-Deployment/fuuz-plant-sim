@@ -18,6 +18,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, compareVersions, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
+import { localHost } from './local.mjs';
 import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, BROKER } from './release.mjs';
 
 const WIN = process.platform === 'win32';
@@ -504,15 +505,18 @@ export function hubSettings(home) {
   };
 }
 
-const readBody = req => new Promise((resolve, reject) => { let b = ''; req.on('data', d => { b += d; if (b.length > 1e5) { reject(new Error('too big')); } }); req.on('end', () => { try { resolve(b ? JSON.parse(b) : {}); } catch (e) { reject(e); } }); });
+async function readBody(req) {
+  const chunks = [];
+  let n = 0;
+  for await (const c of req) { n += c.length; if (n > 1e5) { throw bad('the request is too large', 413); } chunks.push(Buffer.from(c)); }
+  try { return n ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { throw bad('the request is not JSON'); }
+}
 
-/* only this computer may change things: a page elsewhere (Origin) or a name that resolves here (Host) may not */
-const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
-function localWrite(req) {
-  if (!LOCAL.test(req.headers.host || '')) { return false; }
+/* local.mjs lets only this computer in; changes here must also come from the dashboard's own page, not another local one */
+function ownPage(req) {
+  if (!localHost(req)) { return false; }
   const origin = req.headers.origin;
-  if (origin) { try { if (new URL(origin).host !== req.headers.host) { return false; } } catch { return false; } }
-  return true;
+  try { return !origin || new URL(origin).host === req.headers.host; } catch { return false; }
 }
 
 /*
@@ -540,7 +544,7 @@ export function hubApi({ manager, settings, release = null, cloud = null, tenant
   return async (req, res, pathname) => {
     const url = new URL(req.url, 'http://x');
     const parts = pathname.split('/').filter(Boolean).slice(2);
-    if (req.method !== 'GET' && !localWrite(req)) { return send(res, 403, { error: 'changes are only accepted from this computer\'s own page (http://localhost)' }); }
+    if (!localHost(req) || (req.method !== 'GET' && !ownPage(req))) { return send(res, 403, { error: 'changes are only accepted from this computer\'s own page (http://localhost)' }); }
     try {
       if (parts[0] === 'info' && req.method === 'GET') { return send(res, 200, { app: 'fuuz-sim', name: appName, version, engine: engine(), settings: publicSettings(), setup: settings.setup(), simsDirs: manager.roots, about: about() }); }
       if (parts[0] === 'log' && req.method === 'GET') { return send(res, 200, { lines: logs() }); }
@@ -628,10 +632,13 @@ export function hubApi({ manager, settings, release = null, cloud = null, tenant
       if (parts[0] === 'tenants' && req.method === 'POST') {
         if (parts.length === 1) {
           const body = await readBody(req);
+          const was = body.id ? settings.tenant(body.id) : null;
           const t = settings.saveTenant(body);
-          if (body.apiKey) { keys(t.id).set(body.apiKey); } else if (body.removeApiKey) { keys(t.id).set(''); }
+          /* a key is for the server it was entered for: another address does not get it */
+          const moved = !!was && !body.apiKey && keys(t.id).has() && new URL(apiUrl(was)).origin !== new URL(apiUrl(t)).origin;
+          if (body.apiKey) { keys(t.id).set(body.apiKey); } else if (body.removeApiKey || moved) { keys(t.id).set(''); }
           tenant?.invalidate(t.id); urls?.clear();
-          return send(res, 200, { ...publicSettings(), saved: t.id });
+          return send(res, 200, { ...publicSettings(), saved: t.id, keyRemoved: moved });
         }
         const id = decodeURIComponent(parts[1]);
         if (parts[2] === 'activate') { settings.setActive(id); return send(res, 200, publicSettings()); }

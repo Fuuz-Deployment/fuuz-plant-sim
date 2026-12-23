@@ -143,10 +143,10 @@ export function allow({ sim, method, rest, search = '', writeFields = [], list =
   if (face.refuseQuery.some(k => params.has(k))) { return { ok: false, reason: 'query parameter not allowed' }; }
   const m = String(method).toUpperCase();
   for (const r of face.routes) {
-    if (r.m.includes(m) && match(r.p, decoded)) { return { ok: true, face, upstreamPath, write: false }; }
+    if (r.m.includes(m) && match(r.p, upstreamPath)) { return { ok: true, face, upstreamPath, write: false }; }
   }
   for (const r of face.writes) {
-    const got = r.m.includes(m) && match(r.p, decoded);
+    const got = r.m.includes(m) && match(r.p, upstreamPath);
     if (got) {
       if (!writeFields.includes(got.field)) { return { ok: false, reason: 'field not writable: ' + got.field, write: true }; }
       return { ok: true, face, upstreamPath, write: true, field: got.field };

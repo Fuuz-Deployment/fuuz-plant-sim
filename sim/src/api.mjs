@@ -1,6 +1,6 @@
 /*
- * api.mjs — the control API on CONTROL_PORT (contracts/control-api.md). Plain node:http, JSON, open
- * CORS, no auth (a simulator on a private compose network). Errors are {error} with 400/404/409.
+ * api.mjs: the control API on CONTROL_PORT (contracts/control-api.md). Plain node:http, JSON, no login. A web page may
+ * use it only from this computer's own name (allowedOrigin). Errors are {error} with 400/403/404/409.
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -10,12 +10,22 @@ import { hostInfo } from './host.mjs';
 const STARTED_AT = Date.now();
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version; } catch { return null; } })();
 
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
+/*
+ * May the page that sent this request use the API? Yes when it is on the computer name the API was called by, on any port
+ * (the console), and that name cannot be a public site: localhost, an address, a name without dots or a private suffix.
+ * As sims/core/src/api.ts originAllowed. A request without Origin is not from another site's page.
+ */
+function allowedOrigin(req) {
+  const name = h => h.replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+  const own = name(req.headers.host || '');
+  if (!(/^[\d.]+$/.test(own) || own.includes(':') || !own.includes('.') || /\.(local|lan|internal|home\.arpa|ts\.net|localhost)$/.test(own))) { return false; }
+  try { return name(new URL(req.headers.origin).host) === own; } catch { return false; }
+}
 
 function send(res, code, obj, type = 'application/json') {
   if (res.headersSent) { return; }
   const body = type === 'application/json' ? JSON.stringify(obj) : obj;
-  res.writeHead(code, { 'content-type': type + (type.startsWith('text/') ? '; charset=utf-8' : ''), ...CORS });
+  res.writeHead(code, { 'content-type': type + (type.startsWith('text/') ? '; charset=utf-8' : '') });
   res.end(body);
 }
 
@@ -98,8 +108,16 @@ export function createApi(sim) {
   route('GET', '/backfill/:jobId', ({ params }) => sim.job(params.jobId));
 
   const handler = async (req, res) => {
-    const url = new URL(req.url, 'http://x');
-    if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+    let url;
+    try { url = new URL(req.url, 'http://x'); decodeURIComponent(url.pathname); } catch { return send(res, 400, { error: 'bad path' }); }
+    if (req.headers.origin) {
+      res.setHeader('vary', 'Origin');
+      if (allowedOrigin(req)) {
+        res.setHeader('access-control-allow-origin', req.headers.origin);
+        res.setHeader('access-control-allow-headers', 'content-type'); res.setHeader('access-control-allow-methods', 'GET,POST,OPTIONS');
+      } else if (req.method !== 'GET') { return send(res, 403, { error: 'a page on ' + req.headers.origin + ' may not change this simulator' }); }
+    }
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     if (req.method === 'GET' && url.pathname === '/stream') { return stream(sim, req, res); }
     const r = routes.find(x => x.method === req.method && x.rx.test(url.pathname));
     if (!r) {
@@ -124,7 +142,7 @@ export function createApi(sim) {
 
 /* SSE: state every wall second, plus event / fact / command / plant as they happen */
 function stream(sim, req, res) {
-  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', ...CORS });
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
   res.write('retry: 2000\n\n');
   const write = (type, data) => {
     if (res.writableLength > 4e6) { return; }   /* slow client: drop rather than buffer without bound */

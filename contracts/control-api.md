@@ -1,10 +1,11 @@
 # Control API: plant-sim `:4851`
 
-HTTP/JSON beside the OPC UA server. CORS is open and there is **no auth**. It is a lab simulator on
-this computer, the same stance as the ACE sim. The console reaches it as `/api/sim/*` (through
+HTTP/JSON beside the OPC UA server. There is **no login**. A web page may use it only from the same computer name
+(any port); another site's page cannot read it and gets 403 for changes. In Fuuz Kōjō it listens on this computer
+only (127.0.0.1 and ::1); the engine started from source listens on every address, for the `docker/` stack. The console reaches it as `/api/sim/*` (through
 fuuz-sim's own server, or nginx in the `docker/` stack, which proxies to `host.docker.internal:4851`).
 
-Errors: `{ "error": "message" }` with 400 (bad input), 404 (unknown machine/type), 409 (conflict).
+Errors: `{ "error": "message" }` with 400 (bad input), 403 (a page on another site), 404 (unknown machine/type), 409 (conflict).
 Times are ISO-8601 UTC strings. `simTime` is the engine clock, which runs ahead of the wall
 clock at a time factor above 1.
 
