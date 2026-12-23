@@ -39,7 +39,7 @@ test('release package.json: start and main point at dist, deep imports resolve t
   assert.deepEqual(sdk.exports, { '.': './dist/index.js', './package.json': './package.json', './src/*.ts': './dist/*.js' });
 });
 
-test('archives: long paths, files and folders round-trip', () => {
+test('archives: long paths, files and folders round-trip', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sims-archive-'));
   try {
     const deep = path.join(tmp, 'in', 'node_modules', '@scope', 'a-package-with-a-long-name', 'node_modules', 'another-long-package-name', 'dist', 'esm');
@@ -48,7 +48,7 @@ test('archives: long paths, files and folders round-trip', () => {
     fs.writeFileSync(path.join(tmp, 'in', 'package.json'), '{}\n');
     const buf = tarGz(path.join(tmp, 'in'), 'sim', { mtime: 1 });
     assert.deepEqual(buf, tarGz(path.join(tmp, 'in'), 'sim', { mtime: 1 }), 'the same files give the same archive');
-    const got = extractTarGz(buf, path.join(tmp, 'out')).sort();
+    const got = (await extractTarGz(buf, path.join(tmp, 'out'))).sort();
     assert.deepEqual(got, ['sim/node_modules/@scope/a-package-with-a-long-name/node_modules/another-long-package-name/dist/esm/index-with-a-long-file-name-too.js', 'sim/package.json']);
     assert.equal(fs.readFileSync(path.join(tmp, 'out', 'sim', path.relative(path.join(tmp, 'in'), deep), 'index-with-a-long-file-name-too.js'), 'utf8'), 'export default 1;\n');
     const tarExe = WIN ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
@@ -83,7 +83,7 @@ test('every simulator builds; the archives start with plain node outside the rep
     for (const id of start) {
       await t.test(`${id} starts from its archive`, async () => {
         const s = listing.sims.find(x => x.id === id);
-        extractTarGz(fs.readFileSync(path.join(tmp, 'out', s.archive)), home);
+        await extractTarGz(fs.readFileSync(path.join(tmp, 'out', s.archive)), home);
         const dir = path.join(home, s.folder);
         assert.ok(!fs.existsSync(path.join(dir, 'src')), 'no TypeScript sources');
         const r = await startBuilt(dir);

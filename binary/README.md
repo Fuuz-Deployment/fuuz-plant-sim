@@ -90,7 +90,8 @@ files differ: `content`, a hash of the simulator's files) and **Remove**; each s
 plus **Remove with its data**.
 
 - **Where from**: Settings › Simulator release, else `SIMS_RELEASE_REPO`, else
-  `Fuuz-Deployment/factory-simulation-suite`: `owner/name` reads
+  `Fuuz-Deployment/factory-simulation-suite` (a release candidate, such as 1.0.0-rc.4, uses its own release's
+  simulators: GitHub's "latest" is never a release candidate): `owner/name` reads
   `https://github.com/owner/name/releases/latest/download/sims.json`, `owner/name@1.2.0` pins
   `.../releases/download/v1.2.0/sims.json`; also an https URL of a `sims.json`, or a folder (or `sims.json`) on this
   computer with the archives next to it. Archives come from each entry's `url`, else next to the listing.

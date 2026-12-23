@@ -13,7 +13,8 @@
  * same way. Removing deletes <home>/sims/<id>; its data (<home>/sim-data/<id>) stays unless asked.
  *
  * The source (Settings, SIMS_RELEASE_REPO): a GitHub repository owner/name (its latest release), owner/name@<suite>
- * (pinned), an https URL of a sims.json, or a sims.json on disk (archives next to it: a local build).
+ * (pinned), an https URL of a sims.json, or a sims.json on disk (archives next to it: a local build). Without one: the
+ * latest release, or for a release candidate its own (defaultReleaseSource): "latest" is never a release candidate.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -49,9 +50,14 @@ export async function recoverInstalls({ home, log = () => {} }) {
   for (const d of spare) { await rmrf(d).catch(e => log('[release] could not delete ' + d + ': ' + e.message)); }
 }
 
+/* where simulators come from when nothing is set */
+export function defaultReleaseSource(version = '') {
+  return process.env.SIMS_RELEASE_REPO || DEFAULT_RELEASE_REPO + (/^\d+\.\d+\.\d+-rc\.\d+$/.test(version) ? '@' + version : '');
+}
+
 /* where the listing is: { kind: 'github' | 'url' | 'file', listing, label } */
 export function releaseSource(src) {
-  const s = String(src || '').trim() || process.env.SIMS_RELEASE_REPO || DEFAULT_RELEASE_REPO;
+  const s = String(src || '').trim() || defaultReleaseSource();
   const gh = /^([\w.-]+)\/([\w.-]+?)(?:@v?([\w.+-]+))?$/.exec(s);
   if (gh && !/^[a-z]:$/i.test(gh[1]) && !s.startsWith('.')) {
     const [, owner, repo, pin] = gh;
@@ -112,10 +118,10 @@ export function updateKind(entry, suite, rel) {
 /* Windows keeps a folder busy for a moment after its process ends (antivirus, the indexer): a few tries */
 async function retry(fn, tries = 20) {
   for (let i = 0; ; i++) {
-    try { return fn(); } catch (e) { if (i >= tries || !['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY'].includes(e.code)) { throw e; } await new Promise(r => setTimeout(r, 250)); }
+    try { return await fn(); } catch (e) { if (i >= tries || !['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY'].includes(e.code)) { throw e; } await new Promise(r => setTimeout(r, 250)); }
   }
 }
-const rmrf = p => retry(() => fs.rmSync(p, { recursive: true, force: true, maxRetries: 3 }));
+const rmrf = p => retry(() => fs.promises.rm(p, { recursive: true, force: true, maxRetries: 3 }));
 
 /* the loopback addresses a simulator binds (198.18.0.x and the like in its env) that this computer does not have */
 export function missingLoopback(env = {}, ifaces = os.networkInterfaces()) {
@@ -139,6 +145,7 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
   const simsDir = path.join(home, 'sims');
   let cache = null;
   const jobs = new Map();
+  let unpacking = Promise.resolve(); /* one archive at a time: each is in memory, unpacked */
 
   async function listing({ refresh = false } = {}) {
     const src = releaseSource(source());
@@ -192,13 +199,18 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
   }
 
   /* unpack and check, next to the installed copy: { tmp, unpacked } */
-  async function unpack(entry, buf, job) {
+  function unpack(entry, buf, job) {
     job.stage = 'unpacking';
+    const mine = unpacking.then(() => unpackNow(entry, buf));
+    unpacking = mine.catch(() => {});
+    return mine;
+  }
+  async function unpackNow(entry, buf) {
     fs.mkdirSync(simsDir, { recursive: true });
     const tmp = path.join(simsDir, entry.id + '.tmp-' + process.pid);
     await rmrf(tmp);
     try {
-      extractTarGz(buf, tmp);
+      await extractTarGz(buf, tmp);
       const tops = fs.readdirSync(tmp);
       if (tops.length !== 1) { throw new Error(entry.archive + ' has ' + tops.length + ' top folders, not one'); }
       const unpacked = path.join(tmp, tops[0]);
@@ -274,7 +286,13 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
     if ((!rec || rec.exit) && await manager.uiUp(s)) { throw bad(id + ' is running, started outside fuuz-sim: stop it first', 409); }
     await manager.stop(id);
     const dirs = manager.sims().filter(x => x.id === id && isMine(x.dir)).map(x => x.dir);
-    for (const d of dirs) { await rmrf(d); }
+    /* moved aside first, so nothing finds or starts a half-deleted simulator; a .tmp- folder left by a crash is deleted at the next start */
+    for (const [i, d] of dirs.entries()) {
+      const aside = path.join(simsDir, id + '.tmp-' + process.pid + '-' + (i + 1));
+      await rmrf(aside);
+      await retry(() => fs.renameSync(d, aside));
+      await rmrf(aside);
+    }
     if (data) { await rmrf(manager.dataDir(id)); }
     jobs.delete(id);
     log('[release] removed ' + id + (data ? ' and its data' : ''));
