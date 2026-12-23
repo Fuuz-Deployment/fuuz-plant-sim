@@ -1,7 +1,7 @@
 /*
  * fuuz-packages.mjs: where each simulator's Fuuz package lives. One place: sims/apps/<id>/<package>@<version>.fuuz,
  * the package and version its install/sim.json names (fuuz.package, fuuz.packageVersion). There is no second copy
- * (install/packages was retired on 2026-12-20): the release, the marketplace listings, the fuuz-sim app (from the
+ * (install/packages was retired on 2026-12-20): the release, the fuuz-sim app (from the
  * release package.json's repository.directory) and the tests all read the app folder's file.
  *
  * The .fuuz files are exports from Fuuz (Package Builder, Download as .fuuz File); no script in this repo builds them.
@@ -54,9 +54,9 @@ export function packageProblems() {
     if (!here.includes(p.name)) { problems.push(`apps/${id}: no "${p.name}" (the package and version sim.json names)`); }
     for (const f of here.filter(f => f !== p.name)) { problems.push(`apps/${id}/${f}: a second package file; sim.json names "${p.name}" (one .fuuz per app: git rm the old one)`); }
   }
-  /* a .fuuz anywhere else in sims/: only apps/<id>/<file>.fuuz is a home (install/listings and dist are generated and
+  /* a .fuuz anywhere else in sims/: only apps/<id>/<file>.fuuz is a home (dist is generated and
      git-ignored; hidden folders and node_modules are not ours) */
-  const skip = new Set(['node_modules', 'listings', 'dist']);
+  const skip = new Set(['node_modules', 'dist']);
   const walk = (dir, depth) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       if (skip.has(e.name) || e.name.startsWith('.')) { continue; }

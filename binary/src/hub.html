@@ -802,7 +802,7 @@ const RENDER = {
     const s = settings();
     return cardFrame(r, '<h1>Settings</h1>', '<form class="settings" id="settingsform" autocomplete="off">' +
       '<label for="packageBase">Package URL base</label><input type="url" id="packageBase" placeholder="' + esc(s.packageBaseDefault || '') + '" value="' + esc(s.packageBase || '') + '">' +
-      '<div class="formhelp">Where the .fuuz packages are fetched from; {owner}, {repo} and {ref} are each simulator\'s source repository. Point it at the marketplace repository once the packages are listed there. Empty: the default shown.</div>' +
+      '<div class="formhelp">Where the .fuuz packages are fetched from; {owner}, {repo} and {ref} are each simulator\'s source repository. Empty: the default shown.</div>' +
       '<label>Fuuz tenants</label><div><a href="#/fuuz/tenant">' + esc(activeTenant() ? activeTenant().name + ' (active)' + (tenants().length > 1 ? ' and ' + (tenants().length - 1) + ' more' : '') : 'none yet') + '</a></div>' +
       '<label for="releaseSource">Simulator release</label><input type="text" id="releaseSource" placeholder="' + esc(s.releaseSourceDefault || '') + '" value="' + esc(s.releaseSource || '') + '">' +
       '<div class="formhelp">Where <a href="#/sims/install">Install and update</a> gets simulators: a GitHub repository (<code>owner/name</code>, its latest release, or <code>owner/name@1.2.0</code> for one release), an https URL of a <code>sims.json</code>, or a folder on this computer holding <code>sims.json</code> and its archives. Empty: ' + esc(s.releaseSourceDefault || '') + '.</div>' +

@@ -78,7 +78,7 @@ const readme = fs.readFileSync(path.join(market, 'README.md'), 'utf8');
 for (const s of sims) { if (!readme.includes(`\`${s.id}\``)) { throw new Error(`install/marketplace/README.md: ${s.id} is not in the simulator table`); } }
 for (const b of bundles) { if (!readme.includes(`\`${b.id}\``)) { throw new Error(`install/marketplace/README.md: bundle ${b.id} is not in the bundle table`); } }
 fs.writeFileSync(path.join(out, 'README.md'), readme.replace(RELEASE_URL, baseUrl).split('https://github.com/Fuuz-Deployment/factory-simulation-suite/').join(`https://github.com/${repo}/`));
-/* package.from names the simulator whose Fuuz package (Part 2, apps/<from>/<package>@<version>.fuuz, the version its
+/* package.from names the simulator whose Fuuz package (apps/<from>/<package>@<version>.fuuz, the version its
    sim.json names) the listing's checks read: the marketplace finds only a .fuuz committed to the repo (package.path), so
    the release workflow commits apps/<from>/<package.path> next to the manifest, under the same name */
 { const problems = packageProblems(); if (problems.length) { throw new Error(`Fuuz packages (one per app, apps/<id>/<package>@<version>.fuuz):\n  ${problems.join('\n  ')}`); } }

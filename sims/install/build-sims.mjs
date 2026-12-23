@@ -102,8 +102,8 @@ export function releasePackageJson(json, { versions = {}, extraDeps = {} } = {})
 /* ============================== build ============================== */
 
 /* the app folder's files a running simulator may read: everything but its sources, tests, dev tools and listings */
-const SKIP = new Set(['src', 'test', 'tools', 'scripts', 'docs', 'fuuz', 'marketplace', 'node_modules', '.data', '.sims', 'dist',
-  'package.json', 'package-lock.json', 'tsconfig.json', 'requirements.txt', 'fuuz.marketplace.json', 'ACCEPTANCE.md', '.gitignore', '.npmignore']);
+const SKIP = new Set(['src', 'test', 'tools', 'scripts', 'docs', 'fuuz', 'node_modules', '.data', '.sims', 'dist',
+  'package.json', 'package-lock.json', 'tsconfig.json', 'requirements.txt', 'ACCEPTANCE.md', '.gitignore', '.npmignore']);
 const runtimeFile = n => !SKIP.has(n) && !n.endsWith('.fuuz');
 /* files of a dependency Node never loads: TypeScript (Node does not strip types under node_modules) and source maps */
 const DEAD = /\.(ts|mts|cts|map|tsbuildinfo)$/;

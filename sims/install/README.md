@@ -93,9 +93,9 @@ address on the computer, and its package's devices name that address:
 
 | PLC | Simulator | Address | Fuuz devices |
 |---|---|---|---|
-| ControlLogix 1756-L83E | [factory-sim-controllogix-ethernet-ip](https://github.com/Fuuz-Deployment/factory-sim-controllogix-ethernet-ip) | 198.18.0.31:44818 | `simsLogixL83e`, `simsLogixL83eSlow` |
+| ControlLogix 1756-L83E | [enip-logix](../apps/enip-logix) | 198.18.0.31:44818 | `simsLogixL83e`, `simsLogixL83eSlow` |
 | CompactLogix 5069-L330ER | the same simulator | 198.18.0.32:44818 | none in the package |
-| ControlLogix 1756-L85E (cheese plant) | [factory-sim-cheese-plant](https://github.com/Fuuz-Deployment/factory-sim-cheese-plant) | 198.18.0.92:44818 | `simsCheeseLogix` |
+| ControlLogix 1756-L85E (cheese plant) | [enip-cheese](../apps/enip-cheese) | 198.18.0.92:44818 | `simsCheeseLogix` |
 
 198.18.0.0/15 is the RFC 2544 benchmarking block: not routed and not used by home or office networks, and clear of
 `plant-floor` (172.30.0.0/24). The addresses go on the computer's loopback interface; adding them needs administrator
@@ -146,9 +146,9 @@ is cut.
 | `build.mjs` | `node install/build.mjs` → `install/dist/`: `gateway.compose.yml`, `broker.compose.yml`, the public README and marketplace manifest, `SHA256SUMS`. Checks every simulator (`../sources.json`) and bundle is in the README's tables and that the gateway image stays `:latest`. `--images` lists what the release builds (the gateway console); `--sums` writes `SHA256SUMS` again over everything in `dist/` (after the simulators and the app are added). `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
 | `build-sims.mjs`, `sims-archive.mjs` | every simulator as the release ships it (above); `test/` its test, `test/lib.mjs <folder>...` starts built folders as the app does |
 | `bundles.json` | the bundles the fuuz-sim setup wizard offers (titles and descriptions); each simulator's `sim.json` names the bundles it is in |
-| `fuuz-packages.mjs` | where each simulator's Fuuz package lives: `apps/<id>/<name>@<version>.fuuz`, the version its `sim.json` names (`fuuz.package`, `fuuz.packageVersion`), the only copy. `build.mjs`, `build-sims.mjs`, `marketplace/packages.mjs` and `tools/sims-e2e.mjs` read it from there |
+| `fuuz-packages.mjs` | where each simulator's Fuuz package lives: `apps/<id>/<name>@<version>.fuuz`, the version its `sim.json` names (`fuuz.package`, `fuuz.packageVersion`), the only copy. `build.mjs`, `build-sims.mjs` and `tools/sims-e2e.mjs` read it from there |
 | `check-shared-flows.mjs` | `npm run check:shared-flows`: every package carries the same version and content of the shared flows (`simsDeviceDashboard`, `simsNativeSeed`, `simsIngestHealth`), each app has exactly one `.fuuz`, at its `sim.json` version, and no `.fuuz` lives outside `apps/<id>/` |
-| `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `factory-simulation-suite`, Edge); the release workflow commits both to the public repo before it creates the release. Also `listing.json` + `images/` (the suite's whole listing page). `marketplace/packages.mjs` writes one listing per Fuuz package into `install/listings/` (README, manifest, listing, banner from `marketplace/banners/<sim>.png`); the release workflow publishes each to its own public repo `Fuuz-Deployment/factory-pkg-<package>` with a plain `vX.Y.Z` tag per package version |
+| `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `factory-simulation-suite`, Edge); the release workflow commits both to the public repo before it creates the release. Also `listing.json` + `images/` (the suite's whole listing page). The suite is the only listing: the simulators and Fuuz packages have none of their own |
 
 ## Adding a simulator
 
@@ -157,8 +157,7 @@ Start it in `../apps/<id>` from `../apps/_template` (add it to `../package.json`
 
 1. Add it to `../sources.json` (title, short); the next release builds and ships it.
 2. Add a row for it to the table in `marketplace/README.md`.
-3. If it has a Fuuz package, add it to `marketplace/packages.json` with its export in `packages/` and a 1600 x 900
-   banner `marketplace/banners/<sim>.png`, and create its public repo `Fuuz-Deployment/factory-pkg-<slug>`.
+3. If it has a Fuuz package, put its export in the app folder and name it in `install/sim.json` ("The Fuuz packages", below).
 
 ## Releasing
 
@@ -173,8 +172,7 @@ It builds every simulator (`build-sims.mjs`), the fuuz-sim app for each OS (`bin
 console image (`build.mjs --images`) for linux/amd64 and linux/arm64, tagged `<version>`, `<major.minor>` and `latest`.
 It then runs `build.mjs` with the gateway compose pinned to that version, adds the simulators and the executables,
 checks every archive against `sims.json`, writes `SHA256SUMS` over everything and creates release `v<version>` in the
-public repo with the files. It also commits the public repo's README, manifest and listing, and publishes each Fuuz
-package's listing repo. `binary/` must be in the released commit.
+public repo with the files. It also commits the public repo's README, manifest and listing. `binary/` must be in the released commit.
 
 Before anything is published the workflow checks that the commit is on `main`, runs the `sims tests` workflow on it,
 and refuses a version that is already published (a manual run with **replace** overwrites one on purpose). A version
@@ -201,9 +199,8 @@ the download, built for `sims-gateway`), the package and version its `install/si
 `fuuz.packageVersion`). There is no second copy (the hand-kept `install/packages/` was retired on 2026-12-20). A new
 export replaces the old file in its app folder (`git mv` the old one to the new name, or `git rm` it) and bumps
 `fuuz.packageVersion`; `npm run check:shared-flows` (and `build.mjs`) fails on a second `.fuuz` in an app folder, a
-version that isn't sim.json's, or a `.fuuz` anywhere else. `marketplace/packages.mjs` publishes each to its
-`factory-pkg-<slug>` repo when the suite releases, and the fuuz-sim app finds it from the release `package.json`'s
-`repository.directory` (`sims/apps/<id>`). Run a new export through `fuuz/subscriptions-via-flow.mjs` before
+version that isn't sim.json's, or a `.fuuz` anywhere else. The fuuz-sim app finds it from the release
+`package.json`'s `repository.directory` (`sims/apps/<id>`) and shows its install URL. Run a new export through `fuuz/subscriptions-via-flow.mjs` before
 committing it (see "Known issue: the installer rejects a second package" in [../fuuz/README.md](../fuuz/README.md)).
 Their devices must reach the simulators at `host.docker.internal:<host port>` (the EtherNet/IP PLCs at their own fixed
 addresses, above). The ones with device subscriptions create them with their package flow. `sap-odata-mock` has no

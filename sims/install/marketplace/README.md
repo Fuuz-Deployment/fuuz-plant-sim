@@ -6,35 +6,25 @@ native protocol and port (OPC UA, EtherNet/IP, Modbus TCP, S7comm, MQTT and Spar
 CESMII i3X, SAP BAPI and OData, ZPL), with a web page to watch it run and to inject faults. All of them share one Fuuz
 device gateway, which you pair once.
 
-**Two short explainers:** [How the suite works](docs/Factory-Simulation-Suite-How-It-Works.pdf) and
-[Fuuz packages for each simulator](docs/Factory-Simulation-Suite-Fuuz-Packages.pdf) (PDF, 2 pages each).
-
 ## How it works
 
-The simulators run on your computer in the **fuuz-sim** app, Fuuz Kōjō (Windows, macOS, Linux): a dashboard to
-install simulators and turn each one on and off, and an MCP server. This listing's release carries the app, every
-simulator (one archive each, listed in `sims.json`, installed by the app) and the two shared services that run in
-Docker next to them: the Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker.
+This is the suite's one Fuuz Marketplace listing. Everything comes with it:
 
-Three kinds of Fuuz Marketplace listing work together:
-
-| Listing | What it is | Where it runs |
+| Part | What it is | Where it runs |
 |---|---|---|
-| **Factory Simulation Suite** (this one) | The fuuz-sim app, every simulator, the shared Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker, in one release | the app and the simulators on your computer; the gateway and broker in Docker |
-| **Part 1: a simulator**, e.g. [Factory Sim OPC UA Food Plant](https://marketplace.fuuz.com/apps/factory-sim-opc-ua-food-plant) | One machine or business system: what it is and how to use it. It ships in the suite's release | your computer, in the fuuz-sim app |
-| **Part 2: its Fuuz package**, e.g. [Factory Sim OPC UA Food Plant Package](https://marketplace.fuuz.com/apps/factory-pkg-opc-ua-food-plant) | The devices, subscriptions, flows and live dashboard for that simulator, bound to `sims-gateway` (`Fuuz-Deployment/factory-pkg-<name>`) | your Fuuz tenant |
+| **The fuuz-sim app**, Fuuz Kōjō | A dashboard to install simulators and turn each one on and off, a setup wizard, and an MCP server | your computer (Windows, macOS, Linux) |
+| **The simulators** | One machine or business system each. The app installs them from this release (one archive each, listed in `sims.json`) | your computer, in the app |
+| **The Fuuz packages** | The devices, subscriptions, flows and live dashboard for a simulator, bound to `sims-gateway`. The app gives each package's install URL | your Fuuz tenant |
+| **The shared services** | The Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker | your computer, in Docker |
 
 1. The simulators listen on your computer's own ports. The gateway, in Docker, reaches them at
    `host.docker.internal:<port>`, so each package's devices name the simulator's port on your computer.
 2. Simulators that publish MQTT (the MQTT factory, the AMR fleet, the auto assembly plant) connect to the broker at `mqtt://localhost:1883`;
    the packages' MQTT devices reach the same broker from the gateway as `mqtt-broker:1883`.
-3. You pair the gateway with your tenant once, then install each simulator's Fuuz package (Part 2) into that tenant
-   from the marketplace. Its dashboard goes live straight away.
+3. You pair the gateway with your tenant once, then install each simulator's Fuuz package into that tenant from the
+   install URL the app shows. Its dashboard goes live straight away.
 4. Every simulator and every package has its own version. A suite release ships the current version of every
    simulator; the app updates the ones you installed.
-
-Historian, SAP ECC, SAP S/4HANA, the ZPL label printer and SAP Gateway OData ship in the suite's release too but have no
-listings yet, because their Fuuz packages are still being built.
 
 ## Why use them
 
@@ -113,34 +103,34 @@ The setup wizard offers these bundles:
 
 ## The simulators
 
-| Simulator | What it is | Why use it | Part 1: simulator listing | Part 2: Fuuz package listing |
-|---|---|---|---|---|
-| `opcua-food-plant` | A fluid-milk dairy on OPC UA: silos, an HTST pasteurizer (a food-safety CCP), a PackML filling line with an MES interface (order download handshake, andon light, good count, heartbeat), CIP, refrigeration, utilities. 189 tags | The everyday OPC UA plant: subscriptions, OEE, label printing off the filler, MES order download. Bootcamp courses 1, 4 and 11, and the MES developer course | [Factory Sim OPC UA Food Plant](https://marketplace.fuuz.com/apps/factory-sim-opc-ua-food-plant) | [Factory Sim OPC UA Food Plant Package](https://marketplace.fuuz.com/apps/factory-pkg-opc-ua-food-plant) |
-| `opcua-mes` | An on-premise MES over OPC UA: jobs on four work centers | Pull jobs and counts from an MES, calculate OEE, buffer through a network cut. Bootcamp courses 2, 7 and 9 | [Factory Sim OPC UA MES](https://marketplace.fuuz.com/apps/factory-sim-opc-ua-mes) | [Factory Sim OPC UA MES Package](https://marketplace.fuuz.com/apps/factory-pkg-opc-ua-mes) |
-| `opcua-aerospace` | An AS9100 aerostructures plant: composite cleanroom, autoclaves, 5-axis machining, C-scan, CMM, serialized traceability | Regulated, serialized manufacturing with first-article inspection and NCRs | [Factory Sim Aerospace Plant](https://marketplace.fuuz.com/apps/factory-sim-aerospace-plant) | [Factory Sim Aerospace Plant Package](https://marketplace.fuuz.com/apps/factory-pkg-aerospace-plant) |
-| `coil-line` | A steel service center: roll-forming, cut-to-length and slitting lines with coils, jobs and shifts | Discrete metals processing with jobs, coils, cut lines and line coupling | [Factory Sim Coil Line](https://marketplace.fuuz.com/apps/factory-sim-coil-line) | [Factory Sim Coil Line Package](https://marketplace.fuuz.com/apps/factory-pkg-coil-line) |
-| `ecoat-line` | A nine-tank pretreatment and e-coat dip line with hoists and a cure oven | Process and batch data from a paint shop | [Factory Sim E-coat Line](https://marketplace.fuuz.com/apps/factory-sim-e-coat-line) | [Factory Sim E-coat Line Package](https://marketplace.fuuz.com/apps/factory-pkg-e-coat-line) |
-| `enip-logix` | An Allen-Bradley ControlLogix 5580 on EtherNet/IP: tags, UDTs, program-scoped tags | Read and write a Rockwell PLC both ways. Bootcamp course 5 | [Factory Sim ControlLogix EtherNet-IP](https://marketplace.fuuz.com/apps/factory-sim-controllogix-ethernet-ip) | [Factory Sim ControlLogix EtherNet-IP Package](https://marketplace.fuuz.com/apps/factory-pkg-controllogix-ethernet-ip) |
-| `enip-cheese` | A cheese make room run by one ControlLogix | A whole process behind one Rockwell controller, with alarms to notify on. Bootcamp course 8 | [Factory Sim Cheese Plant](https://marketplace.fuuz.com/apps/factory-sim-cheese-plant) | [Factory Sim Cheese Plant Package](https://marketplace.fuuz.com/apps/factory-pkg-cheese-plant) |
-| `s7-siemens` | Siemens S7-1500, S7-1200 and S7-300 CPUs on S7comm, with the CPU's OPC UA server | Connect to Siemens PLCs with an S7 driver or over OPC UA | [Factory Sim Siemens S7 (OPC UA)](https://marketplace.fuuz.com/apps/factory-sim-siemens-s7-opc-ua) | [Factory Sim Siemens S7 (OPC UA) Package](https://marketplace.fuuz.com/apps/factory-pkg-siemens-s7-opc-ua) |
-| `omron-nx` | An Omron NX / NJ / CP2E flow wrapper cell with checkweigher and reject gate (OPC UA + Modbus TCP) | Packaging machine data from Omron controllers | [Factory Sim Omron Flow Wrapper](https://marketplace.fuuz.com/apps/factory-sim-omron-flow-wrapper) | [Factory Sim Omron Flow Wrapper Package](https://marketplace.fuuz.com/apps/factory-pkg-omron-flow-wrapper) |
-| `modbus-distillery` | A Kentucky bourbon distillery on one Modbus TCP PLC, grain mill to bottling | A full process plant on plain Modbus registers | [Factory Sim Distillery](https://marketplace.fuuz.com/apps/factory-sim-distillery) | [Factory Sim Distillery Package](https://marketplace.fuuz.com/apps/factory-pkg-distillery) |
-| `modbus-energy` | Energy meters and a drive with the vendors' own register maps | Energy monitoring and drive data over Modbus | [Factory Sim Energy (Meters + Drive)](https://marketplace.fuuz.com/apps/factory-sim-energy-meters-drive) | [Factory Sim Energy (Meters + Drive) Package](https://marketplace.fuuz.com/apps/factory-pkg-energy-meters-drive) |
-| `modbus-fanuc-robot` | A FANUC R-30iB Plus robot controller (SNPX, Modbus TCP) running pick-and-place | Robot status, UOP signals and alarms | [Factory Sim FANUC Robot (Modbus TCP)](https://marketplace.fuuz.com/apps/factory-sim-fanuc-robot-modbus-tcp) | [Factory Sim FANUC Robot (Modbus TCP) Package](https://marketplace.fuuz.com/apps/factory-pkg-fanuc-robot-modbus-tcp) |
-| `bms-building` | A two-floor office and light-assembly building: air handlers, zones, plant, lighting, meters (Modbus TCP + OPC UA) | Building and facilities data next to production | [Factory Sim Building Management](https://marketplace.fuuz.com/apps/factory-sim-building-management) | [Factory Sim Building Management Package](https://marketplace.fuuz.com/apps/factory-pkg-building-management) |
-| `ai-datacenter` | An AI pod: 4 liquid-cooled NVIDIA GB200 NVL72 racks, CDUs, CRAHs, UPS and PUE | Data center power and cooling, where one failure shows everywhere | [Factory Sim AI Data Center](https://marketplace.fuuz.com/apps/factory-sim-ai-data-center) | [Factory Sim AI Data Center Package](https://marketplace.fuuz.com/apps/factory-pkg-ai-data-center) |
-| `mqtt-factory` | A factory of 10 devices publishing Sparkplug B, UNS JSON and VDA 5050 | MQTT, Sparkplug B and a Unified Namespace. Bootcamp course 6 | [Factory Sim MQTT Factory](https://marketplace.fuuz.com/apps/factory-sim-mqtt-factory) | [Factory Sim MQTT Factory Package](https://marketplace.fuuz.com/apps/factory-pkg-mqtt-factory) |
-| `mqtt-auto-plant` | A vehicle assembly plant feeding a UNS and Sparkplug B from its own broker | An OEM-style Unified Namespace with andon, line states and VINs | [Factory Sim Auto Assembly Plant](https://marketplace.fuuz.com/apps/factory-sim-auto-assembly-plant) | [Factory Sim Auto Assembly Plant Package](https://marketplace.fuuz.com/apps/factory-pkg-auto-assembly-plant) |
-| `mqtt-amr-fleet` | Ten autonomous mobile robots (VDA 5050 over MQTT) and their fleet manager's REST API | Intralogistics: robot state, missions and fleet KPIs | [Factory Sim AMR Fleet](https://marketplace.fuuz.com/apps/factory-sim-amr-fleet) | [Factory Sim AMR Fleet Package](https://marketplace.fuuz.com/apps/factory-pkg-amr-fleet) |
-| `mtconnect-cnc` | CNC machines served as MTConnect agents | Machine monitoring on MTConnect, which Fuuz reads with flows | [Factory Sim MTConnect CNCs](https://marketplace.fuuz.com/apps/factory-sim-mtconnect-cncs) | [Factory Sim MTConnect CNCs Package](https://marketplace.fuuz.com/apps/factory-pkg-mtconnect-cncs) |
-| `openprotocol-torque` | A wheel-hub fastening station: a nutrunner on an Open Protocol torque controller | Bolt-by-bolt torque traceability tied to the VIN | [Factory Sim Torque Station (Open Protocol)](https://marketplace.fuuz.com/apps/factory-sim-torque-station-open-protocol) | [Factory Sim Torque Station (Open Protocol) Package](https://marketplace.fuuz.com/apps/factory-pkg-torque-station-open-protocol) |
-| `i3x-packaging` | A CESMII i3X 1.0 server over a bottling and packaging line | Contextualized data from an i3X platform: types, hierarchy, relationships | [Factory Sim i3X Packaging Line](https://marketplace.fuuz.com/apps/factory-sim-i3x-packaging-line) | [Factory Sim i3X Packaging Line Package](https://marketplace.fuuz.com/apps/factory-pkg-i3x-packaging-line) |
-| `historian` | An InfluxDB 3 historian holding a day of history from three of the plants | Read history from and write values to an on-premise historian. Bootcamp course 4 | [Factory Sim Historian](https://marketplace.fuuz.com/apps/factory-sim-historian) | [Factory Sim Historian Package](https://marketplace.fuuz.com/apps/factory-pkg-historian) |
-| `zpl-printer` | A 4-inch industrial thermal label printer on raw TCP 9100 that shows what it printed | Design and print labels from Fuuz. Bootcamp course 1 | [Factory Sim ZPL Printer](https://marketplace.fuuz.com/apps/factory-sim-zpl-printer) | [Factory Sim Labels Package](https://marketplace.fuuz.com/apps/factory-pkg-zpl-printer) |
-| `weigh-scale` | An industrial weigh scale and filling terminal (MT-SICS compatible), with continuous output and shared data | Reading weights, tare and zero, fills to a target, and writing setpoints back from Fuuz | [Factory Sim Weigh Scale](https://marketplace.fuuz.com/apps/factory-sim-weigh-scale) | [Factory Sim Weigh Scale Package](https://marketplace.fuuz.com/apps/factory-pkg-weigh-scale) |
-| `sap-ecc` | SAP ECC 6.0 with real BAPI and RFC interfaces and persistent data | ERP integration over BAPIs: orders, confirmations, goods movements | [Factory Sim SAP ECC](https://marketplace.fuuz.com/apps/factory-sim-sap-ecc) | [Factory Sim SAP ECC Package](https://marketplace.fuuz.com/apps/factory-pkg-sap-ecc) |
-| `sap-s4hana` | On-premise S/4HANA over SAP Gateway: the released `API_*` OData services, with embedded EWM | Push and pull orders and confirmations with S/4HANA. Bootcamp courses 3 and 11 | [Factory Sim SAP S/4HANA](https://marketplace.fuuz.com/apps/factory-sim-sap-s4hana) | [Factory Sim SAP S-4HANA Package](https://marketplace.fuuz.com/apps/factory-pkg-sap-s4hana) |
-| `sap-odata-mock` | An ECC with SAP Gateway serving production orders over OData V2 | The SAP OData path in Fuuz without an SAP system | [Factory Sim SAP OData](https://marketplace.fuuz.com/apps/factory-sim-sap-odata-mock) | none (use your own flows) |
+| Simulator | What it is | Why use it | Fuuz package |
+|---|---|---|---|
+| `opcua-food-plant` | A fluid-milk dairy on OPC UA: silos, an HTST pasteurizer (a food-safety CCP), a PackML filling line with an MES interface (order download handshake, andon light, good count, heartbeat), CIP, refrigeration, utilities. 189 tags | The everyday OPC UA plant: subscriptions, OEE, label printing off the filler, MES order download. Bootcamp courses 1, 4 and 11, and the MES developer course | [Plant Sim OPC UA Food Plant](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/opcua-food-plant) |
+| `opcua-mes` | An on-premise MES over OPC UA: jobs on four work centers | Pull jobs and counts from an MES, calculate OEE, buffer through a network cut. Bootcamp courses 2, 7 and 9 | [Plant Sim OPC UA MES](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/opcua-mes) |
+| `opcua-aerospace` | An AS9100 aerostructures plant: composite cleanroom, autoclaves, 5-axis machining, C-scan, CMM, serialized traceability | Regulated, serialized manufacturing with first-article inspection and NCRs | [Plant Sim Aerospace Plant](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/opcua-aerospace) |
+| `coil-line` | A steel service center: roll-forming, cut-to-length and slitting lines with coils, jobs and shifts | Discrete metals processing with jobs, coils, cut lines and line coupling | [Plant Sim Coil Line](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/coil-line) |
+| `ecoat-line` | A nine-tank pretreatment and e-coat dip line with hoists and a cure oven | Process and batch data from a paint shop | [Plant Sim E-coat Line](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/ecoat-line) |
+| `enip-logix` | An Allen-Bradley ControlLogix 5580 on EtherNet/IP: tags, UDTs, program-scoped tags | Read and write a Rockwell PLC both ways. Bootcamp course 5 | [Plant Sim ControlLogix EtherNet-IP](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/enip-logix) |
+| `enip-cheese` | A cheese make room run by one ControlLogix | A whole process behind one Rockwell controller, with alarms to notify on. Bootcamp course 8 | [Plant Sim Cheese Plant](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/enip-cheese) |
+| `s7-siemens` | Siemens S7-1500, S7-1200 and S7-300 CPUs on S7comm, with the CPU's OPC UA server | Connect to Siemens PLCs with an S7 driver or over OPC UA | [Plant Sim Siemens S7 (OPC UA)](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/s7-siemens) |
+| `omron-nx` | An Omron NX / NJ / CP2E flow wrapper cell with checkweigher and reject gate (OPC UA + Modbus TCP) | Packaging machine data from Omron controllers | [Plant Sim Omron Flow Wrapper](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/omron-nx) |
+| `modbus-distillery` | A Kentucky bourbon distillery on one Modbus TCP PLC, grain mill to bottling | A full process plant on plain Modbus registers | [Plant Sim Distillery](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/modbus-distillery) |
+| `modbus-energy` | Energy meters and a drive with the vendors' own register maps | Energy monitoring and drive data over Modbus | [Plant Sim Energy (Meters + Drive)](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/modbus-energy) |
+| `modbus-fanuc-robot` | A FANUC R-30iB Plus robot controller (SNPX, Modbus TCP) running pick-and-place | Robot status, UOP signals and alarms | [Plant Sim FANUC Robot (Modbus TCP)](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/modbus-fanuc-robot) |
+| `bms-building` | A two-floor office and light-assembly building: air handlers, zones, plant, lighting, meters (Modbus TCP + OPC UA) | Building and facilities data next to production | [Plant Sim Building Management](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/bms-building) |
+| `ai-datacenter` | An AI pod: 4 liquid-cooled NVIDIA GB200 NVL72 racks, CDUs, CRAHs, UPS and PUE | Data center power and cooling, where one failure shows everywhere | [Plant Sim AI Data Center](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/ai-datacenter) |
+| `mqtt-factory` | A factory of 10 devices publishing Sparkplug B, UNS JSON and VDA 5050 | MQTT, Sparkplug B and a Unified Namespace. Bootcamp course 6 | [Plant Sim MQTT Factory](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/mqtt-factory) |
+| `mqtt-auto-plant` | A vehicle assembly plant feeding a UNS and Sparkplug B from its own broker | An OEM-style Unified Namespace with andon, line states and VINs | [Plant Sim Auto Assembly Plant](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/mqtt-auto-plant) |
+| `mqtt-amr-fleet` | Ten autonomous mobile robots (VDA 5050 over MQTT) and their fleet manager's REST API | Intralogistics: robot state, missions and fleet KPIs | [Plant Sim AMR Fleet](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/mqtt-amr-fleet) |
+| `mtconnect-cnc` | CNC machines served as MTConnect agents | Machine monitoring on MTConnect, which Fuuz reads with flows | [Plant Sim MTConnect CNCs](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/mtconnect-cnc) |
+| `openprotocol-torque` | A wheel-hub fastening station: a nutrunner on an Open Protocol torque controller | Bolt-by-bolt torque traceability tied to the VIN | [Plant Sim Torque Station (Open Protocol)](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/openprotocol-torque) |
+| `i3x-packaging` | A CESMII i3X 1.0 server over a bottling and packaging line | Contextualized data from an i3X platform: types, hierarchy, relationships | [Plant Sim i3X Packaging Line](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/i3x-packaging) |
+| `historian` | An InfluxDB 3 historian holding a day of history from three of the plants | Read history from and write values to an on-premise historian. Bootcamp course 4 | [Plant Sim Historian](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/historian) |
+| `zpl-printer` | A 4-inch industrial thermal label printer on raw TCP 9100 that shows what it printed | Design and print labels from Fuuz. Bootcamp course 1 | [Plant Sim Labels](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/zpl-printer) |
+| `weigh-scale` | An industrial weigh scale and filling terminal (MT-SICS compatible), with continuous output and shared data | Reading weights, tare and zero, fills to a target, and writing setpoints back from Fuuz | [Plant Sim Weigh Scale](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/weigh-scale) |
+| `sap-ecc` | SAP ECC 6.0 with real BAPI and RFC interfaces and persistent data | ERP integration over BAPIs: orders, confirmations, goods movements | [Plant Sim SAP ECC](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/sap-ecc) |
+| `sap-s4hana` | On-premise S/4HANA over SAP Gateway: the released `API_*` OData services, with embedded EWM | Push and pull orders and confirmations with S/4HANA. Bootcamp courses 3 and 11 | [Plant Sim SAP S-4HANA](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/sap-s4hana) |
+| `sap-odata-mock` | An ECC with SAP Gateway serving production orders over OData V2 | The SAP OData path in Fuuz without an SAP system | none (use your own flows) |
 
 Each simulator's page (its Connect to Fuuz steps, tags, alarms and scenarios) opens at `http://localhost:<port>`
 while it runs; the fuuz-sim dashboard links each one.
