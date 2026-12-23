@@ -534,7 +534,7 @@ function installTab() {
   const R = rel();
   if (!R) { return loading; }
   const src = '<p class="lead">From <b>' + esc(R.source?.label || '') + '</b>' + (R.suite ? ', suite ' + esc(R.suite) : '') + (R.built ? ', built ' + esc(new Date(R.built).toLocaleDateString()) : '') +
-    '. <button type="button" class="small" data-relrefresh>Check again</button> <a href="#/system/settings">Change the source</a></p>';
+    (R.error ? '' : R.signed ? ', signed by Fuuz' : ' (not signed by Fuuz: install from it only if you trust it)') + '. <button type="button" class="small" data-relrefresh>Check again</button> <a href="#/system/settings">Change the source</a></p>';
   if (R.error) { return src + '<div class="note e">' + esc(R.error) + '</div><p class="sub2">Simulators already installed still run. Or install from a folder that holds a <code>sims.json</code> and its archives (Settings › Simulator release).</p>'; }
   const list = R.sims, upd = list.filter(e => e.update), missing = list.filter(e => !e.installed);
   return src + '<div class="tiles"><div class="tile"><div class="n">' + (list.length - missing.length) + ' / ' + list.length + '</div><div class="l">Installed</div></div><div class="tile"><div class="n">' + upd.length + '</div><div class="l">Updates available</div></div></div>' +
@@ -546,7 +546,7 @@ function installTab() {
         '<td>' + (e.fuuz?.package ? esc(e.fuuz.package) + ' <span class="sub2">' + esc(e.fuuz.packageVersion || '') + '</span>' : '<span class="sub2">none</span>') + '</td><td class="sub2">' + esc(fmtMB(e.size)) + '</td>' +
         '<td><div class="acts">' + relActions(e) + '</div></td></tr>';
     }).join('') + '</tbody></table>' + (upd.length > 1 ? '<div class="acts" style="margin-top:10px"><button type="button" class="primary" data-updateall>Update all (' + upd.length + ')</button></div>' : '') +
-    '<p class="sub2">Each archive is checked against the size and sha256 in the release\'s <code>sims.json</code> before it is unpacked. An update stops the simulator, swaps in the new version and starts it again. Remove deletes the program; its settings and data (<code>sim-data</code>) stay unless you remove them too.</p>';
+    '<p class="sub2">Fuuz signs its release\'s list of simulators (<code>sims.json</code>); each archive is checked against the size and sha256 in the list before it is unpacked. An update stops the simulator, swaps in the new version and starts it again. Remove deletes the program; its settings and data (<code>sim-data</code>) stay unless you remove them too.</p>';
 }
 
 /* ── ports below 1024 (S7comm 102): the fix when this computer refuses them, and moving one ── */

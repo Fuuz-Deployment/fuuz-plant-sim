@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
 import { findSims, startCommand, simEnv, SIM_NODE_OPTIONS, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
 import { fuuzTools } from '../src/fuuz-tools.mjs';
@@ -50,6 +52,24 @@ test('simEnv: sim.json env, UI_PORT, STATE_FILE and the FUUZ_* variables', () =>
   assert.equal(env.FUUZ_GATEWAY_PROBE, 'http://127.0.0.1:5990');
   assert.equal(simEnv({ ui: 1 }, '/d').FUUZ_GATEWAY_NAME, undefined);
   assert.equal(simEnv({ ui: 1, env: { FUUZ_GATEWAY_PROBE: 'http://gw:5990' }, fuuz: { package: 'P' } }, '/d').FUUZ_GATEWAY_PROBE, 'http://gw:5990', 'sim.json can say otherwise');
+});
+
+test('simEnv: a simulator\'s page answers this computer only, unless its Fuuz package reads that port from the gateway', () => {
+  assert.equal(simEnv({ ui: 1 }, '/d', {}).UI_HOST, '127.0.0.1');
+  assert.equal(simEnv({ ui: 1, env: { UI_HOST: '0.0.0.0' } }, '/d', {}).UI_HOST, '0.0.0.0', 'sim.json can say otherwise');
+  const apps = fileURLToPath(new URL('../../sims/apps/', import.meta.url)), open = [], reads = [];
+  for (const id of fs.readdirSync(apps).filter(n => !n.startsWith('_') && fs.existsSync(path.join(apps, n, 'install', 'sim.json')))) {
+    const sim = JSON.parse(fs.readFileSync(path.join(apps, id, 'install', 'sim.json'), 'utf8'));
+    if (sim.env?.UI_HOST) { open.push(id); }
+    /* every page port: ui, and <ID>_UI_PORT of a simulator with more devices */
+    const pages = [sim.ui, ...Object.entries(sim.env || {}).filter(([k]) => /_UI_PORT$/.test(k)).map(([, v]) => +v)];
+    for (const f of fs.readdirSync(path.join(apps, id)).filter(n => n.endsWith('.fuuz'))) {
+      const text = zlib.gunzipSync(fs.readFileSync(path.join(apps, id, f))).toString('utf8');
+      if (pages.some(p => new RegExp('host\\.docker\\.internal:' + p + '\\b').test(text))) { reads.push(id); }
+    }
+  }
+  assert.deepEqual(open, ['weigh-scale']);
+  assert.deepEqual(reads, open, 'the packages that read a page port are the simulators whose page stays open');
 });
 
 test('findSims: <root>/<folder>/install/sim.json, a root that is a simulator itself, one per id', () => {

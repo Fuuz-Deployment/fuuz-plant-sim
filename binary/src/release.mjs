@@ -12,6 +12,11 @@
  * Other folders in <home>/sims with the same simulator (a release from before the suite, factory-sim-*) are replaced the
  * same way. Removing deletes <home>/sims/<id>; its data (<home>/sim-data/<id>) stays unless asked.
  *
+ * Fuuz's own release signs its listing: sims.json.sig, next to it, an Ed25519 signature over sims.json's bytes. From
+ * that repository a listing without a valid one is refused, so someone who can only change the release's files cannot
+ * make a computer run theirs (the listing has every archive's sha256). Other sources are the user's own choice and are
+ * shown as not signed by Fuuz.
+ *
  * The source (Settings, SIMS_RELEASE_REPO): a GitHub repository owner/name (its latest release), owner/name@<suite>
  * (pinned), an https URL of a sims.json, or a sims.json on disk (archives next to it: a local build). Without one: the
  * latest release, or for a release candidate its own (defaultReleaseSource): "latest" is never a release candidate.
@@ -21,6 +26,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { compareVersions } from './fuuz.mjs';
+import { RELEASE_KEYS } from './release-keys.mjs';
 import { pidAlive } from './leftover.mjs';
 import { extractTarGz } from '../../sims/install/sims-archive.mjs';
 
@@ -79,6 +85,15 @@ export function checkListing(j) {
     if (s.sha256 && !/^[0-9a-f]{64}$/.test(s.sha256)) { throw new Error('sims.json ' + s.id + ': bad sha256'); }
   }
   return j;
+}
+
+/* must this source's listing be signed? Fuuz's own repository only */
+export const mustBeSigned = source => source.kind === 'github' && source.repo.toLowerCase() === DEFAULT_RELEASE_REPO.toLowerCase();
+
+/* is sig (base64, the text of sims.json.sig) a signature over bytes by one of keys (release-keys.mjs)? */
+export function signedBy(bytes, sig, keys = RELEASE_KEYS) {
+  const s = Buffer.from(String(sig || '').trim(), 'base64');
+  return s.length === 64 && keys.some(k => crypto.verify(null, bytes, crypto.createPublicKey({ key: Buffer.from(k, 'base64'), format: 'der', type: 'spki' }), s));
 }
 
 /* where an archive comes from: its url (a pinned release), else next to the listing */
@@ -141,7 +156,7 @@ export const BROKER = { project: 'fuuz-sims-broker', port: 1883, file: 'broker.c
  * The installer: listing() reads (and remembers for ttlMs) the release's sims.json; install(id) and remove(id) work in
  * the background or at once, jobs() says how far each one is. manager = the SimManager (sims(), stop(), procs).
  */
-export function releaseInstaller({ home, manager, source = () => null, fetch = globalThis.fetch, ttlMs = 10 * 60000, log = () => {} }) {
+export function releaseInstaller({ home, manager, source = () => null, fetch = globalThis.fetch, keys = RELEASE_KEYS, ttlMs = 10 * 60000, log = () => {} }) {
   const simsDir = path.join(home, 'sims');
   let cache = null;
   const jobs = new Map();
@@ -152,11 +167,22 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
     if (!refresh && cache && cache.key === src.listing && Date.now() - cache.at < ttlMs) { return cache.value; }
     let value;
     try {
-      const text = src.kind === 'file' ? fs.readFileSync(src.listing, 'utf8') : await fetch(src.listing, { redirect: 'follow', signal: AbortSignal.timeout(20000) }).then(r => {
+      const get = url => fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+      const bytes = src.kind === 'file' ? fs.readFileSync(src.listing) : await get(src.listing).then(async r => {
         if (!r.ok) { throw new Error(r.status === 404 ? 'no release listing at ' + src.listing + ' (404): no release with simulators yet?' : 'the release listing answered ' + r.status); }
-        return r.text();
+        return Buffer.from(await r.arrayBuffer());
       });
-      value = { source: src, listing: checkListing(JSON.parse(text)), error: null, at: new Date().toISOString() };
+      const signed = mustBeSigned(src);
+      if (signed) {
+        const r = await get(src.listing + '.sig');
+        if (!r.ok && r.status !== 404) { throw new Error('the release listing\'s signature answered ' + r.status); }
+        if (!r.ok) { throw new Error('the list of simulators in ' + src.label + ' is not signed, so nothing is installed from it (releases before 1.0.0-rc.5 have no signature)'); }
+        if (!signedBy(bytes, await r.text(), keys)) { throw new Error('the list of simulators in ' + src.label + ' does not have a valid Fuuz signature, so nothing is installed from it. Check again in a few minutes; if it stays, tell Fuuz'); }
+      }
+      const list = checkListing(JSON.parse(bytes.toString('utf8')));
+      /* a signed listing of another release put in this one's place */
+      if (signed && src.pin && list.suite !== src.pin) { throw new Error('the list of simulators in ' + src.label + ' is the one of ' + list.suite + ', so nothing is installed from it'); }
+      value = { source: src, listing: list, signed, error: null, at: new Date().toISOString() };
     } catch (e) {
       value = { source: src, listing: null, error: e.code === 'ENOENT' ? 'no ' + src.listing : e.name === 'TimeoutError' ? 'the release listing did not answer: ' + src.listing : e.message, at: new Date().toISOString() };
     }
@@ -173,7 +199,7 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
       const installed = s ? { dir: s.dir, version: rel?.version || null, suite: rel?.suite || null, from: s.from || 'release', managed: isMine(s.dir) } : null;
       return { ...e, installed, update: installed && installed.from !== 'suite' ? updateKind(e, l.listing.suite, rel) : null, job: jobs.get(e.id) || null };
     });
-    return { source: l.source, error: l.error, suite: l.listing?.suite || null, built: l.listing?.built || null, node: l.listing?.node || null, at: l.at, sims };
+    return { source: l.source, signed: !!l.signed, error: l.error, suite: l.listing?.suite || null, built: l.listing?.built || null, node: l.listing?.node || null, at: l.at, sims };
   }
 
   const isMine = dir => path.dirname(path.resolve(dir)) === path.resolve(simsDir);

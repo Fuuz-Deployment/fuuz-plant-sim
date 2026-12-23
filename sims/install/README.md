@@ -11,6 +11,7 @@ bundles and its Fuuz package.
 |---|---|
 | `sim-<id>-<version>.tar.gz` | one simulator, ready to run (`build-sims.mjs`, below): one folder `<id>/` with `install/sim.json`, `install/release.json`, `package.json` (`start` = `node dist/….js`), `dist/` (compiled JavaScript), its runtime files (presets, data, …) and its production `node_modules`. One archive for every OS (native code only as prebuilds for every OS, below). `<version>` is the app's `package.json` version |
 | `sims.json` | the listing the app installs from: every simulator's id, title, version, ports, env, Fuuz package, start file, archive, URL, size and SHA-256 |
+| `sims.json.sig` | the signature over `sims.json` (`sign-listing.mjs`, below): the app installs nothing from Fuuz's release without it |
 | `fuuz-sim-win-x64.exe`, `fuuz-sim-darwin-arm64`, `fuuz-sim-darwin-x64`, `fuuz-sim-linux-x64`, `fuuz-sim-linux-arm64` | the fuuz-sim app (Fuuz Kōjō), from `../../binary` (`binary/build.mjs`) |
 | `gateway.compose.yml` | the shared Fuuz device gateway stack (`../gateway/install/docker-compose.yml`) |
 | `broker.compose.yml` | the shared plant-floor MQTT broker (`../broker/install/docker-compose.yml`) |
@@ -180,7 +181,12 @@ and refuses a version that is already published (a manual run with **replace** o
 `x.y.z-rc.N` is a pre-release: it gets its own image tag and a GitHub pre-release, and `latest` stays on the last full
 release.
 
-It needs the secret `SIMS_RELEASE_TOKEN`: a token that can create releases in the public repo
+It signs `sims.json` with the secret `SIMS_SIGNING_KEY`. `node install/release-key.mjs` makes the key once: the private
+key goes straight into the secret, the public one into `binary/src/release-keys.mjs` (commit it). The key cannot be read
+back from GitHub. If it is lost, make a new one with `--replace` and release a new app: older apps refuse lists signed
+with it.
+
+It also needs the secret `SIMS_RELEASE_TOKEN`: a token that can create releases in the public repo
 (`Fuuz-Deployment/factory-simulation-suite`; fine-grained, Contents read/write). With this repository in the
 Fuuz-Deployment org, the workflow's own `GITHUB_TOKEN` pushes the image (the org must let Actions create packages). Run
 from another owner, `SIMS_RELEASE_TOKEN` must also be a classic token with `write:packages` of a user

@@ -6,10 +6,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { releaseSource, defaultReleaseSource, checkListing, archiveLocation, releaseInstaller, updateKind, missingLoopback, loopbackCommands, isWorkFolder } from '../src/release.mjs';
+import { releaseSource, defaultReleaseSource, checkListing, archiveLocation, releaseInstaller, updateKind, mustBeSigned, signedBy, missingLoopback, loopbackCommands, isWorkFolder } from '../src/release.mjs';
 import { extractTarGz } from '../../sims/install/sims-archive.mjs';
 import { SimManager, findSims } from '../src/hub.mjs';
 import { installUrl, sourceRepo } from '../src/fuuz.mjs';
+import { RELEASE_KEYS } from '../src/release-keys.mjs';
+import { sign } from '../../sims/install/sign-listing.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fuuz-sim-rel-'));
 
@@ -94,6 +96,47 @@ test('defaultReleaseSource: a release candidate uses its own release, everything
   assert.equal(defaultReleaseSource('1.0.0-rc.4'), repo + '@1.0.0-rc.4');
   assert.equal(releaseSource(defaultReleaseSource('1.0.0-rc.4')).listing, 'https://github.com/' + repo + '/releases/download/v1.0.0-rc.4/sims.json');
   for (const v of ['1.0.0', '0.0.0-dev', undefined]) { assert.equal(defaultReleaseSource(v), repo, String(v)); }
+});
+
+test('release keys: at least one, each an Ed25519 public key', () => {
+  assert.ok(RELEASE_KEYS.length, 'node sims/install/release-key.mjs makes the first one');
+  for (const k of RELEASE_KEYS) { assert.equal(crypto.createPublicKey({ key: Buffer.from(k, 'base64'), format: 'der', type: 'spki' }).asymmetricKeyType, 'ed25519'); }
+});
+
+test('Fuuz\'s own release: the listing must carry its signature; other sources are read and shown as not signed', async () => {
+  const pair = () => { const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519'); return { pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), pem: privateKey.export({ type: 'pkcs8', format: 'pem' }) }; };
+  const ours = pair(), theirs = pair(), home = tmp();
+  const own = 'Fuuz-Deployment/factory-simulation-suite', keys = [ours.pub];
+  const bytes = Buffer.from(JSON.stringify({ schemaVersion: 1, suite: '1.0.0', sims: [{ id: 'coil-line', version: '1.0.0' }] }));
+  const read = async (source, files) => {
+    const asked = [];
+    const fetch = async url => { asked.push(url.split('/').pop()); const f = files[url.split('/').pop()]; return typeof f === 'number' ? new Response('', { status: f }) : f === undefined ? new Response('', { status: 404 }) : new Response(f); };
+    const l = await releaseInstaller({ home, manager: { sims: () => [] }, source: () => source, fetch, keys }).available();
+    return { ...l, asked };
+  };
+  try {
+    const sig = sign(bytes, ours.pem, keys);
+    for (const s of [own, own + '@1.0.0', own.toUpperCase()]) {
+      const ok = await read(s, { 'sims.json': bytes, 'sims.json.sig': sig + '\n' });
+      assert.deepEqual([ok.error, ok.signed, ok.sims.length], [null, true, 1], s);
+    }
+    const refused = async (files, why, source = own) => { const l = await read(source, files); assert.match(l.error, why); assert.deepEqual([l.sims, l.signed], [[], false]); };
+    await refused({ 'sims.json': bytes }, /is not signed/);
+    await refused({ 'sims.json': bytes, 'sims.json.sig': 500 }, /signature answered 500/);
+    await refused({ 'sims.json': bytes, 'sims.json.sig': '' }, /valid Fuuz signature/);
+    await refused({ 'sims.json': bytes, 'sims.json.sig': 'not a signature' }, /valid Fuuz signature/);
+    await refused({ 'sims.json': bytes, 'sims.json.sig': sign(bytes, theirs.pem, [theirs.pub]) }, /valid Fuuz signature/);
+    await refused({ 'sims.json': Buffer.concat([bytes, Buffer.from(' ')]), 'sims.json.sig': sig }, /valid Fuuz signature/);
+    await refused({ 'sims.json': bytes, 'sims.json.sig': sig }, /is the one of 1\.0\.0/, own + '@1.1.0');
+    const other = await read('someone/else', { 'sims.json': bytes });
+    assert.deepEqual([other.error, other.signed, other.sims.length, other.asked], [null, false, 1, ['sims.json']]);
+    assert.ok(!mustBeSigned(releaseSource(home)) && !mustBeSigned(releaseSource('https://example.com/sims.json')));
+    assert.ok(!signedBy(bytes, sig, []), 'no keys: nothing is trusted');
+    /* the release's signing step */
+    assert.throws(() => sign(bytes, '', keys), /SIMS_SIGNING_KEY is not set/);
+    assert.throws(() => sign(bytes, 'x', keys), /not a private key/);
+    assert.throws(() => sign(bytes, theirs.pem, keys), /does not belong to a key/);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
 test('extractTarGz: other work goes on while it unpacks, and every file is whole', async () => {

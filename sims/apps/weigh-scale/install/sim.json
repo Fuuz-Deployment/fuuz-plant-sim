@@ -16,6 +16,7 @@
   ],
   "env": {
     "PRESET": "platform-scale-60kg",
+    "UI_HOST": "0.0.0.0",
     "SICS_PORT": "4001",
     "CONTINUOUS_PORT": "4002",
     "SHARED_DATA_PORT": "1701",

@@ -15,7 +15,8 @@
  *   UI_PORT             7124        the page (the fuuz-sim app sets it)
  *   STATE_FILE          .data/config.json   its folder is the data folder (the app sets it)
  *   HISTORIAN_DB_PORT   9124        InfluxDB's HTTP API (SQL, InfluxQL, line protocol)
- *   HISTORIAN_BIND      0.0.0.0     the address the page and InfluxDB's API listen on (the Fuuz gateway reaches them as
+ *   UI_HOST             HISTORIAN_BIND  the address the page and the 10 Hz status listen on (the app sets 127.0.0.1)
+ *   HISTORIAN_BIND      0.0.0.0     the address InfluxDB's API listens on (the Fuuz gateway reaches it as
  *                                   host.docker.internal); InfluxDB itself listens on loopback and this process
  *                                   forwards HISTORIAN_DB_PORT to it
  *   HISTORIAN_URL       (none)      use this InfluxDB 3 instead of starting one
@@ -96,7 +97,7 @@ ${row('10 Hz edge data', `${esc(s.hf?.state)}${s.hf?.lastTs ? ` · last sample $
 }
 
 export async function main(env: Env = process.env) {
-  const { uiPort, dbPort, bind, hfPort, stateFile, url: givenUrl, token } = decodeMainEnv(env);
+  const { uiPort, dbPort, bind, uiHost, hfPort, stateFile, url: givenUrl, token } = decodeMainEnv(env);
   const dataDir = path.resolve(path.dirname(stateFile || path.join('.data', 'config.json')));
   const status: MainStatus = { state: 'starting', ok: false, error: null, influxdb: { url: givenUrl || `http://localhost:${dbPort}`, port: dbPort, pid: null }, counts: null };
   let srv: InfluxdbServer | null = null, feeder: { status: FeederStatus } | null = null, hf: { status: HfStatus } | null = null;
@@ -118,7 +119,7 @@ export async function main(env: Env = process.env) {
     if (u.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(page(snapshot())); }
     json(404, { error: 'not found' });
   });
-  await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(uiPort, bind, resolve); });
+  await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(uiPort, uiHost, resolve); });
   log(`page on http://localhost:${uiPort}/`);
 
   const stop = () => { if (srv) { srv.stop(); srv = null; } };
@@ -151,7 +152,7 @@ export async function main(env: Env = process.env) {
     status.state = 'filling history';
     const common = { ...env, HISTORIAN_URL: url, STATUS_PORT: '' };
     feeder = await runFeeder(common);
-    hf = await runHf({ ...common, STATUS_PORT: hfPort === null ? '' : String(hfPort) });
+    hf = await runHf({ ...common, STATUS_PORT: hfPort === null ? '' : String(hfPort), STATUS_HOST: uiHost });
     const count = async (db: string, t: string): Promise<number | null> => { try { return Number((await idb.query(db, `SELECT count(*) AS n FROM ${t}`))[0]?.['n'] ?? 0); } catch { return null; } };
     const refresh = async () => {
       status.counts = { tag_history: await count(DB, 'tag_history'), events: await count(DB, 'events'), tags: await count(CATALOG_DB, 'tags'), tag_raw: await count(RAW_DB, 'tag_raw') };

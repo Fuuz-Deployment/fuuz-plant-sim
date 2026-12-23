@@ -22,7 +22,10 @@
 #   SIMS_REGISTRY_USER    the GitHub user SIMS_RELEASE_TOKEN belongs to     (default csFuuz); it must be able to
 #                         create packages in SIMS_IMAGE_OWNER (a member of that org, which allows members to
 #                         create container packages)
-# and one secret:
+# and two secrets:
+#   SIMS_SIGNING_KEY      the private key that signs sims.json (sims/install/release-key.mjs makes it). The app installs
+#                         from Fuuz's release only what is signed with it, so SIMS_RELEASE_TOKEN alone is not enough to
+#                         make users run something
 #   SIMS_RELEASE_TOKEN    a token that can create releases in that repo. Use a fine-grained token limited to that one
 #                         repository with Contents read/write: users run what this token can publish, so it
 #                         should be able to do nothing else. In the image owner's org (the usual case) the images
@@ -122,6 +125,10 @@ jobs:
           if [ "$PRERELEASE" != true ] && [ "$(printf '%s\n' "$V" "${top:-0.0.0}" | sort -V | tail -n 1)" = "$V" ]; then latest=true; fi
           echo "highest full release so far: ${top:-none}; $V becomes latest: $latest"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
+      - name: The key that signs the list of simulators is set, and the app trusts it
+        env:
+          SIMS_SIGNING_KEY: ${{ secrets.SIMS_SIGNING_KEY }}
+        run: node sims/install/sign-listing.mjs --check
       - id: sims
         run: echo "images=$(node sims/install/build.mjs --images)" >> "$GITHUB_OUTPUT"
 
@@ -318,6 +325,10 @@ jobs:
           pattern: app-*
           merge-multiple: true
           path: sims/install/dist
+      - name: Sign the list of simulators (sims.json.sig)
+        env:
+          SIMS_SIGNING_KEY: ${{ secrets.SIMS_SIGNING_KEY }}
+        run: node sims/install/sign-listing.mjs sims/install/dist/sims.json
       - name: Every simulator in sims.json is here, with its checksum; SHA256SUMS over every file
         working-directory: sims/install/dist
         run: |

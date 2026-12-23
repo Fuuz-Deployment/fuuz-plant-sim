@@ -18,6 +18,7 @@
  *   HF_END               (none) ISO time: fill the backfill up to this instant and stop (tests); no live writing
  *   HF_RESET             0      1: empty tag_raw first
  *   STATUS_PORT          (none) GET /health, GET /status, GET /tags (src/main.ts passes HF_STATUS_PORT)
+ *   STATUS_HOST          0.0.0.0  the address STATUS_PORT listens on (src/main.ts passes the page's)
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -84,7 +85,7 @@ export async function runHf(env: Env = process.env) {
     if (u.pathname === '/tags') { return send(200, model.tags); }
     send(404, { error: 'not found' });
   });
-  if (server) { await new Promise<void>(r => server.listen(cfg.port as number, r)); }
+  if (server) { await new Promise<void>(r => server.listen(cfg.port as number, cfg.host, r)); }
   log(`${server ? `status on :${(server.address() as AddressInfo).port}; ` : ''}${model.tags.length} tags at ${model.rateHz} Hz = ${status.rowsPerSecond} rows/s`);
 
   while (!(await idb.ping())) { status.state = 'waiting for InfluxDB'; await new Promise(r => setTimeout(r, 1000)); }

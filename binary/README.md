@@ -95,6 +95,10 @@ plus **Remove with its data**.
   `https://github.com/owner/name/releases/latest/download/sims.json`, `owner/name@1.2.0` pins
   `.../releases/download/v1.2.0/sims.json`; also an https URL of a `sims.json`, or a folder (or `sims.json`) on this
   computer with the archives next to it. Archives come from each entry's `url`, else next to the listing.
+- **Signed**: Fuuz's release signs its listing (`sims.json.sig`, Ed25519; the public keys are in
+  `src/release-keys.mjs`). From `Fuuz-Deployment/factory-simulation-suite` a listing that is not signed, or a pinned
+  release that carries another release's listing, is refused. Any other source is not checked and is shown as not
+  signed by Fuuz.
 - **Install**: download, check the size and sha256 against the listing (a mismatch stops it, nothing changes), unpack
   into `<data>/sims/<id>.tmp-<pid>` (Node only, no `tar` needed; entries outside the folder are refused), check its
   `install/sim.json` id, then move it to `<data>/sims/<id>`.
@@ -106,6 +110,10 @@ plus **Remove with its data**.
   Simulators in a `--sims-dir` or a suite checkout are never deleted.
 - **Start**: as before, `fuuz-sim <start>` (the release's `dist/main.js`) in the folder with `sim.json`'s env,
   `UI_PORT` and `STATE_FILE`, on fuuz-sim's own Node 22 (so `node:sqlite` for sap-ecc).
+- **This computer only**: each simulator's own page and control API listen on 127.0.0.1 (`UI_HOST`, set by fuuz-sim),
+  like the dashboard. Its protocol ports stay open to the network, for the Fuuz gateway in Docker. Two pages stay open
+  because Fuuz reads that same port: the weigh scale (its package calls the REST API on 7141) and SAP Gateway OData
+  (8122 is the OData service itself).
 - **What it needs**: a simulator with `needs: ["broker"]` shows "Needs the shared MQTT broker" until port 1883
   answers, with the `docker compose -p fuuz-sims-broker -f broker.compose.yml up -d` command; one whose env binds an
   address this computer does not have (198.18.0.x) shows the command to add it for this OS (as
