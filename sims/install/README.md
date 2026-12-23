@@ -168,11 +168,12 @@ git tag sims-installer-v1.0.0 && git push origin sims-installer-v1.0.0
 ```
 
 It builds every simulator (`build-sims.mjs`), the fuuz-sim app for each OS (`binary/build.mjs pack`, then `exe
---target` per target: Windows on Windows, both macOS targets on a Mac, both Linux targets on Linux), and the gateway
+--target` per target: Windows on Windows, the Linux and macOS targets on Linux), and the gateway
 console image (`build.mjs --images`) for linux/amd64 and linux/arm64, tagged `<version>`, `<major.minor>` and `latest`.
 It then runs `build.mjs` with the gateway compose pinned to that version, adds the simulators and the executables,
 checks every archive against `sims.json`, writes `SHA256SUMS` over everything and creates release `v<version>` in the
-public repo with the files. It also commits the public repo's README, manifest and listing. `binary/` must be in the released commit.
+public repo with the files, as a draft. Its macOS apps have not been started yet: the run's summary has the commands to
+check them on a Mac (`binary/test/mac-check.sh`) and then publish the release. It also commits the public repo's README, manifest and listing. `binary/` must be in the released commit.
 
 Before anything is published the workflow checks that the commit is on `main`, runs the `sims tests` workflow on it,
 and refuses a version that is already published (a manual run with **replace** overwrites one on purpose). A version
