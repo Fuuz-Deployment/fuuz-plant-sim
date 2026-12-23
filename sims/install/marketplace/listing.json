@@ -33,6 +33,18 @@
     ],
     "screenshots": [
       {
+        "file": "images/kojo-simulators.png",
+        "caption": "Fuuz Kōjō: install simulators and turn each one on and off"
+      },
+      {
+        "file": "images/simulator-distillery.png",
+        "caption": "The bourbon distillery simulator, live in 3D, on Modbus TCP"
+      },
+      {
+        "file": "images/simulator-aerospace.png",
+        "caption": "The aerostructures plant simulator, live in 3D, on OPC UA"
+      },
+      {
         "file": "images/screenshot-3.png",
         "caption": "The simulators' devices in Fuuz, all served by one paired device gateway"
       }
