@@ -48,6 +48,15 @@ test('an installed sim: meta.fuuz (without the internal probe URL) and the gatew
   let s = await (await fetch(base + '/api/fuuz/status')).json();
   assert.equal(s.gateway.up, true);
   assert.equal(s.clients, 0);
+  assert.equal(s.publisher, false);
+  /* its own session at an MQTT broker is not Fuuz reading it */
+  const clients = ctxs.at(-1).sim.clients;
+  clients.add({ protocol: 'MQTT', remote: 'mqtt://localhost:1883' });
+  s = await (await fetch(base + '/api/fuuz/status')).json();
+  assert.deepEqual([s.clients, s.publisher], [0, true]);
+  clients.add({ protocol: 'S7comm', remote: '127.0.0.1:50122' });
+  s = await (await fetch(base + '/api/fuuz/status')).json();
+  assert.equal(s.clients, 1);
   await new Promise(r => gw.close(r));
   s = await (await fetch(base + '/api/fuuz/status')).json();
   assert.equal(s.gateway.up, false);

@@ -407,7 +407,8 @@ test('setup: the gateway checks say what is missing; a simulator\'s Fuuz status 
   assert.match(COMMANDS.up, /docker compose -p fuuz-sims-gateway .*up -d/);
   assert.equal(GATEWAY.rawUrl, 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/main/sims/gateway/install/docker-compose.yml');
   const sim = { ui: 7011 };
-  assert.deepEqual(await simFuuzStatus(sim, { fetch: async u => { assert.equal(u, 'http://127.0.0.1:7011/api/fuuz/status'); return Response.json({ gateway: { checked: true, up: true }, clients: 1 }); } }), { answered: true, gateway: { checked: true, up: true }, clients: 1, streaming: true });
+  assert.deepEqual(await simFuuzStatus(sim, { fetch: async u => { assert.equal(u, 'http://127.0.0.1:7011/api/fuuz/status'); return Response.json({ gateway: { checked: true, up: true }, clients: 1 }); } }), { answered: true, gateway: { checked: true, up: true }, clients: 1, publisher: false, streaming: true });
+  assert.equal((await simFuuzStatus(sim, { fetch: async () => Response.json({ gateway: { up: true }, clients: 0, publisher: true }) })).publisher, true);
   assert.equal((await simFuuzStatus(sim, { fetch: async () => Response.json({ gateway: { up: true }, clients: 0 }) })).streaming, false);
   assert.deepEqual(await simFuuzStatus(sim, { fetch: async () => Response.json({ error: 'not installed with a Fuuz gateway' }, { status: 404 }) }), { answered: false, status: 404, error: 'not installed with a Fuuz gateway' });
 });

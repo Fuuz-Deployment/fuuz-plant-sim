@@ -252,7 +252,13 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
 
   route('GET', '/api/health', () => ({ ok: true, app: sim.app.id, device: sim.cfg.device.name, uptimeS: (Date.now() - sim.startedAt) / 1000 }));
   route('GET', '/api/meta', metaView);
-  route('GET', '/api/fuuz/status', async () => (fuuz ? { gateway: await probeGateway(fuuz.gatewayProbe), clients: sim.clients.list().length } : [404, { error: 'not installed with a Fuuz gateway' }]));
+  /* clients: connections that read this simulator. A simulator that publishes to a broker lists its own broker sessions
+     as clients; those say nothing about Fuuz, which subscribes at the broker, so they are left out: publisher is true */
+  route('GET', '/api/fuuz/status', async () => {
+    if (!fuuz) { return [404, { error: 'not installed with a Fuuz gateway' }]; }
+    const all = sim.clients.list(), readers = all.filter(c => !/^mqtts?:\/\//.test(c.remote || ''));
+    return { gateway: await probeGateway(fuuz.gatewayProbe), clients: readers.length, publisher: all.length > readers.length };
+  });
   route('GET', '/api/snapshot', () => sim.snapshot());
 
   /* device */

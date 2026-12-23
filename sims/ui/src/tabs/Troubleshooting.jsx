@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { api } from '../lib/live.js';
+import { gatewayLink } from '../lib/gateway.js';
 import { Card, CardGrid, MONO, PageHead, Pill, TextIn } from '../components.jsx';
 
 /*
@@ -113,11 +114,12 @@ export default function Troubleshooting({ state }) {
   const gw = status?.gateway;
   const endpoint = state.meta?.endpoints?.[0];
   const clients = state.clients || [];
+  const link = gatewayLink(clients, state.meta);
   const checks = [
     { label: 'Simulator', tone: state.connected ? 'ok' : 'error', detail: state.connected ? `${state.device?.name || 'The simulator'} is running and this page is connected to it.` : 'This page cannot reach the simulator. Check that it is running in Fuuz Kōjō.' },
     endpoint && { label: 'Protocol endpoint', tone: state.connected ? 'ok' : 'warning', detail: <>{endpoint.label}: <C>{endpoint.url}</C> from this PC.</> },
     f && { label: 'Gateway', tone: !gw ? 'warning' : gw.up ? 'ok' : 'error', detail: !gw ? 'Checking…' : gw.up ? `${f.gatewayName} answers.` : `${f.gatewayName} does not answer${gw.error ? ` (${gw.error})` : ''}. It takes up to a minute to start; if it stays like this, check it in Docker.` },
-    { label: 'Clients reading this simulator', tone: clients.length ? 'ok' : 'warning', detail: clients.length ? `${clients.length} connection${clients.length > 1 ? 's' : ''} (see Clients).` : 'No gateway or client is reading this simulator yet. That starts once the gateway is paired and its devices exist.' }
+    link.publisher ? { label: 'MQTT broker', tone: link.tone, detail: link.detail } : { label: 'Clients reading this simulator', tone: clients.length ? 'ok' : 'warning', detail: clients.length ? `${clients.length} connection${clients.length > 1 ? 's' : ''} (see Clients).` : 'No gateway or client is reading this simulator yet. That starts once the gateway is paired and its devices exist.' }
   ].filter(Boolean);
 
   const needle = q.trim().toLowerCase();
