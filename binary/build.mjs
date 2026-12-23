@@ -9,7 +9,7 @@
  *
  * Targets: win-x64, darwin-arm64, darwin-x64, linux-x64, linux-arm64. The executable is the official
  * Node binary of THIS Node version for the target (downloaded once into .cache/) with the app
- * injected as a single executable application. macOS targets must be built on a Mac (codesign).
+ * injected as a single executable application. macOS targets are signed ad hoc by macho.mjs, so any OS builds them.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +17,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { removeSignature, sign, verify } from './macho.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
@@ -175,7 +176,6 @@ async function nodeBinary(target) {
 async function exe(target) {
   if (!fs.existsSync(path.join(OUT, 'runtime.pack'))) { throw new Error('no ' + path.join(OUT, 'runtime.pack') + ': run `node build.mjs pack` first'); }
   const [os] = target.split('-');
-  if (os === 'darwin' && process.platform !== 'darwin') { throw new Error('build macOS targets on a Mac (codesign)'); }
   const node = await nodeBinary(target);
   const exeName = 'fuuz-sim-' + target + (os === 'win' ? '.exe' : '');
   const exeFile = path.join(OUT, exeName);
@@ -189,10 +189,10 @@ async function exe(target) {
   execFileSync(process.execPath, ['--experimental-sea-config', cfg], { stdio: 'inherit' });
   fs.copyFileSync(node, exeFile);
   fs.chmodSync(exeFile, 0o755);
-  if (os === 'darwin') { execFileSync('codesign', ['--remove-signature', exeFile], { stdio: 'inherit' }); }
+  if (os === 'darwin') { fs.writeFileSync(exeFile, removeSignature(fs.readFileSync(exeFile))); }
   const postject = path.join(HERE, 'node_modules', 'postject', 'dist', 'cli.js');
   execFileSync(process.execPath, [postject, exeFile, 'NODE_SEA_BLOB', blob, '--sentinel-fuse', FUSE, ...(os === 'darwin' ? ['--macho-segment-name', 'NODE_SEA'] : [])], { stdio: 'inherit' });
-  if (os === 'darwin') { execFileSync('codesign', ['--sign', '-', exeFile], { stdio: 'inherit' }); }
+  if (os === 'darwin') { fs.writeFileSync(exeFile, sign(fs.readFileSync(exeFile), exeName)); verify(fs.readFileSync(exeFile)); }
   fs.rmSync(blob); fs.rmSync(cfg);
   log(exeName + ': ' + (fs.statSync(exeFile).size / 1e6).toFixed(1) + ' MB');
   return exeFile;

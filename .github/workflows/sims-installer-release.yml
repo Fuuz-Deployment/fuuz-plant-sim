@@ -33,7 +33,10 @@
 # What a release must pass before anything is published:
 #   - the commit is on main (a tag or a manual run from another branch stops in `plan`)
 #   - the `sims tests` and `app tests` workflows pass on that commit
-#   - the simulators and all five apps are built and start; only then is the gateway image pushed
+#   - the simulators and all five apps are built, and the Windows and Linux ones start; only then is the gateway image
+#     pushed
+#   - the macOS apps start on a Mac: the release is made as a draft, and the run's summary has the commands to check the
+#     apps (binary/test/mac-check.sh) and publish it
 #   - the version is x.y.z, or x.y.z-rc.N for a pre-release: testers on "latest" do not get a pre-release, and it does
 #     not move the images' :latest and :x.y tags
 #   - the version is not published yet, unless the run sets `replace` (a manual run only): a published version's files
@@ -160,8 +163,9 @@ jobs:
           retention-days: 7
 
   # the fuuz-sim app (Fuuz Kōjō), one executable per OS, from binary/ with its own build (binary/build.mjs, unchanged).
-  # macOS executables must be built on a Mac (codesign); the other targets of a runner's OS are made from the same
-  # pack with the official Node binary of the same version (binary/build.mjs downloads and checks it).
+  # The macOS ones are built on Linux too (binary/macho.mjs signs them ad hoc): GitHub often has no free Mac. The other
+  # targets of a runner's OS are made from the same pack with the official Node binary of the same version
+  # (binary/build.mjs downloads and checks it).
   app:
     needs: [plan, tests, app-tests]
     runs-on: ${{ matrix.os }}
@@ -171,9 +175,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, targets: 'win-x64' }
-          # not macos-latest: on 2026-12-22 five of its jobs were cancelled, no machine free within GitHub's 15 minutes
-          - { os: macos-15, targets: 'darwin-arm64 darwin-x64' }
-          - { os: ubuntu-latest, targets: 'linux-x64 linux-arm64' }
+          - { os: ubuntu-latest, targets: 'linux-x64 linux-arm64 darwin-arm64 darwin-x64' }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -199,9 +201,9 @@ jobs:
         with:
           platforms: arm64
       # each executable starts: --version (it must be this release's), then `types --json` (unpacks its runtime and reads the plant catalogue).
-      # The runner's own target natively; darwin-x64 under Rosetta 2 on the arm64 Mac; linux-arm64 under QEMU
-      # (set up by the step above) in an arm64 Debian container. Nothing more is run there: the full
-      # binary/test/smoke.mjs runs on Windows and macOS arm64 by hand (binary/README.md).
+      # The runner's own target natively; linux-arm64 under QEMU (set up by the step above) in an arm64 Debian container.
+      # The macOS ones cannot start here: the release stays a draft until binary/test/mac-check.sh has passed on a Mac.
+      # The full binary/test/smoke.mjs runs on Windows and macOS arm64 by hand (binary/README.md).
       - name: Smoke-check each executable
         shell: bash
         run: |
@@ -217,9 +219,7 @@ jobs:
           for t in ${{ matrix.targets }}; do
             exe="binary/dist/fuuz-sim-$t"; [ "$t" = win-x64 ] && exe="$exe.exe"
             case "$t" in
-              darwin-x64)
-                /usr/bin/pgrep -q oahd || sudo softwareupdate --install-rosetta --agree-to-license
-                check "$t" arch -x86_64 "$exe" ;;
+              darwin-*) echo "$t: built and signed; mac-check.sh starts it on a Mac" ;;
               linux-arm64)
                 check "$t" docker run --rm --platform linux/arm64 -e FUUZ_SIM_HOME=/tmp/kojo -v "$PWD/binary/dist:/d:ro" debian:bookworm-slim /d/fuuz-sim-linux-arm64 ;;
               *) check "$t" "$exe" ;;
@@ -373,5 +373,13 @@ jobs:
           if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
           else
-            gh release create "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --title "$tag" --notes "$notes" "${flags[@]}"
+            gh release create "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --title "$tag" --notes "$notes" --draft "${flags[@]}"
           fi
+          if [ "$(gh release view "$tag" --repo "$RELEASE_REPO" --json isDraft --jq .isDraft)" = true ]; then {
+            echo "**$tag is a draft: nobody can download it yet.** On an Apple silicon Mac with Rosetta 2:"
+            echo '```bash'
+            echo "gh release download $tag --repo $RELEASE_REPO --pattern 'fuuz-sim-darwin-*' --dir kojo-$V"
+            echo "bash binary/test/mac-check.sh kojo-$V $V"
+            if [ "$PRERELEASE" = true ]; then echo "gh release edit $tag --repo $RELEASE_REPO --draft=false --prerelease"; else echo "gh release edit $tag --repo $RELEASE_REPO --draft=false --latest=$LATEST"; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"; fi

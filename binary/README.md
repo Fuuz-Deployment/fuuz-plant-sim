@@ -461,26 +461,27 @@ node test/smoke.mjs                           # starts the exe twice and checks 
 The app reports `0.0.0-dev` unless the pack is given a version: `node build.mjs pack --version 1.0.0-rc.2`. The
 release workflow passes the release's version and stops if an executable reports another one.
 
-macOS executables have to be built on a Mac because of codesign. `node build.mjs pack` runs anywhere.
-Copy the `dist/` pack to the Mac and run `node build.mjs exe --target darwin-arm64` there with Node 22.
+Every target builds on every OS. macOS starts signed programs only, so `macho.mjs` signs the macOS ones ad hoc (signed by
+nobody, as `codesign --sign -` does). Only a Mac can start them: `test/mac-check.sh <folder> <version>` checks the
+signature, version and plant types of both on an Apple silicon Mac with Rosetta 2.
 
 ### Build targets
 | Target | Built on | Node runtime inside | Checked |
 |---|---|---|---|
 | `win-x64` | Windows (or any OS: the official zip is downloaded) | node-v22 win-x64 | `npm test`, `test/smoke.mjs`; CI starts it |
-| `darwin-arm64` | a Mac (codesign) | node-v22 darwin-arm64 | `test/smoke.mjs`; CI starts it |
-| `darwin-x64` | a Mac, arm64 or Intel (codesign) | node-v22 darwin-x64, downloaded | CI only: started under Rosetta 2 on the arm64 runner |
-| `linux-x64` | Linux (or any OS but macOS-only signing does not apply) | node-v22 linux-x64 | `npm test` and `test/smoke.mjs` under WSL (Ubuntu); CI starts it |
+| `darwin-arm64` | any OS (signed by `macho.mjs`) | node-v22 darwin-arm64, downloaded | `test/mac-check.sh` and `test/smoke.mjs` on a Mac, before the release is published |
+| `darwin-x64` | any OS (signed by `macho.mjs`) | node-v22 darwin-x64, downloaded | `test/mac-check.sh` under Rosetta 2, before the release is published |
+| `linux-x64` | Linux (or any OS) | node-v22 linux-x64 | `npm test` and `test/smoke.mjs` under WSL (Ubuntu); CI starts it |
 | `linux-arm64` | Linux x64 (cross) | node-v22 linux-arm64, downloaded | built under WSL (an aarch64 ELF, 126 MB); started only in CI, under QEMU |
 
 A target other than the build machine's own takes the official Node binary of the same version as the Node running
 the build (`nodejs.org/dist/<v>/node-<v>-<os>-<arch>.tar.gz`, `.zip` for Windows), downloaded once into `.cache/`
 and checked against that release's `SHASUMS256.txt`. The release workflow
-(`.github/workflows/sims-installer-release.yml`, job `app`) builds `win-x64` on Windows, `darwin-arm64` and
-`darwin-x64` on macOS, `linux-x64` and `linux-arm64` on Ubuntu, then starts each one where the runner can:
-`--version` and `types --json` (which unpacks the runtime and reads the plant catalogue), darwin-x64 with
-`arch -x86_64`, linux-arm64 in an arm64 Debian container under QEMU (`docker/setup-qemu-action`). Nothing more runs on
-those two: the full smoke test needs the real machines.
+(`.github/workflows/sims-installer-release.yml`, job `app`) builds `win-x64` on Windows and the
+other four on Ubuntu, then starts each one where the runner can:
+`--version` and `types --json` (which unpacks the runtime and reads the plant catalogue), linux-arm64 in an arm64
+Debian container under QEMU (`docker/setup-qemu-action`). The macOS ones start only on a Mac (`test/mac-check.sh`), so the
+release stays a draft until then.
 
 ## Known limits
 - **Signing**: Windows shows a SmartScreen warning, and macOS quarantines the download (it is ad-hoc signed only).
