@@ -191,7 +191,8 @@ All simulators until it is finished, and from Help) takes the user from a tenant
 Fuuz, and keeps its place in `<data>/hub.json` `setup`:
 1. **Tenant**: pick or add one (the tenant profiles below).
 2. **Gateway**: download the compose file (served by the app at `/api/hub/gateway/docker-compose.yml`,
-   so it works offline, and linked on GitHub: `sims/gateway/install/docker-compose.yml`), create the
+   so it works offline, and linked on GitHub; in a release both are its `gateway.compose.yml`, in a dev build
+   `sims/gateway/install/docker-compose.yml`), create the
    `plant-floor` network, `docker compose -p fuuz-sims-gateway -f docker-compose.yml up -d`, each with
    a copy button. Checks: Docker installed, running, the network, the gateway container (and its
    health), each failure with what to do.

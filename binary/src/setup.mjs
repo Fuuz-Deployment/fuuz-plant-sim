@@ -5,6 +5,7 @@
  * compose file's text (bundled) to the hub API.
  */
 import { execFile } from 'node:child_process';
+import { DEFAULT_RELEASE_REPO } from './release.mjs';
 
 export const GATEWAY = {
   name: 'sims-gateway',
@@ -15,6 +16,15 @@ export const GATEWAY = {
   rawUrl: 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/main/sims/gateway/install/docker-compose.yml',
   file: 'docker-compose.yml'
 };
+/* A release serves the same file as its own gateway.compose.yml: the console image of its version (sims/install/build.mjs
+   pins it there; the release workflow checks the two are equal), and the GitHub link is that asset. The checkout's file
+   names the last version someone wrote into it, so only a dev build serves it unchanged. */
+export function releasedGateway(compose, version) {
+  if (version === '0.0.0-dev') { return { compose, rawUrl: GATEWAY.rawUrl, rawFile: GATEWAY.file }; }
+  const image = /(\/plant-sim-gateway-console:)[\w.-]+/;
+  if (!image.test(compose)) { throw new Error('gateway compose: no plant-sim-gateway-console image'); }
+  return { compose: compose.replace(image, (_, name) => name + version), rawUrl: 'https://github.com/' + DEFAULT_RELEASE_REPO + '/releases/download/v' + version + '/gateway.compose.yml', rawFile: 'gateway.compose.yml' };
+}
 export const COMMANDS = {
   network: 'docker network create --subnet ' + GATEWAY.subnet + ' ' + GATEWAY.network,
   up: 'docker compose -p ' + GATEWAY.project + ' -f docker-compose.yml up -d',
