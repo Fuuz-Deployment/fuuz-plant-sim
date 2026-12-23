@@ -37,7 +37,7 @@ export function fuuzTools({ hub = 'http://localhost:4880', fetch = globalThis.fe
       }
     },
     fuuz_packages: {
-      description: 'Each installed simulator\'s Fuuz package in a tenant: the version the simulator ships, the state there (not-installed, installed, installing, failed with its error, update available), the dashboard link, and the install URL (Package Management > Fuuz Packages > Manual Installation > Install From URL, Standalone unticked).',
+      description: 'Each installed simulator\'s Fuuz package in a tenant: the version the simulator ships, the state there (not-installed, installed, installing, failed with its error, update available), the dashboard link, and the install URL (Package Management > Fuuz Packages > Manual Installation > Install From URL, with Standalone clicked until its box is empty).',
       inputSchema: obj({ tenant: TENANT, simulator: { type: 'string', description: 'Only this simulator id' }, refresh: { type: 'boolean', description: 'Read the tenant again now' } }), annotations: READ,
       run: async a => {
         const id = await resolve(a.tenant);

@@ -10,7 +10,7 @@ import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
 import { findSims, startCommand, simEnv, PAGE_READ_BY_FUUZ, SIM_NODE_OPTIONS, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
 import { fuuzTools } from '../src/fuuz-tools.mjs';
-import { GATEWAY, COMMANDS, releasedGateway, gatewayCheck, cachedCheck, simFuuzStatus } from '../src/setup.mjs';
+import { GATEWAY, COMMANDS, releasedGateway, dockerEnv, gatewayCheck, cachedCheck, simFuuzStatus } from '../src/setup.mjs';
 import { packageFileName, installUrl, sourceRepo, dashboardUrl, packageManagementUrl, apiUrl, packageState, compareVersions, keyStore, tenantStatus, urlChecker } from '../src/fuuz.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fuuz-sim-hub-'));
@@ -410,6 +410,15 @@ test('setup: the gateway checks say what is missing; a simulator\'s Fuuz status 
   assert.deepEqual(await simFuuzStatus(sim, { fetch: async u => { assert.equal(u, 'http://127.0.0.1:7011/api/fuuz/status'); return Response.json({ gateway: { checked: true, up: true }, clients: 1 }); } }), { answered: true, gateway: { checked: true, up: true }, clients: 1, streaming: true });
   assert.equal((await simFuuzStatus(sim, { fetch: async () => Response.json({ gateway: { up: true }, clients: 0 }) })).streaming, false);
   assert.deepEqual(await simFuuzStatus(sim, { fetch: async () => Response.json({ error: 'not installed with a Fuuz gateway' }, { status: 404 }) }), { answered: false, status: 404, error: 'not installed with a Fuuz gateway' });
+});
+
+test('dockerEnv: on a Mac, the docker command is also looked for where Docker puts it; elsewhere PATH is unchanged', () => {
+  const env = { PATH: '/usr/bin:/bin:/usr/local/bin', A: '1' };
+  const mac = dockerEnv(env, 'darwin', '/Users/a');
+  assert.deepEqual(mac.PATH.split(':').slice(0, 4), ['/usr/bin', '/bin', '/usr/local/bin', '/Users/a/.docker/bin'], 'its own PATH first, nothing twice');
+  assert.equal(mac.A, '1');
+  assert.equal(dockerEnv(env, 'linux', '/home/a'), env);
+  assert.equal(dockerEnv(env, 'win32', 'C:/a'), env);
 });
 
 test('the wizard\'s gateway file: a release names its own console image and links its own asset; a dev build keeps the checkout\'s', () => {
