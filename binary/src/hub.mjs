@@ -21,7 +21,7 @@ import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sou
 import { localHost } from './local.mjs';
 import { trimLog, tailFile, readJson, writeJson } from './files.mjs';
 import { leftover, writeRun } from './leftover.mjs';
-import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, BROKER, DEFAULT_RELEASE_REPO } from './release.mjs';
+import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, defaultReleaseSource, BROKER } from './release.mjs';
 
 const WIN = process.platform === 'win32';
 
@@ -550,7 +550,7 @@ export function hubApi({ manager, settings, release = null, cloud = null, tenant
   const publicSettings = () => {
     const v = settings.get(), active = settings.active();
     return { packageBase: v.packageBase || null, packageBaseDefault: DEFAULT_PACKAGE_BASE, suiteDir: v.suiteDir || null, suiteRoot: v.suiteDir ? suiteRoot(v.suiteDir) : null,
-      releaseSource: v.releaseSource || null, releaseSourceDefault: process.env.SIMS_RELEASE_REPO || DEFAULT_RELEASE_REPO, activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
+      releaseSource: v.releaseSource || null, releaseSourceDefault: defaultReleaseSource(version), activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
   };
   const summary = st => st && { connected: st.connected, reason: st.reason || null, error: st.error || null, at: st.at || null };
   const packageNames = () => manager.sims().map(s => s.fuuz?.package).filter(Boolean);

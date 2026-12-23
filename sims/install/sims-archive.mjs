@@ -6,10 +6,12 @@
  * on Windows 10+ (tar.exe), macOS and Linux; extractTarGz below does the same in Node (Kōjō installs with it).
  *
  *   tarGz(dir, prefix, { mtime })   Buffer: every file under dir, as <prefix>/<relative path>
- *   extractTarGz(buf, dest)         unpacks into dest (refuses absolute paths and ..), returns the paths written
+ *   await extractTarGz(buf, dest)   unpacks into dest (refuses absolute paths and ..), returns the paths written;
+ *                                   asynchronous, so the program that calls it keeps answering meanwhile
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 
 const BLOCK = 512;
@@ -66,10 +68,39 @@ export function tarGz(dir, prefix, { mtime = Math.floor(Date.now() / 1000) } = {
   return zlib.gzipSync(Buffer.concat(chunks));
 }
 
-export function extractTarGz(buf, dest) {
-  const tar = zlib.gunzipSync(buf);
+const gunzip = promisify(zlib.gunzip);
+const WRITES = 32; /* files written at once */
+
+export async function extractTarGz(buf, dest) {
+  const tar = await gunzip(buf);
   const root = path.resolve(dest);
-  const written = [];
+  const written = [], made = new Set();
+  let writing = [];
+  const mkdir = async d => { if (!made.has(d)) { await fs.promises.mkdir(d, { recursive: true }); made.add(d); } };
+  /* every write has ended before a failure is reported: the caller may delete dest */
+  const flush = async () => {
+    const failed = (await Promise.allSettled(writing)).find(r => r.status === 'rejected');
+    writing = [];
+    if (failed) { throw failed.reason; }
+  };
+  try {
+    for (const { name, type, data } of entries(tar)) {
+      const target = path.resolve(root, name);
+      if (path.isAbsolute(name) || (target !== root && !target.startsWith(root + path.sep))) { throw new Error(`archive entry outside the folder: ${name}`); }
+      if (type === '5') { await mkdir(target); continue; }
+      if (type !== '0' && type !== '\0') { throw new Error(`archive entry ${name}: type ${type} (only files and folders)`); }
+      await mkdir(path.dirname(target));
+      writing.push(fs.promises.writeFile(target, data));
+      written.push(name);
+      if (writing.length >= WRITES) { await flush(); }
+    }
+  } catch (e) { await Promise.allSettled(writing); throw e; }
+  await flush();
+  return written;
+}
+
+/* the archive's files and folders: { name, type, data } */
+function* entries(tar) {
   let paxPath = null, longName = null;
   for (let off = 0; off + BLOCK <= tar.length;) {
     const h = tar.subarray(off, off + BLOCK);
@@ -87,13 +118,6 @@ export function extractTarGz(buf, dest) {
     if (type === 'L') { longName = data.toString('utf8').replace(/\0.*$/s, ''); continue; }
     const name = paxPath ?? longName ?? [str(345, 500), str(0, 100)].filter(Boolean).join('/');
     paxPath = null; longName = null;
-    const target = path.resolve(root, name);
-    if (path.isAbsolute(name) || (target !== root && !target.startsWith(root + path.sep))) { throw new Error(`archive entry outside the folder: ${name}`); }
-    if (type === '5') { fs.mkdirSync(target, { recursive: true }); continue; }
-    if (type !== '0' && type !== '\0') { throw new Error(`archive entry ${name}: type ${type} (only files and folders)`); }
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, data);
-    written.push(name);
+    yield { name, type, data };
   }
-  return written;
 }

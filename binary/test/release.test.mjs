@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { releaseSource, checkListing, archiveLocation, releaseInstaller, updateKind, missingLoopback, loopbackCommands, isWorkFolder } from '../src/release.mjs';
+import { releaseSource, defaultReleaseSource, checkListing, archiveLocation, releaseInstaller, updateKind, missingLoopback, loopbackCommands, isWorkFolder } from '../src/release.mjs';
 import { extractTarGz } from '../../sims/install/sims-archive.mjs';
 import { SimManager, findSims } from '../src/hub.mjs';
 import { installUrl, sourceRepo } from '../src/fuuz.mjs';
@@ -89,11 +89,33 @@ test('updateKind: a higher version, or the same version with other files in the 
   assert.equal(kind({}, '1.0.0-rc.2', { suite: '1.0.0-rc.2' }), null);
 });
 
-test('extractTarGz refuses paths outside the folder', () => {
+test('defaultReleaseSource: a release candidate uses its own release, everything else the latest', { skip: !!process.env.SIMS_RELEASE_REPO }, () => {
+  const repo = 'Fuuz-Deployment/factory-simulation-suite';
+  assert.equal(defaultReleaseSource('1.0.0-rc.4'), repo + '@1.0.0-rc.4');
+  assert.equal(releaseSource(defaultReleaseSource('1.0.0-rc.4')).listing, 'https://github.com/' + repo + '/releases/download/v1.0.0-rc.4/sims.json');
+  for (const v of ['1.0.0', '0.0.0-dev', undefined]) { assert.equal(defaultReleaseSource(v), repo, String(v)); }
+});
+
+test('extractTarGz: other work goes on while it unpacks, and every file is whole', async () => {
   const d = tmp();
   try {
-    assert.deepEqual(extractTarGz(tarGz({ 'a/b.txt': 'x' }), d), ['a/b.txt']);
-    assert.throws(() => extractTarGz(tarGz({ '../evil.txt': 'x' }), path.join(d, 'in')), /outside the folder/);
+    const files = Object.fromEntries(Array.from({ length: 300 }, (_, i) => ['a/d' + (i % 7) + '/f' + i + '.txt', 'file ' + i]));
+    let turns = 0, on = true;
+    const tick = () => { turns++; if (on) { setImmediate(tick); } };
+    setImmediate(tick);
+    const written = await extractTarGz(tarGz(files), d);
+    on = false;
+    assert.ok(turns > 5, 'the event loop ran ' + turns + ' times');
+    assert.deepEqual(written.sort(), Object.keys(files).sort());
+    for (const [f, text] of Object.entries(files)) { assert.equal(fs.readFileSync(path.join(d, f), 'utf8'), text); }
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('extractTarGz refuses paths outside the folder', async () => {
+  const d = tmp();
+  try {
+    assert.deepEqual(await extractTarGz(tarGz({ 'a/b.txt': 'x' }), d), ['a/b.txt']);
+    await assert.rejects(extractTarGz(tarGz({ '../evil.txt': 'x' }), path.join(d, 'in')), /outside the folder/);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
