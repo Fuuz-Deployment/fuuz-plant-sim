@@ -77,7 +77,10 @@ function readSim(dir, suite = null) {
       const pkgJson = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
       sim.source = sourceRepo(pkgJson, dir);
       sim.cmd = startCommand(pkgJson);
-      sim.version = installedRelease(dir)?.version || null;
+      const rel = installedRelease(dir);
+      sim.version = rel?.version || null;
+      /* its package file as it was in the commit the release was built from: main keeps only each package's newest version */
+      if (sim.source && !suite && /^[0-9a-f]{40}$/.test(rel?.commit || '')) { sim.source.ref = rel.commit; }
       if (suite) { sim.from = 'suite'; sim.suite = suiteState(suite); }
       else if (!fs.existsSync(path.join(dir, 'node_modules'))) { sim.error = 'not installed: no node_modules (run npm ci in ' + dir + ')'; }
     } catch (e) { sim.error = e.code === 'ENOENT' ? 'no package.json' : e.message; }
